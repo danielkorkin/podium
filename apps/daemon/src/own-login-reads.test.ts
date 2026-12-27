@@ -350,8 +350,11 @@ describe('Codex Responses auth and quota use the same default login', () => {
     const other = (await homes.ensure('cred_other', 'codex')).home
     await codexRoot(other.dir, 'other', true)
     const tokens: string[] = []
-    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
-      tokens.push(new Headers(init?.headers).get('authorization') ?? '')
+    vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
+      // Codex's requests only: on a Mac the Claude probe finds the developer's
+      // own Keychain login, which must not reach an assertion.
+      if (String(url).includes('chatgpt.com'))
+        tokens.push(new Headers(init?.headers).get('authorization') ?? '')
       return new Response('{}')
     })
     const readHomes = homeQuotaReader({

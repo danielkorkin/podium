@@ -628,6 +628,9 @@ export interface QuotaProbeOptions {
   account: HarnessAccountScope
   now?: number
   fetchImpl?: typeof fetch
+  /** The OS whose credential store holds the account's login. Defaults to
+   *  this process's platform. */
+  platform?: NodeJS.Platform
   /** A bounded native read-only command, pinned to this account's installed
    * harness. Absent when the CLI is not installed; never resolve it by name. */
   runCommand?: (request: {

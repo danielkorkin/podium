@@ -719,7 +719,9 @@ const CASES: Record<string, Case> = {
       seen.push(`${String(url)} ${JSON.stringify(init?.headers ?? {})}`)
       return new Response('{}', { status: 401 })
     }) as unknown as typeof fetch
-    await quota.fetchQuota({ account: h.context, fetchImpl }).catch(() => undefined)
+    await quota
+      .fetchQuota({ account: h.context, fetchImpl, platform: 'linux' })
+      .catch(() => undefined)
     expect(seen.join('\n')).not.toContain('decoy')
   },
   'usage.history': async (h) => {

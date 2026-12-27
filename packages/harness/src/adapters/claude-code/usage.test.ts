@@ -1,11 +1,13 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { harnessAccount } from '../../harness-context.js'
 import { scanHostUsageSources } from '../../inventory/usage.js'
 import type { HarnessAccountScope } from '../../manifest.js'
 import { fileBuckets, mergeBuckets, UsageScanCache, windowBuckets } from '../../usage-records.js'
+import { claudeKeychainSeams } from './credentials.js'
+import { claudeKeychainService } from './keychain-coordinate.js'
 import { fetchClaudeQuota, parseClaudeUsage, scanClaudeUsage, usageFromRecord } from './usage.js'
 
 /** The account the section reads (POD-6534): built the way the inventory
@@ -506,7 +508,110 @@ describe('parseClaudeUsage', () => {
   })
 })
 
+/** Answers `security find-generic-password` from `items` (service → stored
+ *  JSON), with the captured not-found result for a missing item. */
+function fakeKeychain(items: Record<string, unknown> = {}) {
+  const services: string[] = []
+  claudeKeychainSeams.runner = {
+    run: async (args) => {
+      const service = args[args.indexOf('-s') + 1] ?? ''
+      services.push(service)
+      return service in items
+        ? {
+            stdout: Buffer.from(`${JSON.stringify(items[service])}\n`),
+            stderr: '',
+            exitCode: 0,
+            timedOut: false,
+          }
+        : {
+            stdout: Buffer.alloc(0),
+            stderr:
+              'security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain.',
+            exitCode: 44,
+            timedOut: false,
+          }
+    },
+  }
+  return services
+}
+
 describe('fetchClaudeQuota', () => {
+  // On a Mac the default platform would read the developer's own login.
+  beforeEach(() => void fakeKeychain())
+  afterEach(() => {
+    delete claudeKeychainSeams.runner
+  })
+
+  const login = (accessToken: string, expiresAt = future, subscriptionType?: string) => ({
+    claudeAiOauth: { accessToken, expiresAt, subscriptionType },
+  })
+  /** The quota read and the bearer tokens the usage endpoint was sent. */
+  const read = async (account: HarnessAccountScope, platform: NodeJS.Platform) => {
+    const sent: (string | null)[] = []
+    const wire = await fetchClaudeQuota({
+      account,
+      now,
+      platform,
+      fetchImpl: (async (_url: unknown, init?: RequestInit) => {
+        sent.push(new Headers(init?.headers).get('authorization'))
+        return new Response(JSON.stringify(okBody), { status: 200 })
+      }) as typeof fetch,
+    })
+    return { wire, sent }
+  }
+
+  it('on darwin reads the Keychain login over an expired file left behind', async () => {
+    const home = homeWithCreds(login('stale-file', now - 1, 'pro'))
+    fakeKeychain({ 'Claude Code-credentials': login('keychain', future, 'max') })
+    const { wire, sent } = await read(acct(home), 'darwin')
+    expect(wire).toMatchObject({ status: 'ok', account: { plan: 'max' } })
+    expect(sent).toEqual(['Bearer keychain'])
+  })
+
+  it('on darwin reads the Keychain login when there is no file', async () => {
+    fakeKeychain({ 'Claude Code-credentials': login('keychain') })
+    const { sent } = await read(acct(trackTmp('podium-cq-')), 'darwin')
+    expect(sent).toEqual(['Bearer keychain'])
+  })
+
+  it.each([
+    ['has no item', {}],
+    ['item holds no Claude login', { 'Claude Code-credentials': { mcpOAuth: {} } }],
+  ])('on darwin falls back to the file when the Keychain %s', async (_name, items) => {
+    fakeKeychain(items)
+    const { sent } = await read(acct(homeWithCreds(login('file'))), 'darwin')
+    expect(sent).toEqual(['Bearer file'])
+  })
+
+  it("on darwin never reads the default account's login for a CLAUDE_CONFIG_DIR home", async () => {
+    const home = trackTmp('podium-cq-')
+    const configDir = join(home, 'podium-home')
+    const account = harnessAccount('claude-code', home, {
+      HOME: home,
+      CLAUDE_CONFIG_DIR: configDir,
+    })
+    const { service } = claudeKeychainService({ CLAUDE_CONFIG_DIR: configDir })
+
+    const services = fakeKeychain({ 'Claude Code-credentials': login('default') })
+    const signedOut = await read(account, 'darwin')
+    expect(signedOut.wire.status).toBe('unauthenticated')
+    expect(signedOut.sent).toEqual([])
+    expect(services).toEqual([service])
+
+    fakeKeychain({
+      'Claude Code-credentials': login('default'),
+      [service]: login('own'),
+    })
+    expect((await read(account, 'darwin')).sent).toEqual(['Bearer own'])
+  })
+
+  it('elsewhere never asks the Keychain', async () => {
+    const services = fakeKeychain({ 'Claude Code-credentials': login('keychain') })
+    const { sent } = await read(acct(homeWithCreds(login('file'))), 'linux')
+    expect(sent).toEqual(['Bearer file'])
+    expect(services).toEqual([])
+  })
+
   it('is unauthenticated when no credentials file exists', async () => {
     const home = trackTmp('podium-cq-')
     const r = await fetchClaudeQuota({ account: acct(home), now })

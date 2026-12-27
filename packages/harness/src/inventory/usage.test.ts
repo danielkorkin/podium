@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AgentKind, AgentQuotaWire } from '@podium/model'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { claudeKeychainSeams } from '../adapters/claude-code/credentials.js'
 import { makeQuotaFetcher, scanHostUsage, scanHostUsageSources } from './usage.js'
 
 // POD-518: every mkdtemp in this file is tracked and removed when the file's
@@ -364,11 +365,24 @@ describe('scanHostUsageSources', () => {
 })
 
 describe('registry quota fan-out', () => {
+  afterEach(() => {
+    delete claudeKeychainSeams.runner
+  })
+
   it('builds one fetcher per harness with a quota probe, in registry order', async () => {
     // A bare home holds no credential for any harness, so every probe answers
     // `unauthenticated` without touching the network — the fan-out itself is
     // what this pins, not the vendor endpoints.
     const home = trackTmp('podium-quota-fanout-')
+    // On a Mac the Claude probe would otherwise read the developer's own login.
+    claudeKeychainSeams.runner = {
+      run: async () => ({
+        stdout: Buffer.alloc(0),
+        stderr: 'The specified item could not be found in the keychain.',
+        exitCode: 44,
+        timedOut: false,
+      }),
+    }
     const wires = await makeQuotaFetcher({ homeDir: home }).getAgentQuota()
     expect(wires.map((wire) => [wire.agent, wire.status])).toEqual([
       ['claude-code', 'unauthenticated'],

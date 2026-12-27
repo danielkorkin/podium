@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
-import { tmpdir, userInfo } from 'node:os'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { createLogger } from '@podium/logger'
@@ -9,7 +9,7 @@ import {
   parseAntigravityModels,
 } from './adapters/antigravity/model-probe.js'
 import { claudeCodeDescriptor } from './adapters/claude-code/descriptor.js'
-import { ClaudeKeychainCredentialStore } from './adapters/claude-code/keychain-credential-store.js'
+import { readClaudeKeychainLogin } from './adapters/claude-code/keychain-login.js'
 import type { SecurityRunner } from './adapters/claude-code/keychain-security.js'
 import {
   codexModelProbeArgv,
@@ -437,44 +437,6 @@ async function readClaudeCredentialFile(account: HarnessAccountScope): Promise<s
   }
 }
 
-function osUsername(): string | undefined {
-  try {
-    return userInfo().username
-  } catch {
-    return undefined
-  }
-}
-
-/** The account's Claude login from the macOS Keychain, through the same store
- *  the credential inventory uses: it names the item Claude Code itself writes
- *  for this account (`Claude Code-credentials`, or its `-<hash>` form under
- *  `CLAUDE_CONFIG_DIR`, as in a Podium home). Read only; nothing is written. */
-async function readClaudeKeychainToken(
-  account: HarnessAccountScope,
-  runner: SecurityRunner | undefined,
-): Promise<string | null> {
-  try {
-    // The item's account name when the env carries no USER, as the
-    // credential inventory names it.
-    const username = osUsername()
-    const store = new ClaudeKeychainCredentialStore({
-      home: account.home,
-      env: account.env,
-      ...(username ? { osUsername: username } : {}),
-      ...(runner ? { runner } : {}),
-    })
-    const read = await store.read()
-    if (read.state !== 'present') return null
-    try {
-      return claudeAccessToken(read.contents.toString('utf8'))
-    } finally {
-      read.contents.fill(0)
-    }
-  } catch {
-    return null
-  }
-}
-
 /** The OAuth access token the `claude` CLI already stores (subscription login; same
  *  token, no separate API key). Refreshed by Claude Code itself on use. Read
  *  for the ACCOUNT (POD-6534): its credential folder (`roots.credentials`,
@@ -491,7 +453,11 @@ async function readClaudeOAuthToken(
   keychain: { platform: NodeJS.Platform; runner?: SecurityRunner },
 ): Promise<string | null> {
   if (keychain.platform === 'darwin') {
-    const token = await readClaudeKeychainToken(account, keychain.runner)
+    const login = await readClaudeKeychainLogin(account, {
+      allowLegacyFallback: true,
+      ...(keychain.runner ? { runner: keychain.runner } : {}),
+    })
+    const token = login === null ? null : claudeAccessToken(login)
     if (token) return token
   }
   return await readClaudeCredentialFile(account)

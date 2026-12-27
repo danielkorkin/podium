@@ -27,6 +27,7 @@ import {
   type UsageRecord,
   type UsageScanCache,
 } from '../../usage-records.js'
+import { readClaudeKeychainLogin } from './keychain-login.js'
 
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 
@@ -151,6 +152,60 @@ export function parseClaudeUsage(body: ClaudeUsageResponse): QuotaWindowWire[] {
   return windows
 }
 
+interface ClaudeLogin {
+  token: string
+  expiresAt?: number
+  subscriptionType?: string
+}
+
+/** The login in a Claude credential blob; null when it holds no access token
+ *  (a Keychain item can carry MCP tokens alone). */
+function parseClaudeLogin(raw: string): ClaudeLogin | null {
+  try {
+    const oauth = (
+      JSON.parse(raw) as {
+        claudeAiOauth?: { accessToken?: string; expiresAt?: number; subscriptionType?: string }
+      } | null
+    )?.claudeAiOauth
+    if (!oauth?.accessToken) return null
+    return {
+      token: oauth.accessToken,
+      expiresAt: oauth.expiresAt,
+      subscriptionType: oauth.subscriptionType,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The account's current login, in the order Claude Code reads it: on macOS its
+ * Keychain item, then `.credentials.json`. A file left behind there is never
+ * refreshed, so read first it reported "token expired" for good.
+ *
+ * No legacy fallback: a home with no Keychain item of its own must not show
+ * the default account's quota as its own.
+ */
+async function readClaudeLogin(
+  account: HarnessAccountScope,
+  platform: NodeJS.Platform,
+): Promise<ClaudeLogin | null> {
+  if (platform === 'darwin') {
+    const raw = await readClaudeKeychainLogin(account, { allowLegacyFallback: false })
+    const login = raw === null ? null : parseClaudeLogin(raw)
+    if (login) return login
+  }
+  // The account's credential folder (POD-6534): `CLAUDE_CONFIG_DIR` in the
+  // account env relocates it, exactly as the credential layout and the CLI do.
+  try {
+    return parseClaudeLogin(
+      await readFile(join(claudeCredentialsRoot(account), '.credentials.json'), 'utf8'),
+    )
+  } catch {
+    return null
+  }
+}
+
 export async function fetchClaudeQuota(deps: QuotaProbeOptions): Promise<AgentQuotaWire> {
   const now = deps.now ?? Date.now()
   const fetchImpl = deps.fetchImpl ?? fetch
@@ -159,23 +214,9 @@ export async function fetchClaudeQuota(deps: QuotaProbeOptions): Promise<AgentQu
     windows: [] as QuotaWindowWire[],
     fetchedAt: new Date(now).toISOString(),
   }
-  // The account's credential folder (POD-6534): `CLAUDE_CONFIG_DIR` in the
-  // account env relocates it, exactly as the credential layout and the CLI do.
-  const credPath = join(claudeCredentialsRoot(deps.account), '.credentials.json')
-  let token: string | undefined
-  let expiresAt: number | undefined
-  let subscriptionType: string | undefined
-  try {
-    const raw = JSON.parse(await readFile(credPath, 'utf8')) as {
-      claudeAiOauth?: { accessToken?: string; expiresAt?: number; subscriptionType?: string }
-    }
-    token = raw.claudeAiOauth?.accessToken
-    expiresAt = raw.claudeAiOauth?.expiresAt
-    subscriptionType = raw.claudeAiOauth?.subscriptionType
-  } catch {
-    return { ...base, status: 'unauthenticated' }
-  }
-  if (!token) return { ...base, status: 'unauthenticated' }
+  const login = await readClaudeLogin(deps.account, deps.platform ?? process.platform)
+  if (!login) return { ...base, status: 'unauthenticated' }
+  const { token, expiresAt, subscriptionType } = login
   // The account identity (email) lives in ~/.claude.json, separate from the
   // credential token, so the overlay can label the account and dedupe machines
   // signed into the same one. Best-effort — absence just omits the account.
