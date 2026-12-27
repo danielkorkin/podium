@@ -714,6 +714,7 @@ export const DEMO_HOST_METRICS: HostMetricsWire[] = [
       swapFreeBytes: 7 * 1024 ** 3,
     },
     load: { one: 4.8, five: 4.1, fifteen: 3.6, cpuCount: 8 },
+    temperature: { celsius: 58, pressure: 'nominal' },
   },
 ]
 

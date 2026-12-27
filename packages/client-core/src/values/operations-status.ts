@@ -29,9 +29,11 @@ import {
   type HostDiskView,
   type HostLoadView,
   type HostMemoryView,
+  type HostTemperatureView,
   hostDiskView,
   hostLoadView,
   hostMemoryView,
+  hostTemperatureView,
 } from './compose/machines/facts'
 
 /** Recovery progress and quarantine diagnostics are separate presentation facts. */
@@ -80,6 +82,8 @@ export interface MachineOperationsView {
   memory: HostMemoryView | null
   load: HostLoadView | null
   disk: HostDiskView | null
+  /** Null when the machine reports no temperature. */
+  temperature: HostTemperatureView | null
   capacityDetail: CapacityDetailState
   capacityLabel: string
   capacityError?: string
@@ -298,6 +302,7 @@ export function visibleFleetOperations(args: {
       memory: memoryHost ? hostMemoryView(memoryHost) : null,
       load: host ? hostLoadView(host, args.loadPerCore) : null,
       disk,
+      temperature: host ? hostTemperatureView(host) : null,
       capacityDetail,
       capacityLabel,
       ...(grants.use && capacityReading?.error

@@ -163,6 +163,7 @@ vi.mock('@/app/store', () => {
         memory,
         // 24 / 8 cores = 3× per core, past the 2× policy → critical.
         load: { one: 24, five: 20, fifteen: 18, cpuCount: 8 },
+        temperature: { celsius: 96.4, criticalCelsius: 100 },
       },
     ],
     sessions: [
@@ -243,6 +244,13 @@ describe('the load panel names the host’s three meters', () => {
     expect(row('DISK').querySelector('.hp-meter-note')?.textContent).toBe(
       '412/463 GB used · 46 GB free',
     )
+  })
+
+  it('gives the temperature and says when it is dangerous', () => {
+    render(panel())
+    expect(row('TEMP').querySelector('.hp-meter-value')?.textContent).toBe('96°C')
+    expect(row('TEMP').querySelector('.hp-meter-note')?.textContent).toBe('dangerous')
+    expect(fill('TEMP').className).toContain('bg-destructive')
   })
 
   it('repeats the chip’s fill so the named bar is the bar you pointed at', async () => {

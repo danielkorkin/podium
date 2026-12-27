@@ -201,6 +201,7 @@ import { homeQuotaReader } from './homes/probes'
 import { HomeRegistry, homeDiscoveryRoots } from './homes/registry'
 import { homeExecutable, stopHome, systemProcessPorts } from './homes/stop'
 import { createHostDiskSampler, sampleHostLoad, sampleHostMemory } from './host-metrics'
+import { createHostTemperatureSampler } from './host-temperature'
 import { loadIdentity } from './identity'
 import { registerHarnessCommandKinds } from './installs/commands'
 import { HarnessInstalls } from './installs/service'
@@ -2647,6 +2648,7 @@ export async function createDaemonHostRuntime(args: {
   let kickedOff = false
   let disposed = false
   const hostDiskSample = createHostDiskSampler()
+  const hostTemperatureSample = createHostTemperatureSampler()
   const pushHostMetrics = (): void => {
     const sessionsMemory = scopeMonitor.sessionsMemory()
     // This daemon's last COMPLETE minute of event-loop accounting (loop-profile
@@ -2664,6 +2666,7 @@ export async function createDaemonHostRuntime(args: {
       memory: sampleHostMemory(),
       load: sampleHostLoad(),
       disk: hostDiskSample(),
+      temperature: hostTemperatureSample(),
       // What this machine can give back WITHOUT parking a session (spec §5).
       // Always sent, including as 0 — which the server treats exactly as an
       // absent field, since both mean "nothing here to reclaim first". A

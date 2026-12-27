@@ -363,6 +363,20 @@ export const HostLoadWire = z.object({
 })
 export type HostLoadWire = z.infer<typeof HostLoadWire>
 
+/**
+ * `SEE` — pure health/liveness. The hottest processor sensor, and whatever the
+ * platform offers to judge it by: Linux drivers publish the sensor's critical
+ * limit, macOS publishes a verdict (`NSProcessInfo.thermalState`) and no limit.
+ * Each part is optional because each can be missing alone; clients grade it.
+ */
+export const HostTemperatureWire = z.object({
+  celsius: z.number().optional(),
+  /** Where the hardware throttles hard or shuts down, by its own account. */
+  criticalCelsius: z.number().optional(),
+  pressure: z.enum(['nominal', 'fair', 'serious', 'critical']).optional(),
+})
+export type HostTemperatureWire = z.infer<typeof HostTemperatureWire>
+
 /** Live recovery observation; never persisted as evidence for a later connection. */
 export const DaemonReadiness = z.object({
   state: z.enum(['attached', 'recovering', 'ready']),
@@ -386,6 +400,8 @@ export const HostMetricsWire = z.object({
   /** Volume capacity, sampled at most once a minute. Absent on older daemons
    * or when the filesystem cannot be measured; never an empty-disk reading. */
   disk: HostDiskWire.optional(),
+  /** Absent on older daemons, Windows, and hosts without a sensor (most VMs). */
+  temperature: HostTemperatureWire.optional(),
   /** Protected/ineligible idle-live sessions above the convergence target.
    *  ON THE §3.1.2 OPEN BOUNDARY: this is a session COUNT, and whether counts
    *  are an existence leak is deliberately undecided. Marked `SEE` because it is

@@ -4,6 +4,7 @@ import {
   hostDiskView,
   hostLoadView,
   hostMemoryView,
+  hostTemperatureView,
   reclaimSpaceLabel,
 } from '@podium/client-core/values'
 import { machinePathBasename } from '@podium/model'
@@ -56,6 +57,7 @@ export function LoadPanel({
   // it is read. Until the walk answers the row is drawn empty rather than
   // withheld: appearing late would push the whole body down a line.
   const disk = data?.disk ? hostDiskView(data.disk) : null
+  const temperature = metric ? hostTemperatureView(metric) : null
   const aggregate = usePoolHostAggregate(machineId)
   const idleSplit = aggregate.idleSplit
   const { inventory: reclaimable } = useReclaimInventory(trpc, machineId)
@@ -184,6 +186,23 @@ export function LoadPanel({
               {diskNote}
             </span>
           </div>
+          {/* Drawn only where there is a reading: most virtual machines have no
+              sensor, and a permanent empty meter there would say nothing. */}
+          {temperature && (
+            <div className="hp-meter-row">
+              <span className="header-meter" role="presentation">
+                <span
+                  className={cn('block h-full', SEVERITY[temperature.severity].fill)}
+                  style={{ width: `${temperature.meterPct}%` }}
+                />
+              </span>
+              <span className="hp-meter-mark">TEMP</span>
+              <span className="hp-meter-value" data-tone={TONE_KEY[temperature.severity]}>
+                {temperature.label}
+              </span>
+              <span className="hp-meter-note">{temperature.verdict}</span>
+            </div>
+          )}
         </div>
       </div>
       {/* Everything between the hostname and the footer scrolls: the panel lists
