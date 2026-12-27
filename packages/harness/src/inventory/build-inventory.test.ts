@@ -234,6 +234,37 @@ describe.skipIf(platform() === 'win32')(
   },
 )
 
+describe.skipIf(platform() === 'win32')('the default probe exec', () => {
+  it('identifies a harness by help on stderr, and keeps stderr out of its version', async () => {
+    const agy = join(hostBinDir(), 'agy')
+    // agy 1.6.4 prints `--help` to stderr and exits 0.
+    writeFileSync(
+      agy,
+      [
+        '#!/bin/sh',
+        'case "$1" in',
+        '  --version) echo "a warning" >&2; echo 1.6.4 ;;',
+        '  --help) echo "Usage of agy:" >&2 ;;',
+        'esac',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    )
+    const inv = await buildInventory({
+      credentialHome: home,
+      commandEnvironment: {
+        ...commandEnvironment({ PATH: '/usr/bin:/bin', HOME: home }),
+        resolve: (command) => (command === 'agy' ? agy : undefined),
+      },
+    })
+    expect(inv.agents.find((entry) => entry.kind === 'antigravity')).toMatchObject({
+      installed: true,
+      version: '1.6.4',
+      path: agy,
+    })
+  })
+})
+
 describe('buildInventory', () => {
   it('reports coded refusals and vendor install steps without adapter diagnostics', async () => {
     const inventory = await buildInventory({ homeDir: home, exec: fakeExec({}) })
