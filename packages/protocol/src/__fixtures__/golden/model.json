@@ -5289,33 +5289,6 @@
       "encoded": "{\"defaultParentBranch\":\"defaultParentBranch\",\"autoRebaseBeforeMerge\":true}"
     },
     {
-      "schema": "GitWorktreeChanges",
-      "variant": "minimal",
-      "wire": {
-        "head": "head",
-        "committed": [],
-        "uncommitted": []
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"head\":\"head\",\"committed\":[],\"uncommitted\":[]}"
-    },
-    {
-      "schema": "GitWorktreeChanges",
-      "variant": "full",
-      "wire": {
-        "head": "head",
-        "committed": ["committed[0]"],
-        "uncommitted": ["uncommitted[0]"],
-        "cut": true
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"head\":\"head\",\"committed\":[\"committed[0]\"],\"uncommitted\":[\"uncommitted[0]\"],\"cut\":true}"
-    },
-    {
       "schema": "GitWorktreeWire",
       "variant": "minimal",
       "wire": {
@@ -9043,47 +9016,6 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"userId\":\"userId\",\"entityId\":\"entityId\",\"readAt\":\"readAt\"}"
-    },
-    {
-      "schema": "IssueOverlapWire",
-      "variant": "minimal",
-      "wire": {
-        "issueId": "issueId",
-        "otherIssueId": "otherIssueId",
-        "files": [],
-        "fileCount": 1,
-        "generatedCount": 1,
-        "merge": "merge",
-        "cut": true,
-        "updatedAt": "updatedAt"
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"issueId\":\"issueId\",\"otherIssueId\":\"otherIssueId\",\"files\":[],\"fileCount\":1,\"generatedCount\":1,\"merge\":\"merge\",\"cut\":true,\"updatedAt\":\"updatedAt\"}"
-    },
-    {
-      "schema": "IssueOverlapWire",
-      "variant": "full",
-      "wire": {
-        "issueId": "issueId",
-        "otherIssueId": "otherIssueId",
-        "files": [
-          {
-            "path": "files[0].path",
-            "conflict": true
-          }
-        ],
-        "fileCount": 1,
-        "generatedCount": 1,
-        "merge": "merge",
-        "cut": true,
-        "updatedAt": "updatedAt"
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"issueId\":\"issueId\",\"otherIssueId\":\"otherIssueId\",\"files\":[{\"path\":\"files[0].path\",\"conflict\":true}],\"fileCount\":1,\"generatedCount\":1,\"merge\":\"merge\",\"cut\":true,\"updatedAt\":\"updatedAt\"}"
     },
     {
       "schema": "IssuePanel",
