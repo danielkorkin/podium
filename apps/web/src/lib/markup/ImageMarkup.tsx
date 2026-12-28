@@ -1,5 +1,15 @@
 import { Dialog } from '@base-ui/react/dialog'
 import {
+  canvasScale,
+  isStray,
+  MARK_COLORS,
+  type Mark,
+  type MarkTool,
+  markedName,
+  type Point,
+  textOutline,
+} from '@podium/client-core/markup'
+import {
   ArrowUpRight,
   Circle,
   Maximize,
@@ -23,22 +33,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { imageSinkOf } from '@/lib/quote/quote-sinks'
 import { loadImage } from './load-image'
-import {
-  canvasScale,
-  flattenToFile,
-  flattenToPng,
-  isStray,
-  type LoadedImage,
-  MARK_COLORS,
-  MARK_FONT,
-  type Mark,
-  type MarkTool,
-  markedName,
-  type Point,
-  paintMark,
-  textOutline,
-} from './marks'
 import type { MarkupRequest } from './markup-request'
+import { flattenToFile, flattenToPng, type LoadedImage, MARK_FONT, paintMark } from './paint'
 import { useKeyboardSpace } from './use-keyboard-space'
 import './image-markup.css'
 

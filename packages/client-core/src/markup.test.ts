@@ -77,10 +77,13 @@ it('names the new file after the original', () => {
   expect(markedName('marked-login.png', 'jpg')).toBe('marked-login.jpg')
   expect(markedName('IMG_1.HEIC', 'jpg')).toBe('marked-IMG_1.jpg')
   expect(markedName('', 'png')).toBe('marked-image.png')
+  expect(markedName('.png', 'png')).toBe('marked-image.png')
 })
 
 it('shrinks only what is too large to paint', () => {
   expect(canvasScale(1206, 2622)).toBe(1)
   const scale = canvasScale(8064, 6048)
   expect(8064 * scale * 6048 * scale).toBeCloseTo(4096 * 4096, -2)
+  // A long screenshot also has to fit the longest side a canvas may have.
+  expect(40_000 * canvasScale(1280, 40_000)).toBeLessThanOrEqual(16_384)
 })

@@ -1,5 +1,5 @@
 import { workspaceFetch } from '@/lib/workspace-request'
-import type { LoadedImage } from './marks'
+import type { LoadedImage } from './paint'
 
 /** An SVG without its own size reports 0 in some browsers. */
 const FALLBACK_SIZE = { width: 1200, height: 900 }

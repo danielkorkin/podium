@@ -7,8 +7,8 @@ import { type ComposerSink, registerQuoteSink, resolveImageSink } from '@/lib/qu
 import { webWorkspace } from '@/lib/workspace-request'
 import { ImageMarkup } from './ImageMarkup'
 import { loadImage } from './load-image'
-import { canvasScale, flattenToFile, isStray, type LoadedImage, markedName } from './marks'
 import { closeMarkup, markupRequest, openMarkup } from './markup-request'
+import { flattenToFile, type LoadedImage } from './paint'
 
 const source = {
   image: new Image(),
@@ -21,6 +21,7 @@ const source = {
 /** Canvas is not implemented here: `sizes` decides how large each encoding comes out. */
 function stubCanvas(sizes: (type: string, width: number) => number): void {
   const ctx = new Proxy({}, { get: () => () => {}, set: () => true })
+  vi.stubGlobal('Path2D', class {})
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never)
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
     this: HTMLCanvasElement,
@@ -131,8 +132,6 @@ describe('the file', () => {
     stubCanvas(() => 10)
     const file = await flattenToFile(source, [], 'screens/login.jpeg', 100)
     expect([file.name, file.type]).toEqual(['marked-login.png', 'image/png'])
-    expect(markedName('marked-login.png', 'png')).toBe('marked-login.png')
-    expect(markedName('.png', 'png')).toBe('marked-image.png')
   })
 
   it('becomes a JPEG, then a smaller one, until an upload accepts it', async () => {
@@ -150,22 +149,6 @@ describe('the file', () => {
     })
     const file = await flattenToFile({ ...source, photo: true }, [], 'IMG_1.HEIC')
     expect([file.name, types]).toEqual(['marked-IMG_1.jpg', ['image/jpeg']])
-  })
-
-  it('keeps very large images within what a canvas can hold', () => {
-    expect(canvasScale(1440, 900)).toBe(1)
-    const scale = canvasScale(1280, 40_000)
-    expect(40_000 * scale).toBeLessThanOrEqual(16_384)
-    expect(1280 * scale * 40_000 * scale).toBeLessThanOrEqual(4096 * 4096 + 1)
-  })
-
-  it('leaves out stray clicks but keeps a dot', () => {
-    const style = { color: '#e5303f', size: 4 }
-    const at = { x: 5, y: 5 }
-    expect(isStray({ tool: 'arrow', from: at, to: { x: 7, y: 5 }, ...style })).toBe(true)
-    expect(isStray({ tool: 'arrow', from: at, to: { x: 40, y: 5 }, ...style })).toBe(false)
-    expect(isStray({ tool: 'text', at, text: '  ', ...style })).toBe(true)
-    expect(isStray({ tool: 'pen', points: [at], ...style })).toBe(false)
   })
 })
 
