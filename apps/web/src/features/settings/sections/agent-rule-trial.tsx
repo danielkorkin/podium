@@ -63,7 +63,7 @@ export function AgentRuleTrialForm({ projects }: { projects: readonly NamedChoic
       ...(repoId === NO_PROJECT ? {} : { repoId }),
     })
     if (!trial.success)
-      return setAnswer({ error: trial.error.issues[0]?.message ?? 'Check the task.' })
+      return setAnswer({ error: 'Use at most 50 labels of up to 100 characters each.' })
     const mine = new AbortController()
     request.current = mine
     setAnswer(null)
