@@ -315,6 +315,7 @@ export const DRIZZLE_MIGRATIONS: DrizzleMigration[] = [
   { name: "20261223080320_segment-history-read", sql: "ALTER TABLE `conversation_segments` ADD `history_read_bytes` integer;" },
   { name: "20261223080340_chat-history-from-copy", sql: "-- podium:backfill-job\n-- Fill older chats from the server's own raw copy of their harness's file (POD-9204): the file is\n-- gone from the machine, which said it has no history, so they show empty. The job\n-- `chat.history-from-copy` does it after the deploy, one chat per run; it ends at once where no raw\n-- copies are kept.\nINSERT INTO jobs (workspace_id, kind, job_key, lane, due_at, created_at, updated_at)\nSELECT workspace_id, 'chat.history-from-copy', '', 'worker',\n  0,\n  CAST(unixepoch('subsec') * 1000 AS INTEGER),\n  CAST(unixepoch('subsec') * 1000 AS INTEGER)\nFROM sync_feed WHERE true\nON CONFLICT (workspace_id, kind, job_key) DO NOTHING;\n" },
   { name: "20261228001421_issue-github-link", sql: "ALTER TABLE `issues` ADD `github_issue_url` text;" },
+  { name: "20261228015100_pull-request-auto-fix", sql: "ALTER TABLE `git_watch_lists` ADD `pulls` text DEFAULT '[]' NOT NULL;--> statement-breakpoint\nALTER TABLE `issues` ADD `pr_auto_fix` text;" },
 ]
 
 /**

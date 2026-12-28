@@ -200,6 +200,8 @@ export const API_ALONE_ISSUES = [
   'set_coordinator_sync',
   'set_labels',
   'set_labels_sync',
+  'pull_auto_fix',
+  'pull_auto_fix_sync',
   'set_needs_human',
   'set_needs_human_sync',
   'placement_origin',
@@ -235,6 +237,8 @@ export interface ApiAloneIssueSeed {
   readonly parent?: ApiAloneIssue
   readonly suggestedStage?: 'backlog' | 'planning' | 'in_progress' | 'review' | 'done'
   readonly suggestedReason?: string
+  /** Its pull request, with the branch and worktree auto-fix needs. */
+  readonly prUrl?: string
 }
 
 export const API_ALONE_ISSUE_SEEDS: Partial<Record<ApiAloneIssue, ApiAloneIssueSeed>> = {
@@ -244,6 +248,8 @@ export const API_ALONE_ISSUE_SEEDS: Partial<Record<ApiAloneIssue, ApiAloneIssueS
   placement_own_child: { parent: 'placement_origin' },
   suggestion: { suggestedStage: 'review', suggestedReason: 'api-alone suggestion' },
   suggestion_sync: { suggestedStage: 'done', suggestedReason: 'api-alone sync suggestion' },
+  pull_auto_fix: { prUrl: 'https://github.com/example/repo/pull/1' },
+  pull_auto_fix_sync: { prUrl: 'https://github.com/example/repo/pull/2' },
   epic_child_done: { parent: 'epic_parent' },
   epic_child_open: { parent: 'epic_parent_open' },
 }
@@ -1335,6 +1341,23 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
           labels: ['api-alone-missing'],
           mutationId: writeMutation(via, 'setLabels', 4),
         }),
+      },
+    ],
+    [key('setPullAutoFix')]: [
+      ...[true, false].map((on) => ({
+        name: `auto-fix switched ${on ? 'on' : 'off'}`,
+        input: (fixtures: ApiAloneFixtures) => ({
+          id: sync ? fixtures.issues.pull_auto_fix_sync : fixtures.issues.pull_auto_fix,
+          on,
+        }),
+      })),
+      {
+        name: 'a task without a pull request',
+        input: (fixtures) => ({ id: fixtures.issueId, on: true }),
+      },
+      {
+        name: 'an issue that is not there',
+        input: () => ({ id: ABSENT_ISSUE, on: true }),
       },
     ],
     [key('setNeedsHuman')]: [

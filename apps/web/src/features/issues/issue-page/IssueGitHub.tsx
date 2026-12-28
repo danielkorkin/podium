@@ -1,17 +1,15 @@
 /**
  * THE TASK ON GITHUB: its pull request, and the GitHub issue it was made from.
  *
- * The pull request's state is read from GitHub once when the page opens and again on focus. It is
- * only shown: a merged pull request moves no stage and lands nothing. Whatever stops the reading
- * (an offline machine, `gh` signed out) leaves the plain link.
+ * The pull request's state comes from the page's one reading of it (`issue-pull.tsx`); its checks
+ * and comments are the document's section. A merged pull request moves no stage and lands nothing.
+ * Whatever stops the reading (an offline machine, `gh` signed out) leaves the plain link.
  *
  * A task with a branch and no pull request offers to create one. That is the `issue.pr` machine
  * command, whose progress and result the page's command strip shows.
  */
 import { randomUUID } from '@podium/client-core/id'
-import { askMachine } from '@podium/client-core/machine-queries'
 import { useRequestClient } from '@podium/client-core/react'
-import { IssuePullView } from '@podium/client-graph/issue-pull-view'
 import {
   type GitHubRepositoryRef,
   githubRepositoryFromOrigin,
@@ -29,7 +27,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
@@ -43,6 +41,7 @@ import {
 import { issueCheckout, type ProjectCheckout } from '@/lib/project-github'
 import { cn } from '@/lib/utils'
 import { issueObserver as observer } from './issue-observer'
+import { useIssuePull } from './issue-pull'
 import { isWebLink, openGitHubItem } from './open-github-item'
 import { PropertyRow, TriggerButton } from './property-chrome'
 
@@ -95,58 +94,22 @@ const PullRequestRow = observer(function PullRequestRow({
   url: string
   checkout: ProjectCheckout | undefined
 }): JSX.Element {
-  const client = useRequestClient<Trpc>()
-  const machineId = checkout?.machineId
-  // `gh` answers only for a GitHub project, so nothing else is asked about.
-  const cwd = githubRepositoryFromOrigin(checkout?.origin) ? checkout?.path : undefined
-  const view = useMemo(
-    () =>
-      new IssuePullView(url, {
-        read: async (number) => {
-          if (!machineId || !cwd) throw new Error('No machine can read this pull request.')
-          const { MACHINE_QUERY_KINDS } = await import('@podium/protocol')
-          return await askMachine(client, MACHINE_QUERY_KINDS.githubPull, machineId, {
-            cwd,
-            number,
-          })
-        },
-      }),
-    [url, machineId, cwd, client],
-  )
-  useEffect(() => {
-    if (machineId && cwd) view.open()
-    return () => view.close()
-  }, [view, machineId, cwd])
-
+  const view = useIssuePull()
   const item = parseGitHubItemUrl(url)
-  const state = view.state ? PULL_STATE[view.state] : undefined
+  const state = view?.state ? PULL_STATE[view.state] : undefined
   const Icon = state?.icon ?? GitPullRequest
   return (
-    <>
-      <GitHubLinkRow
-        label="Pull request"
-        external="Open pull request on GitHub"
-        testId="issue-pull-request"
-        url={url}
-        checkout={checkout}
-        icon={<Icon size={13} aria-hidden="true" className={cn('flex-none', state?.tone)} />}
-      >
-        {item ? <span className="font-mono text-[12px]">#{item.number}</span> : 'Pull request'}
-        {state && <span>{state.label}</span>}
-      </GitHubLinkRow>
-      {(view.checksText || view.reviewText) && (
-        // The rail's value column: a 72px label and a 12px gap.
-        <p
-          className="flex flex-wrap gap-x-2 pb-1 pl-[84px] text-[12px] text-text-dim"
-          data-testid="issue-pull-request-summary"
-        >
-          {view.checksText && (
-            <span className={cn(view.checksFailing && 'text-destructive')}>{view.checksText}</span>
-          )}
-          {view.reviewText && <span>{view.reviewText}</span>}
-        </p>
-      )}
-    </>
+    <GitHubLinkRow
+      label="Pull request"
+      external="Open pull request on GitHub"
+      testId="issue-pull-request"
+      url={url}
+      checkout={checkout}
+      icon={<Icon size={13} aria-hidden="true" className={cn('flex-none', state?.tone)} />}
+    >
+      {item ? <span className="font-mono text-[12px]">#{item.number}</span> : 'Pull request'}
+      {state && <span>{state.label}</span>}
+    </GitHubLinkRow>
   )
 })
 

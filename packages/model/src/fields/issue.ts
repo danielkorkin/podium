@@ -260,6 +260,23 @@ export const IssueCoordination = z.object({
 })
 export type IssueCoordination = z.infer<typeof IssueCoordination>
 
+/**
+ * AUTO-FIX OF THE TASK'S PULL REQUEST: when its checks fail, the task's agent is asked to fix them,
+ * for the member who turned it on. Absent when it is off.
+ */
+export const PullAutoFix = z.object({
+  by: UserIdField,
+  /** When it was turned on; also names this switch-on to the machine that watches. */
+  since: z.string(),
+  /** Failed commits sent since the checks last passed; at most `PULL_AUTO_FIX_TRIES`. */
+  tries: z.number().int().nonnegative(),
+  /** The last failed commit that was sent. */
+  sentCommit: z.string().optional(),
+  /** Why it stopped by itself: the tries ran out, or the pull request is of another branch. */
+  stopped: z.enum(['tries', 'branch']).optional(),
+})
+export type PullAutoFix = z.infer<typeof PullAutoFix>
+
 /** EXTERNAL REFS. Unbranded BY DECISION: they name rows in a namespace we
  *  neither own nor mint, which is the same rule the session's workflow
  *  pass-through ids follow. */
@@ -271,6 +288,7 @@ export const IssueLinear = z.object({
   /** The GitHub issue this one was made from, `https://github.com/owner/name/issues/N`. Set only
    *  at creation. */
   githubIssueUrl: z.string().optional(),
+  prAutoFix: PullAutoFix.optional(),
 })
 export type IssueLinear = z.infer<typeof IssueLinear>
 

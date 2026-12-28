@@ -7,10 +7,13 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { promisify } from 'node:util'
+import { gitHubActionsJob, parseGitHubItemUrl } from '@podium/model'
 import {
   GITHUB_BODY_MAX_CHARS,
   GITHUB_DETAIL_LIST_MAX,
   GITHUB_LIST_MAX,
+  GITHUB_LOG_MAX_CHARS,
+  GITHUB_THREAD_COMMENTS_MAX,
   type GitHubChecksWire,
   type GitHubCheckWire,
   type GitHubCommentWire,
@@ -22,6 +25,7 @@ import {
   machineQueryAnswerBytes,
   type QueryAnswer,
 } from '@podium/protocol'
+import type { PullOutcomeReport } from '@podium/protocol/daemon'
 import { QueryFailure } from './machine-queries/kinds'
 
 const execFileAsync = promisify(execFile)
@@ -522,4 +526,162 @@ export async function readGitHubPullDiff(
     throw new QueryFailure(TOO_LARGE, 'result-too-large')
   }
   return answer
+}
+
+const THREADS_QUERY = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(last:${GITHUB_LIST_MAX}){totalCount nodes{id isResolved isOutdated path line comments(last:${GITHUB_THREAD_COMMENTS_MAX}){nodes{author{login} body url createdAt}}}}}}}`
+
+/** The open conversations on the pull request's lines, in the order GitHub has them. */
+export async function readGitHubPullThreads(
+  number: number,
+  ctx: GitHubReadContext,
+): Promise<QueryAnswer<typeof K.githubPullThreads>> {
+  const asked = await gh(
+    // gh fills `{owner}` and `{repo}` from the checkout's remotes.
+    [
+      ...['api', 'graphql', '-F', 'owner={owner}', '-F', 'repo={repo}'],
+      ...['-F', `number=${number}`, '-f', `query=${THREADS_QUERY}`],
+    ],
+    ctx,
+  )
+  if (!asked.ok) {
+    return { github: asked.notFound ? READY : asked.github, threads: [], more: false }
+  }
+  const data = row(row(parseJson(asked.stdout)).data)
+  const found = row(row(row(data.repository).pullRequest).reviewThreads)
+  const all = rows(found.nodes)
+  const open = all.flatMap((thread) => {
+    const comments = rows(row(thread.comments).nodes).map((comment) => ({
+      author: login(comment.author),
+      ...cutBody(comment.body),
+      createdAt: text(comment.createdAt),
+      url: webUrl(comment.url),
+    }))
+    if (thread.isResolved === true || text(thread.id) === '' || comments.length === 0) return []
+    return {
+      id: text(thread.id),
+      path: text(thread.path),
+      line: count(thread.line) || null,
+      outdated: thread.isOutdated === true,
+      comments,
+    }
+  })
+  // The newest conversations are kept when they do not all fit.
+  let threads = open
+  while (machineQueryAnswerBytes(threads) > K.githubPullThreads.maxAnswerBytes - 1024) {
+    threads = threads.slice(Math.ceil(threads.length / 4))
+  }
+  return {
+    github: READY,
+    threads,
+    more: count(found.totalCount) > all.length || threads.length < open.length,
+  }
+}
+
+// `gh` prints the escape character of a log as the two characters `^[`.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: terminal colours are what is removed.
+const ANSI = /(?:\u001b|\^\[)\[[0-9;?]*[A-Za-z]/g
+
+/**
+ * The part of `gh run view --log-failed` that says what failed: what was printed up to the last
+ * `##[error]`. After it the runner only cleans up, and those lines would push the failure out.
+ */
+export function failurePart(log: string, max = GITHUB_LOG_MAX_CHARS): string {
+  const lines = log.split('\n').map((line) =>
+    line
+      .replace(/^[^\t]*\t[^\t]*\t\ufeff?(?:\d{4}-\d\d-\d\dT[\d:.]+Z ?)?/, '')
+      .replace(ANSI, '')
+      .trimEnd(),
+  )
+  const last = lines.findLastIndex((line) => line.startsWith('##[error]'))
+  const kept = (last < 0 ? lines : lines.slice(0, last + 1)).map((line) =>
+    line.replace(/^##\[(?:error|warning|group|command)\]/, (mark) =>
+      mark === '##[error]' ? 'Error: ' : '',
+    ),
+  )
+  let from = kept.length
+  let left = max
+  while (from > 0) {
+    left -= (kept[from - 1] as string).length + 1
+    if (left < 0) break
+    from -= 1
+  }
+  // One line longer than everything allowed: its end is better than nothing.
+  if (from === kept.length) return (kept.at(-1) ?? '').slice(-max)
+  return kept
+    .slice(from)
+    .filter((line) => line !== '##[endgroup]')
+    .join('\n')
+    .trim()
+}
+
+export async function readGitHubCheckLog(
+  job: number,
+  ctx: GitHubReadContext,
+): Promise<QueryAnswer<typeof K.githubCheckLog>> {
+  const asked = await gh(['run', 'view', '--job', String(job), '--log-failed'], ctx)
+  if (!asked.ok) return { github: asked.notFound ? READY : asked.github, log: '' }
+  return { github: READY, log: failurePart(asked.stdout) }
+}
+
+/** The end of each quoted log an outcome carries: more never reaches the agent. */
+const OUTCOME_LOG_MAX_CHARS = 5_000
+const OUTCOME_LOGS = 3
+const OUTCOME_CHECKS = 50
+
+export interface PullOutcome {
+  /** `running` while a check of the newest commit still has to end; nothing is known yet. */
+  readonly outcome: PullOutcomeReport['outcome'] | 'running' | 'none'
+  readonly commit: string
+  readonly branch: string
+  readonly fromFork: boolean
+  readonly failing: readonly GitHubCheckWire[]
+}
+
+/** Where a watched pull request stands, or undefined when it cannot be read now. */
+export async function readPullOutcome(
+  url: string,
+  ctx: GitHubReadContext,
+): Promise<PullOutcome | undefined> {
+  const wanted = parseGitHubItemUrl(url)
+  if (wanted?.kind !== 'pull') return undefined
+  const { value } = await view(
+    'pr',
+    wanted.number,
+    'number,url,state,headRefOid,headRefName,isCrossRepository,statusCheckRollup',
+    ctx,
+  )
+  const answered = parseGitHubItemUrl(text(value?.url))
+  // The checkout's remotes may name another repository with a pull request of this number.
+  if (!value || answered?.nameWithOwner.toLowerCase() !== wanted.nameWithOwner.toLowerCase()) {
+    return undefined
+  }
+  const checks = checkRuns(value.statusCheckRollup)
+  const { state, pending } = checksSummary(checks)
+  return {
+    outcome:
+      value.state !== 'OPEN' ? 'ended' : pending > 0 || state === 'pending' ? 'running' : state,
+    commit: text(value.headRefOid),
+    branch: text(value.headRefName),
+    fromFork: value.isCrossRepository === true,
+    failing: checks.filter((check) => check.state === 'failing'),
+  }
+}
+
+/** The failed checks as an outcome reports them, the first ones with the end of their log. */
+export async function readFailedChecks(
+  failing: readonly GitHubCheckWire[],
+  ctx: GitHubReadContext,
+): Promise<PullOutcomeReport['checks']> {
+  const checks = failing.slice(0, OUTCOME_CHECKS)
+  return await Promise.all(
+    checks.map(async (check, index) => {
+      const job = index < OUTCOME_LOGS ? gitHubActionsJob(check.url) : undefined
+      const read = job === undefined ? undefined : await readGitHubCheckLog(job, ctx)
+      return {
+        name: check.name.slice(0, 512),
+        url: check.url && check.url.length <= 2048 ? check.url : null,
+        log: read?.log ? read.log.slice(-OUTCOME_LOG_MAX_CHARS) : null,
+      }
+    }),
+  )
 }

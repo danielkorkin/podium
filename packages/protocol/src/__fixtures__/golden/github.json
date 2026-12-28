@@ -586,6 +586,45 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"nameWithOwner\":\"nameWithOwner\",\"description\":\"description\",\"isPrivate\":true,\"url\":\"https://example.test/url\",\"pushedAt\":\"2026-01-02T03:04:05.000Z\"}"
+    },
+    {
+      "schema": "GitHubThreadWire",
+      "variant": "minimal",
+      "wire": {
+        "id": "id",
+        "path": "path",
+        "line": null,
+        "outdated": true,
+        "comments": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"path\":\"path\",\"line\":null,\"outdated\":true,\"comments\":[]}"
+    },
+    {
+      "schema": "GitHubThreadWire",
+      "variant": "full",
+      "wire": {
+        "id": "id",
+        "path": "path",
+        "line": 1,
+        "outdated": true,
+        "comments": [
+          {
+            "author": "comments[0].author",
+            "body": "comments[0].body",
+            "truncated": true,
+            "createdAt": "comments[0].createdAt",
+            "url": "comments[0].url",
+            "review": "approved"
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"path\":\"path\",\"line\":1,\"outdated\":true,\"comments\":[{\"author\":\"comments[0].author\",\"body\":\"comments[0].body\",\"truncated\":true,\"createdAt\":\"comments[0].createdAt\",\"url\":\"comments[0].url\",\"review\":\"approved\"}]}"
     }
   ]
 }

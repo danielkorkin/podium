@@ -93,6 +93,23 @@ export const GitHubCommentWire = z.object({
 })
 export type GitHubCommentWire = z.infer<typeof GitHubCommentWire>
 
+/** The most characters of one check's log; the end is kept. */
+export const GITHUB_LOG_MAX_CHARS = 16_384
+/** The most comments of one thread; the newest are kept. */
+export const GITHUB_THREAD_COMMENTS_MAX = 50
+
+/** An unresolved conversation on a line of a pull request. */
+export const GitHubThreadWire = z.object({
+  id: z.string(),
+  path: z.string(),
+  /** Null when the line is gone from the newest commit, or the comment is on the whole file. */
+  line: z.number().int().positive().nullable(),
+  outdated: z.boolean(),
+  /** Oldest first. */
+  comments: boundedArray(GitHubCommentWire, GITHUB_THREAD_COMMENTS_MAX),
+})
+export type GitHubThreadWire = z.infer<typeof GitHubThreadWire>
+
 export const GitHubPullFileWire = z.object({
   path: z.string(),
   additions: z.number().int().nonnegative(),

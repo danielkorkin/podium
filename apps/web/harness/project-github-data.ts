@@ -5,6 +5,7 @@ import type {
   GitHubIssueSummaryWire,
   GitHubPullDetailWire,
   GitHubPullSummaryWire,
+  GitHubThreadWire,
 } from '@podium/protocol'
 
 const ago = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString()
@@ -104,7 +105,7 @@ Closes #97.`,
   mergeable: 'conflicting',
   checkRuns: [
     { name: 'unit / linux', state: 'passing', url: `${REPO}/actions/1` },
-    { name: 'unit / macos', state: 'failing', url: `${REPO}/actions/2` },
+    { name: 'unit / macos', state: 'failing', url: `${REPO}/actions/runs/1/job/2` },
     { name: 'lint', state: 'failing', url: `${REPO}/actions/3` },
     { name: 'preview deployment', state: 'pending', url: null },
     ...Array.from({ length: 10 }, (_, index) => ({
@@ -133,6 +134,55 @@ Closes #97.`,
   ],
   commentsTruncated: false,
 }
+export const THREADS: GitHubThreadWire[] = [
+  {
+    id: 'thread-1',
+    path: 'src/sensors/reconnect.ts',
+    line: 48,
+    outdated: false,
+    comments: [
+      {
+        author: 'noor-example',
+        body: 'This retries forever. Stop after a while and say so on the card.',
+        truncated: false,
+        createdAt: ago(6),
+        url: `${REPO}/pull/128#discussion_r1`,
+      },
+      {
+        author: 'tomas-example',
+        body: 'Ten minutes would be enough, a station is seldom away for longer.',
+        truncated: false,
+        createdAt: ago(4),
+        url: `${REPO}/pull/128#discussion_r2`,
+      },
+    ],
+  },
+  {
+    id: 'thread-2',
+    path: 'src/export/csv.ts',
+    line: null,
+    outdated: true,
+    comments: [
+      {
+        author: 'noor-example',
+        body: "```suggestion\nconst cell = reading?.value ?? ''\n```",
+        truncated: false,
+        createdAt: ago(6),
+        url: `${REPO}/pull/128#discussion_r3`,
+      },
+    ],
+  },
+]
+export const CHECK_LOG = `Run bun test src/sensors
+src/sensors/reading.test.ts:
+(pass) keeps the last reading [1.20ms]
+(fail) shows its age after two minutes [3.41ms]
+  expected "2 min ago", received "120 s ago"
+      at src/sensors/reading.test.ts:31:18
+ 11 pass
+ 1 fail
+Error: Process completed with exit code 1.`
+
 export const DIFF = `diff --git a/src/sensors/reading.ts b/src/sensors/reading.ts
 index 1111111..2222222 100644
 --- a/src/sensors/reading.ts

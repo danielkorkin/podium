@@ -449,6 +449,7 @@ const ISSUE_AGGREGATE_KEYS = [
   'panel',
   'parentBranch',
   'parentId',
+  'prAutoFix',
   'prUrl',
   'priority',
   'repoId',

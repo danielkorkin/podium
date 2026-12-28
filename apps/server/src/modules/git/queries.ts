@@ -84,6 +84,8 @@ for (const kind of [
   K.githubPulls,
   K.githubPull,
   K.githubPullDiff,
+  K.githubPullThreads,
+  K.githubCheckLog,
   K.githubIssues,
   K.githubIssue,
   K.gitBranches,

@@ -444,13 +444,13 @@ declare const TunnelHealthReport: z.ZodObject<{
     failedSince: z.ZodNullable<z.ZodNumber>;
     lastError: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    state: "starting" | "stopped" | "working" | "restarting" | "unhealthy";
+    state: "stopped" | "starting" | "working" | "restarting" | "unhealthy";
     lastError: string | null;
     url: string | null;
     lastOkAt: number | null;
     failedSince: number | null;
 }, {
-    state: "starting" | "stopped" | "working" | "restarting" | "unhealthy";
+    state: "stopped" | "starting" | "working" | "restarting" | "unhealthy";
     lastError: string | null;
     url: string | null;
     lastOkAt: number | null;
@@ -2474,6 +2474,13 @@ type Output_issues_action = {
         };
         parentBranch: string;
         parentId?: (string & z.BRAND<"IssueId">) | undefined;
+        prAutoFix?: undefined | {
+            by: string & z.BRAND<"UserId">;
+            sentCommit?: string | undefined;
+            since: string;
+            stopped?: "branch" | "tries" | undefined;
+            tries: number;
+        };
         prUrl?: string | undefined;
         priority: number;
         repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -2626,6 +2633,13 @@ type Output_issues_action = {
         };
         parentBranch: string;
         parentId?: (string & z.BRAND<"IssueId">) | undefined;
+        prAutoFix?: undefined | {
+            by: string & z.BRAND<"UserId">;
+            sentCommit?: string | undefined;
+            since: string;
+            stopped?: "branch" | "tries" | undefined;
+            tries: number;
+        };
         prUrl?: string | undefined;
         priority: number;
         repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -2643,7 +2657,7 @@ type Output_issues_action = {
         visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
         worktreePath?: string | undefined;
         worktreePending?: true | undefined;
-    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
         assigneeName?: string;
         blocked: boolean;
         branch: null | string;
@@ -2807,6 +2821,13 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -2959,6 +2980,13 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -2976,7 +3004,7 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
     assigneeName?: string;
     blocked: boolean;
     branch: null | string;
@@ -3137,6 +3165,13 @@ type Output_issues_answerQuestion = {
         };
         parentBranch: string;
         parentId?: (string & z.BRAND<"IssueId">) | undefined;
+        prAutoFix?: undefined | {
+            by: string & z.BRAND<"UserId">;
+            sentCommit?: string | undefined;
+            since: string;
+            stopped?: "branch" | "tries" | undefined;
+            tries: number;
+        };
         prUrl?: string | undefined;
         priority: number;
         repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -3289,6 +3324,13 @@ type Output_issues_answerQuestion = {
         };
         parentBranch: string;
         parentId?: (string & z.BRAND<"IssueId">) | undefined;
+        prAutoFix?: undefined | {
+            by: string & z.BRAND<"UserId">;
+            sentCommit?: string | undefined;
+            since: string;
+            stopped?: "branch" | "tries" | undefined;
+            tries: number;
+        };
         prUrl?: string | undefined;
         priority: number;
         repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -3306,7 +3348,7 @@ type Output_issues_answerQuestion = {
         visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
         worktreePath?: string | undefined;
         worktreePending?: true | undefined;
-    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
         assigneeName?: string;
         blocked: boolean;
         branch: null | string;
@@ -3467,6 +3509,13 @@ type Output_issues_cleanup = {
         };
         parentBranch: string;
         parentId?: (string & z.BRAND<"IssueId">) | undefined;
+        prAutoFix?: undefined | {
+            by: string & z.BRAND<"UserId">;
+            sentCommit?: string | undefined;
+            since: string;
+            stopped?: "branch" | "tries" | undefined;
+            tries: number;
+        };
         prUrl?: string | undefined;
         priority: number;
         repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -3619,6 +3668,13 @@ type Output_issues_cleanup = {
         };
         parentBranch: string;
         parentId?: (string & z.BRAND<"IssueId">) | undefined;
+        prAutoFix?: undefined | {
+            by: string & z.BRAND<"UserId">;
+            sentCommit?: string | undefined;
+            since: string;
+            stopped?: "branch" | "tries" | undefined;
+            tries: number;
+        };
         prUrl?: string | undefined;
         priority: number;
         repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -3636,7 +3692,7 @@ type Output_issues_cleanup = {
         visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
         worktreePath?: string | undefined;
         worktreePending?: true | undefined;
-    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
         assigneeName?: string;
         blocked: boolean;
         branch: null | string;
@@ -3809,6 +3865,13 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -3827,7 +3890,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     warning: string;
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
     acceptance?: string | undefined;
     activityNotes?: string | undefined;
     agentProfileId?: string | undefined;
@@ -3962,6 +4025,13 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -4138,6 +4208,13 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -4155,7 +4232,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
     acceptance?: string | undefined;
     activityNotes?: string | undefined;
     agentProfileId?: string | undefined;
@@ -4290,6 +4367,13 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -4422,6 +4506,13 @@ type Output_issues_get = (null) | ({
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     prefix?: string;
     priority: number;
@@ -4889,6 +4980,13 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -4906,7 +5004,7 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
     acceptance?: string | undefined;
     activityNotes?: string | undefined;
     agentProfileId?: string | undefined;
@@ -5041,6 +5139,13 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     };
     parentBranch: string;
     parentId?: (string & z.BRAND<"IssueId">) | undefined;
+    prAutoFix?: undefined | {
+        by: string & z.BRAND<"UserId">;
+        sentCommit?: string | undefined;
+        since: string;
+        stopped?: "branch" | "tries" | undefined;
+        tries: number;
+    };
     prUrl?: string | undefined;
     priority: number;
     repoId?: (string & z.BRAND<"RepoId">) | undefined;
@@ -7566,6 +7671,14 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
         }>;
         "setPlacement": TRPC.TRPCMutationProcedure<{
             input: Input_issues_setPlacement;
+            output: Output_issues_addComment;
+            meta: unknown;
+        }>;
+        "setPullAutoFix": TRPC.TRPCMutationProcedure<{
+            input: {
+                id: string;
+                on: boolean;
+            };
             output: Output_issues_addComment;
             meta: unknown;
         }>;

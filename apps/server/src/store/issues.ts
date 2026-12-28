@@ -23,6 +23,7 @@ import {
   type MachineId,
   machinePathAncestors,
   machinePathSeparator,
+  PullAutoFix,
   type RepoId,
   type UserId,
 } from '@podium/model'
@@ -1456,6 +1457,7 @@ const UPSERT_ISSUE_SET_COLUMNS = [
   'dependencyNote',
   'prUrl',
   'githubIssueUrl',
+  'prAutoFix',
   'priority',
   'type',
   'assignee',
@@ -1977,6 +1979,7 @@ export class IssuesRepository {
       dependencyNote: row.dependencyNote,
       prUrl: row.prUrl,
       githubIssueUrl: row.githubIssueUrl ?? null,
+      prAutoFix: row.prAutoFix ? JSON.stringify(row.prAutoFix) : null,
       priority: row.priority,
       type: row.type,
       assignee: row.assignee,
@@ -3539,6 +3542,7 @@ export function issueFromRow(r: typeof issues.$inferSelect): IssueRow {
     dependencyNote: r.dependencyNote,
     prUrl: r.prUrl,
     githubIssueUrl: r.githubIssueUrl,
+    prAutoFix: pullAutoFix(r.prAutoFix),
     priority: r.priority,
     type: r.type,
     assignee: r.assignee ?? null,
@@ -3588,6 +3592,16 @@ export function issueFromRow(r: typeof issues.$inferSelect): IssueRow {
 }
 
 /** Corrupt optional provenance does not hide the question or invent an actor. */
+/** Off when the stored text cannot be read: it then watches and sends nothing. */
+function pullAutoFix(raw: string | null): PullAutoFix | null {
+  if (!raw) return null
+  try {
+    return PullAutoFix.safeParse(JSON.parse(raw)).data ?? null
+  } catch {
+    return null
+  }
+}
+
 function questionAttribution(raw: string | null): Attribution | null {
   if (!raw) return null
   try {

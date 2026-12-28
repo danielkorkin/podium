@@ -6,13 +6,18 @@ import { GITHUB_BODY_MAX_CHARS, GITHUB_LIST_MAX, MACHINE_QUERY_KINDS as K } from
 import { describe, expect, it, vi } from 'vitest'
 import {
   boundedSearch,
+  failurePart,
   type GhExec,
   GITHUB_PULLS_LISTED,
+  readFailedChecks,
+  readGitHubCheckLog,
   readGitHubIssue,
   readGitHubIssues,
   readGitHubPull,
   readGitHubPullDiff,
   readGitHubPulls,
+  readGitHubPullThreads,
+  readPullOutcome,
 } from './github-read'
 
 const cwd = tmpdir()
@@ -475,5 +480,153 @@ describe('a diff', () => {
     await expect(readGitHubPullDiff(7, ctx(exec))).rejects.toMatchObject({
       reason: 'result-too-large',
     })
+  })
+})
+
+describe('review conversations', () => {
+  const thread = (over: object = {}) => ({
+    id: 'T1',
+    isResolved: false,
+    isOutdated: false,
+    path: 'src/a.ts',
+    line: 4,
+    comments: {
+      nodes: [
+        {
+          author: { login: 'octocat' },
+          body: 'Why?',
+          url: 'https://github.com/octocat/hello/pull/7#discussion_r1',
+          createdAt: '2026-08-12T12:00:00Z',
+        },
+      ],
+    },
+    ...over,
+  })
+  const threads = (nodes: unknown[], totalCount = nodes.length) => ({
+    data: { repository: { pullRequest: { reviewThreads: { totalCount, nodes } } } },
+  })
+
+  it('answers the unresolved ones of the checkout’s own repository', async () => {
+    const exec = answers(
+      threads(
+        [
+          thread(),
+          thread({ id: 'T2', isResolved: true }),
+          thread({ id: 'T3', line: null, isOutdated: true }),
+          thread({ id: 'T4', comments: { nodes: [] } }),
+        ],
+        120,
+      ),
+    )
+    const answer = await readGitHubPullThreads(7, ctx(exec))
+    expect(K.githubPullThreads.answer.parse(answer)).toEqual(answer)
+    expect(answer.threads.map((it) => [it.id, it.line, it.outdated])).toEqual([
+      ['T1', 4, false],
+      ['T3', null, true],
+    ])
+    expect(answer.threads[0]?.comments[0]).toMatchObject({ author: 'octocat', body: 'Why?' })
+    expect(answer.more).toBe(true)
+    const args = exec.mock.calls[0]?.[0] as string[]
+    expect(args.slice(0, 8)).toEqual([
+      ...['api', 'graphql', '-F', 'owner={owner}', '-F', 'repo={repo}', '-F', 'number=7'],
+    ])
+    // A question, never a mutation.
+    expect(args.at(-1)).toMatch(/^query=query\(/)
+  })
+
+  it('answers nothing to read as an ordinary state', async () => {
+    expect(await readGitHubPullThreads(7, ctx(fails({ code: 4 })))).toEqual({
+      github: { state: 'logged-out' },
+      threads: [],
+      more: false,
+    })
+  })
+
+  it('leaves out the oldest when they do not fit the answer', async () => {
+    const big = thread({ comments: { nodes: [{ body: 'x'.repeat(60_000), createdAt: '' }] } })
+    const answer = await readGitHubPullThreads(
+      7,
+      ctx(answers(threads(Array.from({ length: 40 }, (_, at) => ({ ...big, id: `T${at}` }))))),
+    )
+    expect(answer.more).toBe(true)
+    expect(answer.threads.at(-1)?.id).toBe('T39')
+    expect(JSON.stringify(answer).length).toBeLessThan(K.githubPullThreads.maxAnswerBytes)
+  })
+})
+
+describe('the log of a failed check', () => {
+  const line = (text: string) => `job\tstep one\t2026-08-12T12:00:00.1234567Z ${text}`
+
+  it('ends at the failure and loses the runner’s own marks', () => {
+    const log = [
+      line('##[group]Run tests'),
+      line('\u001b[31mexpected 1\u001b[0m, got ^[[1m2^[[0m'),
+      line('##[endgroup]'),
+      line('##[error]Process completed with exit code 1.'),
+      line('Post job cleanup.'),
+    ].join('\n')
+    expect(failurePart(log)).toBe(
+      'Run tests\nexpected 1, got 2\nError: Process completed with exit code 1.',
+    )
+  })
+
+  it('keeps whole lines from the end, and the end of one endless line', () => {
+    expect(failurePart(['aaaa', 'bbbb', 'cccc'].join('\n'), 10)).toBe('bbbb\ncccc')
+    expect(failurePart('x'.repeat(50) + 'END', 10)).toBe('xxxxxxxEND')
+    expect(failurePart('')).toBe('')
+  })
+
+  it('asks for the failed steps of one job', async () => {
+    const exec = answers(line('##[error]No'))
+    expect(await readGitHubCheckLog(22, ctx(exec))).toEqual({
+      github: { state: 'ready' },
+      log: 'Error: No',
+    })
+    expect(exec.mock.calls[0]?.[0]).toEqual(['run', 'view', '--job', '22', '--log-failed'])
+  })
+})
+
+describe('where a watched pull request stands', () => {
+  const url = 'https://github.com/Octocat/hello/pull/7'
+  const check = (name: string, over: object) => ({
+    __typename: 'CheckRun',
+    name,
+    status: 'COMPLETED',
+    conclusion: 'SUCCESS',
+    detailsUrl: 'https://github.com/octocat/hello/actions/runs/1/job/2',
+    ...over,
+  })
+  const bad = check('test', { conclusion: 'FAILURE' })
+  const good = check('lint', {})
+  const slow = check('deploy', { status: 'IN_PROGRESS', conclusion: '' })
+  const read = async (over: object) =>
+    await readPullOutcome(url, ctx(answers(pull({ headRefOid: 'c0ffee', ...over }))))
+
+  it.each([
+    ['failing', { statusCheckRollup: [good, bad] }],
+    ['passing', { statusCheckRollup: [good] }],
+    ['running', { statusCheckRollup: [bad, slow] }],
+    ['none', { statusCheckRollup: [] }],
+    ['ended', { statusCheckRollup: [bad], state: 'MERGED' }],
+    ['ended', { statusCheckRollup: [bad], state: 'CLOSED' }],
+  ])('is %s', async (outcome, over) => {
+    expect(await read(over)).toMatchObject({ outcome, commit: 'c0ffee', branch: 'thing' })
+  })
+
+  it('is unknown when GitHub cannot be read or another repository answers', async () => {
+    expect(await readPullOutcome(url, ctx(fails({ code: 4 })))).toBeUndefined()
+    expect(await read({ url: 'https://github.com/other/hello/pull/7' })).toBeUndefined()
+  })
+
+  it('reads the logs of the first failures only, and reports a check without one', async () => {
+    const exec = answers('##[error]No')
+    const wire = (at: number) => ({
+      name: `check ${at}`,
+      state: 'failing' as const,
+      url: at === 0 ? 'https://ci.example.test/1' : `${url}/actions/runs/1/job/${at}`,
+    })
+    const checks = await readFailedChecks([0, 1, 2, 3, 4].map(wire), ctx(exec))
+    expect(checks.map((it) => it.log)).toEqual([null, 'Error: No', 'Error: No', null, null])
+    expect(exec).toHaveBeenCalledTimes(2)
   })
 })

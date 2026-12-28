@@ -5,10 +5,11 @@ import { createCommands } from '@podium/client-core/commands'
 import { MobxPool } from '@podium/client-graph'
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
 import { SHELL_SUMMARIES } from '@podium/client-graph/shell-schema'
-import { asMachineId, asUserId } from '@podium/model'
+import { asMachineId, asUserId, checkoutRepositoryId } from '@podium/model'
 import { makeIssue } from '@/lib/test-issue'
 import {
   BRANCHES,
+  CHECK_LOG,
   DIFF,
   ISSUES,
   issueDetail,
@@ -16,6 +17,7 @@ import {
   PULL,
   PULLS,
   REPO,
+  THREADS,
 } from './project-github-data'
 
 const query = new URLSearchParams(location.search)
@@ -56,6 +58,19 @@ pool.apply({
         repoName: 'weather-station',
       } as never,
     },
+    {
+      kind: 'repository',
+      id: checkoutRepositoryId({ machineId: 'studio', path: PATH }),
+      value: {
+        path: PATH,
+        repoId: 'ws',
+        kind: 'repository',
+        machineId: 'studio',
+        name: 'weather-station',
+        originUrl: 'git@github.com:acme/weather-station.git',
+        worktrees: [],
+      } as never,
+    },
     { kind: 'machine', id: 'studio', value: { id: 'studio', name: 'studio' } as never },
     ...[
       task('t41', 41, {
@@ -91,6 +106,8 @@ const answers: Record<string, (request: Record<string, unknown>) => unknown> = {
             })(PULLS.find((each) => each.number === number)) || null,
   }),
   'github.pull-diff': () => ({ diff: DIFF }),
+  'github.pull-threads': () => ({ threads: THREADS, more: false }),
+  'github.check-log': () => ({ log: CHECK_LOG }),
   'github.issues': ({ state }) => ({ issues: state === 'open' ? ISSUES : [], more: false }),
   'github.issue': ({ number }) => ({ issue: issueDetail(number as number) }),
 }
@@ -104,6 +121,16 @@ const empty: Record<string, unknown> = {
 const asks: unknown[] = []
 Object.assign(window, { projectGitHubAsks: asks })
 const api = {
+  sync: {
+    submit: {
+      mutate: async () => ({
+        outcome: 'applied',
+        result: { disposition: 'queued' },
+        receipt: { feedId: 'feed', epoch: 'epoch', seq: 1 },
+        replayed: false,
+      }),
+    },
+  },
   machineQueries: {
     ask: {
       query: async (request: { kind: string; request: Record<string, unknown> }) => {
@@ -142,6 +169,7 @@ const commands = createCommands({
   notices: { error: () => {} },
 } as never)
 export const useCommands = () => commands
+export const useRequestClient = () => api
 const ui = { setOpenIssueId: () => {}, setView: () => {} }
 export const useUi = () => ui
 const store = new Map<string, string>()

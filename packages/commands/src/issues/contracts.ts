@@ -782,6 +782,9 @@ export const setCoordinatorInput = z.object({
   claim: z.boolean().optional(),
 })
 
+/** Turn auto-fix of the task's pull request on or off. On also starts its tries again. */
+export const setPullAutoFixInput = z.object({ id: IssueIdField, on: z.boolean() })
+
 export const closeInput = z.object({
   id: IssueIdField,
   reason: z
@@ -1865,6 +1868,23 @@ export const issueSetCoordinatorContract = {
   conflict: 'exp-rev',
 } as const satisfies MutatingCommandContract
 
+export const issueSetPullAutoFixContract = {
+  name: 'issues.setPullAutoFix',
+  version: 1,
+  visibility: ISSUE_VISIBILITY,
+  input: setPullAutoFixInput,
+  policy: WRITE_POLICY,
+  // A person's choice, made in the apps: an agent cannot switch on its own wake-ups.
+  exposure: SERVED_ON_WIRE,
+  delivery: WRITE_DELIVERY,
+  redaction: ISSUE_REDACTION,
+  ownership: CREATES_NOTHING,
+  attribution: ISSUE_ATTRIBUTION,
+  errorConsistency: TARGETED_ERRORS,
+  conflict: 'cmd',
+  conflictRule: 'field-LWW; the last switch wins',
+} as const satisfies MutatingCommandContract
+
 export const issueCloseContract = {
   name: 'issues.close',
   version: 1,
@@ -2260,6 +2280,7 @@ export const ISSUE_CONTRACTS = {
   searchNormalized: issueSearchNormalizedContract,
   seat: issueSeatContract,
   setCoordinator: issueSetCoordinatorContract,
+  setPullAutoFix: issueSetPullAutoFixContract,
   setLabels: issueSetLabelsContract,
   setPlacement: issueSetPlacementContract,
   share: issueShareContract,

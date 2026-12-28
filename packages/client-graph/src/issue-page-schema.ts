@@ -40,6 +40,7 @@ export const ISSUE_PAGE_FIELDS = {
   linearUrl: field('string'),
   githubIssueUrl: field('string'),
   prUrl: field('string'),
+  prAutoFix: field('object'),
   owner: field('id', false),
   visibility: field('string', false),
   createdBy: field('object', false),

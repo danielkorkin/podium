@@ -9,9 +9,11 @@ import {
   MACHINE_REPORT_KINDS,
   type MachineReportKindSpec,
   machineDiagnosticKey,
+  pullOutcomeKey,
 } from '@podium/protocol/daemon'
 import type { CheckoutsService } from '../checkouts/service'
 import type { GitRefWatch } from '../issues/git-ref-watch'
+import type { PullAutoFixer } from '../issues/pull-auto-fix'
 import { defineSavedReadingKind, type SavedReadingPorts } from '../live-readings'
 import type { MachineCommandService } from '../machine-commands/service'
 import type { MachinesService } from '../machines/service'
@@ -44,6 +46,8 @@ export interface MachineReportPorts extends SavedReadingPorts {
   >
   /** Git watching on the daemon (POD-7677). Absent: the kind is known and its reports dropped. */
   readonly gitRefs?: Pick<GitRefWatch, 'applyTip' | 'tipMoved'>
+  /** Auto-fix of pull requests. Absent: the kind is known and its reports dropped. */
+  readonly pulls?: Pick<PullAutoFixer, 'apply'>
   /** The machine's own facts: its inventory and served harness descriptors (POD-8005). */
   readonly machines: Pick<
     MachinesService,
@@ -243,6 +247,14 @@ export const gitRefTipReport = define({
   },
 })
 
+/** The checks of a pull request with auto-fix on are over: a failure goes to its task's agent. */
+export const pullOutcomeReport = define({
+  kind: K.pullOutcome,
+  subject: 'machine',
+  key: pullOutcomeKey,
+  apply: async (body, ctx) => await ctx.ports.pulls?.apply(ctx.machineId, body),
+})
+
 /**
  * The machine's inventory (POD-8005): saved on the machine row, and when it changed, the install
  * notices it calls for in the same transaction; a sign-in whose home it shows signed in ends
@@ -334,6 +346,7 @@ export function machineReportKinds(): ReportKindRegistry<MachineReportPorts> {
     machineCommandResultReport,
     sessionTitleReport,
     gitRefTipReport,
+    pullOutcomeReport,
     repositoryCheckoutsReport,
     sessionActivityReport,
     sessionContextUseReport,

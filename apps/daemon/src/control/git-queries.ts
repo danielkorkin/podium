@@ -3,11 +3,13 @@ import { MACHINE_QUERY_KINDS as K, type QueryParsedRequest } from '@podium/proto
 import { readGitBranches } from '../git-branches'
 import { answerGitState } from '../git-watch/probe'
 import {
+  readGitHubCheckLog,
   readGitHubIssue,
   readGitHubIssues,
   readGitHubPull,
   readGitHubPullDiff,
   readGitHubPulls,
+  readGitHubPullThreads,
 } from '../github-read'
 import { QueryFailure, registerQueryKind } from '../machine-queries/kinds'
 import { PathIndex, rankPaths } from '../path-search'
@@ -62,6 +64,12 @@ registerQueryKind(K.githubPull, async (request, { signal }) =>
 )
 registerQueryKind(K.githubPullDiff, async (request, { signal }) =>
   readGitHubPullDiff(request.number, { cwd: await allowedFolder(request), signal }),
+)
+registerQueryKind(K.githubPullThreads, async (request, { signal }) =>
+  readGitHubPullThreads(request.number, { cwd: await allowedFolder(request), signal }),
+)
+registerQueryKind(K.githubCheckLog, async (request, { signal }) =>
+  readGitHubCheckLog(request.job, { cwd: await allowedFolder(request), signal }),
 )
 registerQueryKind(K.githubIssues, async (request, { signal }) =>
   readGitHubIssues(request, { cwd: await allowedFolder(request), signal }),

@@ -75,6 +75,7 @@ import {
   GitHubPullSummaryWire,
   GitHubReadStateWire,
   GitHubRepositoryWire,
+  GitHubThreadWire,
 } from './github'
 import { HostMemoryBreakdown, ReclaimDiskEstimate } from './host'
 import { HarnessActionResult, InstallHarness } from './installs'
@@ -526,6 +527,31 @@ export const MACHINE_QUERY_KINDS = {
     request: z.object({ ...GitRoot, number: z.number().int().positive() }),
     answer: z.object({ github: GitHubReadStateWire, pull: GitHubPullDetailWire.nullable() }),
     maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /** The unresolved conversations on a pull request's lines. */
+  githubPullThreads: machineQueryKind({
+    kind: 'github.pull-threads',
+    request: z.object({ ...GitRoot, number: z.number().int().positive() }),
+    answer: z.object({
+      github: GitHubReadStateWire,
+      threads: boundedArray(GitHubThreadWire, GITHUB_LIST_MAX),
+      /** There are more on GitHub than were answered. */
+      more: z.boolean(),
+    }),
+    maxAnswerBytes: 1024 * 1024,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /**
+   * What a failed GitHub Actions job printed around its failure. `job` is the id in the check's
+   * address; `gh` looks for it in the checkout's own repository only.
+   */
+  githubCheckLog: machineQueryKind({
+    kind: 'github.check-log',
+    request: z.object({ ...GitRoot, job: z.number().int().positive() }),
+    answer: z.object({ github: GitHubReadStateWire, log: z.string() }),
     timeoutMs: 35_000,
     askedBy: ['member', 'server'],
   }),

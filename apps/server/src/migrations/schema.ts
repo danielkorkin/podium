@@ -2446,6 +2446,8 @@ export const issues = sqliteTable(
     prUrl: text('pr_url'),
     /** The GitHub issue this one was made from; null when it was not. */
     githubIssueUrl: text('github_issue_url'),
+    /** Auto-fix of the pull request as JSON (`PullAutoFix`); null when it is off. */
+    prAutoFix: text('pr_auto_fix'),
     priority: integer().default(2).notNull(),
     type: text().default('task').notNull(),
     // A LEGACY DISPLAY LABEL (POD-6287), not a member: the assignee is
@@ -4108,6 +4110,8 @@ export const gitWatchLists = sqliteTable(
     revision: integer().notNull(),
     /** The watched refs as JSON: `[{ repoPath, ref }]`, sorted. */
     refs: text().notNull(),
+    /** The pull requests watched for auto-fix as JSON (`WatchedPull[]`), sorted. */
+    pulls: text().default('[]').notNull(),
     updatedAt: integer('updated_at').notNull(),
     ...workspaceColumn(),
   },

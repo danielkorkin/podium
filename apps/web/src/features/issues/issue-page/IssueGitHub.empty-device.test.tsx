@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** The task page's pull request and GitHub issue rows, on a device that only holds its records. */
+/** The task page's GitHub rows and pull request section, on a device that only holds its records. */
 import { headerEntities } from '@podium/client-graph/header-entities'
 import { checkoutRepositoryId } from '@podium/model/browser'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -12,6 +12,7 @@ import {
 import { mountOnEmptyDevice, putIssueWithBodies } from '@/test-support/empty-device'
 import type { CollectionServer } from '../../../../../../packages/sync/src/conformance/collection-server'
 import { IssueGitHub } from './IssueGitHub'
+import { IssuePull, IssuePullProvider } from './issue-pull'
 
 vi.mock(
   '@/app/store-worklist-pool',
@@ -72,13 +73,19 @@ async function show(
   options: {
     origin?: string
     command?: Parameters<typeof world>[0]
-    answer?: (path: string) => unknown
+    answer?: (path: string, input?: unknown) => unknown
   } = {},
 ) {
-  const mounted = await mountOnEmptyDevice(<IssueGitHub issue={task(over)} busy={false} />, {
-    world: world(options.command),
-    ...(options.answer ? { answer: options.answer } : {}),
-  })
+  const mounted = await mountOnEmptyDevice(
+    <IssuePullProvider issue={task(over)}>
+      <IssuePull issue={task(over)} />
+      <IssueGitHub issue={task(over)} busy={false} />
+    </IssuePullProvider>,
+    {
+      world: world(options.command),
+      ...(options.answer ? { answer: options.answer } : {}),
+    },
+  )
   act(() =>
     headerEntities(mounted.pool).apply(
       ['m2', 'm1'].map((machineId) => ({
@@ -125,10 +132,39 @@ const pull = (over: Record<string, unknown> = {}) => ({
   commentsTruncated: false,
   ...over,
 })
-const answering = (answer: unknown) => (path: string) =>
-  path === 'machineQueries.ask.query' ? { ok: true, answer } : undefined
-const ready = (over?: Record<string, unknown>) =>
-  answering({ github: { state: 'ready' }, pull: pull(over) })
+const THREAD = {
+  id: 'T1',
+  path: 'src/search.ts',
+  line: 12,
+  outdated: false,
+  comments: [
+    {
+      author: 'octo',
+      body: 'This misses the empty case.',
+      truncated: false,
+      createdAt: '2026-12-01T00:00:00Z',
+      url: `${PR}#discussion_r1`,
+    },
+  ],
+}
+const JOB = 'https://github.com/acme/widgets/actions/runs/1/job/2'
+const FAILING = { name: 'unit tests', state: 'failing', url: JOB }
+const github = { state: 'ready' }
+/** GitHub through the machine; `sent` answers the writes. */
+const ready =
+  (over?: Record<string, unknown>, sent?: unknown) =>
+  (path: string, input?: unknown): unknown => {
+    if (path === 'sync.submit.mutate') return sent
+    if (path !== 'machineQueries.ask.query') return undefined
+    switch ((input as { kind: string }).kind) {
+      case 'github.pull-threads':
+        return { ok: true, answer: { github, threads: [THREAD], more: false } }
+      case 'github.check-log':
+        return { ok: true, answer: { github, log: 'Error: expected 1' } }
+      default:
+        return { ok: true, answer: { github, pull: pull(over) } }
+    }
+  }
 
 const asked = (mounted: { requests: readonly { path: string }[] }) =>
   mounted.requests.filter((it) => it.path === 'machineQueries.ask.query')
@@ -151,12 +187,17 @@ describe('a task with a pull request', () => {
     const mounted = await show({ prUrl: PR }, { answer: ready() })
     const row = await screen.findByTestId('issue-pull-request')
     await waitFor(() => expect(row.textContent).toBe('#7Open'))
-    expect(screen.getByTestId('issue-pull-request-summary').textContent).toBe(
-      '2 checks failingApproved',
+    expect((await screen.findByTestId('issue-pull-summary')).textContent).toBe(
+      'Checks: 2 failing, 3 passingApproved',
     )
+    await screen.findByTestId('issue-pull-thread')
+    // One reading serves the row and the section.
     expect(asked(mounted)).toEqual([
       expect.objectContaining({
         input: expect.objectContaining({ machineId: 'm1', request: { cwd: '/r', number: 7 } }),
+      }),
+      expect.objectContaining({
+        input: expect.objectContaining({ machineId: 'm1', kind: 'github.pull-threads' }),
       }),
     ])
     // The project's own repository: the sheet opens, on the task's machine.
@@ -178,7 +219,7 @@ describe('a task with a pull request', () => {
     )
     const row = await screen.findByTestId('issue-pull-request')
     await waitFor(() => expect(row.textContent).toBe('#7Merged'))
-    expect(screen.queryByTestId('issue-pull-request-summary')).toBeNull()
+    expect(screen.queryByTestId('issue-pull')).toBeNull()
   })
 
   it.each([
@@ -308,4 +349,101 @@ it('names the GitHub issue a task was made from and opens it in the sheet', asyn
   await screen.findByTestId('create-pull-request')
   fireEvent.click(row)
   expect(opened).toEqual([expect.objectContaining({ tab: 'issues', item: 12 })])
+})
+
+describe('the pull request section', () => {
+  const writes = (mounted: { requests: readonly { path: string; input: unknown }[] }) =>
+    mounted.requests
+      .filter((it) => it.path === 'sync.submit.mutate')
+      .map((it) => it.input as { command: string; input: Record<string, unknown> })
+  const done = (result: unknown = {}) => ({
+    outcome: 'applied',
+    result,
+    receipt: { feedId: 'f', epoch: 'e', seq: 1 },
+    replayed: false,
+  })
+  const button = async (name: string) =>
+    (await screen.findByRole('button', { name })) as HTMLButtonElement
+
+  it('opens the log of a failing check, and sends the failure to the task’s agent', async () => {
+    const mounted = await show(
+      { prUrl: PR },
+      { answer: ready({ checkRuns: [FAILING] }, done({ disposition: 'queued' })) },
+    )
+    fireEvent.click(await button('Log: unit tests'))
+    await screen.findByText('Error: expected 1')
+    fireEvent.click(await button('Send to agent: unit tests'))
+    await button('Sent')
+    const [write] = writes(mounted)
+    expect(write).toMatchObject({
+      command: 'mail.send',
+      input: { to: 'i1', urgency: 'next-turn', lifecycle: 'wake' },
+    })
+    expect(write?.input.messageId).toMatch(/^msg_/)
+    expect(write?.input.body).toContain('> Error: expected 1')
+  })
+
+  it('sends a review comment with its place, and can try again after a refusal', async () => {
+    const mounted = await show(
+      { prUrl: PR },
+      { answer: ready({}, done({ disposition: 'dead_letter', reason: 'No agent' })) },
+    )
+    const name = 'Send to agent: the comment on src/search.ts:12'
+    fireEvent.click(await button(name))
+    await waitFor(() => expect(writes(mounted)).toHaveLength(1))
+    expect(writes(mounted)[0]?.input.body).toContain('src/search.ts:12')
+    await waitFor(async () => expect((await button(name)).disabled).toBe(false))
+  })
+
+  it('has auto-fix off until it is switched on', async () => {
+    const mounted = await show({ prUrl: PR }, { answer: ready({}, done()) })
+    const auto = await screen.findByRole('switch', { name: 'Auto-fix failing checks' })
+    expect(auto.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(auto)
+    await waitFor(() =>
+      expect(writes(mounted)).toEqual([
+        expect.objectContaining({
+          command: 'issues.setPullAutoFix',
+          input: { id: 'i1', on: true },
+        }),
+      ]),
+    )
+  })
+
+  it('says why auto-fix stopped, and why it cannot be used', async () => {
+    const prAutoFix = { by: 'u1', since: 's', tries: 3, stopped: 'tries' }
+    await show({ prUrl: PR, prAutoFix }, { answer: ready({ headBranch: 'elsewhere' }) })
+    const auto = await screen.findByRole('switch')
+    expect(auto.getAttribute('aria-checked')).toBe('false')
+    expect(auto.getAttribute('aria-disabled') ?? auto.getAttribute('data-disabled')).not.toBeNull()
+    expect(screen.getByTestId('issue-pull-auto-fix').textContent).toContain(
+      'still failed after 3 tries',
+    )
+  })
+
+  it('lets a running auto-fix be stopped while GitHub cannot be read', async () => {
+    const prAutoFix = { by: 'u1', since: 's', tries: 1 }
+    await show(
+      { prUrl: PR, prAutoFix },
+      {
+        answer: (path) =>
+          path === 'machineQueries.ask.query'
+            ? { ok: false, reason: 'machine-offline', message: '' }
+            : undefined,
+      },
+    )
+    const auto = await screen.findByRole('switch')
+    expect(auto.getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByTestId('issue-pull-summary')).toBeNull()
+  })
+
+  it('offers no agent for a finished task', async () => {
+    await show(
+      { prUrl: PR, stage: 'done', closedReason: 'completed' },
+      { answer: ready({ checkRuns: [FAILING] }) },
+    )
+    await screen.findByTestId('issue-pull-check')
+    expect(screen.queryByRole('button', { name: /Send/ })).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
 })

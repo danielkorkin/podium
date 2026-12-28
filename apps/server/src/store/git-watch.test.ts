@@ -29,12 +29,24 @@ it('stores one list per machine and replaces it', async () => {
   expect(await store.gitWatch.listedMachines()).toEqual([])
 
   await store.transact(async () => {
-    await store.gitWatch.writeList(A, 1, '[{"repoPath":"/r","ref":"main"}]', 10)
-    await store.gitWatch.writeList(B, 1, '[]', 10)
+    await store.gitWatch.writeList(
+      A,
+      1,
+      { refs: '[{"repoPath":"/r","ref":"main"}]', pulls: '[]' },
+      10,
+    )
+    await store.gitWatch.writeList(B, 1, { refs: '[]', pulls: '[]' }, 10)
   })
-  await store.transact(async () => await store.gitWatch.writeList(A, 2, '[]', 20))
+  await store.transact(
+    async () => await store.gitWatch.writeList(A, 2, { refs: '[]', pulls: '[]' }, 20),
+  )
 
-  expect(await store.gitWatch.list(A)).toEqual({ machineId: A, revision: 2, refs: '[]' })
+  expect(await store.gitWatch.list(A)).toEqual({
+    machineId: A,
+    revision: 2,
+    refs: '[]',
+    pulls: '[]',
+  })
   expect(await store.gitWatch.listedMachines()).toEqual([A, B])
 })
 
@@ -66,7 +78,12 @@ it('keeps the lists and tips over a restart (4)', async () => {
   try {
     const first = await open(path)
     await first.transact(async () => {
-      await first.gitWatch.writeList(A, 3, '[{"repoPath":"/r","ref":"main"}]', 10)
+      await first.gitWatch.writeList(
+        A,
+        3,
+        { refs: '[{"repoPath":"/r","ref":"main"}]', pulls: '[]' },
+        10,
+      )
       await first.gitWatch.writeTip(A, '/r', 'main', 'tip-1', 10)
     })
     await first.close()

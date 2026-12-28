@@ -15,7 +15,10 @@ import {
   githubRepositoryFromOrigin,
   isFinished,
   machinePathsEqual,
+  oneLine,
   parseGitHubItemUrl,
+  quoted,
+  visibleText,
 } from '@podium/model/browser'
 import type {
   GitBranchWire,
@@ -577,10 +580,6 @@ export class ProjectGitHubView {
   }
 }
 
-// Characters that reorder or hide text, so a person could not review what an agent will read.
-const HIDDEN = /[\u200b\u202a-\u202e\u2060-\u2069\ufeff\u{e0000}-\u{e007f}]/gu
-const plain = (text: string): string => text.replace(HIDDEN, '')
-
 /**
  * What a new task starts from for a GitHub issue. The issue's text comes from a stranger and an
  * agent will read it, so it is quoted whole and named as GitHub's.
@@ -591,19 +590,13 @@ export function taskFromGitHubIssue(
 ): { title: string; description: string; githubIssueUrl: string } {
   const url = itemKeyOf(issue.url) ? issue.url : `${repository.url}/issues/${issue.number}`
   const named = parseGitHubItemUrl(url)?.nameWithOwner ?? repository.nameWithOwner
-  const by = issue.author ? ` by ${plain(issue.author).replace(/\s+/g, ' ')}` : ''
-  const body = plain(issue.body).trim()
-  const quoted = body
-    ? body
-        .split(/\r\n|[\n\r\u2028\u2029]/)
-        .map((line) => `> ${line}`.trimEnd())
-        .join('\n')
-    : '> (no description)'
+  const by = issue.author ? ` by ${oneLine(issue.author)}` : ''
+  const body = visibleText(issue.body).trim() ? quoted(issue.body) : '> (no description)'
   return {
-    title: plain(issue.title).replace(/\s+/g, ' ').trim(),
+    title: oneLine(issue.title),
     description: [
       `From GitHub issue ${named}#${issue.number}${by}:`,
-      issue.truncated ? `${quoted}\n>\n> (cut here; the rest is on GitHub)` : quoted,
+      issue.truncated ? `${body}\n>\n> (cut here; the rest is on GitHub)` : body,
       url,
     ].join('\n\n'),
     githubIssueUrl: url,

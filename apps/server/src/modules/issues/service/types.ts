@@ -573,6 +573,7 @@ export type IssuePatch = Partial<
     | 'humanQuestionAskedAt'
     | 'humanQuestionAttribution'
     | 'coordinatorSessionId'
+    | 'prAutoFix'
   >
 > & {
   /**
