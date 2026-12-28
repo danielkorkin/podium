@@ -121,7 +121,10 @@ export function BottomSheet({
   // lift their footer (the comment composer) by padding, fit sheets rise
   // bodily. [2026-08-28 device feedback: peek-task comments typed blind.]
   const keyboardHeight = useKeyboardHeight()
-  const screenH = Dimensions.get('window').height
+  const windowH = Dimensions.get('window').height
+  // react-native-web's window is the space above the keyboard, but the Modal
+  // still fills the full screen behind it.
+  const screenH = Platform.OS === 'web' ? windowH + keyboardHeight : windowH
   const top = insets.top + TOP_GAP
   const span = screenH - top
   const MEDIUM = Math.round(screenH * (1 - MEDIUM_FRACTION)) - top
@@ -325,7 +328,7 @@ export function BottomSheet({
 
   const body = scrollable ? (
     <ScrollView
-      style={styles.fitScroll(screenH)}
+      style={styles.fitScroll(windowH)}
       contentContainerStyle={contentStyle}
       showsVerticalScrollIndicator={false}
       automaticallyAdjustKeyboardInsets

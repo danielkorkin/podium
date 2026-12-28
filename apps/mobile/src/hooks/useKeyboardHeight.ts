@@ -25,7 +25,10 @@ import { Keyboard, type KeyboardEvent, Platform, useWindowDimensions } from 'rea
  * iOS uses `keyboardWillChangeFrame` so the lift starts with the keyboard's own
  * animation rather than after it; Android only reports did-show/did-hide, and
  * its window is resized by the system anyway, so callers there generally want 0.
- * Web returns 0 — the visual-viewport root owns keyboard geometry.
+ * On web the visual-viewport root already sizes every screen to the space above
+ * the keyboard (see useKeyboardLift). A modal is portalled outside that root and
+ * fills the layout viewport, which iOS leaves behind the keyboard, so it needs
+ * the overlap measured from the visual viewport.
  *
  * React Native converts iOS endCoordinates to window coordinates. Keep that
  * frame and derive its overlap with the current window so rotation and resizing
@@ -39,6 +42,27 @@ export function keyboardOverlap(
   // A dismissed keyboard reports a frame parked at (or below) the window
   // bottom; overlap is what actually intrudes.
   return Math.max(0, Math.min(height, windowHeight - screenY))
+}
+
+/** Below this, a shrink is WebKit's viewport leak, not a keyboard [POD-392]. */
+const WEB_KEYBOARD_MIN = 140
+
+/** What the keyboard hides of the layout viewport, which modals fill on web. */
+export function webKeyboardOverlap(
+  layoutHeight: number,
+  visual: Pick<VisualViewport, 'height' | 'offsetTop' | 'scale'>,
+): number {
+  // Pinch zoom shrinks the visual viewport too; undo it before comparing.
+  const hidden = layoutHeight - visual.height * visual.scale
+  if (hidden < WEB_KEYBOARD_MIN) return 0
+  return Math.max(0, Math.round(hidden - visual.offsetTop))
+}
+
+export function readWebOverlap(): number {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.visualViewport) return 0
+  // Not innerHeight: as the keyboard opens, iOS reports the visual height there
+  // and corrects it later without another event.
+  return webKeyboardOverlap(document.documentElement.clientHeight, window.visualViewport)
 }
 
 /**
@@ -57,7 +81,13 @@ export function useKeyboardHeight(beforeChange?: (event: KeyboardEvent) => void)
   const [endCoordinates, setEndCoordinates] = useState<KeyboardEvent['endCoordinates'] | undefined>(
     () => (Platform.OS === 'web' ? undefined : Keyboard.metrics?.()),
   )
-  const height = endCoordinates ? keyboardOverlap(windowHeight, { endCoordinates }) : 0
+  const [webHeight, setWebHeight] = useState(readWebOverlap)
+  const height =
+    Platform.OS === 'web'
+      ? webHeight
+      : endCoordinates
+        ? keyboardOverlap(windowHeight, { endCoordinates })
+        : 0
   const heightRef = useRef(height)
   heightRef.current = height
   const windowHeightRef = useRef(windowHeight)
@@ -65,7 +95,18 @@ export function useKeyboardHeight(beforeChange?: (event: KeyboardEvent) => void)
   const beforeChangeRef = useRef(beforeChange)
   beforeChangeRef.current = beforeChange
   useEffect(() => {
-    if (Platform.OS === 'web') return
+    if (Platform.OS === 'web') {
+      const viewport = typeof window === 'undefined' ? null : window.visualViewport
+      if (!viewport) return
+      const read = () => setWebHeight(readWebOverlap())
+      read()
+      viewport.addEventListener('resize', read)
+      viewport.addEventListener('scroll', read)
+      return () => {
+        viewport.removeEventListener('resize', read)
+        viewport.removeEventListener('scroll', read)
+      }
+    }
     const prepareChange = (nextHeight: number, event: KeyboardEvent) => {
       if (heightRef.current === nextHeight) return
       // Schedule the caller's native animation before React changes its inset.
