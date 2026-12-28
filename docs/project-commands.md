@@ -45,6 +45,11 @@ each script a command names. You are asked again when any of these change:
 - a command, the copy list, a result path or a time limit, in the file or in your own overrides;
 - the contents of a repository script a command names directly, such as `./scripts/seed.sh`.
 
+A file committed to the repository counts wherever a command names it. A file git does not track
+counts when a command may run it; files your commands only write, such as a log, a copied config or
+a path under `results`, do not. When Podium cannot tell, it asks again, and **Review** names the
+files that are new or changed.
+
 Podium compares the approved content with the worktree's own files just before it runs them.
 Approvals belong to one person and one project. Each approved version stays approved, so branches
 with different commands do not ask you every time. Settings → Projects → your project → **Forget**

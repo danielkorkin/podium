@@ -4593,6 +4593,7 @@ export const userDockShell = sqliteTable(
  * WHAT A PERSON APPROVED OF A PROJECT'S COMMANDS (POD-18): one row per exact content, by its
  * SHA-256 (`packages/protocol/src/project-commands.ts`). Rows are added, never changed: branches
  * with different commands each keep their approval. Only a signed-in person's own request adds one.
+ * `scripts` is the approval's {@link ApprovedScripts} as JSON: it only says later which file changed.
  */
 export const projectCommandApprovals = sqliteTable(
   'project_command_approvals',
@@ -4601,6 +4602,7 @@ export const projectCommandApprovals = sqliteTable(
     repoId: text('repo_id').$type<RepoId>().notNull(),
     hash: text('hash').notNull(),
     approvedAt: text('approved_at').notNull(),
+    scripts: text('scripts'),
     ...workspaceColumn(),
   },
   (table) => [

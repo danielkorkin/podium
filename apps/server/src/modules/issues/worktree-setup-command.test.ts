@@ -50,7 +50,7 @@ const REVIEW = {
     setupTimeoutSeconds: 600,
     teardownTimeoutSeconds: 120,
   },
-  scripts: [],
+  scripts: [{ path: 'setup.sh', sha256: 'c'.repeat(64) }],
 }
 
 async function setUp() {
@@ -294,7 +294,11 @@ describe('approving and retrying', () => {
     const reply = await ask(t, { approve: HASH })
     expect(reply).toMatchObject({ outcome: 'applied' })
     expect(bodyOf(await openSetup(t)).grant.approved).toEqual([HASH])
-    expect((await t.store.projectCommands.grant(t.owner, t.repoId)).approved).toEqual([HASH])
+    // The scripts it covered are kept, so a machine can say later which one changed.
+    expect(await t.store.projectCommands.grant(t.owner, t.repoId)).toEqual({
+      approved: [HASH],
+      scripts: [{ definition: expect.stringMatching(/^[0-9a-f]{64}$/), scripts: REVIEW.scripts }],
+    })
   })
 
   it('refuses a hash no setup of the task reported', async () => {

@@ -3208,6 +3208,7 @@ export const projectCommandApprovals = pgTable(
     approvedAt: isoTimestamp('approved_at')
       .notNull()
       .$type<SqliteRow<'projectCommandApprovals'>['approvedAt']>(),
+    scripts: jsonText('scripts').$type<SqliteRow<'projectCommandApprovals'>['scripts']>(),
     workspaceId: textC('workspace_id')
       .notNull()
       .$type<SqliteRow<'projectCommandApprovals'>['workspaceId']>(),

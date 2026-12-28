@@ -3,6 +3,7 @@
  * approval covers, what may be copied, how lines run and stop, and the `worktree.setup` command.
  */
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -15,7 +16,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ProjectCommandsGrant } from '@podium/protocol'
+import { definitionContent, type ProjectCommandsGrant } from '@podium/protocol'
 import type { WorktreeSetupCommandBody, WorktreeSetupCommandResult } from '@podium/protocol/daemon'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { repoLockHeld, repoLockKey } from '../git/repo-lock'
@@ -113,6 +114,139 @@ describe('resolveProjectCommands', () => {
       'api/go.sh',
       'api/up now.sh',
     ])
+  })
+
+  it('an approval lasts through setup, two test runs and teardown that write named files', async () => {
+    writeFileSync(join(tree, 'a.example'), '{}')
+    writeFileSync(join(tree, 'runner.js'), 'the tests')
+    define({
+      version: 1,
+      setup: 'cp a.example config.json',
+      test: {
+        command: 'node ./runner.js --outputFile=reports/junit.out > test.log',
+        results: 'reports/junit.out',
+      },
+      teardown: 'rm -f config.json torn-down && echo bye > torn-down',
+    })
+    git(tree, 'add', '.')
+    git(tree, 'commit', '-q', '-m', 'commands')
+    const grant = await approve()
+    writeFileSync(join(tree, 'config.json'), '{}')
+    expect(await state(grant)).toBe('approved')
+    mkdirSync(join(tree, 'reports'))
+    for (const run of ['first', 'second']) {
+      writeFileSync(join(tree, 'reports/junit.out'), run)
+      writeFileSync(join(tree, 'test.log'), run)
+      expect(await state(grant)).toBe('approved')
+    }
+    if (posix) {
+      expect(
+        await runTeardown({
+          repoPath: repo,
+          worktreePath: tree,
+          grant,
+          signal: new AbortController().signal,
+          env,
+        }),
+      ).toEqual({ state: 'done' })
+      expect(existsSync(join(tree, 'torn-down'))).toBe(true)
+    }
+    writeFileSync(join(tree, 'runner.js'), 'other tests')
+    expect(await state(grant)).toBe('needs-approval')
+  })
+
+  it.each([
+    ['./new.sh', 'new.sh'],
+    ['cd api && ./new.sh', 'api/new.sh'],
+    ['sh new.txt', 'new.txt'],
+    ['node --import ./new.mjs app.js', 'new.mjs'],
+    ['python -W ignore new.json', 'new.json'],
+    ['timeout 5 bash new.json', 'new.json'],
+    ['cp new.json x.json && chmod +x x.json && nohup ./x.json', 'new.json'],
+    ['. ./new.json', 'new.json'],
+    ['sh < new.json', 'new.json'],
+    ['cat new.json | sh', 'new.json'],
+    ['cat new.json | tee log | sh', 'new.json'],
+    ['cp new.json go.sh && sh go.sh', 'new.json'],
+    ['cp new.json bin/ && bin/new.json', 'new.json'],
+    ['X=new.json; sh $X', 'new.json'],
+    ['for f in new.json; do sh $f; done', 'new.json'],
+    ['eval "sh new.json"', 'new.json'],
+    ['echo $(sh new.json)', 'new.json'],
+    ['sh -c "sh new.json"', 'new.json'],
+    ['make -f new.mk', 'new.mk'],
+    ['echo hi\\\n sh new.json', 'new.json'],
+    ['powershell -File new.ps1', 'new.ps1'],
+    ['new', 'new.bat'],
+  ])('asks again for an untracked file swapped in where %j may run it', async (line, file) => {
+    mkdirSync(join(tree, 'api'))
+    define({ version: 1, setup: line })
+    git(tree, 'add', '.')
+    git(tree, 'commit', '-q', '-m', 'commands')
+    const grant = await approve()
+    writeFileSync(join(tree, file), 'swapped in')
+    const found = await resolveProjectCommands({ worktreePath: tree, grant })
+    expect(found.state === 'needs-approval' && found.review.scripts.map((s) => s.path)).toEqual([
+      file,
+    ])
+  })
+
+  it.each([
+    ['cp a new.json && node app.js', 'new.json'],
+    ['bun run build > new.txt 2>&1', 'new.txt'],
+    ['bun test --reporter-outfile=new.xml', 'new.xml'],
+    ['bunx jest --outputFile new.json', 'new.json'],
+    ['cp a.example new.json && runner --outputFile=reports/junit.xml', 'new.json'],
+    ['python -m pytest --junitxml=new.xml', 'new.xml'],
+    ['node build.js --stats new.json', 'new.json'],
+    ['cat a | tee new.conf', 'new.conf'],
+    ['touch new && echo x >> new', 'new'],
+  ])('keeps the approval when %j wrote the file it names', async (line, file) => {
+    define({ version: 1, setup: line })
+    const grant = await approve()
+    writeFileSync(join(tree, file), 'written')
+    expect(await state(grant)).toBe('approved')
+  })
+
+  it.runIf(posix)('asks again for a data file that is marked executable', async () => {
+    define({ version: 1, setup: 'launcher ./new.json' })
+    const grant = await approve()
+    writeFileSync(join(tree, 'new.json'), '#!/bin/sh', { mode: 0o755 })
+    expect(await state(grant)).toBe('needs-approval')
+  })
+
+  it('names the files that took the approval away, and only for the same commands', async () => {
+    writeFileSync(join(tree, 'old.sh'), 'a')
+    define({ version: 1, setup: ['sh setup.sh', 'sh new.sh', 'sh old.sh'] })
+    const first = await resolveProjectCommands({ worktreePath: tree, grant: NONE })
+    if (first.state !== 'needs-approval') throw new Error(first.state)
+    const { hash, commands, scripts } = first.review
+    expect(first.review.changed).toBeUndefined()
+    const grant: ProjectCommandsGrant = {
+      approved: [hash],
+      scripts: [
+        {
+          definition: createHash('sha256').update(definitionContent(commands)).digest('hex'),
+          scripts,
+        },
+      ],
+    }
+    writeFileSync(join(tree, 'setup.sh'), 'echo changed\n')
+    writeFileSync(join(tree, 'new.sh'), 'x')
+    rmSync(join(tree, 'old.sh'))
+    expect(await resolveProjectCommands({ worktreePath: tree, grant })).toMatchObject({
+      state: 'needs-approval',
+      review: {
+        changed: [
+          { path: 'new.sh', change: 'new' },
+          { path: 'old.sh', change: 'gone' },
+          { path: 'setup.sh', change: 'changed' },
+        ],
+      },
+    })
+    define({ version: 1, setup: ['sh setup.sh', 'sh new.sh'] })
+    const other = await resolveProjectCommands({ worktreePath: tree, grant })
+    expect(other.state === 'needs-approval' && other.review.changed).toBeUndefined()
   })
 
   it('lets overrides replace a field, under their own approval', async () => {
@@ -307,7 +441,7 @@ describe.runIf(posix)('worktree.setup', () => {
   })
 
   it('makes the worktree of a plan and sets it up; an adopted one is left alone', async () => {
-    define({ version: 1, setup: 'echo x >> r""an' }, repo)
+    define({ version: 1, setup: 'echo x >> ran' }, repo)
     git(repo, 'add', '.podium')
     git(repo, 'commit', '-q', '-m', 'commands')
     const path = join(repo, '.worktrees', 'issue-2')

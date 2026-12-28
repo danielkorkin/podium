@@ -7,7 +7,10 @@
  */
 import type { RepoId, UserId } from '@podium/model'
 import {
+  ApprovedScripts,
   PROJECT_APPROVALS_MAX,
+  PROJECT_APPROVED_SCRIPTS_MAX,
+  PROJECT_APPROVED_SCRIPTS_MAX_BYTES,
   type ProjectCommandsGrant,
   ProjectCommandsOverrides,
 } from '@podium/protocol'
@@ -35,6 +38,7 @@ const approvedHashes = prepared((db, t) =>
     .select({
       hash: t.projectCommandApprovals.hash,
       approvedAt: t.projectCommandApprovals.approvedAt,
+      scripts: t.projectCommandApprovals.scripts,
     })
     .from(t.projectCommandApprovals)
     .where(approvalsOf(t))
@@ -50,6 +54,7 @@ const insertApproval = prepared((db, t) =>
       repoId: P('repoId'),
       hash: P('hash'),
       approvedAt: P('approvedAt'),
+      scripts: P('scripts'),
     })
     .onConflictDoNothing()
     .prepare(),
@@ -116,10 +121,13 @@ export class ProjectCommandsRepository {
   }
 
   /** The person's approvals, the newest first. All are read ({@link approve} keeps them few). */
-  private async approved(userId: UserId, repoId: RepoId): Promise<string[]> {
+  private async approved(
+    userId: UserId,
+    repoId: RepoId,
+  ): Promise<{ hash: string; scripts: string | null }[]> {
     const rows = await approvedHashes(this.db).all({ userId, repoId })
     const key = (row: { hash: string; approvedAt: string }) => `${row.approvedAt} ${row.hash}`
-    return rows.sort((a, b) => (key(a) < key(b) ? 1 : -1)).map((row) => row.hash)
+    return rows.sort((a, b) => (key(a) < key(b) ? 1 : -1))
   }
 
   /** What a machine is told of the person's say over this project. */
@@ -128,18 +136,41 @@ export class ProjectCommandsRepository {
       await this.approved(userId, repoId),
       await this.overrides(userId, repoId),
     ]
+    const scripts: ApprovedScripts[] = []
+    let bytes = 0
+    for (const row of approved) {
+      if (row.scripts === null) continue
+      bytes += Buffer.byteLength(row.scripts)
+      if (bytes > PROJECT_APPROVED_SCRIPTS_MAX_BYTES) break
+      const parsed = ApprovedScripts.safeParse(JSON.parse(row.scripts))
+      if (parsed.success) scripts.push(parsed.data)
+      if (scripts.length === PROJECT_APPROVED_SCRIPTS_MAX) break
+    }
     return {
-      approved: approved.slice(0, PROJECT_APPROVALS_MAX),
+      approved: approved.slice(0, PROJECT_APPROVALS_MAX).map((row) => row.hash),
+      ...(scripts.length ? { scripts } : {}),
       ...(overrides ? { overrides } : {}),
     }
   }
 
   /** The person allows this exact content for the project. The newest 200 are kept. */
-  async approve(userId: UserId, repoId: RepoId, hash: string, approvedAt: string): Promise<void> {
-    await insertApproval(this.db).run({ userId, repoId, hash, approvedAt })
+  async approve(
+    userId: UserId,
+    repoId: RepoId,
+    hash: string,
+    approvedAt: string,
+    scripts?: ApprovedScripts,
+  ): Promise<void> {
+    await insertApproval(this.db).run({
+      userId,
+      repoId,
+      hash,
+      approvedAt,
+      scripts: scripts ? JSON.stringify(scripts) : null,
+    })
     const hashes = await this.approved(userId, repoId)
     // One is added at a time, so at most one is over.
-    const oldest = hashes.length > PROJECT_APPROVALS_MAX ? hashes.at(-1) : undefined
+    const oldest = hashes.length > PROJECT_APPROVALS_MAX ? hashes.at(-1)?.hash : undefined
     if (oldest) await deleteApproval(this.db).run({ userId, repoId, hash: oldest })
   }
 

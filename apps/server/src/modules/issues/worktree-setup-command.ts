@@ -33,8 +33,15 @@
  * - Ids: one automatic setup per run (`plannedSetupId`), and one per end that made a
  *   worktree (`madeSetupId`).
  */
+import { createHash } from 'node:crypto'
 import type { EffectTarget, IssueId, MachineId, RepoId, UserId } from '@podium/model'
-import { ApprovalHash, type ProjectCommandsGrant, type SyncSubmitRefusal } from '@podium/protocol'
+import {
+  ApprovalHash,
+  definitionContent,
+  type ProjectCommandsGrant,
+  type ProjectCommandsReview,
+  type SyncSubmitRefusal,
+} from '@podium/protocol'
 import { madeSetupId, plannedSetupId, worktreeSetupStatus } from '@podium/protocol/command-status'
 import {
   type SessionRunCommandBody,
@@ -92,16 +99,22 @@ export async function teardownGrant(
     : undefined
 }
 
-async function reviewed(store: SessionStore, issueId: string, hash: string): Promise<boolean> {
+/** The review with this hash that a setup of the issue reported. */
+async function reviewed(
+  store: SessionStore,
+  issueId: string,
+  hash: string,
+): Promise<ProjectCommandsReview | undefined> {
   const records = await store.effects.listCommandRecords(
     { target: { kind: 'issue', id: issueId } },
     RECORDS_LOOKED_AT,
   )
-  return records.some((record) => {
-    if (record.kind !== WORKTREE_SETUP_KIND) return false
+  for (const record of records) {
+    if (record.kind !== WORKTREE_SETUP_KIND) continue
     const result = WorktreeSetupCommandResult.safeParse(record.result)
-    return result.success && result.data.review?.hash === hash
-  })
+    if (result.success && result.data.review?.hash === hash) return result.data.review
+  }
+  return undefined
 }
 
 const conflict = (message: string): SyncSubmitRefusal => ({ kind: 'conflict', message })
@@ -131,7 +144,8 @@ async function buildRequest(
         message: 'Only a person can approve a project’s commands, signed in as themselves.',
       }
     }
-    if (!(await reviewed(store, issue.id, input.approve))) {
+    const review = await reviewed(store, issue.id, input.approve)
+    if (!review) {
       return conflict('These commands have changed since. Review them again.')
     }
     await store.projectCommands.approve(
@@ -139,6 +153,10 @@ async function buildRequest(
       issue.repoId,
       input.approve,
       new Date(now).toISOString(),
+      {
+        definition: createHash('sha256').update(definitionContent(review.commands)).digest('hex'),
+        scripts: review.scripts,
+      },
     )
   }
   return {

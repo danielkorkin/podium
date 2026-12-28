@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "799b122f-76eb-4f87-9dd1-4327f44a39ae",
+  "id": "717d6b63-8064-4a93-bb82-392acb0c88ba",
   "prevIds": [
-    "b0f72929-9db6-4499-b831-265391f256e0"
+    "0e9348cd-ebc3-43bf-8160-a91bc580b26d"
   ],
   "ddl": [
     {
@@ -436,6 +436,10 @@
     },
     {
       "name": "runtime_event_projection_cursors",
+      "entityType": "tables"
+    },
+    {
+      "name": "saved_prompts",
       "entityType": "tables"
     },
     {
@@ -10640,6 +10644,16 @@
     },
     {
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "scripts",
+      "entityType": "columns",
+      "table": "project_command_approvals"
+    },
+    {
+      "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -11437,6 +11451,116 @@
       "name": "workspace_id",
       "entityType": "columns",
       "table": "runtime_event_projection_cursors"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "owner_user_id",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "repo_id",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "name",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "text",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "revision",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "created_by",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "updated_by",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "table": "saved_prompts"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "table": "saved_prompts"
     },
     {
       "type": "integer",
@@ -17029,6 +17153,16 @@
     },
     {
       "columns": [
+        "workspace_id",
+        "id"
+      ],
+      "nameExplicit": true,
+      "name": "saved_prompts_pk",
+      "entityType": "pks",
+      "table": "saved_prompts"
+    },
+    {
+      "columns": [
         "id"
       ],
       "nameExplicit": true,
@@ -20956,6 +21090,28 @@
       "name": "idx_quota_windows_resets",
       "entityType": "indexes",
       "table": "quota_windows"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "owner_user_id",
+          "isExpression": false
+        },
+        {
+          "value": "repo_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_saved_prompts_place",
+      "entityType": "indexes",
+      "table": "saved_prompts"
     },
     {
       "columns": [

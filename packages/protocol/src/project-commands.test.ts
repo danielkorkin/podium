@@ -96,6 +96,7 @@ describe('the review', () => {
         hash: 'a'.repeat(64),
         commands,
         scripts: [{ path: 's.sh', sha256: 'b'.repeat(64) }],
+        changed: [{ path: 'swapped.sh', change: 'new' }],
         ignored: ['lint'],
       }),
     )
@@ -109,6 +110,7 @@ describe('the review', () => {
       'r2.xml',
       'the-teardown',
       's.sh',
+      'swapped.sh  new',
       'b'.repeat(64),
       'lint',
     ])

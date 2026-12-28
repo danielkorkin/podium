@@ -209,7 +209,10 @@ export const isEmptyProjectCommands = (commands: ProjectCommands): boolean =>
 /** A repository file a command names directly, by its content. */
 export const ProjectScript = z.object({
   path: z.string().max(1024),
-  sha256: z.string().max(64).regex(/^[0-9a-f]{64}$/u),
+  sha256: z
+    .string()
+    .max(64)
+    .regex(/^[0-9a-f]{64}$/u),
 })
 export type ProjectScript = z.infer<typeof ProjectScript>
 
@@ -239,8 +242,15 @@ export function approvalContent(
   )
 }
 
+/** The text of a definition alone, without its scripts: equal text, equal definition. */
+export const definitionContent = (commands: ProjectCommands): string =>
+  JSON.stringify(canonical(commands))
+
 /** A SHA-256 a person approved, in hex. */
-export const ApprovalHash = z.string().max(64).regex(/^[0-9a-f]{64}$/u)
+export const ApprovalHash = z
+  .string()
+  .max(64)
+  .regex(/^[0-9a-f]{64}$/u)
 /**
  * The most approvals kept for one person and project, the newest. Every approval stays, so
  * branches with different commands do not ask again; the bound only keeps a command body small.
@@ -249,12 +259,25 @@ export const PROJECT_APPROVALS_MAX = 200
 /** The largest overrides one person may save for a project, as JSON. */
 export const PROJECT_OVERRIDES_MAX_BYTES = 8 * 1024
 
+/** The newest approvals whose scripts travel too, and the most JSON they may add to a command. */
+export const PROJECT_APPROVED_SCRIPTS_MAX = 10
+export const PROJECT_APPROVED_SCRIPTS_MAX_BYTES = 32 * 1024
+
+/** The scripts an approval covered. It only explains a lost approval; the hash alone allows. */
+export const ApprovedScripts = z.object({
+  /** The SHA-256 of {@link definitionContent}. */
+  definition: ApprovalHash,
+  scripts: z.array(ProjectScript).max(50),
+})
+export type ApprovedScripts = z.infer<typeof ApprovedScripts>
+
 /**
  * What the server sends the machine about one person and project: the hashes they approved and
  * their overrides. The machine decides with it; it never sends an approval back.
  */
 export const ProjectCommandsGrant = z.object({
   approved: z.array(ApprovalHash).max(PROJECT_APPROVALS_MAX),
+  scripts: z.array(ApprovedScripts).max(PROJECT_APPROVED_SCRIPTS_MAX).optional(),
   overrides: ProjectCommandsOverrides.optional(),
 })
 export type ProjectCommandsGrant = z.infer<typeof ProjectCommandsGrant>
@@ -264,6 +287,11 @@ export const ProjectCommandsReview = z.object({
   hash: ApprovalHash,
   commands: ProjectCommands,
   scripts: z.array(ProjectScript).max(50),
+  /** The same definition was approved before: the scripts that differ from then. */
+  changed: z
+    .array(z.object({ path: z.string().max(1024), change: z.enum(['new', 'changed', 'gone']) }))
+    .max(100)
+    .optional(),
   /** Keys of the file this build does not know: they do nothing. */
   ignored: z.array(z.string().max(100)).max(20).optional(),
   /** The person's overrides changed the definition. */

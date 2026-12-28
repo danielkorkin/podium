@@ -189,6 +189,7 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
   },
   project_command_approvals: {
     timestamp: 'approved_at',
+    json: 'scripts',
     text: 'user_id repo_id hash workspace_id',
   },
   project_command_overrides: {

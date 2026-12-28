@@ -3,6 +3,7 @@ CREATE TABLE "project_command_approvals" (
 	"repo_id" text COLLATE "C",
 	"hash" text COLLATE "C",
 	"approved_at" timestamp(3) with time zone NOT NULL,
+	"scripts" json,
 	"workspace_id" text COLLATE "C",
 	CONSTRAINT "project_command_approvals_pk" PRIMARY KEY("workspace_id","user_id","repo_id","hash")
 );

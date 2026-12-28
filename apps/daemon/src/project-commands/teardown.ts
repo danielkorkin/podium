@@ -6,6 +6,7 @@
  */
 import { stat } from 'node:fs/promises'
 import type { ProjectCommandsGrant } from '@podium/protocol'
+import { changedScriptLines } from '@podium/protocol/command-status'
 import type { WorktreeTeardownReport } from '@podium/protocol/daemon'
 import { cutGitOutput } from '../git/output'
 import { copiedSecrets, withoutSecrets } from './copy'
@@ -36,7 +37,19 @@ export async function runTeardown(
       resolved.state === 'approved' ? resolved : { commands: resolved.review.commands }
     const lines = linesHere(commands.teardown)
     if (lines.length === 0) return undefined
-    if (resolved.state !== 'approved') return { state: 'not-approved' }
+    if (resolved.state !== 'approved') {
+      const changed = changedScriptLines(resolved.review)
+      return {
+        state: 'not-approved',
+        ...(changed.length
+          ? {
+              output: ['Different since you allowed them:', ...changed]
+                .join('\n')
+                .slice(0, OUTPUT_KEEP_BYTES),
+            }
+          : {}),
+      }
+    }
     const ran = await runLines({
       lines,
       cwd: worktreePath,

@@ -121,9 +121,23 @@ function definitionSections(commands: ProjectCommands): ReviewSection[] {
 const scriptLine = (script: ProjectScript): string =>
   `${visibleText(script.path)}  sha256 ${script.sha256}`
 
+/** The files that took back an approval of the same commands, for a person; none is empty. */
+export const changedScriptLines = (review: Pick<ProjectCommandsReview, 'changed'>): string[] =>
+  (review.changed ?? []).map(({ path, change }) => `${visibleText(path)}  ${change}`)
+
 /** Everything an approval of `review` covers, section by section, and the keys that do nothing. */
 export function reviewSections(review: ProjectCommandsReview): ReviewSection[] {
+  const changed = changedScriptLines(review)
   return [
+    ...(changed.length > 0
+      ? [
+          {
+            title: 'Why you are asked again',
+            note: 'You allowed these commands before. These files that they name are different now.',
+            lines: changed,
+          },
+        ]
+      : []),
     ...definitionSections(review.commands),
     ...(review.scripts.length > 0
       ? [

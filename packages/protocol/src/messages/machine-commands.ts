@@ -288,7 +288,8 @@ export const SESSION_REMOVE_LIMIT_MS = 30_000
 /**
  * How a project's teardown went before a worktree's removal (POD-18). It never keeps the worktree:
  * - `done`: every line ended well;
- * - `not-approved`: the person has not approved the commands as they are; nothing ran;
+ * - `not-approved`: the person has not approved the commands as they are; nothing ran; `output`
+ *   names the files that differ from an earlier approval;
  * - `invalid`: the project file does not read; nothing ran;
  * - `failed`, `timed-out`: `command` is the line it stopped at, `output` the end of its output.
  * Absent: the project has no teardown on this system.

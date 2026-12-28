@@ -15,8 +15,8 @@ import { open, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   approvalContent,
+  definitionContent,
   effectiveProjectCommands,
-  isCheckoutRelativePath,
   isEmptyProjectCommands,
   PROJECT_COMMANDS_FILE,
   PROJECT_COMMANDS_FILE_MAX_BYTES,
@@ -29,6 +29,7 @@ import {
 } from '@podium/protocol'
 import { type GitRunner, runGit } from '../git/run-git'
 import { resolveInsideCheckout } from './checkout-path'
+import { asPath, untrackedUse, wordsOf } from './untracked-files'
 
 export type ResolvedProjectCommands =
   /** The project declares nothing. */
@@ -78,46 +79,49 @@ async function readDefinitionFile(
   }
 }
 
-/** The words and quoted texts of a shell line that could name a file, as checkout paths. */
-function wordsOf(line: string): string[] {
-  const quoted = [...line.matchAll(/"([^"]*)"|'([^']*)'/gu)].map(
-    (match) => match[1] ?? match[2] ?? '',
-  )
-  return [...line.split(/[\s;|&()<>"'`=]+/u), ...quoted]
-    .map((word) => word.replaceAll('\\', '/').replace(/^(?:\.\/)+/u, ''))
-    .filter((word) => isCheckoutRelativePath(word))
-}
-
-const linesOf = (command: ProjectCommand | undefined): readonly string[] =>
-  command ? [...command.posix, ...command.windows] : []
+type Line = Parameters<typeof untrackedUse>[0][number]
+const linesOf = (command: ProjectCommand | undefined): Line[] => [
+  ...(command?.posix ?? []).map((line) => ({ line, system: 'posix' as const })),
+  ...(command?.windows ?? []).map((line) => ({ line, system: 'windows' as const })),
+]
+/** `cmd` runs `build.bat` for the word `build`. */
+const WINDOWS_ENDINGS = ['.com', '.exe', '.bat', '.cmd']
 
 /**
  * The repository files the commands name directly, each with its hash. A word counts when it names
  * a file from the worktree's root, or from a folder the same command names (`cd api && ./up.sh`).
- * Files git ignores are build products, and an untracked file of the copy list is a person's own:
- * neither is a repository script.
+ * Files git ignores are build products, an untracked file of the copy list is a person's own, and
+ * a declared test result is written by the tests: none is a repository script. Another untracked
+ * file counts unless the commands plainly only write or pass it (`untracked-files.ts`).
  */
 async function namedScripts(
   worktreePath: string,
   commands: ProjectCommands,
   git: GitRunner,
 ): Promise<ProjectScript[] | { error: string }> {
-  const candidates = new Set<string>()
-  for (const line of [commands.setup, commands.run, commands.test, commands.teardown].flatMap(
-    linesOf,
-  )) {
+  /** Each possible path, with the words that name it. */
+  const candidates = new Map<string, Set<string>>()
+  const add = (path: string, word: string): void => {
+    candidates.set(path, (candidates.get(path) ?? new Set()).add(word))
+  }
+  const lines = [commands.setup, commands.run, commands.test, commands.teardown].flatMap(linesOf)
+  const useOf = untrackedUse(lines)
+  for (const { line, system } of lines) {
+    const endings = system === 'windows' ? ['', ...WINDOWS_ENDINGS] : ['']
     const words = wordsOf(line)
     const folders: string[] = []
     for (const word of words) {
       if ((await stat(join(worktreePath, word)).catch(() => undefined))?.isDirectory()) {
         folders.push(word)
-      } else candidates.add(word)
+      } else for (const ending of endings) add(word + ending, word)
     }
-    for (const folder of folders) for (const word of words) candidates.add(`${folder}/${word}`)
+    for (const folder of folders)
+      for (const word of words)
+        for (const ending of endings) add(`${folder}/${word}${ending}`, word)
     if (candidates.size > CANDIDATES_MAX) return { error: 'its commands are too long to check' }
   }
   const files: string[] = []
-  for (const path of candidates) {
+  for (const path of candidates.keys()) {
     if ((await stat(join(worktreePath, path)).catch(() => undefined))?.isFile()) files.push(path)
   }
   if (files.length === 0) return []
@@ -137,10 +141,18 @@ async function namedScripts(
   const trackedNames = lower(tracked)
   const untrackedNames = lower(untracked)
   const copied = lower(commands.copy)
-  const named = files.filter((path) => {
+  const results = lower((commands.test?.results ?? []).map(asPath))
+  const named: string[] = []
+  for (const path of files) {
     const name = path.toLowerCase()
-    return trackedNames.has(name) || (untrackedNames.has(name) && !copied.has(name))
-  })
+    if (results.has(name)) continue
+    if (trackedNames.has(name)) named.push(path)
+    else if (untrackedNames.has(name) && !copied.has(name)) {
+      const uses = new Set([...(candidates.get(path) ?? [])].map(useOf))
+      if (uses.has('runs') || (uses.has('data') && (await isExecutable(join(worktreePath, path)))))
+        named.push(path)
+    }
+  }
   if (named.length > SCRIPTS_MAX) return { error: `its commands name over ${SCRIPTS_MAX} files` }
   const scripts: ProjectScript[] = []
   for (const path of named.sort()) {
@@ -150,6 +162,36 @@ async function namedScripts(
     scripts.push({ path, sha256: createHash('sha256').update(text).digest('hex') })
   }
   return scripts
+}
+
+const isExecutable = async (path: string): Promise<boolean> =>
+  process.platform !== 'win32' && ((await stat(path)).mode & 0o111) !== 0
+
+/** What differs from the nearest approval of the same definition; `undefined` with none known. */
+function changedScripts(
+  commands: ProjectCommands,
+  scripts: readonly ProjectScript[],
+  approved: ProjectCommandsGrant['scripts'],
+): ProjectCommandsReview['changed'] {
+  const definition = createHash('sha256').update(definitionContent(commands)).digest('hex')
+  const now = new Map(scripts.map(({ path, sha256 }) => [path, sha256]))
+  const differences = (approved ?? [])
+    .filter((approval) => approval.definition === definition)
+    .map((approval) => {
+      const then = new Map(approval.scripts.map(({ path, sha256 }) => [path, sha256]))
+      return [...new Set([...now.keys(), ...then.keys()])]
+        .filter((path) => now.get(path) !== then.get(path))
+        .sort()
+        .map((path) => ({
+          path,
+          change: !then.has(path)
+            ? ('new' as const)
+            : now.has(path)
+              ? ('changed' as const)
+              : ('gone' as const),
+        }))
+    })
+  return differences.sort((a, b) => a.length - b.length)[0]
 }
 
 export interface ResolveProjectCommandsInput {
@@ -181,9 +223,9 @@ export async function resolveProjectCommands(
     ...(parsed?.ignored.length ? { ignored: [...parsed.ignored] } : {}),
     ...(grant.overrides && Object.keys(grant.overrides).length > 0 ? { overridden: true } : {}),
   }
-  return grant.approved.includes(hash)
-    ? { state: 'approved', commands, review }
-    : { state: 'needs-approval', review }
+  if (grant.approved.includes(hash)) return { state: 'approved', commands, review }
+  const changed = changedScripts(commands, scripts, grant.scripts)
+  return { state: 'needs-approval', review: { ...review, ...(changed?.length ? { changed } : {}) } }
 }
 
 /** A command's lines on this machine's system; empty when it has none here. */
