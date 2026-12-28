@@ -160,10 +160,35 @@ export function phonePageContext(): Record<string, unknown> {
   return active ? { page: active.snapshot() } : {}
 }
 
+let settle: (() => Promise<void> | undefined) | undefined
+/** Long enough for queued writes, short enough that a locked database cannot keep the page. */
+const SETTLE_BUDGET_MS = 1_000
+
+/** Writes still being saved finish before this app replaces its own page. Returns the undo. */
+export function settleBeforeLeaving(run: () => Promise<void> | undefined): () => void {
+  settle = run
+  return () => {
+    if (settle === run) settle = undefined
+  }
+}
+
 /** Every app-initiated replacement of the phone document passes this seam. */
 export function navigatePhonePage(reason: string, navigate: () => void): void {
   active?.reload(reason)
   reloadLog.info('page reload requested', { reason, ...phonePageContext() })
   flushLogsBeforeUnload()
-  navigate()
+  const settled = settle?.()
+  if (settled === undefined) {
+    navigate()
+    return
+  }
+  let left = false
+  const leave = () => {
+    if (left) return
+    left = true
+    clearTimeout(timer)
+    navigate()
+  }
+  const timer = setTimeout(leave, SETTLE_BUDGET_MS)
+  settled.then(leave, leave)
 }

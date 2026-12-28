@@ -89,6 +89,13 @@ export function enqueueWrites(tx: IdbTransactionLike, ops: readonly Write[]): Pr
         if (at === ops.length) {
           // Completion belongs to the transaction; every request is issued.
           settled = true
+          // POD-36: from here the database can finish without this page. Left to
+          // auto-commit, a page frozen now would hold the lock and lose the write.
+          try {
+            tx.commit?.()
+          } catch {
+            // It ended already; the transaction's own outcome says how.
+          }
           resolve()
         }
       } catch (error) {

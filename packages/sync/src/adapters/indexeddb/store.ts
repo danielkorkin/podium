@@ -151,6 +151,7 @@ import {
   isQuotaError,
   requestAsPromise,
 } from './idb'
+import { PageFreezeGuard, type PageFreezeSource, probeWriteLock } from './page-freeze'
 import { readStoredEntities } from './read-rows'
 import {
   ALL_STORES,
@@ -235,6 +236,13 @@ export interface IndexedDbStoreOptions {
    * Tests inject a short value so a hung factory cannot stall the suite.
    */
   readonly openTimeoutMs?: number
+  /** The page's trips into and out of the back/forward cache (POD-36, `./page-freeze.ts`). */
+  readonly pageFreeze?: PageFreezeSource
+  /**
+   * How long another page may keep the stores locked at open before this store
+   * reports `unavailable` with an `IndexedDbLockedError`. Absent, it waits.
+   */
+  readonly lockTimeoutMs?: number
   /** Diagnostic only, after a version-change transaction has committed. */
   readonly onSchemaUpgrade?: (event: {
     readonly from: number
@@ -573,6 +581,7 @@ export class IndexedDbSyncStore {
   /** Spans whose mirror publishes before durability — see `autocommitEager`. */
   private readonly eagerSpans = new WeakSet<IdbSpan>()
 
+  private readonly guard: PageFreezeGuard
   private reopening: Promise<void> | undefined
   private closeRequested = false
   /** beginSpan's void commit reports failures through its documented settled() boundary. */
@@ -585,7 +594,9 @@ export class IndexedDbSyncStore {
   private constructor(
     private db: IdbDatabaseLike,
     private readonly options: IndexedDbStoreOptions,
-  ) {}
+  ) {
+    this.guard = new PageFreezeGuard(options.pageFreeze)
+  }
 
   /**
    * Open, migrate and hydrate.
@@ -613,14 +624,20 @@ export class IndexedDbSyncStore {
     }
     const store = new IndexedDbSyncStore(db, options)
     try {
-      await store.hydrate()
+      const { lockTimeoutMs } = options
+      if (lockTimeoutMs !== undefined)
+        await store.guard.run(async () => {
+          await store.guard.restored
+          await probeWriteLock(store.db, ALL_STORES, lockTimeoutMs, store.guard)
+        })
+      await store.guard.run(() => store.hydrate())
       // POD-419: material written by an EARLIER build is removed before this
       // store answers its first read. After hydrate, so the pass sees the same
       // rows every later read is served from; inside `open`, so no caller can
       // observe an unscrubbed store. It is not gated on the schema version —
       // see `../secret-scrub.ts` for why a one-shot arm is the wrong shape for a
       // property that can be violated again.
-      await store.scrubSecrets()
+      await store.guard.run(() => store.scrubSecrets())
     } catch (error) {
       // First open can also rebuild the disk index in normal transactions.
       // Leave durable rows in place when any of that work fails.
@@ -631,7 +648,10 @@ export class IndexedDbSyncStore {
   }
 
   private static unavailable(options: IndexedDbStoreOptions, error: unknown): IndexedDbSyncStore {
-    const store = new IndexedDbSyncStore(unavailableDatabase(), options)
+    const store = new IndexedDbSyncStore(unavailableDatabase(), {
+      ...options,
+      pageFreeze: undefined,
+    })
     store.degrade('unavailable', 'unavailable', error)
     return store
   }
@@ -740,7 +760,7 @@ export class IndexedDbSyncStore {
     if (this.durability() !== 'durable') return
     await this.settled()
     if (this.durability() !== 'durable') return
-    await this.hydrate()
+    await this.guard.run(() => this.hydrate())
   }
 
   async refreshAfterCacheConflict(): Promise<boolean> {
@@ -749,7 +769,7 @@ export class IndexedDbSyncStore {
     if (!this.cacheConflict || this.durability() !== 'durable') return false
     this.cacheConflict = false
     try {
-      await this.hydrate(false)
+      await this.guard.run(() => this.hydrate(false))
       return true
     } catch (error) {
       this.cacheConflict = true
@@ -784,11 +804,39 @@ export class IndexedDbSyncStore {
     if (this.durability() !== 'durable') return
     await this.laneTails.outbox
     if (this.durability() !== 'durable') return
-    const tx = await this.transaction([OUTBOX_STORE], 'readonly')
-    const outbox = (await requestAsPromise(
-      tx.objectStore(OUTBOX_STORE).getAll(),
-    )) as StoredOutboxRecord[]
+    const outbox = await this.guard.run(async () => {
+      const tx = await this.transaction([OUTBOX_STORE], 'readonly')
+      return (await requestAsPromise(tx.objectStore(OUTBOX_STORE).getAll())) as StoredOutboxRecord[]
+    })
     this.adoptOutboxRows(outbox)
+  }
+
+  /**
+   * POD-36 — take over the queued writes of a store that stood in for this one
+   * while it was locked, for every principal, behind the writes already here.
+   * A write this store already holds keeps its own record, so a run that failed
+   * partway can be repeated. The caller deletes the other store only after this
+   * resolves.
+   */
+  async adoptOutboxOf(other: IndexedDbSyncStore): Promise<number> {
+    this.guardReadable()
+    if (this.durability() !== 'durable') throw new Error('queued writes need durable storage')
+    await other.rehydrateOutbox()
+    let adopted = 0
+    for (const [principal, rows] of other.outboxRows) {
+      const held = new Set(this.outboxOf(principal).map((row) => row.mutationId))
+      const put = rows
+        .filter((row) => !held.has(row.mutationId))
+        .map((row) => row.record as OutboxRecord)
+      if (put.length === 0) continue
+      const result = await this.viewFor(principal).outbox.apply({
+        put,
+        expect: put.map((row) => ({ mutationId: row.mutationId, expect: 'absent' })),
+      })
+      if (!result.ok) throw new SyncCommitConflict(result.conflicts)
+      adopted += put.length
+    }
+    return adopted
   }
 
   /** Test/injector seam: ADR 6 D4.5 / ADR 2 D7 rung 5 — the store cannot be read. */
@@ -799,6 +847,7 @@ export class IndexedDbSyncStore {
   close(): void {
     this.closeRequested = true
     if (this.foldTimer !== undefined) clearTimeout(this.foldTimer)
+    this.guard.dispose()
     this.db.close()
   }
 
@@ -815,6 +864,16 @@ export class IndexedDbSyncStore {
    * transaction waiting on unrelated work.
    */
   private async transaction(
+    names: string[],
+    mode: 'readonly' | 'readwrite',
+  ): Promise<IdbTransactionLike> {
+    while (this.guard.restored !== undefined) await this.guard.restored
+    const tx = await this.openTransaction(names, mode)
+    this.guard.track(tx)
+    return tx
+  }
+
+  private async openTransaction(
     names: string[],
     mode: 'readonly' | 'readwrite',
   ): Promise<IdbTransactionLike> {
@@ -1036,7 +1095,7 @@ export class IndexedDbSyncStore {
         return
       }
       try {
-        await this.commitDraft(draft)
+        await this.guard.run(() => this.commitDraft(draft))
       } catch (error) {
         if (error instanceof CacheGenerationConflict) {
           if (eager) return // The other tab owns the durable generation.
@@ -1130,7 +1189,7 @@ export class IndexedDbSyncStore {
       const merged = mergeDrafts(group.drafts)
       if (merged.ops.length === 0 || this.durability() !== 'durable') return
       try {
-        await this.commitDraft(merged)
+        await this.guard.run(() => this.commitDraft(merged))
       } catch (error) {
         if (error instanceof CacheGenerationConflict) return
         if (isQuotaError(error)) this.degrade('degraded-memory', 'quota', error)
@@ -1419,10 +1478,10 @@ export class IndexedDbSyncStore {
     this.guardReadable()
     await this.laneTails.cache
     if (this.durability() !== 'durable') return []
-    const tx = await this.transaction([READING_STORE], 'readonly')
-    const rows = (await requestAsPromise(
-      tx.objectStore(READING_STORE).getAll(),
-    )) as StoredReadingRow[]
+    const rows = await this.guard.run(async () => {
+      const tx = await this.transaction([READING_STORE], 'readonly')
+      return (await requestAsPromise(tx.objectStore(READING_STORE).getAll())) as StoredReadingRow[]
+    })
     return rows.flatMap((row) =>
       row.principal !== principal
         ? []
@@ -1453,7 +1512,7 @@ export class IndexedDbSyncStore {
     this.cacheGroup = null
     const run = this.laneTails.cache.then(async () => {
       if (this.durability() !== 'durable') return
-      await this.commitReadings(principal, batch, removed)
+      await this.guard.run(() => this.commitReadings(principal, batch, removed))
     })
     this.laneTails.cache = run.then(
       () => undefined,
@@ -1978,9 +2037,15 @@ export class IndexedDbSyncStore {
     this.guardReadable()
     await this.laneTails.cache
     if (this.durability() === 'unavailable') return []
-    const tx = await this.transaction([ENTITY_STORE], 'readonly')
-    const store = tx.objectStore(ENTITY_STORE)
-    const found = await readStoredEntities(store, principal, keys, this.options.keyRange)
+    const found = await this.guard.run(async () => {
+      const tx = await this.transaction([ENTITY_STORE], 'readonly')
+      return readStoredEntities(
+        tx.objectStore(ENTITY_STORE),
+        principal,
+        keys,
+        this.options.keyRange,
+      )
+    })
     const rows: EntityRecord[] = []
     for (const row of found) if (row !== undefined) rows.push(entityRecordOf(row))
     const scrub = planSecretScrub(
@@ -2730,9 +2795,10 @@ function transactionCompletion(tx: IdbTransactionLike): Promise<void> {
     tx.onabort = () => {
       reject(tx.error ?? new Error('IndexedDB transaction aborted'))
     }
-    tx.onerror = () => {
-      reject(tx.error ?? new Error('IndexedDB transaction failed'))
-    }
+    // An error is not the outcome: a request can fail in a page that was frozen
+    // while its transaction went on to complete (POD-36). An abort always follows
+    // a failure that counts, and carries its error.
+    tx.onerror = null
   })
 }
 

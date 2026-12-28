@@ -7,6 +7,7 @@ import {
 } from '@podium/client-core/demo'
 import { useSocketHub } from '@podium/client-core/react'
 import { useServerCapabilities } from '@podium/client-core/react/server-capabilities'
+import { settleBeforeLeaving } from '../lib/phone-page-lifecycle'
 import { openMovedNotice } from '../lib/phone-service-worker'
 import { startupTiming } from '../lib/startup-timing'
 import { mobileWorkspace } from './workspace-access'
@@ -111,7 +112,7 @@ import { platformClockWakeSource } from './clock-wake-source'
 import { LaunchReadyView } from './launch-ready'
 import { MobileSyncBoundary } from './MobileSyncBoundary'
 import { platformMemorySignals } from './memory-signals'
-import { openMobileEntityStore } from './mobile-entity-store'
+import { openMobileReplicaStore, STORAGE_LOCKED } from './mobile-entity-store'
 import { type MobileVersionNotice, mobileVersionObservers } from './mobile-live-connection'
 import { installMobileMetadataStorage } from './mobile-metadata-storage'
 import { attachMobilePool, useMobilePool } from './mobile-pool'
@@ -846,6 +847,8 @@ function LiveProvider({ children }: { children: ReactNode }) {
         ?.settled()
         .catch((cause) => log.warn('replica flush failed', { cause }))
     }
+    const stopSettling =
+      Platform.OS === 'web' ? settleBeforeLeaving(() => replicaForCleanup?.settled()) : undefined
     if (Platform.OS === 'web') window.addEventListener('pagehide', onPageHide)
     // Native has no pagehide: going to the background is the last reliable
     // moment to land coalesced writes such as a reply still streaming.
@@ -921,9 +924,11 @@ function LiveProvider({ children }: { children: ReactNode }) {
           // composition root also keeps each shipped bundle on one engine.
           openStore: () =>
             startupTiming.measure('replica.entity-store', () =>
-              openMobileEntityStore(MOBILE_REPLICA_DB, (cause) =>
+              openMobileReplicaStore(MOBILE_REPLICA_DB, (cause) =>
                 reportNotice(
-                  `Offline changes may not survive a restart on this device (${cause}).`,
+                  cause === STORAGE_LOCKED
+                    ? 'Saved data on this phone is not responding, so Podium loaded everything from the server. Messages that were waiting to send are kept. Close Podium and open it again.'
+                    : `Offline changes may not survive a restart on this device (${cause}).`,
                 ),
               ),
             ),
@@ -1001,6 +1006,7 @@ function LiveProvider({ children }: { children: ReactNode }) {
     return () => {
       stopBoot()
       replicaForCleanup = null
+      stopSettling?.()
       if (Platform.OS === 'web') window.removeEventListener('pagehide', onPageHide)
       backgrounded?.remove()
     }

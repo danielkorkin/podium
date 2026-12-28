@@ -6,6 +6,7 @@ import {
   navigatePhonePage,
   PHONE_PAGE_KEY,
   type PhonePageEnv,
+  settleBeforeLeaving,
 } from './phone-page-lifecycle'
 
 const disposers: Array<() => void> = []
@@ -141,5 +142,26 @@ describe('phone page lifecycle', () => {
         }),
       )
     }).not.toThrow()
+  })
+
+  it('waits for writes still being saved before it leaves, but never for long', async () => {
+    vi.useFakeTimers()
+    try {
+      let saved!: () => void
+      const navigate = vi.fn()
+      disposers.push(settleBeforeLeaving(() => new Promise<void>((resolve) => (saved = resolve))))
+      navigatePhonePage('user-refresh', navigate)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(navigate).not.toHaveBeenCalled()
+      saved()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(navigate).toHaveBeenCalledOnce()
+
+      navigatePhonePage('user-refresh', navigate)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(navigate).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

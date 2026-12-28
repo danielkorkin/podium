@@ -9,6 +9,12 @@ require('./src/lib/logging-bootstrap')
 startupTiming.mark('js.crypto-ready')
 if (typeof document !== 'undefined')
   require('./src/lib/phone-reload-route').restorePhoneReloadRoute()
-startupTiming.mark('js.router.start')
-require('expo-router/entry')
-startupTiming.mark('js.router.end')
+// A page that only frees locked storage starts nothing (POD-36).
+if (
+  typeof document === 'undefined' ||
+  !require('./src/lib/phone-storage-recovery').continueStorageRecovery()
+) {
+  startupTiming.mark('js.router.start')
+  require('expo-router/entry')
+  startupTiming.mark('js.router.end')
+}

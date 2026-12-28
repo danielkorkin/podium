@@ -16,3 +16,7 @@ export function openMobileEntityStore(databaseName: string, onDegraded: (cause: 
     onDegraded: (degradation) => onDegraded(String(degradation.cause)),
   })
 }
+
+/** No page here can freeze with a transaction open, so the app's start needs nothing more. */
+export const openMobileReplicaStore = openMobileEntityStore
+export const STORAGE_LOCKED = 'locked'
