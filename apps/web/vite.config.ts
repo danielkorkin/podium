@@ -613,6 +613,9 @@ export default defineConfig(({ command, mode }) => {
         process.env.PODIUM_ITERATION_MODE === '1',
       ),
     },
+    // Scan only the app. By default Vite scans every HTML file here, and
+    // harness/refreshing.html reaches the phone app's Flow source, which it cannot parse.
+    optimizeDeps: { entries: ['index.html'] },
     server: { host: '0.0.0.0', port: WEB_PORT, strictPort: true, allowedHosts, proxy },
     preview: { host: '0.0.0.0', port: WEB_PORT, strictPort: true, allowedHosts, proxy },
   }
