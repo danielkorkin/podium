@@ -487,15 +487,17 @@ describe('sync worker: pinned statement counts at 5 and 200', { timeout: fixture
   // gone (8c9fbeac11: ship orders, holds and delivery receipts, two reads each, and the
   // stack edges, -7); the quota summary reads the saved readings (+1); one workspace_meta
   // key read (+1); the draft-time reads become the listed-at reads (0): 73 -> 68.
+  // POD-15 (saved prompts): the chat box offers them in every session, offline too, so they come
+  // with the first download. One read of their own table, a page like every kind: 71 -> 72.
   const bootstrapStatements: EngineStatementCounts = {
-    sqlite: 71,
-    pg: 70,
+    sqlite: 72,
+    pg: 71,
     reason:
-      "SQLite prepares its read-session PRAGMA/BEGIN setup through the handle, which countWorker counts as one raw statement; Postgres pipelines BEGIN with the first driver read.",
+      'SQLite prepares its read-session PRAGMA/BEGIN setup through the handle, which countWorker counts as one raw statement; Postgres pipelines BEGIN with the first driver read.',
   }
   const bootstrapRoundTrips: EngineStatementCounts = {
-    sqlite: 70,
-    pg: 69,
+    sqlite: 71,
+    pg: 70,
     reason:
       "SQLite's handle-prepared read-session setup adds one raw round trip beside the closing rollback; Postgres pipelines BEGIN with the first read and closes with one rollback.",
   }
@@ -517,6 +519,7 @@ describe('sync worker: pinned statement counts at 5 and 200', { timeout: fixture
     // POD-8045: the session records read no draft time; the session projection reads it: 68 -> 70.
     // POD-8238: the shipper's seven reads are gone, the saved quota readings and one
     // workspace_meta key read are one trip each: 70 -> 65.
+    // POD-15: the saved prompts' read is one trip: 70 -> 71.
     await expectConstantRoundTrips(bootstrap, bootstrapRoundTrips, (_w, go) => countWorkerTrips(go))
   }, 60_000)
 
