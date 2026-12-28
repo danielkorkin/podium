@@ -207,7 +207,8 @@ describe('the composed blob still parses exactly as before', () => {
       credentialDefaults: {},
       concertmaster: { activityLabels: true },
       timeZone: '',
-      memory: { enabled: true, budgetTokens: 800 },
+      // Nothing a person corrects an agent on is recorded until they turn it on (POD-8).
+      memory: { enabled: true, ruleProposals: false, budgetTokens: 800 },
       skills: { projects: [], profiles: [], defaultProfileId: '' },
       keepAwake: {
         enabled: false,

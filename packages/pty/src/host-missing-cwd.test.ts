@@ -1,5 +1,4 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,7 +27,9 @@ const { spawnHostAgent } = await import('./host.js')
 describe('spawnHostAgent with a missing working directory', () => {
   let root = ''
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'phc-'))
+    // Not the runner's own temp folder: on macOS the socket's path would pass the 104-byte limit,
+    // which is refused before the folder is looked at.
+    root = mkdtempSync('/tmp/phc-')
     execCreate.mockReset()
     execCreate.mockRejectedValue(new Error('create attempted'))
   })

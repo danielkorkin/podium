@@ -335,7 +335,8 @@ export const RECORD_HOMES: {
 }
 
 /** A new id's prefix per kind that offers create. `records.test.ts` mints one
- *  and holds it to the declaration's own `newId` shape. */
+ *  and holds it to the declaration's own `newId` shape. A saved prompt has none:
+ *  its id names whose it is, so its editor makes it (`savedPromptId`). */
 const NEW_ID_PREFIX: Partial<Record<RecordKind, DeviceIdPrefix>> = {
   issueProjection: 'iss_',
   // An agent profile's id (POD-6676); the CLI mints it the same way.

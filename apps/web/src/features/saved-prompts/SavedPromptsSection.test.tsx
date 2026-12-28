@@ -99,6 +99,26 @@ it('makes a personal prompt unless a project is chosen, and says what that share
   expect(screen.getByRole('alert').textContent).toBe('Choose a project.')
 })
 
+it('keeps what was typed when the server cannot be reached, and saves it on the next try', async () => {
+  render(<Page />)
+  await click('New prompt')
+  fill('Name', 'Mine')
+  fill('Text', 'Do it.')
+  fixture.submit.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await click('Save')
+  expect(screen.getByRole('alert').textContent).toBe('Failed to fetch')
+  expect((screen.getByRole('textbox', { name: 'Text' }) as HTMLTextAreaElement).value).toBe(
+    'Do it.',
+  )
+
+  await click('Save')
+  expect(sent()[1]).toMatchObject({
+    command: 'records.savedPrompt.create',
+    input: { fields: { name: 'Mine', text: 'Do it.' } },
+  })
+  expect(screen.queryByTestId('flow')).toBeNull()
+})
+
 it('shows who wrote a project’s prompt and who changed it last', () => {
   render(<Page />)
   expect(screen.getByText('website')).toBeTruthy()

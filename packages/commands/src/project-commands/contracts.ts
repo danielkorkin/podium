@@ -23,12 +23,16 @@ export const projectCommandsSetOverridesInput = z.object({
 
 export const projectCommandsForgetApprovalsInput = z.object({ repoId: RepoIdField })
 
+/** The rows are keyed by the person, so the one who asks is the only one written: nobody can be
+ *  granted another person's. The server's target check refuses every caller but a person signed in
+ *  as themselves (`apps/server/src/modules/project-commands/sync-write.ts`). */
 const personWrite = <In extends z.ZodTypeAny>(input: In, summary: string): CommandDef<In> => ({
   input,
   action: 'write',
   exposure: ['trpc'],
   conflict: 'single-writer',
-  visibility: 'personal',
+  visibility: 'per-user-state',
+  policy: { resource: 'per-user-state', scope: 'self', action: 'write' },
   cli: { summary },
 })
 

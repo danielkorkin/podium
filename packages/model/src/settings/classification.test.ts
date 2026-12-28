@@ -100,7 +100,7 @@ describe('settingsLeafPaths — the instrument, probed first', () => {
 
 describe('the classification is TOTAL over the split shapes', () => {
   it('classifies every leaf of every tier, and the count is non-trivial', () => {
-    // A cardinality a broken walk cannot reach: 37 personal + 35 instance + 1 secret.
+    // A cardinality a broken walk cannot reach: 38 personal + 35 instance + 1 secret.
     // The redesign removed sidebar.groupByRepo and gitWorkflow.mergeStyle;
     // daemonLink.trustedNetworks (credential management §8) added one instance leaf,
     // credentialDefaults (§9) one personal leaf, and RoleBackend.credentialId one per
@@ -117,8 +117,9 @@ describe('the classification is TOTAL over the split shapes', () => {
     // agent tools (shared MCP servers, project choices, switches) three instance leaves.
     // Keep awake (POD-29) adds nine instance leaves.
     // The agent rules (`agentRules.fixed`, `.described`, POD-12) add two personal leaves.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(73)
-    expect(settingsPathsInTier('personal-preference').length).toBe(37)
+    // Rule suggestions (`memory.ruleProposals`, POD-8) add one personal leaf.
+    expect(SETTINGS_CLASSIFICATION.length).toBe(74)
+    expect(settingsPathsInTier('personal-preference').length).toBe(38)
     expect(settingsPathsInTier('instance-preference').length).toBe(35)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()
@@ -135,6 +136,8 @@ describe('the classification is TOTAL over the split shapes', () => {
     expect(classifySettingsPath('sidebar.repoSort')?.tier).toBe('personal-preference')
     expect(classifySettingsPath('notifications.ntfyTopic')?.tier).toBe('personal-preference')
     expect(classifySettingsPath('roles.coding.accountId')?.tier).toBe('personal-preference')
+    // One person's choice for all their projects: what THEY correct agents on is recorded.
+    expect(classifySettingsPath('memory.ruleProposals')?.tier).toBe('personal-preference')
     expect(classifySettingsPath('gitWorkflow.defaultParentBranch')?.tier).toBe(
       'instance-preference',
     )

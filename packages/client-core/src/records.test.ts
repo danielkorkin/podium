@@ -9,6 +9,7 @@ import {
   asSessionId,
   asUserId,
   IssueProjection,
+  savedPromptId,
   sessionUserStateRowId,
 } from '@podium/model'
 import { describe, expect, it } from 'vitest'
@@ -65,9 +66,19 @@ describe('the record kinds the client knows', () => {
     for (const d of SYNCED_KINDS) {
       // A pin's id is its key (`recreate: 'keep'`), never minted (POD-6673).
       if (d.ops.create === undefined || d.recreate === 'keep') continue
+      // A saved prompt's id names its owner; the next test holds it.
+      if (d.kind === 'savedPrompt') continue
       const id = newRecordId(d.kind as RecordKind)
       expect(d.newId?.safeParse(id).success, id).toBe(true)
     }
+  })
+
+  it('leave a saved prompt’s id to its editor, which knows whose it is', () => {
+    const { newId } = recordKinds().savedPrompt
+    for (const id of [savedPromptId('user:ana'), savedPromptId(null)]) {
+      expect(newId?.safeParse(id).success, id).toBe(true)
+    }
+    expect(() => newRecordId('savedPrompt')).toThrow(RecordInputError)
   })
 
   it('send each op under its own contract, with the contract’s confirmation', () => {
