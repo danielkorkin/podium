@@ -39,8 +39,8 @@ with the rest, for the features that use them.
 ## Approval
 
 Nothing is copied or run until you approve it. The task shows **Project setup: waiting for your
-approval**, and **Review** lists the commands, the files to copy and the scripts in full. You are
-asked again when any of these change:
+approval**, and **Review** lists the commands, the files to copy, and the path and content hash of
+each script a command names. You are asked again when any of these change:
 
 - a command, the copy list, a result path or a time limit, in the file or in your own overrides;
 - the contents of a repository script a command names directly, such as `./scripts/seed.sh`.
