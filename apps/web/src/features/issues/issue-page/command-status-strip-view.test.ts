@@ -35,6 +35,8 @@ describe('commandStripView', () => {
         cancelLabel: 'Cancel',
         canDismiss: false,
         canResolve: false,
+        canRetry: false,
+        review: undefined,
         handedTo: undefined,
       },
     ])

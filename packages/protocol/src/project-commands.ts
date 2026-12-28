@@ -209,7 +209,7 @@ export const isEmptyProjectCommands = (commands: ProjectCommands): boolean =>
 /** A repository file a command names directly, by its content. */
 export const ProjectScript = z.object({
   path: z.string().max(1024),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  sha256: z.string().max(64).regex(/^[0-9a-f]{64}$/u),
 })
 export type ProjectScript = z.infer<typeof ProjectScript>
 
@@ -240,7 +240,7 @@ export function approvalContent(
 }
 
 /** A SHA-256 a person approved, in hex. */
-export const ApprovalHash = z.string().regex(/^[0-9a-f]{64}$/u)
+export const ApprovalHash = z.string().max(64).regex(/^[0-9a-f]{64}$/u)
 /**
  * The most approvals kept for one person and project, the newest. Every approval stays, so
  * branches with different commands do not ask again; the bound only keeps a command body small.
