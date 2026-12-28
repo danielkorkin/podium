@@ -522,13 +522,33 @@ export const MACHINE_QUERY_KINDS = {
   }),
   gitState: machineQueryKind({
     kind: 'git.state',
-    request: z.object({ target: GitProbeTargetWire, now: z.string() }),
+    request: z.object({
+      target: GitProbeTargetWire,
+      now: z.string(),
+      /** The issue's last test run, when it has one: is its code still there (POD-13)? */
+      tests: z
+        .object({
+          tree: z.string().max(128),
+          /** Its result files, which are no part of the code. */
+          without: z.array(z.string().max(1024)).max(50),
+        })
+        .optional(),
+    }),
     answer: z.object({
       ok: z.boolean(),
       state: IssueGitState.optional(),
       /** The files the issue's own worktree changes. Absent on a shared checkout, when git
        *  could not say, and from an older daemon. */
       changes: GitWorktreeChanges.optional(),
+      /** For an issue's own worktree. Absent from an older daemon, or when it could not say. */
+      tests: z
+        .object({
+          /** The project file declares a test command for this machine's system. */
+          declared: z.boolean(),
+          /** The files differ from the request's `tests.tree`. Absent: not asked, or not known. */
+          stale: z.boolean().optional(),
+        })
+        .optional(),
       error: z.string().optional(),
     }),
     maxAnswerBytes: 1024 * 1024,

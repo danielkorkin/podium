@@ -284,6 +284,7 @@ import { sessionParkCommand } from './runtime/session-park-command'
 import { sessionRemoveCommand } from './runtime/session-remove-command'
 import { sessionRunCommand } from './runtime/session-run-command'
 import { SessionStartMaterialClient } from './runtime/session-start-material'
+import { testsRunCommand } from './runtime/tests-run-command'
 import {
   codexAppServerVersionProbe,
   grokAcpVersionProbe,
@@ -2724,6 +2725,11 @@ export async function createDaemonHostRuntime(args: {
       ...(projectSetups ? { setups: projectSetups } : {}),
       env: (folders) => projectCommandEnv(ctx, folders),
     }),
+  )
+  // The project's test command in a task's worktree (POD-13), run only when a person approved it.
+  args.machineCommandKinds?.register(
+    'tests.run',
+    testsRunCommand({ env: (folders) => projectCommandEnv(ctx, folders) }),
   )
   args.machineCommandKinds?.register(
     'issue.cleanup',

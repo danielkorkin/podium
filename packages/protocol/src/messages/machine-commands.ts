@@ -34,6 +34,7 @@ import {
   Attribution,
   boundedArray,
   IssueIdField,
+  IssueTestRun,
   RepoIdField,
   ResumeRef,
   SessionIdField,
@@ -96,7 +97,9 @@ export const CAP_MACHINE_COMMANDS_V1 = 'machine.commands.v1' as const
  * `checkpoint.restore` puts files of a checkout back to a checkpoint or to the last commit
  * (`checkpoints.ts`);
  * `worktree.setup` copies a project's listed files into a new worktree and runs its setup
- * commands, once a person approved them (POD-18).
+ * commands, once a person approved them (POD-18);
+ * `tests.run` runs a project's approved test command in a task's worktree and reads the result
+ * files it wrote (POD-13).
  */
 export const MACHINE_COMMAND_KINDS = [
   'test.probe',
@@ -157,6 +160,7 @@ export const MACHINE_COMMAND_KINDS = [
   'skill.remove',
   'checkpoint.restore',
   'worktree.setup',
+  'tests.run',
 ] as const
 export type MachineCommandKind = (typeof MACHINE_COMMAND_KINDS)[number]
 
@@ -368,6 +372,50 @@ export const WorktreeSetupCommandResult = z.object({
   error: z.string().max(2000).optional(),
 })
 export type WorktreeSetupCommandResult = z.infer<typeof WorktreeSetupCommandResult>
+
+/**
+ * THE BODY OF A `tests.run` COMMAND (POD-13): in the task's worktree, run the project's test
+ * command, only when `grant.approved` holds the hash of the project's commands as they are now,
+ * and read the result files it declares. The partition is the worktree path, `worktree.free`'s.
+ */
+export const TestsRunCommandBody = z.object({
+  issueId: z.string().min(1).max(512),
+  repoPath: z.string().min(1).max(4096),
+  worktreePath: z.string().min(1).max(4096),
+  grant: ProjectCommandsGrant,
+})
+export type TestsRunCommandBody = z.infer<typeof TestsRunCommandBody>
+
+/** Why a `tests.run` ran nothing; also the command's reason. */
+export const TESTS_RUN_FAILURES = [
+  /** The content is not one the person approved. */
+  'needs-approval',
+  'invalid-file',
+  /** The project declares no test command, or none for this machine's system. */
+  'no-tests',
+  'no-worktree',
+  /** The machine could not start or read the tests; `error` says why. */
+  'not-run',
+] as const
+export type TestsRunFailure = (typeof TESTS_RUN_FAILURES)[number]
+
+/**
+ * How a `tests.run` ended. With `run` the tests were started, and the command `succeeded`
+ * whatever they said. `output` is the end of the command's output, with the values of the
+ * project's copied files taken out.
+ */
+export const TestsRunCommandResult = z.object({
+  run: IssueTestRun.optional(),
+  review: ProjectCommandsReview.optional(),
+  command: z.string().max(2000).optional(),
+  output: z
+    .string()
+    .max(12 * 1024)
+    .optional(),
+  truncated: z.literal(true).optional(),
+  error: z.string().max(2000).optional(),
+})
+export type TestsRunCommandResult = z.infer<typeof TestsRunCommandResult>
 
 /** The most sessions a `worktree.free` body names. */
 export const WORKTREE_FREE_SESSIONS_MAX = 500

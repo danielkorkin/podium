@@ -79,6 +79,18 @@ async function readDefinitionFile(
   }
 }
 
+/**
+ * Whether the committed file declares a test command for this machine's system (POD-13): what a
+ * task's "tests not run" is shown for. Its commands are not handed out.
+ */
+export async function declaresTests(worktreePath: string): Promise<boolean> {
+  const read = await readDefinitionFile(worktreePath)
+  if ('error' in read || read.text === undefined) return false
+  const parsed = parseProjectCommandsFile(read.text)
+  if (!parsed.ok) return false
+  return linesHere(effectiveProjectCommands(parsed.file, undefined).test).length > 0
+}
+
 type Line = Parameters<typeof untrackedUse>[0][number]
 const linesOf = (command: ProjectCommand | undefined): Line[] => [
   ...(command?.posix ?? []).map((line) => ({ line, system: 'posix' as const })),

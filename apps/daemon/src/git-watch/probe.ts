@@ -15,6 +15,8 @@ import {
 } from '@podium/model'
 import type { MACHINE_QUERY_KINDS, QueryAnswer, QueryRequest, RepoOp } from '@podium/protocol'
 import { gitProbeTargetFromWire } from '@podium/protocol/daemon'
+import { checkoutOf, treeOfFiles } from '../checkpoints/store'
+import { declaresTests } from '../project-commands/definition'
 import { localRepoOp } from '../repo-op-exec'
 
 /** This machine's git, as the probe's port. The machine id is ignored: this is the machine. */
@@ -28,6 +30,29 @@ export type ReadChanges = (
   state: IssueGitState,
 ) => Promise<GitWorktreeChanges | undefined>
 
+/** What the project says of tests, and whether the last run's code is still there (POD-13). */
+export type ReadTests = (
+  target: GitProbeTarget,
+  last: QueryRequest<typeof MACHINE_QUERY_KINDS.gitState>['tests'],
+) => Promise<QueryAnswer<typeof MACHINE_QUERY_KINDS.gitState>['tests']>
+
+export const readTests =
+  (signal?: AbortSignal): ReadTests =>
+  async ({ cwd }, last) => {
+    const declared = await declaresTests(cwd)
+    if (!last) return { declared }
+    const stale = await (async () => {
+      const checkout = await checkoutOf(cwd)
+      if (!checkout) return undefined
+      const tree = await treeOfFiles(checkout, {
+        without: last.without,
+        ...(signal ? { signal } : {}),
+      })
+      return tree !== last.tree
+    })().catch(() => undefined)
+    return { declared, ...(stale === undefined ? {} : { stale }) }
+  }
+
 /**
  * Answer one probe query. Never throws: a failed probe answers `ok: false` and its reason. An
  * issue's own worktree also says which files it changes (POD-22), so whatever refreshes the git
@@ -37,6 +62,7 @@ export async function answerGitState(
   msg: QueryRequest<typeof MACHINE_QUERY_KINDS.gitState>,
   io: GitProbeIo = localGitProbeIo,
   readChanges?: ReadChanges,
+  tests?: ReadTests,
 ): Promise<QueryAnswer<typeof MACHINE_QUERY_KINDS.gitState>> {
   try {
     const target = gitProbeTargetFromWire(msg.target)
@@ -44,7 +70,15 @@ export async function answerGitState(
     const changes = target.shared
       ? undefined
       : await readChanges?.(target, state).catch(() => undefined)
-    return { ok: true, state, ...(changes ? { changes } : {}) }
+    const tested = target.shared
+      ? undefined
+      : await tests?.(target, msg.tests).catch(() => undefined)
+    return {
+      ok: true,
+      state,
+      ...(changes ? { changes } : {}),
+      ...(tested ? { tests: tested } : {}),
+    }
   } catch (err) {
     return {
       ok: false,

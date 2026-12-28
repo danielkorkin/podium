@@ -264,6 +264,8 @@ async function captureInto(
     limits?: CheckpointLimits
     env?: Readonly<Record<string, string>>
     signal?: AbortSignal
+    /** Files left out of the tree, by their path in the checkout. */
+    without?: readonly string[]
   },
 ): Promise<CapturedFiles> {
   const limits = options.limits ?? LIMITS
@@ -315,6 +317,11 @@ async function captureInto(
       input: `${add.join('\0')}\0`,
     })
   }
+  if (options.without?.length) {
+    await git(['update-index', '-z', '--force-remove', '--stdin'], {
+      input: `${options.without.join('\0')}\0`,
+    })
+  }
   return {
     tree: (await git(['write-tree'])).trim(),
     skipped: skipped.slice(0, SKIPPED_NAMED_MAX),
@@ -354,6 +361,72 @@ async function changesBetween(
     })
   }
   return changes
+}
+
+/** What makes git write its objects to a folder in `scratch`, so none is left in the repository. */
+async function ownObjects(
+  checkout: Checkout,
+  scratch: string,
+): Promise<Readonly<Record<string, string>>> {
+  const objects = resolve(
+    checkout.root,
+    (await checkpointGit(checkout.root, ['rev-parse', '--git-path', 'objects'])).trim(),
+  )
+  const own = join(scratch, 'objects')
+  await mkdir(own)
+  return { GIT_OBJECT_DIRECTORY: own, GIT_ALTERNATE_OBJECT_DIRECTORIES: objects }
+}
+
+/**
+ * The git tree of the checkout's files as they are now, saving nothing (POD-13): equal trees are
+ * equal files, committed or not. `without` names files that do not count, such as a test report.
+ */
+export async function treeOfFiles(
+  checkout: Checkout,
+  input: { without?: readonly string[]; signal?: AbortSignal } = {},
+): Promise<string> {
+  return await withScratch(async (scratch) => {
+    const env = await ownObjects(checkout, scratch)
+    return (await captureInto(checkout, scratch, { ...input, env })).tree
+  })
+}
+
+export interface FilesAtStart {
+  readonly tree: string
+  /** The files that differ now from the start. */
+  changed(): Promise<string[]>
+  /** Removes what was kept for {@link changed}. */
+  done(): Promise<void>
+}
+
+/** {@link treeOfFiles}, kept until `done`, to say later which files changed since. */
+export async function filesAtStart(
+  checkout: Checkout,
+  input: { without?: readonly string[]; signal?: AbortSignal } = {},
+): Promise<FilesAtStart> {
+  const scratch = await mkdtemp(join(tmpdir(), 'podium-files-'))
+  const done = async (): Promise<void> => await rm(scratch, { recursive: true, force: true })
+  try {
+    const env = await ownObjects(checkout, scratch)
+    const { tree } = await captureInto(checkout, scratch, { ...input, env })
+    return {
+      tree,
+      changed: async () => {
+        const now = await captureInto(checkout, scratch, {
+          env,
+          ...(input.without ? { without: input.without } : {}),
+        })
+        if (now.tree === tree) return []
+        return (await changesBetween(checkout.root, tree, now.tree, [], { env })).map(
+          (change) => change.path,
+        )
+      },
+      done,
+    }
+  } catch (error) {
+    await done()
+    throw error
+  }
 }
 
 // ── Taking one ───────────────────────────────────────────────────────────────
@@ -472,13 +545,7 @@ export async function diffToCheckpoint(
   input: { path?: string; signal?: AbortSignal; maxPatchBytes: number },
 ): Promise<{ files: CheckpointFile[]; patch?: string }> {
   return await withScratch(async (scratch) => {
-    const objects = resolve(
-      checkout.root,
-      (await checkpointGit(checkout.root, ['rev-parse', '--git-path', 'objects'])).trim(),
-    )
-    const own = join(scratch, 'objects')
-    const env = { GIT_OBJECT_DIRECTORY: own, GIT_ALTERNATE_OBJECT_DIRECTORIES: objects }
-    await mkdir(own)
+    const env = await ownObjects(checkout, scratch)
     const signal = input.signal ? { signal: input.signal } : {}
     const now = await captureInto(checkout, scratch, { env, ...signal })
     const paths = input.path === undefined ? [] : [input.path]

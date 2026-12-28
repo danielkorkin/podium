@@ -81,6 +81,7 @@ export * from './entities/issue-dep'
 export * from './entities/issue-git-state'
 // Two active tasks that change the same files (POD-22).
 export * from './entities/issue-overlap'
+export * from './entities/issue-test-state'
 export * from './entities/issue-panel-records'
 // The flat STATUS vocabulary (POD-1074): `stage` and `closedReason` joined into
 // the one list every picker renders, plus the legacy `wontfix` → `cancelled`

@@ -5,7 +5,7 @@ import { readConflictNow } from '../git/conflict-facts'
 import { runGit } from '../git/run-git'
 import { readGitBranches } from '../git-branches'
 import { compareCommits, readWorktreeChanges } from '../git-watch/overlap'
-import { answerGitState } from '../git-watch/probe'
+import { answerGitState, readTests } from '../git-watch/probe'
 import {
   readGitHubCheckLog,
   readGitHubIssue,
@@ -49,6 +49,7 @@ registerQueryKind(K.gitState, (request, ctx) =>
         localRepoOp(op as QueryParsedRequest<typeof K.gitRead>['op'], cwd, args, ctx.signal),
     },
     async (target, state) => await readWorktreeChanges(target, state.dirtyFiles > 0, ctx.signal),
+    readTests(ctx.signal),
   ),
 )
 registerQueryKind(
