@@ -596,6 +596,24 @@ describe('carryAcrossRebuild', () => {
     expect(rebuilt.idle).toBeUndefined()
   })
 
+  it('keeps the name of one stop on a used-up plan, and lets a later stop have its own', () => {
+    const stopAt = (at: string) =>
+      reduceAgentState(
+        initialAgentState(at),
+        { kind: 'turn_failed', errorClass: 'usage_limit', retryable: false },
+        at,
+      )
+    // T0 is the transcript's time for the failure, T1 the hook's.
+    expect(carryAcrossRebuild(stopAt(T0), stopAt(T1)).since).toBe(T1)
+    expect(carryAcrossRebuild(stopAt(T1), stopAt(T0)).since).toBe(T1)
+    const overloaded = reduceAgentState(
+      initialAgentState(T0),
+      { kind: 'turn_failed', errorClass: 'overloaded', retryable: true },
+      T0,
+    )
+    expect(carryAcrossRebuild(overloaded, stopAt(T1)).since).toBe(T0)
+  })
+
   it('leaves a state alone when there is nothing to carry', () => {
     const fresh = initialAgentState(T1)
     expect(carryAcrossRebuild(fresh, undefined)).toBe(fresh)

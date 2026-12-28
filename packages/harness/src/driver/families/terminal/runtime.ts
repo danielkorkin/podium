@@ -78,7 +78,7 @@ import type {
   SessionId,
   TranscriptItem,
 } from '@podium/model'
-import { asSessionId, isProofOnlyItem, transcriptItemRefOf } from '@podium/model'
+import { asSessionId, isProofOnlyItem, isUsageLimitError, transcriptItemRefOf } from '@podium/model'
 import type { AgentObservation, ObservationProvenance, ProviderCursor } from '@podium/protocol'
 import {
   type DaemonMessage,
@@ -534,7 +534,9 @@ export interface TerminalHarnessProfile {
  *
  * So two senders are typed into an `errored` session at once:
  * - auto-continue, whose only job is to answer a retryable error. A
- *   non-retryable one keeps the wait, as the server never arms it there.
+ *   non-retryable one keeps the wait, as the server never arms it there. A
+ *   used-up plan is the exception: nothing retries it, so a continue that comes
+ *   is the one a person chose, sent after a reset or on another account (POD-20).
  * - a person (`human`, `controller`), whatever the error: they see the screen
  *   and choose to answer it (`continue`, `/compact` after an overflow, …).
  *
@@ -544,7 +546,8 @@ export interface TerminalHarnessProfile {
  * and the sender can resend once the session is running again.
  */
 export function erroredTerminalTakesRow(options: SendOptions, state: AgentRuntimeState): boolean {
-  if (options.origin === 'auto_continue') return state.error?.retryable === true
+  if (options.origin === 'auto_continue')
+    return state.error?.retryable === true || isUsageLimitError(state.error)
   return isHumanInputOrigin(options.origin)
 }
 

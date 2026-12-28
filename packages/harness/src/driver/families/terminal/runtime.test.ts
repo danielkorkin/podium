@@ -5793,6 +5793,13 @@ describe('continue into an errored terminal session (POD-9036)', () => {
     expect(erroredTerminalTakesRow(opts('auto_continue'), { ...RETRYABLE, error: undefined })).toBe(
       false,
     )
+    // A used-up plan is not retried, so this continue is the one a person chose (POD-20).
+    expect(
+      erroredTerminalTakesRow(opts('auto_continue'), {
+        ...RETRYABLE,
+        error: { class: 'usage_limit', retryable: false },
+      }),
+    ).toBe(true)
     for (const origin of ['human', 'controller'] as const) {
       expect(erroredTerminalTakesRow(opts(origin), RETRYABLE)).toBe(true)
       expect(erroredTerminalTakesRow(opts(origin), fatal)).toBe(true)

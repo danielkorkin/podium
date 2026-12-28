@@ -2431,6 +2431,45 @@ describe('bootEvents', () => {
     ])
   })
 
+  // Recorded from Claude Code 2.1.358. Read as idle, a daemon restart ended the offer to go on
+  // elsewhere and dropped a wait for the reset (POD-20).
+  it('keeps a stop on a used-up plan across a daemon restart', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'podium-boot-home-'))
+    const cwd = '/home/dev/my.app'
+    const projectDir = join(home, '.claude', 'projects', '-home-dev-my-app')
+    await mkdir(projectDir, { recursive: true })
+    const transcript = join(projectDir, 'conv-limit.jsonl')
+    const at = '2026-12-28T14:18:58.938Z'
+    const text = "You've hit your 5-hour limit · resets 9:21am (America/New_York)"
+    await writeFile(
+      transcript,
+      [
+        JSON.stringify({ type: 'user', message: { role: 'user', content: 'fix it' } }),
+        JSON.stringify({
+          type: 'assistant',
+          timestamp: at,
+          isApiErrorMessage: true,
+          error: 'rate_limit',
+          message: { role: 'assistant', content: [{ type: 'text', text }] },
+        }),
+      ].join('\n'),
+    )
+    const events = await claudeCodeStateProvider.bootEvents?.({
+      cwd,
+      resumeValue: 'conv-limit',
+      account: testAccount('claude-code', home),
+    })
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: 'turn_failed',
+        errorClass: 'usage_limit',
+        retryable: false,
+        detail: text,
+        at,
+      }),
+    ])
+  })
+
   it('resume onto a PENDING AskUserQuestion menu → needs_user/question (same wire shape as the live hook path), stamped with the record time [#63]', async () => {
     const home = await mkdtemp(join(tmpdir(), 'podium-boot-home-'))
     const cwd = '/home/dev/my.app'

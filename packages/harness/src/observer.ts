@@ -15,6 +15,7 @@
 // From agent-state/causal.ts (POD-4472): unchanged, re-homed.
 // ---------------------------------------------------------------------------
 
+import { isUsageLimitError } from '@podium/model'
 import type {
   AgentObservation,
   ObservationProvider,
@@ -409,7 +410,22 @@ export function carryAcrossRebuild(
   next: ObservedAgentState,
   prev: ObservedAgentState | undefined,
 ): ObservedAgentState {
-  return carryTurnMarker(carryLiveFields(next, prev), prev)
+  return carryLimitStop(carryTurnMarker(carryLiveFields(next, prev), prev), prev)
+}
+
+/**
+ * ONE STOP ON A USED-UP PLAN KEEPS ITS NAME (POD-20). `since` names the stop, and what a person
+ * chose for it waits under that name for hours. The transcript times the failure a few
+ * milliseconds before the hook that reported it did, so a rebuild would name the same stop anew
+ * and the choice would be dropped. A stop later than the one we knew is another one.
+ */
+function carryLimitStop(
+  next: ObservedAgentState,
+  prev: ObservedAgentState | undefined,
+): ObservedAgentState {
+  if (prev?.phase !== 'errored' || next.phase !== 'errored') return next
+  if (!isUsageLimitError(prev.error) || !isUsageLimitError(next.error)) return next
+  return Date.parse(next.since) < Date.parse(prev.since) ? { ...next, since: prev.since } : next
 }
 
 /**

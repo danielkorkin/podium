@@ -190,7 +190,8 @@ export function continuationId(sessionId: SessionId, stop: string, attempt: numb
 
 /**
  * The session this stop's work went on in, if one started or is starting, and the id the next
- * start takes. A start that failed counts as none.
+ * start takes. A start that failed counts as none. Most show only as a session that exited without
+ * ever having a conversation: the program was missing, or refused its key and left.
  */
 async function continuationOf(
   store: SessionStore,
@@ -208,7 +209,8 @@ async function continuationOf(
     const row = rows.get(id)
     const record = recordOf.get(id)
     if (row) {
-      if (row.deletedAt || (row.status === 'exited' && row.spawnFailure)) continue
+      const neverWorked = row.resumeValue === null && !row.hasTranscript
+      if (row.deletedAt || (row.status === 'exited' && (row.spawnFailure || neverWorked))) continue
       return { in: id }
     }
     if (!record) return { next: id }

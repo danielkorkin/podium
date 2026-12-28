@@ -1279,6 +1279,18 @@ function bootEventsForClaudeRecords(
       timestamp ? { ...event, at: timestamp } : event,
     )
   }
+  // A used-up plan outlasts the machine process that saw it: read as idle here, the offer to go
+  // on elsewhere and a wait for the reset would end with every daemon restart (POD-20).
+  if (state.status === 'resolved' && state.label === 'error' && state.errorClass === 'usage_limit')
+    return [
+      {
+        kind: 'turn_failed',
+        errorClass: 'usage_limit',
+        retryable: false,
+        ...(at ? { detail: conversationalTexts(at)?.join('\n') } : {}),
+        ...(timestamp ? { at: timestamp } : {}),
+      },
+    ]
   const verdict = idleClassificationFromState(state)
   if (verdict)
     return [

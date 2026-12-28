@@ -589,6 +589,38 @@ describe('another agent', () => {
     expect(sessionId).toBe(continuationId(f.sessionId, STOPPED, 1))
   })
 
+  // What a missing program or a refused key looks like: it exits, and no start is marked failed.
+  it('offers again when the new session exited without ever having a conversation', async () => {
+    const f = await fixture()
+    const { sessionId: first } = await f.choose({
+      kind: 'agent',
+      agentKind: 'codex',
+      credentialId: null,
+    })
+    await f.parkEnded()
+    await f.runJob()
+    // The launch record starts it.
+    await until(
+      async () => (await f.store.sessions.getSession(first!))?.status === 'live',
+      'the start',
+    )
+    expect(await f.offer()).toMatchObject({ continuedIn: first })
+    await f.reg.gateway.routeDaemonFrame(f.machineId, {
+      type: 'agentExit',
+      sessionId: first!,
+      code: 1,
+    })
+    await until(
+      async () => (await f.store.sessions.getSession(first!))?.status === 'exited',
+      'the exit',
+    )
+    const offer = await f.offer()
+    expect(offer).not.toHaveProperty('continuedIn')
+    expect(offer?.agents).toHaveLength(1)
+    const again = await f.choose({ kind: 'agent', agentKind: 'codex', credentialId: null })
+    expect(again.sessionId).toBe(continuationId(f.sessionId, STOPPED, 1))
+  })
+
   it('refuses an agent that is not there, and changes nothing', async () => {
     const f = await fixture()
     await expect(
