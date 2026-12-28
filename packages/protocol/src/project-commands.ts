@@ -10,6 +10,7 @@
  *
  * This file does no hashing and touches no disk: the web app parses overrides with it too.
  */
+import { boundedArray } from '@podium/model'
 import { z } from 'zod'
 
 /** The committed file, from the root of a checkout. */
@@ -91,17 +92,17 @@ type ProjectCommandsFile = z.infer<typeof ProjectCommandsFile>
 
 /** A command, as lines per operating system; a system with no lines does not have the command. */
 export const ProjectCommand = z.object({
-  posix: z.array(z.string().max(2000)).max(LINES_MAX),
-  windows: z.array(z.string().max(2000)).max(LINES_MAX),
+  posix: boundedArray(z.string().max(2000), LINES_MAX),
+  windows: boundedArray(z.string().max(2000), LINES_MAX),
 })
 export type ProjectCommand = z.infer<typeof ProjectCommand>
 
 /** The effective definition: the file with one person's overrides laid over it. */
 export const ProjectCommands = z.object({
-  copy: z.array(z.string().max(1024)).max(50),
+  copy: boundedArray(z.string().max(1024), 50),
   setup: ProjectCommand.optional(),
   run: ProjectCommand.optional(),
-  test: ProjectCommand.extend({ results: z.array(z.string().max(1024)).max(50) }).optional(),
+  test: ProjectCommand.extend({ results: boundedArray(z.string().max(1024), 50) }).optional(),
   teardown: ProjectCommand.optional(),
   setupTimeoutSeconds: z.number().int(),
   teardownTimeoutSeconds: z.number().int(),
@@ -286,14 +287,14 @@ export type ProjectCommandsGrant = z.infer<typeof ProjectCommandsGrant>
 export const ProjectCommandsReview = z.object({
   hash: ApprovalHash,
   commands: ProjectCommands,
-  scripts: z.array(ProjectScript).max(50),
+  scripts: boundedArray(ProjectScript, 50),
   /** The same definition was approved before: the scripts that differ from then. */
-  changed: z
-    .array(z.object({ path: z.string().max(1024), change: z.enum(['new', 'changed', 'gone']) }))
-    .max(100)
-    .optional(),
+  changed: boundedArray(
+    z.object({ path: z.string().max(1024), change: z.enum(['new', 'changed', 'gone']) }),
+    100,
+  ).optional(),
   /** Keys of the file this build does not know: they do nothing. */
-  ignored: z.array(z.string().max(100)).max(20).optional(),
+  ignored: boundedArray(z.string().max(100), 20).optional(),
   /** The person's overrides changed the definition. */
   overridden: z.boolean().optional(),
 })

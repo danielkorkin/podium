@@ -325,6 +325,14 @@ export const DURABLE_STORES: readonly DurableStore[] = [
     writeSites: ['apps/daemon/src/handoff-package.ts', 'apps/daemon/src/workspace-package.ts'],
   },
   {
+    store: '<stateDir>/running-apps.json',
+    kind: 'filesystem',
+    row: null,
+    notEntityState:
+      "The processes of the project apps this daemon runs (POD-16): checkout path, pid and start time, so the next daemon can end what a killed one left. This machine's own process bookkeeping; nothing reads it but the daemon, and it is rewritten as apps start and stop.",
+    writeSites: ['apps/daemon/src/project-commands/running-apps.ts'],
+  },
+  {
     store: '<stateDir>/handoff-moves',
     kind: 'filesystem',
     row: null,
