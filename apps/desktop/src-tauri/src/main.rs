@@ -411,20 +411,31 @@ fn download_destination(downloads: &Path, name: &str) -> PathBuf {
 /// The file's own name for a download: the URL's last path segment, or the
 /// `download=` name the file viewer's link carries when the route is query-style
 /// (`/files/asset?…&path=%2Fw%2Fnotes.md&download=1`), whose last segment is just
-/// "asset". The server's Content-Disposition holds the same name; wry does not
-/// hand it to this hook, so it is recovered from the URL the page built.
-fn download_name_from_url(url: &Url) -> String {
+/// "asset". `None` when the URL names nothing: a `blob:` or `data:` URL, or a bare
+/// origin.
+fn download_name_from_url(url: &Url) -> Option<String> {
     let from_path = url
         .query_pairs()
         .find(|(key, _)| key == "path")
         .map(|(_, value)| value.into_owned())
         .and_then(|path| path.rsplit('/').next().map(str::to_owned))
         .filter(|leaf| !leaf.is_empty());
-    from_path
+    from_path.or_else(|| {
+        url.path_segments()
+            .and_then(|segments| segments.last().map(str::to_owned))
+            .filter(|leaf| !leaf.is_empty())
+    })
+}
+
+/// The name to save a download under. A file the page made itself has a `blob:` URL
+/// with no name in it; its `<a download>` name arrives as the last component of
+/// `suggested`, the destination wry fills in before asking.
+fn download_name(url: &Url, suggested: &Path) -> String {
+    download_name_from_url(url)
         .or_else(|| {
-            url.path_segments()
-                .and_then(|segments| segments.last().map(str::to_owned))
-                .filter(|leaf| !leaf.is_empty())
+            suggested
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
         })
         .unwrap_or_else(|| "download".to_string())
 }
@@ -2675,7 +2686,7 @@ fn main() {
                                         };
                                         let target = download_destination(
                                             &downloads,
-                                            &download_name_from_url(&url),
+                                            &download_name(&url, destination),
                                         );
                                         in_flight.lock().unwrap().insert(url, target.clone());
                                         *destination = target;
@@ -2993,15 +3004,26 @@ mod tests {
             "http://127.0.0.1:18787/files/asset?sessionId=s1&path=%2Fw%2Fsite%2Findex.html&download=1",
         )
         .unwrap();
-        assert_eq!(download_name_from_url(&url), "index.html");
+        let suggested = Path::new("/home/me/Downloads/asset.html");
+        assert_eq!(download_name(&url, suggested), "index.html");
         let artifact =
             Url::parse("http://127.0.0.1:18787/files/artifact/iss_1/abc/shots/a.png?download=1")
                 .unwrap();
-        assert_eq!(download_name_from_url(&artifact), "a.png");
-        assert_eq!(
-            download_name_from_url(&Url::parse("http://h/").unwrap()),
-            "download"
-        );
+        assert_eq!(download_name(&artifact, suggested), "a.png");
+    }
+
+    #[test]
+    fn download_name_uses_the_suggestion_when_the_url_has_none() {
+        let suggested = Path::new("/home/me/Downloads/mockup-marked.png");
+        for url in [
+            "blob:http://127.0.0.1:18787/0b0e6f0e-7f0c-4f43-9a55-1d1f4b1a2c3d",
+            "data:text/plain,hello",
+            "http://h/",
+        ] {
+            let url = Url::parse(url).unwrap();
+            assert_eq!(download_name(&url, suggested), "mockup-marked.png");
+            assert_eq!(download_name(&url, Path::new("")), "download");
+        }
     }
 
     fn command_env(command: &Command, key: &str) -> Option<String> {
