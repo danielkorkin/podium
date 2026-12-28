@@ -21,6 +21,9 @@ const DELAY = Number(params.get('delay') ?? 0)
 /** `?disk=none` is the mixed-fleet host whose daemon reports no disk sample. */
 const NO_DISK = params.get('disk') === 'none'
 
+/** `?temp=97` is a hot host, `?temp=none` one without a sensor. */
+const TEMP = params.get('temp') ?? '58'
+
 const GIB = 1024 ** 3
 
 const memory = {
@@ -98,6 +101,7 @@ const store = {
       memory,
       // 9.4 / 8 cores = 1.18× per core — under the 1.5 line, so `ok`.
       load: { one: 9.4, five: 8.1, fifteen: 7.2, cpuCount: 8 },
+      ...(TEMP === 'none' ? {} : { temperature: { celsius: Number(TEMP), criticalCelsius: 100 } }),
       idleCapUnmet: 0,
     },
   ],

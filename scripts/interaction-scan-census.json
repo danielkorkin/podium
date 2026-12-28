@@ -30442,20 +30442,20 @@
       "file": "apps/mobile/src/screens/PulseScreen.tsx",
       "holder": "LiveMachines/fleet",
       "rule": "helper-consumer",
-      "tokens": "1b4e92a217087ac7ee730ba350f73828898ad451ce64a24656a4faeea3b8bc00",
+      "tokens": "bbfa90d74dfebb87db1cbd49abdb3a9e4190159877ca79eb12bd8a759504b95d",
       "gate": [],
       "origin": [
         "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
         "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
       ],
-      "fingerprint": "df27bce68c9860a52a80ba032fdab78827f856040355f7921fc88d7b14593fcf",
+      "fingerprint": "ff3b0b8b581a647f453393cbcecf9bbfb3dbe65e329faa381660a875c7bb58ec",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "bound": "No per-interaction bound established for this existing collection origin.",
       "guard": "scripts/check-interaction-scans.ts",
       "trigger": "Pulse reading in LiveMachines/fleet.",
-      "reason": "Removing the core getter exposes the existing collection origin and its downstream work to static analysis; this API migration does not repair collection debt. Predecessor: f185aaf5d6538dffc4a7854993dc9a52f56c7a491818a1123a805a04b6233199. POD-2385 moved this reading into the shared view model / split the screen memo. Predecessor: 7d221a88afede7906ec3e92bcefaf5670dc4cd5d3fcbddfe896bd313348d13e0. POD-2391 moves the same reading to the shared opening or a host-only component; collection cardinality debt is unchanged. Predecessor: 6b28ec53e7d9f660f1c280db46a291e24e39a58a2e73a0472e94e1db7a88fd17. POD-2647 moves relativeTime into the shared age formatter module without changing its answers, collection origins, demand, classification or multiplicity; age.test.ts covers former-answer parity. The consumer source is unchanged. Predecessor: 30b2df138086c36d324c8a8bb1a95c01da2e3d3bfee5a0256a59d83b3db5d272. Fingerprint refreshed when dev/mw and upstream main were merged (POD-7578). POD-8026 routes the same machine reads through askMachine and passes the existing reload action to the Machines retry control. Scanner evidence preserves the exact origins, gates and multiplicity; collection cardinality debt and REQUIRED REPAIR status are unchanged. Predecessor: c89b2e416a1e02df521e37cbfaad3dc86c0d65c8a34716754e5014cc7bca1a0c. Fingerprint refreshed after the machine operations view gained a capacity error (POD-8323): origins, gates, multiplicity and REQUIRED REPAIR status are unchanged. Predecessor: d4d04c596af8a6a511e8b43f3ab6146d469038b3f6b637844cd29f2b7c7f3081."
+      "reason": "Removing the core getter exposes the existing collection origin and its downstream work to static analysis; this API migration does not repair collection debt. Predecessor: f185aaf5d6538dffc4a7854993dc9a52f56c7a491818a1123a805a04b6233199. POD-2385 moved this reading into the shared view model / split the screen memo. Predecessor: 7d221a88afede7906ec3e92bcefaf5670dc4cd5d3fcbddfe896bd313348d13e0. POD-2391 moves the same reading to the shared opening or a host-only component; collection cardinality debt is unchanged. Predecessor: 6b28ec53e7d9f660f1c280db46a291e24e39a58a2e73a0472e94e1db7a88fd17. POD-2647 moves relativeTime into the shared age formatter module without changing its answers, collection origins, demand, classification or multiplicity; age.test.ts covers former-answer parity. The consumer source is unchanged. Predecessor: 30b2df138086c36d324c8a8bb1a95c01da2e3d3bfee5a0256a59d83b3db5d272. Fingerprint refreshed when dev/mw and upstream main were merged (POD-7578). POD-8026 routes the same machine reads through askMachine and passes the existing reload action to the Machines retry control. Scanner evidence preserves the exact origins, gates and multiplicity; collection cardinality debt and REQUIRED REPAIR status are unchanged. Predecessor: c89b2e416a1e02df521e37cbfaad3dc86c0d65c8a34716754e5014cc7bca1a0c. Fingerprint refreshed after the machine operations view gained a capacity error (POD-8323): origins, gates, multiplicity and REQUIRED REPAIR status are unchanged. Predecessor: d4d04c596af8a6a511e8b43f3ab6146d469038b3f6b637844cd29f2b7c7f3081. Fingerprint refreshed after the machine operations view gained a temperature reading from the host sample it already holds: origins, gates, multiplicity and REQUIRED REPAIR status are unchanged. Predecessor: df27bce68c9860a52a80ba032fdab78827f856040355f7921fc88d7b14593fcf."
     },
     {
       "file": "apps/mobile/src/screens/PulseScreen.tsx",

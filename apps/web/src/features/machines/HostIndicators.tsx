@@ -3,11 +3,12 @@ import {
   hostDiskView,
   hostLoadView,
   hostMemoryView,
+  hostTemperatureView,
 } from '@podium/client-core/values'
 import type { HeaderAggregate } from '@podium/client-graph/header-views'
 import type { HostMetricsWire, MachineFacts, MachineId } from '@podium/model/browser'
 import { isMachineOfflineForLiveTerminal } from '@podium/model/browser'
-import { CircleArrowUp, MemoryStick } from 'lucide-react'
+import { CircleArrowUp, MemoryStick, Thermometer } from 'lucide-react'
 import type { JSX } from 'react'
 import { memo, Suspense, useState } from 'react'
 import {
@@ -168,6 +169,7 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
   const memory = hostMemoryView(host)
   const disk = host.disk ? hostDiskView(host.disk) : null
   const load = hostLoadView(host, lifecycle?.hibernation.loadPerCore ?? null)
+  const temperature = hostTemperatureView(host)
   // A renamed machine should read by its chosen name everywhere, and this
   // chip was the one surface still showing the raw telemetry hostname.
   const displayName = machine?.name ?? host.hostname
@@ -201,6 +203,7 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
     memory.title,
     load.title,
     disk?.title ?? 'disk usage unavailable',
+    temperature?.title,
     agentTitleParts.join(' — '),
   ]
     .filter(Boolean)
@@ -243,6 +246,20 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
               className="flex-none text-warning"
               aria-label="Update available"
             />
+          )}
+          {/* The chip has room for three meters, so heat joins them only when it
+              needs attention. The panel always shows the reading. */}
+          {temperature && temperature.severity !== 'ok' && (
+            <span className="header-readout" data-testid="machine-hot">
+              <Thermometer
+                size={12}
+                className={cn('flex-none', SEVERITY[temperature.severity].icon)}
+                aria-hidden="true"
+              />
+              <span className="header-value" data-tone={TONE_KEY[temperature.severity]}>
+                {temperature.label}
+              </span>
+            </span>
           )}
           <span className="header-machine-meters">
             <span className="header-readout">

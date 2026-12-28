@@ -639,6 +639,14 @@ function MachineRow({
         severity={load?.severity ?? 'ok'}
         value={load ? `${load.label} per core` : 'Not reported'}
       />
+      {machine.temperature ? (
+        <MachineMetric
+          label="Temp"
+          pct={machine.temperature.meterPct}
+          severity={machine.temperature.severity}
+          value={`${machine.temperature.label} · ${machine.temperature.verdict}`}
+        />
+      ) : null}
       {machine.capacityError ? (
         <View>
           <Text accessibilityRole="alert" style={styles.rowStatus}>

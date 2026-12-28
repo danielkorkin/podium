@@ -171,6 +171,28 @@ describe('old and pool header rendering', () => {
     }
   }, 30000)
 
+  it('shows the temperature on the chip only while it needs attention', async () => {
+    const header = await mount()
+    const chip = header.container.querySelector('.header-machine-chip')!
+    const publish = (celsius: number) =>
+      act(async () => {
+        const metrics = header.fixture.inputs().metrics
+        header.fixture.publishHostMetrics([
+          { ...metrics[0]!, temperature: { celsius, criticalCelsius: 100 } },
+          ...metrics.slice(1),
+        ])
+      })
+    await publish(55)
+    expect(chip.querySelector('[data-testid="machine-hot"]')).toBeNull()
+    expect(chip.getAttribute('aria-label')).toContain('temperature 55°C, safe')
+
+    await publish(97)
+    const hot = chip.querySelector('[data-testid="machine-hot"]')!
+    expect(hot.textContent).toBe('97°C')
+    expect(hot.querySelector('.header-value')?.getAttribute('data-tone')).toBe('crit')
+    expect(chip.getAttribute('aria-label')).toContain('temperature 97°C, dangerous')
+  }, 30000)
+
   it('pool shows df disk usage and keeps an unknown disk distinct from empty', async () => {
     const header = await mount()
     const chip = header.container.querySelector('.header-machine-chip')!

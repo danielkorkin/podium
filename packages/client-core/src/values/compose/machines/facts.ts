@@ -370,6 +370,64 @@ export function hostLoadView(
   }
 }
 
+export interface HostTemperatureView {
+  /** `54°C`, or the verdict's own word where the platform gives no number. */
+  label: string
+  /** 0–100 meter fill, where full is the hardware's limit. */
+  meterPct: number
+  severity: MemorySeverity
+  /** Whether this is dangerous, in words. */
+  verdict: string
+  title: string
+}
+
+/** Assumed limit where the sensor names none: typical for a processor. */
+const DEFAULT_CRITICAL_CELSIUS = 100
+const PRESSURE_VIEW = {
+  nominal: { label: 'Normal', meterPct: 25, severity: 'ok' },
+  fair: { label: 'Warm', meterPct: 50, severity: 'ok' },
+  serious: { label: 'Hot', meterPct: 75, severity: 'warn' },
+  critical: { label: 'Critical', meterPct: 100, severity: 'critical' },
+} as const
+const TEMPERATURE_VERDICT: Record<MemorySeverity, string> = {
+  ok: 'safe',
+  warn: 'running hot',
+  critical: 'dangerous',
+}
+
+/**
+ * Present one host's temperature, or null when it reports none.
+ *
+ * The operating system's verdict wins where there is one: Apple silicon works
+ * near 100°C by design, so the number alone would call a healthy Mac dangerous.
+ * Otherwise the distance to the sensor's limit decides: within 5° is dangerous,
+ * within 15° is hot.
+ */
+export function hostTemperatureView(
+  host: Pick<HostMetricsWire, 'hostname' | 'temperature'>,
+): HostTemperatureView | null {
+  const { celsius, criticalCelsius, pressure } = host.temperature ?? {}
+  const system = pressure ? PRESSURE_VIEW[pressure] : undefined
+  if (celsius === undefined && !system) return null
+  const limit = criticalCelsius ?? DEFAULT_CRITICAL_CELSIUS
+  const headroom = limit - (celsius ?? 0)
+  const severity: MemorySeverity =
+    system?.severity ?? (headroom <= 5 ? 'critical' : headroom <= 15 ? 'warn' : 'ok')
+  const label = celsius === undefined ? (system?.label ?? '—') : `${Math.round(celsius)}°C`
+  const meterPct =
+    celsius === undefined
+      ? (system?.meterPct ?? 0)
+      : Math.max(0, Math.min(100, Math.round((celsius / limit) * 100)))
+  const verdict = TEMPERATURE_VERDICT[severity]
+  return {
+    label,
+    meterPct,
+    severity,
+    verdict,
+    title: `${host.hostname} — temperature ${label}, ${verdict}`,
+  }
+}
+
 /** Sessions whose process is resident on this machine (not working-count). */
 export function residentSessionsOnMachine(
   sessions: readonly SessionView[],

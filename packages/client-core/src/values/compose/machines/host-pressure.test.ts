@@ -1,10 +1,11 @@
-import { asIssueId, asMachineId, asSessionId } from '@podium/model'
+import { asIssueId, asMachineId, asSessionId, type HostMetricsWire } from '@podium/model'
 import { describe, expect, it } from 'vitest'
 import type { SessionView } from '../../../session-values'
 import {
   hostAgentsView,
   hostDiskView,
   hostLoadView,
+  hostTemperatureView,
   idleSessionSplit,
   listReclaimableWorktreesClient,
   occupiedRootsFromKey,
@@ -449,5 +450,40 @@ describe('hostDiskView', () => {
 
   it('names the volume it sampled, since a host has more than one', () => {
     expect(hostDiskView(disk(412, 46, 463)).title).toContain('/home/podium')
+  })
+})
+
+describe('hostTemperatureView', () => {
+  const view = (temperature?: HostMetricsWire['temperature']) =>
+    hostTemperatureView({ hostname: 'box', ...(temperature ? { temperature } : {}) })
+
+  it('grades a reading by its distance to the sensor’s own limit', () => {
+    expect(view({ celsius: 84, criticalCelsius: 100 })?.severity).toBe('ok')
+    expect(view({ celsius: 85, criticalCelsius: 100 })?.severity).toBe('warn')
+    expect(view({ celsius: 95, criticalCelsius: 100 })).toMatchObject({
+      label: '95°C',
+      meterPct: 95,
+      severity: 'critical',
+      verdict: 'dangerous',
+    })
+    // The same reading is unremarkable on a part rated higher.
+    expect(view({ celsius: 95, criticalCelsius: 115 })?.severity).toBe('ok')
+  })
+
+  it('assumes a 100° limit where the sensor names none', () => {
+    expect(view({ celsius: 60 })).toMatchObject({ severity: 'ok', verdict: 'safe', meterPct: 60 })
+    expect(view({ celsius: 96 })?.severity).toBe('critical')
+  })
+
+  it('lets the operating system’s verdict overrule the number', () => {
+    expect(view({ celsius: 99, pressure: 'nominal' })?.severity).toBe('ok')
+    expect(view({ celsius: 80, pressure: 'serious' })?.severity).toBe('warn')
+    expect(view({ celsius: 80, pressure: 'critical' })?.severity).toBe('critical')
+  })
+
+  it('still answers without a number, and is null without any reading', () => {
+    expect(view({ pressure: 'serious' })).toMatchObject({ label: 'Hot', verdict: 'running hot' })
+    expect(view()).toBeNull()
+    expect(view({})).toBeNull()
   })
 })
