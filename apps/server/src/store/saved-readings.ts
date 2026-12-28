@@ -42,6 +42,7 @@ export interface SavedSessionActivity {
   readonly activityAt: string | null
   readonly submittedAt: string | null
   readonly personSubmittedAt: string | null
+  readonly personTypedAt: string | null
 }
 
 /** A saved row with what the reader needs to judge it. */
@@ -102,6 +103,7 @@ const save = prepared((db, t) =>
       activityAt: P('activityAt'),
       submittedAt: P('submittedAt'),
       personSubmittedAt: P('personSubmittedAt'),
+      personTypedAt: P('personTypedAt'),
       observedAt: P('observedAt'),
       machineId: P('machineId'),
       savedAt: databaseNow(db),
@@ -117,6 +119,7 @@ const save = prepared((db, t) =>
         activityAt: sql`excluded.activity_at`,
         submittedAt: sql`excluded.submitted_at`,
         personSubmittedAt: sql`excluded.person_submitted_at`,
+        personTypedAt: sql`excluded.person_typed_at`,
         observedAt: sql`excluded.observed_at`,
         machineId: sql`excluded.machine_id`,
         savedAt: sql`excluded.saved_at`,
@@ -145,6 +148,7 @@ const byIds = preparedFamily((db, t, size: number) =>
       activityAt: activity(t).activityAt,
       submittedAt: activity(t).submittedAt,
       personSubmittedAt: activity(t).personSubmittedAt,
+      personTypedAt: activity(t).personTypedAt,
       observedAt: activity(t).observedAt,
       machineId: activity(t).machineId,
       savedAt: activity(t).savedAt,
@@ -327,6 +331,7 @@ interface ByIdsRow {
   readonly activityAt: string | null
   readonly submittedAt: string | null
   readonly personSubmittedAt: string | null
+  readonly personTypedAt: string | null
   readonly observedAt: string
   readonly machineId: MachineId
   readonly savedAt: number | string
@@ -347,6 +352,7 @@ const rowOf = (r: ByIdsRow): SavedSessionActivityRow => ({
     activityAt: r.activityAt,
     submittedAt: r.submittedAt,
     personSubmittedAt: r.personSubmittedAt,
+    personTypedAt: r.personTypedAt,
   },
   ...metadataOf(r),
 })
@@ -442,6 +448,7 @@ export class SavedReadingsRepository {
       activityAt: value.activityAt,
       submittedAt: value.submittedAt,
       personSubmittedAt: value.personSubmittedAt,
+      personTypedAt: value.personTypedAt,
       observedAt,
       machineId,
     })

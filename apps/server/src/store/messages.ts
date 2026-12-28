@@ -21,6 +21,7 @@ import {
   mergeHarnessRefs,
   type SessionId,
   type TranscriptItemRef,
+  type UserId,
 } from '@podium/model'
 import { MESSAGE_WAIT_TTL_MS } from '@podium/protocol'
 import {
@@ -52,6 +53,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { alias, type SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core'
+import { DERIVED_ID_VERSION, MESSAGE_ID_VERSION_AT } from '../message-ids'
 import type { messages as messagesTable } from '../migrations/schema'
 import { captureWrite } from '../sync/capture-pg'
 import { type ChangeLogCommit, throughChangeLog } from './change-log-commit'
@@ -136,6 +138,8 @@ const isPointerRow = (t: StoreTables): SQL =>
 /** Handed on toward a session and not confirmed, or handed on and lost track
  *  of: either way the server has done its part and nothing re-pushes it. */
 const HANDED_ON: readonly MessageDeliveryStatus[] = MESSAGE_HANDED_ON
+/** The agent program has the text (POD-98): past every queue, and never taken back from here. */
+const WITH_THE_PROGRAM: readonly MessageDeliveryStatus[] = ['typed', 'accepted', 'confirmed']
 
 /** Still worth a "you have mail" nag: not an INLINE row that was handed to
  *  the `sessionId` placeholder (any session when `handedToSession` is false) and
@@ -788,6 +792,31 @@ const waitingAddressPage = preparedFamily((db, t, from: 'start' | 'after') => {
     .limit(sql.placeholder('limit'))
     .prepare()
 })
+
+/**
+ * A MESSAGE THE PERSON `personId` WROTE THEMSELVES AND SENT INTO `sessionId` (POD-98), read
+ * through `idx_messages_delivered_to_time`. Only one the agent program has: a queued row can still
+ * be taken back, and nobody can say whether an `unknown` one arrived. Text the server composed for the person is not theirs (a
+ * conflict hand-over, an automatic fix, the prompt of a start): its id is derived.
+ */
+const writtenByInto = prepared((db, t) =>
+  db
+    .select({ id: t.messages.id })
+    .from(t.messages)
+    .where(
+      inWorkspace(
+        t.messages,
+        eq(t.messages.deliveredTo, param(t.messages.deliveredTo, 'sessionId')),
+        eq(t.messages.fromKind, 'operator'),
+        eq(t.messages.actorKind, 'user'),
+        eq(t.messages.actorId, param(t.messages.actorId, 'personId')),
+        sql`${statusOutOfIndexChoice(db, t)} in ${WITH_THE_PROGRAM}`,
+        sql`substr(${t.messages.id}, ${sql.raw(String(MESSAGE_ID_VERSION_AT))}, 1) <> ${DERIVED_ID_VERSION}`,
+      ),
+    )
+    .limit(1)
+    .prepare(),
+)
 
 const latestPendingOperator = prepared((db, t) =>
   db
@@ -2147,6 +2176,11 @@ export class MessagesRepository {
   async latestPendingOperatorForSession(sessionId: SessionId): Promise<MessageRow | undefined> {
     const row = await latestPendingOperator(this.db).get({ sessionId })
     return row ? mapMessage(row) : undefined
+  }
+
+  /** Whether this person wrote a message of their own into the session ({@link writtenByInto}). */
+  async personWroteInto(sessionId: SessionId, personId: UserId): Promise<boolean> {
+    return (await writtenByInto(this.db).get({ sessionId, personId })) !== undefined
   }
 
   /** Complete queued-sender projection for nag/inbox aggregates. */

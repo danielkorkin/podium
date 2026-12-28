@@ -42,6 +42,10 @@ Turn on **Suggest rules from my corrections** (it is off until you do) and an ag
 records it with `podium memory correction`, as one sentence. Said in three different sessions of a
 project, it is suggested as a rule. A project is one repository, across its worktrees and machines.
 
+Only your own words count: a message you send in the chat, the first message of a task you start, or
+what you type in the terminal. In a session where only agents, jobs or other people wrote, nothing
+is recorded.
+
 - **Preview** shows the line it adds under "Learned rules" in the shared file, or in a new
   `AGENTS.md`. You can change the sentence first. Nothing is written before you press **Write**.
 - **Dismiss** ends it: the same correction does not come back.

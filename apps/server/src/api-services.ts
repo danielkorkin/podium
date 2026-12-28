@@ -186,7 +186,7 @@ import { NoticeService } from './modules/notices/emit'
 import { CommentMentions } from './modules/notices/mentions'
 import { NotificationDelivery, type NotificationPushers } from './modules/notify/delivery'
 import { DEFAULT_NOTIFICATION_PUSHERS } from './modules/notify/service'
-import { RuleCorrectionsService } from './modules/person-memory/corrections'
+import { ownerWroteIn, RuleCorrectionsService } from './modules/person-memory/corrections'
 import { MemoryPrompt } from './modules/person-memory/prompt'
 import { PersonMemoryService } from './modules/person-memory/service'
 import { memorySettingsOf } from './modules/person-memory/settings'
@@ -220,7 +220,6 @@ import { readSessionRefs } from './modules/sessions/refs'
 import { registerRename } from './modules/sessions/rename-target-path'
 import { serverSessionSpawn } from './modules/sessions/server-spawn'
 import type { Session } from './modules/sessions/session'
-import { personInputMs } from './modules/sessions/session-activity'
 import { registerSessionColumnCommands } from './modules/sessions/session-column-sync-write'
 import { SessionColumnWrites } from './modules/sessions/session-column-writes'
 import { killSessionRows } from './modules/sessions/session-kill'
@@ -871,10 +870,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       const repoId = issue?.repoId ?? (await store.repos.repoIdResolver())(cwd, machineId)
       return repoId && (await store.repos.prefixForRepoId(repoId)) !== null ? repoId : undefined
     },
-    personInputAt: async (sessionId) =>
-      personInputMs(
-        (await store.savedReadings.sessionActivities([sessionId])).get(sessionId)?.value,
-      ),
+    ownerWroteIn: async (session, owner) => await ownerWroteIn(store, session, owner),
     now,
   })
   const cloudMachines = new CloudMachineService({

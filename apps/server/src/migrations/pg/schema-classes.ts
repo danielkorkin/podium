@@ -456,7 +456,7 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
   },
   session_activity: {
     timestamp:
-      'last_input_at last_human_input_at last_output_at activity_at submitted_at person_submitted_at observed_at',
+      'last_input_at last_human_input_at last_output_at activity_at submitted_at person_submitted_at person_typed_at observed_at',
     text: 'session_id machine_id workspace_id',
   },
   session_context_use: {

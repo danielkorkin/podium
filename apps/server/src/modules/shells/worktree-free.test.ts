@@ -167,6 +167,7 @@ describe('dock shells of a removed worktree', () => {
         activityAt: null,
         submittedAt: AT,
         personSubmittedAt: AT,
+        personTypedAt: null,
         active: false,
         busy: false,
       },

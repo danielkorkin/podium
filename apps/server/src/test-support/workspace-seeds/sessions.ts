@@ -252,6 +252,7 @@ export async function seed(store: SessionStore, tag: Tag): Promise<void> {
         activityAt: null,
         submittedAt: null,
         personSubmittedAt: null,
+        personTypedAt: null,
       },
       at,
       MACHINE,

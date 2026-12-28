@@ -5,16 +5,29 @@
  * Concertmaster's chat gets for every save, and the person's Undo.
  */
 
+import { randomUUID } from 'node:crypto'
 import {
+  actorSystem,
+  actorUser,
+  asIssueId,
+  asUserId,
   concertmasterMemoryOf,
   firstAdminMemberId,
   INSTANCE_PREFERENCES_ROW_ID,
   type SessionId,
 } from '@podium/model'
 import type { ControlMessage } from '@podium/protocol/daemon'
+import { fixtureWriteScope } from '@podium/sync/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { derivedMessageId } from '../../message-ids'
+import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
+import { permissiveFixturePrincipalAsync } from '../../test-support/capabilities'
 import { reportToServer } from '../../test-support/machine-reports'
+import { messageTestWriter } from '../../test-support/message-writer'
 import { seedRows } from '../../test-support/seed-rows'
+import { deliverBody, endDeliver, nextDeliverCommand } from '../../test-support/session-deliver'
+import type { MessageSender } from '../messages/types'
+import { createThroughLaunchEffect } from '../sessions/launch-submit'
 import { disposeOracles, makeOracle, type Oracle } from '../sessions/oracle-support'
 import { FAMILY_COMMAND_NAMES } from '../sync-write/family-commands'
 import { appliedReply, envelope, submit } from '../sync-write/outbox-test-support'
@@ -466,20 +479,48 @@ describe('podium memory correction on the entry point (POD-8)', () => {
         envelope('memory.correction', input, `mut-fix-${++request}`),
       )
     ).result as { outcome: string; result?: { outcome: string }; refusal?: { message: string } }
-  /** What the machine reports once a person has written in a session. */
-  const personWrites = async (o: Oracle, sessionId: SessionId) =>
+  /** The machine's activity report; `over` is what it saw. */
+  const reports = async (o: Oracle, sessionId: SessionId, over: Record<string, string | null>) =>
     await reportToServer(o.reg, o.store.hostMachine!.id, 'sessionActivity', {
       sessionId,
-      busy: true,
+      busy: false,
       active: true,
       lastInputAt: HOUR,
       lastHumanInputAt: null,
       lastOutputAt: null,
       activityAt: HOUR,
       submittedAt: HOUR,
-      personSubmittedAt: HOUR,
+      personSubmittedAt: null,
+      personTypedAt: null,
       observedAt: HOUR,
+      ...over,
     })
+  /** The owner types in the session's terminal. */
+  const personWrites = async (o: Oracle, sessionId: SessionId) =>
+    await reports(o, sessionId, { personTypedAt: HOUR })
+  const messageId = () => `msg_${randomUUID()}`
+  /** Handed to the machine by `session.deliver`, as its delivery queue takes it. */
+  const delivered = async (o: Oracle, sessionId: SessionId, after = 0) => {
+    const command = await nextDeliverCommand(o.daemon, sessionId, { after })
+    await endDeliver(o.reg, o.store.hostMachine!.id, command)
+    return deliverBody(command)
+  }
+  /** The project's corrections are on, and a session nobody wrote in. */
+  const listening = async () => {
+    const o = await makeOracle()
+    await o.store.repos.addRepo('/w', o.store.hostMachine!.id)
+    await seedRows(o.store, async () => {
+      const mine = o.store.settings.userPreferences
+      await mine.set(firstAdminMemberId(), 'memory.ruleProposals', true, HOUR)
+    })
+    return o
+  }
+  const refused = async (o: Oracle, sessionId: SessionId) =>
+    expect((await correct(o, sessionId, { text: 'Use tabs.' })).refusal?.message).toMatch(
+      /written nothing in this session/,
+    )
+  const accepted = async (o: Oracle, sessionId: SessionId) =>
+    expect(await correct(o, sessionId, { text: 'Use tabs.' })).toMatchObject({ outcome: 'applied' })
   const instructions = async (o: Oracle, sessionId: SessionId) =>
     await o.reg.services.ruleCorrections.instructionsFor(sessionId)
 
@@ -527,6 +568,169 @@ describe('podium memory correction on the entry point (POD-8)', () => {
     })
     expect(await instructions(o, sessionId)).toBe('')
     expect((await correct(o, sessionId, { text: 'Use tabs.' })).outcome).toBe('rejected')
+  })
+
+  it.each([
+    'claude-code',
+    'codex',
+    'opencode',
+  ] as const)('a message its owner sends in chat counts, %s, with nothing the machine says about it', async (agentKind) => {
+    const o = await listening()
+    const { sessionId } = await o.reg.live.sessions.createSession({ agentKind, cwd: '/w' })
+    await refused(o, sessionId)
+    const id = messageId()
+    appliedReply(
+      await submit(o, envelope('sessions.sendText', { sessionId, text: 'No, use tabs.' }, id)),
+    )
+    expect(await delivered(o, sessionId)).toMatchObject({ rowId: id, origin: 'controller' })
+    // Held in the machine's queue: it can still be taken back.
+    await refused(o, sessionId)
+    const spawn = o.daemon.find((m) => m.type === 'spawn' && m.sessionId === sessionId)
+    await o.reg.gateway.routeDaemonFrame(o.store.hostMachine!.id, {
+      type: 'runtimeEvent',
+      deliveryId: `delivery-${id}`,
+      sessionId,
+      event: {
+        t: 'delivery',
+        rowId: id,
+        outcome: 'delivered',
+        at: HOUR,
+        provenance: 'live',
+        cursor: { segmentId: `delivery-${sessionId}`, components: { seq: 1 } },
+        observerGeneration:
+          (spawn as { observationGeneration?: number }).observationGeneration ?? 1,
+        turnEpoch: 0,
+      },
+    } as never)
+    await vi.waitFor(async () => await accepted(o, sessionId))
+  })
+
+  it('a queued message counts once the agent has it, and never when it was taken back', async () => {
+    const o = await listening()
+    const sessionId = await agent(o)
+    const send = async () => {
+      const id = messageId()
+      appliedReply(await submit(o, envelope('sessions.sendText', { sessionId, text: 'Tabs.' }, id)))
+      return id
+    }
+    const status = async (id: string) => (await o.store.messages.getMessage(id))?.deliveryStatus
+    const taken = await send()
+    await seedRows(o.store, async () => {
+      await o.store.messages.markCancelled(fixtureWriteScope(), taken)
+    })
+    expect(await status(taken)).toBe('cancelled')
+    await refused(o, sessionId)
+    const kept = await send()
+    expect(await status(kept)).toBe('stored')
+    await refused(o, sessionId)
+    await o.reg.services.messages.onQueuedInputInjected(kept, sessionId)
+    expect(await status(kept)).toBe('typed')
+    await accepted(o, sessionId)
+  })
+
+  it.each([
+    'claude-code',
+    'codex',
+    'opencode',
+  ] as const)("New task's first message counts, %s; a start without one does not", async (agentKind) => {
+    const o = await listening()
+    const empty = await o.call.sessions.create({ cwd: '/w', agentKind })
+    await refused(o, empty.sessionId)
+    const told = await o.call.sessions.create({
+      cwd: '/w',
+      agentKind,
+      initialPrompt: 'Always use tabs here.',
+    })
+    await accepted(o, told.sessionId)
+  })
+
+  it('a start with a prompt does not count when an agent asked for it in its name', async () => {
+    const o = await listening()
+    const parent = await agent(o)
+    const principal = await permissiveFixturePrincipalAsync(
+      SELF_HOSTED_WORKSPACE_ID,
+      await o.reg.live.sessions.capabilityForSession(parent),
+      { parentSessionOf: async () => undefined },
+    )
+    expect(principal.kind).toBe('agent')
+    const { sessionId } = await createThroughLaunchEffect(o.reg.services, principal, {
+      cwd: '/w',
+      agentKind: 'codex',
+      initialPrompt: 'Always use tabs here.',
+    })
+    await vi.waitFor(async () =>
+      expect((await o.store.sessions.getSession(sessionId))?.ownerUserId).toBe(
+        firstAdminMemberId(),
+      ),
+    )
+    await refused(o, sessionId)
+  })
+
+  it('text another sender wrote does not count, whoever it is attributed to', async () => {
+    const o = await listening()
+    const me = firstAdminMemberId()
+    const { messages, afterLimit } = o.reg.services
+    const mine = { actor: actorUser(me), onBehalfOf: me }
+    const person = { kind: 'operator', delegationRef: null } as const
+    const job = { actor: actorSystem('automation:a1'), onBehalfOf: me }
+    const other = asUserId('user:other')
+    const to = (sessionId: SessionId) => ({ to: { kind: 'session' as const, id: sessionId } })
+    const send = async (
+      from: MessageSender,
+      sessionId: SessionId,
+      more: { messageId?: string } = {},
+    ) =>
+      await messages.send(messageTestWriter(o.store), from, {
+        ...to(sessionId),
+        body: 'x',
+        ...more,
+      })
+    const cases: Record<string, (sessionId: SessionId) => Promise<unknown>> = {
+      'mail from an agent': async (id) =>
+        await send({ kind: 'agent', sessionId: await agent(o) }, id),
+      'mail from an issue': async (id) =>
+        await send({ kind: 'agent', issueId: asIssueId('iss_x') }, id),
+      steward: async (id) => await send({ kind: 'system', name: 'steward' }, id),
+      'continue after a plan reset': async (sessionId) =>
+        await o.store.transact(
+          async () =>
+            await afterLimit.sendContinueInTransaction({
+              sessionId,
+              messageId: messageId(),
+              wake: true,
+            }),
+        ),
+      automation: async (id) => await send({ ...person, attribution: job }, id),
+      'text Podium composed for the person': async (id) =>
+        await send({ ...person, attribution: mine }, id, { messageId: derivedMessageId(id) }),
+      'another person': async (id) =>
+        await send({ ...person, attribution: { actor: actorUser(other), onBehalfOf: other } }, id),
+      'a start with composed text': async () => undefined,
+    }
+    for (const [name, act] of Object.entries(cases)) {
+      const { sessionId } = await o.reg.live.sessions.createSession({
+        agentKind: 'codex',
+        cwd: '/w',
+        ...(name.startsWith('a start') ? { initialPrompt: 'Fix the checks.' } : {}),
+      })
+      await act(sessionId)
+      const typed = async () => {
+        const rows = await o.store.messages.listMessagesFor({ kind: 'session', id: sessionId })
+        for (const row of rows)
+          await o.reg.services.messages.onQueuedInputInjected(row.id, sessionId)
+        return rows.length
+      }
+      // The agent has it, so only its author can be why it does not count.
+      expect([name, await typed()]).toEqual([name, name.startsWith('a start') ? 0 : 1])
+      // A headless driver's turn: its machine calls each of these a person's input.
+      await reports(o, sessionId, { lastHumanInputAt: HOUR, personSubmittedAt: HOUR })
+      const why = (await correct(o, sessionId, { text: 'Use tabs.' })).refusal?.message
+      expect([name, why]).toEqual([name, expect.stringMatching(/written nothing/)])
+      // The same send by its owner is accepted, so the refusal was the author's.
+      await send({ ...person, attribution: mine }, sessionId)
+      await typed()
+      await accepted(o, sessionId)
+    }
   })
 
   it("an agent cannot settle or delete its person's corrections", async () => {

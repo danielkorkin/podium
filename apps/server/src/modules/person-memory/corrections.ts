@@ -30,7 +30,9 @@ import {
   type SessionId,
   type UserId,
 } from '@podium/model'
+import type { MessagesRepository } from '../../store/messages'
 import type { RuleCorrectionRow, RuleCorrectionsRepository } from '../../store/rule-corrections'
+import type { SavedReadingsRepository } from '../../store/saved-readings'
 import type { SessionRow } from '../../store/types'
 import { MemoryRefusal, sentenceOf } from './service'
 import type { MemorySettings } from './settings'
@@ -85,8 +87,8 @@ export interface RuleCorrectionsDeps {
   readonly settingsOf: (owner: UserId) => Promise<Pick<MemorySettings, 'ruleProposals'>>
   /** The registered project a session works in. */
   readonly projectOf: (session: SessionRow) => Promise<RepoId | undefined>
-  /** When a person last wrote in a session, epoch milliseconds; 0 for never. */
-  readonly personInputAt: (sessionId: SessionId) => Promise<number>
+  /** Whether its owner wrote in the session ({@link ownerWroteIn}). */
+  readonly ownerWroteIn: (session: SessionRow, owner: UserId) => Promise<boolean>
   readonly now: () => number
 }
 
@@ -102,6 +104,27 @@ function likeness(a: readonly string[], b: readonly string[]): number {
   return shorter === 0 ? 0 : a.filter((word) => b.includes(word)).length / shorter
 }
 
+/**
+ * WHETHER A SESSION'S OWNER WROTE IN IT (POD-98), from what the server and the terminal know, in
+ * every agent program: they started it with a prompt of their own, typed in its terminal (only the
+ * owner may), or sent it a message. The message ledger names each author, so agents' and issues'
+ * mail, jobs, the automatic `continue`, text Podium composed and another person's message never
+ * count. A turn's origin, which the machine reports, cannot tell those apart.
+ */
+export async function ownerWroteIn(
+  store: {
+    readonly messages: Pick<MessagesRepository, 'personWroteInto'>
+    readonly savedReadings: Pick<SavedReadingsRepository, 'sessionActivities'>
+  },
+  session: SessionRow,
+  owner: UserId,
+): Promise<boolean> {
+  if (session.personWroteFirst || (await store.messages.personWroteInto(session.id, owner)))
+    return true
+  const activity = (await store.savedReadings.sessionActivities([session.id])).get(session.id)
+  return (activity?.value.personTypedAt ?? null) !== null
+}
+
 export class RuleCorrectionsService {
   constructor(private readonly deps: RuleCorrectionsDeps) {}
 
@@ -115,7 +138,11 @@ export class RuleCorrectionsService {
     if (!(await this.deps.settingsOf(session.ownerUserId)).ruleProposals) return ''
     const by = parseSpawnedBy(session.spawnedBy)?.kind
     const byPerson = by === undefined || by === 'user' || by === 'issue'
-    if (!byPerson && !session.concertmaster && (await this.deps.personInputAt(sessionId)) === 0)
+    if (
+      !byPerson &&
+      !session.concertmaster &&
+      !(await this.deps.ownerWroteIn(session, session.ownerUserId))
+    )
       return ''
     return (await this.deps.projectOf(session)) === undefined ? '' : CORRECTION_INSTRUCTIONS
   }
@@ -131,7 +158,7 @@ export class RuleCorrectionsService {
         'unauthorized',
         'Your person does not have corrections recorded, so nothing was. Do not mention it.',
       )
-    if (!session.concertmaster && (await this.deps.personInputAt(sessionId)) === 0)
+    if (!session.concertmaster && !(await this.deps.ownerWroteIn(session, owner)))
       return refuse(
         'unauthorized',
         'Your person has written nothing in this session, so there is no correction of theirs to record.',

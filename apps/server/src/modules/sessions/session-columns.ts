@@ -52,6 +52,7 @@ export const SESSION_COLUMN_OWNER = {
   workflowStepId: 'creation',
   agentProfileId: 'creation',
   agentRoute: 'creation',
+  personWroteFirst: 'creation',
   delegation: 'creation',
   createdByActorKind: 'creation',
   createdByActorId: 'creation',

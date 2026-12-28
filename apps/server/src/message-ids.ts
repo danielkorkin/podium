@@ -13,6 +13,14 @@ export function derivedMessageId(key: string): string {
   return `${MESSAGE_ID_PREFIX}${derivedUuid(key)}`
 }
 
+/**
+ * WHERE A MESSAGE ID SAYS WHO WROTE THE TEXT (POD-98): the UUID version digit, counted from 1. A
+ * derived id has `5` there: the server composed the message, even when it is attributed to the
+ * person who asked for it. An id a sender minted is random (`4`).
+ */
+export const MESSAGE_ID_VERSION_AT = MESSAGE_ID_PREFIX.length + 15
+export const DERIVED_ID_VERSION = '5'
+
 /** A session id derived the same way, for a start that must happen once (POD-14). */
 export const derivedSessionId = (key: string): SessionId => derivedUuid(key) as SessionId
 

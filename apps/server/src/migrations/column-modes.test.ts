@@ -81,6 +81,7 @@ const BOOLEAN_COLUMNS = [
   'sessions.desired_force',
   // The session has stored conversation items (POD-9053).
   'sessions.has_transcript',
+  'sessions.person_wrote_first',
   // The server's lock against the prompt-title fallback (POD-7671).
   'sessions.title_locked',
   'subscriptions.deliver_notify',

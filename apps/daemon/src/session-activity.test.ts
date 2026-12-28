@@ -185,6 +185,7 @@ describe('active and quiet, and when the value is set', () => {
       activityAt: null,
       submittedAt: typedAt,
       personSubmittedAt: typedAt,
+      personTypedAt: typedAt,
     })
     vi.advanceTimersByTime(SHELL_BUSY_WINDOW_MS) // not busy
     vi.advanceTimersByTime(SESSION_ACTIVE_WINDOW_MS) // quiet
@@ -249,6 +250,7 @@ describe('restart and the end of a session', () => {
         activityAt: null,
         submittedAt: null,
         personSubmittedAt: null,
+        personTypedAt: null,
         observedAt: expect.any(String),
       },
     ])
@@ -610,6 +612,23 @@ describe('submits (POD-8054, 5)', () => {
     expect(d.last()).toMatchObject({
       submittedAt: iso(START + 60_800),
       personSubmittedAt: iso(START),
+    })
+  })
+})
+
+describe('what a person typed in the terminal itself (POD-98)', () => {
+  it('is their keys only, never a turn the daemon hands over, and outlives a restart', () => {
+    const d = daemon()
+    d.keeper.bound(AGENT, 'claude-code')
+    for (const origin of ['human', 'controller', 'mail'] as const)
+      activityBeforeSend(d.keeper, turnStartedNow(AGENT, origin))
+    d.keeper.input(AGENT, 'auto_continue', bytes('continue\r'))
+    expect(d.last()).toMatchObject({ personSubmittedAt: iso(START), personTypedAt: null })
+    vi.advanceTimersByTime(1_000)
+    d.keeper.input(AGENT, 'human', bytes('use tabs\r'))
+    expect(d.last()).toMatchObject({ personTypedAt: iso(START + 1_000) })
+    expect(daemon(d.dir).keeper.current(AGENT)).toMatchObject({
+      personTypedAt: iso(START + 1_000),
     })
   })
 })

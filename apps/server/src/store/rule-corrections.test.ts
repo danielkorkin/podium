@@ -56,7 +56,7 @@ beforeEach(async () => {
     sessions: { loadSession: async (id) => sessions.get(id) },
     settingsOf: async () => ({ ruleProposals: on }),
     projectOf: async ({ cwd }) => (cwd.startsWith('repo') ? asRepoId(cwd) : undefined),
-    personInputAt: async (id) => (silent.has(id) ? 0 : 1),
+    ownerWroteIn: async ({ id }) => !silent.has(id),
     now: () => (clock += 1000),
   })
 })

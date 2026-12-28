@@ -326,6 +326,8 @@ export interface SessionStartInput {
   /** Born a Concertmaster (POD-7720): a Concertmaster's teammate. The row is
    *  written marked, so the session never shows unmarked. */
   concertmaster?: boolean
+  /** `initialPrompt` is the owner's own words (POD-98), not text Podium or an agent composed. */
+  personWroteFirst?: boolean
   /**
    * AN ISSUE'S PLANNED WORKTREE (POD-8068): the daemon makes or adopts it as the first step of
    * the run, and the session starts in it. The issue's start wrote the path with the row.
@@ -713,6 +715,7 @@ export class SessionStart {
       ...(agentRoute ? { agentRoute } : {}),
       ...(issueId ? { issueId } : {}),
       ...(input.concertmaster ? { concertmaster: true } : {}),
+      ...(input.personWroteFirst && taskPrompt !== undefined ? { personWroteFirst: true } : {}),
       binding,
       createdBy,
       sessionId,
@@ -861,6 +864,8 @@ export class SessionSpawn {
     requestedDriverId?: string
     /** Born a Concertmaster (POD-7720): see `create()`'s field of the same name. */
     concertmaster?: boolean
+    /** Its owner wrote its first prompt (POD-98): see `create()`'s field of the same name. */
+    personWroteFirst?: boolean
     /** An issue's planned worktree (POD-8068): see `create()`'s field of the same name. */
     workFolder?: IssueWorkFolderPlan
     /** What the issue's start wrote (POD-8068): see `create()`'s field of the same name. */
@@ -1015,6 +1020,8 @@ export class SessionSpawn {
       ...(requestedDriverId ? { requestedDriverId } : {}),
       ...(input.concertmaster ? { concertmaster: true } : {}),
     })
+    // The row's alone (POD-98): no session object and no record carries it.
+    if (input.personWroteFirst) row.personWroteFirst = true
     // A LAUNCH IN FLIGHT ACROSS A MEMBER'S LEAVING (POD-7594, security review
     // F6). The credential above may have been resolved before a removal or a
     // disable committed; that change stops what is registered, so a start is

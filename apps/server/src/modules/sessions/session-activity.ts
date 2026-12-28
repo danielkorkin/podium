@@ -68,6 +68,11 @@ export function activityAfter(
     activityAt: later(saved?.activityAt ?? null, report.activityAt),
     submittedAt: later(saved?.submittedAt ?? null, report.submittedAt),
     personSubmittedAt: later(saved?.personSubmittedAt ?? null, report.personSubmittedAt),
+    // LEGACY(remove-after: 2027-03): a daemon from before `personTypedAt` (POD-98) cannot tell typing from a turn it was handed, so its last human input counts; removing it drops typed corrections from those daemons.
+    personTypedAt: later(
+      saved?.personTypedAt ?? null,
+      report.personTypedAt === undefined ? report.lastHumanInputAt : report.personTypedAt,
+    ),
     active: report.active,
     busy: report.busy,
   }

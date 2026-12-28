@@ -3377,6 +3377,8 @@ export const sessionActivity = pgTable(
       isoTimestamp('person_submitted_at').$type<
         SqliteRow<'sessionActivity'>['personSubmittedAt']
       >(),
+    personTypedAt:
+      isoTimestamp('person_typed_at').$type<SqliteRow<'sessionActivity'>['personTypedAt']>(),
     observedAt: isoTimestamp('observed_at')
       .notNull()
       .$type<SqliteRow<'sessionActivity'>['observedAt']>(),
@@ -3728,6 +3730,10 @@ export const sessions = pgTable(
     stoppingJson: jsonText('stopping_json').$type<SqliteRow<'sessions'>['stoppingJson']>(),
     startWaitsOn: textC('start_waits_on').$type<SqliteRow<'sessions'>['startWaitsOn']>(),
     startRunJson: jsonText('start_run_json').$type<SqliteRow<'sessions'>['startRunJson']>(),
+    personWroteFirst: boolean('person_wrote_first')
+      .notNull()
+      .default(false)
+      .$type<SqliteRow<'sessions'>['personWroteFirst']>(),
     pendingConversationMoveJson: textC('pending_conversation_move_json').$type<
       SqliteRow<'sessions'>['pendingConversationMoveJson']
     >(),

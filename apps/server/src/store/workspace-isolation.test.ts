@@ -354,6 +354,7 @@ const sessionsGroup: Group = {
             activityAt: null,
             submittedAt: null,
             personSubmittedAt: null,
+            personTypedAt: null,
           },
           LATER,
           sessions.MACHINE,

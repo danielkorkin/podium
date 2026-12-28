@@ -893,6 +893,9 @@ export async function createSessionNow(
   ctx: SessionCommandCtx,
   input: CreateInput,
   startWatch?: SessionStartInput['startWatch'],
+  /** The person themselves asked for it (POD-98). A launch's run states it from its record: it runs
+   *  as the writer's human even when their agent wrote the record. */
+  personAsked = ctx.principal.kind === 'user',
 ) {
   const {
     draftIssue,
@@ -983,6 +986,7 @@ export async function createSessionNow(
       ...(rest.machineId ? { planTarget: true as const } : {}),
       ...(issueId ? { issueId } : {}),
       ...(attachments?.length ? { initialAttachments: attachments } : {}),
+      ...(personAsked ? { personWroteFirst: true } : {}),
       use: ctx.machineUse,
       spawnedBy: spawnedByFor(ctx.principal),
       ownerUserId: ownership.owner as import('@podium/model').UserId,

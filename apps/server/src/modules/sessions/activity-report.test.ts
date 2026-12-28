@@ -163,6 +163,7 @@ describe('the sessionActivity report on the server', () => {
         activityAt: null,
         submittedAt: null,
         personSubmittedAt: null,
+        personTypedAt: null,
       },
       at(2),
     )
@@ -177,11 +178,18 @@ describe('the sessionActivity report on the server', () => {
         activityAt: null,
         submittedAt: null,
         personSubmittedAt: null,
+        personTypedAt: null,
       },
       observedAt: at(2),
     })
     expect(writes).not.toHaveBeenCalled()
     expect(await s.store.sync.changesSince(from, 10_000)).toEqual([])
+  })
+
+  it('takes the last human input as typing from a daemon that does not report typing (POD-98)', async () => {
+    const s = await shell()
+    await s.report({ ...quiet, lastOutputAt: null, lastHumanInputAt: at(1) }, at(2))
+    expect((await s.reading())?.value).toMatchObject({ personTypedAt: at(1) })
   })
 
   it('moves the last-active time forward when busy changes, never back, and not on active alone', async () => {

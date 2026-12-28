@@ -198,6 +198,7 @@ export function createSessionActivityKeeper(
     activityAt: iso(f.activityAtMs),
     submittedAt: iso(f.submittedAtMs),
     personSubmittedAt: iso(f.personSubmittedAtMs),
+    personTypedAt: iso(f.lastPersonKeysAtMs),
   })
 
   const clearFlush = (f: Facts): void => {
@@ -334,6 +335,7 @@ export function createSessionActivityKeeper(
       f.activityAtMs = parseMs(body.activityAt ?? null)
       f.submittedAtMs = parseMs(body.submittedAt ?? null)
       f.personSubmittedAtMs = parseMs(body.personSubmittedAt ?? null)
+      f.lastPersonKeysAtMs = parseMs(body.personTypedAt ?? null)
       f.active = body.active
       f.busy = body.busy
       f.commandRunning = body.busy

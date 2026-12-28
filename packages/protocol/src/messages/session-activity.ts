@@ -29,7 +29,7 @@ import { z } from 'zod'
 export const SHELL_BUSY_WINDOW_MS = 4_000
 /** A session stays active this long after its last input or output. */
 export const SESSION_ACTIVE_WINDOW_MS = 30_000
-/** The largest body of the kind, in bytes of its JSON text: a session id, two flags, seven times. */
+/** The largest body of the kind, in bytes of its JSON text: a session id, two flags, eight times. */
 export const SESSION_ACTIVITY_REPORT_MAX_BYTES = 1024
 
 const ActivityTime = z.string().datetime().nullable()
@@ -59,6 +59,11 @@ export const SessionActivityReport = z.object({
   submittedAt: ActivityTime,
   /** {@link submittedAt}, only for origins `human` and `controller`. Server only. */
   personSubmittedAt: ActivityTime,
+  /**
+   * A person's last keys in the terminal itself (POD-98): never a message or a prompt the daemon
+   * hands over, whatever its origin. Absent from a daemon from before it. Server only.
+   */
+  personTypedAt: ActivityTime.optional(),
   /**
    * When the daemon observed this value (ISO 8601, its own clock). The daemon's value store
    * stamps it, strictly increasing per session even across a restart or a clock step back

@@ -14938,12 +14938,13 @@
         "activityAt": null,
         "lastHumanInputAt": null,
         "submittedAt": null,
-        "personSubmittedAt": null
+        "personSubmittedAt": null,
+        "personTypedAt": null
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"busy\":true,\"active\":true,\"lastInputAt\":null,\"lastOutputAt\":null,\"activityAt\":null,\"lastHumanInputAt\":null,\"submittedAt\":null,\"personSubmittedAt\":null}"
+      "encoded": "{\"busy\":true,\"active\":true,\"lastInputAt\":null,\"lastOutputAt\":null,\"activityAt\":null,\"lastHumanInputAt\":null,\"submittedAt\":null,\"personSubmittedAt\":null,\"personTypedAt\":null}"
     },
     {
       "schema": "SessionActivitySaved",
@@ -14956,12 +14957,13 @@
         "activityAt": "activityAt",
         "lastHumanInputAt": "lastHumanInputAt",
         "submittedAt": "submittedAt",
-        "personSubmittedAt": "personSubmittedAt"
+        "personSubmittedAt": "personSubmittedAt",
+        "personTypedAt": "personTypedAt"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"busy\":true,\"active\":true,\"lastInputAt\":\"lastInputAt\",\"lastOutputAt\":\"lastOutputAt\",\"activityAt\":\"activityAt\",\"lastHumanInputAt\":\"lastHumanInputAt\",\"submittedAt\":\"submittedAt\",\"personSubmittedAt\":\"personSubmittedAt\"}"
+      "encoded": "{\"busy\":true,\"active\":true,\"lastInputAt\":\"lastInputAt\",\"lastOutputAt\":\"lastOutputAt\",\"activityAt\":\"activityAt\",\"lastHumanInputAt\":\"lastHumanInputAt\",\"submittedAt\":\"submittedAt\",\"personSubmittedAt\":\"personSubmittedAt\",\"personTypedAt\":\"personTypedAt\"}"
     },
     {
       "schema": "SessionAggregate",

@@ -29,6 +29,7 @@ const activity = (busy: boolean): SavedSessionActivity => ({
   activityAt: null,
   submittedAt: null,
   personSubmittedAt: null,
+  personTypedAt: null,
 })
 
 /**

@@ -121,11 +121,12 @@ export type SessionActivityLive = z.infer<typeof SessionActivityLive>
 /** What the server saves of `session.activity`: the wire value, the last input a person is
  *  responsible for (origin `human` or `controller`), and the last submitted input of any origin
  *  and of a person (POD-8054), which only the server reads (the offer rules, the record's
- *  last-active time). */
+ *  last-active time); and a person's last keys in the terminal itself (POD-98). */
 export const SessionActivitySaved = SessionActivityLive.extend({
   lastHumanInputAt: z.string().nullable(),
   submittedAt: z.string().nullable(),
   personSubmittedAt: z.string().nullable(),
+  personTypedAt: z.string().nullable(),
 })
 export type SessionActivitySaved = z.infer<typeof SessionActivitySaved>
 

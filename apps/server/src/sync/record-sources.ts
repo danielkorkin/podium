@@ -969,6 +969,8 @@ export const RECORD_SOURCES: RecordSources = {
           sessions.terminalRows,
           sessions.workingMsTotal,
           sessions.conversationBinding,
+          // Written with the row, read only by the server's rule for corrections (POD-98).
+          sessions.personWroteFirst,
         ],
       },
       // Of the conversation binding the record carries only `neverBound`

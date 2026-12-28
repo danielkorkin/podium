@@ -182,6 +182,7 @@ export async function seedStoredSurfaceRecords(
       activityAt: wrote,
       submittedAt: wrote,
       personSubmittedAt: wrote,
+      personTypedAt: null,
     },
     wrote,
     machineId,

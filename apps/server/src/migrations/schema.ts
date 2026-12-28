@@ -452,6 +452,12 @@ export const sessions = sqliteTable(
      */
     startRunJson: text('start_run_json'),
     /**
+     * ITS OWNER WROTE ITS FIRST PROMPT (POD-98): a person started it with words of their own (New
+     * task). Written with the row. A program that takes that prompt on its command line stores no
+     * message, so nothing else says it. Never sent to a client app. Additive.
+     */
+    personWroteFirst: integer('person_wrote_first', { mode: 'boolean' }).default(sql`0`).notNull(),
+    /**
      * A CREDENTIAL SWITCH THE NEXT START PLACES (POD-8118): `{ fromAccount, toAccount,
      * modelProvider? }`: the account the conversation is still under, the one it moves to, and
      * the model provider it must record for the login the row names now. Written with the
@@ -1449,6 +1455,8 @@ export const sessionActivity = sqliteTable(
     activityAt: text('activity_at'),
     submittedAt: text('submitted_at'),
     personSubmittedAt: text('person_submitted_at'),
+    // POD-98: a person's last keys in the terminal itself. Null: none, or a daemon from before it.
+    personTypedAt: text('person_typed_at'),
     observedAt: text('observed_at').notNull(),
     machineId: text('machine_id').$type<MachineId>().notNull(),
     savedAt: integer('saved_at').notNull(),

@@ -226,6 +226,7 @@ export function coreTestSavedReadings(
             activityAt: op.activityAt ?? null,
             submittedAt: null,
             personSubmittedAt: null,
+            personTypedAt: null,
           },
           op.observedAt,
           asMachineId(op.machineId) as MachineId,

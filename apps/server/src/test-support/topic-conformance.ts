@@ -759,6 +759,7 @@ export async function createTopicWorld(
             activityAt: null,
             submittedAt: null,
             personSubmittedAt: null,
+            personTypedAt: null,
           },
           new Date(Date.UTC(2026, 10, 10, 0, 0, activityReading)).toISOString(),
           MACHINE,
