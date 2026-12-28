@@ -637,6 +637,25 @@ const issueLaunch =
       : [`the issue's session was not one launch record that ran: ${JSON.stringify(launches)}`]
   }
 
+/**
+ * WHAT A START LEAVES ON ITS TASK, once its run ended: in progress, in the folder the daemon
+ * reported, with nothing pending. A run's end that puts the start back shows here (POD-75).
+ */
+const issueStarted = (
+  issue: ApiAloneIssue,
+  tables: Readonly<Record<string, readonly string[]>>,
+): string[] => {
+  const row = (tables.issues ?? [])
+    .map((text) => JSON.parse(text) as Record<string, unknown>)
+    .find((candidate) => candidate.title === `api-alone ${issue}`)
+  return row?.stage === 'in_progress' &&
+    typeof row.worktree_path === 'string' &&
+    typeof row.branch === 'string' &&
+    row.worktree_pending_since === null
+    ? []
+    : [`the ${issue} task did not stay started: ${JSON.stringify(row)}`]
+}
+
 /** The former shared failure, retained once as an explicit driverless-machine case. */
 export const NO_TERMINAL_DRIVER: ApiAloneCase = {
   name: 'a machine with no advertised terminal runtime driver',
@@ -2679,10 +2698,28 @@ export const API_ALONE_INPUTS: Readonly<Record<string, readonly ApiAloneCase[]>>
   // own; the harness names them by creation order, so a later read compares them too. A start
   // that answers before its record ran is compared after M (and C) ran it.
   'trpc:issues.start': [
-    { ...byId('start', 'start'), starts: 1, expect: issueLaunch(true) },
-    // Started already: the projection, nothing spawned again.
-    { ...byId('start', 'start_again'), starts: 0 },
-    { ...byId('startProposed', 'start_proposed'), starts: 1 },
+    {
+      ...byId('start', 'start'),
+      starts: 1,
+      expect: async (shown) => [
+        ...(await issueLaunch(true)(shown)),
+        ...issueStarted('start', shown.tables),
+      ],
+    },
+    // Started already: the projection, nothing spawned again and no folder asked for.
+    {
+      ...byId('start', 'start_again'),
+      starts: 0,
+      expect: ({ added, tables }) => [
+        ...issueStarted('start', tables),
+        ...(added.machine_commands ?? []).map((row) => `a second start sent a command: ${row}`),
+      ],
+    },
+    {
+      ...byId('startProposed', 'start_proposed'),
+      starts: 1,
+      expect: ({ tables }) => issueStarted('startProposed', tables),
+    },
     { name: 'a task that does not exist', input: () => ({ id: ABSENT_ISSUE }) },
   ],
   'trpc:issues.addSession': [

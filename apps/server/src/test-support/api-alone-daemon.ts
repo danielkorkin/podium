@@ -157,9 +157,10 @@ export function apiAloneDaemon(
     const body = command.body as SessionRunCommandBody
     const setup = body.setup
     if (!setup) throw new Error(`the run ${command.id} carries no setup`)
-    const workFolder = setup.workFolder
-      ? { path: setup.workFolder.path, branch: setup.workFolder.branch, created: true }
-      : undefined
+    // As the real daemon: a resume's folder is in the setup, an issue's first start plans its own
+    // in the wish. Unreported, the server takes the folder as never made and undoes the start.
+    const plan = setup.workFolder ?? body.wish.firstStart?.workFolder
+    const workFolder = plan ? { path: plan.path, branch: plan.branch, created: true } : undefined
     const cwd = workFolder?.path ?? setup.spawn.cwd
     const requestId = `material:${command.id}`
     link.send({
