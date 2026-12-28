@@ -73,6 +73,7 @@ export const ROW = {
   /** Which shell belongs to a person's worktree (POD-4436) — the server-owned
    *  dock-shell mapping, one row per (user, worktree). */
   dockShellMapping: id('dock-shell-mapping'),
+  projectCommands: id('project-commands'),
 
   preferencesPersonal: id('preferences-personal-keys'),
   preferencesInstance: id('preferences-instance-keys'),

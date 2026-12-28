@@ -14,8 +14,8 @@ import { z } from 'zod'
 
 /** The committed file, from the root of a checkout. */
 export const PROJECT_COMMANDS_FILE = '.podium/project.json'
-/** The largest file that is read. */
-export const PROJECT_COMMANDS_FILE_MAX_BYTES = 64 * 1024
+/** The largest file that is read: its commands travel whole in a result, to be reviewed. */
+export const PROJECT_COMMANDS_FILE_MAX_BYTES = 16 * 1024
 /** The newest `version` this build reads. */
 export const PROJECT_COMMANDS_VERSION = 1
 

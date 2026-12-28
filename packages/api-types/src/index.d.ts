@@ -5700,6 +5700,36 @@ type Output_operations_cancel = ({
     canceled: true;
     operation: Protocol.Operation;
 });
+type Output_projectCommands_get = {
+    approvals: number;
+    overrides: null | {
+        copy?: string[] | undefined;
+        run?: string | string[] | undefined | {
+            posix?: string | string[] | undefined;
+            windows?: string | string[] | undefined;
+        };
+        setup?: string | string[] | undefined | {
+            posix?: string | string[] | undefined;
+            windows?: string | string[] | undefined;
+        };
+        setupTimeoutSeconds?: number | undefined;
+        teardown?: string | string[] | undefined | {
+            posix?: string | string[] | undefined;
+            windows?: string | string[] | undefined;
+        };
+        teardownTimeoutSeconds?: number | undefined;
+        test?: string | string[] | undefined | {
+            command: string | string[] | {
+                posix?: string | string[] | undefined;
+                windows?: string | string[] | undefined;
+            };
+            results?: string | string[] | undefined;
+        } | {
+            posix?: string | string[] | undefined;
+            windows?: string | string[] | undefined;
+        };
+    };
+};
 type Output_repos_listDetailed = Array<{
     defaultParentBranch: null | string;
     machineId: _podium_model.MachineId;
@@ -8297,6 +8327,15 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 [k: string]: unknown;
             } & {});
             output: Protocol.PerfSnapshot;
+            meta: unknown;
+        }>;
+    };
+    "projectCommands": {
+        "get": TRPC.TRPCQueryProcedure<{
+            input: {
+                repoId: string;
+            };
+            output: Output_projectCommands_get;
             meta: unknown;
         }>;
     };

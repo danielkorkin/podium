@@ -1751,6 +1751,18 @@ const REPO_ROWS: readonly MatrixRow[] = [
     tombstoneNote:
       'Cascades on user deletion; freed worktrees release every user row via `removeByWorktree`. No entity lifecycle owns these rows.',
   }),
+  perUserState({
+    id: ROW.projectCommands,
+    section: 'repos-pins-tabs',
+    title: 'Project commands: approvals and personal overrides',
+    sites: [
+      '`project_command_approvals` — keyed `(user_id, repo_id, hash)` (POD-18)',
+      '`project_command_overrides` — keyed `(user_id, repo_id)` (POD-18)',
+    ],
+    conflictNote:
+      'Which exact commands a person allows on their behalf is theirs alone: an approval is a row that is only added, and never read for another person. Overrides are one value per person and project.',
+    tombstoneNote: 'Cascades on user deletion. No entity lifecycle owns these rows.',
+  }),
   // -------------------------------------------------------------------------
   // POD-1211 — two per-machine FILESYSTEM stores. Neither appears in any
   // drizzle schema: `discovery.db` is a SECOND SQLite database, created at

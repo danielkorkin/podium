@@ -8,6 +8,7 @@
 
 import type { WorktreeFreeCommandResult } from '../messages/machine-commands'
 import { defineCommandStatus } from './define'
+import { teardownDetail, withTeardown } from './teardown'
 
 type Result = Partial<WorktreeFreeCommandResult>
 
@@ -29,10 +30,14 @@ export const worktreeFreeStatus = defineCommandStatus<Result, Shortfall>({
   running: 'Removing the worktree',
   done: (result) => {
     if (result.outcome === 'gone') return 'The worktree was already gone'
-    if (result.branch) return `Worktree removed; branch ${result.branch} kept`
-    return result.head
-      ? `Worktree removed; commit ${result.head.slice(0, 12)} is kept by another ref`
-      : 'Worktree removed'
+    if (result.branch)
+      return withTeardown(`Worktree removed; branch ${result.branch} kept`, result.teardown)
+    return withTeardown(
+      result.head
+        ? `Worktree removed; commit ${result.head.slice(0, 12)} is kept by another ref`
+        : 'Worktree removed',
+      result.teardown,
+    )
   },
   cancel: 'before-start',
   shortfall: (result) =>
@@ -41,7 +46,8 @@ export const worktreeFreeStatus = defineCommandStatus<Result, Shortfall>({
       : undefined,
   detail: (result) => {
     if (result.outcome === 'refused' && result.reason) return [result.reason]
-    if (result.outcome !== 'kept-dirty' || !result.changes?.length) return undefined
+    if (result.outcome !== 'kept-dirty' || !result.changes?.length)
+      return teardownDetail(result.teardown)
     const shown = result.changes.slice(0, CHANGES_SHOWN)
     const more = result.changes.length - shown.length
     return more > 0 ? [...shown, `… and ${more} more`] : shown

@@ -39,6 +39,7 @@ import { NOTICE_QUERIES } from './modules/notices/queries'
 import { operationProcedures } from './modules/operations/trpc'
 import { perfFamilyProcedures } from './modules/perf/trpc'
 import { MEMORY_QUERIES } from './modules/person-memory/queries'
+import { PROJECT_COMMANDS_QUERIES } from './modules/project-commands/queries'
 import { SESSION_QUERIES, SNOOZE_QUERIES } from './modules/sessions/queries'
 import { settingsAuthzDeps, settingsCommandsPermitted } from './modules/settings/authz'
 import { settingsFamilyProcedures } from './modules/settings/trpc'
@@ -279,6 +280,8 @@ export const appRouter = t.router({
   // export. Its writes are `memory.*` on `sync.submit`; an agent's reads go
   // through the relay (`podium memory recall | show`).
   memory: t.router(queryProcedures('memory', MEMORY_QUERIES)),
+  // A person's own commands for a project (POD-18); its writes are on `sync.submit`.
+  projectCommands: t.router(queryProcedures('projectCommands', PROJECT_COMMANDS_QUERIES)),
   // shells: server-owned dock-shell mapping (POD-4436) — per user, per worktree
   // → shell session, so the same dock shell opens on every device. Tab shells
   // stay unmapped by design (SP-75b1) and go through sessions.create directly.

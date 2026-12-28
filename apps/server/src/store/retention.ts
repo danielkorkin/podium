@@ -255,6 +255,10 @@ export const TABLE_RETENTION: Readonly<Record<string, TableRetention>> = {
   user_preferences: bounded('One row per person per preference.'),
   user_layout: bounded('One layout per person.'),
   user_dock_shell: bounded('One row per person.'),
+  project_command_approvals: bounded(
+    'The newest 200 per person and project; older ones go when one is added.',
+  ),
+  project_command_overrides: bounded('One row per person per project they changed.'),
 
   tab_order: bounded('One row per person per worktree they arranged.'),
   recap_watermarks: bounded('One watermark per reader per session.'),

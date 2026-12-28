@@ -301,6 +301,19 @@ async function writeEnd(
       otherOpenSessions: await otherOpenSessions(store, issueWrite.issueId, sessionId),
       now,
     })
+    if (result.workFolder?.created) {
+      // The run made the worktree itself: its project's setup is asked for now, and waited for by
+      // nobody (POD-18). Loaded when first needed, as the free below.
+      const { setupMadeWorktree } = await import('../issues/worktree-setup-command')
+      await setupMadeWorktree(store, {
+        madeBy: command.id,
+        machineId: command.machineId,
+        issueId: issueWrite.issueId,
+        path: result.workFolder.path,
+        person: command.onBehalfOf ?? row?.ownerUserId,
+        projectFile: result.workFolder.projectFile === true,
+      })
+    }
   }
   if (!row || row.deletedAt) return false
   await settlePlacedMove(store, scope, row, command, body)

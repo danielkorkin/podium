@@ -183,6 +183,8 @@ export const EXPORT_RULES: Readonly<Record<WorkspaceTableName, ExportRule>> = {
       'keys of the SQLite transcript search rows; the transcript indexer rebuilds search from the imported transcript files (conversation_segments.indexed_bytes is reset to 0)',
   },
   upstream_outbox: ROWS,
+  project_command_approvals: ROWS,
+  project_command_overrides: ROWS,
   user_dock_shell: ROWS,
   user_layout: ROWS,
   user_preferences: ROWS,

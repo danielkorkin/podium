@@ -1,5 +1,6 @@
 import type { WorktreeRemoveCommandResult } from '../messages/machine-commands'
 import { defineCommandStatus } from './define'
+import { teardownDetail, withTeardown } from './teardown'
 
 const SHORTFALLS = ['in-use', 'kept-dirty', 'not-merged', 'detached', 'refused'] as const
 type Reason = (typeof SHORTFALLS)[number] | 'repo-busy' | 'git-locked'
@@ -13,11 +14,14 @@ export const worktreeRemoveStatus = defineCommandStatus<
   title: 'Clean up worktree and branch',
   running: 'Removing the worktree and branch',
   done: (result) =>
-    result.branchDeleted
-      ? 'Worktree removed; merged branch deleted'
-      : result.outcome === 'gone'
-        ? 'The worktree was already gone'
-        : 'Worktree removed',
+    withTeardown(
+      result.branchDeleted
+        ? 'Worktree removed; merged branch deleted'
+        : result.outcome === 'gone'
+          ? 'The worktree was already gone'
+          : 'Worktree removed',
+      result.teardown,
+    ),
   cancel: 'before-start',
   shortfall: (result) => SHORTFALLS.find((outcome) => result.outcome === outcome),
   detail: (result) =>
@@ -25,7 +29,7 @@ export const worktreeRemoveStatus = defineCommandStatus<
       ? result.changes.slice(0, 20)
       : result.reason
         ? [result.reason]
-        : undefined,
+        : teardownDetail(result.teardown),
   reasons: {
     'in-use': 'A session still uses the worktree. Stop it, then clean up again.',
     'kept-dirty':

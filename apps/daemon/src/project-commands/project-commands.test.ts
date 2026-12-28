@@ -255,7 +255,6 @@ const context = (over: Partial<CommandRunContext> = {}): CommandRunContext => ({
   partition: `worktree:${tree}`,
   signal: new AbortController().signal,
   repeated: false,
-  progress: () => undefined,
   ...NO_COMMAND_LINK,
   ...over,
 })

@@ -102,6 +102,7 @@ import { openBranchTransfer, type StartTransfer, startRevisionOf } from '../issu
 import { startTransferId } from '../issues/branch-transfer-ids'
 import { readIssue } from '../issues/issue-reader'
 import { cancelWorktreeFrees } from '../issues/worktree-free-command'
+import { planSetupBeforeRun } from '../issues/worktree-setup-command'
 import { createMachineCommand } from '../machine-commands'
 import type { MachineUseResolver } from '../machines/service'
 import type { MessageWriter } from '../messages/writer'
@@ -1161,6 +1162,8 @@ export class SessionSpawn {
         if (birth) await this.rows.allocateRef(scope, sessionId, birth)
         await input.withStart?.(scope)
         if (waitsOn !== undefined) return
+        // The new worktree's setup, stored before the run that waits for it (POD-18).
+        await planSetupBeforeRun(this.ports.store, { machineId, runId, run, person: ownerUserId })
         await createMachineCommand(this.ports.store, {
           id: runId,
           machineId,

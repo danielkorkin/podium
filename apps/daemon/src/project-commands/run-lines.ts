@@ -17,7 +17,8 @@ export type RunLinesOutcome = {
   /** stdout and stderr as they came, the last 256 K characters, whole lines, without colours. */
   readonly output: string
 } & (
-  | { readonly state: 'done' | 'cancelled' }
+  | { readonly state: 'done' }
+  | { readonly state: 'cancelled' }
   | { readonly state: 'failed'; readonly line: string; readonly exitCode?: number }
   | { readonly state: 'timed-out'; readonly line: string }
 )

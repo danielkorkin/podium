@@ -70,7 +70,7 @@ async function readDefinitionFile(
   const handle = await open(path, 'r')
   try {
     if ((await handle.stat()).size > PROJECT_COMMANDS_FILE_MAX_BYTES) {
-      return { error: 'it is larger than 64 KB' }
+      return { error: 'it is larger than 16 KB' }
     }
     return { text: await handle.readFile('utf8') }
   } finally {

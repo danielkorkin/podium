@@ -474,6 +474,13 @@ export {
   perfResetInput,
 } from './perf/contracts'
 export {
+  PROJECT_COMMANDS_SYNC_COMMANDS,
+  projectCommandsCommands,
+  projectCommandsForgetApprovalsInput,
+  projectCommandsGetInput,
+  projectCommandsSetOverridesInput,
+} from './project-commands/contracts'
+export {
   RECORD_CONTRACTS,
   recordContracts,
   recordContractTable,

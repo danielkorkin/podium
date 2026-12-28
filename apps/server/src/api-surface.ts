@@ -649,6 +649,7 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
   ...procedures('vault', [[['status', 'reset'], A]]),
   ...procedures('agentProfiles', [[['list', 'show', 'export', 'tryRules'], A]]),
   ...procedures('memory', [[['preview', 'search', 'export'], A]]),
+  ...procedures('projectCommands', [[['get'], A]]),
   ...procedures('notices', [[['list', 'unreadCount'], A]]),
   ...procedures('layout', [[['get', 'set', 'clear'], A]]),
   ...procedures('search', [[['query'], A]]),
@@ -714,6 +715,9 @@ export const REGISTRATION_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, 
   ...['correct', 'edit', 'forget', 'pin', 'remove', 'revert', 'undo', 'write'].map(
     (name): [string, Spec] => [`memory.${name}`, A],
   ),
+  // A person's own rows (POD-18).
+  ['projectCommands.forgetApprovals', A],
+  ['projectCommands.setOverrides', A],
   ['notices.markRead', A],
   ['notices.markAllRead', A],
   // By row, in every process (POD-8156).
@@ -856,6 +860,8 @@ export const SYNC_REGISTRATIONS: readonly string[] = [
   'notices.markRead',
   'offer.clear',
   'offer.set',
+  'projectCommands.forgetApprovals',
+  'projectCommands.setOverrides',
   'records.agentProfile.create',
   'records.agentProfile.edit',
   'records.agentProfile.remove',

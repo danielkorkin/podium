@@ -216,6 +216,8 @@ export const DURABLE_STORES: readonly DurableStore[] = [
   // person across devices. One row per (user, worktree); tab shells never
   // grow a row here.
   { store: 'user_dock_shell', kind: 'drizzle-table', row: 'dock-shell-mapping' },
+  { store: 'project_command_approvals', kind: 'drizzle-table', row: 'project-commands' },
+  { store: 'project_command_overrides', kind: 'drizzle-table', row: 'project-commands' },
   {
     store: '<stateDir>/discovery.db',
     kind: 'filesystem',

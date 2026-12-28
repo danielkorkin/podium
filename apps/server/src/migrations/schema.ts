@@ -4589,6 +4589,47 @@ export const userDockShell = sqliteTable(
   ],
 )
 
+/**
+ * WHAT A PERSON APPROVED OF A PROJECT'S COMMANDS (POD-18): one row per exact content, by its
+ * SHA-256 (`packages/protocol/src/project-commands.ts`). Rows are added, never changed: branches
+ * with different commands each keep their approval. Only a signed-in person's own request adds one.
+ */
+export const projectCommandApprovals = sqliteTable(
+  'project_command_approvals',
+  {
+    userId: text('user_id').$type<UserId>().notNull(),
+    repoId: text('repo_id').$type<RepoId>().notNull(),
+    hash: text('hash').notNull(),
+    approvedAt: text('approved_at').notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.userId, table.repoId, table.hash],
+      name: 'project_command_approvals_pk',
+    }),
+  ],
+)
+
+/** One person's own commands for a project, laid over the committed file's (POD-18). */
+export const projectCommandOverrides = sqliteTable(
+  'project_command_overrides',
+  {
+    userId: text('user_id').$type<UserId>().notNull(),
+    repoId: text('repo_id').$type<RepoId>().notNull(),
+    /** `ProjectCommandsOverrides` as JSON. */
+    overrides: text('overrides').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.userId, table.repoId],
+      name: 'project_command_overrides_pk',
+    }),
+  ],
+)
+
 // Each panel item is a record; list positions are labels, never identities.
 export const issuePanelTodos = sqliteTable(
   'issue_panel_todos',

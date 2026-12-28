@@ -189,6 +189,15 @@ export async function createPlannedRun(
   plan: PlannedStart,
 ): Promise<string | undefined> {
   try {
+    // Loaded when first needed: this file is imported at module load by every role, and the
+    // setup's module brings the issue commands with it.
+    const { planSetupBeforeRun } = await import('../issues/worktree-setup-command')
+    await planSetupBeforeRun(store, {
+      machineId,
+      runId: plan.runId,
+      run: plan.run,
+      person: plan.onBehalfOf as UserId,
+    })
     const created = await createMachineCommand(store, {
       id: plan.runId,
       machineId,

@@ -187,6 +187,15 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
   git_ref_tips: {
     text: 'machine_id repo_path ref tip workspace_id',
   },
+  project_command_approvals: {
+    timestamp: 'approved_at',
+    text: 'user_id repo_id hash workspace_id',
+  },
+  project_command_overrides: {
+    timestamp: 'updated_at',
+    json: 'overrides',
+    text: 'user_id repo_id workspace_id',
+  },
   session_tool_tokens: {
     text: 'session_id salt token_hash workspace_id',
   },

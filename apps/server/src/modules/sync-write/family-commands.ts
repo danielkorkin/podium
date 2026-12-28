@@ -13,6 +13,7 @@ import {
   CONCERTMASTER_SYNC_COMMANDS,
   MEMORY_SYNC_COMMANDS,
   NOTICE_SYNC_COMMANDS,
+  PROJECT_COMMANDS_SYNC_COMMANDS,
 } from '@podium/commands'
 import { APPROVAL_REQUEST_COMMAND, registerApprovalRequest } from '../approvals/request-sync-write'
 import { AUTOMATION_SYNC_FAMILY } from '../automations/sync-write'
@@ -28,6 +29,7 @@ import {
 } from '../messages/sync-write'
 import { registerNoticeCommands } from '../notices/sync-write'
 import { registerPersonMemoryCommands } from '../person-memory/sync-write'
+import { registerProjectCommandsCommands } from '../project-commands/sync-write'
 import { registerSessionFamilyCommands } from '../sessions/sync-write'
 import { registerShellCommands, SHELL_SYNC_COMMANDS } from '../shells/sync-write'
 import { WORKFLOW_SYNC_FAMILY } from '../workflows/sync-write'
@@ -68,6 +70,8 @@ export const FAMILY_COMMAND_NAMES = [
   ...CONCERTMASTER_SYNC_COMMANDS,
   // Person memory: an agent's `podium memory` writes, and its person's Undo (POD-7746).
   ...MEMORY_SYNC_COMMANDS,
+  // A person's own setup, run and teardown commands for a project (POD-18).
+  ...PROJECT_COMMANDS_SYNC_COMMANDS,
   // Cloud machines: rows and a background job, never a call to the cloud (POD-8516).
   ...CLOUD_MACHINE_SYNC_COMMANDS,
 ] as const
@@ -90,6 +94,7 @@ export function registerFamilyCommands(registry: SyncWriteRegistry, deps: Family
   registerNoticeCommands(registry, { notices: () => deps.services().notices })
   registerConcertmasterCommands(registry, deps)
   registerPersonMemoryCommands(registry, deps)
+  registerProjectCommandsCommands(registry, deps)
   registerCloudMachineCommands(registry, {
     cloudMachines: () => deps.services().cloudMachines,
     store: deps.store,

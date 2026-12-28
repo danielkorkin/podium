@@ -123,6 +123,27 @@ function endOf(command: MachineCommandView, body: WorktreeEnsureCommandBody): Wo
   return { kind: 'not-reached' }
 }
 
+/** The ensure made the worktree: its project's setup is asked for (POD-18). */
+async function askForSetup(
+  store: SessionStore,
+  command: MachineCommandView,
+  body: WorktreeEnsureCommandBody,
+  path: string,
+): Promise<void> {
+  const result = WorktreeEnsureCommandResult.safeParse(command.result)
+  if (!result.success || !result.data.created) return
+  // Loaded when first needed: this file is imported at module load by every role.
+  const { setupMadeWorktree } = await import('./worktree-setup-command')
+  await setupMadeWorktree(store, {
+    madeBy: command.id,
+    machineId: command.machineId,
+    issueId: body.plan.issueId,
+    path,
+    person: command.onBehalfOf,
+    projectFile: result.data.projectFile === true,
+  })
+}
+
 /** The end of an ensure: the issue row, the sessions' folders on success, a failure's comment. */
 export async function endWorktreeEnsure(
   command: MachineCommandView,
@@ -148,6 +169,7 @@ export async function endWorktreeEnsure(
           })
           if (applied.absent) return
           if (end.kind === 'made') {
+            await askForSetup(store, command, body, end.path)
             for (const session of body.sessions) {
               if (session.cwd === end.path) continue
               // `absent` (deleted) and `condition-failed` (moved, or in another folder now) are

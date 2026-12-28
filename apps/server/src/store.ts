@@ -146,6 +146,7 @@ import { ObservationCheckpointsRepository } from './store/observation-checkpoint
 import { ParkingFactsRepository } from './store/parking-facts'
 import { PendingUploadsRepository } from './store/pending-uploads'
 import { PersonMemoryRepository } from './store/person-memory'
+import { ProjectCommandsRepository } from './store/project-commands'
 import { QueuedInputRepository } from './store/queued-input'
 import { QuotaHistoryRepository } from './store/quota-history'
 import { ReadWatermarksRepository } from './store/read-watermarks'
@@ -1571,6 +1572,8 @@ export class SessionStore {
    *  which shell belongs to a worktree, so the same dock shell opens on every
    *  device. Device-local `podium.dockShells` remains as a cache; the server wins. */
   readonly dockShells: UserDockShellRepository
+  /** What each person approved of a project's commands, and their own (POD-18). */
+  readonly projectCommands: ProjectCommandsRepository
   /** Event-stream read positions keyed `(user_id, stream_id)` (POD-1380) — how far
    *  a person has read the issue-event log, on every device they use. */
 
@@ -1803,6 +1806,7 @@ export class SessionStore {
     )
     this.layout = new UserLayoutRepository(this.queries)
     this.dockShells = new UserDockShellRepository(this.queries)
+    this.projectCommands = new ProjectCommandsRepository(this.queries)
     this.settingsAudit = new SettingsAuditRepository(this.queries)
     this.nativeLogins = new NativeLoginsRepository(this.queries)
     this.credentials = new CredentialsRepository(

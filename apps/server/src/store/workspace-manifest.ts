@@ -447,6 +447,8 @@ export const TABLE_MANIFEST = {
     'client',
     'mutations a workspace queued upstream; mutation ids come from clients',
   ),
+  project_command_approvals: workspace('natural', 'project commands a member approved'),
+  project_command_overrides: workspace('natural', "a member's own commands for a project"),
   user_dock_shell: workspace('natural', "a member's dock"),
   user_layout: workspace('natural', "a member's layout"),
   user_preferences: workspace('natural', "a member's preferences"),

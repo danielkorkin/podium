@@ -3199,6 +3199,50 @@ export const runtimeEventProjectionCursors = pgTable(
   ],
 )
 
+export const projectCommandApprovals = pgTable(
+  'project_command_approvals',
+  {
+    userId: textC('user_id').notNull().$type<SqliteRow<'projectCommandApprovals'>['userId']>(),
+    repoId: textC('repo_id').notNull().$type<SqliteRow<'projectCommandApprovals'>['repoId']>(),
+    hash: textC('hash').notNull().$type<SqliteRow<'projectCommandApprovals'>['hash']>(),
+    approvedAt: isoTimestamp('approved_at')
+      .notNull()
+      .$type<SqliteRow<'projectCommandApprovals'>['approvedAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'projectCommandApprovals'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'project_command_approvals_pk',
+      columns: [table.workspaceId, table.userId, table.repoId, table.hash],
+    }),
+  ],
+)
+
+export const projectCommandOverrides = pgTable(
+  'project_command_overrides',
+  {
+    userId: textC('user_id').notNull().$type<SqliteRow<'projectCommandOverrides'>['userId']>(),
+    repoId: textC('repo_id').notNull().$type<SqliteRow<'projectCommandOverrides'>['repoId']>(),
+    overrides: jsonText('overrides')
+      .notNull()
+      .$type<SqliteRow<'projectCommandOverrides'>['overrides']>(),
+    updatedAt: isoTimestamp('updated_at')
+      .notNull()
+      .$type<SqliteRow<'projectCommandOverrides'>['updatedAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'projectCommandOverrides'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'project_command_overrides_pk',
+      columns: [table.workspaceId, table.userId, table.repoId],
+    }),
+  ],
+)
+
 export const savedPrompts = pgTable(
   'saved_prompts',
   {
