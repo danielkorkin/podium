@@ -27,6 +27,7 @@ import { ChatDeckPager } from '../components/ChatDeckPager'
 import type { ChatDeckPagerHandle, PagerPage } from '../components/chat-deck-pager.types'
 import { HeaderBand, HeaderExtension } from '../components/HeaderExtension'
 import {
+  AppWindow,
   Info,
   ListChecks,
   MessageSquare,
@@ -333,6 +334,12 @@ export const MissionScreen = observer(function MissionScreen() {
                   icon: SquareTerminal,
                   onPress: () =>
                     router.push(`/session/${encodeURIComponent(current.sessionId)}/terminal`),
+                },
+                {
+                  label: 'App Preview',
+                  icon: AppWindow,
+                  onPress: () =>
+                    router.push(`/session/${encodeURIComponent(current.sessionId)}/preview`),
                 },
               ],
             },

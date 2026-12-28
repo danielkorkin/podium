@@ -167,6 +167,16 @@ export class PreviewView {
   }
 }
 
+/** Why the machine lists no apps, for the person. */
+export const PORTS_UNAVAILABLE: Record<
+  Extract<CheckoutPortsPayload, { state: 'unavailable' }>['reason'],
+  string
+> = {
+  'unsupported-system': 'Podium cannot find running apps on this machine. Type the port instead.',
+  failed: 'Podium could not look for running apps. Type the port instead.',
+  'machine-too-old': 'Update Podium on this machine to see its running apps here.',
+}
+
 /** The port a person typed, alone or in an address of this computer; undefined when it is none. */
 export function typedPort(text: string): number | undefined {
   const match =

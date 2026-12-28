@@ -23,6 +23,7 @@ function symbol(ios: SFSymbol, material: AndroidSymbol): AppIcon {
 export const Activity = symbol('waveform.path.ecg', 'activity_zone')
 export const AlarmClock = symbol('alarm', 'alarm')
 export const AlertTriangle = symbol('exclamationmark.triangle', 'warning')
+export const AppWindow = symbol('macwindow', 'web_asset')
 export const Archive = symbol('archivebox', 'archive')
 export const ArchiveRestore = symbol('tray.and.arrow.up', 'unarchive')
 export const ArrowDown = symbol('arrow.down', 'arrow_downward')

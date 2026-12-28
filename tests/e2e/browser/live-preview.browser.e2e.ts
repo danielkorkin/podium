@@ -1,14 +1,14 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { expect, test } from '@playwright/test'
+import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
 import { harnessScratchRepo } from '../harness-env'
-import { openApp } from './_harness'
+import { openApp, RELAY } from './_harness'
 
 /**
  * A LIVE PREVIEW IN A REAL BROWSER (POD-16): the served web app frames a running app at an address
  * of its own, its hot reload socket works, and nothing it tries reaches Podium. Run in Chromium and
  * WebKit, which treat a `Domain=localhost` cookie differently.
  */
-test.skip(({ isMobile }) => isMobile, 'the web pane; the phone has its own screen')
 
 /** The checkout the harness's first task works in. */
 const CHECKOUT = harnessScratchRepo(Number(process.env.PORT ?? 8799))
@@ -56,7 +56,12 @@ test.afterAll(() => {
   app?.kill()
 })
 
-test('a running app shows inside Podium and cannot reach it', async ({ page, browserName }) => {
+test('a running app shows inside Podium and cannot reach it', async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the desktop pane')
   const shot = async (name: string) => {
     // Without the header, which names this computer and its accounts.
     if (SHOT)
@@ -117,4 +122,51 @@ test('a running app shows inside Podium and cannot reach it', async ({ page, bro
   await page.getByRole('button', { name: 'All ports' }).click()
   await expect(ports).toBeVisible()
   await shot('ports-after')
+})
+
+test('the phone opens the app of a session from its menu', async ({
+  page,
+  isMobile,
+  browserName,
+}) => {
+  test.skip(!isMobile, 'the phone screen')
+  test.setTimeout(120_000)
+  const http = RELAY.replace(/^ws/, 'http')
+  async function ask<T>(path: string, data: unknown): Promise<T> {
+    const response = await page.request.post(`${http}/trpc/${path}`, {
+      data,
+      headers: TRPC_REQUEST_HEADERS,
+    })
+    expect(response.ok(), await response.text()).toBe(true)
+    return ((await response.json()) as { result: { data: T } }).result.data
+  }
+  const issue = await ask<{ id: string }>('issues.create', {
+    repoPath: CHECKOUT,
+    title: 'Order page',
+    startNow: false,
+  })
+  const { sessionId } = await ask<{ sessionId: string }>('sessions.create', {
+    cwd: CHECKOUT,
+    issueId: issue.id,
+    agentKind: 'claude-code',
+    title: 'Order page',
+  })
+  const shot = async (name: string) => {
+    if (SHOT) await page.screenshot({ path: `${SHOT}/preview-phone-${browserName}-${name}.png` })
+  }
+  await page.goto(`/mobile/session/${sessionId}?server=${RELAY}&e2e=1`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await page.getByLabel('Session actions').click({ timeout: 60_000 })
+  await page.getByText('App Preview', { exact: true }).click()
+  const frame = page.frameLocator('[data-testid=preview-frame]')
+  await expect(frame.locator('#live')).toHaveText('Hot reload: hello from the app', {
+    timeout: 30_000,
+  })
+  await expect(frame.locator('#tried')).toHaveText('left the frame: no')
+  await shot('app')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByText('Running apps')).toBeVisible()
+  await expect(page.getByText(`localhost:${port}`)).toBeVisible()
+  await shot('ports')
 })

@@ -1,9 +1,9 @@
 import { useReplica, useRequestClient, useSocketHub } from '@podium/client-core/react'
 import { replicaAnswerMachines } from '@podium/client-graph/answer-refresh'
-import { PreviewView, typedPort } from '@podium/client-graph/preview-view'
+import { PORTS_UNAVAILABLE, PreviewView, typedPort } from '@podium/client-graph/preview-view'
 import { observer } from '@podium/client-graph/react'
 import type { MachineId } from '@podium/model/browser'
-import { type CheckoutPortsPayload, isWebKitAgent } from '@podium/protocol'
+import { isWebKitAgent } from '@podium/protocol'
 import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { type JSX, type ReactNode, useEffect, useMemo, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
@@ -18,13 +18,6 @@ import { nativeDesktopBridge } from '@/lib/nativeDesktop'
  */
 const FRAME_ALLOWS =
   'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads' as const
-
-const NO_PORTS: Record<Extract<CheckoutPortsPayload, { state: 'unavailable' }>['reason'], string> =
-  {
-    'unsupported-system': 'Podium cannot find running apps on this machine. Type the port instead.',
-    failed: 'Podium could not look for running apps. Type the port instead.',
-    'machine-too-old': 'Update Podium on this machine to see its running apps here.',
-  }
 
 /** A checkout's running app, inside Podium (POD-16; docs/live-previews.md). */
 export const PreviewPane = observer(function PreviewPane({
@@ -187,7 +180,7 @@ const PortList = observer(function PortList({ view }: { view: PreviewView }): JS
               {ports === undefined
                 ? 'Looking for running apps…'
                 : ports.state === 'unavailable'
-                  ? NO_PORTS[ports.reason]
+                  ? PORTS_UNAVAILABLE[ports.reason]
                   : 'None yet. Start a dev server in this checkout and it appears here.'}
             </p>
           )}
@@ -208,7 +201,7 @@ const PortList = observer(function PortList({ view }: { view: PreviewView }): JS
               value={typed}
               inputMode="numeric"
               autoComplete="off"
-              placeholder="3000"
+              placeholder="e.g. 3000"
               onChange={(event) => setTyped(event.target.value)}
             />
             <Button type="submit" variant="outline" disabled={port === undefined}>

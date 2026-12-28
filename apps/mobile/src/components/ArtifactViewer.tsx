@@ -54,6 +54,7 @@ import { useDismissOnRootLeave } from '../navigation/use-dismiss-on-root-leave'
 import { color, font, leading, mono, sans, space, spring } from '../theme/theme'
 import { ActivityModal as Modal } from './ActivityModal'
 import { ArtifactVideo } from './ArtifactVideo'
+import { resolveDomWebView } from './dom-web-view'
 import { Glass } from './Glass'
 import { Icon } from './Icon'
 import { type AppIcon, X } from './icons'
@@ -68,36 +69,6 @@ const CLOSE_VELOCITY = 800
 /** The bar's title and counter scale with Dynamic Type up to this much. */
 const BAR_TEXT_MAX_SCALE = 1.6
 const ShareIcon: AppIcon = { ios: 'square.and.arrow.up', android: 'share', web: 'share' }
-
-/**
- * The DOM-components WebView the app already ships. `@expo/dom-webview` is a
- * hard dependency of expo SDK 57 and its native module is autolinked into the
- * binary, but it is resolved lazily (the way expo's own webview-wrapper does)
- * so the web bundle and the test graph never load a native view manager. A
- * binary somehow built without it degrades to the source-text fallback.
- */
-type DomWebViewComponent = ComponentType<{
-  source: { uri: string }
-  useExpoModulesBridge: false
-  style?: StyleProp<ViewStyle>
-  containerStyle?: StyleProp<ViewStyle>
-  /** WebKit killed the render process — on a phone, almost always memory. */
-  onContentProcessDidTerminate?: () => void
-  /** Runs at document end as a WebKit user script, outside the page's markup. */
-  injectedJavaScript?: string
-  onMessage?: (event: { nativeEvent: { data: string } }) => void
-}>
-let domWebViewCache: DomWebViewComponent | null | undefined
-function resolveDomWebView(): DomWebViewComponent | null {
-  if (domWebViewCache === undefined) {
-    try {
-      domWebViewCache = (require('@expo/dom-webview') as { WebView: DomWebViewComponent }).WebView
-    } catch {
-      domWebViewCache = null
-    }
-  }
-  return domWebViewCache
-}
 
 /**
  * The PDFKit page view (modules/podium-pdf), iOS only and resolved lazily like

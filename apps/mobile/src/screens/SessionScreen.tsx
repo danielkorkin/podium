@@ -44,6 +44,7 @@ import {
 import { ActionSheet } from '../components/ActionSheet'
 import { SessionCommandStatus } from '../components/CommandStatusStrip'
 import {
+  AppWindow,
   Archive,
   ArchiveRestore,
   MoonZzz,
@@ -136,6 +137,9 @@ export function SessionScreen() {
   const openTerminal = useCallback(() => {
     if (sessionId) router.push(`/session/${encodeURIComponent(sessionId)}/terminal`)
   }, [router, sessionId])
+  const openPreview = useCallback(() => {
+    if (sessionId) router.push(`/session/${encodeURIComponent(sessionId)}/preview`)
+  }, [router, sessionId])
   const openNewTask = useCallback(() => router.push('/new-issue'), [router])
   // Replica confirmation retires the engine-owned prompt in the same update
   // that replaces the provisional session. Keep the text until the transcript
@@ -187,8 +191,8 @@ export function SessionScreen() {
     [backTarget, router],
   )
   const menuHandlers = useMemo<SessionMenuHandlers>(
-    () => ({ nextSession, onFind: find, onDelete: confirmDelete, openTerminal }),
-    [confirmDelete, find, nextSession, openTerminal],
+    () => ({ nextSession, onFind: find, onDelete: confirmDelete, openTerminal, openPreview }),
+    [confirmDelete, find, nextSession, openPreview, openTerminal],
   )
 
   if (!sessionId || !session) {
@@ -295,6 +299,7 @@ interface SessionMenuHandlers {
   onFind: () => void
   onDelete: () => void
   openTerminal: () => void
+  openPreview: () => void
 }
 
 /** The draft-delete confirmation, holding its own open state. */
@@ -431,7 +436,7 @@ type SessionMenuStore = ReturnType<typeof useCommands<MobileTrpc>>
 function sessionMenuEntries(
   facts: SessionMenuFacts,
   store: SessionMenuStore,
-  { nextSession, onFind, onDelete }: SessionMenuHandlers,
+  { nextSession, onFind, onDelete, openPreview }: SessionMenuHandlers,
 ): ScreenMenuEntry[] {
   const sessionId = facts.sessionId
   // A DRAFT'S CHAT GETS A DRAFT'S MENU (2026-08-27 device review). A draft
@@ -451,6 +456,7 @@ function sessionMenuEntries(
     {
       items: [
         { label: 'Find in Transcript', icon: Search, onPress: onFind },
+        { label: 'App Preview', icon: AppWindow, onPress: openPreview },
         {
           label: 'Next Session',
           hint: 'The next one waiting on you',
