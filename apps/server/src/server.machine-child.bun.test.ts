@@ -250,6 +250,19 @@ for (const engine of ['sqlite', 'pg'] as const) {
       expect(server.machineChild?.status().sockets).toBe(0)
     }, 60_000)
 
+    it("passes a preview's dial to the machine child, which knows its ticket or refuses it", async () => {
+      const url = liveDial(`http://127.0.0.1:${server.port}/preview-stream`)
+      const dial = async (sent: Record<string, string>) => {
+        const answer = await fetch(url, {
+          headers: { upgrade: 'websocket', connection: 'upgrade', ...sent },
+        })
+        return [answer.status, await answer.text()]
+      }
+      // The child's relay answers, not the parent's 404: no ticket, then a page's dial.
+      expect(await dial({ authorization: 'Bearer unknown' })).toEqual([401, 'Unauthorized'])
+      expect(await dial({ origin: 'https://page.example' })).toEqual([403, 'Forbidden'])
+    }, 60_000)
+
     it('connects an authenticated daemon through the machine child with a loopback publicUrl and dev feed', async () => {
       const store = server.permanent?.data.store
       if (!store) throw new Error('the parent has no permanent workspace')

@@ -182,6 +182,8 @@ implements it. `server/` is `apps/server/src/`; `identity/` is `packages/identit
 | Machine query asked by a member: per-kind `askedBy` and machine `use` | `server/modules/machine-queries/service.ts:455-530` |
 | `/files/asset`: caller holds `use` on the machine; root must be a registered repo; `..` collapsed; 10 MB | `server/file-asset-route.ts:47-49,84-103,146` |
 | Desktop stream: sandbox CSP, view token | `server/modules/desktop/stream-transport.ts:240-296` |
+| Live preview socket (POD-25): one-use ticket sent over the machine's own link, no `Origin` accepted, grant asked again at the dial and every 15 s; Podium's cookies and headers removed from what the app gets | `server/modules/preview/relay.ts` |
+| Live preview on the machine: loopback only, read off the connected socket; Podium's own, agents' and debugger ports refused before every new connection; a missing or failing check refuses; `X-Forwarded-Proto` always sent, so no Podium server takes a tunnel for its own computer | `daemon/preview-relay/app-connection.ts`, `app-requests.ts` |
 
 ### B6 Worker (jobs)
 
@@ -428,6 +430,7 @@ registered at `server/modules/machine-queries/kinds.ts:77-121`.
 | transcript.paths | :651 | 64 KiB | server |
 | desktop.sign-in-summary | :664 | 4 KiB | member |
 | desktop.act | :680 | 4 MiB | control |
+| preview.connect (POD-25) | `previewConnect` | 64 KiB | control |
 | dir.browse | :687 | 512 KiB | member, server |
 | test.echo, test.control | :711, :730 | 1 KiB | tests only |
 

@@ -12,6 +12,7 @@ import type { ServerReadiness, UserId, UserRole, WorkspaceId } from '@podium/mod
 import {
   type MachineChallenge,
   type PeerHelloRejected,
+  PREVIEW_STREAM_PATH,
   SIGN_IN_ENDED_CLOSE,
   WORKSPACE_CONNECTION_LIMIT_CLOSE,
   WORKSPACE_DELETED_CLOSE,
@@ -27,6 +28,7 @@ import {
   type DesktopStreamTransport,
   isDesktopViewPath,
 } from '../../modules/desktop/stream-transport'
+import type { PreviewAttach, PreviewRelay } from '../../modules/preview/relay'
 
 export {
   HTTP_IDLE_TIMEOUT_S,
@@ -187,6 +189,8 @@ export interface WsTransportDeps {
   daemonInstallerUrl?: string
   /** The desktop stream of a live composition (registry state: one transport per composition). */
   desktopStreamsOf?: (live: LiveComposition) => DesktopStreamTransport | undefined
+  /** The previews of a live composition (POD-25): one relay per composition. */
+  previewRelayOf?: (live: LiveComposition) => PreviewRelay
   timers?: SweepTimers
   /** Test seam for {@link OUTDATED_CLIENT_LINGER_MS}. */
   outdatedClientLingerMs?: number
@@ -260,7 +264,7 @@ export interface SocketHosts {
 }
 
 interface SocketData {
-  kind: 'client' | 'daemon' | 'machine' | 'desktop'
+  kind: 'client' | 'daemon' | 'machine' | 'desktop' | 'preview'
   url: string
   /** The workspace the upgrade was bound to. */
   workspaceId: WorkspaceId
@@ -271,7 +275,8 @@ interface SocketData {
   credentialId?: string
   maintain?: (current: HeldRole) => Promise<boolean>
   socket?: NativeGatewaySocket
-  stream?: DesktopStreamSocket
+  /** A socket whose frames are not the protocol's: a desktop's media, a preview's traffic. */
+  stream?: DesktopStreamSocket | PreviewAttach
   /** A client below the minimum wire version: sent this frame, then closed. */
   outdated?: PeerHelloRejected
   /** A client whose workspace another process holds live (POD-8180): closed at once with 4504. */
@@ -787,7 +792,7 @@ export function attachWebSockets(
       aliveDaemons.add(socket)
       return
     }
-    // Desktop media streams authenticate at upgrade and have no hello frame.
+    // Desktop media and preview streams authenticate at upgrade and have no hello frame.
     if (!native.data.stream) socket.expectHello()
     if (native.data.kind === 'daemon' || native.data.kind === 'machine') {
       // `open` wires NOTHING (design point 5): the socket waits for its first frame.
@@ -818,8 +823,8 @@ export function attachWebSockets(
     sockets.clients.add(socket)
     const admittedRole = native.data.userRole
     let connId: string | undefined
-    // A desktop media socket (POD-7526) holds no role: its check is the stream's own,
-    // which reads none, so it is held to the heartbeat without one.
+    // A desktop media (POD-7526) or preview (POD-25) socket holds no role: its check is the
+    // stream's own, which reads none, so it is held to the heartbeat without one.
     const streamCheck = native.data.stream !== undefined
     if (native.data.maintain && (admittedRole !== undefined || streamCheck)) {
       sockets.principalValidity.set(socket, {
@@ -1163,6 +1168,40 @@ export function attachWebSockets(
           ...holds,
         })
       }
+      // A plain request gets the refusal its upgrade got: the parent's pipe asks for it that way.
+      if (deps.previewRelayOf && pathname === PREVIEW_STREAM_PATH) {
+        // A machine dials it, never a page.
+        if (request.headers.has('origin')) return new Response('Forbidden', { status: 403 })
+        const binding = await auth.bindWorkspace(request)
+        if ('refused' in binding) {
+          auth.releaseBinding?.(request, { linger: false })
+          const { status, body, retryAfter } = binding.refused
+          return jsonRefusal(status, body, retryAfter)
+        }
+        // The ticket is held by the relay of the live composition that made it: a workspace not
+        // live here has none, and is not loaded for a dial it would refuse.
+        if (!hosts.live.loaded(binding.workspaceId)) {
+          auth.releaseBinding?.(request, { linger: false })
+          return new Response('Unauthorized', { status: 401 })
+        }
+        const holds = await holdLiveFor(request, binding.workspaceId)
+        if (holds instanceof Response) return holds
+        const stream = await deps.previewRelayOf(holds.liveHold.workspace).upgrade(request)
+        if (stream instanceof Response) {
+          holds.liveHold.release({ linger: false })
+          holds.dataHold.release({ linger: false })
+          return stream
+        }
+        return upgradeOr400(server, request, {
+          kind: 'preview',
+          url: request.url,
+          workspaceId: binding.workspaceId,
+          stream,
+          maintain: stream.maintain,
+          ...(stream.credentialId ? { credentialId: stream.credentialId } : {}),
+          ...holds,
+        })
+      }
       if (pathname !== '/client' && pathname !== '/daemon' && pathname !== '/machine') return null
 
       if (pathname === '/client') {
@@ -1412,6 +1451,7 @@ export function attachWebSockets(
       admitting.clear()
       for (const live of liveCompositions()) {
         deps.desktopStreamsOf?.(live)?.dispose()
+        deps.previewRelayOf?.(live).dispose()
         live.sockets.terminateAll()
       }
     },

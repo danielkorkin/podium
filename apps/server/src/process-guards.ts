@@ -367,6 +367,24 @@ export const PROCESS_GUARD_ALLOWLIST: readonly ProcessGuardEntry[] = [
     why: 'One admission at a time per client socket held here; a client socket exists only in this process.',
   },
   {
+    file: 'apps/server/src/modules/preview/relay.ts',
+    name: 'PreviewRelay.tunnels',
+    reason: 'own-links',
+    why: "Bounds and closes the preview sockets machines dialled to this process; the ticket of each is this process's too, so no other process could hold one of them.",
+  },
+  {
+    file: 'apps/server/src/modules/preview/relay.ts',
+    name: 'PreviewTunnel.sockets',
+    reason: 'own-links',
+    why: "Counts the app WebSockets carried by one preview socket this process holds, for that socket's own limit.",
+  },
+  {
+    file: 'packages/runtime/src/preview-mux.ts',
+    name: 'PreviewStream.delivery',
+    reason: 'link-order',
+    why: 'Delivers the WebSocket messages of one stream in the order one preview socket brought them (packages/runtime/src/preview-mux.ts); the stream exists only on that socket, so no second process has a part of it.',
+  },
+  {
     file: 'apps/server/src/gateway/feed-serving.ts',
     name: 'FeedServing.inFlight',
     reason: 'own-links',

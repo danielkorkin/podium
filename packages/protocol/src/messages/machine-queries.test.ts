@@ -139,9 +139,9 @@ describe('declaring a live control kind (POD-8123)', () => {
     expect(MACHINE_QUERY_KINDS_BY_NAME.has(TEST_CONTROL.kind)).toBe(false)
   })
 
-  it('declares desktop.act as the one production control kind, under the largest answer', () => {
+  it('declares the closed list of production control kinds', () => {
     const controls = Object.values(MACHINE_QUERY_KINDS).filter((kind) => kind.control)
-    expect(controls.map((kind) => kind.kind)).toEqual(['desktop.act'])
+    expect(controls.map((kind) => kind.kind)).toEqual(['desktop.act', 'preview.connect'])
     expect(MACHINE_QUERY_KINDS.desktopAct).toMatchObject({
       timeoutMs: 25_000,
       maxAnswerBytes: 4 * 1024 * 1024,

@@ -2,7 +2,7 @@
  * THE LIVE DIRECTORY AND THE CONNECT TOKEN (POD-9105, design "Direct machine connections",
  * sections 3 to 6; server side POD-9106, client apps and daemon POD-9107).
  *
- * A live socket (`/client`, `/daemon`, `/machine`, `/desktop-stream/…`) goes straight to the
+ * A live socket (`/client`, `/daemon`, `/machine`, `/desktop-stream/…`, `/preview-stream`) goes straight to the
  * machine process that holds its workspace. Before EVERY live dial a client app or a daemon asks
  * any api process where that is:
  *
@@ -26,6 +26,7 @@
  */
 import { z } from 'zod'
 import { machineHelloTranscript } from './handshake/envelope'
+import { PREVIEW_STREAM_PATH } from './messages/preview'
 import { UpdateGrantMessage } from './messages/update'
 import {
   SERVICE_RESTART_CLOSE,
@@ -55,7 +56,13 @@ export const LIVE_AVOID_QUERY = 'avoid'
 export const LIVE_USE_QUERY = 'use'
 
 /** What a live dial is for; the token is bound to it. */
-export const LIVE_USES = ['client', 'daemon', 'machine', 'desktop-stream'] as const
+export const LIVE_USES = [
+  'client',
+  'daemon',
+  'machine',
+  'desktop-stream',
+  'preview-stream',
+] as const
 export type LiveUse = (typeof LIVE_USES)[number]
 
 /** How long a connect token lives. */
@@ -232,7 +239,7 @@ export const WORKSPACE_HOLDER_UNREACHABLE = 'workspace_holder_unreachable'
  * THE LIVE PATHS a machine process answers, as the front passes them on after it stripped
  * `/live/<slot>`. `/desktop-stream/` is a prefix.
  */
-export const LIVE_SOCKET_PATHS = ['/client', '/daemon', '/machine'] as const
+export const LIVE_SOCKET_PATHS = ['/client', '/daemon', '/machine', PREVIEW_STREAM_PATH] as const
 export const LIVE_PATH_PREFIXES = ['/desktop-stream/'] as const
 
 /** Whether `path` is a live path (dialled at a live base, never at the bare origin). */

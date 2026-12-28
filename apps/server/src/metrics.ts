@@ -24,6 +24,7 @@ const nativePaths = new Set([
   '/client',
   '/daemon',
   '/machine',
+  '/preview-stream',
 ])
 const outcomes = ['done', 'again', 'failed', 'parked', 'dropped', 'lost', 'released'] as const
 

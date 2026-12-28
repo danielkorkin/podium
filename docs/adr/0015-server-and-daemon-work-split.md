@@ -131,13 +131,18 @@ daemon.
 
 **Live control is the closed exception (POD-8123).** A few changes to a machine are worthless
 later and want their answer now, so they are not machine commands: nothing of them is saved.
-The list is closed: typed terminal input, and `desktop.act` (a click, a key, a screenshot on a
-session's desktop). Each travels as live control on the machine query transport
+The list is closed: typed terminal input, `desktop.act` (a click, a key, a screenshot on a
+session's desktop), and `preview.connect` (POD-25: dial the server's preview socket, so that a
+person sees an app running on the machine). Each travels as live control on the machine query transport
 (`machineControlKind`), which enforces three properties for every such kind: it is sent at most
 once (no retry on a time-out, a reconnect or by the relay between server processes); any doubt
 after the send is answered `unknown`, "The action may have happened"; and it is refused at once
 when no server process holds the machine's link, never queued. Adding a kind to the list needs
-those three properties and a written reason why a machine command does not fit.
+those three properties and a written reason why a machine command does not fit. For
+`preview.connect` the reason is its content and its life: it carries a one-use ticket that is dead
+after twenty seconds, for a page a person is waiting for. Saving it would store a secret with no
+use, and handing it over after a reconnect would dial for a page nobody waits for. An unknown
+outcome leaves nothing behind, because an unused ticket expires.
 
 ### D6 — Send changes and whole values, at the rate needed
 

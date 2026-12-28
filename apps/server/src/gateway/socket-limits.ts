@@ -80,7 +80,7 @@ export function daemonFrameSizeFits(_type: string | undefined, bytes: number): b
 export function refuseOversizedMessage(
   socket: { close(code: number, reason: string): void },
   frame: string | Buffer,
-  plane: 'client' | 'daemon' | 'machine' | 'desktop',
+  plane: 'client' | 'daemon' | 'machine' | 'desktop' | 'preview',
 ): boolean {
   const size = typeof frame === 'string' ? Buffer.byteLength(frame) : frame.byteLength
   if (size <= CLIENT_MESSAGE_BYTES) return false

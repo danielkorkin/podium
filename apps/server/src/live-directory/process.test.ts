@@ -143,7 +143,12 @@ describe('operatorTake', () => {
 
 describe('FRONT_CONTRACT', () => {
   it('names the live paths, the part and upload limits and the frame limit the front must pass', () => {
-    expect(FRONT_CONTRACT.liveSocketPaths).toEqual(['/client', '/daemon', '/machine'])
+    expect(FRONT_CONTRACT.liveSocketPaths).toEqual([
+      '/client',
+      '/daemon',
+      '/machine',
+      '/preview-stream',
+    ])
     const limit = (prefix: string) =>
       FRONT_CONTRACT.body.byPrefix.find((entry) => entry.prefix === prefix)?.maxBytes
     expect(limit('/import/v1/parts/')).toBe(16 * 1024 * 1024)

@@ -115,6 +115,7 @@ describe('the live paths', () => {
     expect(useOfLivePath('/daemon')).toBe('daemon')
     expect(useOfLivePath('/machine')).toBe('machine')
     expect(useOfLivePath('/desktop-stream/attach')).toBe('desktop-stream')
+    expect(useOfLivePath('/preview-stream')).toBe('preview-stream')
     expect(useOfLivePath('/desktop-stream/view/abc/session/s/')).toBeUndefined()
     expect(useOfLivePath('/trpc/x')).toBeUndefined()
   })

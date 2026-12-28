@@ -726,10 +726,10 @@ naming the variable. A previous secret without a current one also fails the boot
 
 ### The live directory
 
-Client apps and daemons ask `GET /live/where?workspace=<id or slug>&use=client|daemon|machine|desktop-stream`
+Client apps and daemons ask `GET /live/where?workspace=<id or slug>&use=client|daemon|machine|desktop-stream|preview-stream`
 where their workspace is live. The answer names the process that holds the workspace (its slot),
 the base URL to dial and a connect token that lasts 60 seconds. They dial `<base>/client`,
-`/daemon`, `/machine` or `/desktop-stream/…` with `?workspace=<id>&t=<token>`. A process with the
+`/daemon`, `/machine`, `/desktop-stream/…` or `/preview-stream` with `?workspace=<id>&t=<token>`. A process with the
 `machine` role checks the token before anything else and refuses a dial without a valid one with
 `401 connect_token_invalid`, before it looks up or loads the workspace. A daemon proves its
 machine in the `Podium-Machine-Proof` header. A daemon below the server's wire window gets
@@ -878,7 +878,7 @@ not take sign-in or the web app down. A process with an explicit role list start
 - **Its socket** is the Sync child's kind: `<database folder>/machine/<database name>.sock`
   (mode 0700 folder, 0600 socket), or loopback TCP with a secret of that start on Windows
   (`PODIUM_MACHINE_CHILD_SECRET`). It never listens on a network port.
-- **The relay.** The parent passes `/client`, `/daemon`, `/machine` and `/desktop-stream/` to
+- **The relay.** The parent passes `/client`, `/daemon`, `/machine`, `/preview-stream` and `/desktop-stream/` to
   the child as it passes `/feed` to the Sync child: the child admits each socket (sign-in,
   origin, the same-machine rule) on the connection facts the parent relays, and frames pass
   unread. A client app that stops reading holds the child's sends: the parent tells the child

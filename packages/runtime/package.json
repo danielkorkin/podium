@@ -79,6 +79,7 @@
     "./machine-update-native": "./src/machine-update-native.ts",
     "./machine-update": "./src/machine-update.ts",
     "./update-space": "./src/update-space.ts",
+    "./preview-mux": "./src/preview-mux.ts",
     "./machine-supervisor": "./src/machine-supervisor.ts",
     "./parent-process": "./src/parent-process.ts",
     "./parent-control": "./src/parent-control.ts",

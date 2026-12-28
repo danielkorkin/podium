@@ -47,6 +47,8 @@ import './modules/desktop/sign-ins'
 // A desktop action (POD-8123): the live control kind `desktop.act`, acted from any role's process
 // and sent by the one that holds the machine's link.
 import './modules/desktop/live-control'
+// Opening a preview's socket (POD-25): the live control kind `preview.connect`, as above.
+import './modules/preview/live-control'
 // A sign-in on a machine and its home (POD-8117): started by an api process, its `home.ensure`
 // ended by the machine's report, a cancel or the worker's expiry, wherever that is.
 import './modules/credentials/sign-in-attempts'

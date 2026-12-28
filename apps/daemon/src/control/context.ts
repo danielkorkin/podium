@@ -184,6 +184,8 @@ export interface DaemonContext {
   browserOpen: BrowserOpenManager
   /** Concertmaster desktops (POD-7526); absent in hand-built test contexts. */
   desktops?: DesktopManager
+  /** Open live previews (POD-25); absent in hand-built test contexts. */
+  previews?: import('../preview-relay/tunnels').PreviewTunnels
   /** Runs /proc walks + discovery scans off the interactive loop. */
   workerClient: DiscoveryWorkerClient
   /** Each Podium home's quota, tagged with its home id (credential management §10). */

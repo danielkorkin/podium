@@ -964,6 +964,7 @@ const SOCKET_PATHS: Readonly<Record<string, string>> = {
   'socket:/client': `/client?cap=${encodeURIComponent(CAP_SYNC_HTTP_V1)}`,
   'socket:/daemon': '/daemon',
   'socket:/machine': '/machine',
+  'socket:/preview-stream': '/preview-stream',
   'socket:/desktop-stream/': '/desktop-stream/api-process-proof',
   'socket:/desktop-stream/attach': '/desktop-stream/attach',
   'socket:/desktop-stream/view/': '/desktop-stream/view/api-process-proof',

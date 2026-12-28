@@ -24,6 +24,7 @@ import {
   LIVE_USES,
   type LiveUse,
   type PeerHelloRejected,
+  PREVIEW_STREAM_PATH,
 } from '@podium/protocol'
 import { SELF_HOSTED_WORKSPACE_ID } from '../self-hosted-workspace'
 import type { ServerMode } from '../server-mode'
@@ -186,6 +187,7 @@ export function useOfLivePath(path: string): LiveUse | undefined {
   if (path === '/client') return 'client'
   if (path === '/daemon') return 'daemon'
   if (path === '/machine') return 'machine'
+  if (path === PREVIEW_STREAM_PATH) return 'preview-stream'
   if (LIVE_PATH_PREFIXES.some((prefix) => path.startsWith(prefix))) return 'desktop-stream'
   return undefined
 }

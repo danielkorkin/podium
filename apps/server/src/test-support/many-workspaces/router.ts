@@ -53,7 +53,7 @@ import {
 import { WORKSPACE_HEADER, WORKSPACE_ID_HEADER, WORKSPACE_QUERY } from '../../workspace-edge'
 import { liveDial } from '../live-dial'
 
-const LIVE_PATHS = ['/daemon', '/machine', '/client']
+const LIVE_PATHS = ['/daemon', '/machine', '/client', '/preview-stream']
 const isLivePath = (path: string) =>
   LIVE_PATHS.includes(path) || path.startsWith('/desktop-stream/')
 

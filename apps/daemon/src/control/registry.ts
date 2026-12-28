@@ -3,6 +3,7 @@ import './one-shot'
 import './credentials'
 import './desktop'
 import './desktop-sign-ins'
+import '../preview-relay/connect-query'
 import './git-queries'
 // The harness reads, as machine queries (POD-8026); the actions are machine commands (POD-8074).
 import '../installs/control'

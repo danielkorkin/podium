@@ -1011,6 +1011,8 @@ export const EDGE_ROWS: readonly EdgeSpec[] = [
   route('socket:/client', '/client', spec('e', 'POD-8168')),
   route('socket:/daemon', '/daemon', spec('e', 'POD-8168')),
   route('socket:/machine', '/machine', spec('e', 'POD-8168')),
+  // A machine's dial for one live preview (POD-25): the relay of a live composition.
+  route('socket:/preview-stream', '/preview-stream', spec('e', 'POD-25')),
   // The Sync process's saved-data socket (POD-7766): never the api process's; it reads the log.
   route('socket:/feed', '/feed', A),
   route('socket:/desktop-stream/', '/desktop-stream/', spec('e', 'POD-8123')),

@@ -16,6 +16,7 @@ import {
 import {
   CLIENT_WIRE_VERSION,
   LIVE_WHERE_PATH,
+  MACHINE_QUERY_KINDS,
   MIN_CLIENT_WIRE_VERSION,
   type MobileWebIdentity,
   type ServedWebIdentity,
@@ -193,6 +194,7 @@ import {
 import { machineQueriesWithoutLinks } from './modules/machine-queries/without-links'
 import { dropPerfPrincipalCache, perfPrincipalCacheSize } from './modules/perf/principal'
 import { perf } from './modules/perf/registry'
+import { PreviewRelay } from './modules/preview/relay'
 import { assertWritableServerBoot, serverTransferBootMode } from './modules/server-transfer/journal'
 import {
   RECOVERY_ANSWER_WAIT_MS,
@@ -422,6 +424,11 @@ export interface ServerHandle {
   readonly database: StoreDatabase
   /** The process's pipe to the machine link holders (POD-8030); absent on a recovery start. */
   readonly machineQueryPipe?: MachineQueryPipe
+  /**
+   * The live previews of the permanent workspace (POD-25). Throws in a process that holds no
+   * permanent live composition.
+   */
+  readonly previews: PreviewRelay
   /** The process's workspace hosts (POD-8102): live only with the `machine` role. */
   readonly hosts: {
     readonly data: WorkspaceHost<DataComposition>
@@ -2198,6 +2205,22 @@ async function bootServer(
     desktopStreamsByLive.set(liveComposition, transport)
     return transport ?? undefined
   }
+  // LIVE PREVIEWS (POD-25): one relay per live composition, as the desktop stream has.
+  const previewRelays = new WeakMap<LiveComposition, PreviewRelay>()
+  const previewRelayOf = (liveComposition: LiveComposition): PreviewRelay => {
+    const known = previewRelays.get(liveComposition)
+    if (known) return known
+    const relay = new PreviewRelay({
+      connect: async (machineId, request) =>
+        await liveComposition.registry.services.machineQueries.act(
+          MACHINE_QUERY_KINDS.previewConnect,
+          machineId,
+          request,
+        ),
+    })
+    previewRelays.set(liveComposition, relay)
+    return relay
+  }
   // THE DESKTOP STREAM'S HTTP HANDLERS ARE LIVE TRAFFIC (POD-8091): registered only in a process
   // with the `machine` role, on this process's own HTTP binding, where they serve the live
   // composition of the request's workspace that this process holds. An `api` process does not
@@ -2940,6 +2963,7 @@ async function bootServer(
             ...(daemonRelease ? { daemonInstallerUrl: daemonRelease.installerUrl } : {}),
             onOriginRefused: reportOriginRefusal,
             desktopStreamsOf,
+            previewRelayOf,
             // A machine child's daemon link was read by its parent, at its port (POD-8168).
             daemonLink: (request) =>
               asMachineChild
@@ -2979,7 +3003,7 @@ async function bootServer(
       ...(children.machinePipe
         ? {
             machine:
-              '/client, /daemon, /machine, /desktop-stream/ and /updates/feed/dev/ are relayed to the machine child',
+              '/client, /daemon, /machine, /preview-stream, /desktop-stream/ and /updates/feed/dev/ are relayed to the machine child',
           }
         : {}),
     })
@@ -3629,6 +3653,10 @@ async function bootServer(
         get identity(): WorkspaceIdentity {
           if (!api) throw new Error('this process holds no permanent workspace')
           return api.identity.workspace
+        },
+        get previews(): PreviewRelay {
+          if (!machine) throw new Error('this process holds no permanent live composition')
+          return previewRelayOf(machine)
         },
         ...(permanent ? { permanent } : {}),
         database,

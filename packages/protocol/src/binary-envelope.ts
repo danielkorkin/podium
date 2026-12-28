@@ -10,6 +10,7 @@ import { Attribution, Geometry, SessionIdField } from '@podium/model'
 import { z } from 'zod'
 import { ObservationInputOrigin } from './messages/runtime-state'
 import { DaemonTerminalInputReceipt, TerminalInputReceipt } from './terminal-input'
+import { utf8Decoder, utf8Encoder } from './utf8'
 
 export const BINARY_ENVELOPE_HEADER_BYTES = 4
 export const BINARY_ENVELOPE_MAX_METADATA_BYTES = 16 * 1024
@@ -99,18 +100,6 @@ export interface DecodedBinaryEnvelope<Metadata> {
   payload: Uint8Array
 }
 
-type Utf8CodecGlobals = {
-  TextEncoder: new () => { encode(input: string): Uint8Array }
-  TextDecoder: new (
-    label?: string,
-    options?: { fatal?: boolean },
-  ) => {
-    decode(input?: ArrayBufferView): string
-  }
-}
-const utf8Codecs = globalThis as unknown as Utf8CodecGlobals
-const utf8Encoder = new utf8Codecs.TextEncoder()
-const utf8Decoder = new utf8Codecs.TextDecoder('utf-8', { fatal: true })
 const bytesOf = (input: ArrayBuffer | ArrayBufferView): Uint8Array =>
   input instanceof ArrayBuffer
     ? new Uint8Array(input)

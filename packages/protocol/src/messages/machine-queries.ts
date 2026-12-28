@@ -31,7 +31,8 @@
  * happened"; and it is refused at once when no server process holds the machine's link
  * (`machine-offline`), never queued. The server process that holds the link numbers every control
  * frame it sends on it (`seq`), and the daemon runs them in arrival order. The list of live control
- * kinds is closed (docs/adr/0015-server-and-daemon-work-split.md): terminal input, `desktop.act`.
+ * kinds is closed (docs/adr/0015-server-and-daemon-work-split.md): terminal input, `desktop.act`,
+ * `preview.connect`.
  */
 import {
   AgentKind,
@@ -87,6 +88,7 @@ import { jsonByteLength } from './json-bytes'
 import { GitConflictAnswer } from './machine-commands'
 import { HarnessOneShotAnswer, HarnessOneShotRequest } from './one-shot'
 import { SessionPostureSchema } from './posture'
+import { PreviewConnectAnswer, PreviewConnectRequest } from './preview'
 import { Refusal } from './refusal'
 import { SessionSnapshot } from './session-snapshot'
 import {
@@ -947,6 +949,18 @@ export const MACHINE_QUERY_KINDS = {
     answer: DesktopActionResult,
     maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
     timeoutMs: 25_000,
+  }),
+  /**
+   * `preview.connect` (POD-25): dial the preview socket with a one-use ticket and carry one app's
+   * traffic over it. LIVE CONTROL: the person is waiting for the page, and the ticket is dead
+   * seconds later, so it is never saved, queued or sent again. The asking server checked who may
+   * use the machine. Answered once the socket is open, or with a sentence why not.
+   */
+  previewConnect: machineControlKind({
+    kind: 'preview.connect',
+    request: PreviewConnectRequest,
+    answer: PreviewConnectAnswer,
+    timeoutMs: 20_000,
   }),
   /**
    * `skills.list`: the skills the machine's agent programs can use, the person's own and, with

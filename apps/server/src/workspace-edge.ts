@@ -141,6 +141,12 @@ export const WORKSPACE_ENTRY_POINTS: readonly EntryPoint[] = [
   },
   {
     transport: 'socket',
+    path: '/preview-stream',
+    binding: 'credential',
+    why: 'a machine’s dial for one live preview (POD-25): a one-use ticket sent over its own link, bound to a grant that is checked again at the dial and while connected',
+  },
+  {
+    transport: 'socket',
     path: '/client',
     binding: 'member',
     why: 'client sync socket; the member is resolved in the bound workspace at upgrade and revalidated on every heartbeat',

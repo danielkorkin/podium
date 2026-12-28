@@ -17,7 +17,7 @@
 import { join } from 'node:path'
 import { createLogger, describeError, getSinks } from '@podium/logger'
 import { asUserId } from '@podium/model'
-import { MEMBER_FENCE_HEADER, type UpdateTarget } from '@podium/protocol'
+import { MEMBER_FENCE_HEADER, PREVIEW_STREAM_PATH, type UpdateTarget } from '@podium/protocol'
 import {
   deleteLegacyInstancePasswordFile,
   hashPassword,
@@ -389,6 +389,7 @@ export class InstallationChildren {
       path === '/client' ||
       path === '/daemon' ||
       path === '/machine' ||
+      path === PREVIEW_STREAM_PATH ||
       path.startsWith('/desktop-stream/') ||
       path.startsWith(`${DEV_FEED_ROUTE}/`)
     )

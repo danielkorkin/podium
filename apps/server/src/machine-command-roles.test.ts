@@ -34,6 +34,8 @@ const KIND_MODULES = [
   join(SRC, 'modules/desktop/sign-ins.ts'),
   // The live control kind `desktop.act` (POD-8123): acted from any role.
   join(SRC, 'modules/desktop/live-control.ts'),
+  // The live control kind `preview.connect` (POD-25): acted from any role.
+  join(SRC, 'modules/preview/live-control.ts'),
   join(SRC, 'modules/credentials/sign-in-attempts.ts'),
   join(SRC, 'modules/credentials/chatgpt-plan/listen-command.ts'),
   join(SRC, 'modules/sessions/session-remove-command.ts'),

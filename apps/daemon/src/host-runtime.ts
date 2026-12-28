@@ -84,12 +84,13 @@ import {
   resolveHostBin,
   sweepStaleDurableBindTemps,
 } from '@podium/process/durable'
-import type {
-  BindingConfirmations,
-  BuiltinHarnessKind,
-  DaemonPtyInputMetadata,
-  DaemonPtyOutputBatch,
-  PeerBuild,
+import {
+  type BindingConfirmations,
+  type BuiltinHarnessKind,
+  type DaemonPtyInputMetadata,
+  type DaemonPtyOutputBatch,
+  type PeerBuild,
+  PREVIEW_STREAM_PATH,
 } from '@podium/protocol'
 import type { ControlMessage, DaemonMessage } from '@podium/protocol/daemon'
 import {
@@ -244,6 +245,7 @@ import { readPendingGrant, writePendingGrant } from './pending-grant'
 import { type PortableStateControl, PortableStateFence } from './portable-state-fence'
 import { createPreviewPortFinder } from './preview-ports/finder'
 import { podiumProcesses, sessionFolders } from './preview-ports/podium-processes'
+import { PreviewTunnels } from './preview-relay/tunnels'
 import { MachineQuotaReporting } from './quota-reporting'
 import { createReattachGates } from './reattach-gates'
 import { reconcilePendingUpdate } from './reconcile-pending-update'
@@ -463,7 +465,7 @@ export async function createDaemonHostRuntime(args: {
   send: (message: DaemonMessage) => void
   serverUrl?: () => string
   /** The address of one live dial, asked of the server's live directory (POD-9105). */
-  liveEndpoint?: (path: string, use: 'desktop-stream') => Promise<string>
+  liveEndpoint?: (path: string, use: 'desktop-stream' | 'preview-stream') => Promise<string>
   endpointHandoff: Pick<
     DaemonContext,
     | 'probeServerTransferCandidate'
@@ -1478,6 +1480,19 @@ export async function createDaemonHostRuntime(args: {
 
   // THE ONE WATCH REGISTRY (ADR 7 Amendment 2 D22). Producers register below.
   const topicWatches = new TopicWatchRegistry()
+  /** The address of a second socket to the server, beside the link. */
+  const liveDial = (
+    path: string,
+    use: 'desktop-stream' | 'preview-stream',
+  ): string | Promise<string> => {
+    if (args.liveEndpoint) return args.liveEndpoint(path, use)
+    const endpoint = new URL(path, args.serverUrl?.() ?? opts.serverUrl)
+    endpoint.protocol =
+      endpoint.protocol === 'https:' || endpoint.protocol === 'wss:' ? 'wss:' : 'ws:'
+    const { workspaceId } = opts
+    if (workspaceId) endpoint.searchParams.set('workspace', workspaceId)
+    return endpoint.toString()
+  }
   // Concertmaster desktops (POD-7526): none at boot; each starts on demand.
   // Their processes carry the session's ownership stamps, so the session
   // reaper takes them with the session.
@@ -1485,15 +1500,7 @@ export async function createDaemonHostRuntime(args: {
     send,
     // Each person's desktop home lives here (POD-7732): `<stateDir>/desktop/<person>/`.
     stateDir: stateDir(),
-    streamEndpoint: () => {
-      if (args.liveEndpoint) return args.liveEndpoint('/desktop-stream/attach', 'desktop-stream')
-      const endpoint = new URL('/desktop-stream/attach', args.serverUrl?.() ?? opts.serverUrl)
-      endpoint.protocol =
-        endpoint.protocol === 'https:' || endpoint.protocol === 'wss:' ? 'wss:' : 'ws:'
-      const { workspaceId } = opts
-      if (workspaceId) endpoint.searchParams.set('workspace', workspaceId)
-      return endpoint.toString()
-    },
+    streamEndpoint: () => liveDial('/desktop-stream/attach', 'desktop-stream'),
     env: (sessionId) => ({
       PODIUM_SESSION_ID: sessionId,
       ...(instance.instanceUuid ? { PODIUM_INSTANCE_UUID: instance.instanceUuid } : {}),
@@ -1523,6 +1530,11 @@ export async function createDaemonHostRuntime(args: {
       }),
     // Nothing starts a project's run script yet; live previews (POD-16) will name what it started.
     runScripts: () => [],
+  })
+  // Live previews (POD-25): the finder is asked again before every new connection to an app.
+  const previews = new PreviewTunnels({
+    endpoint: () => liveDial(PREVIEW_STREAM_PATH, 'preview-stream'),
+    ports: previewPorts,
   })
   registerPortsWatch({
     machineId,
@@ -1597,6 +1609,7 @@ export async function createDaemonHostRuntime(args: {
     agentRelayHub,
     browserOpen,
     desktops,
+    previews,
     workerClient,
     // The ACCOUNT's quota (POD-6534, F08): the credential home, with the
     // command env of the generation current at each fetch, so every harness's
@@ -1645,6 +1658,7 @@ export async function createDaemonHostRuntime(args: {
         ...(ctx.harnessInstalls ? { harnessInstalls: ctx.harnessInstalls } : {}),
         harnessTools: (cwd) => readHarnessTools(ctx, cwd),
         ...(ctx.desktops ? { desktops: ctx.desktops } : {}),
+        ...(ctx.previews ? { previews: ctx.previews } : {}),
         credentials: () => credentialPorts(ctx),
         managementAccount: async () => await resolveManagementAccount(ctx),
         archive: ctx,
@@ -2984,6 +2998,7 @@ export async function createDaemonHostRuntime(args: {
     // The server ended every query of this link already (POD-8022).
     ctx.machineQueries.linkDown()
     desktops.disconnectStreams()
+    previews.stopAll()
   }
 
   const startConnectedServices = (): void => {
@@ -3019,6 +3034,7 @@ export async function createDaemonHostRuntime(args: {
     bindingReaper.close()
     if (recoveryRetry) clearTimeout(recoveryRetry)
     observers.stopAllTails()
+    previews.stopAll()
     await desktops.stopAll().catch(() => {})
     unregisterLogLevelSetting?.()
     logForwarding.dispose()
