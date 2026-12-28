@@ -3,8 +3,16 @@ import { ActivityIndicator, Platform, Text, View } from 'react-native'
 import { hostedBrowserSignInUrl } from '../client/hosted-browser-sign-in'
 import { hostedBuild } from '../client/hosted-build'
 import { hostedSignIn } from '../client/hosted-sign-in-runtime'
+import { navigatePhonePage } from '../lib/phone-page-lifecycle'
 import { color, font, radius, sans, space } from '../theme/theme'
 import { PressableScale } from './PressableScale'
+
+/** The address is built first, so a bad one still reaches the caller's error text. */
+function leaveForSignIn(signInUrl: string): void {
+  const url = hostedBrowserSignInUrl(signInUrl, window.location.href)
+  navigatePhonePage('hosted-sign-in', () => window.location.assign(url))
+}
+
 export function HostedSignInButton({
   server = hostedBuild.hostedOrigins.api,
   signInUrl = hostedBuild.hostedOrigins.signIn,
@@ -52,7 +60,7 @@ export function HostedSignInButton({
         onPress={() => {
           if (Platform.OS === 'web' && !onBegin) {
             try {
-              window.location.assign(hostedBrowserSignInUrl(signInUrl, window.location.href))
+              leaveForSignIn(signInUrl)
             } catch {
               setStatus('Could not start sign-in. Try again.')
             }
@@ -65,7 +73,7 @@ export function HostedSignInButton({
               setBusy(true)
               try {
                 await onBegin?.()
-                window.location.assign(hostedBrowserSignInUrl(signInUrl, window.location.href))
+                leaveForSignIn(signInUrl)
               } catch {
                 setStatus('Could not start sign-in. Try again.')
               } finally {

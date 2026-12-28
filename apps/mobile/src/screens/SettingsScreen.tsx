@@ -43,6 +43,7 @@ import { useLayoutMargin } from '../hooks/useLayoutMargin'
 import { useBuildStamp } from '../lib/build-stamp'
 import { useAgeNow } from '../lib/clock-hooks'
 import { appVersion, mobileLogging } from '../lib/logging'
+import { navigatePhonePage } from '../lib/phone-page-lifecycle'
 import { color, compactInputSize, font, grid, leading, radius, sans } from '../theme/theme'
 import { PhoneMachineHarnesses } from './MachineHarnesses'
 import { PlanAndLimits } from './PlanAndLimits'
@@ -57,7 +58,9 @@ function openDesktop() {
   // The web shell is the default at / for every device now; /desktop is
   // just a stable link back, no opt-out cookie involved.
   if (typeof window !== 'undefined') {
-    window.location.assign(`/desktop${window.location.search}`)
+    navigatePhonePage('open-desktop', () =>
+      window.location.assign(`/desktop${window.location.search}`),
+    )
   }
 }
 
@@ -935,5 +938,3 @@ const styles = StyleSheet.create({
   tintLabel: { ...sans(400), color: color.accentTint, fontSize: font.small },
   destructiveLabel: { ...sans(400), color: color.dangerText, fontSize: font.small },
 })
-
-import { navigatePhonePage } from '../lib/phone-page-lifecycle'
