@@ -15,6 +15,7 @@ import {
 import { machinePathBasename } from '@podium/model'
 import { asSessionId, type IssueId, type SessionId } from '@podium/model/browser'
 import {
+  AppWindow,
   Columns2,
   Crosshair,
   LayoutGrid,
@@ -43,6 +44,7 @@ import { Button } from '@/components/ui/button'
 import { isArtifactsTab, useArtifactCount } from '@/features/files/artifacts-tab'
 import { FileTypeIcon } from '@/features/files/file-icon'
 import { FIRST_ARTIFACT_NEW_PANEL_ANCHOR } from '@/features/issues/first-artifact-tip'
+import { isPreviewTab } from '@/features/preview/preview-tab'
 import { readFirstTaskDraft } from '@/features/setup/first-task-draft'
 import { MemberMachineStep, useNeedsMemberMachine } from '@/features/setup/MemberMachineStep'
 import { AgentPanelBoundary } from '@/features/terminal/AgentPanelBoundary'
@@ -235,13 +237,26 @@ const keyboardSnapshot = (event: KeyboardEvent): TabDragKeyboardEventSnapshot =>
 type WTab = DeckTab
 
 const tabName = (t: WTab): string =>
-  t.kind === 'file' ? (isArtifactsTab(t.file) ? 'Artifacts' : machinePathBasename(t.file.path)) : ''
+  t.kind !== 'file'
+    ? ''
+    : isArtifactsTab(t.file)
+      ? 'Artifacts'
+      : isPreviewTab(t.file)
+        ? 'Preview'
+        : machinePathBasename(t.file.path)
 
 /** A file tab's leading glyph and name. The Artifacts index (POD-2078) is a file
  *  tab underneath, so it is told apart here and nowhere else in the strip. */
 function FileTabLabel({ tab }: { tab: Extract<WTab, { kind: 'file' }> }): JSX.Element {
   if (isArtifactsTab(tab.file) && tab.file.issueId)
     return <ArtifactsTabLabel issueId={tab.file.issueId} />
+  if (isPreviewTab(tab.file))
+    return (
+      <>
+        <AppWindow size={13} aria-hidden="true" className="flex-none text-muted-foreground" />
+        <span className="truncate">Preview</span>
+      </>
+    )
   return (
     <>
       <FileTypeIcon name={tab.file.path} size={13} />
@@ -1661,7 +1676,11 @@ function SortableTab({
       )}
       data-session={tab.id}
       data-preview={preview ? 'true' : undefined}
-      title={tab.kind === 'file' && !isArtifactsTab(tab.file) ? tab.file.path : undefined}
+      title={
+        tab.kind === 'file' && !isArtifactsTab(tab.file) && !isPreviewTab(tab.file)
+          ? tab.file.path
+          : undefined
+      }
       // Mouse and pen only: a tap is not a hover, and on touch the highlight
       // would arrive with the selection it already made redundant.
       onPointerEnter={

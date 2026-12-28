@@ -306,3 +306,7 @@ export type PreviewOpenAnswer =
 /** `preview.view`: whether the preview is still there. `ended` is final: open another one. */
 export const PreviewViewPayload = z.object({ state: z.enum(['open', 'ended']) })
 export type PreviewViewPayload = z.infer<typeof PreviewViewPayload>
+
+/** WebKit under any name: every browser on an iPhone is one, and none of them says `Chrome/`. */
+export const isWebKitAgent = (userAgent: string): boolean =>
+  /AppleWebKit\//.test(userAgent) && !/ (?:Headless)?(?:Chrome|Chromium)\//.test(userAgent)

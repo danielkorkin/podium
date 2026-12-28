@@ -8,6 +8,7 @@ import {
   useCallback,
 } from 'react'
 import { isArtifactsTab } from '@/features/files/artifacts-tab'
+import { isPreviewTab } from '@/features/preview/preview-tab'
 import { AgentPanelBoundary } from '@/features/terminal/AgentPanelBoundary'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
@@ -24,6 +25,12 @@ const ArtifactsTab = lazy(() =>
 const FilePanel = lazy(() =>
   throughRestarts(() => import('@/features/files/FilePanel')).then((m) => ({
     default: m.FilePanel,
+  })),
+)
+
+const PreviewPane = lazy(() =>
+  throughRestarts(() => import('@/features/preview/PreviewPane')).then((m) => ({
+    default: m.PreviewPane,
   })),
 )
 
@@ -179,6 +186,17 @@ export function PanelDeck({
                 item.file.issueId ? (
                   <Suspense fallback={null}>
                     <ArtifactsTab issueId={item.file.issueId} />
+                  </Suspense>
+                ) : null
+              ) : item.file && isPreviewTab(item.file) ? (
+                item.file.scope.kind === 'worktree' ? (
+                  <Suspense fallback={null}>
+                    <PreviewPane
+                      root={item.file.scope.root}
+                      {...(item.file.scope.machineId
+                        ? { machineId: item.file.scope.machineId }
+                        : {})}
+                    />
                   </Suspense>
                 ) : null
               ) : item.file ? (

@@ -15,7 +15,7 @@ import {
   onlineMachinesForRepoOrClone,
   type SessionId,
 } from '@podium/model/browser'
-import { Circle, LayoutGrid, SquarePlus, SquareTerminal } from 'lucide-react'
+import { AppWindow, Circle, LayoutGrid, SquarePlus, SquareTerminal } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import type React from 'react'
 import { type JSX, useMemo, useState } from 'react'
@@ -38,6 +38,7 @@ import {
   useOpenArtifactsTab,
 } from '@/features/files/artifacts-tab'
 import { FileTypeIcon } from '@/features/files/file-icon'
+import { isPreviewTab, useOpenPreviewTab } from '@/features/preview/preview-tab'
 import { SetupAgentsMenuItem } from '@/features/setup-agents/setup-agents-menu-item'
 import { agentLabel, agentMachineStatus, CapabilityAgentItem } from '@/lib/agent-capability'
 import { agentIconFor } from '@/lib/agent-tone'
@@ -289,6 +290,7 @@ const NewPanelMenuBody = observer(function NewPanelMenuBody({
         ) : null}
         {machine ? credentialSection(() => machine.id) : null}
         {issueId ? <ArtifactsItem issueId={issueId} worktree={worktree} /> : null}
+        <PreviewItem worktree={worktree} {...(issueId ? { issueId } : {})} />
         <RecentFilesSection worktree={worktree} {...(issueId ? { issueId } : {})} />
         <SetupAgentsMenuItem
           machineId={machine?.id}
@@ -389,6 +391,7 @@ const NewPanelMenuBody = observer(function NewPanelMenuBody({
         return target === undefined ? undefined : asMachineId(target)
       })}
       {issueId ? <ArtifactsItem issueId={issueId} worktree={worktree} /> : null}
+      <PreviewItem worktree={worktree} {...(issueId ? { issueId } : {})} />
       <RecentFilesSection worktree={worktree} {...(issueId ? { issueId } : {})} />
       <SetupAgentsMenuItem machines={repoMachines} onStart={(kind, id) => create(kind, id)} />
     </DropdownMenuContent>
@@ -432,6 +435,34 @@ function ArtifactsItem({
   )
 }
 
+/** The checkout's running app, in a tab (POD-16). */
+function PreviewItem({
+  issueId,
+  worktree,
+}: {
+  issueId?: IssueId
+  worktree: WorktreeView
+}): JSX.Element {
+  const openPreviewTab = useOpenPreviewTab()
+  return (
+    <DropdownMenuItem
+      data-testid="new-panel-preview"
+      onClick={() =>
+        openPreviewTab(
+          {
+            root: worktree.path,
+            ...(worktree.machineId ? { machineId: worktree.machineId } : {}),
+          },
+          issueId,
+        )
+      }
+    >
+      <AppWindow className={`${MENU_GLYPH} text-text-dim`} aria-hidden="true" />
+      <span className="min-w-0 flex-1">App preview</span>
+    </DropdownMenuItem>
+  )
+}
+
 /** The "+" menu's Recent-files section (POD-149): strict issue scoping shows a
  *  file tab only under its owning issue, so this list is how a file opened
  *  under another issue (or closed) stays reachable from the current checkout.
@@ -447,11 +478,12 @@ function RecentFilesSection({
   const recentFiles = useCommandRecentFiles()
   const { openFileInWorktree, openArtifact } = useCommandLaunchActions()
   const now = Date.now()
-  // The Artifacts index is a view, not a file — it has its own row above.
+  // The Artifacts index and the preview are views, not files: they have their own rows above.
   const entries = recentFiles
     .filter(
       (f) =>
         f.artifact?.artifactId !== ARTIFACTS_TAB_ARTIFACT_ID &&
+        !isPreviewTab(f) &&
         machinePathsEqual(f.worktreePath, worktree.path),
     )
     .slice(0, RECENT_LIMIT)

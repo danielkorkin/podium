@@ -12,7 +12,7 @@
  * WebKit gets such a preview in a frame only, and a page load it does not explain counts as a tab.
  */
 import { createLogger } from '@podium/logger'
-import { PREVIEW_MAX_MESSAGE_BYTES, previewClose } from '@podium/protocol'
+import { isWebKitAgent, PREVIEW_MAX_MESSAGE_BYTES, previewClose } from '@podium/protocol'
 import {
   type NativeServer,
   type NativeServerWebSocket,
@@ -62,10 +62,6 @@ const page = (status: number, title: string, text: string, headers: Record<strin
       },
     },
   )
-
-/** WebKit under any name: every browser on an iPhone is one, and none of them says `Chrome/`. */
-const isWebKit = (userAgent: string): boolean =>
-  /AppleWebKit\//.test(userAgent) && !/ (?:Headless)?(?:Chrome|Chromium)\//.test(userAgent)
 
 function pageOfItsOwn(headers: Headers): boolean {
   const destination = headers.get('sec-fetch-dest')
@@ -301,7 +297,7 @@ export async function servePreview(
     return page(404, 'This preview has ended', 'Open it again from Podium.')
   if (
     named?.kind === 'localhost' &&
-    isWebKit(request.headers.get('user-agent') ?? '') &&
+    isWebKitAgent(request.headers.get('user-agent') ?? '') &&
     pageOfItsOwn(request.headers)
   )
     return page(

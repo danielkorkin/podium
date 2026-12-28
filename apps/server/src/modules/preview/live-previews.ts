@@ -253,7 +253,9 @@ export class LivePreviews {
     const host = opener.page === undefined ? undefined : URL.parse(opener.page)?.hostname
     // Podium may be opened at an address the server was never told of.
     const shared = domain !== undefined && host !== undefined && mayBeSameSite(host, domain)
-    if (domain !== undefined && !shared) return { kind: 'domain', domain }
+    // The desktop app's own page has no web address, and may frame `*.localhost` only.
+    const ownPage = host === undefined && opener.onThisComputer && localPort !== undefined
+    if (domain !== undefined && !shared && !ownPage) return { kind: 'domain', domain }
     if (opener.onThisComputer && localPort !== undefined)
       return { kind: 'localhost', port: localPort }
     if (opener.onThisComputer)

@@ -677,6 +677,20 @@ pub fn validated_webview_http_url(server_url: &str) -> Result<Url, String> {
     Url::parse(&webview_http_url(server.as_str())).map_err(|error| error.to_string())
 }
 
+/// A live preview on this computer (POD-16): `http://<26 base32 characters>.localhost:<port>`. Its
+/// frame may not move this window, and Podium's native permissions name other origins. Not on
+/// Linux, where a frame's native calls cannot be told from the window's.
+fn is_live_preview(url: &Url) -> bool {
+    !cfg!(target_os = "linux")
+        && url.scheme() == "http"
+        && url
+            .host_str()
+            .and_then(|host| host.strip_suffix(".localhost"))
+            .is_some_and(|label| {
+                label.len() == 26 && label.bytes().all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7'))
+            })
+}
+
 /// Apply the transport policy to every document the desktop webview reports, including redirects,
 /// script-driven navigation, and subframes. The two Tauri document forms are signed bundled
 /// content. WebKit's hostless `about:blank` and `about:srcdoc` documents are local iframe content,
@@ -687,7 +701,7 @@ pub fn validate_desktop_navigation(url: &Url) -> Result<(), String> {
     let is_hostless_iframe_document = url.scheme() == "about"
         && url.host_str().is_none()
         && matches!(url.path(), "blank" | "srcdoc");
-    if is_bundled_document || is_hostless_iframe_document {
+    if is_bundled_document || is_hostless_iframe_document || is_live_preview(url) {
         return Ok(());
     }
     validate_server_transport(url.as_str()).map(|_| ())
@@ -2530,6 +2544,25 @@ mod tests {
             let url = Url::parse(raw).expect(raw);
             assert_eq!(url.host_str(), None, "{raw}");
             assert!(validate_desktop_navigation(&url).is_ok(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn desktop_navigation_allows_live_previews_and_no_other_localhost_name() {
+        let label = "abcdefghijklmnopqrstuvwx27";
+        let preview = Url::parse(&format!("http://{label}.localhost:4000/a")).unwrap();
+        assert_eq!(
+            validate_desktop_navigation(&preview).is_ok(),
+            !cfg!(target_os = "linux")
+        );
+        for raw in [
+            "http://app.localhost:4000/".to_string(),
+            "http://ipc.localhost/".to_string(),
+            format!("http://x.{label}.localhost/"),
+            format!("http://{label}.localhost.example.com/"),
+        ] {
+            let url = Url::parse(&raw).expect(&raw);
+            assert!(validate_desktop_navigation(&url).is_err(), "{raw}");
         }
     }
 

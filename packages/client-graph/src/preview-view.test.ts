@@ -1,0 +1,146 @@
+import { asMachineId, type MachineId } from '@podium/model'
+import { checkoutTopicId, type PreviewOpenAnswer, type PreviewOpenInput } from '@podium/protocol'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PreviewView, typedPort } from './preview-view'
+
+const M = asMachineId('m')
+let held: Map<string, (state: unknown) => void>
+let asked: PreviewOpenInput[]
+let answers: PreviewOpenAnswer[]
+let server: MachineId | undefined
+let machinesMoved: () => void
+let view: PreviewView
+
+const opened = (viewId: string): PreviewOpenAnswer => ({
+  ok: true,
+  url: `http://${viewId}.localhost:4000/`,
+  viewId,
+  thisComputerOnly: true,
+})
+const say = (key: string, value: unknown) => held.get(key)?.({ status: 'value', value })
+const PORTS = `checkout.ports ${checkoutTopicId(M, '/work')}`
+const ready = (...ports: number[]) =>
+  say(PORTS, {
+    state: 'ready',
+    ports: ports.map((port) => ({ port, source: 'session', addresses: [], process: 'node' })),
+  })
+const settle = () => new Promise((done) => setTimeout(done, 0))
+
+beforeEach(() => {
+  held = new Map()
+  asked = []
+  answers = []
+  server = M
+  view = new PreviewView('/work', undefined, {
+    hub: {
+      subscribeTopic: ((kind: string, id: string, on: { onState(state: unknown): void }) => {
+        held.set(`${kind} ${id}`, on.onState)
+        return () => held.delete(`${kind} ${id}`)
+      }) as never,
+    },
+    machines: {
+      serverMachineId: () => server,
+      subscribe: (changed) => {
+        machinesMoved = changed
+        return () => {}
+      },
+    },
+    open: async (input) => {
+      asked.push(input)
+      return answers.shift() ?? opened(`v${asked.length}`)
+    },
+  })
+})
+afterEach(() => view.close())
+
+describe('a preview pane', () => {
+  it('lets the person choose among several apps', async () => {
+    view.open()
+    ready()
+    expect(asked).toEqual([])
+    ready(5173, 3000)
+    expect(asked).toEqual([])
+    view.show({ port: 3000, how: 'detected' })
+    await settle()
+    expect(view.shown?.viewId).toBe('v1')
+    ready(5173)
+    expect(asked).toEqual([{ machineId: 'm', root: '/work', port: 3000, how: 'detected' }])
+    // Back at the list, nothing opens by itself.
+    view.leave()
+    await settle()
+    ready(5173)
+    expect(asked).toHaveLength(1)
+    expect([...held.keys()]).toEqual([PORTS])
+  })
+
+  it('opens the only app by itself', async () => {
+    view.open()
+    ready(5173)
+    await settle()
+    expect(asked).toEqual([{ machineId: 'm', root: '/work', port: 5173, how: 'detected' }])
+  })
+
+  it('holds the preview and the ports only while it is open', async () => {
+    view.open()
+    ready(5173)
+    await settle()
+    expect([...held.keys()]).toEqual([PORTS, 'preview.view v1'])
+    view.close()
+    expect(held.size).toBe(0)
+    // Back again: the same choice, asked anew.
+    view.open()
+    await settle()
+    expect(view.shown?.viewId).toBe('v2')
+  })
+
+  it('asks again when a preview ended, and says why there is none any more', async () => {
+    view.open()
+    view.show({ port: 1, how: 'typed' })
+    await settle()
+    say('preview.view v1', { state: 'open' })
+    answers = [{ ok: false, reason: 'no-access', message: 'Not yours.' }]
+    say('preview.view v1', { state: 'ended' })
+    await settle()
+    expect(asked).toHaveLength(2)
+    expect(view.shown).toBeUndefined()
+    expect(view.refused).toBe('Not yours.')
+    expect(held.has('preview.view v1')).toBe(false)
+  })
+
+  it('does not ask for ever when each one ends at once', async () => {
+    view.open()
+    view.show({ port: 1, how: 'typed' })
+    for (let turn = 1; turn < 6; turn++) {
+      await settle()
+      say(`preview.view v${turn}`, { state: 'ended' })
+    }
+    await settle()
+    expect(asked).toHaveLength(2)
+    expect(view.shown).toBeUndefined()
+    view.reload()
+    await settle()
+    expect(view.shown?.viewId).toBe('v3')
+  })
+
+  it('waits for its machine, and loads the address again on reload', async () => {
+    server = undefined
+    view.open()
+    view.show({ port: 1, how: 'typed' })
+    expect(asked).toEqual([])
+    server = M
+    machinesMoved()
+    await settle()
+    expect(view.shown?.viewId).toBe('v1')
+    view.reload()
+    expect(view.loads).toBe(1)
+    expect(asked).toHaveLength(1)
+  })
+})
+
+it('reads a port a person types', () => {
+  for (const text of ['3000', ' :3000 ', 'localhost:3000', 'http://127.0.0.1:3000/a?b'])
+    expect(typedPort(text), text).toBe(3000)
+  for (const text of ['', '0', '65536', 'app', 'https://example.com:3000', '3000x'])
+    expect(typedPort(text), text).toBeUndefined()
+  vi.restoreAllMocks()
+})
