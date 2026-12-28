@@ -1,5 +1,5 @@
 import { useCommands, useUi } from '@podium/client-core/react'
-import type { SessionModel } from '@podium/client-graph'
+import { LOADING, type SessionModel } from '@podium/client-graph'
 import type { MachineHarness } from '@podium/client-graph/machine-harness'
 import type { BuiltinHarnessKind, IssueId, SessionId } from '@podium/model'
 import { observer } from 'mobx-react-lite'
@@ -13,29 +13,39 @@ import { PressableScale } from './PressableScale'
 
 export const PhoneInstallCurrentHarness = observer(function PhoneInstallCurrentHarness({
   sessionId,
+  firstPrompt,
 }: {
   sessionId: SessionId
+  /** The prompt the start carried, which the screen still holds: no record publishes it. */
+  firstPrompt?: string
 }) {
   const pool = useMobilePool()
   const session = pool?.sessionObject(sessionId)
   const row = session?.installRecoveryHarness
-  return pool && session && row ? <Recovery session={session} row={row} /> : null
+  return pool && session && row ? (
+    <Recovery session={session} row={row} firstPrompt={firstPrompt} />
+  ) : null
 })
 
 const Recovery = observer(function Recovery({
   session,
   row,
+  firstPrompt,
 }: {
   session: SessionModel
   row: MachineHarness
+  firstPrompt?: string
 }) {
   const [open, setOpen] = useState(false)
   const commands = useCommands<MobileTrpc>()
   const ui = useUi()
+  // A task's own start sent the task's texts; any other start, what the screen still holds.
+  const taskPrompt = session.taskStartPrompt
+  const prompt = taskPrompt === LOADING ? undefined : (taskPrompt ?? firstPrompt)
   const start = (harness: BuiltinHarnessKind) => {
     if (!session.cwd) return
     const input = session.launch?.input as
-      | { issueId?: IssueId; model?: string; effort?: string; firstPrompt?: string }
+      | { issueId?: IssueId; model?: string; effort?: string }
       | undefined
     const launched = commands.sessions.launch({
       target: { path: session.cwd, repoPath: session.cwd, machineId: row.machine.id },
@@ -43,7 +53,7 @@ const Recovery = observer(function Recovery({
       ...(session.issueId ? { issueId: session.issueId } : {}),
       ...(harness === row.kind && input?.model ? { model: input.model } : {}),
       ...(harness === row.kind && input?.effort ? { effort: input.effort } : {}),
-      ...(input?.firstPrompt ? { firstPrompt: input.firstPrompt } : {}),
+      ...(prompt ? { firstPrompt: prompt } : {}),
     })
     void commands.sessions.killSession(session.sessionId)
     ui.navigateToSession(launched.sessionId)
@@ -53,6 +63,7 @@ const Recovery = observer(function Recovery({
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`Set up ${row.label}`}
+        disabled={taskPrompt === LOADING}
         onPress={() => setOpen(true)}
         style={{ minHeight: 44, justifyContent: 'center' }}
       >

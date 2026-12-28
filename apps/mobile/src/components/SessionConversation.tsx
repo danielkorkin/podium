@@ -840,7 +840,12 @@ const SessionConversationBody = observer(function SessionConversationBody({
     >
       {!hasTranscript && !resumeFailed ? (
         <MobileSessionLifecycle
-          installRecovery={<PhoneInstallCurrentHarness sessionId={session.sessionId} />}
+          installRecovery={
+            <PhoneInstallCurrentHarness
+              sessionId={session.sessionId}
+              firstPrompt={initialPendingText}
+            />
+          }
           session={session}
           hasTranscript={hasTranscript}
           onResume={store.resurrectSession}
@@ -938,7 +943,10 @@ const SessionConversationBody = observer(function SessionConversationBody({
                         {footerNode}
                         <MobileSessionLifecycle
                           installRecovery={
-                            <PhoneInstallCurrentHarness sessionId={session.sessionId} />
+                            <PhoneInstallCurrentHarness
+                              sessionId={session.sessionId}
+                              firstPrompt={initialPendingText}
+                            />
                           }
                           session={session}
                           hasTranscript={hasTranscript}

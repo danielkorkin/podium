@@ -101,6 +101,31 @@ describe('the credential a start names (credential management §9)', () => {
   })
 })
 
+describe('a plain start (POD-72)', () => {
+  const target = { path: '/worktree', repoPath: '/repo', placement: 'allowed' as const }
+
+  it('carries the prompt, model and effort it was given', () => {
+    const create = sessionLaunchEffect({
+      ...base,
+      target,
+      firstPrompt: ' Continue ',
+      model: 'chosen',
+      effort: 'high',
+    })
+    expect(create.input).toMatchObject({
+      initialPrompt: 'Continue',
+      model: 'chosen',
+      effort: 'high',
+    })
+  })
+
+  it('names none it was not given', () => {
+    const { input } = sessionLaunchEffect({ ...base, target, firstPrompt: ' ' })
+    for (const field of ['initialPrompt', 'model', 'effort'])
+      expect(input).not.toHaveProperty(field)
+  })
+})
+
 describe('firstPrompt delivery (POD-549)', () => {
   it.each([
     'claude-code',

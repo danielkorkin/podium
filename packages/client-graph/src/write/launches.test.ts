@@ -719,6 +719,9 @@ describe('a plain session start as a launch effect (POD-6523)', () => {
       agentKind: 'opencode',
       issueId: ISSUE,
       requestedDriverId: 'opencode-server',
+      firstPrompt: 'Keep going',
+      model: 'chosen',
+      effort: 'high',
     })
     expect(started.sessionId).toBe(SESSION)
     await Promise.resolve()
@@ -742,6 +745,9 @@ describe('a plain session start as a launch effect (POD-6523)', () => {
         machineId: 'm-1',
         issueId: ISSUE,
         requestedDriverId: 'opencode-server',
+        initialPrompt: 'Keep going',
+        model: 'chosen',
+        effort: 'high',
       },
     })
     expect((entry?.input as { input: object }).input).not.toHaveProperty('draftIssue')

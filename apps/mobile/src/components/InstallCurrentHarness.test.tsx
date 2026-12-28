@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   kill: vi.fn(),
   navigate: vi.fn(),
   sheet: vi.fn(),
+  taskStartPrompt: undefined as string | undefined,
 }))
 vi.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
@@ -22,7 +23,8 @@ vi.mock('../client/mobile-pool', () => ({
       sessionId: 'old-session',
       cwd: '/synthetic/project',
       issueId: 'task',
-      launch: { input: { model: 'chosen-model', effort: 'high', firstPrompt: 'Keep my task' } },
+      taskStartPrompt: state.taskStartPrompt,
+      launch: { input: { model: 'chosen-model', effort: 'high' } },
       installRecoveryHarness: {
         kind: 'codex',
         label: 'Codex',
@@ -52,9 +54,15 @@ import { PhoneInstallCurrentHarness } from './InstallCurrentHarness'
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  state.taskStartPrompt = undefined
 })
 it('opens focused setup, then relaunches with the original task and prompt after handback', () => {
-  render(<PhoneInstallCurrentHarness sessionId={asSessionId('old-session')} />)
+  render(
+    <PhoneInstallCurrentHarness
+      sessionId={asSessionId('old-session')}
+      firstPrompt="Keep my task"
+    />,
+  )
   expect(state.sheet).not.toHaveBeenCalled()
   expect(state.launch).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Set up Codex' }))
@@ -75,8 +83,23 @@ it('opens focused setup, then relaunches with the original task and prompt after
   expect(state.navigate).toHaveBeenCalledWith('new-session')
 })
 
-it('uses a different harness selected in setup without carrying over incompatible model or effort', () => {
+it('relaunches a task’s own start with the task’s texts', () => {
+  state.taskStartPrompt = 'Summary and brief'
   render(<PhoneInstallCurrentHarness sessionId={asSessionId('old-session')} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Set up Codex' }))
+  fireEvent.click(screen.getByText('Start current Codex'))
+  expect(state.launch).toHaveBeenCalledWith(
+    expect.objectContaining({ firstPrompt: 'Summary and brief' }),
+  )
+})
+
+it('uses a different harness selected in setup without carrying over incompatible model or effort', () => {
+  render(
+    <PhoneInstallCurrentHarness
+      sessionId={asSessionId('old-session')}
+      firstPrompt="Keep my task"
+    />,
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Set up Codex' }))
   fireEvent.click(screen.getByText('Start Claude instead'))
   expect(state.launch).toHaveBeenCalledWith({

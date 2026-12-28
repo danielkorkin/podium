@@ -94,7 +94,12 @@ function fixture(effects: readonly Readonly<Record<string, unknown>>[]) {
       addressed({ type: 'update', rows: [{ kind: 'effects', id }] })
       feed.flush()
     },
-    publishSession(patch: Partial<typeof session>) {
+    publishIssue(patch: Readonly<Record<string, unknown>>) {
+      rows.get('issueProjections')!.set('task', { ...issueRow, ...patch })
+      addressed({ type: 'update', rows: [{ kind: 'issueProjections', id: 'task' }] })
+      feed.flush()
+    },
+    publishSession(patch: Partial<typeof session> & { issueId?: string }) {
       rows.get('sessions')!.set('seat', { ...session, ...patch })
       addressed({ type: 'update', rows: [{ kind: 'sessions', id: 'seat' }] })
       feed.flush()
@@ -264,6 +269,28 @@ it("an issue's own work is its latest issue action record, pending while it runs
     stop()
     // One redraw per answer change: pending and running are the same answer.
     expect(seen).toEqual([undefined, 'issue.assistant', undefined])
+  } finally {
+    f.dispose()
+  }
+})
+
+it("a session its task's own start began starts again with the task's texts (POD-72)", () => {
+  const begin = (sessionId: string) => ({
+    ...effect('eff_begin', 'succeeded', {
+      kind: 'issue.begin',
+      target: { kind: 'issue', id: 'task' },
+    }),
+    input: { sessionId },
+  })
+  const f = fixture([begin('other')])
+  try {
+    f.publishIssue({ description: 'Fix the docs. ', brief: 'Start with setup.' })
+    f.publishSession({ issueId: 'task' })
+    const seat = f.pool.sessionObject('seat')
+    // Another session was the task's start: this one's prompt is not the task's.
+    expect(seat.taskStartPrompt).toBeUndefined()
+    f.publish('eff_begin', begin('seat'))
+    expect(seat.taskStartPrompt).toBe('Fix the docs.\n\nStart with setup.')
   } finally {
     f.dispose()
   }

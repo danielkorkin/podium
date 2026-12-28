@@ -1,3 +1,4 @@
+import { LOADING } from '@podium/client-graph'
 import { asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +8,7 @@ const state = vi.hoisted(() => ({
   launch: vi.fn(),
   kill: vi.fn(),
   navigate: vi.fn(),
+  taskStartPrompt: undefined as string | symbol | undefined,
   managed: undefined as { active: { version: string } } | undefined,
 }))
 vi.mock('@podium/client-core/react', () => ({
@@ -19,6 +21,7 @@ vi.mock('@/app/store-worklist-pool', () => ({
     sessionObject: () => ({
       sessionId: 'failed-session',
       cwd: '/project',
+      taskStartPrompt: state.taskStartPrompt,
       launch: { input: { issueId: 'issue-1', model: 'chosen-model', effort: 'high' } },
       installRecoveryHarness: {
         kind: 'codex',
@@ -36,6 +39,7 @@ afterEach(cleanup)
 beforeEach(() => {
   vi.clearAllMocks()
   state.managed = undefined
+  state.taskStartPrompt = undefined
   state.launch.mockReturnValue({ sessionId: asSessionId('managed-session') })
 })
 
@@ -80,6 +84,18 @@ describe('too-old start recovery', () => {
       issueId: 'issue-1',
       firstPrompt: 'Continue the task',
     })
+  })
+
+  it('starts a task’s own start again with the task’s texts, once they are here (POD-72)', () => {
+    state.taskStartPrompt = LOADING
+    const { unmount } = render(<InstallCurrentHarness sessionId={asSessionId('failed-session')} />)
+    expect(screen.getByRole('button').hasAttribute('disabled')).toBe(true)
+    unmount()
+    state.taskStartPrompt = 'Summary and brief'
+    openPanel().onStart('codex')
+    expect(state.launch).toHaveBeenCalledWith(
+      expect.objectContaining({ firstPrompt: 'Summary and brief' }),
+    )
   })
 
   it('names Podium’s copy once it is installed', () => {

@@ -1598,6 +1598,32 @@ export class SessionModel extends EntityModel {
     return latest
   }
   /**
+   * The first prompt of a session its task's own start began (`issue.begin`,
+   * `issue.start`): the server composes it from the task's summary and brief
+   * and no record publishes it, so starting again composes it the same way
+   * (POD-72). Undefined for any other session; LOADING until the texts are on
+   * the device, unless the server refused them.
+   */
+  @lazy get taskStartPrompt(): string | undefined | typeof LOADING {
+    const found = this.issueId ? this.host.model('issue', this.issueId) : undefined
+    if (found === LOADING) return LOADING
+    const issue = found && here(found)
+    const began = issue?.effects.ready.some(
+      (effect) =>
+        (effect.kind === ISSUE_BEGIN_KIND || effect.kind === ISSUE_START_KIND) &&
+        (effect.input as { sessionId?: unknown } | null | undefined)?.sessionId === this.sessionId,
+    )
+    if (!issue || !began) return undefined
+    const { description, brief } = issue
+    if (description === LOADING && !issue.descriptionUnavailable) return LOADING
+    if (brief === LOADING && !issue.briefUnavailable) return LOADING
+    const texts = [
+      description === LOADING ? '' : description.trim(),
+      brief === LOADING ? '' : brief,
+    ]
+    return texts.filter(Boolean).join('\n\n') || undefined
+  }
+  /**
    * Why this session's start was refused for its credential (credential
    * management §9), read from its launch record's error CODE, never from the
    * sentence: the session that never started says why and offers the way out.

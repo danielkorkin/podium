@@ -147,6 +147,9 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
           target: { path: launch.cwd, repoPath: launch.cwd, ...machine },
           agentKind: launch.agentKind,
           ...(launch.issueId ? { issueId: launch.issueId } : {}),
+          ...(firstPrompt ? { firstPrompt } : {}),
+          ...(launch.model ? { model: launch.model } : {}),
+          ...(launch.effort ? { effort: launch.effort } : {}),
           credentialId,
         })
     dismiss()

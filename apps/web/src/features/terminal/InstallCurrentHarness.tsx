@@ -1,5 +1,5 @@
 import { useCommands, useUi } from '@podium/client-core/react'
-import type { SessionModel } from '@podium/client-graph'
+import { LOADING, type SessionModel } from '@podium/client-graph'
 import type { MachineHarness } from '@podium/client-graph/machine-harness'
 import type { BuiltinHarnessKind, IssueId, SessionId } from '@podium/model'
 import { observer } from 'mobx-react-lite'
@@ -39,6 +39,9 @@ const InstallCurrentHarnessControl = observer(function InstallCurrentHarnessCont
   firstPrompt?: string
 }) {
   const commands = useCommands<Trpc>()
+  // A task's own start sent the task's texts; any other start, what the pane still holds.
+  const taskPrompt = session.taskStartPrompt
+  const prompt = taskPrompt === LOADING ? undefined : (taskPrompt ?? firstPrompt)
   const ui = useUi()
   const restart = (harness: BuiltinHarnessKind) => {
     if (!session.cwd) return
@@ -52,7 +55,7 @@ const InstallCurrentHarnessControl = observer(function InstallCurrentHarnessCont
       target: { path: session.cwd, repoPath: session.cwd, machineId: row.machine.id },
       agentKind: harness,
       ...(input?.issueId ? { issueId: input.issueId } : {}),
-      ...(firstPrompt ? { firstPrompt } : {}),
+      ...(prompt ? { firstPrompt: prompt } : {}),
       ...(same && input?.model ? { model: input.model } : {}),
       ...(same && input?.effort ? { effort: input.effort } : {}),
     })
@@ -63,6 +66,7 @@ const InstallCurrentHarnessControl = observer(function InstallCurrentHarnessCont
     <Button
       size="xs"
       variant="outline"
+      disabled={taskPrompt === LOADING}
       onClick={() =>
         openSetupAgents({
           machineId: row.machine.id,

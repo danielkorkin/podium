@@ -181,7 +181,7 @@ export function draftLaunchEffect(args: {
   }
 }
 
-/** A plain session start (POD-6523): no draft task, no first prompt. */
+/** A plain session start (POD-6523): no draft task. */
 export interface LaunchSessionArgs {
   /** The id to start under; minted when absent. */
   sessionId?: SessionId
@@ -190,6 +190,9 @@ export interface LaunchSessionArgs {
   agentKind: AgentKind
   /** The existing task it joins; absent, it joins none. */
   issueId?: IssueId
+  firstPrompt?: string
+  model?: string
+  effort?: string
   /** The per-spawn driver override, forwarded verbatim (`sessions.create`). */
   requestedDriverId?: string
   /** The credential it runs on (credential management §9): an id, or `null`
@@ -209,10 +212,14 @@ export function sessionLaunchEffect(args: {
   target: SpawnTarget
   agentKind: AgentKind
   issueId?: IssueId
+  firstPrompt?: string
+  model?: string
+  effort?: string
   requestedDriverId?: string
   credentialId?: CredentialId | null
 }): EffectCreateInput {
   assertSpawnPlacement(args.target)
+  const text = args.firstPrompt?.trim()
   return {
     id: args.effectId,
     kind: SESSION_LAUNCH_KIND,
@@ -222,6 +229,9 @@ export function sessionLaunchEffect(args: {
       cwd: args.target.path,
       ...(args.target.machineId ? { machineId: args.target.machineId } : {}),
       ...(args.issueId ? { issueId: args.issueId } : {}),
+      ...(text ? { initialPrompt: text } : {}),
+      ...(args.model ? { model: args.model } : {}),
+      ...(args.effort ? { effort: args.effort } : {}),
       ...(args.requestedDriverId !== undefined
         ? { requestedDriverId: args.requestedDriverId }
         : {}),

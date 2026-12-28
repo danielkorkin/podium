@@ -361,12 +361,18 @@ export class PoolLaunches {
       target: args.target,
       agentKind: args.agentKind,
       ...(args.issueId !== undefined ? { issueId: args.issueId } : {}),
+      ...(args.firstPrompt ? { firstPrompt: args.firstPrompt } : {}),
+      ...(args.model ? { model: args.model } : {}),
+      ...(args.effort ? { effort: args.effort } : {}),
       ...(args.requestedDriverId !== undefined
         ? { requestedDriverId: args.requestedDriverId }
         : {}),
       ...(args.credentialId !== undefined ? { credentialId: args.credentialId } : {}),
     })
-    this.local.set(sessionId, { target: args.target })
+    this.local.set(sessionId, {
+      target: args.target,
+      ...(args.firstPrompt ? { prompt: args.firstPrompt } : {}),
+    })
     const settled = new Promise<boolean>((resolve) => this.settlers.set(sessionId, resolve))
     this.begin(create, sessionId, 'agent')
     return { sessionId, settled }
