@@ -1911,6 +1911,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'a clock read for the preference timestamp; a rollback publishes no observation outside this process',
   },
+  'apps/server/src/modules/person-memory/corrections.ts#RuleCorrectionsDeps.now': {
+    kind: 'contained',
+    why: 'a clock read: the time stamped on a recorded correction (POD-8)',
+  },
   'apps/server/src/modules/lock/service.ts#LockServiceDeps.now': {
     kind: 'contained',
     why: 'a clock read',

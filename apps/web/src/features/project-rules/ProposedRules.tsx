@@ -34,7 +34,7 @@ export const ProposedRules = observer(function ProposedRules({
     <>
       <SwitchRow
         label="Suggest rules from my corrections"
-        description={`When you correct an agent, it records that correction in one sentence, which only you see. One you repeat in ${RULE_PROPOSALS.sessions} sessions of a project is suggested here. This is for all your projects.${
+        description={`In all your projects, agents record what you correct them on, as one sentence that only you see, and a correction from ${RULE_PROPOSALS.sessions} sessions is suggested here.${
           corrections.memoryOn ? '' : ' It needs memory, which you turned off in Settings > Memory.'
         }`}
         value={corrections.on}
@@ -43,7 +43,7 @@ export const ProposedRules = observer(function ProposedRules({
       />
       {proposals.map((correction) => (
         <div key={correction.id} className="settings-list-row" data-testid="rules-proposal">
-          <span className="settings-micro">Proposed rule</span>
+          <span className="settings-micro">Suggested rule</span>
           <p className="settings-label break-words">{correction.text}</p>
           <SaidIn correction={correction} onOpenSession={onOpenSession} />
           <div className="mt-2 flex flex-wrap gap-2">

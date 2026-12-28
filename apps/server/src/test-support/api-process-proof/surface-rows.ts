@@ -1409,6 +1409,7 @@ function rowOf(
       // resolves its principal from the stored session; it does not pretend to be HTTP.
       const agent = [
         'approvals.request',
+        'memory.correction',
         'memory.write',
         'memory.forget',
         'mail.pendingReminders',

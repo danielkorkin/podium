@@ -506,6 +506,20 @@ describe('podium memory correction on the entry point (POD-8)', () => {
     })
     const [saved] = await o.reg.services.ruleCorrections.of(firstAdminMemberId())
     expect(saved).toMatchObject({ text: 'Use tabs.', proposed: false, sessions: [{ sessionId }] })
+    // A task's session counts for the task's project, wherever its worktree is.
+    const task = await o.reg.services.issues.crud.create(
+      o.reg.services.issues.reports.store.serverWriter,
+      { repoPath: '/w', title: 'Task', startNow: false },
+    )
+    const { sessionId: away } = await o.reg.live.sessions.createSession({
+      agentKind: 'claude-code',
+      cwd: '/elsewhere/task',
+      issueId: task.id,
+    })
+    await personWrites(o, away)
+    expect(await correct(o, away, { text: 'Use tabs.' })).toMatchObject({
+      result: { outcome: 'counted' },
+    })
     // Memory off means this is off too.
     await seedRows(o.store, async () => {
       const at = new Date().toISOString()

@@ -278,7 +278,7 @@ describe('rules proposed from corrections', () => {
 
   it('writes the rule as the person edits it, and settles it only then', async () => {
     await show(said('c1', 'Use tabs.'))
-    expect(screen.getByTestId('rules-proposed-mark').textContent).toBe('1 proposed rule')
+    expect(screen.getByTestId('rules-proposed-mark').textContent).toBe('1 suggested rule')
     fireEvent.click(screen.getAllByRole('button', { name: /Open the session/ })[1] as HTMLElement)
     expect(openSession).toHaveBeenCalledWith('c1-s1')
     await press('Preview…')
@@ -309,7 +309,9 @@ describe('rules proposed from corrections', () => {
     await mount()
     const toggle = () => screen.getByRole('switch', { name: 'Suggest rules from my corrections' })
     expect(toggle().getAttribute('aria-checked')).toBe('false')
-    expect(document.body.textContent).toMatch(/records that correction in one sentence/)
+    expect(document.body.textContent).toMatch(
+      /agents record what you correct them on, as one sentence/,
+    )
     fireEvent.click(toggle())
     await act(async () => {})
     expect(setPreferences).toHaveBeenCalledWith({ 'memory.ruleProposals': true })

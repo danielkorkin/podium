@@ -135,12 +135,14 @@ describe('whose memory a session gets', () => {
     expect(await memorySettingsOf(f.store.settings, ALICE)).toEqual({
       enabled: true,
       budgetTokens: 1_200,
+      ruleProposals: false,
     })
     expect(await f.prompt.forSession(BOT)).toContain('Alice works late evenings.')
     await f.store.settings.userPreferences.set(ALICE, 'memory.enabled', false, when)
     expect(await memorySettingsOf(f.store.settings, ALICE)).toEqual({
       enabled: false,
       budgetTokens: 1_200,
+      ruleProposals: false,
     })
     expect(await f.prompt.forSession(BOT)).toBe('')
     // Bob's own switch is his: Alice's never reaches him.

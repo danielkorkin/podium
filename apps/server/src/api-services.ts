@@ -864,9 +864,11 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     rows: store.ruleCorrections,
     sessions: store.sessions,
     settingsOf: async (owner) => await memorySettingsOf(store.settings, owner),
-    // A folder that is no registered project has an id too, but no prefix.
-    projectOf: async ({ cwd, machineId }) => {
-      const repoId = (await store.repos.repoIdResolver())(cwd, machineId)
+    // Its issue names the project, as at its start (`launch-config.ts`); without one, the folder
+    // does. A folder that is no registered project has an id too, but no prefix.
+    projectOf: async ({ cwd, machineId, issueId }) => {
+      const issue = issueId ? await store.issues.getIssue(issueId) : null
+      const repoId = issue?.repoId ?? (await store.repos.repoIdResolver())(cwd, machineId)
       return repoId && (await store.repos.prefixForRepoId(repoId)) !== null ? repoId : undefined
     },
     personInputAt: async (sessionId) =>

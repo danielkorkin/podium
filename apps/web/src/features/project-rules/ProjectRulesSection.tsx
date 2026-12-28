@@ -126,7 +126,7 @@ export const RulesMark = observer(function RulesMark({ rules }: { rules: Project
         <>
           <span aria-hidden="true">·</span>
           <span data-testid="rules-proposed-mark">
-            {proposed} proposed {proposed === 1 ? 'rule' : 'rules'}
+            {proposed} suggested {proposed === 1 ? 'rule' : 'rules'}
           </span>
         </>
       )}
