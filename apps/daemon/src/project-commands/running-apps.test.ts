@@ -140,6 +140,18 @@ describe.skipIf(process.platform === 'win32')('a project’s app', () => {
     }
   })
 
+  it('reads a long line without holding the daemon up', async () => {
+    define({
+      run: `awk 'BEGIN { while (i++ < 120000) printf "x"; print "" }'; printf 'old\\rnew\\n'`,
+    })
+    await act('start', await allowed())
+    await vi.waitFor(() => expect(apps.state(root)?.state).toBe('ended'))
+    const before = performance.now()
+    const { output = '' } = apps.state(root) ?? {}
+    expect(performance.now() - before).toBeLessThan(500)
+    expect(output).toMatch(/x\nnew\n$/)
+  })
+
   it('gives the app none of Podium’s own environment', async () => {
     define({ run: 'env' })
     apps = new RunningApps({
