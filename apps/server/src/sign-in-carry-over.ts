@@ -87,6 +87,8 @@ export interface SignInCarryOverDeps {
   /** One audit row, in the caller's transaction. */
   audit(command: string, actor: UserId, detail: Record<string, unknown>): Promise<void>
   now?: () => Date
+  /** Any page of this host may have set the old cookie (`resolveSignInCookies`): carry nothing. */
+  ignoreOldCookies?: boolean
 }
 
 /** The value of the cookie named `podium_session`, and of no other (R2). */
@@ -216,7 +218,7 @@ export function createSignInCarryOver(deps: SignInCarryOverDeps): SignInCarryOve
     const withoutDeviceSignIn =
       resolution.kind === 'unauthenticated' ||
       (resolution.kind === 'member' && resolution.deviceSignIn === null)
-    if (!withoutDeviceSignIn) return undefined
+    if (!withoutDeviceSignIn || deps.ignoreOldCookies) return undefined
     const token = oldCookieOf(request)
     if (token === undefined || !OLD_TOKEN.test(token)) return undefined
     if (facts.scheme !== 'https' && !facts.sameMachine) return undefined

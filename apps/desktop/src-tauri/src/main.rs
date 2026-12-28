@@ -467,7 +467,7 @@ fn retarget_session_cookie(
         .map_err(|error| format!("cannot read local session cookie: {error}"))?;
     let Some(source_cookie) = cookies
         .into_iter()
-        .find(|cookie| cookie.name() == bootstrap::device_sign_in_cookie_name(source_url.scheme()))
+        .find(|cookie| bootstrap::is_device_sign_in_cookie(cookie.name(), source_url.scheme()))
     else {
         return Ok(false);
     };

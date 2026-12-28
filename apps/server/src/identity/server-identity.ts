@@ -177,6 +177,8 @@ export async function openServerIdentity(
      * core built here. A hosted seam builds its own core and passes its own. Absent: no limit.
      */
     memberLimit?: (() => Promise<number | null>) | undefined
+    /** The names of the sign-in cookies of a core built here (`resolveSignInCookies`). */
+    signInCookies?: 'http-only' | undefined
   } = {},
 ): Promise<ServerIdentity> {
   const workspaceId = store.workspaceId
@@ -212,7 +214,7 @@ export async function openServerIdentity(
     mail: null,
     selfSignUp: false,
     accounts: 'local',
-    hosts: { kind: 'self-hosted' },
+    hosts: { kind: 'self-hosted', ...(opts.signInCookies ? { cookies: opts.signInCookies } : {}) },
     // The operator's own choice about their own machine; a second active
     // member ends the rule whatever this says (section 5.5).
     sameMachine:

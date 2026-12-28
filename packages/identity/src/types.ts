@@ -148,7 +148,14 @@ export interface IdentityChangeFollower {
 
 export type HostPolicy =
   /** Any host over HTTPS, and plain HTTP only on a same-machine connection. Cookies are host-only. */
-  | { kind: 'self-hosted' }
+  | {
+      kind: 'self-hosted'
+      /**
+       * `http-only`: over HTTPS every cookie is `__Host-Http-podium…`, a name no page can set by
+       * script, and no other name is read (POD-24). Absent: `__Secure-podium…`.
+       */
+      cookies?: 'http-only'
+    }
   /** One sign-in origin. Cookies are host-only on its API host; the app uses credentialed requests. */
   | {
       kind: 'fixed'

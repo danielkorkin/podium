@@ -156,7 +156,7 @@ export interface PreviewAttach {
 }
 
 /** Podium's cookies, by name: a sign-in's and every other of the family, whatever the prefix. */
-const PODIUM_COOKIE = /^(?:__Secure-|__Host-)?podium[._-]/i
+export const PODIUM_COOKIE = /^(?:__(?:[a-z]+-)+)?podium(?:[._=-]|$)/i
 /** Podium's own headers, and what proxies in front of the server added. */
 const NOT_THE_APPS = /^(?:x-)?podium-|^x-forwarded-|^(?:forwarded|x-real-ip)$/i
 

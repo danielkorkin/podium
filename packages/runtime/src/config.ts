@@ -535,8 +535,20 @@ export const PodiumConfig = z.object({
     .object({
       domain: z.string().optional(),
       port: z.number().int().min(1).max(65_535).optional(),
+      /**
+       * A second HTTPS port of the public URL's host, for a server without such a domain
+       * (POD-24): a proxy passes it to `port` here. `podium setup` alone writes it, after the
+       * operator read what it risks (docs/live-previews.md).
+       */
+      secondPort: z.number().int().min(1).max(65_535).optional(),
     })
     .optional(),
+  /**
+   * The names of the sign-in cookies. Written with `preview.secondPort` and KEPT when that is
+   * turned off: a previewed app may have left a cookie under the ordinary name, which must never
+   * sign anybody in.
+   */
+  signInCookies: z.literal('http-only').optional(),
   telemetry: z
     .object({
       /** Random UUIDv4 (not derived from the machine); `podium telemetry reset-id` rotates it. */
@@ -2101,6 +2113,13 @@ const LAYERED_READERS: {
     file: (config) => config.preview?.port,
     default: () => undefined,
   },
+}
+
+/** The names of this server's sign-in cookies; undefined is the ordinary ones. */
+export function resolveSignInCookies(
+  config: Pick<PodiumConfig, 'preview' | 'signInCookies'>,
+): 'http-only' | undefined {
+  return config.preview?.secondPort === undefined ? config.signInCookies : 'http-only'
 }
 
 /** A bare domain name of two labels or more: `<random>.<this>` is where a live preview is served. */

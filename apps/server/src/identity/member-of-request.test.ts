@@ -203,7 +203,10 @@ describe('memberOfRequest', () => {
         now: () => now,
         readOnly: () => store.transferFenceActive,
       })
-      const identity = later.workspace('local', { rows: store.users.memberRows, sameDatabase: true })
+      const identity = later.workspace('local', {
+        rows: store.users.memberRows,
+        sameDatabase: true,
+      })
       const signInTable = storeSql(store).engine === 'pg' ? '"session"' : 'identity_session'
       const lastSeen = async () =>
         (
@@ -228,6 +231,58 @@ describe('memberOfRequest', () => {
       expect(await lastSeen()).not.toEqual(before)
     },
   )
+
+  // POD-24: a page on another port of this host shares its cookies, and can set the ordinary name.
+  it('with http-only cookies, only that name signs in over HTTPS, and only once in a request', async () => {
+    const ordinary = cookieOf(await signIn('alice@example.test', 'alice pw 1'))
+    expect(ordinary).toMatch(/^__Secure-podium\.session_token=/)
+    const core = await createIdentityCore({
+      ...coreConfig,
+      hosts: { kind: 'self-hosted', cookies: 'http-only' },
+    })
+    const strict = core.workspace('local', { rows: store.users.memberRows, sameDatabase: true })
+    const issued = await core.signIn.password(
+      {
+        email: 'bob@example.test',
+        password: 'bob pw 22',
+        device: { kind: 'browser' },
+        delivery: 'cookie',
+      },
+      https(),
+    )
+    if ('refused' in issued) throw new Error(issued.refused)
+    const set = issued.headers.getSetCookie()
+    for (const cookie of set)
+      expect(cookie).toMatch(
+        /^__Host-Http-podium\.(?=.*; Path=\/(;|$))(?=.*; HttpOnly)(?=.*; Secure)(?!.*; Domain=)/i,
+      )
+    const cookie = cookieOf(issued)
+    const as = async (value: string) =>
+      await resolver(strict)(request('https://podium.example.test/trpc/x', { cookie: value }))
+    expect(await as(cookie)).toMatchObject({ kind: 'member', memberId: bob })
+    const value = ordinary.slice(ordinary.indexOf('=') + 1)
+    for (const name of [
+      '__Secure-podium.session_token',
+      '__Host-podium.session_token',
+      '__Http-podium.session_token',
+      '__host-http-podium.session_token',
+      'podium.session_token',
+      'podium_session',
+    ]) {
+      expect(await as(`${name}=${value}`), name).toEqual({ kind: 'unauthenticated' })
+      expect(await as(`${name}=${value}; ${cookie}`), name).toMatchObject({ memberId: bob })
+    }
+    expect(await as(`${cookie}; __Host-Http-podium.session_token=${value}`)).toEqual({
+      kind: 'unauthenticated',
+    })
+    // A server that never had the port reads its own name as before, and not this one.
+    expect(
+      await resolver()(request('https://podium.example.test/trpc/x', { cookie: ordinary })),
+    ).toMatchObject({ kind: 'member', memberId: alice })
+    expect(await resolver()(request('https://podium.example.test/trpc/x', { cookie }))).toEqual({
+      kind: 'unauthenticated',
+    })
+  })
 
   it('answers 400 https_required over plain HTTP from another machine, whatever it carries', async () => {
     const cookie = cookieOf(await signIn('alice@example.test', 'alice pw 1'))

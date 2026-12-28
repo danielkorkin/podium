@@ -148,18 +148,14 @@ export interface IssueClientOptions {
   /** Operation links supplied by the app before the HTTP batch transport. */
   links?: Parameters<typeof createTRPCClient>[0]['links']
   /** A signed device sign-in token (the same value a browser receives) sent as a
-   *  cookie on every call. Absent = no cookie, which is correct on an instance with no
+   *  cookie on every call, and to an HTTPS server also as `Authorization: Bearer`, which it
+   *  prefers. Over plain HTTP a server refuses a bearer, so none is sent there. Absent = no cookie, which is correct on an instance with no
    *  password configured: `clientAuthGuard` passes those through.
    *
    *  A function is asked once, when the first call is made, and its answer is
    *  used for every call of this client. A rejection fails that call with the
    *  function's own message. */
   sessionToken?: string | (() => Promise<string | undefined>)
-  /** Also send the token as `Authorization: Bearer` to an HTTPS server: a sign-in a native
-   *  client received as a bearer (the CLI on a paired machine, POD-9037). The server reads a
-   *  bearer only over HTTPS, and refuses one that arrives over plain HTTP, so none is sent
-   *  there; the cookie stands alone, as before. */
-  bearer?: boolean
   /** Stable hosted workspace selector sent before authentication. */
   workspaceId?: string
   /** Injected in tests. */
@@ -203,8 +199,7 @@ export function makeIssueClient(baseUrl: string, opts: IssueClientOptions = {}):
         'cookie',
         `${deviceSignInCookieName(origin.protocol)}=${encodeURIComponent(sessionToken)}`,
       )
-      if (opts.bearer && origin.protocol === 'https:')
-        headers.set('authorization', `Bearer ${sessionToken}`)
+      if (origin.protocol === 'https:') headers.set('authorization', `Bearer ${sessionToken}`)
     }
     const { workspaceId } = opts
     if (workspaceId) headers.set('Podium-Workspace-Id', workspaceId)

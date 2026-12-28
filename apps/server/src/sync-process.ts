@@ -62,7 +62,12 @@ import {
   SubscriptionRegistry,
   wireSchemaDigest,
 } from '@podium/protocol'
-import { resolveInstanceId, type ServerProcessRole } from '@podium/runtime/config'
+import {
+  loadConfig,
+  resolveInstanceId,
+  resolveSignInCookies,
+  type ServerProcessRole,
+} from '@podium/runtime/config'
 import { FeedIdentityRegistry } from '@podium/sync'
 import {
   AdmissionRefusals,
@@ -423,6 +428,7 @@ async function bootSyncProcess(
           ...(mode === 'hosted' ? { seam: options.workspaces?.identity(id) } : {}),
           // Resolving a sign-in here stamps no last-seen time: this process writes nothing.
           readOnly: true,
+          ...(mode === 'hosted' ? {} : { signInCookies: resolveSignInCookies(loadConfig()) }),
         }),
       )
       releaseIdentity = () => identity.workspace.release()

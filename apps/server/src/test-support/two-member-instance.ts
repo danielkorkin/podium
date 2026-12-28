@@ -311,13 +311,20 @@ export async function startTwoMemberInstance(
     syncChild?: boolean
     /** Run the background worker's jobs in this process (a test runner runs none by default). */
     backgroundWorkerInline?: boolean
+    /** More of `config.json`. */
+    config?: Readonly<Record<string, unknown>>
   } = {},
 ): Promise<TwoMemberInstance> {
   const priorStateDir = process.env.PODIUM_STATE_DIR
   const stateDir = mkdtempSync(join(tmpdir(), 'podium-two-member-'))
   writeFileSync(
     join(stateDir, 'config.json'),
-    JSON.stringify({ configVersion: 2, mode: 'all-in-one', persistence: 'systemd' }),
+    JSON.stringify({
+      configVersion: 2,
+      mode: 'all-in-one',
+      persistence: 'systemd',
+      ...options.config,
+    }),
   )
   process.env.PODIUM_STATE_DIR = stateDir
   // Bob and Carol get the ids `MEMBERS` names; anybody a test adds later gets

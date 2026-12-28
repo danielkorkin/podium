@@ -716,6 +716,13 @@ pub fn device_sign_in_cookie_name(scheme: &str) -> &'static str {
     }
 }
 
+/// Whether a cookie the window holds for its server is the sign-in. A server whose previews ever had
+/// a second port (POD-24) uses another HTTPS name, and the shell cannot know which server does.
+pub fn is_device_sign_in_cookie(name: &str, scheme: &str) -> bool {
+    name == device_sign_in_cookie_name(scheme)
+        || (scheme == "https" && name == "__Host-Http-podium.session_token")
+}
+
 /// Build the one session cookie copied across a committed desktop origin transition. The value
 /// stays in memory; omitting expiry/max-age keeps it a session cookie, while the validated target
 /// host, root path, and transport flags prevent it from escaping to an unrelated origin.
@@ -2919,6 +2926,15 @@ mod tests {
         assert_eq!(local.name(), "podium.session_token");
         assert_eq!(local.domain(), Some("127.0.0.1"));
         assert_eq!(local.secure(), Some(false));
+    }
+
+    #[test]
+    fn finds_the_sign_in_under_either_https_name() {
+        assert!(is_device_sign_in_cookie("__Secure-podium.session_token", "https"));
+        assert!(is_device_sign_in_cookie("__Host-Http-podium.session_token", "https"));
+        assert!(!is_device_sign_in_cookie("podium.session_token", "https"));
+        assert!(is_device_sign_in_cookie("podium.session_token", "http"));
+        assert!(!is_device_sign_in_cookie("__Host-Http-podium.session_token", "http"));
     }
 
     #[test]

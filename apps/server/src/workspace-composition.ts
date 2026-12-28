@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto'
 import type { BlobStore } from '@podium/blob-store'
 import { createLogger } from '@podium/logger'
 import { asUserId, asWorkspaceId, type WorkspaceId } from '@podium/model'
-import { resolveTranscriptLake } from '@podium/runtime/config'
+import { resolveSignInCookies, resolveTranscriptLake } from '@podium/runtime/config'
 import { type AuthorityPort, FeedIdentityRegistry } from '@podium/sync'
 import { type ApiServices, composeApiServices } from './api-services'
 import { DataEvents } from './data-events'
@@ -175,6 +175,7 @@ async function composeDataIn(process: DataProcess, id: WorkspaceId): Promise<Dat
       readOnly: process.recoveryOnly,
       newMemberId: process.options.newMemberIdForTests,
       memberLimit: async () => (await limits())?.members ?? null,
+      signInCookies: resolveSignInCookies(process.config),
     })
     identityToRelease = identity
     const credentials = memberCredentials(store.users, () => identity.workspace.core.accounts)

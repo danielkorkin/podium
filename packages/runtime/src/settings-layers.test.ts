@@ -7,6 +7,7 @@ import {
   type LayeredSettings,
   type PodiumConfig,
   resolveSetting,
+  resolveSignInCookies,
 } from './config'
 
 const probe = 'ed25519:' + 'A'.repeat(43)
@@ -134,4 +135,14 @@ describe('settings layer precedence and scopes', () => {
       })
     }
   })
+})
+
+// POD-24: only `podium setup` writes these, and turning the port off keeps the cookie names.
+it('uses the http-only sign-in cookies from the first second port on, and never before', () => {
+  expect(resolveSignInCookies({})).toBeUndefined()
+  expect(
+    resolveSignInCookies({ preview: { port: 18800, domain: 'p.example.net' } }),
+  ).toBeUndefined()
+  expect(resolveSignInCookies({ preview: { secondPort: 8443 } })).toBe('http-only')
+  expect(resolveSignInCookies({ signInCookies: 'http-only' })).toBe('http-only')
 })

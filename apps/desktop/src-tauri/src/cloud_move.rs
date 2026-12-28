@@ -129,7 +129,7 @@ pub async fn cloud_move(
             .ok()?
             .into_iter()
             .find(|c| {
-                c.name() == super::device_sign_in_cookie_name(source.scheme())
+                super::is_device_sign_in_cookie(c.name(), source.scheme())
                     && c.http_only() == Some(true)
                     && !c.value().is_empty()
             })

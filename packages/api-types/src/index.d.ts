@@ -6358,6 +6358,7 @@ type Output_setup_complete = {
     preview?: undefined | {
         domain?: string | undefined;
         port?: number | undefined;
+        secondPort?: number | undefined;
     };
     profileOnStall?: boolean | undefined;
     publicUrl?: string | undefined;
@@ -6372,6 +6373,7 @@ type Output_setup_complete = {
         };
     };
     serverUrl?: string | undefined;
+    signInCookies?: "http-only" | undefined;
     sync?: undefined | {
         deltaCatchUp?: "collapsed" | "replay" | undefined;
         deltaCollapseScanBound?: number | undefined;

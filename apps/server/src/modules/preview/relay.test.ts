@@ -76,7 +76,15 @@ describe('what the app sees of a browser request (POD-25)', () => {
       ['Cookie', 'a=1; b=x=y'],
       ['Accept', '*/*'],
     ])
-    expect(toApp([['cookie', '__Secure-podium.session_token=s']])).toEqual([])
+    for (const name of [
+      '__Secure-podium.session_token',
+      '__Host-podium.session_token',
+      '__Host-Http-podium.session_token',
+      '__host-http-PODIUM.two_factor',
+      'podium',
+    ])
+      expect(toApp([['cookie', `${name}=s`]]), name).toEqual([])
+    expect(toApp([['cookie', 'podiumtheme=dark']])).toEqual([['cookie', 'podiumtheme=dark']])
   })
 
   it("rewrites the preview's own address, and leaves another site's for the app to refuse", () => {

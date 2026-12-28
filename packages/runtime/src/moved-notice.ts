@@ -133,7 +133,7 @@ export function movedNoticeResponse(
     const address = escapeHtml(page)
     const href = valid ? address : '#'
     const workspace = valid && workspaceId && /^[\w-]{1,128}$/.test(workspaceId) ? workspaceId : ''
-    const signedIn = /(?:^|;\s*)(?:__Secure-)?podium\.session_token=[^;\s]+/.test(
+    const signedIn = /(?:^|;\s*)(?:__Secure-|__Host-Http-)?podium\.session_token=[^;\s]+/.test(
       request.headers.get('cookie') ?? '',
     )
     return new Response(

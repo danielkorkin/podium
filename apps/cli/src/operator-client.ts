@@ -187,7 +187,6 @@ export function makeOperatorIssueClient(
     // Found when the first call is made: an old-form cache is exchanged then, once.
     sessionToken: credential,
     // The paired machine's sign-in came from pairing as a bearer (auth-login.ts).
-    bearer: endpoint.kind === 'paired',
     ...(workspaceId ? { workspaceId } : {}),
     fetchImpl: workspaceFetch(endpoint, {
       workspaceId,
@@ -223,8 +222,7 @@ export async function operatorRequestHeaders(
     origin.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname)
   if (token && mayCarry) {
     headers.set('cookie', `${deviceSignInCookieName(origin.protocol)}=${encodeURIComponent(token)}`)
-    if (endpoint.kind === 'paired' && origin.protocol === 'https:')
-      headers.set('authorization', `Bearer ${token}`)
+    if (origin.protocol === 'https:') headers.set('authorization', `Bearer ${token}`)
   }
   const workspaceId = (options.config ?? loadConfig()).workspaceId
   if (workspaceId) headers.set('Podium-Workspace-Id', workspaceId)

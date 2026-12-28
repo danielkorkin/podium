@@ -148,6 +148,14 @@ export interface Runtime {
 /** Headers of the caller that reach the library; nothing a caller can use to choose a host. */
 const FORWARDED_CALLER_HEADERS = ['cookie', 'authorization', 'user-agent', 'content-type']
 
+/** The prefix of every cookie the library sets, and whether it adds `__Secure-` itself. */
+function cookieNaming(hosts: IdentityConfig['hosts'], secure: boolean) {
+  if (hosts.kind === 'fixed') return { cookiePrefix: '__Host-podium', useSecureCookies: false }
+  return secure && hosts.cookies === 'http-only'
+    ? { cookiePrefix: '__Host-Http-podium', useSecureCookies: false }
+    : { cookiePrefix: 'podium', useSecureCookies: secure }
+}
+
 export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
   const { dialect } = config.database
   const root = config.database.db as object
@@ -412,8 +420,7 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
         // The library otherwise prepends __Secure-, even to a custom name.
         // Hosted cookies use __Host- with Secure and Path=/ below, so a sibling
         // subdomain cannot plant a parent-domain session cookie.
-        cookiePrefix: config.hosts.kind === 'fixed' ? '__Host-podium' : 'podium',
-        useSecureCookies: variant.secure && config.hosts.kind !== 'fixed',
+        ...cookieNaming(config.hosts, variant.secure),
         ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] },
         ...(config.generateId
           ? {

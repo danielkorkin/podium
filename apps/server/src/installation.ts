@@ -35,6 +35,7 @@ import {
   resolveConnectBaseUrl,
   resolveDevArtifactOrigin,
   resolvePublicUrl,
+  resolveSignInCookies,
   resolveUpdateFeedPolling,
 } from '@podium/runtime/config'
 import { installationPublicKeyWire } from '@podium/runtime/installation-identity'
@@ -784,6 +785,7 @@ export async function startInstallation(
       memberOfRequest: process.memberOfRequest.read(),
       originAllowed: (request) => !isForeignOrigin(process.originPolicy, request),
       audit: (command, actor, detail) => store.users.audit(command, actor, detail),
+      ignoreOldCookies: resolveSignInCookies(process.config) !== undefined,
     })
     await signInCarryOver.start()
   }

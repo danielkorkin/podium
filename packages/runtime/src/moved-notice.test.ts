@@ -34,6 +34,21 @@ describe('moved notice', () => {
   })
 
   it.each([
+    ['podium.session_token', 'yes'],
+    ['__Secure-podium.session_token', 'yes'],
+    ['__Host-Http-podium.session_token', 'yes'],
+    ['another', ''],
+  ])('tells the page whether the browser was signed in here (%s)', async (cookie, signedIn) => {
+    const answer = movedNoticeResponse(
+      notice,
+      new Request('http://old.example.test/', {
+        headers: { accept: 'text/html', cookie: `${cookie}=s` },
+      }),
+    )
+    expect(await answer.text()).toContain(`data-signed-in="${signedIn}"`)
+  })
+
+  it.each([
     ['/mobile/sw.js', '/mobile', '/mobile/session/a'],
     ['/sw.js', '/', '/workspace'],
   ])('answers %s with a worker that hands its pages back to this address (POD-9208)', async (script, scopePath, path) => {
@@ -104,14 +119,14 @@ describe('moved notice', () => {
     expect(replace).toEqual(['/?moved'])
   })
 
-  it.each(['/readiness', '/trpc/logs.forward'])(
-    'refuses %s without a body, which an old page would leave unread',
-    async (path) => {
-      const answer = movedNoticeResponse(notice, new Request(`http://old.example.test${path}`))
-      expect(answer.status).toBe(410)
-      expect(answer.body).toBeNull()
-    },
-  )
+  it.each([
+    '/readiness',
+    '/trpc/logs.forward',
+  ])('refuses %s without a body, which an old page would leave unread', async (path) => {
+    const answer = movedNoticeResponse(notice, new Request(`http://old.example.test${path}`))
+    expect(answer.status).toBe(410)
+    expect(answer.body).toBeNull()
+  })
 
   it('names another build to an open phone page, which then offers Refresh', async () => {
     const answer = movedNoticeResponse(
