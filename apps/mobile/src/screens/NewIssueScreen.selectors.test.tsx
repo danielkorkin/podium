@@ -2,6 +2,7 @@ import { EMPTY_FIRST_TASK_DRAFT, readFirstTaskDraft } from '@podium/client-core/
 import { COORDINATOR_PROMPT } from '@podium/client-core/new-task'
 import { FIRST_TASK_ACTIVATION_DRAFT_KEY, LAST_LAUNCH_PICK_KEY } from '@podium/client-core/ui-state'
 import {
+  AgentRules,
   asMachineId,
   asRepoId,
   type GitRepositoryWire,
@@ -280,9 +281,7 @@ const defaultCatalogQuery = async () => ({
   machineId: 'host',
   fetchedAt: Date.now(),
   byAgent: {
-    'claude-code': [
-      { value: 'reported-model', label: 'Reported Model', efforts: ['low', 'high'] },
-    ],
+    'claude-code': [{ value: 'reported-model', label: 'Reported Model', efforts: ['low', 'high'] }],
     codex: [{ value: 'codex-model', label: 'Codex Model', efforts: ['medium', 'xhigh'] }],
   },
 })
@@ -722,6 +721,115 @@ describe('native New Task sheet logic', () => {
       initialPrompt: 'Fix the jump\n\nKeep context.',
     })
     expect(seams.replace.mock.calls[0]?.[0]).toMatchObject({ pathname: '/session/[sessionId]' })
+  })
+
+  describe('my agent rules', () => {
+    const written = { described: [{ id: 'd', profileId: 'p', text: 'small things' }] }
+    const twoAgents = machine({
+      inventory: {
+        os: 'linux',
+        arch: 'x64',
+        tools: [],
+        agents: ['claude-code', 'codex'].map((kind) => ({
+          kind,
+          installed: true,
+          login: { state: 'in' },
+        })),
+      } as unknown as MachineWire['inventory'],
+    })
+    async function withRules(rules: object) {
+      const parsed = AgentRules.parse(rules)
+      const create = vi.fn(async (input: { sessionId: string }) => ({ sessionId: input.sessionId }))
+      const app = await mount({ machines: [twoAgents], api: { sync: launchApi(create) } })
+      await act(async () => {
+        app.replica.applyChanges(
+          'agentProfiles',
+          [{ id: 'p', name: 'Cheap', createdAt: '2026-01-01T00:00:00Z' } as never],
+          [],
+        )
+        app.replica.applyChanges(
+          'userPreferences',
+          // The record holds one field per setting.
+          [
+            {
+              userId: 'user:test',
+              'agentRules.fixed': parsed.fixed,
+              'agentRules.described': parsed.described,
+            } as never,
+          ],
+          [],
+        )
+      })
+      await ready()
+      const start = async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+        await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+        return create.mock.calls[0]?.[0]
+      }
+      return { ...app, start }
+    }
+    const pick = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Agent, / }))
+      fireEvent.click(screen.getByRole('menuitemradio', { name }))
+    }
+
+    it('choose while nothing was picked, and what is shown is still sent', async () => {
+      const { start } = await withRules({
+        fixed: [{ id: 'f', profileId: 'p', titleWords: ['docs'] }],
+      })
+      fireEvent.change(prompt(), { target: { value: 'Fix the build' } })
+      expect(screen.queryByText(/Your rule picks/)).toBeNull()
+      fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
+      expect(await screen.findByText(/Your rule picks the profile Cheap/)).toBeTruthy()
+      expect(await start()).toMatchObject({ agentByRules: true, agentKind: 'claude-code' })
+    })
+
+    it('stay out of it once a model was picked', async () => {
+      const { start } = await withRules(written)
+      fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
+      expect(await screen.findByText(/Your written rules may pick another agent/)).toBeTruthy()
+      pick('Reported Model')
+      expect(await screen.findByText(/Your agent rules are skipped/)).toBeTruthy()
+      expect(await start()).not.toHaveProperty('agentByRules')
+    })
+
+    it('can be brought back after a pick', async () => {
+      const { start } = await withRules(written)
+      fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
+      pick('Claude Code')
+      fireEvent.click(await screen.findByRole('button', { name: 'Use my rules' }))
+      expect(await screen.findByText(/Your written rules may pick another agent/)).toBeTruthy()
+      expect(await start()).toMatchObject({ agentByRules: true })
+    })
+
+    it('leave my default agent alone, which a picked agent becomes', async () => {
+      const edits = () => submitted.filter((command) => command.includes('references'))
+      const { start } = await withRules(written)
+      fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
+      pick('Codex')
+      fireEvent.click(await screen.findByRole('button', { name: 'Use my rules' }))
+      await screen.findByText(/Your written rules may pick another agent than Codex/)
+      expect(await start()).toMatchObject({ agentByRules: true, agentKind: 'codex' })
+      expect(edits()).toEqual([])
+      cleanup()
+      const picked = await withRules(written)
+      fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
+      pick('Codex')
+      expect(await picked.start()).not.toHaveProperty('agentByRules')
+      await waitFor(() => expect(edits()).toHaveLength(1))
+    })
+
+    it('are not asked about a shell, or when none could choose', async () => {
+      const { start } = await withRules(written)
+      fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
+      pick('Shell')
+      await waitFor(() => expect(screen.queryByText(/our (written|agent) rules/)).toBeNull())
+      expect(await start()).not.toHaveProperty('agentByRules')
+      cleanup()
+      const none = await withRules({})
+      fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
+      expect(await none.start()).not.toHaveProperty('agentByRules')
+    })
   })
 
   it('keeps a recovered image removed when the sheet is reopened', async () => {

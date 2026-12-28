@@ -34,7 +34,7 @@ import {
   launchAgentKind,
   machineViewsFromWire,
 } from '@podium/client-core/values'
-import type { AgentRulePreview } from '@podium/client-graph/agent-rule-preview'
+import { RULES_SKIPPED_TEXT, rulePreviewText } from '@podium/client-graph/agent-rule-preview'
 import { asIssueId, asMutationId, asSessionId } from '@podium/model'
 import {
   agentLoginCondition,
@@ -100,15 +100,6 @@ import {
 import { RunModeMenu } from './RunModeMenu'
 import { type RunMode, runModeChoice } from './run-mode'
 import { SetupError } from './SetupFeedback'
-
-/** What my rules will do with the prompt in the box; the agent shown is what starts otherwise. */
-function rulePreviewText(preview: AgentRulePreview, agent: string): string {
-  if (preview.by === 'rule')
-    return `Your rule picks the profile ${preview.profile} for this task: ${preview.rule}. Pick an agent to override it.`
-  if (preview.by === 'gone')
-    return `${agent} starts: the agent profile of the rule that fits no longer exists (${preview.rule}).`
-  return `Your written rules may pick another agent than ${agent}. Pick an agent to override them.`
-}
 
 function repoLabel(repo: { path: string; name?: string }): string {
   return repo.name ?? (machinePathBasename(repo.path) || repo.path)
@@ -1193,7 +1184,7 @@ export function ColdStartComposer({
                 rulePreviewText(rulePreview, issueAgentLabel(agent))
               ) : (
                 <>
-                  Your agent rules are skipped because you picked how this task runs.{' '}
+                  {RULES_SKIPPED_TEXT}{' '}
                   <button
                     type="button"
                     data-pressable

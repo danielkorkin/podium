@@ -128,6 +128,7 @@ export function ComposeBody({
   attachments,
   onRemoveAttachment,
   note,
+  rules,
   error,
   busy,
   onPhotos,
@@ -150,6 +151,9 @@ export function ComposeBody({
   attachments: readonly ComposerAttachment[]
   onRemoveAttachment: (id: string) => void
   note?: string
+  /** What my agent rules will do with this prompt. Below it, so typing never moves the field.
+   *  `onUse` brings them back after a pick. */
+  rules?: { text: string; onUse?: () => void }
   error?: string | null
   busy: boolean
   onPhotos?: () => void
@@ -361,6 +365,19 @@ export function ComposeBody({
                 </View>
               ))}
             </ScrollView>
+          ) : null}
+          {rules ? (
+            <Text accessibilityLiveRegion="polite" style={styles.tip}>
+              {rules.text}
+              {rules.onUse ? (
+                <>
+                  {' '}
+                  <Text accessibilityRole="button" onPress={rules.onUse} style={styles.tipLink}>
+                    Use my rules
+                  </Text>
+                </>
+              ) : null}
+            </Text>
           ) : null}
           {!busy && !prompt.includes(COORDINATOR_PROMPT) ? (
             <Text style={styles.tip}>

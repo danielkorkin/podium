@@ -46,6 +46,11 @@ import {
   agentCanLaunch,
   launchAgentKind,
 } from '@podium/client-core/values'
+import {
+  promptRulePreview,
+  RULES_SKIPPED_TEXT,
+  rulePreviewText,
+} from '@podium/client-graph/agent-rule-preview'
 import { LOADING } from '@podium/client-graph/loading'
 import type { MobxPool } from '@podium/client-graph/pool'
 import { useOpeningView } from '@podium/client-graph/react'
@@ -167,6 +172,14 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
     ? !!machine?.online && !machineDenied
     : agentCanLaunch(readiness, { headed: true })
   const signInFirst = !shell && ready && readiness.state === 'logged-out'
+  // My agent rules choose only while nothing here was picked (POD-62), as in the web's box.
+  const readRules = useCallback(
+    (rows: MobxPool) =>
+      shell ? undefined : promptRulePreview(rows, draft.title, selectedRepo?.repoId),
+    [shell, draft.title, selectedRepo?.repoId],
+  )
+  const promptPreview = useMobilePoolProjection(readRules, undefined)
+  const rulePreview = draft.launchPicked ? undefined : promptPreview
   const catalog = useModelCatalog(machine?.id)
   const { served } = useHarnessDescriptors<MobileTrpc>(machine?.id)
   // Set up agents (dev/mw's phone setup sheets): install or sign in a harness
@@ -332,6 +345,8 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           ...(selectedRepo.repoId === undefined ? {} : { repoId: selectedRepo.repoId }),
         },
         agentKind: shell ? 'shell' : agent,
+        // Sent with what is shown: that starts when no rule chooses.
+        ...(rulePreview ? { agentByRules: true } : {}),
         ...(!shell && current.title.trim() ? { firstPrompt: current.title.trim() } : {}),
         ...(!shell && refs.length ? { attachments: refs } : {}),
         ...(!shell && current.model !== AUTO ? { model: current.model } : {}),
@@ -342,7 +357,8 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
         { machineId: machine.id, harness: shell ? 'shell' : agent },
         shell ? { model: AUTO, effort: AUTO } : current,
       )
-      if (!shell && agent !== defaultAgent)
+      // An agent my rules may replace is not my new default.
+      if (!shell && !rulePreview && agent !== defaultAgent)
         void setPreferences({ 'roles.coding.accountId': nativeAccountId(agent) }).catch(() => {})
       void launched.settled.then((accepted) => {
         if (accepted) clearAccepted(reserved)
@@ -427,7 +443,14 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
                     : 'Not ready on this machine',
           }
         : {}),
-      onPress: () => write({ agent: kind, model: AUTO, effort: AUTO, launchPickTouched: false }),
+      onPress: () =>
+        write({
+          agent: kind,
+          model: AUTO,
+          effort: AUTO,
+          launchPickTouched: false,
+          launchPicked: true,
+        }),
     }
   })
   const unavailableAgents = agentChoices.filter((row) => row.disabled && !row.selected)
@@ -466,14 +489,26 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
               id: row.value,
               label: row.label,
               selected: !shell && draft.model === row.value,
-              onPress: () => write({ model: row.value, effort: AUTO, launchPickTouched: true }),
+              onPress: () =>
+                write({
+                  model: row.value,
+                  effort: AUTO,
+                  launchPickTouched: true,
+                  launchPicked: true,
+                }),
             })),
             {
               id: 'shell',
               label: 'Shell',
               symbol: 'terminal',
               selected: shell,
-              onPress: () => write({ model: 'shell', effort: AUTO, launchPickTouched: true }),
+              onPress: () =>
+                write({
+                  model: 'shell',
+                  effort: AUTO,
+                  launchPickTouched: true,
+                  launchPicked: true,
+                }),
             },
           ],
         },
@@ -486,7 +521,8 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
                   id: row.value,
                   label: row.label,
                   selected: draft.effort === row.value,
-                  onPress: () => write({ effort: row.value, launchPickTouched: true }),
+                  onPress: () =>
+                    write({ effort: row.value, launchPickTouched: true, launchPicked: true }),
                 })),
               },
             ]
@@ -560,6 +596,13 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
         }}
         busy={busy}
         note={note}
+        rules={
+          !promptPreview || !ready || busy
+            ? undefined
+            : rulePreview
+              ? { text: rulePreviewText(rulePreview, issueAgentLabel(agent, served)) }
+              : { text: RULES_SKIPPED_TEXT, onUse: () => write({ launchPicked: false }) }
+        }
         error={draft.launchError || error}
         attachments={attachments.attachments}
         onRemoveAttachment={attachments.remove}
@@ -577,7 +620,14 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           onClose={() => setSettingUp(false)}
           onStart={(harness) => {
             const kind = issueAgentKind(harness)
-            if (kind) write({ agent: kind, model: AUTO, effort: AUTO, launchPickTouched: false })
+            if (kind)
+              write({
+                agent: kind,
+                model: AUTO,
+                effort: AUTO,
+                launchPickTouched: false,
+                launchPicked: true,
+              })
           }}
         />
       ) : null}

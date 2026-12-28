@@ -52,6 +52,20 @@ export function promptRulePreview(
   return previewOf(pool, { title: promptTitle(prompt), type: 'task', labels: [], repoId })
 }
 
+/** That preview in words, for a box that starts a prompt; `agent` is what it shows, which starts
+ *  when no rule chooses. */
+export function rulePreviewText(preview: AgentRulePreview, agent: string): string {
+  if (preview.by === 'rule')
+    return `Your rule picks the profile ${preview.profile} for this task: ${preview.rule}. Pick an agent to override it.`
+  if (preview.by === 'gone')
+    return `${agent} starts: the agent profile of the rule that fits no longer exists (${preview.rule}).`
+  return `Your written rules may pick another agent than ${agent}. Pick an agent to override them.`
+}
+
+/** What that box says instead once something in it was picked. */
+export const RULES_SKIPPED_TEXT =
+  'Your agent rules are skipped because you picked how this task runs.'
+
 function hasRules(pool: MobxPool): boolean {
   const rules = myPreferences(pool)?.agentRules
   return rules !== undefined && rules.fixed.length + rules.described.length > 0
