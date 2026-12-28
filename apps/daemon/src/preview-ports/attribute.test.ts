@@ -124,6 +124,27 @@ describe('whose port it is', () => {
 })
 
 describe('which address reaches it', () => {
+  it('follows an app this daemon started as the project’s, in whichever checkout', () => {
+    const app = { labels: [], pid: 60 }
+    const machine = new PortAttribution(
+      {
+        listeners: [on(61, 5173), on(12, 4000)],
+        processes: [
+          ...PROCESSES,
+          { pid: 60, ppid: 12, name: 'sh' },
+          { pid: 61, ppid: 60, name: 'node' },
+        ],
+        details: new Map(),
+      },
+      { ...PODIUM, apps: [app] },
+    )
+    expect(machine.ports({ ...CHECKOUT, runScripts: [app] })).toMatchObject([
+      { port: 5173, source: 'run-script' },
+    ])
+    expect(machine.ports({ ...CHECKOUT, runScripts: [] })).toEqual([])
+    expect([machine.refusal(5173), machine.refusal(4000)]).toEqual([undefined, 'podium'])
+  })
+
   it('lists the loopback addresses the app answers on', () => {
     const addresses = (...listeners: Listener[]) =>
       attribution(listeners).ports(CHECKOUT)[0]?.addresses

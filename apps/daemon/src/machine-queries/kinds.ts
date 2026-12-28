@@ -12,7 +12,8 @@
  * saved and a login file must never be, and its identity guard makes a repeat harmless. Throw {@link QueryFailure} for an outcome a person should
  * read ("No such folder"); any other throw is answered `failed` with its message too.
  *
- * A LIVE CONTROL KIND (POD-8123, `machineControlKind`: `desktop.act`, `preview.connect`) is
+ * A LIVE CONTROL KIND (POD-8123, `machineControlKind`: `desktop.act`, `preview.connect`,
+ * `preview.run`) is
  * registered the same way and DOES change the machine: the server sends it at most once, so its handler runs at most once
  * for one ask. The runner starts the control frames in the order they arrive; a handler that must
  * not overlap its own earlier actions keeps its own line (the desktop's per session).
@@ -55,6 +56,8 @@ export interface QueryRunContext {
   readonly desktops?: DaemonContext['desktops']
   /** The open previews of this machine (POD-25), for `preview.connect`. */
   readonly previews?: DaemonContext['previews']
+  /** The apps started with a project's `run` command (POD-16), for `preview.run`. */
+  readonly runningApps?: DaemonContext['runningApps']
   /** The ports the login copy reads and writes the machine's own login through (POD-8027). */
   readonly credentials?: () => CredentialHandlerPorts
   /** The account the machine's own logins live in (POD-6534), for `codex.complete` (POD-8028). */

@@ -215,12 +215,18 @@
             "addresses": ["127.0.0.1"],
             "process": "ports[0].process"
           }
-        ]
+        ],
+        "app": {
+          "state": "running",
+          "restarted": true,
+          "exitCode": 1,
+          "output": "app.output"
+        }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"state\":\"ready\",\"ports\":[{\"port\":1,\"source\":\"run-script\",\"addresses\":[\"127.0.0.1\"],\"process\":\"ports[0].process\"}]}"
+      "encoded": "{\"state\":\"ready\",\"ports\":[{\"port\":1,\"source\":\"run-script\",\"addresses\":[\"127.0.0.1\"],\"process\":\"ports[0].process\"}],\"app\":{\"state\":\"running\",\"restarted\":true,\"exitCode\":1,\"output\":\"app.output\"}}"
     },
     {
       "schema": "CheckoutPortsPayload",
@@ -258,12 +264,18 @@
             "addresses": ["127.0.0.1"],
             "process": "ports[0].process"
           }
-        ]
+        ],
+        "app": {
+          "state": "running",
+          "restarted": true,
+          "exitCode": 1,
+          "output": "app.output"
+        }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"state\":\"ready\",\"ports\":[{\"port\":1,\"source\":\"run-script\",\"addresses\":[\"127.0.0.1\"],\"process\":\"ports[0].process\"}]}"
+      "encoded": "{\"state\":\"ready\",\"ports\":[{\"port\":1,\"source\":\"run-script\",\"addresses\":[\"127.0.0.1\"],\"process\":\"ports[0].process\"}],\"app\":{\"state\":\"running\",\"restarted\":true,\"exitCode\":1,\"output\":\"app.output\"}}"
     },
     {
       "schema": "CheckoutPortsPublish",

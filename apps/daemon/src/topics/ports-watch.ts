@@ -1,5 +1,10 @@
 import type { MachineId } from '@podium/model'
-import { type CheckoutPortsPublish, parseCheckoutTopicId, topicKey } from '@podium/protocol'
+import {
+  type CheckoutPortsPublish,
+  type ProjectApp,
+  parseCheckoutTopicId,
+  topicKey,
+} from '@podium/protocol'
 import type { DaemonMessage } from '@podium/protocol/daemon'
 import type { PreviewPortFinder } from '../preview-ports/finder'
 import type { TopicWatchRegistry } from './watch-registry'
@@ -13,6 +18,8 @@ export function registerPortsWatch(deps: {
   machineId: MachineId
   watches: TopicWatchRegistry
   finder: PreviewPortFinder
+  /** What Podium started here with the project's `run` command. */
+  app?: (checkout: string) => ProjectApp | undefined
   send: (frame: DaemonMessage) => void
   onError?: (error: unknown) => void
 }): void {
@@ -39,7 +46,8 @@ export function registerPortsWatch(deps: {
       try {
         const ports = await deps.finder.find(address.path)
         failures = 0
-        publish({ state: 'ready', ports })
+        const app = deps.app?.(address.path)
+        publish({ state: 'ready', ports, ...(app ? { app } : {}) })
       } catch (error) {
         failures += 1
         if (!stopped && failures === FAILURES_BEFORE_UNAVAILABLE) deps.onError?.(error)

@@ -5,6 +5,8 @@
  * - The ports are the topic `checkout.ports`, which the machine reads only while this is open.
  * - The preview lives while this holds its topic `preview.view`. That is a subscription and not a
  *   timer, because browsers slow the timers of a page in the background.
+ * - The project's own `run` command starts and stops from here too. The machine says whether the
+ *   person allowed it; the running app itself comes with the ports.
  * - A preview that ended is asked for again: the server decides anew whether this person may see
  *   it, and says why not.
  */
@@ -17,6 +19,10 @@ import {
   type PreviewOpenAnswer,
   type PreviewOpenInput,
   type PreviewPort,
+  type PreviewRunAnswer,
+  type PreviewRunInput,
+  type ProjectApp,
+  type ProjectCommandsReview,
 } from '@podium/protocol'
 import { action, observable, observableRef, reaction } from 'mobx'
 import { type AnswerMachines, answerMachineId } from './answer-refresh'
@@ -26,6 +32,7 @@ export interface PreviewPorts {
   readonly hub: Pick<SocketHub, 'subscribeTopic'>
   readonly machines: AnswerMachines
   open(input: PreviewOpenInput): Promise<PreviewOpenAnswer>
+  run(input: PreviewRunInput): Promise<PreviewRunAnswer>
 }
 
 export type PreviewChoice = Pick<PreviewOpenInput, 'port' | 'how'>
@@ -36,10 +43,13 @@ export class PreviewView {
   /** Counts up for each reload, so the frame loads its address again. */
   @observable accessor loads = 0
   private readonly answer = new RequestAnswer<PreviewOpenAnswer>()
+  private readonly command = new RequestAnswer<PreviewRunAnswer>()
   private machine: MachineId | undefined
   /** The person has not chosen anything here yet. */
   private untouched = true
   private askedAgain = false
+  /** The person started the project's app: it is shown as soon as it listens. */
+  private awaitsApp = false
   private releases: (() => void)[] = []
   private releasePorts: (() => void) | undefined
   private releaseView: (() => void) | undefined
@@ -69,6 +79,7 @@ export class PreviewView {
     this.releasePorts = undefined
     this.hold(undefined)
     this.answer.close()
+    this.command.close()
     this.machine = undefined
     this.ports = undefined
   }
@@ -85,19 +96,24 @@ export class PreviewView {
           onState: (state) => this.portsSaid(state),
         })
       : undefined
+    this.command.close()
+    this.runs('read')
     if (this.chosen) this.ask()
   }
 
   @action private portsSaid(state: TopicState<CheckoutPortsPayload>): void {
     this.ports = state.status === 'value' ? state.value : undefined
     // The one app there is needs no choosing.
-    const [only, ...others] = this.found
-    if (only && others.length === 0 && this.untouched)
+    const [only, ...others] = this.awaitsApp
+      ? this.found.filter((port) => port.source === 'run-script')
+      : this.found
+    if (only && others.length === 0 && (this.untouched || this.awaitsApp))
       this.show({ port: only.port, how: 'detected' })
   }
 
   @action show(choice: PreviewChoice): void {
     this.untouched = false
+    this.awaitsApp = false
     this.askedAgain = false
     this.chosen = choice
     this.ask()
@@ -106,8 +122,35 @@ export class PreviewView {
   /** Back to the list of ports. */
   @action leave(): void {
     this.untouched = false
+    this.awaitsApp = false
     this.chosen = undefined
     this.answer.close()
+    // The project file may have changed meanwhile.
+    this.runs('read')
+  }
+
+  /** Start the project's app. `approve`: the person allows what they just read. */
+  start(approve?: string): void {
+    this.awaitsApp = true
+    this.runs('start', approve)
+  }
+
+  stop(): void {
+    this.awaitsApp = false
+    this.runs('stop')
+  }
+
+  private runs(action: PreviewRunInput['action'], approve?: string): void {
+    const { machine } = this
+    if (machine)
+      void this.command.load(() =>
+        this.deps.run({
+          machineId: machine,
+          root: this.root,
+          action,
+          ...(approve ? { approve } : {}),
+        }),
+      )
   }
 
   reload(): void {
@@ -156,6 +199,35 @@ export class PreviewView {
     return answer?.ok ? answer : undefined
   }
 
+  /** What Podium started here with the project's `run` command. */
+  @lazy get app(): ProjectApp | undefined {
+    return this.ports?.state === 'ready' ? this.ports.app : undefined
+  }
+
+  /** The project names a command that starts its app; `needs-approval` until the person allows it. */
+  @lazy get runnable(): 'ready' | 'needs-approval' | undefined {
+    const state = this.command.answer?.state
+    return state === 'ready' || state === 'needs-approval' ? state : undefined
+  }
+
+  /** What the person reads before the project's commands may run. */
+  @lazy get review(): ProjectCommandsReview | undefined {
+    const answer = this.command.answer
+    return answer?.state === 'needs-approval' ? answer.review : undefined
+  }
+
+  /** Why the project's app cannot be started, for the person. */
+  @lazy get runProblem(): string | undefined {
+    const answer = this.command.answer
+    if (answer?.state === 'invalid') return answer.error
+    if (answer?.state === 'refused') return answer.message
+    return this.command.error ?? undefined
+  }
+
+  @lazy get runBusy(): boolean {
+    return this.command.loading
+  }
+
   /** Why the chosen port is not shown, for the person. */
   @lazy get refused(): string | undefined {
     const answer = this.answer.answer
@@ -186,3 +258,15 @@ export function typedPort(text: string): number | undefined {
   const port = Number(match?.[1])
   return port >= 1 && port <= 65_535 ? port : undefined
 }
+
+/** How the project's app is doing, for the person. */
+export const appStatus = ({ state, exitCode, restarted }: ProjectApp): string =>
+  state === 'running'
+    ? 'Running'
+    : restarted
+      ? 'Stopped because Podium restarted'
+      : exitCode === 0
+        ? 'Finished'
+        : exitCode === undefined
+          ? 'Stopped unexpectedly'
+          : `Stopped with exit code ${exitCode}`

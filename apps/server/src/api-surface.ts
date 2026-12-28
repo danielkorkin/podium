@@ -535,7 +535,7 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
     [['frame'], spec('d', 'POD-8123')],
   ]),
   // Minted and held by the process that serves previews, the machine role's (POD-16).
-  ...procedures('previews', [[['open'], A]]),
+  ...procedures('previews', [[['open', 'run'], A]]),
   ...procedures('shells', [[['forWorktree'], spec('c', 'POD-8110', 'POD-8161')]]),
   ...procedures('files', [
     [['read'], spec('d', 'POD-8024')],

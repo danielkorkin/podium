@@ -1,4 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
 import { harnessScratchRepo } from '../harness-env'
@@ -122,6 +124,57 @@ test('a running app shows inside Podium and cannot reach it', async ({
   await page.getByRole('button', { name: 'All ports' }).click()
   await expect(ports).toBeVisible()
   await shot('ports-after')
+})
+
+test('the project’s own command is read, allowed, run and stopped', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the desktop pane')
+  test.setTimeout(90_000)
+  const shot = async (name: string) => {
+    if (SHOT)
+      await page.screenshot({
+        animations: 'disabled',
+        path: `${SHOT}/preview-run-${name}.png`,
+        clip: { x: 0, y: 48, width: 1280, height: 780 },
+      })
+  }
+  const folder = join(CHECKOUT, '.podium')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(CHECKOUT, 'orders.js'), `console.log('Orders is starting');${APP}`)
+  writeFileSync(join(folder, 'project.json'), JSON.stringify({ version: 1, run: 'bun orders.js' }))
+  try {
+    await page.setViewportSize({ width: 1280, height: 860 })
+    await openApp(page)
+    await page.locator('button[aria-label="New panel"]:visible').first().click()
+    await page.getByTestId('new-panel-preview').click()
+    const ports = page.getByTestId('preview-ports')
+    const all = page.getByRole('button', { name: 'All ports' })
+    await expect(ports.or(all).first()).toBeVisible()
+    // The app that already runs opens by itself; the list is behind it.
+    await all.click({ timeout: 20_000 })
+    const section = page.getByTestId('preview-project-app')
+    await section.getByRole('button', { name: 'Review commands' }).click()
+    const review = page.getByTestId('project-commands-review')
+    await expect(review).toContainText('bun orders.js')
+    await shot('review')
+    await review.getByRole('button', { name: 'Allow and run app' }).click()
+
+    const frame = page.frameLocator('[data-testid=preview-frame]')
+    await expect(frame.locator('#live')).toHaveText('Hot reload: hello from the app', {
+      timeout: 30_000,
+    })
+    const started = await page.getByTestId('preview-frame').getAttribute('title')
+    expect(started).not.toBe(`App on port ${port}`)
+    await all.click()
+    await expect(section).toContainText('Running')
+    await expect(section).toContainText('Orders is starting')
+    await shot('running')
+    await section.getByRole('button', { name: 'Stop' }).click()
+    await expect(section.getByRole('button', { name: 'Run app' })).toBeVisible()
+    await expect(ports.getByText(`localhost:${started?.split(' ').at(-1)}`)).toHaveCount(0)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(join(CHECKOUT, 'orders.js'), { force: true })
+  }
 })
 
 test('the phone opens the app of a session from its menu', async ({

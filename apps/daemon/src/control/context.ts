@@ -186,6 +186,8 @@ export interface DaemonContext {
   desktops?: DesktopManager
   /** Open live previews (POD-25); absent in hand-built test contexts. */
   previews?: import('../preview-relay/tunnels').PreviewTunnels
+  /** Apps started with a project's `run` command (POD-16); absent in hand-built test contexts. */
+  runningApps?: import('../project-commands/running-apps').RunningApps
   /** Runs /proc walks + discovery scans off the interactive loop. */
   workerClient: DiscoveryWorkerClient
   /** Each Podium home's quota, tagged with its home id (credential management §10). */

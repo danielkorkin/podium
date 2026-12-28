@@ -8408,6 +8408,16 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             output: Protocol.PreviewOpenAnswer;
             meta: unknown;
         }>;
+        "run": TRPC.TRPCMutationProcedure<{
+            input: {
+                action: "read" | "start" | "stop";
+                approve?: string | undefined;
+                machineId: string;
+                root: string;
+            };
+            output: Protocol.PreviewRunAnswer;
+            meta: unknown;
+        }>;
     };
     "projectCommands": {
         "get": TRPC.TRPCQueryProcedure<{

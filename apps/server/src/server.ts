@@ -181,6 +181,7 @@ import { blobDeletionsFor } from './modules/files/delete-blobs-later'
 import { bindFileJobStorage } from './modules/files/job-storage'
 import { assertFileDelayCoversSignedUrls } from './modules/files/signed-url-lifetime'
 import { IssueArtifactStore } from './modules/issues/artifact-store'
+import { worktreeMachineUseRefusal } from './modules/issues/worktree-access'
 import type { JobRunner } from './modules/jobs/runner'
 import { scheduleJob } from './modules/jobs/schedule'
 import { localRefreshOf } from './modules/local-refresh'
@@ -202,7 +203,9 @@ import { previewDomainRefusal } from './modules/preview/address'
 import { listenForPreviews, type PreviewListener } from './modules/preview/listener'
 import { LivePreviews } from './modules/preview/live-previews'
 import type { RequestPreviews } from './modules/preview/plain-family'
+import { runProjectApp } from './modules/preview/project-app'
 import { PreviewRelay } from './modules/preview/relay'
+import { personOf } from './modules/project-commands/sync-write'
 import { assertWritableServerBoot, serverTransferBootMode } from './modules/server-transfer/journal'
 import {
   RECOVERY_ANSWER_WAIT_MS,
@@ -2243,6 +2246,20 @@ async function bootServer(
     log.error('the live preview domain is not used', { reason: previewDomainRefused })
   const previewDomain = previewDomainRefused ? undefined : previewDomainAsked
   let previewListener: PreviewListener | undefined
+  /** The machine's registered checkout at exactly this path. */
+  const previewCheckout = async (store: SessionStore, machineId: MachineId, root: string) =>
+    [
+      ...(await store.checkouts.ofMachine(machineId)).map((row) => ({
+        path: row.path,
+        repoId: row.repoId,
+        mainCheckout: row.root,
+      })),
+      ...(await store.repos.listRepos(machineId)).map((row) => ({
+        path: row.path,
+        repoId: row.repoId,
+        mainCheckout: row.path,
+      })),
+    ].find(({ path }) => machinePathsEqual(normalizeRepoPath(path), normalizeRepoPath(root)))
   const livePreviews = new Map<LiveComposition, LivePreviews>()
   const livePreviewsOf = (liveComposition: LiveComposition): LivePreviews => {
     const known = livePreviews.get(liveComposition)
@@ -2256,10 +2273,7 @@ async function bootServer(
         ...(previewDomainRefused ? { refusal: previewDomainRefused } : {}),
       }),
       hasCheckout: async (machineId, root) =>
-        [
-          ...(await store.checkouts.ofMachine(machineId)).map((checkout) => checkout.path),
-          ...(await store.repos.listRepoPaths(machineId)),
-        ].some((path) => machinePathsEqual(normalizeRepoPath(path), normalizeRepoPath(root))),
+        (await previewCheckout(store, machineId, root)) !== undefined,
       frameAncestors: [
         ...allowedOrigins,
         'tauri://localhost',
@@ -2298,14 +2312,32 @@ async function bootServer(
       principal,
     )
     const page = webOrigin(request.headers.get('origin') ?? undefined)
+    const mayUse = async (machineId: MachineId): Promise<boolean> =>
+      (await live.data.identity.workspace.revalidate(held)) &&
+      (await access.mayReadMachineFiles(machineId))
     return {
+      run: async (input) =>
+        await runProjectApp(input, {
+          person: personOf(principal),
+          approvals: live.data.store.projectCommands,
+          // The gate of starting a session there, too.
+          mayUse: async (machineId) =>
+            (await mayUse(machineId)) &&
+            (await worktreeMachineUseRefusal(live.data.store, machineId, principal)) === undefined,
+          checkout: async (machineId, root) =>
+            await previewCheckout(live.data.store, machineId, root),
+          act: async (machineId, ask) =>
+            await live.registry.services.machineQueries.act(
+              MACHINE_QUERY_KINDS.previewRun,
+              machineId,
+              ask,
+            ),
+        }),
       open: async (input) =>
         await livePreviewsOf(live).open(input, {
           memberId,
           ...(deviceSignIn ? { credentialId: deviceSignIn.id } : {}),
-          mayUse: async (machineId) =>
-            (await live.data.identity.workspace.revalidate(held)) &&
-            (await access.mayReadMachineFiles(machineId)),
+          mayUse,
           ...(page ? { page } : {}),
           onThisComputer: isHostLocal(request),
         }),

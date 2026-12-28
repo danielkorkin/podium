@@ -16,7 +16,7 @@ import { SessionOpenUrlMessage, SessionOpenUrlResultMessage } from '../messages/
 import { DesktopTopicPayload, DesktopTopicPublish } from '../messages/desktop'
 import { AttentionEventMessage, HostMemoryBreakdown } from '../messages/host'
 import { SetLogLevelMessage } from '../messages/logs'
-import { PreviewViewPayload } from '../messages/preview'
+import { PreviewViewPayload, ProjectApp } from '../messages/preview'
 import { ServerRelocationMessage } from '../messages/server-transfer'
 import type { RoutingKey } from './routing'
 
@@ -218,6 +218,8 @@ export type PreviewPort = z.infer<typeof PreviewPort>
 const CheckoutPortsReady = z.object({
   state: z.literal('ready'),
   ports: boundedArray(PreviewPort, PREVIEW_PORTS_MAX),
+  /** What Podium started here with the project's `run` command (POD-16). */
+  app: ProjectApp.optional(),
 })
 /**
  * `checkout.ports`: the local ports a checkout's running apps listen on, found by the machine

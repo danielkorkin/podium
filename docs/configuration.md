@@ -61,6 +61,8 @@ file keys; later file values are operator overrides and are never re-imported.
 | `PODIUM_CONNECT` | `connect.enabled` | `on` | `resolveConnectEnabled()` |
 | `PODIUM_CONNECT_URL` | `connect.baseUrl` | `https://connect.podium.do` | `resolveConnectBaseUrl()` |
 | `PODIUM_CONNECT_PROBE_KEYS` | `connect.trustedProbeKeys` | `[]` | `resolveConnectProbeKeys()` |
+| `PODIUM_PREVIEW_DOMAIN` | `preview.domain` | unset (previews on this computer only) | `resolveSetting('previewDomain')` |
+| `PODIUM_PREVIEW_PORT` | `preview.port` | any free port | `resolveSetting('previewPort')` |
 
 Every one is optional. With none set, an install behaves exactly as it did
 before any of them existed.
@@ -152,6 +154,15 @@ away from a working local UI would take it from the operator standing at the box
 The whole shape this key belongs to — what the app host must serve, why the two
 hosts have to be same-site, and how to reproduce it locally — is
 [separate-app-host.md](separate-app-host.md).
+
+### `PODIUM_PREVIEW_DOMAIN` and `PODIUM_PREVIEW_PORT`
+
+Where [live previews](live-previews.md) are served to other devices: each at `<random>.<domain>`,
+through a proxy that holds a wildcard certificate and forwards to the port. The domain is a bare name
+(`previews.example.net`) under another registered name than Podium's own addresses. One that may
+share cookies with Podium is not used: the server starts, logs why, and the preview says so. Set the
+port together with the domain, so the proxy has a fixed target. Without a domain previews listen on
+loopback only. Both are read at start; hosted Podium ignores them.
 
 ### `PODIUM_ALLOWED_ORIGINS`
 

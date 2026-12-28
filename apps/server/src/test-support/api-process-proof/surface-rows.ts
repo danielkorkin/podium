@@ -408,6 +408,8 @@ function sampledInput(name: string, fixtures: ApiAloneFixtures, forSync = false)
   }
   if (name === 'previews.open')
     return { machineId: fixtures.machineId, root: '/api-process-proof', port: 5173, how: 'typed' }
+  if (name === 'previews.run')
+    return { machineId: fixtures.machineId, root: '/api-process-proof', action: 'read' }
   if (name === 'desktop.frame') return { sessionId: fixtures.concertmasterId }
   if (name === 'issues.move' && extra) {
     return { id: extra.moveIssueIds.target, before: extra.moveIssueIds.anchor }

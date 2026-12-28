@@ -17,6 +17,7 @@
  */
 import { MachineIdField } from '@podium/model'
 import { z } from 'zod'
+import { ApprovalHash, ProjectCommandsGrant, ProjectCommandsReview } from '../project-commands'
 import { utf8Decoder, utf8Encoder } from '../utf8'
 
 /** The daemon's dial, on a machine process. */
@@ -310,3 +311,53 @@ export type PreviewViewPayload = z.infer<typeof PreviewViewPayload>
 /** WebKit under any name: every browser on an iPhone is one, and none of them says `Chrome/`. */
 export const isWebKitAgent = (userAgent: string): boolean =>
   /AppleWebKit\//.test(userAgent) && !/ (?:Headless)?(?:Chrome|Chromium)\//.test(userAgent)
+
+// --- The project's own run command (`previews.run`, the live control `preview.run`) ------------
+
+/** The last lines a running app wrote, as `checkout.ports` carries them. */
+export const PROJECT_APP_OUTPUT_CHARS = 4_000
+
+/** The app Podium started in a checkout with the project's `run` command. */
+export const ProjectApp = z.object({
+  /** `ended`: by itself. One a person stopped is not told of any more. */
+  state: z.enum(['running', 'ended']),
+  /** It ended because Podium did, on this machine: an update, a restart, a crash. */
+  restarted: z.boolean().optional(),
+  /** Absent when a signal ended it. */
+  exitCode: z.number().int().optional(),
+  output: z.string().max(PROJECT_APP_OUTPUT_CHARS),
+})
+export type ProjectApp = z.infer<typeof ProjectApp>
+
+const Action = z.enum(['read', 'start', 'stop'])
+
+/** Server to daemon, live control `preview.run`. The machine decides with the person's grant. */
+export const PreviewRunRequest = z.object({
+  root: z.string().min(1).max(4_096),
+  /** The project's main checkout, which the command is told. */
+  mainCheckout: z.string().min(1).max(4_096),
+  action: Action,
+  grant: ProjectCommandsGrant,
+})
+export type PreviewRunRequest = z.infer<typeof PreviewRunRequest>
+
+/** What became of it. Only `ready` means the project's command may run. */
+export const PreviewRunAnswer = z.discriminatedUnion('state', [
+  /** The project names no command that runs its app on this machine's system. */
+  z.object({ state: z.literal('none') }),
+  z.object({ state: z.literal('invalid'), error: z.string().max(2_000) }),
+  z.object({ state: z.literal('needs-approval'), review: ProjectCommandsReview }),
+  z.object({ state: z.literal('ready') }),
+  /** This server or machine cannot; the message says why. */
+  z.object({ state: z.literal('refused'), message: z.string().max(2_000) }),
+])
+export type PreviewRunAnswer = z.infer<typeof PreviewRunAnswer>
+
+export const PreviewRunInput = z.object({
+  machineId: MachineIdField,
+  root: z.string().min(1).max(4_096),
+  action: Action,
+  /** The person allows the content with this hash, which the machine must still have. */
+  approve: ApprovalHash.optional(),
+})
+export type PreviewRunInput = z.infer<typeof PreviewRunInput>

@@ -248,6 +248,7 @@ import { podiumProcesses, sessionFolders } from './preview-ports/podium-processe
 import { PreviewTunnels } from './preview-relay/tunnels'
 import { projectCommandEnv } from './project-commands/env'
 import { plannedSetups } from './project-commands/first-turn'
+import { RunningApps } from './project-commands/running-apps'
 import { runTeardown } from './project-commands/teardown'
 import { MachineQuotaReporting } from './quota-reporting'
 import { createReattachGates } from './reattach-gates'
@@ -1520,21 +1521,27 @@ export async function createDaemonHostRuntime(args: {
     read: (roots) => readMemoryBreakdown(ctx, roots),
     onError: (err) => log.warn('process topic sample failed', { err }),
   })
+  // What a person started with the project's own `run` command (POD-16).
+  const runningApps = new RunningApps({
+    env: (folders) => projectCommandEnv(ctx, folders),
+    file: join(stateDir(), 'running-apps.json'),
+  })
   // The local ports a checkout's apps listen on (POD-26), read only when asked.
   const previewPorts = createPreviewPortFinder({
-    podium: () =>
-      podiumProcesses(ctx, {
+    podium: () => ({
+      ...podiumProcesses(ctx, {
         bindings: agentRuntime?.registeredBindings() ?? [],
         held: heldSessions?.rows() ?? [],
         serverUrl: args.serverUrl?.() ?? opts.serverUrl,
       }),
+      apps: runningApps.hints(),
+    }),
     sessionFolders: () =>
       sessionFolders(ctx, {
         bindings: agentRuntime?.registeredBindings() ?? [],
         held: heldSessions?.rows() ?? [],
       }),
-    // Nothing starts a project's run script yet; live previews (POD-16) will name what it started.
-    runScripts: () => [],
+    runScripts: (checkout) => runningApps.hints(checkout),
   })
   // Live previews (POD-25): the finder is asked again before every new connection to an app.
   const previews = new PreviewTunnels({
@@ -1542,6 +1549,7 @@ export async function createDaemonHostRuntime(args: {
     ports: previewPorts,
   })
   registerPortsWatch({
+    app: (checkout) => runningApps.state(checkout),
     machineId,
     watches: topicWatches,
     finder: previewPorts,
@@ -1615,6 +1623,7 @@ export async function createDaemonHostRuntime(args: {
     browserOpen,
     desktops,
     previews,
+    runningApps,
     workerClient,
     // The ACCOUNT's quota (POD-6534, F08): the credential home, with the
     // command env of the generation current at each fetch, so every harness's
@@ -1664,6 +1673,7 @@ export async function createDaemonHostRuntime(args: {
         harnessTools: (cwd) => readHarnessTools(ctx, cwd),
         ...(ctx.desktops ? { desktops: ctx.desktops } : {}),
         ...(ctx.previews ? { previews: ctx.previews } : {}),
+        ...(ctx.runningApps ? { runningApps: ctx.runningApps } : {}),
         credentials: () => credentialPorts(ctx),
         managementAccount: async () => await resolveManagementAccount(ctx),
         archive: ctx,
@@ -2673,6 +2683,7 @@ export async function createDaemonHostRuntime(args: {
     'worktree.free',
     withCheckpointCleanup(
       worktreeFreeCommand({
+        ...(ctx.runningApps ? { app: ctx.runningApps } : {}),
         checkoutsChanged: args.refreshCheckouts,
         teardown: (input) =>
           runTeardown({ ...input, env: (folders) => projectCommandEnv(ctx, folders) }),
@@ -3057,6 +3068,7 @@ export async function createDaemonHostRuntime(args: {
     if (recoveryRetry) clearTimeout(recoveryRetry)
     observers.stopAllTails()
     previews.stopAll()
+    await runningApps.close()
     await desktops.stopAll().catch(() => {})
     unregisterLogLevelSetting?.()
     logForwarding.dispose()

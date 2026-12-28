@@ -33,6 +33,8 @@ export interface PodiumProcesses {
   /** Program names of the agents Podium runs. */
   readonly agentPrograms: ReadonlySet<string>
   readonly sessions: readonly SessionHint[]
+  /** Every app this daemon started with a project's `run` command: its child, and not Podium's. */
+  readonly apps?: readonly ProcessHint[]
 }
 
 export interface MachinePorts {
@@ -102,8 +104,12 @@ export class PortAttribution {
       }
     }
     this.agents = agents
-    // A session's processes can hang under the daemon; what they start is not Podium's.
-    this.podium = this.tree(own.pids, sessionRoots)
+    const started = new Set([
+      ...sessionRoots,
+      ...(own.apps ?? []).flatMap((hint) => this.roots(hint)),
+    ])
+    // Sessions and started apps can hang under the daemon; what they start is not Podium's.
+    this.podium = this.tree(own.pids, started)
   }
 
   /** The ports of one checkout, most trusted first. */

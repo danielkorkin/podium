@@ -1,5 +1,11 @@
 import { asMachineId, type MachineId } from '@podium/model'
-import { checkoutTopicId, type PreviewOpenAnswer, type PreviewOpenInput } from '@podium/protocol'
+import {
+  checkoutTopicId,
+  type PreviewOpenAnswer,
+  type PreviewOpenInput,
+  type PreviewRunAnswer,
+  type PreviewRunInput,
+} from '@podium/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewView, typedPort } from './preview-view'
 
@@ -7,6 +13,8 @@ const M = asMachineId('m')
 let held: Map<string, (state: unknown) => void>
 let asked: PreviewOpenInput[]
 let answers: PreviewOpenAnswer[]
+let ran: PreviewRunInput[]
+let runAnswers: PreviewRunAnswer[]
 let server: MachineId | undefined
 let machinesMoved: () => void
 let view: PreviewView
@@ -30,6 +38,8 @@ beforeEach(() => {
   held = new Map()
   asked = []
   answers = []
+  ran = []
+  runAnswers = []
   server = M
   view = new PreviewView('/work', undefined, {
     hub: {
@@ -48,6 +58,10 @@ beforeEach(() => {
     open: async (input) => {
       asked.push(input)
       return answers.shift() ?? opened(`v${asked.length}`)
+    },
+    run: async (input) => {
+      ran.push(input)
+      return runAnswers.shift() ?? { state: 'none' }
     },
   })
 })
@@ -71,6 +85,50 @@ describe('a preview pane', () => {
     ready(5173)
     expect(asked).toHaveLength(1)
     expect([...held.keys()]).toEqual([PORTS])
+  })
+
+  it('runs the project’s app once it is allowed, and shows it when it listens', async () => {
+    const hash = 'a'.repeat(64)
+    runAnswers = [
+      { state: 'needs-approval', review: { hash } as never },
+      { state: 'ready' },
+      { state: 'ready' },
+    ]
+    view.open()
+    ready(3000, 4000)
+    await settle()
+    expect(view.runnable).toBe('needs-approval')
+    expect(view.review?.hash).toBe(hash)
+    view.start(hash)
+    await settle()
+    expect(view.runnable).toBe('ready')
+    expect(view.review).toBeUndefined()
+    const app = { state: 'running', output: '' }
+    const port = (number: number, source: string) => ({
+      port: number,
+      source,
+      addresses: [],
+      process: 'node',
+    })
+    say(PORTS, { state: 'ready', ports: [port(3000, 'session')], app })
+    expect(asked).toEqual([])
+    expect(view.app).toEqual(app)
+    say(PORTS, { state: 'ready', ports: [port(5173, 'run-script'), port(3000, 'session')], app })
+    expect(asked).toEqual([{ machineId: 'm', root: '/work', port: 5173, how: 'detected' }])
+    view.stop()
+    await settle()
+    expect(ran.map(({ action, approve }) => [action, approve])).toEqual([
+      ['read', undefined],
+      ['start', hash],
+      ['stop', undefined],
+    ])
+  })
+
+  it('says why the project’s app cannot run', async () => {
+    runAnswers = [{ state: 'invalid', error: 'bad file' }]
+    view.open()
+    await settle()
+    expect([view.runProblem, view.runnable]).toEqual(['bad file', undefined])
   })
 
   it('opens the only app by itself', async () => {

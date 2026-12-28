@@ -1,7 +1,7 @@
 /**
  * A PROJECT'S SHELL LINES, RUN IN ORDER (POD-18): `/bin/sh -c` on POSIX, `cmd.exe /d /s /c` on
  * Windows, in the worktree's root, stopping at the first that fails. One time limit covers them
- * all. A cancel or the limit ends the whole process tree: the process group on POSIX (asked first,
+ * all; an app that is meant to stay has none. A cancel or the limit ends the whole process tree: the process group on POSIX (asked first,
  * killed after 3 s), `taskkill /T /F` on Windows. The caller holds no lock while this runs.
  */
 import { type ChildProcess, spawn } from 'node:child_process'
@@ -27,8 +27,12 @@ export interface RunLinesInput {
   readonly lines: readonly string[]
   readonly cwd: string
   readonly env: NodeJS.ProcessEnv
-  readonly timeoutMs: number
+  readonly timeoutMs?: number
   readonly signal: AbortSignal
+  /** Each line's process, as it starts: the root of everything the line runs. */
+  onStart?(pid: number): void
+  /** Output as it comes, not made plain yet. */
+  onOutput?(text: string): void
 }
 
 const groupAlive = (pid: number): boolean => {
@@ -38,6 +42,23 @@ const groupAlive = (pid: number): boolean => {
   } catch {
     return false
   }
+}
+
+/** End a POSIX process group: asked first, killed after 3 s. `pid` is its leader's. */
+export async function endGroup(pid: number): Promise<void> {
+  const send = (signal: NodeJS.Signals): void => {
+    try {
+      process.kill(-pid, signal)
+    } catch {
+      // The group is gone.
+    }
+  }
+  send('SIGTERM')
+  const until = Date.now() + TERM_GRACE_MS
+  while (groupAlive(pid) && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  send('SIGKILL')
 }
 
 /** End a child and everything it started; resolves once that was asked for and, on POSIX, done. */
@@ -58,26 +79,14 @@ async function endTree(child: ChildProcess): Promise<void> {
     })
     return
   }
-  const send = (signal: NodeJS.Signals): void => {
-    try {
-      process.kill(-pid, signal)
-    } catch {
-      // The group is gone.
-    }
-  }
-  send('SIGTERM')
-  const until = Date.now() + TERM_GRACE_MS
-  while (groupAlive(pid) && Date.now() < until) {
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
-  send('SIGKILL')
+  await endGroup(pid)
 }
 
 /** What a line shows after its last redraw. By index: a pattern takes quadratic time on a long line. */
 const redrawn = (line: string): string => line.slice(line.lastIndexOf('\r', line.length - 2) + 1)
 
 /** Colours, cursor moves and other control characters are no text; a lone CR redraws a line. */
-export const plain = (text: string): string =>
+export const plainOutput = (text: string): string =>
   text
     // biome-ignore lint/suspicious/noControlCharactersInRegex: this removes them.
     .replace(/\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_])/gu, '')
@@ -92,6 +101,7 @@ export async function runLines(input: RunLinesInput): Promise<RunLinesOutcome> {
   let kept = ''
   let cut = false
   const keep = (text: string): void => {
+    input.onOutput?.(text)
     kept += text
     if (kept.length > OUTPUT_KEEP_CHARS * 2) {
       kept = kept.slice(-OUTPUT_KEEP_CHARS)
@@ -99,8 +109,11 @@ export async function runLines(input: RunLinesInput): Promise<RunLinesOutcome> {
     }
   }
   /** Cut output opens on a whole line, so no half of a hidden value is left at its start. */
-  const output = (): string => plain(cut ? kept.slice(kept.indexOf('\n') + 1) : kept)
-  const limit = AbortSignal.timeout(input.timeoutMs)
+  const output = (): string => plainOutput(cut ? kept.slice(kept.indexOf('\n') + 1) : kept)
+  const limit =
+    input.timeoutMs === undefined
+      ? new AbortController().signal
+      : AbortSignal.timeout(input.timeoutMs)
   const stop = AbortSignal.any([input.signal, limit])
   for (const line of input.lines) {
     if (input.signal.aborted) return { state: 'cancelled', output: output() }
@@ -153,6 +166,7 @@ function runLine(
       resolve(null)
       return
     }
+    if (child.pid !== undefined) input.onStart?.(child.pid)
     for (const stream of [child.stdout, child.stderr]) {
       const decoder = new StringDecoder('utf8')
       stream?.on('data', (chunk: Buffer) => keep(decoder.write(chunk)))

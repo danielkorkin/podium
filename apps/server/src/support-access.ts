@@ -168,7 +168,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
     'useOnMyMachines',
   ]),
   ...writes('desktop', ['act', 'frame']),
-  ...writes('previews', ['open']),
+  ...writes('previews', ['open', 'run']),
   ...writes('discovery', ['refreshRepos', 'scanFolder', 'scanMachine']),
   ...writes('files', ['write']),
   ...writes('hosts', ['reclaimInventory']),

@@ -65,6 +65,8 @@ export const READY_FOR_TEARDOWN = 'ready-for-teardown'
 export interface WorktreeFreeCommandDeps {
   /** Runs a project's teardown (`runTeardown`); without it none runs. */
   teardown?(input: Omit<TeardownInput, 'env'>): Promise<WorktreeTeardownReport | undefined>
+  /** The app a person started in the worktree (`RunningApps`): it ends before the removal. */
+  app?: { running(worktreePath: string): boolean; stop(worktreePath: string): Promise<void> }
   /** The folders of the sessions this daemon holds (`HeldSessions`), whatever their state. */
   checkoutsChanged?: () => Promise<unknown>
   heldFolders(): readonly string[]
@@ -148,7 +150,8 @@ export function worktreeFreeCommand(
     try {
       let teardown: WorktreeTeardownReport | undefined
       let outcome: CommandRunOutcome | typeof READY_FOR_TEARDOWN = READY_FOR_TEARDOWN
-      if (body.projectCommands && deps.teardown) {
+      const { projectCommands: grant } = body
+      if ((grant && deps.teardown) || deps.app?.running(body.worktreePath)) {
         const first = await withRepoLock(
           body.repoPath,
           () => free(body, context, 'before-teardown'),
@@ -157,12 +160,15 @@ export function worktreeFreeCommand(
         outcome = first
         if (first === READY_FOR_TEARDOWN) {
           // No lock is held while the project's commands run.
-          teardown = await deps.teardown({
-            repoPath: body.repoPath,
-            worktreePath: body.worktreePath,
-            grant: body.projectCommands,
-            signal: context.signal,
-          })
+          await deps.app?.stop(body.worktreePath)
+          if (grant && deps.teardown) {
+            teardown = await deps.teardown({
+              repoPath: body.repoPath,
+              worktreePath: body.worktreePath,
+              grant,
+              signal: context.signal,
+            })
+          }
         }
       }
       if (outcome === READY_FOR_TEARDOWN) {
@@ -176,6 +182,7 @@ export function worktreeFreeCommand(
         outcome.state === 'succeeded' &&
         (outcome.result as WorktreeFreeCommandResult | undefined)?.outcome === 'freed'
       ) {
+        await deps.app?.stop(body.worktreePath)
         await deps.checkoutsChanged?.()
       }
       return outcome

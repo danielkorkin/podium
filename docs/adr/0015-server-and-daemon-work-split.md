@@ -132,8 +132,9 @@ daemon.
 **Live control is the closed exception (POD-8123).** A few changes to a machine are worthless
 later and want their answer now, so they are not machine commands: nothing of them is saved.
 The list is closed: typed terminal input, `desktop.act` (a click, a key, a screenshot on a
-session's desktop), and `preview.connect` (POD-25: dial the server's preview socket, so that a
-person sees an app running on the machine). Each travels as live control on the machine query transport
+session's desktop), `preview.connect` (POD-25: dial the server's preview socket, so that a
+person sees an app running on the machine), and `preview.run` (POD-16: start or stop the project's
+own approved `run` command). Each travels as live control on the machine query transport
 (`machineControlKind`), which enforces three properties for every such kind: it is sent at most
 once (no retry on a time-out, a reconnect or by the relay between server processes); any doubt
 after the send is answered `unknown`, "The action may have happened"; and it is refused at once
@@ -142,7 +143,10 @@ those three properties and a written reason why a machine command does not fit. 
 `preview.connect` the reason is its content and its life: it carries a one-use ticket that is dead
 after twenty seconds, for a page a person is waiting for. Saving it would store a secret with no
 use, and handing it over after a reconnect would dial for a page nobody waits for. An unknown
-outcome leaves nothing behind, because an unused ticket expires.
+outcome leaves nothing behind, because an unused ticket expires. For `preview.run` the reason is that
+a person waits for the app: a start handed over after an outage would run a command nobody waits for,
+under an approval read long before. A repeated start changes nothing while the app runs, and what
+runs shows in the `checkout.ports` topic, so an unknown outcome corrects itself.
 
 ### D6 — Send changes and whole values, at the rate needed
 

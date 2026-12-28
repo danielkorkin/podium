@@ -32,7 +32,7 @@
  * (`machine-offline`), never queued. The server process that holds the link numbers every control
  * frame it sends on it (`seq`), and the daemon runs them in arrival order. The list of live control
  * kinds is closed (docs/adr/0015-server-and-daemon-work-split.md): terminal input, `desktop.act`,
- * `preview.connect`.
+ * `preview.connect`, `preview.run`.
  */
 import {
   AgentKind,
@@ -88,7 +88,12 @@ import { jsonByteLength } from './json-bytes'
 import { GitConflictAnswer } from './machine-commands'
 import { HarnessOneShotAnswer, HarnessOneShotRequest } from './one-shot'
 import { SessionPostureSchema } from './posture'
-import { PreviewConnectAnswer, PreviewConnectRequest } from './preview'
+import {
+  PreviewConnectAnswer,
+  PreviewConnectRequest,
+  PreviewRunAnswer,
+  PreviewRunRequest,
+} from './preview'
 import { Refusal } from './refusal'
 import { SessionSnapshot } from './session-snapshot'
 import {
@@ -980,6 +985,19 @@ export const MACHINE_QUERY_KINDS = {
     kind: 'preview.connect',
     request: PreviewConnectRequest,
     answer: PreviewConnectAnswer,
+    timeoutMs: 20_000,
+  }),
+  /**
+   * `preview.run` (POD-16): read, start or stop the project's own `run` command in one checkout.
+   * LIVE CONTROL: a person waits for the app, and a start handed over after an outage would run a
+   * command nobody waits for. The machine reads the project file itself and runs nothing the
+   * person's grant does not cover. Answered once it started; a stop, once the app is gone.
+   */
+  previewRun: machineControlKind({
+    kind: 'preview.run',
+    request: PreviewRunRequest,
+    answer: PreviewRunAnswer,
+    maxAnswerBytes: 1024 * 1024,
     timeoutMs: 20_000,
   }),
   /**

@@ -430,6 +430,24 @@ describe('POST /auth/login', () => {
     ).toBe(401)
   })
 
+  test('a sign-in cookie planted beside a person’s own signs them out, never in as another', async () => {
+    // A browser that lets another page plant a cookie sends both (docs/live-previews.md).
+    await identity.credentials.setPassword(admin, PASSWORD)
+    await identity.addMember({ name: 'Bob', email: 'bob@example.test', password: 'bob password 1' })
+    const app = makeApp()
+    const own = cookieOf(await post(app, '/auth/login', { password: PASSWORD })) ?? ''
+    const planted =
+      cookieOf(
+        await post(app, '/auth/login', { email: 'bob@example.test', password: 'bob password 1' }),
+      ) ?? ''
+    const status = async (cookie: string) =>
+      await (await get(app, '/auth/status', { cookie })).json()
+    expect(await status(own)).toMatchObject({ authed: true })
+    expect(await status(planted)).toMatchObject({ authed: true })
+    for (const cookie of [`${own}; ${planted}`, `${planted}; ${own}`])
+      expect(await status(cookie)).toMatchObject({ authed: false })
+  })
+
   test('a disabled member cannot sign in, and can again once enabled', async () => {
     await identity.credentials.setPassword(admin, PASSWORD)
     const bob = await identity.addMember({

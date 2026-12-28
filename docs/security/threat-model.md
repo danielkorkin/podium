@@ -182,6 +182,8 @@ implements it. `server/` is `apps/server/src/`; `identity/` is `packages/identit
 | Machine query asked by a member: per-kind `askedBy` and machine `use` | `server/modules/machine-queries/service.ts:455-530` |
 | `/files/asset`: caller holds `use` on the machine; root must be a registered repo; `..` collapsed; 10 MB | `server/file-asset-route.ts:47-49,84-103,146` |
 | Desktop stream: sandbox CSP, view token | `server/modules/desktop/stream-transport.ts:240-296` |
+| Live preview listener (POD-16), self-hosted: a port of its own that serves previews only; the random hostname (128 bits) is the grant; it ends 60 s after the last view and at once on sign-out, lost access or a removed checkout; no Podium cookie is read there; a domain that may share cookies with Podium is not used; WebKit gets `*.localhost` in Podium's sandboxed frame only. Remaining limits: `docs/live-previews.md` | `server/modules/preview/listener.ts`, `live-previews.ts`, `response-headers.ts` |
+| A project's `run` command (POD-16): a person signed in as themselves with `use` of the machine; the machine runs only content whose hash that person approved, checked just before the start | `server/modules/preview/project-app.ts`, `daemon/project-commands/running-apps.ts` |
 | Live preview socket (POD-25): one-use ticket sent over the machine's own link, no `Origin` accepted, grant asked again at the dial and every 15 s; Podium's cookies and headers removed from what the app gets | `server/modules/preview/relay.ts` |
 | Live preview on the machine: loopback only, read off the connected socket; Podium's own, agents' and debugger ports refused before every new connection; a missing or failing check refuses; `X-Forwarded-Proto` always sent, so no Podium server takes a tunnel for its own computer | `daemon/preview-relay/app-connection.ts`, `app-requests.ts` |
 
@@ -431,6 +433,7 @@ registered at `server/modules/machine-queries/kinds.ts:77-121`.
 | desktop.sign-in-summary | :664 | 4 KiB | member |
 | desktop.act | :680 | 4 MiB | control |
 | preview.connect (POD-25) | `previewConnect` | 64 KiB | control |
+| preview.run (POD-16) | `previewRun` | 1 MiB | control |
 | dir.browse | :687 | 512 KiB | member, server |
 | test.echo, test.control | :711, :730 | 1 KiB | tests only |
 

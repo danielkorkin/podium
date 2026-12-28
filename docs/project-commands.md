@@ -33,8 +33,8 @@ those per system: `{ "posix": "./setup.sh", "windows": "powershell -File setup.p
 `sh` on macOS and Linux and in `cmd` on Windows, from the worktree's root. The file may be up to
 16 KB. Podium names fields it does not know in the review, and ignores them.
 
-This version copies files and runs `setup`, `teardown` and `test`. `run` is read and approved with
-the rest, for the feature that uses it.
+Podium copies files and runs `setup`, `teardown` and `test`. `run` starts when you press **Run app** in
+the app preview ([live-previews.md](live-previews.md)).
 
 None of these commands has been tested on Windows yet.
 

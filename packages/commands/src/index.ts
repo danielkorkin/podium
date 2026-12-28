@@ -473,7 +473,7 @@ export {
   perfResetContract,
   perfResetInput,
 } from './perf/contracts'
-export { PREVIEW_CONTRACTS, previewsOpenContract } from './previews/contracts'
+export { PREVIEW_CONTRACTS, previewsOpenContract, previewsRunContract } from './previews/contracts'
 export {
   PROJECT_COMMANDS_SYNC_COMMANDS,
   projectCommandsCommands,

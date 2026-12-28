@@ -1,6 +1,11 @@
 import { useReplica, useRequestClient, useSocketHub } from '@podium/client-core/react'
 import { replicaAnswerMachines } from '@podium/client-graph/answer-refresh'
-import { PORTS_UNAVAILABLE, PreviewView, typedPort } from '@podium/client-graph/preview-view'
+import {
+  appStatus,
+  PORTS_UNAVAILABLE,
+  PreviewView,
+  typedPort,
+} from '@podium/client-graph/preview-view'
 import { asSessionId, type MachineId } from '@podium/model'
 import { isWebKitAgent } from '@podium/protocol'
 import { useLocalSearchParams } from 'expo-router'
@@ -69,6 +74,7 @@ const CheckoutPreview = observer(function CheckoutPreview({
         hub,
         machines: replicaAnswerMachines(replica),
         open: async (input) => await trpc.previews.open.mutate(input),
+        run: async (input) => await trpc.previews.run.mutate(input),
       }),
     [hub, replica, trpc, root, machineId],
   )
@@ -150,6 +156,56 @@ function AppFrame({ url, port }: { url: string; port: number }) {
   )
 }
 
+/** The project's own `run` command. Its approval is read and given on a larger screen. */
+const ProjectAppGroup = observer(function ProjectAppGroup({ view }: { view: PreviewView }) {
+  const { app, runnable, runProblem, runBusy } = view
+  const running = app?.state === 'running'
+  if (!app && !runnable && !runProblem) return null
+  const waits = runnable === 'needs-approval' && !running
+  const press = running
+    ? { label: 'Stop', act: () => view.stop() }
+    : runnable === 'ready'
+      ? { label: app ? 'Start again' : 'Run app', act: () => view.start() }
+      : undefined
+  return (
+    <InsetGroup
+      header="Project app"
+      footer={
+        runProblem ??
+        (waits
+          ? 'Its commands wait for your approval. Open App preview on the web or desktop app to read and allow them.'
+          : running
+            ? 'Leaving this screen does not stop it.'
+            : undefined)
+      }
+    >
+      <View style={insetRow.row}>
+        <Text style={styles.empty}>
+          {app ? appStatus(app) : waits ? 'Waiting for your approval' : 'Not running'}
+        </Text>
+        {press ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: runBusy }}
+            disabled={runBusy}
+            hitSlop={10}
+            onPress={press.act}
+          >
+            <Text style={[styles.open, runBusy && styles.off]}>{press.label}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {app?.output ? (
+        <View style={insetRow.row}>
+          <Text style={styles.output} numberOfLines={12} ellipsizeMode="head">
+            {app.output.trimEnd()}
+          </Text>
+        </View>
+      ) : null}
+    </InsetGroup>
+  )
+})
+
 const PortList = observer(function PortList({ view }: { view: PreviewView }) {
   const [typed, setTyped] = useState('')
   const port = typedPort(typed)
@@ -159,6 +215,7 @@ const PortList = observer(function PortList({ view }: { view: PreviewView }) {
   }
   return (
     <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+      <ProjectAppGroup view={view} />
       <InsetGroup header="Running apps">
         {found.length > 0 ? (
           found.map((app) => (
@@ -233,6 +290,7 @@ const styles = StyleSheet.create({
   list: { padding: space.lg, gap: space.xl },
   port: { ...mono(500), color: color.text, fontSize: font.small },
   empty: { ...sans(400), color: color.textDim, fontSize: font.small, flex: 1 },
+  output: { ...mono(400), color: color.textDim, fontSize: font.tiny, flex: 1 },
   input: { ...mono(400), flex: 1, color: color.text, fontSize: compactInputSize, padding: 0 },
   open: { ...sans(600), color: color.accent, fontSize: font.small },
   off: { color: color.textFaint },

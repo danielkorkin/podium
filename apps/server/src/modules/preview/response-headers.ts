@@ -6,7 +6,8 @@
  * - `Set-Cookie` loses `Domain`: a cookie stays with the preview that set it.
  * - `X-Frame-Options` goes and `frame-ancestors` names Podium, the one page that may show it.
  * - `Referrer-Policy` is `same-origin`: the preview's address is its key, and a browser would
- *   otherwise name it to every other site the app loads something from.
+ *   otherwise name it to every other site the app loads something from. An app's own
+ *   `no-referrer` stays.
  * - What outlives a preview or reaches past it goes: HSTS, `Alt-Svc`, `Clear-Site-Data`.
  *
  * What a page does by itself is not a header: under a preview domain a script can still set a
@@ -82,10 +83,18 @@ export function previewResponseHeaders(headers: PreviewHeaders, page: PreviewPag
     }
     return [[name, value]]
   })
+  // The last policy counts. An app may name nobody at all, which is stricter; nothing else is.
+  const asked = headers
+    .filter(([name]) => name.toLowerCase() === 'referrer-policy')
+    .flatMap(([, value]) => value.split(','))
+    .at(-1)
   // `'self'`: an app may show its own pages in frames (Storybook does).
   return [
     ...kept,
     ['content-security-policy', ["frame-ancestors 'self'", ...page.frameAncestors].join(' ')],
-    ['referrer-policy', 'same-origin'],
+    [
+      'referrer-policy',
+      asked?.trim().toLowerCase() === 'no-referrer' ? 'no-referrer' : 'same-origin',
+    ],
   ]
 }
