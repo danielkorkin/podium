@@ -140,6 +140,25 @@ export class IssueHierarchyModule {
     return wire
   }
 
+  /**
+   * `id` becomes a child of `originId` and stops being discovered from it, in ONE
+   * commit. As a `reparent` and a `removeDep`, the second commit changed only
+   * `updatedAt` on the row, so whether it took a revision depended on whether the
+   * clock had ticked between the two (POD-65). Only the edge to this origin goes:
+   * an issue discovered from somewhere else keeps saying so.
+   */
+  async joinOrigin(writer: IssueWriter, id: string, originId: string): Promise<IssueProjection> {
+    const row = await this.store.draftOrThrow(id)
+    const parentId = await this.store.resolveRef(originId)
+    await this.setParentForUpdate(row, parentId)
+    return await this.store.persistWith(
+      writer,
+      row,
+      async () =>
+        await this.store.deps.store.issues.removeIssueDep(row.id, parentId, 'discovered-from'),
+    )
+  }
+
   async ancestorIds(id: string): Promise<string[]> {
     const out: string[] = []
     const seen = new Set<string>()

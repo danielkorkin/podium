@@ -12,7 +12,7 @@
  * client and the in-process MCP tools call.
  */
 import { asIssueId, asSessionId, type Capability, firstAdminMemberId } from '@podium/model'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { SessionRegistry } from '../../live/relay'
 import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
 import { seedAgentSessions } from '../../test-support/agent-session-rows'
@@ -89,6 +89,43 @@ describe('issues.setPlacement', () => {
     // leave the work showing as gone from the very mission it just rejoined.
     expect(await depsOf(registry, found.id, 'discovered-from')).toEqual([])
   })
+
+  // As two commits, the second changed only `updatedAt`, so the store skipped it
+  // or not by whether the clock had ticked, and the revision count varied.
+  for (const [clock, tickMs] of [
+    ['stands still', 0],
+    ['ticks at every read', 1],
+  ] as const) {
+    it(`takes a spin-off back in one revision when the clock ${clock}`, async () => {
+      const { registry, origin, found, client } = await discovered()
+      await client.issues.setPlacement.mutate({
+        id: found.id,
+        placement: 'own',
+        originId: origin.id,
+      })
+      const before = await registry.issues.reports.get(found.id)
+      let at = Date.now() + 60_000
+      const now = vi.spyOn(registry.issues.reports.store, 'now').mockImplementation(() => {
+        at += tickMs
+        return new Date(at).toISOString()
+      })
+
+      try {
+        await client.issues.setPlacement.mutate({
+          id: found.id,
+          placement: 'mission',
+          originId: origin.id,
+        })
+      } finally {
+        now.mockRestore()
+      }
+
+      const after = await registry.issues.reports.get(found.id)
+      expect(after?.parentId).toBe(origin.id)
+      expect(await depsOf(registry, found.id, 'discovered-from')).toEqual([])
+      expect((after?.revision ?? 0) - (before?.revision ?? 0)).toBe(1)
+    })
+  }
 
   it('leaves an unrelated provenance edge alone', async () => {
     const { registry, origin, found, client } = await discovered()

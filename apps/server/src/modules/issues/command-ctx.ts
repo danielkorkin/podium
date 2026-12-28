@@ -336,6 +336,7 @@ const CRUD_WRITES = [
 const HIERARCHY_WRITES = [
   'addDep',
   'removeDep',
+  'joinOrigin',
   'reparent',
   'supersede',
   'duplicate',

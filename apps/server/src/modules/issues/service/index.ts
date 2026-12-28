@@ -54,6 +54,7 @@ export type IssueHierarchyCapability = Pick<
   IssueHierarchyModule,
   | 'addDep'
   | 'removeDep'
+  | 'joinOrigin'
   | 'reparent'
   | 'ancestorIds'
   | 'inProposedSubtree'

@@ -1700,9 +1700,10 @@ const defs = {
    *
    * The two placements are the SAME decision seen from both sides, so they are
    * one command rather than a reparent the caller has to remember to pair with
-   * a dep edit. Order matters within each: the provenance edge is written
-   * BEFORE the parent link is dropped, so no interleaving leaves the issue
-   * top-level with nothing pointing back at where it came from.
+   * a dep edit. `mission` moves the parent link and the provenance edge in one
+   * commit. `own` writes the edge BEFORE it drops the parent link, so no
+   * interleaving leaves the issue top-level with nothing pointing back at where
+   * it came from.
    *
    * Operator-only, like `promote`: this is the triage decision itself. An agent
    * that wants to file work in one shape or the other already says so at
@@ -1737,11 +1738,7 @@ const defs = {
           const withEdge = await ctx.hierarchy.addDep(input.id, input.originId, 'discovered-from')
           return issue.parentId ? await ctx.hierarchy.reparent(input.id, null) : withEdge
         }
-        await ctx.hierarchy.reparent(input.id, input.originId)
-        // The edge is removed only after the parent link exists, and only the one
-        // pointing at THIS origin — an issue discovered from somewhere else keeps
-        // saying so.
-        return await ctx.hierarchy.removeDep(input.id, input.originId, 'discovered-from')
+        return await ctx.hierarchy.joinOrigin(input.id, input.originId)
       })
     },
   }),
