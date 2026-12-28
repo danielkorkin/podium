@@ -1,9 +1,10 @@
 import { useHttpOrigin } from '@podium/client-core/react'
 import type { FileScope } from '@podium/client-core/values'
 import { machinePathBasename } from '@podium/model'
-import { FileText, Maximize2, Minus, Plus, X } from 'lucide-react'
+import { FileText, Maximize2, Minus, Pencil, Plus, X } from 'lucide-react'
 import { type JSX, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { openMarkup } from '@/lib/markup/markup-request'
 import { DownloadFileButton } from './DownloadFileButton'
 import type { FileKind } from './file-kind'
 import { OpenInBrowserButton } from './OpenInBrowserButton'
@@ -59,6 +60,20 @@ export function AssetFilePanel({
           >
             {path}
           </span>
+          {kind === 'image' && url && !failed && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={(event) =>
+                openMarkup({ src: url, label: machinePathBasename(path) }, event.currentTarget)
+              }
+              aria-label="Draw on image"
+              title="Draw on this image and send it to the agent"
+            >
+              <Pencil size={13} aria-hidden="true" />
+            </Button>
+          )}
           {kind !== 'pdf' && (
             <>
               <OpenInBrowserButton scope={scope} path={path} dirty={false} />

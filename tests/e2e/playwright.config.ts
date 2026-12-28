@@ -4,6 +4,12 @@ import { ensureHarnessRunId } from './harness-env'
 const PORT = Number(process.env.PORT ?? 8799)
 const ORIGIN = `http://localhost:${PORT}`
 const RUN_ID = ensureHarnessRunId()
+// A Chromium to use when the revision this Playwright wants is not installed.
+const CHROMIUM = process.env.PODIUM_CHROMIUM_EXECUTABLE
+const chromiumLaunch = {
+  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  ...(CHROMIUM ? { executablePath: CHROMIUM } : {}),
+}
 
 export default defineConfig({
   testDir: './browser',
@@ -20,14 +26,14 @@ export default defineConfig({
       name: 'chromium-desktop',
       use: {
         ...devices['Desktop Chrome'],
-        launchOptions: { args: ['--no-sandbox', '--disable-dev-shm-usage'] },
+        launchOptions: chromiumLaunch,
       },
     },
     {
       name: 'chromium-pixel',
       use: {
         ...devices['Pixel 7'],
-        launchOptions: { args: ['--no-sandbox', '--disable-dev-shm-usage'] },
+        launchOptions: chromiumLaunch,
       },
     },
     {

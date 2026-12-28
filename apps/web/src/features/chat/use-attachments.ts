@@ -6,6 +6,7 @@ import type { UiState } from '@podium/client-core/ui-state'
 import type { MachineId, SessionId } from '@podium/model/browser'
 import type { RuntimeAttachmentRef } from '@podium/protocol/daemon'
 import { type SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
+import { MAX_ATTACHMENT_BYTES } from '@/lib/attachment-limit'
 import { planLimitCopy } from '@/lib/plan-limit'
 import { hasFileItems } from './transfer-items'
 
@@ -168,8 +169,8 @@ export function useAttachments(opts: {
         name: f.name,
         size: f.size,
         previewUri: f.type.startsWith('image/') ? URL.createObjectURL(f) : '',
-        state: f.size > (10 * 1024 * 1024 * 3) / 4 ? ('failed' as const) : ('uploading' as const),
-        ...(f.size > (10 * 1024 * 1024 * 3) / 4
+        state: f.size > MAX_ATTACHMENT_BYTES ? ('failed' as const) : ('uploading' as const),
+        ...(f.size > MAX_ATTACHMENT_BYTES
           ? { error: 'The image is too large to attach (maximum 7.5 MiB).' }
           : {}),
         file: f,

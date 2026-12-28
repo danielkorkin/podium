@@ -1,6 +1,7 @@
-import { FileText } from 'lucide-react'
+import { FileText, Pencil } from 'lucide-react'
 import type { JSX } from 'react'
 import { PlanUpgradeLink } from '@/components/PlanUpgradeLink'
+import { openMarkup } from '@/lib/markup/markup-request'
 import { cn } from '@/lib/utils'
 import type { Attachment } from './use-attachments'
 
@@ -40,13 +41,30 @@ export function AttachmentStrip({
           key={att.id}
           className={cn('attachment-chip', att.state === 'failed' && 'attachment-chip--failed')}
         >
-          {att.state !== 'failed' &&
-            (att.previewUri ? (
+          {att.state !== 'failed' && att.previewUri ? (
+            // Drawing adds a second chip; this one stays until it is removed.
+            <button
+              data-pressable
+              type="button"
+              className="attachment-chip-draw"
+              title="Draw on this image"
+              aria-label={`Draw on ${att.name}`}
+              onClick={(event) =>
+                openMarkup({ src: att.previewUri, label: att.name }, event.currentTarget)
+              }
+            >
               <img src={att.previewUri} alt={att.name} className="size-5 rounded object-cover" />
-            ) : (
-              <FileText size={14} className="text-text-dim" aria-hidden="true" />
-            ))}
-          <span className="attachment-chip-name">{att.name}</span>
+              <span className="attachment-chip-name">{att.name}</span>
+              <Pencil size={11} aria-hidden="true" />
+            </button>
+          ) : (
+            <>
+              {att.state !== 'failed' && (
+                <FileText size={14} className="text-text-dim" aria-hidden="true" />
+              )}
+              <span className="attachment-chip-name">{att.name}</span>
+            </>
+          )}
           {fileSize(att.size) && (
             <span className="attachment-chip-size">· {fileSize(att.size)}</span>
           )}

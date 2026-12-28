@@ -2,6 +2,7 @@ import { isSwitchTraced, markSwitch } from '@podium/client-core/perf'
 import { type ThoughtHost, ThoughtHostContext } from '@podium/client-core/react'
 import {
   issueClosedPlaceholder,
+  normalizeTitle,
   olderMessagesNote,
   principalShortName,
   type SessionIssueOutcome,
@@ -17,9 +18,9 @@ import { TranscriptFeedBoundary } from '@/features/chat/TranscriptFeedBoundary'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
 import {
+  type ComposerSink,
   markQuoteSinkFocused,
   type QuoteInput,
-  type QuoteSink,
   registerQuoteSink,
 } from '@/lib/quote/quote-sinks'
 import { findTokens, placeToken, serializeDraft, tokenAround } from '@/lib/quote/quote-tokens'
@@ -138,6 +139,8 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
     [quotes.add, taRef, setDraft],
   )
   quoteDraftRef.current = addQuote
+  const { processFiles } = chat.attachments
+  const { view } = chat
   // ADD TO CHAT (POD-2057): this composer is a place a selection can go. A
   // selection inside this chat comes here; one elsewhere comes here when this
   // was the prompt focused last. A composer that took focus before this effect
@@ -146,7 +149,14 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
     const scope = surfaceRef.current
     const composer = taRef.current
     if (!scope || !composer) return
-    const sink: QuoteSink = { scope, composer, add: addQuote }
+    const sink: ComposerSink = {
+      scope,
+      composer,
+      add: addQuote,
+      ...(reply.active ? {} : { attach: (files) => void processFiles(files) }),
+      name: () =>
+        view.session?.name?.trim() || normalizeTitle(view.session?.title ?? '') || 'New session',
+    }
     const onFocus = (): void => markQuoteSinkFocused(sink)
     const onChoose = (): void => {
       chosenCaret.current = composer.selectionEnd
@@ -164,7 +174,7 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
       composer.removeEventListener('input', onChoose)
       unregister()
     }
-  }, [surfaceRef, taRef, addQuote])
+  }, [surfaceRef, taRef, addQuote, processFiles, reply.active, view])
   // Each quote token reaches the agent as its passage, a Markdown blockquote in
   // place (`serializeDraft`), so the send path below never learns quotes exist.
   const submit = useCallback(() => {

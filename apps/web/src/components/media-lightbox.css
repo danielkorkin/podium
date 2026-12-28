@@ -110,6 +110,10 @@
   font-size: 11px;
   cursor: pointer;
 }
+.media-lightbox-zoom:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .media-lightbox-stage {
   position: relative;
   display: flex;

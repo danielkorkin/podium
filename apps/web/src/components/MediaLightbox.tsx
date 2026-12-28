@@ -5,17 +5,21 @@ import {
   Film,
   ImageOff,
   Maximize,
+  Pencil,
   RotateCw,
   X,
   ZoomIn,
 } from 'lucide-react'
 import { type JSX, useEffect, useRef, useState } from 'react'
+import { openMarkup } from '@/lib/markup/markup-request'
 import './media-lightbox.css'
 
 export interface MediaLightboxItem {
   kind: 'image' | 'video'
   src: string
   label: string
+  /** `src` is a small stand-in; the image itself is still loading. */
+  standIn?: boolean
 }
 
 /** A failed filmstrip preview keeps its named button and a quiet glyph. */
@@ -42,6 +46,8 @@ export function MediaLightbox({
 }): JSX.Element | null {
   const item = items[index]
   const gallery = items.length > 1 && !!onIndexChange
+  // Outside the portal: says which chat, if any, this viewer was opened in.
+  const placeRef = useRef<HTMLSpanElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
   const filmstripRef = useRef<HTMLElement>(null)
@@ -99,6 +105,7 @@ export function MediaLightbox({
   const size = dimensions?.src === item.src ? dimensions : null
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <span ref={placeRef} hidden />
       <Dialog.Portal>
         <Dialog.Backdrop className="media-lightbox-backdrop" />
         <Dialog.Popup
@@ -128,6 +135,23 @@ export function MediaLightbox({
                 <span className="media-lightbox-count" aria-live="polite" aria-atomic="true">
                   {index + 1} / {items.length}
                 </span>
+              )}
+              {item.kind === 'image' && !failed && (
+                <button
+                  data-pressable
+                  type="button"
+                  className="media-lightbox-zoom"
+                  aria-label="Draw on image"
+                  title="Draw on this image and send it to the agent"
+                  disabled={!size || item.standIn}
+                  onClick={() => {
+                    openMarkup(item, placeRef.current)
+                    onClose()
+                  }}
+                >
+                  <Pencil size={15} aria-hidden="true" />
+                  <span>Draw</span>
+                </button>
               )}
               {item.kind === 'image' && !failed && (
                 <button

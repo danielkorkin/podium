@@ -83,6 +83,7 @@ import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
 import { modChord } from '@/lib/mod-chord'
 import { useMyCodingHarness } from '@/lib/my-preferences'
 import { PropertyMenu } from '@/lib/PropertyMenu'
+import { registerQuoteSink } from '@/lib/quote/quote-sinks'
 import { headlessRuntimeDrivers, terminalRuntimeDriver } from '@/lib/runtime-driver-options'
 import { useFeature } from '@/lib/use-feature'
 import { useModelCatalog } from '@/lib/use-model-catalog'
@@ -418,6 +419,19 @@ export function ColdStartComposer({
     inputRef.current?.focus()
   }, [])
   useComposerChord(rootEl, focusField)
+  // A drawn-on image goes back to this box (POD-10).
+  const attachDisabled = busy || Boolean(draft.pendingIssueId || draft.createIssueId)
+  const { processFiles } = attachments
+  useEffect(() => {
+    const composer = inputRef.current
+    if (!rootEl || !composer || attachDisabled) return
+    return registerQuoteSink({
+      scope: rootEl,
+      composer,
+      attach: (files) => void processFiles(files),
+      name: () => 'New task',
+    })
+  }, [rootEl, attachDisabled, processFiles])
   /** First Flights moment 1 (POD-2196). The ghost demo never touches the draft. */
   const [ghost, setGhost] = useState(false)
   const [tipShowing, setTipShowing] = useState(false)

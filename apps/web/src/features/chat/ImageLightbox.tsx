@@ -34,18 +34,18 @@ function OpenImageLightbox({
     if (!load || full.has(index)) return
     let alive = true
     void load().then((src) => {
-      if (alive && src) setFull((now) => new Map(now).set(index, src))
+      // Not coming: the preview is all there is.
+      if (alive) setFull((now) => new Map(now).set(index, src ?? current.src))
     })
     return () => {
       alive = false
     }
   }, [current, index, full])
-  const items = full.size
-    ? preview.items.map((item, at) => {
-        const src = full.get(at)
-        return src ? { ...item, src } : item
-      })
-    : preview.items
+  const items = preview.items.map((item, at) => {
+    const src = full.get(at)
+    if (src) return { ...item, src }
+    return (item as ChatLightboxItem).load ? { ...item, standIn: true } : item
+  })
   return (
     <MediaLightbox
       items={items}
