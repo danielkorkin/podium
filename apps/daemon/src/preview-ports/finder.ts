@@ -17,7 +17,6 @@ import {
 import { linuxPortProbe } from './linux'
 import { macosPortProbe } from './macos'
 import type { PortProbe } from './snapshot'
-import { windowsPortProbe } from './windows'
 
 export interface PreviewPortDeps {
   /** Read at each question: sessions come and go. */
@@ -53,7 +52,8 @@ export interface PreviewPortFinder {
 export function systemPortProbe(platform = process.platform): PortProbe | undefined {
   if (platform === 'linux') return linuxPortProbe()
   if (platform === 'darwin') return macosPortProbe()
-  return platform === 'win32' ? windowsPortProbe() : undefined
+  // Windows is off: `windowsPortProbe` (windows.ts) has never run on a Windows machine.
+  return undefined
 }
 
 /** A folder's real path; its own spelling once it is gone. */

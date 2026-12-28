@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { createPreviewPortFinder, inCheckout } from './finder'
+import { createPreviewPortFinder, inCheckout, systemPortProbe } from './finder'
 import { linuxPortProbe } from './linux'
 import { macosPortProbe } from './macos'
 import { localServerPort } from './podium-processes'
@@ -186,6 +186,12 @@ it('checks a typed port: found, not verified, or refused', async () => {
   // The app stopped: the next connection is no longer its own.
   listeners = []
   expect(await finder.check(checkout, 5173)).toEqual({ state: 'not-verified' })
+})
+
+it('reads no ports on Windows until its reader has run there', async () => {
+  expect(systemPortProbe('win32')).toBeUndefined()
+  expect(systemPortProbe('linux')).toBeDefined()
+  expect(systemPortProbe('darwin')).toBeDefined()
 })
 
 it('says it cannot tell, rather than that a port is free to open', async () => {

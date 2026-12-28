@@ -138,6 +138,8 @@ describe('which address reaches it', () => {
   it("leaves out the address another task's app answers on", () => {
     const [port] = attribution([on(23, 3000, '::1'), on(32, 3000, '127.0.0.1')]).ports(CHECKOUT)
     expect(port?.addresses).toEqual(['::1'])
+    const [other] = attribution([on(23, 3000, '127.0.0.1'), on(32, 3000, '::1')]).ports(CHECKOUT)
+    expect(other?.addresses).toEqual(['127.0.0.1'])
     // The exact listener is the one reached, not ours on every address.
     expect(attribution([on(23, 3000, '0.0.0.0'), on(32, 3000)]).ports(CHECKOUT)).toEqual([])
   })
