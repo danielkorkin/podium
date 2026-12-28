@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -76,6 +77,12 @@ import type { UpdatesDeps, UpdatesService } from './service'
 import { refreshTargetsOnBoot } from './target-refresh'
 import { updateStartability } from './trpc'
 import { offeredDeliveries, type WaveMachine, type WaveRound } from './wave'
+
+/** A process that listens on `socketPath` and is killed, so it never removes the socket file. */
+function leaveDeadSocket(socketPath: string): void {
+  const script = `require('node:net').createServer().listen(${JSON.stringify(socketPath)}, () => process.kill(process.pid, 'SIGKILL'))`
+  spawnSync(process.execPath, ['-e', script], { timeout: 10_000 })
+}
 
 /**
  * THE `update` KIND (POD-2098), proven the way the framework next door is: a
@@ -2177,7 +2184,11 @@ describe('the step runners', () => {
       join(runtimeDir, 'machine-update-control.json'),
       JSON.stringify({ socketPath, token: 'test-token', pid: process.pid }),
     )
-    if (cause === 'ECONNREFUSED') writeFileSync(socketPath, '')
+    if (cause === 'ECONNREFUSED') {
+      // A real socket, not a plain file: macOS refuses to connect to a plain file with a different error.
+      leaveDeadSocket(socketPath)
+      expect(statSync(socketPath).isSocket()).toBe(true)
+    }
     const preflight = vi.fn(async () => ({ ok: true as const }))
     const restart = vi.fn()
     try {
