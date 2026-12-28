@@ -250,6 +250,40 @@
       "encoded": "{\"name\":\"name\",\"text\":\"text\",\"baseHash\":\"baseHash\",\"linkTo\":\"linkTo\",\"problem\":\"too-large\",\"uncommitted\":true}"
     },
     {
+      "schema": "SessionCommandWire",
+      "variant": "minimal",
+      "wire": {
+        "name": "name",
+        "kind": "command",
+        "description": "description",
+        "text": "text",
+        "scope": "global",
+        "source": "folder"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"kind\":\"command\",\"description\":\"description\",\"text\":\"text\",\"scope\":\"global\",\"source\":\"folder\"}"
+    },
+    {
+      "schema": "SessionCommandWire",
+      "variant": "full",
+      "wire": {
+        "name": "name",
+        "kind": "command",
+        "description": "description",
+        "text": "text",
+        "argumentHint": "argumentHint",
+        "scope": "global",
+        "source": "folder",
+        "plugin": "plugin"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"kind\":\"command\",\"description\":\"description\",\"text\":\"text\",\"argumentHint\":\"argumentHint\",\"scope\":\"global\",\"source\":\"folder\",\"plugin\":\"plugin\"}"
+    },
+    {
       "schema": "SkillAgentWire",
       "variant": "minimal",
       "wire": {
