@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { knownIn, MintedIds, normalize } from './test-support/api-alone'
+import { inContentOrder, knownIn, MintedIds, normalize } from './test-support/api-alone'
 
 test('a short memory fact keeps one minted identity across its answer, feed and evidence', () => {
   const world = (factId: string) => {
@@ -132,4 +132,48 @@ test('fresh opaque link tokens keep one identity regardless of their first chara
     invite: { token: '<minted 1.1>' },
     url: { token: '<minted 1.1>' },
   })
+})
+
+test('records in another row order compare equal and name the same new ids', () => {
+  const which = { unordered: { keys: ['changes'], why: 'no promised order' } }
+  const world = (records: readonly (readonly [title: string, id: string])[], sorted = true) => {
+    const minted = new MintedIds()
+    const known = () => false
+    const answer = {
+      status: 200,
+      body: [
+        { type: 'feedBootstrap', changes: records.map(([title, id]) => ({ id, title })) },
+        { type: 'collectionComplete', instances: ['first', 'second'] },
+      ],
+    }
+    const shown = normalize(
+      inContentOrder(answer, sorted ? which : {}, MintedIds.peek(minted, known)),
+      minted.namesFor(known, 1),
+    )
+    // A later case shows one of the ids alone: its name must not depend on the row order.
+    const later = normalize(
+      { id: records.find(([title]) => title === 'b')?.[1] },
+      minted.namesFor(known, 2),
+    )
+    return { shown, later }
+  }
+  const a = [
+    ['a', 'record-a-1111'],
+    ['b', 'record-b-1111'],
+  ] as const
+  // The other world drew ids that sort the other way, and its rows come back reversed.
+  const c = [
+    ['b', 'record-1-2222'],
+    ['a', 'record-2-2222'],
+  ] as const
+  expect(world(a)).toEqual(world(c))
+  expect(world(a, false)).not.toEqual(world(c, false))
+  // A record that differs, or is missing, still shows.
+  expect(world(a)).not.toEqual(
+    world([
+      ['b', 'record-1-2222'],
+      ['z', 'record-2-2222'],
+    ]),
+  )
+  expect(world(a)).not.toEqual(world([['b', 'record-1-2222']]))
 })

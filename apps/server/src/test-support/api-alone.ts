@@ -41,6 +41,9 @@
  * both answers, so everything else (the keys present, the status, the rows, the change log) is
  * still compared.
  *
+ * A LIST WITH NO PROMISED ORDER is compared by content: a case names its keys in `unordered`
+ * with its reason, and {@link inContentOrder} orders both answers before new ids are named.
+ *
  * A row that fails is reported by entry and case with every difference; the test fails. A row
  * is never re-marked silently: the census test holds `API_DRIVEN` to the inputs.
  */
@@ -621,6 +624,38 @@ export function rowChanges(
   return changed
 }
 
+/** The items in the order of their content, every new id as `<new>` (`sortKey`). */
+function byContent(items: readonly unknown[], sortKey: IdNames): unknown[] {
+  return items
+    .map((item) => ({ item, key: JSON.stringify(normalize(item, sortKey)) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ item }) => item)
+}
+
+/** The answer with each list of the case's `unordered` keys in the order of its content. */
+export function inContentOrder(
+  answer: ApiAloneAnswer,
+  which: Pick<ApiAloneCase, 'unordered'>,
+  sortKey: IdNames,
+): ApiAloneAnswer {
+  const keys = which.unordered?.keys
+  if (keys === undefined) return answer
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (value === null || typeof value !== 'object') return value
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => {
+        const walked = walk(inner)
+        return [
+          key,
+          Array.isArray(walked) && keys.includes(key) ? byContent(walked, sortKey) : walked,
+        ]
+      }),
+    )
+  }
+  return { status: answer.status, body: walk(answer.body) }
+}
+
 /**
  * Each table's changes, normalized. The rows are named in the order {@link MintedIds} says:
  * tables by name, rows by their content with every new id `<new>` (`sortKey`), so the k-th new
@@ -631,13 +666,12 @@ function normalizedChanges(
   ids: IdNames,
   sortKey: IdNames,
 ): Record<string, { added: string[]; removed: string[] }> {
-  const ordered = (rows: readonly string[]) =>
-    rows
-      .map((row) => ({ row, key: JSON.stringify(normalize(JSON.parse(row), sortKey)) }))
-      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   const norm = (rows: readonly string[]) =>
-    ordered(rows)
-      .map(({ row }) => JSON.stringify(normalize(JSON.parse(row), ids)))
+    byContent(
+      rows.map((row) => JSON.parse(row)),
+      sortKey,
+    )
+      .map((row) => JSON.stringify(normalize(row, ids)))
       .sort()
   return Object.fromEntries(
     Object.entries(changes)
@@ -1938,8 +1972,10 @@ export async function startApiAlone(
       const knownC = knownIn(beforeC, sent)
       const idsA = mintedA.namesFor(knownA, caseNo)
       const idsC = mintedC.namesFor(knownC, caseNo)
-      const shownA = normalize(withoutPerProcess(answerA, which), idsA)
-      const shownC = normalize(withoutPerProcess(answerC, which), idsC)
+      const orderedA = inContentOrder(answerA, which, MintedIds.peek(mintedA, knownA))
+      const orderedC = inContentOrder(answerC, which, MintedIds.peek(mintedC, knownC))
+      const shownA = normalize(withoutPerProcess(orderedA, which), idsA)
+      const shownC = normalize(withoutPerProcess(orderedC, which), idsC)
       const outputA = normalize(outputs[0], idsA)
       const outputC = normalize(outputs[1], idsC)
       if (JSON.stringify(outputA) !== JSON.stringify(outputC))

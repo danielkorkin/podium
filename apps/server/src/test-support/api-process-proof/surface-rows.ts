@@ -106,8 +106,8 @@ export const SURFACE_EXCEPTIONS: Readonly<Record<string, string>> = {
  */
 const FIRST_ENTRIES: readonly string[] = [
   'trpc:hosts.reclaimInventory',
-  // Preserve the wire's raw order. Snapshot reads precede independent per-world minted
-  // workflow ids, whose raw-id ordering is naturally different on the copied worlds.
+  // Before any case mints ids of its own in each world. The order of the stream's lines is
+  // compared; the order of the records inside one is not promised (`UNORDERED_RECORDS`).
   'http:GET /sync/bootstrap',
 ]
 
@@ -127,6 +127,19 @@ export const LAST_ENTRIES: readonly string[] = [
   'trpc:auth.setPassword',
   'http:POST /auth/logout',
 ]
+
+/**
+ * The first download promises the order of its lines, collection by collection, each marker
+ * after its records (docs/spec/sync-http-stream.md). It does not promise the order inside a
+ * line: an unpaged collection is read with no ORDER BY, so on Postgres the heap decides, and a
+ * copied database may differ (POD-96). One marker line names what each of those records comes
+ * with, in the same order. A paged collection does promise its order: `bootstrapStream` refuses
+ * one here.
+ */
+const UNORDERED_RECORDS = {
+  keys: ['changes', 'instances'],
+  why: 'an unpaged collection has no promised record order',
+} as const
 
 interface ProcedureLike {
   readonly _def: { readonly type: string; readonly inputs?: readonly unknown[] }
@@ -1485,6 +1498,7 @@ function rowOf(
                     ? `${request.method} (${request.answers.name})`
                     : request.method,
               ...(request.answers ? { expect: expectedAnswer(request.answers) } : {}),
+              ...(request.bootstrapStream ? { unordered: UNORDERED_RECORDS } : {}),
               ...(surface.entry === 'http:GET /files/asset'
                 ? {
                     expect: ({ answer }: { answer: ApiAloneAnswer }) =>
@@ -1562,6 +1576,14 @@ function rowOf(
                 records.some((record) => record.type === 'syncError')
               )
                 throw new Error('the bootstrap transfer did not complete its snapshot')
+              if (
+                records.some(
+                  (record) =>
+                    record.type === 'collectionComplete' &&
+                    record.instances.some((instance) => instance.range !== undefined),
+                )
+              )
+                throw new Error('a paged collection promises its order: compare it in order')
               return { ...answer, body: records }
             }
             if (request.invitationLink && answer.status === 200) {

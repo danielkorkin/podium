@@ -301,6 +301,13 @@ export interface ApiAloneCase {
    */
   readonly perProcess?: { readonly keys: readonly string[]; readonly why: string }
   /**
+   * THE ANSWER'S LISTS WITH NO PROMISED ORDER (POD-96), by key, anywhere in the body: each list
+   * under one is put in the order of its content in both answers before any new id is named, so
+   * the two databases' row order neither fails the case nor renames the ids of later ones. What
+   * the lists hold, and the order of everything else, is still compared.
+   */
+  readonly unordered?: { readonly keys: readonly string[]; readonly why: string }
+  /**
    * WHAT EACH PROCESS MUST ALSO SHOW, beyond agreeing with the other: a branch both break the
    * same way (the same 500) agrees too (POD-8373). Given one process's answer and the rows its
    * world added, by table (each row as JSON text), it names each thing missing.
