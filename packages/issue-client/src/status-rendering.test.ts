@@ -91,4 +91,25 @@ describe('CLI issue statuses', () => {
     expect(output).toContain('POD-2 Tides: not compared\n    one of the two changes too many')
     expect(await render('show', row)).not.toContain('same files')
   })
+
+  it('show tells the last test run, what limits it, and that none ran (POD-13)', async () => {
+    const row = { seq: 1, title: 'Task', stage: 'review', priority: 2, description: '' }
+    const state = { id: 'iss_1', updatedAt: '2026-12-28T10:00:00.000Z' }
+    const run = {
+      id: 'run-1',
+      outcome: 'failed',
+      counts: { passed: 4, failed: 2, skipped: 0 },
+      failures: [{ suite: 'sums', name: 'adds' }],
+      results: [],
+      commit: 'abcdef0123456789',
+      uncommitted: true,
+      endedAt: '2026-12-28T10:00:00.000Z',
+    }
+    const output = await render('show', { ...row, tests: { ...state, run, stale: true } })
+    expect(output).toContain('tests: FAILED, 4 passed, 2 failed on abcdef0 with uncommitted')
+    expect(output).toContain('STALE: the code has changed since this run')
+    expect(output).toContain('failed: sums › adds\n  and 1 more failed')
+    expect(await render('show', { ...row, tests: state })).toContain('tests: NOT RUN')
+    expect(await render('show', { ...row, tests: null })).not.toContain('tests:')
+  })
 })

@@ -12,6 +12,7 @@ const ISSUE_ID = 'iss_one'
 
 interface FakeRecord {
   id: string
+  kind?: string
   status: string
   error?: { code: string; message: string }
   result?: unknown
@@ -27,7 +28,7 @@ function fakeServer(record: FakeRecord, opts: { refuse?: string } = {}) {
   const reply = () => ({
     record: {
       id: record.id,
-      kind: 'worktree.free',
+      kind: record.kind ?? 'worktree.free',
       target: { kind: 'issue', id: ISSUE_ID },
       machineId: 'm1',
       cancelRequested: false,
@@ -171,6 +172,69 @@ describe('podium command cancel and list', () => {
     const out = await runCommandCli(['list', '--issue', 'POD-1'], client)
     expect(out.exitCode).toBe(0)
     expect(out.output).toMatch(/^eff_1 {2}Remove worktree: Failed/)
+  })
+})
+
+describe('podium issue test (POD-13)', () => {
+  const run = (over: object) => ({
+    id: 'run-1',
+    outcome: 'passed',
+    counts: { passed: 3, failed: 0, skipped: 1 },
+    failures: [],
+    results: ['junit.xml'],
+    endedAt: '2026-12-28T10:00:00.000Z',
+    ...over,
+  })
+  const ended = (over: Partial<FakeRecord>) =>
+    fakeServer({ id: '', kind: 'tests.run', status: 'running', ...over })
+
+  it('asks for a run without approving anything', async () => {
+    const { client, submitted } = ended({ status: 'pending' })
+    const out = await runIssueCliOutcome(['test', 'POD-1'], client)
+    expect(out.exitCode).toBe(0)
+    expect(submitted[0]).toMatchObject({
+      command: 'effects.create',
+      input: { kind: 'tests.run', target: { kind: 'issue', id: ISSUE_ID }, input: {} },
+    })
+  })
+
+  it('--wait prints the counts and exits 0 when they passed', async () => {
+    const { client } = ended({ next: 'succeeded', result: { run: run({}) } })
+    const out = await runIssueCliOutcome(['test', 'POD-1', '--wait'], client)
+    expect(out.exitCode).toBe(0)
+    expect(out.output).toContain('3 passed, 1 skipped')
+  })
+
+  it('--wait names what failed and exits 1', async () => {
+    const { client } = ended({
+      next: 'failed',
+      error: { code: 'tests-failed', message: 'failed' },
+      result: {
+        run: run({
+          outcome: 'failed',
+          counts: { passed: 1, failed: 2, skipped: 0 },
+          failures: [{ suite: 'sums', name: 'adds' }],
+        }),
+      },
+    })
+    const out = await runIssueCliOutcome(['test', 'POD-1', '--wait'], client)
+    expect(out.exitCode).toBe(1)
+    expect(out.output).toContain('Failed: sums › adds')
+    expect(out.output).toContain('and 1 more failed')
+  })
+
+  it.each([
+    ['needs-approval', undefined, 'No tests were run'],
+    ['timed-out', run({ outcome: 'incomplete', incomplete: 'timed-out' }), 'before the tests'],
+  ])('--wait exits 1 for %s, never as a pass', async (code, result, text) => {
+    const { client } = ended({
+      next: 'failed',
+      error: { code, message: code },
+      result: result ? { run: result } : {},
+    })
+    const out = await runIssueCliOutcome(['test', 'POD-1', '--wait'], client)
+    expect(out.exitCode).toBe(1)
+    expect(out.output).toContain(text)
   })
 })
 

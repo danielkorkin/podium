@@ -307,7 +307,8 @@ it('runs the approved tests, keeps the result on the task, and says when the cod
   expect(await probed()).toMatchObject({ run: { outcome: 'passed' }, stale: true })
 
   await createEffect('tests.run', id, {})
-  await commandEnds(id, 'succeeded', 'tests.run', first.id)
+  const ended = await commandEnds(id, 'failed', 'tests.run', first.id)
+  expect(ended.error?.code).toBe('tests-failed')
   const failed = await tests()
   expect(failed).toMatchObject({
     run: {
