@@ -164,7 +164,7 @@ describe('the composed blob still parses exactly as before', () => {
           startScreen: 'native',
           seedCliTheme: true,
         },
-        background: { accountId: '', model: 'google/gemini-2.5-flash', effort: 'auto' },
+        background: { accountId: '', model: 'anthropic/claude-haiku-5.5', effort: 'auto' },
       },
       integrations: { linearApiKey: '' },
       hibernation: {
