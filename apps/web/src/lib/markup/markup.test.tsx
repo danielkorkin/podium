@@ -62,6 +62,21 @@ function chat(attach?: (files: File[]) => void, onScreen = true, top = 0) {
   return { scope, composer, sink, release }
 }
 
+/** A phone page 844 pixels high, and what of it can be seen. */
+function keyboard() {
+  const visible = Object.assign(new EventTarget(), { height: 844, offsetTop: 0, scale: 1 })
+  let height = 844
+  vi.stubGlobal('visualViewport', visible)
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockImplementation(() => height)
+  return {
+    show: ({ page = 844, ...next }: Partial<typeof visible> & { page?: number }) => {
+      height = page
+      Object.assign(visible, next)
+      act(() => void visible.dispatchEvent(new Event('resize')))
+    },
+  }
+}
+
 /** `new Image()` that loads at once. */
 class LoadedAtOnce {
   naturalWidth = 100
@@ -291,6 +306,50 @@ describe('the editor', () => {
     expect(screen.getByRole('button', { name: 'Download image' })).toBeTruthy()
     expect(success).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('fits above an iPhone keyboard at the same picture size, and goes back after', async () => {
+    const phone = keyboard()
+    await show(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    fireEvent.click(screen.getByLabelText('Drawing area'), { clientX: 10, clientY: 40 })
+    const editor = screen.getByTestId('image-markup')
+    const picture = screen.getByLabelText('Drawing area').parentElement as HTMLElement
+    const stage = picture.parentElement as HTMLElement
+    const size = picture.style.cssText
+    expect(editor.style.height).toBe('')
+
+    // Less room than the picture is high, and the text is low in it.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(20)
+    screen.getByLabelText('Text on the image').getBoundingClientRect = () =>
+      ({ top: 300, height: 20 }) as DOMRect
+    phone.show({ height: 377, offsetTop: 90 })
+    expect([editor.style.top, editor.style.height]).toEqual(['90px', '377px'])
+    expect(picture.style.cssText).toBe(size)
+    expect(stage.scrollTop).toBe(285)
+    // Safari moves the page under the keyboard: the editor follows.
+    phone.show({ height: 377, offsetTop: 40 })
+    expect(editor.style.top).toBe('40px')
+
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1000)
+    phone.show({ height: 844, offsetTop: 0 })
+    expect([editor.style.top, editor.style.height]).toEqual(['', ''])
+    expect(picture.style.cssText).toBe(size)
+    expect(stage.scrollTop).toBe(0)
+  })
+
+  it.each([
+    ['Android, where the page itself shrinks', { height: 400, page: 400 }],
+    ['a page magnified by pinching', { height: 422, scale: 2 }],
+    ['a scrollbar', { height: 829 }],
+    ['a phone on its side, with no room left', { height: 16, page: 292 }],
+  ])('keeps its own size for %s', async (_, view) => {
+    const phone = keyboard()
+    await show(null)
+    phone.show(view)
+    const editor = screen.getByTestId('image-markup')
+    expect([editor.style.top, editor.style.height]).toEqual(['', ''])
+    expect(editor.hasAttribute('data-keyboard')).toBe(false)
   })
 
   it('asks before Escape loses a drawing, and not once it is undone', async () => {

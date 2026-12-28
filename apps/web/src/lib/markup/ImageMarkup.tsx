@@ -39,6 +39,7 @@ import {
   textOutline,
 } from './marks'
 import type { MarkupRequest } from './markup-request'
+import { useKeyboardSpace } from './use-keyboard-space'
 import './image-markup.css'
 
 const TOOLS: { tool: MarkTool; label: string; Icon: typeof Pencil }[] = [
@@ -65,22 +66,27 @@ function saveBlob(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** The box the picture is fitted into. */
-function useBoxSize(element: HTMLElement | null): { width: number; height: number } | null {
+/** The box the picture is fitted into. Its height is kept while a keyboard covers part of it. */
+function useBoxSize(
+  element: HTMLElement | null,
+  keepHeight: boolean,
+): { width: number; height: number } | null {
   const [box, setBox] = useState<{ width: number; height: number } | null>(null)
   useLayoutEffect(() => {
     if (!element) return
     const measure = (): void => {
       const width = element.clientWidth
-      const height = element.clientHeight
-      setBox((now) => (now?.width === width && now.height === height ? now : { width, height }))
+      setBox((now) => {
+        const height = keepHeight && now ? now.height : element.clientHeight
+        return now?.width === width && now.height === height ? now : { width, height }
+      })
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [element])
+  }, [element, keepHeight])
   return box
 }
 
@@ -114,6 +120,7 @@ export function ImageMarkup({
   const [stage, setStage] = useState<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const doneRef = useRef<HTMLButtonElement>(null)
+  const textRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let alive = true
@@ -137,11 +144,31 @@ export function ImageMarkup({
     }
   }, [request.src, request.label, httpOrigin])
 
-  const box = useBoxSize(stage)
+  const keyboard = useKeyboardSpace()
+  const keyboardOpen = keyboard !== null
+  const box = useBoxSize(stage, keyboardOpen)
   const fit = source && box ? Math.min(1, box.width / source.width, box.height / source.height) : 1
   const scale = fit * (zoomed ? 2 : 1)
   const width = source ? Math.max(1, source.width * scale) : 0
   const height = source ? Math.max(1, source.height * scale) : 0
+
+  // The picture keeps its size above a keyboard, so text stays readable and marks stay
+  // put; it scrolls to the text instead, and back when the keyboard closes.
+  useLayoutEffect(() => {
+    if (!keyboardOpen || !stage) return
+    const { scrollTop, scrollLeft } = stage
+    return () => {
+      stage.scrollTop = scrollTop
+      stage.scrollLeft = scrollLeft
+    }
+  }, [keyboardOpen, stage])
+  const keyboardHeight = keyboard?.height
+  useLayoutEffect(() => {
+    if (keyboardHeight === undefined || !stage || !textRef.current) return
+    const text = textRef.current.getBoundingClientRect()
+    const view = stage.getBoundingClientRect()
+    stage.scrollTop += text.top + text.height / 2 - (view.top + view.height / 2)
+  }, [keyboardHeight, stage])
 
   // The stroke under the pointer lives outside React: it changes per move.
   const drawing = useRef<Mark | null>(null)
@@ -354,7 +381,13 @@ export function ImageMarkup({
     <Dialog.Root open onOpenChange={(open) => !open && leave()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="image-markup-backdrop" />
-        <Dialog.Popup className="image-markup" initialFocus={doneRef} data-testid="image-markup">
+        <Dialog.Popup
+          className="image-markup"
+          initialFocus={doneRef}
+          data-testid="image-markup"
+          data-keyboard={keyboardOpen || undefined}
+          style={keyboard ?? undefined}
+        >
           <header className="image-markup-header">
             <div className="image-markup-heading">
               <Dialog.Title className="image-markup-title" title={request.label}>
@@ -407,6 +440,7 @@ export function ImageMarkup({
                   />
                   {typing && (
                     <input
+                      ref={textRef}
                       // biome-ignore lint/a11y/noAutofocus: the press that made this box asked to type in it.
                       autoFocus
                       className="image-markup-text"

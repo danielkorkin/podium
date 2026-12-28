@@ -217,3 +217,28 @@
     height: 44px;
   }
 }
+/* Its top and height are set inline to the space above the keyboard. */
+.image-markup[data-keyboard] {
+  bottom: auto;
+  transform: translateX(-50%);
+}
+.image-markup[data-keyboard] .image-markup-description {
+  display: none;
+}
+@media (max-width: 640px) {
+  .image-markup[data-keyboard] {
+    transform: none;
+    /* Safari's own bar floats in a gap below the editor. */
+    box-shadow: 0 50vh 0 var(--card);
+  }
+  /* The keyboard covers the home indicator, and the page's top may be off screen. */
+  .image-markup[data-keyboard] .image-markup-footer {
+    padding-bottom: 8px;
+  }
+}
+/* A phone on its side has room for the picture or the title, not both. */
+@media (max-height: 500px) {
+  .image-markup[data-keyboard] .image-markup-header {
+    display: none;
+  }
+}
