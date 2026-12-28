@@ -31,7 +31,11 @@ export function claudeTranscriptReceipts(
           ? attachment.source_uuid
           : undefined
     if (typeof sourceUuid !== 'string' || !wanted.has(sourceUuid) || found.has(sourceUuid)) continue
-    const item = claudeRecordToItems(record).find((entry) => entry.role === 'user')
+    // A slash command's record keeps our uuid too (measured on 2.1.358), but is
+    // shown as a system note marked `promptEntry` (POD-54).
+    const item = claudeRecordToItems(record).find(
+      (entry) => entry.role === 'user' || entry.promptEntry === true,
+    )
     if (item) found.set(sourceUuid, item)
   }
   return found

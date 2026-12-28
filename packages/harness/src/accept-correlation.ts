@@ -101,6 +101,15 @@ export function podiumFrameId(text: string): string | null {
 const typedForm = (item: TranscriptItem): string =>
   item.toolPaths?.length ? [...item.toolPaths, item.text].join('\n') : item.text
 
+/**
+ * A slash command as its record gives it back: the name, one space, the
+ * arguments. Claude keeps the two apart and drops the white space between them
+ * (measured on 2.1.358: spaces, tab, line breaks, no-break space), so the
+ * reader's single space says nothing about what was typed there. The arguments
+ * are kept as typed and are still compared as such (POD-54).
+ */
+const commandForm = (submitted: string): string => submitted.replace(/^\s*(\/\S+)\s+/, '$1 ')
+
 /** The placeholder a program writes where it took an image out of the typed
  *  text, with the one space it puts between two of them. */
 const IMAGE_PLACEHOLDER_RE = /\[Image #\d+\] ?/g
@@ -145,6 +154,9 @@ export function promptEntryMatches(
   item: TranscriptItem,
 ): boolean {
   if (textMatches(submitted, typedForm(item))) return true
+  // A prompt entry shown as a note is a slash command's record.
+  if (item.role === 'system' && item.promptEntry === true)
+    return textMatches(commandForm(submitted), item.text)
   const placeholders = item.text.match(IMAGE_PLACEHOLDER_RE)?.length ?? 0
   const images = Math.max(
     placeholders,

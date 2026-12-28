@@ -71,7 +71,10 @@ const RECEIPT_WATCH_MS = 120_000
 
 interface HeldMessage {
   uuid: string
-  resumeValue: string
+  /** The conversations whose file may hold the record: the one the line was
+   *  sent to, and any the CLI moved to since. `/clear` is recorded only in the
+   *  new conversation it starts (measured on 2.1.358, POD-54). */
+  resumeValues: string[]
   options: SendOptions
   deadline: number
   /** The CLI process that took the line exited on its own (POD-4887). */
@@ -537,7 +540,7 @@ export function createClaudeSdkRuntime(
   ): void {
     const message: HeldMessage = {
       uuid,
-      resumeValue: core.binding.resume?.value ?? '',
+      resumeValues: [core.binding.resume?.value ?? ''],
       options,
       deadline: Date.now() + RECEIPT_WATCH_MS,
       exited: false,
@@ -588,51 +591,58 @@ export function createClaudeSdkRuntime(
     if (core.receiptReading || core.disposed || core.heldMessages.size === 0) return
     core.receiptReading = true
     try {
-      const pending = [...core.heldMessages]
-      for (const resumeValue of new Set(pending.map((message) => message.resumeValue))) {
-        const messages = pending.filter((message) => message.resumeValue === resumeValue)
-        // Which of them this read can decide: those whose exit came before it.
-        const readAfterExit = new Set(messages.filter((message) => message.exited))
+      // `exited` as it is now: only a read that starts after the exit decides.
+      const pending = [...core.heldMessages].map((message) => ({
+        message,
+        resumeValues: [...message.resumeValues],
+        exited: message.exited,
+      }))
+      const reads = new Map<string, Map<string, TranscriptItem> | undefined>()
+      for (const resumeValue of new Set(pending.flatMap((entry) => entry.resumeValues))) {
         const archive = await host
           .readArchive({ workdir: core.spec.workdir, resumeValue })
           .catch(() => undefined)
         if (core.disposed) return
-        const found = archive
-          ? claudeTranscriptReceipts(
+        reads.set(
+          resumeValue,
+          archive &&
+            claudeTranscriptReceipts(
               archive.bytes,
               resumeValue,
-              new Set(messages.map((message) => message.uuid)),
-            )
-          : new Map<string, TranscriptItem>()
-        for (const message of messages) {
-          if (!core.heldMessages.has(message)) continue
-          const item = found.get(message.uuid)
-          if (item) {
-            core.heldMessages.delete(message)
-            // The file's own record, so it shares the tail's identity gate.
-            emitFileItems(core, [item])
-            const harnessRef: HarnessRef = [{ kind: 'claude-uuid', id: message.uuid }]
-            if (message.late) {
-              message.options.onLateProof?.({ transcriptItem: { id: item.id }, harnessRef })
-            } else {
-              message.options.onTranscriptItem?.({ id: item.id }, harnessRef)
-            }
-          } else if (readAfterExit.has(message)) {
-            core.heldMessages.delete(message)
-            if (archive) message.options.onUnrecorded?.(EXITED_WITHOUT_IT, 'agent-exited')
-            else if (!message.late) {
-              // The history could not be read after the exit: nothing proven.
-              message.options.onUnrecorded?.('Claude exited and its transcript could not be read')
-            }
-          } else if (Date.now() >= message.deadline) {
-            core.heldMessages.delete(message)
-            // Neither an unreadable file nor a timer proves a "no": the watch
-            // closes unconfirmed, and a late watch closes in silence.
-            if (!message.late) {
-              message.options.onUnrecorded?.(
-                'Claude transcript receipt watch ended without a record',
-              )
-            }
+              new Set(pending.map((entry) => entry.message.uuid)),
+            ),
+        )
+      }
+      for (const { message, resumeValues, exited } of pending) {
+        if (!core.heldMessages.has(message)) continue
+        const found = resumeValues.map((resumeValue) => reads.get(resumeValue))
+        const item = found.map((items) => items?.get(message.uuid)).find(Boolean)
+        if (item) {
+          core.heldMessages.delete(message)
+          // The file's own record, so it shares the tail's identity gate.
+          emitFileItems(core, [item])
+          const harnessRef: HarnessRef = [{ kind: 'claude-uuid', id: message.uuid }]
+          if (message.late) {
+            message.options.onLateProof?.({ transcriptItem: { id: item.id }, harnessRef })
+          } else {
+            message.options.onTranscriptItem?.({ id: item.id }, harnessRef)
+          }
+        } else if (message.resumeValues.length > resumeValues.length) {
+          // The conversation moved during the read: the next one covers it.
+        } else if (exited) {
+          core.heldMessages.delete(message)
+          if (found.every(Boolean))
+            message.options.onUnrecorded?.(EXITED_WITHOUT_IT, 'agent-exited')
+          else if (!message.late) {
+            // The history could not be read after the exit: nothing proven.
+            message.options.onUnrecorded?.('Claude exited and its transcript could not be read')
+          }
+        } else if (Date.now() >= message.deadline) {
+          core.heldMessages.delete(message)
+          // Neither an unreadable file nor a timer proves a "no": the watch
+          // closes unconfirmed, and a late watch closes in silence.
+          if (!message.late) {
+            message.options.onUnrecorded?.('Claude transcript receipt watch ended without a record')
           }
         }
       }
@@ -1301,6 +1311,10 @@ export function createClaudeSdkRuntime(
         core.binding = {
           ...core.binding,
           resume: { kind: 'claude-session', value: result.resumeValue },
+        }
+        for (const message of core.heldMessages) {
+          if (!message.resumeValues.includes(result.resumeValue))
+            message.resumeValues.push(result.resumeValue)
         }
         // The CLI may have moved the conversation (a fork): follow the new file.
         watchFile(core, 'start')

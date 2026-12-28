@@ -192,6 +192,25 @@ describe('promptEntryMatches refuses what the program did not do', () => {
     expect(matches(`${path}\nlook`, entry('look', 1, [other]))).toBe(false)
   })
 
+  it('a slash command may differ only in the white space after its name (POD-54)', () => {
+    const command = (text: string): TranscriptItem => ({
+      id: 'c',
+      role: 'system',
+      text,
+      promptEntry: true,
+    })
+    for (const gap of [' ', '  ', '\n', ' \n\n  ', '\t', '\u00a0'])
+      expect(matches(`/cmdx${gap}two  words`, command('/cmdx two  words'))).toBe(true)
+    expect(matches('/cmdx \n', command('/cmdx'))).toBe(true)
+    expect(matches('/cmdx\ntwo words', command('/cmdx two  words'))).toBe(false)
+    expect(matches('/cmdx a\nb', command('/cmdx a b'))).toBe(false)
+    expect(matches('/cmdxtwo', command('/cmdx two'))).toBe(false)
+    expect(matches('/cmdx\ntwo', command('/cmdy two'))).toBe(false)
+    // A person's own words, and a note nobody typed, get no such tolerance.
+    expect(matches('/cmdx\ntwo', entry('/cmdx two', 0))).toBe(false)
+    expect(matches('/cmdx\ntwo', { id: 'n', role: 'system', text: '/cmdx two' })).toBe(false)
+  })
+
   it('an entry with no image and no text proves nothing', () => {
     expect(matches(path, entry('', 0))).toBe(false)
     expect(matches('', entry('', 1))).toBe(false)

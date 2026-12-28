@@ -46,9 +46,10 @@ async function world(initialHistory = '') {
   })
   frame({ type: 'system', subtype: 'init', session_id: NATIVE })
   let history = initialHistory
-  const readArchive = vi.fn(async () => ({
-    path: `${NATIVE}.jsonl`,
-    bytes: new TextEncoder().encode(history),
+  const otherFiles = new Map<string, string>()
+  const readArchive = vi.fn(async ({ resumeValue }: { resumeValue: string }) => ({
+    path: `${resumeValue}.jsonl`,
+    bytes: new TextEncoder().encode(otherFiles.get(resumeValue) ?? history),
   }))
   const host: ClaudeSdkRuntimeHost = {
     stageAttachment: createMemoryAttachmentStager(),
@@ -118,6 +119,10 @@ async function world(initialHistory = '') {
     append(record: unknown) {
       history += `${JSON.stringify(record)}\n`
     },
+    /** The file of another conversation, as `/clear` starts one. */
+    writeFile(resumeValue: string, record: unknown) {
+      otherFiles.set(resumeValue, `${JSON.stringify(record)}\n`)
+    },
     appendBytes(text: string) {
       history += text
     },
@@ -129,6 +134,20 @@ async function world(initialHistory = '') {
 
 function userRecord(uuid = UUID) {
   return { ...records.userRecord, uuid, sessionId: NATIVE }
+}
+
+/** A slash command as Claude 2.1.358 records it headless, under the line's uuid. */
+function commandRecord(name: string, args = '', uuid = UUID, sessionId = NATIVE) {
+  return {
+    type: 'user',
+    uuid,
+    sessionId,
+    timestamp: '2026-12-28T14:13:42.686Z',
+    message: {
+      role: 'user',
+      content: `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args>${args}</command-args>`,
+    },
+  }
 }
 
 function queuedRecord() {
@@ -222,6 +241,48 @@ describe('Claude SDK receipt proof from its history (POD-4889)', () => {
     expect(userItems(w.events)).toEqual([
       expect.objectContaining({ id: record.uuid, text: 'QUEUED-K2 in tool' }),
     ])
+  })
+
+  it("confirms a slash command by its record's uuid, never by its text (POD-54)", async () => {
+    const w = await world()
+    const confirmed = vi.fn()
+    const receipt = send(w.handle, confirmed)
+    w.frame(ack.lifecycleQueued)
+    await receipt
+    w.append(commandRecord('compact', 'keep it', '99999999-9999-4999-8999-999999999999'))
+    // The command's output is a note too, and no prompt entry.
+    w.append({
+      ...commandRecord('compact'),
+      message: { role: 'user', content: '<local-command-stdout>Compacted</local-command-stdout>' },
+    })
+    await tick()
+    expect(confirmed).not.toHaveBeenCalled()
+    w.append(commandRecord('compact', 'keep it'))
+    await tick()
+    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ id: UUID }, [
+      { kind: 'claude-uuid', id: UUID },
+    ])
+  })
+
+  it('confirms /clear from the new conversation it starts (POD-54)', async () => {
+    const w = await world()
+    const confirmed = vi.fn()
+    const unrecorded = vi.fn()
+    const receipt = send(w.handle, confirmed, unrecorded)
+    w.frame(ack.lifecycleQueued)
+    await receipt
+    const next = 'bceb4485-3b22-4698-9935-9bc8cb87ea56'
+    w.writeFile(next, commandRecord('clear', '', UUID, next))
+    await tick()
+    expect(confirmed).not.toHaveBeenCalled()
+    w.frame({ type: 'system', subtype: 'init', session_id: next })
+    w.frame({ type: 'result', subtype: 'success', is_error: false, result: '', session_id: next })
+    await tick()
+    await tick()
+    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ id: UUID }, [
+      { kind: 'claude-uuid', id: UUID },
+    ])
+    expect(unrecorded).not.toHaveBeenCalled()
   })
 
   it('a kill after queued, with no record after the exit, says the agent exited without it', async () => {
