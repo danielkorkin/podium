@@ -687,6 +687,9 @@ describe('schema version', () => {
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
     db.exec('PRAGMA journal_mode = DELETE')
     db.close()
+    // macOS's SQLite keeps `-shm` after leaving WAL mode. Start without it, so a sidecar
+    // found below was left by the refused open.
+    rmSync(`${path}-shm`, { force: true })
     const before = readFileSync(path)
     expect(() => openLedger()).toThrow(InstallLedgerTooNewError)
     expect(() => openLedger()).toThrow(
