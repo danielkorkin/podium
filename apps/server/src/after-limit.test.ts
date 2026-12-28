@@ -579,6 +579,10 @@ describe('a Claude Code session waits without being asked', () => {
     await f.arrived()
     await f.report(usedUp(at(1)))
     expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    // An open card is told when to read again: no record of the session will change.
+    const { readAgainInMs } = (await f.offer())!
+    expect(readAgainInMs).toBeGreaterThan(3_000)
+    expect(readAgainInMs).toBeLessThanOrEqual(13_000)
     // It is looked at again soon, once.
     const due = async () =>
       (await f.store.database.jobs.get(f.store.workspaceId, AFTER_LIMIT_JOB.kind, f.sessionId))!
@@ -588,12 +592,14 @@ describe('a Claude Code session waits without being asked', () => {
     await f.runJob()
     const { resetsAt, waitingUntil } = (await f.offer())!
     expect(Date.parse(waitingUntil!)).toBe(Date.parse(resetsAt!) + RESET_MARGIN_MS)
+    expect(await f.offer()).not.toHaveProperty('readAgainInMs')
     await f.runJob()
     expect(await f.continued(null, at(1))).toMatchObject({ body: 'continue' })
     // Nothing done this time: the second look keeps the note, without another look.
     await f.report(usedUp(at(2)))
     await f.runJob()
     expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    expect(await f.offer()).not.toHaveProperty('readAgainInMs')
     expect(await due()).toBeGreaterThan(24 * HOUR)
   })
 

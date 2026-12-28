@@ -107,8 +107,8 @@ export const AfterLimitChoice = z.discriminatedUnion('do', [
     /** The person cancelled the wait (absent), or the `continue` was sent when the conversation's
      *  head stood at this rev (`store/chat-items.ts`): what the session did since is above it. */
     sentAtRev: z.number().int().nonnegative().optional(),
-    /** The session stopped again and no work was seen yet: look once more when this is due. */
-    lookAgain: z.literal(true).optional(),
+    /** The session stopped again and no work was seen yet: look once more at this time (ms). */
+    lookAgain: z.number().int().optional(),
   }),
 ])
 export type AfterLimitChoice = z.infer<typeof AfterLimitChoice>
@@ -132,6 +132,8 @@ const SETTLED_KEPT_MS = 7 * 24 * 3_600_000
 
 /** The stop and the conversation before it are separate reports: a stop can be saved first. */
 const LOOK_AGAIN_MS = 10_000
+/** What the look itself may take, before an open card reads the offer again. */
+const LOOK_TAKES_MS = 3_000
 
 /** Whether the work is being moved elsewhere, once the session is parked. */
 const isMove = (
@@ -315,7 +317,8 @@ export async function waitByDefault(
     saved.sentAtRev !== undefined &&
     !(await workedSince(store, sessionId, saved.sentAtRev))
   ) {
-    await saveChoice(store, sessionId, { ...saved, lookAgain: true }, now + LOOK_AGAIN_MS)
+    const at = now + LOOK_AGAIN_MS
+    await saveChoice(store, sessionId, { ...saved, lookAgain: at }, at)
     return
   }
   await saveWait(store, row, stop, resetsAt)
@@ -515,13 +518,14 @@ export async function limitOffer(
   const stop = stopOf(row)
   if (!row?.ownerUserId || !stop) return null
   const owner = row.ownerUserId
-  const [machine, custodian, views, saved, continuation] = await Promise.all([
+  const [machine, custodian, views, lastSaved, continuation] = await Promise.all([
     store.machines.getMachine(row.machineId),
     store.machines.custodian(row.machineId),
     listCredentials(store, owner),
-    savedChoice(store, sessionId, stop.since),
+    savedRow(store, sessionId),
     continuationOf(store, sessionId, stop.since),
   ])
+  const saved = lastSaved?.choice.stop === stop.since ? lastSaved : undefined
   // A machine's quota is its custodian's: nobody else is told what is left on it.
   const custody = custodian === owner
   const [reading] = custody ? await store.quotaHistory.readings([row.machineId]) : []
@@ -600,6 +604,7 @@ export async function limitOffer(
     return homeId === undefined ? undefined : quotaOf(row.agentKind, homeId)
   })
   const moving = saved !== undefined && isMove(saved.choice)
+  const lookAt = lastSaved?.choice.do === 'settled' ? lastSaved.choice.lookAgain : undefined
   return {
     stop: stop.since,
     ...(stop.text ? { text: stop.text.slice(0, 4096) } : {}),
@@ -622,6 +627,8 @@ export async function limitOffer(
     ...(saved?.choice.do === 'continue' && saved.dueAt !== null
       ? { waitingUntil: instant(saved.dueAt) }
       : {}),
+    // A look that is late is asked for less and less often.
+    ...(lookAt !== undefined ? { readAgainInMs: Math.abs(lookAt - now) + LOOK_TAKES_MS } : {}),
     ...(continuation.in ? { continuedIn: continuation.in } : {}),
     ...(moving ? { moving: true as const } : {}),
     ...(saved?.choice.do === 'launch' ? { movingTo: saved.choice.sessionId } : {}),

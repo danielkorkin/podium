@@ -70,7 +70,7 @@ async function runChoice(ctx: JobRunContext<AfterLimitChoice>, services: ApiServ
   const sessionId = ctx.key as SessionId
   const choice = ctx.payload
   if (choice.do === 'settled') {
-    if (!choice.lookAgain) return 'drop'
+    if (choice.lookAgain === undefined) return 'drop'
     const next = await lookAgain(store, sessionId, choice, Date.now())
     return await ctx.commit(async () => await leaveNext(store, sessionId, next), 'done')
   }

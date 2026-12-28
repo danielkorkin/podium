@@ -2,8 +2,9 @@
  * THE OFFER OF A SESSION WHOSE PLAN IS USED UP (POD-20): one opening's view model.
  *
  * The offer is a one-off server answer (`sessions.limitOffer`), read when the notice opens and
- * again when a record it depends on changes ({@link limitOfferTrigger}); it never polls. Which
- * ways on there are is the server's to say: nothing here judges a credential or a quota.
+ * again when a record it depends on changes ({@link limitOfferTrigger}), or once after the delay
+ * the offer itself names (`readAgainInMs`); it never polls. Which ways on there are is the server's
+ * to say: nothing here judges a credential or a quota.
  */
 
 import type { MobxPool } from '@podium/client-graph'
@@ -13,7 +14,7 @@ import type {
   SessionContinueAfterLimitInput,
   SessionContinueAfterLimitOutput,
 } from '@podium/commands'
-import type { SessionId } from '@podium/model'
+import { type SessionId, usageLimitStop } from '@podium/model/browser'
 import { action, observable, observableRef } from 'mobx'
 
 export type LimitChoice = SessionContinueAfterLimitInput['choice']
@@ -86,7 +87,9 @@ export function limitOfferTrigger(
 ): string {
   const session = here(pool.model('session', sessionId))
   const started = next === undefined ? undefined : here(pool.model('session', next))
-  return [session?.agentState?.since, session?.status, session?.credentialId, started?.status].join(
+  // The provider's sentence may follow the stop, and bring the reset that is waited for.
+  const stop = usageLimitStop(session?.agentState)
+  return [stop?.since, stop?.text, session?.status, session?.credentialId, started?.status].join(
     '|',
   )
 }

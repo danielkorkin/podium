@@ -243,6 +243,13 @@ const OpenLimitOffer = observer(function OpenLimitOffer({
   useEffect(() => {
     void model.load()
   }, [model, trigger])
+  // The server is still deciding whether the session waits, and says when to ask once more.
+  const offer = model.offer
+  useEffect(() => {
+    if (offer?.readAgainInMs === undefined) return
+    const timer = setTimeout(() => void model.load(), offer.readAgainInMs)
+    return () => clearTimeout(timer)
+  }, [model, offer])
   // A start that failed before its session existed changes no record held here.
   useEffect(() => {
     const refresh = () => {

@@ -3,7 +3,7 @@ import { asCredentialId, asSessionId } from '@podium/model'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LimitOfferNotice, LimitOfferNoticeView } from './LimitOfferNotice'
-import { LimitOfferModel, type LimitOfferPort } from './limit-offer-model'
+import { LimitOfferModel, type LimitOfferPort, limitOfferTrigger } from './limit-offer-model'
 
 afterEach(cleanup)
 
@@ -221,6 +221,48 @@ describe('the notice on a session’s panel', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open new session' }))
     expect(app.navigateToSession).toHaveBeenCalledWith(NEXT)
   })
+
+  it('shows by itself the wait that is saved while the card is open', async () => {
+    vi.useFakeTimers()
+    try {
+      app.read.mockReset().mockResolvedValue({ ...offer, readAgainInMs: 13_000 })
+      const { unmount } = render(<LimitOfferNotice session={stopped} />)
+      await act(async () => {})
+      expect(button(/after the reset/)).toBeTruthy()
+      // Nothing it holds changes: neither the session nor the focus.
+      app.read.mockResolvedValue({ ...offer, waitingUntil: '2026-12-28T09:01:00.000Z' })
+      await act(async () => await vi.advanceTimersByTimeAsync(12_900))
+      expect(app.read).toHaveBeenCalledTimes(1)
+      await act(async () => await vi.advanceTimersByTimeAsync(200))
+      expect(screen.getByText(/sends one “continue” at/)).toBeTruthy()
+      expect(button(/Cancel/)).toBeTruthy()
+      // Decided: it asks no more.
+      await act(async () => await vi.advanceTimersByTimeAsync(600_000))
+      expect(app.read).toHaveBeenCalledTimes(2)
+      unmount()
+      // A card that left asks nothing.
+      app.read.mockClear().mockResolvedValue({ ...offer, readAgainInMs: 13_000 })
+      const left = render(<LimitOfferNotice session={stopped} />)
+      await act(async () => {})
+      left.unmount()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(app.read).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reads again when the text of the same stop arrives', () => {
+    const trigger = (detail: string) => {
+      const agentState = { ...stopped.agentState, error: { ...stopped.agentState.error, detail } }
+      const pool = { model: () => ({ agentState, status: 'live' }) }
+      return limitOfferTrigger(pool as never, SESSION, undefined)
+    }
+    const before = trigger("You've hit your 5-hour limit")
+    expect(trigger("You've hit your 5-hour limit")).toBe(before)
+    expect(trigger("You've hit your 5-hour limit · resets 4am (UTC)")).not.toBe(before)
+  })
+
   it('tells its host while the offer is on screen, and not when there is none', async () => {
     const onShown = vi.fn()
     app.read.mockReset().mockResolvedValue(null)

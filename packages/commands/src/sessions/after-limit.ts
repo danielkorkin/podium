@@ -65,6 +65,9 @@ export const LimitOffer = z.object({
   canWait: z.boolean(),
   /** The session waits, by default or by choice: the one `continue` is sent at this time. */
   waitingUntil: Instant.optional(),
+  /** Whether it waits is still being decided, and no record will say so: read the offer once more
+   *  after this long. A delay, so the reader's clock does not matter. */
+  readAgainInMs: z.number().int().positive().optional(),
   /** The session is being stopped so that the work can go on elsewhere. */
   moving: z.literal(true).optional(),
   /** The session it will go on in, where that is a new one. */

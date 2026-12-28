@@ -6151,6 +6151,7 @@ type Output_sessions_limitOffer = (null) | ({
     }[];
     moving?: true | undefined;
     movingTo?: (string & z.BRAND<"SessionId">) | undefined;
+    readAgainInMs?: number | undefined;
     resetsAt?: string | undefined;
     stop: string;
     text?: string | undefined;
