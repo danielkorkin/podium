@@ -2,6 +2,7 @@ import { View } from 'react-native'
 import { adaptiveColor, color } from '../../theme/theme'
 import { Glass } from '../Glass'
 import { Icon } from '../Icon'
+import { ArrowUp } from '../icons'
 import { PressableScale } from '../PressableScale'
 import { ComposeMenu, type ComposeMenuItem } from './ComposeMenu'
 
@@ -58,7 +59,7 @@ export function ComposeStartButton(props: ComposeSheetHeaderProps) {
             style={styles.round}
           >
             <Icon
-              as="arrow.up"
+              as={ArrowUp}
               size={22}
               color={
                 tinted

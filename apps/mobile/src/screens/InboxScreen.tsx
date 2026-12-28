@@ -15,7 +15,7 @@ import type { MobxPool } from '@podium/client-graph/pool'
 import type { SessionId } from '@podium/model'
 import { useRouter } from 'expo-router'
 import { observer } from 'mobx-react-lite'
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useTrpc } from '../client/hooks'
 import { useMobilePool, useMobilePoolProjection } from '../client/mobile-pool'
 import { Icon } from '../components/Icon'
@@ -24,6 +24,7 @@ import { listWindow } from '../components/list-window'
 import { Screen } from '../components/Screen'
 import { EmptyState } from '../components/ui'
 import { useContentBottomInset } from '../hooks/useContentBottomInset'
+import { MOBILE_HOME } from '../lib/navigation'
 import { sessionHref } from '../lib/session-route'
 import { color, font, space } from '../theme/theme'
 
@@ -72,11 +73,23 @@ const InboxNoticeRow = observer(function InboxNoticeRow({ id }: { id: string }) 
 })
 
 export const InboxScreen = observer(function InboxScreen() {
+  const router = useRouter()
   const noticeIds = useMobilePoolProjection(readNoticeIds, NO_NOTICES)
   const unread = useMobilePoolProjection(readUnread, 0)
   const bottomInset = useContentBottomInset()
   return (
-    <Screen large title="Inbox" subtitle={unread > 0 ? `${unread} unread` : 'all read'}>
+    <Screen
+      large={Platform.OS !== 'web'}
+      title="Inbox"
+      subtitle={unread > 0 ? `${unread} unread` : 'all read'}
+      // Native has the system back button. An installed web app has no browser
+      // bar either, so without this the inbox was a dead end.
+      onBack={
+        Platform.OS === 'web'
+          ? () => (router.canGoBack() ? router.back() : router.replace(MOBILE_HOME))
+          : undefined
+      }
+    >
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         {...listWindow}

@@ -17,8 +17,9 @@ vi.mock('expo-haptics', () => ({
   notificationAsync: vi.fn(async () => {}),
 }))
 const push = vi.hoisted(() => vi.fn())
+const replace = vi.hoisted(() => vi.fn())
 vi.mock('expo-router', () => ({
-  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn(), replace, canGoBack: () => false }),
   usePathname: () => '/inbox',
 }))
 vi.mock('react-native-safe-area-context', () => ({
@@ -122,5 +123,10 @@ describe('the phone inbox lists my notices', () => {
     })
     fireEvent.click(await screen.findByLabelText('Bob mentioned you on POD-1: Task s'))
     expect(push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/session/[sessionId]' }))
+  })
+  it('has a way back in the web app, even as the first screen', async () => {
+    await renderWithMobileStore(<InboxScreen />, { principal: ME, inboxNotices: [] })
+    fireEvent.click(await screen.findByLabelText('Back'))
+    expect(replace).toHaveBeenCalledWith('/work')
   })
 })

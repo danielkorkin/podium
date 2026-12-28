@@ -48,6 +48,7 @@ import type { NativePickerOption } from './action-sheet-spec'
 import { ComposeMenu } from './compose/ComposeMenu'
 import { Icon } from './Icon'
 import { InsetGroup, insetRow } from './InsetGroup'
+import { ChevronsPicker } from './icons'
 import { PressableScale } from './PressableScale'
 
 type Picker = 'agent' | 'model' | 'effort' | 'machine'
@@ -295,11 +296,7 @@ export const LaunchConfigurationFields = observer(function LaunchConfigurationFi
                   {row.valueLabel}
                 </Text>
                 <View style={inert ? styles.inertIndicator : undefined}>
-                  <Icon
-                    as="chevron.up.chevron.down"
-                    size={11 * fontScale}
-                    color={color.textFaint}
-                  />
+                  <Icon as={ChevronsPicker} size={11 * fontScale} color={color.textFaint} />
                 </View>
               </View>
             </>

@@ -29,6 +29,7 @@ import {
   SEPARATOR,
   SectionHeader,
 } from '../components/instruments'
+import { TouchSlop } from '../components/TouchSlop'
 import { useRowPress } from '../hooks/useRowPress'
 import { useClock } from '../lib/clock-hooks'
 import { color, font, mono, sans, space } from '../theme/theme'
@@ -352,6 +353,7 @@ function ReadingFailure({
       </Text>
       {onRetry ? (
         <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8}>
+          <TouchSlop hitSlop={8} />
           <Text style={styles.retry}>Try Again</Text>
         </Pressable>
       ) : null}

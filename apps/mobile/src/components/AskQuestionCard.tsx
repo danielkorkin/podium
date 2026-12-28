@@ -11,7 +11,7 @@ import {
 import type { TranscriptItem } from '@podium/model'
 import { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native'
-import { color, font, leading, radius, sans, space } from '../theme/theme'
+import { color, compactInputSize, font, leading, radius, sans, space } from '../theme/theme'
 import { decisionTile } from './decision-tile'
 import { Icon } from './Icon'
 import { Pencil, SquareTerminal } from './icons'
@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     ...sans(400),
     color: color.text,
-    fontSize: font.small,
+    fontSize: compactInputSize,
   },
   inputLocked: {
     opacity: 0.4,

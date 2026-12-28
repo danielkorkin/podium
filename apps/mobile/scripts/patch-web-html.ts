@@ -80,6 +80,9 @@ ${startupImages}
         -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
       }
+      /* A focused text field shows its caret; Safari's blue ring on top of that
+         draws two bars across a full-width field. */
+      input:focus, textarea:focus { outline: none; }
       /* The composer rests at one line, so its placeholder gets one line. A
          wrapping one has nowhere to put the second and was clipped mid-word
          [POD-1666]; the field itself keeps wrapping what is typed. */

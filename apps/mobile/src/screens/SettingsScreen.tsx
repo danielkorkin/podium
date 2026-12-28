@@ -43,7 +43,7 @@ import { useLayoutMargin } from '../hooks/useLayoutMargin'
 import { useBuildStamp } from '../lib/build-stamp'
 import { useAgeNow } from '../lib/clock-hooks'
 import { appVersion, mobileLogging } from '../lib/logging'
-import { color, font, grid, leading, radius, sans } from '../theme/theme'
+import { color, compactInputSize, font, grid, leading, radius, sans } from '../theme/theme'
 import { PhoneMachineHarnesses } from './MachineHarnesses'
 import { PlanAndLimits } from './PlanAndLimits'
 import {
@@ -929,7 +929,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     color: color.text,
-    fontSize: font.small,
+    fontSize: compactInputSize,
   },
   renameButton: { minHeight: 44, paddingHorizontal: grid(3), justifyContent: 'center' },
   tintLabel: { ...sans(400), color: color.accentTint, fontSize: font.small },

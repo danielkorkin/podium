@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native'
 import { followPodiumLink } from '../lib/podium-link'
-import { color, font, leading, radius, sans, space } from '../theme/theme'
+import { color, compactInputSize, font, leading, radius, sans, space } from '../theme/theme'
 import { decisionTile } from './decision-tile'
 import { Icon } from './Icon'
 import { X } from './icons'
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
     // A fill on the tile, not the tile's own colour, or the field disappears.
     backgroundColor: color.quaternaryFill,
     color: color.text,
-    fontSize: font.small,
+    fontSize: compactInputSize,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     textAlignVertical: 'top',

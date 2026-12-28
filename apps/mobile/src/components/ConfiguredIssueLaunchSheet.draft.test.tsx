@@ -16,6 +16,9 @@ const startIssueSession = vi.hoisted(() =>
   vi.fn((_args: unknown) => ({ settled: Promise.resolve(true) })),
 )
 // My coding default is my synced settings record (POD-6673).
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}))
 vi.mock('../client/my-preferences', () => ({ useMyCodingHarness: () => 'codex' }))
 vi.mock('@podium/client-core/react', async (original) => ({
   ...(await original<typeof import('@podium/client-core/react')>()),

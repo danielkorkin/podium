@@ -21,7 +21,16 @@ import { type ReactNode, useState } from 'react'
 import { Linking, StyleSheet, TextInput, View } from 'react-native'
 import { issueObserver as observer } from '../../client/issue-observer'
 import type { IssueCommands } from '../../lib/issue-detail'
-import { color, font, leading, mono, radius, sans, space } from '../../theme/theme'
+import {
+  color,
+  compactInputSize,
+  font,
+  leading,
+  mono,
+  radius,
+  sans,
+  space,
+} from '../../theme/theme'
 import { NativePicker, type NativePickerOption } from '../action-sheet-native'
 import { BodyPending } from '../BodyPending'
 import { Icon } from '../Icon'
@@ -792,7 +801,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     textAlign: 'right',
     color: color.text,
-    fontSize: font.small,
+    fontSize: compactInputSize,
   },
   labelFieldAccessible: { flexBasis: '100%', width: '100%' },
   linkRow: {

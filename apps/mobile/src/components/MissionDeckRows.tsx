@@ -25,6 +25,7 @@ import {
   taskWordText,
 } from './mission-deck-rows.types'
 import { StageGlyph } from './StageGlyph'
+import { TouchSlop } from './TouchSlop'
 import { WorkingWord } from './WorkingWord'
 
 /** The deck's rows on web and Android, inside MissionDeckList's plain cards.
@@ -58,6 +59,7 @@ export const DeckPhaseHeading = observer(function DeckPhaseHeading({
       style={({ pressed }) => [styles.section, pressed && styles.dimmed]}
       testID="deck-phase"
     >
+      <TouchSlop hitSlop={SECTION_SLOP} />
       <View style={styles.gutter}>
         <StageGlyph
           stage={facts.complete ? 'done' : issueStatusOf(facts.status)}
@@ -162,6 +164,7 @@ export const DeckTaskRow = observer(function DeckTaskRow({
             style={styles.foldToggle}
             onPress={() => task.deck.toggleFold(task.id)}
           >
+            <TouchSlop hitSlop={DISCLOSURE_SLOP} />
             <Icon as={open ? ChevronDown : ChevronRight} size={13} color={color.textFaint} />
           </Pressable>
         ) : null}

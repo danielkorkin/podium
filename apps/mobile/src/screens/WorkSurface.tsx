@@ -1,20 +1,20 @@
 import { observer } from '@podium/client-graph/react'
 import type { MobileWorkRef } from '@podium/client-graph/worklist/mobile'
 import type { PhoneListSection, PhoneWorkSection } from '@podium/client-graph/worklist/phone'
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Icon } from '../components/Icon'
-import { ChevronDown, ChevronRight, Search, X } from '../components/icons'
+import { ChevronDown, ChevronRight, Search, Settings, X } from '../components/icons'
 import { BootstrapCrossfade, WorkSkeleton } from '../components/LaunchPlaceholders'
 import { listWindow } from '../components/list-window'
 import { NewWorkButton } from '../components/NewWorkButton'
 import { NoticeBell } from '../components/NoticeBell'
 import { PressableScale } from '../components/PressableScale'
 import { PullToRefreshBoundary } from '../components/PullToRefreshBoundary'
-import { Screen } from '../components/Screen'
+import { HeaderButton, Screen } from '../components/Screen'
 import { useMinimizeTabBarOnScroll } from '../hooks/useMinimizeTabBarOnScroll'
-import { color, mono, radius, sans } from '../theme/theme'
+import { color, compactInputSize, mono, radius, sans } from '../theme/theme'
 import { PoolWorkRowSlot } from './WorkListRow'
 import { WORK_LANE_LABELS, WORK_LANES, type WorkSurfaceProps } from './WorkSurface.types'
 import { restoreWorkFocus } from './work-restoration'
@@ -22,6 +22,7 @@ import { restoreWorkFocus } from './work-restoration'
 /** Web keeps the desktop row grammar; iOS resolves WorkSurface.ios instead. */
 export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps) {
   const { phone, collapsed, onToggle, pendingNav, refresh, bottomInset } = props
+  const router = useRouter()
   const searching = Boolean(phone.needle)
   const sections = phone.listSections
   const display = useMemo(
@@ -96,6 +97,10 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
         <>
           {/* My notices (POD-6881): the count, and the way to the inbox. */}
           <NoticeBell />
+          {/* The web tab bar has no Settings tab; this is the only way in. */}
+          <HeaderButton size={34} label="Settings" onPress={() => router.push('/settings')}>
+            <Icon as={Settings} size={17} color={color.textDim} />
+          </HeaderButton>
           <NewWorkButton size={34} />
         </>
       }
@@ -273,7 +278,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     color: color.body,
-    fontSize: 15,
+    fontSize: compactInputSize,
     paddingVertical: 10,
     outlineWidth: 0,
   },

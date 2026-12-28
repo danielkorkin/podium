@@ -1,14 +1,18 @@
 import { StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { color } from '../../theme/theme'
 import { Glass } from '../Glass'
 import { Icon } from '../Icon'
+import { X } from '../icons'
 import { PressableScale } from '../PressableScale'
 import { type ComposeSheetHeaderProps, ComposeStartButton } from './ComposeStartButton'
 
 /** Web/Android fallback. iOS uses native navigation bar items in the sibling. */
 export function ComposeSheetHeader(props: ComposeSheetHeaderProps) {
+  // Off iOS the sheet fills the screen, status bar included.
+  const { top } = useSafeAreaInsets()
   return (
-    <View style={styles.bar}>
+    <View testID="compose-header" style={[styles.bar, { marginTop: top }]}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel="Cancel"
@@ -16,7 +20,7 @@ export function ComposeSheetHeader(props: ComposeSheetHeaderProps) {
         style={styles.round}
       >
         <Glass interactive style={styles.round}>
-          <Icon as="xmark" size={20} color={color.text} />
+          <Icon as={X} size={20} color={color.text} />
         </Glass>
       </PressableScale>
       <Text style={styles.title}>New Task</Text>

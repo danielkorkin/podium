@@ -74,6 +74,7 @@ import { type LocalPendingTurn, pendingTurnOf } from './pending-delivery'
 import { SessionActionCard } from './SessionActionCard'
 import { MobileSessionLifecycle } from './SessionLifecycle'
 import { TaskSheet } from './TaskSheet'
+import { TouchSlop } from './TouchSlop'
 import { type PendingTurn, TranscriptList } from './TranscriptList'
 import { type SentAttachment, useComposerAttachments } from './useComposerAttachments'
 
@@ -1101,6 +1102,7 @@ const MobileInterruptStuck = observer(function MobileInterruptStuck({
         testID="interrupt-kill"
         hitSlop={8}
       >
+        <TouchSlop hitSlop={8} />
         <Text style={lifecycleBarStyles.transitionAction}>Kill</Text>
       </Pressable>
       {stop ? (
@@ -1110,6 +1112,7 @@ const MobileInterruptStuck = observer(function MobileInterruptStuck({
           testID="interrupt-dismiss"
           hitSlop={8}
         >
+          <TouchSlop hitSlop={8} />
           <Text style={lifecycleBarStyles.transitionAction}>Dismiss</Text>
         </Pressable>
       ) : null}

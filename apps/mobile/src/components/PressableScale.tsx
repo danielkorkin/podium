@@ -4,12 +4,13 @@ import {
   Animated,
   Platform,
   Pressable,
-  StyleSheet,
   type PressableProps,
   type StyleProp,
+  StyleSheet,
   type ViewStyle,
 } from 'react-native'
 import { spring } from '../theme/theme'
+import { TouchSlop } from './TouchSlop'
 
 type StyleArg = StyleProp<ViewStyle> | ((state: { pressed: boolean }) => StyleProp<ViewStyle>)
 
@@ -95,6 +96,7 @@ export function PressableScale({
         onPress?.(e)
       }}
     >
+      <TouchSlop hitSlop={disabled ? null : rest.hitSlop} />
       {children as React.ReactNode}
     </AnimatedPressable>
   )

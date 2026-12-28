@@ -13,6 +13,7 @@ import { color, font, mono, radius, sans, space } from '../theme/theme'
 import { BottomSheet } from './BottomSheet'
 import { FormSheetBar } from './compose/FormSheetBar'
 import { Icon } from './Icon'
+import { Search } from './icons'
 import { listWindow } from './list-window'
 import { PressableScale } from './PressableScale'
 import { StageGlyph } from './StageGlyph'
@@ -60,7 +61,7 @@ export function IssueTargetSheet({
           <FormSheetBar title={title} onCancel={onClose} />
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           <View style={styles.searchField}>
-            <Icon as="magnifyingglass" size={15} color={color.textFaint} />
+            <Icon as={Search} size={15} color={color.textFaint} />
             <TextInput
               autoFocus
               accessibilityLabel={`Search ${title.toLocaleLowerCase()}`}

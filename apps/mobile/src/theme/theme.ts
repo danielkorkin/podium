@@ -210,6 +210,12 @@ export const font = {
   micro: 11,
 } as const
 
+/**
+ * Text size for a compact input. iOS zooms the whole web app in when a field
+ * under 16px takes focus, and never zooms back out.
+ */
+export const compactInputSize = Platform.OS === 'web' ? 16 : font.small
+
 const IOS_LEADING = {
   34: 41,
   28: 34,

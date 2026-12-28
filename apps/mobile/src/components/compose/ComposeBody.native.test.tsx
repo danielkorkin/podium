@@ -48,8 +48,8 @@ vi.mock('./ComposeMenu', () => ({
   ComposeMenu: ({ children }: { children: () => ReactNode }) => children(),
 }))
 vi.mock('../Icon', () => ({
-  Icon: ({ as, size }: { as: string; size: number }) => (
-    <span data-testid={as} style={{ width: size, height: size }} />
+  Icon: ({ as, size }: { as: { ios: string }; size: number }) => (
+    <span data-testid={as.ios} style={{ width: size, height: size }} />
   ),
 }))
 vi.mock('expo-haptics', () => ({

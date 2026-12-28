@@ -16,7 +16,7 @@ import * as Clipboard from 'expo-clipboard'
 import { useEffect, useState } from 'react'
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native'
 import { usePoolRecovery } from '../client/use-pool-notices'
-import { color, font, leading, radius, sans, space } from '../theme/theme'
+import { color, compactInputSize, font, leading, radius, sans, space } from '../theme/theme'
 import { Icon } from './Icon'
 import { AlertTriangle, Pencil, RefreshCw, Trash2 } from './icons'
 import { PressableScale } from './PressableScale'
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
     color: color.text,
     padding: space.md,
-    fontSize: font.small,
+    fontSize: compactInputSize,
   },
   error: { color: color.dangerText, fontSize: font.tiny },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },

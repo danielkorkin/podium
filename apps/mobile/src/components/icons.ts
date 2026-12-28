@@ -1,6 +1,15 @@
-import type { AndroidSymbol, SFSymbol, SymbolViewProps } from 'expo-symbols'
+import type { AndroidSymbol, SFSymbol } from 'expo-symbols'
 
-export type AppIcon = SymbolViewProps['name']
+/**
+ * Always the full set. `expo-symbols` also takes a bare SF Symbol name, but
+ * draws nothing for one off iOS: on the phone web app that left Cancel, Start
+ * and the attachment buttons blank (POD-30).
+ */
+export interface AppIcon {
+  ios: SFSymbol
+  android: AndroidSymbol
+  web: AndroidSymbol
+}
 
 /**
  * One semantic icon vocabulary for the phone chrome. iOS renders the SF Symbol
@@ -22,6 +31,7 @@ export const ArrowRight = symbol('arrow.right', 'arrow_forward')
 export const ArrowUp = symbol('arrow.up', 'arrow_upward')
 export const Bell = symbol('bell', 'notifications')
 export const BellRing = symbol('bell.badge', 'notifications_active')
+export const Camera = symbol('camera', 'photo_camera')
 export const Check = symbol('checkmark', 'check')
 export const CheckCircle2 = symbol('checkmark.circle', 'check_circle')
 export const ChevronDown = symbol('chevron.down', 'expand_more')
@@ -29,6 +39,7 @@ export const ChevronLeft = symbol('chevron.left', 'chevron_left')
 export const ChevronRight = symbol('chevron.right', 'chevron_right')
 export const ChevronUp = symbol('chevron.up', 'expand_less')
 export const ChevronsDownUp = symbol('arrow.down.and.line.horizontal.and.arrow.up', 'unfold_less')
+export const ChevronsPicker = symbol('chevron.up.chevron.down', 'unfold_more')
 export const ChevronsUpDown = symbol('arrow.up.and.line.horizontal.and.arrow.down', 'unfold_more')
 export const Circle = symbol('circle', 'circle')
 export const CircleDot = symbol('smallcircle.circle', 'radio_button_checked')
@@ -37,6 +48,7 @@ export const Copy = symbol('doc.on.doc', 'content_copy')
 export const Cpu = symbol('cpu', 'memory')
 export const Eraser = symbol('eraser', 'ink_eraser')
 export const ExternalLink = symbol('arrow.up.right.square', 'open_in_new')
+export const File = symbol('doc', 'draft')
 export const FileText = symbol('doc.text', 'description')
 export const Filter = symbol('line.3.horizontal.decrease.circle', 'filter_list')
 export const Flag = symbol('flag', 'flag')
@@ -92,4 +104,5 @@ export const Unlock = symbol('lock.open', 'lock_open')
 export const UserPlus = symbol('person.crop.circle.badge.plus', 'person_add')
 export const Users = symbol('person.2', 'group')
 export const X = symbol('xmark', 'close')
+export const XCircle = symbol('xmark.circle.fill', 'cancel')
 export const XOctagon = symbol('xmark.octagon', 'cancel')

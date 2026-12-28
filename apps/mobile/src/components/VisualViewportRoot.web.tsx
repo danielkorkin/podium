@@ -98,6 +98,10 @@ export function VisualViewportRoot({ children }: { children: ReactNode }) {
     display: 'flex',
     flexDirection: 'column',
     width: '100%',
+    // Landscape: keep every screen clear of the notch or Dynamic Island.
+    boxSizing: 'border-box',
+    paddingLeft: 'env(safe-area-inset-left)',
+    paddingRight: 'env(safe-area-inset-right)',
     height,
     minHeight: height,
     maxHeight: height,

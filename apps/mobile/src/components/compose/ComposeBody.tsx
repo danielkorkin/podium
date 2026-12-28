@@ -19,7 +19,16 @@ import { AgentMark } from '../AgentMark'
 import { useComposerMeasure } from '../composer-measure'
 import { Glass } from '../Glass'
 import { Icon } from '../Icon'
-import type { AppIcon } from '../icons'
+import {
+  AlertTriangle,
+  type AppIcon,
+  Camera,
+  ChevronsPicker,
+  File,
+  Image as ImageIcon,
+  Paperclip,
+  XCircle,
+} from '../icons'
 import { PressableScale } from '../PressableScale'
 import type { ComposerAttachment } from '../useComposerAttachments'
 import { ComposeMenu, type ComposeMenuItem } from './ComposeMenu'
@@ -68,9 +77,7 @@ export function ComposeFieldRow({
                   {detail}
                 </Text>
               ) : null}
-              {items.length ? (
-                <Icon as="chevron.up.chevron.down" size={10} color={color.textMicro} />
-              ) : null}
+              {items.length ? <Icon as={ChevronsPicker} size={10} color={color.textMicro} /> : null}
             </View>
             {/* Stacked, the detail takes its own line instead of a cramped column. */}
             {detail && stacked ? (
@@ -226,7 +233,7 @@ export function ComposeBody({
           {fields}
           {note ? (
             <View style={styles.note}>
-              <Icon as="exclamationmark.triangle" size={16} color={color.accentTint} />
+              <Icon as={AlertTriangle} size={16} color={color.accentTint} />
               <Text selectable accessibilityLiveRegion="polite" style={styles.noteText}>
                 {note}
               </Text>
@@ -321,7 +328,7 @@ export function ComposeBody({
                     />
                   ) : (
                     <>
-                      <Icon as="doc" size={18} color={color.textDim} />
+                      <Icon as={File} size={18} color={color.textDim} />
                       <Text style={styles.filename} numberOfLines={2}>
                         {file.name}
                       </Text>
@@ -346,7 +353,7 @@ export function ComposeBody({
                     style={styles.remove}
                   >
                     <View pointerEvents="none" style={styles.removeBadge}>
-                      <Icon as="xmark.circle.fill" size={20} color={color.text} />
+                      <Icon as={XCircle} size={20} color={color.text} />
                     </View>
                   </PressableScale>
                 </View>
@@ -385,9 +392,9 @@ export function ComposeBody({
         style={[styles.toolbar, { paddingBottom: keyboardLift > 0 ? 8 : Math.max(8, bottomInset) }]}
       >
         <Glass interactive style={styles.tools}>
-          <Tool symbol="photo" label="Photo library" onPress={onPhotos} disabled={busy} />
-          <Tool symbol="camera" label="Camera" onPress={onCamera} disabled={busy} />
-          <Tool symbol="paperclip" label="Attach file" onPress={onFiles} disabled={busy} />
+          <Tool symbol={ImageIcon} label="Photo library" onPress={onPhotos} disabled={busy} />
+          <Tool symbol={Camera} label="Camera" onPress={onCamera} disabled={busy} />
+          <Tool symbol={Paperclip} label="Attach file" onPress={onFiles} disabled={busy} />
         </Glass>
         {words ? (
           <Text style={styles.wordCount}>
