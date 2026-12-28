@@ -109,6 +109,11 @@ backend access to that proxy. Use the actual hop count for a longer trusted chai
 Restart Podium after changing these process settings. Setting the public address
 alone does not make HTTP secure or enable trust in forwarding headers.
 
+Podium accepts a browser page only at its own full address: scheme, host and port. Behind a
+proxy it learns that address from the `Host` and `X-Forwarded-Proto` the proxy passes on, or from
+the public URL. A proxy that does neither gets `cross-origin request refused` in the server log
+([configuration.md](configuration.md#podium_allowed_origins)).
+
 The same applies to the `/daemon` WebSocket when the proxy carries it: the proxy must
 forward `X-Forwarded-Proto` and `X-Forwarded-For` for it too. A proxy that strips
 them fails closed: a daemon that reaches Podium through it is treated as an

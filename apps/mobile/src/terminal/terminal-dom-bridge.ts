@@ -40,8 +40,8 @@ export function decodeFrameBytes(b64: string): Uint8Array {
  * /client socket: the server's WS upgrade accepts credentials only as a session
  * cookie or an `Authorization` bearer header (apps/server/src/server.ts
  * `principalForClient` → shared identity resolution), a browser
- * `WebSocket` can set neither, and `isAllowedWsOrigin` refuses the DOM bundle's
- * `file://` page origin against any non-loopback host. The app's ONE
+ * `WebSocket` can set neither, and the origin policy (`request-origin.ts`) refuses the
+ * DOM bundle's `file://` page origin. The app's ONE
  * authenticated SocketHub therefore stays on the native side, and this module
  * is the wire between it and the mount running in the page:
  *

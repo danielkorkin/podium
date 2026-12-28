@@ -99,7 +99,7 @@ import {
   type HeartbeatSocket,
   type SweepTimers,
 } from './gateway/plane-liveness'
-import { readRelayFacts, relaySecretMatches } from './gateway/relay-facts'
+import { readRelayFacts, relayedOriginPolicy, relaySecretMatches } from './gateway/relay-facts'
 import { CLIENT_MESSAGE_BYTES } from './gateway/socket-limits'
 import { drainCloseOf } from './gateway/workspace-sockets'
 import type { HostMachine } from './host-machine'
@@ -114,8 +114,10 @@ import { frontRefusal, refusedToFront } from './live-directory/front-guard'
 import { processMetrics } from './metrics'
 import { effectPublication, SERVED_EFFECT_KINDS } from './modules/effects/published-input'
 import { hasOperatorToken, operatorTokenFor, operatorTokensFor } from './operator-routes'
+import { originRefusalReporter } from './origin-refusal'
 import { composeReadLedger } from './read-composition'
 import { createProcessReadiness, processReadinessResponse } from './ready-route'
+import { createOriginPolicy } from './request-origin'
 import { ProcessRuntimeHealth } from './runtime-health'
 import { type ReportServerError, type ServerErrorHook, serverErrors } from './server-errors'
 import { assertHostedIdentitySeam, type ServerMode } from './server-mode'
@@ -430,6 +432,7 @@ async function bootSyncProcess(
         users: store.users,
         trustedProxyHops,
         hostMachine,
+        ...(options.allowedOrigins ? { allowedOrigins: options.allowedOrigins } : {}),
         ...(options.publicUrl ? { publicUrl: options.publicUrl } : {}),
         // Behind the main process the peer is that process: the facts are the ones it sent.
         ...(options.privateListener ? { factsOf: readRelayFacts } : {}),
@@ -642,7 +645,17 @@ async function bootSyncProcess(
     : undefined
   const edgeFactsOf = options.privateListener
     ? readRelayFacts
-    : connectionFactsOf({ trustedProxyHops, hostMachine })
+    : connectionFactsOf({ trustedProxyHops, hostMachine, allowedOrigins: options.allowedOrigins })
+  // Behind the main process its verdict is relayed: the policy reads headers it does not forward.
+  const originPolicy = options.privateListener
+    ? relayedOriginPolicy
+    : createOriginPolicy({
+        mode,
+        allowed: options.allowedOrigins,
+        trustedProxyHops,
+        publicUrl: options.publicUrl,
+      })
+  const reportOriginRefusal = originRefusalReporter((message, fields) => log.warn(message, fields))
   const identityCore = options.workspaces?.identityCore
   const edge = createWorkspaceEdge({
     mode,
@@ -817,8 +830,8 @@ async function bootSyncProcess(
     const observedRequest = observed(request)
     try {
       const answer = await admitClientUpgrade(request, url, {
-        ...(options.allowedOrigins ? { allowedOrigins: options.allowedOrigins } : {}),
-        onOriginRefused: (info) => log.warn('refused a feed socket from another origin', info),
+        originPolicy,
+        onOriginRefused: reportOriginRefusal,
         bindWorkspace: async () => {
           const bound = await edge.bind(observedRequest, true)
           if (bound.kind === 'refused') return { refused: bound.refusal }

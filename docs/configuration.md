@@ -167,13 +167,33 @@ This one has an env layer where `auth.openMode` deliberately does not, and the
 distinction is the point: it widens trust only to an explicit, fully-qualified
 list, never to "anyone".
 
-Two boundaries read it, and both treat it as an ADDITIONAL accept path rather
-than a replacement for what they already allowed: `isAllowedHttpOrigin` (the CORS
-middleware on `/setup`, `/auth`, `/trpc`, `/files` and `/version`) and
-`isAllowedWsOrigin` (the `/client` and `/daemon` upgrades). An empty list — every
-self-hosted install — leaves both exactly as they were. A refusal is logged once
-per distinct origin, host and reason; see
-[separate-app-host.md](separate-app-host.md).
+It adds to what every server already trusts. One policy
+(`apps/server/src/request-origin.ts`) decides for CORS, the credentialed routes, `/trpc`
+and every socket upgrade. It compares the page's **full origin** (scheme, host and port), and
+trusts only:
+
+- **The server's own origin:** the scheme and `Host` the request arrived with. Behind a
+  reverse proxy that ends TLS, the scheme comes from `X-Forwarded-Proto` and a rewritten host
+  from `X-Forwarded-Host`, read at the hop `PODIUM_TRUSTED_PROXY_HOPS` names (1 by default when
+  the server listens on loopback). The public URL (`PODIUM_PUBLIC_URL` / `publicUrl`) is the
+  server's own origin too, so it covers a proxy that forwards neither.
+- **The desktop app's bundled page** (`tauri://localhost`), on a self-hosted server.
+- **The origins in this list.**
+
+A page on another port is a different origin, on `localhost` as anywhere else. To let a local
+dev server call Podium directly, name it, for example
+`PODIUM_ALLOWED_ORIGINS=http://localhost:5173`. Podium's own web dev server (`bun run host`,
+`bun run iterate`) needs no entry: it proxies the API and passes on the `Host` the browser sent.
+Requests without an `Origin` header (the CLI, daemons) are not pages and are not affected.
+
+**A server with no password** admits a request from its own computer without a sign-in. A page
+gets that only from the server's own loopback origin, the desktop app, or a loopback origin in
+this list.
+
+A refusal is logged once per distinct origin, host and reason, as `cross-origin request refused`
+with the origin and how to allow it; see [separate-app-host.md](separate-app-host.md). **After an
+upgrade**, look for that line if a page that used to work no longer connects. The usual cause is a
+proxy that serves Podium at an address the server was never told: set `PODIUM_PUBLIC_URL`.
 
 The `/trpc` route also enforces this origin policy before executing a procedure.
 Cookie and self-hosted open-mode callers must send `Content-Type: application/json`

@@ -24,6 +24,7 @@
 
 import { timingSafeEqual } from 'node:crypto'
 import type { ConnectionFacts } from '@podium/identity'
+import { type OriginPolicy, webOrigin } from '../request-origin'
 import type { DaemonLinkFacts } from './daemon-link-kind'
 
 /** The client's address as the main process judged it. Absent: unknown. */
@@ -49,6 +50,12 @@ export const PIPE_PRESSURE_PREFIX = '\u0001'
 /** The facts a daemon link's kind is judged from, as JSON (the machine child's, POD-8168). */
 export const RELAY_DAEMON_LINK_HEADER = 'x-podium-relay-daemon-link'
 
+/**
+ * `1` when the main process's origin policy admits the page that sent the request (POD-23). The
+ * policy reads the forwarding headers and the public URL, which a child does not see.
+ */
+export const RELAY_ORIGIN_ALLOWED_HEADER = 'x-podium-relay-origin-allowed'
+
 /** Every header only the main process may set. */
 export const RELAY_FACT_HEADERS = [
   RELAY_CLIENT_ADDRESS_HEADER,
@@ -56,6 +63,7 @@ export const RELAY_FACT_HEADERS = [
   RELAY_SAME_MACHINE_HEADER,
   RELAY_SECRET_HEADER,
   RELAY_DAEMON_LINK_HEADER,
+  RELAY_ORIGIN_ALLOWED_HEADER,
 ] as const
 
 /** Remove the trusted headers a client app sent: the main listener does this for every request. */
@@ -85,6 +93,22 @@ export function readRelayFacts(request: Request): ConnectionFacts {
     sameMachine: request.headers.get(RELAY_SAME_MACHINE_HEADER) === '1',
     clientAddress: address && address.length <= 128 ? address : null,
   }
+}
+
+/** The header that carries the main process's origin verdict to a child. */
+export function relayOriginHeader(policy: OriginPolicy, request: Request): Record<string, string> {
+  return { [RELAY_ORIGIN_ALLOWED_HEADER]: policy(request) === 'allowed' ? '1' : '0' }
+}
+
+/**
+ * A child's origin policy, on its private listener ONLY: the verdict its main process sent. A
+ * page's request that carries none is refused.
+ */
+export const relayedOriginPolicy: OriginPolicy = (request) => {
+  const origin = request.headers.get('origin')
+  if (!origin) return 'no-origin'
+  if (request.headers.get(RELAY_ORIGIN_ALLOWED_HEADER) === '1') return 'allowed'
+  return webOrigin(origin) === undefined ? 'parse' : 'not-allowed'
 }
 
 /** Whether `request` carries this child start's secret (Windows' loopback private listener). */

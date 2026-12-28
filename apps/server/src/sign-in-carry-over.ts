@@ -82,8 +82,8 @@ export interface SignInCarryOverDeps {
   store: SignInCarryOverRepository
   identity: WorkspaceIdentity
   memberOfRequest: MemberOfRequest
-  /** Whether an `Origin` header value may act on this server for this request. */
-  originAllowed(origin: string, request: Request): boolean
+  /** Whether the page that sent this request may act on this server; true without an `Origin`. */
+  originAllowed(request: Request): boolean
   /** One audit row, in the caller's transaction. */
   audit(command: string, actor: UserId, detail: Record<string, unknown>): Promise<void>
   now?: () => Date
@@ -220,8 +220,7 @@ export function createSignInCarryOver(deps: SignInCarryOverDeps): SignInCarryOve
     const token = oldCookieOf(request)
     if (token === undefined || !OLD_TOKEN.test(token)) return undefined
     if (facts.scheme !== 'https' && !facts.sameMachine) return undefined
-    const origin = request.headers.get('origin')
-    if (origin !== null && !deps.originAllowed(origin, request)) return undefined
+    if (!deps.originAllowed(request)) return undefined
     if (periodOver()) return undefined
 
     const tokenHash = hashOf(token)

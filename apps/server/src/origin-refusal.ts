@@ -13,6 +13,14 @@
  * cannot use the log as an amplifier. The predicates themselves stay pure; this
  * is what their callers hand to `onRefused`.
  */
+import { LAYERED_ENV } from '@podium/runtime/config'
+
+/** What the operator does about it, said on every refusal. */
+export const ORIGIN_REFUSAL_REMEDY =
+  `If you trust this page, add its exact origin to ${LAYERED_ENV.allowedOrigins} (or allowedOrigins in ` +
+  'config.json) and restart the server. If it is Podium itself behind a reverse proxy, set the ' +
+  `address you open as ${LAYERED_ENV.publicUrl}, or pass on Host and X-Forwarded-Proto.`
+
 export interface OriginRefusal {
   origin?: string | undefined
   host?: string | undefined
@@ -31,6 +39,7 @@ export function originRefusalReporter(
       ...(origin === undefined ? {} : { origin }),
       ...(host === undefined ? {} : { host }),
       reason,
+      remedy: ORIGIN_REFUSAL_REMEDY,
     })
   }
 }

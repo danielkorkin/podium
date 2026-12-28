@@ -8,7 +8,6 @@ import {
 import { asUserId, LoginEmail, type UserId } from '@podium/model'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
-import { isAllowedHttpOrigin } from './http-cors'
 import type { MemberOfRequest } from './identity/member-of-request'
 import { CreateMemberInvite, InvitePassword, memberLinks } from './member-links'
 import {
@@ -17,7 +16,7 @@ import {
   planLimitAnswer,
   type WorkspaceLimitsOf,
 } from './plan-limits'
-import type { ServerMode } from './server-mode'
+import { isForeignOrigin, type OriginPolicy, OWN_ORIGIN_ONLY } from './request-origin'
 import { type SettingsAuditRow, supportAccessRow } from './store/settings-audit'
 import type { UsersRepository } from './store/users'
 import { SUPPORT_CONSENT_HOURS, type SupportStaffOf } from './support-access'
@@ -93,8 +92,7 @@ export function registerMemberRoutes(
     /** The hosted caller's sign-in for re-confirmation; absent means it cannot be confirmed. */
     memberOfRequest?: MemberOfRequest
     appUrl: () => string | undefined
-    allowedOrigins?: ReadonlySet<string>
-    mode?: ServerMode
+    originPolicy?: OriginPolicy
     onDeviceSignInEnded?: (id: string, accountId: string | null) => void | Promise<void>
     /**
      * After sign-out-everywhere committed: tell every process holding the member's sockets,
@@ -168,11 +166,7 @@ export function registerMemberRoutes(
   routes.use('*', async (c, next) => {
     const options = deps(c.req.raw)
     c.header('Cache-Control', 'no-store')
-    const origin = c.req.header('origin')
-    if (
-      origin &&
-      !isAllowedHttpOrigin(origin, new URL(c.req.url).host, options.allowedOrigins, options.mode)
-    )
+    if (isForeignOrigin(options.originPolicy ?? OWN_ORIGIN_ONLY, c.req.raw))
       return c.json({ error: 'Origin refused' }, 403)
     await next()
   })

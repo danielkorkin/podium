@@ -47,6 +47,8 @@ describe('hosted tRPC CSRF boundary', () => {
   let member: Record<string, string>
   let bearer: string
   const origin = () => `http://127.0.0.1:${server.port}`
+  /** The page this server serves, as the browser sees it: TLS ends at the trusted hop. */
+  const ownPage = () => origin().replace('http:', 'https:')
   const send = (path: string, init: RequestInit = {}) =>
     fetch(`${origin()}/trpc/${path}`, {
       ...init,
@@ -132,7 +134,7 @@ describe('hosted tRPC CSRF boundary', () => {
     const mint = spyOn(server.registry.services.machines, 'mintPairingCode')
     const response = await send('machines.pairingCode', {
       method: 'POST',
-      headers: { origin: origin() },
+      headers: { origin: ownPage() },
       body: new FormData(),
     })
     expect({ status: response.status, body: await response.json() }).toMatchObject({ status: 415 })
@@ -223,7 +225,7 @@ describe('hosted tRPC CSRF boundary', () => {
     const mint = spyOn(server.registry.services.machines, 'mintPairingCode')
     const response = await send('machines.pairingCode', {
       method: 'POST',
-      headers: { origin: origin(), 'content-type': contentType },
+      headers: { origin: ownPage(), 'content-type': contentType },
       body: '{}',
     })
     expect(response.status).toBe(415)

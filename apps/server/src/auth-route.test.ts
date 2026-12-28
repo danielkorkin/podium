@@ -24,6 +24,7 @@ import {
 import { clientRelocations } from './client-relocation'
 import { replicaBoundaryOf } from './identity/replica-boundary'
 import { authReadinessBoundary } from './readiness-boundary'
+import { createOriginPolicy } from './request-origin'
 import type { SessionStore } from './store'
 import { openTestStore } from './test-support/open-test-store'
 import { testStoreEngine } from './test-support/pg-test-database'
@@ -515,7 +516,9 @@ describe('POST /auth/login', () => {
     const own = await post(app, '/auth/login', { password: PASSWORD }, { origin: ORIGIN })
     expect(own.status).toBe(200)
     const listed = await post(
-      makeApp({ allowedOrigins: new Set(['https://app.example']) }),
+      makeApp({
+        originPolicy: createOriginPolicy({ allowed: new Set(['https://app.example']) }),
+      }),
       '/auth/login',
       { password: PASSWORD },
       { origin: 'https://app.example' },

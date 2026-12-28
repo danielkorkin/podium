@@ -39,32 +39,38 @@ const WEB_PORT = Number(process.env.PODIUM_WEB_PORT ?? 55556)
 const BACKEND = `http://localhost:${BACKEND_PORT}`
 const BACKEND_WS = `ws://localhost:${BACKEND_PORT}`
 const MOBILE_INDEX = fileURLToPath(new URL('../mobile/dist/index.html', import.meta.url))
+// NO `changeOrigin`: the backend gets the Host the browser sent. It trusts a page only when the
+// page's full origin is the server's own (apps/server/src/request-origin.ts), so with the Host
+// rewritten to the backend's port every page of this server would be refused. The live directory
+// answers with the Host's address too, so the sockets come back through this proxy.
 const proxy = {
-  '/health': { target: BACKEND, changeOrigin: true },
+  '/health': { target: BACKEND },
   // The update story reads these frozen server contracts directly. Keep them on the
   // same backend origin in source-mode Vite, just as the production server does.
-  '/readiness': { target: BACKEND, changeOrigin: true },
-  '/version': { target: BACKEND, changeOrigin: true },
-  '/podium-build.json': { target: BACKEND, changeOrigin: true },
-  '/trpc': { target: BACKEND, changeOrigin: true },
-  '/sync': { target: BACKEND, changeOrigin: true },
-  '/desktop-stream': { target: BACKEND, ws: true, changeOrigin: true },
+  '/readiness': { target: BACKEND },
+  '/version': { target: BACKEND },
+  '/podium-build.json': { target: BACKEND },
+  '/trpc': { target: BACKEND },
+  '/sync': { target: BACKEND },
+  // Where the workspace is live, asked before every socket dial (POD-9106).
+  '/live/': { target: BACKEND },
+  '/desktop-stream': { target: BACKEND, ws: true },
   // Backend HTTP route that streams sandboxed file bytes (e.g. markdown-preview
   // relative images). Same-origin from the browser, so it must reach the backend.
-  '/files': { target: BACKEND, changeOrigin: true },
+  '/files': { target: BACKEND },
   // Backend setup/config route the SetupGate probes (GET) and SetupView saves (POST).
   // Same-origin fetch from the browser, so it must reach the backend rather than the SPA.
-  '/setup': { target: BACKEND, changeOrigin: true },
+  '/setup': { target: BACKEND },
   // Login endpoints: LoginGate probes /auth/status; login/logout set the session cookie.
   // MUST reach the backend, or a set password locks everyone out (login can't get a cookie).
-  '/auth': { target: BACKEND, changeOrigin: true },
-  '/client': { target: BACKEND_WS, ws: true, changeOrigin: true },
+  '/auth': { target: BACKEND },
+  '/client': { target: BACKEND_WS, ws: true },
   // The saved-data socket (POD-7767): relayed by the backend to its Sync child.
-  '/feed': { target: BACKEND_WS, ws: true, changeOrigin: true },
-  '/daemon': { target: BACKEND_WS, ws: true, changeOrigin: true },
+  '/feed': { target: BACKEND_WS, ws: true },
+  '/daemon': { target: BACKEND_WS, ws: true },
   // The Expo SPA is served by the backend. Without this proxy, Vite's own SPA
   // fallback returns the desktop index for /mobile in the live source setup.
-  '/mobile': { target: BACKEND, changeOrigin: true },
+  '/mobile': { target: BACKEND },
 }
 
 function mobileEntryRedirectPlugin(): Plugin {

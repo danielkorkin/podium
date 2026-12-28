@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Creating a pull request needs access to the machine.** It uses the GitHub sign-in of the task's machine, so being able to edit the task is no longer enough. Agents follow the access of the person they work for.
+- **Browser pages are recognised by their full address, port included.** Podium trusts its own address, the desktop app and the origins you name in `PODIUM_ALLOWED_ORIGINS`; other local ports are no longer trusted by default. If Podium runs behind a proxy that changes `Host`, set `PODIUM_PUBLIC_URL`. A refused page is logged with how to allow it. See [configuration](docs/configuration.md#podium_allowed_origins).
 
 ## [0.4.0] - 2026-12-04
 

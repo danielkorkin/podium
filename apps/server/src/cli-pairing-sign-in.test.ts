@@ -17,6 +17,7 @@ import type { ServerEndpoint } from '../../cli/src/operator-client'
 import { registerAuthRoute } from './auth-route'
 import { createMemberOfRequest, type MemberOfRequest } from './identity/member-of-request'
 import { registerMobilePairingRoutes } from './mobile-pairing-route'
+import { createOriginPolicy } from './request-origin'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import { registerSignInRoutes } from './sign-in-routes'
 import type { SessionStore } from './store'
@@ -132,7 +133,7 @@ beforeEach(async () => {
     identity: identity.workspace,
     memberOfRequest,
     memberOfAccount: (id) => store.users.findMemberByAccount(id),
-    allowedOrigins: new Set([ORIGIN]),
+    originPolicy: createOriginPolicy({ allowed: new Set([ORIGIN]) }),
     serverIdentity: () => ({ publicUrl: ORIGIN, instanceId: 'instance-one' }),
   }))
   registerSignInRoutes(app, () => ({
@@ -144,7 +145,7 @@ beforeEach(async () => {
     identity: identity.workspace,
     memberOfRequest,
     memberOfAccount: (id) => store.users.findMemberByAccount(id),
-    allowedOrigins: new Set([ORIGIN]),
+    originPolicy: createOriginPolicy({ allowed: new Set([ORIGIN]) }),
   }))
 })
 

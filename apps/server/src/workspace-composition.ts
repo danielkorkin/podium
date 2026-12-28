@@ -111,6 +111,7 @@ export type DataProcess = Pick<
   | 'recoveryOnly'
   | 'trustedProxyHops'
   | 'hostMachine'
+  | 'allowedOrigins'
   | 'claimedPublicUrl'
   | 'machineChild'
   | 'runs'
@@ -194,6 +195,7 @@ async function composeDataIn(process: DataProcess, id: WorkspaceId): Promise<Dat
       users: store.users,
       trustedProxyHops: process.trustedProxyHops,
       hostMachine: process.hostMachine,
+      allowedOrigins: process.allowedOrigins,
       publicUrl: process.claimedPublicUrl,
       // A machine child judges nothing about a connection itself: its parent did (POD-8168).
       ...(process.machineChild ? { factsOf: readRelayFacts } : {}),

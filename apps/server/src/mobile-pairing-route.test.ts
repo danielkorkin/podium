@@ -6,6 +6,7 @@ import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemberOfRequest } from './identity/member-of-request'
 import { registerMobilePairingRoutes } from './mobile-pairing-route'
+import { createOriginPolicy } from './request-origin'
 import { clientAddressForRequest } from './request-scheme'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import { registerSignInRoutes } from './sign-in-routes'
@@ -62,7 +63,7 @@ function mount(
     identity: identity.workspace,
     memberOfRequest,
     memberOfAccount: (id) => store.users.findMemberByAccount(id),
-    allowedOrigins: new Set(['https://podium.example']),
+    originPolicy: createOriginPolicy({ allowed: new Set(['https://podium.example']) }),
     serverIdentity: () => ({
       publicUrl: opts.publicUrl ?? 'https://podium.example',
       instanceId: opts.instanceId ?? 'instance-one',

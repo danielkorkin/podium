@@ -44,6 +44,7 @@ import { registerMemberRoutes } from './member-routes'
 import { registerMobilePairingRoutes } from './mobile-pairing-route'
 import { isDesktopViewPath } from './modules/desktop/stream-transport'
 import type { PodiumPlugin } from './plugins'
+import { createOriginPolicy } from './request-origin'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import type { SessionStore } from './store'
 import { memberFacts } from './store/fixtures/test-support'
@@ -1257,7 +1258,7 @@ describe('hosted edge, two workspaces in one database', () => {
       unresolvedCredentialResponse(request, workspaceId, {
         core: identityA.core,
         factsOf: memberOfRequest.factsOf,
-        allowedOrigins: new Set(),
+        originPolicy: createOriginPolicy({ mode: 'hosted' }),
         publicUrl: () => ORIGIN,
         readiness: () => ({
           state: 'ready',

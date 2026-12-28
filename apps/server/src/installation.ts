@@ -61,9 +61,13 @@ import {
 import type { DaemonLinkFacts } from './gateway/daemon-link-kind'
 import { FEED_SEND_QUEUE_MAX_BYTES } from './gateway/feed-send-budget'
 import { NATIVE_BACKPRESSURE_LIMIT_BYTES } from './gateway/native-socket'
-import { RELAY_SECRET_HEADER, relayDaemonLinkHeader, relayFactHeaders } from './gateway/relay-facts'
+import {
+  RELAY_SECRET_HEADER,
+  relayDaemonLinkHeader,
+  relayFactHeaders,
+  relayOriginHeader,
+} from './gateway/relay-facts'
 import { hostSignIns } from './host-sign-ins'
-import { isAllowedHttpOrigin } from './http-cors'
 import { MemberHasNoAccount } from './identity/member-credentials'
 import { buildInstallationServices } from './installation-services'
 import type { LiveComposition } from './live/live-composition'
@@ -118,6 +122,7 @@ import {
 } from './modules/updates/target-refresh'
 import { updateOperationContext, websiteDigestReader } from './modules/updates/trpc'
 import type { UpdateRollout } from './modules/updates/update-rollout'
+import { isForeignOrigin } from './request-origin'
 import type { InstallationFacts, ServerProcess } from './server-process-context'
 import { adoptLegacyHostMachine, completePreauthorizedSetup } from './setup-enrollment'
 import type { PersistStep } from './shutdown'
@@ -303,8 +308,10 @@ export class InstallationChildren {
   ) {
     const location = process.databaseLocation
     // The facts this process's trust boundary works out, as `/client`'s sign-in reads them.
-    const facts = (request: Request): Record<string, string> =>
-      relayFactHeaders(process.memberOfRequest.read().factsOf(process.observedRequest(request)))
+    const facts = (request: Request): Record<string, string> => ({
+      ...relayFactHeaders(process.memberOfRequest.read().factsOf(process.observedRequest(request))),
+      ...relayOriginHeader(process.originPolicy, request),
+    })
     const noChildren = process.rehearsal
     this.sync =
       syncChildPlacement === 'off' || noChildren || process.recoveryOnly
@@ -774,13 +781,7 @@ export async function startInstallation(
       store: store.signInCarryOver,
       identity: identity.workspace,
       memberOfRequest: process.memberOfRequest.read(),
-      originAllowed: (origin, request) =>
-        isAllowedHttpOrigin(
-          origin,
-          new URL(request.url).host,
-          process.allowedOrigins,
-          process.capabilities.mode,
-        ),
+      originAllowed: (request) => !isForeignOrigin(process.originPolicy, request),
       audit: (command, actor, detail) => store.users.audit(command, actor, detail),
     })
     await signInCarryOver.start()

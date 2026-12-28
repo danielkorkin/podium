@@ -7,6 +7,7 @@ import { CAP_SYNC_HTTP_V1, CLIENT_WIRE_VERSION, TRPC_REQUEST_HEADERS } from '@po
 import { stagePasswordForFirstBoot } from '@podium/runtime/auth-store'
 import { openDatabase } from '@podium/runtime/sqlite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { WebSocket as WsClient } from 'ws'
 import { runDrizzleMigrations } from './migrations'
 import { DRIZZLE_MIGRATIONS } from './migrations/drizzle-manifest.generated'
 import { startServer } from './server'
@@ -201,6 +202,56 @@ describe('open mode acts as the sole active member', () => {
     expect(opened).toBe(true)
   })
 
+  /** A `/client` upgrade sent by a page at `origin`; true when the socket opened. */
+  const clientSocketFrom = (origin: string): Promise<boolean> =>
+    new Promise((resolve) => {
+      const socket = new WsClient(
+        liveDial(
+          `ws://127.0.0.1:${handle.port}/client?v=${CLIENT_WIRE_VERSION}&cap=${CAP_SYNC_HTTP_V1}`,
+        ),
+        { headers: { origin } },
+      )
+      socket.on('open', () => {
+        socket.close()
+        resolve(true)
+      })
+      socket.on('error', () => resolve(false))
+    })
+
+  it.each([
+    ['another port of this machine', 'http://localhost:3999'],
+    ['another port of the same address', 'http://127.0.0.1:3999'],
+    ['another site', 'https://elsewhere.example'],
+  ])('does not serve a page on %s [POD-23]', async (_name, origin) => {
+    const trpc = await fetch(url('/trpc/settings.viewer'), {
+      headers: { ...TRPC_REQUEST_HEADERS, origin },
+    })
+    const status = await fetch(url('/auth/status'), { headers: { origin } })
+    expect({
+      trpc: trpc.status,
+      readable: status.headers.get('access-control-allow-origin'),
+      authed: ((await status.json()) as { authed?: boolean }).authed ?? false,
+      socket: await clientSocketFrom(origin),
+    }).toEqual({ trpc: 403, readable: null, authed: false, socket: false })
+  })
+
+  it.each([
+    ["this server's own page", () => `http://127.0.0.1:${handle.port}`],
+    ['the desktop shell', () => 'tauri://localhost'],
+  ])('serves %s without a sign-in [POD-23]', async (_name, originOf) => {
+    const origin = originOf()
+    const trpc = await fetch(url('/trpc/settings.viewer'), {
+      headers: { ...TRPC_REQUEST_HEADERS, origin },
+    })
+    const status = await fetch(url('/auth/status'), { headers: { origin } })
+    expect({
+      trpc: trpc.status,
+      readable: status.headers.get('access-control-allow-origin'),
+      authed: ((await status.json()) as { authed?: boolean }).authed,
+      socket: await clientSocketFrom(origin),
+    }).toEqual({ trpc: 200, readable: origin, authed: true, socket: true })
+  })
+
   it('gates the data plane on the same locality, not just the principal', async () => {
     // The guard and the resolver must agree about who open mode is open to. They
     // used to be one question — "is a password configured" — and the locality
@@ -265,6 +316,44 @@ describe('open mode acts as the sole active member', () => {
     expect(body.error).toBe('https_required')
     expect(body.message).toContain('HTTPS for sign-in from other computers')
     expect(body.userId).toBeUndefined()
+  })
+})
+
+describe('first setup, before a password exists [POD-23]', () => {
+  let stateDir: string
+  let handle: Awaited<ReturnType<typeof startServer>>
+
+  beforeAll(async () => {
+    // No config.json: the server is unconfigured, and setup needs no sign-in on this machine.
+    stateDir = mkdtempSync(join(tmpdir(), 'podium-first-setup-'))
+    process.env.PODIUM_STATE_DIR = stateDir
+    handle = await startServer({
+      apiAndMachineInOneProcessForTests: true,
+      skipSyncWorkerForTests: true,
+      port: 0,
+    })
+  })
+
+  afterAll(async () => {
+    await handle.close()
+    if (priorStateDir === undefined) delete process.env.PODIUM_STATE_DIR
+    else process.env.PODIUM_STATE_DIR = priorStateDir
+    rmSync(stateDir, { recursive: true, force: true })
+  })
+
+  it.each([
+    ["this server's own page", () => `http://127.0.0.1:${handle.port}`, 200],
+    ['the desktop shell', () => 'tauri://localhost', 200],
+    ['a page on another local port', () => 'http://localhost:3999', 403],
+  ])('answers %s', async (_name, originOf, status) => {
+    const origin = originOf()
+    const res = await fetch(`http://127.0.0.1:${handle.port}/trpc/setup.info`, {
+      headers: { ...TRPC_REQUEST_HEADERS, origin },
+    })
+    expect({
+      status: res.status,
+      readable: res.headers.get('access-control-allow-origin'),
+    }).toEqual({ status, readable: status === 200 ? origin : null })
   })
 })
 

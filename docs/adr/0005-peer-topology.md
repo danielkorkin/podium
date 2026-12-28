@@ -252,7 +252,7 @@ message-body claims.
 
 | Role | Transport entry | Auth material | Principal after success | Notes |
 |------|-----------------|---------------|-------------------------|-------|
-| **`console`** | HTTP session + `/client` WS (+ cookie-bearing tRPC) | Optional login password → session cookie (`SESSION_COOKIE`); open only when no password configured | Human/operator client session | Origin / CSWSH guards (`isAllowedWsOrigin` in `wsServer.ts`); password store in `@podium/runtime` auth-store |
+| **`console`** | HTTP session + `/client` WS (+ cookie-bearing tRPC) | Optional login password → session cookie (`SESSION_COOKIE`); open only when no password configured | Human/operator client session | Origin / CSWSH guards (`createOriginPolicy` in `request-origin.ts`); password store in `@podium/runtime` auth-store |
 | **`machine` (local)** | `/daemon` WS | Shared host secret from `readOrCreateDaemonSecret` presented as `hello` token for `machineId = local` | Machine principal `local` | Same hello path as remote; not a pairing ceremony. Server adopts local rows independent of daemon liveness |
 | **`machine` (remote)** | `/daemon` WS | One-shot **pair code** (join token embeds `serverUrl` + `pairCode`) → long-lived **machine token**; reconnects use `hello` + token | Paired `machineId` | Fleet admin **in scope**. Codes single-use, short TTL, memory-held (`PairingManager`) |
 | **`node` (reserved)** | Future server↔server endpoint(s) | Reserved credential class; **not implemented** | Future node principal + feed identity | Schema/capability only; no acceptor in H1 |

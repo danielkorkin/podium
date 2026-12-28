@@ -164,6 +164,8 @@ export interface MemberOfRequest {
 export function connectionFactsOf(deps: {
   readonly trustedProxyHops: number
   readonly hostMachine?: HostMachine
+  /** `allowedOrigins`: a loopback page named here is this machine too (`isHostLocalRequest`). */
+  readonly allowedOrigins?: ReadonlySet<string>
 }): (request: Request) => ConnectionFacts {
   let warnedUntrustedProxy = false
   const warnUntrustedProxy = () => {
@@ -178,7 +180,8 @@ export function connectionFactsOf(deps: {
   }
   return (request) => {
     // Omitted only by legacy fixtures, which keep same-machine trust; null disables it.
-    const sameMachine = deps.hostMachine !== null && isHostLocalRequest(request)
+    const sameMachine =
+      deps.hostMachine !== null && isHostLocalRequest(request, deps.allowedOrigins)
     return {
       scheme: isSecureRequest(
         request.url,
@@ -209,6 +212,8 @@ export function createMemberOfRequest(deps: {
   trustedProxyHops: number
   /** Omitted only by legacy fixtures; null disables same-machine trust. */
   hostMachine?: HostMachine
+  /** The origins the operator named, for the same-machine rule. */
+  allowedOrigins?: ReadonlySet<string>
   /** The server's advertised address, read per refusal so tunnel changes take effect. */
   publicUrl?: () => string | undefined
   /**

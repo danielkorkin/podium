@@ -108,6 +108,7 @@ import { resolveDaemonLinkMemoryBytes } from './gateway/daemon-link-ledger'
 import {
   readRelayDaemonLink,
   readRelayFacts,
+  relayedOriginPolicy,
   relaySecretMatches,
   stripRelayFactHeaders,
 } from './gateway/relay-facts'
@@ -244,6 +245,7 @@ import {
 import { publicServerInfo, registerReadinessRoute } from './readiness-route'
 import { createProcessReadiness, processReadinessResponse, registerReadyRoute } from './ready-route'
 import { inferRepoFromRoots } from './repo-registry'
+import { createOriginPolicy, type OriginPolicy } from './request-origin'
 import { clientAddressForRequest } from './request-scheme'
 import { compressHttpResponse } from './response-compression'
 import { resolveServerRole } from './roles'
@@ -1039,7 +1041,9 @@ async function bootServer(
   // A machine child's request came through its parent, which judged where it came from.
   const isHostLocal = (request: Request): boolean =>
     capabilities.sameMachineTrust &&
-    (opts.asMachineChild ? readRelayFacts(request).sameMachine : isHostLocalRequest(request))
+    (opts.asMachineChild
+      ? readRelayFacts(request).sameMachine
+      : isHostLocalRequest(request, allowedOrigins))
   // LEGACY(remove-after: 2027-06): a move that Podium 0.4.0 left behind, settled before anything
   // reads the move's journal or opens the database.
   if (capabilities.serverTransfer) {
@@ -1132,6 +1136,16 @@ async function bootServer(
   const allowedOrigins: ReadonlySet<string> = new Set(
     resolveAllowedOrigins(loadConfig(), process.env),
   )
+  // WHICH PAGES MAY ACT ON THIS SERVER (POD-23): one policy, asked by CORS, the credentialed
+  // routes, tRPC and the sockets. A machine child takes its parent's verdict.
+  const originPolicy: OriginPolicy = asMachineChild
+    ? relayedOriginPolicy
+    : createOriginPolicy({
+        mode: capabilities.mode,
+        allowed: allowedOrigins,
+        trustedProxyHops,
+        publicUrl: claimedPublicUrl,
+      })
   const requestPeerAddresses = new WeakMap<Request, string>()
   /**
    * The request as the HTTP app sees it: `x-podium-peer-address` is the peer the
@@ -1159,8 +1173,7 @@ async function bootServer(
     return observed
   }
   const reportOriginRefusal = originRefusalReporter((message, fields) => log.warn(message, fields))
-  const cors = () =>
-    podiumCors({ mode: capabilities.mode, allowed: allowedOrigins, onRefused: reportOriginRefusal })
+  const cors = () => podiumCors({ policy: originPolicy, onRefused: reportOriginRefusal })
   // WHAT THE STEPS OF THIS START TAKE FROM THE PROCESS (POD-8101): the two compositions of a
   // workspace and the installation's two halves read it, and nothing of this function's scope.
   // THIS PROCESS AS A HOLDER (POD-8102): operator diagnostics name it, and so does every row of
@@ -1265,6 +1278,7 @@ async function bootServer(
     dataPlane,
     desktopSupervised,
     allowedOrigins,
+    originPolicy,
     observedRequest,
     memberOfRequest: new LifecyclePort<MemberOfRequest>('member of a bound request'),
     // ONE OF EACH PER PROCESS (POD-8148): every workspace's registry takes them.
@@ -1674,7 +1688,7 @@ async function bootServer(
   // A machine child judges no connection itself: its parent relays its judgement (POD-8168).
   const factsOf = asMachineChild
     ? readRelayFacts
-    : connectionFactsOf({ trustedProxyHops, hostMachine })
+    : connectionFactsOf({ trustedProxyHops, hostMachine, allowedOrigins })
   const workspaceEdge = createWorkspaceEdge<DataComposition>({
     mode: capabilities.mode,
     ...(runs.api ? { httpRequests: workspaceLimits.httpRequests } : {}),
@@ -1697,7 +1711,7 @@ async function bootServer(
         ? unresolvedCredentialResponse(request, workspaceId, {
             core,
             factsOf,
-            allowedOrigins,
+            originPolicy,
             publicUrl: claimedPublicUrl,
             readiness,
           })
@@ -2302,8 +2316,7 @@ async function bootServer(
       memberOfRequest,
       controlPlaneAvailable: () => controlPlaneAvailable(readiness()),
       memberOfAccount: (accountId) => data.store.users.findMemberByAccount(accountId),
-      allowedOrigins,
-      mode: capabilities.mode,
+      originPolicy,
       isLocalRequest: isHostLocal,
       // Browser sign-in precedes the public readiness gate.
       readiness: () => ({ ...readiness(), server: publicServerInfo(capabilities) }),
@@ -2341,8 +2354,7 @@ async function bootServer(
       },
       appUrl: () =>
         resolveAppUrl(loadConfig(), process.env) || resolvePublicUrl(loadConfig(), process.env),
-      allowedOrigins,
-      mode: capabilities.mode,
+      originPolicy,
       workspaceLimits: data.limits,
       // Podium support access (POD-8549): only where a plugin names the staff.
       ...(supportStaff ? { supportStaff } : {}),
@@ -2366,8 +2378,7 @@ async function bootServer(
         ),
       resolveUserId: memberIdOfRequest,
       loginRequired: () => credentialsRequiredOf(data),
-      allowedOrigins,
-      mode: capabilities.mode,
+      originPolicy,
     }
   })
   registerSignInRoutes(app, (request) => {
@@ -2376,8 +2387,7 @@ async function bootServer(
       identity: data.identity.workspace,
       memberOfRequest,
       audit: data.store.settingsAudit,
-      allowedOrigins,
-      mode: capabilities.mode,
+      originPolicy,
       onDeviceSignInEnded: signInEndedFor(data),
     }
   })
@@ -2387,8 +2397,7 @@ async function bootServer(
       identity: data.identity.workspace,
       memberOfRequest,
       memberOfAccount: (accountId) => data.store.users.findMemberByAccount(accountId),
-      allowedOrigins,
-      mode: capabilities.mode,
+      originPolicy,
       serverIdentity: () => ({
         publicUrl: resolvePublicUrl(loadConfig(), process.env),
         instanceId,
@@ -2547,7 +2556,7 @@ async function bootServer(
     capabilities.earliestAdminDefault &&
     isHostSetupBootstrap(readiness(), path, request, isHostLocal)
   app.use('/trpc/*', cors())
-  app.use('/trpc/*', trpcRequestGuard(allowedOrigins, capabilities.mode))
+  app.use('/trpc/*', trpcRequestGuard(originPolicy))
   app.use('/trpc/*', boundary)
   app.use('/trpc/*', async (c, next) => {
     // A host-local first run must remain possible when PODIUM_PASSWORD already
@@ -2927,7 +2936,7 @@ async function bootServer(
           {
             mode: capabilities.mode,
             installationId: installationIdentity.installationId,
-            allowedOrigins,
+            originPolicy,
             ...(daemonRelease ? { daemonInstallerUrl: daemonRelease.installerUrl } : {}),
             onOriginRefused: reportOriginRefusal,
             desktopStreamsOf,

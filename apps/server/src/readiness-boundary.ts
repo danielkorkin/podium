@@ -1,5 +1,6 @@
 import { controlPlaneAvailable, type ServerReadiness } from '@podium/model'
 import type { MiddlewareHandler } from 'hono'
+import { isDesktopShellOrigin, webOrigin } from './request-origin'
 
 const BOOTSTRAP_PROCEDURES = new Set([
   'setup.info',
@@ -100,26 +101,24 @@ export const PROXY_ONLY_HEADERS = ['forwarded', 'x-forwarded-proto', 'x-real-ip'
 
 /** The native boundary overwrites x-podium-peer-address from Bun.requestIP, so
  * callers cannot nominate themselves as local. Host/origin/forwarding checks
- * prevent a local reverse proxy from turning a remote browser into bootstrap. */
-export function isHostLocalRequest(request: Request): boolean {
+ * prevent a local reverse proxy from turning a remote browser into bootstrap.
+ *
+ * BEING ON THIS MACHINE IS NOT ENOUGH FOR A PAGE (POD-23): this admits a request without a
+ * sign-in, so the page must be the desktop shell's, this server's own (scheme, host and port), or
+ * a loopback origin the operator named in `allowedOrigins`. No Origin is the CLI or a daemon. */
+export function isHostLocalRequest(
+  request: Request,
+  allowedOrigins?: ReadonlySet<string>,
+): boolean {
   if (!isLoopbackAddress(request.headers.get('x-podium-peer-address') ?? undefined)) return false
   if (!isLoopbackHost(new URL(request.url).host)) return false
   if (PROXY_ONLY_HEADERS.some((name) => request.headers.has(name))) return false
 
   const origin = request.headers.get('origin')
-  if (origin) {
-    try {
-      const parsed = new URL(origin)
-      if (
-        parsed.protocol !== 'tauri:' &&
-        parsed.hostname !== 'localhost' &&
-        !isLoopbackAddress(parsed.hostname)
-      ) {
-        return false
-      }
-    } catch {
-      return false
-    }
+  if (origin && !isDesktopShellOrigin(origin)) {
+    const page = webOrigin(origin)
+    if (page === undefined || !isLoopbackHost(new URL(page).host)) return false
+    if (page !== webOrigin(request.url) && !allowedOrigins?.has(page)) return false
   }
 
   return (
@@ -166,7 +165,7 @@ export function isHostSetupBootstrap(
   readiness: ServerReadiness,
   pathname: string,
   request: Request,
-  isHostLocal: (request: Request) => boolean = isHostLocalRequest,
+  isHostLocal: (request: Request) => boolean = (request) => isHostLocalRequest(request),
 ): boolean {
   return readiness.dataPlane === 'blocked' && isSetupBootstrapPath(pathname) && isHostLocal(request)
 }

@@ -4,9 +4,8 @@ import { asUserId } from '@podium/model'
 import { RevokeDeviceSignInRequest } from '@podium/protocol'
 import type { Context, Hono } from 'hono'
 import { ADMIN_PAGE_LIMIT } from './admin-routes'
-import { isAllowedHttpOrigin } from './http-cors'
 import { type MemberOfRequest, refusalAnswer } from './identity/member-of-request'
-import type { ServerMode } from './server-mode'
+import { isForeignOrigin, type OriginPolicy, OWN_ORIGIN_ONLY } from './request-origin'
 import type { SettingsAuditRepository } from './store/settings-audit'
 
 const DEVICE_NAMES = {
@@ -38,18 +37,13 @@ export function registerSignInRoutes(
     memberOfRequest: MemberOfRequest
     audit: SettingsAuditRepository
     onDeviceSignInEnded?: (id: string, accountId: string | null) => void | Promise<void>
-    allowedOrigins?: ReadonlySet<string>
-    mode?: ServerMode
+    originPolicy?: OriginPolicy
   },
 ): void {
   const rejectForeignOrigin = (c: Context) => {
     const opts = deps(c.req.raw)
     c.header('cache-control', 'no-store')
-    const origin = c.req.header('origin')
-    return (
-      origin !== undefined &&
-      !isAllowedHttpOrigin(origin, new URL(c.req.url).host, opts.allowedOrigins, opts.mode)
-    )
+    return isForeignOrigin(opts.originPolicy ?? OWN_ORIGIN_ONLY, c.req.raw)
   }
   const callerWithDevice = async (c: Context) => {
     const { memberOfRequest } = deps(c.req.raw)

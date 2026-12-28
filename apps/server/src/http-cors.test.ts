@@ -1,36 +1,7 @@
 import { Hono } from 'hono'
 import { describe, expect, test } from 'vitest'
-import { httpOriginVerdict, isAllowedHttpOrigin, podiumCors } from './http-cors'
-
-describe('isAllowedHttpOrigin', () => {
-  test('the desktop shell origin is allowed against any backend host', () => {
-    expect(isAllowedHttpOrigin('tauri://localhost', '127.0.0.1:60961')).toBe(true)
-    expect(isAllowedHttpOrigin('tauri://localhost', 'box.tailnet.ts.net')).toBe(true)
-  })
-
-  test('a loopback page is allowed (the vite dev server on its own port)', () => {
-    expect(isAllowedHttpOrigin('http://localhost:55556', '127.0.0.1:18787')).toBe(true)
-    expect(isAllowedHttpOrigin('http://127.0.0.1:18787', '127.0.0.1:18787')).toBe(true)
-  })
-
-  test('the same site is allowed across scheme and port (TLS-terminating proxy)', () => {
-    expect(isAllowedHttpOrigin('https://box.tailnet.ts.net', 'box.tailnet.ts.net:18787')).toBe(true)
-  })
-
-  test('a foreign site is refused even when the backend listens on loopback', () => {
-    // Deliberately unlike isAllowedWsOrigin, which allows any origin once the
-    // REQUEST host is loopback: that would hand a hostile page the operator's
-    // cookie against a Podium on 127.0.0.1.
-    expect(isAllowedHttpOrigin('https://evil.example', '127.0.0.1:18787')).toBe(false)
-    expect(isAllowedHttpOrigin('https://evil.example', 'box.tailnet.ts.net')).toBe(false)
-  })
-
-  test('an absent or unparseable Origin gets no allowance', () => {
-    expect(isAllowedHttpOrigin(undefined, '127.0.0.1:18787')).toBe(false)
-    expect(isAllowedHttpOrigin('', '127.0.0.1:18787')).toBe(false)
-    expect(isAllowedHttpOrigin('not a url', '127.0.0.1:18787')).toBe(false)
-  })
-})
+import { podiumCors } from './http-cors'
+import { createOriginPolicy } from './request-origin'
 
 describe('podiumCors', () => {
   const app = new Hono()
@@ -66,61 +37,20 @@ describe('podiumCors', () => {
     expect(res.headers.get('access-control-allow-headers')).toContain('content-type')
   })
 
-  test('a foreign origin gets no allowance at all', async () => {
-    const res = await call('POST', { origin: 'https://evil.example', 'content-type': 'text/plain' })
-    expect(res.headers.get('access-control-allow-origin')).toBeNull()
+  test.each([
+    'https://evil.example',
+    'http://127.0.0.1:3999',
+    'http://localhost:60961',
+  ])('a page at %s gets no allowance at all', async (origin) => {
+    for (const method of ['POST', 'OPTIONS']) {
+      const res = await call(method, { origin, 'access-control-request-method': 'POST' })
+      expect(res.headers.get('access-control-allow-origin'), method).toBeNull()
+    }
   })
 
   test('the response varies on Origin so a cache cannot cross-serve it', async () => {
     const res = await call('POST', { origin: 'tauri://localhost', 'content-type': 'text/plain' })
     expect(res.headers.get('vary')).toContain('Origin')
-  })
-})
-
-describe('isAllowedHttpOrigin with an allowed-origins list', () => {
-  const allowed = new Set(['https://app.meetpodium.com'])
-
-  test('an exact allowed origin is accepted against a foreign backend host', () => {
-    expect(isAllowedHttpOrigin('https://app.meetpodium.com', 'api.meetpodium.com', allowed)).toBe(
-      true,
-    )
-  })
-
-  test('scheme, host and port must all match', () => {
-    expect(isAllowedHttpOrigin('http://app.meetpodium.com', 'api.meetpodium.com', allowed)).toBe(
-      false,
-    )
-    expect(
-      isAllowedHttpOrigin('https://app.meetpodium.com:8443', 'api.meetpodium.com', allowed),
-    ).toBe(false)
-    expect(isAllowedHttpOrigin('https://evil.meetpodium.com', 'api.meetpodium.com', allowed)).toBe(
-      false,
-    )
-  })
-
-  test('the list is an additional accept path, never a replacement', () => {
-    expect(isAllowedHttpOrigin('tauri://localhost', 'api.meetpodium.com', allowed)).toBe(true)
-    expect(isAllowedHttpOrigin(undefined, 'api.meetpodium.com', allowed)).toBe(false)
-    expect(isAllowedHttpOrigin('https://evil.example', '127.0.0.1:18787', allowed)).toBe(false)
-  })
-
-  test('an omitted list behaves exactly as before', () => {
-    expect(isAllowedHttpOrigin('https://app.meetpodium.com', 'api.meetpodium.com')).toBe(false)
-  })
-})
-
-describe('httpOriginVerdict names why it refused', () => {
-  test('each refusal has its own reason', () => {
-    expect(httpOriginVerdict(undefined, 'api.meetpodium.com')).toBe('no-origin')
-    expect(httpOriginVerdict('not a url', 'api.meetpodium.com')).toBe('parse')
-    expect(httpOriginVerdict('https://evil.example', 'api.meetpodium.com')).toBe('not-allowed')
-    expect(
-      httpOriginVerdict(
-        'https://app.meetpodium.com',
-        'api.meetpodium.com',
-        new Set(['https://app.meetpodium.com']),
-      ),
-    ).toBe('allowed')
   })
 })
 
@@ -130,7 +60,7 @@ describe('podiumCors with an allowed origin', () => {
   app.use(
     '/trpc/*',
     podiumCors({
-      allowed: new Set(['https://app.meetpodium.com']),
+      policy: createOriginPolicy({ allowed: new Set(['https://app.meetpodium.com']) }),
       onRefused: (info) => refusals.push(`${info.reason}:${info.origin}`),
     }),
   )
@@ -182,31 +112,6 @@ describe('hosted HTTP origins', () => {
     'http://tauri.localhost',
   ]
 
-  test.each(localOrigins)('refuses implicit local trust for %s', (origin) => {
-    expect(httpOriginVerdict(origin, 'api.example', allowed, 'hosted')).toBe('not-allowed')
-    expect(isAllowedHttpOrigin(origin, 'api.example', allowed, 'hosted')).toBe(false)
-  })
-
-  test('keeps explicit allowed origins and the same host', () => {
-    expect(httpOriginVerdict('https://app.example', 'api.example', allowed, 'hosted')).toBe(
-      'allowed',
-    )
-    expect(httpOriginVerdict('https://api.example', 'api.example:8080', allowed, 'hosted')).toBe(
-      'allowed',
-    )
-    expect(
-      httpOriginVerdict(
-        'http://localhost:5173',
-        'api.example',
-        new Set(['http://localhost:5173']),
-        'hosted',
-      ),
-    ).toBe('allowed')
-    expect(httpOriginVerdict('http://app.example', 'api.example', allowed, 'hosted')).toBe(
-      'not-allowed',
-    )
-  })
-
   test.each([
     'POST',
     'OPTIONS',
@@ -216,8 +121,7 @@ describe('hosted HTTP origins', () => {
     app.use(
       '/trpc/*',
       podiumCors({
-        mode: 'hosted',
-        allowed,
+        policy: createOriginPolicy({ mode: 'hosted', allowed }),
         onRefused: ({ origin }) => refusals.push(origin ?? ''),
       }),
     )
@@ -241,7 +145,7 @@ describe('hosted HTTP origins', () => {
     'OPTIONS',
   ])('%s reflects the configured app with credentials', async (method) => {
     const app = new Hono()
-    app.use('/trpc/*', podiumCors({ mode: 'hosted', allowed }))
+    app.use('/trpc/*', podiumCors({ policy: createOriginPolicy({ mode: 'hosted', allowed }) }))
     app.post('/trpc/x', (c) => c.json({ ok: true }))
     const res = await app.request('https://api.example/trpc/x', {
       method,

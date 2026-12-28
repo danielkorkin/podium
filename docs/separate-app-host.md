@@ -120,8 +120,7 @@ Two consequences worth knowing:
 
 `localtest.me` and every subdomain resolve to `127.0.0.1`, and it is not a public
 suffix — so two hosts under it are same-site exactly the way production is.
-`localhost` subdomains are not a substitute: browsers special-case `localhost`,
-and so does this server's own origin policy.
+`localhost` subdomains are not a substitute: browsers special-case `localhost`.
 
 ```sh
 PODIUM_HOST=127.0.0.1 PODIUM_ALLOWED_ORIGINS=http://app.localtest.me:55556 podium serve
@@ -139,7 +138,7 @@ and is the fastest way to see the contract this page describes.
 ## When it does not work
 
 The server logs one `cross-origin request refused` line per distinct origin,
-host and reason, at `warn`. A refused origin is otherwise invisible from the
+host and reason, at `warn`, with how to allow the origin. A refused origin is otherwise invisible from the
 server side: the CORS response simply carries no allow-origin header and the
 socket upgrade is a bare 403, both of which a browser reports as an unspecific
 network error.

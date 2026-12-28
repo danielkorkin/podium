@@ -13,6 +13,7 @@ import {
   isSyncProcess,
   loadConfig,
   resolveAllowedOrigins,
+  resolvePublicUrl,
   resolveServerProcessRoles,
 } from '@podium/runtime/config'
 import { readOrCreateLocalMachineId } from '@podium/runtime/local-machine'
@@ -57,6 +58,7 @@ export async function startServerProcess(
         ? null
         : { id: asMachineId(readOrCreateLocalMachineId()) },
     allowedOrigins: new Set(resolveAllowedOrigins(config, process.env)),
+    publicUrl: () => resolvePublicUrl(loadConfig(), process.env),
     trustedProxyHops: resolveTrustedProxyHops(opts.trustedProxyHops, process.env, host),
   })
 }

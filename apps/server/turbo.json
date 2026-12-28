@@ -1,8 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "extends": [
-    "//"
-  ],
+  "extends": ["//"],
   "tasks": {
     "test": {
       "dependsOn": [
@@ -228,6 +226,7 @@
         "src/recent-map.ts",
         "src/repo-id.test.ts",
         "src/repo-id.ts",
+        "src/request-origin.ts",
         "src/request-scheme.ts",
         "src/response-compression.test.ts",
         "src/response-compression.ts",
@@ -298,9 +297,7 @@
         "vitest.config.ts",
         "vitest.shard.ts"
       ],
-      "outputs": [
-        ".test-shard-reports/contracts.json"
-      ]
+      "outputs": [".test-shard-reports/contracts.json"]
     },
     "test:store": {
       "dependsOn": [],
@@ -381,7 +378,6 @@
         "src/harness-manifest.ts",
         "src/host-machine.ts",
         "src/hot-path-ports.ts",
-        "src/http-cors.ts",
         "src/identity/change-notice-refs.ts",
         "src/identity/ensure-local-identity.ts",
         "src/identity/expiry-job.ts",
@@ -1272,6 +1268,7 @@
         "src/repo-discovery.ts",
         "src/repo-id.ts",
         "src/repo-registry.ts",
+        "src/request-origin.ts",
         "src/request-scheme.ts",
         "src/roles.ts",
         "src/runtime-health.ts",
@@ -1713,9 +1710,7 @@
         "vitest.config.ts",
         "vitest.shard.ts"
       ],
-      "outputs": [
-        ".test-shard-reports/store.json"
-      ]
+      "outputs": [".test-shard-reports/store.json"]
     },
     "test:services": {
       "dependsOn": [],
@@ -3130,6 +3125,7 @@
         "src/repo-discovery.ts",
         "src/repo-id.ts",
         "src/repo-registry.ts",
+        "src/request-origin.ts",
         "src/request-scheme.ts",
         "src/response-compression.ts",
         "src/roles.ts",
@@ -3481,9 +3477,7 @@
         "vitest.config.ts",
         "vitest.shard.ts"
       ],
-      "outputs": [
-        ".test-shard-reports/services.json"
-      ]
+      "outputs": [".test-shard-reports/services.json"]
     },
     "test:boundary": {
       "dependsOn": [],
@@ -4676,6 +4670,8 @@
         "src/repo-registry.test.ts",
         "src/repo-registry.ts",
         "src/request-broker-absence.test.ts",
+        "src/request-origin.test.ts",
+        "src/request-origin.ts",
         "src/request-scheme.ts",
         "src/response-compression.ts",
         "src/roles.ts",
@@ -5213,9 +5209,7 @@
         "vitest.config.ts",
         "vitest.shard.ts"
       ],
-      "outputs": [
-        ".test-shard-reports/boundary.json"
-      ]
+      "outputs": [".test-shard-reports/boundary.json"]
     },
     "test:normalized-wire": {
       "dependsOn": [],
@@ -6185,6 +6179,7 @@
         "src/repo-discovery.ts",
         "src/repo-id.ts",
         "src/repo-registry.ts",
+        "src/request-origin.ts",
         "src/request-scheme.ts",
         "src/response-compression.ts",
         "src/roles.ts",
@@ -6427,9 +6422,7 @@
         "vitest.config.ts",
         "vitest.shard.ts"
       ],
-      "outputs": [
-        ".test-shard-reports/normalized-wire.json"
-      ]
+      "outputs": [".test-shard-reports/normalized-wire.json"]
     }
   }
 }

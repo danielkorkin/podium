@@ -149,6 +149,29 @@ describe('server readiness boundary', () => {
     ).toBe(false)
   })
 
+  it('counts a page as this machine only at this server’s own origin [POD-23]', () => {
+    const from = (origin: string) =>
+      new Request('http://127.0.0.1:18787/trpc/setup.complete', {
+        headers: { 'x-podium-peer-address': '127.0.0.1', origin },
+      })
+    expect(isHostLocalRequest(from('http://127.0.0.1:18787'))).toBe(true)
+    for (const origin of [
+      'http://127.0.0.1:3999',
+      'http://localhost:3999',
+      'http://localhost:18787',
+      'https://127.0.0.1:18787',
+      'http://[::1]:18787',
+      'tauri://elsewhere',
+      'null',
+    ]) {
+      expect(isHostLocalRequest(from(origin)), origin).toBe(false)
+    }
+    // An origin the operator named: a loopback page is this machine, any other is not.
+    const named = new Set(['http://localhost:3999', 'https://app.example'])
+    expect(isHostLocalRequest(from('http://localhost:3999'), named)).toBe(true)
+    expect(isHostLocalRequest(from('https://app.example'), named)).toBe(false)
+  })
+
   it('rejects a remote client behind a local proxy that appends its address after a spoofed first entry', () => {
     // A local reverse proxy (or SSH/Tailscale-style forwarder) connects from
     // 127.0.0.1 and commonly appends the real peer to a client-supplied

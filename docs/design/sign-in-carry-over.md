@@ -97,7 +97,7 @@ In `GET /auth/status`, after the normal resolution, when **all** of these hold:
 1. the resolution found no device sign-in: it is `unauthenticated`, or it is `member` by the same-machine rule (`deviceSignIn` is null);
 2. the request carries the old cookie, and its value is 20 to 512 characters of the base64url alphabet;
 3. the resolution is not `https_required` (so the connection is HTTPS, or plain HTTP on the same machine);
-4. the request has no `Origin` header, or one that `isAllowedHttpOrigin` accepts;
+4. the request has no `Origin` header, or one that the server's origin policy accepts (`request-origin.ts`);
 5. the period has not ended (section 7).
 
 In every other case the route answers exactly as it would without the old cookie. A request that already has a device sign-in is never touched: a valid new sign-in always wins over an old cookie.

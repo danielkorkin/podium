@@ -23,9 +23,8 @@ import {
   fetchRequestHandler,
 } from '@trpc/server/adapters/fetch'
 import type { Context as HonoContext, MiddlewareHandler } from 'hono'
-import { isAllowedHttpOrigin } from './http-cors'
+import { isForeignOrigin, type OriginPolicy } from './request-origin'
 import type { AppRouter } from './router'
-import type { ServerMode } from './server-mode'
 import type { Context } from './trpc'
 
 /**
@@ -35,10 +34,7 @@ import type { Context } from './trpc'
  * a navigation cannot send it and a foreign fetch needs a CORS preflight. This
  * uses the same non-safelisted header our JSON mutations already send.
  */
-export function trpcRequestGuard(
-  allowedOrigins: ReadonlySet<string>,
-  mode: ServerMode = 'self-hosted',
-): MiddlewareHandler {
+export function trpcRequestGuard(originPolicy: OriginPolicy): MiddlewareHandler {
   return async (c, next) => {
     if (c.req.method === 'OPTIONS') return await next()
     // An explicit bearer is not ambient browser authority. Sending Authorization
@@ -46,13 +42,7 @@ export function trpcRequestGuard(
     // falls back to a cookie if it is invalid. Keep native callers' wire contract.
     if (/^Bearer(?: |$)/i.test(c.req.header('authorization') ?? '')) return await next()
     c.header('cache-control', 'no-store')
-    const origin = c.req.header('origin')
-    if (
-      origin !== undefined &&
-      !isAllowedHttpOrigin(origin, new URL(c.req.url).host, allowedOrigins, mode)
-    ) {
-      return c.json({ error: 'Origin refused' }, 403)
-    }
+    if (isForeignOrigin(originPolicy, c.req.raw)) return c.json({ error: 'Origin refused' }, 403)
     const contentType = c.req.header('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') {
       const status = contentType === undefined && c.req.method === 'GET' ? 403 : 415

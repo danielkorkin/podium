@@ -9,6 +9,7 @@ import { podiumCors } from './http-cors'
 import { createMemberOfRequest, type MemberOfRequest } from './identity/member-of-request'
 import { registerMcpRoute } from './mcp-route'
 import { authReadinessBoundary } from './readiness-boundary'
+import type { OriginPolicy } from './request-origin'
 
 export async function unresolvedCredentialResponse(
   request: Request,
@@ -16,7 +17,7 @@ export async function unresolvedCredentialResponse(
   options: {
     readonly core: Pick<IdentityCore, 'workspace'>
     readonly factsOf: MemberOfRequest['factsOf']
-    readonly allowedOrigins: ReadonlySet<string>
+    readonly originPolicy: OriginPolicy
     readonly publicUrl: () => string | undefined
     readonly readiness: () => ServerReadiness
   },
@@ -50,7 +51,7 @@ export async function unresolvedCredentialResponse(
       factsOf: options.factsOf,
       publicUrl: options.publicUrl,
     })
-    app.use('/auth/*', podiumCors({ mode: 'hosted', allowed: options.allowedOrigins }))
+    app.use('/auth/*', podiumCors({ policy: options.originPolicy }))
     app.use('/auth/*', authReadinessBoundary(options.readiness))
     registerAuthRoute(app, () => ({
       identity,
@@ -58,8 +59,7 @@ export async function unresolvedCredentialResponse(
       // Password checks and their shared attempt limits still run. Even a valid
       // password proves no membership here; the handler revokes any issued sign-in.
       memberOfAccount: async () => undefined,
-      allowedOrigins: options.allowedOrigins,
-      mode: 'hosted',
+      originPolicy: options.originPolicy,
       publicUrl: options.publicUrl,
     }))
     return await app.fetch(request)

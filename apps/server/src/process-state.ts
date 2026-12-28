@@ -104,6 +104,12 @@ const WEAK_STORE = 'a SessionStore (one per workspace), weakly'
 /** What the scan finds (rule a of the check script). */
 export const PROCESS_STATE: readonly ProcessStateEntry[] = [
   nothing(
+    `${S}request-origin.ts`,
+    'OWN_ORIGIN_ONLY',
+    'none',
+    'a policy function built from no rules; it keeps nothing between requests',
+  ),
+  nothing(
     `${S}store/executor/pg-statement-figures.ts`,
     'collecting',
     'none: one measurement flag',
@@ -335,13 +341,6 @@ export const PROCESS_STATE: readonly ProcessStateEntry[] = [
     'none: one byte count',
     "the queued client bytes of the process; a workspace's sockets reserve at most a quarter through their composition's budget (POD-8093)",
   ),
-  nothing(
-    `${S}gateway/client-upgrade.ts`,
-    'NO_ALLOWED_ORIGINS',
-    'none',
-    'an empty set, never filled',
-  ),
-  nothing(`${S}http-cors.ts`, 'NO_ALLOWED_ORIGINS', 'none', 'an empty set, never filled'),
   nothing(
     `${S}api-services.ts`,
     'NO_RESIDENT_SESSIONS',

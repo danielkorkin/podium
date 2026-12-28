@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { originRefusalReporter } from './origin-refusal'
+import { ORIGIN_REFUSAL_REMEDY, originRefusalReporter } from './origin-refusal'
 
 describe('originRefusalReporter', () => {
   test('names the origin, the host and the reason', () => {
@@ -14,7 +14,13 @@ describe('originRefusalReporter', () => {
       origin: 'https://evil.example',
       host: 'api.meetpodium.com',
       reason: 'not-allowed',
+      remedy: ORIGIN_REFUSAL_REMEDY,
     })
+  })
+
+  test('says how to allow the origin, by the setting names', () => {
+    expect(ORIGIN_REFUSAL_REMEDY).toContain('PODIUM_ALLOWED_ORIGINS')
+    expect(ORIGIN_REFUSAL_REMEDY).toContain('PODIUM_PUBLIC_URL')
   })
 
   test('says each distinct refusal once, however often it happens', () => {
@@ -49,6 +55,6 @@ describe('originRefusalReporter', () => {
     report({ reason: 'parse' })
     report({ reason: 'parse' })
 
-    expect(lines).toEqual([{ reason: 'parse' }])
+    expect(lines).toEqual([{ reason: 'parse', remedy: ORIGIN_REFUSAL_REMEDY }])
   })
 })

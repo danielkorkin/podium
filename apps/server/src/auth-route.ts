@@ -18,9 +18,8 @@ import {
 } from '@podium/protocol'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { deleteCookie } from 'hono/cookie'
-import { isAllowedHttpOrigin } from './http-cors'
 import { type MemberOfRequest, refusalAnswer } from './identity/member-of-request'
-import type { ServerMode } from './server-mode'
+import { isForeignOrigin, type OriginPolicy, OWN_ORIGIN_ONLY } from './request-origin'
 import type { SignInCarryOver } from './sign-in-carry-over'
 import { browserSignInDevice } from './sign-in-device'
 
@@ -91,8 +90,7 @@ export interface AuthRouteOptions {
   /** The member whose row carries this account, for the answer of a sign-in. */
   memberOfAccount: (accountId: string) => Promise<{ id: string } | undefined>
   /** Origins beside the request's own host that may change something here. */
-  allowedOrigins?: ReadonlySet<string>
-  mode?: ServerMode
+  originPolicy?: OriginPolicy
   /** The same request locality rule as the open-mode transport guard. */
   isLocalRequest?: (request: Request) => boolean
   /** Same public lifecycle projection served by GET /readiness. */
@@ -163,11 +161,7 @@ export function registerAuthRoute(app: Hono, deps: (request: Request) => AuthRou
    */
   const foreignOrigin = (c: Context): boolean => {
     const opts = deps(c.req.raw)
-    const origin = c.req.header('origin')
-    return (
-      origin !== undefined &&
-      !isAllowedHttpOrigin(origin, new URL(c.req.url).host, opts.allowedOrigins, opts.mode)
-    )
+    return isForeignOrigin(opts.originPolicy ?? OWN_ORIGIN_ONLY, c.req.raw)
   }
   const appendCookies = (c: Context, headers: Headers): void => {
     const cookies = headers.getSetCookie()

@@ -46,7 +46,6 @@ import {
   CLIENT_WIRE_SUPPORT,
   daemonWireSupportForMode,
   type HeldRole,
-  isAllowedWsOrigin,
   jsonRefusal,
   originRefusal,
   outdatedClientRejection,
@@ -132,19 +131,16 @@ export interface WsHandle {
   close(): Promise<void>
 }
 
-// The socket principal's shapes and the Origin check live with the client app's upgrade
+// The socket principal's shapes live with the client app's upgrade
 // (`client-upgrade.ts`, POD-7766), which the Sync process shares; their names stay here too.
-import type { OriginVerdict } from '../../gateway/client-upgrade'
+import type { OriginPolicy, OriginVerdict } from '../../request-origin'
 import type { ServerMode } from '../../server-mode'
 
-export {
-  type HeldRole,
-  isAllowedWsOrigin,
-  type OriginVerdict,
-  type WsClientPrincipal,
-  type WsClientRefusal,
-  type WsWorkspaceBinding,
-  wsOriginVerdict,
+export type {
+  HeldRole,
+  WsClientPrincipal,
+  WsClientRefusal,
+  WsWorkspaceBinding,
 } from '../../gateway/client-upgrade'
 
 export interface WsAuthOptions {
@@ -202,8 +198,8 @@ export interface WsTransportDeps {
   daemonLink?: (request: Request) => DaemonLinkFacts
   /** Tests only: the removal-date switch below, flipped. */
   acceptPlainDaemonLinks?: boolean
-  /** Exact origins from `allowedOrigins` that may open a browser socket. */
-  allowedOrigins?: ReadonlySet<string>
+  /** Which pages may open a browser socket (`request-origin.ts`). */
+  originPolicy?: OriginPolicy
   /**
    * Told about every upgrade refused on its Origin. The 403 is otherwise
    * indistinguishable from every other reason a socket did not open, and a
@@ -213,7 +209,7 @@ export interface WsTransportDeps {
   onOriginRefused?: (info: {
     origin: string | undefined
     host: string | undefined
-    reason: Exclude<OriginVerdict, 'allowed'>
+    reason: Exclude<OriginVerdict, 'allowed' | 'no-origin'>
   }) => void
   /**
    * THE FAILED-ADMISSION COUNTS (POD-8093, admission-refusals.ts), hosted only: told of every
@@ -1130,15 +1126,10 @@ export function attachWebSockets(
         request.headers.get('upgrade')?.toLowerCase() === 'websocket' &&
         (pathname.startsWith('/desktop-stream/') || pathname === '/desktop-stream/attach')
       ) {
-        if (
-          !(isDesktopViewPath(pathname) && request.headers.get('origin') === 'null') &&
-          !isAllowedWsOrigin(
-            request.headers.get('origin'),
-            request.headers.get('host'),
-            deps.allowedOrigins,
-          )
-        )
-          return new Response('Forbidden', { status: 403 })
+        const sandboxedView =
+          isDesktopViewPath(pathname) && request.headers.get('origin') === 'null'
+        const origin = sandboxedView ? undefined : originRefusal(request, deps)
+        if (origin) return origin
         const binding = await auth.bindWorkspace(request)
         if ('refused' in binding) {
           auth.releaseBinding?.(request, { linger: false })
@@ -1200,7 +1191,7 @@ export function attachWebSockets(
         // THE CLIENT APP'S CHECKS, SHARED WITH THE SYNC PROCESS'S `/feed` (POD-7766): the
         // member check runs on the bound workspace's data composition, before any live hold.
         const answer = await admitClientUpgrade(request, url, {
-          ...(deps.allowedOrigins ? { allowedOrigins: deps.allowedOrigins } : {}),
+          ...(deps.originPolicy ? { originPolicy: deps.originPolicy } : {}),
           ...(deps.onOriginRefused ? { onOriginRefused: deps.onOriginRefused } : {}),
           bindWorkspace: auth.bindWorkspace,
           serves: () => true,

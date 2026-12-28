@@ -8,7 +8,7 @@
  *
  * 1. the wire version offered (`v`, `vmin`): 426 `Upgrade Required`, with the window it speaks;
  * 2. the `sync.http.v1` capability in the query: 426 `Upgrade Required: sync.http.v1`;
- * 3. the Origin (`wsOriginVerdict`): 403 `Forbidden`;
+ * 3. the Origin (the policy every HTTP route uses, `request-origin.ts`): 403 `Forbidden`;
  * 4. the workspace binding (workspace-edge.ts): its refusal, or 404 `workspace_not_found`;
  * 5. readiness: 503 `server_not_ready`;
  * 6. the person and the member fence: their refusal, or 401 `Unauthorized`.
@@ -29,6 +29,7 @@ import {
   type PeerHelloRejected,
   WireVersionOffer,
 } from '@podium/protocol'
+import { type OriginPolicy, type OriginVerdict, OWN_ORIGIN_ONLY } from '../request-origin'
 import type { ServerMode } from '../server-mode'
 
 export interface WsClientPrincipal {
@@ -78,67 +79,6 @@ export type WsWorkspaceBinding =
         retryAfter?: number
       }
     }
-
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
-
-function hostHeaderName(host: string | null | undefined): string | undefined {
-  if (!host) return undefined
-  try {
-    return new URL(`http://${host}`).hostname
-  } catch {
-    return undefined
-  }
-}
-
-/** No deployment has said anything, which is every self-hosted install. */
-const NO_ALLOWED_ORIGINS: ReadonlySet<string> = new Set()
-
-/**
- * Whether a socket origin is allowed, and when it is not, WHY.
- *
- * A local shape rather than an import from ../http-cors on purpose: that module
- * is the Hono CORS middleware, which has no business on the socket path, and the
- * two predicates stay deliberately different (see `isAllowedWsOrigin`).
- */
-export type OriginVerdict = 'allowed' | 'parse' | 'not-allowed'
-
-/**
- * Cross-site WebSocket-hijacking defense shared by both socket planes.
- *
- * `allowed` is this deployment's `allowedOrigins`: the exact origins a browser
- * page may open a socket from when it is neither loopback nor this same host —
- * the split-hosting case, a page on `app.<site>` connecting to `api.<site>`.
- * It ADDS a case. An empty set, which is every install that names nothing,
- * leaves every answer here as it was.
- */
-export function isAllowedWsOrigin(
-  origin: string | null | undefined,
-  host: string | null | undefined,
-  allowed: ReadonlySet<string> = NO_ALLOWED_ORIGINS,
-): boolean {
-  return wsOriginVerdict(origin, host, allowed) === 'allowed'
-}
-
-/** {@link isAllowedWsOrigin}, keeping the reason it refused. */
-export function wsOriginVerdict(
-  origin: string | null | undefined,
-  host: string | null | undefined,
-  allowed: ReadonlySet<string> = NO_ALLOWED_ORIGINS,
-): OriginVerdict {
-  if (!origin) return 'allowed'
-  let parsed: URL
-  try {
-    parsed = new URL(origin)
-  } catch {
-    return 'parse'
-  }
-  if (parsed.protocol === 'tauri:') return 'allowed'
-  if (LOOPBACK_HOSTS.has(parsed.hostname)) return 'allowed'
-  const reqHost = hostHeaderName(host)
-  if (LOOPBACK_HOSTS.has(reqHost ?? '')) return 'allowed'
-  if (reqHost && parsed.hostname === reqHost) return 'allowed'
-  return allowed.has(parsed.origin) ? 'allowed' : 'not-allowed'
-}
 
 /** The wire window a socket path speaks. */
 export interface WireSupport {
@@ -206,25 +146,24 @@ export function outdatedClientRejection(url: URL): PeerHelloRejected | undefined
   return outcome.ok ? undefined : outcome.rejection
 }
 
-/** What the Origin check needs: the deployment's allow-list and who hears of a refusal. */
+/** What the Origin check needs: the process's policy and who hears of a refusal. */
 export interface OriginCheck {
-  readonly allowedOrigins?: ReadonlySet<string>
+  /** Default: this server's own origin and the desktop shell. */
+  readonly originPolicy?: OriginPolicy
   readonly onOriginRefused?: (info: {
     origin: string | undefined
     host: string | undefined
-    reason: Exclude<OriginVerdict, 'allowed'>
+    reason: Exclude<OriginVerdict, 'allowed' | 'no-origin'>
   }) => void
 }
 
-/** Step 3: an Origin that is not allowed is 403. */
+/** Step 3: an Origin that is not allowed is 403. No Origin is a native client or a daemon. */
 export function originRefusal(request: Request, check: OriginCheck): Response | undefined {
-  const origin = request.headers.get('origin')
-  const originHost = request.headers.get('host')
-  const verdict = wsOriginVerdict(origin, originHost, check.allowedOrigins)
-  if (verdict === 'allowed') return undefined
+  const verdict = (check.originPolicy ?? OWN_ORIGIN_ONLY)(request)
+  if (verdict === 'allowed' || verdict === 'no-origin') return undefined
   check.onOriginRefused?.({
-    origin: origin ?? undefined,
-    host: originHost ?? undefined,
+    origin: request.headers.get('origin') ?? undefined,
+    host: request.headers.get('host') ?? undefined,
     reason: verdict,
   })
   return new Response('Forbidden', { status: 403, headers: { connection: 'close' } })

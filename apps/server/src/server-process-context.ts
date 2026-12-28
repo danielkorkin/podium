@@ -33,6 +33,7 @@ import type { PrepareCoordinatorUpdate } from './modules/updates/installed-resta
 import type { ChannelFeed } from './modules/updates/release-target'
 import type { ServerPlacement } from './modules/updates/service'
 import type { ProcessLogWriters } from './process-log-writers'
+import type { OriginPolicy } from './request-origin'
 import type { ServerRoleConfig } from './roles'
 import type { ServerCapabilities } from './server-mode'
 import type { StartServerOptions } from './server-options'
@@ -185,6 +186,8 @@ export interface ServerProcess {
    * resolved once at boot (PDM-24): a trust decision, never re-read under an open socket.
    */
   readonly allowedOrigins: ReadonlySet<string>
+  /** Which pages may act on this server, for every transport (`request-origin.ts`). */
+  readonly originPolicy: OriginPolicy
   /**
    * The request as the HTTP app sees it: `x-podium-peer-address` is the peer the native server
    * reported, never whatever the client sent (POD-4664). One per native request.

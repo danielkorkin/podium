@@ -28,8 +28,7 @@ import type { WorkspaceIdentity } from '@podium/identity'
 import type { UserId, UserRole } from '@podium/model'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
-import { isAllowedHttpOrigin } from './http-cors'
-import type { ServerMode } from './server-mode'
+import { isForeignOrigin, type OriginPolicy, OWN_ORIGIN_ONLY } from './request-origin'
 import type { SessionsRepository } from './store/sessions'
 import type { SettingsRepository } from './store/settings'
 import {
@@ -227,8 +226,7 @@ export function registerAdminRoutes(
     machineNames: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>
     resolveUserId: (request: Request) => Promise<UserId | undefined>
     loginRequired: () => Promise<boolean>
-    allowedOrigins?: ReadonlySet<string>
-    mode?: ServerMode
+    originPolicy?: OriginPolicy
     now?: () => number
   },
 ) {
@@ -244,11 +242,7 @@ export function registerAdminRoutes(
   routes.use('*', async (c, next) => {
     const options = deps(c.req.raw)
     c.header('Cache-Control', 'no-store')
-    const origin = c.req.header('origin')
-    if (
-      origin &&
-      !isAllowedHttpOrigin(origin, new URL(c.req.url).host, options.allowedOrigins, options.mode)
-    )
+    if (isForeignOrigin(options.originPolicy ?? OWN_ORIGIN_ONLY, c.req.raw))
       return c.json({ error: 'Origin refused' }, 403)
     await next()
   })

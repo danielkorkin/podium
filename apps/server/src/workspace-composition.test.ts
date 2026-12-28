@@ -50,6 +50,7 @@ import { PortableStateFence } from './modules/server-transfer/portable-fence'
 import { stopSessionRows } from './modules/sessions/stop-rows'
 import { openChannelTargets } from './modules/updates/channel-targets'
 import { openProcessLogWriters } from './process-log-writers'
+import { createOriginPolicy } from './request-origin'
 import { resolveServerRole } from './roles'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import { serverCapabilities } from './server-mode'
@@ -112,6 +113,7 @@ function selfHostedProcess(
     dataPlane: { deferred: false },
     desktopSupervised: false,
     allowedOrigins: new Set(),
+    originPolicy: createOriginPolicy(),
     observedRequest: (request) => request,
     memberOfRequest: new LifecyclePort<MemberOfRequest>('member of a bound request'),
     logWriters: openProcessLogWriters(),

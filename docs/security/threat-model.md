@@ -153,7 +153,7 @@ implements it. `server/` is `apps/server/src/`; `identity/` is `packages/identit
 | Member routes: admin check and password re-confirmation, skipped for an admin without a password (POD-8709) | `server/member-routes.ts:164-182,231-304` |
 | Admin routes and sign-in routes: admin role | `server/admin-routes.ts:261-316`, `server/sign-in-routes.ts:99,122` |
 | Origin refusal on auth, member, admin, sign-in and phone-pairing routes. `/trpc` has no Origin or CSRF check and accepts multipart and GET queries with side effects (POD-8713) | `server/origin-refusal.ts`, `server/auth-route.ts:153-160`, `server/member-routes.ts:149-155`, `server/admin-routes.ts:233-239` |
-| Credentialed CORS only for allowed origins, plus every loopback and `tauri:` origin unconditionally (POD-8692) | `server/http-cors.ts:82-145` |
+| One origin policy for CORS, credentialed routes, `/trpc` and sockets: the server's own full origin (port included; behind a proxy from the trusted hop or the public URL), named origins, and the desktop shell on self-hosted (POD-23) | `server/request-origin.ts`, `server/http-cors.ts` |
 | Census of every entry point and its verdict | `server/api-surface.ts`, `server/api-surface.census.test.ts` |
 | Body limits: 1 MiB default, 11 MiB uploads, 8 MiB `/sync`. No per-workspace HTTP admission on the api pool; a tRPC batch has no size limit (POD-8704) | `server/edge-limits.ts:211-224,268-282` |
 | Zod bounds census | `server/input-limits.census.test.ts` |
@@ -171,14 +171,14 @@ implements it. `server/` is `apps/server/src/`; `identity/` is `packages/identit
 | Serves `/feed`, `/health`, `/ready`, `/version`; everything else 404 | `server/sync-process.ts:1-42` |
 | Admission as `/client`: origin, edge binding, member | `server/sync-process.ts:794-829` |
 | Member removal follows; heartbeat re-checks sign-in | `server/sync-process.ts:39-42` |
-| WebSocket origin check | `server/gateway/client-upgrade.ts:122-140,212-222` |
+| WebSocket origin check: the same policy | `server/request-origin.ts`, `server/gateway/client-upgrade.ts` (`originRefusal`) |
 
 ### B5 Machine (client sockets, live state)
 
 | Control | File |
 |---|---|
 | Client frame limit 1 MiB; per-workspace socket counts; frame and terminal-byte buckets | `server/gateway/socket-limits.ts:10`, `server/workspace-limits.ts:306-347`, `server/workspace-rates.ts:49-56` |
-| WebSocket origin check | `server/live/gateway/ws-server.ts:990-998` |
+| WebSocket origin check: the same policy; a private child takes its parent's verdict | `server/request-origin.ts`, `server/gateway/relay-facts.ts` (`relayedOriginPolicy`) |
 | Machine query asked by a member: per-kind `askedBy` and machine `use` | `server/modules/machine-queries/service.ts:455-530` |
 | `/files/asset`: caller holds `use` on the machine; root must be a registered repo; `..` collapsed; 10 MB | `server/file-asset-route.ts:47-49,84-103,146` |
 | Desktop stream: sandbox CSP, view token | `server/modules/desktop/stream-transport.ts:240-296` |

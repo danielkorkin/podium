@@ -224,7 +224,7 @@ test.each(
     const cases: [string, (url: string) => string, Record<string, string>][] = [
       ['an unsupported wire version (426)', (url) => `${url}&v=1&vmin=1`, clientHeaders],
       ['no sync.http.v1 capability (426)', (url) => base(url), clientHeaders],
-      // A loopback Host passes every Origin, so the page is foreign to a named public host.
+      // A page of another site, on a server reached by its public name.
       [
         'a foreign origin (403)',
         (url) => url,
@@ -431,7 +431,10 @@ test.each(
     const signOutAt = Date.now()
     const response = await fetch(`${cluster.route(0).httpUrl}/auth/logout`, {
       method: 'POST',
-      headers: { ...headersOf(signedOut.cookie), origin: cluster.route(0).httpUrl },
+      headers: {
+        ...headersOf(signedOut.cookie),
+        origin: cluster.route(0).httpUrl.replace('http:', 'https:'),
+      },
     })
     expect(response.status).toBeLessThan(400)
     const end = await outFeed.closed(5_000)

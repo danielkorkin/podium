@@ -11,9 +11,8 @@ import {
   normalizeHttpOrigin,
 } from '@podium/protocol'
 import type { Context, Hono } from 'hono'
-import { isAllowedHttpOrigin } from './http-cors'
 import { type MemberOfRequest, refusalAnswer } from './identity/member-of-request'
-import type { ServerMode } from './server-mode'
+import { isForeignOrigin, type OriginPolicy, OWN_ORIGIN_ONLY } from './request-origin'
 
 const PAIRING_UNAVAILABLE = { error: 'pairing unavailable' } as const
 
@@ -69,8 +68,7 @@ export interface MobilePairingRouteOptions {
   identity: WorkspaceIdentity
   memberOfRequest: MemberOfRequest
   memberOfAccount: (accountId: string) => Promise<{ id: string } | undefined>
-  allowedOrigins?: ReadonlySet<string>
-  mode?: ServerMode
+  originPolicy?: OriginPolicy
   serverIdentity: () => {
     publicUrl?: string
     instanceId: string
@@ -133,11 +131,7 @@ export function registerMobilePairingRoutes(
   app.use('/auth/mobile-pair/*', async (c, next) => {
     const opts = deps(c.req.raw)
     c.header('cache-control', 'no-store')
-    const origin = c.req.header('origin')
-    if (
-      origin !== undefined &&
-      !isAllowedHttpOrigin(origin, new URL(c.req.url).host, opts.allowedOrigins, opts.mode)
-    ) {
+    if (isForeignOrigin(opts.originPolicy ?? OWN_ORIGIN_ONLY, c.req.raw)) {
       return c.json({ error: 'Origin refused' }, 403)
     }
     await next()

@@ -556,7 +556,7 @@ for (const signals of ['delivered', 'dropped'] as const) {
           method: 'POST',
           headers: {
             ...headersOf(1, member.cookie),
-            origin: cluster.route(1).httpUrl,
+            origin: cluster.route(1).httpUrl.replace('http:', 'https:'),
             'content-type': 'application/json',
           },
           body: '{}',

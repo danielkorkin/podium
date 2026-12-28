@@ -463,7 +463,10 @@ test.each(
     const signOutAt = Date.now()
     const response = await fetch(`${cluster.route(0).httpUrl}/auth/logout`, {
       method: 'POST',
-      headers: { ...headersOf(0, signedOut.cookie), origin: cluster.route(0).httpUrl },
+      headers: {
+        ...headersOf(0, signedOut.cookie),
+        origin: cluster.route(0).httpUrl.replace('http:', 'https:'),
+      },
     })
     expect(response.status).toBeLessThan(400)
     const [feedEnd, clientEnd] = await Promise.all([outFeed.closed(5_000), outClient.closed(5_000)])
@@ -485,7 +488,7 @@ test.each(
       method: 'POST',
       headers: {
         ...headersOf(0, everywhere.cookie),
-        origin: cluster.route(0).httpUrl,
+        origin: cluster.route(0).httpUrl.replace('http:', 'https:'),
         'content-type': 'application/json',
       },
       body: '{}',
