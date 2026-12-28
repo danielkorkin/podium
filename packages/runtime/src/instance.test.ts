@@ -3,15 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@podium/model'
 import { afterEach, describe, expect, it } from 'vitest'
-import { longestDurableLabelFor, SUN_PATH_MAX, unixSocketPathBytes } from './unix-socket.js'
 import {
   abducoSocketPathname,
   applyInstanceRuntimeEnv,
-  assertLinuxUnixSocketPath,
   assertInstanceStateIdentity,
+  assertUnixSocketPath,
   DEFAULT_INSTANCE_ID,
-  defaultInstancePorts,
   DURABLE_INSTANCE_COMPONENT_BYTES,
+  defaultInstancePorts,
   durableInstanceComponent,
   durableSessionLabel,
   ensureInstanceStateIdentity,
@@ -24,12 +23,12 @@ import {
   instanceStateDir,
   instanceTimerName,
   instanceUpdateTimerName,
-  LINUX_UNIX_SOCKET_PATH_BYTES,
   readInstanceStateIdentity,
   resolveInstanceId,
   selectInstance,
   validateInstanceId,
 } from './instance'
+import { longestDurableLabelFor, sunPathMax, unixSocketPathBytes } from './unix-socket.js'
 
 const roots: string[] = []
 const temp = (): string => {
@@ -138,8 +137,8 @@ describe('Unix socket byte budget', () => {
       'podium',
       '123456789abc',
     )
-    expect(Buffer.byteLength(atCeiling)).toBe(LINUX_UNIX_SOCKET_PATH_BYTES)
-    expect(Buffer.byteLength(overflow)).toBe(LINUX_UNIX_SOCKET_PATH_BYTES + 1)
+    expect(Buffer.byteLength(atCeiling)).toBe(107)
+    expect(Buffer.byteLength(overflow)).toBe(108)
   })
 
   it('keeps short instance labels readable and hashes longer ids deterministically', () => {
@@ -152,11 +151,19 @@ describe('Unix socket byte budget', () => {
     expect(durableSessionLabel(sessionId, long)).toBe(`podium-${component}-${sessionId}`)
   })
 
-  it('names the instance and both Linux limits when a socket still cannot fit', () => {
+  it('names the instance and both limits of the platform when a socket still cannot fit', () => {
     const path = `/tmp/${'x'.repeat(104)}`
-    expect(() => assertLinuxUnixSocketPath(path, 'blue', 'a test socket', 'linux')).toThrow(
-      /instance 'blue'.*109-byte.*108 bytes.*107 pathname bytes/,
+    expect(() => assertUnixSocketPath(path, 'blue', 'a test socket', 'linux')).toThrow(
+      /instance 'blue'.*109-byte.*Linux sun_path \(108 bytes.*107 pathname bytes/,
     )
+    const fitsLinuxOnly = 'x'.repeat(104)
+    expect(() =>
+      assertUnixSocketPath(fitsLinuxOnly, 'blue', 'a test socket', 'linux'),
+    ).not.toThrow()
+    expect(() => assertUnixSocketPath(fitsLinuxOnly, 'blue', 'a test socket', 'darwin')).toThrow(
+      /instance 'blue'.*104-byte.*macOS sun_path \(104 bytes.*103 pathname bytes/,
+    )
+    expect(() => assertUnixSocketPath(path, 'blue', 'a test pipe', 'win32')).not.toThrow()
   })
 })
 
@@ -228,7 +235,7 @@ it('pins a named instance somewhere abduco can actually bind a socket', () => {
   const composed = unixSocketPathBytes(
     `${env.ABDUCO_SOCKET_DIR ?? ''}/abduco/mgw/${longestDurableLabelFor('blue')}@flatblock`,
   )
-  expect(composed).toBeLessThan(SUN_PATH_MAX)
+  expect(composed).toBeLessThan(sunPathMax())
 })
 
 it('gives builds their own slice, a sibling of the sessions slice', () => {

@@ -77,11 +77,11 @@ describe('the engine socket root and the Codex path budget', () => {
 
     // These are the measured legacy compositions this regression closes: the
     // last accepted path is 107 bytes, while the first refused path reaches
-    // the 108-byte sockaddr_un ceiling.
+    // the 108-byte Linux sockaddr_un ceiling.
     expect(unixSocketPathBytes(legacyCodexSocketPath(lastAccepted))).toBe(107)
     expect(unixSocketPathBytes(legacyCodexSocketPath(firstRefused))).toBe(108)
-    expect(unixSocketPathFits(legacyCodexSocketPath(lastAccepted))).toBe(true)
-    expect(unixSocketPathFits(legacyCodexSocketPath(firstRefused))).toBe(false)
+    expect(unixSocketPathFits(legacyCodexSocketPath(lastAccepted), 'linux')).toBe(true)
+    expect(unixSocketPathFits(legacyCodexSocketPath(firstRefused), 'linux')).toBe(false)
 
     process.env.PODIUM_INSTANCE = lastAccepted
     const lastRoot = engineSocketRoot()
@@ -115,6 +115,15 @@ describe('the engine socket root and the Codex path budget', () => {
     expect(unixSocketPathFits(lastPath)).toBe(true)
     expect(unixSocketPathFits(firstPath)).toBe(true)
     expect(unixSocketPathFits(maximumPath)).toBe(true)
+  })
+
+  it("refuses an engine socket at this platform's ceiling, naming the limit", () => {
+    const max = process.platform === 'darwin' ? 104 : 108
+    // `/<session>-<incarnation>.sock` is 31 bytes.
+    const socket = (bytes: number): string =>
+      engineSocketPath(`/${'r'.repeat(bytes - 32)}`, 'key', 'abcdefabcdef-123456789012')
+    expect(unixSocketPathBytes(socket(max - 1))).toBe(max - 1)
+    expect(() => socket(max)).toThrow(`must be shorter than ${max} bytes`)
   })
 })
 

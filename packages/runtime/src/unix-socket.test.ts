@@ -3,7 +3,7 @@ import {
   CLIENT_TERMINAL_LABEL_TOKEN_MAX,
   instanceRuntimeSocketRoot,
   longestDurableLabelFor,
-  SUN_PATH_MAX,
+  sunPathMax,
   unixSocketPathBytes,
   unixSocketPathFits,
 } from './unix-socket.js'
@@ -13,14 +13,19 @@ import {
  * constant, so these are arithmetic tests that name the number.
  */
 describe('the shared Unix socket path budget', () => {
-  it('accepts the last byte below the ceiling and refuses the ceiling', () => {
-    const lastAccepted = 'x'.repeat(SUN_PATH_MAX - 1)
-    const firstRefused = 'x'.repeat(SUN_PATH_MAX)
+  it.each([
+    ['linux', 108],
+    ['darwin', 104],
+  ] as const)('on %s accepts the last byte below %i and refuses the ceiling', (platform, max) => {
+    expect(sunPathMax(platform)).toBe(max)
+    expect(unixSocketPathFits('x'.repeat(max - 1), platform)).toBe(true)
+    expect(unixSocketPathFits('x'.repeat(max), platform)).toBe(false)
+  })
 
-    expect(unixSocketPathBytes(lastAccepted)).toBe(107)
-    expect(unixSocketPathBytes(firstRefused)).toBe(108)
-    expect(unixSocketPathFits(lastAccepted)).toBe(true)
-    expect(unixSocketPathFits(firstRefused)).toBe(false)
+  it('measures against the running platform by default', () => {
+    const max = process.platform === 'darwin' ? 104 : 108
+    expect(unixSocketPathFits('x'.repeat(max - 1))).toBe(true)
+    expect(unixSocketPathFits('x'.repeat(max))).toBe(false)
   })
 
   it('counts UTF-8 bytes, not characters', () => {

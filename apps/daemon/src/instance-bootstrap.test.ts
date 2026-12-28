@@ -29,7 +29,8 @@ afterEach(() => {
 
 describe('bootstrapDaemonInstance', () => {
   it('preserves instance identity as a deployment partition and scopes durable runtime paths', () => {
-    const root = mkdtempSync(join(tmpdir(), 'podium-daemon-instance-'))
+    // Short: under macOS's long temp dir the hook socket would move out of the state root.
+    const root = mkdtempSync('/tmp/podium-boot-')
     roots.push(root)
     process.env.PODIUM_INSTANCE = 'blue'
     process.env.PODIUM_STATE_DIR = root
@@ -197,13 +198,17 @@ describe('bootstrapDaemonInstance', () => {
     )
   })
 
-  it('refuses an explicit overlong hook path with the instance and Linux limit', () => {
+  it('refuses an explicit overlong hook path with the instance and the platform limit', () => {
     const root = mkdtempSync(join(tmpdir(), 'podium-daemon-instance-'))
     roots.push(root)
     process.env.PODIUM_INSTANCE = 'blue'
     process.env.PODIUM_STATE_DIR = root
-    expect(() => bootstrapDaemonInstance({ socketPath: `/tmp/${'x'.repeat(104)}` })).toThrow(
+    const socketPath = `/tmp/${'x'.repeat(104)}`
+    expect(() => bootstrapDaemonInstance({ socketPath, platform: 'linux' })).toThrow(
       /instance 'blue'.*108 bytes.*107 pathname bytes/,
+    )
+    expect(() => bootstrapDaemonInstance({ socketPath, platform: 'darwin' })).toThrow(
+      /instance 'blue'.*104 bytes.*103 pathname bytes/,
     )
   })
 })

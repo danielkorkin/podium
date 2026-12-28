@@ -55,14 +55,13 @@ import {
   durableSessionLabel,
   ensureInstanceStateIdentity,
   instanceSocketRuntimeDir,
-  LINUX_UNIX_SOCKET_PATH_BYTES,
 } from '@podium/runtime/instance'
 import { encodeJoin } from '@podium/runtime/join'
 import { updateFingerprint } from '@podium/runtime/machine-update'
 import { readParentResult, writeParentRequest } from '@podium/runtime/parent-control'
 import { saveCachedSessionToken } from '@podium/runtime/session-token'
 import { openDatabase } from '@podium/runtime/sqlite'
-import { longestDurableLabelFor, unixSocketPathFits } from '@podium/runtime/unix-socket'
+import { longestDurableLabelFor, sunPathMax, unixSocketPathFits } from '@podium/runtime/unix-socket'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import {
   buildBundlesDir,
@@ -693,9 +692,7 @@ describe('long instance durable sockets', () => {
       // THE BOUND: the socket the product derives for the longest label this
       // instance can mint fits sun_path, so a real session can bind it.
       const socketPath = hostSocketPath(label, process.env)
-      expect(Buffer.byteLength(socketPath), socketPath).toBeLessThanOrEqual(
-        LINUX_UNIX_SOCKET_PATH_BYTES,
-      )
+      expect(Buffer.byteLength(socketPath), socketPath).toBeLessThanOrEqual(sunPathMax() - 1)
       session = await spawnHostAgent({
         label,
         cmd: '/bin/sh',
@@ -713,14 +710,12 @@ describe('long instance durable sockets', () => {
       // native `File name too long`.
       mkdirSync(impossibleDir, { recursive: true })
       const override = { PODIUM_HOST_SOCKET_DIR: impossibleDir, PODIUM_INSTANCE: instanceId }
-      expect(Buffer.byteLength(hostSocketPath(label, override))).toBeGreaterThan(
-        LINUX_UNIX_SOCKET_PATH_BYTES,
-      )
+      expect(Buffer.byteLength(hostSocketPath(label, override))).toBeGreaterThan(sunPathMax() - 1)
       await expect(
         spawnHostAgent({ label, cmd: '/bin/true', cols: 80, rows: 24, env: override }),
       ).rejects.toThrow(
         new RegExp(
-          `instance '${instanceId}'.*Linux sun_path \\(108 bytes.*107 pathname bytes usable\\)`,
+          `instance '${instanceId}'.*sun_path \\(${sunPathMax()} bytes.*${sunPathMax() - 1} pathname bytes usable\\)`,
         ),
       )
       expect(existsSync(join(impossibleDir, instanceId))).toBe(false)
@@ -762,7 +757,7 @@ describe('long instance durable sockets', () => {
     const oldSocketDir = join(stateDir, 'runtime', 'abduco')
     mkdirSync(oldSocketDir, { recursive: true })
     const oldPath = abducoSocketPathname(oldSocketDir, oldLabel, userInfo().username, hostname())
-    expect(Buffer.byteLength(oldPath)).toBeGreaterThan(LINUX_UNIX_SOCKET_PATH_BYTES)
+    expect(Buffer.byteLength(oldPath)).toBeGreaterThan(sunPathMax() - 1)
 
     const previous = {
       PODIUM_INSTANCE: process.env.PODIUM_INSTANCE,
@@ -811,7 +806,7 @@ describe('long instance durable sockets', () => {
       label = durableSessionLabel(sessionId, instanceId)
       const expectedSocket = abducoSocketPathname(pinned, label, userInfo().username, hostname())
       expect(Buffer.byteLength(expectedSocket), expectedSocket).toBeLessThanOrEqual(
-        LINUX_UNIX_SOCKET_PATH_BYTES,
+        sunPathMax() - 1,
       )
 
       // What an older Podium's spawn left running, created the way it did: the

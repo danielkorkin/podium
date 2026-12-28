@@ -1,4 +1,4 @@
-import { CLIENT_TERMINAL_LABEL_TOKEN_MAX, SUN_PATH_MAX } from '@podium/runtime/unix-socket'
+import { CLIENT_TERMINAL_LABEL_TOKEN_MAX, sunPathMax } from '@podium/runtime/unix-socket'
 import { describe, expect, it } from 'vitest'
 import { CLIENT_TERMINAL_HARNESSES, clientTerminalFor } from './registry.js'
 
@@ -39,7 +39,7 @@ describe('client terminal labels fit the socket-path budget', () => {
     // `<root>/hosts/<instance>/` and the `.sock` suffix.
     for (const kind of CLIENT_TERMINAL_HARNESSES) {
       const label = `podium-${clientTerminalFor(kind)?.labelToken}-attach-${'0'.repeat(36)}`
-      expect(label.length).toBeLessThan(SUN_PATH_MAX)
+      expect(label.length).toBeLessThan(sunPathMax())
       expect(label).toHaveLength(53)
     }
   })

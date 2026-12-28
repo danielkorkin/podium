@@ -76,4 +76,13 @@ describe('serverControlSocketPath', () => {
       path,
     )
   })
+  it('moves at the macOS limit, four bytes sooner than on Linux', () => {
+    const suffix = '/run/control.sock'
+    const rootFor = (bytes: number): string => `/${'x'.repeat(bytes - suffix.length - 1)}`
+    const at = (bytes: number, platform: NodeJS.Platform): string =>
+      serverControlSocketPath({ root: rootFor(bytes), instanceId: 'default', platform })
+    expect(at(103, 'darwin')).toBe(`${rootFor(103)}${suffix}`)
+    expect(at(104, 'darwin')).toMatch(/^\/tmp\/pd-.*\/control\.sock$/)
+    expect(at(104, 'linux')).toBe(`${rootFor(104)}${suffix}`)
+  })
 })

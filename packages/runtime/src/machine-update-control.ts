@@ -14,6 +14,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { MachineUpdateExecutor } from './machine-update'
 import type { NativeMachineUpdateAdapter } from './machine-update-native'
+import { sunPathMax } from './unix-socket.js'
 import { prepareUserSocketPath } from './user-socket'
 
 interface Endpoint {
@@ -49,7 +50,7 @@ export async function startMachineUpdateControl(
   if (process.platform !== 'win32') {
     // Keep the socket out of temporary storage: a long-running parent must survive /tmp cleanup.
     // Deep state roots still need a short path (104 bytes on macOS, 108 on Linux, including NUL).
-    const limit = process.platform === 'darwin' ? 104 : 108
+    const limit = sunPathMax()
     if (Buffer.byteLength(join(root, `${process.pid}.sock`)) >= limit)
       root = join(homedir(), '.cache', `podium-update-${key}`)
     if (Buffer.byteLength(join(root, `${process.pid}.sock`)) >= limit)

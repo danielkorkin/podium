@@ -51,7 +51,7 @@ import {
   type HostDurableAttachment,
   scopeUnitName,
 } from '@podium/process/durable'
-import { SUN_PATH_MAX, unixSocketPathBytes, unixSocketPathFits } from '@podium/runtime/unix-socket'
+import { sunPathMax, unixSocketPathBytes, unixSocketPathFits } from '@podium/runtime/unix-socket'
 import {
   assertDeliveryPrerequisites,
   deliveryOverlay,
@@ -94,7 +94,7 @@ export function engineSocketPath(
   if (!unixSocketPathFits(path)) {
     throw new Error(
       `engine socket path is ${unixSocketPathBytes(path)} bytes; ` +
-        `Unix socket paths must be shorter than ${SUN_PATH_MAX} bytes: ${path}`,
+        `Unix socket paths must be shorter than ${sunPathMax()} bytes: ${path}`,
     )
   }
   return path

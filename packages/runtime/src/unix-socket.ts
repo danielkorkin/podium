@@ -2,9 +2,9 @@
  * THE UNIX SOCKET PATH BUDGET.
  *
  * A durable session IS a unix socket, and a unix socket path has a hard kernel
- * ceiling: `sizeof(struct sockaddr_un.sun_path)` is 108 bytes on Linux, and a
- * path must be strictly shorter than that to leave room for the terminating
- * NUL. Every socket Podium binds — a podium-host's, a Codex app-server's — is
+ * ceiling: `sizeof(struct sockaddr_un.sun_path)` is 108 bytes on Linux and 104
+ * on macOS, and a path must be strictly shorter than that to leave room for the
+ * terminating NUL. Every socket Podium binds — a podium-host's, a Codex app-server's — is
  * measured against it, and a path over the ceiling must be refused with the
  * path and the number rather than the kernel's bare ENAMETOOLONG (POD-2853).
  *
@@ -18,11 +18,15 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * `sizeof(struct sockaddr_un.sun_path)` on Linux. macOS is 104, so the Linux
- * number is not a safe upper bound everywhere; it is the one that matters for
- * the scoped durable host, which is Linux-first (the scope needs systemd).
+ * `sizeof(struct sockaddr_un.sun_path)`: 104 on macOS, 108 elsewhere.
+ *
+ * Some runtimes (Bun) bind a few bytes past it on macOS, but the Rust programs at
+ * the other end of these sockets (podium-host, podium-tunnel, Codex) refuse to
+ * bind or connect at 104, so it is the limit for every socket Podium names.
  */
-export const SUN_PATH_MAX = 108
+export function sunPathMax(platform: NodeJS.Platform = process.platform): number {
+  return platform === 'darwin' ? 104 : 108
+}
 
 /** Number of UTF-8 bytes occupied by a complete Unix socket pathname. */
 export function unixSocketPathBytes(path: string): number {
@@ -30,8 +34,11 @@ export function unixSocketPathBytes(path: string): number {
 }
 
 /** Unix socket paths must be strictly shorter than `sun_path`, not equal to it. */
-export function unixSocketPathFits(path: string): boolean {
-  return unixSocketPathBytes(path) < SUN_PATH_MAX
+export function unixSocketPathFits(
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return unixSocketPathBytes(path) < sunPathMax(platform)
 }
 
 /**

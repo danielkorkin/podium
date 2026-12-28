@@ -9,7 +9,7 @@ import { createLogger } from '@podium/logger'
 import type { Geometry } from '@podium/model'
 import { stateDir } from '@podium/runtime/config'
 import {
-  assertLinuxUnixSocketPath,
+  assertUnixSocketPath,
   durableInstanceComponent,
   resolveInstanceId,
 } from '@podium/runtime/instance'
@@ -1259,7 +1259,7 @@ export async function spawnHostAgent(
   const dir = hostSocketDir(childEnv)
   const marker = join(dir, `${opts.label}.sock`)
   const socketPath = hostEndpointForMarker(marker)
-  assertLinuxUnixSocketPath(socketPath, resolveInstanceId(childEnv), 'a podium-host session socket')
+  assertUnixSocketPath(socketPath, resolveInstanceId(childEnv), 'a podium-host session socket')
   mkdirSync(dir, { recursive: true, mode: 0o700 })
 
   const adopt = async (path: string): Promise<HostDurableAttachment> => {

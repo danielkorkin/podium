@@ -39,7 +39,7 @@ describe('the host socket directory of a named instance', () => {
     expect(hostSocketDir(env('i'.repeat(17)))).toBe(`${RUNTIME}/hosts/${'i'.repeat(17)}`)
   })
 
-  it('fits sun_path for the longest id the pattern admits (32 characters)', () => {
+  it('fits the Linux sun_path for the longest id the pattern admits (32 characters)', () => {
     process.env.XDG_RUNTIME_DIR = RUNTIME
     const id = `update-e2e-${'x'.repeat(21)}`
     expect(id).toHaveLength(32)
@@ -47,7 +47,7 @@ describe('the host socket directory of a named instance', () => {
     const path = hostSocketPath(label, env(id))
     expect(path).toBe(`${RUNTIME}/hosts/${durableInstanceComponent(id)}/${label}.sock`)
     expect(Buffer.byteLength(path)).toBe(105)
-    expect(unixSocketPathFits(path)).toBe(true)
+    expect(unixSocketPathFits(path, 'linux')).toBe(true)
   })
 
   it('still finds a host an older daemon bound under the raw id', async () => {

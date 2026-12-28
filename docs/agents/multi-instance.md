@@ -59,15 +59,15 @@ Duplicate selectors and invalid IDs are rejected.
 Named endpoint triplets are deterministic and non-overlapping for ordinary IDs. Set all three port
 overrides when an operator needs a fixed allocation.
 
-Linux exposes 108 bytes in `sockaddr_un.sun_path`, of which 107 are usable by the
-pathname because the final byte is the terminating NUL. The user runtime dir is
+Linux exposes 108 bytes in `sockaddr_un.sun_path` and macOS 104, of which 107 and 103 are
+usable by the pathname because the final byte is the terminating NUL. The user runtime dir is
 `$XDG_RUNTIME_DIR`, or `/run/user/<uid>` on Linux when it exists. A durable label
 keeps its instance component to at most 17 bytes, so longer instance IDs use a
 deterministic 17-byte component; the podium-host socket directory uses the same
 component. That budget was sized for the abduco socket layout (the short runtime key,
 `abduco/<user>/`, the label, and `@<hostname>`) and stays fixed, because the label is how
 a restarted daemon finds a session's running host. A podium-host socket path that still
-cannot fit is refused with the instance ID, the measured byte length, and the Linux limit
+cannot fit is refused with the instance ID, the measured byte length, and the platform's limit
 before the host is launched.
 
 Nothing starts sessions on abduco any more (POD-4986), but sessions an older release
