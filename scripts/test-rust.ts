@@ -16,6 +16,8 @@
  * EMPTY placeholders for exactly the paths tauri-build probes, runs the tests,
  * and removes only what it created — it never touches a real staged bundle.
  *
+ * Needs installed dependencies: one test spawns Bun on packages/runtime source.
+ *
  * Run: `bun run test:rust` (own job in .github/workflows/ci.yml). Pass
  * `--if-available` to no-op when the machine has no Rust toolchain; CI passes
  * nothing, so a missing toolchain there is a red gate rather than a silent skip.

@@ -2110,7 +2110,7 @@ mod tests {
 
     #[test]
     fn resolve_instance_id_falls_back_to_default_for_anything_malformed() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let prev = std::env::var_os("PODIUM_INSTANCE");
         for (raw, expected) in [
             ("", "default"),
@@ -2136,7 +2136,7 @@ mod tests {
 
     #[test]
     fn resolve_local_port_is_instance_aware_so_two_shells_cannot_share_an_origin() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let prev_port = std::env::var_os("PODIUM_PORT");
         let prev_instance = std::env::var_os("PODIUM_INSTANCE");
         std::env::remove_var("PODIUM_PORT");
@@ -2164,7 +2164,7 @@ mod tests {
 
     #[test]
     fn resolve_local_port_matches_runtime_precedence() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let prev = std::env::var_os("PODIUM_PORT");
         let prev_instance = std::env::var_os("PODIUM_INSTANCE");
         std::env::remove_var("PODIUM_PORT");
@@ -3822,6 +3822,14 @@ mod tests {
                     );
                     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
                     while !report.exists() {
+                        // A writer that died (no node_modules, say) never reports: stop
+                        // waiting and let its own stderr explain the failure below.
+                        let running = writer.as_mut().expect("runtime writer launched");
+                        if running.try_wait().map_err(|error| error.to_string())?.is_some()
+                            && !report.exists()
+                        {
+                            return Err("runtime writer exited before its barrier".into());
+                        }
                         if std::time::Instant::now() > deadline {
                             return Err("runtime writer barrier timed out".into());
                         }
@@ -3844,12 +3852,9 @@ mod tests {
                     .expect("runtime writer launched")
                     .wait_with_output()
                     .unwrap();
-                native.unwrap();
-                assert!(
-                    output.status.success(),
-                    "{}",
-                    String::from_utf8_lossy(&output.stderr)
-                );
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                native.unwrap_or_else(|error| panic!("{error}\n{stderr}"));
+                assert!(output.status.success(), "{stderr}");
                 let config: serde_json::Value =
                     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
                 assert_eq!(config["pairCode"], "NEWER-CODE");

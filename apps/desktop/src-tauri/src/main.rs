@@ -3364,7 +3364,9 @@ mod tests {
     }
 
     fn configured_app_version() -> String {
-        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        // `test = true` skips the macOS dev Info.plist embed: main() already embeds it in
+        // this binary, and a second copy is a duplicate symbol that fails the build.
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!(test = true);
         context.package_info().version.to_string()
     }
 

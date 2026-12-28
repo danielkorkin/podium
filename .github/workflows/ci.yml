@@ -434,8 +434,14 @@ jobs:
             apps/desktop/src-tauri/target
           key: cargo-test-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
           restore-keys: cargo-test-${{ runner.os }}-
-      # No `bun install` needed: scripts/test-rust.ts stages placeholder resource
-      # paths itself rather than running the real (web build + binary) staging.
+      - uses: ./.github/actions/bun-cache
+        with:
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      # The cross-runtime config-writer test spawns Bun on packages/runtime source,
+      # which resolves workspace packages and zod from node_modules.
+      - run: bun install --frozen-lockfile --ignore-scripts
+      # scripts/test-rust.ts stages placeholder resource paths itself rather than
+      # running the real (web build + binary) staging.
       - name: desktop shell rust tests
         run: bun run test:rust
 
