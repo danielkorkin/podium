@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +18,12 @@ function get(socketPath: string, path: string): Promise<{ status: number; body: 
     req.on('error', reject)
     req.end()
   })
+}
+
+/** A process that listens on `socketPath` and is killed, so it never removes the socket file. */
+function leaveDeadSocket(socketPath: string): void {
+  const script = `require('node:net').createServer().listen(${JSON.stringify(socketPath)}, () => process.kill(process.pid, 'SIGKILL'))`
+  spawnSync(process.execPath, ['-e', script], { timeout: 10_000 })
 }
 
 describe('listenUserSocket', () => {
@@ -40,7 +47,9 @@ describe('listenUserSocket', () => {
 
   it('replaces a stale socket file a crashed process left behind', async () => {
     const path = join(dir, 'stale.sock')
-    writeFileSync(path, '')
+    // A real socket, not a plain file: macOS refuses to connect to a plain file with a different error.
+    leaveDeadSocket(path)
+    expect(statSync(path).isSocket()).toBe(true)
     const server = await listenUserSocket(path, (_req, res) => res.end('fresh'), 'test socket')
     expect((await get(path, '/')).body).toBe('fresh')
     await server.close()
