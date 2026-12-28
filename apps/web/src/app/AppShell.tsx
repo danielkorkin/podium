@@ -531,7 +531,7 @@ export function AppShell({
           The safe-area term stays — it is what makes the toast tappable in
           standalone PWA mode on a notched phone. */}
         <QuoteLayer chord={chordLabel()} />
-        <MarkupHost />
+        <MarkupHost httpOrigin={config.httpOrigin} />
         <Toaster
           position="top-center"
           offset={{ top: 'calc(env(safe-area-inset-top, 0px) + var(--topbar-h) + 10px)' }}

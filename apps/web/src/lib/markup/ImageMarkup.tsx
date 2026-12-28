@@ -92,9 +92,11 @@ function useBoxSize(element: HTMLElement | null): { width: number; height: numbe
  */
 export function ImageMarkup({
   request,
+  httpOrigin,
   onClose,
 }: {
   request: MarkupRequest
+  httpOrigin: string
   onClose: () => void
 }): JSX.Element {
   const [source, setSource] = useState<LoadedImage | null>(null)
@@ -116,7 +118,7 @@ export function ImageMarkup({
   useEffect(() => {
     let alive = true
     let release: (() => void) | undefined
-    loadImage({ src: request.src, label: request.label }).then(
+    loadImage({ src: request.src, label: request.label }, httpOrigin).then(
       (loaded) => {
         if (!alive) {
           loaded.release()
@@ -133,7 +135,7 @@ export function ImageMarkup({
       alive = false
       release?.()
     }
-  }, [request.src, request.label])
+  }, [request.src, request.label, httpOrigin])
 
   const box = useBoxSize(stage)
   const fit = source && box ? Math.min(1, box.width / source.width, box.height / source.height) : 1

@@ -112,6 +112,6 @@ function Chat() {
 createRoot(document.getElementById('root') as HTMLElement).render(
   <>
     <Chat />
-    <MarkupHost />
+    <MarkupHost httpOrigin={location.origin} />
   </>,
 )

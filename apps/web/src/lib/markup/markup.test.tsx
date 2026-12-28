@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaLightbox } from '@/components/MediaLightbox'
 import { AttachmentStrip } from '@/features/chat/AttachmentStrip'
 import { type ComposerSink, registerQuoteSink, resolveImageSink } from '@/lib/quote/quote-sinks'
+import { webWorkspace } from '@/lib/workspace-request'
 import { ImageMarkup } from './ImageMarkup'
 import { loadImage } from './load-image'
 import { canvasScale, flattenToFile, isStray, type LoadedImage, markedName } from './marks'
@@ -154,34 +155,79 @@ describe('the file', () => {
 })
 
 describe('loading the image', () => {
-  it('fetches a server image with the sign-in and lets its URL go', async () => {
-    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:copy')
+  const SERVER = 'https://podium.example'
+  /** The page of a hosted workspace: requests to the server name it in a header. */
+  const hosted = (answer: () => Response) => {
+    window.history.replaceState(null, '', '/w/acme')
+    const request = vi.fn(async (_url: string, _init?: RequestInit) => answer())
+    vi.stubGlobal('fetch', request)
+    return { request, observe: vi.spyOn(webWorkspace, 'observe') }
+  }
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('sends the sign-in and the workspace to its own server, also from the desktop app', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:copy')
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    const fetcher = vi.fn(
-      async () => new Response('bytes', { headers: { 'content-type': 'image/jpeg' } }),
+    const { request, observe } = hosted(
+      () => new Response('bytes', { headers: { 'content-type': 'image/jpeg' } }),
     )
-    const loaded = await loadImage(
-      { src: 'https://podium.example/files/a.png', label: 'a' },
-      fetcher as never,
-    )
-    expect(fetcher).toHaveBeenCalledWith('https://podium.example/files/a.png', {
-      credentials: 'include',
-    })
-    expect(create).toHaveBeenCalledOnce()
-    expect(loaded.url).toBe('blob:copy')
-    expect(loaded.photo).toBe(true)
+    // The page's origin is not the server's here, as in the desktop app.
+    const loaded = await loadImage({ src: `${SERVER}/files/a.png`, label: 'a' }, SERVER)
+    const init = request.mock.calls[0]?.[1]
+    expect(init?.credentials).toBe('include')
+    expect(new Headers(init?.headers).get('podium-workspace')).toBe('acme')
+    expect(observe).toHaveBeenCalledOnce()
+    expect([loaded.url, loaded.photo]).toEqual(['blob:copy', true])
     loaded.release()
     expect(revoke).toHaveBeenCalledWith('blob:copy')
   })
 
+  it.each([
+    'https://elsewhere.example/a.png',
+    // Same host, other port; and a name that only starts like the server's.
+    'https://podium.example:8443/a.png',
+    'https://podium.example.evil.example/a.png',
+  ])('sends nothing of ours to %s', async (src) => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:copy')
+    const { request, observe } = hosted(() => new Response('bytes'))
+    await loadImage({ src, label: 'a' }, SERVER)
+    expect(request).toHaveBeenCalledWith(src, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    })
+    expect(observe).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    401, 403, 404, 410,
+  ])("takes another site's %i as a picture that failed, nothing more", async (status) => {
+    const show = vi.fn()
+    const erase = vi.fn(async () => true)
+    const stop = webWorkspace.watch({
+      show,
+      check: vi.fn(),
+      settings: async () => undefined,
+      resume: vi.fn(),
+      erase,
+    })
+    // Worded as our own server words a lost workspace.
+    hosted(() => Response.json({ error: 'workspace_not_found' }, { status }))
+    await expect(
+      loadImage({ src: 'https://elsewhere.example/a.png', label: 'a' }, SERVER),
+    ).rejects.toThrow(String(status))
+    expect(show).not.toHaveBeenCalled()
+    expect(erase).not.toHaveBeenCalled()
+    stop()
+  })
+
   it('uses a page-local image as it is and never frees it', async () => {
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    const fetcher = vi.fn()
-    const loaded = await loadImage({ src: 'blob:chip', label: 'IMG_1.HEIC' }, fetcher as never)
+    const { request } = hosted(() => new Response())
+    const loaded = await loadImage({ src: 'blob:chip', label: 'IMG_1.HEIC' }, SERVER)
     loaded.release()
     expect(loaded.url).toBe('blob:chip')
     expect(loaded.photo).toBe(true)
-    expect(fetcher).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
     expect(revoke).not.toHaveBeenCalled()
   })
 })
@@ -193,6 +239,7 @@ describe('the editor', () => {
     render(
       <ImageMarkup
         request={{ id: 1, src: 'blob:shot', label: 'shot.png', target }}
+        httpOrigin="https://podium.example"
         onClose={onClose}
       />,
     )
