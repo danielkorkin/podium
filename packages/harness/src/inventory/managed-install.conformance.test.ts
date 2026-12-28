@@ -207,6 +207,10 @@ async function installWithDecoy(target: ManagedInstallTarget, vendor: VendorFixt
       vendorOrigins: host.origins,
       fetchImpl: loopbackOnly,
       target,
+      // The fake vendors publish only this build; the host's own would be a 404.
+      platform: 'linux',
+      arch: 'x64',
+      isMusl: async () => false,
       probeTimeoutMs: 30_000,
     })
     return { result, before, after: snapshot(decoy) }
