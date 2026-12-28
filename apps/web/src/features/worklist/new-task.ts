@@ -34,6 +34,7 @@ import {
   readFirstTaskDraft,
 } from '@/features/setup/first-task-draft'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
+import { boxIsFree, takeCancelledTask } from './cancelled-start'
 import { newTaskOverlayOrigin, openNewTaskOverlay } from './new-task-overlay'
 
 export interface NewTask {
@@ -88,19 +89,26 @@ export function useNewTask(
         })
       return
     }
-    persistFirstTaskDraft(uiState, {
-      ...EMPTY_FIRST_TASK_DRAFT,
-      repoPath: repoPath ?? previous.repoPath,
-      // A named project brings its own machine with it; keeping the last one
-      // would point the composer at a host that may not hold this repo at all.
-      machineId:
-        repoPath && !machinePathsEqual(repoPath, previous.repoPath) ? '' : previous.machineId,
-      agent: previous.agent,
-      model: previous.model,
-      effort: previous.effort,
-      launchPicked: previous.launchPicked === true,
-      title: previous.launchKind && !previous.launchError ? '' : previous.title,
-    })
+    // A cancelled start's text that found the box taken shows now, if it is free.
+    const cancelled = boxIsFree(previous) ? takeCancelledTask(uiState) : undefined
+    const sent = previous.launchKind !== '' && !previous.launchError
+    persistFirstTaskDraft(
+      uiState,
+      cancelled ?? {
+        ...EMPTY_FIRST_TASK_DRAFT,
+        repoPath: repoPath ?? previous.repoPath,
+        // A named project brings its own machine with it; keeping the last one
+        // would point the composer at a host that may not hold this repo at all.
+        machineId:
+          repoPath && !machinePathsEqual(repoPath, previous.repoPath) ? '' : previous.machineId,
+        agent: previous.agent,
+        model: previous.model,
+        effort: previous.effort,
+        launchPicked: previous.launchPicked === true,
+        title: sent ? '' : previous.title,
+        attachments: sent ? [] : previous.attachments,
+      },
+    )
     // Opened over the current screen, which stays mounted and selected
     // underneath; only the view is switched, and only if it has to be.
     const active = document.activeElement

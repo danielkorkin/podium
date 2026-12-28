@@ -46,6 +46,7 @@ import { loadAgentPanel } from '@/features/terminal/AgentPanelBoundary'
 import { DockShellLifecycle } from '@/features/terminal/dock-shell-lifecycle'
 import { TipHost } from '@/features/tips/TipHost'
 import { UpdatesProvider } from '@/features/updates/updates-context'
+import { CancelledStarts } from '@/features/worklist/cancelled-start'
 import { useNewTaskOverlayOpen } from '@/features/worklist/new-task-overlay'
 import { SidebarUnified } from '@/features/worklist/SidebarUnified'
 import {
@@ -1139,6 +1140,7 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
                   )}
                 </ResizableColumn>
               )}
+              {!startup && <CancelledStarts />}
               {!startup && workspaceActive && newTaskOpen && (
                 <NewTaskOverlay
                   selectedIssueId={selectedIssueId}

@@ -733,7 +733,12 @@ export class PoolLaunches {
       return
     }
     if (ended) {
-      if (this.local.has(launch.sessionId) && !this.told.has(launch.effectId)) {
+      // A cancel is what the person asked for, not a failure to report.
+      if (
+        launch.status !== 'cancelled' &&
+        this.local.has(launch.sessionId) &&
+        !this.told.has(launch.effectId)
+      ) {
         this.told.add(launch.effectId)
         this.ports.notices.error(this.failureText(launch), launchNoticeId(launch.sessionId))
       }

@@ -7,6 +7,7 @@ export const DEVICE_AUTHORED_DRAFT_KEYS = new Set([
   'podium.existingPodium.machineDraft',
   'podium.onboarding.vpsServerDraft',
   'podium.firstTaskActivation.draft',
+  'podium.newTask.sent',
 ])
 
 export const DEVICE_DRAFT_KEYS = new Set([

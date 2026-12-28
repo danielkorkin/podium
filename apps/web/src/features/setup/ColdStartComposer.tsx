@@ -69,6 +69,7 @@ import { useSettingsClient } from '@/features/settings/stable-access'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import { useTipMoment } from '@/features/tips'
 import { useGitHubStarOnNewPrompt } from '@/features/tips/github-star-tip'
+import { keepSentTask } from '@/features/worklist/cancelled-start'
 import { noteFirstSend } from '@/features/worklist/first-send-tip'
 import { agentFleetStatus, candidateFromAvailability } from '@/lib/agent-capability'
 import { HelpButton } from '@/lib/ControlHelp'
@@ -749,6 +750,8 @@ export function ColdStartComposer({
       // the mutation, the next Launch reuses these exact identities instead of
       // minting a second draft session around a response it never saw.
       setDraft(launchDraft)
+      // The start can be cancelled while my rules choose: its text comes back then.
+      if (rulePreview) keepSentTask(uiState, launchDraft)
       const started = spawnDraftAgent({
         ...retryCreate,
         ...(uploaded.length ? { attachments: uploaded } : {}),

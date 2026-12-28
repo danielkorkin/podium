@@ -25,6 +25,8 @@ describe('first-task activation draft', () => {
       model: 'gpt-5.6-sol',
       effort: 'high',
       launchPickTouched: true,
+      // A model brought back is not a pick: agent rules may still choose (POD-59).
+      launchPicked: false,
       machineId: '',
       title: 'Ship onboarding',
       description: 'Keep this prompt.',

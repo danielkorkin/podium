@@ -203,6 +203,8 @@ export const CLIENT_DEVICE_LOCAL_UI_KEYS = [
   'podium.onboarding.vpsServerDraft',
   /** Project, agent, model, effort, and prompt for first-task activation. */
   'podium.firstTaskActivation.draft',
+  /** What the New task box sent while agent rules may still be choosing, for a cancel. */
+  'podium.newTask.sent',
   /**
    * Set while first-run setup is underway, cleared when it is finished.
    *
@@ -255,6 +257,7 @@ export const LOCAL_PROJECT_INTAKE_DRAFT_KEY = 'podium.localProjectIntake.draft'
 export const EXISTING_PODIUM_CLIENT_DRAFT_KEY = 'podium.existingPodium.clientDraft'
 export const EXISTING_PODIUM_MACHINE_DRAFT_KEY = 'podium.existingPodium.machineDraft'
 export const FIRST_TASK_ACTIVATION_DRAFT_KEY = 'podium.firstTaskActivation.draft'
+export const NEW_TASK_SENT_KEY = 'podium.newTask.sent'
 /** Truthy while first-run setup is underway on this device (POD-1200). */
 export const ONBOARDING_ACTIVE_KEY = 'podium.onboarding.active'
 

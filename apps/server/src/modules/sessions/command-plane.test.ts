@@ -1,5 +1,6 @@
 import { MemoryBlobStorage } from '@podium/blob-store/memory'
 import { uploadMoveTestWorker } from '../../test-support/upload-move-worker'
+import { StartCancelled } from '../agent-profiles/routing'
 import { UPLOAD_MOVE_TIMEOUT } from '../files/upload-move-refs'
 /**
  * The command plane's ACCEPTANCE properties (POD-381), driven through the real
@@ -381,6 +382,33 @@ describe('held chat uploads (POD-2148)', () => {
     expect(await o.reg.issues.crud.chatUploadBytes(asIssueId(draft?.id ?? ''), ref.id)).toEqual(
       new Uint8Array(Buffer.from(png, 'base64')),
     )
+  })
+
+  it('files of a start cancelled while my rules choose can start another task (POD-59)', async () => {
+    const o = await makeOracle()
+    await provisionHost(o)
+    const ref = await hold(o, 'cancelled-choice', true)
+    vi.spyOn(o.reg.services.issues.gitWorkflow, 'routeTask').mockRejectedValueOnce(
+      new StartCancelled('The start was cancelled.'),
+    )
+    const create = {
+      agentKind: 'claude-code' as const,
+      cwd: '/p',
+      draftIssue: { repoPath: '/p' },
+      initialPrompt: 'what is in this picture?',
+      attachments: [ref],
+    }
+    const ctx = await ctxFor(o, human(firstAdminMemberId()))
+    await expect(
+      dispatchSessionCommand(ctx, 'create', { ...create, agentByRules: true }),
+    ).rejects.toThrow('The start was cancelled.')
+    expect((await o.reg.issues.reports.list('/p')).filter((issue) => issue.draft)).toEqual([])
+    expect(await o.reg.services.pendingUploads.meta(ref.id)).not.toHaveProperty('claimed')
+
+    // The same words with another agent: a new task, with its own id.
+    await dispatchSessionCommand(ctx, 'create', { ...create, agentKind: 'codex' })
+    const draft = (await o.reg.issues.reports.list('/p')).find((issue) => issue.draft)
+    expect(draft?.panel?.artifacts).toEqual([expect.objectContaining({ chatUploadId: ref.id })])
   })
 
   it('a launch without a worker fails once after 20 s and preserves its claiming file', async () => {

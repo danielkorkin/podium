@@ -362,6 +362,16 @@ describe('a draft-agent start as a launch effect (POD-6408)', () => {
     p.tx.dispose()
   })
 
+  it('a cancelled launch is not reported as a failure (POD-59)', async () => {
+    const p = pool()
+    start(p)
+    await Promise.resolve()
+    p.confirmed('cancelled')
+    expect(p.shown('sessions', SESSION)).toMatchObject({ status: 'exited' })
+    expect(p.errors).toEqual([])
+    p.tx.dispose()
+  })
+
   it('a failure notice names its launch, and an accepted retry of it dismisses only that one', async () => {
     const p = pool()
     p.refuseNextWrite(new Error('storage is full'))

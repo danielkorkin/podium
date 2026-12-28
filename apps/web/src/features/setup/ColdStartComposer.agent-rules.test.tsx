@@ -1,6 +1,6 @@
 import { modelCatalogFixture } from '@/test-support/model-catalog-mock'
 import '@/test-support/mock-core-store-handle'
-import { FIRST_TASK_ACTIVATION_DRAFT_KEY } from '@podium/client-core/ui-state'
+import { FIRST_TASK_ACTIVATION_DRAFT_KEY, NEW_TASK_SENT_KEY } from '@podium/client-core/ui-state'
 // @vitest-environment happy-dom
 /** MY AGENT RULES AND THE NEW TASK BOX (POD-59): they choose only while nothing was picked. */
 import type { AgentRulePreview } from '@podium/client-graph/agent-rule-preview'
@@ -125,6 +125,16 @@ it('leaves the choice to my rules, and still sends what it shows', async () => {
     agentKind: 'claude-code',
     model: 'opus',
   })
+})
+
+it('empties the box once started, and keeps what it sent for a cancel', async () => {
+  render(<ColdStartComposer first={false} />)
+  write('Fix the docs')
+  await launch()
+  await waitFor(() =>
+    expect(values.get(FIRST_TASK_ACTIVATION_DRAFT_KEY) ?? '').not.toContain('Fix the docs'),
+  )
+  expect(values.get(NEW_TASK_SENT_KEY)).toContain('Fix the docs')
 })
 
 it('names the rule that will choose', () => {
