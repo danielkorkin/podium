@@ -813,6 +813,11 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
   'members.access-follow-up': "follows a change of a member's access, made on the new home",
   'notify.attention-push': 'a notice at the moment of an event; old events are not notified again',
   'notify.email': 'a notice at the moment of an event; old events are not notified again',
+  // It must never act on both homes. The choice is kept in the source's job row alone, no exported
+  // row says it still stands, and one the source has carried out could not be told from one it has
+  // not: so nothing is scheduled. The cost is a wait saved before the move, which is not kept.
+  'sessions.after-limit':
+    "sends one 'continue' or starts one session, so only one home may hold it; the choice is only in the source's job row, which stays there and does not run while the source is suspended. On the new home the session shows its stop and the offer again, to choose anew",
   // Nothing in a package for them to do.
   'secrets.seal': 'the exporter refuses a secret in plain text, so an import has none to seal',
   'vault.rewrap': "the importer wraps the vault key with this server's current key itself",

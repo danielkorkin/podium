@@ -69,9 +69,11 @@ import { countRows, fillEveryTable, syntheticRows } from '../../test-support/wor
 import * as events from '../../test-support/workspace-seeds/events'
 import { insertCredentialWithSecret, withSecret } from '../credentials/vault'
 import { jobKinds } from '../jobs/kinds'
+import { scheduleJob } from '../jobs/schedule'
 import { loadServerJobKinds } from '../jobs/server-kinds'
 import { mailHarness } from '../messages/characterization-support'
 import { ReactionPayload } from '../reactions/define'
+import { AFTER_LIMIT_JOB } from '../sessions/after-limit'
 import { SessionToolTokens } from '../sessions/session-tool-tokens'
 import { DirectoryPackage } from './directory'
 import { exportWorkspace } from './exporter'
@@ -547,6 +549,41 @@ describe('workspace package: the reactions the export fenced', () => {
     })
     const asks = keysOf('reaction.concertmaster.ask-attention').map(parseConcertmasterEntryRowId)
     expect(asks.map((ask) => ask.entryId)).toContain(entry)
+  })
+})
+
+describe('workspace package: what is saved for a session on a used-up plan', () => {
+  it('stays with the source, which does not send it while suspended, and is not sent by the target', async () => {
+    const ws = asWorkspaceId('ws_after_limit')
+    const source = await filledSource(engine, ws)
+    const key = 'sess-after-limit'
+    await scheduleJob(source.store.database, AFTER_LIMIT_JOB, {
+      workspaceId: ws,
+      key,
+      payload: {
+        do: 'continue',
+        stop: '2026-12-01T00:00:00.000Z',
+        credentialId: null,
+        revision: 0,
+      },
+    })
+    const dueKeys = async (store: SessionStore) =>
+      (await store.database.jobs.due(AFTER_LIMIT_JOB.lane, 1_000, [ws]))
+        .filter((job) => job.kind === AFTER_LIMIT_JOB.kind)
+        .map((job) => job.key)
+    expect(await dueKeys(source.store)).toContain(key)
+
+    const exported = await exportOf(source.store, ws, source.files)
+    const target = await openStore(engine, 'ws_boot')
+    await importPackage({
+      database: target.database,
+      reader: exported.pkg,
+      files: new MemoryBlobStorage().forWorkspace(ws),
+      vaultKey: (await source.store.database.workspace(ws)).vault.exportDataKey(),
+    })
+    expect(await source.store.database.jobs.get(ws, AFTER_LIMIT_JOB.kind, key)).toBeDefined()
+    expect(await dueKeys(source.store)).toEqual([])
+    expect(await target.database.jobs.ofKind(ws, AFTER_LIMIT_JOB.kind)).toEqual([])
   })
 })
 
