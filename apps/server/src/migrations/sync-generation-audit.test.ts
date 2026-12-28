@@ -73,6 +73,12 @@ const kindsByTable: Record<string, readonly string[]> = {
  * here with its own reason. A listed migration that does not exist fails the test.
  */
 const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
+  '20261228001421_issue-github-link':
+    'adds nullable issues.github_issue_url without a backfill; the issue projection shows ' +
+    'githubIssueUrl only when it is set (issue-storage.ts), and no other record reads it',
+  '20261228015100_pull-request-auto-fix':
+    'adds nullable issues.pr_auto_fix without a backfill, which the issue projection shows only ' +
+    'when it is set (issue-storage.ts), and git_watch_lists.pulls, which no record reads',
   '20261223080320_segment-history-read':
     'adds nullable conversation_segments.history_read_bytes with no backfill (POD-9204); of a ' +
     'segment the conversation record reads only podium_id (record-sources.ts), so no existing ' +

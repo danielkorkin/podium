@@ -34,6 +34,7 @@ import '../installs/control'
 import '../runtime/context-reads'
 import '../runtime/handlers'
 import '../skills/list'
+import '../skills/preview'
 import { createQueryKinds, machineQueryKinds, QueryFailure } from './kinds'
 import { MachineQueryRunner } from './runner'
 

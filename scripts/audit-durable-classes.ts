@@ -1765,6 +1765,16 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
         'Provides the shared atomic release-tree swap used by daemon and coordinator delivery. The staged and rollback bytes are installation artifacts replaced wholesale by the next update, not Podium product state or an entity class.',
     },
     {
+      file: 'apps/daemon/src/skills/add.ts',
+      reason:
+        'Puts the skill folders a person asked for in their own agent skill folders and takes them out again. The files belong to the person and their agents, not to the instance; Podium stores no copy.',
+    },
+    {
+      file: 'apps/daemon/src/skills/lock.ts',
+      reason:
+        'Keeps the lock files of the `skills` command line program in its format, in the person’s home or project. They are that program’s files, shared with it, not Podium product state.',
+    },
+    {
       file: 'apps/daemon/src/control/exec.ts',
       reason:
         'Runs an operator-requested command in a workspace; any bytes it writes are the COMMAND’s, in the user’s own repo, and are governed by that repo rather than by this matrix.',

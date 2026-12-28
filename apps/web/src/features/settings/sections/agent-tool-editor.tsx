@@ -1,3 +1,4 @@
+import { randomUUID } from '@podium/client-core/id'
 import { bundledDescriptorFor } from '@podium/harness/browser'
 import { AgentToolServer, BUILTIN_HARNESS_KINDS } from '@podium/model/browser'
 import { Plus, X } from 'lucide-react'
@@ -16,7 +17,7 @@ interface Entry {
   secret: boolean
 }
 
-const newKey = () => crypto.randomUUID()
+const newKey = randomUUID
 const entriesOf = (server: AgentToolServer | undefined): Entry[] => {
   const transport = server?.transport
   const entries = !transport ? [] : transport.type === 'http' ? transport.headers : transport.env
