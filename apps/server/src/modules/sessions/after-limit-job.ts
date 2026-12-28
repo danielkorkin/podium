@@ -1,5 +1,5 @@
 /**
- * WHAT A PERSON CHOSE FOR A SESSION WHOSE PLAN IS USED UP: THE RUN (POD-20). Why it exists and who
+ * WHAT IS SAVED FOR A SESSION WHOSE PLAN IS USED UP: THE RUN (POD-20). Why it exists and who
  * schedules it: `after-limit.ts`.
  *
  * The run judges the session's row again, so a choice never acts on a session that moved on. The

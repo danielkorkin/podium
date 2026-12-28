@@ -5284,6 +5284,7 @@ type Output_machines_applyUpdate = {
         installKind?: null | string | undefined;
         inventory?: undefined | {
             agents: {
+                continuesAfterReset?: false | undefined;
                 install?: undefined | {
                     external?: undefined | {
                         path: string;
@@ -5503,6 +5504,7 @@ type Output_machines_uninstall = {
         installKind?: null | string | undefined;
         inventory?: undefined | {
             agents: {
+                continuesAfterReset?: false | undefined;
                 install?: undefined | {
                     external?: undefined | {
                         path: string;

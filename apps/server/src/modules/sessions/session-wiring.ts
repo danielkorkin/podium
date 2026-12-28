@@ -26,6 +26,7 @@ import { harnessInterrupt } from '../../harness-manifest'
 import type { SessionStore } from '../../store'
 import { afterCommit, applyAfterCommit, spanOpen } from '../../store/executor/executor'
 import { SessionActivityHistory } from './activity-history'
+import { waitByDefault } from './after-limit'
 import { SessionClientControl } from './client-control'
 import { AgentConcurrencyHistory } from './concurrency-history'
 import { transcriptContext } from './context-reads'
@@ -147,6 +148,10 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
     events: store.events,
     bus: bag.bus,
     now: () => bag.now(),
+  })
+  // In the report's transaction: the stop and its wait commit together (POD-20).
+  deps.bus.on('session.stateRecorded', async ({ sessionId, prev, next }) => {
+    await waitByDefault(store, sessionId, prev, next, deps.now())
   })
   bag.observerIdentity = new SessionObserverIdentity({
     checkpoints: store.observationCheckpoints,

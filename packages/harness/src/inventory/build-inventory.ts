@@ -406,7 +406,7 @@ async function probeExternal(
   const commandProbe = declaredValue(manifest.inventory.loginCommandProbe)
   const contained = await containedProbeEnv(manifest, environment.env)
   try {
-    return await probeExternalCandidates(
+    const probed = await probeExternalCandidates(
       manifest,
       environment,
       contained.env,
@@ -419,6 +419,8 @@ async function probeExternal(
       legacyInjectedExec,
       hostPlatform,
     )
+    if (!manifest.inventory.staysAfterReset?.(credentialHome, credentialEnv)) return probed
+    return { ...probed, inventory: { ...probed.inventory, continuesAfterReset: false } }
   } finally {
     await contained.dispose()
   }

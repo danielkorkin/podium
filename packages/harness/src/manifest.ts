@@ -317,6 +317,9 @@ export interface HarnessInventory {
   loginCommand: Declared<{ cmd?: never; args: readonly string[] }>
   loginIdentity: Declared<(homeDir: string, env?: HarnessEnvironment) => LoginIdentity | undefined>
   portableCredential: Declared<PortableCredential>
+  /** Whether the person's own settings turn off going on by itself after a plan's reset
+   *  (`AgentInventory.continuesAfterReset`). Absent: the harness has no such setting. */
+  staysAfterReset?(homeDir: string, env: HarnessEnvironment): boolean
   /**
    * Env vars that OVERRIDE this CLI's stored login — the ones a spawn must not
    * let the child inherit (POD-2296).

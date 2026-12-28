@@ -1,9 +1,9 @@
 /**
  * AFTER A USED-UP PLAN (POD-20): THE OFFER, AND WHAT THE PERSON CHOSE.
  *
- * A session whose plan is used up cannot go on by itself, and Podium never moves it by itself: it
- * offers the ways on ({@link limitOffer}) and does the one a person picked
- * ({@link chooseAfterLimit}). A session never changes its harness: another harness is a NEW
+ * A session whose plan is used up cannot go on by itself, and Podium never moves it by itself to
+ * another account or agent: it offers the ways on ({@link limitOffer}) and does the one a person
+ * picked ({@link chooseAfterLimit}). A session never changes its harness: another harness is a NEW
  * session on the same issue, machine and folder, which starts from a summary.
  *
  * - ANOTHER CREDENTIAL: the credential switch as it is (`switch-credential.ts`), then one
@@ -11,7 +11,8 @@
  * - ANOTHER HARNESS: the session is parked first, and the new one starts only once the park
  *   command has ended, so two agents never write in one folder. When the park or the start fails,
  *   the old session is still there with its conversation, and the offer is made again.
- * - WAITING: one `continue`, saved for the reset.
+ * - WAITING: one `continue`, saved for the reset. A Claude Code session waits without being asked
+ *   ({@link waitByDefault}), as Claude Code does on its own; for the others a person chooses it.
  *
  * What has to happen later is ONE job row per session (`sessions.after-limit`, key: the session),
  * so a new choice replaces the one before it and a restart of the server loses nothing. The run
@@ -36,6 +37,7 @@ import {
   type AgentInventory,
   AgentKind,
   type AgentQuotaWire,
+  type AgentRuntimeState,
   asSessionId,
   type CredentialId,
   CredentialIdField,
@@ -79,7 +81,7 @@ export const AfterLimitChoice = z.discriminatedUnion('do', [
     do: z.literal('continue'),
     stop: z.string(),
     credentialId: CredentialIdField.nullable(),
-    /** The session's lifecycle revision when the person chose: a later wish ends the wait. */
+    /** The session's lifecycle revision when it was saved: a later wish ends the wait. */
     revision: z.number().int(),
   }),
   /** Once the session is parked: switch its credential and wake it (a harness's own menu). */
@@ -149,6 +151,83 @@ export async function savedChoice(
   const parsed = AfterLimitChoice.safeParse(JSON.parse(row.payloadJson))
   if (!parsed.success || parsed.data.stop !== stop) return undefined
   return { choice: parsed.data, dueAt: row.dueAt }
+}
+
+/** A reset further away is waited for only when a person chooses it, as in Claude Code. */
+const DEFAULT_WAIT_MAX_MS = 24 * 3_600_000
+
+/**
+ * THE DEFAULT: whether a stopped session waits for its plan's reset without being asked. Claude
+ * Code only, on a plan and not on an API key, for a reset within a day, and not where the machine
+ * owner turned Claude Code's own continue off. `resetsAt` is known.
+ */
+async function continuesByItself(
+  store: SessionStore,
+  row: SessionRow,
+  resetsAt: number,
+  now: number,
+): Promise<boolean> {
+  if (row.agentKind !== 'claude-code' || resetsAt - now > DEFAULT_WAIT_MAX_MS) return false
+  if (row.credentialId) {
+    const credential = await store.credentials.get(row.credentialId as CredentialId)
+    if (credential?.type === 'anthropic.api-key') return false
+  }
+  const [machine, custodian] = await Promise.all([
+    store.machines.getMachine(row.machineId),
+    store.machines.custodian(row.machineId),
+  ])
+  const agent = machine?.inventory?.agents.find((candidate) => candidate.kind === row.agentKind)
+  return custodian !== row.ownerUserId || agent?.continuesAfterReset !== false
+}
+
+/**
+ * A session's state was recorded: when it names a stop on a used-up plan for the first time, save
+ * the wait where that is the default. The same stop reported again saves nothing, so a wait the
+ * person cancelled stays cancelled. Runs in the transaction that records the state, so the stop
+ * and its wait are saved together.
+ */
+export async function waitByDefault(
+  store: SessionStore,
+  sessionId: SessionId,
+  prev: AgentRuntimeState | undefined,
+  next: AgentRuntimeState,
+  now: number,
+): Promise<void> {
+  const stop = usageLimitStop(next)
+  if (!stop || stop.menu) return
+  const before = usageLimitStop(prev)
+  // The provider's sentence, with the reset in it, may follow the stop.
+  if (before?.since === stop.since && before.text === stop.text) return
+  const row = await store.sessions.getSession(sessionId)
+  if (row?.agentKind !== 'claude-code') return
+  const offer = await limitOffer(store, sessionId, now)
+  if (offer?.stop !== stop.since || !offer.canWait || !offer.resetsAt) return
+  const resetsAt = Date.parse(offer.resetsAt)
+  if (await continuesByItself(store, row, resetsAt, now)) {
+    await saveWait(store, row, stop, resetsAt)
+  }
+}
+
+/** Save the one `continue` for the reset; answers when it is sent. */
+async function saveWait(
+  store: SessionStore,
+  row: SessionRow,
+  stop: UsageLimitStop,
+  resetsAt: number,
+): Promise<number> {
+  const at = resetsAt + RESET_MARGIN_MS
+  await saveChoice(
+    store,
+    row.id,
+    {
+      do: 'continue',
+      stop: stop.since,
+      credentialId: (row.credentialId ?? null) as CredentialId | null,
+      revision: row.lifecycle?.revision ?? 0,
+    },
+    at,
+  )
+  return at
 }
 
 // The session's park ended, in the transaction that ended it: what waits for it is due now.
@@ -479,19 +558,9 @@ export async function chooseAfterLimit(
       if (!offer?.canWait || !offer.resetsAt) {
         throw refused('The time this plan resets is not known, so nothing can be saved for it.')
       }
-      const at = Date.parse(offer.resetsAt) + RESET_MARGIN_MS
-      await saveChoice(
-        store,
-        sessionId,
-        {
-          do: 'continue',
-          stop: stop.since,
-          credentialId: (row.credentialId ?? null) as CredentialId | null,
-          revision: row.lifecycle?.revision ?? 0,
-        },
-        at,
-      )
-      return { waitingUntil: instant(at) }
+      return {
+        waitingUntil: instant(await saveWait(store, row, stop, Date.parse(offer.resetsAt))),
+      }
     }
     case 'credential': {
       if (!isRunning(row) && !canResume(row)) {
@@ -570,7 +639,7 @@ async function assertMayRun(
 
 /**
  * Save `choice`, then park the session. Saved FIRST, so the park's end always finds it; a park
- * that is refused takes it back and nothing has changed.
+ * that is refused takes it back, the wait it replaced included, and nothing has changed.
  */
 async function parkThen(
   ports: AfterLimitPorts,
@@ -578,17 +647,23 @@ async function parkThen(
   choice: AfterLimitChoice,
 ): Promise<void> {
   const { store, now } = ports
+  const before = await savedChoice(store, row.id, choice.stop)
+  const takeBack = async () => {
+    if (before?.choice.do === 'continue' && before.dueAt !== null) {
+      await saveChoice(store, row.id, before.choice, before.dueAt)
+    } else await dropChoice(store, row.id)
+  }
   await saveChoice(store, row.id, choice, now() + PARK_RECHECK_MS)
   if (isRunning(row)) {
     let parked: LifecycleOutcome
     try {
       parked = await ports.desire(row.id, 'hibernated')
     } catch (error) {
-      await dropChoice(store, row.id)
+      await takeBack()
       throw error
     }
     if (!parked.ok) {
-      await dropChoice(store, row.id)
+      await takeBack()
       throw refused(`This session could not be stopped: ${parked.reason ?? 'no reason was given'}.`)
     }
   }

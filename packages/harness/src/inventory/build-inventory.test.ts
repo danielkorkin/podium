@@ -314,6 +314,22 @@ describe('buildInventory', () => {
     expect(claude.path).toBe('claude')
   })
 
+  it('says when the person turned Claude Code’s own continue after a reset off (POD-20)', async () => {
+    const continues = async () =>
+      (await buildInventory({ homeDir: home, exec: fakeExec({}) })).agents.find(
+        (a) => a.kind === 'claude-code',
+      )
+    expect(await continues()).not.toHaveProperty('continuesAfterReset')
+    mkdirSync(join(home, '.claude'), { recursive: true })
+    const file = join(home, '.claude', 'settings.json')
+    writeFileSync(file, '{"autoContinueAtUsageLimit":true}')
+    expect(await continues()).not.toHaveProperty('continuesAfterReset')
+    writeFileSync(file, 'not json')
+    expect(await continues()).not.toHaveProperty('continuesAfterReset')
+    writeFileSync(file, '{"autoContinueAtUsageLimit":false}')
+    expect(await continues()).toMatchObject({ continuesAfterReset: false })
+  })
+
   it('captures version + resolved path for an installed CLI', async () => {
     const inv = await buildInventory({
       homeDir: home,

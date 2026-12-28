@@ -3,7 +3,8 @@
  *
  * `sessions.limitOffer` answers what a person can do with a session that stopped because its plan
  * is used up: another credential for the same harness, another harness, or waiting for the reset.
- * `sessions.continueAfterLimit` does the one they chose. Nothing here is ever chosen by the server.
+ * `sessions.continueAfterLimit` does the one they chose. The server chooses none of them, but a
+ * Claude Code session already waits for the reset, and `cancel-wait` ends that.
  *
  * The choice names the stop it answers (`stop`, the moment the session stopped). A card left open
  * while the session went on, or stopped again, is refused instead of acting on another stop.
@@ -62,7 +63,7 @@ export const LimitOffer = z.object({
   agents: boundedArray(LimitAlternative, WIRE_SHORT_LIST_MAX),
   /** Whether Podium can save one `continue` for the reset. */
   canWait: z.boolean(),
-  /** The person chose to wait: the one `continue` is sent at this time. */
+  /** The session waits, by default or by choice: the one `continue` is sent at this time. */
   waitingUntil: Instant.optional(),
   /** The session is being stopped so that the work can go on elsewhere. */
   moving: z.literal(true).optional(),

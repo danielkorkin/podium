@@ -20,6 +20,7 @@ import { sealCredentialSecret } from './modules/credentials/vault'
 import { createJobKinds } from './modules/jobs/kinds'
 import {
   AFTER_LIMIT_JOB,
+  chooseAfterLimit,
   continuationId,
   continueId,
   RESET_MARGIN_MS,
@@ -97,6 +98,12 @@ interface Options {
   /** What the machine says of Codex. */
   readonly codex?: { installed?: boolean; login?: 'in' | 'out' }
   readonly quotas?: ReturnType<typeof quota>[]
+  /** The agent the session runs; Claude Code unless named. */
+  readonly runs?: AgentKind
+  /** The session runs on an API key, not on a plan. */
+  readonly onKey?: boolean
+  /** The machine owner turned Claude Code's own continue off. */
+  readonly continueOff?: boolean
   /** Whether a park command ends; a test may hold it. */
   readonly holdPark?: boolean
 }
@@ -178,6 +185,7 @@ async function fixture(options: Options = {}) {
         kind: 'claude-code',
         installed: true,
         login: { state: 'in', identity: { fingerprint: 'fp-own' } },
+        ...(options.continueOff ? { continuesAfterReset: false } : {}),
         logins: [{ homeId: OTHER_HOME, state: 'in', identity: { fingerprint: 'fp-other' } }],
       },
       {
@@ -200,11 +208,19 @@ async function fixture(options: Options = {}) {
     )
   }
   const restarts = scriptRestarts(reg)
+  const key = options.onKey
+    ? await store.credentials.insert({
+        ownerUserId: admin,
+        label: 'Claude key',
+        type: 'anthropic.api-key',
+      })
+    : undefined
+  if (key) await sealCredentialSecret(store, key, 'sk-FAKE-after-limit-0002', 0)
   const { sessionId } = await reg.live.sessions.createSession({
-    agentKind: 'claude-code',
+    agentKind: options.runs ?? 'claude-code',
     cwd: '/r',
     ownerUserId: admin,
-    credentialId: null,
+    credentialId: key?.id ?? null,
   })
   await runStarted(reg, sessionId)
   await reg.gateway.routeDaemonFrame(machineId, {
@@ -313,7 +329,6 @@ describe('the offer', () => {
     })
     // The provider's own time, not the machine's reading.
     expect(new Date(offer!.resetsAt!).getUTCMinutes()).toBe(0)
-    expect(offer).not.toHaveProperty('waitingUntil')
   })
 
   it('says nothing of a quota it does not know, and leaves out a plan known to be used up', async () => {
@@ -441,9 +456,91 @@ describe('another credential', () => {
   })
 })
 
+describe('a Claude Code session waits without being asked', () => {
+  const later = () => new Date(Date.now() + 1).toISOString()
+
+  it('saves one continue with the stop, shows it, and sends it once', async () => {
+    const f = await fixture()
+    const { resetsAt, waitingUntil } = (await f.offer())!
+    expect(Date.parse(waitingUntil!)).toBe(Date.parse(resetsAt!) + RESET_MARGIN_MS)
+    expect((await f.job())?.dueAt).toBe(Date.parse(waitingUntil!))
+    expect(await f.continued()).toBeNull()
+    await f.runJob()
+    expect(await f.continued()).toMatchObject({ toId: f.sessionId, body: 'continue' })
+    expect(await f.job()).toBeUndefined()
+    // The stop it was for, reported once more: nothing is sent again.
+    await f.report({ ...usedUp(), workingMsTotal: 1 })
+    expect(await f.job()).toBeUndefined()
+  })
+
+  it('stays cancelled when the same stop is reported again, and by another server process', async () => {
+    const f = await fixture()
+    await f.choose({ kind: 'cancel-wait' })
+    await f.report({ ...usedUp(), workingMsTotal: 1 })
+    const restarted = await SessionRegistry.create(f.store, undefined, { instanceId: 'default' })
+    registries.push(restarted)
+    await reportToServer(restarted, f.machineId, 'sessionAgentState', {
+      sessionId: f.sessionId,
+      state: { ...usedUp(), workingMsTotal: 2 },
+    })
+    expect(await f.job()).toBeUndefined()
+    expect(await f.offer()).toMatchObject({ canWait: true })
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    // A person can still ask for it.
+    await f.choose({ kind: 'wait' })
+    expect((await f.offer())?.waitingUntil).toBeDefined()
+  })
+
+  it('sends nothing when the person wrote first, and waits anew at the next stop', async () => {
+    const f = await fixture()
+    await f.report({ ...idle(later()), phase: 'working' })
+    await f.runJob()
+    expect(await f.continued()).toBeNull()
+    const again = new Date(Date.now() + 2).toISOString()
+    await f.report(usedUp(again))
+    expect(await f.offer()).toMatchObject({ stop: again, waitingUntil: expect.any(String) })
+  })
+
+  it('saves nothing without a reset time, and does once the sentence gives it', async () => {
+    const f = await fixture()
+    const since = later()
+    await f.report(usedUp(since, "You've hit your 5-hour limit"))
+    expect(await f.offer()).toMatchObject({ canWait: false })
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    await f.report(usedUp(since))
+    expect((await f.offer())?.waitingUntil).toBeDefined()
+  })
+
+  it('leaves a reset more than a day away to the person', async () => {
+    const f = await fixture()
+    const day = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      month: 'short',
+      day: 'numeric',
+    }).format(Date.now() + 72 * HOUR)
+    const sentence = `You've hit your weekly limit · resets ${day} at 9:43am (America/New_York)`
+    await f.report(usedUp(later(), sentence))
+    expect(await f.offer()).toMatchObject({ canWait: true })
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+  })
+
+  it.each([
+    ['another agent', { runs: 'codex' as const }],
+    ['a session on an API key', { onKey: true }],
+    ['a machine whose owner turned it off in Claude Code', { continueOff: true }],
+  ])('does not for %s, where the button stays', async (_name, options) => {
+    const f = await fixture(options)
+    expect(await f.offer()).toMatchObject({ canWait: true })
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    await f.choose({ kind: 'wait' })
+    expect((await f.offer())?.waitingUntil).toBeDefined()
+  })
+})
+
 describe('waiting for the reset', () => {
   it('saves one continue, shows it, and sends it once', async () => {
     const f = await fixture()
+    await f.choose({ kind: 'cancel-wait' })
     const { resetsAt } = (await f.offer())!
     const { waitingUntil } = await f.choose({ kind: 'wait' })
     expect(Date.parse(waitingUntil!)).toBe(Date.parse(resetsAt!) + RESET_MARGIN_MS)
@@ -454,12 +551,12 @@ describe('waiting for the reset', () => {
     await f.runJob()
     expect(await f.continued()).toMatchObject({ toId: f.sessionId, body: 'continue' })
     expect(await f.job()).toBeUndefined()
-    // Still used up at the reset: a new stop, a new offer, nothing saved.
+    // Still used up at the reset: a new stop, a new offer, and a wait for the next reset.
     const again = new Date().toISOString()
     await f.report(usedUp(again))
     const offer = await f.offer()
     expect(offer?.stop).toBe(again)
-    expect(offer).not.toHaveProperty('waitingUntil')
+    expect(Date.parse(offer!.waitingUntil!)).toBeGreaterThan(Date.now())
   })
 
   it('can be taken back', async () => {
@@ -627,6 +724,31 @@ describe('another agent', () => {
       f.choose({ kind: 'agent', agentKind: 'grok', credentialId: null }),
     ).rejects.toThrow(/not installed/)
     expect((await f.row()).status).toBe('live')
-    expect(await f.job()).toBeUndefined()
+    expect((await f.offer())?.waitingUntil).toBeDefined()
+  })
+
+  it('keeps the wait when the session could not be parked', async () => {
+    const f = await fixture()
+    const before = (await f.offer())!.waitingUntil
+    expect(before).toBeDefined()
+    const row = await f.row()
+    await expect(
+      chooseAfterLimit(
+        {
+          store: f.store,
+          now: Date.now,
+          desire: async () => ({ ok: false, reason: 'the machine is away' }) as never,
+          switchCredential: async () => undefined,
+          sendContinue: async () => undefined,
+        },
+        {
+          sessionId: f.sessionId,
+          stop: STOPPED,
+          choice: { kind: 'agent', agentKind: 'codex', credentialId: null },
+        },
+        row.ownerUserId as never,
+      ),
+    ).rejects.toThrow(/could not be stopped/)
+    expect((await f.offer())?.waitingUntil).toBe(before)
   })
 })

@@ -190,6 +190,11 @@ export const AgentInventory = z.object({
     }),
     WIRE_SHORT_LIST_MAX,
   ).optional(),
+  /**
+   * `false`: the machine owner's own settings of this harness say it must not go on by itself
+   * after a plan's reset (POD-20). Absent: they do not.
+   */
+  continuesAfterReset: z.literal(false).optional(),
   /** Adapter admission for an explicit install on this machine. */
   management: z
     .object({

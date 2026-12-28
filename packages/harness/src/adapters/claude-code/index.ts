@@ -38,6 +38,7 @@ import {
 } from './instrumentation.js'
 import { claudeCodePosture } from './posture.js'
 import { claudeProjectRules } from './project-rules.js'
+import { claudeStaysAfterReset } from './reset-setting.js'
 import { claudeRoots } from './roots.js'
 import { claudeSkills } from './skills.js'
 import { claudeProjectSlug, locateClaudeSessionFile } from './state-locate.js'
@@ -165,6 +166,7 @@ export const claudeCodeManifest: AgentManifest = {
     // in your environment" modal, whose one-time approval is then remembered per
     // key in `.claude.json` — after which the switch is permanently silent.
     foreignCredentialEnv: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
+    staysAfterReset: claudeStaysAfterReset,
     // A passed-in key or token goes in on an inherited pipe on Linux
     // (POD-7378, measured on 2.1.323 and 2.1.330): Claude Code reads the
     // descriptor the variable names to its end, once, at start, and removes
