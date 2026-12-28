@@ -24,6 +24,7 @@ import { createLogger } from '@podium/logger'
 import {
   CHECKPOINT_FILES_MAX,
   CHECKPOINT_RESULT_FILES_MAX,
+  CHECKPOINTS_LISTED_MAX,
   type CheckpointDiffAnswer,
   type CheckpointListAnswer,
   CheckpointRestoreCommandBody,
@@ -255,7 +256,12 @@ export async function answerCheckpointList(
 ): Promise<CheckpointListAnswer> {
   const checkout = await checkoutAt(cwd)
   const [checkpoints, use] = await Promise.all([listCheckpoints(checkout), useOf(checkout, deps)])
-  return { checkpoints: checkpoints.map(toWire), ...use }
+  return {
+    // More are there when the oldest could not be dropped.
+    checkpoints: checkpoints.slice(0, CHECKPOINTS_LISTED_MAX).map(toWire),
+    ...(checkpoints.length > CHECKPOINTS_LISTED_MAX ? { truncated: true as const } : {}),
+    ...use,
+  }
 }
 
 /** The bytes the answer needs beside the patch. */

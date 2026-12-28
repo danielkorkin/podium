@@ -5,17 +5,23 @@
  * `checkpoint.restore` puts files back: to a checkpoint, or to the last commit ("discard").
  * A restore changes files only, never a conversation.
  */
+import { boundedArray } from '@podium/model'
 import { z } from 'zod'
 
 /** The most checkpoints a daemon keeps per checkout; the oldest leaves first. */
 export const CHECKPOINTS_KEPT = 50
+/** The most a list answer names: those kept, and the one just taken while the oldest goes. */
+export const CHECKPOINTS_LISTED_MAX = CHECKPOINTS_KEPT + 1
 /** The most changed files an answer or a result names; `total` has the whole count. */
 export const CHECKPOINT_FILES_MAX = 500
 /** The most paths one restore names. */
 export const CHECKPOINT_PATHS_MAX = 100
 
 /** `<time in ms, 13 digits>-<8 hex>`: sorts by time, and is a safe last part of a ref name. */
-export const CheckpointId = z.string().regex(/^\d{13}-[0-9a-f]{8}$/)
+export const CheckpointId = z
+  .string()
+  .max(22)
+  .regex(/^\d{13}-[0-9a-f]{8}$/)
 
 /** Why a checkpoint was taken. A value a newer daemon adds reads as `turn-end`. */
 export const CheckpointReason = z
@@ -65,7 +71,9 @@ const Path = z.string().min(1).max(4096)
 
 export const CheckpointListAnswer = z.object({
   /** Newest first. */
-  checkpoints: z.array(CheckpointWire).max(CHECKPOINTS_KEPT + 1),
+  checkpoints: boundedArray(CheckpointWire, CHECKPOINTS_LISTED_MAX),
+  /** Older ones are still in the repository and are not listed. */
+  truncated: z.literal(true).optional(),
   shared: CheckpointShared.optional(),
   /** An agent is in the middle of a turn in this folder. */
   working: z.boolean(),
@@ -81,7 +89,7 @@ export type CheckpointFile = z.infer<typeof CheckpointFile>
 /** `gone`: the checkpoint is no longer kept. `patch` only when the request named a path. */
 export const CheckpointDiffAnswer = z.object({
   gone: z.boolean().optional(),
-  files: z.array(CheckpointFile).max(CHECKPOINT_FILES_MAX),
+  files: boundedArray(CheckpointFile, CHECKPOINT_FILES_MAX),
   total: z.number().int().nonnegative(),
   patch: z.string().optional(),
 })

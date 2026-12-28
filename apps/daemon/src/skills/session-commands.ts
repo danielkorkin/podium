@@ -15,6 +15,7 @@ import {
   MACHINE_QUERY_KINDS,
   type QueryAnswer,
   type QueryParsedRequest,
+  SESSION_COMMANDS_MAX,
   type SessionCommandWire,
 } from '@podium/protocol'
 import { managementAccountFor, ownLoginContextFor } from '../harness-management'
@@ -97,6 +98,17 @@ export function typedCommands(sources: TypedSources): SessionCommandWire[] {
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** As many rows as the answer holds, and whether anything was left out. */
+export function commandsAnswer(
+  rows: readonly SessionCommandWire[],
+  truncated: boolean | undefined,
+): QueryAnswer<typeof K> {
+  return {
+    commands: rows.slice(0, SESSION_COMMANDS_MAX),
+    ...(truncated || rows.length > SESSION_COMMANDS_MAX ? { truncated: true } : {}),
+  }
+}
+
 async function sessionCommands(
   request: QueryParsedRequest<typeof K>,
   ctx: QueryRunContext,
@@ -130,8 +142,8 @@ async function sessionCommands(
   // A running session's own binding is the truth; the stored one covers a parked session.
   const driver =
     ctx.agentRuntime?.handleFor(request.sessionId)?.binding.driver ?? request.driverId ?? ''
-  return {
-    commands: typedCommands({
+  return commandsAnswer(
+    typedCommands({
       harness,
       skills,
       family: driverIdIsServerFamily(driver) ? 'server' : 'terminal',
@@ -141,8 +153,8 @@ async function sessionCommands(
       only: request.skillsOnly,
       below: relative(projectPath, cwd).split(sep).join('/'),
     }),
-    ...(truncated ? { truncated } : {}),
-  }
+    truncated,
+  )
 }
 
 registerQueryKind(K, sessionCommands)

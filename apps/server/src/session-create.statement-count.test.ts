@@ -437,7 +437,7 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
     120_000,
   )
 
-  const trpcStatements = 148
+  const trpcStatements = 149
   onSqliteFeedTiming('over tRPC', async () => {
     // POD-6890: the same removed accounts environment read applies over tRPC: 106 -> 105.
     // POD-7682: the session record no longer reads the runtime checkpoint's turn state: 107 -> 106.
@@ -465,6 +465,10 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
     // POD-8378: the launch effect runs as one operation of its own, so its per-operation memos
     // (the repo registry, read once rather than as a held copy, and the account, grant and
     // settings loaders) are shared across its phases: 165 -> 156.
+    // POD-22 (1c2ab16dfe): saved issues are checked for file overlaps to clear, in the local
+    // refresh after the commit: one keyed read per pass, however many issues it names. The log
+    // names say neither the operation nor the columns, so a new issue is asked about too, and no
+    // other read of that pass loads these rows: 148 -> 149, constant at both sizes.
     await expectConstantStatements(trpc, trpcStatements)
   })
 
@@ -492,7 +496,8 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
       // POD-8238: the five statements, less the parking-facts transaction: 201 -> 204.
       // POD-8365: the same eleven statements as above, one round trip each: 204 -> 215.
       // POD-8378: the same nine statements, one round trip each: 215 -> 206.
-      await expectConstantRoundTrips(trpc, 196)
+      // POD-22 (1c2ab16dfe): the overlap check above, one round trip: 196 -> 197.
+      await expectConstantRoundTrips(trpc, 197)
     },
     60_000,
   )

@@ -449,21 +449,30 @@ export const ISSUE_GIT_OUTPUT_MAX_BYTES = 32 * 1024
 /** The most conflicted files, and commits of one side, an {@link IssueConflictFacts} names. */
 export const CONFLICT_FILES_MAX = 50
 export const CONFLICT_COMMITS_MAX = 20
+/** The most issues, and the most branch tips, one {@link ConflictCommit} names. */
+export const CONFLICT_REFS_MAX = 5
+export const CONFLICT_TIPS_MAX = 5
+/** The longest issue reference a {@link ConflictCommit} carries; no real one is longer. */
+export const CONFLICT_REF_MAX_LENGTH = 64
 
 /** One commit that touched a conflicted file. */
 const ConflictCommit = z.object({
   sha: z.string().max(128),
   subject: z.string().max(300),
   /** Issue references the commit names itself (`Podium-Issue: POD-9`, `[POD-9]`, `… (POD-9)`). */
-  refs: z.array(z.string().max(64)).max(5).optional(),
+  refs: boundedArray(z.string().max(CONFLICT_REF_MAX_LENGTH), CONFLICT_REFS_MAX).optional(),
+  /** The commit names more issues than `refs` holds. */
+  moreRefs: z.literal(true).optional(),
   /**
    * Local issue branches whose tip is this commit or a later one of the same side, the nearest
    * first. One of them that landed at that tip brought the commit in, or landed after it.
    */
-  tips: z
-    .array(z.object({ branch: z.string().max(1024), sha: z.string().max(128) }))
-    .max(5)
-    .optional(),
+  tips: boundedArray(
+    z.object({ branch: z.string().max(1024), sha: z.string().max(128) }),
+    CONFLICT_TIPS_MAX,
+  ).optional(),
+  /** More branches end there than `tips` holds. */
+  moreTips: z.literal(true).optional(),
 })
 export type ConflictCommit = z.infer<typeof ConflictCommit>
 
@@ -474,11 +483,11 @@ export type ConflictCommit = z.infer<typeof ConflictCommit>
  * all; the lists are cut.
  */
 export const IssueConflictFacts = z.object({
-  files: z.array(z.string().max(4096)).max(CONFLICT_FILES_MAX),
+  files: boundedArray(z.string().max(4096), CONFLICT_FILES_MAX),
   fileCount: z.number().int().nonnegative(),
-  ours: z.array(ConflictCommit).max(CONFLICT_COMMITS_MAX),
+  ours: boundedArray(ConflictCommit, CONFLICT_COMMITS_MAX),
   oursCount: z.number().int().nonnegative(),
-  theirs: z.array(ConflictCommit).max(CONFLICT_COMMITS_MAX),
+  theirs: boundedArray(ConflictCommit, CONFLICT_COMMITS_MAX),
   theirsCount: z.number().int().nonnegative(),
   /** The commit of the task that could not be applied. */
   stoppedAt: z.string().max(128).optional(),

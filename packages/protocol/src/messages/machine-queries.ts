@@ -1000,7 +1000,7 @@ export const MACHINE_QUERY_KINDS = {
   sessionCommands: machineQueryKind({
     kind: 'session.commands',
     request: z.object({
-      sessionId: z.string().min(1).pipe(SessionIdField),
+      sessionId: z.string().min(1).max(4096).pipe(SessionIdField),
       agentKind: AgentKind.optional(),
       cwd: z.string().max(4096).optional(),
       /** The driver last bound, for a session that is not running now. */

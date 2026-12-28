@@ -250,4 +250,8 @@ const ISSUE_UPDATE = 53
 // POD-7843 (627dc517d6): the mail re-check leaves the counted operation: 27 -> 25.
 // POD-8045 (a97808d0d8): the three projection passes read draft times from SQL: 25 -> 28.
 // Integration row/query changes: 28 -> 39.
-const AGENT_STATE = 39
+// POD-9031 (7755950996): at a turn's end the server asks the machine which queued rows it still
+// holds, when it was given any: one read of the session's queue. It cannot use the counts the
+// projection passes read: they do not say who holds a row, and they are read before the commit
+// while this runs after it, unawaited: 39 -> 40.
+const AGENT_STATE = 40

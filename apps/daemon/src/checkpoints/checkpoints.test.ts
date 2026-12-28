@@ -2,23 +2,24 @@
  * TAKING CHECKPOINTS (POD-17) on real git repositories in a temporary folder: one changes nothing a
  * person sees, the old ones go, and every turn of every agent takes one.
  */
-import {
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  utimesSync,
-  writeFileSync,
-} from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ObservedAgentState } from '@podium/harness'
 import type { SessionId } from '@podium/model'
-import { CHECKPOINTS_KEPT, MACHINE_QUERY_KINDS as K } from '@podium/protocol'
+import {
+  CHECKPOINTS_KEPT,
+  CHECKPOINTS_LISTED_MAX,
+  MACHINE_QUERY_KINDS as K,
+} from '@podium/protocol'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type CheckpointRepo, checkpointRepo, context, git } from './checkpoint-repo.test-support'
 import { createCheckpointRecorder, inTurn } from './recorder'
-import { answerCheckpointDiff, withCheckpointCleanup } from './restore-command'
+import {
+  answerCheckpointDiff,
+  answerCheckpointList,
+  withCheckpointCleanup,
+} from './restore-command'
 import {
   type Checkout,
   checkoutOf,
@@ -120,6 +121,26 @@ describe('taking a checkpoint', () => {
     const held = await listCheckpoints(checkout)
     expect(held).toHaveLength(CHECKPOINTS_KEPT)
     expect(git(repo, 'show', `${held.at(-1)?.tree}:a.txt`)).toBe('3\n')
+  }, 60_000)
+
+  it('lists as many as the answer holds, and says when there are more', async () => {
+    const { checkpoint } = await take()
+    const refs = `refs/podium/checkpoints/${checkpoint.key}`
+    const commit = git(tree, 'rev-parse', `${refs}/${checkpoint.id}`).trim()
+    // An older one that could not be dropped.
+    const older = (at: number) =>
+      git(tree, 'update-ref', `${refs}/${String(at).padStart(13, '0')}-00000000`, commit)
+    const ask = async () =>
+      K.checkpointList.answer.parse(await answerCheckpointList(tree, { agents: () => [] }))
+    for (let at = 1; at < CHECKPOINTS_LISTED_MAX; at += 1) older(at)
+    const full = await ask()
+    expect(full.checkpoints).toHaveLength(CHECKPOINTS_LISTED_MAX)
+    expect(full).not.toHaveProperty('truncated')
+    older(0)
+    const cut = await ask()
+    expect(cut).toMatchObject({ truncated: true })
+    expect(cut.checkpoints).toHaveLength(CHECKPOINTS_LISTED_MAX)
+    expect(cut.checkpoints[0]?.id).toBe(checkpoint.id)
   }, 60_000)
 
   it('goes with its worktree, once git no longer registers it; a new one starts empty', async () => {

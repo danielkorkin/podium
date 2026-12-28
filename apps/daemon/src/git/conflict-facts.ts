@@ -10,6 +10,9 @@ import { isAbsolute, join } from 'node:path'
 import {
   CONFLICT_COMMITS_MAX,
   CONFLICT_FILES_MAX,
+  CONFLICT_REF_MAX_LENGTH,
+  CONFLICT_REFS_MAX,
+  CONFLICT_TIPS_MAX,
   type ConflictCommit,
   type GitConflictAnswer,
   type IssueConflictFacts,
@@ -18,8 +21,6 @@ import type { GitRunner } from './run-git'
 
 const SHA = /^[0-9a-f]{40,64}$/
 const REF = '(?:[A-Z][A-Z0-9]*-|#)\\d+'
-const REFS_MAX = 5
-const TIPS_MAX = 5
 
 /** The issues a commit says it belongs to. A bare mention in its text is not one of them. */
 export function issueRefsOf(message: string): string[] {
@@ -30,7 +31,7 @@ export function issueRefsOf(message: string): string[] {
   // `Fix the menu (POD-9)`: only at the end of the subject.
   const end = message.split('\n', 1)[0]?.match(/\(([A-Z][A-Z0-9]*-\d+)\)\s*$/)
   if (end) refs.push(end[1] as string)
-  return [...new Set(refs)].slice(0, REFS_MAX)
+  return [...new Set(refs)].filter((ref) => ref.length <= CONFLICT_REF_MAX_LENGTH)
 }
 
 export async function readConflictFacts(
@@ -169,7 +170,8 @@ async function touching(
     return {
       sha: (line < 0 ? entry : entry.slice(0, line)).trim(),
       subject: (message.split('\n', 1)[0] ?? '').slice(0, 300),
-      ...(refs.length > 0 ? { refs } : {}),
+      ...(refs.length > 0 ? { refs: refs.slice(0, CONFLICT_REFS_MAX) } : {}),
+      ...(refs.length > CONFLICT_REFS_MAX ? { moreRefs: true as const } : {}),
     }
   })
   return { commits, count: entries.length }
@@ -215,9 +217,13 @@ async function withTips(
   return commits.map((commit) => {
     const at = place.get(commit.sha)
     if (commit.refs || at === undefined) return commit
-    const later = tips.filter((tip) => tip.at >= at && tip.branch.length <= 1024).slice(0, TIPS_MAX)
+    const later = tips.filter((tip) => tip.at >= at && tip.branch.length <= 1024)
     return later.length === 0
       ? commit
-      : { ...commit, tips: later.map(({ branch, sha }) => ({ branch, sha })) }
+      : {
+          ...commit,
+          tips: later.slice(0, CONFLICT_TIPS_MAX).map(({ branch, sha }) => ({ branch, sha })),
+          ...(later.length > CONFLICT_TIPS_MAX ? { moreTips: true as const } : {}),
+        }
   })
 }

@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { MACHINE_QUERY_KINDS } from '@podium/protocol'
 import type {
   IssueGitCommandResult,
   IssueMergeCommandBody,
@@ -394,6 +395,26 @@ describe('issue.rebase', () => {
     expect((await now()).facts?.files ?? []).toEqual([])
     git(worktree, 'rebase', '--abort')
     expect(await now()).toEqual({ rebase: null })
+  })
+
+  it('a commit that names many issues, or has many branches, is cut and says so', async () => {
+    commit(worktree, 'a.txt', 'branch\n', 'Ours')
+    const tags = [1, 2, 3, 4, 5, 6].map((n) => `[POD-${n}]`).join(' ')
+    // Longer than a reference can be: not one, and it must not cost the answer.
+    commit(repo, 'a.txt', 'p1\n', `Many\n\n${tags} [POD-${'9'.repeat(80)}]`)
+    const unnamed = commit(repo, 'a.txt', 'p2\n', 'Unnamed')
+    for (let n = 11; n <= 16; n += 1) git(repo, 'branch', `issue/${n}-x`, unnamed)
+    await kinds().rebase.run(rebaseBody(), context())
+    const { facts } = MACHINE_QUERY_KINDS.gitConflict.answer.parse(
+      await readConflictNow(runGit, worktree),
+    )
+    const [tipped, named] = facts?.theirs ?? []
+    expect(tipped).toMatchObject({ sha: unnamed, moreTips: true })
+    expect(tipped?.tips).toHaveLength(5)
+    expect(named).toMatchObject({
+      refs: ['POD-1', 'POD-2', 'POD-3', 'POD-4', 'POD-5'],
+      moreRefs: true,
+    })
   })
 
   it('POD-14: git that cannot say leaves the conflict without facts, never another end', async () => {

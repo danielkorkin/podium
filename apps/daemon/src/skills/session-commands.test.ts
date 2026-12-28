@@ -1,7 +1,8 @@
 import { AGENT_MANIFESTS, supported } from '@podium/harness'
+import { MACHINE_QUERY_KINDS, SESSION_COMMANDS_MAX } from '@podium/protocol'
 import { describe, expect, it } from 'vitest'
 import type { FoundSkill } from './list'
-import { type TypedSources, typedCommands } from './session-commands'
+import { commandsAnswer, type TypedSources, typedCommands } from './session-commands'
 
 const found = (name: string, more: Partial<FoundSkill> = {}): FoundSkill => ({
   name,
@@ -108,5 +109,16 @@ describe('typedCommands', () => {
     const typed = { skill: (name: string) => `$${name}`, commands: () => [] }
     const skills = { typed, perLaunchSwitch: supported(true as const) }
     expect(rows({ harness: 'codex', skills, found: [found('pdf')] })[0]?.text).toBe('$pdf')
+  })
+
+  it('answers no more rows than the answer holds, and says so', () => {
+    const many = (count: number) =>
+      rows({ found: Array.from({ length: count }, (_, at) => found(`s${at}`)) })
+    const { answer } = MACHINE_QUERY_KINDS.sessionCommands
+    const cut = commandsAnswer(many(SESSION_COMMANDS_MAX + 1), false)
+    expect(answer.parse(cut)).toMatchObject({ truncated: true })
+    expect(cut.commands).toHaveLength(SESSION_COMMANDS_MAX)
+    expect(commandsAnswer(many(SESSION_COMMANDS_MAX), false)).not.toHaveProperty('truncated')
+    expect(commandsAnswer(many(1), true)).toHaveProperty('truncated', true)
   })
 })

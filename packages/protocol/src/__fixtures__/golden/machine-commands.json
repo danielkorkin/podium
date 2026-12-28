@@ -597,12 +597,14 @@
               "sha": "facts.ours[0].sha",
               "subject": "facts.ours[0].subject",
               "refs": ["facts.ours[0].refs[0]"],
+              "moreRefs": true,
               "tips": [
                 {
                   "branch": "facts.ours[0].tips[0].branch",
                   "sha": "facts.ours[0].tips[0].sha"
                 }
-              ]
+              ],
+              "moreTips": true
             }
           ],
           "oursCount": 1,
@@ -611,12 +613,14 @@
               "sha": "facts.theirs[0].sha",
               "subject": "facts.theirs[0].subject",
               "refs": ["facts.theirs[0].refs[0]"],
+              "moreRefs": true,
               "tips": [
                 {
                   "branch": "facts.theirs[0].tips[0].branch",
                   "sha": "facts.theirs[0].tips[0].sha"
                 }
-              ]
+              ],
+              "moreTips": true
             }
           ],
           "theirsCount": 1,
@@ -626,7 +630,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"rebase\":{\"branch\":\"rebase.branch\",\"from\":\"rebase.from\",\"onto\":\"rebase.onto\",\"startedAt\":1},\"facts\":{\"files\":[\"facts.files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"facts.ours[0].sha\",\"subject\":\"facts.ours[0].subject\",\"refs\":[\"facts.ours[0].refs[0]\"],\"tips\":[{\"branch\":\"facts.ours[0].tips[0].branch\",\"sha\":\"facts.ours[0].tips[0].sha\"}]}],\"oursCount\":1,\"theirs\":[{\"sha\":\"facts.theirs[0].sha\",\"subject\":\"facts.theirs[0].subject\",\"refs\":[\"facts.theirs[0].refs[0]\"],\"tips\":[{\"branch\":\"facts.theirs[0].tips[0].branch\",\"sha\":\"facts.theirs[0].tips[0].sha\"}]}],\"theirsCount\":1,\"stoppedAt\":\"facts.stoppedAt\"}}"
+      "encoded": "{\"rebase\":{\"branch\":\"rebase.branch\",\"from\":\"rebase.from\",\"onto\":\"rebase.onto\",\"startedAt\":1},\"facts\":{\"files\":[\"facts.files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"facts.ours[0].sha\",\"subject\":\"facts.ours[0].subject\",\"refs\":[\"facts.ours[0].refs[0]\"],\"moreRefs\":true,\"tips\":[{\"branch\":\"facts.ours[0].tips[0].branch\",\"sha\":\"facts.ours[0].tips[0].sha\"}],\"moreTips\":true}],\"oursCount\":1,\"theirs\":[{\"sha\":\"facts.theirs[0].sha\",\"subject\":\"facts.theirs[0].subject\",\"refs\":[\"facts.theirs[0].refs[0]\"],\"moreRefs\":true,\"tips\":[{\"branch\":\"facts.theirs[0].tips[0].branch\",\"sha\":\"facts.theirs[0].tips[0].sha\"}],\"moreTips\":true}],\"theirsCount\":1,\"stoppedAt\":\"facts.stoppedAt\"}}"
     },
     {
       "schema": "HandoffAbortCommandResult",
@@ -1726,12 +1730,14 @@
             "sha": "ours[0].sha",
             "subject": "ours[0].subject",
             "refs": ["ours[0].refs[0]"],
+            "moreRefs": true,
             "tips": [
               {
                 "branch": "ours[0].tips[0].branch",
                 "sha": "ours[0].tips[0].sha"
               }
-            ]
+            ],
+            "moreTips": true
           }
         ],
         "oursCount": 1,
@@ -1740,12 +1746,14 @@
             "sha": "theirs[0].sha",
             "subject": "theirs[0].subject",
             "refs": ["theirs[0].refs[0]"],
+            "moreRefs": true,
             "tips": [
               {
                 "branch": "theirs[0].tips[0].branch",
                 "sha": "theirs[0].tips[0].sha"
               }
-            ]
+            ],
+            "moreTips": true
           }
         ],
         "theirsCount": 1,
@@ -1754,7 +1762,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"files\":[\"files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"ours[0].sha\",\"subject\":\"ours[0].subject\",\"refs\":[\"ours[0].refs[0]\"],\"tips\":[{\"branch\":\"ours[0].tips[0].branch\",\"sha\":\"ours[0].tips[0].sha\"}]}],\"oursCount\":1,\"theirs\":[{\"sha\":\"theirs[0].sha\",\"subject\":\"theirs[0].subject\",\"refs\":[\"theirs[0].refs[0]\"],\"tips\":[{\"branch\":\"theirs[0].tips[0].branch\",\"sha\":\"theirs[0].tips[0].sha\"}]}],\"theirsCount\":1,\"stoppedAt\":\"stoppedAt\"}"
+      "encoded": "{\"files\":[\"files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"ours[0].sha\",\"subject\":\"ours[0].subject\",\"refs\":[\"ours[0].refs[0]\"],\"moreRefs\":true,\"tips\":[{\"branch\":\"ours[0].tips[0].branch\",\"sha\":\"ours[0].tips[0].sha\"}],\"moreTips\":true}],\"oursCount\":1,\"theirs\":[{\"sha\":\"theirs[0].sha\",\"subject\":\"theirs[0].subject\",\"refs\":[\"theirs[0].refs[0]\"],\"moreRefs\":true,\"tips\":[{\"branch\":\"theirs[0].tips[0].branch\",\"sha\":\"theirs[0].tips[0].sha\"}],\"moreTips\":true}],\"theirsCount\":1,\"stoppedAt\":\"stoppedAt\"}"
     },
     {
       "schema": "IssueGitCommandResult",
@@ -1788,12 +1796,14 @@
               "sha": "conflict.ours[0].sha",
               "subject": "conflict.ours[0].subject",
               "refs": ["conflict.ours[0].refs[0]"],
+              "moreRefs": true,
               "tips": [
                 {
                   "branch": "conflict.ours[0].tips[0].branch",
                   "sha": "conflict.ours[0].tips[0].sha"
                 }
-              ]
+              ],
+              "moreTips": true
             }
           ],
           "oursCount": 1,
@@ -1802,12 +1812,14 @@
               "sha": "conflict.theirs[0].sha",
               "subject": "conflict.theirs[0].subject",
               "refs": ["conflict.theirs[0].refs[0]"],
+              "moreRefs": true,
               "tips": [
                 {
                   "branch": "conflict.theirs[0].tips[0].branch",
                   "sha": "conflict.theirs[0].tips[0].sha"
                 }
-              ]
+              ],
+              "moreTips": true
             }
           ],
           "theirsCount": 1,
@@ -1817,7 +1829,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"output\":\"output\",\"truncated\":true,\"head\":\"head\",\"prUrl\":\"prUrl\",\"prExisted\":true,\"landedSha\":\"landedSha\",\"alreadyLanded\":true,\"rebased\":true,\"rebaseSkipped\":\"off\",\"currentBranch\":\"currentBranch\",\"lockFile\":\"lockFile\",\"conflict\":{\"files\":[\"conflict.files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"conflict.ours[0].sha\",\"subject\":\"conflict.ours[0].subject\",\"refs\":[\"conflict.ours[0].refs[0]\"],\"tips\":[{\"branch\":\"conflict.ours[0].tips[0].branch\",\"sha\":\"conflict.ours[0].tips[0].sha\"}]}],\"oursCount\":1,\"theirs\":[{\"sha\":\"conflict.theirs[0].sha\",\"subject\":\"conflict.theirs[0].subject\",\"refs\":[\"conflict.theirs[0].refs[0]\"],\"tips\":[{\"branch\":\"conflict.theirs[0].tips[0].branch\",\"sha\":\"conflict.theirs[0].tips[0].sha\"}]}],\"theirsCount\":1,\"stoppedAt\":\"conflict.stoppedAt\"}}"
+      "encoded": "{\"output\":\"output\",\"truncated\":true,\"head\":\"head\",\"prUrl\":\"prUrl\",\"prExisted\":true,\"landedSha\":\"landedSha\",\"alreadyLanded\":true,\"rebased\":true,\"rebaseSkipped\":\"off\",\"currentBranch\":\"currentBranch\",\"lockFile\":\"lockFile\",\"conflict\":{\"files\":[\"conflict.files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"conflict.ours[0].sha\",\"subject\":\"conflict.ours[0].subject\",\"refs\":[\"conflict.ours[0].refs[0]\"],\"moreRefs\":true,\"tips\":[{\"branch\":\"conflict.ours[0].tips[0].branch\",\"sha\":\"conflict.ours[0].tips[0].sha\"}],\"moreTips\":true}],\"oursCount\":1,\"theirs\":[{\"sha\":\"conflict.theirs[0].sha\",\"subject\":\"conflict.theirs[0].subject\",\"refs\":[\"conflict.theirs[0].refs[0]\"],\"moreRefs\":true,\"tips\":[{\"branch\":\"conflict.theirs[0].tips[0].branch\",\"sha\":\"conflict.theirs[0].tips[0].sha\"}],\"moreTips\":true}],\"theirsCount\":1,\"stoppedAt\":\"conflict.stoppedAt\"}}"
     },
     {
       "schema": "IssueMergeCommandBody",
