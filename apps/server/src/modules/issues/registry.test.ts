@@ -778,6 +778,8 @@ describe('issue spawn provenance', () => {
       } as const
       // Each spawn also names the session id its record minted (once per id).
       const minted = { sessionId: expect.any(String) }
+      // An agent start also carries what the starter's agent rules need (POD-12).
+      const rules = expect.objectContaining({ modelCall: expect.any(Function) })
       const start = vi.spyOn(registry.issues.gitWorkflow, 'start').mockResolvedValue(issue)
       // Each start answers at once with its record (POD-8365): follow it to its run.
       await followIssueStart(
@@ -788,6 +790,7 @@ describe('issue spawn provenance', () => {
       expect(start).toHaveBeenCalledWith(issue.id, undefined, {
         spawnedBy: `session:${parent}`,
         ...minted,
+        rules,
         onBehalfOf: firstAdminMemberId(),
       })
       const add = vi.spyOn(registry.issues.gitWorkflow, 'addSession').mockResolvedValue(issue)
@@ -798,6 +801,7 @@ describe('issue spawn provenance', () => {
       expect(add).toHaveBeenCalledWith(issue.id, undefined, {
         spawnedBy: `session:${parent}`,
         ...minted,
+        rules,
         onBehalfOf: firstAdminMemberId(),
       })
       const shell = vi.spyOn(registry.issues.gitWorkflow, 'addShell').mockResolvedValue(issue)
