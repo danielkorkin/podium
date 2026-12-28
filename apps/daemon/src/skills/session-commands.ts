@@ -77,7 +77,12 @@ export function typedCommands(sources: TypedSources): SessionCommandWire[] {
   }
   // A program names its built-in skills among its commands, so one left out above stays out.
   const known = new Set(here.map((skill) => skill.name))
-  for (const command of [...typed.commands(family), ...sources.commands]) {
+  // Chat cannot show a command's own screen in a terminal session, so those are not offered there.
+  const reported =
+    family === 'terminal'
+      ? sources.commands.filter((command) => typed.withoutScreen?.has(command.name))
+      : sources.commands
+  for (const command of [...typed.commands(family), ...reported]) {
     if (known.has(command.name) || rows.has(command.name) || out.has(command.name)) continue
     rows.set(command.name, {
       name: command.name,
@@ -87,9 +92,6 @@ export function typedCommands(sources: TypedSources): SessionCommandWire[] {
       scope: 'global',
       source: 'builtin',
       ...(command.argumentHint ? { argumentHint: command.argumentHint.slice(0, 200) } : {}),
-      ...(family === 'terminal' && !typed.withoutScreen?.has(command.name)
-        ? { terminal: true as const }
-        : {}),
     })
   }
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name))

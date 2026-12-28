@@ -406,8 +406,6 @@ export const SessionCommandWire = z.object({
   scope: SkillWire.shape.scope,
   source: SkillWire.shape.source,
   plugin: SkillWire.shape.plugin,
-  /** It may open a screen of the agent's own terminal, which chat does not show. */
-  terminal: z.literal(true).optional(),
 })
 export type SessionCommandWire = z.infer<typeof SessionCommandWire>
 

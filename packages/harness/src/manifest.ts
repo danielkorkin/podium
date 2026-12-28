@@ -1309,8 +1309,9 @@ export interface HarnessTyped {
    */
   commands(family: 'terminal' | 'server'): readonly HarnessCommand[]
   /**
-   * The commands, by name, that need no screen of a `terminal` session. The
-   * others are marked: they may open one, which chat does not show.
+   * The reported commands, by name, that need no screen of a `terminal`
+   * session. The others are not offered there: chat does not show the screen,
+   * and what is sent while it is open is lost (measured, Claude's `/usage`).
    */
   withoutScreen?: ReadonlySet<string>
 }

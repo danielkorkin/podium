@@ -36,9 +36,7 @@ const COMMANDS: SessionCommandWire[] = [
   command('compact', 'Free up context by summarizing the conversation so far', {
     argumentHint: '<optional custom summarization instructions>',
   }),
-  command('context', 'Show current context usage'),
-  command('model', 'Set the AI model for this session', { terminal: true }),
-  command('usage', 'Show session cost and plan usage', { terminal: true }),
+  command('init', 'Write a CLAUDE.md for this project'),
   skill('code-review', 'Review the current diff for bugs', { source: 'builtin' }),
   skill('deploy-preview', 'Build this branch and put it on a preview address', {
     scope: 'project',

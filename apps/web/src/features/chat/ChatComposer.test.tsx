@@ -900,7 +900,6 @@ describe('the / menu', () => {
       answer: {
         commands: [
           row('compact', { kind: 'command', source: 'builtin' }),
-          row('model', { kind: 'command', source: 'builtin', terminal: true }),
           row('pdf', { text: '$pdf' }),
           row('ship', { scope: 'project' }),
         ],
@@ -921,7 +920,6 @@ describe('the / menu', () => {
       'shipAbout shipThis project',
       'pdfAbout pdfYour skills',
       'compactAbout compactBuilt in',
-      'modelAbout modelTerminal · Built in',
     ])
     await press(ta, 'ArrowDown')
     await press(ta, 'Enter')

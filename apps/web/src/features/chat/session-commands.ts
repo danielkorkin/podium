@@ -15,17 +15,10 @@ import type { SlashEntry, SlashSource } from '@/lib/slash-menu/slash-sources'
 
 /** Where a command or skill comes from, in the words of the Skills page. */
 export function commandOrigin(command: SessionCommandWire): string {
-  const place =
-    command.source === 'plugin'
-      ? `Plugin: ${command.plugin ?? 'unnamed'}`
-      : command.source === 'account'
-        ? 'Your claude.ai account'
-        : command.source === 'builtin'
-          ? 'Built in'
-          : command.scope === 'project'
-            ? 'This project'
-            : 'Your skills'
-  return command.terminal ? `Terminal · ${place}` : place
+  if (command.source === 'plugin') return `Plugin: ${command.plugin ?? 'unnamed'}`
+  if (command.source === 'account') return 'Your claude.ai account'
+  if (command.source === 'builtin') return 'Built in'
+  return command.scope === 'project' ? 'This project' : 'Your skills'
 }
 
 const entryOf = (command: SessionCommandWire): SlashEntry => ({
@@ -37,19 +30,17 @@ const entryOf = (command: SessionCommandWire): SlashEntry => ({
   insert: command.text,
 })
 
-/** The project's first, then the person's, the agent's own and the rest; terminal ones last. */
+/** The project's first, then the person's, the agent's own and the rest. */
 const rank = (command: SessionCommandWire): number =>
-  command.terminal
-    ? 5
-    : command.scope === 'project'
-      ? 0
-      : command.source === 'folder' || command.source === 'command'
-        ? 1
-        : command.kind === 'command'
-          ? 2
-          : command.source === 'builtin'
-            ? 3
-            : 4
+  command.scope === 'project'
+    ? 0
+    : command.source === 'folder' || command.source === 'command'
+      ? 1
+      : command.kind === 'command'
+        ? 2
+        : command.source === 'builtin'
+          ? 3
+          : 4
 
 /** What one session's agent understands (`session.commands`), asked each time `/` is typed. The
  *  last answer stays readable while a new one is on its way. */

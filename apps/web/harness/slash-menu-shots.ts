@@ -53,10 +53,6 @@ await page.keyboard.type('/pd')
 await page.getByRole('option').first().click()
 expectThat((await box.inputValue()) === '/pdf ', 'a click inserts the row')
 
-await box.fill('')
-await page.keyboard.type('/mod')
-await shot(page, '6-terminal-command')
-
 const light = await open('theme=light')
 await light.keyboard.type('/')
 await light.getByRole('option').first().waitFor()

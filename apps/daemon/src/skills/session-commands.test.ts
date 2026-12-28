@@ -95,21 +95,13 @@ describe('typedCommands', () => {
     ])
   })
 
-  it('marks the commands that may open a screen, in a terminal session only', () => {
+  it('leaves out the commands that may open a screen, in a terminal session only', () => {
     const commands = [
       { name: 'compact', description: '' },
       { name: 'model', description: '' },
     ]
-    const marked = (family: 'terminal' | 'server') =>
-      rows({ commands, family }).map((row) => [row.name, row.terminal])
-    expect(marked('terminal')).toEqual([
-      ['compact', undefined],
-      ['model', true],
-    ])
-    expect(marked('server')).toEqual([
-      ['compact', undefined],
-      ['model', undefined],
-    ])
+    expect(names({ commands, family: 'terminal' })).toEqual(['compact'])
+    expect(names({ commands, family: 'server' })).toEqual(['compact', 'model'])
   })
 
   it('types a skill in the agent’s own way', () => {
