@@ -14,7 +14,7 @@ import { parseHarnessVersion } from '../../version-policy.js'
  *   refuses it.
  *
  * A version nobody could read counts as 1.x. The preview builds
- * (`0.0.0-beta-…`) are the separate `opencode2` driver's, not this.
+ * (`0.0.0-beta-…`) have no driver of their own any more.
  */
 export function isOpencode2(version: string | undefined): boolean {
   return (parseHarnessVersion(version ?? '')?.major ?? 0) >= 2

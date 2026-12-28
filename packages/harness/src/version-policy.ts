@@ -3,8 +3,8 @@ export interface HarnessVersionPolicy {
   minimum: { major: number; minor: number; patch?: number } | null
   verifiedThrough: string
   recordedAt?: string
-  /** First release whose server speaks another protocol than Podium's server
-   *  driver. It still installs and runs in a terminal. */
+  /** First release whose server speaks another protocol than the server driver
+   *  this policy admits. It still installs and runs in a terminal. */
   serverDriverBelow?: { major: number; minor: number }
 }
 
@@ -29,6 +29,15 @@ export const OPENCODE_VERSION_POLICY = {
   recordedAt: '1.18.16',
   // 2.x answers the routes the driver uses with its web page (measured, 2.6.7).
   serverDriverBelow: { major: 2, minor: 0 },
+} as const satisfies HarnessVersionPolicy
+
+/** The `opencode2-server` driver. The routes and events it uses are the same in
+ *  2.4.0 and 2.6.7, and both ran a full conversation; older 2.x was not measured. */
+export const OPENCODE2_SERVER_VERSION_POLICY = {
+  minimum: { major: 2, minor: 4 },
+  verifiedThrough: '2.6.7',
+  recordedAt: '2.6.7',
+  serverDriverBelow: { major: 3, minor: 0 },
 } as const satisfies HarnessVersionPolicy
 
 export const GROK_ACP_VERSION_POLICY = {

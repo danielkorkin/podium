@@ -93,15 +93,15 @@ describe('production engine facts are byte-identical through the handover', () =
     ])
   })
 
-  it('opencode preview speaker', () => {
+  it('opencode 2 speaker', () => {
     const flavor = opencode2Flavor(sectionsOf('opencode'))
     const { serveArgs, extraEnv, ...rest } = flavor
     expect(rest).toEqual({
       driverId: 'opencode2-server',
       harnessKind: 'opencode',
-      executableName: 'opencode2',
+      executableName: 'opencode',
       username: 'opencode',
-      healthPath: '/api/health',
+      healthPath: '/api/info',
       stripEnv: [
         'ANTHROPIC_API_KEY',
         'ANTHROPIC_AUTH_TOKEN',

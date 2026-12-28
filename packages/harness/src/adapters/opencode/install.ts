@@ -28,7 +28,7 @@ interface VendorRelease {
   assets: { name: string; browser_download_url: string; digest?: string | null }[]
 }
 
-/** Stable OpenCode only. The separately resolved opencode2 preview is external. */
+/** Released OpenCode, 1.x and 2.x. */
 export const opencodeManagedInstall: HarnessInstall = {
   async latest(ports) {
     const name = await archiveName(ports)

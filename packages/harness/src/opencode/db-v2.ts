@@ -1,5 +1,12 @@
 import type { SqlDatabase } from '@podium/runtime/sqlite'
 import type { OpencodeMessagePartRow } from '../transcript-types.js'
+import {
+  opencode2AssistantInfo,
+  opencode2PartAsV1,
+  opencode2PartId,
+  opencode2StepStartId,
+  record,
+} from './parts-v2.js'
 
 /**
  * OPENCODE 2's STORE, read as the rows 1.x wrote (measured, 2.6.7).
@@ -208,7 +215,7 @@ function messageRows(
     messageData: JSON.stringify(messageData),
     partData: JSON.stringify(partData),
   })
-  const place = (ordinal: number): string => `${message.id}:${String(ordinal).padStart(4, '0')}`
+  const place = (ordinal: number): string => opencode2PartId(message.id, ordinal)
   // Sorts after every part, so an end in the same millisecond is still read last.
   const end = `turn-end:${message.id}`
 
@@ -225,11 +232,7 @@ function messageRows(
       ]
     case 'assistant': {
       const aborted = record(info.error)?.type === 'aborted'
-      const messageData: Json = {
-        ...info,
-        role: 'assistant',
-        ...(aborted ? { error: { name: 'MessageAborted' } } : {}),
-      }
+      const messageData = opencode2AssistantInfo(info)
       const stored = parts.length
         ? parts.map((part) => ({ ...part, value: parse(part.data) }))
         : (Array.isArray(content) ? content : []).map((value: unknown, ordinal) => {
@@ -250,7 +253,7 @@ function messageRows(
             ? Math.max(part.timeUpdated, completed ?? 0)
             : part.timeUpdated,
           messageData,
-          partAsV1(part.value, provider),
+          opencode2PartAsV1(part.value, provider),
         ),
       )
       if (aborted) {
@@ -317,51 +320,17 @@ function endsAbortedMessage(db: SqlDatabase, sessionId: string, seq: number): bo
   return before?.type === 'assistant' && record(parse(before.data).error)?.type === 'aborted'
 }
 
-/** A stored part in 1.x's shape. A thought's `native` provider data is left out. */
-function partAsV1(part: Json, provider: unknown): Json {
-  const time = record(part.time)
-  if (part.type === 'reasoning') {
-    return {
-      type: 'reasoning',
-      text: part.text,
-      time: { start: time?.created, end: time?.completed },
-      // These two return a summary of the thought, which 1.x marked this way.
-      ...(provider === 'openai' || provider === 'anthropic'
-        ? { metadata: { [provider]: {} } }
-        : {}),
-    }
-  }
-  if (part.type !== 'tool') return part
-  const state = record(part.state) ?? {}
-  const output = Array.isArray(state.content)
-    ? state.content
-        .map((piece: unknown) => record(piece)?.text)
-        .filter((text) => typeof text === 'string')
-    : []
-  const error = record(state.error)?.message ?? state.error
-  return {
-    type: 'tool',
-    // 2.x renamed 1.x's `bash`.
-    tool: part.name === 'shell' ? 'bash' : part.name,
-    callID: part.id,
-    state: {
-      status: state.status === 'streaming' ? 'pending' : state.status,
-      input: state.input,
-      ...(output.length ? { output: output.join('\n') } : {}),
-      ...(error !== undefined ? { error } : {}),
-      ...(state.metadata !== undefined ? { metadata: state.metadata } : {}),
-      time: { start: time?.ran ?? time?.created, end: time?.completed },
-    },
-  }
-}
-
 /** 1.x opens a step with a part of its own, which groups the tools of one message. */
 function withStepStarts(rows: OpencodeMessagePartRow[]): OpencodeMessagePartRow[] {
   const opened = new Set<string>()
   return rows.flatMap((row) => {
     if (opened.has(row.messageId) || parse(row.partData).type !== 'tool') return [row]
     opened.add(row.messageId)
-    const start = { ...row, partId: `${row.messageId}:step`, partData: '{"type":"step-start"}' }
+    const start = {
+      ...row,
+      partId: opencode2StepStartId(row.messageId),
+      partData: '{"type":"step-start"}',
+    }
     return [start, row]
   })
 }
@@ -372,12 +341,6 @@ function parse(raw: string): Json {
   } catch {
     return {}
   }
-}
-
-function record(value: unknown): Json | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Json)
-    : undefined
 }
 
 function numberOf(value: unknown): number | undefined {

@@ -79,7 +79,7 @@ const testClientContext = async (_sessionId: string, target: { kind: string; dri
   testHarnessContext({
     kind: target.kind as BuiltinHarnessKind,
     home: clientHome,
-    executable: `/opt/rig/bin/${target.driverId === 'opencode2-server' ? 'opencode2' : target.kind}`,
+    executable: `/opt/rig/bin/${target.kind}`,
   })
 
 const SESSION = asSessionId('11111111-1111-4111-8111-111111111111')
@@ -885,21 +885,21 @@ describe('the client terminal a server-family attach produces', () => {
     expect(codexStripEnv).toContain('OPENAI_ORG_ID')
   })
 
-  it('passes a generation-specific database path to the OpenCode 2 native client', async () => {
+  it('gives the OpenCode 2 native client the flags of its driver', async () => {
     const { terminals, state } = harness()
     await terminals.attach({
       sessionId: SESSION,
       target: {
         ...target,
         driverId: 'opencode2-server',
-        env: { OPENCODE_DB: '/instance/state/opencode2.db' },
+        env: { OPENCODE_DISABLE_AUTOUPDATE: '1' },
       },
     })
 
     expect(state.spawns[0]).toMatchObject({
       label: 'podium-oc2-attach-11111111-1111-4111-8111-111111111111',
-      cmd: '/opt/rig/bin/opencode2',
-      env: { OPENCODE_DB: '/instance/state/opencode2.db' },
+      cmd: '/opt/rig/bin/opencode',
+      env: { OPENCODE_DISABLE_AUTOUPDATE: '1' },
     })
   })
 

@@ -2360,12 +2360,7 @@ export async function launchServerDriverSession(
   if (preferredProbe?.drivable && preferredProbe.diagnostic) {
     reportHarnessVersionDiagnostic(ctx, msg.agentKind, preferredProbe.diagnostic)
   }
-  if (
-    preferredProbe &&
-    !preferredProbe.drivable &&
-    preferredProbe.reason === 'unsupported' &&
-    preferredServer !== 'opencode2-server'
-  ) {
+  if (preferredProbe && !preferredProbe.drivable && preferredProbe.reason === 'unsupported') {
     const message = `${preferredProbe.diagnostic.title}: ${preferredProbe.diagnostic.body}`
     ctx.send({ type: 'spawnError', sessionId: msg.sessionId, message })
     driverTiming.sessionFailed(msg.sessionId, message)

@@ -2,18 +2,17 @@
 //
 // THE OPENCODE ENGINE'S FACTS (1.5, spec §5; handed sections per POD-4494).
 // Same rule as ../codex/engine-facts.ts, with one extra row: this protocol
-// has TWO speakers — the stable server and the 2 preview server — so the
-// facts come in two flavors. The v1 flavor reads off the HANDED sections'
-// server; the v2 flavor reads the handed sections' `serverAlternatives[0]`
-// where a section exists (spawn stem, label token) and declares the preview's
-// own deployment facts beside it. Either way the engine host takes facts,
+// has TWO speakers — opencode 1.x's server and 2.x's — so the facts come in
+// two flavors. The v1 flavor reads off the HANDED sections' server; the v2
+// flavor reads the handed sections' `serverAlternatives` entry (spawn stem,
+// label token) and declares 2.x's own facts beside it. Either way the engine host takes facts,
 // never names — and neither flavor fetches the registry by name.
 //
 // That is also the spec's genericity test in miniature: the same engine host
 // drives both speakers with no edits, differing only in the facts object.
 
 import type { HarnessAgent } from '@podium/model'
-import { declaredValue, type AgentManifest } from '../../../manifest.js'
+import { type AgentManifest, declaredValue } from '../../../manifest.js'
 
 /**
  * The harness kind both flavors' facts are read for, as a VALUE for the
@@ -47,9 +46,7 @@ export interface OpencodeEngineFlavor {
   journalNamespace: string
   /** The attach-target kind for the stock client terminal. */
   attachKind: string
-  /** QUESTION_TOOL and its friends ride the child's env; the preview needs
-   *  extra deployment env (isolated database, frozen autoupdate), supplied by
-   *  the supervisor alongside. */
+  /** Flags this speaker's server and its attached terminal run with. */
   extraEnv(): Record<string, string>
 }
 
@@ -94,8 +91,7 @@ export function opencodeFlavor(
   }
 }
 
-/** The preview speaker: the HANDED sections' `serverAlternatives[0]` where a
- *  section exists, preview deployment facts otherwise. */
+/** The 2.x speaker, off the HANDED sections' `serverAlternatives` entry. */
 export function opencode2Flavor(
   sections: Pick<AgentManifest, 'kind' | 'runtime' | 'inventory'>,
 ): OpencodeEngineFlavor {
@@ -113,18 +109,14 @@ export function opencode2Flavor(
     harnessKind: sections.kind,
     executableName: required(executable, 'serverAlternatives[0].spawn[0]'),
     serveArgs: serveArgsFromStem(alternative.spawn),
+    // 2.x takes no other name: it ignores OPENCODE_SERVER_USERNAME (2.6.7).
     username: 'opencode',
-    healthPath: '/api/health',
+    healthPath: '/api/info',
     stripEnv: sections.inventory.foreignCredentialEnv,
     scopeToken: clientTerminal.labelToken,
     journalNamespace: 'opencode2-servers',
     attachKind: 'opencode',
-    // The preview migrates the stable CLI's default database to an
-    // incompatible schema: isolate only the database so both still read the
-    // instance's shared credentials and configuration. Preview servers
-    // self-update in the background: freeze the admitted API build. The
-    // database PATH is supervisor layout (state dir) and arrives via
-    // flavorEnv; the flags are preview facts and live here.
+    // A server that updated itself could leave the versions this driver speaks.
     extraEnv: () => ({ OPENCODE_DISABLE_AUTOUPDATE: '1' }),
   }
 }

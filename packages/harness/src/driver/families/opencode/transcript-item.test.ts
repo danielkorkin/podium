@@ -221,7 +221,7 @@ describe('the history entry a delivered opencode send became', () => {
         pendingPrompts: async () => [],
         async prompt(sessionId, body) {
           await client.prompt(sessionId, body)
-          return { textPartId: `${body.messageID}:0` }
+          return { textPartId: `${body.messageID}:0000` }
         },
       }),
     })
@@ -234,7 +234,7 @@ describe('the history entry a delivered opencode send became', () => {
       )
       expect(receipt).toMatchObject({
         outcome: 'accepted',
-        transcriptItem: { id: entryFor(handle, 'msg_admitted:0') },
+        transcriptItem: { id: entryFor(handle, 'msg_admitted:0000') },
       })
     } finally {
       runtime.dispose()

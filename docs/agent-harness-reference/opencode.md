@@ -12,41 +12,54 @@
 
 ---
 
-## Podium driver selection and request contracts (2026-09-30)
+## Podium driver selection and request contracts (2026-12-28)
 
-Podium probes the stable `opencode` executable and the separate `opencode2` preview
-executable independently. `apps/daemon/src/runtime/version-probe.ts` delegates their
-admission decisions to `evaluateOpencodeVersionProbe` and `evaluateOpencode2VersionProbe`
-in `packages/harness/src/driver/families/opencode/engine-host.ts`. The manifest's
-`runtime.server` and `runtime.serverAlternatives` declare the same compatibility bounds.
-Inventory lists admitted drivers; session creation and the engine host check admission again.
+One executable, `opencode`, has two server drivers, and its version decides which one can talk to it.
+`apps/daemon/src/runtime/version-probe.ts` delegates the decisions to `evaluateOpencodeVersionProbe`
+and `evaluateOpencode2VersionProbe` in `packages/harness/src/driver/families/opencode/engine-host.ts`,
+which read `OPENCODE_VERSION_POLICY` and `OPENCODE2_SERVER_VERSION_POLICY` in `version-policy.ts`.
+Inventory lists the admitted driver; session creation and the engine host check admission again.
 
-| Installed build | Driver | Prompt request and sender ids |
+| Installed version | Driver | Prompt request and sender ids |
 |---|---|---|
-| Stable `opencode` 1.18.x, including 1.18.33, and newer versions above the stable floor | `opencode-server` (HTTP v1) | `POST /session/{session}/prompt_async` with `{messageID, parts: [{id, type: "text", text}]}`; both message and text-part ids come from Podium |
-| `opencode2` exactly `0.0.0-beta-18743` or `0.0.0-beta-18866` | `opencode2-server` (HTTP v2 preview) | `POST /api/session/{session}/prompt` with `{id, text, files?, delivery: "queue"}`; `id` comes from Podium |
-| Other preview builds, failed preview probes, or a stable binary installed as `opencode2` | Preview driver unavailable | Selection falls back to an available stable driver or the terminal; an explicit v2 preference does not bypass admission |
+| 1.18 up to 2.0 | `opencode-server` (HTTP v1) | `POST /session/{session}/prompt_async` with `{messageID, parts: [{id, type: "text", text}]}`; both message and text-part ids come from Podium |
+| 2.4 up to 3.0 | `opencode2-server` (HTTP `/api`) | `POST /api/session/{session}/prompt` with `{id, text, files?, delivery}`; `id` comes from Podium |
+| 2.0 to 2.3, the `0.0.0-beta-…` previews, anything else | none | The session runs in a terminal |
 
-The manifest defaults to stable v1 when both drivers are available. A logged-out session
-uses the terminal. The stable policy admits versions at or above 1.18 and treats its
-`verifiedThrough` value as a measurement marker, rather than a ceiling. The preview policy
-requires an exact exercised build because its protocol differs from the stable API.
+A session started without naming a driver runs in a terminal, on 1.x and on 2.x. `verifiedThrough`
+is a measurement marker, not a ceiling. Versions 2.0 to 2.3 were not measured.
 
-OpenCode 1.18.33 also serves HTTP v2, but **Podium does not select `opencode2-server` for it**.
-Its accepted v2 request is `{id, prompt: {text, files?}, delivery}`. The preview's flat request
-gets 400 `InvalidRequestError`, `Missing key` at `["prompt"]`. Its admission fields and
-events differ too, so changing only the prompt body would not establish stable v2 support.
+1.18.33 also serves `/api`, but **Podium does not select `opencode2-server` for it**. Its accepted
+request there is `{id, prompt: {text, files?}, delivery}`; the 2.x flat request gets 400
+`InvalidRequestError`, `Missing key` at `["prompt"]`, and its admission fields and events differ too.
 These wire facts were measured on the real CLIs in
 [the OpenCode receipt lane](../measurements/pod-4834-receipt-proof/opencode-1.18.33/results.md).
-The regression tests replay the lane's requests and replies and explicitly pin stable v1
-selection, including an operator preference for v2.
 
-Both measured v2 builds answer **409** when an id belongs to another session. Stable also
-answers 409 for a different text under a known id; beta-18866 returns the original admission.
-409 means already recorded. The preview client looks for the id in the target session's
-user history and credits only a record with text. If the lookup finds nothing or fails,
-the original conflict remains unproven; even a 400/404 from that lookup is not a refusal
-of the prompt. Pending-admission and promotion tracking is covered by POD-4892.
+409 means an id is already recorded: in another session, or (1.18.33) with a different text. 2.6.7
+answers a repeat in the same session with the original admission. The client looks for the id in the
+target session's user history and credits only a record with text. If the lookup finds nothing or
+fails, the original conflict remains unproven; even a 400/404 from that lookup is not a refusal of the
+prompt.
+
+## OpenCode 2 server driver (measured, 2.4.0 and 2.6.7)
+
+`families/opencode2/client.ts` and `events.ts` translate `/api` to the port the 1.x runtime uses.
+The server describes its own API at `/openapi.json`.
+
+- **Store.** The server runs on the account's own `opencode.db`, which also holds the login. A database
+  of its own (`OPENCODE_DB`) is a signed-out one. Two servers can run on one database; neither sees the
+  other's events.
+- **Login to the server.** Basic auth, and the user name is always `opencode`: 2.x ignores
+  `OPENCODE_SERVER_USERNAME`. `GET /api/info` is the readiness check; `/global/health` answers 200 with
+  the web page.
+- **Attach.** `opencode --server <url> --session <id>`, with the password in `OPENCODE_SERVER_PASSWORD`.
+- **System instructions.** `PUT /api/experimental/session/{id}/instructions/entries/{key}`.
+- **Asks.** A permission reply is `{decision, message?}`. A question is a form: the header is the field's
+  `title`, the question its `description`. `DELETE /api/session/{id}/form/{form}` dismisses it and ends
+  the turn as interrupted.
+- **Part ids.** Events number texts and thoughts each from zero and name a tool by its call id; the store
+  numbers all parts of a message together, in the order they started. Podium names a part
+  `<message>:<place>` in both (`opencode/parts-v2.ts`), so the live chat and the history agree.
 
 ## OpenCode 2 in a terminal (measured, 2.6.7)
 
@@ -68,8 +81,6 @@ The sections below describe 1.x. What Podium does differently for 2.x:
   `opencode/db-v2.ts` reads all of it as 1.x rows.
 - **Skills.** `opencode debug skill` is gone. `GET /api/skill` lists them, whole once `/api/plugin` is
   not empty; built-in ones have a `skill://` path.
-- **Server driver.** Not available: `/session`, `/config` and `/event` answer with the web page, and the
-  API under `/api` differs from the preview's.
 
 ## 1. Discovery & identity
 

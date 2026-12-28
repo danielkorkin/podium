@@ -497,8 +497,8 @@ const families: {
     },
   },
   {
-    name: 'opencode2 serve',
-    context: selectedContext('opencode', 'opencode2'),
+    name: 'opencode 2 serve',
+    context: selectedContext('opencode'),
     async launch(context) {
       const { owner, started } = recordingOwner<OpencodeJournalEntry>()
       const flavor = opencode2Flavor(manifestFor('opencode')!)

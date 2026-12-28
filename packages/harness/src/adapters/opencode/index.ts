@@ -11,7 +11,11 @@ import {
   supported,
   unsupported,
 } from '../../manifest.js'
-import { harnessServerVersionRange, OPENCODE_VERSION_POLICY } from '../../version-policy.js'
+import {
+  harnessServerVersionRange,
+  OPENCODE_VERSION_POLICY,
+  OPENCODE2_SERVER_VERSION_POLICY,
+} from '../../version-policy.js'
 import { isRecord } from '../shared/json-util.js'
 import { detectOpencodeLogin } from './auth.js'
 import { opencodeCatalog } from './catalog.js'
@@ -365,25 +369,24 @@ export const opencodeManifest: AgentManifest = {
       {
         driverId: 'opencode2-server',
         kind: 'http-sse',
-        // Second binary with its own probe (POD-4737 D1): the daemon
-        // resolves this (not the harness CLI) and version-probes it before
-        // admitting the alternative driver.
-        executable: 'opencode2',
-        spawn: ['opencode2', 'serve', '--port', '<daemon-picked>', '--hostname', '127.0.0.1'],
+        // The same program as `server` above, from 2.x on: its version decides
+        // which of the two drivers can talk to it.
+        executable: 'opencode',
+        spawn: ['opencode', 'serve', '--port', '<daemon-picked>', '--hostname', '127.0.0.1'],
         transport: 'loopback-tcp',
         requiresPerSessionSecret: true,
         openapiPath: '/openapi.json',
-        // These previews take { id, text, delivery }. Stable 1.18.x's /api
-        // takes { id, prompt: { text }, delivery } and has different events;
-        // it remains on opencode-server's v1 contract (POD-4864).
-        versionRange: supported('=0.0.0-beta-18743 || =0.0.0-beta-18866'),
+        // 2.x takes { id, text, delivery }. 1.18.x's /api takes
+        // { id, prompt: { text }, delivery } and has different events; it
+        // remains on opencode-server's v1 contract (POD-4864).
+        versionRange: supported(harnessServerVersionRange(OPENCODE2_SERVER_VERSION_POLICY)),
+        verifiedThrough: OPENCODE2_SERVER_VERSION_POLICY.verifiedThrough,
         clientTerminal: supported({
           labelToken: 'oc2',
           parkOnRelease: true,
           launch: ({ cwd, conversation, endpoint }) => ({
-            args: ['mini', '--server', endpoint.address ?? '', '--session', conversation],
+            args: ['--server', endpoint.address ?? '', '--session', conversation],
             cwd,
-
             env: {
               ...(endpoint.username ? { OPENCODE_SERVER_USERNAME: endpoint.username } : {}),
               ...(endpoint.secret ? { OPENCODE_SERVER_PASSWORD: endpoint.secret } : {}),

@@ -31,7 +31,7 @@ import { createOpencodeClientTerminals, requireClientTerminalLabel } from './ope
 const testClientContext = async (_sessionId: string, target: { kind: string; driverId?: string }) =>
   testHarnessContext({
     kind: target.kind as BuiltinHarnessKind,
-    executable: `/opt/rig/bin/${target.driverId === 'opencode2-server' ? 'opencode2' : target.kind}`,
+    executable: `/opt/rig/bin/${target.kind}`,
   })
 
 const SESSION = asSessionId('44444444-4444-4444-8444-444444444444')

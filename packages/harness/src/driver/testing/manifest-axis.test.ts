@@ -16,7 +16,11 @@
 import { describe, expect, it } from 'vitest'
 import { DRIVER_IDS } from '../../manifest.js'
 import { AGENT_MANIFESTS } from '../../registry.js'
-import { HARNESS_VERSION_POLICIES, harnessServerVersionRange } from '../../version-policy.js'
+import {
+  HARNESS_VERSION_POLICIES,
+  harnessServerVersionRange,
+  OPENCODE2_SERVER_VERSION_POLICY,
+} from '../../version-policy.js'
 
 const MANIFESTS = Object.entries(AGENT_MANIFESTS)
 
@@ -252,13 +256,13 @@ describe('server specs carry their security posture', () => {
     expect(server.value.verifiedThrough).toBe(HARNESS_VERSION_POLICIES[kind].verifiedThrough)
   })
 
-  it('retains the exact OpenCode preview pins', () => {
+  it('declares the OpenCode 2 server range from its policy', () => {
     const server = AGENT_MANIFESTS.opencode.runtime.serverAlternatives?.find(
       (entry) => entry.driverId === 'opencode2-server',
     )
     expect(server?.versionRange).toEqual({
       supported: true,
-      value: '=0.0.0-beta-18743 || =0.0.0-beta-18866',
+      value: harnessServerVersionRange(OPENCODE2_SERVER_VERSION_POLICY),
     })
   })
 })

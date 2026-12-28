@@ -341,7 +341,7 @@ describe('version verdicts are keyed per installation', () => {
       name: 'opencode2',
       probe: opencode2VersionProbe,
       reset: resetOpencode2VersionProbe,
-      good: '0.0.0-beta-18866',
+      good: '2.6.7',
       bad: '0.0.1',
     },
   ] as const

@@ -58,7 +58,8 @@ export interface OpencodeClientConfig {
   /** Per-request timeout. Generous, because a loopback request that is slow is
    *  a server that is busy, not a server that is gone. */
   timeoutMs?: number
-  /** Exact instance-owned v2 store; never fall back to the operator's HOME. */
+  /** The store this session's server opened, for the 2.x client's read of the
+   *  prompts it holds. Never guessed from HOME. */
   databasePath?: string
 }
 

@@ -50,31 +50,8 @@ const SESSION = asSessionId('11111111-1111-4111-8111-111111111111')
 const FLAVOR = opencodeFlavor(manifestFor('opencode')!)
 const FLAVOR2 = opencode2Flavor(manifestFor('opencode')!)
 
-it('passes the isolated store to the v2 pending-admission reader', () => {
-  const configs: unknown[] = []
-  const host = engineHost({
-    flavor: FLAVOR2,
-    flavorEnv: { OPENCODE_DB: '/instance/state/opencode2.db' },
-    makeClient: (config) => {
-      configs.push(config)
-      return createOpencodeClient(config)
-    },
-  })
-  host.makeClient!({
-    baseUrl: 'http://127.0.0.1:41427',
-    username: 'opencode',
-    password: 'fixture',
-    directory: '/repo',
-  })
-  expect(configs).toMatchObject([{ databasePath: '/instance/state/opencode2.db' }])
-})
-
 /** The session's pinned installation (POD-6546): argv[0] comes from here. */
 const CONTEXT = testHarnessContext({ kind: 'opencode', executable: '/opt/rig/bin/opencode' })
-const OPENCODE2_CONTEXT = testHarnessContext({
-  kind: 'opencode',
-  executable: '/opt/rig/bin/opencode2',
-})
 
 function engineHost(extra: Partial<OpencodeEngineHostDeps> = {}) {
   return createOpencodeEngineHost({
@@ -181,22 +158,37 @@ function fakePorts(hooks: {
   }
 }
 
-it('admits only the OpenCode 2 betas whose API boundary is exercised', async () => {
-  expect(evaluateOpencode2VersionProbe('0.0.0-beta-18743', true)).toEqual({ drivable: true })
-  expect(evaluateOpencode2VersionProbe('0.0.0-beta-18866', true)).toEqual({ drivable: true })
-  const future = evaluateOpencode2VersionProbe('0.0.0-beta-18867', true)
-  expect(future.drivable).toBe(false)
-  if (!future.drivable) expect(future.reason).toBe('unsupported')
+it('admits the OpenCode 2 versions whose API was measured, and no other major', () => {
+  expect(evaluateOpencode2VersionProbe('2.4.0', true)).toEqual({ drivable: true })
+  expect(evaluateOpencode2VersionProbe('2.6.7', true)).toEqual({ drivable: true })
+  expect(evaluateOpencode2VersionProbe('2.7.0', true)).toMatchObject({
+    drivable: true,
+    diagnostic: { code: 'opencode-version-unverified' },
+  })
+  for (const version of ['1.18.33', '2.3.2', '3.0.0', '0.0.0-beta-18866'])
+    expect(evaluateOpencode2VersionProbe(version, true)).toMatchObject({
+      drivable: false,
+      reason: 'unsupported',
+    })
+  for (const [output, ok] of [
+    ['', false],
+    ['2.6.7', false],
+    ['not a version', true],
+  ] as const)
+    expect(evaluateOpencode2VersionProbe(output, ok)).toMatchObject({
+      drivable: false,
+      reason: 'unprobeable',
+    })
 })
 
 it('probes the OpenCode 2 health route with its configured username', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
   try {
     await expect(
-      probeHealth('http://127.0.0.1:41427', 'secret', 'opencode', '/api/health'),
+      probeHealth('http://127.0.0.1:41427', 'secret', 'opencode', '/api/info'),
     ).resolves.toBe(true)
     expect(fetch).toHaveBeenCalledWith(
-      'http://127.0.0.1:41427/api/health',
+      'http://127.0.0.1:41427/api/info',
       expect.objectContaining({
         headers: { authorization: 'Basic b3BlbmNvZGU6c2VjcmV0' },
       }),
@@ -291,12 +283,11 @@ it.each([
   })
 })
 
-it('passes the isolated database path to the OpenCode 2 server process', async () => {
+it('runs the OpenCode 2 server on the account store, and gives that store to its client', async () => {
   const stopped = new Error('stop after env capture')
   const launched: TestEngineSpawn[] = []
   const host = engineHost({
     flavor: FLAVOR2,
-    flavorEnv: { OPENCODE_DB: '/instance/state/opencode2.db' },
     checkVersion: async () => null,
     ...fakePorts({
       startEngine: async (opts) => {
@@ -313,20 +304,19 @@ it('passes the isolated database path to the OpenCode 2 server process', async (
       secret: 'secret',
       username: 'opencode',
       ...testSessionTerms(),
-      harnessContext: OPENCODE2_CONTEXT,
+      harnessContext: CONTEXT,
     }),
   ).rejects.toBe(stopped)
   expect(host.driverId).toBe('opencode2-server')
   expect(launched).toHaveLength(1)
   expect(launched[0]).toMatchObject({
     label: 'podium-oc2-11111111-1111-4111-8111-111111111111',
-    cmd: OPENCODE2_CONTEXT.installation.executable,
+    cmd: CONTEXT.installation.executable,
     args: ['serve', '--port', '41234', '--hostname', '127.0.0.1'],
+    env: { OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_SERVER_USERNAME: 'opencode' },
   })
-  expect(launched[0]?.env).toMatchObject({
-    OPENCODE_DB: '/instance/state/opencode2.db',
-    OPENCODE_DISABLE_AUTOUPDATE: '1',
-  })
+  // A database of its own would be a signed-out one.
+  expect(launched[0]?.env).not.toHaveProperty('OPENCODE_DB')
 })
 
 it('builds serve argv from the resolved executable without changing PATH installs', () => {

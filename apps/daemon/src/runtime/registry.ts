@@ -141,7 +141,7 @@ export function availableDriverIds(probe: {
    * version string is how it was reached.
    */
   opencodeDrivable: boolean
-  /** Has the separate OpenCode 2 preview binary passed its own gate? */
+  /** Has the installed opencode passed the 2.x server driver's gate? */
   opencode2Drivable?: boolean
   /** Has the Grok ACP version gate admitted this machine's binary? */
   grokDrivable?: boolean

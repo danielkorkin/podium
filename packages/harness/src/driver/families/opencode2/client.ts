@@ -1,28 +1,29 @@
+import { opencode2PartId } from '../../../opencode/parts-v2.js'
 import {
   type OpencodeClient,
   type OpencodeClientConfig,
   OpencodeHttpError,
 } from '../opencode/client.js'
 import type {
-  OpencodeEvent,
   OpencodeMessageWithParts,
   OpencodePermissionReply,
   OpencodePromptAdmission,
   OpencodePromptBody,
   OpencodeQuestionAnswers,
-  OpencodeQuestionRequest,
   OpencodeSession,
 } from '../opencode/protocol.js'
+import { opencode2Events, opencode2MessageInfo, opencode2Part } from './events.js'
+import { answerForField, formToQuestion, type Opencode2Form } from './forms.js'
 import { pendingPromptIds } from './pending.js'
 
-/** Adapter from the OpenCode 2 preview /api surface to the stable OpenCode
- * runtime port. The admitted preview builds scope session routes by path and
- * `/api/event` across all server locations; unlike v1, their OpenAPI contract
- * exposes no directory query parameter. Payload casts are deliberately bounded
- * by the exact-build admission gate (beta-18743 and beta-18866). Stable
- * 1.18.x uses the v1 client: its /api takes a nested `prompt`, with a different
- * admission/event schema (POD-4864). Keeping this translation here lets both
- * protocol generations share the RuntimeDriver implementation and conformance. */
+/** Adapter from OpenCode 2's `/api` surface to the OpenCode 1 runtime port, so
+ * both protocol generations share the RuntimeDriver implementation and
+ * conformance. Session routes are scoped by path and `/api/event` covers every
+ * location of the server; there is no directory query parameter.
+ *
+ * Measured on 2.6.7, whose schema is served at `/openapi.json`. 1.18.x also
+ * serves an `/api`, with a nested `prompt` and another event schema: it stays on
+ * the v1 client (POD-4864). */
 export function createOpencode2Client(config: OpencodeClientConfig): OpencodeClient {
   const fetcher = config.fetch ?? globalThis.fetch
   const auth = `Basic ${base64(`${config.username}:${config.password}`)}`
@@ -43,7 +44,7 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
     ids.add(messageID)
   }
   const request = async (
-    method: 'GET' | 'POST' | 'PUT',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     body?: unknown,
     signal?: AbortSignal,
@@ -95,7 +96,7 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
     },
     async health() {
       try {
-        await request('GET', '/api/health')
+        await request('GET', '/api/info')
         return true
       } catch {
         return false
@@ -164,7 +165,7 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
       if (body.system !== undefined) {
         await request(
           'PUT',
-          `/api/session/${encodeURIComponent(sessionId)}/instructions/entries/podium-system`,
+          `/api/experimental/session/${encodeURIComponent(sessionId)}/instructions/entries/podium-system`,
           {
             value: body.system,
           },
@@ -217,7 +218,7 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
               message.parts.some((part) => part.type === 'text'),
           )
         ) {
-          return { textPartId: userTextPartId(body.messageID) }
+          return { textPartId: opencode2PartId(body.messageID, 0) }
         }
         const pendingIds: readonly string[] =
           (await this.pendingPrompts?.(sessionId).catch(() => [])) ?? []
@@ -265,42 +266,23 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
       }
       return rows.map((row): OpencodeMessageWithParts => {
         const id = String(row.id)
-        const type = String(row.type)
-        const time = row.time as { created?: number; completed?: number } | undefined
-        const model = row.model as { id?: string; providerID?: string } | undefined
-        const content = Array.isArray(row.content)
-          ? (row.content as Array<Record<string, unknown>>)
-          : []
+        const role =
+          row.type === 'user' ? 'user' : row.type === 'assistant' ? 'assistant' : 'system'
+        const { content, ...info } = row
+        // A user row is its one text part; only a reply has content.
         const parts =
-          type === 'user'
+          role === 'user'
             ? typeof row.text === 'string'
               ? [{ type: 'text', text: row.text }]
               : []
-            : content
-        if (type === 'user' && parts.length) remember(sessionId, id, false)
+            : Array.isArray(content)
+              ? (content as Array<Record<string, unknown>>)
+              : []
+        if (role === 'user' && parts.length) remember(sessionId, id, false)
+        const provider = (row.model as { providerID?: string } | undefined)?.providerID
         return {
-          info: {
-            ...row,
-            id,
-            sessionID: sessionId,
-            role: type === 'user' ? 'user' : type === 'assistant' ? 'assistant' : 'system',
-            time,
-            ...(model?.id ? { modelID: model.id } : {}),
-            ...(model?.providerID ? { providerID: model.providerID } : {}),
-          },
-          parts: historyPartIds(id, parts).map((partID, index) => {
-            const part = parts[index] ?? {}
-            const type = String(part.type ?? 'text')
-            const span = type === 'reasoning' ? reasoningSpan(part.time) : undefined
-            return {
-              ...part,
-              id: partID,
-              messageID: id,
-              sessionID: sessionId,
-              type,
-              ...(span ? { time: span } : {}),
-            }
-          }),
+          info: opencode2MessageInfo(sessionId, info, role),
+          parts: parts.map((part, place) => opencode2Part(sessionId, id, place, part, provider)),
         }
       })
     },
@@ -329,7 +311,7 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
         `/api/session/${encodeURIComponent(
           sid(),
         )}/permission/${encodeURIComponent(requestId)}/reply`,
-        { reply, message },
+        { decision: reply, message },
       )
     },
     async replyQuestion(requestId: string, answers: OpencodeQuestionAnswers) {
@@ -353,351 +335,25 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
     },
     async rejectQuestion(requestId) {
       await request(
-        'POST',
-        `/api/session/${encodeURIComponent(sid())}/form/${encodeURIComponent(requestId)}/cancel`,
+        'DELETE',
+        `/api/session/${encodeURIComponent(sid())}/form/${encodeURIComponent(requestId)}`,
       )
     },
     events(signal, onContextPayload) {
-      return events(request, signal, remember, onContextPayload)
+      return opencode2Events(
+        {
+          open: (streamSignal) => request('GET', '/api/event', undefined, streamSignal, true),
+          message: async (sessionId, messageId) => {
+            const path = `/api/session/${encodeURIComponent(sessionId)}/message/${encodeURIComponent(messageId)}`
+            const response = await request('GET', path, undefined, signal)
+            return ((await response.json()) as { data?: Record<string, unknown> }).data
+          },
+          remember,
+          ...(onContextPayload ? { onContextPayload } : {}),
+        },
+        signal,
+      )
     },
-  }
-}
-
-/** The preview's rows carry content, not parts: a part is named by its row
- *  and its position, and a user row is its one text part. */
-function partId(messageId: string, index: number | string): string {
-  return `${messageId}:${index}`
-}
-
-/** A message's reasoning part, numbered apart from its text parts (POD-9068). */
-function reasoningPartId(messageId: string, index: number | string): string {
-  return `${messageId}:reasoning:${index}`
-}
-
-/**
- * The ids of a stored message's parts, as the live events name them.
- * opencode2 numbers a message's text parts and its reasoning parts each from
- * zero (its `ordinal`), so a text part's id counts only text parts and a
- * reasoning part's only reasoning parts. Any other kind is named by its kind
- * and place, so it never takes a text part's id (POD-9068).
- */
-/** A stored thought's times, `{created, completed}` in opencode2, as a part's
- *  `{start, end}`: a thought without an end is still being written (POD-9068). */
-function reasoningSpan(time: unknown): { start: number; end?: number } | undefined {
-  if (typeof time !== 'object' || time === null) return undefined
-  const { created, completed } = time as { created?: unknown; completed?: unknown }
-  if (typeof created !== 'number') return undefined
-  return { start: created, ...(typeof completed === 'number' ? { end: completed } : {}) }
-}
-
-function historyPartIds(
-  messageId: string,
-  parts: ReadonlyArray<Record<string, unknown>>,
-): string[] {
-  let text = 0
-  let reasoning = 0
-  return parts.map((part, index) => {
-    const type = String(part.type ?? 'text')
-    if (type === 'text') return partId(messageId, text++)
-    if (type === 'reasoning') return reasoningPartId(messageId, reasoning++)
-    return partId(messageId, `${type}:${index}`)
-  })
-}
-
-function userTextPartId(messageId: string): string {
-  return partId(messageId, 0)
-}
-
-type Opencode2FormField = {
-  key: string
-  type: 'string' | 'number' | 'integer' | 'boolean' | 'multiselect' | 'external'
-  title?: string
-  description?: string
-  options?: Array<{ value: string; label: string; description?: string }>
-  custom?: boolean
-}
-
-type Opencode2Form = {
-  id: string
-  sessionID: string
-  title: string
-  fields: Opencode2FormField[]
-}
-
-function formToQuestion(form: Opencode2Form): OpencodeQuestionRequest {
-  return {
-    id: form.id,
-    sessionID: form.sessionID,
-    questions: form.fields.map((field) => {
-      const options =
-        field.type === 'boolean'
-          ? [{ label: 'Yes' }, { label: 'No' }]
-          : (field.options ?? []).map(({ label, description }) => ({
-              label,
-              ...(description ? { description } : {}),
-            }))
-      return {
-        question: field.title ?? field.description ?? field.key,
-        header: form.title,
-        options,
-        multiple: field.type === 'multiselect',
-        custom:
-          field.custom === true ||
-          ((field.type === 'string' || field.type === 'number' || field.type === 'integer') &&
-            (field.options?.length ?? 0) === 0),
-      }
-    }),
-  }
-}
-
-function answerForField(field: Opencode2FormField, labels: readonly string[]): unknown {
-  const optionValue = (label: string): string =>
-    field.options?.find((option) => option.label === label)?.value ?? label
-  if (field.type === 'multiselect') return labels.map(optionValue)
-  const value = optionValue(labels[0] ?? '')
-  if (field.type === 'boolean') return value.toLowerCase() === 'yes' || value === 'true'
-  if (field.type === 'number' || field.type === 'integer') {
-    const number = Number(value)
-    return Number.isFinite(number) ? number : value
-  }
-  return value
-}
-
-async function* events(
-  request: (
-    method: 'GET' | 'POST' | 'PUT',
-    path: string,
-    body?: unknown,
-    signal?: AbortSignal,
-    streaming?: boolean,
-  ) => Promise<Response>,
-  signal: AbortSignal,
-  remember: (sessionID: string, messageID: string, admitted: boolean) => void,
-  onContextPayload?: (payload: unknown) => void,
-): AsyncIterable<OpencodeEvent> {
-  const response = await request('GET', '/api/event', undefined, signal, true)
-  const reader = response.body?.getReader()
-  if (!reader) return
-  const decoder = new TextDecoder()
-  let buffer = ''
-  /** When each open reasoning part began, for its finished part (POD-9068). */
-  const reasoningStarts = new Map<string, number>()
-  try {
-    while (!signal.aborted) {
-      const next = await reader.read()
-      if (next.done) return
-      buffer += decoder.decode(next.value, { stream: true })
-      for (;;) {
-        const end = buffer.indexOf('\n\n')
-        if (end < 0) break
-        const frame = buffer.slice(0, end)
-        buffer = buffer.slice(end + 2)
-        const line = frame.split('\n').find((candidate) => candidate.startsWith('data:'))
-        if (!line) continue
-        let raw: {
-          id?: string
-          type?: string
-          created?: number
-          data?: Record<string, unknown>
-        }
-        try {
-          raw = JSON.parse(line.slice(5).trimStart()) as typeof raw
-        } catch {
-          continue
-        }
-        onContextPayload?.(raw)
-        if (!raw || typeof raw !== 'object') continue
-        const data = raw.data ?? {}
-        const eventID = raw.id ?? `opencode2-${crypto.randomUUID()}`
-        const sessionID = typeof data.sessionID === 'string' ? data.sessionID : undefined
-        let mapped: OpencodeEvent | undefined
-        if (
-          sessionID &&
-          (raw.type === 'session.next.prompt.admitted' ||
-            raw.type === 'session.inbox.enqueued' ||
-            raw.type === 'session.next.prompted' ||
-            raw.type === 'session.inbox.delivered')
-        ) {
-          const messageID = data.messageID ?? data.inboxID
-          if (typeof messageID !== 'string' || !messageID) continue
-          const admitted =
-            raw.type === 'session.next.prompt.admitted' || raw.type === 'session.inbox.enqueued'
-          remember(sessionID, messageID, admitted)
-          mapped = {
-            id: eventID,
-            type: admitted ? 'prompt.admitted' : 'prompt.promoted',
-            properties: { sessionID, messageID },
-          }
-        } else if (raw.type === 'form.created') {
-          const form = data.form as Opencode2Form | undefined
-          if (form)
-            mapped = { id: eventID, type: 'question.asked', properties: formToQuestion(form) }
-        } else if (raw.type === 'form.replied' && sessionID) {
-          mapped = {
-            id: eventID,
-            type: 'question.replied',
-            properties: { sessionID, requestID: String(data.id), answers: [] },
-          }
-        } else if (raw.type === 'form.cancelled' && sessionID) {
-          mapped = {
-            id: eventID,
-            type: 'question.rejected',
-            properties: { sessionID, requestID: String(data.id) },
-          }
-        } else if (raw.type === 'permission.asked') {
-          const permission = (data.request ?? data) as Record<string, unknown>
-          const permissionSessionID =
-            typeof permission.sessionID === 'string' ? permission.sessionID : undefined
-          if (permissionSessionID) {
-            mapped = {
-              id: eventID,
-              type: 'permission.asked',
-              properties: {
-                id: String(permission.id),
-                sessionID: permissionSessionID,
-                permission: String(permission.action),
-                patterns: Array.isArray(permission.resources)
-                  ? permission.resources.map(String)
-                  : [],
-                metadata: (permission.metadata ?? {}) as Record<string, unknown>,
-                always: Array.isArray(permission.save) ? permission.save.map(String) : [],
-              },
-            }
-          }
-        } else if (raw.type === 'permission.replied' && sessionID) {
-          mapped = {
-            id: eventID,
-            type: 'permission.replied',
-            properties: {
-              sessionID,
-              requestID: String(data.id ?? data.requestID),
-              reply: String(data.reply) as OpencodePermissionReply,
-            },
-          }
-        }
-        if (!mapped && raw.type === 'session.execution.started' && sessionID)
-          mapped = {
-            id: eventID,
-            type: 'session.status',
-            properties: { sessionID, status: { type: 'busy' } },
-          }
-        else if (!mapped && raw.type === 'session.execution.succeeded' && sessionID)
-          mapped = {
-            id: eventID,
-            type: 'session.idle',
-            properties: { sessionID },
-          }
-        else if (!mapped && raw.type === 'session.execution.failed' && sessionID)
-          mapped = {
-            id: eventID,
-            type: 'session.error',
-            properties: { sessionID, error: data.error ?? data },
-          }
-        else if (!mapped && raw.type === 'session.execution.interrupted' && sessionID)
-          mapped = {
-            id: eventID,
-            type: 'session.error',
-            properties: { sessionID, error: { name: 'MessageAborted', ...data } },
-          }
-        else if (raw.type === 'session.step.started' && sessionID) {
-          const messageID = String(data.assistantMessageID)
-          const model = data.model as { id?: string; providerID?: string } | undefined
-          mapped = {
-            id: eventID,
-            type: 'message.updated',
-            properties: {
-              sessionID,
-              info: {
-                id: messageID,
-                sessionID,
-                role: 'assistant',
-                time: { created: raw.created },
-                modelID: model?.id,
-                providerID: model?.providerID,
-              },
-            },
-          }
-        } else if (raw.type === 'session.reasoning.started' && sessionID) {
-          // A thought began (POD-9068): the part exists, with its start and
-          // no text yet, so the chat shows "Thinking…" before any words.
-          const messageID = String(data.assistantMessageID)
-          const id = reasoningPartId(messageID, String(data.ordinal ?? 0))
-          if (typeof raw.created === 'number') reasoningStarts.set(id, raw.created)
-          mapped = {
-            id: eventID,
-            type: 'message.part.updated',
-            properties: {
-              sessionID,
-              time: raw.created,
-              part: {
-                id,
-                messageID,
-                sessionID,
-                type: 'reasoning',
-                text: '',
-                ...(typeof raw.created === 'number' ? { time: { start: raw.created } } : {}),
-              },
-            },
-          }
-        } else if (
-          (raw.type === 'session.text.ended' || raw.type === 'session.reasoning.ended') &&
-          sessionID
-        ) {
-          const messageID = String(data.assistantMessageID)
-          const reasoning = raw.type === 'session.reasoning.ended'
-          const id = reasoning
-            ? reasoningPartId(messageID, String(data.ordinal ?? 0))
-            : partId(messageID, String(data.ordinal ?? 0))
-          // A finished thought carries when it began and ended, as a part
-          // does on the first flavour; without an end it is no item at all.
-          const start = reasoning ? (reasoningStarts.get(id) ?? raw.created) : undefined
-          if (reasoning) reasoningStarts.delete(id)
-          mapped = {
-            id: eventID,
-            type: 'message.part.updated',
-            properties: {
-              sessionID,
-              time: raw.created,
-              part: {
-                id,
-                messageID,
-                sessionID,
-                type: reasoning ? 'reasoning' : 'text',
-                text: String(data.text ?? ''),
-                ...(reasoning && typeof raw.created === 'number'
-                  ? { time: { start: start ?? raw.created, end: raw.created } }
-                  : {}),
-              },
-            },
-          }
-        } else if (
-          (raw.type === 'session.text.delta' || raw.type === 'session.reasoning.delta') &&
-          sessionID
-        ) {
-          const messageID = String(data.assistantMessageID)
-          const reasoning = raw.type === 'session.reasoning.delta'
-          mapped = {
-            id: eventID,
-            type: 'message.part.delta',
-            properties: {
-              sessionID,
-              messageID,
-              // opencode2 numbers a message's text parts and its reasoning
-              // parts separately, so each kind takes its own part id: under
-              // one, a thought and the answer after it were one row of text.
-              partID: reasoning
-                ? reasoningPartId(messageID, String(data.ordinal ?? 0))
-                : partId(messageID, String(data.ordinal ?? 0)),
-              field: reasoning ? 'reasoning' : 'text',
-              delta: String(data.delta ?? ''),
-            },
-          }
-        }
-        if (mapped) yield mapped
-      }
-    }
-  } finally {
-    await reader.cancel().catch(() => {})
   }
 }
 

@@ -83,9 +83,11 @@ describe('OpenCode version selects the request contract', () => {
     ['1.18.0', 'opencode-server'],
     ['1.18.33', 'opencode-server'],
     ['1.19.0', 'opencode-server'],
-    ['0.0.0-beta-18743', 'opencode2-server'],
-    ['0.0.0-beta-18866', 'opencode2-server'],
-    ['0.0.0-beta-18867', 'generic-pty'],
+    ['2.3.2', 'generic-pty'],
+    ['2.4.0', 'opencode2-server'],
+    ['2.6.7', 'opencode2-server'],
+    ['3.0.0', 'generic-pty'],
+    ['0.0.0-beta-18866', 'generic-pty'],
   ] as const)('routes %s to %s, including an explicit v2 preference', (version, driver) => {
     const available: DriverId[] = ['generic-pty']
     if (evaluateOpencodeVersionProbe(version, true).drivable) available.push('opencode-server')
@@ -100,25 +102,7 @@ describe('OpenCode version selects the request contract', () => {
     ).toBe(driver)
   })
 
-  it.each([
-    '0.0.0-beta-18866-dev',
-    '0.0.0-beta-188660',
-    '1.18.33\n0.0.0-beta-18866',
-  ])('does not admit a preview substring in %s', (version) => {
-    expect(evaluateOpencode2VersionProbe(version, true).drivable).toBe(false)
-  })
-
-  it.each([
-    '0.0.0-beta-18743',
-    '0.0.0-beta-18866',
-  ])('does not admit %s from a failed probe', (version) => {
-    expect(evaluateOpencode2VersionProbe(version, false)).toMatchObject({
-      drivable: false,
-      reason: 'unprobeable',
-    })
-  })
-
-  it('prefers stable v1 when stable and preview binaries are both available', () => {
+  it('prefers the v1 driver should both be available', () => {
     expect(
       AGENT_MANIFESTS.opencode.runtime.select({
         auth: 'api-key',
@@ -221,7 +205,7 @@ describe('OpenCode measured v2 wire frames', () => {
     })
     await expect(
       createOpencode2Client(config(fetch)).prompt(sessionFor(send), inputFor(send)),
-    ).resolves.toEqual({ textPartId: `${send.body.id}:0` })
+    ).resolves.toEqual({ textPartId: `${send.body.id}:0000` })
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'GET')).toBe(true)
     expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
   })

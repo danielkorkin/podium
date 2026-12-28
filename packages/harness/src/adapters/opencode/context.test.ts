@@ -462,6 +462,31 @@ describe('OpenCode capacity and lifecycle admission', () => {
     f.lifetime.abort()
   })
 
+  it('counts a 2.x step whose events the driver showed nothing for', async () => {
+    const f = setup('opencode2-server', previewData)
+    const sessionID = previewData.sessionID
+    const model = { id: 'context-a', providerID: 'audit' }
+    const tokens = { input: 10, output: 5, reasoning: 0, cache: { read: 0, write: 0 } }
+    const step = (type: string, seq: number, data: object) => ({
+      type: `session.${type}`,
+      created: 1_798_469_460_000 + seq,
+      data: { sessionID, assistantMessageID: 'msg_a', ...data },
+      durable: { aggregateID: sessionID, seq, version: 1 },
+    })
+    // The driver's own position did not move between these (measured, 2.6.7).
+    const envelope = f.causal(1_798_469_460_000)
+    f.observe(step('inbox.delivered', 1, { inboxID: 'msg_u' }), envelope)
+    f.observe(step('step.started', 2, { model }), envelope)
+    f.observe(step('step.first-token', 3, {}), envelope)
+    f.observe(step('step.ended', 4, { tokens }), envelope)
+    expect((await available(f.bound)).occupancy.usedTokens?.value).toBe(15)
+    // OpenCode's own sequence still refuses a repeat.
+    expect(
+      f.observe(step('step.ended', 4, { tokens: { ...tokens, input: 99 } }), envelope),
+    ).toBeUndefined()
+    f.lifetime.abort()
+  })
+
   it('drops reads after disposal and stale SSE generations/cursors', async () => {
     const f = setup('opencode-server', stableData)
     f.observe(stableData.sessions.two)

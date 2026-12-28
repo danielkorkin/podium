@@ -70,7 +70,7 @@ import type { BuiltinHarnessKind } from '@podium/protocol'
 const testClientContext = async (_sessionId: string, target: { kind: string; driverId?: string }) =>
   testHarnessContext({
     kind: target.kind as BuiltinHarnessKind,
-    executable: `/opt/rig/bin/${target.driverId === 'opencode2-server' ? 'opencode2' : target.kind}`,
+    executable: `/opt/rig/bin/${target.kind}`,
   })
 import { createSessionClientScope } from '../session/clients.js'
 import { opencodeFlavor, opencodeScopeLabel } from '@podium/harness/driver/host'

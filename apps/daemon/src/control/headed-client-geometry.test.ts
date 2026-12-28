@@ -45,7 +45,7 @@ import {
 const testClientContext = async (_sessionId: string, target: { kind: string; driverId?: string }) =>
   testHarnessContext({
     kind: target.kind as BuiltinHarnessKind,
-    executable: `/opt/rig/bin/${target.driverId === 'opencode2-server' ? 'opencode2' : target.kind}`,
+    executable: `/opt/rig/bin/${target.kind}`,
   })
 
 const SESSION = asSessionId('22222222-2222-4222-8222-222222222222')

@@ -15,7 +15,7 @@ import type {
   HarnessContextSection,
   HarnessContextStrategy,
 } from '../../context-types.js'
-import { compareProviderCursor } from '../../observer.js'
+import { compareProviderCursor, providerCursorRegressed } from '../../observer.js'
 import {
   effectiveCapacity,
   jsonRecord,
@@ -395,12 +395,21 @@ class OpenCodeContext implements ContextSessionStrategy {
           .some((v) => record(record(v)?.info)?.sessionID === this.input.nativeSessionId))
     // Catalog settlement is engine-scoped and meaningful only for the current
     // bound lookup; no other session or arbitrary global event can select it.
-    const catalog = raw?.type === 'catalog.updated' && this.selected !== undefined
+    const catalog =
+      (raw?.type === 'model.updated' || raw?.type === 'catalog.updated') &&
+      this.selected !== undefined
     if (!belongs && !catalog) return undefined
-    if (this.lastCausal && compareProviderCursor(this.lastCausal.cursor, causal.cursor) !== 'after')
-      return undefined
     const durable = record(raw?.durable)
     const seq = durable?.seq
+    if (this.lastCausal) {
+      const last = this.lastCausal.cursor
+      const order = compareProviderCursor(last, causal.cursor)
+      // An event the driver shows nothing for leaves its cursor where it was, as
+      // the `session.step.first-token` before a step's end does. OpenCode's own
+      // sequence below orders those.
+      const held = order === 'same_or_before' && !providerCursorRegressed(last, causal.cursor)
+      if (order !== 'after' && !(preview && durable && held)) return undefined
+    }
     if (preview && durable) {
       if (
         durable.aggregateID !== this.input.nativeSessionId ||

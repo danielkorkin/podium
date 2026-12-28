@@ -216,7 +216,7 @@ describe('agent manifest registry', () => {
         harnessContext: testHarnessContext({ kind: 'opencode' }),
       }),
     ).toEqual({
-      args: ['mini', '--server', 'http://127.0.0.1:41427', '--session', 'ses_v2'],
+      args: ['--server', 'http://127.0.0.1:41427', '--session', 'ses_v2'],
       cwd: '/work',
       env: { OPENCODE_SERVER_USERNAME: 'opencode', OPENCODE_SERVER_PASSWORD: 'secret' },
     })

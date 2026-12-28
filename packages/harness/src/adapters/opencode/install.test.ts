@@ -262,11 +262,11 @@ describe('OpenCode managed install', () => {
     }
   })
 
-  it('has a Podium home of folder variables and leaves the preview executable outside', () => {
+  it('has a Podium home of folder variables, and one executable for both server drivers', () => {
     // No single variable: the four XDG folder variables are its home (POD-7511).
     expect(harnessHomeVariable('opencode')).toBeUndefined()
     expect(harnessHasPodiumHome('opencode')).toBe(true)
-    expect(serverDriverExecutable('opencode2-server')).toBe('opencode2')
+    expect(serverDriverExecutable('opencode2-server')).toBe('opencode')
     expect(opencodeManifest.inventory.executable.names).toEqual(['opencode'])
   })
 })

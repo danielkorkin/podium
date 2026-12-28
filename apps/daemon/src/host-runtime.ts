@@ -2172,10 +2172,6 @@ export async function createDaemonHostRuntime(args: {
     launchFoldersFor: launchFolders,
     ...(homeDir ? { homeDir } : {}),
     instanceUuid: instance.instanceUuid,
-    // V2 migrates the stable CLI's default database to an incompatible
-    // schema: isolate only the database (supervisor layout) so both still
-    // read the instance's shared credentials and configuration.
-    flavorEnv: { OPENCODE_DB: join(stateDir(), 'opencode2.db') },
     makeClient: createOpencode2Client,
   })
   opencode2Runtime = createOpencodeSessionRuntime({

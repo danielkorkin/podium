@@ -282,7 +282,7 @@ function makeCtx(): {
   return { ctx, sent, recorded, versions }
 }
 
-function makeRuntimeCtx(opencode2Executable?: string): {
+function makeRuntimeCtx(opencodeExecutable?: string): {
   ctx: DaemonContext
   sent: DaemonMessage[]
   recorded: RecordedInventoryReports
@@ -294,10 +294,14 @@ function makeRuntimeCtx(opencode2Executable?: string): {
   const recorded = recordInventoryReports()
   const snapshot = {
     inventory: withBaselineDrivers(INV),
+    executables: new Map(
+      opencodeExecutable ? [['opencode', { path: opencodeExecutable, version: '2.6.7' }]] : [],
+    ),
     commandEnvironment: {
       machineHome: '/home/u',
+      generation: 1,
       env: {},
-      resolve: (name: string) => (name === 'opencode2' ? opencode2Executable : undefined),
+      resolve: () => undefined,
     },
   }
   const current = vi.fn(async () => snapshot)
@@ -357,14 +361,14 @@ describe('daemon inventory reporting (#222)', () => {
     expect(recorded.inventories).toEqual([withBaselineDrivers(INV, '/home/u')])
   })
 
-  it('advertises OpenCode 2 only after probing the generation-resolved executable', async () => {
-    const { ctx, recorded } = makeRuntimeCtx('/agent-home/bin/opencode2')
+  it('advertises OpenCode 2 on the version of the inventoried installation', async () => {
+    const { ctx, recorded } = makeRuntimeCtx('/agent-home/bin/opencode')
 
     await reportInventory(ctx)
 
     // That installation, as a probe target (POD-6546), under the snapshot's env.
     expect(opencode2VersionProbe).toHaveBeenCalledWith(
-      expect.objectContaining({ executable: '/agent-home/bin/opencode2' }),
+      expect.objectContaining({ executable: '/agent-home/bin/opencode', version: '2.6.7' }),
       expect.any(Object),
     )
     expect(recorded.inventories[0]).toMatchObject({

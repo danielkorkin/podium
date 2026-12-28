@@ -115,7 +115,7 @@ function opencodeFixture() {
   }
 }
 
-/** Real opencode sections with a fixture preview alternative. */
+/** Real opencode sections with a fixture 2.x alternative. */
 function opencode2Fixture() {
   const manifest = requireManifest('opencode')
   const alternative = manifest.runtime.serverAlternatives?.find(
@@ -322,7 +322,7 @@ describe('engine facts come from handed sections', () => {
     expect(captured[0]?.label).toBe(`podium-fo-${sessionId}`)
   })
 
-  it('opencode host launches the handed preview alternative under its label token', async () => {
+  it('opencode host launches the handed 2.x alternative under its label token', async () => {
     const flavor = opencode2Flavor(opencode2Fixture())
     expect(flavor.driverId).toBe('opencode2-server')
     expect(flavor.executableName).toBe('fixture-opencode2')

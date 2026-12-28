@@ -69,6 +69,7 @@ import type {
 import type { AgentStateEvent } from '../../../agent-state/types.js'
 import type { HarnessContext } from '../../../harness-context-types.js'
 import { reduceAgentState } from '../../../observer.js'
+import { opencode2PartId } from '../../../opencode/parts-v2.js'
 import type { PodiumGrants } from '../../../posture-types.js'
 import { stampOpencodeItems } from '../../../store/sources/sqlite.js'
 import { streamItemIdOf } from '../../../store/stream-identity.js'
@@ -468,7 +469,7 @@ function promptIdsFor(input: TurnInput, session: DriverSession): PromptIds {
   return {
     messageID,
     textPartId: session.client.pendingPrompts
-      ? `${messageID}:0`
+      ? opencode2PartId(messageID, 0)
       : `prt_000000000000${messageID.slice('msg_'.length)}`,
   }
 }
@@ -2920,6 +2921,7 @@ export function createOpencodeRuntime(
       username: input.endpoint.username,
       password: input.endpoint.password,
       directory: input.spec.workdir,
+      ...(input.endpoint.databasePath ? { databasePath: input.endpoint.databasePath } : {}),
     })
     const carried = streamPositions.get(input.endpoint.process.key)
     const journalled = host.bindings.recorded(input.sessionId)

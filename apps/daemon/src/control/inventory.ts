@@ -8,6 +8,8 @@ import {
   gateHarnessVersion,
   HARNESS_KINDS,
   type HarnessContext,
+  type HarnessExecutableSnapshot,
+  harnessInstallationFor,
   harnessServerAlternatives,
   harnessTerminalDriverId,
   harnessVersionPolicyFor,
@@ -17,6 +19,7 @@ import {
   type ProbeableAgent,
   pastServerDriver,
   probeAllModels,
+  type ServerAlternativeSource,
 } from '@podium/harness'
 import { compactSupported } from '@podium/harness/driver'
 import { createLogger } from '@podium/logger'
@@ -48,7 +51,7 @@ import { withHomeLogins } from '../homes/logins'
 import { homeModelProbe } from '../homes/probes'
 import { isPodiumHome } from '../homes/registry'
 import { QueryFailure, registerQueryKind } from '../machine-queries/kinds'
-import { opencode2VersionProbe } from '../runtime/version-probe'
+import { opencode2VersionProbe, type VersionProbeTarget } from '../runtime/version-probe'
 import { machineHomeFacts } from '../session-harness-context'
 import type { DaemonContext } from './context'
 
@@ -165,7 +168,7 @@ export function runtimeDriverInventory(
       if (policy !== undefined) {
         const version = versionFor(harness)
         if (version === undefined || gateHarnessVersion(policy, version) === 'too-old') return []
-        // Past the server's protocol: this harness runs in its terminal only.
+        // Past this server driver's protocol; an alternative below may speak it.
         if (pastServerDriver(policy, version)) return []
       }
       return servers.map((server) => ({ harness, id: server.driverId, family: 'server' as const }))
@@ -181,6 +184,25 @@ export function runtimeDriverInventory(
         : []
     }),
   ]
+}
+
+/** The installation a server alternative would run. */
+function alternativeProbeTarget(
+  snapshot: HarnessExecutableSnapshot,
+  alternative: ServerAlternativeSource,
+): VersionProbeTarget | undefined {
+  const { harness, executable: name } = alternative
+  if (manifestFor(harness)?.inventory.executable.names.includes(name)) {
+    // The person's install first, as the inventory's own version names it.
+    const kind = harness as BuiltinHarnessKind
+    return (
+      harnessInstallationFor(snapshot, kind) ?? harnessInstallationFor(snapshot, kind, 'podium')
+    )
+  }
+  const executable = snapshot.commandEnvironment.resolve(name)
+  return executable
+    ? { executable, version: '', generation: snapshot.commandEnvironment.generation }
+    : undefined
 }
 
 /** Context has one machine source independent of launch-selection membership:
@@ -298,26 +320,18 @@ async function probeInventory(
         : await (opts.rebuild ? ctx.harnessRuntime.refresh() : ctx.harnessRuntime.reprobe())
       opts.signal?.throwIfAborted()
       if (!ctx.harnessRuntime.isCurrent(snapshot)) return false
-      // Declared server alternatives admitted by probe (POD-4737 D1): each
-      // alternative states its own probe binary, resolved here and probed
-      // with its family's probe — today the only declared alternative is
-      // opencode2's, whose beta-pin semantics live in its family probe.
-      // Version evaluation belongs to families (floors and pins differ per
-      // CLI), so each alternative is probed with its own family's probe —
-      // the same dispatch the spawn path shares through
-      // defaultServerDriverAdmissionProbe.
+      // Declared server alternatives admitted by version (POD-4737 D1). One
+      // that runs the harness's own executable, as opencode's 2.x driver does,
+      // is judged on the installation the inventory names; any other states
+      // its own binary, resolved here and probed.
       const drivableAlternatives: string[] = []
       for (const alternative of harnessServerAlternatives()) {
         opts.signal?.throwIfAborted()
-        const executable = snapshot.commandEnvironment.resolve(alternative.executable)
-        // That executable, in this generation, under the machine command env
-        // (POD-6546): the verdict is cached for this installation only.
+        const target = alternativeProbeTarget(snapshot, alternative)
+        // In this generation, under the machine command env (POD-6546): the
+        // verdict is cached for this installation only.
         const verdict =
-          executable &&
-          (await opencode2VersionProbe(
-            { executable, version: '', generation: snapshot.commandEnvironment.generation },
-            { env: snapshot.commandEnvironment.env },
-          ))
+          target && (await opencode2VersionProbe(target, { env: snapshot.commandEnvironment.env }))
         if (verdict && verdict.drivable) drivableAlternatives.push(alternative.driverId)
       }
       if (!ctx.harnessRuntime.isCurrent(snapshot)) return false

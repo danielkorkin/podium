@@ -100,7 +100,7 @@ describe('OpenCode 2 client adapter', () => {
       ],
       ['http://127.0.0.1:41427/api/session/ses_v2/agent', 'POST', { agent: 'build' }],
       [
-        'http://127.0.0.1:41427/api/session/ses_v2/instructions/entries/podium-system',
+        'http://127.0.0.1:41427/api/experimental/session/ses_v2/instructions/entries/podium-system',
         'PUT',
         { value: 'Stay focused.' },
       ],
@@ -145,7 +145,7 @@ describe('OpenCode 2 client adapter', () => {
 
     expect(repeat).toEqual(first)
     expect(first).toEqual({ held: 'durable' })
-    expect(message?.parts.map((part) => part.id)).toEqual(['msg_ours:0'])
+    expect(message?.parts.map((part) => part.id)).toEqual(['msg_ours:0000'])
   })
 
   it('does not credit a malformed admission naming another session', async () => {
@@ -259,7 +259,7 @@ describe('OpenCode 2 client adapter', () => {
     await expect(makeClient(fetch).messages('ses_v2')).resolves.toMatchObject([
       {
         info: { id: 'msg_u', sessionID: 'ses_v2', role: 'user' },
-        parts: [{ id: 'msg_u:0', messageID: 'msg_u', text: 'Hello' }],
+        parts: [{ id: 'msg_u:0000', messageID: 'msg_u', text: 'Hello' }],
       },
       {
         info: {
@@ -269,7 +269,7 @@ describe('OpenCode 2 client adapter', () => {
           providerID: 'openai',
           modelID: 'gpt-5',
         },
-        parts: [{ id: 'msg_a:0', messageID: 'msg_a', text: 'Hi' }],
+        parts: [{ id: 'msg_a:0000', messageID: 'msg_a', text: 'Hi' }],
       },
     ])
     expect(String(fetch.mock.calls[0]?.[0])).toContain('order=asc&limit=200')
@@ -385,23 +385,35 @@ it('gives SSE live, REST replay, and the file mapper identical deterministic ite
   ]
   // opencode2 numbers each kind of part from zero (POD-9068).
   const ordinals = [0, 0, 1]
-  const frames = content.flatMap((part, index) => [
+  const frames = [
     {
-      id: `delta-${index}`,
-      type: `session.${part.type}.delta`,
-      data: {
-        sessionID,
-        assistantMessageID: messageID,
-        ordinal: ordinals[index],
-        delta: part.text,
+      id: 'step',
+      type: 'session.step.started',
+      data: { sessionID, assistantMessageID: messageID, started: 1 },
+    },
+    ...content.flatMap((part, index) => [
+      {
+        id: `delta-${index}`,
+        type: `session.${part.type}.delta`,
+        data: {
+          sessionID,
+          assistantMessageID: messageID,
+          ordinal: ordinals[index],
+          delta: part.text,
+        },
       },
-    },
-    {
-      id: `ended-${index}`,
-      type: `session.${part.type}.ended`,
-      data: { sessionID, assistantMessageID: messageID, ordinal: ordinals[index], text: part.text },
-    },
-  ])
+      {
+        id: `ended-${index}`,
+        type: `session.${part.type}.ended`,
+        data: {
+          sessionID,
+          assistantMessageID: messageID,
+          ordinal: ordinals[index],
+          text: part.text,
+        },
+      },
+    ]),
+  ]
   const historyBytes = JSON.stringify({
     data: [{ id: messageID, type: 'assistant', time: { created: 1 }, content }],
     cursor: { next: null },
@@ -419,6 +431,7 @@ it('gives SSE live, REST replay, and the file mapper identical deterministic ite
     const controller = new AbortController()
     const iterator = client.events(controller.signal)[Symbol.asyncIterator]()
     const ids: string[] = []
+    expect((await iterator.next()).value?.type).toBe('message.updated')
     try {
       for (const part of message.parts) {
         const delta = (await iterator.next()).value
@@ -477,6 +490,12 @@ describe('OpenCode 2 thinking (POD-9068)', () => {
     const at = (s: number) => 1_786_700_000_000 + s * 1000
     const frames = [
       {
+        id: 'step',
+        type: 'session.step.started',
+        created: at(0),
+        data: { sessionID, assistantMessageID: messageID, started: at(0) },
+      },
+      {
         id: 'r-start',
         type: 'session.reasoning.started',
         created: at(1),
@@ -511,22 +530,23 @@ describe('OpenCode 2 thinking (POD-9068)', () => {
     for (let i = 0; i < frames.length; i++) events.push((await iterator.next()).value)
     controller.abort()
     await iterator.return?.()
+    expect(events.shift()?.type).toBe('message.updated')
 
     expect(events[0]).toMatchObject({
       type: 'message.part.updated',
       properties: {
-        part: { id: 'msg_t:reasoning:0', type: 'reasoning', text: '', time: { start: at(1) } },
+        part: { id: 'msg_t:0000', type: 'reasoning', text: '', time: { start: at(1) } },
       },
     })
     expect(events[1]).toMatchObject({
       type: 'message.part.delta',
-      properties: { partID: 'msg_t:reasoning:0', field: 'reasoning', delta: 'Hmm' },
+      properties: { partID: 'msg_t:0000', field: 'reasoning', delta: 'Hmm' },
     })
     expect(events[2]).toMatchObject({
       type: 'message.part.updated',
       properties: {
         part: {
-          id: 'msg_t:reasoning:0',
+          id: 'msg_t:0000',
           type: 'reasoning',
           text: 'Hmm.',
           time: { start: at(1), end: at(13) },
@@ -536,7 +556,7 @@ describe('OpenCode 2 thinking (POD-9068)', () => {
     // The answer's first part has ordinal 0 too, and a part of its own.
     expect(events[3]).toMatchObject({
       type: 'message.part.delta',
-      properties: { partID: 'msg_t:0', field: 'text', delta: 'Done' },
+      properties: { partID: 'msg_t:0001', field: 'text', delta: 'Done' },
     })
 
     // The finished part is a thinking item under the fragments' identity.
@@ -549,7 +569,7 @@ describe('OpenCode 2 thinking (POD-9068)', () => {
     )
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({
-      id: deltaItemIdForPart(sessionID, 'msg_t:reasoning:0'),
+      id: deltaItemIdForPart(sessionID, 'msg_t:0000'),
       role: 'thinking',
       text: 'Hmm.',
       ts: new Date(at(1)).toISOString(),
@@ -581,10 +601,167 @@ describe('OpenCode 2 thinking (POD-9068)', () => {
     )
     const [message] = await client.messages(sessionID)
     expect(message?.parts.map((part) => part.id)).toEqual([
-      'msg_t:reasoning:0',
-      'msg_t:tool:1',
-      'msg_t:0',
+      'msg_t:0000',
+      'msg_t:0001',
+      'msg_t:0002',
     ])
     expect(message?.parts[0]?.time).toEqual({ start: 1000, end: 13_000 })
+  })
+})
+
+describe('OpenCode 2.6.7 wire shapes', () => {
+  const sessionID = 'ses_v2'
+  const messageID = 'msg_a'
+  const at = (s: number) => 1_798_469_460_000 + s * 1000
+  const frame = (type: string, s: number, data: Record<string, unknown>) => ({
+    id: `evt_${type}_${s}`,
+    type: `session.${type}`,
+    created: at(s),
+    data: { sessionID, assistantMessageID: messageID, ...data },
+  })
+  const text = { type: 'text', text: 'Looking' }
+  const shell = {
+    type: 'tool',
+    id: 'call_1',
+    name: 'shell',
+    state: {
+      status: 'completed',
+      input: { command: 'echo hi', description: 'echo' },
+      content: [{ type: 'text', text: 'hi\n' }],
+      metadata: { exit: 0 },
+    },
+    time: { created: at(2), ran: at(3), completed: at(4) },
+  }
+  const toolFrames = [
+    frame('tool.input.started', 2, { id: 'call_1', name: 'shell' }),
+    frame('tool.input.ended', 2, { id: 'call_1', text: '{}' }),
+    frame('tool.called', 3, { id: 'call_1', input: shell.state.input }),
+    frame('tool.success', 4, {
+      id: 'call_1',
+      content: shell.state.content,
+      metadata: shell.state.metadata,
+    }),
+  ]
+  async function read(frames: unknown[], message?: unknown) {
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+      String(url).endsWith('/api/event')
+        ? new Response(frames.map((each) => `data: ${JSON.stringify(each)}\n\n`).join(''))
+        : json(message === undefined ? {} : { data: message }, message === undefined ? 404 : 200),
+    )
+    const events = []
+    for await (const event of makeClient(fetch).events(new AbortController().signal))
+      events.push(event)
+    return { events, fetch }
+  }
+  const parts = (events: Awaited<ReturnType<typeof read>>['events']) =>
+    events.flatMap((event) =>
+      event.type === 'message.part.updated' ? [event.properties.part] : [],
+    )
+
+  it('shows a live tool call as the item its stored copy has', async () => {
+    const { events } = await read([
+      frame('step.started', 1, { started: at(1) }),
+      frame('text.started', 1, { ordinal: 0 }),
+      ...toolFrames.slice(0, 3),
+      frame('text.ended', 3, { ordinal: 0, text: 'Looking' }),
+      ...toolFrames.slice(3),
+      frame('step.ended', 5, { finish: 'tool-calls', tokens: { input: 10, output: 5 } }),
+    ])
+    const info = events.findLast((event) => event.type === 'message.updated')
+    if (info?.type !== 'message.updated') throw new Error('no message')
+    expect(info.properties.info).toMatchObject({
+      finish: 'tool-calls',
+      time: { created: at(1), completed: at(5) },
+    })
+    const live = parts(events)
+    expect(live.map((part) => [part.id, part.type])).toEqual([
+      ['msg_a:step', 'step-start'],
+      ['msg_a:0001', 'tool'],
+      ['msg_a:0000', 'text'],
+      ['msg_a:0001', 'tool'],
+    ])
+
+    const client = makeClient(
+      vi.fn<typeof globalThis.fetch>(async () =>
+        json({
+          data: [
+            { id: messageID, type: 'assistant', time: { created: at(1) }, content: [text, shell] },
+          ],
+          cursor: { next: null },
+        }),
+      ),
+    )
+    const [stored] = await client.messages(sessionID)
+    if (!stored?.parts[1] || !live[3]) throw new Error('no tool part')
+    const items = partToItems(sessionID, info.properties.info, live[3])
+    expect(items).toEqual(partToItems(sessionID, stored.info, stored.parts[1]))
+    expect(items).toMatchObject([
+      { toolName: 'bash', toolUseId: 'call_1', toolExecution: { inputs: [{ text: 'echo hi' }] } },
+      { toolName: 'bash', toolUseId: 'call_1' },
+    ])
+    expect(JSON.stringify(items[1])).toContain('hi')
+  })
+
+  it('reads a message it joined part-way, so its parts keep their places', async () => {
+    const { events, fetch } = await read(toolFrames.slice(2), {
+      id: messageID,
+      type: 'assistant',
+      time: { created: at(1) },
+      content: [text, { ...shell, state: { status: 'running', input: {} } }],
+    })
+    expect(events[0]?.type).toBe('message.updated')
+    expect(parts(events).map((part) => part.id)).toEqual(['msg_a:step', 'msg_a:0001', 'msg_a:0001'])
+    expect(
+      fetch.mock.calls.filter(([url]) => String(url).endsWith('/session/ses_v2/message/msg_a')),
+    ).toHaveLength(1)
+  })
+
+  it("asks the question tool's question, under its header", async () => {
+    const client = makeClient(
+      vi.fn<typeof globalThis.fetch>(async () =>
+        json({
+          data: [
+            {
+              id: 'frm_1',
+              sessionID,
+              title: 'Questions',
+              fields: [
+                {
+                  key: 'q0',
+                  type: 'string',
+                  title: 'Color',
+                  description: 'Which color?',
+                  options: [{ value: 'Red', label: 'Red' }],
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    )
+    await client.getSession(sessionID).catch(() => undefined)
+    const [asked] = await client.questions()
+    expect(asked?.questions[0]).toMatchObject({ question: 'Which color?', header: 'Color' })
+  })
+
+  it('answers permissions, cancels questions and checks health on 2.x routes', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => json({ data: {} }))
+    const client = makeClient(fetch)
+    await client.getSession(sessionID).catch(() => undefined)
+    fetch.mockClear()
+    await client.health()
+    await client.replyPermission('per_1', 'once')
+    await client.rejectQuestion('frm_1')
+    expect(
+      fetch.mock.calls.map(([url, init]) => [
+        init?.method,
+        new URL(String(url)).pathname,
+        init?.body && JSON.parse(String(init.body)),
+      ]),
+    ).toEqual([
+      ['GET', '/api/info', undefined],
+      ['POST', '/api/session/ses_v2/permission/per_1/reply', { decision: 'once' }],
+      ['DELETE', '/api/session/ses_v2/form/frm_1', undefined],
+    ])
   })
 })

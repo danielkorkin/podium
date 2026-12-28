@@ -7,7 +7,7 @@
  * attachment by the session layer through the injected `engines` port and
  * never spawns, journals or kills the engine itself; argv/env compose here
  * off the adapter's sections, read through {@link OpencodeEngineFlavor}. The
- * same host drives the preview speaker with different flavor facts, no edits.)
+ * same host drives the 2.x speaker with different flavor facts, no edits.)
  *
  * ---------------------------------------------------------------------------
  * WHAT THIS FILE OWNS, AND WHY IT IS THE ONLY PART IN THE DAEMON
@@ -81,8 +81,10 @@ import type { PodiumGrants } from '../../../posture-types.js'
 import { readOpencodePromptHistory } from '../../../store/sources/sqlite.js'
 import {
   gateHarnessVersion,
+  harnessServerVersionRange,
   harnessVersionDiagnostic,
   OPENCODE_VERSION_POLICY,
+  OPENCODE2_SERVER_VERSION_POLICY,
   pastServerDriver,
 } from '../../../version-policy.js'
 import type { ScopeResources } from '../../capabilities.js'
@@ -248,8 +250,8 @@ export function evaluateOpencodeVersionProbe(output: string, ok: boolean): Openc
       reason: 'unsupported',
       diagnostic: {
         code: 'opencode-version-unsupported',
-        title: 'opencode 2 runs in a terminal only',
-        body: `Podium's opencode server driver does not speak the protocol of ${observed.trim()}. Start the session in a terminal instead.`,
+        title: 'opencode 2 needs the OpenCode 2 driver',
+        body: `This session's server driver is for opencode 1 and does not speak the protocol of ${observed.trim()}. Choose OpenCode 2 (headless), or start the session in a terminal.`,
         observedVersion: observed.trim(),
       },
     }
@@ -267,28 +269,44 @@ export function evaluateOpencodeVersionProbe(output: string, ok: boolean): Openc
  *  verdict directly. */
 
 /**
- * THE PURE ADMISSION EVALUATION for the preview speaker: only the exact
- * exercised preview builds drive. Stable 1.18.x uses the v1 speaker even
- * though it also serves /api: its nested `prompt` body and admission/event
- * schema differ from these previews (POD-4864). The supervisor owns the
- * probe budget, the memo and the fork.
+ * THE PURE ADMISSION EVALUATION for the 2.x speaker. 1.18.x uses the v1 speaker
+ * even though it also serves /api: its nested `prompt` body and admission/event
+ * schema differ (POD-4864). A version nobody could read is not admitted here:
+ * most installs are 1.x, which this driver cannot talk to.
  */
 export function evaluateOpencode2VersionProbe(output: string, ok: boolean): OpencodeProbeVerdict {
-  const match = /^0\.0\.0-beta-(18743|18866)$/u.exec(output.trim())
-  if (ok && match) return { drivable: true }
-  const diagnostic: OpencodeVersionDiagnostic = {
-    code: 'opencode-version-unsupported',
-    title: 'opencode server driver needs review',
-    body: ok
-      ? `opencode2 ${output.trim()} is outside the preview builds exercised by this driver (beta-18743 and beta-18866).`
-      : `opencode2 --version did not answer: ${output || '(no output)'}`,
-    observedVersion: output.trim() || '(probe failed)',
-  }
-  return {
+  const observed = ok ? output.trim() : ''
+  const status = gateHarnessVersion(OPENCODE2_SERVER_VERSION_POLICY, observed)
+  const refused = (
+    reason: 'unsupported' | 'unprobeable',
+    title: string,
+    body: string,
+  ): OpencodeProbeVerdict => ({
     drivable: false,
-    reason: ok ? 'unsupported' : 'unprobeable',
-    diagnostic,
+    reason,
+    diagnostic: {
+      code: 'opencode-version-unsupported',
+      title,
+      body,
+      observedVersion: output.trim() || '(probe failed)',
+    },
+  })
+  if (status === 'unparseable') {
+    return refused(
+      'unprobeable',
+      'opencode version could not be read',
+      `opencode --version answered: ${output.trim() || '(no output)'}`,
+    )
   }
+  if (status === 'too-old' || pastServerDriver(OPENCODE2_SERVER_VERSION_POLICY, observed)) {
+    return refused(
+      'unsupported',
+      'opencode version is outside the OpenCode 2 driver',
+      `The OpenCode 2 server driver runs on opencode ${harnessServerVersionRange(OPENCODE2_SERVER_VERSION_POLICY)}. Observed ${observed}. Start the session in a terminal instead.`,
+    )
+  }
+  const diagnostic = harnessVersionDiagnostic('opencode', OPENCODE2_SERVER_VERSION_POLICY, observed)
+  return { drivable: true, ...(diagnostic ? { diagnostic } : {}) }
 }
 
 // ---------------------------------------------------------------------------
@@ -321,7 +339,7 @@ export interface OpencodeEngineClientTerminals {
 
 /**
  * What the opencode engine host needs from whoever owns processes and disks.
- * The flavor (stable vs preview facts) selects the speaker; engine ownership
+ * The flavor (1.x or 2.x facts) selects the speaker; engine ownership
  * arrives as the session layer's port, the scope answer as the supervisor's.
  */
 export interface OpencodeEngineHostDeps {
@@ -361,11 +379,6 @@ export interface OpencodeEngineHostDeps {
    * declares is still the one this family produces wherever it CAN produce one.
    */
   clientTerminals?: OpencodeEngineClientTerminals
-  /**
-   * Supervisor-layout env for the flavor (the preview's isolated database
-   * path). Flavor flags live in the facts (`extraEnv`); paths live here.
-   */
-  flavorEnv?: Record<string, string>
   /** Hermetic effect seam for proving the launch boundary without a child. */
   freePort?: () => Promise<number>
   /**
@@ -687,15 +700,7 @@ export function createOpencodeEngineHost(deps: OpencodeEngineHostDeps): Opencode
   return {
     driverId,
     bindings: records,
-    ...(deps.makeClient
-      ? {
-          makeClient: (config: OpencodeClientConfig) =>
-            deps.makeClient!({
-              ...config,
-              ...(deps.flavorEnv?.OPENCODE_DB ? { databasePath: deps.flavorEnv.OPENCODE_DB } : {}),
-            }),
-        }
-      : {}),
+    ...(deps.makeClient ? { makeClient: deps.makeClient } : {}),
     stageAttachment: deps.stageAttachment,
     now: deps.now ?? (() => Date.now()),
     /** 32 bytes from the CSPRNG. Not a uuid, not a timestamp: this is the only
@@ -808,7 +813,7 @@ export function createOpencodeEngineHost(deps: OpencodeEngineHostDeps): Opencode
         ...(input.env ? { sessionEnv: input.env } : {}),
         ...(Object.keys(command.env).length > 0 ? { harnessEnv: command.env } : {}),
       })
-      Object.assign(env, flavor.extraEnv(), deps.flavorEnv)
+      Object.assign(env, flavor.extraEnv())
       env.OPENCODE_SERVER_USERNAME = username
       // RULE 2: the secret is HERE. It appears in `serveArgv` nowhere, and this
       // is the assertion `opencode-server.test.ts` pins.
@@ -1046,7 +1051,7 @@ export function createOpencodeEngineHost(deps: OpencodeEngineHostDeps): Opencode
           target: {
             kind: flavor.attachKind,
             driverId,
-            env: { ...flavor.extraEnv(), ...deps.flavorEnv },
+            env: flavor.extraEnv(),
             conversation: entry.opencodeSessionId,
             // Loopback TCP with a mandatory per-session secret: the URL and the
             // credential travel together because the transport says they must.

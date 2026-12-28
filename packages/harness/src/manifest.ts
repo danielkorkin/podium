@@ -1713,7 +1713,7 @@ export const DRIVER_IDS = [
   'codex-app-server',
   /** `opencode serve` over HTTP + SSE on a secret-guarded loopback port (W5). */
   'opencode-server',
-  /** OpenCode 2 preview server over its experimental API contract. */
+  /** OpenCode 2's server, over its `/api`. */
   'opencode2-server',
   /** `grok agent stdio` over ACP JSON-RPC (W7). */
   'grok-acp',

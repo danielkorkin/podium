@@ -1,4 +1,5 @@
-/** Measured on OpenCode 1.18.35 and beta-18866 (POD-6573).
+/** Measured on OpenCode 1.18.35 and beta-18866 (POD-6573); 2.4.0 and 2.6.7 have
+ * the preview's shapes.
  * These are native normalized counters, NOT raw provider billing counters.
  */
 import type { ContextCapacity, ContextLastRequest, ContextModelIdentity } from '@podium/model'

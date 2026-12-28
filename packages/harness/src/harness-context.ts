@@ -161,8 +161,8 @@ export function installationAtPath(
  * The context a session of `kind` on driver `driverId` runs under (POD-6546).
  *
  * The same as {@link harnessContext} for every driver that runs the harness's
- * own executable. A server alternative that declares a SECOND binary (today
- * opencode2's preview server) runs that binary instead: it is resolved in the
+ * own executable, opencode's 2.x server included. A server alternative that
+ * declares a SECOND binary (none today) runs that binary instead: it is resolved in the
  * snapshot's command environment, exactly as the inventory's alternative probe
  * resolves it, and pinned on the context like any other installation. Its
  * version is `''` — the inventory verifies the harness's own executable, not

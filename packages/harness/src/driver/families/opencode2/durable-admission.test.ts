@@ -225,7 +225,7 @@ async function fixture(lane: string, label = 'S1', file?: string) {
     text,
     timeline,
     input: { id: messageID, text },
-    entry: deltaItemIdForPart(sessionID, `${messageID}:0`),
+    entry: deltaItemIdForPart(sessionID, `${messageID}:0000`),
     setReply: (value: Frame) => {
       promptReply = value
     },
