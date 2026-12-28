@@ -89,7 +89,9 @@ export const CAP_MACHINE_COMMANDS_V1 = 'machine.commands.v1' as const
  * `chatgpt.listen` listens on the machine's loopback address for the browser's return of a
  * "sign in with ChatGPT" (POD-8189);
  * `issue.rebase`, `issue.pr` and `issue.merge` are an issue's git actions, each run whole by the
- * machine (POD-8067).
+ * machine (POD-8067);
+ * `skill.add` and `skill.remove` put skills from a repository in an agent skill folder and take
+ * them out again (`skill-adds.ts`).
  */
 export const MACHINE_COMMAND_KINDS = [
   'test.probe',
@@ -146,6 +148,8 @@ export const MACHINE_COMMAND_KINDS = [
   'issue.rebase',
   'issue.pr',
   'issue.merge',
+  'skill.add',
+  'skill.remove',
 ] as const
 export type MachineCommandKind = (typeof MACHINE_COMMAND_KINDS)[number]
 

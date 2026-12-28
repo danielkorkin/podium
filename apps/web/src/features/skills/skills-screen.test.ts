@@ -1,9 +1,10 @@
 import type { MachineQueryResultWire } from '@podium/client-core/machine-queries'
 import type { SettingsRepository } from '@podium/client-graph/settings-repositories'
 import { asRepoId, SkillPreferences, type SkillRule } from '@podium/model/browser'
-import type { SkillWire } from '@podium/protocol'
+import type { SkillPreviewAnswer, SkillWire } from '@podium/protocol'
 import { autorun, observable, runInAction } from 'mobx'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import type { EndedSkillCommand } from './add-skills'
 import { SKILL_PAGE, type SkillsMachine, SkillsScreen } from './skills-screen'
 
 const alpha = asRepoId('repo-alpha')
@@ -60,7 +61,21 @@ function setup(rules: SkillRule[] = [], more: Partial<SkillPreferences> = {}) {
     signal: AbortSignal | undefined
     settle: (result: MachineQueryResultWire) => void
   }[] = []
+  const mutate = vi.fn(async (_input: unknown) => ({
+    outcome: 'applied',
+    result: {},
+    receipt: { feedId: 'f', epoch: 'e', seq: 1 },
+    replayed: false,
+  }))
+  const ended = vi.fn(
+    async (): Promise<EndedSkillCommand> => ({
+      ok: true,
+      line: 'Added review',
+      result: { added: ['review'] },
+    }),
+  )
   const screen = new SkillsScreen({
+    adding: { client: { sync: { submit: { mutate } } } as never, ended },
     machines: () => state.machines,
     repositories: () =>
       [
@@ -93,7 +108,11 @@ function setup(rules: SkillRule[] = [], more: Partial<SkillPreferences> = {}) {
   }
   const rulesOf = (repoId = alpha) =>
     state.skills.projects.find((project) => project.repoId === repoId)?.rules
-  return { screen, state, asks, answer, open, row, rulesOf }
+  const reply = async (value: object) => {
+    asks.at(-1)?.settle({ ok: true, answer: value } as never)
+    await new Promise((done) => setTimeout(done))
+  }
+  return { screen, state, asks, answer, open, row, rulesOf, mutate, ended, reply }
 }
 
 const shownNames = (screen: SkillsScreen) =>
@@ -316,4 +335,127 @@ it('switches off by name a skill no folder holds', async () => {
   expect(screen.switchOffByName(' /verify ')).toBe(true)
   expect(rulesOf()).toEqual([{ skill: 'verify', enabled: false }])
   expect(screen.groups.at(-1)?.rows.map((r) => r.name)).toEqual(['verify'])
+})
+
+const COMMIT = 'a'.repeat(40)
+const repository = (opened?: string): SkillPreviewAnswer => ({
+  label: 'acme/tools',
+  commit: COMMIT,
+  skills: [
+    { name: 'review', description: 'Reviews', folder: 'skills/review' },
+    { name: 'draw', description: 'Draws', folder: 'skills/draw', here: { global: 'same' } },
+  ],
+  ...(opened ? { opened: { folder: opened, text: '# Hi', files: ['SKILL.md'], links: 0 } } : {}),
+})
+
+it('searches for words, and opens what is a repository instead', async () => {
+  const { screen, asks, reply } = setup()
+  const { add } = screen
+  screen.show('add')
+  add.setText('code review')
+  void add.submit()
+  expect(asks.at(-1)?.request).toEqual({ catalogue: 'skills.sh', query: 'code review' })
+  await reply({ skills: [{ name: 'review', publisher: 'acme', page: 'https://skills.sh/a' }] })
+  expect(add.found?.skills.map((found) => found.name)).toEqual(['review'])
+
+  add.setText('acme/tools')
+  void add.submit()
+  // Nobody said it is public, so its checks are not asked for.
+  expect(asks.at(-1)?.request).toEqual({ source: 'acme/tools' })
+  await reply(repository())
+  expect(add.opened?.label).toBe('acme/tools')
+  add.back()
+  expect(add.opened).toBeNull()
+  expect(add.found).not.toBeNull()
+})
+
+it('adds what was looked at, then reads the list again without the skill its address names', async () => {
+  const { screen, asks, reply, mutate, state } = setup([], {
+    profiles: [WEB, { ...WEB, id: 'art', skills: [] }],
+  })
+  const { add } = screen
+  screen.show('add')
+  void add.open('acme/tools@review', true)
+  await reply(repository('skills/review'))
+  expect(add.skill?.name).toBe('review')
+  add.back()
+  expect(add.opened?.skills).toHaveLength(2)
+  add.pick('skills/review', true)
+  const adding = add.add(add.pickedSkills, false)
+  await vi.waitFor(() => expect(asks).toHaveLength(2))
+  await reply(repository('skills/review'))
+  await adding
+  expect(mutate.mock.calls[0]?.[0]).toMatchObject({
+    command: 'effects.create',
+    input: {
+      kind: 'skill.add',
+      target: { kind: 'machine', id: 'm1' },
+      input: { source: 'acme/tools@review', commit: COMMIT, folders: ['skills/review'] },
+    },
+  })
+  expect(add.skill).toBeUndefined()
+  expect(add.pickedSkills).toEqual([])
+  expect(add.notice).toMatchObject({ ok: true, added: ['review'], everywhere: true })
+  screen.addToProfile('art', ['review'])
+  expect(state.skills.profiles.map((profile) => profile.skills)).toEqual([['review'], ['review']])
+})
+
+it('adds to one project, on a machine that has it', async () => {
+  const { screen, asks, reply, mutate } = setup()
+  const { add } = screen
+  screen.show('add')
+  add.addTo(beta)
+  expect(screen.machine?.id).toBe('m2')
+  void add.open('acme/tools', true, 'skills/draw')
+  expect(asks.at(-1)).toMatchObject({ machineId: 'm2', request: { repoId: beta } })
+  await reply(repository('skills/draw'))
+  // It is in the home folder, not in this project.
+  const { skill: read } = add
+  if (!read) throw new Error('nothing open')
+  expect(add.hereOf(read)).toBeUndefined()
+  void add.add([read], false)
+  await vi.waitFor(() => expect(mutate).toHaveBeenCalled())
+  expect(mutate.mock.calls[0]?.[0]).toMatchObject({ input: { input: { repoId: beta } } })
+})
+
+it('says what was kept, and lets go of a request that a newer one replaced', async () => {
+  const { screen, asks, reply, ended } = setup()
+  const { add } = screen
+  screen.show('add')
+  void add.open('acme/old', true)
+  void add.open('acme/tools', true)
+  expect(asks[0]?.signal?.aborted).toBe(true)
+  await reply(repository())
+  ended.mockResolvedValueOnce({
+    ok: false,
+    code: 'exists',
+    line: 'Failed: Another skill has that name.',
+    result: { added: ['draw'], kept: ['review'] },
+  })
+  void add.add(add.opened?.skills ?? [], false)
+  await vi.waitFor(() => expect(add.notice?.notes).toEqual(['Added: draw', 'Not replaced: review']))
+})
+
+it('removes an added skill, tells when it was edited, and opens its repository for an update', async () => {
+  const { screen, open, row, asks, mutate, ended } = setup()
+  await open([
+    skill('Review It', ['codex'], {
+      path: '/home/me/.agents/skills/review-it/SKILL.md',
+      added: { label: 'acme/tools', source: 'https://github.com/acme/tools' },
+    }),
+  ])
+  ended.mockResolvedValueOnce({ ok: false, code: 'changed', line: 'Failed', result: {} })
+  expect(await screen.add.remove(row('Review It'), false)).toBe('changed')
+  expect(await screen.add.remove(row('Review It'), true)).toBe('done')
+  expect(screen.add.notice?.line).toBe('Removed Review It')
+  expect(mutate.mock.calls[1]?.[0]).toMatchObject({
+    input: { kind: 'skill.remove', input: { name: 'review-it', evenIfChanged: true } },
+  })
+  screen.add.checkForUpdate(row('Review It'))
+  expect(screen.tab).toBe('add')
+  expect(screen.add.repository).toBeUndefined()
+  expect(asks.at(-1)?.request).toEqual({
+    source: 'https://github.com/acme/tools',
+    skill: 'review-it',
+  })
 })

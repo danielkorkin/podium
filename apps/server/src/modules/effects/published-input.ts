@@ -49,6 +49,9 @@ export const EFFECT_PUBLISHED_INPUT = {
   'session.answer': { fields: { via: 'via', interactionId: defined('interactionId') } },
   // The task's long texts are on the task, not on its start.
   'issue.start': { omit: ['description', 'brief'] },
+  // The project's folder on the machine stays on the server; its id says which project.
+  'skill.add': { omit: ['projectPath'] },
+  'skill.remove': { omit: ['projectPath'] },
   // A save (a machine command since POD-8060) shows where and how much, never the bytes: the
   // body holds none, and its folders stay on the server.
   'folder.create': { omit: ['machineId'] },

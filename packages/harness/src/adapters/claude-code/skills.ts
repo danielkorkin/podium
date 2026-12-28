@@ -230,4 +230,6 @@ export const claudeSkills: HarnessSkills = {
   namedBy: 'folder',
   nested: false,
   perLaunchSwitch: supported(true),
+  // Measured with `permissions.deny`, the only switch for plugin skills.
+  pluginNamesStay: true,
 }

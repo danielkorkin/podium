@@ -24,8 +24,15 @@ import {
 } from '@podium/harness'
 import { SkillName } from '@podium/model'
 import { MACHINE_QUERY_KINDS, type QueryAnswer, SKILLS_LIST_MAX } from '@podium/protocol'
-import { managementAccountFor, ownLoginContextFor } from '../harness-management'
+import {
+  type ManagementAccount,
+  managementAccountFor,
+  ownLoginContextFor,
+} from '../harness-management'
 import { QueryFailure, type QueryRunContext, registerQueryKind } from '../machine-queries/kinds'
+import { skillPlace } from './add'
+import { skillFrontmatter } from './frontmatter'
+import { addedFrom, lockEntries } from './lock'
 
 type SkillsAnswer = QueryAnswer<typeof MACHINE_QUERY_KINDS.skillsList>
 type ListedSkill = SkillsAnswer['skills'][number]
@@ -58,42 +65,6 @@ interface SkillFile {
   readonly description: string
   /** How far below the folder it is; 0: the folder itself. */
   readonly depth: number
-}
-
-/** `name` and `description` from a `SKILL.md` head; anything unreadable is left out. */
-export function skillFrontmatter(text: string): { name?: string; description?: string } {
-  const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1]
-  if (front === undefined) return {}
-  const out: { name?: string; description?: string } = {}
-  const lines = front.split(/\r?\n/)
-  for (let i = 0; i < lines.length; i += 1) {
-    const field = /^(name|description):(?:\s+(.*))?$/.exec(lines[i] as string)
-    if (!field) continue
-    const first = (field[2] ?? '').trim()
-    // A block (`>`, `|`) or a value that goes on in the indented lines below.
-    const more: string[] = []
-    while (i + 1 < lines.length && /^(?:\s+\S|\s*$)/.test(lines[i + 1] as string)) {
-      i += 1
-      more.push((lines[i] as string).trim())
-    }
-    const head = /^[>|][+-]?\d*$/.test(first) ? '' : first
-    const value = unquoted([head, ...more].filter(Boolean).join(' '))
-    if (value) out[field[1] as 'name' | 'description'] = value
-  }
-  return out
-}
-
-function unquoted(value: string): string {
-  if (value.length < 2) return value
-  if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1).replaceAll("''", "'")
-  if (value.startsWith('"') && value.endsWith('"')) {
-    try {
-      return String(JSON.parse(value))
-    } catch {
-      return value.slice(1, -1)
-    }
-  }
-  return value.replace(/\s+#.*$/, '')
 }
 
 async function readHead(path: string): Promise<string | undefined> {
@@ -426,7 +397,7 @@ async function listSkills(
     }),
   )
   for (const harness of HARNESS_KINDS) {
-    const { perLaunchSwitch } = AGENT_MANIFESTS[harness].skills
+    const { perLaunchSwitch, pluginNamesStay } = AGENT_MANIFESTS[harness].skills
     agents.push({
       harness,
       // Without an inventory nobody knows, so nothing is hidden.
@@ -436,10 +407,34 @@ async function listSkills(
           (side) => harnessInstallationFor(snapshot, harness, side) !== undefined,
         ),
       switchable: perLaunchSwitch.supported,
+      ...(pluginNamesStay ? { pluginNamesStay } : {}),
       ...(perLaunchSwitch.supported ? {} : { reason: perLaunchSwitch.reason }),
     })
   }
-  return { agents, ...(await collectSkills(sources, ctx.signal)) }
+  const found = await collectSkills(sources, ctx.signal)
+  return { agents, ...found, skills: await withOrigins(found.skills, account, projectPath) }
+}
+
+/** Say which skills were added from a repository, by the lock files that name them. */
+export async function withOrigins(
+  skills: readonly ListedSkill[],
+  account: ManagementAccount,
+  projectPath: string | undefined,
+): Promise<ListedSkill[]> {
+  const from = new Map<string, NonNullable<ListedSkill['added']>>()
+  for (const path of [undefined, ...(projectPath ? [projectPath] : [])]) {
+    const place = await skillPlace(account, path)
+    for (const [key, entry] of await lockEntries(place.lock, place.project)) {
+      const added = addedFrom(entry)
+      if (!added) continue
+      for (const dir of [place.base, ...place.links.map((link) => link.dir)])
+        from.set(join(dir, key, 'SKILL.md'), added)
+    }
+  }
+  return skills.map((skill) => {
+    const added = skill.source === 'folder' ? from.get(skill.path) : undefined
+    return added ? { ...skill, added } : skill
+  })
 }
 
 registerQueryKind(MACHINE_QUERY_KINDS.skillsList, async (request, ctx) =>

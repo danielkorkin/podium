@@ -5,13 +5,15 @@
  * projects can use, and the one future projects start with. Both show the same list, grouped by
  * where a skill comes from (the project, the person's own folders, a plugin, their account, the
  * agent program). Podium keeps the choices and hands them to each agent program when a session
- * starts; it never edits the skill's files. An agent program that cannot leave out one skill for a
+ * starts; a switch never edits the skill's files. Adding skills is `AddSkills.tsx`. An agent program that cannot leave out one skill for a
  * session is shown with its reason, not with a control that would do nothing.
  */
 import type { MobxPool } from '@podium/client-graph/pool'
 import { observer, useOpeningView } from '@podium/client-graph/react'
 import { SettingsRepositories } from '@podium/client-graph/settings-repositories'
+import { awaitEffect } from '@podium/client-graph/write/await-effect'
 import type { SkillPreferences, SkillProfile } from '@podium/model/browser'
+import type { SkillCommandResult } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
 import { ChevronDown, ChevronRight, RefreshCw, RotateCcw, Search } from 'lucide-react'
 import { type JSX, useCallback, useContext, useEffect, useRef, useState } from 'react'
@@ -38,6 +40,7 @@ import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { issueAgentIcon, issueAgentLabel } from '@/lib/issue-agents'
 import { cn } from '@/lib/utils'
+import { AddedFrom, AddNotice, AddSkillsTab } from './AddSkills'
 import {
   type SkillGroup,
   type SkillRow,
@@ -76,6 +79,18 @@ export const SkillsSection = observer(function SkillsSection({
         skills: () => settings.skills ?? NOTHING_SET,
         save: (skills) => write.current({ skills }),
         api: trpc,
+        adding: {
+          client: trpc,
+          ended: async (id, signal) => {
+            const record = await awaitEffect(pool, id, { signal })
+            return {
+              ok: record.status === 'succeeded',
+              code: record.error?.code,
+              line: record.statusText?.line ?? record.error?.message ?? 'It did not run.',
+              result: (record.result ?? {}) as SkillCommandResult,
+            }
+          },
+        },
       })
     },
     [settings, trpc],
@@ -96,19 +111,26 @@ const SkillsScreenBody = observer(function SkillsScreenBody({
   screen: SkillsScreen
 }): JSX.Element {
   // A new place, or its machine coming online, asks again.
-  const { place } = screen
+  const { place, tab } = screen
   // biome-ignore lint/correctness/useExhaustiveDependencies: the place is what `load` asks for
-  useEffect(() => void screen.load(), [screen, place])
+  useEffect(() => {
+    if (tab === 'add') screen.add.lookAgain()
+    else void screen.load()
+  }, [screen, place, tab])
   return (
     <>
       <Tabs value={screen.tab} onValueChange={(tab) => screen.show(tab as SkillsTab)}>
         <TabsList aria-label="Skills">
           <TabsTrigger value="project">Projects</TabsTrigger>
           <TabsTrigger value="profiles">Profiles and defaults</TabsTrigger>
+          <TabsTrigger value="add">Add skills</TabsTrigger>
         </TabsList>
       </Tabs>
       <SaveError />
-      {screen.tab === 'project' ? <ProjectSetup screen={screen} /> : <Profiles screen={screen} />}
+      {tab !== 'add' && <AddNotice screen={screen} />}
+      {tab === 'project' && <ProjectSetup screen={screen} />}
+      {tab === 'profiles' && <Profiles screen={screen} />}
+      {tab === 'add' && <AddSkillsTab screen={screen} />}
       {screen.hasTarget && (
         <>
           <SkillList screen={screen} />
@@ -189,12 +211,21 @@ const ProjectSetup = observer(function ProjectSetup({ screen }: { screen: Skills
   )
 })
 
-const MachineRow = observer(function MachineRow({ screen }: { screen: SkillsScreen }) {
+/** On which machine, when there is a choice. */
+export const MachineRow = observer(function MachineRow({
+  screen,
+  label = 'Skills found on',
+  description = 'Your choices go by the skill’s name and apply on all your machines.',
+}: {
+  screen: SkillsScreen
+  label?: string
+  description?: string
+}) {
   if (screen.machines.length < 2) return null
   return (
     <PlaceRow
-      label="Skills found on"
-      description="Your choices go by the skill’s name and apply on all your machines."
+      label={label}
+      description={description}
       value={screen.machine?.id ?? ''}
       options={screen.machines.map((machine) => ({
         value: machine.id,
@@ -349,7 +380,7 @@ function NameForm({
 }
 
 /** A choice in a menu. Some only change what the page shows, so it gives no "Saved" receipt. */
-function PlaceRow({
+export function PlaceRow({
   label,
   description,
   value,
@@ -458,22 +489,24 @@ const Group = observer(function Group({
   const mayEdit = useSettingsPermitted('records.userPreferences.edit')
   const { title, hint } = groupText(group)
   const { length } = group.rows
-  // Measured: Claude refuses a plugin's switched-off skill but still lists its name.
-  const stillNamed =
-    screen.tab === 'project' &&
-    group.origin === 'plugin' &&
-    group.rows.some(
-      (row) =>
-        row.agents.some((agent) => agent.harness === 'claude-code') &&
-        !row.enabledFor('claude-code'),
-    )
+  const stillNaming =
+    screen.tab === 'project' && group.origin === 'plugin'
+      ? screen.switchable.filter(
+          ({ harness, pluginNamesStay }) =>
+            pluginNamesStay &&
+            group.rows.some(
+              (row) =>
+                row.agents.some((agent) => agent.harness === harness) && !row.enabledFor(harness),
+            ),
+        )
+      : []
   return (
     <Section
       list={group.open}
       title={title}
       hint={
-        stillNamed
-          ? `${hint} Claude Code still sees the names of skills you switch off here, but cannot use them.`
+        stillNaming.length > 0
+          ? `${hint} ${agentNames(stillNaming)} still sees the names of skills you switch off here, but cannot use them.`
           : hint
       }
       action={
@@ -645,8 +678,8 @@ const ListState = observer(function ListState({ screen }: { screen: SkillsScreen
   if (screen.rows.length === 0)
     return (
       <p className="settings-prose">
-        No skills found on {screen.machine.name}. Agents look for them in folders such as{' '}
-        <code>~/.claude/skills</code> and <code>~/.agents/skills</code>.
+        No skills found on {screen.machine.name}. Find some under Add skills, or put your own in{' '}
+        <code>~/.agents/skills</code> or <code>~/.claude/skills</code>.
       </p>
     )
   if (screen.matchingGroups.length === 0) return <p className="settings-prose">No skills match.</p>
@@ -700,6 +733,7 @@ const Skill = observer(function Skill({ row, inProfile }: { row: SkillRow; inPro
             Off in the settings of {agentNames(ownOff)}. Podium cannot turn it on there.
           </p>
         )}
+        {row.added && <AddedFrom row={row} />}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {inProfile
             ? row.agents.length > 0 && (
@@ -803,7 +837,7 @@ const UnswitchableAgents = observer(function UnswitchableAgents({
   )
 })
 
-function Tag({ children }: { children: string }): JSX.Element {
+export function Tag({ children }: { children: string }): JSX.Element {
   return (
     <span className="settings-micro whitespace-nowrap rounded border border-hairline-soft px-1.5 py-0.5">
       {children}

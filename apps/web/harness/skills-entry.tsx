@@ -1,6 +1,6 @@
 /**
  * SETTINGS → Skills, REAL, IN A BROWSER: the shipping `SkillsSection` in the settings pane's own
- * classes, over a real pool and a stubbed `skills.list` answer (`skills-store.ts`).
+ * classes, over a real pool and stubbed answers of the machine (`skills-store.ts`).
  * `?theme=light` opens the Paper appearance, `?width=` narrows the pane, and
  * `?scene=error|empty` shows those states. Serve it with `vite.skills-harness.config.ts`.
  */

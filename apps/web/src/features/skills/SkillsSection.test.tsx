@@ -66,7 +66,7 @@ const answer = {
   ok: true,
   answer: {
     agents: [
-      { harness: 'claude-code', installed: true, switchable: true },
+      { harness: 'claude-code', installed: true, switchable: true, pluginNamesStay: true },
       { harness: 'codex', installed: true, switchable: true },
       { harness: 'grok', installed: true, switchable: false, reason: 'Only in its own file.' },
     ],
@@ -193,4 +193,68 @@ it('makes a profile, puts a skill in it, and asks before deleting it', async () 
   expect(latest().profiles).toHaveLength(1)
   await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' })))
   expect(latest().profiles).toEqual([])
+})
+
+it('shows a found skill before it can be added, and asks before it replaces one', async () => {
+  h.ask.mockImplementation(async ({ kind }: { kind: string }) =>
+    kind === 'skills.search'
+      ? {
+          ok: true,
+          answer: {
+            skills: [
+              {
+                name: 'draw',
+                publisher: 'acme/tools',
+                page: 'https://skills.sh/a',
+                source: 'acme/tools@draw',
+                installs: 1200,
+              },
+              { name: 'far', publisher: 'example.com', page: 'https://skills.sh/b' },
+            ],
+          },
+        }
+      : kind === 'skills.preview'
+        ? {
+            ok: true,
+            answer: {
+              label: 'acme/tools',
+              commit: 'a'.repeat(40),
+              skills: [
+                { name: 'draw', description: 'Draws', folder: 'draw', here: { global: 'other' } },
+              ],
+              opened: {
+                folder: 'draw',
+                text: '<b>Run this</b>',
+                files: ['SKILL.md', 'run.sh'],
+                links: 1,
+                checks: [{ by: 'Scanner', status: 'fail', summary: 'Risky' }],
+              },
+            },
+          }
+        : answer,
+  )
+  await mount()
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Add skills' }), { button: 0 })
+  fireEvent.click(screen.getByRole('tab', { name: 'Add skills' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search, or paste a repository' }), {
+    target: { value: 'draw' },
+  })
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Search' })))
+  const [first, second] = screen.getAllByTestId('found-skill')
+  expect(first?.textContent).toContain('1.2K installs')
+  expect(within(second as HTMLElement).queryByRole('button')).toBeNull()
+  expect(
+    within(second as HTMLElement)
+      .getByRole('link')
+      .getAttribute('rel'),
+  ).toBe('noreferrer')
+
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Review draw from acme/tools' })),
+  )
+  expect(screen.getByText('<b>Run this</b>').tagName).toBe('PRE')
+  expect(screen.getByText('run.sh')).toBeTruthy()
+  expect(screen.getByText('Failed')).toBeTruthy()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Replace yours' })))
+  expect(screen.getByText('Replace draw?')).toBeTruthy()
 })

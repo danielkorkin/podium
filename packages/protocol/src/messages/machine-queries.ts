@@ -72,6 +72,13 @@ import { HarnessActionResult, InstallHarness } from './installs'
 import { jsonByteLength } from './json-bytes'
 import { Refusal } from './refusal'
 import { SessionSnapshot } from './session-snapshot'
+import {
+  SKILL_CATALOGUES,
+  SkillAddedFromWire,
+  SkillPreviewAnswer,
+  SkillPreviewRequest,
+  SkillSearchAnswer,
+} from './skill-adds'
 
 /** The daemon answers machine queries: handshake capability and build-report capability. */
 export const CAP_MACHINE_QUERIES_V1 = 'machine.queries.v1' as const
@@ -318,6 +325,8 @@ export const SkillWire = z.object({
   agents: z.array(z.string().max(64)).max(64),
   /** The `agents` whose own config has it off, which Podium cannot turn on. */
   offIn: z.array(z.string().max(64)).max(64).optional(),
+  /** Where it was added from, by Podium or by `npx skills`; only then can Podium remove it. */
+  added: SkillAddedFromWire.optional(),
 })
 export type SkillWire = z.infer<typeof SkillWire>
 
@@ -326,6 +335,8 @@ export const SkillAgentWire = z.object({
   harness: z.string().min(1).max(64),
   installed: z.boolean(),
   switchable: z.boolean(),
+  /** It still sees the name of a plugin's skill that is left out. */
+  pluginNamesStay: z.boolean().optional(),
   reason: z.string().max(500).optional(),
 })
 export type SkillAgentWire = z.infer<typeof SkillAgentWire>
@@ -690,6 +701,29 @@ export const MACHINE_QUERY_KINDS = {
     }),
     maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
     timeoutMs: 20_000,
+    askedBy: ['member'],
+  }),
+  /** `skills.search`: a public catalogue's answer to some words, asked by the machine. */
+  skillsSearch: machineQueryKind({
+    kind: 'skills.search',
+    request: z.object({
+      catalogue: z.enum(SKILL_CATALOGUES),
+      query: z.string().min(2).max(200),
+    }),
+    answer: SkillSearchAnswer,
+    timeoutMs: 20_000,
+    askedBy: ['member'],
+  }),
+  /**
+   * `skills.preview`: the skills in a repository as they are now, and one of them to read before
+   * it is added. The machine fetches it with its own git, into a folder it deletes again.
+   */
+  skillsPreview: machineQueryKind({
+    kind: 'skills.preview',
+    request: SkillPreviewRequest,
+    answer: SkillPreviewAnswer,
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 90_000,
     askedBy: ['member'],
   }),
   dirBrowse: machineQueryKind({

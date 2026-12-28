@@ -4,6 +4,7 @@ import { headerEntities } from '@podium/client-graph/header-entities'
 import { seedFixtureMachines } from '@podium/client-graph/live-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
 import { asMachineId, asRepoId, type SkillPreferences } from '@podium/model/browser'
+import type { FoundSkillWire, SkillPreviewAnswer } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
 import { observable, runInAction } from 'mobx'
 
@@ -84,7 +85,9 @@ const GLOBAL = [
     'Builds the branch, uploads it to a preview address and checks that the page loads. Use it when someone asks to see a change before it is merged, or wants a link to share.',
     all,
   ),
-  skill('slide-maker', 'Turns an outline into a slide deck.', ['claude-code', 'codex']),
+  skill('slide-maker', 'Turns an outline into a slide deck.', ['claude-code', 'codex'], {
+    added: { label: 'acme/office-skills', source: 'https://github.com/acme/office-skills' },
+  }),
   skill('grok-notes', 'Keeps notes between sessions.', ['grok']),
   skill('standup', 'Writes the daily update from yesterday’s commits.', ['claude-code', 'grok'], {
     offIn: ['claude-code'],
@@ -116,13 +119,127 @@ const PROJECT = [
   }),
 ]
 
+const FOUND: FoundSkillWire[] = [
+  {
+    name: 'accessible-forms',
+    publisher: 'acme/web-skills',
+    source: 'acme/web-skills@accessible-forms',
+    page: 'https://skills.sh/acme/web-skills/accessible-forms',
+    installs: 184_200,
+  },
+  {
+    name: 'form-review-with-a-rather-long-name-that-has-to-wrap',
+    description: 'Checks labels, errors and keyboard order in every form a change touches.',
+    publisher: 'example/reviews',
+    source: 'example/reviews@forms',
+    page: 'https://skills.sh/example/reviews/forms',
+    stars: 950,
+  },
+  {
+    name: 'forms',
+    publisher: 'docs.example.com',
+    page: 'https://skills.sh/docs.example.com/forms',
+    installs: 310,
+  },
+]
+const repository = (wanted: string | undefined): SkillPreviewAnswer => ({
+  label: 'acme/web-skills',
+  commit: '5f2c9e1'.padEnd(40, '0'),
+  skills: [
+    {
+      name: 'accessible-forms',
+      description:
+        'Builds and reviews forms that work with a keyboard and a screen reader. Use it whenever a change adds or edits a form.',
+      folder: 'skills/accessible-forms',
+    },
+    {
+      name: 'code-review',
+      description: 'Reviews a pull request.',
+      folder: 'skills/code-review',
+      here: { global: 'other', project: 'other' },
+    },
+    {
+      name: 'color-contrast',
+      description: 'Checks text against its background.',
+      folder: 'skills/color-contrast',
+      here: { global: 'same' },
+    },
+    {
+      name: 'landmarks',
+      description: 'Names the regions of a page.',
+      folder: 'skills/landmarks',
+      here: { global: 'older' },
+    },
+  ],
+  ...(wanted
+    ? {
+        opened: {
+          folder: wanted,
+          text: `---\nname: accessible-forms\ndescription: Builds and reviews forms.\n---\n\n# Accessible forms\n\n1. Give every field a label that stays visible.\n2. Say what is wrong next to the field, in words.\n3. Run scripts/check.mjs on the page and fix what it lists.\n`,
+          files: ['SKILL.md', 'scripts/check.mjs', 'references/labels.md'],
+          links: 1,
+          checks: [
+            { by: 'Example Scanner', status: 'pass', summary: 'No known risks.' },
+            { by: 'Sample Audit', status: 'warn', summary: 'Runs a script that reads your files.' },
+          ],
+        },
+      }
+    : {}),
+})
+
 const trpc = {
+  sync: {
+    submit: {
+      async mutate({
+        input,
+      }: {
+        input: { id: string; kind: string; target: object; input: object }
+      }) {
+        const names = (input.input as { folders?: string[] }).folders ?? []
+        pool.apply({
+          type: 'update',
+          rows: [
+            {
+              kind: 'effect',
+              id: input.id,
+              value: {
+                ...input,
+                cancelRequested: false,
+                machineId: laptop,
+                result: { added: names.map((folder) => folder.split('/').at(-1)) },
+                effect: { status: 'succeeded', attempts: 1 },
+              } as never,
+            },
+          ],
+        })
+        const receipt = { feedId: 'f', epoch: 'e', seq: 1 }
+        return { outcome: 'applied', result: {}, receipt, replayed: false }
+      },
+    },
+  },
   machineQueries: {
     ask: {
-      async query({ request }: { request: { repoId?: string } }) {
+      async query({
+        kind,
+        request,
+      }: {
+        kind: string
+        request: { repoId?: string; source?: string; skill?: string }
+      }) {
         if (scene === 'error') return { ok: false, reason: 'timeout', message: '' }
+        if (kind === 'skills.search') return { ok: true, answer: { skills: FOUND } }
+        if (kind === 'skills.preview') {
+          const named = request.source?.split('@')[1]
+          const wanted = request.skill ?? (named && `skills/${named}`)
+          return { ok: true, answer: repository(wanted) }
+        }
         const agents = [
-          ...all.map((harness) => ({ harness, installed: true, switchable: true })),
+          ...all.map((harness) => ({
+            harness,
+            installed: true,
+            switchable: true,
+            pluginNamesStay: harness === 'claude-code',
+          })),
           {
             harness: 'grok',
             installed: true,

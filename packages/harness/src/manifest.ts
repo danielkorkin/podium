@@ -1326,6 +1326,8 @@ export interface HarnessSkills {
    * the person.
    */
   perLaunchSwitch: Declared<true>
+  /** A plugin's skill that is left out cannot be used, but the model still sees its name. */
+  pluginNamesStay?: true
 }
 
 // ---------------------------------------------------------------------------

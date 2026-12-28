@@ -28,6 +28,7 @@ import './modules/fleet/uninstall-command'
 import './modules/machines/harness-commands'
 import './modules/repos/clone-command'
 import './modules/fleet/folder-commands'
+import './modules/machines/skill-commands'
 // An approved operation on a machine (POD-8076): its end settles the approval record wherever
 // the command ends, the background worker's expiry and an api process's withdrawal included.
 import './modules/approvals/machine-operations'

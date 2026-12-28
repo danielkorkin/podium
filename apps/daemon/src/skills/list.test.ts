@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import type { SkillFolder } from '@podium/harness'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { collectSkills, projectSubfolders, type SkillSource, skillFrontmatter } from './list'
+import { skillFrontmatter } from './frontmatter'
+import { collectSkills, projectSubfolders, type SkillSource } from './list'
 
 let root: string
 beforeEach(() => {

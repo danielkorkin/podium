@@ -33,6 +33,7 @@ import {
 } from '@podium/model/browser'
 import { MACHINE_QUERY_KINDS, type SkillAgentWire, type SkillWire } from '@podium/protocol'
 import { action, compareShallow, observable, observableRef, runInAction } from 'mobx'
+import { AddSkills, type AddSkillsSources } from './add-skills'
 
 /** How many rows of one group are drawn before "Show more". */
 export const SKILL_PAGE = 100
@@ -50,12 +51,14 @@ export interface SkillsSources {
   readonly skills: () => SkillPreferences
   readonly save: (skills: SkillPreferences) => unknown
   readonly api: MachineQueryApi
+  readonly adding: AddSkillsSources
 }
 
 /** An agent program installed on the machine. */
 export interface SkillsAgent {
   readonly harness: HarnessAgent
   readonly switchable: boolean
+  readonly pluginNamesStay: boolean
   readonly reason: string | undefined
 }
 
@@ -63,7 +66,14 @@ const knownAgent = (agent: SkillAgentWire): SkillsAgent[] => {
   // A newer daemon may name an agent program this build does not know: no rule can name it.
   const harness = HarnessAgent.safeParse(agent.harness)
   return agent.installed && harness.success
-    ? [{ harness: harness.data, switchable: agent.switchable, reason: agent.reason }]
+    ? [
+        {
+          harness: harness.data,
+          switchable: agent.switchable,
+          pluginNamesStay: agent.pluginNamesStay === true,
+          reason: agent.reason,
+        },
+      ]
     : []
 }
 
@@ -95,7 +105,7 @@ const rank = (skill: SkillWire): number => ORIGINS.indexOf(originOf(skill))
 export class SkillRow {
   constructor(
     readonly name: string,
-    private readonly screen: SkillsScreen,
+    readonly screen: SkillsScreen,
   ) {}
 
   // What is on the machine
@@ -123,6 +133,14 @@ export class SkillRow {
   }
   @lazy get plugin(): string | undefined {
     return this.main?.plugin
+  }
+  /** Where it was added from, when Podium or `npx skills` added it. */
+  @lazy get added(): SkillWire['added'] {
+    return this.main?.added
+  }
+  /** The folder it is in, which an agent may not call it by. */
+  @lazy get folderName(): string | undefined {
+    return this.main?.path.split(/[\\/]/).at(-2)
   }
   /** A slash-command file. */
   @lazy get isCommand(): boolean {
@@ -311,7 +329,7 @@ interface Answer {
   readonly truncated: boolean
 }
 
-export type SkillsTab = 'project' | 'profiles'
+export type SkillsTab = 'project' | 'profiles' | 'add'
 
 export class SkillsScreen {
   @observable accessor tab: SkillsTab = 'project'
@@ -329,14 +347,22 @@ export class SkillsScreen {
   @observableRef private accessor answer: Answer | null = null
   private asking: AbortController | undefined
 
-  constructor(private readonly sources: SkillsSources) {}
+  readonly add: AddSkills
+
+  constructor(private readonly sources: SkillsSources) {
+    this.add = new AddSkills(this, sources.adding)
+  }
+  get api(): MachineQueryApi {
+    return this.sources.api
+  }
 
   // Where
   private get skills(): SkillPreferences {
     return this.sources.skills()
   }
-  /** The project shown; undefined in the profiles tab, or without a project. */
+  /** The project shown, or added to; undefined in the profiles tab, or without a project. */
   @lazy get repoId(): RepoId | undefined {
+    if (this.tab === 'add') return this.add.repository && this.add.repoId
     if (this.tab === 'profiles') return undefined
     const rows = this.repositories
     const row = rows.find((candidate) => candidate.repoId === this.pickedRepoId) ?? rows[0]
@@ -344,6 +370,7 @@ export class SkillsScreen {
   }
   /** A tab with nothing picked has no skills to show. */
   @lazy get hasTarget(): boolean {
+    if (this.tab === 'add') return false
     return this.tab === 'project' ? this.repoId !== undefined : this.profile !== undefined
   }
   @lazy({ equals: compareShallow }) get repositories(): readonly SettingsRepository[] {
@@ -559,6 +586,12 @@ export class SkillsScreen {
   private newProfile(name: string, skills: string[]): SkillProfile {
     return { id: randomUUID(), name: name.trim().slice(0, 80), skills }
   }
+  /** Have these on in every project that uses the profile. */
+  addToProfile(id: string, names: readonly string[]): void {
+    const profile = this.profiles.find((candidate) => candidate.id === id)
+    if (profile)
+      this.saveProfile({ ...profile, skills: [...new Set([...profile.skills, ...names])].sort() })
+  }
   renameProfile(name: string): void {
     if (this.profile) this.saveProfile({ ...this.profile, name: name.trim().slice(0, 80) })
   }
@@ -628,5 +661,6 @@ export class SkillsScreen {
   dispose(): void {
     this.asking?.abort()
     this.asking = undefined
+    this.add.dispose()
   }
 }

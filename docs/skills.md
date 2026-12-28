@@ -1,6 +1,7 @@
 # Skills
 
-Settings → Personal → Skills chooses which skills your agents can use, project by project.
+Settings → Personal → Skills chooses which skills your agents can use, project by project, and adds
+new ones from skills.sh, SkillsMP or any git repository.
 
 ## What a choice does
 
@@ -16,8 +17,44 @@ Settings → Personal → Skills chooses which skills your agents can use, proje
 - Choices are personal (`skills` in your preferences) and go by the skill's **name**, so they apply
   on all your machines.
 - They apply the next time a session starts, resumes or wakes. A running session keeps its skills.
-- Podium never edits skill folders or an agent's own config. It can leave a skill out; it cannot
+- A choice never edits skill folders or an agent's own config. It can leave a skill out; it cannot
   turn on one that the agent's own config has switched off.
+
+## Adding skills
+
+Under **Add skills**, choose where the skills go, find one, read it and add it.
+
+1. **Add to** every project (your home folder on one machine) or one project (its folder there).
+   Commit a project's new files so that other worktrees and your team get them.
+2. **Search** skills.sh or SkillsMP, **or paste a repository**: `owner/repo`, a GitHub, GitLab or
+   skills.sh link, a git address, or a whole `npx skills add …` command.
+3. **Review** shows the instructions the agent will read, every file, and for skills found in a
+   catalogue the security checks published on skills.sh. A skill can hold scripts, and an agent that
+   follows it works with your rights.
+4. **Add** copies the commit you looked at. Nothing in it runs while it is added.
+
+A skill added for every project is off in projects with a profile until the profile has it; the page
+offers to put it there. Agents have a new skill from the next session they start.
+
+What Podium does with the files:
+
+- One copy goes in `.agents/skills`, and a link to it in `.claude/skills` for Claude Code. Other agents
+  read the first folder. This is what `npx skills add` does, and Podium writes the same
+  `~/.agents/.skill-lock.json` or `skills-lock.json`, so each can update or remove what the other added.
+- A skill of yours with the same name, or one you edited since it was added, is kept unless you choose
+  to replace it.
+- Links inside a skill are left out: they could point at any file on the machine.
+- The project list says where an added skill is from, with **Check for update** and **Remove**. Podium
+  removes only skills that one of the two lock files names. Nothing updates by itself.
+
+What is sent where: the machine sends your search words to the catalogue you picked, and fetches
+repositories with git, using its own sign-in for private ones. skills.sh is asked for checks only about
+skills opened from a catalogue or the suggested collections, never about a repository you pasted.
+Podium sends no usage counts. Searching takes use of the machine; reading a repository, adding and
+removing take managing it.
+
+Limits: only `https` and `ssh` addresses without a password in them; SkillsMP allows about 50 searches
+a day without an account; skills published on a website rather than in a repository only get a link.
 
 ## Which skills
 
@@ -79,5 +116,8 @@ Limits:
 - At start, the server sends the names switched off and, with a profile, the names it keeps
   (`launch-config.ts`). The machine knows what is installed, so the daemon turns the profile into more
   names to leave out (`apps/daemon/src/skills/profile.ts`). Each adapter then uses its own switch.
+- Adding: the queries `skills.search` and `skills.preview` and the machine commands `skill.add` and
+  `skill.remove`, in `apps/daemon/src/skills` (`catalogues.ts`, `repository.ts`, `preview.ts`, `add.ts`,
+  `lock.ts`). What may be pasted: `packages/model/src/settings/skill-repository.ts`.
 - The page: `apps/web/src/features/skills`. Harness: `bunx vite --config vite.skills-harness.config.ts`
   in `apps/web`, then `/harness/skills.html`.

@@ -1,7 +1,7 @@
-import { HOST_REPOS, machineRejectionMessage } from '@podium/model'
+import { HOST_REPOS, machineRejectionMessage, type RepoId } from '@podium/model'
 import { MACHINE_QUERY_KINDS as K } from '@podium/protocol'
 import { memoryBreakdownRoots } from '../hosts/memory-roots'
-import { defineQueryKind, type MayAskInput } from '../machine-queries/kinds'
+import { defineQueryKind, type ForMachineContext, type MayAskInput } from '../machine-queries/kinds'
 import { MachineQueryRefused } from '../machine-queries/refusal'
 
 async function mayUse(input: MayAskInput): Promise<void> {
@@ -47,15 +47,33 @@ defineQueryKind({
 })
 defineQueryKind({ kind: K.harnessChanges, mayAsk: mayUse })
 defineQueryKind({ kind: K.transcriptPaths })
-/** The skills on a machine, and in a project's checkout there, named from the stored repositories. */
+/** Where a project named by its id is on the machine, from the stored repositories. */
+async function projectOn<R extends { repoId?: RepoId | undefined }>(
+  request: R,
+  { store, machineId }: ForMachineContext,
+): Promise<R & { projectPath?: string }> {
+  const { repoId } = request
+  if (repoId === undefined) return request
+  const repo = (await store.repos.listRepos(machineId)).find((row) => row.repoId === repoId)
+  if (!repo) throw new MachineQueryRefused('failed', 'This project is not on this machine.')
+  return { ...request, projectPath: repo.path }
+}
+
+/** The skills on a machine, and in a project's checkout there. */
 defineQueryKind({
   kind: K.skillsList,
   mayAsk: mayUse,
   serverFields: ['projectPath'],
-  forMachine: async ({ repoId }, { store, machineId }) => {
-    if (repoId === undefined) return {}
-    const repo = (await store.repos.listRepos(machineId)).find((row) => row.repoId === repoId)
-    if (!repo) throw new MachineQueryRefused('failed', 'This project is not on this machine.')
-    return { repoId, projectPath: repo.path }
+  forMachine: projectOn,
+})
+defineQueryKind({ kind: K.skillsSearch, mayAsk: mayUse })
+/** It reads a repository with the machine's own git sign-in, so it takes who may add skills. */
+defineQueryKind({
+  kind: K.skillsPreview,
+  mayAsk: async (input) => {
+    if (!(await input.mayManageMachine?.(input.member, input.machineId)))
+      throw new MachineQueryRefused('forbidden', 'You cannot add skills on this machine.')
   },
+  serverFields: ['projectPath'],
+  forMachine: projectOn,
 })
