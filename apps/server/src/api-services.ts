@@ -186,6 +186,7 @@ import { NoticeService } from './modules/notices/emit'
 import { CommentMentions } from './modules/notices/mentions'
 import { NotificationDelivery, type NotificationPushers } from './modules/notify/delivery'
 import { DEFAULT_NOTIFICATION_PUSHERS } from './modules/notify/service'
+import { RuleCorrectionsService } from './modules/person-memory/corrections'
 import { MemoryPrompt } from './modules/person-memory/prompt'
 import { PersonMemoryService } from './modules/person-memory/service'
 import { memorySettingsOf } from './modules/person-memory/settings'
@@ -219,6 +220,7 @@ import { readSessionRefs } from './modules/sessions/refs'
 import { registerRename } from './modules/sessions/rename-target-path'
 import { serverSessionSpawn } from './modules/sessions/server-spawn'
 import type { Session } from './modules/sessions/session'
+import { personInputMs } from './modules/sessions/session-activity'
 import { registerSessionColumnCommands } from './modules/sessions/session-column-sync-write'
 import { SessionColumnWrites } from './modules/sessions/session-column-writes'
 import { killSessionRows } from './modules/sessions/session-kill'
@@ -414,6 +416,8 @@ export interface ApiServiceMembers {
   /** A person's agent rules on a task that need not exist (POD-58). */
   readonly tryAgentRules: TryAgentRules
   readonly personMemory: PersonMemoryService
+  /** Project rules proposed from a person's repeated corrections (POD-8). */
+  readonly ruleCorrections: RuleCorrectionsService
   /** The workspace's cloud machines: the commands' rows and jobs, and capabilities (POD-8516). */
   readonly cloudMachines: CloudMachineService
   readonly memoryPrompt: MemoryPrompt
@@ -855,6 +859,21 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     now,
     // The person's memory switch and budget (POD-7746): personal over instance.
     settingsOf: async (owner) => await memorySettingsOf(store.settings, owner),
+  })
+  const ruleCorrections = new RuleCorrectionsService({
+    rows: store.ruleCorrections,
+    sessions: store.sessions,
+    settingsOf: async (owner) => await memorySettingsOf(store.settings, owner),
+    // A folder that is no registered project has an id too, but no prefix.
+    projectOf: async ({ cwd, machineId }) => {
+      const repoId = (await store.repos.repoIdResolver())(cwd, machineId)
+      return repoId && (await store.repos.prefixForRepoId(repoId)) !== null ? repoId : undefined
+    },
+    personInputAt: async (sessionId) =>
+      personInputMs(
+        (await store.savedReadings.sessionActivities([sessionId])).get(sessionId)?.value,
+      ),
+    now,
   })
   const cloudMachines = new CloudMachineService({
     store,
@@ -2305,6 +2324,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     agentProfiles,
     tryAgentRules,
     personMemory,
+    ruleCorrections,
     cloudMachines,
     memoryPrompt,
     memory,

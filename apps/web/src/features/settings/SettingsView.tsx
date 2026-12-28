@@ -125,6 +125,7 @@ interface SectionContext {
   patch: (p: Partial<PodiumSettings>) => void
   trpc: Trpc
   openNetworkSettings: () => void
+  openSession: (sessionId: string) => void
   /** The secret surface: presence + fingerprint, or the single unavailable
    *  state. Never a value — the read has no value key by construction. */
   secrets: SecretSurfaceState
@@ -186,11 +187,21 @@ const SECTION_VIEWS: Record<SettingsPage, (ctx: SectionContext) => JSX.Element> 
     </>
   ),
   tools: (ctx) => <AgentToolsSection {...ctx} />,
-  projects: ({ settings, patch, secrets, secretBusy, secretError, setSecret, clearSecret }) => (
+  projects: ({
+    settings,
+    patch,
+    openSession,
+    secrets,
+    secretBusy,
+    secretError,
+    setSecret,
+    clearSecret,
+  }) => (
     <>
       <SettingsPageSection id="repos">
         <ReposSection
           podiumDefault={settings.gitWorkflow?.defaultParentBranch ?? ''}
+          onOpenSession={openSession}
           agentTools={(project) => (
             <Suspense fallback={<WaitingForServer className="flex min-h-24" />}>
               <AgentToolsFor
@@ -309,7 +320,8 @@ const SettingsViewBody = observer(function SettingsViewBody({
   onClose: () => void
   settingsTab: ReturnType<typeof useSettingsTab>
 }): JSX.Element {
-  const { trpc, setSettingsTab, setPreferences, setInstancePreferences } = useSettingsClient()
+  const { trpc, navigateToSession, setSettingsTab, setPreferences, setInstancePreferences } =
+    useSettingsClient()
   // The admin area is drawn only from the server's answer (POD-6299).
   const adminViewer = useAdminSections()
   const adminSections = adminViewer.sections
@@ -516,6 +528,7 @@ const SettingsViewBody = observer(function SettingsViewBody({
             secretError,
             setSecret: (key, value) =>
               writeSecret(() => trpc.settings.setSecret.mutate({ key, value })),
+            openSession: navigateToSession,
             clearSecret: (key) => writeSecret(() => trpc.settings.clearSecret.mutate({ key })),
           })}
         </Suspense>

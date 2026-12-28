@@ -488,6 +488,48 @@ export function addRule(text: string, heading: string, body: string): string {
   return finished(markdownOf(withSection(sections, added, [])), text)
 }
 
+/** What makes a repeated correction a proposed rule (POD-8). */
+export const RULE_PROPOSALS = {
+  /** Whether it is on for a person who never chose. */
+  onByDefault: false as boolean,
+  /** This many sessions of one project in which the person said it. */
+  sessions: 3,
+  /** At most this many open at once in one project; the rest wait their turn. */
+  openPerProject: 5,
+  /** A rule is one sentence of at most this many characters. */
+  maxCharacters: 300,
+  /** The most corrections one session records. */
+  perSession: 20,
+} as const
+
+/** The section a rule learned from corrections goes under. */
+export const LEARNED_RULES_HEADING = 'Learned rules'
+
+/**
+ * The change that adds one rule for every agent: to the shared file, or to a new `AGENTS.md` when
+ * the folder has none. Undefined: the file to change could not be read, or leads elsewhere.
+ */
+export function learnedRuleEdit(
+  files: readonly RulesFile[],
+  readers: readonly RulesReader[],
+  rule: string,
+): RulesEdit | undefined {
+  const text = rule.replace(/\s+/g, ' ').trim()
+  if (text === '') return undefined
+  const folder = folderOf(files, readers)
+  const shared = sharedOf(folder)
+  // An empty `AGENTS.md` is no shared file yet, but it is there.
+  const present = shared ?? files.find((file) => file.name === SHARED_RULES_FILE)
+  if (present && (present.text === undefined || present.linkTo !== undefined)) return undefined
+  const before = present?.text
+  const from = before?.trim() ? before : '# Agent rules\n'
+  return {
+    name: present?.name ?? SHARED_RULES_FILE,
+    before,
+    after: addRule(from, LEARNED_RULES_HEADING, `- ${text}`),
+  }
+}
+
 /**
  * What stands in a file for the shared rules. Undefined: some agent program reads this file, not
  * the shared one, and follows no import, so only the text itself would reach it.
@@ -595,4 +637,19 @@ function movedToShared(
     { name: SHARED_RULES_FILE, before: present?.text, after: text },
     { name, before: text, after: finished(`${title ? `${title}\n\n` : ''}${pointer}`, text) },
   ]
+}
+
+/** Words alone: case, punctuation and spacing make no difference. */
+const words = (text: string): string =>
+  ` ${text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()} `
+
+/** The first of these files that has this rule already, word for word. */
+export function fileWithRule(files: readonly RulesFile[], rule: string): string | undefined {
+  const wanted = words(rule)
+  if (wanted.trim() === '') return undefined
+  return files.find((file) => file.text !== undefined && words(file.text).includes(wanted))?.name
 }

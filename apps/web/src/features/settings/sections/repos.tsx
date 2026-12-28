@@ -10,7 +10,7 @@ import { repoWrites } from '@podium/commands/fleet-synced'
 import { isValidPrefix } from '@podium/protocol'
 import { ChevronDown, GitBranch, Monitor, Plus } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
-import { type ReactNode, Suspense, useState } from 'react'
+import { type ReactNode, Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ import {
   ProjectRulesSection,
   RulesMark,
 } from '@/features/project-rules/ProjectRulesSection'
+import type { OpenSession } from '@/features/project-rules/ProposedRules'
 import { type ProjectRules, RulesOfProjects } from '@/features/project-rules/project-rules'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { RepoBaseBranchMenu, usePodiumDefaultParentBranch } from '@/lib/BaseBranchMenu'
@@ -47,14 +48,17 @@ type AgentToolsOf = (project: SettingsRepository) => ReactNode
 export const ReposSection = observer(function ReposSection({
   podiumDefault,
   agentTools,
+  onOpenSession,
 }: {
   podiumDefault: string | undefined
+  onOpenSession?: OpenSession
   /** One project's MCP servers and plugins, for its detail page. */
   agentTools?: AgentToolsOf
 }) {
   const view = useOpeningView(useWorklistPool(), createRepositories)
   const trpc = useSettingsTrpc()
   const [rules] = useState(() => new RulesOfProjects(trpc))
+  useEffect(() => void rules.corrections.load(), [rules])
   const { openTakeover, closeTakeover } = useSettingsFrame()
   const openAddProject = () =>
     openTakeover({
@@ -101,6 +105,7 @@ export const ReposSection = observer(function ReposSection({
               rules={rules.of(row)}
               podiumDefault={podiumDefault}
               agentTools={agentTools}
+              onOpenSession={onOpenSession}
             />
           ))
         )}
@@ -114,10 +119,12 @@ const ProjectRow = observer(function ProjectRow({
   rules,
   podiumDefault,
   agentTools,
+  onOpenSession,
 }: {
   row: SettingsRepository
   rules: ProjectRules
   podiumDefault: string | undefined
+  onOpenSession: OpenSession | undefined
   agentTools: AgentToolsOf | undefined
 }) {
   const { openTakeover } = useSettingsFrame()
@@ -128,7 +135,14 @@ const ProjectRow = observer(function ProjectRow({
       onClick={() =>
         openTakeover({
           title: row.name,
-          content: <ProjectDetail row={row} rules={rules} agentTools={agentTools} />,
+          content: (
+            <ProjectDetail
+              row={row}
+              rules={rules}
+              agentTools={agentTools}
+              onOpenSession={onOpenSession}
+            />
+          ),
         })
       }
       subtitle={
@@ -160,10 +174,12 @@ const ProjectDetail = observer(function ProjectDetail({
   row,
   rules,
   agentTools,
+  onOpenSession,
 }: {
   row: SettingsRepository
   rules: ProjectRules
   agentTools: AgentToolsOf | undefined
+  onOpenSession: OpenSession | undefined
 }) {
   const { openTakeover } = useSettingsFrame()
   const podiumDefault = usePodiumDefaultParentBranch()
@@ -207,7 +223,7 @@ const ProjectDetail = observer(function ProjectDetail({
         />
       </Section>
       <CheckRules rules={rules} />
-      <ProjectRulesSection rules={rules} />
+      <ProjectRulesSection rules={rules} onOpenSession={onOpenSession} />
       <ProjectCommandsSection key={row.repoId} repoId={row.repoId} name={row.name} />
       <Section title="Checkouts" hint="Where this repository lives on each machine." list>
         {row.checkouts.map((checkout) => (

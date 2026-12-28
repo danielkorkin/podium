@@ -424,6 +424,14 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
     timestamp: 'added_at',
     text: 'machine_id path origin_url repo_name repo_id workspace_id',
   },
+  rule_correction_sessions: {
+    timestamp: 'at',
+    text: 'correction_id session_id workspace_id',
+  },
+  rule_corrections: {
+    timestamp: 'created_at settled_at',
+    text: 'id owner_user_id repo_id text normalized status workspace_id',
+  },
   runtime_event_checkpoints: {
     timestamp: 'updated_at',
     json: 'cursor_json turn_state_json',

@@ -197,6 +197,31 @@ const refuse = (
   throw new MemoryRefusal(kind, message, profile)
 }
 
+/** Text as a fact (or a rule, POD-8) may hold it, or a refusal that says why not (§5.1, §8.5). */
+export function sentenceOf(
+  raw: string,
+  what: 'fact' | 'rule' = 'fact',
+  maxCharacters: number = MEMORY_SETTINGS.factMaxCharacters,
+): string {
+  const text = cleanMemoryText(raw)
+  if (text === '' || normalizeMemoryText(text) === '') {
+    return refuse('invalid', `A ${what} needs words: write one self-contained sentence.`)
+  }
+  if (text.length > maxCharacters) {
+    return refuse(
+      'invalid',
+      `A ${what} is one self-contained sentence of at most about ${maxCharacters} characters; this one has ${text.length}. Shorten it or split it into separate ${what}s.`,
+    )
+  }
+  if (looksLikeCredential(text)) {
+    return refuse(
+      'invalid',
+      'This looks like a credential. Secrets never go into memory: keep them in the credential vault (Settings → Keys), and remember only where they are.',
+    )
+  }
+  return text
+}
+
 const isCurrent = (fact: MemoryFactRow): boolean => fact.replacedBy === null
 const scopeKeyOf = (fact: MemoryFactRow): MemoryScopeKey => ({
   scope: fact.scope,
@@ -253,27 +278,6 @@ export class PersonMemoryService {
     return this.visibleScopes(writer).some((key) => sameScope(key, scopeKeyOf(fact)))
   }
 
-  /** Text as a fact may hold it, or a refusal that says why not (§5.1, §8.5). */
-  private factText(raw: string): string {
-    const text = cleanMemoryText(raw)
-    if (text === '' || normalizeMemoryText(text) === '') {
-      return refuse('invalid', 'A fact needs words: write one self-contained sentence.')
-    }
-    if (text.length > MEMORY_SETTINGS.factMaxCharacters) {
-      return refuse(
-        'invalid',
-        `A fact is one self-contained sentence of at most about ${MEMORY_SETTINGS.factMaxCharacters} characters; this one has ${text.length}. Shorten it or split it into separate facts.`,
-      )
-    }
-    if (looksLikeCredential(text)) {
-      return refuse(
-        'invalid',
-        'This looks like a credential. Secrets never go into memory: keep them in the credential vault (Settings → Keys), and remember only where they are.',
-      )
-    }
-    return text
-  }
-
   /**
    * SAVE A FACT (design §8.1–§8.5), as `actor`. Returns the fact (new or reinforced),
    * what it replaced, and close matches.
@@ -287,7 +291,7 @@ export class PersonMemoryService {
         'Your person turned memory off (Memory screen), so nothing was saved. Do not save facts about them, and do not mention memory.',
       )
     }
-    const text = this.factText(input.text)
+    const text = sentenceOf(input.text)
     const tier = input.tier ?? 'log'
     if (!isMemoryTier(tier)) {
       return refuse('invalid', `Unknown tier "${tier}": use profile, log or note.`)
@@ -628,7 +632,7 @@ export class PersonMemoryService {
 
   /** THE PERSON EDITS A FACT'S WORDS (§10): their own words from now on. */
   async editText(userId: UserId, id: string, rawText: string): Promise<MemoryFactRow> {
-    const text = this.factText(rawText)
+    const text = sentenceOf(rawText)
     const nowMs = this.now()
     return await this.facts.write(async () => {
       const fact = await this.ownFact(userId, id)
@@ -759,7 +763,7 @@ export class PersonMemoryService {
     rawText: string,
     budgetTokens?: number | null,
   ): Promise<MemoryWriteResult> {
-    const text = this.factText(rawText)
+    const text = sentenceOf(rawText)
     const normalized = normalizeMemoryText(text)
     const nowMs = this.now()
     const at = new Date(nowMs).toISOString()

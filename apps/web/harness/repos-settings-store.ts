@@ -228,11 +228,35 @@ const files: Record<string, Record<string, string>> = {
   [site]: { 'AGENTS.md': SHARED, 'CLAUDE.md': '@AGENTS.md\n\n## Plan mode\n\nUse it.\n' },
   [notes]: { 'CLAUDE.md': SHARED },
 }
+const said = (id: string, text: string, repoId: string, days: number[]) => ({
+  id,
+  text,
+  repoId,
+  proposed: days.length >= 3,
+  sessions: days.map((ago, i) => ({
+    sessionId: `${id}-${i}`,
+    at: new Date(Date.now() - ago * 86_400_000).toISOString(),
+  })),
+})
+let corrections = [
+  said('c1', 'Write commit messages in the imperative, without a prefix.', podium, [12, 5, 1]),
+  said('c2', 'Ask before adding a dependency.', podium, [20, 9, 4, 2]),
+  said('c3', 'Ask before you merge.', podium, [8, 6, 3]),
+  said('c4', 'Keep screenshots out of the repository.', podium, [2]),
+]
 const trpc = {
+  memory: { corrections: { query: async () => ({ corrections }) } },
   projectCommands: { get: { query: async () => projectCommands } },
   sync: {
     submit: {
-      async mutate(envelope: { command: string; input: { overrides?: unknown } }) {
+      async mutate(envelope: {
+        command: string
+        input: { overrides?: unknown; correctionId?: string }
+      }) {
+        if (envelope.command.startsWith('memory.')) {
+          corrections = corrections.filter(({ id }) => id !== envelope.input.correctionId)
+          return { outcome: 'applied', result: { ok: true }, receipt: {}, replayed: false }
+        }
         projectCommands =
           envelope.command === 'projectCommands.setOverrides'
             ? { ...projectCommands, overrides: envelope.input.overrides ?? null }

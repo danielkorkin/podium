@@ -3179,6 +3179,14 @@ export class SessionRegistry {
         return content ? { content } : null
       },
     })
+    // How to record what the person corrects it on (POD-8), where they have rules proposed.
+    sessionInstructions.register({
+      source: 'podium:corrections',
+      prepare: async ({ sessionId }) => {
+        const content = await data.services.ruleCorrections.instructionsFor(sessionId)
+        return content ? { content } : null
+      },
+    })
     // LAST, so it layers after the issue rules and seat text (flight deck D4):
     // the registry keeps registration order.
     sessionInstructions.register({

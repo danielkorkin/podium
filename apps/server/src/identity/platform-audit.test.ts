@@ -7,7 +7,7 @@
  * trail says comes from the change's own event row.
  */
 import { createIdentityCore, type IdentityDatabase } from '@podium/identity'
-import { asUserId, newMemberId } from '@podium/model'
+import { asRepoId, asSessionId, asUserId, newMemberId } from '@podium/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { projectSecurityEvent } from '../admin-routes'
 import { scheduleJob } from '../modules/jobs/schedule'
@@ -140,6 +140,18 @@ describe('platform membership changes on the audit trail', () => {
           dedupeKey: 'key',
           createdAt: at,
         })
+        await app.ruleCorrections.add({
+          id: `correction-${id}`,
+          ownerUserId: id,
+          repoId: asRepoId('repo'),
+          text: 'rule',
+          normalized: 'rule',
+          createdAt: at,
+        })
+        await app.ruleCorrections.addSession(`correction-${id}`, {
+          sessionId: asSessionId(`session-${id}`),
+          at,
+        })
         await app.personMemory.write(async () => {
           for (const scope of ['user', 'agent', 'shared']) {
             const factId = id + scope
@@ -182,6 +194,10 @@ describe('platform membership changes on the audit trail', () => {
           id === ada,
         )
         expect(await app.notices.countUnread(id)).toBe(id === ada ? 1 : 0)
+        expect(await app.ruleCorrections.of(id)).toHaveLength(id === ada ? 1 : 0)
+        expect(await app.ruleCorrections.countOfSession(asSessionId(`session-${id}`))).toBe(
+          id === ada ? 1 : 0,
+        )
         const ids = ['agent', 'shared', 'user'].map((scope) => id + scope)
         const expected = id === ada ? ids : [`${id}shared`]
         expect((await app.personMemory.factsByIds(ids)).map((r) => r.id).sort()).toEqual(expected)

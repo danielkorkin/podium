@@ -103,6 +103,28 @@ export const memorySearchInput = z.object({
 })
 export type MemorySearchInput = z.infer<typeof memorySearchInput>
 
+/**
+ * `correction` (POD-8): what the person corrected the calling session on, as one rule. `same`: it
+ * repeats the correction with this id. `fresh`: it is none of the similar ones the answer named.
+ */
+export const memoryCorrectionInput = z.object({
+  text: z.string().max(4_000).optional(),
+  same: z.string().max(40).optional(),
+  fresh: z.boolean().optional(),
+})
+export type MemoryCorrectionInput = z.infer<typeof memoryCorrectionInput>
+
+/** `settleCorrection`: the person put the rule in the project's file, or never wants it. */
+export const memorySettleCorrectionInput = z.object({
+  correctionId: z.string().min(1).max(40),
+  as: z.enum(['written', 'dismissed']),
+})
+export type MemorySettleCorrectionInput = z.infer<typeof memorySettleCorrectionInput>
+
+/** `removeCorrection`: the person deletes a recorded correction. */
+export const memoryRemoveCorrectionInput = z.object({ correctionId: z.string().min(1).max(40) })
+export type MemoryRemoveCorrectionInput = z.infer<typeof memoryRemoveCorrectionInput>
+
 const agentWrite = <In extends z.ZodTypeAny>(input: In, summary: string): CommandDef<In> => ({
   input,
   action: 'write',
@@ -143,8 +165,27 @@ export const memoryCommands = defineCommands('memory', {
   ),
   remove: personWrite(memoryRemoveInput, 'Forget a fact of yours.'),
   revert: personWrite(memoryRevertInput, 'Undo a fact an agent saved to your memory.'),
+  correction: agentWrite(
+    memoryCorrectionInput,
+    'Record what the person corrected the calling session on.',
+  ),
+  settleCorrection: personWrite(
+    memorySettleCorrectionInput,
+    'Mark a proposed project rule as written or dismissed.',
+  ),
+  removeCorrection: personWrite(memoryRemoveCorrectionInput, 'Delete a recorded correction.'),
 } satisfies Record<
-  'write' | 'forget' | 'undo' | 'edit' | 'pin' | 'correct' | 'remove' | 'revert',
+  | 'write'
+  | 'forget'
+  | 'undo'
+  | 'edit'
+  | 'pin'
+  | 'correct'
+  | 'remove'
+  | 'revert'
+  | 'correction'
+  | 'settleCorrection'
+  | 'removeCorrection',
   CommandDef
 >)
 
@@ -157,4 +198,7 @@ export const MEMORY_SYNC_COMMANDS = [
   'memory.correct',
   'memory.remove',
   'memory.revert',
+  'memory.correction',
+  'memory.settleCorrection',
+  'memory.removeCorrection',
 ] as const

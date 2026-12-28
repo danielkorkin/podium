@@ -262,6 +262,8 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
     'apps/server/src/store/person-memory.ts:recallFacts',
     ['fts|current', 'fts|all', 'substring|current', 'substring|all'],
   ],
+  // A person's corrections in one project or in all (POD-8).
+  ['apps/server/src/store/rule-corrections.ts:ofOwner', ['project', 'all']],
   ['apps/server/src/store/grants.ts:grantsOfResourceKeys', ['1x1', '2x4', '4x512']],
   ['apps/server/src/store/grants.ts:audiencesOf', SIZES],
   ['apps/server/src/store/machines.ts:machinesByIds', SIZES],

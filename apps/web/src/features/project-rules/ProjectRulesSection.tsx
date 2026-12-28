@@ -8,12 +8,19 @@ import type { RulesFileState, RulesFileStatus, RulesSection } from '@podium/mode
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { type JSX, type ReactNode, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { DiffLines } from '@/features/git/DiffLines'
 import { Section, SegmentedRow, SelectRow } from '@/features/settings/sections/shared'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
 import { issueAgentLabel } from '@/lib/issue-agents'
 import { lineDiff } from './line-diff'
-import type { ProjectRules, RulesPreview } from './project-rules'
+import { type OpenSession, ProposedRules } from './ProposedRules'
+import {
+  FixPreview,
+  LearnedRulePreview,
+  type ProjectRules,
+  type RulesPreview,
+} from './project-rules'
 
 const list = (items: readonly string[]): string => new Intl.ListFormat('en').format(items)
 const agents = (harnesses: readonly string[]): string =>
@@ -23,8 +30,10 @@ const time = (at: Date): string =>
 
 export const ProjectRulesSection = observer(function ProjectRulesSection({
   rules,
+  onOpenSession,
 }: {
   rules: ProjectRules
+  onOpenSession?: OpenSession
 }): JSX.Element {
   const { shown, comparison, machine, preview } = rules
   return (
@@ -67,22 +76,25 @@ export const ProjectRulesSection = observer(function ProjectRulesSection({
       {preview ? (
         <Preview preview={preview} rules={rules} />
       ) : (
-        comparison && (
-          <>
-            {comparison.withoutRules.length > 0 && (
-              <Warning>
-                {agents(comparison.withoutRules)}{' '}
-                {comparison.withoutRules.length === 1 ? 'finds' : 'find'} no rules here: there is no
-                AGENTS.md, and {comparison.shared} is not a file{' '}
-                {comparison.withoutRules.length === 1 ? 'it reads' : 'they read'}.
-              </Warning>
-            )}
-            {comparison.files.map((state) => (
-              <FileRow key={state.name} state={state} rules={rules} />
-            ))}
-            {shown && <NotCompared rules={rules} />}
-          </>
-        )
+        <>
+          <ProposedRules rules={rules} onOpenSession={onOpenSession} />
+          {comparison && (
+            <>
+              {comparison.withoutRules.length > 0 && (
+                <Warning>
+                  {agents(comparison.withoutRules)}{' '}
+                  {comparison.withoutRules.length === 1 ? 'finds' : 'find'} no rules here: there is
+                  no AGENTS.md, and {comparison.shared} is not a file{' '}
+                  {comparison.withoutRules.length === 1 ? 'it reads' : 'they read'}.
+                </Warning>
+              )}
+              {comparison.files.map((state) => (
+                <FileRow key={state.name} state={state} rules={rules} />
+              ))}
+              {shown && <NotCompared rules={rules} />}
+            </>
+          )}
+        </>
       )}
     </Section>
   )
@@ -98,15 +110,28 @@ export const CheckRules = observer(function CheckRules({ rules }: { rules: Proje
 
 /** The mark on a project's row in the list. */
 export const RulesMark = observer(function RulesMark({ rules }: { rules: ProjectRules }) {
-  return rules.drifted ? (
+  const proposed = rules.proposals.length
+  return (
     <>
-      <span aria-hidden="true">·</span>
-      <span className="inline-flex items-center gap-1 text-warning" data-testid="rules-mark">
-        <TriangleAlert size={12} aria-hidden="true" />
-        Agent rules differ
-      </span>
+      {rules.drifted && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 text-warning" data-testid="rules-mark">
+            <TriangleAlert size={12} aria-hidden="true" />
+            Agent rules differ
+          </span>
+        </>
+      )}
+      {proposed > 0 && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span data-testid="rules-proposed-mark">
+            {proposed} proposed {proposed === 1 ? 'rule' : 'rules'}
+          </span>
+        </>
+      )}
     </>
-  ) : null
+  )
 })
 
 function verdictOf(rules: ProjectRules): string {
@@ -258,7 +283,7 @@ const Preview = observer(function Preview({
   preview: RulesPreview
   rules: ProjectRules
 }) {
-  const { state, checked, edits, uncommitted } = preview
+  const { checked, edits, uncommitted } = preview
   const shared = rules.comparison?.shared ?? 'AGENTS.md'
   const write = async (): Promise<void> => {
     if (!(await preview.write())) return
@@ -267,20 +292,43 @@ const Preview = observer(function Preview({
   }
   return (
     <>
-      {state.differs.map((section) => (
-        <SegmentedRow
-          key={section.key}
-          label={section.title}
-          description="The two files say different things. Whose text stays?"
-          value={preview.choiceFor(section)}
-          options={[
-            { value: 'shared', label: shared },
-            { value: 'file', label: state.name },
-            { value: 'both', label: 'Both' },
-          ]}
-          onChange={(choice) => preview.choose(section, choice)}
-        />
-      ))}
+      {preview instanceof LearnedRulePreview && (
+        <div className="settings-list-note">
+          <label className="settings-label" htmlFor="learned-rule">
+            Rule
+          </label>
+          <Textarea
+            id="learned-rule"
+            className="mt-1"
+            rows={2}
+            value={preview.text}
+            disabled={preview.writing}
+            onChange={(event) => preview.setText(event.target.value)}
+          />
+          {edits.length === 0 && (
+            <p className="settings-prose mt-1">
+              {preview.text.trim()
+                ? 'Podium cannot add to this project’s shared rules file: it is a link or could not be read.'
+                : 'Write the rule first.'}
+            </p>
+          )}
+        </div>
+      )}
+      {preview instanceof FixPreview &&
+        preview.state.differs.map((section) => (
+          <SegmentedRow
+            key={section.key}
+            label={section.title}
+            description="The two files say different things. Whose text stays?"
+            value={preview.choiceFor(section)}
+            options={[
+              { value: 'shared', label: shared },
+              { value: 'file', label: preview.state.name },
+              { value: 'both', label: 'Both' },
+            ]}
+            onChange={(choice) => preview.choose(section, choice)}
+          />
+        ))}
       {edits.map((edit) => {
         const rows = lineDiff(edit.before ?? '', edit.after)
         const count = (kind: string) => rows.filter((row) => row.kind === kind).length
@@ -325,7 +373,7 @@ const Preview = observer(function Preview({
             pendingLabel="Writing…"
             onClick={() => void write()}
           >
-            Write {list(edits.map((edit) => edit.name))}
+            {edits.length === 0 ? 'Write' : `Write ${list(edits.map((edit) => edit.name))}`}
           </Button>
           <Button
             variant="ghost"

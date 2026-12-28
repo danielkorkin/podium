@@ -232,6 +232,12 @@ export const TABLE_RETENTION: Readonly<Record<string, TableRetention>> = {
   memory_fact_evidence: bounded(
     'One row per write that made or kept a fact; deleted with its fact.',
   ),
+  rule_corrections: bounded(
+    "What each person corrected their agents on: at most a few per session, and few are new. The person deletes one; a removed member's go with their memory.",
+  ),
+  rule_correction_sessions: bounded(
+    'One row per correction and session, at most twenty per session; deleted with its correction.',
+  ),
   machines: bounded('The fleet: one row per enrolled machine.'),
   cloud_machines: bounded('One cloud control-plane state row per cloud machine in the fleet.'),
   repos: bounded('One row per repository checkout per machine.'),

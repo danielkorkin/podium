@@ -1,6 +1,6 @@
 // Generated from apps/server/src/router.ts. Run bun run api:types. Do not edit.
 import * as _podium_model from '@podium/model';
-import { MachineId, IssueId, UserId, SessionId, UserRole, ArtifactId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, EffectRecordWire, AgentPhase, TranscriptItem, IssueJoinVia, UsageBucketWire, HarnessAgent } from '@podium/model';
+import { MachineId, IssueId, UserId, SessionId, UserRole, ArtifactId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, IssueJoinVia, UsageBucketWire, HarnessAgent } from '@podium/model';
 import { z } from 'zod';
 import * as TRPC from '@trpc/server';
 import * as Protocol from '@podium/protocol';
@@ -926,6 +926,19 @@ interface SetLevelResult {
     until: number;
     /** The connections the socket holders reached; absent when none answered in time. */
     clients?: RaisedClient[];
+}
+
+/** A correction as its person sees it. */
+interface PersonCorrection {
+    readonly id: string;
+    readonly repoId: RepoId;
+    readonly text: string;
+    readonly sessions: readonly {
+        readonly sessionId: SessionId;
+        readonly at: string;
+    }[];
+    /** Said in enough sessions to be a project rule. The page drops those the files have. */
+    readonly proposed: boolean;
 }
 
 /**
@@ -8144,6 +8157,15 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
         }>;
     };
     "memory": {
+        "corrections": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                [k: string]: unknown;
+            } & {});
+            output: {
+                corrections: PersonCorrection[];
+            };
+            meta: unknown;
+        }>;
         "export": TRPC.TRPCQueryProcedure<{
             input: (undefined) | ({
                 [k: string]: unknown;

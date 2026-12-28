@@ -334,6 +334,11 @@ export const TABLE_MANIFEST = {
     'random',
     "one fact about a person, their shared memory or one bot's own (POD-7745); streams to its owner's devices only",
   ),
+  rule_corrections: workspace(
+    'random',
+    'one thing a person corrected their agents on in one project (POD-8); read by that person only',
+  ),
+  rule_correction_sessions: workspace('natural', 'the sessions a correction was made in (POD-8)'),
   message_reads: workspace('natural', 'per-reader receipts of workspace messages'),
   message_wake_cooldowns: workspace('natural', 'wake cooldowns of workspace sessions'),
   message_spawn_budgets: workspace('natural', 'spawn budgets of workspace issues, per day'),

@@ -3141,6 +3141,54 @@ export const repos = pgTable(
   ],
 )
 
+export const ruleCorrectionSessions = pgTable(
+  'rule_correction_sessions',
+  {
+    correctionId: textC('correction_id')
+      .notNull()
+      .$type<SqliteRow<'ruleCorrectionSessions'>['correctionId']>(),
+    sessionId: textC('session_id')
+      .notNull()
+      .$type<SqliteRow<'ruleCorrectionSessions'>['sessionId']>(),
+    at: isoTimestamp('at').notNull().$type<SqliteRow<'ruleCorrectionSessions'>['at']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'ruleCorrectionSessions'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'rule_correction_sessions_pk',
+      columns: [table.workspaceId, table.correctionId, table.sessionId],
+    }),
+    index('idx_rule_correction_sessions_session').on(table.workspaceId, table.sessionId),
+  ],
+)
+
+export const ruleCorrections = pgTable(
+  'rule_corrections',
+  {
+    id: textC('id').notNull().$type<SqliteRow<'ruleCorrections'>['id']>(),
+    ownerUserId: textC('owner_user_id')
+      .notNull()
+      .$type<SqliteRow<'ruleCorrections'>['ownerUserId']>(),
+    repoId: textC('repo_id').notNull().$type<SqliteRow<'ruleCorrections'>['repoId']>(),
+    text: textC('text').notNull().$type<SqliteRow<'ruleCorrections'>['text']>(),
+    normalized: textC('normalized').notNull().$type<SqliteRow<'ruleCorrections'>['normalized']>(),
+    status: textC('status').notNull().$type<SqliteRow<'ruleCorrections'>['status']>(),
+    createdAt: isoTimestamp('created_at')
+      .notNull()
+      .$type<SqliteRow<'ruleCorrections'>['createdAt']>(),
+    settledAt: isoTimestamp('settled_at').$type<SqliteRow<'ruleCorrections'>['settledAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'ruleCorrections'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({ name: 'rule_corrections_pk', columns: [table.workspaceId, table.id] }),
+    index('idx_rule_corrections_owner').on(table.workspaceId, table.ownerUserId, table.repoId),
+  ],
+)
+
 export const runtimeEventCheckpoints = pgTable(
   'runtime_event_checkpoints',
   {

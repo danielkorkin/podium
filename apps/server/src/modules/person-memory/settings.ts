@@ -16,6 +16,8 @@ import { MemoryPreferences, type UserId } from '@podium/model'
 export interface MemorySettings {
   readonly enabled: boolean
   readonly budgetTokens: number
+  /** Corrections are recorded and rules proposed (POD-8): never while memory is off. */
+  readonly ruleProposals: boolean
 }
 
 /** The memory preference as stored, with the defaults filled in. */
@@ -28,8 +30,11 @@ export function memorySettingsFrom(stored: unknown): MemorySettings {
   // Field by field, so one bad value never turns a switched-off memory back on.
   const enabled = MemoryPreferences.shape.enabled.safeParse(value.enabled)
   const budget = MemoryPreferences.shape.budgetTokens.safeParse(value.budgetTokens)
+  const on = enabled.success ? enabled.data : value.enabled !== false && fallback.enabled
+  const proposals = MemoryPreferences.shape.ruleProposals.safeParse(value.ruleProposals)
   return {
-    enabled: enabled.success ? enabled.data : value.enabled !== false && fallback.enabled,
+    enabled: on,
+    ruleProposals: on && proposals.success && proposals.data,
     budgetTokens: budget.success ? budget.data : fallback.budgetTokens,
   }
 }

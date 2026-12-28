@@ -151,6 +151,7 @@ import { QueuedInputRepository } from './store/queued-input'
 import { QuotaHistoryRepository } from './store/quota-history'
 import { ReadWatermarksRepository } from './store/read-watermarks'
 import { normalizeRepoPath, ReposRepository } from './store/repos'
+import { RuleCorrectionsRepository } from './store/rule-corrections'
 import { runtimeCommandAge } from './store/runtime-health-reads'
 import { SavedPromptsRepository } from './store/saved-prompts'
 import { SavedReadingsRepository } from './store/saved-readings'
@@ -1627,6 +1628,8 @@ export class SessionStore {
   readonly concertmaster: ConcertmasterRepository
   /** Facts about each person: their shared memory and their bots' own (POD-7745). */
   readonly personMemory: PersonMemoryRepository
+  /** What each person corrected their agents on, per project (POD-8). */
+  readonly ruleCorrections: RuleCorrectionsRepository
   /** One row per run of a plan quota window (POD-1571) — the only place Podium
    *  keeps a quota number after the live read that produced it goes stale. */
   readonly quotaHistory: QuotaHistoryRepository
@@ -1855,6 +1858,7 @@ export class SessionStore {
     this.notices = new NoticesRepository(this.queries)
     this.concertmaster = new ConcertmasterRepository(this.queries)
     this.personMemory = new PersonMemoryRepository(this.queries)
+    this.ruleCorrections = new RuleCorrectionsRepository(this.queries)
     this.quotaHistory = new QuotaHistoryRepository(
       this.queries,
       { database, workspaceId },
@@ -1952,6 +1956,7 @@ export class SessionStore {
 
   async removeMemberData(id: UserId, accountDeleted: boolean): Promise<void> {
     await this.personMemory.deleteOwner(id)
+    await this.ruleCorrections.deleteOwner(id)
     if (accountDeleted) {
       await this.notices.deleteRecipient(id)
       await this.database.memberWindowPresence.remove(this.workspaceId, id)

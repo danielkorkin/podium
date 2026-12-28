@@ -180,6 +180,7 @@ export const RELAY_ARMS: Readonly<Record<string, RelayArm>> = {
   // only inside a `sync.submit` envelope; `recall` and `show` are reads.
   'memory.write': entry('memory.write'),
   'memory.forget': entry('memory.forget'),
+  'memory.correction': entry('memory.correction'),
   'memory.recall': READ,
   'memory.show': READ,
   // A Concertmaster's desktop (POD-7526): the calling session's own desktop on

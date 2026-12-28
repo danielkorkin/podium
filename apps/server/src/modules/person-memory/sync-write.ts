@@ -43,7 +43,10 @@ export interface PersonMemorySyncDeps {
    * The workspace's database services (`api-services.ts`, POD-8187): the memory, and the
    * Concertmaster's receipt of a fact on its rows (POD-8190).
    */
-  services(): Pick<ApiServices, 'personMemory' | 'sessionPrincipals' | 'concertmaster'>
+  services(): Pick<
+    ApiServices,
+    'personMemory' | 'ruleCorrections' | 'sessionPrincipals' | 'concertmaster'
+  >
 }
 
 /** Memory is not composed into this server (a hand-built module set). */
@@ -258,6 +261,42 @@ export function registerPersonMemoryCommands(
           forgotten: result.forgotten === null ? null : memoryFactSummary(result.forgotten),
           restored: result.restored === null ? null : memoryFactSummary(result.restored),
         }
+      }),
+  })
+
+  // What the person corrected agents on, and the rules proposed from it (POD-8).
+  const corrections = () => deps.services().ruleCorrections
+
+  registry.register({
+    name: 'memory.correction',
+    def: memoryCommands.defs.correction,
+    target: agentTarget,
+    handle: async (ctx, input) =>
+      await refusing(async () => ({
+        ok: true,
+        ...(await corrections().record(actor(ctx.principal), input)),
+      })),
+  })
+
+  registry.register({
+    name: 'memory.settleCorrection',
+    def: memoryCommands.defs.settleCorrection,
+    target: ownFacts,
+    handle: async (ctx, input) =>
+      await refusing(async () => {
+        await corrections().settle(person(ctx.principal), input.correctionId, input.as)
+        return { ok: true }
+      }),
+  })
+
+  registry.register({
+    name: 'memory.removeCorrection',
+    def: memoryCommands.defs.removeCorrection,
+    target: ownFacts,
+    handle: async (ctx, input) =>
+      await refusing(async () => {
+        await corrections().remove(person(ctx.principal), input.correctionId)
+        return { ok: true }
       }),
   })
 

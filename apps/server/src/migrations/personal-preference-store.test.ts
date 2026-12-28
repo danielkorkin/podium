@@ -112,6 +112,8 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   // POD-7746: the person's memory switch and the memory section's budget.
   'memory.enabled',
   'memory.budgetTokens',
+  // POD-8: whether project rules are proposed from the person's corrections.
+  'memory.ruleProposals',
   // Each project's skills, the profiles projects can share, and the one new projects get.
   'skills.projects',
   'skills.profiles',

@@ -17,6 +17,7 @@ import { seedRows } from '../../test-support/seed-rows'
 import { disposeOracles, makeOracle, type Oracle } from '../sessions/oracle-support'
 import { FAMILY_COMMAND_NAMES } from '../sync-write/family-commands'
 import { appliedReply, envelope, submit } from '../sync-write/outbox-test-support'
+import { CORRECTION_INSTRUCTIONS } from './corrections'
 import { PersonMemoryService } from './service'
 
 afterEach(() => disposeOracles())
@@ -449,5 +450,84 @@ describe("the Memory screen: the person's commands and reads (POD-7748, design Â
     }
     // A JSON round trip keeps every field.
     expect(JSON.parse(JSON.stringify(exported))).toEqual(exported)
+  })
+})
+
+describe('podium memory correction on the entry point (POD-8)', () => {
+  const HOUR = new Date().toISOString()
+  const correct = async (o: Oracle, sessionId: SessionId, input: Record<string, unknown>) =>
+    (
+      await relay(
+        o,
+        sessionId,
+        'sync',
+        'submit',
+        envelope('memory.correction', input, `mut-fix-${++request}`),
+      )
+    ).result as { outcome: string; result?: { outcome: string }; refusal?: { message: string } }
+  /** What the machine reports once a person has written in a session. */
+  const personWrites = async (o: Oracle, sessionId: SessionId) =>
+    await o.reg.gateway.routeDaemonFrame(o.store.hostMachine!.id, {
+      type: 'sessionActivity',
+      sessionId,
+      busy: true,
+      active: true,
+      lastInputAt: HOUR,
+      lastHumanInputAt: null,
+      lastOutputAt: null,
+      activityAt: HOUR,
+      submittedAt: HOUR,
+      personSubmittedAt: HOUR,
+      observedAt: HOUR,
+    } as never)
+  const instructions = async (o: Oracle, sessionId: SessionId) =>
+    await o.reg.services.ruleCorrections.instructionsFor(sessionId)
+
+  it("records the project's correction only with the setting on and the person's own words", async () => {
+    const o = await makeOracle()
+    await o.store.repos.addRepo('/w', o.store.hostMachine!.id)
+    const sessionId = await agent(o)
+    const off = await correct(o, sessionId, { text: 'Use tabs.' })
+    expect(off).toMatchObject({ outcome: 'rejected' })
+    expect(off.refusal?.message).toMatch(/does not have corrections recorded/)
+    expect(await instructions(o, sessionId)).toBe('')
+    await seedRows(o.store, async () => {
+      const at = new Date().toISOString()
+      const mine = o.store.settings.userPreferences
+      await mine.set(firstAdminMemberId(), 'memory.ruleProposals', true, at)
+    })
+    expect(await instructions(o, sessionId)).toBe(CORRECTION_INSTRUCTIONS)
+    const silent = await correct(o, sessionId, { text: 'Use tabs.' })
+    expect(silent.refusal?.message).toMatch(/written nothing in this session/)
+    await personWrites(o, sessionId)
+    await vi.waitFor(async () =>
+      expect(await correct(o, sessionId, { text: 'Use tabs.' })).toMatchObject({
+        outcome: 'applied',
+        result: { outcome: 'recorded' },
+      }),
+    )
+    const [saved] = await o.reg.services.ruleCorrections.of(firstAdminMemberId())
+    expect(saved).toMatchObject({ text: 'Use tabs.', proposed: false, sessions: [{ sessionId }] })
+    // Memory off means this is off too.
+    await seedRows(o.store, async () => {
+      const at = new Date().toISOString()
+      await o.store.settings.userPreferences.set(firstAdminMemberId(), 'memory.enabled', false, at)
+    })
+    expect(await instructions(o, sessionId)).toBe('')
+    expect((await correct(o, sessionId, { text: 'Use tabs.' })).outcome).toBe('rejected')
+  })
+
+  it("an agent cannot settle or delete its person's corrections", async () => {
+    const o = await makeOracle()
+    const sessionId = await agent(o)
+    for (const [command, input] of [
+      ['memory.settleCorrection', { correctionId: 'c1', as: 'written' }],
+      ['memory.removeCorrection', { correctionId: 'c1' }],
+    ] as const) {
+      const sent = envelope(command, input, `mut-not-${++request}`)
+      const answer = await relay(o, sessionId, 'sync', 'submit', sent)
+      expect(JSON.stringify(answer)).not.toContain('"applied"')
+    }
+    expect((await relay(o, sessionId, 'memory', 'corrections', {})).ok).toBe(false)
   })
 })

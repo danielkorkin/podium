@@ -15,7 +15,10 @@ import { companion, lazy } from '@podium/mobx-helpers'
 import {
   asRepoId,
   compareRules,
+  fileWithRule,
   fixRules,
+  learnedRuleEdit,
+  RULE_PROPOSALS,
   type RulesChoice,
   type RulesComparison,
   type RulesEdit,
@@ -23,7 +26,15 @@ import {
   type RulesSection,
 } from '@podium/model/browser'
 import { MACHINE_QUERY_KINDS, type QueryAnswer } from '@podium/protocol'
-import { action, compareShallow, observable, observableRef, runInAction } from 'mobx'
+import {
+  action,
+  compareShallow,
+  compareStructural,
+  observable,
+  observableRef,
+  runInAction,
+} from 'mobx'
+import { type Correction, type CorrectionsApi, PersonCorrections } from './corrections'
 
 type RulesAnswer = QueryAnswer<typeof MACHINE_QUERY_KINDS.projectRulesList>
 
@@ -61,30 +72,16 @@ export interface RulesMachine {
 }
 
 /** One change being previewed. */
-export class RulesPreview {
-  readonly choices = observable.map<string, RulesChoice>()
+export abstract class RulesPreview {
   @observable accessor writing = false
   @observable accessor error: string | null = null
 
   constructor(
-    readonly state: RulesFileState,
-    private readonly rules: ProjectRules,
-    /** What it is about: the file as it was when the preview opened. */
+    protected readonly rules: ProjectRules,
+    /** What it is about: the files as they were when the preview opened. */
     readonly checked: Checked,
-    moving?: RulesSection,
-  ) {
-    if (moving) this.choices.set(moving.key, 'file')
-  }
-  @lazy({ equals: compareShallow }) get edits(): readonly RulesEdit[] {
-    const { files, agents } = this.checked.found
-    return fixRules(files, agents, this.state.name, new Map(this.choices)) ?? []
-  }
-  choiceFor(section: RulesSection): RulesChoice {
-    return this.choices.get(section.key) ?? 'shared'
-  }
-  @action choose(section: RulesSection, choice: RulesChoice): void {
-    this.choices.set(section.key, choice)
-  }
+  ) {}
+  abstract get edits(): readonly RulesEdit[]
   /** The files it writes that have changes git does not have yet. */
   @lazy({ equals: compareShallow }) get uncommitted(): readonly string[] {
     return this.edits
@@ -131,6 +128,59 @@ export class RulesPreview {
   }
 }
 
+/** The change that makes one file agree with the shared one. */
+export class FixPreview extends RulesPreview {
+  readonly choices = observable.map<string, RulesChoice>()
+
+  constructor(
+    readonly state: RulesFileState,
+    rules: ProjectRules,
+    checked: Checked,
+    moving?: RulesSection,
+  ) {
+    super(rules, checked)
+    if (moving) this.choices.set(moving.key, 'file')
+  }
+  @lazy({ equals: compareShallow }) get edits(): readonly RulesEdit[] {
+    const { files, agents } = this.checked.found
+    return fixRules(files, agents, this.state.name, new Map(this.choices)) ?? []
+  }
+  choiceFor(section: RulesSection): RulesChoice {
+    return this.choices.get(section.key) ?? 'shared'
+  }
+  @action choose(section: RulesSection, choice: RulesChoice): void {
+    this.choices.set(section.key, choice)
+  }
+}
+
+/** The change that adds a proposed rule (POD-8), in the person's own words if they edit it. */
+export class LearnedRulePreview extends RulesPreview {
+  @observable accessor text: string
+
+  constructor(
+    private readonly correction: Correction,
+    rules: ProjectRules,
+    checked: Checked,
+  ) {
+    super(rules, checked)
+    this.text = correction.text
+  }
+  @lazy({ equals: compareStructural }) get edits(): readonly RulesEdit[] {
+    const { files, agents } = this.checked.found
+    const edit = learnedRuleEdit(files, agents, this.text)
+    return edit ? [edit] : []
+  }
+  @action setText(text: string): void {
+    this.text = text
+  }
+  /** Written, the proposal is settled; if that fails, the page shows why. */
+  override async write(): Promise<boolean> {
+    if (!(await super.write())) return false
+    await this.rules.corrections?.settle(this.correction.id, 'written')
+    return true
+  }
+}
+
 /** One project's rules files, on one of the machines that have it. */
 export class ProjectRules {
   @observable accessor pickedMachineId: string | undefined = undefined
@@ -146,6 +196,7 @@ export class ProjectRules {
     readonly api: RulesApi,
     /** Waits for its turn among the projects of the page. */
     private readonly inTurn: <T>(ask: () => Promise<T>) => Promise<T> = (ask) => ask(),
+    readonly corrections?: PersonCorrections,
   ) {}
 
   // Where
@@ -195,6 +246,33 @@ export class ProjectRules {
     return !!found && fixRules(found.files, found.agents, state.name, move) !== undefined
   }
 
+  // What the person corrected agents on here
+  @lazy({ equals: compareStructural }) private get corrected(): readonly {
+    readonly correction: Correction
+    /** The file that has this rule already. */
+    readonly file: string | undefined
+    readonly eligible: boolean
+  }[] {
+    const files = this.shown?.found.files
+    return (this.corrections?.found.answer ?? [])
+      .filter((correction) => correction.repoId === this.repository.repoId)
+      .map((correction) => {
+        const file = files && fileWithRule(files, correction.text)
+        return { correction, file, eligible: correction.proposed && !!files && !file }
+      })
+  }
+  /** Rules to propose: none until the files are read, as one of them may have it already. */
+  @lazy({ equals: compareShallow }) get proposals(): readonly Correction[] {
+    return this.corrected
+      .filter(({ eligible }) => eligible)
+      .slice(0, RULE_PROPOSALS.openPerProject)
+      .map(({ correction }) => correction)
+  }
+  /** The rest of what was recorded. */
+  @lazy({ equals: compareShallow }) get recorded() {
+    return this.corrected.filter(({ correction }) => !this.proposals.includes(correction))
+  }
+
   // Actions
   @action pickMachine(id: string): void {
     this.pickedMachineId = id
@@ -202,7 +280,11 @@ export class ProjectRules {
   }
   /** Look at a change; with a section, at that section moving to the shared file. */
   @action open(state: RulesFileState, moving?: RulesSection): void {
-    if (this.shown) this.preview = new RulesPreview(state, this, this.shown, moving)
+    if (this.shown) this.preview = new FixPreview(state, this, this.shown, moving)
+  }
+  /** Look at what a proposed rule would add. */
+  @action propose(correction: Correction): void {
+    if (this.shown) this.preview = new LearnedRulePreview(correction, this, this.shown)
   }
   @action close(): void {
     this.preview = null
@@ -270,9 +352,13 @@ export class RulesOfProjects {
   private asking = 0
   private readonly waiting: (() => void)[] = []
 
-  constructor(api: RulesApi) {
+  readonly corrections: PersonCorrections
+
+  constructor(api: RulesApi & CorrectionsApi) {
+    this.corrections = new PersonCorrections(api)
     this.of = companion(
-      (repository: SettingsRepository) => new ProjectRules(repository, api, this.inTurn),
+      (repository: SettingsRepository) =>
+        new ProjectRules(repository, api, this.inTurn, this.corrections),
     )
   }
   private readonly inTurn = async <T>(ask: () => Promise<T>): Promise<T> => {

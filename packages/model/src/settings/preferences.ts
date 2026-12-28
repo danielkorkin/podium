@@ -64,6 +64,7 @@ import { asAccountId } from '../ids/brands'
 import { CidrRange } from '../net/cidr'
 import { AgentRules } from './agent-rules'
 import { AgentToolsPolicy } from './agent-tools'
+import { RULE_PROPOSALS } from './project-rules'
 import { SkillPreferences } from './skills'
 
 // ---------------------------------------------------------------------------
@@ -166,10 +167,13 @@ export type PersonTimeZone = z.infer<typeof PersonTimeZone>
  * memory goes into an agent's prompt and `podium memory write` is refused.
  * `budgetTokens`: the size of the memory section in the prompt, 300 to 1,500
  * tokens (about four characters a token); the profile's budget is the same.
- * Both are changed on the Memory screen.
+ * `ruleProposals`: agents record what the person corrects them on, and Podium proposes a project
+ * rule from it (POD-8). It works only while memory is on.
+ * All are changed on the Memory screen.
  */
 export const MemoryPreferences = z.object({
   enabled: z.boolean().default(true),
+  ruleProposals: z.boolean().default(RULE_PROPOSALS.onByDefault),
   budgetTokens: z.number().int().min(300).max(1_500).default(800),
 })
 export type MemoryPreferences = z.infer<typeof MemoryPreferences>

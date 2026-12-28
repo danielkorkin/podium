@@ -847,6 +847,8 @@ export const DURABLE_STORES: readonly DurableStore[] = [
   },
   { store: 'memory_facts', kind: 'drizzle-table', row: 'per-user-state-family' },
   { store: 'memory_fact_evidence', kind: 'drizzle-table', row: 'per-user-state-family' },
+  { store: 'rule_corrections', kind: 'drizzle-table', row: 'per-user-state-family' },
+  { store: 'rule_correction_sessions', kind: 'drizzle-table', row: 'per-user-state-family' },
   {
     store: 'memory_facts_search',
     creatorSites: ['apps/server/src/store/person-memory.ts'],

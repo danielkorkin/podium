@@ -23,6 +23,7 @@ vi.mock('@/app/store-worklist-pool', () => ({ useWorklistPool: () => h.pool }))
 vi.mock('@/features/settings/stable-access', () => ({
   useSettingsTrpc: () => ({
     repos: { setPrefix: { mutate: h.setPrefix }, remove: { mutate: h.remove } },
+    memory: { corrections: { query: async () => ({ corrections: [] }) } },
     machineQueries: { ask: { query: async () => ({ ok: false, reason: 'timeout', message: '' }) } },
   }),
 }))

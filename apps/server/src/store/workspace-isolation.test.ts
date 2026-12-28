@@ -1303,6 +1303,19 @@ const remainingGroup: Group = {
         await store.personMemory.deleteOwner(remaining.RECIPIENT)
       },
     },
+    ruleCorrections: {
+      read: async ({ store }) => ({
+        project: await store.ruleCorrections.of(remaining.RECIPIENT, remaining.CORRECTED_REPO),
+        all: await store.ruleCorrections.of(remaining.RECIPIENT),
+        count: await store.ruleCorrections.countOfSession(remaining.TARGET),
+      }),
+      write: async ({ store }) => {
+        const { RECIPIENT, REMARKED_AT, correctionId } = remaining
+        await store.ruleCorrections.settle(RECIPIENT, correctionId(1), 'dismissed', REMARKED_AT)
+        await store.ruleCorrections.delete(RECIPIENT, correctionId(2))
+        await store.ruleCorrections.deleteOwner(RECIPIENT)
+      },
+    },
     operations: {
       read: async ({ store }) => ({
         history: await store.operations.history(),

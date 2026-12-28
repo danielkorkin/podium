@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   addRule,
   compareRules,
+  fileWithRule,
   fixRules,
+  learnedRuleEdit,
   markdownOf,
   markdownSections,
   type RulesChoice,
@@ -264,4 +266,41 @@ it('adds a rule under its heading, or under a new one', () => {
   expect(addRule(RULES, 'Testing', '- Ask first.')).toContain(
     '- Run `bun test`.\n- Ask first.\n\n## Style',
   )
+})
+
+describe('a rule learned from corrections', () => {
+  const edit = (record: Parameters<typeof files>[0], rule = 'Ask first.') =>
+    learnedRuleEdit(files(record), READERS, rule)
+
+  it('goes to the shared file, under one heading', () => {
+    const one = edit({ 'AGENTS.md': RULES, 'CLAUDE.md': '@AGENTS.md\n' })
+    expect(one).toEqual({
+      name: 'AGENTS.md',
+      before: RULES,
+      after: `${RULES}\n## Learned rules\n\n- Ask first.\n`,
+    })
+    expect(edit({ 'AGENTS.md': one?.after ?? '' }, 'Use\n tabs.')?.after).toBe(
+      `${RULES}\n## Learned rules\n\n- Ask first.\n- Use tabs.\n`,
+    )
+    expect(edit({ 'CLAUDE.md': RULES })?.name).toBe('CLAUDE.md')
+  })
+
+  it('starts an AGENTS.md where there are no rules', () => {
+    const after = '# Agent rules\n\n## Learned rules\n\n- Ask first.\n'
+    expect(edit({})).toEqual({ name: 'AGENTS.md', before: undefined, after })
+    expect(edit({ 'AGENTS.md': '' })).toEqual({ name: 'AGENTS.md', before: '', after })
+  })
+
+  it('is refused where the file cannot be read, and for no words', () => {
+    expect(edit({ 'AGENTS.md': {} })).toBeUndefined()
+    expect(edit({ 'AGENTS.md': RULES }, ' \n')).toBeUndefined()
+  })
+})
+
+it('finds a rule that a file has already, however it is written there', () => {
+  const have = files({ 'AGENTS.md': `${RULES}\n* Ask  FIRST, always\n`, 'CLAUDE.md': {} })
+  expect(fileWithRule(have, 'Ask first always.')).toBe('AGENTS.md')
+  expect(fileWithRule(have, 'Ask first')).toBe('AGENTS.md')
+  expect(fileWithRule(have, 'ask fir')).toBeUndefined()
+  expect(fileWithRule(have, '…')).toBeUndefined()
 })

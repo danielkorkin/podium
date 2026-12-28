@@ -5280,6 +5280,51 @@ export const memoryFactEvidence = sqliteTable(
   ],
 )
 
+/**
+ * WHAT A PERSON CORRECTED THEIR AGENTS ON, PER PROJECT (POD-8): the rule an agent understood,
+ * in one sentence. `rule_correction_sessions` has the sessions it was said in; enough of them
+ * make it a proposed rule. `status`: `open`, `written` (the person put it in the rules file) or
+ * `dismissed`, which is never proposed again. Private to its person, as person memory is, and
+ * not synced: the person asks for it (`memory.corrections`).
+ */
+export const ruleCorrections = sqliteTable(
+  'rule_corrections',
+  {
+    id: text().notNull(),
+    ownerUserId: text('owner_user_id').$type<UserId>().notNull(),
+    repoId: text('repo_id').$type<RepoId>().notNull(),
+    text: text().notNull(),
+    /** The text after folding case, spaces and punctuation, as `memory_facts.normalized`. */
+    normalized: text().notNull(),
+    status: text().notNull(),
+    createdAt: text('created_at').notNull(),
+    settledAt: text('settled_at'),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.id], name: 'rule_corrections_pk' }),
+    index('idx_rule_corrections_owner').on(table.workspaceId, table.ownerUserId, table.repoId),
+  ],
+)
+
+/** One session in which a correction was made: a session counts once. */
+export const ruleCorrectionSessions = sqliteTable(
+  'rule_correction_sessions',
+  {
+    correctionId: text('correction_id').notNull(),
+    sessionId: text('session_id').$type<SessionId>().notNull(),
+    at: text().notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.correctionId, table.sessionId],
+      name: 'rule_correction_sessions_pk',
+    }),
+    index('idx_rule_correction_sessions_session').on(table.workspaceId, table.sessionId),
+  ],
+)
+
 /** Storage readings and upload reservations (POD-8505): install data, never synced. */
 export const workspaceUsage = sqliteTable(
   'workspace_usage',

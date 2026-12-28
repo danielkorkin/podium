@@ -9,6 +9,7 @@
 import {
   asCredentialId,
   asMachineId,
+  asRepoId,
   asSessionId,
   asUserId,
   type MachineId,
@@ -50,6 +51,8 @@ export const TABLES = [
   'machine_reports_parked',
   'memory_facts',
   'memory_fact_evidence',
+  'rule_corrections',
+  'rule_correction_sessions',
   'machine_pairing_codes',
   'chatgpt_sign_in_attempts',
   'credential_sign_in_attempts',
@@ -176,6 +179,9 @@ export const factId = (n: number): string => `m${n}seed`
 export const MEMORY_NOW = Date.parse(REMARKED_AT)
 
 /** A fact of the shared memory, written through the repository. */
+export const correctionId = (n: number): string => `correction-${n}`
+export const CORRECTED_REPO = asRepoId('repo-corrected')
+
 async function seedFact(
   store: SessionStore,
   tag: Tag,
@@ -223,6 +229,18 @@ export async function seed(store: SessionStore, tag: Tag): Promise<void> {
   // A profile fact and a log fact of one person, the same ids in both workspaces.
   await seedFact(store, tag, 1, 'profile')
   await seedFact(store, tag, 2, 'log')
+  // Two corrections of one person, each made in one session.
+  for (const n of [1, 2]) {
+    await store.ruleCorrections.add({
+      id: correctionId(n),
+      ownerUserId: RECIPIENT,
+      repoId: CORRECTED_REPO,
+      text: `${tag}: rule ${n}`,
+      normalized: `${tag} rule ${n}`,
+      createdAt: MARKED_AT,
+    })
+    await store.ruleCorrections.addSession(correctionId(n), { sessionId: TARGET, at: MARKED_AT })
+  }
   // A message and an open ask of one conversation, the same ids in both workspaces.
   await store.concertmaster.addSay({
     id: entryId(1),

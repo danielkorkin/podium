@@ -5,6 +5,7 @@ import { SettingsRepositories } from '@podium/client-graph/settings-repositories
 import { asMachineId, asRepoId } from '@podium/model/browser'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PersonCorrections } from './corrections'
 import { lineDiff } from './line-diff'
 import { CheckRules, ProjectRulesSection, RulesMark } from './ProjectRulesSection'
 import { ProjectRules, RulesOfProjects } from './project-rules'
@@ -38,13 +39,23 @@ const found = (files: Record<string, string>, more: object = {}) => ({
 
 const ask = vi.fn()
 const write = vi.fn()
-const api = { machineQueries: { ask: { query: ask } }, files: { write: { mutate: write } } }
+const recorded = vi.fn()
+const submit = vi.fn()
+const api = {
+  machineQueries: { ask: { query: ask } },
+  files: { write: { mutate: write } },
+  memory: { corrections: { query: recorded } },
+  sync: { submit: { mutate: submit } },
+}
 afterEach(() => {
   cleanup()
   ask.mockReset()
   write.mockReset()
+  recorded.mockReset()
+  submit.mockReset()
 })
 
+const openSession = vi.fn()
 async function mount(online = true) {
   const pool = new MobxPool({ selectedIssueId: null, coarseNow: 0 })
   pool.apply({
@@ -62,12 +73,14 @@ async function mount(online = true) {
   headerEntities(pool).order('repository', ['scan0'])
   const [row] = new SettingsRepositories(pool).rows
   if (!row) throw new Error('no project')
-  const rules = new ProjectRules(row, api)
+  const corrections = new PersonCorrections(api as never)
+  if (recorded.getMockImplementation()) await corrections.load()
+  const rules = new ProjectRules(row, api, undefined, corrections)
   render(
     <>
       <CheckRules rules={rules} />
       <RulesMark rules={rules} />
-      <ProjectRulesSection rules={rules} />
+      <ProjectRulesSection rules={rules} onOpenSession={openSession} />
     </>,
   )
   await act(async () => {})
@@ -229,4 +242,91 @@ it('draws a line diff with the lines around each change', () => {
     ['ctx', 'line 12'],
   ])
   expect(lineDiff('a\n', 'a\n')).toEqual([])
+})
+
+describe('rules proposed from corrections', () => {
+  const said = (id: string, text: string, times = 3, repoId: string = alpha) => ({
+    id,
+    repoId,
+    text,
+    proposed: times >= 3,
+    sessions: Array.from({ length: times }, (_, i) => ({
+      sessionId: `${id}-s${i}`,
+      at: `2026-12-0${i + 1}T12:00:00.000Z`,
+    })),
+  })
+  const show = async (...corrections: ReturnType<typeof said>[]) => {
+    let left = corrections
+    recorded.mockImplementation(async () => ({ corrections: left }))
+    submit.mockImplementation(async ({ input }: { input: { correctionId: string } }) => {
+      left = left.filter(({ id }) => id !== input.correctionId)
+      return { outcome: 'applied', result: { ok: true }, receipt: {}, replayed: false }
+    })
+    ask.mockResolvedValue(found({ 'AGENTS.md': RULES }))
+    return await mount()
+  }
+  const proposals = () => screen.queryAllByTestId('rules-proposal')
+
+  it('writes the rule as the person edits it, and settles it only then', async () => {
+    await show(said('c1', 'Use tabs.'))
+    expect(screen.getByTestId('rules-proposed-mark').textContent).toBe('1 proposed rule')
+    fireEvent.click(screen.getAllByRole('button', { name: /Open the session/ })[1] as HTMLElement)
+    expect(openSession).toHaveBeenCalledWith('c1-s1')
+    await press('Preview…')
+    fireEvent.change(screen.getByLabelText('Rule'), { target: { value: 'Use tabs,\nalways.' } })
+    expect(screen.getByTestId('rules-diff').textContent).toContain('- Use tabs, always.')
+    expect(write).not.toHaveBeenCalled()
+    write.mockResolvedValueOnce({ ok: false, conflict: true })
+    await press('Write AGENTS.md')
+    expect(submit).not.toHaveBeenCalled()
+    await press('Close preview')
+    await press('Preview…')
+    write.mockResolvedValueOnce({ ok: true })
+    await press('Write AGENTS.md')
+    expect(write.mock.lastCall?.[0]).toMatchObject({
+      path: 'AGENTS.md',
+      baseHash: 'base AGENTS.md',
+      content: `${RULES}\n## Learned rules\n\n- Use tabs.\n`,
+    })
+    expect(submit.mock.lastCall?.[0]).toMatchObject({
+      command: 'memory.settleCorrection',
+      input: { correctionId: 'c1', as: 'written' },
+    })
+    expect(proposals()).toHaveLength(0)
+  })
+
+  it('dismisses a proposal without writing anything', async () => {
+    await show(said('c1', 'Use tabs.'))
+    await press('Dismiss')
+    expect(submit.mock.lastCall?.[0].input).toEqual({ correctionId: 'c1', as: 'dismissed' })
+    expect(write).not.toHaveBeenCalled()
+    expect(proposals()).toHaveLength(0)
+  })
+
+  it('proposes five at most, and none that a file has or another project owns', async () => {
+    await show(
+      said('has', 'run the TESTS'),
+      said('other', 'Of another project', 3, 'repo-beta'),
+      ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => said(id, `Rule ${id}`)),
+      said('once', 'Said once', 1),
+    )
+    expect(proposals().map((row) => row.querySelector('.settings-label')?.textContent)).toEqual(
+      ['a', 'b', 'c', 'd', 'e'].map((id) => `Rule ${id}`),
+    )
+    const rest = screen.getByTestId('rules-recorded')
+    expect(rest.textContent).toMatch(
+      /Recorded corrections \(3\).*Already in AGENTS.md.*Rule f.*Said once/,
+    )
+    expect(document.body.textContent).not.toContain('Of another project')
+    await press('Delete Said once')
+    expect(submit.mock.lastCall?.[0]).toMatchObject({ command: 'memory.removeCorrection' })
+    expect(rest.textContent).not.toContain('Said once')
+  })
+
+  it('proposes nothing while the files cannot be read, and still lets them be deleted', async () => {
+    recorded.mockResolvedValue({ corrections: [said('c1', 'Use tabs.')] })
+    await mount(false)
+    expect(proposals()).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Delete Use tabs.' })).toBeTruthy()
+  })
 })

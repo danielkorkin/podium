@@ -9,6 +9,8 @@
  *  - `search`: the screen's search, a request answer: the ids of the matching
  *    facts in one scope, faded ones and history included. The facts themselves
  *    are the synced `memoryFact` records the screen already holds.
+ *  - `corrections`: what the person corrected agents on and has not decided about, and which
+ *    of it is proposed as a project rule (POD-8).
  *  - `export`: every fact with its history and evidence, for Export JSON and
  *    Export Markdown.
  */
@@ -44,5 +46,8 @@ export const MEMORY_QUERIES = {
     const hits = await served(s.services.personMemory).search(person(s), input)
     return { factIds: hits.map((fact) => fact.id) }
   }),
+  corrections: q(nothing, async (s) => ({
+    corrections: await served(s.services.ruleCorrections).of(person(s)),
+  })),
   export: q(nothing, async (s) => await served(s.services.personMemory).exportOf(person(s))),
 } as const
