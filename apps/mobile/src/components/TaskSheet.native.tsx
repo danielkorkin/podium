@@ -12,7 +12,8 @@ export function TaskSheet({
   pool?: MobxPool | null
   issue: IssueViewModel | null
   onClose: () => void
-  onOpenSession: (session: SessionView) => void
+  currentSessionId?: string
+  onOpenSession?: (session: SessionView) => void
   onOpenIssue?: (issue: IssueViewModel) => void
 }) {
   const router = useRouter()

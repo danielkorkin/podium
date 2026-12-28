@@ -2,6 +2,7 @@ import { useCommands, useRequestClient } from '@podium/client-core/react'
 import type { IssueNavigationModel } from '@podium/client-core/values'
 import {
   discoveredPlacement,
+  isIssueStartable,
   type ProposalPlacement,
   reposToViews,
 } from '@podium/client-core/values'
@@ -81,7 +82,6 @@ import { issueMenuIcon } from './issue-menu-icons'
 import type { IssueMenuPoolInputs } from './issue-menu-pool-inputs'
 import { readIssueMenuChoices, readIssueMenuOrigins } from './issue-menu-readers'
 import { useIssueViews } from './issue-page/opening-context'
-import { isIssueStartable } from './issue-startable'
 import { useAgentFleet } from './use-agent-fleet-options'
 
 /** Shared menu section heading. */

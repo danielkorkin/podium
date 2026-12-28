@@ -2,7 +2,7 @@ import { relativeTime } from '@podium/client-core/focus'
 import { useCommands } from '@podium/client-core/react'
 import type { IssueViewModel, IssueWithBodies } from '@podium/client-core/replica'
 import type { SessionView } from '@podium/client-core/session-values'
-import { operationalState, sessionTitle } from '@podium/client-core/values'
+import { isIssueStartable, operationalState, sessionTitle } from '@podium/client-core/values'
 import type { DetailSession } from '@podium/client-graph/issue-page'
 import { type PageIssue, readPageIssue } from '@podium/client-graph/issue-page'
 import { childProgressOf } from '@podium/client-graph/lookup'
@@ -32,6 +32,7 @@ import type { MobileTrpc } from '../client/trpc'
 import { useIssueCloseGuard } from '../client/use-issue-close'
 import { resolveEdgeFromPool } from '../client/use-issue-model'
 import { issueArtifactHref, issueArtifactLabel } from '../lib/issue-artifacts'
+import { launchAgentHref, sessionHref } from '../lib/session-route'
 import { alpha } from '../theme/mix'
 import {
   color,
@@ -92,6 +93,7 @@ export const TaskSheet = observer(function TaskSheet({
   pool,
   issue: suppliedIssue,
   onClose,
+  currentSessionId,
   onOpenSession,
   onOpenIssue,
 }: {
@@ -99,7 +101,10 @@ export const TaskSheet = observer(function TaskSheet({
   /** Which task; the sheet reads it from the pool as its model. */
   issue: IssueViewModel | null
   onClose: () => void
-  onOpenSession: (session: SessionView) => void
+  /** The session whose chat is under the sheet: its row only closes the sheet. */
+  currentSessionId?: string
+  /** Show a session in place (the mission's chat page). Absent = navigate. */
+  onOpenSession?: (session: SessionView) => void
   /** Retarget the sheet at another task (a subtask row). Absent = navigate. */
   onOpenIssue?: (issue: IssueWithBodies) => void
 }) {
@@ -157,6 +162,13 @@ export const TaskSheet = observer(function TaskSheet({
     setTimeout(() => setViewer({ artifact, url }), SHEET_EXIT_MS)
   }
 
+  const openSession = (session: SessionView) => {
+    if (onOpenSession) return onOpenSession(session)
+    onClose()
+    if (!issue || session.sessionId === currentSessionId) return
+    router.push(sessionHref(session.sessionId, `/issue/${encodeURIComponent(issue.id)}`))
+  }
+
   return (
     <>
       <IssueOpening pool={pool} open={issue !== null}>
@@ -166,7 +178,9 @@ export const TaskSheet = observer(function TaskSheet({
           mode="detented"
           testID="task-sheet"
           head={
-            issue ? <SheetHead pool={pool} issue={issue} onOpenSession={onOpenSession} /> : null
+            issue ? (
+              <SheetHead pool={pool} issue={issue} onClose={onClose} onOpenSession={openSession} />
+            ) : null
           }
           footer={
             issue ? (
@@ -192,7 +206,7 @@ export const TaskSheet = observer(function TaskSheet({
               pool={pool}
               issue={issue}
               onOpenArtifact={openArtifact}
-              onOpenSession={onOpenSession}
+              onOpenSession={openSession}
               onOpenIssue={(target) => {
                 if (onOpenIssue) return onOpenIssue(target)
                 onClose()
@@ -220,10 +234,12 @@ export const TaskSheet = observer(function TaskSheet({
 const SheetHead = observer(function SheetHead({
   pool,
   issue,
+  onClose,
   onOpenSession,
 }: {
   pool?: MobxPool | null
   issue: IssueWithBodies
+  onClose: () => void
   onOpenSession: (session: SessionView) => void
 }) {
   const { update: updateIssue, close: closeIssue } = useCommands<MobileTrpc>().issues,
@@ -241,6 +257,11 @@ const SheetHead = observer(function SheetHead({
   const mine = unavailable ? NO_SESSIONS : (detail?.inspectorSessions ?? [])
   if (typeof mine === 'symbol') throw mine
   const asking = mine.filter((session) => session.attention)
+  const router = useRouter()
+  // A start on a task that already has a worktree is a no-op on the server, so
+  // such a task, or a finished one, gets the agent picker instead.
+  const primary =
+    asking.length > 0 ? 'Answer' : isIssueStartable(issue) ? 'Run now' : 'Assign agent'
   const op = operationalState(issue, mine)
   const presence = detail?.presence
 
@@ -298,16 +319,21 @@ const SheetHead = observer(function SheetHead({
           <PressableScale
             style={styles.primary}
             accessibilityRole="button"
-            accessibilityLabel={asking.length > 0 ? 'Answer' : 'Run now'}
+            accessibilityLabel={primary}
             onPress={() => {
               const target = asking[0]
               if (target) return onOpenSession(target)
+              if (!isIssueStartable(issue)) {
+                onClose()
+                router.push(launchAgentHref(issue.id))
+                return
+              }
               // An `issue.begin` record (POD-6526): the session paints at once and
               // a failure is told once, on the shell's banner.
               startIssueSession({ issueId: issue.id as IssueId, mode: 'begin' })
             }}
           >
-            <Text style={styles.primaryText}>{asking.length > 0 ? 'Answer' : 'Run now'}</Text>
+            <Text style={styles.primaryText}>{primary}</Text>
           </PressableScale>
         )}
       </View>

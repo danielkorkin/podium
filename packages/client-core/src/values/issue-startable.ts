@@ -1,5 +1,5 @@
-import type { IssueViewModel } from '@podium/client-core/replica'
 import { isFinished } from '@podium/model/browser'
+import type { IssueViewModel } from '../replica'
 /**
  * Startability gate for the "Run now" quick actions (POD-110): the ref
  * miniview, the dock's task panel, and the row context menu all offer a one-click

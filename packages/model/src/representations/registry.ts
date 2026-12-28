@@ -811,7 +811,7 @@ const ISSUE_REPRESENTATIONS: readonly RetainedRepresentation[] = [
   {
     symbol: 'StartableIssueLike',
     entity: 'issue',
-    site: 'apps/web/src/features/issues/issue-startable.ts',
+    site: 'packages/client-core/src/values/issue-startable.ts',
     role: 'R5',
     purpose: 'The structural predicate port that decides whether an issue can be started now.',
     distinctSemantics:

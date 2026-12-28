@@ -1048,7 +1048,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
         pool={pool}
         issue={livePeekIssue}
         onClose={() => setPeekIssue(null)}
-        onOpenSession={() => setPeekIssue(null)}
+        currentSessionId={sessionId}
       />
     </View>
   )

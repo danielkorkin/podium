@@ -3,6 +3,7 @@ import {
   agentFleetStatus,
   candidateFromAvailability,
   discoveredPlacement,
+  isIssueStartable,
   type ProposalShape,
 } from '@podium/client-core/values'
 import {
@@ -23,7 +24,6 @@ import {
   issueDefaultAgentKind,
 } from '@/lib/issue-agents'
 import type { IssueMenuSurface, issueMenuEligibility } from './issue-context-menu'
-import { isIssueStartable } from './issue-startable'
 
 export type IssueMenuEligibility = ReturnType<typeof issueMenuEligibility>
 

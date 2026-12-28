@@ -57,7 +57,12 @@ vi.mock('react-native-svg', async () => {
   }
 })
 vi.mock('./WorkingMark', () => ({ WorkingMark: () => null }))
-vi.mock('./AgentMark', () => ({ HarnessChip: () => null, AgentMark: () => null }))
+vi.mock('./AgentMark', () => ({
+  HarnessChip: () => null,
+  AgentMark: () => null,
+  kindTone: () => ({ bg: 'transparent', fg: 'black' }),
+  markSize: (size: number) => size,
+}))
 const composer = vi.hoisted(() => ({ props: null as null | Record<string, never> }))
 vi.mock('./Composer', () => ({
   Composer: (props: Record<string, never>) => {
@@ -71,7 +76,8 @@ vi.mock('../client/hooks', () => ({
   useTrpc: () => ({ issues: { addComment: { mutate: addComment } } }),
   useStoreActions: () => ({ updateIssue: vi.fn(), closeIssue: vi.fn() }),
 }))
-vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('expo-router', () => ({ useRouter: () => ({ push }) }))
 // The sheet itself is not under test — only WHERE the viewer is mounted
 // relative to it, so the sheet renders its children inline.
 vi.mock('./BottomSheet', async () => {
@@ -267,6 +273,74 @@ it('gives a comment back when it could not be sent', async () => {
   await waitFor(() => expect(props().value).toBe('Please check the wording'))
   expect(screen.getByRole('alert').textContent).toContain('Comment not sent')
   pool.dispose()
+})
+
+it.each([
+  [undefined, 'Run now'],
+  ['/tmp/repo/.worktrees/t', 'Assign agent'],
+])('with worktree %s the head offers %s', (worktreePath, label) => {
+  startIssueSession.mockClear()
+  push.mockClear()
+  state.head = true
+  const pool = fullDevice(new MobxPool({ selectedIssueId: null, coarseNow: 0 }))
+  const task = { ...issue, worktreePath, stage: 'in_progress' } as unknown as IssueViewModel
+  pool.apply({ type: 'replace', rows: [{ kind: 'issue', id: task.id, value: task }] as never })
+  const onClose = vi.fn()
+  render(<TaskSheet issue={task} pool={pool} onClose={onClose} onOpenSession={vi.fn()} />)
+
+  fireEvent.click(screen.getByLabelText(label))
+
+  if (label === 'Run now') {
+    expect(startIssueSession).toHaveBeenCalledWith({ issueId: task.id, mode: 'begin' })
+    expect(push).not.toHaveBeenCalled()
+  } else {
+    expect(startIssueSession).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith('/launch/iss_1')
+  }
+  state.head = false
+  pool.dispose()
+})
+
+it.each([
+  ['another-agent', ['/session/[sessionId]']],
+  ['live-agent', []],
+])('from the chat of %s, a session row closes the sheet and opens %j', async (current, opened) => {
+  push.mockClear()
+  const device = await openEmptyDevice({
+    world: (server) => {
+      putIssueWithBodies(server, 'sheet')
+      server.put(
+        'session',
+        'live-agent',
+        session('live-agent', {
+          status: 'live',
+          issueId: 'sheet',
+          cwd: '/tmp/repo',
+        }) as Record<string, unknown>,
+      )
+    },
+  })
+  state.pool = device.pool
+  const onClose = vi.fn()
+  const view = render(
+    <TaskSheet
+      issue={device.pool.issueObject('sheet') as unknown as IssueViewModel}
+      pool={device.pool}
+      onClose={onClose}
+      currentSessionId={current}
+    />,
+  )
+  try {
+    await act(() => device.untilIdle())
+    fireEvent.click(view.getByLabelText(/^Open (?!Plan|.*\.)/))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(push.mock.calls.map(([href]) => href.pathname)).toEqual(opened)
+  } finally {
+    view.unmount()
+    device.dispose()
+    state.pool = null
+  }
 })
 
 describe('TaskSheet artifacts', () => {
