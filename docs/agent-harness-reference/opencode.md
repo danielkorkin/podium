@@ -48,6 +48,29 @@ user history and credits only a record with text. If the lookup finds nothing or
 the original conflict remains unproven; even a 400/404 from that lookup is not a refusal
 of the prompt. Pending-admission and promotion tracking is covered by POD-4892.
 
+## OpenCode 2 in a terminal (measured, 2.6.7)
+
+The sections below describe 1.x. What Podium does differently for 2.x:
+
+- **Model and effort.** The top-level command has no `--model`; only `run` and `mini` do, and neither
+  has `--variant` (`provider/model#variant` is one name). A conversation stores its own model, so Podium
+  creates it first with `opencode api --standalone post /api/session`, or sets the model of a resumed one
+  with `post /api/session/{id}/model`, and then opens the terminal on it.
+- **First prompt.** `--prompt` goes out as soon as any model is listed, which can be another provider's,
+  and in a conversation that exists it only fills the composer. Podium sends the prompt from a plugin
+  that only this launch loads (`adapters/opencode/launch-v2.ts`).
+- **Plugins.** A 2.x plugin is `export default { id, setup(ctx) }`; one that waits for a prompt inside
+  `setup` never finishes. A default export with both `server` and `setup` loads on 1.19.6 and 2.6.7.
+- **Store.** Conversations are in `session_v2`, `session_message` (`user`, `assistant`, `idle`,
+  `compaction`, `shell`, …, ordered by `seq`) and `session_part`. An `idle` row ends every turn, with
+  its outcome; a killed program leaves an aborted reply and no `idle` row. An imported or upgraded
+  message keeps its parts in its own `content`. The 1.x tables of an upgraded store are frozen.
+  `opencode/db-v2.ts` reads all of it as 1.x rows.
+- **Skills.** `opencode debug skill` is gone. `GET /api/skill` lists them, whole once `/api/plugin` is
+  not empty; built-in ones have a `skill://` path.
+- **Server driver.** Not available: `/session`, `/config` and `/event` answer with the web page, and the
+  API under `/api` differs from the preview's.
+
 ## 1. Discovery & identity
 
 - **Binary detection / "installed?"** — Command name is `opencode`, no aliases. Resolve `opencode` on `PATH` first (`which opencode` / `where` on Windows). The npm/bun/pnpm (`@opencode-ai/opencode`) and brew installs drop `opencode` on PATH normally; the standalone curl installer instead puts a native ELF executable at **`~/.opencode/bin/opencode`** (not a shim/symlink). So a robust probe is: PATH → else `~/.opencode/bin/opencode` → else scan known install dirs (e.g. `~/Library/pnpm/opencode` on macOS, pnpm/bun global bins) for an unhydrated PATH. Confirm with `opencode --version`.
@@ -113,7 +136,7 @@ of the prompt. Pending-admission and promotion tracking is covered by POD-4892.
 ## 4. Auth & subscription
 
 - **Credential location(s)** — `~/.local/share/opencode/auth.json` (mode 600). Verified shape: a JSON object keyed by provider id; OAuth providers store `{ "type":"oauth", "access":"…", "refresh":"…", "expires":<epoch-ms>, "accountId":"…" }` (seen for `openai`, `xai`); API-key providers store `{ "type":"api", "key":"…" }`. `opencode providers list` confirms the path and prints each provider + auth type. Some hosted-gateway control-plane state also lives in the DB (`account`, `control_account`, `account_state`, `credential` tables).
-- **OpenCode 2 (measured, 2.6.7)** — the login is rows of the `credential` table in `~/.local/share/opencode/opencode.db`. `auth.json` is imported once, when a database is created or upgraded, and is not written again. Another `OPENCODE_DB` is therefore a signed-out one. The rest of this section describes 1.x. How Podium shares the login: [harness-managed-installs.md](../design/harness-managed-installs.md).
+- **OpenCode 2 (measured, 2.6.7)** — the login is rows of the `credential` table in `~/.local/share/opencode/opencode.db`. `auth.json` is imported once, when a database is created or upgraded, and is not written again. Another `OPENCODE_DB` is therefore a signed-out one. `opencode auth login` signs in through the shared server on fixed port 49374 and hangs while another home's server holds it; `--standalone` avoids that. The rest of this section describes 1.x. How Podium shares the login: [harness-managed-installs.md](../design/harness-managed-installs.md).
 - **Reuse model** — **Spawn-and-let-CLI-auth** is the native model: `opencode auth login` / `opencode providers login` performs OAuth and writes `auth.json`. The simplest orchestrator path is to let opencode own `auth.json` and point each spawn at the right data dir. No "capture/store/switch accounts" service is required or assumed.
   - **Orchestrator-managed multi-account (fallback):** materialize different `auth.json` files into different data dirs (relocate via `XDG_DATA_HOME`/`XDG_CONFIG_HOME`) per account. When overlaying a config dir for hook install (§8), symlink-mirror the user's `auth.json` into the overlay so their token still loads.
 - **Token refresh** — opencode refreshes OAuth tokens itself against the provider/its gateway and **writes back** to `auth.json` (it checks the `expires` epoch-ms field). The orchestrator should **not** refresh; just preserve write access to `auth.json`.

@@ -34,21 +34,44 @@
  * move away from it finds the conversation there, as every home of the harness
  * is searched.
  *
+ * A HARNESS WITH ONE DATABASE PER HOME (OpenCode 2) has no file to copy. Its
+ * own program exports the conversation from the home that has the newest copy
+ * and imports it into the target, each run by that home's own install.
+ *
  * Nothing secret is read or written: a conversation file holds no credential,
  * and the request names credentials by id only.
  */
 
-import { copyFile, cp, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import {
+  copyFile,
+  cp,
+  mkdir,
+  mkdtemp,
+  open,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import {
   declaredValue,
   type HarnessConversationFile,
+  type HarnessConversationStore,
   type HarnessEnvironment,
   harnessAccount,
+  harnessChildEnv,
+  harnessCommand,
   manifestFor,
+  noAgentTerms,
+  withHarnessHome,
   withHomeScope,
 } from '@podium/harness'
 import { createLogger } from '@podium/logger'
+import type { BuiltinHarnessKind } from '@podium/model'
 import {
   type ConversationPlacement,
   type ConversationPlan,
@@ -59,7 +82,13 @@ import {
 } from '@podium/protocol'
 import type { MachineHomeFacts } from '../control/access'
 import type { DaemonContext } from '../control/context'
-import { managementHomeFacts, resolveManagementAccount } from '../harness-management'
+import { sessionProcessEnvironment } from '../control/effective-auth'
+import {
+  type ManagementAccount,
+  managementContextFor,
+  managementHomeFacts,
+  resolveManagementAccount,
+} from '../harness-management'
 import { ownLoginInPodiumHome } from './own-login'
 import { type HarnessHome, isPodiumHome } from './registry'
 
@@ -67,6 +96,9 @@ const log = createLogger('daemon:conversation')
 
 /** The harness's own login: the account a `none` switch runs on. */
 export const NO_CREDENTIAL = 'none'
+
+/** Long enough for a very long conversation, and for a store upgraded on the way. */
+const RUN_TIMEOUT_MS = 120_000
 
 /** What a placement needs: the run's plan without its session, and the work folder. */
 export type ConversationRequest = Pick<
@@ -84,6 +116,9 @@ export interface ConversationDeps {
   }
   /** What the machine's installs and own logins are (§4.2). Absent: no managed install. */
   machine?: MachineHomeFacts
+  /** Run the harness's own program in one home; its output goes to `output`.
+   *  Rejects with what it said. Needed only for conversations in a database. */
+  run?(homeId: string, args: readonly string[], output: string): Promise<void>
   now?: () => number
 }
 
@@ -148,6 +183,10 @@ export async function prepareConversation(
     : undefined
   if (!transcript) {
     return { ok: false, error: `${request.agentKind} does not say where its conversations are` }
+  }
+  if (transcript.store) {
+    const placed = await placeStored(deps, request, transcript.store)
+    if (placed) return placed
   }
   // Kept outside every home (OpenCode's per-session store): a resume in the
   // target home finds it where it is.
@@ -232,6 +271,123 @@ export async function prepareConversation(
   }
 }
 
+/** Place a conversation kept in a home's database; undefined when no home has it. */
+async function placeStored(
+  deps: ConversationDeps,
+  request: ConversationRequest,
+  store: HarnessConversationStore,
+): Promise<ConversationPrepared | undefined> {
+  const resumeValue = request.resume.value
+  const toHomeId = placementHomeId(deps, request)
+  const roots = rootsFor(request.agentKind, deps)
+  /** Where one conversation grew last; the target's own copy wins a tie. */
+  const newestOf = async (conversation: string) => {
+    let newest: { root: HomeRoot; grew: number } | undefined
+    let inTarget = false
+    for (const root of roots) {
+      const grew = await store.lastGrew({ stateDir: root.stateDir, resumeValue: conversation })
+      if (grew === undefined) continue
+      const isTarget = root.homeId === toHomeId
+      inTarget ||= isTarget
+      if (!newest || grew > newest.grew || (grew === newest.grew && isTarget)) {
+        newest = { root, grew }
+      }
+    }
+    return newest && { ...newest, inTarget }
+  }
+  const main = await newestOf(resumeValue)
+  if (!main) return undefined
+  if (main.root.homeId === toHomeId)
+    return { ok: true, placed: 'in-place', droppedReasoning: false }
+  if (!deps.run) return { ok: false, error: 'this conversation cannot be moved from here' }
+  // Its subagents' conversations, each after its parent: the ones that come with
+  // it, and the ones only the target has, which go when the older copy does.
+  const family = new Set([resumeValue])
+  for (const { homeId, stateDir } of roots) {
+    if (homeId !== main.root.homeId && homeId !== toHomeId) continue
+    for (const id of await store.subagents({ stateDir, resumeValue })) family.add(id)
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'podium-conversation-'))
+  const said = join(dir, 'output')
+  let removed = false
+  try {
+    const files: string[] = []
+    for (const id of family) {
+      const from = id === resumeValue ? main : await newestOf(id)
+      if (!from) continue
+      const file = join(dir, `${files.length}.json`)
+      await deps.run(from.root.homeId, store.exportArgs(id), file)
+      // Read before the older copy goes: a cut-off export must not replace it.
+      if (!store.isExport(await readFile(file, 'utf8'), id)) {
+        throw new Error('it could not be exported whole')
+      }
+      files.push(file)
+    }
+    if (main.inTarget) {
+      removed = true
+      await deps.run(toHomeId, store.removeArgs(resumeValue), said)
+    }
+    for (const file of files) {
+      await deps.run(toHomeId, store.importArgs({ file, cwd: request.cwd }), said)
+    }
+    removed = false
+  } catch (error) {
+    const kept = removed ? `; its exported copies are in ${dir}` : ''
+    return {
+      ok: false,
+      error: `the conversation could not be moved: ${(error as Error).message}${kept}`,
+    }
+  } finally {
+    if (!removed) await rm(dir, { recursive: true, force: true })
+  }
+  return { ok: true, placed: 'copied', droppedReasoning: false }
+}
+
+/** Runs one home's own install of the harness, in that home. */
+function runInHome(
+  account: ManagementAccount,
+  homes: readonly HarnessHome[],
+  kind: string,
+): NonNullable<ConversationDeps['run']> {
+  return async (homeId, args, output) => {
+    const home = homes.find((candidate) => candidate.homeId === homeId)
+    const inherited = managementContextFor(
+      account,
+      kind as BuiltinHarnessKind,
+      home ? 'podium' : 'person',
+    )
+    if (!inherited) throw new Error(`the ${kind} that has it is no longer installed`)
+    const context = home ? withHarnessHome(inherited, { id: homeId, dir: home.dir }) : inherited
+    const command = harnessCommand(
+      context,
+      { args: [...args] },
+      noAgentTerms('moves a conversation between two homes'),
+    )
+    const child = harnessChildEnv(context, { wiringEnv: command.env })
+    const out = await open(output, 'w', 0o600)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const running = spawn(command.cmd, command.args, {
+          cwd: account.home,
+          env: sessionProcessEnvironment(process.env, child),
+          stdio: ['ignore', out.fd, 'pipe'],
+          timeout: RUN_TIMEOUT_MS,
+        })
+        let said = ''
+        running.stderr?.on('data', (chunk: Buffer) => {
+          said = (said + chunk.toString()).slice(-600)
+        })
+        running.once('error', reject)
+        running.once('close', (code) =>
+          code === 0 ? resolve() : reject(new Error(said.trim() || `exit ${code}`)),
+        )
+      })
+    } finally {
+      await out.close()
+    }
+  }
+}
+
 /** The file's lines through `carry`: whether any changed, and how many went. */
 async function carryRecords(
   path: string,
@@ -285,6 +441,8 @@ export async function placeConversationHere(
       // The installs and own logins the launch reads (§4.2), so the
       // conversation lands in the home the session starts in.
       machine: managementHomeFacts(ctx, account),
+      run: (homeId, args, output) =>
+        runInHome(account, ctx.homes?.list() ?? [], request.agentKind)(homeId, args, output),
     },
     request,
   )

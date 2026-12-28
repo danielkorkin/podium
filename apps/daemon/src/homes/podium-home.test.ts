@@ -41,6 +41,7 @@ import {
 } from '@podium/harness'
 import { asSessionId, type BuiltinHarnessKind, type SessionId } from '@podium/model'
 import { type AccessField, podiumHomeId } from '@podium/protocol'
+import { openDatabase } from '@podium/runtime/sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { deliveryOverlay, memoryMarkers, SessionAccessStore } from '../control/access'
 import type { DaemonContext } from '../control/context'
@@ -1474,6 +1475,7 @@ describe('OpenCode in a Podium-made home (§4.7, POD-7511)', () => {
       'utf8',
     )
     expect(plugin).toContain("'shell.env'")
+    expect(plugin).toContain("'create.before'")
     expect(plugin).toContain('PODIUM_PERSON_')
     expect(own.folders.map((dir) => listing(dir, true))).toEqual(before)
   })
@@ -1580,7 +1582,114 @@ describe('OpenCode in a Podium-made home (§4.7, POD-7511)', () => {
     expect(own.folders.map((dir) => listing(dir, true))).toEqual(before)
   })
 
-  it('a conversation moves between the homes without a copy: it lives in neither', async () => {
+  describe('an OpenCode 2 conversation, which is in the home’s database', () => {
+    const id = 'ses_two'
+    const personStore = () => join(person, '.local', 'share', 'opencode', 'opencode.db')
+    const podiumStore = () =>
+      join(homes.ensurePodiumHome('opencode').home.dir, 'data/opencode/opencode.db')
+    function has(path: string, grew: number, session = id) {
+      mkdirSync(dirname(path), { recursive: true })
+      const db = openDatabase(path)
+      db.exec('CREATE TABLE IF NOT EXISTS session_v2 (id TEXT, parent_id TEXT)')
+      db.exec('CREATE TABLE IF NOT EXISTS session_message (session_id TEXT, time_created INTEGER)')
+      db.prepare('INSERT INTO session_v2 VALUES (?, ?)').run(session, session === id ? null : id)
+      db.prepare('INSERT INTO session_message VALUES (?, ?)').run(session, grew)
+      db.close()
+    }
+    async function move(toDelivery: 'env' | undefined, exported?: string, failing?: string) {
+      const ran: [string, string][] = []
+      const exports: [string, string][] = []
+      const placed = await prepareConversation(
+        {
+          account: { home: person, env: {} },
+          homes,
+          machine: {
+            managedInstall: (harness: string) => harness === 'opencode',
+            externalInstall: () => true,
+          },
+          run: async (homeId, args, output) => {
+            const does = args.slice(0, 2).join(' ')
+            ran.push([homeId, does])
+            if (does === failing) throw new Error('disk full')
+            if (does === 'session export') exports.push([homeId, args.at(-1) ?? ''])
+            writeFileSync(
+              output,
+              exported ?? JSON.stringify({ info: { id: args.at(-1) }, messages: [] }),
+            )
+          },
+        },
+        {
+          agentKind: 'opencode',
+          cwd: '/work',
+          resume: { kind: 'opencode-session', value: id },
+          toHomeId: 'default',
+          ...(toDelivery ? { toDelivery } : {}),
+          account: KEY_CRED,
+        },
+      )
+      return { placed, ran, exports }
+    }
+    const podium = podiumHomeId('opencode')
+
+    it('is exported from the home that has it and imported into the other', async () => {
+      has(personStore(), 5)
+      const { placed, ran } = await move('env')
+      expect(placed).toEqual({ ok: true, placed: 'copied', droppedReasoning: false })
+      expect(ran).toEqual([
+        ['default', 'session export'],
+        [podium, 'session import'],
+      ])
+    })
+
+    it('replaces the older copy it left behind, and only when the target’s is older', async () => {
+      has(personStore(), 5)
+      has(podiumStore(), 9)
+      expect((await move('env')).ran).toEqual([])
+      expect((await move(undefined)).ran).toEqual([
+        [podium, 'session export'],
+        ['default', 'session delete'],
+        ['default', 'session import'],
+      ])
+    })
+
+    it('brings its subagents along, and keeps the ones only the target has', async () => {
+      has(personStore(), 5)
+      has(personStore(), 4, 'ses_theirs')
+      has(podiumStore(), 9)
+      has(podiumStore(), 8, 'ses_new')
+      const { exports, ran } = await move(undefined)
+      expect(exports).toEqual([
+        [podium, id],
+        ['default', 'ses_theirs'],
+        [podium, 'ses_new'],
+      ])
+      expect(ran.slice(3).map(([, does]) => does)).toEqual([
+        'session delete',
+        'session import',
+        'session import',
+        'session import',
+      ])
+    })
+
+    it('says where the exports are when the import fails after the older copy went', async () => {
+      has(personStore(), 5)
+      has(podiumStore(), 9)
+      const { placed } = await move(undefined, undefined, 'session import')
+      const kept = /copies are in (.+)$/.exec('error' in placed ? placed.error : '')?.[1] ?? ''
+      expect(JSON.parse(readFileSync(join(kept, '0.json'), 'utf8')).info.id).toBe(id)
+      rmSync(kept, { recursive: true })
+    })
+
+    it('keeps the older copy when the export is cut off', async () => {
+      has(personStore(), 5)
+      has(podiumStore(), 9)
+      const { placed, ran } = await move(undefined, '{"info":{"id":"ses_two"},"mess')
+      expect(placed).toMatchObject({ ok: false })
+      expect(ran).toEqual([[podium, 'session export']])
+    })
+  })
+
+  it('an OpenCode 1.x conversation moves between the homes without a copy: it lives in neither', async () => {
     const personBefore = listing(person)
     const placed = await prepareConversation(
       {

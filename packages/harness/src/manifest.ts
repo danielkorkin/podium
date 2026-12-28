@@ -174,6 +174,13 @@ export interface LaunchArgv {
   cwd: string
   env?: Record<string, string>
   files?: LaunchFile[]
+  /**
+   * Another command of the same program that has to succeed before this one
+   * starts, in the same folder and environment with `env` over it: OpenCode 2
+   * takes a conversation's model only this way. It runs once the launch's files
+   * are written, and its failure is the launch's.
+   */
+  before?: { args: string[]; env?: Record<string, string> }
 }
 
 // ---------------------------------------------------------------------------
@@ -181,6 +188,8 @@ export interface LaunchArgv {
 // ---------------------------------------------------------------------------
 
 export interface HarnessExecOptions {
+  /** The installed program's version, where its arguments depend on it. */
+  version?: string
   runtimeDir?: string
   prompt: string
   model?: string
@@ -314,7 +323,12 @@ export interface HarnessInventory {
   loginCommandProbe: Declared<HarnessLoginCommandProbe>
   /** Native interactive authentication entry point. The daemon launches this in
    * a PTY; the server and browser never encode provider OAuth behavior. */
-  loginCommand: Declared<{ cmd?: never; args: readonly string[] }>
+  loginCommand: Declared<{
+    cmd?: never
+    args: readonly string[]
+    /** The arguments for one installed version, where they differ. */
+    argsForVersion?(version: string): readonly string[]
+  }>
   loginIdentity: Declared<(homeDir: string, env?: HarnessEnvironment) => LoginIdentity | undefined>
   portableCredential: Declared<PortableCredential>
   /** Whether the person's own settings turn off going on by itself after a plan's reset
@@ -890,6 +904,8 @@ export interface HarnessInstall {
 // ---------------------------------------------------------------------------
 
 export interface HeadlessExecOptions {
+  /** The installed program's version, where its arguments depend on it. */
+  version?: string
   /** Names of explicitly delivered credential variables; never their values. */
   credentialVariables?: readonly string[]
   /** Session-owned folder for native instruction and MCP configuration files. */
@@ -1286,6 +1302,14 @@ export interface SkillReport {
   parse(stdout: string): ReportedSkill[]
   /** The program's own commands in the same answer ({@link HarnessTyped.commands}). */
   commands?(stdout: string): HarnessCommand[]
+  /**
+   * Another way to ask, for the versions that have no such command; undefined
+   * for the rest, which `args` then asks. Runs in the same empty folder.
+   */
+  ask?(
+    context: Pick<HarnessContext, 'installation' | 'env'>,
+    dir: string,
+  ): Promise<ReportedSkill[] | undefined>
 }
 
 /** A command of a harness's own program, such as `/compact`. */
@@ -2135,14 +2159,37 @@ export interface HarnessHomeFolders {
   readonly sessionMayMove?: readonly string[]
 }
 
+/** Arguments are for the harness's own program, run in the home they are about. */
+export interface HarnessConversationStore {
+  /** When the conversation last grew in one home's store; undefined: not there.
+   *  The same for a copy, so the larger time is the newer conversation. */
+  lastGrew(input: { stateDir: string; resumeValue: string }): Promise<number | undefined>
+  /** The conversations of its subagents in one home's store, each after its parent. */
+  subagents(input: { stateDir: string; resumeValue: string }): Promise<string[]>
+  /** Prints the conversation, without its subagents'. */
+  exportArgs(resumeValue: string): string[]
+  /** Whether a printed export is that conversation, whole. */
+  isExport(text: string, resumeValue: string): boolean
+  /** An import leaves an older copy as it is, so that one is removed first. Its
+   *  subagents' conversations go with it. */
+  removeArgs(resumeValue: string): string[]
+  importArgs(input: { file: string; cwd: string }): string[]
+}
+
 export interface HarnessConversationFile {
   /**
    * The harness keeps its conversations outside every one of its homes
    * (OpenCode's per-session store under Podium's own data folder), so a
    * resume in any home finds them where they are and placing one moves
-   * nothing. `locateInHome` is then never asked.
+   * nothing. `locateInHome` is then never asked. With a {@link store}, that is
+   * the answer only for a conversation no home's store has.
    */
   readonly outsideHomes?: true
+  /**
+   * The harness keeps conversations in one database per home (OpenCode 2), so
+   * one is moved with the program's own export and import, never as a file.
+   */
+  readonly store?: HarnessConversationStore
   /**
    * WHERE THE CONVERSATION IS IN ONE CONFIGURATION DIRECTORY (credential
    * management §9 "Switching", §10 "Homes"; epic Task 11). `stateDir` is the

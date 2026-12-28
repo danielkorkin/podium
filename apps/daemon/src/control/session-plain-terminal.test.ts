@@ -124,6 +124,33 @@ it.each([
   expect(ctx.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'spawnError' }))
 })
 
+it.each([
+  { name: 'starts once the step before it has succeeded', script: 'exit 0', starts: true },
+  { name: 'does not start when the step before it fails', script: 'echo no >&2; exit 1' },
+])('$name', async ({ script, starts }) => {
+  const ctx = contextForSpawn()
+  ctx.launch = ((_kind: string, opts: { cwd: string }) => ({
+    cmd: '/bin/sh',
+    args: ['terminal'],
+    before: { args: ['-c', script] },
+    cwd: opts.cwd,
+  })) as unknown as DaemonContext['launch']
+  ctx.send = vi.fn()
+  await launchSpawn(ctx, {
+    type: 'spawn',
+    sessionId: 'plain-before',
+    agentKind: 'shell',
+    cwd: '/',
+    geometry: { cols: 80, rows: 24 },
+  } as Parameters<typeof launchSpawn>[1])
+  expect(captured !== undefined).toBe(starts === true)
+  if (!starts) {
+    expect(ctx.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'spawnError', message: expect.stringContaining('no') }),
+    )
+  }
+})
+
 it('refuses a non-shell kind with no manifest instead of opening an undrivable session', async () => {
   // Coordinator 4414: !profile conflates shells (deliberately driverless) with
   // unknown harnesses (nothing can drive them). The latter must refuse loudly

@@ -368,6 +368,20 @@ describe('buildHeadlessExec argv shapes', () => {
     ])
   })
 
+  it('opencode 2: a private server, and the effort in the model’s name', () => {
+    const installation = { ...harnessInstallation(snapshot, 'opencode'), version: '2.6.7' }
+    const args = (opts: { model?: string; effort?: string; resumeValue?: string }) =>
+      buildHeadlessExec('opencode', { prompt: 'hi', ...opts }, installation, POSTURE).args
+    const start = ['run', '--auto', '--standalone', '--format', 'json']
+    expect(args({ model: 'stub/beta', effort: 'high' })).toEqual([
+      ...start,
+      '--model',
+      'stub/beta#high',
+      'hi',
+    ])
+    expect(args({ resumeValue: 'ses_1', effort: 'max' })).toEqual([...start, '-s', 'ses_1', 'hi'])
+  })
+
   it('cursor: pins Auto unless a named model overrides it', () => {
     const { cmd, args } = buildHeadlessExec(
       'cursor',

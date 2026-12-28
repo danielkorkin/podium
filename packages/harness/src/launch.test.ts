@@ -398,6 +398,79 @@ describe('agentLaunchCommand', () => {
       expect(resumed().env?.OPENCODE_DB).toBe(own)
     })
 
+    describe('with a model and a first prompt', () => {
+      const id = 'ses_new'
+      const launched = (opts: Partial<Parameters<typeof agentLaunchCommand>[1]>) =>
+        agentLaunchCommand('opencode', {
+          ...two('/instance/home'),
+          cwd: '/w',
+          runtimeDir: '/run/s',
+          ...opts,
+        }) as ReturnType<typeof agentLaunchCommand> & {
+          before?: { args: string[]; env?: Record<string, string> }
+        }
+      const call = (spec: ReturnType<typeof launched>) => ({
+        args: spec.before?.args.slice(0, -1),
+        body: JSON.parse(spec.before?.args.at(-1) ?? 'null'),
+      })
+
+      it('makes the conversation with the model before the terminal opens it', () => {
+        const spec = launched({ newSessionId: id, model: 'openrouter/z-ai/glm-5', effort: 'high' })
+        expect(call(spec)).toEqual({
+          args: ['api', '--standalone', 'post', '/api/session', '-d'],
+          body: {
+            id,
+            model: { providerID: 'openrouter', id: 'z-ai/glm-5', variant: 'high' },
+            location: { directory: '/w' },
+          },
+        })
+        expect(spec.args).toEqual(['--standalone', '--session', id, '--auto'])
+        // The lock on refreshing the login is in the state folder.
+        expect(spec.env).not.toHaveProperty('XDG_STATE_HOME')
+      })
+
+      it('puts a new model on a conversation that is resumed, and leaves it alone without one', () => {
+        const resume = { kind: 'opencode-session' as const, value: 'ses_abc' }
+        expect(call(launched({ resume, model: 'stub/alpha' }))).toEqual({
+          args: ['api', '--standalone', 'post', '/api/session/ses_abc/model', '-d'],
+          body: { model: { providerID: 'stub', id: 'alpha' } },
+        })
+        expect(launched({ resume }).before).toBeUndefined()
+        expect(launched({ newSessionId: id }).before).toBeUndefined()
+      })
+
+      it('sends the first prompt from a plugin only the terminal loads', async () => {
+        const initialPrompt = '--version "quoted"\n$HOME `x`'
+        const spec = launched({ newSessionId: id, initialPrompt })
+        expect(spec.args.join(' ')).not.toContain('--prompt')
+        const dir = '/run/s/opencode-first-prompt'
+        expect(JSON.parse(spec.env?.OPENCODE_CONFIG_CONTENT ?? '{}').plugin).toEqual([dir])
+        expect(spec.before?.env).toEqual({ OPENCODE_CONFIG_CONTENT: '{}' })
+        const file = spec.files?.find(({ path }) => path === join(dir, 'index.js'))
+        const saved = join(mkdtempSync(join(tmpdir(), 'podium-first-prompt-')), 'index.mjs')
+        writeFileSync(saved, file?.contents ?? '')
+        const plugin = await import(/* @vite-ignore */ saved)
+        const sent: unknown[] = []
+        // A prompt that never ends must not hold up the setup it waits for.
+        await plugin.default.setup({
+          session: {
+            prompt: (input: unknown) => {
+              sent.push(input)
+              return new Promise(() => {})
+            },
+          },
+        })
+        expect(sent).toEqual([
+          { sessionID: id, id: expect.stringMatching(/^msg_[0-9a-f]{32}$/), text: initialPrompt },
+        ])
+      })
+
+      it('refuses a model it cannot name to OpenCode', () => {
+        expect(() => launched({ newSessionId: id, model: 'glm' })).toThrow(/provider\/model/)
+        expect(() => launched({ newSessionId: id, effort: 'high' })).toThrow(/explicit model/)
+      })
+    })
+
     it('gives 1.x no id, because it refuses one it did not make', () => {
       expect(newHarnessSessionId('opencode', '1.19.6')).toBeUndefined()
       expect(newHarnessSessionId('opencode', undefined)).toBeUndefined()

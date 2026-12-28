@@ -391,7 +391,7 @@ store. Three limits remain:
   a turn made on the other side cannot be undone after a move. A terminal
   session older than the per-session store (before 2026-08-26) keeps its
   conversation in the shared `opencode.db` of the folder it ran in and is not
-  found in the other one. So does every new OpenCode 2 session, below.
+  found in the other one, unless OpenCode 2 has upgraded that store.
 - A machine that had only Podium's OpenCode before this change ran it in the
   default folders, so a sign-in made there stays there; the machine's own
   login is now the Podium home's and asks for a sign-in again. Nothing is
@@ -409,6 +409,13 @@ wrote to the first one's, so the variable did not separate them either. A
 - `--session ses_<id>`, an id Podium makes up. 2.x creates the conversation
   under it, so two sessions in one folder are told apart by id. 1.x refuses an
   unknown id and keeps the store per session.
+
+A conversation there is in one home's database, so a move between the homes
+exports it from the one with the newest messages and imports it into the other,
+each with that home's own OpenCode (`homes/conversation.ts`). An older copy in
+the target is deleted first, because an import leaves it as it is. Its
+subagents' conversations are deleted with it, so those of both homes are
+exported too and imported again after their parent.
 
 The login is shared, never copied: OAuth refresh tokens rotate, so copies sign
 each other out. OpenCode refreshes one login at a time across processes with a

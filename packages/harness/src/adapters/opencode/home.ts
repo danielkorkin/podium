@@ -23,11 +23,13 @@
  * terminal). The MCP and LSP servers OpenCode starts itself still see the
  * home's folders.
  *
- * Conversations are not in either folder: a Podium session's conversation is
- * its own store, `~/.local/share/podium/opencode/<hash>.db` (`paths.ts`), and
+ * On 1.x conversations are not in either folder: a Podium session's conversation
+ * is its own store, `~/.local/share/podium/opencode/<hash>.db` (`paths.ts`), and
  * the server driver's is in the daemon's state folder. A resume in either
  * home finds it where it is, so a conversation moves between them without a
- * copy. Snapshots (what `/undo` restores) stay in the home they were taken in.
+ * copy. OpenCode 2 keeps them in the home's own `opencode.db`, beside the
+ * login, so there one is exported and imported (`conversation-store.ts`).
+ * Snapshots (what `/undo` restores) stay in the home they were taken in.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -76,7 +78,8 @@ export const opencodeHomeSharing = ['opencode', []] as const
  *   {@link OPENCODE_CONFIG_DROPPED} names.
  *
  * Never copied: anything of the data folder (`auth.json`, the login;
- * `opencode.db`, the conversations), the state and cache folders,
+ * `opencode.db`, the conversations and OpenCode 2's login), the state and
+ * cache folders,
  * `node_modules` and the lock files (OpenCode installs them again), and
  * `.gitignore`.
  */
@@ -198,6 +201,9 @@ export function parseJsonc(text: string): unknown {
  * XDG folders back for every command the agent runs. OpenCode calls a
  * plugin's `shell.env` hook before its shell tool and its terminal start a
  * process, and merges the answer over its own environment (1.18 and later).
+ * OpenCode 2 loads no plugin of that form: its own has an id and a `setup`, and
+ * a `create.before` hook on shells. One default export carries both (1.19.6 and
+ * 2.6.7).
  */
 export const OPENCODE_HOME_PLUGIN = {
   path: join(OPENCODE_HOME_CONFIG, 'plugins', 'podium-person-folders.js'),
@@ -205,14 +211,20 @@ export const OPENCODE_HOME_PLUGIN = {
 // point inside that home. The commands the agent runs get the person's own
 // folders back, so git, gh and every other tool read their usual settings.
 const NAMES = ${JSON.stringify(Object.keys(opencodeHomeFolders.variables))}
-export const PodiumPersonFolders = async () => ({
-  'shell.env': async (_input, output) => {
-    for (const name of NAMES) {
-      const value = process.env[${JSON.stringify(OPENCODE_PERSON_ENV_PREFIX)} + name]
-      if (value) output.env[name] = value
-    }
+const giveBack = async (env) => {
+  for (const name of NAMES) {
+    const value = process.env[${JSON.stringify(OPENCODE_PERSON_ENV_PREFIX)} + name]
+    if (value) env[name] = value
+  }
+}
+export default {
+  id: 'podium-person-folders',
+  // OpenCode 1.x calls server, OpenCode 2 calls setup.
+  server: async () => ({ 'shell.env': (_input, output) => giveBack(output.env) }),
+  setup: async (ctx) => {
+    await ctx.shell.hook('create.before', (event) => giveBack(event.env))
   },
-})
+}
 `,
 } as const
 

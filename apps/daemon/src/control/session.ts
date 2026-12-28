@@ -120,6 +120,7 @@ import {
   isPodiumHomeId,
 } from './access'
 import { type BindFacts, bindFrame, reportSize } from './applied-geometry'
+import { runBeforeLaunch } from './before-launch'
 import type { ControlHandlers, DaemonContext } from './context'
 import { reportEffectiveAuth, sessionProcessEnvironment } from './effective-auth'
 import { dispatchInputBytes } from './legacy-terminal-input'
@@ -881,11 +882,15 @@ export async function launchTerminalProcess(
         { cwd: spec.workdir },
       )
     }
+    const loginArgs =
+      loginHarness && loginContext
+        ? managementLoginCommandFor(loginHarness, loginContext.installation.version)?.args
+        : undefined
     const cmd: LaunchSpec =
-      loginCommand && loginContext
+      loginArgs && loginContext
         ? harnessCommand(
             loginContext,
-            { args: [...loginCommand.args], cwd: spec.workdir },
+            { args: [...loginArgs], cwd: spec.workdir },
             noAgentTerms('native login pane: runs no agent'),
           )
         : ctx.harnessRuntime
@@ -964,6 +969,14 @@ export async function launchTerminalProcess(
     // credential sets its scrub switch. Looked up on the PATH the process gets.
     if (childContext && !loginHarness) {
       assertDeliveryPrerequisites(agentKind, access, sessionProcessEnvironment(process.env, child))
+    }
+    if ('before' in cmd && cmd.before) {
+      await runBeforeLaunch({
+        cmd: cmd.cmd,
+        cwd: cmd.cwd,
+        before: cmd.before,
+        env: sessionProcessEnvironment(process.env, child),
+      })
     }
     const session = await spawnSessionProcess(durable, {
       // DEMAND THE WRITER LEASE (POD-4434). A spawn that adopts a live master

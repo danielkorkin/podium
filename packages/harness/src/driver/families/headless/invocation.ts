@@ -66,7 +66,7 @@ export function buildHeadlessExec(
   }
   return harnessCommand(
     { installation },
-    buildExec({ ...opts, runtimeDir: posture.runtimeDir }),
+    buildExec({ ...opts, runtimeDir: posture.runtimeDir, version: installation.version }),
     agentLaunchTerms(manifest, 'turn', posture, opts.toolPolicy),
   )
 }

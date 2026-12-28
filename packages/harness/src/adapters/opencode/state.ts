@@ -14,7 +14,7 @@ import {
   type AgentStateProvider,
   withStateChannel,
 } from '../../agent-state/types.js'
-import type { HarnessAccountScope } from '../../manifest.js'
+import type { HarnessAccountScope, HarnessEnvironment } from '../../manifest.js'
 import { withEventTime } from '../../observer.js'
 import type { OpencodeMessagePartRow } from '../../transcript-types.js'
 import { type StatTick, scheduleStatPoll } from '../../transcript-types.js'
@@ -87,6 +87,11 @@ export function observeOpencodeState(opts: {
    * supply this proof. Missing proof keeps Store context publication closed. */
   contextOwnedSessionId?: string
   homeDir: string
+  /** The account's environment: its `XDG_DATA_HOME` says where the default store is. */
+  env?: HarnessEnvironment
+  /** `resumeValue` is the conversation the program was started with (OpenCode 2),
+   * so no other one in the folder is ever taken for it, however late it appears. */
+  exactSession?: boolean
   /** Explicit store path for tests/embedders that already selected one. */
   databasePath?: string
   startedAtMs?: number
@@ -177,13 +182,16 @@ export function observeOpencodeState(opts: {
       return undefined
     }
   }
-  const databasePathFor = (rt: OpencodeCoreRuntime): string | undefined =>
+  /** A store that is this session's alone, if it has one. */
+  const ownDatabasePath = (rt: OpencodeCoreRuntime): string | undefined =>
     opts.databasePath ??
     rt.opencodeDbPathForSession({
       homeDir: opts.homeDir,
       podiumSessionId: opts.podiumSessionId,
       resumeValue: opts.resumeValue,
     })
+  const databasePathFor = (rt: OpencodeCoreRuntime): string =>
+    ownDatabasePath(rt) ?? rt.opencodeDbPath(opts.homeDir, opts.env)
   const getDb = (rt: OpencodeCoreRuntime): OpencodeDb => {
     db ??= rt.openOpencodeDb(opts.homeDir, databasePathFor(rt))
     return db
@@ -244,10 +252,14 @@ export function observeOpencodeState(opts: {
     const handle = getDb(rt)
     if (!handle) return
     try {
+      if (opts.exactSession && opts.resumeValue) {
+        const session = rt.getOpencodeSession(handle, opts.resumeValue)
+        if (session && !stopped) attach(session, true)
+        return
+      }
       const candidates = rt.findOpencodeSessions(handle, opts.cwd, discoverSinceMs)
       if (candidates.length === 0) return
-      const databasePath = databasePathFor(rt)
-      if (!databasePath) {
+      if (!ownDatabasePath(rt)) {
         if (!identityFailureReported) {
           identityFailureReported = true
           opts.onEvents([
@@ -335,7 +347,7 @@ export function observeOpencodeState(opts: {
           } else if (role === 'user' && partType === 'text') {
             turnAwaitingTerminal = true
             rowEvents.push({ kind: 'prompt_submitted' })
-          } else if (partType === 'text' || partType === 'tool')
+          } else if (role !== 'user' && (partType === 'text' || partType === 'tool'))
             rowEvents.push({ kind: 'activity' })
           else if (partType === 'step-finish') {
             turnAwaitingTerminal = false
@@ -344,6 +356,17 @@ export function observeOpencodeState(opts: {
               verdict: rt.classifyOpencodeIdleText(
                 lastAssistantText(rt, handle, attached.id)?.text,
               ),
+            })
+          } else if (partType === 'turn-failed') {
+            // OpenCode 2 only: 1.x leaves no row that says a turn failed.
+            turnAwaitingTerminal = false
+            const error = (part?.error ?? {}) as Record<string, unknown>
+            const detail = stringField(error, 'message')
+            rowEvents.push({
+              kind: 'turn_failed',
+              errorClass: stringField(error, 'type') ?? 'unknown',
+              retryable: false,
+              ...(detail ? { detail } : {}),
             })
           }
           events.push(...withEventTime(rowEvents, at))
@@ -450,16 +473,18 @@ export function observeOpencodeState(opts: {
       const rt = await maybeLoadBundle()
       if (!rt || stopped) return
       const handle = getDb(rt)
-      if (!handle) return
+      // OpenCode 2 makes the account's store, and the conversation in it, as it
+      // starts: neither has to be there yet.
+      if (!handle && !opts.exactSession) return
       try {
-        const session = rt.getOpencodeSession(handle, opts.resumeValue ?? '')
+        const session = handle && rt.getOpencodeSession(handle, opts.resumeValue ?? '')
         if (session && session.id === opts.resumeValue && !stopped) {
           attach(session, true)
           return
         }
       } catch {
         dropDb()
-        return
+        if (!opts.exactSession) return
       }
       startDiscovery()
     })()
@@ -501,7 +526,8 @@ async function opencodeBootEvents(opts: {
       homeDir: opts.account.home,
       podiumSessionId: opts.podiumSessionId,
       resumeValue: opts.resumeValue,
-    })
+    }) ??
+    rt.opencodeDbPath(opts.account.home, opts.account.env)
   const db = rt.openOpencodeDb(opts.account.home, databasePath)
   if (!db) return [{ kind: 'session_started' }]
   try {
@@ -613,7 +639,8 @@ function parseOpencodeModel(raw: string | null | undefined): {
       ? record.providerID.trim()
       : undefined
   const model = id ? (id.includes('/') || !provider ? id : provider + '/' + id) : undefined
-  const effort =
-    typeof record.variant === 'string' && record.variant.trim() ? record.variant.trim() : undefined
+  const variant = typeof record.variant === 'string' ? record.variant.trim() : ''
+  // OpenCode 2 writes out that no effort was chosen.
+  const effort = variant && variant !== 'default' ? variant : undefined
   return { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
 }

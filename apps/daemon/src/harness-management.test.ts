@@ -127,6 +127,14 @@ describe('harness management ownership boundary (POD-4305 F11/F12)', () => {
       expect(managementLoginCommandFor(harness)).toEqual({ args })
     })
 
+    it('signs in to OpenCode 2 through a server of its own', () => {
+      expect(managementLoginCommandFor('opencode', '2.6.7')).toEqual({
+        args: ['auth', 'login', '--standalone'],
+      })
+      expect(managementLoginCommandFor('opencode', '1.19.6')).toEqual({ args: ['auth', 'login'] })
+      expect(managementLoginCommandFor('grok', '2.0.0')).toEqual({ args: ['login'] })
+    })
+
     it.each([
       'cursor',
       'shell',

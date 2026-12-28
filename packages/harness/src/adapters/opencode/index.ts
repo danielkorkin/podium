@@ -17,12 +17,19 @@ import { detectOpencodeLogin } from './auth.js'
 import { opencodeCatalog } from './catalog.js'
 import { opencodeConfiguredTools } from './configured-tools.js'
 import { opencodeContext } from './context.js'
+import { opencodeConversationFile } from './conversation-store.js'
 import { opencodeCredentials } from './credentials.js'
 import { opencodeDescriptor } from './descriptor.js'
 import { createOpencodeConversationProvider } from './discovery.js'
 import { isOpencode2 } from './generation.js'
 import { opencodeHomeFolders } from './home.js'
 import { opencodeInstall, opencodeManagedInstall } from './install.js'
+import {
+  opencode2Before,
+  opencode2FirstPrompt,
+  opencode2Model,
+  opencodeRunModelArgs,
+} from './launch-v2.js'
 import { opencodeMcpLaunch, opencodeMcpServers } from './mcp.js'
 import { opencodeDataRoot, opencodeDbPathForSession, opencodeNewSessionId } from './paths.js'
 import { opencodePosture } from './posture.js'
@@ -102,7 +109,13 @@ export const opencodeManifest: AgentManifest = {
     },
     // argv only, like every declaration here: the daemon binds it to the login
     // account's harness context (POD-2914, POD-6536).
-    loginCommand: supported({ args: ['auth', 'login'] }),
+    loginCommand: supported({
+      args: ['auth', 'login'],
+      // OpenCode 2 signs in through a server. The shared one has a fixed port,
+      // and waits for ever while another home's server holds it (2.6.7).
+      argsForVersion: (version) =>
+        isOpencode2(version) ? ['auth', 'login', '--standalone'] : ['auth', 'login'],
+    }),
     loginCommandProbe: unsupported(
       'OpenCode login detection reads its local database and auth.json',
     ),
@@ -146,6 +159,7 @@ export const opencodeManifest: AgentManifest = {
   newSessionId: opencodeNewSessionId,
   launch(opts) {
     const { version } = opts.harnessContext.installation
+    const opencode2 = isOpencode2(version)
     const databasePath = opencodeDbPathForSession({
       homeDir: opts.harnessContext.home,
       podiumSessionId: opts.podiumSessionId,
@@ -153,19 +167,41 @@ export const opencodeManifest: AgentManifest = {
       version,
     })
     const nativeId = opts.resume?.value ?? opts.newSessionId
-    // --variant belongs to `run`, not the persistent TUI. Seed the TUI's
-    // native per-model selection in session-owned XDG state instead. Never
-    // overwrite the operator's shared model.json or another session's effort.
-    const variantFiles: LaunchFile[] = []
-    let variantStateHome: string | undefined
     if (isSet(opts.effort)) {
       if (!isSet(opts.model)) throw new Error('opencode terminal effort requires an explicit model')
       if (!opts.runtimeDir)
         throw new Error('opencode terminal effort requires a session runtime directory')
+    }
+    const prompt = opts.initialPrompt?.trim() ? opts.initialPrompt : undefined
+    // OpenCode 2 has neither flag: ./launch-v2.ts.
+    const model = isSet(opts.model) ? opts.model : undefined
+    const before =
+      opencode2 && nativeId && (model || prompt)
+        ? opencode2Before({
+            sessionId: nativeId,
+            exists: opts.resume !== undefined,
+            cwd: opts.cwd,
+            ...(model
+              ? { model: opencode2Model(model, isSet(opts.effort) ? opts.effort : undefined) }
+              : {}),
+          })
+        : undefined
+    if (opencode2 && prompt && !opts.runtimeDir)
+      throw new Error('opencode launch requires a session runtime directory for its first prompt')
+    const firstPrompt =
+      opencode2 && prompt && nativeId && opts.runtimeDir
+        ? opencode2FirstPrompt(opts.runtimeDir, nativeId, prompt)
+        : undefined
+    // 1.x: --variant belongs to `run`, not the persistent TUI. Seed the TUI's
+    // native per-model selection in session-owned XDG state instead. Never
+    // overwrite the operator's shared model.json or another session's effort.
+    const variantFiles: LaunchFile[] = []
+    let variantStateHome: string | undefined
+    if (!opencode2 && opts.runtimeDir && model && isSet(opts.effort)) {
       variantStateHome = join(opts.runtimeDir, 'opencode-state')
       variantFiles.push({
         path: join(variantStateHome, 'opencode', 'model.json'),
-        contents: JSON.stringify({ variant: { [opts.model]: opts.effort } }),
+        contents: JSON.stringify({ variant: { [model]: opts.effort } }),
       })
     }
     const base = {
@@ -174,14 +210,15 @@ export const opencodeManifest: AgentManifest = {
       args: [
         // A private server: the shared background one keeps the store, config
         // and permissions of whichever launch started it (./generation.ts).
-        ...(isOpencode2(version) ? ['--standalone'] : []),
+        ...(opencode2 ? ['--standalone'] : []),
         ...(nativeId ? ['--session', nativeId] : []),
-        ...(isSet(opts.model) ? ['-m', opts.model] : []),
+        ...(model && !opencode2 ? ['-m', model] : []),
         // The TUI submits this only after its model and composer are ready.
         // A named, equals-form argument also preserves option-looking text.
-        ...(opts.initialPrompt?.trim() ? [`--prompt=${opts.initialPrompt}`] : []),
+        ...(prompt && !opencode2 ? [`--prompt=${prompt}`] : []),
       ],
       cwd: opts.cwd,
+      ...(before ? { before } : {}),
       ...(databasePath || variantStateHome
         ? {
             env: {
@@ -195,7 +232,7 @@ export const opencodeManifest: AgentManifest = {
     const instructions = composeAgentInstructions(opts.instructions)
     const { mcp, files: mcpFiles } = opencodeMcpServers(opts.mcpConfig, opts.runtimeDir, 'terminal')
     const hasMcp = Object.keys(mcp).length > 0
-    if (!instructions && !hasMcp) return base
+    if (!instructions && !hasMcp && !firstPrompt) return base
     if (!opts.runtimeDir)
       throw new Error('opencode launch requires an instruction runtime directory')
     const instructionPath = join(opts.runtimeDir, 'podium-instructions.md')
@@ -212,6 +249,7 @@ export const opencodeManifest: AgentManifest = {
     const configuredInstructions = Array.isArray(config.instructions)
       ? config.instructions.filter((item): item is string => typeof item === 'string')
       : []
+    const configuredPlugins = Array.isArray(config.plugin) ? config.plugin : []
     return {
       ...base,
       env: {
@@ -220,25 +258,27 @@ export const opencodeManifest: AgentManifest = {
           ...config,
           ...(instructions ? { instructions: [...configuredInstructions, instructionPath] } : {}),
           ...(hasMcp ? { mcp: { ...(isRecord(config.mcp) ? config.mcp : {}), ...mcp } } : {}),
+          ...(firstPrompt ? { plugin: [...configuredPlugins, firstPrompt.dir] } : {}),
         }),
       },
       files: [
         ...variantFiles,
         ...(instructions ? [{ path: instructionPath, contents: instructions }] : []),
+        ...(firstPrompt ? [firstPrompt.file] : []),
         ...mcpFiles,
       ],
     }
   },
 
   exec: supported((opts) => {
-    const model = opts.model && opts.model !== 'auto' ? opts.model : undefined
+    const opencode2 = isOpencode2(opts.version)
     const sys = opts.systemPrompt?.trim() ? opts.systemPrompt.trim() : undefined
     const prompt = sys ? `${sys}\n\n---\n\n${opts.prompt}` : opts.prompt
     return {
       args: [
         'run',
-        ...(model ? ['-m', model] : []),
-        ...(opts.effort && opts.effort !== 'auto' ? ['--variant', opts.effort] : []),
+        ...(opencode2 ? ['--standalone'] : []),
+        ...opencodeRunModelArgs(opencode2, opts.model, opts.effort),
         prompt,
       ],
     }
@@ -398,7 +438,7 @@ export const opencodeManifest: AgentManifest = {
     resumeIdAllocation: 'stream-captured',
     noTools: 'unsupported',
     buildExec: supported((opts) => {
-      const model = opts.model && opts.model !== 'auto' ? opts.model : undefined
+      const opencode2 = isOpencode2(opts.version)
       const sys = opts.systemPrompt?.trim()
       const context = opts.contextPrompt?.trim()
       const prompt = [sys, context, opts.prompt].filter(Boolean).join('\n\n---\n\n')
@@ -406,11 +446,12 @@ export const opencodeManifest: AgentManifest = {
         ...opencodeMcpLaunch(opts.mcpConfig, opts.runtimeDir, 'turn'),
         args: [
           'run',
+          // As for a terminal: the shared server is whichever launch's started it.
+          ...(opencode2 ? ['--standalone'] : []),
           '--format',
           'json',
           ...(opts.resumeValue ? ['-s', opts.resumeValue] : []),
-          ...(model ? ['-m', model] : []),
-          ...(opts.effort && opts.effort !== 'auto' ? ['--variant', opts.effort] : []),
+          ...opencodeRunModelArgs(opencode2, opts.model, opts.effort),
           prompt,
         ],
       }
@@ -451,6 +492,8 @@ export const opencodeManifest: AgentManifest = {
         ? { contextOwnedSessionId: input.resumeValue }
         : {}),
       homeDir: input.account.home,
+      env: input.account.env,
+      ...(isOpencode2(input.harnessContext?.installation.version) ? { exactSession: true } : {}),
       ...(input.startedAtMs !== undefined ? { startedAtMs: input.startedAtMs } : {}),
       onSession: (opencodeSessionId) => host.onResumeValue(opencodeSessionId),
       onModel: (model, effort) => host.onModel?.(model, effort),
@@ -475,12 +518,7 @@ export const opencodeManifest: AgentManifest = {
   ),
 
   handoffTranscript: unsupported('cross-machine handoff is not supported for opencode sessions'),
-  // A Podium session's conversation is its own store outside both homes
-  // (home.ts), so moving it between them copies nothing.
-  conversationFile: supported({
-    outsideHomes: true,
-    locateInHome: async () => undefined,
-  }),
+  conversationFile: supported(opencodeConversationFile),
 
   classifyBrowserOpen: unsupported(
     'no catalogued opencode login/link domains yet — the daemon generic redirect_uri heuristic decides (POD-738)',

@@ -274,14 +274,18 @@ export function managementInventoryCacheKey(
 // Single NUL separator, built without a literal NUL byte in source.
 const SEP = String.fromCharCode(0)
 
-/** Static native login argv for one harness, or undefined when it declares none. Never needs a handle. */
+/** Static native login argv for one harness (for one installed version of it, when given), or
+ *  undefined when it declares none. Never needs a handle. */
 export function managementLoginCommandFor(
   loginHarness: string,
+  version?: string,
 ): { args: readonly string[] } | undefined {
-  return declaredValue(
+  const declared = declaredValue(
     manifestFor(loginHarness)?.inventory.loginCommand ?? {
       supported: false,
       reason: 'unknown harness',
     },
   )
+  if (!declared) return undefined
+  return { args: (version && declared.argsForVersion?.(version)) || declared.args }
 }

@@ -8,6 +8,7 @@ import {
   supported,
 } from '../../manifest.js'
 import { asRecord, configuredFolder, readText, strings } from '../../skill-folders.js'
+import { isOpencode2 } from './generation.js'
 import { parseJsonc } from './home.js'
 
 /** OpenCode's config files in one folder, as far as they can be read. */
@@ -44,15 +45,16 @@ async function configuredFolders(
   return folders
 }
 
-/** The skills in the answer of `opencode debug skill`. */
+/** The skills in the answer of `opencode debug skill`, or of OpenCode 2's server. */
 export function parseOpencodeSkills(stdout: string): ReportedSkill[] {
   const list: unknown = JSON.parse(stdout)
   if (!Array.isArray(list)) return []
   return list.map(asRecord).flatMap((skill) => {
     const name = strings(skill.name)[0]
-    const path = strings(skill.location)[0] ?? ''
+    const path = strings(skill.location ?? skill.path)[0] ?? ''
     if (!name) return []
-    const builtin = path === '' || path.startsWith('<')
+    // `<built-in>` on 1.x, `skill://` on 2.x.
+    const builtin = path === '' || path.startsWith('<') || path.startsWith('skill://')
     return {
       name,
       description: strings(skill.description)[0] ?? '',
@@ -62,6 +64,17 @@ export function parseOpencodeSkills(stdout: string): ReportedSkill[] {
   })
 }
 
+const SKILL_REPORT_MS = 8_000
+
+/** The database and state in the empty folder the program is asked in. */
+function ownStore(dir: string): Record<string, string> {
+  return {
+    XDG_DATA_HOME: join(dir, 'data'),
+    XDG_STATE_HOME: join(dir, 'state'),
+    OPENCODE_DB: join(dir, 'opencode.db'),
+  }
+}
+
 /**
  * What OpenCode itself finds, web catalogs and skills its plugins add included
  * (measured, 1.19.6, a third of a second). In an empty folder, so no project's
@@ -69,12 +82,25 @@ export function parseOpencodeSkills(stdout: string): ReportedSkill[] {
  */
 const opencodeSkillReport: SkillReport = {
   args: ['debug', 'skill'],
-  env: (dir) => ({
-    XDG_DATA_HOME: join(dir, 'data'),
-    XDG_STATE_HOME: join(dir, 'state'),
-    OPENCODE_DB: join(dir, 'opencode.db'),
-  }),
-  timeoutMs: 8_000,
+  env: ownStore,
+  timeoutMs: SKILL_REPORT_MS,
+  // OpenCode 2 has no such command: its server lists them (2.6.7).
+  async ask(context, dir) {
+    if (!isOpencode2(context.installation.version)) return undefined
+    // Loaded here: it binds a command, which needs the registry this file is part of.
+    const { queryOpencode2Server } = await import('./server-query-v2.js')
+    return queryOpencode2Server(
+      {
+        context,
+        why: 'lists skills without a prompt or a login',
+        cwd: dir,
+        env: ownStore(dir),
+        path: '/api/skill',
+        parse: (body) => parseOpencodeSkills(JSON.stringify(asRecord(JSON.parse(body)).data)),
+      },
+      SKILL_REPORT_MS,
+    )
+  },
   perVersion: false,
   parse: parseOpencodeSkills,
 }

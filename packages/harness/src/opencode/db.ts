@@ -3,6 +3,13 @@ import { join } from 'node:path'
 import { openDatabase, type SqlDatabase } from '@podium/runtime/sqlite'
 import { opencodeDbPath } from '../adapters/opencode/paths.js'
 import type { OpencodeMessagePartRow } from '../transcript-types.js'
+import {
+  hasTable,
+  isOpencode2Session,
+  loadOpencode2MessageParts,
+  loadOpencode2TranscriptTail,
+  OPENCODE2_SESSION_SELECT,
+} from './db-v2.js'
 
 // Path helpers live beside the adapter that owns them (POD-4737 D3);
 // re-exported here so existing readers keep working.
@@ -88,7 +95,37 @@ export function opencodeDbMtimeMs(homeDir: string, databasePath?: string): numbe
   return newest
 }
 
+/**
+ * The conversations of one store. OpenCode 2 keeps its own in other tables; the
+ * 1.x tables of a store it upgraded are frozen copies, and still the only place
+ * of a conversation it did not take over.
+ */
+function sessionsOf(
+  db: SqlDatabase,
+  opencode2: () => OpencodeSessionRow[],
+  opencode1: () => OpencodeSessionRow[],
+): OpencodeSessionRow[] {
+  if (!hasTable(db, 'session_v2')) return opencode1()
+  const current = opencode2()
+  if (!hasTable(db, 'session')) return current
+  const left = opencode1().filter((session) => !isOpencode2Session(db, session.id))
+  return left.length ? [...current, ...left].sort((a, b) => b.timeUpdated - a.timeUpdated) : current
+}
+
 export function listOpencodeSessions(db: SqlDatabase): OpencodeSessionRow[] {
+  return sessionsOf(
+    db,
+    () =>
+      db
+        .prepare(
+          `${OPENCODE2_SESSION_SELECT} WHERE s.time_archived IS NULL ORDER BY s.time_updated DESC`,
+        )
+        .all() as OpencodeSessionRow[],
+    () => listOpencode1Sessions(db),
+  )
+}
+
+function listOpencode1Sessions(db: SqlDatabase): OpencodeSessionRow[] {
   return db
     .prepare(
       `SELECT s.id, s.directory, s.title, s.time_created AS timeCreated,
@@ -107,6 +144,12 @@ export function getOpencodeSession(
   /** UNBRANDED BY DECISION: a provider/harness-native session id, not a Podium SessionId. */
   sessionId: string,
 ): OpencodeSessionRow | undefined {
+  if (isOpencode2Session(db, sessionId)) {
+    return db.prepare(`${OPENCODE2_SESSION_SELECT} WHERE s.id = ?`).get(sessionId) as
+      | OpencodeSessionRow
+      | undefined
+  }
+  if (hasTable(db, 'session_v2') && !hasTable(db, 'session')) return undefined
   return db
     .prepare(
       `SELECT s.id, s.directory, s.title, s.time_created AS timeCreated,
@@ -134,6 +177,25 @@ export function findOpencodeSessions(
   cwd: string,
   sinceMs?: number,
 ): OpencodeSessionRow[] {
+  return sessionsOf(
+    db,
+    () =>
+      db
+        .prepare(
+          `${OPENCODE2_SESSION_SELECT}
+           WHERE s.directory = ? AND (? IS NULL OR s.time_updated >= ?)
+           ORDER BY s.time_updated DESC LIMIT 5`,
+        )
+        .all(cwd, sinceMs ?? null, sinceMs ?? 0) as OpencodeSessionRow[],
+    () => findOpencode1Sessions(db, cwd, sinceMs),
+  ).slice(0, 5)
+}
+
+function findOpencode1Sessions(
+  db: SqlDatabase,
+  cwd: string,
+  sinceMs?: number,
+): OpencodeSessionRow[] {
   return db
     .prepare(
       `SELECT s.id, s.directory, s.title, s.time_created AS timeCreated,
@@ -156,6 +218,9 @@ export function loadOpencodeMessageParts(
   sinceTimeUpdated = 0,
   sincePartId?: string,
 ): OpencodeMessagePartRow[] {
+  if (isOpencode2Session(db, sessionId)) {
+    return loadOpencode2MessageParts(db, sessionId, sinceTimeUpdated, sincePartId)
+  }
   const cursorClause =
     sincePartId === undefined
       ? 'timeUpdated > ?'
@@ -195,6 +260,7 @@ export function loadOpencodeTranscriptTail(
   sessionId: string,
   maxParts = 8000,
 ): OpencodeMessagePartRow[] {
+  if (isOpencode2Session(db, sessionId)) return loadOpencode2TranscriptTail(db, sessionId, maxParts)
   const rows = db
     .prepare(
       `SELECT messageId, partId, sessionId, timeCreated, timeUpdated, messageData, partData

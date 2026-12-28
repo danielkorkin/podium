@@ -1,15 +1,12 @@
-import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { harnessCommand } from '../../bound-command.js'
 import type { HarnessContext } from '../../harness-context.js'
-import { queryMetadataServer } from '../../metadata-query.js'
 import type { ModelChoice } from '../../model-probe.js'
-import { noAgentTerms } from '../../posture.js'
 import { isOpencode2 } from './generation.js'
 import { opencodeModelProbeContainment } from './model-probe.js'
 import { opencodeDbPath } from './paths.js'
+import { queryOpencode2Server } from './server-query-v2.js'
 
 export function parseOpencode2Models(out: string): ModelChoice[] {
   try {
@@ -34,9 +31,6 @@ export function parseOpencode2Models(out: string): ModelChoice[] {
   }
 }
 
-/** How long OpenCode 2's own `models` command waits for its plugins. */
-const PLUGIN_WAIT_MS = 5_000
-
 /** The preview's `models` command prints only ids and may read before plugins
  * settle. Its private stdio server supplies variant metadata without a session
  * or prompt, and shuts down when the metadata query finishes.
@@ -48,52 +42,16 @@ export async function probeOpencode2Models(
   context: Pick<HarnessContext, 'installation' | 'env'>,
   timeoutMs: number,
 ): Promise<ModelChoice[]> {
-  const password = randomUUID()
-  return queryMetadataServer(
+  return queryOpencode2Server(
     {
       context,
-      command: harnessCommand(
-        context,
-        {
-          args: ['serve', '--stdio', '--port', '0', '--hostname', '127.0.0.1'],
-          env: { OPENCODE_SERVER_PASSWORD: password },
-        },
-        noAgentTerms('enumerate OpenCode models without allocating a conversation'),
-      ),
+      why: 'enumerate OpenCode models without allocating a conversation',
       ...(context.env.HOME ? { cwd: context.env.HOME } : {}),
-      endpoint(line) {
-        try {
-          const value = JSON.parse(line) as { url?: string }
-          if (value.url && new URL(value.url).hostname === '127.0.0.1') return value.url
-        } catch {
-          /* Only the endpoint announcement binds the probe. */
-        }
-        return undefined
-      },
-      async read(url, signal) {
-        const authorization = `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`
-        const get = (path: string) => fetch(`${url}${path}`, { headers: { authorization }, signal })
-        const pluginsBy = Date.now() + Math.min(PLUGIN_WAIT_MS, timeoutMs / 2)
-        let settled = !isOpencode2(context.installation.version)
-        while (!signal.aborted) {
-          settled ||= Date.now() > pluginsBy || (await listsPlugins(await get('/api/plugin')))
-          const response = await get('/api/model')
-          if (!response.ok) throw new Error('OpenCode refused the model metadata query')
-          const models = parseOpencode2Models(await response.text())
-          if (settled && models.length) return models
-          await new Promise((resolve) => setTimeout(resolve, 100))
-        }
-        return []
-      },
+      path: '/api/model',
+      parse: parseOpencode2Models,
     },
     timeoutMs,
   )
-}
-
-async function listsPlugins(response: Response): Promise<boolean> {
-  if (!response.ok) return true
-  const { data } = (await response.json()) as { data?: unknown[] }
-  return (data?.length ?? 0) > 0
 }
 
 /**

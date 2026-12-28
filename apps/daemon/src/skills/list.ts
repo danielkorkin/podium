@@ -354,6 +354,8 @@ const NOTHING_REPORTED: ProgramReport = { skills: [], commands: [] }
 async function askProgram(report: SkillReport, context: HarnessContext): Promise<ProgramReport> {
   const dir = await mkdtemp(join(tmpdir(), 'podium-skills-'))
   try {
+    const answered = await report.ask?.(context, dir)
+    if (answered) return { skills: answered, commands: [] }
     const command = harnessCommand(
       context,
       { args: [...report.args], env: report.env(dir) },
