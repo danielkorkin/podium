@@ -23,6 +23,9 @@ vi.mock('@/lib/use-feature', () => ({ useFeature: () => false }))
 const openArtifactsTab = vi.hoisted(() => vi.fn())
 vi.mock('@/features/files/artifacts-tab', () => ({ useOpenArtifactsTab: () => openArtifactsTab }))
 
+/** An August day as the panel shows it: rows print the viewer's local date. */
+const localNoon = (day: number) => new Date(2026, 7, day, 12).toISOString()
+
 const ROOT = makeIssue({
   id: 'root',
   repoPath: '/r',
@@ -386,7 +389,7 @@ describe('IssuePanelView inspector', () => {
             {
               path: 'docs/spine.md',
               title: 'Spine direction',
-              addedAt: '2026-08-07T00:00:00.000Z',
+              addedAt: localNoon(7),
             },
           ],
           deferred: [{ text: 'Second pass on the rail', addedAt: '2026-08-07T00:00:00.000Z' }],
@@ -410,7 +413,7 @@ describe('IssuePanelView inspector', () => {
     const artifacts = Array.from({ length: 5 }, (_, i) => ({
       path: `docs/note-${i}.md`,
       title: `Note ${i}`,
-      addedAt: `2026-08-0${i + 1}T00:00:00.000Z`,
+      addedAt: localNoon(i + 1),
     }))
     mockIssues = [
       { ...ROOT, panel: { todos: [], artifacts, deferred: [] } },
@@ -435,7 +438,7 @@ describe('IssuePanelView inspector', () => {
     const artifacts = Array.from({ length: 5 }, (_, i) => ({
       path: `docs/note-${i}.md`,
       title: `Note ${i}`,
-      addedAt: `2026-08-0${i + 1}T00:00:00.000Z`,
+      addedAt: localNoon(i + 1),
     }))
     mockIssues = [
       { ...ROOT, panel: { todos: [], artifacts, deferred: [] } },

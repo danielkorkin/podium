@@ -39,6 +39,7 @@ describe('first-task activation draft', () => {
       attachmentPaths: [],
       attachments: [],
       launchError: '',
+      returnedFrom: '',
     })
   })
 })

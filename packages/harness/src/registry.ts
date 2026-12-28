@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { join, normalize } from 'node:path'
 import type { AcceptedCredential, AgentKind, ContextCapability, HarnessAgent } from '@podium/model'
 import {
@@ -163,7 +164,7 @@ export function newHarnessSessionId(
 ): string | undefined {
   const manifest = manifestFor(kind)
   if (manifest?.newSessionId) return manifest.newSessionId(version ?? '')
-  return manifest?.capabilities.newSessionIdFlag ? globalThis.crypto.randomUUID() : undefined
+  return manifest?.capabilities.newSessionIdFlag ? randomUUID() : undefined
 }
 
 /**
