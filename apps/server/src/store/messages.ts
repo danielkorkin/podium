@@ -53,7 +53,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { alias, type SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core'
-import { DERIVED_ID_VERSION, MESSAGE_ID_VERSION_AT } from '../message-ids'
+import { DERIVED_ID_VERSION } from '../message-ids'
 import type { messages as messagesTable } from '../migrations/schema'
 import { captureWrite } from '../sync/capture-pg'
 import { type ChangeLogCommit, throughChangeLog } from './change-log-commit'
@@ -811,7 +811,7 @@ const writtenByInto = prepared((db, t) =>
         eq(t.messages.actorKind, 'user'),
         eq(t.messages.actorId, param(t.messages.actorId, 'personId')),
         sql`${statusOutOfIndexChoice(db, t)} in ${WITH_THE_PROGRAM}`,
-        sql`substr(${t.messages.id}, ${sql.raw(String(MESSAGE_ID_VERSION_AT))}, 1) <> ${DERIVED_ID_VERSION}`,
+        sql`substr(${t.messages.id}, 19, 1) <> ${DERIVED_ID_VERSION}`,
       ),
     )
     .limit(1)

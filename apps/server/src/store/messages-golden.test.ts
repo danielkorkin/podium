@@ -24,11 +24,21 @@
  * that does not exist fails here rather than at boot.
  */
 
-import { asIssueId, asSessionId, asThreadId, type IssueId } from '@podium/model'
+import {
+  actorSystem,
+  actorUser,
+  asIssueId,
+  asSessionId,
+  asThreadId,
+  asUserId,
+  type IssueId,
+  MESSAGE_DELIVERY_STATUSES,
+} from '@podium/model'
 import type { openDatabase } from '@podium/runtime/sqlite'
 import { fixtureWriteScope } from '@podium/sync/testing'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { derivedMessageId } from '../message-ids'
 import { type MessageStoreSlice, openMessageStoreSlice } from '../test-support/message-store-slice'
 import { testStoreEngine } from '../test-support/pg-test-database'
 import { INLINE_BODY_MAX, isPointerMessage, type MessagesRepository } from './messages'
@@ -1092,5 +1102,55 @@ describe('external text without NUL (POD-6958 design 2.3 rule 9)', () => {
     expect(row?.fromName).toBe('na�me')
     // The pointer rule counts the stored text; one character stays one character.
     expect(isPointerMessage({ toKind: 'issue', body: row?.body ?? '' })).toBe(false)
+  })
+})
+
+describe('personWroteInto (POD-98)', () => {
+  const ME = asUserId('user:me')
+  const mine = { actor: actorUser(ME), onBehalfOf: ME }
+  /** Random (version 4) with a 5 on every side of the version digit: only the 19th character
+   *  tells it from a derived id. */
+  const OWN = 'msg_55555555-5555-4555-8555-555555555555'
+  const sent = async (input: Partial<MessageRow> & { id: string }) =>
+    await add({
+      fromKind: 'operator',
+      attribution: mine,
+      toKind: 'session',
+      toId: READER,
+      deliveredTo: READER,
+      deliveryStatus: 'typed',
+      ...input,
+    })
+
+  it('answers for the message of that person in that session only', async () => {
+    await sent({ id: OWN })
+    expect(await messages.personWroteInto(READER, ME)).toBe(true)
+    expect(await messages.personWroteInto(OTHER, ME)).toBe(false)
+    expect(await messages.personWroteInto(READER, asUserId('user:other'))).toBe(false)
+  })
+
+  it('leaves out text the server composed, a job and an agent, all in their name', async () => {
+    for (const key of ['a', 'b', 'c', 'd']) {
+      const id = derivedMessageId(key)
+      expect(id.charAt(18)).toBe('5')
+      await sent({ id })
+    }
+    await sent({
+      id: 'msg_00000000-0000-4000-8000-000000000001',
+      attribution: { actor: actorSystem('automation:a1'), onBehalfOf: ME },
+    })
+    await sent({ id: 'msg_00000000-0000-4000-8000-000000000002', fromKind: 'agent' })
+    expect(await messages.personWroteInto(READER, ME)).toBe(false)
+  })
+
+  it('counts it only once the agent program has it', async () => {
+    const counted: string[] = []
+    for (const [n, deliveryStatus] of MESSAGE_DELIVERY_STATUSES.entries()) {
+      const session = asSessionId(`sess-${n}`)
+      const id = `msg_00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
+      await sent({ id, deliveryStatus, deliveredTo: session })
+      if (await messages.personWroteInto(session, ME)) counted.push(deliveryStatus)
+    }
+    expect(counted.sort()).toEqual(['accepted', 'confirmed', 'typed'])
   })
 })
