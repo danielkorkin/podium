@@ -69,6 +69,7 @@ import { ObservationInputOrigin } from '../messages/runtime-state'
 import { SkillAddedFromWire } from '../messages/skill-adds'
 import { ToolMountName } from '../messages/terminal'
 import { TopicKeyField, topicKey } from '../planes/topics'
+import { ApprovalHash } from '../project-commands'
 import type { SampleOptions } from './sampler'
 
 /** One exact key from the closed layout vocabulary — stable fixture pin. */
@@ -176,6 +177,8 @@ export const SAMPLE_OVERRIDES = new Map<z.ZodTypeAny, SampleOverride>([
   [PeekSha, () => '0123456789abcdef0123456789abcdef01234567'],
   // A session move's id (POD-8072): `mov_` and a uuid, not a path-derived string.
   [HandoffMoveId, () => 'mov_00000000-0000-4000-8000-000000000000'],
+  // What a person approved of a project's commands (POD-18): a SHA-256 in hex.
+  [ApprovalHash, () => 'a'.repeat(64)],
   // Closed isLayoutKey vocabulary (POD-1350 / POD-402). Path-derived samples
   // like "" / "entityId" / "key" fail the refine; pin the first exact key.
   [LayoutKeyField, () => FIXTURE_LAYOUT_KEY],
