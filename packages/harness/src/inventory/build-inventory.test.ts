@@ -669,7 +669,13 @@ describe('buildInventory', () => {
       }),
     )
     // No CLI installed anywhere (fake exec always throws) — logins still detected.
-    const inv = await buildInventory({ homeDir: home, exec: fakeExec({}) })
+    // Cursor's default macOS store is the Keychain, which it reports as unknown;
+    // the file store makes its missing auth file mean signed out on every host.
+    const inv = await buildInventory({
+      homeDir: home,
+      env: { ...childEnv, AGENT_CLI_CREDENTIAL_STORE: 'file' },
+      exec: fakeExec({}),
+    })
     const byKind = Object.fromEntries(inv.agents.map((a) => [a.kind, a]))
     expect(byKind['claude-code']!.login).toMatchObject({
       state: 'in',
@@ -788,7 +794,9 @@ describe('buildInventory', () => {
   })
 
   it('reports logged-out when the credential files are missing', async () => {
-    const inv = await buildInventory({ homeDir: home, exec: fakeExec({}) })
+    // Linux: a missing Claude file proves signed out. On macOS the login may be in
+    // the Keychain, so it is unknown there (its own Darwin test above).
+    const inv = await buildInventory({ homeDir: home, exec: fakeExec({}), platform: 'linux' })
     const byKind = Object.fromEntries(inv.agents.map((a) => [a.kind, a]))
     expect(byKind['claude-code']!.login).toEqual({ state: 'out' })
     expect(byKind['codex']!.login).toEqual({ state: 'out' })
@@ -837,7 +845,9 @@ describe('buildInventory', () => {
       join(home, '.claude.json'),
       JSON.stringify({ oauthAccount: { emailAddress: 'stale@example.com' } }),
     )
-    const inv = await buildInventory({ homeDir: home, exec: fakeExec({}) })
+    // Linux: a missing Claude file proves signed out. On macOS the login may be in
+    // the Keychain, so it is unknown there (its own Darwin test above).
+    const inv = await buildInventory({ homeDir: home, exec: fakeExec({}), platform: 'linux' })
     const byKind = Object.fromEntries(inv.agents.map((agent) => [agent.kind, agent]))
     expect(byKind['claude-code']!.login.state).toBe('out')
     expect(byKind.grok!.login.state).toBe('out')
