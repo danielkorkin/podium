@@ -288,7 +288,10 @@ vi.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
 }))
 vi.mock('../components/Composer', () => ({ Composer: () => <div data-testid="composer" /> }))
-vi.mock('../hooks/useKeyboardHeight', () => ({ useKeyboardLift: () => 0 }))
+vi.mock('../hooks/useKeyboardHeight', () => ({
+  useKeyboardLift: () => 0,
+  useKeyboardHeight: () => 0,
+}))
 vi.mock('expo-router/build/react-navigation/bottom-tabs', async () => {
   const { createContext } = await import('react')
   return { BottomTabBarHeightContext: createContext(undefined) }
