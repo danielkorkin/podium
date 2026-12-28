@@ -88,6 +88,27 @@ export function commandEffect(scene: CommandScene, target: 'issue' | 'session' =
   }
 }
 
+/** A start whose agent my written rules are choosing (POD-64). */
+export function choosingEffect(
+  target: 'issue' | 'session' = 'session',
+  status = 'running',
+  stage = 'choosing-agent',
+) {
+  return {
+    id: 'eff_start',
+    kind: target === 'session' ? 'session.launch' : 'issue.begin',
+    target: { kind: target, id: target === 'session' ? 'seat' : 'task' },
+    ...(target === 'session' ? { sessionId: 'seat' } : { issueId: 'task' }),
+    input: { sessionId: 'seat' },
+    cancelRequested: false,
+    effect: { status, attempts: 1, stage },
+    createdBy: 'user:test',
+    createdAt: stamp,
+    updatedAt: stamp,
+    revision: 1,
+  }
+}
+
 /** Resident layout fixture: real shared models and live readings, with no server. */
 export function commandStatusFixture(
   scene: CommandScene = 'offline',

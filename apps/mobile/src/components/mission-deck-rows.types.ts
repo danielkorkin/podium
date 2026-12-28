@@ -62,7 +62,8 @@ export function seatName(task: FullDeckTask, sessionId: string, session: Session
 
 export function sessionModelLabel(session: SessionModel): string | null {
   const view = here(session.row) as unknown as SessionView | undefined
-  if (!view) return null
+  // While my rules choose, the row's agent is only the default (POD-64).
+  if (!view || session.choosingAgent) return null
   const kind = issueAgentKind(view.agentKind)
   const model = readoutModel(view)
   return kind && model ? modelName(kind, model) : null

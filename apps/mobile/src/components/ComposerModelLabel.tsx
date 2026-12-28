@@ -23,7 +23,8 @@ export const ComposerModelLabel = observer(function ComposerModelLabel({
   const catalog = useModelCatalog(view?.machineId ?? undefined)
   const { served } = useHarnessDescriptors<MobileTrpc>(view?.machineId ?? undefined)
   const ink = useLiveInk(color.textDim)
-  if (!view || !agentKind) return null
+  // While my rules choose, the row's agent and model are only the default (POD-64).
+  if (!view || !agentKind || session?.choosingAgent) return null
 
   const raw = readoutModel(view)
   const rawEffort = readoutEffort(view)

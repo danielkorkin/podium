@@ -128,6 +128,7 @@ export function ComposeBody({
   attachments,
   onRemoveAttachment,
   note,
+  cancelledStart,
   rules,
   error,
   busy,
@@ -151,6 +152,8 @@ export function ComposeBody({
   attachments: readonly ComposerAttachment[]
   onRemoveAttachment: (id: string) => void
   note?: string
+  /** Where the text of a start I cancelled is (POD-64). */
+  cancelledStart?: string
   /** What my agent rules will do with this prompt. Below it, so typing never moves the field.
    *  `onUse` brings them back after a pick. */
   rules?: { text: string; onUse?: () => void }
@@ -365,6 +368,11 @@ export function ComposeBody({
                 </View>
               ))}
             </ScrollView>
+          ) : null}
+          {cancelledStart ? (
+            <Text accessibilityLiveRegion="polite" style={styles.tip}>
+              {cancelledStart}
+            </Text>
           ) : null}
           {rules ? (
             <Text accessibilityLiveRegion="polite" style={styles.tip}>

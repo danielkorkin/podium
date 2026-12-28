@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useScreenReadFocus } from '../../../src/client/screen-read-focus'
+import { useChoosingAgent } from '../../../src/client/use-cancelled-start'
 import {
   useSessionContextIssue as useIssue,
   useSessionContextSession as useSession,
@@ -50,7 +51,12 @@ export default function TerminalRoute() {
   // a phone action belongs on the 44pt bar, not floating over the grid.
   const [control, setControl] = useState<TerminalControlState | null>(null)
   const controlCopy = control?.ready ? terminalControlCopy(control) : null
-  const kindLabel = session ? panelLabel(session.agentKind) : undefined
+  const choosingAgent = useChoosingAgent(sessionId) !== undefined
+  const kindLabel = choosingAgent
+    ? 'Choosing an agent…'
+    : session
+      ? panelLabel(session.agentKind)
+      : undefined
   const openIssue = () => {
     if (issue) router.push(`/issue/${encodeURIComponent(issue.id)}`)
   }

@@ -1,15 +1,31 @@
 /** Real phone components over shared models, served with vite.command-status.config.ts. */
 import { createRoot } from 'react-dom/client'
 import { StyleSheet, Text, View } from 'react-native'
+import { ChoosingAgentNote } from '../src/components/ChoosingAgentNote'
 import { CommandStatusStrip, RemoveWorktreeAction } from '../src/components/CommandStatusStrip'
 import { color, font, sans, space } from '../src/theme/theme'
-import { type CommandScene, commandStates, commandStatusFixture } from './command-status-fixture'
+import {
+  type CommandScene,
+  choosingEffect,
+  commandStates,
+  commandStatusFixture,
+} from './command-status-fixture'
 
 const params = new URLSearchParams(location.search)
 const requested = params.get('state')
 const state: CommandScene = commandStates.find((item) => item === requested) ?? 'offline'
 const target = params.get('target') === 'session' ? 'session' : 'issue'
 const fixture = commandStatusFixture(state, target)
+// ?choosing=1: my written rules are choosing the agent (POD-64); =refused: a cancel is refused.
+const choosing = params.get('choosing')
+if (choosing) {
+  fixture.setState('idle')
+  fixture.pool.apply({
+    type: 'update',
+    rows: [{ kind: 'effect', id: 'eff_start', value: choosingEffect(target) }],
+  })
+}
+const start = (target === 'issue' ? fixture.issue : fixture.session).choosingAgent
 
 function App() {
   return (
@@ -23,14 +39,28 @@ function App() {
           {target === 'issue' ? 'Search index' : 'Search index agent'}
         </Text>
         <Text style={styles.meta}>
-          {target === 'issue' ? 'Closed · Worktree retained' : 'Codex · build-box'}
+          {start
+            ? target === 'issue'
+              ? 'In progress'
+              : 'Choosing an agent…'
+            : target === 'issue'
+              ? 'Closed · Worktree retained'
+              : 'Codex · build-box'}
         </Text>
+        {start ? (
+          <ChoosingAgentNote
+            start={start}
+            onCancel={async () => {
+              if (choosing === 'refused') throw new Error('The agent has already started.')
+            }}
+          />
+        ) : null}
         <CommandStatusStrip
           about={target === 'issue' ? fixture.issue : fixture.session}
           onCancel={async () => fixture.setState('cancelling')}
           onDismiss={async () => fixture.setState('idle')}
         />
-        {target === 'issue' ? (
+        {target === 'issue' && !start ? (
           <RemoveWorktreeAction
             issue={fixture.issue}
             onRemove={async () => fixture.setState('queued')}

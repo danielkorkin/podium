@@ -61,6 +61,7 @@ import { interruptSession } from '../lib/interrupt-session'
 import { MobileConversation } from '../lib/mobile-conversation'
 import { color, font, leading, sans, space } from '../theme/theme'
 import { type AskQuestionAnswer, AskQuestionCard } from './AskQuestionCard'
+import { ChoosingAgentNote } from './ChoosingAgentNote'
 import { Composer } from './Composer'
 import { ComposerModelLabel } from './ComposerModelLabel'
 import { ComposerReplyHeader } from './ComposerReplyHeader'
@@ -519,8 +520,10 @@ const SessionConversationBody = observer(function SessionConversationBody({
   // Mount native content only once its first layout can pay for the composer.
   // Updating a zero inset later leaves short FlatList footers under the dock.
   const [composerHeight, setComposerHeight] = useState<number | null>(null)
-  const [offlineBannerHeight, setOfflineBannerHeight] = useState(0)
-  const transcriptTopInset = topInset + (offlineMachineName ? offlineBannerHeight : 0)
+  const [noticesHeight, setNoticesHeight] = useState(0)
+  // My written rules are still choosing this session's agent (POD-64).
+  const choosingAgent = pool?.sessionObject(sessionId).choosingAgent
+  const transcriptTopInset = topInset + (offlineMachineName || choosingAgent ? noticesHeight : 0)
   const transcriptLayout = useRef(false)
   const [askHeight, setAskHeight] = useState(0)
 
@@ -966,20 +969,31 @@ const SessionConversationBody = observer(function SessionConversationBody({
       )}
       {/* The transcript must be the first native descendant. An in-flow banner
           before it makes the stack's scroll-view finder stop at the banner. */}
-      {offlineMachineName ? (
+      {offlineMachineName || choosingAgent ? (
         <View
-          style={[styles.offlineLayer, { top: topInset }]}
-          onLayout={(event) => setOfflineBannerHeight(event.nativeEvent.layout.height)}
+          style={[styles.noticesLayer, { top: topInset }]}
+          onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
         >
-          <View
-            style={lifecycleBarStyles.offlineBanner}
-            testID="machine-offline-banner"
-            accessibilityRole="alert"
-          >
-            <Text style={lifecycleBarStyles.offlineText}>
-              {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
-            </Text>
-          </View>
+          {choosingAgent ? (
+            <View style={styles.choosing}>
+              <ChoosingAgentNote
+                key={choosingAgent.id}
+                start={choosingAgent}
+                onCancel={commandModules.sessions.cancelEffect}
+              />
+            </View>
+          ) : null}
+          {offlineMachineName ? (
+            <View
+              style={lifecycleBarStyles.offlineBanner}
+              testID="machine-offline-banner"
+              accessibilityRole="alert"
+            >
+              <Text style={lifecycleBarStyles.offlineText}>
+                {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {/* The composer floats OVER the feed rather than ending it [POD-502]. The
@@ -1060,7 +1074,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
   },
-  offlineLayer: {
+  choosing: { paddingHorizontal: space.lg, paddingVertical: space.xs },
+  noticesLayer: {
     position: 'absolute',
     left: 0,
     right: 0,

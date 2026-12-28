@@ -40,8 +40,12 @@ import {
   useHarnessDescriptors,
   useModelCatalog,
 } from '@podium/client-core/react'
-import { keepSentTask, restoreCancelledTask } from '@podium/client-core/sent-task'
-import { FIRST_TASK_ACTIVATION_DRAFT_KEY, LAST_LAUNCH_PICK_KEY } from '@podium/client-core/ui-state'
+import { keepSentTask, readSentTasks, restoreCancelledTask } from '@podium/client-core/sent-task'
+import {
+  FIRST_TASK_ACTIVATION_DRAFT_KEY,
+  LAST_LAUNCH_PICK_KEY,
+  NEW_TASK_SENT_KEY,
+} from '@podium/client-core/ui-state'
 import {
   activationAgentReadiness,
   agentCanLaunch,
@@ -88,6 +92,7 @@ import { ComposeSheetHeader } from '../components/compose/ComposeSheetHeader'
 import { ComposeStartButton } from '../components/compose/ComposeStartButton'
 import { useComposePresentation } from '../components/compose/useComposePresentation'
 import { useComposerAttachments } from '../components/useComposerAttachments'
+import { usePoolPreference } from '../hooks/mobile-preferences'
 import { useKeyboardLift } from '../hooks/useKeyboardHeight'
 import { usePersistedUiState } from '../hooks/usePersistedUiState'
 import { onMediaPaste, pickDocuments, pickPhotos, takePhoto } from '../lib/composer-media'
@@ -109,7 +114,12 @@ const readCatalogLoading = (pool: MobxPool) => pool.row('settingsCatalog', 'cata
 /** One compose flow for filing a task, starting an agent, or opening a shell. */
 export const NewIssueScreen = observer(function NewIssueScreen() {
   const router = useRootScreenRouter()
-  const params = useLocalSearchParams<{ repoPath?: string; backTo?: string }>()
+  const params = useLocalSearchParams<{
+    repoPath?: string
+    backTo?: string
+    /** Opened by the screen of a start that was cancelled (POD-64). */
+    startCancelled?: string
+  }>()
   const trpc = useTrpc()
   const uiState = useUiState()
   const commands = useCommands<MobileTrpc>()
@@ -137,6 +147,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
     readLastLaunchPicks,
     JSON.stringify,
   )
+  const sentTasks = usePoolPreference(NEW_TASK_SENT_KEY)
   // My coding default is my synced `userPreferences` record (POD-6673).
   const codingHarness = useMyCodingHarness()
   const [pickedMachine, setPickedMachine] = useState<string>()
@@ -293,6 +304,15 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
       (shell && attachments.attachments.length
         ? 'This agent cannot accept file attachments.'
         : undefined))
+
+  // Newer text here keeps a cancelled start's text waiting (sent-task.ts).
+  const cancelledStart = busy
+    ? undefined
+    : readSentTasks(sentTasks).some((sent) => sent.cancelled)
+      ? 'A start was cancelled. Its text comes back here after you start or clear this.'
+      : params.startCancelled && (draft.title.trim() || draft.attachments.length)
+        ? 'The start was cancelled. Its text is back.'
+        : undefined
 
   const persistFailure = (reserved: FirstTaskDraft, message: string) => {
     const current = readFirstTaskDraft(uiState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY))
@@ -604,6 +624,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
         }}
         busy={busy}
         note={note}
+        cancelledStart={cancelledStart}
         rules={
           !promptPreview || !ready || busy
             ? undefined

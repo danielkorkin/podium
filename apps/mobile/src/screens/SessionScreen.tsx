@@ -30,6 +30,7 @@ import { StyleSheet, View } from 'react-native'
 import { useScreenReadFocus } from '../client/screen-read-focus'
 import { useSessionCredentialLabel } from '../client/session-credential'
 import type { MobileTrpc } from '../client/trpc'
+import { useChoosingAgent, useLeaveCancelledStart } from '../client/use-cancelled-start'
 import {
   useSessionContextBooting as useBooting,
   useSessionContextChromeIssue as useIssue,
@@ -160,6 +161,19 @@ export function SessionScreen() {
     }
     router.replace('/work')
   }, [backTarget, hasBackTarget, router])
+  // Cancelled before it had an agent: this session goes. New Task shows the text it gave back.
+  const leaveCancelled = useCallback(
+    (sentHere: boolean) => {
+      if (!sentHere) goBack()
+      else
+        router.replace({
+          pathname: '/new-issue',
+          params: { backTo: backTarget, startCancelled: '1' },
+        })
+    },
+    [backTarget, goBack, router],
+  )
+  useLeaveCancelledStart(sessionId, leaveCancelled)
 
   const nextSession = useCallback(() => {
     if (!sessionId) return
@@ -333,7 +347,10 @@ const SessionChrome = observer(function SessionChrome({
   // name and model render from the report, bundled copy offline.
   // The credential it runs on (credential management §9), read-only here.
   const credential = useSessionCredentialLabel(session.credentialId)
-  const provenance = `${issueAgentLabel(session.agentKind, served)}${kind && selectedModel ? ` · ${modelName(kind, selectedModel, undefined, served)}` : ''}${credential && session.agentKind !== 'shell' ? ` · ${credential}` : ''}`
+  const choosingAgent = useChoosingAgent(session.sessionId) !== undefined
+  const provenance = choosingAgent
+    ? 'Choosing an agent…'
+    : `${issueAgentLabel(session.agentKind, served)}${kind && selectedModel ? ` · ${modelName(kind, selectedModel, undefined, served)}` : ''}${credential && session.agentKind !== 'shell' ? ` · ${credential}` : ''}`
   const entries = useSessionMenuEntries(session, issue, menu)
   const menuTitle = sessionTitle(session)
   // A headless session has no terminal (POD-7988): offering one opened a pane

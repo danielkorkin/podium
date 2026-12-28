@@ -36,6 +36,7 @@ import {
 import { useSessionContextBooting as useBooting } from '../client/use-session-context'
 import { ActionSheet } from '../components/ActionSheet'
 import { BodyPending } from '../components/BodyPending'
+import { IssueChoosingAgentNote } from '../components/ChoosingAgentNote'
 import { IssueCommandStatus } from '../components/CommandStatusStrip'
 import { IssueCloseSheet } from '../components/IssueCloseSheet'
 import { IssueQuestionCard } from '../components/IssueQuestionCard'
@@ -417,6 +418,7 @@ const IssueContent = observer(function IssueContent({
                 busy={busy}
                 onReassign={(assignee) => commands.update({ assignee })}
               />
+              <IssueChoosingAgentNote issueId={issue.id} />
               <IssueCommandStatus issueId={issue.id} />
             </View>
           </DetailContent>

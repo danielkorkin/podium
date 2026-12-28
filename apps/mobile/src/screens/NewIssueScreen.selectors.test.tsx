@@ -25,7 +25,7 @@ import type { ComposerAttachmentsApi } from '../components/useComposerAttachment
 const seams = vi.hoisted(() => ({
   replace: vi.fn(),
   back: vi.fn(),
-  params: {} as { repoPath?: string; backTo?: string },
+  params: {} as { repoPath?: string; backTo?: string; startCancelled?: string },
   attachments: null as ComposerAttachmentsApi | null,
   close: undefined as (() => void) | undefined,
   agentItems: [] as readonly ComposeMenuItem[],
@@ -843,6 +843,10 @@ describe('native New Task sheet logic', () => {
           </>
         )
       }
+      const reopen = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Reopen' }))
+      }
       async function started() {
         const app = await withRules(written, <App />)
         fireEvent.change(prompt(), { target: { value: 'A long prompt' } })
@@ -878,14 +882,24 @@ describe('native New Task sheet logic', () => {
         expect(runtime.deviceState.get(NEW_TASK_SENT_KEY)).toBeNull()
       })
 
+      it('says the text is back when the cancelled session opened it', async () => {
+        const { ends } = await started()
+        seams.params = { startCancelled: '1' }
+        await ends('cancelled')
+        reopen()
+        await screen.findByText('The start was cancelled. Its text is back.')
+        expect(prompt().value).toBe('A long prompt')
+      })
+
       it('never replaces newer text, and comes back once that is gone', async () => {
         const { ends } = await started()
         fireEvent.change(prompt(), { target: { value: 'Newer words' } })
         await ends('cancelled')
         expect(prompt().value).toBe('Newer words')
+        reopen()
+        await screen.findByText(/Its text comes back here after you start or clear this/)
         fireEvent.change(prompt(), { target: { value: '' } })
-        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-        fireEvent.click(screen.getByRole('button', { name: 'Reopen' }))
+        reopen()
         await waitFor(() => expect(prompt().value).toBe('A long prompt'))
       })
 

@@ -69,8 +69,10 @@ const TaskSessionRow = observer(function TaskSessionRow({
   if (!view) return null
   const name = sessionTitle(view)
   const role = session.sessionId === issue.coordinatorSessionId ? 'Coordinator' : 'Agent'
-  const agent = `${issueAgentLabel(session.agentKind)} · ${role}`
-  const model = modelName(session.agentKind, readoutModel(view))
+  // While my rules choose, the row's agent and model are only the default (POD-64).
+  const choosing = session.choosingAgent !== undefined
+  const agent = choosing ? role : `${issueAgentLabel(session.agentKind)} · ${role}`
+  const model = choosing ? 'Auto' : modelName(session.agentKind, readoutModel(view))
   const word = session.word
   const route = view.agentRoute ? agentRouteText(view.agentRoute) : undefined
   return (
