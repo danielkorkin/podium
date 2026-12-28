@@ -40,6 +40,7 @@ import {
   useHarnessDescriptors,
   useModelCatalog,
 } from '@podium/client-core/react'
+import { keepSentTask, restoreCancelledTask } from '@podium/client-core/sent-task'
 import { FIRST_TASK_ACTIVATION_DRAFT_KEY, LAST_LAUNCH_PICK_KEY } from '@podium/client-core/ui-state'
 import {
   activationAgentReadiness,
@@ -197,6 +198,11 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
   const keyboardLift = useKeyboardLift()
   const promptReady = useComposePresentation()
 
+  // A cancelled start's text that found newer text here comes back once this is free.
+  useEffect(() => {
+    if (!draftLoading) restoreCancelledTask(uiState)
+  }, [draftLoading, uiState])
+
   // Same context restoration as desktop, after the coding role and stored draft arrive.
   useEffect(() => {
     if (draftLoading || !selectedRepo || busy || draft.createIssueId || draft.pendingIssueId) return
@@ -331,6 +337,8 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           : asMutationId(randomUUID()),
     }
     setDraft(reserved)
+    // Until this start ends, a cancel gives the text back.
+    if (rulePreview) keepSentTask(uiState, reserved)
     try {
       const files = attachments.ready()
       const refs = files.flatMap((file) => file.ref ?? [])

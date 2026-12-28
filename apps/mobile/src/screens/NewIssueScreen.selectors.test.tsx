@@ -1,6 +1,10 @@
 import { EMPTY_FIRST_TASK_DRAFT, readFirstTaskDraft } from '@podium/client-core/first-task-draft'
 import { COORDINATOR_PROMPT } from '@podium/client-core/new-task'
-import { FIRST_TASK_ACTIVATION_DRAFT_KEY, LAST_LAUNCH_PICK_KEY } from '@podium/client-core/ui-state'
+import {
+  FIRST_TASK_ACTIVATION_DRAFT_KEY,
+  LAST_LAUNCH_PICK_KEY,
+  NEW_TASK_SENT_KEY,
+} from '@podium/client-core/ui-state'
 import {
   AgentRules,
   asMachineId,
@@ -158,6 +162,7 @@ vi.mock('../components/useComposerAttachments', async (original) => {
   }
 })
 const { NewIssueScreen } = await import('./NewIssueScreen')
+const { CancelledStarts } = await import('../components/CancelledStarts')
 // Transform the real lazy sources before the fixture's bounded attach deadline.
 await Promise.all([
   import('@podium/client-graph/mobile-screens'),
@@ -175,6 +180,7 @@ await Promise.all([
  * spy sees what the old `sessions.create` payload carried: the launch input.
  */
 const submitted: string[] = []
+let launched: { id: string; target: { kind: string; id: string } } | undefined
 function launchApi(
   create: (input: never) => unknown,
   commands: Record<string, (input: never) => unknown> = {},
@@ -189,6 +195,7 @@ function launchApi(
             : envelope.command,
         )
         if (envelope.command === 'effects.create') {
+          launched = envelope.input as unknown as typeof launched
           await create(envelope.input.input as never)
         }
         const answer = await commands[envelope.command]?.(envelope.input as never)
@@ -737,10 +744,10 @@ describe('native New Task sheet logic', () => {
         })),
       } as unknown as MachineWire['inventory'],
     })
-    async function withRules(rules: object) {
+    async function withRules(rules: object, child?: ReactElement) {
       const parsed = AgentRules.parse(rules)
       const create = vi.fn(async (input: { sessionId: string }) => ({ sessionId: input.sessionId }))
-      const app = await mount({ machines: [twoAgents], api: { sync: launchApi(create) } })
+      const app = await mount({ machines: [twoAgents], api: { sync: launchApi(create) } }, child)
       await act(async () => {
         app.replica.applyChanges(
           'agentProfiles',
@@ -817,6 +824,78 @@ describe('native New Task sheet logic', () => {
       pick('Codex')
       expect(await picked.start()).not.toHaveProperty('agentByRules')
       await waitFor(() => expect(edits()).toHaveLength(1))
+    })
+
+    describe('a start cancelled while they choose', () => {
+      function App() {
+        const [open, setOpen] = useState(true)
+        seams.close = () => setOpen(false)
+        return (
+          <>
+            <CancelledStarts />
+            {open ? (
+              <NewIssueScreen />
+            ) : (
+              <button type="button" onClick={() => setOpen(true)}>
+                Reopen
+              </button>
+            )}
+          </>
+        )
+      }
+      async function started() {
+        const app = await withRules(written, <App />)
+        fireEvent.change(prompt(), { target: { value: 'A long prompt' } })
+        await screen.findByText(/Your written rules may pick another agent/)
+        await app.start()
+        await waitFor(() => expect(prompt().value).toBe(''))
+        const ends = (status: string) =>
+          act(async () =>
+            app.replica.applyChanges(
+              'effects',
+              [
+                {
+                  id: launched?.id,
+                  kind: 'session.launch',
+                  target: launched?.target,
+                  input: {},
+                  createdAt: new Date().toISOString(),
+                  effect: { status, attempts: 1, stage: 'choosing-agent' },
+                } as never,
+              ],
+              [],
+            ),
+          )
+        return { ...app, ends }
+      }
+
+      it('gives its text back', async () => {
+        const { ends, runtime } = await started()
+        await ends('running')
+        expect(prompt().value).toBe('')
+        await ends('cancelled')
+        await waitFor(() => expect(prompt().value).toBe('A long prompt'))
+        expect(runtime.deviceState.get(NEW_TASK_SENT_KEY)).toBeNull()
+      })
+
+      it('never replaces newer text, and comes back once that is gone', async () => {
+        const { ends } = await started()
+        fireEvent.change(prompt(), { target: { value: 'Newer words' } })
+        await ends('cancelled')
+        expect(prompt().value).toBe('Newer words')
+        fireEvent.change(prompt(), { target: { value: '' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Reopen' }))
+        await waitFor(() => expect(prompt().value).toBe('A long prompt'))
+      })
+
+      it('lets go of the text of a start that ran', async () => {
+        const { ends, runtime } = await started()
+        expect(runtime.deviceState.get(NEW_TASK_SENT_KEY)).toContain('A long prompt')
+        await ends('succeeded')
+        await waitFor(() => expect(runtime.deviceState.get(NEW_TASK_SENT_KEY)).toBeNull())
+        expect(prompt().value).toBe('')
+      })
     })
 
     it('are not asked about a shell, or when none could choose', async () => {

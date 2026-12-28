@@ -6,6 +6,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { StyleSheet, useColorScheme } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { AgentOutcomeHaptics } from '../components/AgentOutcomeHaptics'
+import { CancelledStarts } from '../components/CancelledStarts'
 import { KeyboardRoot } from '../components/KeyboardRoot'
 import { PodiumLinkHost } from '../components/PodiumLinkHost'
 import { VisualViewportRoot } from '../components/VisualViewportRoot'
@@ -73,6 +74,7 @@ function ConnectedApp({ children }: { children: ReactNode }) {
       <MobileClientProvider key={`client:${runtimeKey}`}>
         <AgentOutcomeHaptics />
         <PodiumLinkHost />
+        <CancelledStarts />
         <LaunchReadyView>
           <AgentOnboardingGate>{children}</AgentOnboardingGate>
         </LaunchReadyView>
