@@ -56,6 +56,9 @@ export const worktreeFreeStatus = defineCommandStatus<Result, Shortfall>({
 ```
 
 `shortfall` marks a successful machine result as failed when it falls short for the person.
+`waitsOn` lists reasons that are no failure because the command waits for the person, such as an
+approval; their text shows as waiting. `keep` says whether a success still has something to tell:
+the strip then shows it, with its `detail`, until the person puts it away.
 Choose `cancel`: `never`, `before-start`, `any-time`, or `abandon`.
 `abandon` allows stopping the wait after hand-over only while the machine is offline.
 It ends the record `unknown`; the machine may still do the work.

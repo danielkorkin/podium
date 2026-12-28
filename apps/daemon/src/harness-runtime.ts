@@ -9,7 +9,10 @@ import {
   type ResolvedHarnessInventory,
 } from '@podium/harness'
 import type { ManagedInstallsReader } from '@podium/harness/inventory'
-import { createCommandEnvironment } from '@podium/runtime/command-environment'
+import {
+  type CommandEnvironment,
+  createCommandEnvironment,
+} from '@podium/runtime/command-environment'
 
 export interface HarnessRuntimeOptions {
   machineHome?: string
@@ -36,6 +39,8 @@ export class DaemonHarnessRuntime {
   private authoritative: Promise<ResolvedHarnessInventory>
   private authoritativeValue: ResolvedHarnessInventory | undefined
   private authoritativePending = false
+  /** The newest shell environment, there before the wave that probes with it ends. */
+  private environment: Promise<CommandEnvironment> | undefined
 
   constructor(private readonly options: HarnessRuntimeOptions = {}) {
     this.authoritative = this.install(this.build(this.generation), this.revision)
@@ -53,6 +58,16 @@ export class DaemonHarnessRuntime {
    */
   settled(): ResolvedHarnessInventory | undefined {
     return this.authoritativeValue
+  }
+
+  /**
+   * The person's shell environment alone (POD-18). A project's commands need no harness, so they
+   * do not wait for the version and login probes that hold `current()` open.
+   */
+  async commandEnvironment(): Promise<CommandEnvironment> {
+    const settled = this.authoritativeValue?.commandEnvironment
+    if (settled) return settled
+    return this.environment ?? (await this.current()).commandEnvironment
   }
 
   refresh(): Promise<ResolvedHarnessInventory> {
@@ -136,11 +151,12 @@ export class DaemonHarnessRuntime {
 
   private async build(generation: number): Promise<ResolvedHarnessInventory> {
     if (this.options.buildSnapshot) return this.options.buildSnapshot(generation)
-    const commandEnvironment = await createCommandEnvironment({
+    this.environment = createCommandEnvironment({
       ...(this.options.machineHome ? { machineHome: this.options.machineHome } : {}),
       ...(this.options.env ? { env: this.options.env } : {}),
       generation,
     })
+    const commandEnvironment = await this.environment
     return buildResolvedInventory({
       commandEnvironment,
       ...(this.options.machineHome ? { machineHome: this.options.machineHome } : {}),

@@ -54,6 +54,24 @@ describe('DaemonHarnessRuntime', () => {
     expect(runtime.isCurrent(snapshot)).toBe(true)
   })
 
+  it('has the shell environment while the first probes still run (POD-18)', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'podium-shell-env-'))
+    try {
+      const never = new Promise<never>(() => {})
+      const runtime = new DaemonHarnessRuntime({
+        machineHome: home,
+        env: { PATH: process.env.PATH, SHELL: '/bin/sh' },
+        exec: () => never,
+        loginExec: () => never,
+      })
+      const shell = await runtime.commandEnvironment()
+      expect(shell.env.PATH).toBeTruthy()
+      expect(runtime.settled()).toBeUndefined()
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  }, 20_000)
+
   it('discards a generation that finishes after its replacement', async () => {
     const builds = [deferred<ResolvedHarnessInventory>(), deferred<ResolvedHarnessInventory>()]
     const runtime = new DaemonHarnessRuntime({

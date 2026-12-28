@@ -11,8 +11,8 @@ export async function projectCommandEnv(
   folders: { readonly repoPath: string; readonly worktreePath: string },
   processEnv: NodeJS.ProcessEnv = process.env,
 ): Promise<NodeJS.ProcessEnv> {
-  const snapshot = await ctx.harnessRuntime?.current().catch(() => undefined)
-  const merged = { ...processEnv, ...snapshot?.commandEnvironment.env }
+  const shell = await ctx.harnessRuntime?.commandEnvironment().catch(() => undefined)
+  const merged = { ...processEnv, ...shell?.env }
   return {
     ...Object.fromEntries(Object.entries(merged).filter(([name]) => !/^PODIUM_/iu.test(name))),
     PODIUM_MAIN_CHECKOUT: folders.repoPath,
