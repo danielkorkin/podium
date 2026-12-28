@@ -3,6 +3,92 @@
   "note": "Golden wire fixtures (POD-360). Generated — regenerate with `bun run fixtures:wire:update`. `wire` is what a peer sends; `parseAdded` is what the schema defaults in; `parseChanged` must stay empty (parse is value-transparent); `encoded` pins the serialized bytes.",
   "cases": [
     {
+      "schema": "GitOverlapAnswer",
+      "variant": "minimal",
+      "wire": {
+        "pairs": [],
+        "generated": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"pairs\":[],\"generated\":[]}"
+    },
+    {
+      "schema": "GitOverlapAnswer",
+      "variant": "full",
+      "wire": {
+        "pairs": [
+          {
+            "ours": ["pairs[0].ours[0]"],
+            "theirs": ["pairs[0].theirs[0]"],
+            "conflicts": ["pairs[0].conflicts[0]"]
+          }
+        ],
+        "generated": ["generated[0]"]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"pairs\":[{\"ours\":[\"pairs[0].ours[0]\"],\"theirs\":[\"pairs[0].theirs[0]\"],\"conflicts\":[\"pairs[0].conflicts[0]\"]}],\"generated\":[\"generated[0]\"]}"
+    },
+    {
+      "schema": "GitOverlapPairAnswer",
+      "variant": "minimal",
+      "wire": {
+        "ours": [],
+        "theirs": [],
+        "conflicts": null
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"ours\":[],\"theirs\":[],\"conflicts\":null}"
+    },
+    {
+      "schema": "GitOverlapPairAnswer",
+      "variant": "full",
+      "wire": {
+        "ours": ["ours[0]"],
+        "theirs": ["theirs[0]"],
+        "conflicts": ["conflicts[0]"]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"ours\":[\"ours[0]\"],\"theirs\":[\"theirs[0]\"],\"conflicts\":[\"conflicts[0]\"]}"
+    },
+    {
+      "schema": "GitOverlapRequest",
+      "variant": "minimal",
+      "wire": {
+        "cwd": "cwd",
+        "pairs": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"cwd\":\"cwd\",\"pairs\":[]}"
+    },
+    {
+      "schema": "GitOverlapRequest",
+      "variant": "full",
+      "wire": {
+        "cwd": "cwd",
+        "pairs": [
+          {
+            "ours": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "theirs": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "paths": ["pairs[0].paths[0]"]
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"cwd\":\"cwd\",\"pairs\":[{\"ours\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"theirs\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"paths\":[\"pairs[0].paths[0]\"]}]}"
+    },
+    {
       "schema": "GitProbeTargetWire",
       "variant": "minimal",
       "wire": {

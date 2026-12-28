@@ -54,6 +54,7 @@ import type { z } from 'zod'
 import { DaemonPtyInputMetadata } from '../binary-envelope'
 import { SessionOpenUrlMessage } from '../messages/browser-open'
 import { DesktopPerson, DesktopStreamPath } from '../messages/desktop'
+import { GitOverlapRequest } from '../messages/git-probe'
 import { HomeCredentialId } from '../messages/homes'
 import {
   ChatgptListenCommandBody,
@@ -243,6 +244,20 @@ const DIGEST = 'a'.repeat(64)
  * of the invariant, and it drifts.
  */
 export const SAMPLE_FIXUPS = new Map<z.ZodTypeAny, SampleFixup>([
+  // The commits of two tasks that change the same files (POD-22) are hex, and
+  // their schema is private to its file.
+  [
+    GitOverlapRequest,
+    (value) =>
+      isRecord(value) && Array.isArray(value.pairs)
+        ? {
+            ...value,
+            pairs: value.pairs.map((pair: unknown) =>
+              isRecord(pair) ? { ...pair, ours: 'a'.repeat(40), theirs: 'b'.repeat(40) } : pair,
+            ),
+          }
+        : value,
+  ],
   // Context's partial fields are independent optionals; a minimal valid
   // observation still needs one measured value. Keep the remaining walk so
   // future additive fields remain visible in the full golden.
