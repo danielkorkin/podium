@@ -79,6 +79,10 @@ describe('compareRules: in order', () => {
     ['an import in a sentence', 'Follow @./AGENTS.md.\n'],
     ['a link', 'Read [the rules](AGENTS.md#testing) first.\n'],
     ['a file that only names it', 'See AGENTS.md\n'],
+    [
+      'a sentence over two lines that names it',
+      '# Claude\n\nAll rules are in AGENTS.md,\nread it first.\n',
+    ],
   ])('%s', (_, text) => {
     expect(compare({ 'AGENTS.md': RULES, 'CLAUDE.md': text })).toMatchObject({
       verdict: 'agree',
@@ -146,6 +150,30 @@ describe('compareRules: drift', () => {
           'CLAUDE.md',
         )?.status,
       ).toBe('drifted')
+  })
+
+  const twenty = Array.from({ length: 20 }, (_, i) => `- Rule ${i + 1}.`).join('\n')
+
+  it.each([
+    ['above a list', `Keep CLAUDE.md in step with this file.\n\n${twenty}\n`],
+    ['in every rule', `${twenty.replaceAll('Rule', 'Read CLAUDE.md for rule')}\n`],
+  ])('an AGENTS.md without headings that names CLAUDE.md %s stays the shared file', (_, text) => {
+    const found = compare({
+      'AGENTS.md': text,
+      'CLAUDE.md': '# Claude\n\n## Plan mode\n\nUse it.\n',
+    })
+    expect(found).toMatchObject({ shared: 'AGENTS.md', verdict: 'drifted' })
+  })
+
+  it.each([
+    ['a paragraph', 'AGENTS.md is for Codex.\n\nUse tabs.\n'],
+    ['the next line', 'AGENTS.md is for Codex.\nUse tabs.\n'],
+    ['the same line', 'AGENTS.md is for Codex. Use tabs.\n'],
+    ['a list', 'AGENTS.md is for Codex\n- Use tabs\n'],
+  ])('a CLAUDE.md without headings that names AGENTS.md is compared: rules in %s', (_, text) => {
+    const state = stateOf({ 'AGENTS.md': RULES, 'CLAUDE.md': text }, 'CLAUDE.md')
+    expect(state?.status).toBe('drifted')
+    expect(titles(state?.missing)).toEqual(expect.arrayContaining(['Testing', 'Style']))
   })
 
   it('does not count sections as missing where every reader has the shared file too', () => {

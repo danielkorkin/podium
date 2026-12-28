@@ -269,10 +269,26 @@ function pointsTo(file: RulesFile, target: string): boolean {
   })
 }
 
-/** Whether all a file does is send its reader to another: "See CLAUDE.md". */
-const onlyNames = (file: RulesFile, target: string): boolean =>
-  (file.text ?? '').includes(target) &&
-  markdownSections(file.text ?? '').every(({ key }) => key === TOP || key === INTRODUCTION)
+/** The most sentences a file has that only sends its reader on. */
+const SENT_ON_MAX = 3
+
+/**
+ * Whether all a file does is send its reader to another: "See CLAUDE.md". A file can name another
+ * and still have rules, so beside headings every sentence must name it, and there are few. Any
+ * other file is compared.
+ */
+function onlyNames(file: RulesFile, target: string): boolean {
+  const sections = markdownSections(file.text ?? '')
+  if (sections.some(({ key }) => key !== TOP && key !== INTRODUCTION)) return false
+  const sentences = sections
+    .flatMap(({ body }) => body.split(/\n\s*\n|\n(?=\s*(?:[*+-]|\d+[.)])\s)|(?<=[.!?:;])\s+/))
+    .filter((sentence) => sentence.trim() !== '')
+  return (
+    sentences.length > 0 &&
+    sentences.length <= SENT_ON_MAX &&
+    sentences.every((sentence) => sentence.includes(target))
+  )
+}
 
 const refersTo = (file: RulesFile, target: string): boolean =>
   pointsTo(file, target) || onlyNames(file, target)
