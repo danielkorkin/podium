@@ -84,6 +84,8 @@ export interface PostureRequest {
   readonly repoRoot?: string
   /** Session-scoped folder for generated config files. */
   readonly runtimeDir: string
+  /** The variables this start delivers the session's credential in, when it passes one in. */
+  readonly deliveredEnv?: Readonly<Record<string, string>>
   /** Home, environment, folders and installed version: the pinned context. */
   readonly context: HarnessContext
 }
@@ -117,6 +119,20 @@ export type HomeEdit =
        * would otherwise go unmet.
        */
       createIfMissing?: true
+    }
+  /**
+   * One string in a list in a JSON file the harness owns, added when the list
+   * does not hold it yet and taken out of the list at `notIn`. Every other
+   * entry stays. Never creates the file. The value may be private (part of an
+   * API key): it is never logged, and never leaves the machine.
+   */
+  | {
+      kind: 'json-list-entry'
+      file: string
+      path: readonly string[]
+      value: string
+      notIn?: readonly string[]
+      serves: PostureRequirement
     }
   /**
    * One string in an array in a TOML file the harness owns, added when the

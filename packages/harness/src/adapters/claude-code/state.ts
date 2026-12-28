@@ -140,6 +140,29 @@ function folderTrustVisible(text: string, visibleLines: readonly string[]): bool
   )
 }
 
+/** What a person reads for Claude Code's API key question. */
+export const CLAUDE_API_KEY_SUMMARY = 'Claude Code asks whether to use the API key it was given'
+const API_KEY_TITLE = 'Detected a custom API key in your environment'
+const API_KEY_QUESTION = 'Do you want to use this API key?'
+const API_KEY_ACCEPT_ROW = /^(?:❯ )?(?:\d+\. )?Yes$/
+
+/**
+ * Claude Code's question about an environment API key it has no answer for
+ * (POD-57), asked before any hook or transcript exists. Its cursor starts on
+ * "No (recommended)", so a typed message's Enter refuses the key for good. A
+ * key delivered by Podium is approved before the start (./posture.ts); this
+ * covers the rest: a key from the person's own environment, or a state file
+ * Podium could not edit. A wait WITHOUT options: 2.1.358 draws the menu
+ * unnumbered. It is answered in the terminal.
+ */
+function apiKeyVisible(text: string, visibleLines: readonly string[]): boolean {
+  return (
+    text.includes(API_KEY_TITLE) &&
+    text.includes(API_KEY_QUESTION) &&
+    visibleLines.some((line) => API_KEY_ACCEPT_ROW.test(line))
+  )
+}
+
 /**
  * Claude's own marks that a turn is running, measured on 2.1.280 (POD-4633): the
  * footer's "esc to interrupt" hint, and the spinner row ("✽ Precipitating… (3s ·
@@ -226,16 +249,19 @@ export function classifyClaudeScreen(
   const visibleLines = screenLines(lines)
   const autoMode = autoModeVisible(text, visibleLines)
   const folderTrust = !autoMode && folderTrustVisible(text, visibleLines)
-  const interactionVisible = autoMode || folderTrust
+  const apiKey = !autoMode && !folderTrust && apiKeyVisible(text, visibleLines)
+  const interactionVisible = autoMode || folderTrust || apiKey
   const transcriptDisabled = visibleLines.some((line) => line.includes(CLAUDE_TRANSCRIPT_DISABLED))
   const inputDraft = inputDraftVisible(lines, dimless)
   const events: AgentStateEvent[] = autoMode
     ? [{ kind: 'needs_user', need: 'question', summary: CLAUDE_AUTO_MODE_PROMPT }]
     : folderTrust
       ? [{ kind: 'needs_user', need: 'question', summary: CLAUDE_FOLDER_TRUST_SUMMARY }]
-      : transcriptDisabled
-        ? [{ kind: 'observation_gap', reason: 'transcript_disabled' }]
-        : []
+      : apiKey
+        ? [{ kind: 'needs_user', need: 'question', summary: CLAUDE_API_KEY_SUMMARY }]
+        : transcriptDisabled
+          ? [{ kind: 'observation_gap', reason: 'transcript_disabled' }]
+          : []
 
   return {
     events: withStateChannel(events, 'classifier'),

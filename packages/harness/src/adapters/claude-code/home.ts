@@ -33,7 +33,7 @@ export interface ClaudeHomeLaunchInput {
 }
 
 /** The variable an Anthropic API key reaches Claude Code in. */
-const API_KEY_VARIABLE = 'ANTHROPIC_API_KEY'
+export const API_KEY_VARIABLE = 'ANTHROPIC_API_KEY'
 
 /**
  * What Claude Code records of an API key the person approved: the key's last

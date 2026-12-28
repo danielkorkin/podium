@@ -17,6 +17,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { StoredHomeEdit } from '@podium/harness/inventory'
 import {
   defaultHarnessesDir,
   findCommandInstall,
@@ -32,6 +33,7 @@ import type {
   HarnessActionResult,
   HarnessCommandChange,
   HarnessCommandResult,
+  HarnessHomeChange,
 } from '@podium/protocol'
 import { HARNESS_COMMAND_CHANGES_MAX, HomeHarness, podiumHomeId } from '@podium/protocol'
 import type { DaemonHarnessRuntime } from '../harness-runtime'
@@ -98,6 +100,21 @@ const failed = (reason: string, detail?: string): HarnessCommandOutcome => ({
   reason,
   ...(detail ? { result: { detail: cut(detail) } satisfies Result } : {}),
 })
+
+/**
+ * A recorded edit as it leaves the machine. An approved API key's record holds
+ * the end of that key, so it goes out as the setting it changed, in the shape
+ * every server and app version reads, without the value or its undo state.
+ */
+function homeChange(record: StoredHomeEdit): HarnessHomeChange {
+  const { edit } = record
+  if (edit.kind !== 'json-list-entry') return { ...record, edit }
+  return {
+    ...record,
+    edit: { kind: 'json-key', path: edit.path, value: 'a key you chose in Podium' },
+    prior: { absent: true },
+  }
+}
 
 /** The reason name of an install or check outcome that installed nothing. */
 function installFailure(result: {
@@ -168,7 +185,10 @@ export class HarnessInstalls {
   ): Promise<HarnessActionResult> {
     try {
       if (action === 'changes') {
-        return { ok: true, changes: listHomeEditRecords(harness, this.harnessesDir) }
+        return {
+          ok: true,
+          changes: listHomeEditRecords(harness, this.harnessesDir).map(homeChange),
+        }
       }
       const home = HomeHarness.safeParse(harness)
       if (!home.success || !this.options.homes)
@@ -295,7 +315,7 @@ export class HarnessInstalls {
         .map((item) => ({
           id: item.record.id,
           path: item.record.file.slice(0, 4096),
-          kind: item.record.edit.kind,
+          kind: item.record.edit.kind === 'json-list-entry' ? 'json-key' : item.record.edit.kind,
           status: item.status,
           ...('reason' in item && item.reason ? { reason: item.reason.slice(0, 1000) } : {}),
         }))

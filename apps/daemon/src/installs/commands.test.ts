@@ -5,6 +5,7 @@
  */
 import {
   HARNESS_COMMAND_KINDS,
+  HarnessActionResult,
   HarnessCommandResult,
   type HarnessInstallAction,
 } from '@podium/protocol'
@@ -20,7 +21,22 @@ import {
 import { HarnessInstalls } from './service'
 
 vi.mock('../home-edit-service', () => ({
-  listHomeEditRecords: () => [],
+  listHomeEditRecords: () => [
+    {
+      id: 9,
+      harness: 'claude-code',
+      file: '/home/person/.claude.json',
+      edit: {
+        kind: 'json-list-entry',
+        path: ['customApiKeyResponses', 'approved'],
+        value: 'SECRET-KEY-END',
+        notIn: ['customApiKeyResponses', 'rejected'],
+      },
+      prior: { value: { listed: false, inOther: true } },
+      serves: 'quiet-start',
+      appliedAt: '2026-12-28T00:00:00.000Z',
+    },
+  ],
   removeHomeEditRecords: async () => [
     {
       record: {
@@ -258,6 +274,15 @@ describe('results hold no file content (POD-8074 rule 13)', () => {
     expect(HarnessCommandResult.safeParse((outcome as { result: unknown }).result).success).toBe(
       true,
     )
+
+    // An approved API key's record holds the end of the key (POD-57): the list
+    // names the setting, in a shape an older server reads.
+    const listed = await installs.query('changes', 'claude-code')
+    expect(HarnessActionResult.parse(listed).changes?.[0]).toMatchObject({
+      id: 9,
+      edit: { kind: 'json-key', path: ['customApiKeyResponses', 'approved'] },
+    })
+    expect(JSON.stringify(listed)).not.toContain('SECRET')
   })
 
   it('no result shape can carry prior, contents or value', () => {

@@ -9,8 +9,8 @@
  *
  * - Nothing is written when the home already holds the value.
  * - Edits to one file run one at a time across the whole daemon.
- * - A `json-key` or `toml-array-entry` edit reads the file, sets the one key
- *   (or adds the one array entry, every other line kept), reads again and
+ * - A `json-key`, `json-list-entry` or `toml-array-entry` edit reads the file,
+ *   sets the one key (or adds the one entry, every other one kept), reads again and
  *   writes only if the file did not change in between, so a newer file is
  *   never replaced with an older copy. It writes beside the file and renames
  *   over it, then reads once more to check the value held. When another
@@ -177,7 +177,14 @@ async function applyOne(
               ? { kind: edit.kind, sha256: sha256(edit.contents) }
               : edit.kind === 'json-key'
                 ? { kind: edit.kind, path: [...edit.path], value: edit.value }
-                : { kind: edit.kind, path: [...edit.path], value: edit.value },
+                : edit.kind === 'json-list-entry'
+                  ? {
+                      kind: edit.kind,
+                      path: [...edit.path],
+                      value: edit.value,
+                      ...(edit.notIn ? { notIn: [...edit.notIn] } : {}),
+                    }
+                  : { kind: edit.kind, path: [...edit.path], value: edit.value },
           prior,
           serves: edit.serves,
           appliedAt: new Date().toISOString(),
@@ -197,6 +204,7 @@ async function applyOne(
 }
 
 type JsonKeyEdit = Extract<HomeEdit, { kind: 'json-key' }>
+type JsonListEntryEdit = Extract<HomeEdit, { kind: 'json-list-entry' }>
 type TomlArrayEntryEdit = Extract<HomeEdit, { kind: 'toml-array-entry' }>
 type OwnedFileEdit = Extract<HomeEdit, { kind: 'owned-file' }>
 
@@ -235,7 +243,15 @@ interface KeyedFormat {
   holds(body: string): boolean
 }
 
-function keyedFormat(edit: JsonKeyEdit | TomlArrayEntryEdit): KeyedFormat {
+function keyedFormat(edit: JsonKeyEdit | JsonListEntryEdit | TomlArrayEntryEdit): KeyedFormat {
+  if (edit.kind === 'json-list-entry') {
+    const entry: JsonListEntryEdit = edit
+    return {
+      empty: '{}',
+      plan: (body) => planJsonListEntry(body, entry),
+      holds: (body) => holdsListEntry(body, entry),
+    }
+  }
   if (edit.kind === 'json-key') {
     const json: JsonKeyEdit = edit
     return {
@@ -256,7 +272,7 @@ function keyedFormat(edit: JsonKeyEdit | TomlArrayEntryEdit): KeyedFormat {
 }
 
 async function applyKeyed(
-  edit: JsonKeyEdit | TomlArrayEntryEdit,
+  edit: JsonKeyEdit | JsonListEntryEdit | TomlArrayEntryEdit,
   ports: HomeEditPorts,
   writes: Writes,
 ): Promise<HomeEditOutcome> {
@@ -272,7 +288,7 @@ async function applyKeyed(
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const body = await ports.readFile(edit.file)
     if (body === undefined) {
-      if (!edit.createIfMissing) {
+      if (!('createIfMissing' in edit && edit.createIfMissing)) {
         return {
           edit,
           status: 'failed',
@@ -317,7 +333,7 @@ function anotherWriter(file: string): string {
 /** The new body with the key set, `next: undefined` when the key already holds the value, or why it cannot be set. */
 function planJsonKey(
   body: string,
-  edit: JsonKeyEdit,
+  edit: Pick<JsonKeyEdit, 'file' | 'path' | 'value'>,
 ): { next: string | undefined } | { reason: string } {
   let root: unknown
   try {
@@ -347,6 +363,74 @@ function planJsonKey(
   if (jsonEqual(ownValue(node, leaf), edit.value)) return { next: undefined }
   setOwn(node, leaf, edit.value)
   return { next: serializeLike(body, root) }
+}
+
+type ListEntry = {
+  readonly path: readonly string[]
+  readonly value: string
+  readonly notIn?: readonly string[]
+}
+
+/** The new body with the value in the one list and out of the other, as {@link planJsonKey} answers. */
+function planJsonListEntry(
+  body: string,
+  edit: JsonListEntryEdit,
+): { next: string | undefined } | { reason: string } {
+  if (holdsListEntry(body, edit)) return { next: undefined }
+  let next = body
+  for (const [path, present] of [
+    [edit.path, true],
+    [edit.notIn, false],
+  ] as const) {
+    if (!path) continue
+    const planned = planListMembership(next, edit.file, path, edit.value, present)
+    if ('reason' in planned) return planned
+    next = planned.next ?? next
+  }
+  return { next }
+}
+
+/** Put `value` in the list at `path`, or take it out; every other entry stays. */
+function planListMembership(
+  body: string,
+  file: string,
+  path: readonly string[],
+  value: string,
+  present: boolean,
+): { next: string | undefined } | { reason: string } {
+  let list: unknown
+  try {
+    list = jsonKeyValue(body, path)
+  } catch {
+    return { reason: `${file} is not JSON; left it untouched` }
+  }
+  if (list === undefined && !present) return { next: undefined }
+  if (list !== undefined && !Array.isArray(list)) {
+    return { reason: `${file}: ${JSON.stringify(path)} is not a list; left it untouched` }
+  }
+  const entries: JsonValue[] = list ?? []
+  if (entries.includes(value) === present) return { next: undefined }
+  return planJsonKey(body, {
+    file,
+    path,
+    value: present ? [...entries, value] : entries.filter((entry) => entry !== value),
+  })
+}
+
+function listHolds(body: string, path: readonly string[], value: string): boolean {
+  try {
+    const list = jsonKeyValue(body, path)
+    return Array.isArray(list) && list.includes(value)
+  } catch {
+    return false
+  }
+}
+
+function holdsListEntry(body: string, edit: ListEntry): boolean {
+  return (
+    listHolds(body, edit.path, edit.value) &&
+    !(edit.notIn && listHolds(body, edit.notIn, edit.value))
+  )
 }
 
 function holdsValue(body: string, edit: Pick<JsonKeyEdit, 'path' | 'value'>): boolean {
@@ -417,6 +501,14 @@ function priorValue(edit: HomeEdit, body: string | undefined): HomeEditRecord['p
     return body === undefined ? { absent: true } : { contents: body }
   }
   if (body === undefined || edit.kind === 'toml-array-entry') return { absent: true }
+  if (edit.kind === 'json-list-entry') {
+    return {
+      value: {
+        listed: listHolds(body, edit.path, edit.value),
+        inOther: edit.notIn !== undefined && listHolds(body, edit.notIn, edit.value),
+      },
+    }
+  }
   const value = jsonKeyValue(body, edit.path)
   return value === undefined ? { absent: true } : { value: value as JsonValue }
 }
@@ -517,6 +609,21 @@ function planUndo(
   if (edit.kind === 'toml-array-entry') {
     if (!tomlArrayHolds(body, edit.path, edit.value)) return changed
     return planTomlArrayEntryRemoval(body, edit.path, edit.value)
+  }
+  if (edit.kind === 'json-list-entry') {
+    if (!holdsListEntry(body, edit)) return changed
+    const before = 'value' in prior && isObject(prior.value) ? prior.value : {}
+    let next = body
+    for (const [path, present] of [
+      [edit.path, before.listed === true],
+      [edit.notIn, before.inOther === true],
+    ] as const) {
+      if (!path) continue
+      const planned = planListMembership(next, record.file, path, edit.value, present)
+      if ('reason' in planned) return planned
+      next = planned.next ?? next
+    }
+    return { next }
   }
   if (edit.path.length === 0 || !holdsValue(body, edit)) return changed
   const root: unknown = JSON.parse(body)

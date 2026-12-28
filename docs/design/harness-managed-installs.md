@@ -837,8 +837,8 @@ Rules:
   a session's row, or deleted by housekeeping.
 - **Home edits** are recorded only for a session in the person's own folder,
   and only when Podium's write changed the file (the `applied` outcome of
-  `applyHomeEdits`), with the value that was there before. Today that is three
-  edits: Claude Code's folder-trust key, the Codex rule file, and Grok's allow
+  `applyHomeEdits`), with the value that was there before. Today that is four
+  edits: Claude Code's folder-trust key and API key approval, the Codex rule file, and Grok's allow
   entry. When the folder already held the value and there is no record, the
   person put it there, and it is not Podium's.
 - **Undoing a home edit** restores the prior value, and only while the file

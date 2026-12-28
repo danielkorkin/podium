@@ -131,6 +131,8 @@ export interface HomeEditRecord {
   file: string
   edit:
     | { kind: 'json-key'; path: string[]; value: JsonValue }
+    /** `prior` is `{ value: { listed, inOther } }`: which of the two lists held the value. */
+    | { kind: 'json-list-entry'; path: string[]; value: string; notIn?: string[] }
     | { kind: 'toml-array-entry'; path: string[]; value: string }
     | { kind: 'owned-file'; sha256: string }
     /** Podium's handlers in a shared hook file, each one's command holding `marker`. */
@@ -1082,6 +1084,8 @@ function homeEditKey(edit: HomeEditRecord['edit']): string {
   switch (edit.kind) {
     case 'json-key':
       return JSON.stringify(['json-key', edit.path])
+    case 'json-list-entry':
+      return JSON.stringify(['json-list-entry', edit.path, edit.value])
     case 'toml-array-entry':
       return JSON.stringify(['toml-array-entry', edit.path, edit.value])
     case 'owned-file':

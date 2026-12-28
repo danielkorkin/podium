@@ -8,6 +8,7 @@ import type {
   PostureResult,
   UnmetRequirement,
 } from '../../posture-types.js'
+import { API_KEY_VARIABLE, claudeApprovedKeySuffix } from './home.js'
 import { claudeSkillSettings } from './skills.js'
 import { claudeStateFile } from './state-file.js'
 import { claudeToolSwitchSettings } from './tool-switches.js'
@@ -51,6 +52,8 @@ const LEVEL_MODES = { supervised: 'default', autonomous: 'auto' } as const
  * - Trust: one documented key, `projects[<repo>].hasTrustDialogAccepted`, in
  *   the `.claude.json` the child reads. Claude has no flag for it. The key on
  *   the main checkout also covers its linked worktrees.
+ * - Terminal only, in the person's own folder: an API key this start delivers
+ *   is approved in the same file ({@link keyApprovalEdits}).
  * - Terminal only: the feedback survey is switched off. The other startup
  *   notices are transcript lines, not menus; the settings keys that remove
  *   the bypass-mode confirmation ride the per-session settings file
@@ -76,7 +79,7 @@ export function claudeCodePosture(launch: PostureLaunch, request: PostureRequest
     ...switchArgs(launch, request),
   ]
   let env = launch.env
-  const homeEdits = [trustEdit(request)]
+  const homeEdits = [trustEdit(request), ...keyApprovalEdits(request)]
   if (request.context.installation.provenance === 'managed')
     env = { ...env, DISABLE_AUTOUPDATER: '1' }
   if (request.context.installation.provenance === 'managed' && request.context.harnessHome) {
@@ -186,4 +189,29 @@ function trustEdit(request: PostureRequest): HomeEdit {
     serves: 'workspace-trust',
     ...(configDir ? { createIfMissing: true as const } : {}),
   }
+}
+
+/**
+ * THE API KEY THE PERSON CHOSE IN PODIUM IS APPROVED WHERE CLAUDE ASKS (POD-57).
+ * A terminal Claude asks about an environment key it has no answer for, with
+ * the cursor on No, and keeps a No for every later start. Picking the key in
+ * Podium is the person's Yes, so this records what Claude writes for it: the
+ * key's last 20 characters in `customApiKeyResponses.approved`, and not in
+ * `rejected`. Only a delivered key: one from the person's own environment is
+ * theirs to answer. `-p` and stream starts never ask, and a home Podium made
+ * is prepared by ./home.ts.
+ */
+function keyApprovalEdits(request: PostureRequest): HomeEdit[] {
+  const apiKey = request.deliveredEnv?.[API_KEY_VARIABLE]
+  if (!apiKey || request.mode !== 'terminal' || request.context.harnessHome) return []
+  return [
+    {
+      kind: 'json-list-entry',
+      file: claudeStateFile(request.context.home, request.context.env),
+      path: ['customApiKeyResponses', 'approved'],
+      value: claudeApprovedKeySuffix(apiKey),
+      notIn: ['customApiKeyResponses', 'rejected'],
+      serves: 'quiet-start',
+    },
+  ]
 }

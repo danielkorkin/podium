@@ -176,6 +176,91 @@ describe('personal harness home records', () => {
     })
   }
 
+  describe('json-list-entry: an approved API key (POD-57)', () => {
+    const SUFFIX = 'abcdefghij0123456789'
+    const path = ['customApiKeyResponses', 'approved']
+    const approval = (): HomeEdit => ({
+      kind: 'json-list-entry',
+      file: join(dir, 'state.json'),
+      path,
+      value: SUFFIX,
+      notIn: ['customApiKeyResponses', 'rejected'],
+      serves: 'quiet-start',
+    })
+    const run = async (state: unknown) => {
+      const e = approval()
+      await writeFile(e.file, `${JSON.stringify(state, null, 2)}\n`)
+      const out = await applyHomeEdits([e], ports, { harness: 'claude-code', record })
+      return { e, status: out[0]?.status }
+    }
+    const read = async () => JSON.parse(await readFile(join(dir, 'state.json'), 'utf8'))
+
+    it('clears an earlier No, keeps other answers, and undo brings the No back', async () => {
+      const before = {
+        a: 1,
+        customApiKeyResponses: { approved: ['other'], rejected: ['no', SUFFIX] },
+      }
+      const { e, status } = await run(before)
+      expect(status).toBe('applied')
+      expect(await read()).toEqual({
+        a: 1,
+        customApiKeyResponses: { approved: ['other', SUFFIX], rejected: ['no'] },
+      })
+      expect(
+        (await applyHomeEdits([e], ports, { harness: 'claude-code', record }))[0]?.status,
+      ).toBe('already')
+      expect(ledger.homeEdits()).toHaveLength(1)
+      // An answer the person gave since stays through undo.
+      const now = await read()
+      now.customApiKeyResponses.approved.push('later')
+      await writeFile(e.file, JSON.stringify(now))
+      expect((await undoHomeEdits(ledger, ports))[0]?.status).toBe('restored')
+      expect(await read()).toEqual({
+        a: 1,
+        customApiKeyResponses: { approved: ['other', 'later'], rejected: ['no', SUFFIX] },
+      })
+      expect(ledger.homeEdits()).toEqual([])
+    })
+
+    it('starts the lists when Claude has none, and undo takes the entry out', async () => {
+      expect((await run({ a: 1 })).status).toBe('applied')
+      expect(await read()).toEqual({ a: 1, customApiKeyResponses: { approved: [SUFFIX] } })
+      await undoHomeEdits(ledger, ports)
+      expect((await read()).customApiKeyResponses.approved).toEqual([])
+    })
+
+    it('records nothing for a key the person approved, and undo leaves a later No', async () => {
+      const own = { customApiKeyResponses: { approved: [SUFFIX], rejected: [] } }
+      expect((await run(own)).status).toBe('already')
+      expect(ledger.homeEdits()).toEqual([])
+      const { e } = await run({})
+      const refused = { customApiKeyResponses: { approved: [], rejected: [SUFFIX] } }
+      await writeFile(e.file, JSON.stringify(refused))
+      expect((await undoHomeEdits(ledger, ports))[0]?.status).toBe('changed')
+      expect(await read()).toEqual(refused)
+    })
+
+    it('leaves a missing file, broken JSON and a non-list untouched', async () => {
+      expect((await applyHomeEdits([approval()], ports))[0]?.status).toBe('failed')
+      expect(existsSync(approval().file)).toBe(false)
+      const odd = { customApiKeyResponses: { approved: 'x' } }
+      expect((await run(odd)).status).toBe('failed')
+      expect(await read()).toEqual(odd)
+      await writeFile(approval().file, '{broken')
+      expect((await applyHomeEdits([approval()], ports))[0]?.status).toBe('failed')
+      expect(await readFile(approval().file, 'utf8')).toBe('{broken')
+    })
+
+    it('never logs the value', async () => {
+      const logged: unknown[] = []
+      const e = approval()
+      await writeFile(e.file, '{}')
+      await applyHomeEdits([e], { ...ports, log: (...line) => void logged.push(line) })
+      expect(logged).toHaveLength(1)
+      expect(JSON.stringify(logged)).not.toContain(SUFFIX)
+    })
+  })
+
   it('owned-file restores the original contents byte for byte, including empty contents', async () => {
     const e = edit('owned-file')
     for (const body of ['', '\ufeffprior\r\n# café\n']) {

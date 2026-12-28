@@ -128,8 +128,8 @@ export function applyTerms(
     if (!isRequirement(edit.serves)) {
       throw new Error(`home edit of ${edit.file} serves an unknown requirement ${edit.serves}`)
     }
-    if (edit.kind === 'json-key' && edit.path.length === 0) {
-      throw new Error(`json-key home edit of ${edit.file} names no key`)
+    if ((edit.kind === 'json-key' || edit.kind === 'json-list-entry') && edit.path.length === 0) {
+      throw new Error(`${edit.kind} home edit of ${edit.file} names no key`)
     }
     if (edit.kind === 'toml-array-entry' && edit.path.length < 2) {
       throw new Error(`toml-array-entry home edit of ${edit.file} names no table and key`)

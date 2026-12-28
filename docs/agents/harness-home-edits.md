@@ -18,7 +18,14 @@ Changed and failed outcomes include a reason and remain recorded for review or
 retry. Successful outcomes delete their records. Undo checks that the file still
 holds Podium's value and rereads it before writing. JSON undo restores only the
 key; owned-file undo restores its exact previous text or removes a newly created
-file; TOML undo removes one string and separator, retaining the other text.
+file; `json-list-entry` undo takes the one string out of its list again, and puts
+it back in the other list if it was there; TOML undo removes one string and separator, retaining the other text.
+
+Approving a stored API key for Claude Code is a `json-list-entry` edit: the key's
+last 20 characters go into `customApiKeyResponses.approved` of the person's
+`.claude.json` and out of `rejected`. The record holds those characters, so
+the `changes` answer and the `remove-changes` result report it as a `json-key`
+change without them.
 
 The Codex and Grok hook installs (`~/.codex/hooks.json`,
 `~/.grok/hooks/podium.json`) write their files themselves, outside

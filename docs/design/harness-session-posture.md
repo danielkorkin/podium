@@ -320,9 +320,14 @@ with the spawn.
 ### 4.7 Writing in the harness home
 
 Where a harness has a per-launch channel, the adapter uses it and writes nothing
-outside the session's runtime folder. Three cells have no such channel:
+outside the session's runtime folder. Four cells have no such channel:
 
 - **Claude Code's trust key.** One documented key in `~/.claude.json`.
+- **Claude Code's API key approval.** For a stored API key a terminal session
+  runs on: its last 20 characters in `customApiKeyResponses.approved` of
+  `~/.claude.json`, and out of `rejected`. Decided by the operator (2026-12-28):
+  Claude otherwise asks with the cursor on No, and a typed message refuses the
+  key for good. While that question is on screen, typed messages wait.
 - **Codex's rule for the Podium CLI.** A file Podium owns, `rules/podium.rules`,
   in the Codex home. Decided by the operator: Codex needs it, because without it
   Codex's reviewer often flags Podium's CLI as overstepping.
@@ -339,6 +344,8 @@ export type HomeEdit =
   | { kind: 'owned-file'; file: string; contents: string; serves: PostureRequirement }
   /** One key in a file the harness owns. Nothing else in the file changes. */
   | { kind: 'json-key'; file: string; path: readonly string[]; value: JsonValue; serves: PostureRequirement }
+  /** One string added to a list in a JSON file the harness owns, and taken out of the list at `notIn`. */
+  | { kind: 'json-list-entry'; file: string; path: readonly string[]; value: string; notIn?: readonly string[]; serves: PostureRequirement }
   /** One string added to an array in a TOML file the harness owns. Every other line stays. */
   | { kind: 'toml-array-entry'; file: string; path: readonly string[]; value: string; serves: PostureRequirement }
 ```

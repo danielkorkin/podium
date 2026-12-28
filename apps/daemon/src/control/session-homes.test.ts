@@ -36,6 +36,9 @@ const CRED_A = 'cred_aaaaaaaa-0000-4000-8000-000000000001'
 const CRED_B = 'cred_bbbbbbbb-0000-4000-8000-000000000002'
 
 let captured: SpawnOptions[] = []
+/** The options each launch was built from, by working folder. */
+type LaunchOptionsSeen = { posture?: { deliveredEnv?: Record<string, string> } }
+const launchOptions = new Map<string, LaunchOptionsSeen>()
 const sent: Array<Record<string, unknown>> = []
 
 const fakeSpawn = (opts: SpawnOptions) => {
@@ -64,11 +67,10 @@ function contextForSpawn(): DaemonContext {
     machineId: 'session-homes-test-machine',
     settingsDir,
     homeDir: person,
-    launch: (_kind: string, opts: { cwd: string }) => ({
-      cmd: '/bin/true',
-      args: [],
-      cwd: opts.cwd,
-    }),
+    launch: (_kind: string, opts: LaunchOptionsSeen & { cwd: string }) => {
+      launchOptions.set(opts.cwd, opts)
+      return { cmd: '/bin/true', args: [], cwd: opts.cwd }
+    },
     sessions: testSessions(),
     durableLabelFor: (id: string) => `podium-${id}`,
     sessionBinding: { transition: async () => ({ status: 'applied' }) },
@@ -189,6 +191,25 @@ describe('sessions in harness homes', () => {
       access: homeAccess(CRED_A, 'default'),
     })
     expect((await launched('/plain-default')).env?.CODEX_HOME).toBe(join(person, '.codex'))
+  })
+
+  it('a passed-in key reaches the launch’s terms, so the adapter can approve it (POD-57)', async () => {
+    await spawn({
+      sessionId: 'keyed',
+      agentKind: 'claude-code',
+      cwd: '/keyed',
+      access: {
+        credentialId: CRED_A,
+        delivery: { kind: 'env', variable: 'ANTHROPIC_API_KEY', secret: 'dummy-key' },
+      },
+    })
+    expect((await launched('/keyed')).env?.ANTHROPIC_API_KEY).toBe('dummy-key')
+    expect(launchOptions.get('/keyed')?.posture?.deliveredEnv).toEqual({
+      ANTHROPIC_API_KEY: 'dummy-key',
+    })
+    await spawn({ sessionId: 'unkeyed', agentKind: 'claude-code', cwd: '/unkeyed' })
+    await launched('/unkeyed')
+    expect(launchOptions.get('/unkeyed')?.posture).not.toHaveProperty('deliveredEnv')
   })
 
   it('a home this machine does not hold refuses the spawn; nothing starts on the machine’s own login', async () => {

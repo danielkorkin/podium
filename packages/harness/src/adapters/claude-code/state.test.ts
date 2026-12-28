@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CLAUDE_API_KEY_SUMMARY,
   CLAUDE_AUTO_MODE_PROMPT,
   CLAUDE_FOLDER_TRUST_SUMMARY,
   CLAUDE_TRANSCRIPT_DISABLED,
@@ -31,7 +32,52 @@ const FOLDER_TRUST_SCREEN_NUMBERED = [
   ' Enter to confirm · Esc to exit',
 ]
 
+/** Claude Code 2.1.358's environment API key question, at 120 and 50 columns
+ *  (captured from the real CLI with a dummy key, POD-57). */
+const API_KEY_SCREEN = [
+  '─'.repeat(120),
+  '  Detected a custom API key in your environment',
+  '  ANTHROPIC_API_KEY: sk-ant-...ver-not-a-credential',
+  '  Do you want to use this API key?',
+  '    Yes',
+  '  ❯ No (recommended)',
+  '  enter to confirm · esc to cancel',
+]
+const API_KEY_SCREEN_NARROW = [
+  '─'.repeat(50),
+  '  Detected a custom API key in your environment',
+  '  ANTHROPIC_API_KEY:',
+  '  sk-ant-...ver-not-a-credential',
+  ...API_KEY_SCREEN.slice(3),
+]
+
 describe('Claude terminal screen classifier', () => {
+  describe('the environment API key question (POD-57)', () => {
+    it.each([
+      ['wide', API_KEY_SCREEN],
+      ['narrow', API_KEY_SCREEN_NARROW],
+    ])('reports the %s dialog as a wait for the person, without options', (_, screen) => {
+      const observation = classifyClaudeScreen(screen)
+      expect(observation.interactionVisible).toBe(true)
+      expect(observation.events).toEqual([
+        {
+          kind: 'needs_user',
+          need: 'question',
+          summary: CLAUDE_API_KEY_SUMMARY,
+          source: 'classifier',
+          confidence: 0.3,
+        },
+      ])
+    })
+
+    it('needs the title, the question and an answer row', () => {
+      for (const missing of [1, 3, 4]) {
+        const screen = API_KEY_SCREEN.filter((_, i) => i !== missing)
+        expect(classifyClaudeScreen(screen).interactionVisible).toBe(false)
+      }
+    })
+  })
+
   describe('the auto-mode default offer', () => {
     /** Claude Code 2.1.281's auto-mode default offer, as the daemon's VT buffer
      *  renders it at 120 columns (captured from the real CLI). Unnumbered:

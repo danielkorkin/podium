@@ -306,6 +306,36 @@ describe('claudeCodePosture', () => {
     )
   })
 
+  describe('a delivered API key (POD-57)', () => {
+    const KEY = 'dummy-key-0123456789-abcdefghij'
+    const deliveredEnv = { ANTHROPIC_API_KEY: KEY }
+    const edits = (mode: LaunchMode, over: Partial<PostureRequest>) =>
+      claudeCodePosture(resumeLaunch, request(mode, { mode: 'autonomous' }, over)).homeEdits
+
+    it('is approved in the folder a terminal session uses, by its last 20 characters', () => {
+      expect(edits('terminal', { deliveredEnv })).toEqual([
+        TRUST_EDIT,
+        {
+          kind: 'json-list-entry',
+          file: `${HOME}/.claude.json`,
+          path: ['customApiKeyResponses', 'approved'],
+          value: KEY.slice(-20),
+          notIn: ['customApiKeyResponses', 'rejected'],
+          serves: 'quiet-start',
+        },
+      ])
+    })
+
+    it('is left alone where Claude never asks, in a Podium home, and for another credential', () => {
+      for (const mode of LAUNCH_MODES.filter((m) => m !== 'terminal')) {
+        expect(edits(mode, { deliveredEnv })).toEqual([TRUST_EDIT])
+      }
+      const inHome = withHarnessHome(context, { id: 'podium:claude-code', dir: PODIUM_HOME })
+      expect(edits('terminal', { deliveredEnv, context: inHome })).toHaveLength(1)
+      expect(edits('terminal', { deliveredEnv: { CLAUDE_CODE_OAUTH_TOKEN: KEY } })).toHaveLength(1)
+    })
+  })
+
   it('keeps the contract applyTerms checks, in every mode', () => {
     for (const mode of LAUNCH_MODES) {
       const out = applyTerms(

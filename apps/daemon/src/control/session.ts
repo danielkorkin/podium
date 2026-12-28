@@ -818,6 +818,12 @@ export async function launchTerminalProcess(
     const subagentModel = spec.model.subagentModel?.supported
       ? spec.model.subagentModel.value
       : undefined
+    // The session's credential, from memory (credential management §8): the
+    // only credential this session chose, so it survives the inherited strip.
+    // A login pane and a shell have none. Read before the launch's terms: an
+    // adapter may have to approve it in the harness home (POD-57).
+    const access =
+      harnessContext && !loginHarness ? await ctx.access.awaitAccess(sessionId) : undefined
     const launchOptions = {
       cwd: spec.workdir,
       podiumSessionId: sessionId,
@@ -834,14 +840,19 @@ export async function launchTerminalProcess(
       // grants; a shell's or login pane's carries none and runs no agent.
       ...('posture' in spec && 'grants' in spec
         ? {
-            posture: launchPosturePart(
-              spec,
-              await launchFoldersFor({
-                settingsDir: ctx.settingsDir,
-                sessionId,
-                workdir: spec.workdir,
-              }),
-            ),
+            posture: {
+              ...launchPosturePart(
+                spec,
+                await launchFoldersFor({
+                  settingsDir: ctx.settingsDir,
+                  sessionId,
+                  workdir: spec.workdir,
+                }),
+              ),
+              ...(access?.delivery.kind === 'env'
+                ? { deliveredEnv: deliveredCredentialEnv(access) }
+                : {}),
+            },
           }
         : {}),
     }
@@ -913,11 +924,6 @@ export async function launchTerminalProcess(
     // agent-IDENTITY half rides along only for harness kinds — a shell is the
     // operator [POD-1375].
     const podiumEnv = sessionProcessEnv(ctx, sessionId, agentKind)
-    // The session's credential, from memory (credential management §8): the
-    // only credential this session chose, so it survives the inherited strip.
-    // A login pane and a shell have none.
-    const access =
-      childContext && !loginHarness ? await ctx.access.awaitAccess(sessionId) : undefined
     // A credential that goes in on a pipe (POD-7378) is in no variable: the
     // host hands this process a pipe of its own. An empty one refuses here.
     const delivered =
