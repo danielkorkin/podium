@@ -9,6 +9,7 @@
  * A rebase or merge that stopped on a conflict offers "Resolve with agent" (POD-14), whoever ran
  * it: a person, an agent's offer or the command line. The server writes what the agent is told,
  * and on the record who has it, so every device names the session.
+ * A project setup that waits for approval offers Review, and one that failed offers Retry (POD-18).
  *
  * Every device shows the same thing: the words come from the record and its kind's declaration
  * (`EffectModel.statusText`), never from this screen.
@@ -17,12 +18,14 @@ import { useCommands, useUiValue } from '@podium/client-core/react'
 import { asSessionId, isIssueClosed } from '@podium/model/browser'
 import { LoaderCircle } from 'lucide-react'
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { toast } from 'sonner'
 import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { throughRestarts } from '@/lib/chunk-recovery'
+import { lazy } from '@/lib/lazy-surface'
 import { cn } from '@/lib/utils'
 import {
   type CommandStripRow,
@@ -30,6 +33,12 @@ import {
   commandStripView,
 } from './command-status-strip-view'
 import { issueObserver as observer } from './issue-observer'
+
+const ProjectCommandsReviewDialog = lazy(() =>
+  throughRestarts(() => import('./ProjectCommandsReviewDialog')).then((module) => ({
+    default: module.ProjectCommandsReviewDialog,
+  })),
+)
 
 const TONE_CLASS: Record<CommandStripRow['tone'], string> = {
   waiting: 'text-muted-foreground',
@@ -79,6 +88,7 @@ export const CommandStatusStrip = observer(function CommandStatusStrip({
       onOpenSession={(id) => navigateToSession(asSessionId(id))}
       onCancel={(id) => void commands.cancelEffect(id).catch(failed)}
       onDismiss={(id) => void commands.dismissEffect(id).catch(failed)}
+      onSetUp={(approve) => void commands.setUpWorktree(issue.id, approve).catch(failed)}
       onRemove={() => {
         setAsking(true)
         void commands
@@ -100,6 +110,7 @@ export function CommandStatusStripView({
   onOpenSession,
   onCancel,
   onDismiss,
+  onSetUp,
   onRemove,
 }: {
   view: CommandStripView
@@ -112,8 +123,12 @@ export function CommandStatusStripView({
   onOpenSession?: (id: string) => void
   onCancel: (id: string) => void
   onDismiss: (id: string) => void
+  /** Run the project's setup again; with a hash, approve the commands it names first. */
+  onSetUp?: (approve?: string) => void
   onRemove: () => void
 }): JSX.Element | null {
+  const [reviewing, setReviewing] = useState<string | null>(null)
+  const review = view.rows.find((row) => row.review && row.review.hash === reviewing)?.review
   if (view.rows.length === 0 && view.removeWorktree === undefined) return null
   return (
     <section
@@ -150,6 +165,20 @@ export function CommandStatusStripView({
                   onClick={() => onResolve(row.id)}
                 >
                   {resolving === row.id ? 'Handing over…' : 'Resolve with agent'}
+                </Button>
+              )}
+              {onSetUp && row.review && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setReviewing(row.review?.hash ?? null)}
+                >
+                  Review
+                </Button>
+              )}
+              {onSetUp && row.canRetry && (
+                <Button type="button" variant="outline" size="sm" onClick={() => onSetUp()}>
+                  Retry
                 </Button>
               )}
               {row.canCancel && (
@@ -189,6 +218,18 @@ export function CommandStatusStripView({
           )}
         </div>
       ))}
+      {onSetUp && review && (
+        <Suspense fallback={null}>
+          <ProjectCommandsReviewDialog
+            review={review}
+            onClose={() => setReviewing(null)}
+            onApprove={() => {
+              setReviewing(null)
+              onSetUp(review.hash)
+            }}
+          />
+        </Suspense>
+      )}
       {view.removeWorktree !== undefined && (
         <div className="flex items-center gap-2">
           <span className="min-w-0 truncate font-mono text-[12px] text-muted-foreground">

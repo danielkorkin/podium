@@ -28,7 +28,14 @@
  */
 
 import { blobKey } from '@podium/blob-store'
-import { asIssueId, asMachineId, asSessionId, asUserId, type MutationId } from '@podium/model'
+import {
+  asIssueId,
+  asMachineId,
+  asRepoId,
+  asSessionId,
+  asUserId,
+  type MutationId,
+} from '@podium/model'
 import { normalizeSettings } from '@podium/runtime'
 import { type SQL, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
@@ -1393,6 +1400,9 @@ const conversationsGroup: Group = {
   },
 }
 
+const PERSON = asUserId('project-person')
+const PROJECT = asRepoId('project-repo')
+
 /** The repositories no group seeds: one small seed from the sessions and issues seeds' rows. */
 const MACHINE = sessions.MACHINE
 const othersGroup: Group = {
@@ -1649,6 +1659,10 @@ const machineReportsGroup: Group = {
       { sessionId: S1, salt: `${tag}-salt`, tokenHash: 'same-hash' },
       n,
     )
+    // The same person and repository in both, each with its own approval and command (POD-18).
+    const at = `2026-12-0${n}T00:00:00.000Z`
+    await store.projectCommands.approve(PERSON, PROJECT, String(n).repeat(64), at)
+    await store.projectCommands.setOverrides(PERSON, PROJECT, { setup: `${tag} setup` }, at)
   },
   exercises: {
     machineReports: {
@@ -1695,6 +1709,19 @@ const machineReportsGroup: Group = {
           { sessionId: asSessionId('s-other'), salt: `${tag}-salt-2`, tokenHash: `${tag}-hash-2` },
           9,
         )
+      },
+    },
+    projectCommands: {
+      read: async ({ store }) => ({
+        grant: await store.projectCommands.grant(PERSON, PROJECT),
+        overrides: await store.projectCommands.overrides(PERSON, PROJECT),
+      }),
+      write: async ({ store, tag }) => {
+        const at = '2026-12-09T00:00:00.000Z'
+        await store.projectCommands.forgetApprovals(PERSON, PROJECT)
+        await store.projectCommands.approve(PERSON, PROJECT, '9'.repeat(64), at)
+        await store.projectCommands.setOverrides(PERSON, PROJECT, { run: `${tag} run` }, at)
+        await store.projectCommands.setOverrides(PERSON, PROJECT, null, at)
       },
     },
     gitWatch: {

@@ -12,6 +12,7 @@ import {
   sessionCompactEffect,
   sessionConfigureEffect,
   sessionHandoffEffect,
+  setUpWorktreeEffect,
 } from '../spawn-agent'
 import type { CommandDeps } from './context'
 import { reportCommandFailure } from './failures'
@@ -205,6 +206,18 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
       await rt.write('effectCreate', removeWorktreeEffect({ effectId: id, issueId }))
       return id
     },
+    setUpWorktree: async (issueId, approve) => {
+      const id = `eff_${randomUUID()}`
+      await rt.write(
+        'effectCreate',
+        setUpWorktreeEffect({
+          effectId: id,
+          issueId,
+          ...(approve === undefined ? {} : { approve }),
+        }),
+      )
+      return id
+    },
     // A cancel while it waits: online-only, so a refusal (it has started) says why at once.
     cancelEffect: async (id) => {
       await submitNow(api, 'effects.cancel', { id }, { action: 'cancel it' })
@@ -258,6 +271,7 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
     dismissEffect: reportCommandFailure(commands.dismissEffect, shared.reportFailure),
     // The caller shows the refusal itself (the server's reason), so it is not reported twice.
     removeWorktree: commands.removeWorktree,
+    setUpWorktree: commands.setUpWorktree,
     cancelEffect: commands.cancelEffect,
     resolveConflict: commands.resolveConflict,
     rename: reportCommandFailure(commands.rename, shared.reportFailure),

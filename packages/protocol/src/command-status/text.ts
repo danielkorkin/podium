@@ -138,12 +138,18 @@ export function commandStatusText(
         view?.done !== undefined && input.result !== undefined
           ? safely(() => view.done?.(input.result))
           : undefined
-      return { title, line: done ?? 'Done', tone: 'success' }
+      const text = { title, line: done ?? 'Done', tone: 'success' } as const
+      // A success that stays to be read (`keep`) stays for its detail.
+      const kept = safely(() => view?.keep?.(input.result ?? {})) === true
+      return kept ? withDetail(text) : text
     }
     case 'failed':
       // A kind's full end text is written with the machine's name by the ending transaction.
       if (view?.failed !== undefined && input.error !== undefined) {
         return withDetail({ title, line: input.error.message, tone: 'failure' })
+      }
+      if (input.error !== undefined && view?.waitsOn?.includes(input.error.code)) {
+        return withDetail({ title, line: failureText(), tone: 'waiting' })
       }
       return withDetail({ title, line: `Failed: ${failureText()}`, tone: 'failure' })
     case 'cancelled': {

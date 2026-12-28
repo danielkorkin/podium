@@ -8,7 +8,7 @@
 
 import type { WorktreeFreeCommandResult } from '../messages/machine-commands'
 import { defineCommandStatus } from './define'
-import { teardownDetail, withTeardown } from './teardown'
+import { teardownDetail, teardownFellShort, withTeardown } from './teardown'
 
 type Result = Partial<WorktreeFreeCommandResult>
 
@@ -40,6 +40,7 @@ export const worktreeFreeStatus = defineCommandStatus<Result, Shortfall>({
     )
   },
   cancel: 'before-start',
+  keep: (result) => teardownFellShort(result.teardown),
   shortfall: (result) =>
     (SHORTFALLS as readonly string[]).includes(result.outcome ?? '')
       ? (result.outcome as Shortfall)

@@ -29,4 +29,5 @@ export function RepoBaseBranchMenu(props: {
   )
 }
 
+/** The workspace default the fixture's rows read. */
 export const usePodiumDefaultParentBranch = (): string => 'main'

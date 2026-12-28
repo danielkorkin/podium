@@ -11,7 +11,7 @@ import {
   type ProjectCommandsGrant,
   ProjectCommandsOverrides,
 } from '@podium/protocol'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { StoreTables, WorkspaceDb, WorkspaceQueries } from './executor/sync-drizzle'
 import { inWorkspace, param, prepared, WORKSPACE } from './executor/sync-drizzle'
 
@@ -32,10 +32,12 @@ const overridesOf = (t: StoreTables) =>
 
 const approvedHashes = prepared((db, t) =>
   db
-    .select({ hash: t.projectCommandApprovals.hash })
+    .select({
+      hash: t.projectCommandApprovals.hash,
+      approvedAt: t.projectCommandApprovals.approvedAt,
+    })
     .from(t.projectCommandApprovals)
     .where(approvalsOf(t))
-    .orderBy(desc(t.projectCommandApprovals.approvedAt), desc(t.projectCommandApprovals.hash))
     .prepare(),
 )
 
@@ -113,14 +115,21 @@ export class ProjectCommandsRepository {
     return this.scope
   }
 
+  /** The person's approvals, the newest first. All are read ({@link approve} keeps them few). */
+  private async approved(userId: UserId, repoId: RepoId): Promise<string[]> {
+    const rows = await approvedHashes(this.db).all({ userId, repoId })
+    const key = (row: { hash: string; approvedAt: string }) => `${row.approvedAt} ${row.hash}`
+    return rows.sort((a, b) => (key(a) < key(b) ? 1 : -1)).map((row) => row.hash)
+  }
+
   /** What a machine is told of the person's say over this project. */
   async grant(userId: UserId, repoId: RepoId): Promise<ProjectCommandsGrant> {
     const [approved, overrides] = [
-      await approvedHashes(this.db).all({ userId, repoId }),
+      await this.approved(userId, repoId),
       await this.overrides(userId, repoId),
     ]
     return {
-      approved: approved.slice(0, PROJECT_APPROVALS_MAX).map((row) => row.hash),
+      approved: approved.slice(0, PROJECT_APPROVALS_MAX),
       ...(overrides ? { overrides } : {}),
     }
   }
@@ -128,10 +137,10 @@ export class ProjectCommandsRepository {
   /** The person allows this exact content for the project. The newest 200 are kept. */
   async approve(userId: UserId, repoId: RepoId, hash: string, approvedAt: string): Promise<void> {
     await insertApproval(this.db).run({ userId, repoId, hash, approvedAt })
-    const rows = await approvedHashes(this.db).all({ userId, repoId })
+    const hashes = await this.approved(userId, repoId)
     // One is added at a time, so at most one is over.
-    const oldest = rows.length > PROJECT_APPROVALS_MAX ? rows[rows.length - 1] : undefined
-    if (oldest) await deleteApproval(this.db).run({ userId, repoId, hash: oldest.hash })
+    const oldest = hashes.length > PROJECT_APPROVALS_MAX ? hashes.at(-1) : undefined
+    if (oldest) await deleteApproval(this.db).run({ userId, repoId, hash: oldest })
   }
 
   /** The person takes back every approval for the project. */

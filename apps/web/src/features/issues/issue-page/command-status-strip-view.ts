@@ -6,6 +6,8 @@
  * records into the strip's rows, and says whether the page offers "Remove worktree": a closed
  * issue with its own worktree (not the repository's folder), and no removal already on its way.
  */
+
+import type { ProjectCommandsReview } from '@podium/protocol'
 import {
   type CommandStatusText,
   type CommandStatusTone,
@@ -28,6 +30,9 @@ export interface CommandRecordLike {
   readonly conflictSessionId?: string | undefined
   readonly conflictSessionName?: string | undefined
   readonly statusText: CommandStatusText | undefined
+  /** A project setup that did not finish (POD-18): look at its commands, or try again. */
+  readonly setupOffer?: 'review' | 'retry'
+  readonly reviewToApprove?: ProjectCommandsReview
 }
 
 /** What the view model reads of the issue. */
@@ -50,6 +55,10 @@ export interface CommandStripRow {
   readonly canCancel: boolean
   /** Its words: "Cancel", or "Stop waiting" for a started save its machine may still finish. */
   readonly cancelLabel: string
+  /** Another try of a project setup, while the issue has its worktree. */
+  readonly canRetry: boolean
+  /** The commands to show for approval, while the issue has its worktree. */
+  readonly review: ProjectCommandsReview | undefined
   /** Ended: the row can be put away. */
   readonly canDismiss: boolean
   /** "Resolve with agent" is offered: the task is open and its worktree is there. */
@@ -69,6 +78,7 @@ export function commandStripView(
   commands: readonly CommandRecordLike[],
 ): CommandStripView {
   const rows: CommandStripRow[] = []
+  const hasWorktree = issue !== undefined && !issue.deleted && issue.worktreePath !== null
   for (const record of commands) {
     const text = record.statusText
     if (text === undefined) continue
@@ -80,6 +90,8 @@ export function commandStripView(
       detail: text.detail,
       canCancel: record.canCancel,
       cancelLabel: record.cancelLabel ?? 'Cancel',
+      canRetry: hasWorktree && record.setupOffer === 'retry',
+      review: hasWorktree && record.setupOffer === 'review' ? record.reviewToApprove : undefined,
       canDismiss: !record.inFlight,
       canResolve:
         record.canResolveConflict === true &&

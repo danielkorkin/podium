@@ -11,6 +11,7 @@ import {
 } from '@podium/client-core/react/server-capabilities'
 import type { JSX } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ProjectCommandsSection } from '@/features/settings/sections/project-commands'
 import { ReposSection } from '@/features/settings/sections/repos'
 import { SettingsControlsContext } from '@/features/settings/sections/shared'
 import { SettingsFrame } from '@/features/settings/settings-frame'
@@ -34,7 +35,11 @@ function Shell(): JSX.Element {
             onClose={() => {}}
             onPageChange={() => {}}
           >
-            <ReposSection podiumDefault="main" />
+            {params.get('scene') === 'commands' ? (
+              <ProjectCommandsSection repoId="repo-podium" name="podium" />
+            ) : (
+              <ReposSection podiumDefault="main" />
+            )}
           </SettingsFrame>
         </div>
       </SettingsControlsContext.Provider>

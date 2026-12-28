@@ -1,6 +1,6 @@
 import type { WorktreeRemoveCommandResult } from '../messages/machine-commands'
 import { defineCommandStatus } from './define'
-import { teardownDetail, withTeardown } from './teardown'
+import { teardownDetail, teardownFellShort, withTeardown } from './teardown'
 
 const SHORTFALLS = ['in-use', 'kept-dirty', 'not-merged', 'detached', 'refused'] as const
 type Reason = (typeof SHORTFALLS)[number] | 'repo-busy' | 'git-locked'
@@ -23,6 +23,7 @@ export const worktreeRemoveStatus = defineCommandStatus<
       result.teardown,
     ),
   cancel: 'before-start',
+  keep: (result) => teardownFellShort(result.teardown),
   shortfall: (result) => SHORTFALLS.find((outcome) => result.outcome === outcome),
   detail: (result) =>
     result.changes?.length

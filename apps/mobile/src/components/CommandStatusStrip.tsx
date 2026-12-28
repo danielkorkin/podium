@@ -1,7 +1,11 @@
 import { useCommands } from '@podium/client-core/react'
 import type { EffectModel, IssueModel, SessionModel } from '@podium/client-graph/models'
 import { asIssueId, isFinished } from '@podium/model'
-import type { CommandStatusTone } from '@podium/protocol/command-status'
+import {
+  APPROVAL_LIMITS,
+  type CommandStatusTone,
+  reviewSections,
+} from '@podium/protocol/command-status'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
@@ -20,12 +24,15 @@ export const CommandStatusStrip = observer(function CommandStatusStrip({
   onCancel,
   onDismiss,
   onResolve,
+  onSetUp,
 }: {
   about: IssueModel | SessionModel
   onCancel: CommandAction
   onDismiss: CommandAction
   /** Hand a conflict to an agent (POD-14); absent where there is no task to work on. */
   onResolve?: CommandAction
+  /** Run the project's setup again; with a hash, approve the commands it names first (POD-18). */
+  onSetUp?: (approve?: string) => Promise<unknown>
 }) {
   const [error, setError] = useState<string | null>(null)
   const run = async (action: CommandAction, id: string) => {
@@ -46,6 +53,9 @@ export const CommandStatusStrip = observer(function CommandStatusStrip({
           onCancel={(id) => run(onCancel, id)}
           onDismiss={(id) => run(onDismiss, id)}
           onResolve={onResolve ? (id) => run(onResolve, id) : undefined}
+          {...(onSetUp
+            ? { onSetUp: (approve?: string) => run(() => onSetUp(approve), record.id) }
+            : {})}
         />
       ))}
       {error ? (
@@ -62,14 +72,18 @@ const CommandStatusRow = observer(function CommandStatusRow({
   onCancel,
   onDismiss,
   onResolve,
+  onSetUp,
 }: {
   record: EffectModel
   onCancel: CommandAction
   onDismiss: CommandAction
   onResolve: CommandAction | undefined
+  onSetUp?: (approve?: string) => Promise<unknown>
 }) {
   const [resolving, setResolving] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const statusText = record.statusText
+  const review = onSetUp ? record.reviewToApprove : undefined
   if (statusText === undefined) return null
   return (
     <View testID={`command-status-${record.id}`} style={styles.row}>
@@ -96,6 +110,35 @@ const CommandStatusRow = observer(function CommandStatusRow({
         />
       ) : null}
       <ConflictAgent record={record} />
+      {review && !reviewing ? (
+        <CommandButton label="Review" onPress={() => setReviewing(true)} />
+      ) : null}
+      {review && reviewing ? (
+        <View style={styles.review}>
+          {reviewSections(review).map((section) => (
+            <View key={section.title}>
+              <Text style={styles.title}>{section.title}</Text>
+              {section.note ? <Text style={styles.machine}>{section.note}</Text> : null}
+              <Text style={styles.detail}>{section.lines.join('\n')}</Text>
+            </View>
+          ))}
+          {review.overridden ? (
+            <Text style={styles.machine}>Includes your own changes from Podium settings.</Text>
+          ) : null}
+          <Text style={styles.machine}>{APPROVAL_LIMITS}</Text>
+          <CommandButton
+            label="Allow and run setup"
+            onPress={() => {
+              setReviewing(false)
+              void onSetUp?.(review.hash)
+            }}
+          />
+          <CommandButton label="Not now" onPress={() => setReviewing(false)} />
+        </View>
+      ) : null}
+      {onSetUp && record.setupOffer === 'retry' ? (
+        <CommandButton label="Retry" onPress={() => void onSetUp()} />
+      ) : null}
       {record.canCancel ? (
         <CommandButton label={record.cancelLabel} onPress={() => void onCancel(record.id)} />
       ) : null}
@@ -170,6 +213,11 @@ export const IssueCommandStatus = observer(function IssueCommandStatus({
             ? undefined
             : (recordId) => commands.resolveConflict(asIssueId(issueId), recordId)
         }
+        {...(issue.worktreePath != null
+          ? {
+              onSetUp: (approve?: string) => commands.setUpWorktree(asIssueId(issueId), approve),
+            }
+          : {})}
       />
       <RemoveWorktreeAction
         issue={issue}
@@ -235,6 +283,7 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm },
   title: { ...sans(600), color: color.text, fontSize: font.small, flexGrow: 1 },
   machine: { ...sans(400), color: color.textDim, fontSize: font.tiny },
+  review: { gap: space.sm },
   line: { ...sans(400), fontSize: font.small, lineHeight: leading(font.small) },
   detail: { ...mono(), color: color.textDim, fontSize: font.tiny, lineHeight: leading(font.tiny) },
   error: { ...sans(400), color: color.dangerText, fontSize: font.small, padding: space.sm },

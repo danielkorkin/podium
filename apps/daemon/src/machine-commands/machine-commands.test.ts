@@ -216,6 +216,30 @@ describe('the daemon machine-command store', () => {
 })
 
 describe('the machine-command runner', () => {
+  it('lets a caller wait for the end of a held command, its cancel included (POD-18)', async () => {
+    const h = harness()
+    h.linkUp()
+    const wait = async (id: string) =>
+      await h.runner.whenEnded((held) => held.id === id, new AbortController().signal)
+    expect(await wait('c1')).toBe(false)
+    h.runner.onCommand(command(h, 1, 'c1', { n: 1, block: true }))
+    const ended: string[] = []
+    const first = wait('c1').then((waited) => ended.push(`c1:${waited}`))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(ended).toEqual([])
+    h.release('c1')
+    await first
+    expect(ended).toEqual(['c1:true'])
+
+    h.runner.onCommand(command(h, 2, 'c2', { n: 2, block: true }))
+    const abort = new AbortController()
+    const second = h.runner.whenEnded((held) => held.id === 'c2', abort.signal)
+    abort.abort()
+    expect(await second).toBe(true)
+    h.release('c2')
+    await settle(h)
+  })
+
   it('runs a command once, reports it, and deletes the row once the result is saved', async () => {
     const h = harness()
     h.answerReports(false)

@@ -14,6 +14,7 @@ import {
   repoCloneStatus,
   sessionParkStatus,
   worktreeFreeStatus,
+  worktreeSetupStatus,
 } from '@podium/protocol/command-status'
 import { createRoot } from 'react-dom/client'
 import { DensityProvider } from '@/app/density'
@@ -83,6 +84,103 @@ const conflict = (files: string[]) => ({
 })
 const stopped = { inFlight: false, canCancel: false, canResolveConflict: true }
 
+const REVIEW = {
+  hash: 'a'.repeat(64),
+  commands: {
+    copy: ['.env', 'apps/web/.env.local'],
+    setup: {
+      posix: ['bun install', './scripts/seed.sh --quiet\u202e'],
+      windows: ['bun install', 'powershell -File scripts/seed.ps1'],
+    },
+    run: { posix: ['bun run dev'], windows: ['bun run dev'] },
+    test: {
+      posix: ['bun run test'],
+      windows: ['bun run test'],
+      results: ['reports/web.xml', 'reports/server.xml'],
+    },
+    teardown: { posix: ['docker compose down'], windows: ['docker compose down'] },
+    setupTimeoutSeconds: 600,
+    teardownTimeoutSeconds: 120,
+  },
+  scripts: [{ path: 'scripts/seed.sh', sha256: '3f'.repeat(32) }],
+  ignored: ['lint'],
+  overridden: true,
+}
+
+/** A project's setup (POD-18): one record in each state a person can act on. */
+const setup = (
+  id: string,
+  input: Partial<Omit<CommandStatusInput, 'kind' | 'formatTime'>> & {
+    status: 'running' | 'failed' | 'succeeded'
+  },
+  extra: Partial<CommandRecordLike> = {},
+): CommandRecordLike => ({
+  ...record(
+    id,
+    { cancelRequested: false, machineName: 'build-box', ...input },
+    { inFlight: input.status === 'running', canCancel: input.status === 'running' },
+    worktreeSetupStatus,
+  ),
+  ...extra,
+})
+
+const SETUP_SCENES = [
+  {
+    label: 'Setup: running',
+    records: [setup('su-run', { status: 'running', stage: 'running' })],
+  },
+  {
+    label: 'Setup: waiting for approval',
+    records: [
+      setup(
+        'su-ask',
+        {
+          status: 'failed',
+          error: { code: 'needs-approval', message: worktreeSetupStatus.reasons['needs-approval'] },
+          result: { review: REVIEW },
+        },
+        { setupOffer: 'review', reviewToApprove: REVIEW },
+      ),
+    ],
+  },
+  {
+    label: 'Setup: a command failed',
+    records: [
+      setup(
+        'su-fail',
+        {
+          status: 'failed',
+          error: {
+            code: 'command-failed',
+            message: worktreeSetupStatus.reasons['command-failed'].replace(
+              '{machine}',
+              'build-box',
+            ),
+          },
+          result: {
+            command: 'bun install',
+            exitCode: 1,
+            output: 'bun install v1.4.4\nerror: lockfile had changes, but lockfile is frozen',
+          },
+        },
+        { setupOffer: 'retry' },
+      ),
+    ],
+  },
+  {
+    label: 'Setup: finished, with a copied file git does not ignore',
+    records: [
+      setup('su-warn', {
+        status: 'succeeded',
+        result: {
+          outcome: 'done',
+          copies: [{ path: '.env', state: 'copied', notIgnored: true }],
+        },
+      }),
+    ],
+  },
+].map((scene) => ({ ...scene, open: true }))
+
 const SCENES: {
   label: string
   records: CommandRecordLike[]
@@ -90,6 +188,7 @@ const SCENES: {
   /** An open task that still has its worktree. */
   open?: boolean
 }[] = [
+  ...SETUP_SCENES,
   {
     label: 'Conflict: a rebase stopped',
     open: true,
@@ -429,6 +528,7 @@ function Harness() {
             onOpenSession={() => {}}
             onCancel={() => {}}
             onDismiss={() => {}}
+            onSetUp={() => {}}
             onRemove={() => {}}
           />
         </div>

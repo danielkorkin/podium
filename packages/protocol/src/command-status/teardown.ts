@@ -13,6 +13,10 @@ const SAID: Readonly<Record<WorktreeTeardownReport['state'], string>> = {
 export const withTeardown = (line: string, teardown: WorktreeTeardownReport | undefined): string =>
   teardown ? `${line}; ${SAID[teardown.state]}` : line
 
+/** Whether a person should hear of the teardown although the worktree was removed. */
+export const teardownFellShort = (teardown: WorktreeTeardownReport | undefined): boolean =>
+  teardown !== undefined && teardown.state !== 'done'
+
 /** The end of a teardown's output that did not go well. */
 export const teardownDetail = (
   teardown: WorktreeTeardownReport | undefined,

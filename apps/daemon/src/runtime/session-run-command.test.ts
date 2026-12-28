@@ -19,6 +19,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest'
 import type { HeldOutcome } from '../held-sessions'
 import { type CommandRunContext, NO_COMMAND_LINK } from '../machine-commands/kinds'
+import { SETUP_NOT_COMPLETE_INSTRUCTION } from '../project-commands/first-turn'
 import type { SpawnControl } from '../session-observers'
 import {
   makeWorkFolder,
@@ -259,6 +260,51 @@ describe('the session.run kind, on the daemon', () => {
       instructions: [{ source: 'podium:workflow', content: 'rules' }],
     })
     expect(JSON.stringify(outcome)).not.toContain('sk-test-secret')
+  })
+
+  it('a first start in a new worktree waits for its project setup, and is told when that did not complete (POD-18)', async () => {
+    const plan = { ...PLAN, create: true }
+    const first = body({ priorStatus: undefined })
+    const start: SessionRunCommandBody = {
+      ...first,
+      wish: {
+        origin: 'first-start',
+        firstStart: {
+          binding: first.setup!.spawn.binding!,
+          initialPrompt: 'do the task',
+          workFolder: plan as never,
+        },
+      },
+      setup: { ...first.setup!, spawn: { ...first.setup!.spawn, resume: undefined } },
+    }
+    const run = async (end: 'complete' | 'incomplete' | undefined) => {
+      const f = fake()
+      let release = (): void => {}
+      const waiting = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      f.deps = {
+        ...f.deps,
+        setups: {
+          settle: async (path) => {
+            f.calls.push(`setup:${path}`)
+            await waiting
+            return end
+          },
+        },
+      }
+      const running = runSessionRun(f.deps, start, context())
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(f.calls).toEqual([`setup:${PLAN.path}`])
+      release()
+      expect((await running).state).toBe('succeeded')
+      return f.starts[0]?.instructions ?? []
+    }
+    expect(await run('complete')).toEqual([])
+    expect(await run(undefined)).toEqual([])
+    expect(await run('incomplete')).toEqual([
+      { source: 'project-setup', content: SETUP_NOT_COMPLETE_INSTRUCTION },
+    ])
   })
 
   it('settles the profile for the folder it starts in, and starts without it when that fails', async () => {

@@ -51,8 +51,19 @@ export interface CommandStatusDeclaration<Result = unknown, Reason extends strin
   readonly shortfall?: (result: Result) => Reason | undefined
   /** More lines a person needs to act on an ended record (the files with changes). */
   readonly detail?: (result: Result) => readonly string[] | undefined
+  /**
+   * Whether a success still tells a person something to act on (a copied file git does not
+   * ignore), so an issue's or session's strip shows it until it is put away. Default: no, a
+   * success leaves the strip at once.
+   */
+  readonly keep?: (result: Result) => boolean
   /** How a command the machine skipped ends its record. Default `cancelled`. */
   readonly skipped?: 'cancelled' | 'succeeded'
+  /**
+   * Reasons that are no failure: the command did nothing because it waits for the person (an
+   * approval). Their text is shown as waiting, without "Failed:".
+   */
+  readonly waitsOn?: readonly Reason[]
   /** The kind's own reasons and their texts. Each says what happened and what to do. */
   readonly reasons: Readonly<Record<Reason, string>>
   /**

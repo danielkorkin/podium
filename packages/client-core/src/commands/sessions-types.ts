@@ -133,6 +133,11 @@ export interface SessionsCommands<_TApi extends PodiumClientApi = PodiumClientAp
    * the server's reason when it is not asked for now (a session still runs there, …).
    */
   removeWorktree: (issueId: IssueId) => Promise<string>
+  /**
+   * Run the project's setup in the issue's worktree again; with `approve`, the hash of the review
+   * the person was shown, their approval of it comes first (POD-18). Resolves with the record's id.
+   */
+  setUpWorktree: (issueId: IssueId, approve?: string) => Promise<string>
   /** Cancel a machine command while its kind allows it (`effects.cancel`). Online-only. */
   cancelEffect: (id: string) => Promise<void>
   /** Take an ended effect record off the feed (`effects.dismiss`). */

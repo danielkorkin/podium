@@ -9,7 +9,7 @@ import type {
   SessionId,
 } from '@podium/model'
 import type { HarnessDescriptorWire } from '@podium/protocol'
-import { worktreeFreeStatus } from '@podium/protocol/command-status'
+import { worktreeFreeStatus, worktreeSetupStatus } from '@podium/protocol/command-status'
 import type { RuntimeAttachmentRef } from '@podium/protocol/daemon'
 
 /** Where a new agent lands: a worktree path + its owning repo (+ machine). */
@@ -536,6 +536,24 @@ export function removeWorktreeEffect(args: {
     kind: worktreeFreeStatus.kind,
     target: { kind: 'issue', id: args.issueId },
     input: {},
+  }
+}
+
+/**
+ * A person's Retry of a worktree's project setup, or their approval of the commands they were
+ * shown (`approve`, the review's hash) with the setup it allows (POD-18). One record for both: the
+ * server stores the approval and asks the machine in the same transaction.
+ */
+export function setUpWorktreeEffect(args: {
+  effectId: string
+  issueId: IssueId
+  approve?: string
+}): EffectCreateInput {
+  return {
+    id: args.effectId,
+    kind: worktreeSetupStatus.kind,
+    target: { kind: 'issue', id: args.issueId },
+    input: args.approve === undefined ? {} : { approve: args.approve },
   }
 }
 

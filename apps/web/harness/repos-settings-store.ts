@@ -9,6 +9,7 @@ import { fullDevice } from '@podium/client-graph/full-device-fixture'
  * `SettingsRepositories` grouping, not a picture of it. A prefix save writes
  * the new prefix back into the pool, so the editor can be driven end to end.
  *
+ * `?scene=commands` draws only one project's Commands section (POD-18).
  * `?scene=` picks the data: `full` (default), `single`, `empty`, `loading`.
  */
 import { headerEntities } from '@podium/client-graph/header-entities'
@@ -203,7 +204,13 @@ export const useWorklistPool = (): MobxPool | null => pool
 export const useWorklistPoolProjection = <T>(read: (pool: MobxPool) => T, empty: T): T =>
   pool ? read(pool) : empty
 
-/** The one write the section makes, answered the way the server answers it. */
+/** This person's say over a project's commands (POD-18), kept for the page's life. */
+let projectCommands: { overrides: unknown; approvals: number } = {
+  overrides: { setup: ['bun install', 'bun run db:seed'], copy: ['.env', '.env.local'] },
+  approvals: 2,
+}
+
+/** The writes the section makes, answered the way the server answers them. */
 const AGENTS = [
   { harness: 'claude-code', reads: [['CLAUDE.md'], ['AGENTS.md']], imports: true },
   { harness: 'codex', reads: [['AGENTS.md']], imports: false },
@@ -222,6 +229,18 @@ const files: Record<string, Record<string, string>> = {
   [notes]: { 'CLAUDE.md': SHARED },
 }
 const trpc = {
+  projectCommands: { get: { query: async () => projectCommands } },
+  sync: {
+    submit: {
+      async mutate(envelope: { command: string; input: { overrides?: unknown } }) {
+        projectCommands =
+          envelope.command === 'projectCommands.setOverrides'
+            ? { ...projectCommands, overrides: envelope.input.overrides ?? null }
+            : { ...projectCommands, approvals: 0 }
+        return { outcome: 'applied', result: null }
+      },
+    },
+  },
   machineQueries: {
     ask: {
       async query({ machineId, request }: { machineId: string; request: { repoId: string } }) {

@@ -70,6 +70,9 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
       get removeWorktree() {
         return read(access(), 'removeWorktree')
       },
+      get setUpWorktree() {
+        return read(access(), 'setUpWorktree')
+      },
       get cancelEffect() {
         return read(access(), 'cancelEffect')
       },

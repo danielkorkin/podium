@@ -72,6 +72,55 @@ describe('phone command status', () => {
     expect(screen.queryByTestId('command-status-strip')).toBeNull()
   })
 
+  it('shows a project’s commands before they are allowed, and sends the hash shown (POD-18)', async () => {
+    const f = fixture('failed')
+    const hash = 'a'.repeat(64)
+    act(() =>
+      f.pool.apply({
+        type: 'update',
+        rows: [
+          {
+            kind: 'effect',
+            id: 'eff_free',
+            value: {
+              ...commandEffect('failed'),
+              kind: 'worktree.setup',
+              issueId: 'task',
+              effect: { status: 'failed', error: { code: 'needs-approval', message: 'Waiting.' } },
+              result: {
+                review: {
+                  hash,
+                  commands: {
+                    copy: ['.env'],
+                    setup: { posix: ['bun install'], windows: ['bun install'] },
+                    setupTimeoutSeconds: 600,
+                    teardownTimeoutSeconds: 120,
+                  },
+                  scripts: [],
+                },
+              },
+            } as never,
+          },
+        ],
+      }),
+    )
+    const onSetUp = vi.fn(async () => {})
+    render(
+      <CommandStatusStrip
+        about={f.issue}
+        onCancel={vi.fn()}
+        onDismiss={vi.fn()}
+        onSetUp={onSetUp}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Allow and run setup' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.getByText('bun install')).toBeTruthy()
+    expect(screen.getByText('.env')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow and run setup' }))
+    await waitFor(() => expect(onSetUp).toHaveBeenCalledWith(hash))
+  })
+
   it('updates from the machine live value alone, without changing its command record', () => {
     const f = fixture('offline')
     render(<CommandStatusStrip about={f.issue} onCancel={vi.fn()} onDismiss={vi.fn()} />)

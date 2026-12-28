@@ -45,6 +45,7 @@ export const worktreeSetupStatus = defineCommandStatus<Result, WorktreeSetupFail
       : 'Setup finished'
   },
   cancel: 'any-time',
+  keep: (result) => copyLines(result).length > 0,
   detail: (result) => {
     const lines = copyLines(result)
     if (result.error) lines.push(result.error)
@@ -65,6 +66,7 @@ export const worktreeSetupStatus = defineCommandStatus<Result, WorktreeSetupFail
     }
     return lines.length > 0 ? lines : undefined
   },
+  waitsOn: ['needs-approval'],
   reasons: {
     'needs-approval':
       'Waiting for your approval. Nothing was copied or run. Review the commands to allow them.',

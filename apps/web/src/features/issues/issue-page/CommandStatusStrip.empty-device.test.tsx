@@ -226,4 +226,89 @@ describe('the machine command strip', () => {
     fireEvent.click(remove)
     expect(mounted.commands.removeWorktree).toHaveBeenCalledWith(ID)
   })
+
+  describe('a project’s setup (POD-18)', () => {
+    const OPEN = { ...issue, stage: 'in_progress', closedReason: null } as unknown as IssueViewModel
+    const HASH = 'a'.repeat(64)
+    const setup = (server: CollectionServer, effect: object, result: object): void => {
+      const now = new Date().toISOString()
+      putIssueWithBodies(server, ID, {
+        seq: 1,
+        stage: 'in_progress',
+        repoPath: '/r',
+        worktreePath: WORKTREE,
+      })
+      server.put('effect', 'eff_setup', {
+        id: 'eff_setup',
+        kind: 'worktree.setup',
+        target: { kind: 'issue', id: ID },
+        machineId: 'm1',
+        input: { issueId: ID },
+        cancelRequested: false,
+        effect,
+        result,
+        createdBy: null,
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+      })
+    }
+
+    it('is reviewed in full, and allowing it sends the hash that was shown', async () => {
+      const mounted = await mountOnEmptyDevice(<CommandStatusStrip issue={OPEN} />, {
+        world: (server) =>
+          setup(
+            server,
+            { status: 'failed', error: { code: 'needs-approval', message: 'Waiting for you.' } },
+            {
+              review: {
+                hash: HASH,
+                commands: {
+                  copy: ['.env'],
+                  setup: { posix: ['install\u202e now'], windows: ['install\u202e now'] },
+                  setupTimeoutSeconds: 600,
+                  teardownTimeoutSeconds: 120,
+                },
+                scripts: [],
+              },
+            },
+          ),
+      })
+      fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+      const dialog = await screen.findByTestId('project-commands-review')
+      expect(dialog.textContent).toContain('install⟨U+202E⟩ now')
+      expect(dialog.textContent).toContain('.env')
+      expect(dialog.textContent).toContain('can start other code that is not listed')
+      expect(mounted.commands.setUpWorktree).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Allow and run setup' }))
+      expect(mounted.commands.setUpWorktree).toHaveBeenCalledWith(ID, HASH)
+    })
+
+    it('that failed is tried again, without an approval', async () => {
+      const mounted = await mountOnEmptyDevice(<CommandStatusStrip issue={OPEN} />, {
+        world: (server) =>
+          setup(
+            server,
+            { status: 'failed', error: { code: 'command-failed', message: 'It failed.' } },
+            { command: 'bun install', exitCode: 1, output: 'no network' },
+          ),
+      })
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+      expect(mounted.commands.setUpWorktree).toHaveBeenCalledWith(ID, undefined)
+      expect(screen.getByTestId('command-status-strip').textContent).toContain('no network')
+    })
+
+    it('that worked but copied a file git does not ignore still says so', async () => {
+      await mountOnEmptyDevice(<CommandStatusStrip issue={OPEN} />, {
+        world: (server) =>
+          setup(
+            server,
+            { status: 'succeeded' },
+            { outcome: 'done', copies: [{ path: '.env', state: 'copied', notIgnored: true }] },
+          ),
+      })
+      const strip = await screen.findByTestId('command-status-strip')
+      expect(strip.textContent).toContain('could be committed: .env')
+    })
+  })
 })

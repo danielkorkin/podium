@@ -1045,6 +1045,11 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
         'Persists the daemon link admission and missing/deleted workspace evidence under its run directory so reconnects retain the same safety decision. It contains no workspace documents or independent user record.',
     },
     {
+      file: 'apps/daemon/src/project-commands/copy.ts',
+      reason:
+        'Copies the files a project lists (such as .env) from the main checkout into a new worktree on the same machine (POD-18). They are the person’s own checkout files: Podium keeps no copy, and records only their paths.',
+    },
+    {
       file: 'apps/server/src/private-child.ts',
       reason:
         'Creates owner-only runtime socket directories and removes stale sockets for private child-process IPC. Process resources, not durable application records.',

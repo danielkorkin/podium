@@ -53,6 +53,7 @@ import {
   type FeatureId,
   type FeatureStates,
   OFFLINE_FEATURE_FACTS,
+  type ProjectCommandsReview,
   resolveFeatureStates,
 } from '@podium/protocol'
 import {
@@ -63,8 +64,10 @@ import {
   conflictHandedOver,
   issueMergeStatus,
   issueRebaseStatus,
+  reviewToApprove,
   worktreeFreeStatus,
   worktreeRemoveStatus,
+  worktreeSetupStatus,
 } from '@podium/protocol/command-status'
 import { type PodiumSettings, resolveRole } from '@podium/runtime'
 import { featureEnabled } from './instance-preferences'
@@ -2409,6 +2412,21 @@ export class EffectModel extends EntityModel {
   @lazy get commandMachineName(): string | undefined {
     return this.commandMachine?.name
   }
+  /** A success a person should still read, by its kind's declaration (`keep`). */
+  @lazy get keptSuccess(): boolean {
+    return this.status === 'succeeded' && this.commandView?.keep?.(this.result ?? {}) === true
+  }
+  /** What a waiting project setup asks its person to approve (POD-18). */
+  @lazy({ equals: compareStructural }) get reviewToApprove(): ProjectCommandsReview | undefined {
+    if (this.kind !== worktreeSetupStatus.kind) return undefined
+    return reviewToApprove({ errorCode: this.error?.code, result: this.result })
+  }
+  /** What a project setup that did not finish offers: its review, or another try (POD-18). */
+  @lazy get setupOffer(): 'review' | 'retry' | undefined {
+    if (this.kind !== worktreeSetupStatus.kind || this.inFlight) return undefined
+    if (this.status === 'succeeded') return undefined
+    return this.reviewToApprove ? 'review' : 'retry'
+  }
   /** An ended command can be put away, as on the web app. */
   @lazy get canDismiss(): boolean {
     return !this.inFlight
@@ -2541,13 +2559,14 @@ export function commandRecordsOf(effects: Iterable<EffectModel>): EffectModel[] 
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
 }
 
-/** Issue and session strips show the newest per kind; success hides itself and older trouble. */
+/** Issue and session strips show the newest per kind; success hides itself and older trouble,
+ *  unless its kind still has something to tell ({@link EffectModel.keptSuccess}). */
 export function commandStripRecordsOf(effects: Iterable<EffectModel>): EffectModel[] {
   const seen = new Set<string>()
   return commandRecordsOf(effects).filter((record) => {
     if (seen.has(record.kind)) return false
     seen.add(record.kind)
-    return record.status !== 'succeeded'
+    return record.status !== 'succeeded' || record.keptSuccess
   })
 }
 

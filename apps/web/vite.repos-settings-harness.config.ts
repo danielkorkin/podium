@@ -33,6 +33,11 @@ export default defineConfig(async (env) => {
         ...((real.resolve as { alias: Record<string, string> }).alias ?? {}),
       },
     },
+    // Only this page: a scan of every page reaches the phone app, which this build cannot read.
+    optimizeDeps: {
+      ...(real.optimizeDeps as Record<string, unknown> | undefined),
+      entries: ['harness/repos-settings.html'],
+    },
     // Font files resolve through Bun's linked store, outside this root; the
     // harness only ever serves on localhost.
     server: { port: 55613, strictPort: true, fs: { strict: false } },

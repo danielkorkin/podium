@@ -135,6 +135,7 @@ function screenState() {
     startIssueSession: vi.fn(async () => ({})),
     issueAction: vi.fn(async () => 'effect'),
     removeWorktree: vi.fn(async (_issueId: string) => 'eff_removal'),
+    setUpWorktree: vi.fn(async (_issueId: string, _approve?: string) => 'eff_setup'),
     cancelEffect: vi.fn(async (_id: string) => {}),
     dismissEffect: vi.fn(async (_id: string) => {}),
     resolveConflict: vi.fn(async (_issueId: string, _recordId: string) => {}),
