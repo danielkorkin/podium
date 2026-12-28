@@ -149,7 +149,7 @@ it('a picked agent wins, and my rules can be brought back', async () => {
   write('Fix the docs')
   fireEvent.click(screen.getByRole('button', { name: 'Agent' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Codex' }))
-  await waitFor(() => expect(note()).toContain('Your agent rules are skipped'))
+  await waitFor(() => expect(note()).toContain('Your agent choice rules are skipped'))
   fireEvent.click(screen.getByRole('button', { name: 'Use my rules' }))
   expect(note()).toContain('may pick another agent')
   expect(await launch()).toMatchObject({ agentByRules: true, agentKind: 'codex' })
@@ -160,7 +160,7 @@ it('a picked model keeps the agent it belongs to', async () => {
   write('Fix the docs')
   fireEvent.click(screen.getByRole('button', { name: 'Model' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Opus' }))
-  await waitFor(() => expect(note()).toContain('Your agent rules are skipped'))
+  await waitFor(() => expect(note()).toContain('Your agent choice rules are skipped'))
   expect(await launch()).not.toHaveProperty('agentByRules')
 })
 

@@ -19,7 +19,7 @@ async function shot(name: string, width: number, path: string, act: (page: Page)
   await page.close()
 }
 const list = async (page: Page) => {
-  await page.getByRole('heading', { name: 'Agent rules' }).scrollIntoViewIfNeeded()
+  await page.getByRole('heading', { name: 'Agent choice' }).scrollIntoViewIfNeeded()
   await page.getByRole('heading', { name: 'Written rules' }).scrollIntoViewIfNeeded()
 }
 const tryTask = async (page: Page) => {

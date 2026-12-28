@@ -107,7 +107,9 @@ export class AgentRoutingService {
       routed = await this.choose(input)
     } catch (err) {
       if (!signal?.aborted)
-        log.warn('agent rules could not be read; the task starts with the default agent', { err })
+        log.warn('agent choice rules could not be read; the task starts with the default agent', {
+          err,
+        })
       routed = { route: { by: 'default', reason: 'unreadable' } }
     }
     if (signal?.aborted) throw new StartCancelled('The start was cancelled.')
@@ -178,7 +180,7 @@ export class AgentRoutingService {
       ({ text }) => readRouteAnswer(text, rules),
       (err): AgentRouteFallback => {
         // Logged even when it fails after the start went on without it.
-        log.warn('the background model could not choose an agent rule', { err })
+        log.warn('the background model could not pick an agent choice rule', { err })
         return err instanceof InferenceNotConfigured ? 'not-configured' : 'failed'
       },
     )

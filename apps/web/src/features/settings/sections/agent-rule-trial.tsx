@@ -133,7 +133,7 @@ export function AgentRuleTrialForm({ projects }: { projects: readonly NamedChoic
           {answer && 'route' in answer && (
             <>
               <p className="settings-label">
-                {answer.route ? agentRouteText(answer.route) : 'You have no agent rules.'}
+                {answer.route ? agentRouteText(answer.route) : 'You have no agent choice rules.'}
               </p>
               {answer.route && answer.route.by !== 'default' && (
                 <p className="settings-prose mt-1">

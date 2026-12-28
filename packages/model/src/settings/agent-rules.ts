@@ -191,7 +191,7 @@ const FALLBACK_TEXT: Readonly<Record<AgentRouteFallback, string>> = {
   'no-match': 'no rule fits this task',
   'profile-gone': 'the agent profile of the rule that fits no longer exists',
   'cannot-run': 'the agent of the rule that fits is not installed or signed in on the machine',
-  unreadable: 'your agent rules could not be read',
+  unreadable: 'your agent choice rules could not be read',
 }
 
 /** The one sentence every screen and the CLI show for a {@link AgentRoute}. */

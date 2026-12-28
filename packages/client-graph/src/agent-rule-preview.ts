@@ -64,7 +64,7 @@ export function rulePreviewText(preview: AgentRulePreview, agent: string): strin
 
 /** What that box says instead once something in it was picked. */
 export const RULES_SKIPPED_TEXT =
-  'Your agent rules are skipped because you picked how this task runs.'
+  'Your agent choice rules are skipped because you picked how this task runs.'
 
 function hasRules(pool: MobxPool): boolean {
   const rules = myPreferences(pool)?.agentRules

@@ -796,7 +796,7 @@ describe('native New Task sheet logic', () => {
       fireEvent.change(prompt(), { target: { value: 'Fix the docs' } })
       expect(await screen.findByText(/Your written rules may pick another agent/)).toBeTruthy()
       pick('Reported Model')
-      expect(await screen.findByText(/Your agent rules are skipped/)).toBeTruthy()
+      expect(await screen.findByText(/Your agent choice rules are skipped/)).toBeTruthy()
       expect(await start()).not.toHaveProperty('agentByRules')
     })
 

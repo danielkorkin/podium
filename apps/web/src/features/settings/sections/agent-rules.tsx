@@ -26,7 +26,8 @@ import { Row, Section, useSettingsPermitted } from './shared'
 
 const createRepositories = (pool: MobxPool) => new SettingsRepositories(pool)
 
-/** WHICH AGENT PROFILE A TASK STARTS WITH when nobody chose an agent (POD-12). */
+/** SETTINGS > AGENTS > AGENT CHOICE: which agent profile a task starts with when nobody chose an
+ *  agent (POD-12). "Agent rules" on screen are a project's rules files (`ProjectRulesSection.tsx`). */
 export const AgentRulesSettings = observer(function AgentRulesSettings({
   settings,
   patch,
@@ -52,7 +53,7 @@ export const AgentRulesSettings = observer(function AgentRulesSettings({
   return (
     <>
       <RuleList<FixedAgentRule>
-        title="Agent rules"
+        title="Agent choice"
         hint="For a task that starts with no agent chosen. The first rule that fits picks the agent profile. An agent chosen on the task, or a profile it gets from its parent task, always wins. If the profile’s agent cannot run on the machine, your default agent starts."
         empty="No rules yet"
         emptyHint="For example: tasks with the label “docs” start with a cheap model."
