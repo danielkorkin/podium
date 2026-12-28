@@ -103,7 +103,7 @@ export function ProjectCommandsSection({
       title="Commands"
       hint={`Setup, run, test and teardown come from ${PROJECT_COMMANDS_FILE} in the repository. Each new version waits for your approval on the task.`}
     >
-      <div className="settings-row flex-col items-stretch gap-2">
+      <div className="settings-list-note flex flex-col gap-2">
         <label className="settings-label" htmlFor="project-command-overrides">
           Your overrides
         </label>
