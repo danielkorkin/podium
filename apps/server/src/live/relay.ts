@@ -848,12 +848,7 @@ export class SessionRegistry {
 
   /** The loops' work that runs after the load: the effect runner's first sweep. */
   private startLoops(rehearseBoot: boolean): void {
-    if (this.recoveryOnly || rehearseBoot || !this.liveLoops) return
-    // Issues that ended while no local refresh listened here (POD-22).
-    this.startBackground('ended worktree overlaps were not cleared', () =>
-      this.issues.gitWorkflow.clearEndedOverlaps({ kind: 'issueProjection', all: true }),
-    )
-    if (!this.effectsRunnerOn) return
+    if (this.recoveryOnly || rehearseBoot || !this.liveLoops || !this.effectsRunnerOn) return
     this.startBackground('the first effect sweep after the load failed', () =>
       this.effectsRunner.sweep(),
     )
@@ -863,9 +858,9 @@ export class SessionRegistry {
    * THE RECOVERY PASS (POD-8102, design 3.3): repair what a holder of this workspace left when
    * it ended without closing it. The effects left `running` with no live run here go to their
    * executors' `recover`, which checks the world; the board projection drains through its
-   * cursor. It runs only on evidence: after a load that found rows or a live-holder mark another
-   * process left (an unclean end, POD-8124; on a self-hosted server, its own earlier process),
-   * and when this registry's own effect sweep reads a record left running. One pass at a time;
+   * cursor; overlaps with ended issues go. It runs only on evidence: after a load that found
+   * rows or a live-holder mark another process left (an unclean end, POD-8124; on a self-hosted
+   * server, its own earlier process), and when this registry's own effect sweep reads a record left running. One pass at a time;
    * a pass asked for during one joins it. It holds the workspace for its run.
    */
   async runRecovery(): Promise<void> {
@@ -883,6 +878,10 @@ export class SessionRegistry {
           .catch((err: unknown) =>
             log.warn('runtime board replay paused before cursor advance', { err }),
           )
+        // An issue saved just before that end, whose local refresh never ran (POD-22).
+        await this.issues.gitWorkflow
+          .clearEndedOverlaps({ kind: 'issueProjection', all: true })
+          .catch((err: unknown) => log.warn('ended worktree overlaps were not cleared', { err }))
       } finally {
         release()
       }
