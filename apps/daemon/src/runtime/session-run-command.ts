@@ -455,6 +455,9 @@ export async function runSessionRun(
     // Built by the server for this start (POD-7776); never stored here, never replayed.
     ...(material.toolMounts?.length ? { toolMounts: material.toolMounts } : {}),
     ...(posture ? { posture } : {}),
+    ...(material.sharedMcpServers?.length ? { sharedMcpServers: material.sharedMcpServers } : {}),
+    ...(material.toolsOff?.length ? { toolsOff: material.toolsOff } : {}),
+    ...(material.toolsOnly ? { toolsOnly: material.toolsOnly } : {}),
   })
   // e. BOUND OR FAILED
   return outcomeOf((await outcome) ?? { kind: 'released' }, result)

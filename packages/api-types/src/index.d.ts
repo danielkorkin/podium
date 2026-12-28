@@ -8473,7 +8473,7 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
     "settings": {
         "clearSecret": TRPC.TRPCMutationProcedure<{
             input: {
-                key: "integrations.linearApiKey";
+                key: string;
             };
             output: _podium_model.SecretPresenceWire;
             meta: unknown;
@@ -8485,7 +8485,7 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
         }>;
         "setSecret": TRPC.TRPCMutationProcedure<{
             input: {
-                key: "integrations.linearApiKey";
+                key: string;
                 value: string;
             };
             output: _podium_model.SecretPresenceWire;

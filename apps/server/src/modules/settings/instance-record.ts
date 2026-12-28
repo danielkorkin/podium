@@ -98,10 +98,12 @@ const REFUSED = 'the instance settings are written by an admin'
 /**
  * Leaves only a PERSON may write, never an agent acting for one. Which networks
  * count as safe for credentials (credential management §8) decides where
- * secrets may go, and commands that move credentials are refused for agents.
+ * secrets may go, and commands that move credentials are refused for agents. A shared MCP
+ * server is a command every machine runs, so an agent may not add one either.
  */
-const PERSON_ONLY_LEAF_PREFIXES = ['daemonLink.'] as const
-const AGENT_REFUSED = 'which networks count as trusted for credentials is set by a person'
+const PERSON_ONLY_LEAF_PREFIXES = ['daemonLink.', 'agentTools.'] as const
+const AGENT_REFUSED =
+  'trusted networks and the tools agents start with are set by a person, not by an agent'
 
 const touchesPersonOnlyLeaf = (edited: { patch: object; unset: readonly string[] } | undefined) =>
   [...Object.keys(edited?.patch ?? {}), ...(edited?.unset ?? [])].some((path) =>

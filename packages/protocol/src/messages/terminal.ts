@@ -458,6 +458,34 @@ export const ToolMount = z.object({
   headers: z.record(z.string().min(1).max(256), z.string().max(4096)),
 })
 export type ToolMount = z.infer<typeof ToolMount>
+/**
+ * ONE SHARED MCP SERVER for one process start: a server the workspace defined in its settings
+ * (`agentTools`), with its secret values filled in. Unlike a {@link ToolMount} it is not
+ * Podium's own: its tools get no standing approval. Carries secrets like a mount does, so it
+ * travels in the same never-logged frames and is never stored on the daemon.
+ */
+export const SharedMcpServer = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('http'),
+    name: ToolMountName,
+    url: z.string().url().max(4096),
+    headers: z.record(z.string().min(1).max(256), z.string().max(256 * 1024)),
+  }),
+  z.object({
+    type: z.literal('stdio'),
+    name: ToolMountName,
+    command: z.string().min(1).max(4096),
+    args: z.array(z.string().max(4096)).max(128),
+    env: z.record(z.string().min(1).max(256), z.string().max(256 * 1024)),
+  }),
+])
+export type SharedMcpServer = z.infer<typeof SharedMcpServer>
+/** An MCP server or plugin of the agent's own config that one session starts without. */
+export const AgentToolOffWire = z.object({
+  kind: z.enum(['mcp', 'plugin']),
+  name: z.string().min(1).max(256),
+})
+export type AgentToolOffWire = z.infer<typeof AgentToolOffWire>
 /** Server-authored identity input for SPAWN. It is derived from the
  * authenticated transport principal; no command payload has this shape. */
 export const SessionBindingSpawnPrincipal = z.discriminatedUnion('kind', [

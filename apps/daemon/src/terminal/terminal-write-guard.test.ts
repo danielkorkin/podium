@@ -47,7 +47,7 @@ type Sink =
   | 'codex hook-trust probe stdin (no pty)'
 
 const INVENTORY: Record<string, Sink> = {
-  'session-posture-store.ts: store().write({ sessionId, posture })': 'journal',
+  'session-posture-store.ts: store().write({': 'journal',
   // A throwaway `codex app-server` asked for its hook trust (credential
   // management §10): JSON-RPC on its stdin, never a terminal.
   "homes/codex-hook-probe.ts: child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\\n`)":
@@ -86,10 +86,9 @@ const INVENTORY: Record<string, Sink> = {
   'host-runtime.ts: terminal.write(bytes)': 'terminal',
   'control/session.ts: if (msg.hard && terminal && !hardPicture) terminal.write(CTRL_L)':
     'terminal',
-  "runtime/deliver-command.ts: shell.write(encoder.encode('continue\\r'), body.origin)":
-    'terminal',
+  "runtime/deliver-command.ts: shell.write(encoder.encode('continue\\r'), body.origin)": 'terminal',
   "runtime/deliver-command.ts: shell.write(encoder.encode('\\r'), body.origin)": 'terminal',
-  'runtime/deliver-command.ts: shell.write(encoder.encode(harnessInterrupt(\'shell\').bytes), body.origin)':
+  "runtime/deliver-command.ts: shell.write(encoder.encode(harnessInterrupt('shell').bytes), body.origin)":
     'terminal',
   'runtime/deliver-command.ts: shell.write(encoder.encode(injectionPayload(text, { rawFirstTurn: false }).bytes), body.origin)':
     'terminal',

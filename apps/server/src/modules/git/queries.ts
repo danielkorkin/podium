@@ -50,6 +50,15 @@ async function mayAskGitRead(
   }
 }
 
+/** The agents' own MCP servers and plugins; a project's are read only for a known repository. */
+defineQueryKind({
+  kind: K.harnessTools,
+  mayAsk: async (input) => {
+    if (!(await input.mayUseMachine(input.member, input.machineId)))
+      forbidden('You cannot use this machine.')
+    if (input.request.cwd !== undefined) await repositoryRoot(input.request.cwd, input)
+  },
+})
 defineQueryKind({
   kind: K.gitRead,
   serverFields: ['repoRoot', 'worktreeRoot'],

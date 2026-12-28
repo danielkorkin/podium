@@ -80,6 +80,11 @@ export * from './adapters/pi/state.js'
 export * from './adapters/shared/login-identity.js'
 export * from './agent-state/index.js'
 export * from './bound-command.js'
+export type {
+  ConfiguredTool,
+  ConfiguredToolsInput,
+  ReadConfiguredTools,
+} from './configured-tools.js'
 export * from './cursor/paths.js'
 export type {
   HarnessBrandTone,

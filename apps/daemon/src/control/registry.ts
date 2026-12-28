@@ -5,6 +5,7 @@ import './desktop-sign-ins'
 import './git-queries'
 // The harness reads, as machine queries (POD-8026); the actions are machine commands (POD-8074).
 import '../installs/control'
+import './harness-tools'
 import type { ControlMessage } from '@podium/protocol/daemon'
 import { heldSessionHandlers } from '../held-sessions/control'
 import { machineCommandHandlers } from '../machine-commands/control'

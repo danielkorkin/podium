@@ -57,6 +57,7 @@
  */
 
 import { z } from 'zod'
+import { AgentToolSecretKey } from './agent-tools'
 
 // ---------------------------------------------------------------------------
 // The closed set of secret leaves
@@ -80,6 +81,13 @@ export const SERVER_SECRET_KEYS = ['integrations.linearApiKey'] as const
 
 export const ServerSecretKey = z.enum(SERVER_SECRET_KEYS)
 export type ServerSecretKey = (typeof SERVER_SECRET_KEYS)[number]
+
+/**
+ * What the secret commands address: the closed keys above, or one shared MCP server's header
+ * or variable (`agentTools.<serverId>.<name>`), of which a workspace has as many as it defines.
+ */
+export const SettingsSecretKey = z.union([ServerSecretKey, AgentToolSecretKey])
+export type SettingsSecretKey = z.infer<typeof SettingsSecretKey>
 
 /** Compile-time pin: the zod enum and the vocabulary are one set (the shape
  *  `USER_ROLES` uses). Widening either without the other stops this from
@@ -163,7 +171,7 @@ export const SECRET_FINGERPRINT_CONTRACT =
  * indistinguishable from "nobody threaded the value".
  */
 export const SecretPresenceWire = z.object({
-  key: ServerSecretKey,
+  key: SettingsSecretKey,
   /** Is a secret configured for this key? The `secret-presence` class, exactly. */
   present: z.boolean(),
   /** Opaque. See {@link SECRET_FINGERPRINT_CONTRACT}. `null` when absent or when

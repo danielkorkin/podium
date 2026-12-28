@@ -12,6 +12,7 @@ import {
   KeyRound,
   type LucideIcon,
   Palette,
+  Plug,
   RefreshCw,
   Server,
   Shield,
@@ -210,19 +211,19 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
   {
     // Which skills each agent may use, everywhere or in one project.
     key: 'skills',
-    label: 'Skills',
+    label: 'Skills & profiles',
     group: PERSONAL_SURFACE,
     icon: Sparkles,
     description:
-      'Choose which skills your agents can use in each project, and what new projects start with. Changes apply the next time a session starts.',
+      'Choose which skills your agents can use in each project, and make profiles of skills, MCP servers and plugins. Each project has its own profile. Changes apply the next time a session starts.',
     keywords:
-      'skills SKILL.md agents plugins slash commands turn on off enable disable project profile default',
+      'skills SKILL.md agents plugins slash commands turn on off enable disable project profile default mcp servers',
     rows: [
       section(
         'skills',
         'Skills your agents can use',
-        'Switch a skill on or off in a project, for every agent or for one. Save sets as profiles and pick the default for new projects.',
-        'skill enable disable project profile default new projects plugin built in account claude codex opencode',
+        'Switch a skill on or off in a project, for every agent or for one. Save sets of skills, MCP servers and plugins as profiles and pick the default for new projects.',
+        'skill enable disable project profile default new projects plugin mcp server built in account claude codex opencode',
       ),
     ],
   },
@@ -479,6 +480,35 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'Linear',
         'Find Linear issues to link to tasks.',
         'integration api key secret',
+      ),
+    ],
+  },
+  {
+    key: 'tools',
+    label: 'MCP & plugins',
+    group: 'workspace',
+    icon: Plug,
+    description:
+      'The MCP servers and plugins agents start with, for every project or for one. Changes count from the next time a session starts or resumes.',
+    keywords: 'mcp servers plugins tools extensions connectors integrations agents project',
+    rows: [
+      row(
+        'agent-tools-scope',
+        'Show settings for',
+        'Every project, or one project’s own choices.',
+        'project scope per-project global everywhere',
+      ),
+      section(
+        'shared-mcp',
+        'Shared MCP servers',
+        'Set a server up once and every agent starts with it, whichever provider it is from.',
+        'add mcp server library command url header env secret claude codex opencode cursor grok pi antigravity',
+      ),
+      section(
+        'own-tools',
+        'Already set up in your agents',
+        'Turn off MCP servers and plugins from an agent’s own config.',
+        'disable enable plugin mcp global marketplace extension',
       ),
     ],
   },

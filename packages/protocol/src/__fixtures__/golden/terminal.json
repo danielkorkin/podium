@@ -135,6 +135,30 @@
       "encoded": "{\"source\":\"source\",\"content\":\"content\"}"
     },
     {
+      "schema": "AgentToolOffWire",
+      "variant": "minimal",
+      "wire": {
+        "kind": "mcp",
+        "name": "name"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"kind\":\"mcp\",\"name\":\"name\"}"
+    },
+    {
+      "schema": "AgentToolOffWire",
+      "variant": "full",
+      "wire": {
+        "kind": "mcp",
+        "name": "name"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"kind\":\"mcp\",\"name\":\"name\"}"
+    },
+    {
       "schema": "AttachedMessage",
       "variant": "minimal",
       "wire": {
@@ -1980,6 +2004,53 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"type\":\"setSessionDraft\",\"sessionId\":\"sessionId\",\"text\":\"text\"}"
+    },
+    {
+      "schema": "SharedMcpServer",
+      "variant": "minimal",
+      "wire": {
+        "type": "http",
+        "name": "podium",
+        "url": "https://example.test/url",
+        "headers": {}
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"type\":\"http\",\"name\":\"podium\",\"url\":\"https://example.test/url\",\"headers\":{}}"
+    },
+    {
+      "schema": "SharedMcpServer",
+      "variant": "full/arm0",
+      "wire": {
+        "type": "http",
+        "name": "podium",
+        "url": "https://example.test/url",
+        "headers": {
+          "headers.key": "headers.headers.key"
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"type\":\"http\",\"name\":\"podium\",\"url\":\"https://example.test/url\",\"headers\":{\"headers.key\":\"headers.headers.key\"}}"
+    },
+    {
+      "schema": "SharedMcpServer",
+      "variant": "full/arm1",
+      "wire": {
+        "type": "stdio",
+        "name": "podium",
+        "command": "command",
+        "args": ["args[0]"],
+        "env": {
+          "env.key": "env.env.key"
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"type\":\"stdio\",\"name\":\"podium\",\"command\":\"command\",\"args\":[\"args[0]\"],\"env\":{\"env.key\":\"env.env.key\"}}"
     },
     {
       "schema": "SpawnErrorMessage",

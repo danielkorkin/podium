@@ -24,6 +24,7 @@ import type {
 import type { TranscriptClassifier } from '../../observer.js'
 import { claudeStatusLineOverlay } from './context-statusline.js'
 import { claudeSkillSettings } from './skills.js'
+import { claudeToolSwitchSettings } from './tool-switches.js'
 
 // Observation only: every hook replies 200 {} immediately (see the daemon's
 // ingest server), so injecting these can never block or steer the agent.
@@ -548,6 +549,8 @@ async function installClaudeCodeInstrumentation(
   ) as Record<string, unknown>
   if (status.statusLine) settings.statusLine = status.statusLine
   Object.assign(settings, claudeSkillSettings(destination.skillsOff))
+  // Claude reads one `--settings`, and this is it: the switched-off tools ride here too.
+  Object.assign(settings, claudeToolSwitchSettings({ switchedOff: destination.switchedOff ?? [] }))
   return {
     args: ['--settings', settingsPath],
     file: {

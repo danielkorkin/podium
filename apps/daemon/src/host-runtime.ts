@@ -149,6 +149,7 @@ import type { DaemonContext, DurableBackend } from './control/context'
 import { credentialPorts } from './control/credentials'
 import { readMemoryBreakdown } from './control/discovery'
 import { exportCwd } from './control/handoff'
+import { readHarnessTools } from './control/harness-tools'
 import {
   type InventoryReports,
   probeModelCatalog,
@@ -308,6 +309,7 @@ import { createSessionTitles, type SessionTitlesDeps } from './session-titles'
 import { sessionUploadsDir, sweepUploads, UPLOADS_GC_INTERVAL_MS } from './session-uploads'
 import { registerSkillCommands } from './skills/add'
 import { settleSkills } from './skills/profile'
+import { switchedOffTools } from './switched-off-tools'
 import { writeHeadedInput } from './terminal/headed-input.js'
 import { registerCheckoutWatch } from './topics/checkout-watch'
 import { createHostMetricsSampling, hostMetricsFrame } from './topics/host-metrics-sampling'
@@ -1595,6 +1597,7 @@ export async function createDaemonHostRuntime(args: {
         agentRuntime: ctx.agentRuntime,
         workerClient: ctx.workerClient,
         ...(ctx.harnessInstalls ? { harnessInstalls: ctx.harnessInstalls } : {}),
+        harnessTools: (cwd) => readHarnessTools(ctx, cwd),
         ...(ctx.desktops ? { desktops: ctx.desktops } : {}),
         credentials: () => credentialPorts(ctx),
         managementAccount: async () => await resolveManagementAccount(ctx),
@@ -1815,6 +1818,7 @@ export async function createDaemonHostRuntime(args: {
           sessionId,
           { mcpServers: { supported: false, reason: 'a client terminal mounts no MCP' } },
           context,
+          await switchedOffTools({ sessionId, harness: target.kind, context }),
         ),
         workdir: target.workdir,
         ...(await launchFoldersFor({
@@ -1954,13 +1958,16 @@ export async function createDaemonHostRuntime(args: {
    * every engine launch's folders: its runtime folder and, for a worktree,
    * the main checkout.
    */
-  const engineGrantsFor = (kind: AgentKind, driverId: string) => async (sessionId: SessionId) =>
-    podiumGrantsFor(
+  const engineGrantsFor = (kind: AgentKind, driverId: string) => async (sessionId: SessionId) => {
+    const context = await engineContextFor(kind, driverId)(sessionId)
+    return podiumGrantsFor(
       { stateRoot: stateDir() },
       sessionId,
       { mcpServers: { supported: false, reason: 'a launch with no spec in hand' } },
-      await engineContextFor(kind, driverId)(sessionId),
+      context,
+      await switchedOffTools({ sessionId, harness: kind, context }),
     )
+  }
   const launchFolders = (sessionId: SessionId, workdir: string) =>
     launchFoldersFor({ settingsDir: ctx.settingsDir, sessionId, workdir }).then((folders) => {
       const { skillsOff } = storedSessionPosture(sessionId)
@@ -2344,6 +2351,7 @@ export async function createDaemonHostRuntime(args: {
                   : { supported: false, reason: 'the turn mounts no MCP' },
               },
               context,
+              await switchedOffTools({ sessionId, harness: agent, context, workdir: cwd }),
             ),
             workdir: cwd,
             context,

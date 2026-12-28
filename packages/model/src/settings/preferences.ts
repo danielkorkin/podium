@@ -62,6 +62,7 @@ import { PerUserSingletonKey } from '../fields/per-user-key'
 import { AccountIdField, CredentialIdField } from '../ids'
 import { asAccountId } from '../ids/brands'
 import { CidrRange } from '../net/cidr'
+import { AgentToolsPolicy } from './agent-tools'
 import { SkillPreferences } from './skills'
 
 // ---------------------------------------------------------------------------
@@ -485,5 +486,6 @@ export const InstancePreferences = z.object({
   transcripts: TranscriptPolicy.default({}),
   deployment: DeploymentPreferences.default({}),
   daemonLink: DaemonLinkPolicy.default({}),
+  agentTools: AgentToolsPolicy.default({}),
 })
 export type InstancePreferences = z.infer<typeof InstancePreferences>

@@ -238,7 +238,7 @@ describe('buildHeadlessExec argv shapes', () => {
     expect(env).toMatchObject({ PODIUM_MCP_HEADER_PODIUM__X_PODIUM_MCP_THREAD: 'thr' })
     // The commands the agent runs inherit neither variable (POD-7893).
     expect(args).toContain(
-      'shell_environment_policy.exclude=["OPENAI_API_KEY","ACCESS_TOKEN","PODIUM_MCP_BEARER_*","PODIUM_MCP_HEADER_*"]',
+      'shell_environment_policy.exclude=["OPENAI_API_KEY","ACCESS_TOKEN","PODIUM_MCP_BEARER_*","PODIUM_MCP_HEADER_*","PODIUM_MCP_ENV_*"]',
     )
     // No token leaks into argv.
     expect(args.some((a) => a.includes('sekret') || a.includes('"thr"'))).toBe(false)

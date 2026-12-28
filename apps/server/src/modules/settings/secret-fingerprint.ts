@@ -53,7 +53,7 @@
  */
 
 import { createHmac } from 'node:crypto'
-import type { SecretPresenceWire, ServerSecretKey } from '@podium/model'
+import type { SecretPresenceWire, SettingsSecretKey } from '@podium/model'
 
 /**
  * Bytes of MAC published, before hex encoding. 8 bytes = 64 bits = 16 hex chars.
@@ -95,7 +95,11 @@ const DOMAIN = 'podium.settings.secret.fingerprint.v1'
  * slot on every instance shared, i.e. a published constant that reads like a
  * fingerprint. Callers reach {@link secretPresence}, which never asks.
  */
-export function secretFingerprint(key: ServerSecretKey, value: string, serverKey: Buffer): string {
+export function secretFingerprint(
+  key: SettingsSecretKey,
+  value: string,
+  serverKey: Buffer,
+): string {
   if (value.length === 0) {
     throw new Error(
       'an absent secret has no fingerprint — presence is `false` and fingerprint null',
@@ -122,7 +126,7 @@ export function secretFingerprint(key: ServerSecretKey, value: string, serverKey
  * unconfigured slot was not rotated.
  */
 export function secretPresence(
-  key: ServerSecretKey,
+  key: SettingsSecretKey,
   value: string,
   serverKey: Buffer,
   updatedAt: string | null = null,

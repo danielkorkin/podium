@@ -835,6 +835,7 @@ describe('open HarnessId vs closed BuiltinHarnessKind (POD-303)', () => {
         nested: false,
         perLaunchSwitch: unsupported('fictional harness'),
       },
+      configuredTools: async () => [],
       discovery: {
         id: 'fictional',
         agentKind: fictional,

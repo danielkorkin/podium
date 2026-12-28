@@ -2,6 +2,7 @@ import {
   type AccountId,
   AccountIdField,
   AGENT_CHOICE_HARNESS_KINDS,
+  AgentToolsPolicy,
   AutoContinuePreferences,
   asAccountId,
   CodingRole,
@@ -304,6 +305,8 @@ export const PodiumSettings = z.object({
   memory: MemoryPreferences.default({}),
   /** Each project's skills, and the profiles projects can share. */
   skills: SkillPreferences.default({}),
+  /** The shared MCP servers, and which of each agent's own tools sessions start without. */
+  agentTools: AgentToolsPolicy.default({}),
 })
 export type PodiumSettings = z.infer<typeof PodiumSettings>
 

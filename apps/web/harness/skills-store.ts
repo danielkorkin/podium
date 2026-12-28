@@ -3,7 +3,12 @@ import { fullDevice } from '@podium/client-graph/full-device-fixture'
 import { headerEntities } from '@podium/client-graph/header-entities'
 import { seedFixtureMachines } from '@podium/client-graph/live-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
-import { asMachineId, asRepoId, type SkillPreferences } from '@podium/model/browser'
+import {
+  AgentToolsPolicy,
+  asMachineId,
+  asRepoId,
+  type SkillPreferences,
+} from '@podium/model/browser'
 import type { FoundSkillWire, SkillPreviewAnswer } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
 import { observable, runInAction } from 'mobx'
@@ -56,12 +61,32 @@ const skills: SkillPreferences = {
       id: 'web',
       name: 'Web work',
       skills: ['code-review', 'deploy-preview', 'design-kit:charts', 'design-kit:forms', 'seo'],
+      tools: {
+        servers: ['docs'],
+        mcp: ['browser', 'maps', 'old-search'],
+        plugins: ['design-kit@example-market'],
+      },
     },
     { id: 'writing', name: 'Writing', skills: ['slide-maker', 'anthropic-skills:docx'] },
   ],
   defaultProfileId: 'web',
 }
-export const settings = observable({ skills }, {}, { deep: false }) as never as PodiumSettings
+const agentTools = AgentToolsPolicy.parse({
+  servers: [
+    { id: 'docs', name: 'docs', transport: { type: 'http', url: 'https://mcp.example.com/docs' } },
+    {
+      id: 'staging',
+      name: 'staging-db',
+      enabled: false,
+      transport: { type: 'stdio', command: 'uvx' },
+    },
+  ],
+})
+export const settings = observable(
+  { skills, agentTools },
+  {},
+  { deep: false },
+) as never as PodiumSettings
 export const patch = (next: Partial<PodiumSettings>): void =>
   runInAction(() => Object.assign(settings, next))
 
@@ -186,6 +211,22 @@ const repository = (wanted: string | undefined): SkillPreviewAnswer => ({
       }
     : {}),
 })
+const own = (kind: string, name: string) => ({ kind, name, scope: 'global', enabled: true })
+const HARNESSES = [
+  {
+    harness: 'claude-code',
+    mcpSwitch: 'off',
+    pluginSwitch: 'off',
+    tools: [
+      own('mcp', 'browser'),
+      own('mcp', 'tracker'),
+      own('plugin', 'design-kit@example-market'),
+      own('plugin', 'reviewer@example-market'),
+    ],
+  },
+  { harness: 'codex', mcpSwitch: 'off', pluginSwitch: 'off', tools: [own('mcp', 'browser')] },
+  { harness: 'antigravity', mcpSwitch: 'none', pluginSwitch: 'none', tools: [own('mcp', 'maps')] },
+]
 
 const trpc = {
   sync: {
@@ -233,6 +274,7 @@ const trpc = {
           const wanted = request.skill ?? (named && `skills/${named}`)
           return { ok: true, answer: repository(wanted) }
         }
+        if (kind === 'harness.tools') return { ok: true, answer: { harnesses: HARNESSES } }
         const agents = [
           ...all.map((harness) => ({
             harness,

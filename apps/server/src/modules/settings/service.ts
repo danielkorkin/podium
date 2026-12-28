@@ -5,6 +5,7 @@ import {
   SERVER_SECRET_KEYS,
   type SecretPresenceWire,
   type ServerSecretKey,
+  type SettingsSecretKey,
   type UserId,
 } from '@podium/model'
 import type { PodiumSettings } from '@podium/runtime'
@@ -370,7 +371,7 @@ export class SettingsService {
    * The RETURN carries no material: `secretPresence` names presence, an
    * opaque fingerprint and a rotation time, and has no value key by construction.
    */
-  async setSecret(key: ServerSecretKey, value: string): Promise<SecretPresenceWire> {
+  async setSecret(key: SettingsSecretKey, value: string): Promise<SecretPresenceWire> {
     // POD-419: the material lands in the keyed store, never in the blob. The
     // rotation time is now DURABLE — POD-420 could only return it.
     const updatedAt = new Date(this.now()).toISOString()
@@ -385,7 +386,7 @@ export class SettingsService {
    * removed at the model and POD-419 removes at rest), so clearing writes it and
    * the presence projection reports `present: false` with both nullables null.
    */
-  async clearSecret(key: ServerSecretKey): Promise<SecretPresenceWire> {
+  async clearSecret(key: SettingsSecretKey): Promise<SecretPresenceWire> {
     // In the keyed store absence IS the row being absent (POD-418 removed the
     // `''` spelling at the model; the migration removed it at rest).
     await this.secrets.clear(key)

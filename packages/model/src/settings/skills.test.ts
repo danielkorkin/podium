@@ -108,6 +108,17 @@ describe('switching', () => {
     expect(withSkillRule(one, 'pdf', undefined, false, true)).toEqual(off)
   })
 
+  it('reads a profile that chooses no tools as one that leaves them alone', () => {
+    const read = (profile: object) =>
+      SkillPreferences.parse({ profiles: [profile] }).profiles[0]?.tools
+    expect(read(web)).toBeUndefined()
+    expect(read({ ...web, tools: { mcp: ['browser'] } })).toEqual({
+      servers: [],
+      mcp: ['browser'],
+      plugins: [],
+    })
+  })
+
   it('refuses a name another skill could match', () => {
     expect(SkillName.safeParse('team:pdf').success).toBe(true)
     for (const name of ['', '*', 'a?', 'a\nb'])

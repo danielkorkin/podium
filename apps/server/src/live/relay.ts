@@ -244,6 +244,7 @@ import {
 import type { ServerTransferService } from '../modules/server-transfer/service'
 import { accessStopOf, registerAccessStopHandlers } from '../modules/sessions/access-stop-command'
 import { AccessStopHolds } from '../modules/sessions/access-stop-holds'
+import { startToolsFor } from '../modules/sessions/agent-tools-start'
 import { endStartWait } from '../modules/sessions/clone-start'
 import { ensureDeliverCommands } from '../modules/sessions/deliver-command'
 import { SessionInstructionRegistry } from '../modules/sessions/instructions'
@@ -2096,7 +2097,8 @@ export class SessionRegistry {
         const toolMounts = input.ownerUserId
           ? await sessionToolMounts.mountsFor({ ...input, ownerUserId: input.ownerUserId })
           : []
-        return toolMounts.length ? { ...prepared, toolMounts } : prepared
+        const tools = await startToolsFor(this.store, input)
+        return { ...prepared, ...(toolMounts.length ? { toolMounts } : {}), ...tools }
       },
       agentLaunch: async (input) => await agentProfiles.launch(input),
       // Installed at the existing issue/session workflow boundary before hydration.

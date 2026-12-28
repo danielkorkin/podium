@@ -12,14 +12,17 @@ import {
   unsupported,
 } from '../../manifest.js'
 import { harnessVersionFloor, OPENCODE_VERSION_POLICY } from '../../version-policy.js'
+import { isRecord } from '../shared/json-util.js'
 import { detectOpencodeLogin } from './auth.js'
 import { opencodeCatalog } from './catalog.js'
+import { opencodeConfiguredTools } from './configured-tools.js'
 import { opencodeContext } from './context.js'
 import { opencodeCredentials } from './credentials.js'
 import { opencodeDescriptor } from './descriptor.js'
 import { createOpencodeConversationProvider } from './discovery.js'
 import { opencodeHomeFolders } from './home.js'
 import { opencodeInstall, opencodeManagedInstall } from './install.js'
+import { opencodeMcpLaunch, opencodeMcpServers } from './mcp.js'
 import { opencodeDataRoot, opencodeDbPathForSession } from './paths.js'
 import { opencodePosture } from './posture.js'
 import { opencodeSkills } from './skills.js'
@@ -44,6 +47,11 @@ export const opencodeManifest: AgentManifest = {
     promptModeHints: false,
     handoff: false,
     mcp: 'none',
+    agentTools: {
+      mcpSwitch: 'off',
+      pluginSwitch: 'none',
+      note: 'OpenCode cannot leave one plugin out of a session.',
+    },
     hookInstall: 'none',
     observationProvider: 'none',
     observationProtocol: 'generic',
@@ -130,6 +138,7 @@ export const opencodeManifest: AgentManifest = {
 
   posture: opencodePosture,
   skills: opencodeSkills,
+  configuredTools: opencodeConfiguredTools,
   launch(opts) {
     const databasePath = opencodeDbPathForSession({
       homeDir: opts.harnessContext.home,
@@ -173,7 +182,9 @@ export const opencodeManifest: AgentManifest = {
       ...(variantFiles.length ? { files: variantFiles } : {}),
     }
     const instructions = composeAgentInstructions(opts.instructions)
-    if (!instructions) return base
+    const { mcp, files: mcpFiles } = opencodeMcpServers(opts.mcpConfig, opts.runtimeDir, 'terminal')
+    const hasMcp = Object.keys(mcp).length > 0
+    if (!instructions && !hasMcp) return base
     if (!opts.runtimeDir)
       throw new Error('opencode launch requires an instruction runtime directory')
     const instructionPath = join(opts.runtimeDir, 'podium-instructions.md')
@@ -196,10 +207,15 @@ export const opencodeManifest: AgentManifest = {
         ...(base.env ?? {}),
         OPENCODE_CONFIG_CONTENT: JSON.stringify({
           ...config,
-          instructions: [...configuredInstructions, instructionPath],
+          ...(instructions ? { instructions: [...configuredInstructions, instructionPath] } : {}),
+          ...(hasMcp ? { mcp: { ...(isRecord(config.mcp) ? config.mcp : {}), ...mcp } } : {}),
         }),
       },
-      files: [...variantFiles, { path: instructionPath, contents: instructions }],
+      files: [
+        ...variantFiles,
+        ...(instructions ? [{ path: instructionPath, contents: instructions }] : []),
+        ...mcpFiles,
+      ],
     }
   },
 
@@ -375,6 +391,7 @@ export const opencodeManifest: AgentManifest = {
       const context = opts.contextPrompt?.trim()
       const prompt = [sys, context, opts.prompt].filter(Boolean).join('\n\n---\n\n')
       return {
+        ...opencodeMcpLaunch(opts.mcpConfig, opts.runtimeDir, 'turn'),
         args: [
           'run',
           '--format',

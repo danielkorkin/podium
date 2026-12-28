@@ -17,6 +17,7 @@ import {
 import type { SettingsRepository } from '@podium/client-graph/settings-repositories'
 import { lazy } from '@podium/mobx-helpers'
 import {
+  type AgentToolSelection,
   asRepoId,
   HarnessAgent,
   projectSkills,
@@ -573,10 +574,14 @@ export class SkillsScreen {
     const { repoId } = this
     if (!repoId || !this.shown) return
     const kept = this.rows.filter((row) => !row.missing && row.fitsProfile)
-    const profile = this.newProfile(
-      name,
-      kept.filter((row) => row.enabled).map((row) => row.name),
-    )
+    const tools = this.profile?.tools
+    const profile: SkillProfile = {
+      ...this.newProfile(
+        name,
+        kept.filter((row) => row.enabled).map((row) => row.name),
+      ),
+      ...(tools ? { tools } : {}),
+    }
     // The profile now says what the rules for every agent said.
     const said = new Set(kept.map((row) => row.name))
     const rules = this.rules.filter((rule) => rule.harness !== undefined || !said.has(rule.skill))
@@ -594,6 +599,12 @@ export class SkillsScreen {
   }
   renameProfile(name: string): void {
     if (this.profile) this.saveProfile({ ...this.profile, name: name.trim().slice(0, 80) })
+  }
+  /** The MCP servers and plugins the edited profile keeps on; undefined: it leaves them alone. */
+  setProfileTools(tools: AgentToolSelection | undefined): void {
+    if (!this.profile) return
+    const { tools: _, ...rest } = this.profile
+    this.saveProfile(tools ? { ...rest, tools } : rest)
   }
   @action editProfile(id: string | undefined): void {
     this.editingId = id

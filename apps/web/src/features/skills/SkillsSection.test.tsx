@@ -1,7 +1,13 @@
 import { headerEntities } from '@podium/client-graph/header-entities'
 import { seedFixtureMachines } from '@podium/client-graph/live-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
-import { asMachineId, asRepoId, SkillPreferences, type SkillRule } from '@podium/model/browser'
+import {
+  AgentToolsPolicy,
+  asMachineId,
+  asRepoId,
+  SkillPreferences,
+  type SkillRule,
+} from '@podium/model/browser'
 import type { PodiumSettings } from '@podium/runtime'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { observable, runInAction } from 'mobx'
@@ -42,7 +48,7 @@ async function mount(mayEdit = true) {
   headerEntities(pool).order('repository', ['scan0'])
   h.pool = pool
   const settings = observable(
-    { skills: SkillPreferences.parse({}) },
+    { skills: SkillPreferences.parse({}), agentTools: AgentToolsPolicy.parse(POLICY) },
     {},
     { deep: false },
   ) as never as PodiumSettings
@@ -82,6 +88,34 @@ const answer = {
     ],
   },
 }
+
+const POLICY = {
+  servers: [
+    { id: 'one', name: 'docs', transport: { type: 'http', url: 'https://mcp.example.test/' } },
+    { id: 'two', name: 'files', transport: { type: 'stdio', command: 'x' }, enabled: false },
+  ],
+}
+const own = (kind: string, name: string) => ({ kind, name, scope: 'global', enabled: true })
+const toolsAnswer = (over: object = {}) => ({
+  ok: true,
+  answer: {
+    harnesses: [
+      {
+        harness: 'claude-code',
+        mcpSwitch: 'off',
+        pluginSwitch: 'off',
+        tools: [own('mcp', 'browser'), own('plugin', 'helper@m')],
+        ...over,
+      },
+      { harness: 'cursor', mcpSwitch: 'none', pluginSwitch: 'none', tools: [own('mcp', 'maps')] },
+    ],
+  },
+})
+/** The page asks two things of a machine: its skills, and its agents' tools. */
+const answering = (tools: object) =>
+  h.ask.mockImplementation(async ({ kind }: { kind: string }) =>
+    kind === 'harness.tools' ? tools : answer,
+  )
 
 afterEach(() => {
   cleanup()
@@ -175,7 +209,7 @@ it('switches off a skill by its name alone, and removes the choice', async () =>
 })
 
 it('makes a profile, puts a skill in it, and asks before deleting it', async () => {
-  h.ask.mockResolvedValue(answer)
+  answering(toolsAnswer())
   const patch = await mount()
   const latest = () => patch.mock.lastCall?.[0].skills as SkillPreferences
   fireEvent.click(screen.getByRole('tab', { name: 'Profiles and defaults' }))
@@ -257,4 +291,48 @@ it('shows a found skill before it can be added, and asks before it replaces one'
   expect(screen.getByText('Failed')).toBeTruthy()
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Replace yours' })))
   expect(screen.getByText('Replace draw?')).toBeTruthy()
+})
+
+const newProfile = async () => {
+  fireEvent.click(screen.getByRole('tab', { name: 'Profiles and defaults' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new profile' }), {
+    target: { value: 'Reviews' },
+  })
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New profile' })))
+}
+const choose = () =>
+  screen.findByRole('switch', { name: 'Choose MCP servers and plugins in this profile' })
+
+it('a profile chooses MCP servers and plugins, starting from the ones that are on', async () => {
+  answering(toolsAnswer())
+  const patch = await mount()
+  const tools = () => (patch.mock.lastCall?.[0].skills as SkillPreferences).profiles[0]?.tools
+  await newProfile()
+  const start = await choose()
+  expect(tools()).toBeUndefined()
+  expect(screen.queryAllByTestId('profile-tool')).toHaveLength(0)
+
+  await act(async () => fireEvent.click(start))
+  expect(tools()).toEqual({ servers: ['one'], mcp: ['browser', 'maps'], plugins: ['helper@m'] })
+  fireEvent.click(screen.getByRole('switch', { name: 'helper@m, Plugin, in the profile' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'docs, Shared MCP server, in the profile' }))
+  expect(tools()).toEqual({ servers: [], mcp: ['browser', 'maps'], plugins: [] })
+
+  // Off for every project, and an agent Podium cannot start without its servers.
+  for (const name of ['files, Shared MCP server', 'maps, MCP server'])
+    expect(
+      screen.getByRole('switch', { name: `${name}, in the profile` }).getAttribute('aria-disabled'),
+    ).toBe('true')
+  const maps = screen.getByRole('switch', { name: 'maps, MCP server, in the profile' })
+  expect(maps.getAttribute('aria-checked')).toBe('true')
+  await act(async () => fireEvent.click(await choose()))
+  expect(tools()).toBeUndefined()
+})
+
+it('does not start a profile’s choice from a config that was only partly read', async () => {
+  answering(toolsAnswer({ tools: [], error: 'unreadable' }))
+  await mount()
+  await newProfile()
+  expect((await choose()).getAttribute('aria-disabled')).toBe('true')
+  expect(screen.getByText(/could not be read/)).toBeTruthy()
 })

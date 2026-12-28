@@ -66,6 +66,7 @@ import { createLogger } from '@podium/logger'
 import type { HarnessAgent, SessionId } from '@podium/model'
 import { asSessionId } from '@podium/model'
 import type { RuntimeHistoryPage, RuntimeHistoryRange } from '@podium/protocol/daemon'
+import { opencodeMcpLaunch } from '../../../adapters/opencode/mcp.js'
 import { opencodeTranscript } from '../../../adapters/opencode/transcript.js'
 import { harnessCommand } from '../../../bound-command.js'
 import type { HarnessContext, HarnessInstallation } from '../../../harness-context-types.js'
@@ -778,7 +779,10 @@ export function createOpencodeEngineHost(deps: OpencodeEngineHostDeps): Opencode
       const [, ...args] = serveArgv
       const command = harnessCommand(
         input.harnessContext,
-        { args },
+        {
+          args,
+          ...opencodeMcpLaunch(input.mcpConfig, terms.posture.runtimeDir, 'engine'),
+        },
         agentLaunchTerms(terms.manifest, 'engine', terms.posture),
       )
 

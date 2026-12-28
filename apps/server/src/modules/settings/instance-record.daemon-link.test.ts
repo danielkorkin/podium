@@ -99,6 +99,21 @@ describe('daemonLink.trustedNetworks', () => {
     expect(other.outcome).toBe('applied')
   })
 
+  it('refuses an agent the tools agents start with: a shared server is a command to run', async () => {
+    const o = await makeOracle()
+    const patch = {
+      'agentTools.servers': [
+        { id: 'one', name: 'docs', transport: { type: 'stdio', command: 'npx' } },
+      ],
+    }
+    const servers = async () => (await o.store.settings.getSettings()).agentTools.servers.length
+    expect((await submitAs(o, agentForAdmin(), patch, 'at-agent')).outcome).toBe('rejected')
+    expect(await servers()).toBe(0)
+    const admin = userCommandPrincipal(SELF_HOSTED_WORKSPACE_ID, ADMIN, 'admin')
+    expect((await submitAs(o, admin, patch, 'at-admin')).outcome).toBe('applied')
+    expect(await servers()).toBe(1)
+  })
+
   it.each([
     ['not-a-network'],
     ['10.0.0.0'],

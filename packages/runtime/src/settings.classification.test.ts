@@ -104,6 +104,7 @@ describe('the blob COMPOSES the model schemas — no restatement', () => {
     ['timeZone', model.PersonTimeZone],
     ['memory', model.MemoryPreferences],
     ['skills', model.SkillPreferences],
+    ['agentTools', model.AgentToolsPolicy],
   ]
 
   it('pins EVERY composable member, not a sample', () => {
@@ -152,6 +153,8 @@ describe('the composed blob still parses exactly as before', () => {
     // when a key is absent, so a changed default is a silent behaviour change
     // across the whole product.
     expect(DEFAULT_SETTINGS).toEqual({
+      // No shared MCP server and nothing switched off: agents start as they are set up.
+      agentTools: { servers: [], projects: [], switches: [] },
       roles: {
         coding: {
           accountId: '',
@@ -231,6 +234,7 @@ describe('the composed blob still parses exactly as before', () => {
       'timeZone',
       'memory',
       'skills',
+      'agentTools',
     ])
     expect(Object.keys(parsed.notifications)).toEqual(['web', 'ntfyTopic', 'notices'])
   })

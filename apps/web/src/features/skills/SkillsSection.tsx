@@ -12,7 +12,12 @@ import type { MobxPool } from '@podium/client-graph/pool'
 import { observer, useOpeningView } from '@podium/client-graph/react'
 import { SettingsRepositories } from '@podium/client-graph/settings-repositories'
 import { awaitEffect } from '@podium/client-graph/write/await-effect'
-import type { SkillPreferences, SkillProfile } from '@podium/model/browser'
+import type {
+  AgentToolSelection,
+  AgentToolsPolicy,
+  SkillPreferences,
+  SkillProfile,
+} from '@podium/model/browser'
 import type { SkillCommandResult } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
 import { ChevronDown, ChevronRight, RefreshCw, RotateCcw, Search } from 'lucide-react'
@@ -41,6 +46,7 @@ import { useConfirm } from '@/lib/hooks/use-confirm'
 import { issueAgentIcon, issueAgentLabel } from '@/lib/issue-agents'
 import { cn } from '@/lib/utils'
 import { AddedFrom, AddNotice, AddSkillsTab } from './AddSkills'
+import { ProfileTools } from './ProfileTools'
 import {
   type SkillGroup,
   type SkillRow,
@@ -53,7 +59,11 @@ import {
 const EVERY_SKILL = 'every-skill'
 const NOTHING_SET: SkillPreferences = { projects: [], profiles: [], defaultProfileId: '' }
 
-const count = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`
+const NO_TOOLS: AgentToolsPolicy = { servers: [], projects: [], switches: [] }
+
+const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+const toolCount = (tools: AgentToolSelection): number =>
+  tools.servers.length + tools.mcp.length + tools.plugins.length
 
 const agentNames = (agents: readonly SkillsAgent[]): string =>
   new Intl.ListFormat('en').format(agents.map((agent) => issueAgentLabel(agent.harness)))
@@ -97,7 +107,7 @@ export const SkillsSection = observer(function SkillsSection({
   )
   const screen = useOpeningView(useWorklistPool(), create)
   return screen ? (
-    <SkillsScreenBody screen={screen} />
+    <SkillsScreenBody screen={screen} policy={settings.agentTools ?? NO_TOOLS} />
   ) : (
     <p className="settings-prose" role="status">
       Loading skills…
@@ -107,8 +117,10 @@ export const SkillsSection = observer(function SkillsSection({
 
 const SkillsScreenBody = observer(function SkillsScreenBody({
   screen,
+  policy,
 }: {
   screen: SkillsScreen
+  policy: AgentToolsPolicy
 }): JSX.Element {
   // A new place, or its machine coming online, asks again.
   const { place, tab } = screen
@@ -130,6 +142,14 @@ const SkillsScreenBody = observer(function SkillsScreenBody({
       {tab !== 'add' && <AddNotice screen={screen} />}
       {tab === 'project' && <ProjectSetup screen={screen} />}
       {tab === 'profiles' && <Profiles screen={screen} />}
+      {tab === 'profiles' && screen.profile && (
+        <ProfileTools
+          key={screen.profile.id}
+          screen={screen}
+          profile={screen.profile}
+          policy={policy}
+        />
+      )}
       {tab === 'add' && <AddSkillsTab screen={screen} />}
       {screen.hasTarget && (
         <>
@@ -159,7 +179,7 @@ function SaveError(): JSX.Element | null {
 }
 
 const profileOptions = (screen: SkillsScreen) => [
-  { value: EVERY_SKILL, label: 'Every skill' },
+  { value: EVERY_SKILL, label: 'No profile (everything on)' },
   ...screen.profiles.map((profile) => ({ value: profile.id, label: profile.name })),
 ]
 
@@ -184,10 +204,10 @@ const ProjectSetup = observer(function ProjectSetup({ screen }: { screen: Skills
         onChange={(repoId) => screen.pickProject(repoId)}
       />
       <PlaceRow
-        label="Profile"
+        label="Profile for this project"
         description={
           profile
-            ? `Of the skills you have in every project, only the ${count(profile.skills.length, 'skill')} in this profile are on, plus your changes below.`
+            ? `Of the skills you have in every project, only the ${count(profile.skills.length, 'skill')} in this profile are on, plus your changes below.${profile.tools ? ' It also chooses your MCP servers and plugins.' : ''}`
             : 'Every skill is on, unless you switch it off below. Pick a profile to start from a set.'
         }
         value={profile?.id ?? EVERY_SKILL}
@@ -247,7 +267,7 @@ const Profiles = observer(function Profiles({ screen }: { screen: SkillsScreen }
       title: `Delete the profile “${profile.name}”?`,
       description:
         used > 0
-          ? `${count(used, 'project')} ${used === 1 ? 'uses' : 'use'} it and will have every skill on, except those switched off there.`
+          ? `${count(used, 'project')} ${used === 1 ? 'uses' : 'use'} it and will have everything on, except what is switched off there.`
           : 'No project uses it.',
       confirmLabel: 'Delete',
     })
@@ -258,7 +278,7 @@ const Profiles = observer(function Profiles({ screen }: { screen: SkillsScreen }
       <Section>
         <PlaceRow
           label="New projects start with"
-          description="For projects you add from now on. The ones you have keep their skills."
+          description="The profile a project gets when you add it. You can change it in each project, and the projects you have keep theirs. Sessions outside any project use it too."
           value={screen.defaultProfileId || EVERY_SKILL}
           options={profileOptions(screen)}
           disabled={!mayEdit}
@@ -268,7 +288,7 @@ const Profiles = observer(function Profiles({ screen }: { screen: SkillsScreen }
       <Section
         list
         title="Profiles"
-        hint="A set of skills to have on. Changing a profile changes every project that uses it. A project’s own skills and built-in ones are not part of it."
+        hint="A set of skills to have on and, if you like, of MCP servers and plugins. Profiles are always per project: each project uses one or none, and picking one never affects another project. Editing a profile changes every project that uses it. A project’s own skills and built-in ones are not part of it."
       >
         {screen.profiles.map((profile) => (
           <div
@@ -282,8 +302,11 @@ const Profiles = observer(function Profiles({ screen }: { screen: SkillsScreen }
                 {profile.id === screen.defaultProfileId && <Tag>New projects</Tag>}
               </div>
               <p className="settings-prose mt-1">
-                {count(profile.skills.length, 'skill')}, used by{' '}
-                {count(screen.usedBy(profile.id), 'project')}
+                {count(profile.skills.length, 'skill')},{' '}
+                {profile.tools
+                  ? `${count(toolCount(profile.tools), 'MCP server or plugin', 'MCP servers and plugins')}, `
+                  : ''}
+                used by {count(screen.usedBy(profile.id), 'project')}
               </p>
             </div>
             <div className="flex items-center gap-1">
@@ -320,7 +343,7 @@ const Profiles = observer(function Profiles({ screen }: { screen: SkillsScreen }
         </div>
       </Section>
       {editing && (
-        <Section title={`Skills in “${editing.name}”`}>
+        <Section title={`Profile “${editing.name}”`}>
           <Row label="Name">
             <NameForm
               key={editing.id}

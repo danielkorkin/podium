@@ -1,9 +1,10 @@
-import type {
-  LaunchMode,
-  PostureLaunch,
-  PostureRequest,
-  PostureResult,
-  UnmetRequirement,
+import {
+  type LaunchMode,
+  type PostureLaunch,
+  type PostureRequest,
+  type PostureResult,
+  switchedOffNames,
+  type UnmetRequirement,
 } from '../../posture-types.js'
 
 /**
@@ -64,6 +65,19 @@ export function opencodePosture(launch: PostureLaunch, request: PostureRequest):
 
   const config = existingConfig(launch, request)
   config.permission = permissionFor(config.permission, request, level)
+  // The person's own servers this session starts without: OpenCode merges this over the files
+  // that declare them, and a name none of them has does nothing (measured, 1.18.35). Its
+  // plugins are a list no layer can take one out of.
+  const off = switchedOffNames(request.grants, 'mcp')
+  if (off.length > 0) {
+    const mcp = isRules(config.mcp) ? config.mcp : {}
+    config.mcp = {
+      ...mcp,
+      ...Object.fromEntries(
+        off.map((name) => [name, { ...(isRules(mcp[name]) ? mcp[name] : {}), enabled: false }]),
+      ),
+    }
+  }
 
   const auto = level === 'auto' && request.mode !== 'engine' ? ['--auto'] : []
   return {
@@ -125,7 +139,18 @@ function malformed(detail: string): Error {
 
 /** The inline config this launch already carries, as a fresh object. */
 function existingConfig(launch: PostureLaunch, request: PostureRequest): Rules {
-  const raw = launch.env[CONFIG_ENV] ?? request.context.env[CONFIG_ENV] ?? '{}'
+  const inherited = parsedConfig(request.context.env[CONFIG_ENV])
+  const own = parsedConfig(launch.env[CONFIG_ENV])
+  // A builder with no context in hand (a turn, an engine) states only its own servers.
+  const mcp = {
+    ...(isRules(inherited.mcp) ? inherited.mcp : {}),
+    ...(isRules(own.mcp) ? own.mcp : {}),
+  }
+  return { ...inherited, ...own, ...(Object.keys(mcp).length > 0 ? { mcp } : {}) }
+}
+
+function parsedConfig(raw: string | undefined): Rules {
+  if (raw === undefined) return {}
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -133,7 +158,7 @@ function existingConfig(launch: PostureLaunch, request: PostureRequest): Rules {
     throw malformed('not JSON')
   }
   if (!isRules(parsed)) throw malformed('not an object')
-  return { ...parsed }
+  return parsed
 }
 
 /** The `permission` block with Podium's rules merged in. */

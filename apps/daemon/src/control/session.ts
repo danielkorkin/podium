@@ -112,6 +112,7 @@ import {
   trackSessionSize,
 } from '../session-screens'
 import { removeSessionUploads } from '../session-uploads'
+import { switchedOffTools } from '../switched-off-tools'
 import { Terminal } from '../terminal/terminal.js'
 import {
   assertDeliveryPrerequisites,
@@ -1183,12 +1184,21 @@ async function launchAgentTerminal(ctx: DaemonContext, msg: SpawnControl): Promi
     if (!runtime) throw new Error('agent runtime is unavailable; retry after the daemon recovers')
     // Built ONCE, here, for the life of the session (POD-6533): the driver
     // hands this one value to hook installation and launch.
-    const base = sessionSpecForSpawn(
-      msg,
-      { driverId: profile.driverId, auth: 'unknown', role: 'interactive' },
-      await buildSessionHarnessContext(ctx, msg.agentKind as BuiltinHarnessKind, msg.sessionId),
+    const harnessContext = await buildSessionHarnessContext(
+      ctx,
+      msg.agentKind as BuiltinHarnessKind,
+      msg.sessionId,
     )
-    recordSessionPosture(msg.sessionId, base.posture)
+    const settled = await withKnownToolsOff(msg, harnessContext)
+    const base = sessionSpecForSpawn(
+      settled,
+      { driverId: profile.driverId, auth: 'unknown', role: 'interactive' },
+      harnessContext,
+    )
+    recordSessionPosture(msg.sessionId, base.posture, {
+      toolsOff: settled.toolsOff,
+      workdir: msg.cwd,
+    })
     const spec: SessionSpec = {
       ...base,
       model: {
@@ -1479,8 +1489,29 @@ export function sessionSpecForSpawn(
     ...plain,
     harnessContext,
     posture: spawnPosture(msg),
-    grants: podiumGrantsFor({ stateRoot }, msg.sessionId, plain, harnessContext),
+    grants: podiumGrantsFor({ stateRoot }, msg.sessionId, plain, harnessContext, msg.toolsOff),
   }
+}
+
+/**
+ * The spawn with its switched-off tools settled for this machine: a profile's `toolsOnly` turned
+ * into names, and only names this harness can be told about.
+ */
+async function withKnownToolsOff(
+  msg: SpawnControl,
+  context: HarnessContext,
+): Promise<SpawnControl> {
+  if (!msg.toolsOff?.length && msg.toolsOnly === undefined) return msg
+  const { toolsOnly, ...rest } = msg
+  const toolsOff = await switchedOffTools({
+    sessionId: msg.sessionId,
+    harness: msg.agentKind,
+    context,
+    asked: msg.toolsOff ?? [],
+    only: toolsOnly,
+    workdir: msg.cwd,
+  })
+  return { ...rest, toolsOff }
 }
 
 /** How a spawn frame selects its driver, for {@link sessionSpecForSpawn}. */
@@ -1520,7 +1551,7 @@ function plainSpecForSpawn(msg: SpawnControl, selection: SpawnSelection): PlainT
       : { supported: false, reason: 'the server prepared no instructions for this session' },
     // THE SESSION'S TOOL MOUNTS (POD-7776), for this process start only: rendered by the
     // harness adapter (terminal) or handed to the server driver, never stored.
-    mcpServers: toolMountsSpec(msg.toolMounts),
+    mcpServers: toolMountsSpec(msg.toolMounts, msg.sharedMcpServers),
     ...(msg.env ? { env: msg.env } : {}),
     // An executor takes its first prompt as a turn, not at creation — the
     // headless driver refuses `initialPrompt`.
@@ -1866,6 +1897,11 @@ async function adoptHeadlessSession(ctx: DaemonContext, msg: ReattachControl): P
           msg.sessionId,
           { mcpServers },
           harnessContext,
+          await switchedOffTools({
+            sessionId: msg.sessionId,
+            harness: msg.agentKind,
+            context: harnessContext,
+          }),
         ),
         selection: {
           auth: 'unknown',
@@ -2507,14 +2543,35 @@ export async function launchServerDriverSession(
    * below.
    */
   if (isServerDriver(msg.agentKind, resolution.driverId) && resolution.driverId !== 'headless') {
-    // Before the wake: its launch reads the skills switched off for this start from the record.
-    recordSessionPosture(msg.sessionId, spawnPosture(msg))
+    // Before the wake: its launch reads what is switched off for this start from the record.
+    const context =
+      admissionContext(resolution.driverId) ??
+      (await buildDriverHarnessContext(
+        ctx,
+        msg.agentKind as BuiltinHarnessKind,
+        resolution.driverId,
+        msg.sessionId,
+        // The wake or the create below reports why it cannot launch.
+      ).catch(() => undefined))
+    const { toolsOff } = context ? await withKnownToolsOff(msg, context) : msg
+    recordSessionPosture(msg.sessionId, spawnPosture(msg), { toolsOff, workdir: msg.cwd })
     if (await resumeJournalledServerSession(ctx, msg)) return { handled: true }
   }
   try {
     const isHeadless = resolution.driverId === 'headless'
+    // The same carrier as a terminal session (POD-6533), and the very
+    // context admission judged (POD-6546): engines launch its installation.
+    const harnessContext =
+      admissionContext(resolution.driverId) ??
+      (await buildDriverHarnessContext(
+        ctx,
+        msg.agentKind as BuiltinHarnessKind,
+        resolution.driverId,
+        msg.sessionId,
+      ))
+    const settled = await withKnownToolsOff(msg, harnessContext)
     const spec = sessionSpecForSpawn(
-      msg,
+      settled,
       {
         driverId: resolution.driverId,
         auth: selectionAuth,
@@ -2522,17 +2579,12 @@ export async function launchServerDriverSession(
         // prompt arrives as a turn, not at creation.
         role: isHeadless ? 'executor' : 'interactive',
       },
-      // The same carrier as a terminal session (POD-6533), and the very
-      // context admission judged (POD-6546): engines launch its installation.
-      admissionContext(resolution.driverId) ??
-        (await buildDriverHarnessContext(
-          ctx,
-          msg.agentKind as BuiltinHarnessKind,
-          resolution.driverId,
-          msg.sessionId,
-        )),
+      harnessContext,
     )
-    recordSessionPosture(msg.sessionId, spec.posture)
+    recordSessionPosture(msg.sessionId, spec.posture, {
+      toolsOff: settled.toolsOff,
+      workdir: msg.cwd,
+    })
     // A resume ref goes to the driver only where its source can continue a
     // conversation from the ref alone (headless, the Claude stream engine);
     // the vendor servers resume from their journal above.

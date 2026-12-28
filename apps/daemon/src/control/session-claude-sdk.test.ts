@@ -4,6 +4,7 @@ import { asSessionId, type ResumeRef, type SessionId } from '@podium/model'
 import type { DaemonMessage } from '@podium/protocol/daemon'
 import { describe, expect, it, vi } from 'vitest'
 import { testSessions } from '../session/testing.js'
+import { storedToolsOff } from '../session-posture-store'
 import { memoryMarkers, SessionAccessStore } from './access'
 import type { DaemonContext } from './context'
 import { launchServerDriverSession, sessionHandlers, stopSessionProcess } from './session'
@@ -57,10 +58,7 @@ function reattachMessage(sessionId: SessionId, resume: ResumeRef): never {
  * Claude-specific adopt or resume verb left for the reattach path to call.
  */
 function world(input: {
-  adoptJournalled: (
-    sessionId: SessionId,
-    expect?: { resume?: ResumeRef },
-  ) => Promise<unknown>
+  adoptJournalled: (sessionId: SessionId, expect?: { resume?: ResumeRef }) => Promise<unknown>
 }) {
   const sent: DaemonMessage[] = []
   const adoptJournalled = vi.fn(input.adoptJournalled)
@@ -101,9 +99,7 @@ describe('Claude SDK reattach control', () => {
 
     sessionHandlers.reattach(w.ctx, reattachMessage(SESSION_ID, RESUME))
     await vi.waitFor(() => expect(w.adoptJournalled).toHaveBeenCalledTimes(1))
-    await vi.waitFor(() =>
-      expect(w.sent.some((message) => message.type === 'bind')).toBe(true),
-    )
+    await vi.waitFor(() => expect(w.sent.some((message) => message.type === 'bind')).toBe(true))
 
     // The row's conversation travels with the request, so the arm can refuse a
     // journal naming a different one before adopting anything.
@@ -178,7 +174,10 @@ describe('Claude SDK server-family teardown', () => {
     // the pid this daemon holds — what the generic reap measures.
     const runtimeHandle = {
       ...base,
-      binding: { ...base.binding, process: { key: 'podium-cl-claude-reattach-session', pid: 4242 } },
+      binding: {
+        ...base.binding,
+        process: { key: 'podium-cl-claude-reattach-session', pid: 4242 },
+      },
       stop,
       kill,
     }
@@ -308,6 +307,46 @@ describe('Claude stream engine spawn selection', () => {
     })
     // `auto` is the harness default, which an absent model already means.
     expect(spec.model).toEqual({})
+  })
+
+  it('a woken session finds this start’s switched-off tools on its record', async () => {
+    const toolsOff = [{ kind: 'mcp', name: 'browser' }]
+    let atWake: unknown
+    const ctx = {
+      send: vi.fn(),
+      harnessLoginState: () => 'in',
+      agentRuntime: {
+        resolveDriver: vi.fn(() => ({
+          ok: true,
+          driverId: 'claude-sdk',
+          capabilities: { placement: 'dedicated' },
+        })),
+        serverHandleFor: vi.fn(() => undefined),
+        adoptJournalled: vi.fn(async () => {
+          atWake = storedToolsOff(SESSION_ID)
+          return { found: false }
+        }),
+        resumesAtLaunch: vi.fn(() => true),
+        create: vi.fn(async () => handle(SESSION_ID, RESUME)),
+        resume: vi.fn(async () => handle(SESSION_ID, RESUME)),
+        handleFor: vi.fn(() => undefined),
+      },
+      access: new SessionAccessStore({ markers: memoryMarkers() }),
+    } as unknown as DaemonContext
+    const message = {
+      type: 'spawn',
+      sessionId: SESSION_ID,
+      agentKind: 'claude-code',
+      cwd: '/project',
+      geometry: { cols: 80, rows: 24 },
+      requestedDriverId: 'claude-sdk',
+      resume: RESUME,
+      toolsOff,
+    } as never
+
+    await launchServerDriverSession(ctx, message, async () => ({ drivable: true }))
+    expect(atWake).toEqual({ toolsOff, workdir: '/project' })
+    expect(storedToolsOff(SESSION_ID)).toEqual({ toolsOff, workdir: '/project' })
   })
 
   it('keeps an ordinary Claude spawn on the PTY path', async () => {

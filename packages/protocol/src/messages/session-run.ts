@@ -51,8 +51,10 @@ import { SessionPostureSchema } from './posture'
 import { AccessField } from './session-access'
 import {
   AgentInstruction,
+  AgentToolOffWire,
   SessionBindingAdoptLaunchInstruction,
   SessionBindingSpawnInstruction,
+  SharedMcpServer,
   SpawnMessage,
   ToolMount,
 } from './terminal'
@@ -413,5 +415,15 @@ export const SessionStartMaterialMessage = z.object({
    * wake runs on the person's choices of this moment. Absent: the default posture.
    */
   posture: SessionPostureSchema.optional(),
+  /** The workspace's shared MCP servers this session gets, secrets filled in. */
+  sharedMcpServers: z.array(SharedMcpServer).max(64).optional(),
+  /** The agent's own MCP servers and plugins this session starts without. */
+  toolsOff: z.array(AgentToolOffWire).max(4096).optional(),
+  /**
+   * With a profile that chooses tools: the only ones to keep of those the person has in every
+   * project. The daemon turns it into more `toolsOff`, because only the machine knows what is
+   * set up there; empty keeps none.
+   */
+  toolsOnly: z.array(AgentToolOffWire).max(8192).optional(),
 })
 export type SessionStartMaterialMessage = z.infer<typeof SessionStartMaterialMessage>

@@ -56,6 +56,35 @@
       "encoded": "{\"cwd\":\"cwd\",\"repoRoot\":\"repoRoot\",\"worktreeRoot\":\"worktreeRoot\",\"op\":\"status\",\"args\":{\"args.key\":\"args.args.key\"}}"
     },
     {
+      "schema": "HarnessToolWire",
+      "variant": "minimal",
+      "wire": {
+        "kind": "mcp",
+        "name": "name",
+        "scope": "global",
+        "enabled": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"kind\":\"mcp\",\"name\":\"name\",\"scope\":\"global\",\"enabled\":true}"
+    },
+    {
+      "schema": "HarnessToolWire",
+      "variant": "full",
+      "wire": {
+        "kind": "mcp",
+        "name": "name",
+        "scope": "global",
+        "transport": "http",
+        "enabled": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"kind\":\"mcp\",\"name\":\"name\",\"scope\":\"global\",\"transport\":\"http\",\"enabled\":true}"
+    },
+    {
       "schema": "MachineQueryAnswerMessage",
       "variant": "minimal",
       "wire": {
@@ -183,12 +212,13 @@
         "harness": "harness",
         "installed": true,
         "switchable": true,
+        "pluginNamesStay": true,
         "reason": "reason"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"harness\":\"harness\",\"installed\":true,\"switchable\":true,\"reason\":\"reason\"}"
+      "encoded": "{\"harness\":\"harness\",\"installed\":true,\"switchable\":true,\"pluginNamesStay\":true,\"reason\":\"reason\"}"
     },
     {
       "schema": "SkillWire",
@@ -218,12 +248,17 @@
         "path": "path",
         "within": "within",
         "agents": ["agents[0]"],
-        "offIn": ["offIn[0]"]
+        "offIn": ["offIn[0]"],
+        "added": {
+          "label": "added.label",
+          "source": "added.source"
+        }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"name\":\"name\",\"description\":\"description\",\"scope\":\"global\",\"source\":\"folder\",\"plugin\":\"plugin\",\"path\":\"path\",\"within\":\"within\",\"agents\":[\"agents[0]\"],\"offIn\":[\"offIn[0]\"]}"
+      "encoded": "",
+      "parseError": "added.source: Not a repository Podium can read."
     }
   ]
 }

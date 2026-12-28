@@ -21,12 +21,14 @@ import {
 } from '../../manifest.js'
 import { GROK_ACP_VERSION_POLICY, harnessVersionFloor } from '../../version-policy.js'
 import { grokCatalog } from './catalog.js'
+import { grokConfiguredTools } from './configured-tools.js'
 import { grokContext } from './context.js'
 import { grokCredentials, hasValidGrokCredential } from './credentials.js'
 import { grokDescriptor } from './descriptor.js'
 import { createGrokConversationProvider } from './discovery.js'
 import { grokInstall, grokManagedInstall } from './install.js'
 import { grokInstrumentation, grokSessionPaths } from './instrumentation.js'
+import { grokMcpPlugin } from './mcp.js'
 import { grokPosture } from './posture.js'
 import { grokSkills } from './skills.js'
 import { locateGrokTranscript } from './state-locate.js'
@@ -90,6 +92,11 @@ export const grokManifest: AgentManifest = {
     promptModeHints: false,
     handoff: false,
     mcp: 'none',
+    agentTools: {
+      mcpSwitch: 'blocked',
+      pluginSwitch: 'none',
+      note: 'Grok still starts a switched-off server but refuses its tools, in terminal sessions only. Chat sessions keep it.',
+    },
     hookInstall: 'global-env',
     observationProvider: 'grok',
     observationProtocol: 'generic',
@@ -180,8 +187,10 @@ export const grokManifest: AgentManifest = {
 
   posture: grokPosture,
   skills: grokSkills,
+  configuredTools: grokConfiguredTools,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
+    const mcp = grokMcpPlugin(opts.mcpConfig, opts.runtimeDir)
     return {
       args: [
         ...(opts.resume ? ['--resume', opts.resume.value] : []),
@@ -195,12 +204,14 @@ export const grokManifest: AgentManifest = {
         ...(isSet(opts.model) ? ['--model', opts.model] : []),
         ...(isSet(opts.effort) ? ['--effort', opts.effort] : []),
         ...(instructions ? ['--rules', instructions] : []),
+        ...mcp.args,
         // `--` ends clap's option parsing; without it a prompt starting with `-`
         // dies as "unexpected argument" before the TUI ever opens [POD-1317].
         // Keep this last — a later arg would be parsed as another positional.
         ...promptArgv(opts.initialPrompt),
       ],
       cwd: opts.cwd,
+      ...(mcp.files.length ? { files: mcp.files } : {}),
       // Grok imports compatible Claude hooks and validates their referenced env vars.
       // Give those hooks the same stable per-session identity Podium uses.
       ...(opts.podiumSessionId
@@ -318,7 +329,12 @@ export const grokManifest: AgentManifest = {
         .map((part) => part?.trim())
         .filter(Boolean)
         .join('\n\n')
+      const mcp =
+        opts.toolPolicy === 'none'
+          ? { args: [], files: [] }
+          : grokMcpPlugin(opts.mcpConfig, opts.runtimeDir)
       return {
+        ...(mcp.files.length ? { files: mcp.files } : {}),
         args: [
           ...(opts.resumeValue
             ? ['--resume', opts.resumeValue]
@@ -338,6 +354,7 @@ export const grokManifest: AgentManifest = {
               ]
             : []),
           ...(rules ? ['--rules', rules] : []),
+          ...mcp.args,
           '--single',
           opts.prompt,
         ],

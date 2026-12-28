@@ -5,7 +5,7 @@ import {
   claudePromptTextMatches,
   promptEchoCorrelation,
 } from '../../accept-correlation.js'
-import { claudeMcpConfigFile } from '../../claude-mcp-config.js'
+import { claudeMcpConfigContents, claudeMcpConfigFile } from '../../claude-mcp-config.js'
 import { composeAgentInstructions } from '../../instructions.js'
 import {
   type AgentManifest,
@@ -25,6 +25,7 @@ import { claudeTranscriptClassifierRules } from '../../manifests/claude-code-cla
 import { classifyClaudeLoginStatus } from '../../manifests/claude-login-status.js'
 import { createTranscriptClassifier } from '../../observer.js'
 import { claudeCodeCatalog } from './catalog.js'
+import { claudeConfiguredTools } from './configured-tools.js'
 import { claudeContext } from './context.js'
 import { claudeConversationFile } from './conversation-file.js'
 import { claudeCredentials } from './credentials.js'
@@ -74,6 +75,11 @@ export const claudeCodeManifest: AgentManifest = {
     promptModeHints: true,
     handoff: true,
     mcp: 'full',
+    agentTools: {
+      mcpSwitch: 'off',
+      pluginSwitch: 'off',
+      note: "Connectors you added on claude.ai are not in Claude Code's files, so they are not listed here.",
+    },
     hookInstall: 'settings-args',
     observationProvider: 'claude-code',
     observationProtocol: 'claude-causal',
@@ -252,6 +258,7 @@ export const claudeCodeManifest: AgentManifest = {
 
   posture: claudeCodePosture,
   skills: claudeSkills,
+  configuredTools: claudeConfiguredTools,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
     const mcp = claudeMcpMount(opts.mcpConfig, opts.runtimeDir)
@@ -472,6 +479,10 @@ export function claudeMcpMount(
       'claude-code tool mounts need the session runtime folder: their headers go in an owner-only file there, never in the argv or the env',
     )
   }
-  const { path, file } = claudeMcpConfigFile(runtimeDir, 'terminal', mcpConfig)
+  const { path, file } = claudeMcpConfigFile(
+    runtimeDir,
+    'terminal',
+    claudeMcpConfigContents(mcpConfig, 'malformed MCP config for claude-code terminal'),
+  )
   return { args: ['--mcp-config', path], files: [file] }
 }

@@ -30,6 +30,7 @@ import type {
   LaunchMode,
   PodiumGrants,
   PostureRequest,
+  SwitchedOffTool,
   UnmetRequirement,
 } from '@podium/harness'
 import type { SessionSpec } from '@podium/harness/driver/host'
@@ -62,23 +63,28 @@ export const PODIUM_CLI_NAME = 'podium'
  * - `uploadsDir`: this session's own folder under the state root's
  *   `uploads`, where chat attachments are staged. Never the parent folder,
  *   never another session's.
- * - `mcpServers`: the server names the spec's MCP configuration declares.
+ * - `mcpServers`: the names of Podium's own servers in the spec's MCP configuration.
+ * - `switchedOff`: the agent's own servers and plugins this session starts without
+ *   (`switched-off-tools.ts`).
  */
 export function podiumGrantsFor(
   where: { readonly stateRoot: string },
   sessionId: SessionId | string,
   spec: Pick<SessionSpec, 'mcpServers'>,
   context: Pick<HarnessContext, 'env'>,
+  switchedOff: readonly SwitchedOffTool[] = [],
 ): PodiumGrants {
   const cliPath = context.env.PODIUM_CLI_PATH?.trim()
   return {
     podiumCli: { name: PODIUM_CLI_NAME, path: cliPath || PODIUM_CLI_NAME },
     uploadsDir: sessionUploadsDir(sessionId, where.stateRoot),
     mcpServers: mcpServerNames(spec.mcpServers),
+    ...(switchedOff.length > 0 ? { switchedOff } : {}),
   }
 }
 
-/** The server names an MCP configuration declares; none when it declares none or cannot be read. */
+/** The names of Podium's own servers in an MCP configuration, never the workspace's shared ones:
+ *  a grant lets their tools run unasked. None when it declares none or cannot be read. */
 export function mcpServerNames(
   mcp: SessionSpec['mcpServers'],
   readConfig: (path: string) => string = (path) => readFileSync(path, 'utf8'),
@@ -95,7 +101,10 @@ export function mcpServerNames(
     const parsed = JSON.parse(text) as { mcpServers?: unknown }
     const servers = parsed?.mcpServers
     if (!servers || typeof servers !== 'object' || Array.isArray(servers)) return []
-    return Object.keys(servers).sort()
+    return Object.entries(servers)
+      .filter(([, server]) => (server as { shared?: unknown } | null)?.shared !== true)
+      .map(([name]) => name)
+      .sort()
   } catch {
     return []
   }
