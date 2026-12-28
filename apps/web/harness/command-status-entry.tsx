@@ -103,6 +103,7 @@ const REVIEW = {
     teardownTimeoutSeconds: 120,
   },
   scripts: [{ path: 'scripts/seed.sh', sha256: '3f'.repeat(32) }],
+  changed: [{ path: 'scripts/seed.sh', change: 'changed' }],
   ignored: ['lint'],
   overridden: true,
 }
