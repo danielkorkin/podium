@@ -20,8 +20,12 @@ import {
   type ReaderQuestion,
 } from './shared/reader-questions'
 import type { ModelSchema } from './shared/schema'
-import { sessionActivityAtOf, type SessionActivityQuestion } from './shared/session-activity'
-import type { SessionQuestionFacts, SessionQuestions } from './shared/session-questions'
+import { type SessionActivityQuestion, sessionActivityAtOf } from './shared/session-activity'
+import {
+  type SessionQuestionFacts,
+  type SessionQuestions,
+  sessionRootKeys,
+} from './shared/session-questions'
 import { directSessionReferenceKey, referenceKey } from './shared/session-reference'
 import type { RowSourceEvent } from './shared/source'
 import { createWorktreeQuestions } from './shared/worktree-questions'
@@ -951,12 +955,7 @@ export class ReaderQueries {
       const paths = new Set<string>()
       for (const cwd of [previous?.cwd, next?.cwd]) {
         if (cwd === undefined) continue
-        paths.add(machinePathKey(cwd))
-        if (machinePathSeparator(cwd) === '\\') {
-          for (const ancestor of machinePathAncestors(cwd)) paths.add(machinePathKey(ancestor))
-        } else
-          for (let at = cwd.indexOf('/'); at >= 0; at = cwd.indexOf('/', at + 1))
-            paths.add(cwd.slice(0, at))
+        for (const root of sessionRootKeys(cwd)) paths.add(root)
       }
       for (const path of paths) this.publishSessionPath(path)
     }
@@ -1018,13 +1017,7 @@ export class ReaderQueries {
       for (const kind of value.agentKind === 'shell' ? ['all'] : ['all', 'agents']) {
         if (kind === 'all' ? !allActivityChanged : !agentActivityChanged) continue
         keys.add(`activity:${kind}:exact:${machinePathKey(value.cwd)}`)
-        keys.add(`activity:${kind}:within:${machinePathKey(value.cwd)}`)
-        if (machinePathSeparator(value.cwd) === '\\') {
-          for (const path of machinePathAncestors(value.cwd))
-            keys.add(`activity:${kind}:within:${machinePathKey(path)}`)
-        } else
-          for (let at = value.cwd.indexOf('/'); at >= 0; at = value.cwd.indexOf('/', at + 1))
-            keys.add(`activity:${kind}:within:${value.cwd.slice(0, at)}`)
+        for (const root of sessionRootKeys(value.cwd)) keys.add(`activity:${kind}:within:${root}`)
       }
     }
     add(before, beforeVisible)

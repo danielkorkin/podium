@@ -137,6 +137,29 @@ it('tracks only addressed activity paths, exact matches and agent membership', (
   } finally { for (const stop of stops) stop(); f.pool.dispose() }
 })
 
+it.each(['/repo', '/repo/', '/'])('refreshes open readers of the root %s', root => {
+  const f = suppliedPool([session('one', '/repo/child')])
+  const question = { kind: 'commandRootActivity' as const, roots: [root] }
+  const activity: number[] = [], agents: number[] = [], present: boolean[] = []
+  const stops = [
+    autorun(() => activity.push(f.pool.queries.activity(question))),
+    autorun(() => agents.push(f.pool.queries.activity({ ...question, agentsOnly: true }))),
+    autorun(() => present.push(f.pool.queries.hasSessionWithin(root))),
+  ]
+  const later = '2027-01-01T00:00:00Z'
+  try {
+    f.apply({ type: 'update', rows: [session('one', '/repo/child', { lastActiveAt: later })] })
+    expect(activity).toEqual([Date.parse(stamp), Date.parse(later)])
+    expect(agents).toEqual([Date.parse(stamp), Date.parse(later)])
+    f.apply({ type: 'update', rows: [{ kind: 'session', id: 'one', value: undefined }] })
+    expect(activity.at(-1)).toBe(0)
+    expect(present).toEqual([true, false])
+    f.apply({ type: 'update', rows: [session('one', '/repo/child')] })
+    expect(activity.at(-1)).toBe(Date.parse(stamp))
+    expect(present).toEqual([true, false, true])
+  } finally { for (const stop of stops) stop(); f.pool.dispose() }
+})
+
 it('restores activity subscriptions when a parked session becomes visible', () => {
   const resume = { kind: 'codex-thread', value: 'activity-twins' }
   const parked = session('parked', '/target/child', { resume, issueId: 'selected', status: 'exited', stoppedAt: old })

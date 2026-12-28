@@ -175,18 +175,21 @@ const compareReference = (a: ReferenceSession, b: ReferenceSession) =>
   a.order < b.order ? -1 : a.order > b.order ? 1 : a.id.localeCompare(b.id)
 const compareSetupAgent = (a: SetupAgent, b: SetupAgent) =>
   a.at > b.at ? -1 : a.at < b.at ? 1 : a.setupOrder - b.setupOrder || a.id.localeCompare(b.id)
-function paths(cwd: string): string[] {
-  if (machinePathSeparator(cwd) === '\\')
-    return [
-      `exact:${machinePathKey(cwd)}`,
-      ...machinePathAncestors(machinePathKey(cwd)).map((path) => `within:${path}`),
-    ]
-  const out = new Set([`exact:${cwd}`, `within:${cwd}`])
+/** Every root key that holds a session in `cwd`: the folder itself and its
+ * ancestors, a POSIX ancestor both with and without its trailing slash. The index
+ * files under these keys and the pool notifies the same ones, so a root that finds
+ * a session is also told when that session changes. */
+export function sessionRootKeys(cwd: string): string[] {
+  if (machinePathSeparator(cwd) === '\\') return machinePathAncestors(machinePathKey(cwd))
+  const out = new Set([cwd])
   for (let at = cwd.indexOf('/'); at >= 0; at = cwd.indexOf('/', at + 1)) {
-    if (at > 0) out.add(`within:${cwd.slice(0, at)}`)
-    out.add(`within:${cwd.slice(0, at + 1)}`)
+    if (at > 0) out.add(cwd.slice(0, at))
+    out.add(cwd.slice(0, at + 1))
   }
   return [...out]
+}
+function paths(cwd: string): string[] {
+  return [`exact:${machinePathKey(cwd)}`, ...sessionRootKeys(cwd).map((root) => `within:${root}`)]
 }
 function same(a: SessionQuestionFacts | undefined, b: SessionQuestionFacts | undefined): boolean {
   return (
