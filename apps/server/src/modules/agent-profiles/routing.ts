@@ -64,6 +64,13 @@ export interface AgentRoutingDeps {
 
 export type RouteModelCall = (input: CompleteInput) => Promise<CompleteResult>
 
+/** The route a start would take, with nothing started; null when the person has no rules. */
+export type TryAgentRules = (input: {
+  task: TaskToRoute
+  userId: UserId
+  signal?: AbortSignal | undefined
+}) => Promise<AgentRoute | null>
+
 /** What the process that runs a start brings to the rules. */
 export interface RouteAsk {
   /** Podium's own model call. */

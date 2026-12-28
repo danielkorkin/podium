@@ -71,7 +71,7 @@ import {
   ownershipSnapshotFromMachines,
 } from './machine-access'
 import { resolveLaunchSelection } from './model-validation'
-import { AgentRoutingService } from './modules/agent-profiles/routing'
+import { AgentRoutingService, type TryAgentRules } from './modules/agent-profiles/routing'
 import { AgentProfileService } from './modules/agent-profiles/service'
 import { ApprovalService } from './modules/approvals/service'
 import { placeAutomation } from './modules/automations/placement'
@@ -88,6 +88,7 @@ import {
 import type { FetchLike } from './modules/credentials/chatgpt-plan/openai'
 import {
   type ChatgptSignInFlow,
+  composeChatgptPlan,
   composeChatgptSignIn,
 } from './modules/credentials/chatgpt-plan/service'
 import { credentialIdForRef } from './modules/credentials/credential-ref'
@@ -118,6 +119,8 @@ import { storedByteUploads } from './modules/files/stored-bytes'
 import { WriteFunnel } from './modules/funnel'
 import { createGitReader, resolveGitMachine } from './modules/git/read'
 import { HostsService } from './modules/hosts/service'
+import { type CompleteInput, complete } from './modules/inference/complete'
+import { onMachineTransport } from './modules/inference/on-machine'
 import { answerMachineOf, orderAnswerCommand } from './modules/interactions/answer-command'
 import { InteractionService } from './modules/interactions/service'
 import { storedSessionDeps } from './modules/interactions/stored-session'
@@ -407,6 +410,8 @@ export interface ApiServiceMembers {
   readonly layout: LayoutService
   readonly notices: NoticeService
   readonly agentProfiles: AgentProfileService
+  /** A person's agent rules on a task that need not exist (POD-58). */
+  readonly tryAgentRules: TryAgentRules
   readonly personMemory: PersonMemoryService
   /** The workspace's cloud machines: the commands' rows and jobs, and capabilities (POD-8516). */
   readonly cloudMachines: CloudMachineService
@@ -892,6 +897,19 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
         ),
       ),
   })
+  // The same model call a start makes (`relay.ts`), composed here because any process answers a
+  // query. It records no credential failure: a trial changes nothing.
+  const trialModel = {
+    store,
+    fetch: providerFetch,
+    onMachine: onMachineTransport({ store, queries: machineQueries }),
+    chatgptPlan: composeChatgptPlan({ store, now, fetch: providerFetch }).keeper,
+  }
+  const tryAgentRules: TryAgentRules = async ({ task, userId, signal }) => {
+    const modelCall = async (input: CompleteInput) => await complete(trialModel, input)
+    const routed = await agentRouting.route({ task, userId, ask: { modelCall, signal } })
+    return routed?.route ?? null
+  }
   // The transcript lake's reads, rows and parts, in every process (POD-8163); its mirror is the
   // machine process's.
   const lakeReads = transcriptLakeReadsOf(store, parts.transcriptLake)
@@ -2282,6 +2300,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     layout,
     notices,
     agentProfiles,
+    tryAgentRules,
     personMemory,
     cloudMachines,
     memoryPrompt,

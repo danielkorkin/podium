@@ -21,6 +21,7 @@ import {
   FixedAgentRuleEditor,
   type NamedChoice,
 } from './agent-rule-editor'
+import { AgentRuleTrialForm } from './agent-rule-trial'
 import { Row, Section, useSettingsPermitted } from './shared'
 
 const createRepositories = (pool: MobxPool) => new SettingsRepositories(pool)
@@ -46,6 +47,8 @@ export const AgentRulesSettings = observer(function AgentRulesSettings({
   const write = (next: Partial<AgentRules>) =>
     patch({ agentRules: { ...settings.agentRules, ...next } })
   const { fixed, described } = settings.agentRules
+  const canEdit = useSettingsPermitted('records.userPreferences.edit')
+  const { openTakeover } = useSettingsFrame()
   return (
     <>
       <RuleList<FixedAgentRule>
@@ -74,6 +77,29 @@ export const AgentRulesSettings = observer(function AgentRulesSettings({
         write={(described) => write({ described })}
         editor={(props) => <DescribedAgentRuleEditor {...props} />}
       />
+      {canEdit && fixed.length + described.length > 0 && (
+        <Section>
+          <Row
+            label="Test your rules"
+            description="Describe a task and see which rule fits it. Nothing starts."
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                openTakeover({
+                  title: 'Test your rules',
+                  description:
+                    'Checks the task against your saved rules, as a real start does. Nothing starts and no task is created.',
+                  content: <AgentRuleTrialForm projects={projects} />,
+                })
+              }
+            >
+              Test a task
+            </Button>
+          </Row>
+        </Section>
+      )}
     </>
   )
 })

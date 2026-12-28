@@ -5,12 +5,14 @@
  */
 
 import type { FamilyState } from '../derived-family'
+import type { TryAgentRules } from './routing'
 import type { AgentProfileCaller, AgentProfileService } from './service'
 
 /** Exactly what the agent-profile reads reach, named. */
 export interface AgentProfileState {
   readonly profiles: AgentProfileService
   readonly caller: AgentProfileCaller
+  readonly tryRules: TryAgentRules
 }
 
 /** The service plus WHO is asking: identity only, no capability. */
@@ -19,6 +21,7 @@ export function selectAgentProfileState(
 ): AgentProfileState {
   return {
     profiles: state.services.agentProfiles,
+    tryRules: state.services.tryAgentRules,
     caller: { userId: state.caller.userId, actorSessionId: state.caller.actorSessionId ?? null },
   }
 }

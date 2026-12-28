@@ -33,7 +33,7 @@ interface EditorProps<T> {
   onCancel: () => void
 }
 
-const listOf = (text: string): string[] => [
+export const listOf = (text: string): string[] => [
   ...new Set(
     text
       .split(',')

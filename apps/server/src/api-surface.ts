@@ -643,7 +643,7 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
   // The workspace store's vault: each process reads the stored data key and its reset guard from
   // the rows (POD-8480), so any process answers.
   ...procedures('vault', [[['status', 'reset'], A]]),
-  ...procedures('agentProfiles', [[['list', 'show', 'export'], A]]),
+  ...procedures('agentProfiles', [[['list', 'show', 'export', 'tryRules'], A]]),
   ...procedures('memory', [[['preview', 'search', 'export'], A]]),
   ...procedures('notices', [[['list', 'unreadCount'], A]]),
   ...procedures('layout', [[['get', 'set', 'clear'], A]]),

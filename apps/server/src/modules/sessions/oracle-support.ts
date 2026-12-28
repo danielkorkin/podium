@@ -70,6 +70,7 @@ import {
   receivedAccessFrame,
   runningSessionRuns,
 } from '../../test-support/session-run'
+import type { FetchLike as CredentialFetch } from '../credentials/chatgpt-plan/openai'
 import type { PortableStateFence } from '../server-transfer/portable-fence'
 import type { ChannelTargets } from '../updates/channel-targets'
 
@@ -254,6 +255,8 @@ export async function makeOracle(
      * `server-move` operation kind.
      */
     installation?: false
+    /** The model provider's endpoints, when a test makes one of Podium's own model calls. */
+    credentialProviderFetch?: CredentialFetch
     /** Store wake-up options; tests that count a long local-refresh window disable the poll. */
     wakeUp?: StoreWakeUpOptions
   } = {},
@@ -307,6 +310,9 @@ export async function makeOracle(
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.mailAwait ? { mailAwait: opts.mailAwait } : {}),
     ...(opts.installation === false ? { installation: null } : {}),
+    ...(opts.credentialProviderFetch
+      ? { credentialProviderFetch: opts.credentialProviderFetch }
+      : {}),
   })
   registries.push(reg)
   const daemon: ControlMessage[] = []

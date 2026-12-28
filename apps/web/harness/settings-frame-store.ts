@@ -237,6 +237,11 @@ const answers: Record<string, unknown> = {
     hasPassword: true,
     canManageInstance: !member,
   },
+  'agentProfiles.tryRules.query': {
+    by: 'model',
+    rule: 'Small wording changes in the interface',
+    profile: 'Quick edits',
+  },
   'auth.mobileSessions.query': [],
   'setup.info.query': setupInfo,
   'setup.provenance.query': {},

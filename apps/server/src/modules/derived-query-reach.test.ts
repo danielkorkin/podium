@@ -105,6 +105,7 @@ const DERIVED_QUERY_REACH: Readonly<Record<string, Reach>> = {
   'agentProfiles.list': none('shared deployment profiles'),
   'agentProfiles.show': none('shared deployment profiles'),
   'agentProfiles.export': none('shared deployment profiles'),
+  'agentProfiles.tryRules': callerKeyed("the caller's own agent rules"),
   'cloud.capabilities': none('provider capabilities'),
   'layout.get': callerKeyed("the caller's own layout snapshot (layoutAuthzDepsOf -> layoutActor)"),
   'updates.checkSpace': none('machine space limits for machines the caller may see'),

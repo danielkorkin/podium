@@ -1385,6 +1385,13 @@ type UpdateStartability = {
     reason: string;
 };
 
+type Input_agentProfiles_tryRules = {
+    labels?: string[] | undefined;
+    repoId?: string | undefined;
+    text?: string | undefined;
+    title: string;
+    type?: "decision" | "phase" | "task" | undefined;
+};
 type Input_automations_create = {
     agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
     cron?: null | string | undefined;
@@ -2136,6 +2143,16 @@ type Output_agentProfiles_show = {
 } & {
     machineName: null | string;
 };
+type Output_agentProfiles_tryRules = (null) | ({
+    by: "default";
+    profile?: string | undefined;
+    reason: "cannot-run" | "failed" | "no-match" | "not-configured" | "profile-gone" | "slow" | "unreadable" | "unsure";
+    rule?: string | undefined;
+}) | ({
+    by: "model" | "rule";
+    profile: string;
+    rule: string;
+});
 type Output_auth_status = {
     canManageInstance: boolean;
     hasOwnCredential: boolean;
@@ -6725,6 +6742,11 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 ref: string;
             };
             output: Output_agentProfiles_show;
+            meta: unknown;
+        }>;
+        "tryRules": TRPC.TRPCQueryProcedure<{
+            input: Input_agentProfiles_tryRules;
+            output: Output_agentProfiles_tryRules;
             meta: unknown;
         }>;
     };

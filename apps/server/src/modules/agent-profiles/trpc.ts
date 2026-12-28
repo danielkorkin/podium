@@ -1,6 +1,6 @@
 /**
  * THE AGENT-PROFILE READS (POD-6107): `list`, `show`, `export`, for the CLI,
- * which has no replica. The app reads profiles from its pool (the synced
+ * which has no replica, and `tryRules` for Settings (POD-58). The app reads profiles from its pool (the synced
  * `agentProfile` kind, POD-6676), and every write is a generic edit on
  * `sync.submit` (`records.agentProfile.*`, `records.ts`).
  */

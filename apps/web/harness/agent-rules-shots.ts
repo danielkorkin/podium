@@ -22,6 +22,12 @@ const list = async (page: Page) => {
   await page.getByRole('heading', { name: 'Agent rules' }).scrollIntoViewIfNeeded()
   await page.getByRole('heading', { name: 'Written rules' }).scrollIntoViewIfNeeded()
 }
+const tryTask = async (page: Page) => {
+  await page.getByRole('button', { name: 'Test a task' }).click()
+  await page.getByRole('textbox', { name: 'Title' }).fill('Reword the empty inbox')
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await page.getByText('Profile Quick edits').scrollIntoViewIfNeeded()
+}
 try {
   const shots = ['dark', 'light'].flatMap((theme) => {
     const settings = `settings-frame.html?rules&populated&page=agents&theme=${theme}`
@@ -34,6 +40,7 @@ try {
         await project.click()
         if ((await project.isChecked()) === before) throw new Error('the project did not toggle')
       }),
+      shot(`test-${theme}`, 1180, settings, tryTask),
       shot(
         `task-${theme}`,
         420,
@@ -46,6 +53,7 @@ try {
   })
   await Promise.all([
     ...shots,
+    shot('test-phone', 390, 'settings-frame.html?rules&populated&page=agents', tryTask),
     shot('settings-phone', 390, 'settings-frame.html?rules&populated&page=agents', list),
   ])
 } finally {

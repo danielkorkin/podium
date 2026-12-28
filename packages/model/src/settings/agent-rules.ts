@@ -65,6 +65,19 @@ export interface RoutableTask {
   readonly repoId?: string | null | undefined
 }
 
+/** How much of a task's text a trial takes: it travels in a request's address. */
+export const MAX_AGENT_RULE_TRIAL_TEXT = 2_000
+
+/** A task that need not exist, to test a person's saved rules against (POD-58). */
+export const AgentRuleTrial = z.object({
+  title: z.string().trim().min(1).max(500),
+  text: z.string().max(MAX_AGENT_RULE_TRIAL_TEXT).default(''),
+  labels: Words,
+  type: IssueType.optional(),
+  repoId: RepoIdField.optional(),
+})
+export type AgentRuleTrial = z.infer<typeof AgentRuleTrial>
+
 /** Whether a task's own fields leave the agent open, so a rule may choose it. */
 export function agentLeftOpen(fields: {
   agentProfileId?: string | null | undefined

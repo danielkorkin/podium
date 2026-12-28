@@ -1,6 +1,6 @@
 import type { PodiumSettings } from '@podium/runtime'
 import { normalizeSettings } from '@podium/runtime'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AgentRulesSettings } from './agent-rules'
@@ -23,7 +23,14 @@ vi.mock('../settings-frame', () => ({
     closeTakeover: () => frame.open(null),
   }),
 }))
-afterEach(cleanup)
+const tryRules = vi.hoisted(() => vi.fn())
+vi.mock('../stable-access', () => ({
+  useSettingsTrpc: () => ({ agentProfiles: { tryRules: { query: tryRules } } }),
+}))
+afterEach(() => {
+  cleanup()
+  tryRules.mockReset()
+})
 
 let saved: PodiumSettings
 function Page({ rules }: { rules: object }) {
@@ -101,4 +108,49 @@ it('reorders, edits and removes rules, and says when a profile is gone', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Edit: small copy changes' }))
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   expect(saved.agentRules.described.map((rule) => rule.id)).toEqual(['b'])
+})
+
+it('tests a task against the rules, and an edit takes the answer away', async () => {
+  tryRules.mockResolvedValueOnce({ by: 'rule', rule: 'label docs', profile: 'Cheap' })
+  render(<Page rules={{ fixed: [{ id: 'f', profileId: 'cheap', labels: ['docs'] }] }} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Test a task' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+  expect(screen.getByText('Give the task a title.')).toBeTruthy()
+  expect(tryRules).not.toHaveBeenCalled()
+  type('Title', 'Fix the guide')
+  type('Labels', 'docs, copy')
+  fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+  expect(await screen.findByText('Profile Cheap, by rule: label docs')).toBeTruthy()
+  expect(tryRules.mock.calls[0]![0]).toEqual({
+    title: 'Fix the guide',
+    text: '',
+    labels: ['docs', 'copy'],
+    type: 'task',
+  })
+  type('Title', 'Fix the guide again')
+  expect(screen.queryByText(/Profile Cheap/)).toBeNull()
+
+  tryRules.mockRejectedValueOnce(new Error('The server is not reachable.'))
+  fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+  expect(await screen.findByText('The server is not reachable.')).toBeTruthy()
+})
+
+it('an answer to a task that changed meanwhile is dropped', async () => {
+  let answer = (_route: object) => {}
+  tryRules.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+  render(<Page rules={{ described: [{ id: 'd', profileId: 'cheap', text: 'copy' }] }} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Test a task' }))
+  type('Title', 'One')
+  fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+  expect(screen.getByText('Checking your rules…')).toBeTruthy()
+  type('Title', 'Two')
+  expect(tryRules.mock.calls.at(-1)![1].signal.aborted).toBe(true)
+  await act(async () => answer({ by: 'model', rule: 'copy', profile: 'Cheap' }))
+  expect(screen.queryByText(/Profile Cheap/)).toBeNull()
+  expect(screen.queryByText('Checking your rules…')).toBeNull()
+})
+
+it('offers no test without rules', () => {
+  render(<Page rules={{}} />)
+  expect(screen.queryByRole('button', { name: 'Test a task' })).toBeNull()
 })
