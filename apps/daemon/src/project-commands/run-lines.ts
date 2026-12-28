@@ -74,7 +74,7 @@ async function endTree(child: ChildProcess): Promise<void> {
 }
 
 /** Colours, cursor moves and other control characters are no text; a lone CR redraws a line. */
-const plain = (text: string): string =>
+export const plain = (text: string): string =>
   text
     // biome-ignore lint/suspicious/noControlCharactersInRegex: this removes them.
     .replace(/\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_])/gu, '')

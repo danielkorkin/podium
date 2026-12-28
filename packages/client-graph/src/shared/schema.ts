@@ -1826,7 +1826,10 @@ const DECLARED = defineSchema({
     {
       run: { type: 'object', note: 'The last run (`IssueTestRun`); absent: tests not run.' },
       stale: { type: 'boolean', note: 'The code changed since `run`.' },
-      updatedAt: { type: 'isoDate', note: 'When either last changed.' },
+      updatedAt: {
+        type: 'isoDate',
+        note: 'When `run` was last compared with the code, or was stored.',
+      },
     },
   ),
   /**

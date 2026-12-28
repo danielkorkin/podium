@@ -4,19 +4,34 @@
  * Every runner writes its own flavour, so only what they share is read: `<testcase>` with a
  * `<failure>`, `<error>` or `<skipped>` inside. The totals a suite states about itself are not
  * used: some runners count reruns in them, and some leave them out. A suite may also fail outside
- * any test (a file that does not load); that counts as one failure under the suite's name.
+ * any test (a file that does not load); that counts as one failure under the suite's name. Totals
+ * that state a failure while no case has one are told apart (`stated`): that is no pass.
  *
  * The scan is linear and expands nothing but the five XML entities and character references, so a
  * report cannot make it load or build anything. A report that ends in the middle is refused: it is
  * what a stopped runner leaves behind.
+ *
+ * THE FILE IS UNTRUSTED: a DOCTYPE, too many cases, too deep a nesting or too long a tag refuses
+ * it. Texts are one line of visible characters, and `clean` sees them before they are cut, so no
+ * half of a hidden value is left.
  */
 import { type IssueTestFailure, TEST_FAILURE_TEXT_MAX } from '@podium/model'
+import { visibleText } from '@podium/protocol/command-status'
+import { plain } from './run-lines'
+
+const CASES_MAX = 200_000
+const DEPTH_MAX = 64
+const TAG_MAX_CHARS = 1024 * 1024
+/** Of a failure's text, of which one line is kept. */
+const BODY_MAX_CHARS = 64 * 1024
 
 export interface JunitReport {
   readonly passed: number
   readonly failed: number
   readonly skipped: number
   readonly failures: readonly IssueTestFailure[]
+  /** A suite's totals state a failure, and no case has one. */
+  readonly stated: boolean
 }
 
 const NAMED: Readonly<Record<string, string>> = {
@@ -58,8 +73,6 @@ function tagEnd(xml: string, at: number): number {
   return -1
 }
 
-const short = (text: string): string =>
-  text.length <= TEST_FAILURE_TEXT_MAX ? text : `${text.slice(0, TEST_FAILURE_TEXT_MAX - 1)}…`
 const firstLine = (text: string): string =>
   text
     .split('\n')
@@ -72,7 +85,18 @@ interface Open {
 }
 
 /** The report's test cases, or `undefined` when the text is not a whole JUnit report. */
-export function readJunit(xml: string, failuresMax: number): JunitReport | undefined {
+export function readJunit(
+  xml: string,
+  failuresMax: number,
+  clean: (text: string) => string = (text) => text,
+): JunitReport | undefined {
+  const short = (text: string): string => {
+    const shown = visibleText(clean(plain(text)).replace(/\s+/gu, ' ').trim())
+    return shown.length <= TEST_FAILURE_TEXT_MAX
+      ? shown
+      : `${shown.slice(0, TEST_FAILURE_TEXT_MAX - 1)}…`
+  }
+  let stated = false
   const open: Open[] = []
   const failures: IssueTestFailure[] = []
   let passed = 0
@@ -84,6 +108,9 @@ export function readJunit(xml: string, failuresMax: number): JunitReport | undef
   let message = ''
   /** The text of an open `<failure>` without a message. */
   let body: string | undefined
+  const addBody = (text: string): void => {
+    if (body !== undefined && body.length < BODY_MAX_CHARS) body += text
+  }
 
   const suiteName = (): string | undefined => {
     for (let i = open.length - 1; i >= 0; i -= 1) {
@@ -102,19 +129,21 @@ export function readJunit(xml: string, failuresMax: number): JunitReport | undef
       ...(message ? { message: short(message) } : {}),
     })
   }
-  const endCase = (tag: string): void => {
+  /** False: there are too many. */
+  const endCase = (tag: string): boolean => {
     if (result === 'failed') {
       const suite = attribute(tag, 'classname') ?? attribute(tag, 'file') ?? suiteName()
       addFailure(attribute(tag, 'name') ?? 'Unnamed test', suite)
     } else if (result === 'skipped') skipped += 1
     else passed += 1
+    return passed + failed + skipped <= CASES_MAX
   }
 
   let at = xml.charCodeAt(0) === 0xfeff ? 1 : 0
   for (;;) {
     const next = xml.indexOf('<', at)
     const text = xml.slice(at, next < 0 ? xml.length : next)
-    if (body !== undefined) body += decode(text)
+    if (body !== undefined) addBody(decode(text.slice(0, BODY_MAX_CHARS)))
     else if (open.length === 0 && text.trim() !== '') return undefined
     if (next < 0) break
     const skipTo = (end: string, from: number): number => {
@@ -125,7 +154,8 @@ export function readJunit(xml: string, failuresMax: number): JunitReport | undef
       at = skipTo('-->', next + 4)
     } else if (xml.startsWith('<![CDATA[', next)) {
       at = skipTo(']]>', next + 9)
-      if (at > 0 && body !== undefined) body += xml.slice(next + 9, at - 3)
+      if (at > 0 && body !== undefined)
+        addBody(xml.slice(next + 9, Math.min(at - 3, next + 9 + BODY_MAX_CHARS)))
     } else if (xml.startsWith('<?', next)) {
       at = skipTo('?>', next + 2)
     } else if (xml.startsWith('<!', next)) {
@@ -136,15 +166,16 @@ export function readJunit(xml: string, failuresMax: number): JunitReport | undef
       const name = xml.slice(next + 2, at - 1).trim()
       const last = open.pop()
       if (at < 0 || last?.name !== name) return undefined
-      if (name === 'testcase') endCase(last.tag)
-      else if ((name === 'failure' || name === 'error') && body !== undefined) {
+      if (name === 'testcase') {
+        if (!endCase(last.tag)) return undefined
+      } else if ((name === 'failure' || name === 'error') && body !== undefined) {
         message ||= firstLine(body)
         body = undefined
         if (open.at(-1)?.name === 'testsuite') addFailure(suiteName() ?? 'Test suite', undefined)
       }
     } else {
       at = tagEnd(xml, next)
-      if (at < 0) return undefined
+      if (at < 0 || at - next > TAG_MAX_CHARS || open.length >= DEPTH_MAX) return undefined
       const tag = xml.slice(next, at)
       const name = /^<([^\s/>]+)/u.exec(tag)?.[1]
       if (name === undefined) return undefined
@@ -154,12 +185,14 @@ export function readJunit(xml: string, failuresMax: number): JunitReport | undef
       }
       const parent = open.at(-1)?.name
       const alone = tag.endsWith('/>')
+      if (name === 'testsuite' || name === 'testsuites')
+        stated ||= ['failures', 'errors'].some((key) => Number(attribute(tag, key) ?? 0) > 0)
       if (name === 'testcase') {
         // googletest lists a disabled test without an element that says so.
         const status = attribute(tag, 'status')
         result = status === 'notrun' || status === 'skipped' ? 'skipped' : 'passed'
         message = ''
-        if (alone) endCase(tag)
+        if (alone && !endCase(tag)) return undefined
       } else if (name === 'skipped' && parent === 'testcase') {
         if (result === 'passed') result = 'skipped'
       } else if (
@@ -178,5 +211,5 @@ export function readJunit(xml: string, failuresMax: number): JunitReport | undef
     if (at < 0) return undefined
   }
   if (open.length > 0 || (root !== 'testsuites' && root !== 'testsuite')) return undefined
-  return { passed, failed, skipped, failures }
+  return { passed, failed, skipped, failures, stated: stated && failed === 0 }
 }

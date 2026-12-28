@@ -141,6 +141,12 @@ export const IssueTests = observer(function IssueTests({
         </p>
       )}
       {view.stale && <p className="mt-1.5 text-[13px] text-warning">{view.stale}</p>}
+      {view.comparedAt && (
+        <p className="mt-1.5 text-[12px] text-text-dim">
+          Same code when last checked, <IssueAge stamp={view.comparedAt} />. Edits show when the
+          agent’s turn ends or on a commit.
+        </p>
+      )}
       {view.notes.map((note) => (
         <p key={note} className="mt-1 break-words text-[12px] text-text-dim">
           {note}

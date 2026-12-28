@@ -40,7 +40,7 @@ import {
   submitNow,
   TITLE_RULE_TERSE,
 } from '@podium/protocol'
-import { TEST_INCOMPLETE_TEXT, testCountsText } from '@podium/protocol/command-status'
+import { testCountsText, testRunNotes, testStaleText } from '@podium/protocol/command-status'
 import { z } from 'zod'
 import {
   artifactFromText,
@@ -547,13 +547,14 @@ function testLines(state: IssueTestState): string {
   const { run } = state
   if (!run) return `tests: ${TEST_WORD['not-run']} (podium issue test <id> --wait)`
   const more = (run.counts?.failed ?? 0) - run.failures.length
+  const stale = testStaleText(run, state.stale === true)
   const on = run.commit
     ? ` on ${run.commit.slice(0, 7)}${run.uncommitted ? ' with uncommitted changes' : ''}`
     : ''
   return [
     `tests: ${TEST_WORD[issueTestVerdict(state)]}, ${testCountsText(run) ?? 'no counts reported'}${on}, ${run.endedAt}`,
-    ...(state.stale ? ['  STALE: the code has changed since this run'] : []),
-    ...(run.incomplete ? [`  ${TEST_INCOMPLETE_TEXT[run.incomplete]}`] : []),
+    stale ? `  STALE: ${stale}` : `  Same code when last checked, ${state.updatedAt}`,
+    ...testRunNotes(run).map((note) => `  ${note}`),
     ...run.failures.map((f) => `  failed: ${f.suite ? `${f.suite} › ` : ''}${f.name}`),
     ...(more > 0 ? [`  and ${more} more failed`] : []),
   ].join('\n')

@@ -21,6 +21,7 @@ import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
 import { endCommandAsMachine } from '../../test-support/machine-command-end'
 import { openTestStore } from '../../test-support/open-test-store'
 import { seedRows } from '../../test-support/seed-rows'
+import { commandRecordInput } from '../effects/published-input'
 import { saveReportedTests, testsToAsk } from './test-state'
 import { worktreePartition } from './worktree-partition'
 import { cancelWorktreeRuns } from './worktree-setup-command'
@@ -186,6 +187,56 @@ describe('a run of the tests', () => {
   })
 })
 
+describe('who asks for a run', () => {
+  const agentOf = (person: CommandPrincipal) =>
+    ({
+      ...person,
+      capability: {
+        ...(person as { capability: object }).capability,
+        actorSessionId: asSessionId('s1'),
+      },
+    }) as CommandPrincipal
+
+  it('an agent runs with its person’s approvals, and the result says an agent asked', async () => {
+    const t = await setUp()
+    await t.store.projectCommands.approve(t.owner, t.repoId, HASH, new Date().toISOString())
+    expect(await t.ask({}, agentOf(t.person))).toMatchObject({ outcome: 'applied' })
+    expect(JSON.parse((await t.open())!.bodyJson!)).toMatchObject({
+      grant: { approved: [HASH] },
+      byAgent: true,
+    })
+    const [record] = await t.store.effects.listCommandRecords(
+      { target: { kind: 'issue', id: t.id } },
+      5,
+    )
+    expect(commandRecordInput('tests.run', record?.input)).toEqual({ issueId: t.id, byAgent: true })
+    await t.end('succeeded', { run: RUN })
+    expect((await t.state())?.run?.byAgent).toBe(true)
+    await t.ask()
+    // Only the server says who asked.
+    await t.end('succeeded', { run: { ...RUN, byAgent: true } })
+    expect((await t.state())?.run?.byAgent).toBeUndefined()
+  })
+
+  it('can hand in no result', async () => {
+    const t = await setUp()
+    for (const principal of [t.person, agentOf(t.person)])
+      expect(await t.ask({ run: { ...RUN, outcome: 'passed' } }, principal)).toMatchObject({
+        outcome: 'rejected',
+      })
+    expect(await t.open()).toBeUndefined()
+    expect(await t.state()).toBeUndefined()
+  })
+
+  it('the next run is told what the last one wrote', async () => {
+    const t = await setUp()
+    await t.ask()
+    await t.end('succeeded', { run: { ...RUN, wrote: ['test.log'] } })
+    await t.ask()
+    expect(JSON.parse((await t.open())!.bodyJson!)).toMatchObject({ wrote: ['test.log'] })
+  })
+})
+
 describe('the approval given with a run', () => {
   const waiting = async () => {
     const t = await setUp()
@@ -243,6 +294,8 @@ describe('what the git state probe says of the tests', () => {
     expect(await t.state()).toMatchObject({ run: RUN, stale: true })
     await t.probed({ declared: true, stale: false }, asked)
     expect((await t.state())?.stale).toBeUndefined()
+    // When it was compared, so that nobody reads it as true of an edit made since.
+    expect((await t.state())?.updatedAt).toBe('2026-12-28T11:00:00.000Z')
     // The result outlives the project's declaration.
     await t.probed({ declared: false })
     expect((await t.state())?.run?.id).toBe('run-1')

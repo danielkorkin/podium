@@ -16,6 +16,8 @@ export const TEST_FAILURES_MAX = 50
 export const TEST_FAILURE_TEXT_MAX = 300
 /** The most files named as changed while the tests ran. */
 export const TEST_CHANGED_FILES_MAX = 5
+/** The most files and folders a run remembers as written by itself. */
+export const TEST_WROTE_MAX = 50
 
 export const IssueTestFailure = z.object({
   name: z.string().max(TEST_FAILURE_TEXT_MAX),
@@ -34,6 +36,7 @@ export const IssueTestIncompleteReason = z.enum([
   'interrupted',
   /** A declared result file was not written by this run, or does not read. */
   'results-missing',
+  /** The files name no test, or only skipped ones. */
   'none-ran',
 ])
 export type IssueTestIncompleteReason = z.infer<typeof IssueTestIncompleteReason>
@@ -57,16 +60,35 @@ export const IssueTestRun = z.object({
   results: boundedArray(z.string().max(1024), 50),
   /** The ones this run did not write, or that do not read. */
   missing: boundedArray(z.string().max(1024), 50).optional(),
-  /** Of the line that failed. */
+  /**
+   * What made it `failed`: a test case, totals that state a failure no case names, or the command's
+   * exit. A pass needs none of them.
+   */
+  failedBy: z
+    .array(z.enum(['tests', 'totals', 'command']))
+    .max(3)
+    .optional(),
+  /** Of the line that failed; absent when a signal ended it. */
   exitCode: z.number().int().optional(),
   /** The commit the worktree was on when the run began. */
   commit: z.string().max(128).optional(),
   /** The tested files also held changes that were not in `commit`. */
   uncommitted: z.boolean().optional(),
-  /** The git tree of the files as the run began: equal trees are equal code. */
-  tree: z.string().max(128).optional(),
-  /** Files that changed while the tests ran, so the result is of neither state for certain. */
+  /**
+   * The tested files: equal values are equal code. Absent when the code changed while the tests ran,
+   * or when that could not be compared, because the result is then of no state for certain.
+   */
+  tree: z.string().max(256).optional(),
+  /** Some of the files that changed while the tests ran, and how many did. */
   changed: boundedArray(z.string().max(1024), TEST_CHANGED_FILES_MAX).optional(),
+  changedCount: z.number().int().positive().optional(),
+  /**
+   * Untracked files and folders (`coverage/`) that were new after this run or an earlier one: its
+   * logs, and no change of the code. Git cannot say who made them, so the page names them.
+   */
+  wrote: boundedArray(z.string().max(1024), TEST_WROTE_MAX).optional(),
+  /** An agent asked for it, for its person. Set by the server. */
+  byAgent: z.boolean().optional(),
   startedAt: z.string().max(64).optional(),
   endedAt: z.string().max(64),
 })
@@ -77,6 +99,7 @@ export const IssueTestState = z.object({
   run: IssueTestRun.optional(),
   /** The code is no longer what `run` tested. Absent while it is, or when nobody could compare. */
   stale: z.boolean().optional(),
+  /** When `run` was last compared with the code, or was stored. */
   updatedAt: z.string(),
 })
 export type IssueTestState = z.infer<typeof IssueTestState>

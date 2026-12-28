@@ -37,7 +37,7 @@ export async function testsToAsk(
 
 type Commit = <T>(write: (scope: WriteScope) => Promise<T>) => Promise<T>
 
-/** Save what the probe said. Nothing is written when nothing changed. */
+/** Save what the probe said: with a run it could compare, also when that was. */
 export async function saveReportedTests(
   store: SessionStore,
   commit: Commit,
@@ -56,7 +56,6 @@ export async function saveReportedTests(
   const next = (held: IssueTestState | undefined): IssueTestState | undefined => {
     if (!held?.run) return declared ? (held ?? { id, updatedAt: now }) : undefined
     if (reported.stale === undefined || held.run.id !== asked?.runId) return held
-    if (reported.stale === (held.stale === true)) return held
     const { stale: _stale, ...rest } = held
     return { ...rest, ...(reported.stale ? { stale: true } : {}), updatedAt: now }
   }

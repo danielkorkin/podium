@@ -8,9 +8,10 @@
  * out of time, or left a declared file unwritten is `incomplete`, unless a test is known to have
  * failed.
  *
- * WHICH CODE IT WAS. The commit and the git tree of the files are taken just before the command
- * starts; the git state probe compares that tree later. Files that changed while the tests ran are
- * named, because the result then belongs to neither state for certain.
+ * WHICH CODE IT WAS. The files are read just before the command starts and again after it. What the
+ * run itself wrote is no change of the code: the declared files, and untracked files that were new
+ * (`ownOutput`). Any other change, by the tests or by an agent, is named, and then the result is of
+ * no state for certain and carries no `tree`. The git state probe compares the `tree` later.
  *
  * Commands of one worktree run one at a time (the partition), so setup and a removal never overlap
  * a run. No lock is held while the tests run. AFTER A DAEMON RESTART it ends `interrupted` and is
@@ -21,13 +22,14 @@ import {
   type IssueTestIncompleteReason,
   type IssueTestRun,
   TEST_CHANGED_FILES_MAX,
+  TEST_WROTE_MAX,
 } from '@podium/model'
 import {
   TestsRunCommandBody,
   type TestsRunCommandResult,
   type TestsRunFailure,
 } from '@podium/protocol/daemon'
-import { checkoutOf, type FilesAtStart, filesAtStart } from '../checkpoints/store'
+import { checkoutOf, type FileChange, type FilesAtStart, filesAtStart } from '../checkpoints/store'
 import { cutGitOutput } from '../git/output'
 import { runGit } from '../git/run-git'
 import type {
@@ -69,7 +71,7 @@ const failed = (
 export function testOutcome(
   ran: RunLinesOutcome,
   read: ReadResults,
-): Pick<IssueTestRun, 'outcome' | 'incomplete'> {
+): Pick<IssueTestRun, 'outcome' | 'incomplete' | 'failedBy'> {
   const incomplete: IssueTestIncompleteReason | undefined =
     ran.state === 'cancelled'
       ? 'stopped'
@@ -78,17 +80,54 @@ export function testOutcome(
         : read.missing.length > 0
           ? 'results-missing'
           : undefined
-  if ((read.counts?.failed ?? 0) > 0) {
-    return { outcome: 'failed', ...(incomplete ? { incomplete } : {}) }
+  const failedBy: NonNullable<IssueTestRun['failedBy']> = [
+    ...((read.counts?.failed ?? 0) > 0 ? (['tests'] as const) : []),
+    ...(read.stated ? (['totals'] as const) : []),
+    ...(ran.state === 'failed' ? (['command'] as const) : []),
+  ]
+  // A test known to have failed is a failure, however the run ended. A command that failed and
+  // left a file unwritten may have tested nothing.
+  if (failedBy.some((by) => by !== 'command') || (failedBy.length > 0 && !incomplete)) {
+    return { outcome: 'failed', failedBy, ...(incomplete ? { incomplete } : {}) }
   }
   if (incomplete) return { outcome: 'incomplete', incomplete }
-  // An empty or all-skipped report tested nothing, whatever the exit code says.
-  if (read.counts?.passed === 0 && ran.state !== 'failed') {
-    return { outcome: 'incomplete', incomplete: 'none-ran' }
+  // An empty or all-skipped report tested nothing.
+  if (read.counts?.passed === 0) return { outcome: 'incomplete', incomplete: 'none-ran' }
+  return { outcome: 'passed' }
+}
+
+/**
+ * Which changes are the run's own output: untracked files that were new, and those an earlier run
+ * wrote (`before`). A new folder is named once, as `coverage/`. A file that git tracks, or that was
+ * there and is not known as output, is code.
+ */
+export function ownOutput(
+  changes: readonly FileChange[],
+  folders: ReadonlySet<string>,
+  before: readonly string[],
+): { wrote: string[]; code: string[] } {
+  const covers = (path: string) => (known: string) =>
+    known.endsWith('/') ? path.startsWith(known) : path === known
+  const wrote = new Set(before)
+  const code: string[] = []
+  for (const { path, untracked, created } of changes) {
+    if (untracked && before.some(covers(path))) continue
+    if (!untracked || !created) {
+      code.push(path)
+      continue
+    }
+    const parts = path.split('/')
+    let name = path
+    for (let depth = 1; depth < parts.length; depth += 1) {
+      const folder = parts.slice(0, depth).join('/')
+      if (!folders.has(folder)) {
+        name = `${folder}/`
+        break
+      }
+    }
+    wrote.add(name)
   }
-  // Every declared file is there with no failed test, and yet the command failed: a check that
-  // reports to no file, or a runner that broke. Either way this is no pass.
-  return { outcome: ran.state === 'failed' ? 'failed' : 'passed' }
+  return { wrote: [...wrote].slice(-TEST_WROTE_MAX), code }
 }
 
 export function testsRunCommand(
@@ -153,32 +192,35 @@ export function testsRunCommand(
         signal,
       })
       const endedAt = iso()
-      const read = await readResults(worktreePath, marks)
-      const changed = (await files?.changed().catch(() => undefined)) ?? []
       const secrets = await copiedSecrets(
         worktreePath,
         commands.copy.map((path) => ({ path, state: 'kept' as const })),
       )
       const clean = (text: string): string => withoutSecrets(text, secrets)
+      const read = await readResults(worktreePath, marks, clean)
+      const after = await files?.after().catch(() => undefined)
+      const { wrote, code } = ownOutput(
+        after?.changes ?? [],
+        after?.folders ?? new Set(),
+        body.wrote ?? [],
+      )
       const output = clean(ran.output).trimEnd()
       const [commit, committed] = head.ok ? head.stdout.trim().split('\n') : []
       const report: IssueTestRun = {
         id: context.commandId,
         ...testOutcome(ran, read),
         ...(read.counts ? { counts: read.counts } : {}),
-        failures: fittingFailures(
-          read.failures.map((failure) => ({
-            name: clean(failure.name),
-            ...(failure.suite ? { suite: clean(failure.suite) } : {}),
-            ...(failure.message ? { message: clean(failure.message) } : {}),
-          })),
-        ),
+        failures: fittingFailures(read.failures),
         results,
         ...(read.missing.length ? { missing: [...read.missing] } : {}),
         ...(ran.state === 'failed' && ran.exitCode !== undefined ? { exitCode: ran.exitCode } : {}),
         ...(commit ? { commit } : {}),
-        ...(files ? { tree: files.tree, uncommitted: files.tree !== committed } : {}),
-        ...(changed.length ? { changed: changed.slice(0, TEST_CHANGED_FILES_MAX) } : {}),
+        ...(files ? { uncommitted: files.tree !== committed } : {}),
+        ...(after && code.length === 0 ? { tree: after.now } : {}),
+        ...(code.length
+          ? { changed: code.slice(0, TEST_CHANGED_FILES_MAX), changedCount: code.length }
+          : {}),
+        ...(wrote.length ? { wrote } : {}),
         startedAt,
         endedAt,
       }

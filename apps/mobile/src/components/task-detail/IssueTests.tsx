@@ -58,6 +58,12 @@ export const IssueTests = observer(function IssueTests({ issueId }: { issueId: s
       ) : null}
       {view.command ? <Text style={styles.line}>{view.command.line}</Text> : null}
       {view.stale ? <Text style={[styles.line, tone.warning]}>{view.stale}</Text> : null}
+      {view.comparedAt ? (
+        <Text style={styles.quiet}>
+          Same code when last checked, <IssueAge stamp={view.comparedAt} />. Edits show when the
+          agent’s turn ends or on a commit.
+        </Text>
+      ) : null}
       {view.notes.map((note) => (
         <Text key={note} style={styles.quiet}>
           {note}

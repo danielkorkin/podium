@@ -28,8 +28,50 @@ export const TEST_INCOMPLETE_TEXT: Readonly<Record<IssueTestIncompleteReason, st
   stopped: 'Stopped before the tests finished.',
   'timed-out': 'Stopped after 60 minutes, before the tests finished.',
   interrupted: 'Podium restarted on the machine before the tests finished.',
-  'results-missing': 'The run did not write every result file the project names.',
-  'none-ran': 'The result files name no test that ran.',
+  'results-missing': 'Not every result file of this run could be read.',
+  'none-ran': 'No tests ran: the result files name none, or only skipped ones.',
+}
+
+/** What limits or explains a run's result, for a person; the same on every client. */
+export function testRunNotes(run: IssueTestRun): string[] {
+  const { failedBy = [], counts } = run
+  const exit =
+    run.exitCode === undefined ? 'was ended by a signal' : `ended with exit code ${run.exitCode}`
+  const ran = counts ? counts.passed + counts.failed : undefined
+  return [
+    ...(failedBy.includes('totals')
+      ? ['A result file states failures that it does not name.']
+      : []),
+    ...(failedBy.includes('command')
+      ? failedBy.length > 1
+        ? []
+        : [
+            ran === undefined
+              ? `The command ${exit}.`
+              : `${ran === 0 ? 'No tests ran' : 'No test is reported as failed'}, but the command ${exit}.`,
+          ]
+      : failedBy.length > 0 && !run.incomplete
+        ? ['The command ended with exit code 0, but its result files report failures.']
+        : []),
+    ...(run.incomplete ? [TEST_INCOMPLETE_TEXT[run.incomplete]] : []),
+    ...(run.missing?.length
+      ? [`Not written by this run, or not readable: ${run.missing.join(', ')}`]
+      : []),
+    ...(run.wrote?.length
+      ? [`New files, taken as output of the tests: ${run.wrote.join(', ')}`]
+      : []),
+    ...(run.byAgent ? ['Started by an agent.'] : []),
+  ]
+}
+
+/** Why the result may not hold for the code as it is; `undefined` when it held at `comparedAt`. */
+export function testStaleText(run: IssueTestRun, stale: boolean): string | undefined {
+  if (run.changed?.length) {
+    const more = (run.changedCount ?? 0) - run.changed.length
+    return `The code changed while the tests ran: ${run.changed.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
+  }
+  if (run.startedAt && !run.tree) return 'Podium could not check whether the code changed since.'
+  return stale ? 'The code has changed since this run.' : undefined
 }
 
 export const testsRunStatus = defineCommandStatus<
@@ -61,9 +103,11 @@ export const testsRunStatus = defineCommandStatus<
       lines.push(`Failed: ${failure.suite ? `${failure.suite} › ` : ''}${failure.name}`)
     const more = (run?.counts?.failed ?? 0) - Math.min(run?.failures.length ?? 0, FAILURES_SHOWN)
     if (more > 0) lines.push(`and ${more} more failed`)
-    if (run?.outcome === 'failed' && run.incomplete)
-      lines.push(TEST_INCOMPLETE_TEXT[run.incomplete])
-    if (run?.missing?.length) lines.push(`Result files not written: ${run.missing.join(', ')}`)
+    if (run) {
+      lines.push(...testRunNotes(run))
+      const changed = testStaleText(run, false)
+      if (changed) lines.push(changed)
+    }
     if (result.command)
       lines.push(
         run?.exitCode === undefined

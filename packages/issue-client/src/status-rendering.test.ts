@@ -103,11 +103,13 @@ describe('CLI issue statuses', () => {
       results: [],
       commit: 'abcdef0123456789',
       uncommitted: true,
+      tree: 'f'.repeat(40),
+      startedAt: '2026-12-28T10:00:00.000Z',
       endedAt: '2026-12-28T10:00:00.000Z',
     }
     const output = await render('show', { ...row, tests: { ...state, run, stale: true } })
     expect(output).toContain('tests: FAILED, 4 passed, 2 failed on abcdef0 with uncommitted')
-    expect(output).toContain('STALE: the code has changed since this run')
+    expect(output).toContain('STALE: The code has changed since this run.')
     expect(output).toContain('failed: sums › adds\n  and 1 more failed')
     expect(await render('show', { ...row, tests: state })).toContain('tests: NOT RUN')
     expect(await render('show', { ...row, tests: null })).not.toContain('tests:')

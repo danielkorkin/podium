@@ -382,7 +382,11 @@ export const TestsRunCommandBody = z.object({
   issueId: z.string().min(1).max(512),
   repoPath: z.string().min(1).max(4096),
   worktreePath: z.string().min(1).max(4096),
+  /** The approvals of the person it runs for; for an agent, of its person. */
   grant: ProjectCommandsGrant,
+  byAgent: z.literal(true).optional(),
+  /** What the last run wrote (`IssueTestRun.wrote`). */
+  wrote: z.array(z.string().max(1024)).max(50).optional(),
 })
 export type TestsRunCommandBody = z.infer<typeof TestsRunCommandBody>
 

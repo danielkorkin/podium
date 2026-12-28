@@ -4828,7 +4828,9 @@ type Output_issues_get = (null) | ({
     tests: null | {
         id: string & z.BRAND<"IssueId">;
         run?: undefined | {
+            byAgent?: boolean | undefined;
             changed?: string[] | undefined;
+            changedCount?: number | undefined;
             commit?: string | undefined;
             counts?: undefined | {
                 failed: number;
@@ -4837,6 +4839,7 @@ type Output_issues_get = (null) | ({
             };
             endedAt: string;
             exitCode?: number | undefined;
+            failedBy?: ("command" | "tests" | "totals")[] | undefined;
             failures: {
                 message?: string | undefined;
                 name: string;
@@ -4850,6 +4853,7 @@ type Output_issues_get = (null) | ({
             startedAt?: string | undefined;
             tree?: string | undefined;
             uncommitted?: boolean | undefined;
+            wrote?: string[] | undefined;
         };
         stale?: boolean | undefined;
         updatedAt: string;

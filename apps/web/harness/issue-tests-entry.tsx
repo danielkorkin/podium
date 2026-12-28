@@ -7,7 +7,7 @@ import { IssueTests } from '@/features/issues/issue-page/IssueTests'
 import '@/index.css'
 import '@/styles.css'
 
-/** A task page's tests. ?case=not-run|approval|running|passed|stale|failed|incomplete &theme=light */
+/** A task page's tests. ?case=not-run|approval|running|passed|stale|failed|incomplete|changed|none-ran &theme=light */
 const query = new URLSearchParams(location.search)
 const which = query.get('case') ?? 'failed'
 document.body.style.background = 'var(--background)'
@@ -21,6 +21,8 @@ const run = (over: Record<string, unknown>) => ({
   failures: [],
   results: ['reports/junit.xml'],
   commit: '4be19c07d2a1',
+  tree: 'f'.repeat(40),
+  startedAt: ago(5),
   endedAt: ago(4),
   ...over,
 })
@@ -85,6 +87,27 @@ const cases: Record<string, { state?: Record<string, unknown>; effect?: unknown 
       { status: 'succeeded' },
       { run: failedRun, output: '7 fail\n210 pass\nRan 217 tests across 31 files.' },
     ),
+  },
+  changed: {
+    state: {
+      stale: true,
+      run: run({
+        tree: undefined,
+        changed: ['src/station/readings.ts'],
+        changedCount: 1,
+        wrote: ['coverage/', 'test.log'],
+        byAgent: true,
+      }),
+    },
+  },
+  'none-ran': {
+    state: {
+      run: run({
+        outcome: 'incomplete',
+        incomplete: 'none-ran',
+        counts: { passed: 0, failed: 0, skipped: 4 },
+      }),
+    },
   },
   incomplete: {
     state: {

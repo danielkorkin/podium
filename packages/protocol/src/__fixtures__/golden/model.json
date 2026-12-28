@@ -10389,18 +10389,22 @@
         ],
         "results": ["results[0]"],
         "missing": ["missing[0]"],
+        "failedBy": ["tests"],
         "exitCode": 1,
         "commit": "commit",
         "uncommitted": true,
         "tree": "tree",
         "changed": ["changed[0]"],
+        "changedCount": 1,
+        "wrote": ["wrote[0]"],
+        "byAgent": true,
         "startedAt": "startedAt",
         "endedAt": "endedAt"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"id\":\"id\",\"outcome\":\"passed\",\"incomplete\":\"stopped\",\"counts\":{\"passed\":1,\"failed\":1,\"skipped\":1},\"failures\":[{\"name\":\"failures[0].name\",\"suite\":\"failures[0].suite\",\"message\":\"failures[0].message\"}],\"results\":[\"results[0]\"],\"missing\":[\"missing[0]\"],\"exitCode\":1,\"commit\":\"commit\",\"uncommitted\":true,\"tree\":\"tree\",\"changed\":[\"changed[0]\"],\"startedAt\":\"startedAt\",\"endedAt\":\"endedAt\"}"
+      "encoded": "{\"id\":\"id\",\"outcome\":\"passed\",\"incomplete\":\"stopped\",\"counts\":{\"passed\":1,\"failed\":1,\"skipped\":1},\"failures\":[{\"name\":\"failures[0].name\",\"suite\":\"failures[0].suite\",\"message\":\"failures[0].message\"}],\"results\":[\"results[0]\"],\"missing\":[\"missing[0]\"],\"failedBy\":[\"tests\"],\"exitCode\":1,\"commit\":\"commit\",\"uncommitted\":true,\"tree\":\"tree\",\"changed\":[\"changed[0]\"],\"changedCount\":1,\"wrote\":[\"wrote[0]\"],\"byAgent\":true,\"startedAt\":\"startedAt\",\"endedAt\":\"endedAt\"}"
     },
     {
       "schema": "IssueTestState",
@@ -10437,11 +10441,15 @@
           ],
           "results": ["run.results[0]"],
           "missing": ["run.missing[0]"],
+          "failedBy": ["tests"],
           "exitCode": 1,
           "commit": "run.commit",
           "uncommitted": true,
           "tree": "run.tree",
           "changed": ["run.changed[0]"],
+          "changedCount": 1,
+          "wrote": ["run.wrote[0]"],
+          "byAgent": true,
           "startedAt": "run.startedAt",
           "endedAt": "run.endedAt"
         },
@@ -10451,7 +10459,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"id\":\"id\",\"run\":{\"id\":\"run.id\",\"outcome\":\"passed\",\"incomplete\":\"stopped\",\"counts\":{\"passed\":1,\"failed\":1,\"skipped\":1},\"failures\":[{\"name\":\"run.failures[0].name\",\"suite\":\"run.failures[0].suite\",\"message\":\"run.failures[0].message\"}],\"results\":[\"run.results[0]\"],\"missing\":[\"run.missing[0]\"],\"exitCode\":1,\"commit\":\"run.commit\",\"uncommitted\":true,\"tree\":\"run.tree\",\"changed\":[\"run.changed[0]\"],\"startedAt\":\"run.startedAt\",\"endedAt\":\"run.endedAt\"},\"stale\":true,\"updatedAt\":\"updatedAt\"}"
+      "encoded": "{\"id\":\"id\",\"run\":{\"id\":\"run.id\",\"outcome\":\"passed\",\"incomplete\":\"stopped\",\"counts\":{\"passed\":1,\"failed\":1,\"skipped\":1},\"failures\":[{\"name\":\"run.failures[0].name\",\"suite\":\"run.failures[0].suite\",\"message\":\"run.failures[0].message\"}],\"results\":[\"run.results[0]\"],\"missing\":[\"run.missing[0]\"],\"failedBy\":[\"tests\"],\"exitCode\":1,\"commit\":\"run.commit\",\"uncommitted\":true,\"tree\":\"run.tree\",\"changed\":[\"run.changed[0]\"],\"changedCount\":1,\"wrote\":[\"run.wrote[0]\"],\"byAgent\":true,\"startedAt\":\"run.startedAt\",\"endedAt\":\"run.endedAt\"},\"stale\":true,\"updatedAt\":\"updatedAt\"}"
     },
     {
       "schema": "IssueText",

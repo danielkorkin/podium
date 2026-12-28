@@ -42,6 +42,7 @@ describe('readJunit', () => {
         { name: 'a > b', suite: 'Order', message: 'expected <1>' },
         { name: 'throws', suite: 'math & more', message: 'Boom <x>' },
       ],
+      stated: false,
     })
   })
 
@@ -52,7 +53,25 @@ describe('readJunit', () => {
       failed: 2,
       skipped: 0,
       failures: [{ name: 'broken.ts', message: 'cannot load' }],
+      stated: false,
     })
+  })
+
+  it('refuses a report that is too deep or too long, and one that declares entities', () => {
+    const deep = '<testsuite>'.repeat(70) + '</testsuite>'.repeat(70)
+    expect(readJunit(deep, 5)).toBeUndefined()
+    const many = `<testsuite>${'<testcase name="a"/>'.repeat(200_001)}</testsuite>`
+    expect(readJunit(many, 5)).toBeUndefined()
+    const bomb = '<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]><testsuite>&a;</testsuite>'
+    expect(readJunit(bomb, 5)).toBeUndefined()
+  })
+
+  it('shows texts as visible characters, and hides a value before it cuts them', () => {
+    const secret = 'supersecretvalue'
+    const xml = `<testsuite><testcase name="a&#x202e;b&#x1b;[31mc"><failure message="${'x'.repeat(290)}${secret}"/></testcase></testsuite>`
+    const failure = readJunit(xml, 5, (text) => text.replaceAll(secret, '[hidden]'))?.failures[0]
+    expect(failure?.name).toBe('a⟨U+202E⟩bc')
+    expect(failure?.message).toMatch(/x\[hidden\]$/u)
   })
 
   it.each([
@@ -114,13 +133,14 @@ describe.skipIf(process.platform === 'win32')('tests.run', () => {
   }
   const start = async (
     grant: ProjectCommandsGrant,
-    opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+    opts: { timeoutMs?: number; signal?: AbortSignal; wrote?: string[] } = {},
   ) => {
     const body: TestsRunCommandBody = {
       issueId: 'iss_1',
       repoPath: repo,
       worktreePath: tree,
       grant,
+      ...(opts.wrote ? { wrote: opts.wrote } : {}),
     }
     const context: CommandRunContext = {
       ...NO_COMMAND_LINK,
@@ -258,11 +278,75 @@ describe.skipIf(process.platform === 'win32')('tests.run', () => {
     })
   })
 
-  it('names files that changed while the tests ran', async () => {
+  it('names a source file that changed while the tests ran, and is sure of no state after', async () => {
     define('echo x >> code.txt')
     const { run } = await start(await approve())
-    expect(run?.changed).toEqual(['code.txt'])
+    expect(run).toMatchObject({ changed: ['code.txt'], changedCount: 1 })
+    // Nothing to compare later: putting the file back does not make the result hold.
+    expect(run?.tree).toBeUndefined()
+  })
+
+  it('takes an untracked file that was there for code, not for output', async () => {
+    define('echo x >> draft.txt')
+    put('draft.txt', 'mine\n')
+    const { run } = await start(await approve())
+    expect(run).toMatchObject({ changed: ['draft.txt'] })
+    expect(run?.wrote).toBeUndefined()
+  })
+
+  it('writes logs and reports, and runs again unasked, without making its result stale', async () => {
+    put('good.xml', PASSING)
+    put('check.sh', 'cp good.xml r.xml; date >> test.log; mkdir -p cov/a; date >> cov/a/1; exit 0')
+    define({ command: 'sh check.sh', results: 'r.xml' })
+    const grant = await approve()
+    const first = (await start(grant)).run
+    expect(first).toMatchObject({ outcome: 'passed', wrote: ['cov/', 'test.log'] })
+    expect(first?.changed).toBeUndefined()
+    expect(await staleNow(first as never)).toEqual({ declared: true, stale: false })
+    const second = (await start(grant, { wrote: first?.wrote ?? [] })).run
+    expect(second).toMatchObject({ outcome: 'passed', wrote: ['cov/', 'test.log'] })
+    expect(second?.changed).toBeUndefined()
+    expect(await staleNow(second as never)).toEqual({ declared: true, stale: false })
+    // Once git tracks it, it is code.
+    git(tree, 'add', 'test.log')
+    expect((await start(grant, { wrote: second?.wrote ?? [] })).run?.changed).toEqual(['test.log'])
+  })
+
+  it('sees a change of a file too large to read', async () => {
+    define('true')
+    const { run } = await start(await approve())
+    writeFileSync(join(tree, 'big.bin'), Buffer.alloc(60 * 1024 * 1024))
     expect(await staleNow(run as never)).toEqual({ declared: true, stale: true })
+  })
+
+  it.each([
+    ['exit 0 and a failure in the file', FAILING, 0, ['tests']],
+    ['a clean file and exit 3', PASSING, 3, ['command']],
+    [
+      'totals that no case explains',
+      '<testsuite errors="1"><testcase name="a"/></testsuite>',
+      0,
+      ['totals'],
+    ],
+    ['no tests and exit 3', '<testsuites/>', 3, ['command']],
+  ])('says what made it fail: %s', async (_name, xml, code, failedBy) => {
+    put('made.xml', xml)
+    define({ command: `cp made.xml r.xml; exit ${code}`, results: 'r.xml' })
+    expect((await start(await approve())).run).toMatchObject({ outcome: 'failed', failedBy })
+  })
+
+  it.each([
+    ['a link that leads outside', 'ln -s "$OUTSIDE" r.xml'],
+    ['a pipe', 'mkfifo r.xml'],
+    ['a folder', 'mkdir r.xml'],
+  ])('reads no result from %s', async (_name, command) => {
+    const outside = join(repo, '..', 'outside.xml')
+    writeFileSync(outside, PASSING)
+    define({ command: command.replace('$OUTSIDE', outside), results: 'r.xml' })
+    expect((await start(await approve())).run).toMatchObject({
+      outcome: 'incomplete',
+      missing: ['r.xml'],
+    })
   })
 
   it('keeps the values of copied files out of what it reports', async () => {

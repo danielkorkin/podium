@@ -28,7 +28,7 @@
  *
  * Callers hold the checkout's lock (`withWorktreePathLock`) around everything that writes.
  */
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import {
   copyFile,
   lstat,
@@ -253,6 +253,9 @@ async function withScratch<T>(fn: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
+/** Untracked files too large or too many for the tree, by what tells two writes of one apart. */
+type LeftOut = ReadonlyMap<string, string>
+
 /**
  * Read the checkout's files into a tree. The blobs go into the repository, or where `env` says:
  * a query must not change the machine, so it sends them to a scratch folder.
@@ -267,7 +270,7 @@ async function captureInto(
     /** Files left out of the tree, by their path in the checkout. */
     without?: readonly string[]
   },
-): Promise<CapturedFiles> {
+): Promise<CapturedFiles & { left: LeftOut }> {
   const limits = options.limits ?? LIMITS
   const { root } = checkout
   const index = join(scratch, 'index')
@@ -293,6 +296,7 @@ async function captureInto(
   const untracked = splitZ(await git(['ls-files', '--others', '--exclude-standard', '-z']))
   const add: string[] = []
   const skipped: string[] = []
+  const left = new Map<string, string>()
   let bytes = 0
   for (const path of untracked) {
     // `folder/`: a repository of its own inside this one.
@@ -307,6 +311,7 @@ async function captureInto(
       add.length >= limits.files
     ) {
       skipped.push(path)
+      left.set(path, info ? `${info.size} ${info.mtimeMs}` : '')
       continue
     }
     bytes += info.size
@@ -326,6 +331,7 @@ async function captureInto(
     tree: (await git(['write-tree'])).trim(),
     skipped: skipped.slice(0, SKIPPED_NAMED_MAX),
     skippedMore: skipped.length > SKIPPED_NAMED_MAX,
+    left,
   }
 }
 
@@ -377,49 +383,92 @@ async function ownObjects(
   return { GIT_OBJECT_DIRECTORY: own, GIT_ALTERNATE_OBJECT_DIRECTORIES: objects }
 }
 
+/** A tree, and with files left out of it a digest of those too: no change goes unseen. */
+function fingerprint(tree: string, left: LeftOut): string {
+  if (left.size === 0) return tree
+  const digest = createHash('sha256')
+    .update(JSON.stringify([...left].sort()))
+    .digest('hex')
+  return `${tree}+${digest}`
+}
+
+const leftOut = (left: LeftOut, without: readonly string[] = []): LeftOut =>
+  new Map([...left].filter(([path]) => !without.includes(path)))
+
 /**
- * The git tree of the checkout's files as they are now, saving nothing (POD-13): equal trees are
- * equal files, committed or not. `without` names files that do not count, such as a test report.
+ * What the checkout's files are now, saving nothing (POD-13): equal values are equal files,
+ * committed or not. `without` names files that do not count, such as a test report.
  */
-export async function treeOfFiles(
+export async function filesNow(
   checkout: Checkout,
   input: { without?: readonly string[]; signal?: AbortSignal } = {},
 ): Promise<string> {
   return await withScratch(async (scratch) => {
     const env = await ownObjects(checkout, scratch)
-    return (await captureInto(checkout, scratch, { ...input, env })).tree
+    const { tree, left } = await captureInto(checkout, scratch, { ...input, env })
+    return fingerprint(tree, leftOut(left, input.without))
   })
 }
 
+export interface FileChange {
+  readonly path: string
+  /** It is not in git's index. */
+  readonly untracked: boolean
+  /** It was not there at the start. */
+  readonly created: boolean
+}
+
 export interface FilesAtStart {
+  /** The git tree at the start. */
   readonly tree: string
-  /** The files that differ now from the start. */
-  changed(): Promise<string[]>
-  /** Removes what was kept for {@link changed}. */
+  /** What differs now, and what the files are now, as {@link filesNow} says it. */
+  after(): Promise<{ changes: FileChange[]; now: string; folders: ReadonlySet<string> }>
+  /** Removes what was kept for {@link after}. */
   done(): Promise<void>
 }
 
-/** {@link treeOfFiles}, kept until `done`, to say later which files changed since. */
+/** The files now, kept until `done`, to say later which changed since. */
 export async function filesAtStart(
   checkout: Checkout,
   input: { without?: readonly string[]; signal?: AbortSignal } = {},
 ): Promise<FilesAtStart> {
   const scratch = await mkdtemp(join(tmpdir(), 'podium-files-'))
   const done = async (): Promise<void> => await rm(scratch, { recursive: true, force: true })
+  const { without } = input
   try {
     const env = await ownObjects(checkout, scratch)
-    const { tree } = await captureInto(checkout, scratch, { ...input, env })
+    const start = await captureInto(checkout, scratch, { ...input, env })
+    const left = leftOut(start.left, without)
     return {
-      tree,
-      changed: async () => {
-        const now = await captureInto(checkout, scratch, {
-          env,
-          ...(input.without ? { without: input.without } : {}),
-        })
-        if (now.tree === tree) return []
-        return (await changesBetween(checkout.root, tree, now.tree, [], { env })).map(
-          (change) => change.path,
-        )
+      tree: start.tree,
+      after: async () => {
+        const end = await captureInto(checkout, scratch, { env, ...(without ? { without } : {}) })
+        const endLeft = leftOut(end.left, without)
+        const created = new Map<string, boolean>()
+        if (end.tree !== start.tree)
+          // One that was too large before was there.
+          for (const change of await changesBetween(checkout.root, start.tree, end.tree, [], {
+            env,
+          }))
+            created.set(change.path, change.status === 'A' && !left.has(change.path))
+        for (const path of new Set([...left.keys(), ...endLeft.keys()]))
+          if (left.get(path) !== endLeft.get(path) && !created.has(path))
+            created.set(path, !left.has(path))
+        const now = fingerprint(end.tree, endLeft)
+        if (created.size === 0) return { changes: [], now, folders: new Set() }
+        const git = async (argv: string[]) =>
+          splitZ(await checkpointGit(checkout.root, argv, { env }))
+        const tracked = new Set(await git(['ls-files', '-z']))
+        const folders = new Set(await git(['ls-tree', '-r', '-d', '-z', '--name-only', start.tree]))
+        return {
+          changes: [...created].map(([path, isNew]) => ({
+            path,
+            untracked: !tracked.has(path),
+            created: isNew,
+          })),
+          now,
+          folders,
+        }
       },
       done,
     }

@@ -6,6 +6,10 @@
  *
  * - `approve` names the hash the person was shown (`./project-approval.ts`). Anyone who may edit
  *   the issue may run without it, since only approved content runs.
+ * - WHOSE APPROVALS: those of the person who asks, and for an agent of its person; the record says
+ *   that an agent asked.
+ * - NOTHING ELSE WRITES A RESULT: the request takes no other field, and no client command names the
+ *   record (`issueTestState` is "never" in `packages/commands/src/records/kinds.ts`).
  * - THE RESULT is stored on the issue in the transaction that ends the command
  *   (`./test-state.ts`). A command that ran no tests leaves the last result as it was.
  * - Partition: the worktree's, so a run never overlaps a setup or a removal. A removal cancels an
@@ -40,6 +44,10 @@ const editDef = (): AnyIssueCommandDef => {
   return def
 }
 
+/** A session's own capability asked, for its person. */
+const byAgent = (principal: CommandPrincipal): boolean =>
+  principal.kind === 'user' && principal.capability.actorSessionId !== undefined
+
 const conflict = (message: string): SyncSubmitRefusal => ({ kind: 'conflict', message })
 
 async function buildRequest(
@@ -72,6 +80,7 @@ async function buildRequest(
     )
     if (refusal) return refusal
   }
+  const wrote = (await store.issues.tests.get(issue.id))?.run?.wrote
   return {
     machineId,
     partition,
@@ -80,6 +89,8 @@ async function buildRequest(
       repoPath: issue.repoPath,
       worktreePath,
       grant: await store.projectCommands.grant(person, repoId),
+      ...(byAgent(principal) ? { byAgent: true as const } : {}),
+      ...(wrote?.length ? { wrote } : {}),
     },
   }
 }
@@ -108,7 +119,8 @@ defineCommandKind<TestsRunCommandBody>({
       const body = TestsRunCommandBody.safeParse(command.body)
       const result = TestsRunCommandResult.safeParse(command.result)
       if (!body.success || !result.success || !result.data.run) return undefined
-      const { run } = result.data
+      const { byAgent: _said, ...ran } = result.data.run
+      const run = { ...ran, ...(body.data.byAgent ? { byAgent: true } : {}) }
       const issue = await ctx.store.issues.getIssue(asIssueId(body.data.issueId))
       if (!issue || issue.deletedAt) return undefined
       await ctx.ledger.writes.system('issues.server').commit({

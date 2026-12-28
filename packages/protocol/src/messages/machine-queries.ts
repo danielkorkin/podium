@@ -528,7 +528,7 @@ export const MACHINE_QUERY_KINDS = {
       /** The issue's last test run, when it has one: is its code still there (POD-13)? */
       tests: z
         .object({
-          tree: z.string().max(128),
+          tree: z.string().max(256),
           /** Its result files, which are no part of the code. */
           without: z.array(z.string().max(1024)).max(50),
         })

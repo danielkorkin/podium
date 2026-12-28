@@ -106,7 +106,8 @@ export const EFFECT_PUBLISHED_INPUT = {
   'issue.merge': { fields: { issueId: 'issueId' } },
   // A worktree's setup (POD-18) shows the issue; a person's approvals and overrides stay here.
   'worktree.setup': { fields: { issueId: 'issueId' } },
-  'tests.run': { fields: { issueId: 'issueId' } },
+  // An agent's own request says so; the approvals stay here.
+  'tests.run': { fields: { issueId: 'issueId', byAgent: defined('byAgent') } },
   // A worktree's making (POD-8068) shows the folder and the branch, not the start's saved columns.
   'worktree.ensure': {
     fields: {

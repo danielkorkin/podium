@@ -25,6 +25,8 @@ const run = (over: Partial<IssueTestRun> = {}): IssueTestRun => ({
   failures: [],
   results: ['junit.xml'],
   commit: 'abcdef0123456789',
+  tree: 'f'.repeat(40),
+  startedAt: AT,
   endedAt: AT,
   ...over,
 })
@@ -89,6 +91,7 @@ describe('the tests of a task', () => {
     expect(section()).toContain('12 passed, 2 skipped')
     expect(section()).toContain('abcdef0')
     expect(section()).not.toContain('has changed since')
+    expect(section()).toContain('Same code when last checked')
   })
 
   it('says when the code has changed since', async () => {
@@ -109,12 +112,34 @@ describe('the tests of a task', () => {
     expect(section()).toContain('and 2 more failed')
   })
 
+  it.each([
+    [{ outcome: 'failed', failedBy: ['tests'] }, 'Failed', 'ended with exit code 0'],
+    [
+      { outcome: 'failed', failedBy: ['command'], exitCode: 3 },
+      'Failed',
+      'No test is reported as failed',
+    ],
+    [{ outcome: 'incomplete', incomplete: 'none-ran' }, 'No tests ran', 'only skipped ones'],
+    [
+      { tree: undefined, changed: ['a.ts'], changedCount: 3 },
+      'Passed',
+      'changed while the tests ran: a.ts and 2 more',
+    ],
+    [{ tree: undefined }, 'Passed', 'could not check'],
+    [{ byAgent: true }, 'Passed', 'Started by an agent'],
+  ] as const)('says what limits the result: %j', async (over, word, text) => {
+    await show({ run: run(over as Partial<IssueTestRun>) })
+    expect(badge()).toBe(word)
+    expect(section()).toContain(text)
+    if ('tree' in over) expect(section()).not.toContain('Same code when last checked')
+  })
+
   it('never calls an unfinished run a pass', async () => {
     await show({
       run: run({ outcome: 'incomplete', incomplete: 'results-missing', missing: ['junit.xml'] }),
     })
     expect(badge()).toBe('Incomplete')
-    expect(section()).toContain('Not written: junit.xml')
+    expect(section()).toContain('not readable: junit.xml')
   })
 
   it('shows the commands before they run, and sends the hash that was shown', async () => {

@@ -4,7 +4,17 @@
 import { chromium } from '@playwright/test'
 
 const out = process.argv[2] ?? '/tmp'
-const cases = ['not-run', 'approval', 'running', 'passed', 'stale', 'failed', 'incomplete']
+const cases = [
+  'not-run',
+  'approval',
+  'running',
+  'passed',
+  'stale',
+  'failed',
+  'incomplete',
+  'changed',
+  'none-ran',
+]
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 )

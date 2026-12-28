@@ -15,7 +15,7 @@ import {
 } from '@podium/model'
 import type { MACHINE_QUERY_KINDS, QueryAnswer, QueryRequest, RepoOp } from '@podium/protocol'
 import { gitProbeTargetFromWire } from '@podium/protocol/daemon'
-import { checkoutOf, treeOfFiles } from '../checkpoints/store'
+import { checkoutOf, filesNow } from '../checkpoints/store'
 import { declaresTests } from '../project-commands/definition'
 import { localRepoOp } from '../repo-op-exec'
 
@@ -44,11 +44,11 @@ export const readTests =
     const stale = await (async () => {
       const checkout = await checkoutOf(cwd)
       if (!checkout) return undefined
-      const tree = await treeOfFiles(checkout, {
+      const files = await filesNow(checkout, {
         without: last.without,
         ...(signal ? { signal } : {}),
       })
-      return tree !== last.tree
+      return files !== last.tree
     })().catch(() => undefined)
     return { declared, ...(stale === undefined ? {} : { stale }) }
   }

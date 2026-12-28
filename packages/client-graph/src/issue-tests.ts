@@ -7,8 +7,9 @@
  */
 import type { IssueTestFailure } from '@podium/model/browser'
 import {
-  TEST_INCOMPLETE_TEXT,
   testCountsText,
+  testRunNotes,
+  testStaleText,
   testsRunStatus,
 } from '@podium/protocol/command-status'
 import { here } from './lookup'
@@ -30,13 +31,15 @@ export function issueTests(
 export type TestsTone = 'neutral' | 'success' | 'failure' | 'warning'
 
 export interface IssueTestsView {
-  /** "Tests not run", "Passed", "Failed", "Incomplete". */
+  /** "Tests not run", "Passed", "Failed", "Incomplete", "No tests ran". */
   readonly badge: string
   readonly tone: TestsTone
   /** "12 passed, 1 failed", or that the command reported none. */
   readonly counts: string | undefined
   /** The code is not the code that was tested. */
   readonly stale: string | undefined
+  /** When the code was last found to be what was tested. An edit since then is not seen yet. */
+  readonly comparedAt: string | undefined
   /** What else limits the result: what was missed, or not committed. */
   readonly notes: readonly string[]
   readonly failures: readonly IssueTestFailure[]
@@ -77,22 +80,16 @@ export function issueTestsView(
       : undefined
   if (!state && line === undefined) return undefined
   const [badge, tone] = BADGE[state?.verdict ?? 'not-run']
+  const stale = run && testStaleText(run, state?.stale === true)
   const failed = run?.counts?.failed ?? 0
   return {
-    badge,
+    badge: run?.incomplete === 'none-ran' && run.outcome === 'incomplete' ? 'No tests ran' : badge,
     // A pass of other code is not a pass of this code.
-    tone: tone === 'success' && state?.stale ? 'neutral' : tone,
+    tone: tone === 'success' && stale ? 'neutral' : tone,
     counts: run && (testCountsText(run) ?? 'The test command reported no counts'),
-    stale: state?.stale ? 'The code has changed since this run.' : undefined,
-    notes: run
-      ? [
-          ...(run.incomplete ? [TEST_INCOMPLETE_TEXT[run.incomplete]] : []),
-          ...(run.missing?.length ? [`Not written: ${run.missing.join(', ')}`] : []),
-          ...(run.changed?.length
-            ? [`Changed while the tests ran: ${run.changed.join(', ')}`]
-            : []),
-        ]
-      : [],
+    stale,
+    comparedAt: run && !stale ? state?.updatedAt : undefined,
+    notes: run ? testRunNotes(run) : [],
     failures: run?.failures ?? [],
     unnamed: Math.max(0, failed - (run?.failures.length ?? 0)),
     commit: run?.commit?.slice(0, 7),

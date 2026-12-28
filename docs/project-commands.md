@@ -102,22 +102,34 @@ worktree. Nothing runs it by itself. The task then shows what Podium saw, never 
 | Shown | When |
 |---|---|
 | **Tests not run** | The project names a test command, and it has not run in this worktree. |
-| **Passed** | Every line of the command ended with exit code 0, and the result files, if any are named, report tests that passed and none that failed. |
-| **Failed** | A result file reports a failure, or the command ended with another exit code. |
-| **Incomplete** | The run was stopped, reached its limit of 60 minutes, was cut off by a restart, did not write every file under `results`, or its files name no test that ran. |
+| **Passed** | The command ended with exit code 0, every file under `results` was written and read, none reports a failure, and at least one test ran. |
+| **Failed** | A result file reports a failure, or the command ended with another exit code. The task says which. |
+| **No tests ran** | The result files name no test, or only skipped ones. |
+| **Incomplete** | The run was stopped, reached its limit of 60 minutes, was cut off by a restart, or left a file under `results` unwritten or unreadable. |
 
 `results` names JUnit XML files, which most test tools can write. They give the counts and the names
 of the failed tests. A file counts only if this run wrote it, so an old report is never taken for a
 new one. Without `results`, the exit code alone decides, and the task says that no counts were
 reported.
 
-The result names the commit it tested, and says when there were uncommitted changes. When the
-worktree's files are no longer the ones that were tested, the task says that the code has changed
-since. That is checked at the end of an agent's turn and on commits, so an edit made during a turn
-shows once it ends. Files git ignores do not count.
+A result file must be in the worktree, at most 16 MB, and without a DOCTYPE.
+
+The result names the commit it tested, and says when there were uncommitted changes, and when an
+agent started the run. Podium compares the files before and after the run:
+
+- **A file the run changed, or an agent changed meanwhile:** the task says that the code changed
+  while the tests ran, and names it.
+- **New untracked files, such as a log or `coverage/`:** these count as output of the tests and do
+  not make the result stale. The task names them, because an agent may have added one of them.
+- **Files git ignores** do not count.
+
+After that, Podium compares again at the end of an agent's turn and on commits. The task shows when
+it last did, and says when the code has changed since the run. An edit made during a turn shows once
+it ends.
 
 Only runs started through Podium count. Tests an agent runs in its own terminal do not change the
-task's result.
+task's result, and nothing lets an agent write one. An agent's run uses its person's approvals. A
+worktree runs its tests once at a time.
 
 ## Copied files
 
