@@ -2,12 +2,14 @@ import { AUTO } from '@podium/client-core/agent-models'
 import type { RepoView } from '@podium/client-core/values'
 import { LOADING } from '@podium/client-graph'
 import { here } from '@podium/client-graph/lookup'
-import { newTaskBase } from '@podium/client-graph/repo-base-branch'
+import type { MobxPool } from '@podium/client-graph/pool'
+import { newTaskBase, repositoryScanOf } from '@podium/client-graph/repo-base-branch'
 import { issueWrites } from '@podium/commands/issues-synced'
 import {
   agentCapabilityRejection,
   agentLoginCondition,
   asMachineId,
+  checkoutRepositoryId,
   DEFAULT_HARNESS_AGENT,
   ISSUE_STAGES,
   type IssueStage,
@@ -15,11 +17,13 @@ import {
   machinePathBasename,
   machinesForRepoOrClone,
   onlineMachinesForRepoOrClone,
+  parseGitHubItemUrl,
 } from '@podium/model/browser'
 import {
   ArrowRight,
   ChevronDown,
   ChevronRight,
+  CircleDot,
   FolderGit2,
   GitBranch,
   Server,
@@ -75,6 +79,7 @@ import { useNativeDraftText } from '@/lib/use-native-draft-text'
 import { cn } from '@/lib/utils'
 import { STAGE_LABELS } from './issue-card'
 import { PriorityGlyph, StageGlyph } from './issue-glyphs'
+import type { NewTaskRequest } from './open-new-task'
 
 /**
  * THE COMPOSER READS WHERE · WHAT · HOW (POD-1285).
@@ -259,6 +264,18 @@ function MachineMenu({
   )
 }
 
+/** The repository choice a prefilled form means: the choices name one checkout per repository. */
+function repoChoiceFor(
+  pool: MobxPool | null,
+  choices: readonly string[],
+  { repoPath: path, machineId }: NewTaskRequest,
+): string {
+  if (!pool || choices.includes(path)) return path
+  const repoId = here(pool.model('repository', checkoutRepositoryId({ machineId, path })))?.repoId
+  if (!repoId) return path
+  return choices.find((choice) => repositoryScanOf(pool, repoId, choice)?.path === choice) ?? path
+}
+
 export function NewIssueDialog(
   props: Omit<Parameters<typeof NewIssueDialogBody>[0], 'data'>,
 ): JSX.Element {
@@ -279,6 +296,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   data,
   onClose,
   initialStage,
+  initial,
 }: {
   data: Exclude<ReturnType<typeof useCommandLaunchCatalog>, typeof LOADING | undefined>
   onClose: () => void
@@ -286,20 +304,25 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
    *  always Backlog server-side, so a non-backlog stage is applied as a post-create
    *  patch. */
   initialStage?: IssueStage
+  /** What the form starts with, when it was opened filled in (`openNewTask`). */
+  initial?: NewTaskRequest
 }): JSX.Element {
   const { machines } = data
+  const pool = useWorklistPool()
   const { trpc, spawnIssueAgent } = useCommandLaunchActions()
   const isMobile = useIsMobile()
   const titleRef = useRef<HTMLInputElement>(null)
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [description, setDescription] = useState(initial?.description ?? '')
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const initialTitle = useNativeDraftText(titleRef, title)
   const initialDescription = useNativeDraftText(descriptionRef, description)
   const [stage, setStage] = useState<IssueStage>(initialStage ?? 'backlog')
   const [priority, setPriority] = useState(2)
   // Default repo = the most recently used one (mount-time snapshot).
-  const [repoPath, setRepoPath] = useState(() => data.initialRepoPath)
+  const [repoPath, setRepoPath] = useState(() =>
+    initial ? repoChoiceFor(pool, data.repoPaths, initial) : data.initialRepoPath,
+  )
   // The Podium-wide parent branch, from the synced instance settings (POD-6677).
   const podiumDefaultBranch = usePodiumDefaultParentBranch()
   const defaultAgent = useMyCodingHarness() ?? DEFAULT_HARNESS_AGENT
@@ -309,7 +332,10 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   const [model, setModel] = useState(AUTO)
   const [effort, setEffort] = useState(AUTO)
   // '' = Auto, i.e. let the server resolve a host at spawn time.
-  const [machineChoice, setMachineChoice] = useState('')
+  const [machineChoice, setMachineChoice] = useState(initial?.machineId ?? '')
+  // The GitHub issue this one task is made from.
+  const [githubIssueUrl, setGithubIssueUrl] = useState(initial?.githubIssueUrl)
+  const githubIssue = parseGitHubItemUrl(githubIssueUrl)
   const [startNow, setStartNow] = useState(true)
   const [createMore, setCreateMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -412,6 +438,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
       ...(priority !== 2 ? { priority } : {}),
       // The start reads In progress; another chosen stage is applied after it.
       ...(stage !== 'backlog' ? { stage } : {}),
+      ...(githubIssueUrl ? { githubIssueUrl } : {}),
     })
     if (!(await started.settled)) throw new Error("Couldn't start the task.")
   }
@@ -434,6 +461,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
           startNow: false,
           // Omit fields at their defaults so a bare issue stays bare.
           ...(priority !== 2 ? { priority } : {}),
+          ...(githubIssueUrl ? { githubIssueUrl } : {}),
         })
         // `create` always lands in Backlog, so honor the chosen stage with a
         // follow-up patch. Backlog is the default — no patch needed.
@@ -445,6 +473,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
         // Keep the chosen properties; clear only the per-issue text and refocus.
         setTitle('')
         setDescription('')
+        setGithubIssueUrl(undefined)
         setBusy(false)
         titleRef.current?.focus()
       } else {
@@ -596,6 +625,25 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
               onSelect={(v) => setPriority(Number(v))}
             />
           </div>
+
+          {githubIssueUrl && (
+            <p
+              className="flex min-w-0 items-center gap-[6px] text-[12px] text-text-dim"
+              data-testid="new-task-github-issue"
+            >
+              <CircleDot size={13} aria-hidden="true" className="flex-none" />
+              <span className="truncate">
+                Linked to GitHub issue{' '}
+                {githubIssue ? (
+                  <span className="font-mono text-[11.5px] text-muted-foreground">
+                    {githubIssue.nameWithOwner}#{githubIssue.number}
+                  </span>
+                ) : (
+                  githubIssueUrl
+                )}
+              </span>
+            </p>
+          )}
 
           {error && <p className="text-[12px] text-destructive">{error}</p>}
         </div>

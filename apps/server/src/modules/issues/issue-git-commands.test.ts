@@ -20,6 +20,7 @@ import {
   asIssueId,
   asMachineId,
   asMutationId,
+  asSessionId,
   firstAdminMemberId,
   mintDeviceId,
   type UserId,
@@ -32,6 +33,7 @@ import { SessionRegistry } from '../../live/relay'
 import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
 import type { IssueRow, SessionStore } from '../../store'
 import { memberFacts } from '../../store/fixtures/test-support'
+import { grantMachineUse } from '../../test-support/host-daemon'
 import { runJobNow, runJobTwice } from '../../test-support/jobs'
 import { endCommandAsMachine } from '../../test-support/machine-command-end'
 import { reportBatchToServer } from '../../test-support/machine-reports'
@@ -49,8 +51,11 @@ import {
   endCommandsOfDeletedMachine,
   expireDueCommands,
   getMachineCommand,
+  MachineCommandService,
   machineCommandKinds,
+  recheckVerbOf,
 } from '../machine-commands'
+import { MachineNudges } from '../machine-nudges'
 import { FINISH_LANDING_JOB, ISSUE_FINISH_LANDING } from './finish-landing-job'
 import {
   endIssueMerge,
@@ -130,6 +135,7 @@ async function ask(
   s: SetUp,
   kind: keyof typeof ISSUE_GIT_KIND,
   as: { user: UserId; role: 'admin' | 'member' } = { user: s.owner, role: 'admin' },
+  input: Record<string, unknown> = {},
 ) {
   const id = mintDeviceId('eff_')
   const reply = await s.reg.services.syncWrite.submit(
@@ -137,7 +143,7 @@ async function ask(
       mutationId: asMutationId(mintDeviceId('mut_')),
       command: 'effects.create',
       version: 1,
-      input: { id, kind: ISSUE_GIT_KIND[kind], target: { kind: 'issue', id: s.id }, input: {} },
+      input: { id, kind: ISSUE_GIT_KIND[kind], target: { kind: 'issue', id: s.id }, input },
     },
     userCommandPrincipal(SELF_HOSTED_WORKSPACE_ID, as.user, as.role),
     'trpc',
@@ -165,7 +171,7 @@ const merged = {
 }
 
 describe('the kinds', () => {
-  it('are defined with their status and request, no recheck, and their ends; the close job is defined', () => {
+  it('are defined with their status and request, a recheck for a pull request alone, and their ends; the close job is defined', () => {
     for (const [kind, view] of [
       [ISSUE_GIT_KIND.rebase, issueRebaseStatus],
       [ISSUE_GIT_KIND.pr, issuePrStatus],
@@ -174,7 +180,7 @@ describe('the kinds', () => {
       const defined = machineCommandKinds.get(kind)
       expect(defined?.status?.view).toBe(view)
       expect(defined?.status?.request).toBeDefined()
-      expect(defined?.recheck).toBeUndefined()
+      expect(recheckVerbOf(defined?.recheck)).toBe(kind === ISSUE_GIT_KIND.pr ? 'use' : undefined)
       expect(view.cancel).toBe('before-start')
     }
     expect(machineCommandKinds.endedHandlers(ISSUE_GIT_KIND.merge)).toContain(endIssueMerge)
@@ -191,6 +197,7 @@ describe('the kinds', () => {
       branch: BRANCH,
       parentBranch: 'main',
       autoRebase: true,
+      push: true,
     }
     for (const kind of Object.values(ISSUE_GIT_KIND)) {
       expect(commandRecordInput(kind, body)).toEqual({ issueId: 'iss_1' })
@@ -298,6 +305,138 @@ describe('the request (rows only, one unit of work)', () => {
     const { commandId, reply } = await ask(s, 'merge', { user: WRITER, role: 'member' })
     expect(reply.outcome).toBe('applied')
     expect((await getMachineCommand(s.store, commandId))?.onBehalfOf).toBe(WRITER)
+  })
+})
+
+describe('who may open a pull request', () => {
+  const writer = { user: WRITER, role: 'member' as const }
+  const withWriter = async () => {
+    const s = await setUp()
+    await memberFacts(s.store).create({
+      id: WRITER,
+      displayName: 'Writer',
+      role: 'member',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      disabledAt: null,
+    })
+    return s
+  }
+
+  it('needs machine use, with a push or without; a rebase needs only the task', async () => {
+    const s = await withWriter()
+    for (const input of [{}, { push: true }]) {
+      const refused = await ask(s, 'pr', writer, input)
+      expect(refused.reply).toMatchObject({
+        outcome: 'rejected',
+        refusal: { message: expect.stringMatching(/you may not use that machine/) },
+      })
+      expect(await s.store.effects.get(refused.id)).toBeUndefined()
+    }
+    expect((await ask(s, 'rebase', writer)).reply.outcome).toBe('applied')
+
+    await grantMachineUse(s.store, BOX, WRITER, s.owner)
+    const plain = await ask(s, 'pr', writer)
+    expect(plain.reply.outcome).toBe('applied')
+    expect((await getMachineCommand(s.store, plain.commandId))?.body).not.toHaveProperty('push')
+    const allowed = await ask(s, 'pr', writer, { push: true })
+    expect(allowed.reply.outcome).toBe('applied')
+    expect((await getMachineCommand(s.store, allowed.commandId))?.body).toMatchObject({
+      push: true,
+      branch: BRANCH,
+    })
+  })
+
+  it('takes no other input, and the other actions take none', async () => {
+    const s = await setUp()
+    for (const [kind, input] of [
+      ['pr', { push: 'yes' }],
+      ['pr', { force: true }],
+      ['merge', { push: true }],
+      ['rebase', { push: true }],
+    ] as const) {
+      const { reply } = await ask(s, kind, undefined, input)
+      expect(reply).toMatchObject({ outcome: 'rejected', refusal: { kind: 'invalid' } })
+    }
+  })
+
+  it('an agent opens one with the rights of its person, and may never ask for the push', async () => {
+    const s = await withWriter()
+    const request = machineCommandKinds.get(ISSUE_GIT_KIND.pr)!.status!.request!
+    const build = async (person: typeof s.owner, input: object) => {
+      const { capability } = userCommandPrincipal(SELF_HOSTED_WORKSPACE_ID, person, 'member')
+      const agentSessionId = asSessionId('agent-1')
+      return await request.build(
+        input,
+        { kind: 'issue', id: s.id },
+        {
+          kind: 'agent',
+          workspaceId: SELF_HOSTED_WORKSPACE_ID,
+          agentSessionId,
+          onBehalfOf: person,
+          capability,
+          chain: [agentSessionId],
+        },
+        { store: s.store, services: s.reg.services, now: Date.now() } as never,
+      )
+    }
+    expect(await build(s.owner, { push: true })).toMatchObject({
+      kind: 'conflict',
+      message: expect.stringMatching(/^Only a person/),
+    })
+    expect(await build(s.owner, {})).toHaveProperty('body')
+    expect(await build(WRITER, {})).toMatchObject({
+      kind: 'conflict',
+      message: expect.stringMatching(/you may not use that machine/),
+    })
+  })
+
+  it('checks machine use again at the hand-over, for the pull request alone', async () => {
+    const s = await withWriter()
+    await grantMachineUse(s.store, BOX, WRITER, s.owner)
+    const pushed = await ask(s, 'pr', writer)
+    const plain = await ask(s, 'rebase', writer)
+    const sent: string[] = []
+    const nudges = new MachineNudges({
+      store: s.store,
+      connectedHere: () => [BOX],
+      poll: false,
+    })
+    nudges.start()
+    const service = new MachineCommandService({
+      store: s.store,
+      nudges,
+      send: (_machineId, message) => {
+        if (message.type === 'machineCommand') sent.push(message.id)
+        return true
+      },
+      linkSupports: () => true,
+      // Access was taken away between the ask and the hand-over.
+      mayUseMachine: async () => false,
+      mayManageMachine: async () => false,
+    })
+    service.start()
+    try {
+      await service.onCommandsReceived(BOX, {
+        type: 'machineCommandsReceived',
+        databaseId: 'db-issue-pr',
+        epoch: 0,
+        mark: 0,
+      })
+      for (let round = 0; round < 3; round++) {
+        await s.store.database.wakeUps.settled()
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        await nudges.settled()
+        await service.settled()
+      }
+      expect(await getMachineCommand(s.store, pushed.commandId)).toMatchObject({
+        state: 'failed',
+        reason: 'access-ended',
+      })
+      expect(sent).toEqual([plain.commandId])
+    } finally {
+      await service.close()
+      await nudges.close()
+    }
   })
 })
 

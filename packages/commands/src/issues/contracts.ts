@@ -67,6 +67,7 @@ import {
   MutationIdField,
   NewIssueId,
   NewSessionId,
+  parseGitHubItemUrl,
   Revision,
   SessionIdField,
   SORT_KEY_MAX_LEN,
@@ -333,6 +334,22 @@ export const panelApplyInput = z.object({
   effectId: z.string().min(1).max(4096).optional(),
 })
 
+/** The GitHub issue a task is made from, stored as `https://github.com/owner/name/issues/N`. */
+const GitHubIssueUrl = z
+  .string()
+  .max(2048)
+  .transform((url, ctx) => {
+    const item = parseGitHubItemUrl(url)
+    if (item?.kind === 'issue') {
+      return `https://github.com/${item.nameWithOwner}/issues/${item.number}`
+    }
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'not a GitHub issue address (https://github.com/owner/name/issues/N)',
+    })
+    return z.NEVER
+  })
+
 export const createInput = z.object({
   // Client-minted identities let insert-shaped optimistic UI reconcile in place.
   // The service refuses collisions before it creates or starts anything. ADR 12
@@ -365,6 +382,7 @@ export const createInput = z.object({
       url: z.string().max(4096),
     })
     .optional(),
+  githubIssueUrl: GitHubIssueUrl.optional(),
   priority: z.number().int().min(0).max(4).optional(),
   type: IssueType.optional(),
   assignee: UserIdField.optional(),
@@ -763,6 +781,9 @@ export const setCoordinatorInput = z.object({
   /** When true, set coordinator to the calling session (actorSessionId). */
   claim: z.boolean().optional(),
 })
+
+/** Turn auto-fix of the task's pull request on or off. On also starts its tries again. */
+export const setPullAutoFixInput = z.object({ id: IssueIdField, on: z.boolean() })
 
 export const closeInput = z.object({
   id: IssueIdField,
@@ -1847,6 +1868,23 @@ export const issueSetCoordinatorContract = {
   conflict: 'exp-rev',
 } as const satisfies MutatingCommandContract
 
+export const issueSetPullAutoFixContract = {
+  name: 'issues.setPullAutoFix',
+  version: 1,
+  visibility: ISSUE_VISIBILITY,
+  input: setPullAutoFixInput,
+  policy: WRITE_POLICY,
+  // A person's choice, made in the apps: an agent cannot switch on its own wake-ups.
+  exposure: SERVED_ON_WIRE,
+  delivery: WRITE_DELIVERY,
+  redaction: ISSUE_REDACTION,
+  ownership: CREATES_NOTHING,
+  attribution: ISSUE_ATTRIBUTION,
+  errorConsistency: TARGETED_ERRORS,
+  conflict: 'cmd',
+  conflictRule: 'field-LWW; the last switch wins',
+} as const satisfies MutatingCommandContract
+
 export const issueCloseContract = {
   name: 'issues.close',
   version: 1,
@@ -2242,6 +2280,7 @@ export const ISSUE_CONTRACTS = {
   searchNormalized: issueSearchNormalizedContract,
   seat: issueSeatContract,
   setCoordinator: issueSetCoordinatorContract,
+  setPullAutoFix: issueSetPullAutoFixContract,
   setLabels: issueSetLabelsContract,
   setPlacement: issueSetPlacementContract,
   share: issueShareContract,

@@ -571,6 +571,25 @@ describe('a named task with its first agent as an issue.start effect (POD-6410)'
     p.tx.dispose()
   })
 
+  it('carries the GitHub issue the task is made from, and paints it while it waits', async () => {
+    const p = pool({ record: startRecord })
+    const githubIssueUrl = 'https://github.com/example/project/issues/7'
+    p.tx.spawnIssueAgent({
+      sessionId: SESSION,
+      issueId: ISSUE,
+      mutationId: asMutationId('m-task'),
+      target: TARGET,
+      title: 'Fix the login',
+      description: '',
+      agentKind: 'codex',
+      githubIssueUrl,
+    })
+    await Promise.resolve()
+    expect(p.queue()[0]?.input).toMatchObject({ input: { githubIssueUrl } })
+    expect(p.shown('issueProjections', ISSUE)).toMatchObject({ githubIssueUrl })
+    p.tx.dispose()
+  })
+
   it('a retry of the same reservation writes the same record', async () => {
     const p = pool({ record: startRecord })
     const id = '00000000-0000-4000-8000-0000000000ee'

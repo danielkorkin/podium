@@ -419,6 +419,176 @@ describe('issue.pr', () => {
     expect(created).toEqual([])
   })
 
+  describe('with push', () => {
+    const pushBody = (): IssuePrCommandBody => ({ ...prBody(), push: true })
+    const remote = () => join(dir, 'remote.git')
+    const tipAt = (cwd: string, ref = BRANCH) => git(cwd, 'rev-parse', `refs/heads/${ref}`)
+    const remoteHas = (ref: string) => git(remote(), 'for-each-ref', `refs/heads/${ref}`) !== ''
+
+    /** A bare remote whose default branch is `main`, holding it. */
+    const pushRemote = () => {
+      git(dir, 'init', '-q', '--bare', '-b', 'main', remote())
+      git(repo, 'remote', 'add', 'origin', remote())
+      git(repo, 'push', '-q', 'origin', 'main')
+    }
+    /** `gh` with no pull request until one is created. */
+    const freshGh = () => {
+      const asked: string[][] = []
+      let made = false
+      const url = 'https://github.com/example/p/pull/9'
+      const gh: GitRunner = async (argv) => {
+        asked.push([...argv])
+        if (argv[1] === 'create') {
+          made = true
+          return ok(`${url}\n`)
+        }
+        return made ? ok(JSON.stringify({ url, state: 'OPEN' })) : no('no pull requests found')
+      }
+      return { gh, asked, creates: () => asked.filter((a) => a[1] === 'create').length }
+    }
+
+    it('pushes this branch alone, then creates; a run after a restart does neither again', async () => {
+      pushRemote()
+      commit(worktree, 'b.txt', 'two\n')
+      git(worktree, 'tag', '-a', '-m', 'v1', 'v1')
+      git(repo, 'branch', 'other')
+      git(repo, 'config', 'push.followTags', 'true')
+      const pushes: string[][] = []
+      const spy: GitRunner = async (argv, cwd) => {
+        if (argv[0] === 'push') pushes.push([...argv])
+        return await runGit(argv, cwd)
+      }
+      const g = freshGh()
+      const { pr } = kinds({ gh: g.gh, git: spy, githubStatus: ready })
+      expect(await pr.run(pushBody(), context())).toMatchObject({
+        state: 'succeeded',
+        result: { prUrl: 'https://github.com/example/p/pull/9' },
+      })
+      expect(steps).toEqual(['checking', 'pushing', 'creating'])
+      expect(tipAt(remote())).toBe(tipAt(worktree))
+      expect(git(remote(), 'for-each-ref', '--format=%(refname)').split('\n')).toEqual([
+        `refs/heads/${BRANCH}`,
+        'refs/heads/main',
+      ])
+      expect(git(worktree, 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe(`origin/${BRANCH}`)
+      expect(await pr.run(pushBody(), context({ repeated: true }))).toMatchObject({
+        state: 'succeeded',
+        result: { prExisted: true },
+      })
+      expect(g.creates()).toBe(1)
+      expect(pushes).toHaveLength(1)
+      expect(pushes[0]?.some((arg) => arg.startsWith('--force') || arg === '-f')).toBe(false)
+    })
+
+    it('a remote branch behind this one is brought up, and the open pull request found', async () => {
+      pushRemote()
+      git(worktree, 'push', '-q', 'origin', BRANCH)
+      commit(worktree, 'b.txt', 'two\n')
+      const gh: GitRunner = async () => {
+        // The look comes after the push.
+        expect(tipAt(remote())).toBe(tipAt(worktree))
+        return ok(JSON.stringify({ url: 'https://github.com/example/p/pull/3', state: 'OPEN' }))
+      }
+      const { pr } = kinds({ gh, githubStatus: ready })
+      expect(await pr.run(pushBody(), context())).toMatchObject({
+        state: 'succeeded',
+        result: { prExisted: true },
+      })
+    })
+
+    it('a remote branch that moved on is push-rejected and stays as it was', async () => {
+      pushRemote()
+      git(worktree, 'push', '-q', 'origin', BRANCH)
+      const other = join(dir, 'other')
+      git(dir, 'clone', '-q', '-b', BRANCH, remote(), other)
+      const theirs = commit(other, 'c.txt', 'theirs\n')
+      git(other, 'push', '-q', 'origin', BRANCH)
+      commit(worktree, 'b.txt', 'ours\n')
+      const g = freshGh()
+      const { pr } = kinds({ gh: g.gh, githubStatus: ready })
+      const ended = await pr.run(pushBody(), context())
+      expect(ended).toMatchObject({ state: 'failed', reason: 'push-rejected' })
+      expect(resultOf(ended).output).toContain('[rejected]')
+      expect(tipAt(remote())).toBe(theirs)
+      expect(g.asked).toEqual([])
+    })
+
+    it('a push the remote refuses is push-failed with its words', async () => {
+      pushRemote()
+      const hook = join(remote(), 'hooks', 'pre-receive')
+      writeFileSync(hook, '#!/bin/sh\necho "no pushes today" >&2\nexit 1\n', { mode: 0o755 })
+      const { pr } = kinds({ gh: freshGh().gh, githubStatus: ready })
+      const ended = await pr.run(pushBody(), context())
+      expect(ended).toMatchObject({ state: 'failed', reason: 'push-failed' })
+      expect(resultOf(ended).output).toContain('no pushes today')
+    })
+
+    it('the parent branch and the default branch of the remote are never pushed', async () => {
+      pushRemote()
+      git(repo, 'branch', 'release')
+      const before = tipAt(remote(), 'main')
+      commit(repo, 'd.txt', 'local\n')
+      const g = freshGh()
+      const { pr } = kinds({ gh: g.gh, githubStatus: ready })
+      for (const over of [
+        { branch: 'main', parentBranch: 'release' },
+        { branch: 'release', parentBranch: 'release' },
+        { branch: 'release', parentBranch: 'origin/release' },
+      ]) {
+        expect(await pr.run({ ...pushBody(), ...over }, context())).toMatchObject({
+          state: 'failed',
+          reason: 'push-failed',
+        })
+      }
+      expect(tipAt(remote(), 'main')).toBe(before)
+      expect(remoteHas('release')).toBe(false)
+      expect(g.asked).toEqual([])
+    })
+
+    it('an empty remote names no default branch, so nothing is pushed', async () => {
+      withRemote(false)
+      const { pr } = kinds({ gh: freshGh().gh, githubStatus: ready })
+      expect(await pr.run(pushBody(), context())).toMatchObject({
+        state: 'failed',
+        reason: 'push-failed',
+      })
+      expect(remoteHas(BRANCH)).toBe(false)
+    })
+
+    it('a branch that tracks a local branch goes to origin; signed out pushes nothing', async () => {
+      pushRemote()
+      git(worktree, 'branch', '--set-upstream-to=main')
+      const signedOut = kinds({
+        gh: freshGh().gh,
+        githubStatus: async () => ({ state: 'logged-out' as const }),
+      })
+      expect(await signedOut.pr.run(pushBody(), context())).toMatchObject({
+        reason: 'not-signed-in',
+      })
+      expect(remoteHas(BRANCH)).toBe(false)
+      const { pr } = kinds({ gh: freshGh().gh, githubStatus: ready })
+      expect((await pr.run(pushBody(), context())).state).toBe('succeeded')
+      expect(remoteHas(BRANCH)).toBe(true)
+    })
+  })
+
+  it('a branch named by digits alone is looked for by branch, not as a pull request number', async () => {
+    withRemote(false)
+    git(repo, 'branch', '42')
+    git(repo, 'push', '-q', 'origin', '42')
+    const asked: string[][] = []
+    const gh: GitRunner = async (argv) => {
+      asked.push([...argv])
+      return argv[1] === 'list' ? ok('[]') : ok('https://github.com/example/p/pull/5\n')
+    }
+    const { pr } = kinds({ gh, githubStatus: ready })
+    expect(await pr.run({ ...prBody(), branch: '42' }, context())).toMatchObject({
+      state: 'succeeded',
+      result: { prUrl: 'https://github.com/example/p/pull/5' },
+    })
+    expect(asked.map((a) => a[1])).toEqual(['list', 'create'])
+  })
+
   it('a branch name that reads as an option is refused before gh runs', async () => {
     let ran = false
     const gh: GitRunner = async () => {

@@ -1721,12 +1721,13 @@
         "issueId": "issueId",
         "worktreePath": "worktreePath",
         "branch": "branch",
-        "parentBranch": "parentBranch"
+        "parentBranch": "parentBranch",
+        "push": true
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"issueId\":\"issueId\",\"worktreePath\":\"worktreePath\",\"branch\":\"branch\",\"parentBranch\":\"parentBranch\"}"
+      "encoded": "{\"issueId\":\"issueId\",\"worktreePath\":\"worktreePath\",\"branch\":\"branch\",\"parentBranch\":\"parentBranch\",\"push\":true}"
     },
     {
       "schema": "IssueRebaseCommandBody",

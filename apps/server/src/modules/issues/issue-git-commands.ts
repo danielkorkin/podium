@@ -8,7 +8,11 @@
  * unit of work, in any process.
  *
  * - WHO MAY: the issue's write scope, as the issue command `action` checks it, at creation.
- *   Nothing is checked again at the hand-over (`recheck` is not set): today's rule, kept.
+ *   For a rebase and a merge nothing is checked again at the hand-over: today's rule, kept.
+ * - A PULL REQUEST needs more: it acts on GitHub with the sign-in of the machine's owner. The
+ *   caller (for an agent, the person it acts for) must also hold `use` on the machine, and the
+ *   hand-over checks that again. Pushing the branch first (`push`) is for a person only; through
+ *   `issues.action` nothing is pushed.
  * - PARTITION `repo:<machine>:<repository path>`: two git actions of one repository move the
  *   same refs, so they run one after the other; other git work of the repository is kept apart
  *   by the daemon's repository lock.
@@ -37,6 +41,7 @@ import {
 } from '@podium/protocol/daemon'
 import { z } from 'zod'
 import type { CommandPrincipal } from '../../command-principal'
+import { checkMachineUse, ownershipSnapshotFromMachines } from '../../machine-access'
 import { asSystemWrite } from '../../plain-command-scope'
 import type { IssueRow, SessionStore } from '../../store'
 import type { WorktreeEndWrite } from '../../store/issues'
@@ -76,6 +81,10 @@ export const issueGitPartition = (machineId: MachineId, repoPath: string): strin
 
 /** The client's input: the issue is the target, so there is nothing else. */
 const NoInput = z.object({}).strict()
+
+/** A pull request's input: whether to push the branch first. */
+const PrInput = z.object({ push: z.boolean().optional() }).strict()
+type PrInput = z.infer<typeof PrInput>
 
 function actionDef(): AnyIssueCommandDef {
   const def = (issueRegistry.defs as Record<string, AnyIssueCommandDef>).action
@@ -128,6 +137,24 @@ const request = <Body>(
     await build(context.store, target, context.now),
 })
 
+/** Why this caller may not open a pull request from the issue's machine, or nothing. */
+async function prRefusal(
+  push: boolean,
+  machineId: MachineId,
+  principal: CommandPrincipal,
+  context: CommandRequestContext,
+): Promise<SyncSubmitRefusal | undefined> {
+  if (principal.kind === 'system') return undefined
+  if (push && principal.kind !== 'user') {
+    return conflict('Only a person can ask for the branch to be pushed. Push it from the session.')
+  }
+  const ownership = await ownershipSnapshotFromMachines(context.services.machines)
+  if (checkMachineUse(principal, machineId, ownership) === undefined) return undefined
+  return conflict(
+    "A pull request uses the GitHub sign-in of this task's machine, and you may not use that machine. Ask its owner for access, or create the pull request on GitHub.",
+  )
+}
+
 const about = (body: { issueId: string }): EffectTarget => ({ kind: 'issue', id: body.issueId })
 
 defineCommandKind<IssueRebaseCommandBody>({
@@ -159,27 +186,40 @@ defineCommandKind<IssueRebaseCommandBody>({
 defineCommandKind<IssuePrCommandBody>({
   kind: ISSUE_GIT_KIND.pr,
   schema: IssuePrCommandBody,
+  recheck: 'use',
   status: {
     view: issuePrStatus,
     about,
     supersede: true,
-    request: request<IssuePrCommandBody>(async (store, target, now) => {
-      const started = await startedIssue(store, target)
-      if (isRefusal(started)) return started
-      const worktreePath = worktreeOf(started.issue)
-      if (isRefusal(worktreePath)) return worktreePath
-      return {
-        machineId: started.machineId,
-        partition: issueGitPartition(started.machineId, started.issue.repoPath),
-        startBy: now + ISSUE_GIT_START_BY_MS,
-        body: {
-          issueId: started.issue.id,
-          worktreePath,
-          branch: started.issue.branch!,
-          parentBranch: started.issue.parentBranch,
-        },
-      }
-    }),
+    request: {
+      input: PrInput,
+      allowed,
+      build: async (
+        input: PrInput,
+        target,
+        principal,
+        context,
+      ): Promise<Planned<IssuePrCommandBody>> => {
+        const started = await startedIssue(context.store, target)
+        if (isRefusal(started)) return started
+        const worktreePath = worktreeOf(started.issue)
+        if (isRefusal(worktreePath)) return worktreePath
+        const refusal = await prRefusal(input.push === true, started.machineId, principal, context)
+        if (refusal) return refusal
+        return {
+          machineId: started.machineId,
+          partition: issueGitPartition(started.machineId, started.issue.repoPath),
+          startBy: context.now + ISSUE_GIT_START_BY_MS,
+          body: {
+            issueId: started.issue.id,
+            worktreePath,
+            branch: started.issue.branch!,
+            parentBranch: started.issue.parentBranch,
+            ...(input.push ? { push: true } : {}),
+          },
+        }
+      },
+    },
   },
 })
 

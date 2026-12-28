@@ -22,6 +22,8 @@ export interface GitWatchList {
   readonly revision: number
   /** The refs as JSON text: `[{ repoPath, ref }]`, sorted. */
   readonly refs: string
+  /** The pull requests as JSON text: `WatchedPull[]`, sorted. */
+  readonly pulls: string
 }
 
 /** One stored tip. */
@@ -41,6 +43,7 @@ const listOf = prepared((db, t) =>
       machineId: lists(t).machineId,
       revision: lists(t).revision,
       refs: lists(t).refs,
+      pulls: lists(t).pulls,
     })
     .from(lists(t))
     .where(inWorkspace(lists(t), eq(lists(t).machineId, param(lists(t).machineId, 'machineId'))))
@@ -64,11 +67,12 @@ const upsertList = prepared((db, t) =>
       machineId: P('machineId'),
       revision: P('revision'),
       refs: P('refs'),
+      pulls: P('pulls'),
       updatedAt: P('now'),
     })
     .onConflictDoUpdate({
       target: [lists(t).workspaceId, lists(t).machineId],
-      set: { revision: P('revision'), refs: P('refs'), updatedAt: P('now') },
+      set: { revision: P('revision'), refs: P('refs'), pulls: P('pulls'), updatedAt: P('now') },
     })
     .prepare(),
 )
@@ -150,10 +154,10 @@ export class GitWatchRepository {
   async writeList(
     machineId: MachineId,
     revision: number,
-    refs: string,
+    list: Pick<GitWatchList, 'refs' | 'pulls'>,
     now: number,
   ): Promise<void> {
-    await upsertList(this.db).run({ machineId, revision, refs, now })
+    await upsertList(this.db).run({ machineId, revision, refs: list.refs, pulls: list.pulls, now })
   }
 
   /** The stored tip of one ref, or `undefined`. */

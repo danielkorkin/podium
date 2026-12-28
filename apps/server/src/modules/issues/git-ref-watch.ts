@@ -21,6 +21,7 @@
  *   replaces a different stored one refreshes the git state of every issue watching the ref, in
  *   batches of {@link GIT_PROBE_FANOUT}. A first tip is stored and refreshes nothing, and the
  *   stored tips survive a restart, so the first report after one is compared with a real tip.
+ * - The same setting names the pull requests with auto-fix on (`pull-auto-fix.ts`).
  * - A ref that leaves the list loses its stored tip, and a report about a ref the machine does
  *   not watch is not stored.
  *
@@ -33,9 +34,11 @@ import {
   type GitRefTipReport,
   type GitWatchedRef,
   GitWatchedRefsSetting,
+  type WatchedPull,
 } from '@podium/protocol/daemon'
 import type { IssueRow, SessionStore } from '../../store'
 import { defineMachineSetting, type MachineSettingValue } from '../machine-settings'
+import { watchedPulls } from './pull-auto-fix'
 
 const log = createLogger('server:issues')
 
@@ -73,6 +76,16 @@ export interface WatchedRefGroup extends GitWatchedRef {
 
 const refKey = (repoPath: string, ref: string): string => JSON.stringify([repoPath, ref])
 
+/** Every issue that may be watched: live, unarchived, with a worktree. */
+const watchableIssues = async (store: SessionStore): Promise<IssueRow[]> =>
+  await store.issues.listIssueRowsWhere({
+    repo: false,
+    live: true,
+    unarchived: true,
+    hasWorktree: true,
+    order: 'path-seq',
+  })
+
 /**
  * The refs `machineId` watches, each with the issues watching it, read in the caller's
  * transaction. An issue is on the machine it is placed on; an issue with no machine is on every
@@ -83,15 +96,10 @@ const refKey = (repoPath: string, ref: string): string => JSON.stringify([repoPa
 export async function watchedRefGroups(
   store: SessionStore,
   machineId: MachineId,
+  issues?: readonly IssueRow[],
 ): Promise<Map<string, WatchedRefGroup>> {
   const groups = new Map<string, WatchedRefGroup & { ids: string[] }>()
-  const rows = await store.issues.listIssueRowsWhere({
-    repo: false,
-    live: true,
-    unarchived: true,
-    hasWorktree: true,
-    order: 'path-seq',
-  })
+  const rows = issues ?? (await watchableIssues(store))
   let ownRepos: string[] | undefined
   let instance: string | undefined
   const landingBases = new Map<string, string>()
@@ -156,7 +164,10 @@ export async function syncWatchedRefs(
   machineId: MachineId,
   now: number = Date.now(),
 ): Promise<MachineSettingValue<GitWatchedRefsSetting> | undefined> {
-  const refs = [...(await watchedRefGroups(store, machineId)).values()].map(
+  const issues = await watchableIssues(store)
+  const pulls: WatchedPull[] = watchedPulls(issues, machineId)
+  const pullsText = JSON.stringify(pulls)
+  const refs = [...(await watchedRefGroups(store, machineId, issues)).values()].map(
     ({ repoPath, ref }) => ({
       repoPath,
       ref,
@@ -165,9 +176,13 @@ export async function syncWatchedRefs(
   const text = listText(refs)
   const stored = await store.gitWatch.list(machineId)
   let revision = stored?.revision ?? 0
-  if (stored === undefined ? refs.length > 0 : stored.refs !== text) {
+  if (
+    stored === undefined
+      ? refs.length + pulls.length > 0
+      : stored.refs !== text || stored.pulls !== pullsText
+  ) {
     revision += 1
-    await store.gitWatch.writeList(machineId, revision, text, now)
+    await store.gitWatch.writeList(machineId, revision, { refs: text, pulls: pullsText }, now)
   }
   const watched = new Set(refs.map(({ repoPath, ref }) => refKey(repoPath, ref)))
   for (const tip of await store.gitWatch.tips(machineId)) {
@@ -175,8 +190,8 @@ export async function syncWatchedRefs(
       await store.gitWatch.deleteTip(machineId, tip.repoPath, tip.ref)
     }
   }
-  if (refs.length === 0) return undefined
-  return { revision, value: { refs: parseList(text) } }
+  if (refs.length + pulls.length === 0) return undefined
+  return { revision, value: { refs: parseList(text), pulls } }
 }
 
 /** The `git-watched-refs` machine setting. Its value lives in `git_watch_lists`. */

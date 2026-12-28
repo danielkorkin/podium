@@ -1,0 +1,1 @@
+ALTER TABLE `issues` ADD `github_issue_url` text;

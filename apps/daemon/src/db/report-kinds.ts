@@ -20,6 +20,7 @@
  * `sessionTitle` (POD-7671) keeps its current values in the generic table: an unchanged title
  * (its source aside) stores nothing.
  * `gitRefTip` (POD-7677) keeps its current values in the generic table, one per watched ref.
+ * `pullOutcome` keeps its current values in the generic table, one per watched pull request.
  * `sessionActivity` (POD-7679) keeps its current values in the generic table, one per held session:
  * set only when the session turns active or quiet, busy or not busy, with no smallest gap (the two
  * windows bound the rate). The keeper seeds itself from them after a restart and removes a
@@ -46,6 +47,7 @@ import {
   MACHINE_REPORT_KINDS,
   type MachineReportBody,
   machineDiagnosticKey,
+  pullOutcomeKey,
 } from '@podium/protocol/daemon'
 import { connectionOf, type DaemonDatabase } from './connection'
 import {
@@ -55,6 +57,15 @@ import {
   type ReportValue,
 } from './machine-reports'
 import type { ReportStore } from './reports'
+
+const outcomeMark = (body: MachineReportBody<'pullOutcome'>): string =>
+  JSON.stringify([
+    body.outcome,
+    body.commit,
+    body.branch,
+    body.fromFork,
+    body.checks.map(({ name, url }) => [name, url]),
+  ])
 
 /** The key of a value kind with one value per machine. */
 const MACHINE_VALUE_KEY = 'machine'
@@ -86,6 +97,7 @@ export interface DaemonReportKinds {
   readonly machineCommandResult: ReportEvent<MachineReportBody<'machineCommandResult'>>
   readonly sessionTitle: ReportValue<MachineReportBody<'sessionTitle'>>
   readonly gitRefTip: ReportValue<MachineReportBody<'gitRefTip'>>
+  readonly pullOutcome: ReportValue<MachineReportBody<'pullOutcome'>>
   readonly repositoryCheckouts: ReportValue<MachineReportBody<'repositoryCheckouts'>>
   readonly sessionActivity: ReportValue<MachineReportBody<'sessionActivity'>>
   readonly sessionContextUse: ReportValue<MachineReportBody<'sessionContextUse'>>
@@ -248,6 +260,11 @@ function declareDaemonReportKinds(
     }),
     // The tip of each watched ref (POD-7677): an unchanged tip stores nothing.
     gitRefTip: store.value(kinds.gitRefTip, { key: gitRefTipKey }),
+    // A watched pull request at rest: other log text about the same commit is no change.
+    pullOutcome: store.value(kinds.pullOutcome, {
+      key: pullOutcomeKey,
+      equals: (a, b) => outcomeMark(a) === outcomeMark(b),
+    }),
     repositoryCheckouts: store.value(kinds.repositoryCheckouts, { key: (body) => body.path }),
     // The activity facts of a session (POD-7679): equal bodies store nothing. Its two throttles
     // come from the declaration (POD-8054): a flag or a submit goes at once, a time that only

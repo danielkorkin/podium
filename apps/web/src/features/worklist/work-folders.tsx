@@ -11,6 +11,7 @@ import { useCommands } from '@podium/client-core/react'
  */
 import { mergeVisibleProjectOrder } from '@podium/client-core/values'
 import { myPreferences } from '@podium/client-graph/per-user-records'
+import { observer } from '@podium/client-graph/react'
 import { Archive, ChevronRight, Ellipsis, GripVertical, Pin, Plus } from 'lucide-react'
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
 import { Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
@@ -24,8 +25,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { openProjectGitHub } from '@/features/github/open-project-github'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
+import { projectCheckout, projectGitHubEntries } from '@/lib/project-github'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { cssEase, EASE_OUT, MOTION_S } from './worklist-motion-tokens'
@@ -189,7 +192,8 @@ export interface FolderMenu {
   onToggle: () => void
   onCollapseAll?: () => void
   onExpandAll?: () => void
-  /** The project's registered repository, when it is one: offers "Base branch…". */
+  /** The project's registered repository, when it is one: offers its pull requests, GitHub
+   *  issues and branches, and "Base branch…". */
   repo?: { repoId: string; path: string }
 }
 
@@ -311,6 +315,31 @@ export function ProjectFolderHeader({
   )
 }
 
+/** Drawn only while the menu is open, so a resting sidebar reads no checkouts for it. */
+const ProjectGitHubItems = observer(function ProjectGitHubItems({
+  label,
+  project,
+}: {
+  label: string
+  project: NonNullable<FolderMenu['repo']>
+}): JSX.Element | null {
+  const pool = useWorklistPool()
+  const checkout = pool ? projectCheckout(pool, project) : undefined
+  if (!checkout) return null
+  return (
+    <>
+      {projectGitHubEntries(checkout).map((entry) => (
+        <DropdownMenuItem
+          key={entry.tab}
+          onClick={() => openProjectGitHub({ ...checkout, name: label, tab: entry.tab })}
+        >
+          {entry.label}
+        </DropdownMenuItem>
+      ))}
+    </>
+  )
+})
+
 function FolderOptions({
   label,
   collapsed,
@@ -364,6 +393,7 @@ function FolderOptions({
           {menu.repo && (
             <>
               <DropdownMenuSeparator />
+              <ProjectGitHubItems label={label} project={menu.repo} />
               <DropdownMenuItem onClick={() => setBranchOpen(true)}>Base branch…</DropdownMenuItem>
             </>
           )}

@@ -56,6 +56,8 @@ export interface GitRefWatchDeps {
   readonly tips: Pick<ReportValue<GitRefTipReport>, 'set' | 'retain'>
   readonly readTip?: (repoPath: string, ref: string) => Promise<string | undefined>
   readonly intervalMs?: number
+  /** A new list is stored: the pull requests it names are watched beside this (`pulls.ts`). */
+  readonly listChanged?: () => void
 }
 
 export interface GitRefWatch {
@@ -145,10 +147,12 @@ export function createGitRefWatch(deps: GitRefWatchDeps): GitRefWatch {
     apply: () => {
       // The new list is stored before this runs; look at it now, without holding the apply.
       void check()
+      deps.listChanged?.()
       return { outcome: 'done' }
     },
     dropped: () => {
       void check()
+      deps.listChanged?.()
     },
   })
 

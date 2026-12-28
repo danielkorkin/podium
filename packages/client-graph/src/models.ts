@@ -2496,7 +2496,18 @@ export interface SessionModel
     RelationGetters<'session'> {}
 
 export interface IssueModel
-  extends Readonly<Pick<IssueProjection, 'priority' | 'visibility' | 'acceptance' | 'assignee'>>,
+  extends Readonly<
+      Pick<
+        IssueProjection,
+        | 'priority'
+        | 'visibility'
+        | 'acceptance'
+        | 'assignee'
+        | 'githubIssueUrl'
+        | 'prUrl'
+        | 'prAutoFix'
+      >
+    >,
     Readonly<Omit<SliceIssue, 'title' | 'stage' | 'readAt' | 'description' | 'gitState'>>,
     IssueEdits,
     RelationGetters<'issue'> {

@@ -80,6 +80,7 @@ export const BLANK_TO_NULL_COLUMNS = [
   'suggestedReason',
   'dependencyNote',
   'prUrl',
+  'githubIssueUrl',
   'deletedAt',
   'assignee',
   'parentId',

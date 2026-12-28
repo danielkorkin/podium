@@ -186,4 +186,41 @@ describe('git machine queries', () => {
     f.answer('fresh')
     expect(await next).toEqual({ ok: true, output: 'fresh' })
   })
+
+  const readKinds = [
+    [K.gitBranches, {}],
+    [K.githubPulls, { state: 'open' }],
+    [K.githubPull, { number: 7 }],
+    [K.githubPullDiff, { number: 7 }],
+    [K.githubIssues, { state: 'open' }],
+    [K.githubIssue, { number: 7 }],
+  ] as const
+
+  it.each(
+    readKinds,
+  )('$kind needs use of the machine and a registered checkout', async (kind, own) => {
+    const f = await harness()
+    const ask = (cwd: string) =>
+      f.service.ask(kind, machineId, { cwd, repoRoot: '/forged', ...own } as never, { member })
+    f.access.allowed = false
+    await expect(ask('/repo')).rejects.toMatchObject({ reason: 'forbidden' })
+    f.access.allowed = true
+    await expect(ask('/elsewhere')).rejects.toMatchObject({ reason: 'forbidden' })
+    expect(f.sent).toEqual([])
+
+    const asked = ask('/repo/src')
+    const ended = expect(asked).rejects.toMatchObject({ reason: 'link-lost' })
+    await sent(f, 1)
+    expect(f.sent[0]!.request).toEqual({ cwd: '/repo/src', repoRoot: '/repo', ...own })
+    f.restart()
+    await ended
+  })
+
+  it('names the folder to stay in when the server itself asks about GitHub', async () => {
+    const f = await harness()
+    await expect(
+      f.service.ask(K.githubPulls, machineId, { cwd: '/elsewhere' }),
+    ).rejects.toMatchObject({ reason: 'forbidden' })
+    expect(f.sent).toEqual([])
+  })
 })

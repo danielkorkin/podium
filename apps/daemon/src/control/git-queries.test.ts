@@ -96,4 +96,27 @@ describe('git reads on the daemon', () => {
       message: expect.stringMatching(/too large/i),
     })
   })
+
+  it.each([
+    [K.gitBranches.kind, {}],
+    [K.githubPulls.kind, {}],
+    [K.githubPull.kind, { number: 1 }],
+    [K.githubPullDiff.kind, { number: 1 }],
+    [K.githubIssues.kind, {}],
+    [K.githubIssue.kind, { number: 1 }],
+  ])('%s is refused in another repository than the one the server names', async (kind, fields) => {
+    const [repoRoot, cwd] = [await repo(), await repo()]
+    expect(await ask(kind, { cwd, repoRoot, ...fields })).toMatchObject({
+      ok: false,
+      reason: 'forbidden',
+    })
+  })
+
+  it('lists the branches of the checked repository', async () => {
+    const cwd = await repo()
+    expect(await ask(K.gitBranches.kind, { cwd, repoRoot: cwd })).toMatchObject({
+      ok: true,
+      answer: { branches: [{ current: true, subject: 'sample' }], more: false },
+    })
+  })
 })

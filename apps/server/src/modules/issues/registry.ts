@@ -28,6 +28,7 @@ import {
   isIssueClosed,
   isPersonCapability,
   issueAllowedActions,
+  parseGitHubItemUrl,
   SHARED_MACHINE_ACCOUNT_WARNING,
 } from '@podium/model'
 import { TRPCError } from '@trpc/server'
@@ -1791,6 +1792,31 @@ const defs = {
       }
       await assertOwnCoordinatorSeat(ctx, input.id, sessionId)
       return await ctx.crud.setCoordinator(input.id, sessionId)
+    },
+  }),
+  /** Auto-fix of the task's pull request (`pull-auto-fix.ts`): for the person who turns it on, with
+   *  the login of the task's machine, so they need `use` there. */
+  setPullAutoFix: def('setPullAutoFix', {
+    kind: 'mutation',
+    target: targetId,
+    handler: async (ctx, input) => {
+      const by = personHuman(ctx)
+      if (!by) throw new IssueRefusal('Only a person can change auto-fix.')
+      if (!input.on) return await ctx.crud.update(input.id, { prAutoFix: null })
+      const row = await ctx.reports.getMeta(input.id)
+      if (!row) throw new IssueNotFound(input.id)
+      if (parseGitHubItemUrl(row.prUrl)?.kind !== 'pull')
+        throw new IssueRefusal('This task has no pull request on GitHub.')
+      if (!row.machineId || !row.worktreePath || !row.branch)
+        throw new IssueRefusal('Auto-fix needs a task with its own branch on a machine.')
+      if (isIssueClosed(row)) throw new IssueRefusal('This task is closed.')
+      const { principal } = ctx.caller
+      const standing = principal && (await ctx.deps.machineStanding?.(principal, row.machineId))
+      if (standing && !standing.use)
+        throw new IssueRefusal(`You need permission to use ${standing.name} for auto-fix.`)
+      return await ctx.crud.update(input.id, {
+        prAutoFix: { by, since: new Date().toISOString(), tries: 0 },
+      })
     },
   }),
   close: def('close', {

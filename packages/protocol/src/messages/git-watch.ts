@@ -10,10 +10,13 @@
  *   the tip of one watched ref, reported when it differs from the one last reported and once for a
  *   ref seen for the first time. The server stores it and refreshes the issues that watch the ref
  *   when a known tip moved.
+ * - The REPORT `pullOutcome`: a pull request with auto-fix on (`pulls` of the same setting) whose
+ *   checks are over, or that ended.
  * - The MACHINE QUERY `git.state`: the whole input of the git
  *   state probe goes down, the whole `IssueGitState` comes back. One request per probe instead of
  *   one per git step.
  */
+import { boundedArray } from '@podium/model'
 import { z } from 'zod'
 
 export * from './git-probe'
@@ -31,9 +34,22 @@ export const GitWatchedRef = z.object({
 })
 export type GitWatchedRef = z.infer<typeof GitWatchedRef>
 
+/** One pull request with auto-fix on. */
+export const WatchedPull = z.object({
+  issueId: z.string().min(1).max(256),
+  /** The checkout `gh` runs in. */
+  repoPath: RepoPath,
+  url: z.string().min(1).max(4096),
+  /** The switch-on it belongs to: turning auto-fix off and on again is a new watch. */
+  since: z.string().min(1).max(64),
+})
+export type WatchedPull = z.infer<typeof WatchedPull>
+
 /** The whole value of the `git-watched-refs` setting. */
 export const GitWatchedRefsSetting = z.object({
   refs: z.array(GitWatchedRef),
+  /** Absent from an older server, dropped by an older daemon: nothing is watched then. */
+  pulls: z.array(WatchedPull).default([]),
 })
 export type GitWatchedRefsSetting = z.infer<typeof GitWatchedRefsSetting>
 
@@ -49,3 +65,38 @@ export type GitRefTipReport = z.infer<typeof GitRefTipReport>
 /** The key a `gitRefTip` value waits under on the daemon: one per (repository, ref). */
 export const gitRefTipKey = (ref: { repoPath: string; ref: string }): string =>
   JSON.stringify([ref.repoPath, ref.ref])
+
+/** The largest `pullOutcome` body. */
+export const PULL_OUTCOME_REPORT_MAX_BYTES = 48 * 1024
+
+/**
+ * The body of a `pullOutcome` report: where a watched pull request came to rest. `failing` and
+ * `passing` are said once the checks of its newest commit are over; while they run nothing is.
+ */
+export const PullOutcomeReport = z.object({
+  issueId: z.string().min(1).max(256),
+  url: z.string().min(1).max(4096),
+  since: z.string().min(1).max(64),
+  outcome: z.enum(['passing', 'failing', 'ended']),
+  /** The newest commit of the pull request. */
+  commit: z.string().max(128),
+  branch: z.string().max(1024),
+  fromFork: z.boolean(),
+  /** The checks that failed; empty unless `outcome` is `failing`. */
+  checks: boundedArray(
+    z.object({
+      name: z.string().max(512),
+      url: z.string().max(2048).nullable(),
+      log: z
+        .string()
+        .max(8 * 1024)
+        .nullable(),
+    }),
+    50,
+  ),
+})
+export type PullOutcomeReport = z.infer<typeof PullOutcomeReport>
+
+/** The key a `pullOutcome` value waits under on the daemon: one per switch-on. */
+export const pullOutcomeKey = (pull: { issueId: string; url: string; since: string }): string =>
+  JSON.stringify([pull.issueId, pull.url, pull.since])

@@ -14,6 +14,9 @@ vi.mock('@/lib/BaseBranchMenu', () => {
   }
 })
 
+// No device here: the menu's own rows are what is under test.
+vi.mock('@/app/store-worklist-pool', () => ({ useWorklistPool: () => null }))
+
 afterEach(cleanup)
 
 it('loads the base-branch editor only after choosing it and closes it on completion', async () => {

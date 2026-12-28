@@ -434,6 +434,10 @@ export interface IssueRow {
   blockedBy: string[]
   dependencyNote: string | null
   prUrl: string | null
+  /** The GitHub issue this one was made from; absent and null both mean none. */
+  githubIssueUrl?: string | null
+  /** Auto-fix of the pull request; absent and null both mean off. */
+  prAutoFix?: import('@podium/model').PullAutoFix | null
   createdAt: string
   updatedAt: string
   archived: boolean

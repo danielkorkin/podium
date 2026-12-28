@@ -86,6 +86,94 @@ export function DiffSheet({
    */
   sources?: Record<string, string> | undefined
 }): JSX.Element {
+  const reader = useDiffReader({ entries, initialPath, cwd, machineId, sources, commit })
+
+  return (
+    <AppSheet
+      label={commit ? `Commit ${commit.shortSha}` : 'Working tree changes'}
+      testId="diff-sheet"
+      className="app-sheet-diff"
+      title={
+        // A commit already HAS a name — its subject — so the sheet wears that
+        // instead of the generic word, with the sha where the branch chip sits.
+        // The reader arrived here from one row of a log; the title has to say
+        // which row, or every commit's diff looks like the same sheet.
+        commit ? (
+          <span className="diff-sheet-title">
+            <span className="diff-sheet-subject" title={commit.subject}>
+              {commit.subject}
+            </span>
+            <span className="diff-sheet-branch" title={commit.sha}>
+              <GitCommitHorizontal size={11} aria-hidden="true" />
+              <bdi>{commit.shortSha}</bdi>
+            </span>
+          </span>
+        ) : (
+          <span className="diff-sheet-title">
+            Changes
+            {branch && (
+              <span className="diff-sheet-branch" title={`on ${branch}`}>
+                <GitBranch size={11} aria-hidden="true" />
+                <bdi>{branch}</bdi>
+              </span>
+            )}
+          </span>
+        )
+      }
+      toolbar={
+        <span className="diff-sheet-toolbar">
+          <DiffTools
+            reader={reader}
+            totalsTitle={
+              commit
+                ? 'Lines added and removed by this commit'
+                : 'Lines added and removed against HEAD'
+            }
+          />
+          {!sources && !commit && (
+            <button
+              data-pressable
+              type="button"
+              className="diff-sheet-tool"
+              title="Re-read the working tree"
+              disabled={refreshing}
+              onClick={onRefresh}
+            >
+              <RefreshCw
+                size={14}
+                className={refreshing ? 'animate-spin' : ''}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+        </span>
+      }
+      onClose={onClose}
+    >
+      <DiffReading
+        reader={reader}
+        empty={commit ? 'This commit touched no files.' : 'Working tree clean.'}
+      />
+    </AppSheet>
+  )
+}
+
+/** Reading several files' diffs: which one, its cached answers, and how lines wrap. */
+export function useDiffReader({
+  entries,
+  initialPath,
+  cwd,
+  machineId,
+  sources,
+  commit,
+}: {
+  entries: StatusEntry[]
+  initialPath: string
+  cwd: string
+  machineId?: MachineId | undefined
+  sources?: Record<string, string> | undefined
+  commit?: { sha: string } | undefined
+}) {
   const [selected, setSelected] = useState(initialPath)
   const [wrap, setWrap] = usePersistedUiState<boolean>(DIFF_SHEET_WRAP_KEY, readWrap, writeWrap)
   // The inventory can change under the sheet (refresh, or an agent committing
@@ -140,127 +228,98 @@ export function DiffSheet({
     if (railRef.current?.contains(document.activeElement)) row.focus({ preventScroll: true })
   }, [current?.path])
 
+  return { entries, current, diffs, wrap, setWrap, setSelected, move, railRef, selectedRef }
+}
+type DiffReader = ReturnType<typeof useDiffReader>
+
+/** The totals and the wrap toggle, for the header of whatever shows the reader. */
+export function DiffTools({
+  reader: { diffs, entries, wrap, setWrap },
+  totalsTitle,
+}: {
+  reader: DiffReader
+  totalsTitle: string
+}): JSX.Element {
   return (
-    <AppSheet
-      label={commit ? `Commit ${commit.shortSha}` : 'Working tree changes'}
-      testId="diff-sheet"
-      className="app-sheet-diff"
-      title={
-        // A commit already HAS a name — its subject — so the sheet wears that
-        // instead of the generic word, with the sha where the branch chip sits.
-        // The reader arrived here from one row of a log; the title has to say
-        // which row, or every commit's diff looks like the same sheet.
-        commit ? (
-          <span className="diff-sheet-title">
-            <span className="diff-sheet-subject" title={commit.subject}>
-              {commit.subject}
-            </span>
-            <span className="diff-sheet-branch" title={commit.sha}>
-              <GitCommitHorizontal size={11} aria-hidden="true" />
-              <bdi>{commit.shortSha}</bdi>
-            </span>
-          </span>
-        ) : (
-          <span className="diff-sheet-title">
-            Changes
-            {branch && (
-              <span className="diff-sheet-branch" title={`on ${branch}`}>
-                <GitBranch size={11} aria-hidden="true" />
-                <bdi>{branch}</bdi>
-              </span>
-            )}
-          </span>
-        )
-      }
-      toolbar={
-        <span className="diff-sheet-toolbar">
-          {/* The totals land when every file has been visited: a figure that
-              climbs while the reader visits files is a progress bar wearing a
-              number's clothes. */}
-          <DiffTotals cache={diffs} count={entries.length} committed={!!commit} />
-          <button
-            data-pressable
-            type="button"
-            className="diff-sheet-tool"
-            aria-pressed={wrap}
-            title={wrap ? 'Wrap long lines — on' : 'Wrap long lines — off'}
-            onClick={() => {
-              setWrap(!wrap)
-            }}
-          >
-            <WrapText size={14} aria-hidden="true" />
-          </button>
-          {!sources && !commit && (
-            <button
-              data-pressable
-              type="button"
-              className="diff-sheet-tool"
-              title="Re-read the working tree"
-              disabled={refreshing}
-              onClick={onRefresh}
-            >
-              <RefreshCw
-                size={14}
-                className={refreshing ? 'animate-spin' : ''}
-                aria-hidden="true"
-              />
-            </button>
-          )}
-        </span>
-      }
-      onClose={onClose}
-    >
-      <div className="diff-sheet">
-        {/* The rail is the settings rail's grammar — a column of buttons, the
-            current one marked — rather than a listbox widget: the destinations
-            ARE links to a pane, Tab walks them, and the arrow keys move the
-            selection AND the focus with it. */}
-        <nav
-          ref={railRef}
-          aria-label="Changed files"
-          className="diff-rail"
-          onKeyDown={(event) => {
-            const step =
-              event.key === 'ArrowDown'
-                ? 1
-                : event.key === 'ArrowUp'
-                  ? -1
-                  : event.key === 'Home'
-                    ? -entries.length
-                    : event.key === 'End'
-                      ? entries.length
-                      : 0
-            if (step === 0) return
-            event.preventDefault()
-            move(step)
-          }}
-        >
-          <div className="diff-rail-head">
-            {entries.length} {entries.length === 1 ? 'file' : 'files'}
-            <span className="diff-rail-hint">j / k</span>
-          </div>
-          {entries.map((entry) => (
-            <FileRow
-              key={entry.path}
-              entry={entry}
-              cache={diffs}
-              selected={entry.path === current?.path}
-              rowRef={entry.path === current?.path ? selectedRef : undefined}
-              onSelect={() => setSelected(entry.path)}
-            />
-          ))}
-        </nav>
-        <div className="diff-pane">
-          {current ? (
-            <FilePane key={current.path} entry={current} cache={diffs} wrap={wrap} />
-          ) : (
-            <div className="diff-empty">
-              {commit ? 'This commit touched no files.' : 'Working tree clean.'}
-            </div>
-          )}
+    <>
+      {/* The totals land when every file has been visited: a figure that
+          climbs while the reader visits files is a progress bar wearing a
+          number's clothes. */}
+      <DiffTotals cache={diffs} count={entries.length} title={totalsTitle} />
+      <button
+        data-pressable
+        type="button"
+        className="diff-sheet-tool"
+        aria-pressed={wrap}
+        title={wrap ? 'Wrap long lines — on' : 'Wrap long lines — off'}
+        onClick={() => {
+          setWrap(!wrap)
+        }}
+      >
+        <WrapText size={14} aria-hidden="true" />
+      </button>
+    </>
+  )
+}
+
+/** The file rail and the chosen file's diff, for any sheet that shows changes. */
+export function DiffReading({
+  reader: { entries, current, diffs, wrap, setSelected, move, railRef, selectedRef },
+  empty,
+}: {
+  reader: DiffReader
+  /** What the pane says when there are no files. */
+  empty: string
+}): JSX.Element {
+  return (
+    <div className="diff-sheet">
+      {/* The rail is the settings rail's grammar — a column of buttons, the
+          current one marked — rather than a listbox widget: the destinations
+          ARE links to a pane, Tab walks them, and the arrow keys move the
+          selection AND the focus with it. */}
+      <nav
+        ref={railRef}
+        aria-label="Changed files"
+        className="diff-rail"
+        onKeyDown={(event) => {
+          const step =
+            event.key === 'ArrowDown'
+              ? 1
+              : event.key === 'ArrowUp'
+                ? -1
+                : event.key === 'Home'
+                  ? -entries.length
+                  : event.key === 'End'
+                    ? entries.length
+                    : 0
+          if (step === 0) return
+          event.preventDefault()
+          move(step)
+        }}
+      >
+        <div className="diff-rail-head">
+          {entries.length} {entries.length === 1 ? 'file' : 'files'}
+          <span className="diff-rail-hint">j / k</span>
         </div>
+        {entries.map((entry) => (
+          <FileRow
+            key={entry.path}
+            entry={entry}
+            cache={diffs}
+            selected={entry.path === current?.path}
+            rowRef={entry.path === current?.path ? selectedRef : undefined}
+            onSelect={() => setSelected(entry.path)}
+          />
+        ))}
+      </nav>
+      <div className="diff-pane">
+        {current ? (
+          <FilePane key={current.path} entry={current} cache={diffs} wrap={wrap} />
+        ) : (
+          <div className="diff-empty">{empty}</div>
+        )}
       </div>
-    </AppSheet>
+    </div>
   )
 }
 
@@ -311,23 +370,16 @@ const FileRow = observer(function FileRow({
 const DiffTotals = observer(function DiffTotals({
   cache,
   count,
-  committed,
+  title,
 }: {
   cache: DiffCache
   count: number
-  committed: boolean
+  title: string
 }): JSX.Element | null {
   const totals = cache.totals
   if (count === 0 || totals.settled !== count) return null
   return (
-    <span
-      className="diff-sheet-totals"
-      title={
-        committed
-          ? 'Lines added and removed by this commit'
-          : 'Lines added and removed against HEAD'
-      }
-    >
+    <span className="diff-sheet-totals" title={title}>
       <span className="diff-count-add">+{totals.added}</span>
       <span className="diff-count-del">−{totals.removed}</span>
     </span>

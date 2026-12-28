@@ -104,6 +104,54 @@ afterEach(() => {
   modelCatalogFixture.current = {}
 })
 
+describe('a task made from a GitHub issue', () => {
+  const githubIssueUrl = 'https://github.com/acme/widgets/issues/12'
+  const initial = {
+    repoPath: '/other',
+    title: 'Search is slow',
+    description: 'From GitHub',
+    githubIssueUrl,
+  }
+
+  it('starts filled in, names the issue, and starts nothing until submitted', async () => {
+    render(<NewIssueDialog onClose={vi.fn()} initial={initial} />)
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Search is slow')
+    expect((screen.getByLabelText('Description') as HTMLTextAreaElement).value).toBe('From GitHub')
+    expect(screen.getByTestId('new-task-github-issue').textContent).toBe(
+      'Linked to GitHub issue acme/widgets#12',
+    )
+    expect(spawnIssueAgent).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(spawnIssueAgent).toHaveBeenCalled())
+    expect(started()).toEqual(
+      expect.objectContaining({
+        title: 'Search is slow',
+        githubIssueUrl,
+        target: expect.objectContaining({ repoPath: '/other' }),
+      }),
+    )
+  })
+
+  it('keeps the link on a task that is only created', async () => {
+    render(<NewIssueDialog onClose={vi.fn()} initial={initial} />)
+    fireEvent.keyDown(screen.getByLabelText('Title'), { code: 'KeyS', altKey: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({ repoPath: '/other', startNow: false, githubIssueUrl }),
+    )
+  })
+
+  it('has no link when it was opened empty', async () => {
+    render(<NewIssueDialog onClose={vi.fn()} />)
+    expect(screen.queryByTestId('new-task-github-issue')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Plain' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(spawnIssueAgent).toHaveBeenCalled())
+    expect(started()).not.toHaveProperty('githubIssueUrl')
+  })
+})
+
 describe('NewIssueDialog start-work band', () => {
   it('clears both guarded fields after create-more and submits the next draft', async () => {
     render(<NewIssueDialog onClose={vi.fn()} />)

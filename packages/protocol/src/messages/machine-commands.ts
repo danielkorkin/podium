@@ -421,6 +421,11 @@ export const IssuePrCommandBody = z.object({
   worktreePath: z.string().min(1).max(4096),
   branch: z.string().min(1).max(1024),
   parentBranch: z.string().min(1).max(1024),
+  /**
+   * The person asked for the branch to be pushed first. Only ever a plain push of this branch,
+   * never forced. A daemon that does not know it answers `not-pushed`, as without it.
+   */
+  push: z.boolean().optional(),
 })
 export type IssuePrCommandBody = z.infer<typeof IssuePrCommandBody>
 

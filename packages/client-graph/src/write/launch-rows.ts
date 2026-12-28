@@ -182,6 +182,7 @@ export function startedIssueRow(args: {
   model?: string
   effort?: string
   priority?: number
+  githubIssueUrl?: string
   /** Where it is moved once started; absent, In progress. */
   stage?: IssueBoardStage
   nowIso: string
@@ -204,6 +205,7 @@ export function startedIssueRow(args: {
     defaultModel: args.model ?? 'auto',
     defaultEffort: args.effort ?? 'auto',
     ...(args.priority !== undefined ? { priority: args.priority } : {}),
+    ...(args.githubIssueUrl !== undefined ? { githubIssueUrl: args.githubIssueUrl } : {}),
     stage: args.stage ?? 'in_progress',
     isDraftVessel: false,
   }

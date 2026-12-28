@@ -11,10 +11,13 @@
  *   onto the parent branch either finishes (the branch's new head) or stops on a conflict, which
  *   is LEFT IN PROGRESS for the agent to resolve (`conflict`, with git's words). After a daemon
  *   restart it is checked: a rebase in progress is `conflict`; otherwise it finished.
- * - `issue.pr`: an open (or merged) pull request of the branch is found and answered first. A
- *   GitHub CLI that is not signed in is `not-signed-in`; a branch the remote does not have is
- *   `not-pushed` (nothing is pushed here). Then it is created (`gh pr create --fill`). After a
- *   restart it runs again: the first look finds a pull request an earlier run created.
+ * - `issue.pr`: a GitHub CLI that is not signed in is `not-signed-in`. With `push` the branch is
+ *   pushed first, when the remote does not have its tip: this one branch, never forced and never
+ *   with tags. The parent branch and the remote's default branch are never pushed (`push-failed`);
+ *   a remote branch with commits this one lacks is `push-rejected`. An open (or merged) pull
+ *   request of the branch is then found and answered. Without `push`, a branch the remote does not
+ *   have is `not-pushed`. Else one is created (`gh pr create --fill`). After a restart it runs
+ *   again: a pushed tip is not pushed twice, and the look finds a pull request made before.
  * - `issue.merge`, with its steps: `rebasing` (when asked and the worktree is there; a conflict
  *   fails as above and nothing is merged), `checking` (the repository's own folder must be on
  *   the parent branch, never switched: else `root-not-on-parent`; a branch already in the parent
@@ -269,6 +272,72 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
     },
   }
 
+  /** The remote of a branch; `.` (a branch that tracks a local one) names no remote. */
+  const remoteOf = async (cwd: string, branch: string): Promise<string> => {
+    const name = (await git(['config', '--get', `branch.${branch}.remote`], cwd)).stdout.trim()
+    return name === '' || name === '.' ? 'origin' : name
+  }
+
+  /**
+   * Push the branch when the remote does not have its tip, holding the repository's lock:
+   * `undefined` when the remote has it now, else how the command ends.
+   */
+  const pushBranch = async (body: IssuePrCommandBody): Promise<CommandRunOutcome | undefined> => {
+    const { worktreePath: cwd, branch, parentBranch } = body
+    const remote = await remoteOf(cwd, branch)
+    if ([branch, `refs/heads/${branch}`, `${remote}/${branch}`].includes(parentBranch)) {
+      return failed('push-failed', {
+        output: `${branch} is the parent branch of this task, so Podium does not push it.`,
+      })
+    }
+    const tip = await tipOf(cwd, branch)
+    if (!tip) return failed('push-failed', { output: `There is no branch ${branch} here.` })
+    const ref = `refs/heads/${branch}`
+    const listed = await git(['ls-remote', '--symref', '--', remote, 'HEAD', ref], cwd)
+    if (listed.timedOut) return failed('timeout', kept(listed.output))
+    if (!listed.ok) return failed('push-failed', kept(listed.output))
+    const main = listed.stdout.match(/^ref: refs\/heads\/(.+)\tHEAD$/m)?.[1]
+    if (main === undefined || main === branch) {
+      return failed('push-failed', {
+        output: main
+          ? `${branch} is the default branch of the remote, so Podium does not push it.`
+          : 'The remote does not say which branch is its default, so nothing was pushed.',
+      })
+    }
+    if (listed.stdout.split('\n').includes(`${tip}\t${ref}`)) return undefined
+    const pushed = await changing(
+      // The person's git settings may add tags or submodules to a push; this one takes neither.
+      [
+        'push',
+        '--set-upstream',
+        '--no-follow-tags',
+        '--recurse-submodules=no',
+        '--',
+        remote,
+        `${ref}:${ref}`,
+      ],
+      cwd,
+    )
+    if (pushed.ok) return undefined
+    // `[remote rejected]` is another answer: a rule or a hook of the remote refused it.
+    return (
+      stopped(pushed) ??
+      failed(
+        /^\s*! \[rejected\]/m.test(pushed.output) ? 'push-rejected' : 'push-failed',
+        kept(pushed.output),
+      )
+    )
+  }
+
+  /** The branch's pull request, as `gh` answers. `gh pr view 12` reads a branch `12` as a number. */
+  const viewPr = async (cwd: string, branch: string): Promise<GitResult> =>
+    /^#?\d+$/.test(branch)
+      ? await gh(
+          ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'url,state', '--limit', '1'],
+          cwd,
+        )
+      : await gh(['pr', 'view', branch, '--json', 'url,state'], cwd)
+
   const pr: CommandKindDefinition<IssuePrCommandBody> = {
     schema: IssuePrCommandBody,
     run: async (body, context) => {
@@ -288,7 +357,14 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
               : 'The GitHub CLI (gh) is not signed in on this machine.',
         })
       }
-      const view = await gh(['pr', 'view', body.branch, '--json', 'url,state'], cwd)
+      if (body.push) {
+        const ended = await locked(cwd, async () => {
+          context.progress('pushing')
+          return (await pushBranch(body)) ?? succeeded({})
+        })
+        if (ended.state !== 'succeeded') return ended
+      }
+      const view = await viewPr(cwd, body.branch)
       if (view.ok) {
         const found = parsePr(view.stdout)
         if (found && found.state !== 'CLOSED')
@@ -296,17 +372,22 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
       } else if (view.timedOut) {
         return failed('timeout', kept(view.output))
       }
-      const remote = (
-        await git(['config', '--get', `branch.${body.branch}.remote`], cwd)
-      ).stdout.trim()
-      const listed = await git(
-        ['ls-remote', '--heads', '--', remote || 'origin', `refs/heads/${body.branch}`],
-        cwd,
-      )
-      if (listed.timedOut) return failed('timeout', kept(listed.output))
-      if (!listed.ok) return failed('git-failed', kept(listed.output))
-      if (listed.stdout.trim() === '') {
-        return failed('not-pushed', { output: `The remote has no branch ${body.branch}.` })
+      if (!body.push) {
+        const listed = await git(
+          [
+            'ls-remote',
+            '--heads',
+            '--',
+            await remoteOf(cwd, body.branch),
+            `refs/heads/${body.branch}`,
+          ],
+          cwd,
+        )
+        if (listed.timedOut) return failed('timeout', kept(listed.output))
+        if (!listed.ok) return failed('git-failed', kept(listed.output))
+        if (listed.stdout.trim() === '') {
+          return failed('not-pushed', { output: `The remote has no branch ${body.branch}.` })
+        }
       }
       return await locked(cwd, async () => {
         context.progress('creating')
@@ -320,7 +401,8 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
         return succeeded({ ...kept(created.output), ...(url ? { prUrl: url } : {}) })
       })
     },
-    // The first look finds a pull request an earlier run made, so running again is safe.
+    // A pushed tip is not pushed again and the look finds a pull request an earlier run made, so
+    // running again is safe.
     onRestart: 'repeat',
   }
 
@@ -427,10 +509,14 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
   return { rebase, pr, merge }
 }
 
-/** `gh pr view --json url,state`'s answer, or `undefined`. */
+/** The answer of `gh pr view` or `gh pr list` with `--json url,state`, or `undefined`. */
 function parsePr(stdout: string): { readonly url: string; readonly state: string } | undefined {
   try {
-    const parsed = JSON.parse(stdout) as { url?: unknown; state?: unknown }
+    const answer = JSON.parse(stdout) as unknown
+    const parsed = (Array.isArray(answer) ? answer[0] : answer) as {
+      url?: unknown
+      state?: unknown
+    }
     return typeof parsed.url === 'string' && parsed.url !== ''
       ? { url: parsed.url, state: typeof parsed.state === 'string' ? parsed.state : 'OPEN' }
       : undefined

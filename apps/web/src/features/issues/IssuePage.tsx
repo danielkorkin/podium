@@ -20,6 +20,7 @@ import {
 import { IssueDetailHeader } from './issue-page/IssueDetailHeader'
 import { PageComment, PageMail, PageTimeline } from './issue-page/IssueHistory'
 import { IssueNow } from './issue-page/IssueNow'
+import { IssuePull } from './issue-page/issue-pull'
 import { IssueProperties } from './issue-page/IssueProperties'
 import { IssueSubIssues } from './issue-page/IssueSubIssues'
 import { IssueTextHistory } from './issue-page/IssueTextHistory'
@@ -201,6 +202,9 @@ export const IssuePageBody = observer(function IssuePageBody({
                 The page used to know less about its own task than the sidebar
                 row for it did — see the module note. */}
                 <IssueNow issue={issue} onOpenSession={openSession} />
+
+                {/* Its open pull request: failing checks and review comments. */}
+                <IssuePull issue={issue} />
 
                 <IssueDescription issue={issue} busy={busy} edit={descEdit} mayEdit={mayEdit}>
                   {roster?.shared && (

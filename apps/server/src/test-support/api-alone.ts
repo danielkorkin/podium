@@ -1126,6 +1126,7 @@ export async function startApiAlone(
         parentId?: string
         suggestedStage?: 'backlog' | 'planning' | 'in_progress' | 'review' | 'done'
         suggestedReason?: string
+        prUrl?: string
       } = {},
     ) =>
       (await world.apiAlone(M, {
@@ -1143,6 +1144,7 @@ export async function startApiAlone(
         ...(seed?.parent ? { parentId: issues[seed.parent] } : {}),
         ...(seed?.suggestedStage ? { suggestedStage: seed.suggestedStage } : {}),
         ...(seed?.suggestedReason ? { suggestedReason: seed.suggestedReason } : {}),
+        ...(seed?.prUrl ? { prUrl: seed.prUrl } : {}),
       })
     }
     // A parked agent that lost its conversation, on its own task (POD-8388).

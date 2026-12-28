@@ -348,6 +348,7 @@ always the authenticated machine. The default body limit is 64 KiB
 | sessionTitle | :287 | :141 | session, owned | `SESSION_TITLE_REPORT_MAX_BYTES` |
 | repositoryCheckouts | :294 | :292 | machine | `REPOSITORY_CHECKOUTS_REPORT_MAX_BYTES` |
 | gitRefTip | :301 | :220 | machine | 8 KiB |
+| pullOutcome | :314 | :251 | machine; only for a task on this machine, its own pull request and a current auto-fix (`server/modules/issues/pull-auto-fix.ts`) | 48 KiB |
 | sessionActivity | :311 | :157 | session, owned | `SESSION_ACTIVITY_REPORT_MAX_BYTES` |
 | sessionContextUse | :318 | :148 | session, owned | 1 KiB |
 | sessionModel | :328 | :170 | session, owned | `SESSION_MODEL_REPORT_MAX_BYTES` |
@@ -367,7 +368,10 @@ Review verdict (POD-8683): every kind holds for ownership. Per item the order is
 the repeat check, the kind lookup, the byte check, the schema; the count is keyed by the
 daemon's `kind` string with no bound (POD-8730). Machine-subject kinds that name other objects
 were checked: `gitRefTip` only for a ref in this machine's watch list
-(`server/modules/issues/git-ref-watch.ts:214-222`); `foundConversation` keyed by this machine
+(`server/modules/issues/git-ref-watch.ts:214-222`); `pullOutcome` puts check names and
+logs from GitHub into a message to the task's agent, quoted and marked as text to read, not
+instructions; review comments, which anybody may write on a public repository, reach an agent only
+when a person sends them; `foundConversation` keyed by this machine
 (`server/modules/memory/service.ts:146-175`), with no bound on its number of rows;
 `machineInventory` sign-in effects only for this machine's open attempts
 (`server/modules/credentials/sign-in-attempts.ts:452`). `sessionCwd` feeds the relay scope by
@@ -398,6 +402,14 @@ registered at `server/modules/machine-queries/kinds.ts:77-121`.
 | file.asset | :488 | 4 MiB; `contentType` is any string (:495), and an honest daemon's type is attacker-chosen through a symlink; the server's header rule, not the schema, makes it safe (POD-8674) | server |
 | github.status | :503 | 64 KiB | member, server |
 | github.list | :510 | 512 KiB | member, server |
+| github.pulls | :507 | 1 MiB | member, server; read in the checked checkout with the machine's own `gh` login, so a member needs `use` on the machine |
+| github.pull | :525 | 4 MiB | member, server; as above |
+| github.pull-diff | :534 | 4 MiB | member, server; as above |
+| github.pull-threads | :535 | 1 MiB | member, server; as above |
+| github.check-log | :552 | 64 KiB | member, server; as above; `job` is a number, looked up in the checkout's own repository |
+| github.issues | :542 | 1 MiB | member, server; as above |
+| github.issue | :559 | 4 MiB | member, server; as above |
+| git.branches | :568 | 2 MiB | member, server |
 | host.memory-breakdown | :522 | 512 KiB | member, server |
 | host.disk-reclaim-estimate | :530 | 64 KiB | server |
 | harness.home-info | :537 | 64 KiB | member, server |

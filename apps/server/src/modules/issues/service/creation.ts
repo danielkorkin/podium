@@ -111,6 +111,7 @@ export async function createIssueRow(
     ...(input.linear?.id != null ? { linearId: input.linear.id } : {}),
     ...(input.linear?.identifier != null ? { linearIdentifier: input.linear.identifier } : {}),
     ...(input.linear?.url != null ? { linearUrl: input.linear.url } : {}),
+    ...(input.githubIssueUrl != null ? { githubIssueUrl: input.githubIssueUrl } : {}),
     blockedByNotes: [...CELL.blockedByNotes],
     priority: input.priority ?? FIELD.priority,
     // NOT AN ID CAST — this site carried an edge-cast marker that POD-362 read and

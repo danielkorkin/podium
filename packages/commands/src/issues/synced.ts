@@ -45,6 +45,7 @@ export const STRUCTURE_ISSUE_COMMANDS = [
   'supersede',
   'claim',
   'setCoordinator',
+  'setPullAutoFix',
   'setState',
   'setNeedsHuman',
   'clearNeedsHuman',

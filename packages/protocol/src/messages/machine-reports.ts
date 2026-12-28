@@ -33,7 +33,7 @@ import {
   WIRE_FRAME_LIST_MAX,
 } from '@podium/model'
 import { z } from 'zod'
-import { GitRefTipReport } from './git-watch'
+import { GitRefTipReport, PULL_OUTCOME_REPORT_MAX_BYTES, PullOutcomeReport } from './git-watch'
 import {
   MACHINE_HARNESS_DESCRIPTORS_REPORT_MAX_BYTES,
   MACHINE_INVENTORY_REPORT_MAX_BYTES,
@@ -309,6 +309,13 @@ export const MACHINE_REPORT_KINDS = {
     form: 'value',
     body: GitRefTipReport,
     maxBytes: 8 * 1024,
+  }),
+  /** The checks of a pull request with auto-fix on are over, or it was merged or closed. */
+  pullOutcome: machineReportKind({
+    kind: 'pullOutcome',
+    form: 'value',
+    body: PullOutcomeReport,
+    maxBytes: PULL_OUTCOME_REPORT_MAX_BYTES,
   }),
   /**
    * The session's activity facts (POD-7679): set only when it turns active or quiet, or busy or

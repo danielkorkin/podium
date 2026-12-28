@@ -37310,18 +37310,18 @@
       "file": "packages/client-core/src/runtime-root/root.ts",
       "holder": "ClientRuntime/createCommands",
       "rule": "reader-summary",
-      "tokens": "8aab02483eaa2432dd4062d1cb7cf2116d40e1bf95627f32f51fbe22db1d2fea",
+      "tokens": "be3b82c35a365533a66966686b23ddda56d1777999cd8c9d9afeb96bcb591590",
       "gate": [],
       "origin": [
         "e127385f68a2e0e7b02e4a47c230a27f7bb5bf4dbebec86e51ec1db20bf5bc9d"
       ],
-      "fingerprint": "33e5abd2f6dd95fb926066890ee075a2ee284dc840a31957c26eb0f93075c207",
+      "fingerprint": "3a864e3f3c525d7d4ce99fac8b7b4484ae9a846c03844608ec72e5eebbbcaa68",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-6707",
       "trigger": "Invocation of ClientRuntime/createCommands",
       "bound": "No cardinality bound is newly claimed for this transitive collection path.",
-      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement. POD-6682 integration repair: refreshed the command/root home and transitive evidence; the collection strategy and classification are unchanged. Predecessors: 44aabfd58c690ac2ea8ba9dfb8b5cf40e064d4e4d58f01670b0e83f62773ff16. Removal updates source evidence only; predecessor 407e26f95599cb34b827b82964674c2a6ce649a2a99cc5be72a085e9c5a11b97. POD-8024 adds addressed file-machine ports to the command configuration. The checkout lookup now uses an ancestor index maintained at existing checkout ingest; this transitive reader keeps its same origin, multiplicity, owner and REQUIRED REPAIR classification. Predecessor: 683b170821f11d6212bc55070c4b31818845a15e2d019a2081dd7a1508ec809f.",
+      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement. POD-6682 integration repair: refreshed the command/root home and transitive evidence; the collection strategy and classification are unchanged. Predecessors: 44aabfd58c690ac2ea8ba9dfb8b5cf40e064d4e4d58f01670b0e83f62773ff16. Removal updates source evidence only; predecessor 407e26f95599cb34b827b82964674c2a6ce649a2a99cc5be72a085e9c5a11b97. POD-8024 adds addressed file-machine ports to the command configuration. The checkout lookup now uses an ancestor index maintained at existing checkout ingest; this transitive reader keeps its same origin, multiplicity, owner and REQUIRED REPAIR classification. Predecessor: 683b170821f11d6212bc55070c4b31818845a15e2d019a2081dd7a1508ec809f. createCommands also registers the github commands; the checkout lookup is unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This move is not a scan repair; the whole-data scan sweep remains responsible for proving or replacing this path."
     },
     {
@@ -43055,6 +43055,160 @@
       "bound": "One delivery of mutation records and the subtrees added or removed in those records.",
       "reason": "The observer updates resize subscriptions incrementally. Each change visits only its added and removed nodes, including any rows inside those nodes.",
       "guard": "apps/web/src/features/chat/use-transcript-scroll.test.tsx checks the observer calls when a single row enters and two rows leave."
+    },
+    {
+      "file": "apps/web/src/features/issues/NewIssueDialog.tsx",
+      "holder": "repoChoiceFor/find:callback",
+      "rule": "reader-summary",
+      "tokens": "8173e61d5c8430f2f6c0d7032bc5aed06a71b3d448a22aaa5b853980005dcd0b",
+      "gate": [
+        "exit:then:05772335ed83a54205732b77a6813184a21ce5fa83e58918cd30e26008f13671",
+        "exit:then:c564ad8b1e83d1854284eee77bd3da3677c18f11fec3c95613a40d3767ffdd5b"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "da4f59542ef44a366a43b3aeab5076ae1c18a4d2977072f9853a51cb097dde7d",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "A project menu, the command palette, a task page or a prefilled new task asks which checkout a project is.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds one checkout by path through repositoryScanOf, or by its own id when the machine is known.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/lib/project-github.ts",
+      "holder": "issueCheckout",
+      "rule": "reader-summary",
+      "tokens": "301aad267bb552f332b1f98c680d04ca9b74a42f3ecd2ef8f1bf4172d4813b54",
+      "gate": [],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "b7d90b1c4fe93d628de1f0133c92952bea9b5be81678749562c3fb14bd0a0486",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "A project menu, the command palette, a task page or a prefilled new task asks which checkout a project is.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds one checkout by path through repositoryScanOf, or by its own id when the machine is known.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/lib/project-github.ts",
+      "holder": "projectCheckout/scan",
+      "rule": "reader-summary",
+      "tokens": "7b44c068ac5cb3dd0b3e6bd2e28d5208fc5c10052b65dca30f8086a40c0e5996",
+      "gate": [
+        "else:e641c935f64718acc03aae77447994fce2e0cfee6a828214213d62bfd34a56df",
+        "then:c0b96187b88d88cba18b3f3014bfe62efe96ee3b201e501f06c439951993ac25"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "d597192c90e5fed26d3921299ca4bb4f8532408899a371288170540c57a93ff3",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "A project menu, the command palette, a task page or a prefilled new task asks which checkout a project is.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds one checkout by path through repositoryScanOf, or by its own id when the machine is known.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "packages/client-graph/src/project-github-view.ts",
+      "holder": "ProjectGitHubView/projectPaths/scans",
+      "rule": "reader-summary",
+      "tokens": "e0986ca8106831e5e59bd741c44252c2feec120ef712f530fc15b283aa8d6f71",
+      "gate": [],
+      "origin": [
+        "476a4c6ba0b104e23dcfaa9ca70c159377836a1c7d4e54db7c120e98f72f6d89",
+        "cadc566af21b67f23d0f5de0834255cdda8495bf99c77bd863dfe1f5f7ed76d3"
+      ],
+      "fingerprint": "3b5b42397f954e9c57df44f9f78e1a07e1eca138dee4eb53cb45baf946d24103",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "The project GitHub sheet is open and its tasks are matched to rows.",
+      "bound": "The registered repositories, and the unarchived tasks of the one project shown, held on the device.",
+      "reason": "One index by branch, checkout and GitHub address per open sheet, so each row is a map lookup. It is released when the sheet closes.",
+      "guard": "packages/client-graph/src/project-github-view.test.ts matches tasks in this project only; exact fingerprint and multiplicity."
+    },
+    {
+      "file": "packages/client-graph/src/project-github-view.ts",
+      "holder": "ProjectGitHubView/tasks",
+      "rule": "loop:for-of",
+      "tokens": "11e0debbfb36956484aa5a0296c8286ab6a10e3ffb90a315efc1acad1b208191",
+      "gate": [],
+      "origin": [
+        "d3a312a780fb72086dc411d84618c1bba500af590d6b86746508e83b25b33530"
+      ],
+      "fingerprint": "54cf9f45f13fa0b2eaed3147dd62b7bb931101eedc92152712c29adcda0d7bbd",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "The project GitHub sheet is open and its tasks are matched to rows.",
+      "bound": "The registered repositories, and the unarchived tasks of the one project shown, held on the device.",
+      "reason": "One index by branch, checkout and GitHub address per open sheet, so each row is a map lookup. It is released when the sheet closes.",
+      "guard": "packages/client-graph/src/project-github-view.test.ts matches tasks in this project only; exact fingerprint and multiplicity."
+    },
+    {
+      "file": "packages/client-graph/src/project-github-view.ts",
+      "holder": "ProjectGitHubView/tasks/tasks",
+      "rule": "question:boardIssues",
+      "tokens": "0ea8482d800f2ba7763a4fdc673649c1d3a1cf89e4fc14d3c997c48e5833ebd8",
+      "gate": [],
+      "origin": [
+        "d3a312a780fb72086dc411d84618c1bba500af590d6b86746508e83b25b33530"
+      ],
+      "fingerprint": "a97f60bd6c13c4ea39b5ff0322454d8f03f66a62de6835ccf77f0dfda6376544",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "The project GitHub sheet is open and its tasks are matched to rows.",
+      "bound": "The registered repositories, and the unarchived tasks of the one project shown, held on the device.",
+      "reason": "One index by branch, checkout and GitHub address per open sheet, so each row is a map lookup. It is released when the sheet closes.",
+      "guard": "packages/client-graph/src/project-github-view.test.ts matches tasks in this project only; exact fingerprint and multiplicity."
+    },
+    {
+      "file": "packages/client-graph/src/project-github-view.ts",
+      "holder": "ProjectGitHubView/tasks/tasks",
+      "rule": "consume:flatMap",
+      "tokens": "f755ffdf628fbcd32d119ef24f3fcbbe23c103a0b1e43aa0d47fa4174bc6bba6",
+      "gate": [],
+      "origin": [
+        "d3a312a780fb72086dc411d84618c1bba500af590d6b86746508e83b25b33530"
+      ],
+      "fingerprint": "c7de31e4cabd14b30902aae6129153e4c1c595ed4cba51f9d6a9fc2557163171",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "The project GitHub sheet is open and its tasks are matched to rows.",
+      "bound": "The registered repositories, and the unarchived tasks of the one project shown, held on the device.",
+      "reason": "One index by branch, checkout and GitHub address per open sheet, so each row is a map lookup. It is released when the sheet closes.",
+      "guard": "packages/client-graph/src/project-github-view.test.ts matches tasks in this project only; exact fingerprint and multiplicity."
+    },
+    {
+      "file": "packages/client-graph/src/project-github-view.ts",
+      "holder": "ProjectGitHubView/tasks/tasks",
+      "rule": "consume:sort",
+      "tokens": "2a09188384d9c5a9139881875532f1c35c00abd561f3cf1072ff0a1982356055",
+      "gate": [],
+      "origin": [
+        "d3a312a780fb72086dc411d84618c1bba500af590d6b86746508e83b25b33530"
+      ],
+      "fingerprint": "cecde465db4e6194d8f1b9bfce31db84da30514821b5c3ad8cae6e30e73d7f53",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-5530",
+      "trigger": "The project GitHub sheet is open and its tasks are matched to rows.",
+      "bound": "The registered repositories, and the unarchived tasks of the one project shown, held on the device.",
+      "reason": "One index by branch, checkout and GitHub address per open sheet, so each row is a map lookup. It is released when the sheet closes.",
+      "guard": "packages/client-graph/src/project-github-view.test.ts matches tasks in this project only; exact fingerprint and multiplicity."
     }
   ]
 }

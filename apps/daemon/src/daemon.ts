@@ -11,6 +11,7 @@ import type { DaemonOptions } from './daemon-options'
 import { openDaemonServices } from './daemon-services'
 import { machineReportsOf } from './db'
 import { createDetachedRestart, waitForDetachedRestartParent } from './detached-restart'
+import { createPullWatch, type PullWatch } from './git-watch/pulls'
 import { createGitRefWatch, type GitRefWatch } from './git-watch/watch'
 import { createDaemonHostRuntime } from './host-runtime'
 import { bootstrapDaemonInstance } from './instance-bootstrap'
@@ -141,6 +142,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   /** Close the database, then give up the guard that made this process its only writer. */
   const closeDatabaseAndReleaseGuards = (): void => {
     gitRefWatch?.close()
+    pullWatch?.close()
     repositoryCheckoutWatch?.close()
     const open = services
     services = undefined
@@ -151,6 +153,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     }
   }
   let gitRefWatch: GitRefWatch | undefined
+  let pullWatch: PullWatch | undefined
   let repositoryCheckoutWatch: RepositoryCheckoutWatch | undefined
   const host = await createDaemonHostRuntime(
     createDaemonHostConfig({
@@ -183,6 +186,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     settings: machineSettings,
     machineId: () => host.machineId,
     tips: machineReportsOf(reportStore).kinds.gitRefTip,
+    listChanged: () => void pullWatch?.check(),
+  })
+  pullWatch = createPullWatch({
+    settings: machineSettings,
+    machineId: () => host.machineId,
+    outcomes: machineReportsOf(reportStore).kinds.pullOutcome,
   })
   repositoryCheckoutWatch = createRepositoryCheckoutWatch({
     settings: machineSettings,
@@ -192,6 +201,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   machineSettings.start()
   void repositoryCheckoutWatch.check()
   void gitRefWatch.check()
+  void pullWatch.check()
   connection = createDaemonConnection({
     options: {
       ...options,

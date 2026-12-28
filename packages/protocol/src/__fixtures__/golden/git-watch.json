@@ -93,10 +93,12 @@
       "wire": {
         "refs": []
       },
-      "parseAdded": {},
+      "parseAdded": {
+        "pulls": []
+      },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"refs\":[]}"
+      "encoded": "{\"refs\":[],\"pulls\":[]}"
     },
     {
       "schema": "GitWatchedRefsSetting",
@@ -107,12 +109,90 @@
             "repoPath": "refs[0].repoPath",
             "ref": "refs[0].ref"
           }
+        ],
+        "pulls": [
+          {
+            "issueId": "pulls[0].issueId",
+            "repoPath": "pulls[0].repoPath",
+            "url": "pulls[0].url",
+            "since": "pulls[0].since"
+          }
         ]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"refs\":[{\"repoPath\":\"refs[0].repoPath\",\"ref\":\"refs[0].ref\"}]}"
+      "encoded": "{\"refs\":[{\"repoPath\":\"refs[0].repoPath\",\"ref\":\"refs[0].ref\"}],\"pulls\":[{\"issueId\":\"pulls[0].issueId\",\"repoPath\":\"pulls[0].repoPath\",\"url\":\"pulls[0].url\",\"since\":\"pulls[0].since\"}]}"
+    },
+    {
+      "schema": "PullOutcomeReport",
+      "variant": "minimal",
+      "wire": {
+        "issueId": "issueId",
+        "url": "url",
+        "since": "since",
+        "outcome": "passing",
+        "commit": "commit",
+        "branch": "branch",
+        "fromFork": true,
+        "checks": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"issueId\":\"issueId\",\"url\":\"url\",\"since\":\"since\",\"outcome\":\"passing\",\"commit\":\"commit\",\"branch\":\"branch\",\"fromFork\":true,\"checks\":[]}"
+    },
+    {
+      "schema": "PullOutcomeReport",
+      "variant": "full",
+      "wire": {
+        "issueId": "issueId",
+        "url": "url",
+        "since": "since",
+        "outcome": "passing",
+        "commit": "commit",
+        "branch": "branch",
+        "fromFork": true,
+        "checks": [
+          {
+            "name": "checks[0].name",
+            "url": "checks[0].url",
+            "log": "checks[0].log"
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"issueId\":\"issueId\",\"url\":\"url\",\"since\":\"since\",\"outcome\":\"passing\",\"commit\":\"commit\",\"branch\":\"branch\",\"fromFork\":true,\"checks\":[{\"name\":\"checks[0].name\",\"url\":\"checks[0].url\",\"log\":\"checks[0].log\"}]}"
+    },
+    {
+      "schema": "WatchedPull",
+      "variant": "minimal",
+      "wire": {
+        "issueId": "issueId",
+        "repoPath": "repoPath",
+        "url": "url",
+        "since": "since"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"issueId\":\"issueId\",\"repoPath\":\"repoPath\",\"url\":\"url\",\"since\":\"since\"}"
+    },
+    {
+      "schema": "WatchedPull",
+      "variant": "full",
+      "wire": {
+        "issueId": "issueId",
+        "repoPath": "repoPath",
+        "url": "url",
+        "since": "since"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"issueId\":\"issueId\",\"repoPath\":\"repoPath\",\"url\":\"url\",\"since\":\"since\"}"
     }
   ]
 }

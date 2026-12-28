@@ -1589,7 +1589,12 @@ const machineReportsGroup: Group = {
       n,
     )
     await store.machineReports.markValuesApplied(MACHINE, 'testKind', n, [{ key: 'value', seq: n }])
-    await store.gitWatch.writeList(MACHINE, n, `[{"repoPath":"/r","ref":"${tag}"}]`, n)
+    await store.gitWatch.writeList(
+      MACHINE,
+      n,
+      { refs: `[{"repoPath":"/r","ref":"${tag}"}]`, pulls: '[]' },
+      n,
+    )
     await store.gitWatch.writeTip(MACHINE, '/r', 'main', `${tag}-tip`, n)
     await store.parkingFacts.write(
       { sessionId: S1, machineId: MACHINE, revision: n, value: `{"tag":"${tag}"}` },
@@ -1656,7 +1661,7 @@ const machineReportsGroup: Group = {
         tips: await store.gitWatch.tips(MACHINE),
       }),
       write: async ({ store, tag }) => {
-        await store.gitWatch.writeList(MACHINE, 9, '[]', 9)
+        await store.gitWatch.writeList(MACHINE, 9, { refs: '[]', pulls: '[]' }, 9)
         await store.gitWatch.writeTip(MACHINE, '/r', 'dev', `${tag}-dev`, 9)
         await store.gitWatch.deleteTip(MACHINE, '/r', 'main')
       },

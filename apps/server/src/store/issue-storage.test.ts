@@ -81,6 +81,13 @@ const fullRow = (): IssueRow => ({
   blockedBy: ['some-branch', 'another note'],
   dependencyNote: 'dep note',
   prUrl: 'https://github.com/x/y/pull/1',
+  githubIssueUrl: 'https://github.com/x/y/issues/1',
+  prAutoFix: {
+    by: asUserId('usr_1'),
+    since: '2026-01-02T00:00:00Z',
+    tries: 1,
+    sentCommit: 'abc1234',
+  },
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-02T00:00:00Z',
   archived: true,
@@ -143,6 +150,8 @@ const emptyRow = (): IssueRow => ({
   blockedBy: [],
   dependencyNote: null,
   prUrl: null,
+  githubIssueUrl: null,
+  prAutoFix: null,
   createdAt: 't0',
   updatedAt: 't0',
   archived: false,
@@ -238,6 +247,8 @@ describe('StoredIssue members ARE the shared field-group instances', () => {
     ['linearIdentifier', IssueLinear.shape.linearIdentifier],
     ['linearUrl', IssueLinear.shape.linearUrl],
     ['prUrl', IssueLinear.shape.prUrl],
+    ['githubIssueUrl', IssueLinear.shape.githubIssueUrl],
+    ['prAutoFix', IssueLinear.shape.prAutoFix],
   ]
 
   it.each(cases)('%s is the field group instance, not an equivalent copy', (key, expected) => {

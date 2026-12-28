@@ -7,6 +7,7 @@ import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist
 import { IssuePageBody } from './IssuePage'
 import { IssuePanelBody, IssuePanelEmpty } from './IssuePanelView'
 import { IssuePageContext } from './issue-page/issue-page-data'
+import { IssuePullProvider } from './issue-page/issue-pull'
 import { IssueViewsContext, useIssueViews } from './issue-page/opening-context'
 import { useEvictionPresenceGuard } from './issue-page/use-eviction-guard'
 
@@ -27,7 +28,9 @@ export function PoolIssuePage({
   return (
     <IssueViewsContext.Provider value={views}>
       <IssuePageContext.Provider value={{ issue: data, views }}>
-        <IssuePageBody issue={data} {...props} />
+        <IssuePullProvider issue={data}>
+          <IssuePageBody issue={data} {...props} />
+        </IssuePullProvider>
       </IssuePageContext.Provider>
     </IssueViewsContext.Provider>
   )

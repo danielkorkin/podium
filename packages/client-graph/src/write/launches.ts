@@ -213,6 +213,7 @@ interface LaunchInput {
   // `issue.begin` / `issue.addSession` (POD-6526).
   readonly shell?: boolean
   readonly priority?: number
+  readonly githubIssueUrl?: string
   readonly stage?: IssueBoardStage
 }
 
@@ -403,6 +404,7 @@ export class PoolLaunches {
       ...(args.effort !== undefined ? { effort: args.effort } : {}),
       ...(args.priority !== undefined ? { priority: args.priority } : {}),
       ...(args.stage !== undefined ? { stage: args.stage } : {}),
+      ...(args.githubIssueUrl !== undefined ? { githubIssueUrl: args.githubIssueUrl } : {}),
     })
     this.local.set(sessionId, {
       target: args.target,
@@ -846,6 +848,7 @@ export class PoolLaunches {
             ...(input.defaultModel !== undefined ? { model: input.defaultModel } : {}),
             ...(input.defaultEffort !== undefined ? { effort: input.defaultEffort } : {}),
             ...(input.priority !== undefined ? { priority: input.priority } : {}),
+            ...(input.githubIssueUrl !== undefined ? { githubIssueUrl: input.githubIssueUrl } : {}),
             ...(input.stage !== undefined ? { stage: input.stage } : {}),
           })
     const shown: LaunchIssueRow = proposed ? { ...issue, stage: 'proposed' } : issue

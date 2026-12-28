@@ -37,9 +37,11 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Archive,
   ArchiveRestore,
+  CircleDot,
   ExternalLink,
   Flag,
   GitBranch,
+  GitPullRequest,
   Pin,
   PinOff,
   Trash2,
@@ -51,6 +53,8 @@ import { issueMenuEligibility } from '../issue-context-menu'
 export type IssuePageMenuAction =
   | 'copy-branch'
   | 'open-linear'
+  | 'open-pull-request'
+  | 'open-github-issue'
   | 'toggle-pin'
   | 'toggle-archive'
   | 'flag-human'
@@ -114,6 +118,22 @@ export const ISSUE_PAGE_MENU: readonly IssuePageMenuEntry[] = [
     icon: () => ExternalLink,
     // Data presence, not a right.
     enabled: ({ issue }) => Boolean(issue.linearUrl),
+  },
+  {
+    id: 'open-pull-request',
+    group: 'links',
+    label: () => 'Open pull request',
+    icon: () => GitPullRequest,
+    // Data presence, not a right.
+    enabled: ({ issue }) => Boolean(issue.prUrl),
+  },
+  {
+    id: 'open-github-issue',
+    group: 'links',
+    label: () => 'Open GitHub issue',
+    icon: () => CircleDot,
+    // Data presence, not a right.
+    enabled: ({ issue }) => Boolean(issue.githubIssueUrl),
   },
   {
     id: 'toggle-pin',

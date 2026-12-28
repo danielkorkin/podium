@@ -63,6 +63,8 @@ function issueRow(over: Partial<IssueRow> = {}): IssueRow {
     blockedBy: [],
     dependencyNote: null,
     prUrl: null,
+    githubIssueUrl: null,
+    prAutoFix: null,
     createdAt: 't',
     updatedAt: 't',
     archived: false,

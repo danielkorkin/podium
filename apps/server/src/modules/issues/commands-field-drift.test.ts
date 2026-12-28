@@ -32,6 +32,7 @@ const CLI_ALIASES: Record<string, string> = {
   profile: 'agentProfile',
   createLabel: 'createLabels',
   machine: 'machineId',
+  githubIssue: 'githubIssueUrl',
   start: 'startNow',
 }
 

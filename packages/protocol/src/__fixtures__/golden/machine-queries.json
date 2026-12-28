@@ -250,15 +250,14 @@
         "agents": ["agents[0]"],
         "offIn": ["offIn[0]"],
         "added": {
-          "label": "added.label",
-          "source": "added.source"
+          "label": "acme/tools",
+          "source": "acme/tools"
         }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "",
-      "parseError": "added.source: Not a repository Podium can read."
+      "encoded": "{\"name\":\"name\",\"description\":\"description\",\"scope\":\"global\",\"source\":\"folder\",\"plugin\":\"plugin\",\"path\":\"path\",\"within\":\"within\",\"agents\":[\"agents[0]\"],\"offIn\":[\"offIn[0]\"],\"added\":{\"label\":\"acme/tools\",\"source\":\"acme/tools\"}}"
     }
   ]
 }

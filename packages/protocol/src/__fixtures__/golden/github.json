@@ -3,6 +3,104 @@
   "note": "Golden wire fixtures (POD-360). Generated — regenerate with `bun run fixtures:wire:update`. `wire` is what a peer sends; `parseAdded` is what the schema defaults in; `parseChanged` must stay empty (parse is value-transparent); `encoded` pins the serialized bytes.",
   "cases": [
     {
+      "schema": "GitBranchWire",
+      "variant": "minimal",
+      "wire": {
+        "name": "name",
+        "remote": true,
+        "current": true,
+        "sha": "sha",
+        "subject": "subject",
+        "author": "author",
+        "committedAt": "committedAt",
+        "upstream": null,
+        "upstreamGone": true,
+        "ahead": null,
+        "behind": null,
+        "worktreePath": null
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"remote\":true,\"current\":true,\"sha\":\"sha\",\"subject\":\"subject\",\"author\":\"author\",\"committedAt\":\"committedAt\",\"upstream\":null,\"upstreamGone\":true,\"ahead\":null,\"behind\":null,\"worktreePath\":null}"
+    },
+    {
+      "schema": "GitBranchWire",
+      "variant": "full",
+      "wire": {
+        "name": "name",
+        "remote": true,
+        "current": true,
+        "sha": "sha",
+        "subject": "subject",
+        "author": "author",
+        "committedAt": "committedAt",
+        "upstream": "upstream",
+        "upstreamGone": true,
+        "ahead": 1,
+        "behind": 1,
+        "worktreePath": "worktreePath"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"remote\":true,\"current\":true,\"sha\":\"sha\",\"subject\":\"subject\",\"author\":\"author\",\"committedAt\":\"committedAt\",\"upstream\":\"upstream\",\"upstreamGone\":true,\"ahead\":1,\"behind\":1,\"worktreePath\":\"worktreePath\"}"
+    },
+    {
+      "schema": "GitHubChecksWire",
+      "variant": "minimal",
+      "wire": {
+        "state": "none",
+        "passed": 1,
+        "failed": 1,
+        "pending": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"none\",\"passed\":1,\"failed\":1,\"pending\":1}"
+    },
+    {
+      "schema": "GitHubChecksWire",
+      "variant": "full",
+      "wire": {
+        "state": "none",
+        "passed": 1,
+        "failed": 1,
+        "pending": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"none\",\"passed\":1,\"failed\":1,\"pending\":1}"
+    },
+    {
+      "schema": "GitHubCheckWire",
+      "variant": "minimal",
+      "wire": {
+        "name": "name",
+        "state": "pending",
+        "url": null
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"state\":\"pending\",\"url\":null}"
+    },
+    {
+      "schema": "GitHubCheckWire",
+      "variant": "full",
+      "wire": {
+        "name": "name",
+        "state": "pending",
+        "url": "url"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"state\":\"pending\",\"url\":\"url\"}"
+    },
+    {
       "schema": "GitHubCliStatusWire",
       "variant": "minimal",
       "wire": {
@@ -48,6 +146,418 @@
       "encoded": "{\"state\":\"ready\",\"login\":\"login\"}"
     },
     {
+      "schema": "GitHubCommentWire",
+      "variant": "minimal",
+      "wire": {
+        "author": null,
+        "body": "body",
+        "truncated": true,
+        "createdAt": "createdAt",
+        "url": null
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"author\":null,\"body\":\"body\",\"truncated\":true,\"createdAt\":\"createdAt\",\"url\":null}"
+    },
+    {
+      "schema": "GitHubCommentWire",
+      "variant": "full",
+      "wire": {
+        "author": "author",
+        "body": "body",
+        "truncated": true,
+        "createdAt": "createdAt",
+        "url": "url",
+        "review": "approved"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"author\":\"author\",\"body\":\"body\",\"truncated\":true,\"createdAt\":\"createdAt\",\"url\":\"url\",\"review\":\"approved\"}"
+    },
+    {
+      "schema": "GitHubIssueDetailWire",
+      "variant": "minimal",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": null,
+        "assignees": [],
+        "labels": [],
+        "updatedAt": "updatedAt",
+        "body": "body",
+        "truncated": true,
+        "createdAt": "createdAt",
+        "comments": [],
+        "commentsTruncated": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":null,\"assignees\":[],\"labels\":[],\"updatedAt\":\"updatedAt\",\"body\":\"body\",\"truncated\":true,\"createdAt\":\"createdAt\",\"comments\":[],\"commentsTruncated\":true}"
+    },
+    {
+      "schema": "GitHubIssueDetailWire",
+      "variant": "full",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": "author",
+        "assignees": ["assignees[0]"],
+        "labels": [
+          {
+            "name": "labels[0].name",
+            "color": "labels[0].color"
+          }
+        ],
+        "updatedAt": "updatedAt",
+        "body": "body",
+        "truncated": true,
+        "createdAt": "createdAt",
+        "comments": [
+          {
+            "author": "comments[0].author",
+            "body": "comments[0].body",
+            "truncated": true,
+            "createdAt": "comments[0].createdAt",
+            "url": "comments[0].url",
+            "review": "approved"
+          }
+        ],
+        "commentsTruncated": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":\"author\",\"assignees\":[\"assignees[0]\"],\"labels\":[{\"name\":\"labels[0].name\",\"color\":\"labels[0].color\"}],\"updatedAt\":\"updatedAt\",\"body\":\"body\",\"truncated\":true,\"createdAt\":\"createdAt\",\"comments\":[{\"author\":\"comments[0].author\",\"body\":\"comments[0].body\",\"truncated\":true,\"createdAt\":\"comments[0].createdAt\",\"url\":\"comments[0].url\",\"review\":\"approved\"}],\"commentsTruncated\":true}"
+    },
+    {
+      "schema": "GitHubIssueSummaryWire",
+      "variant": "minimal",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": null,
+        "assignees": [],
+        "labels": [],
+        "updatedAt": "updatedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":null,\"assignees\":[],\"labels\":[],\"updatedAt\":\"updatedAt\"}"
+    },
+    {
+      "schema": "GitHubIssueSummaryWire",
+      "variant": "full",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": "author",
+        "assignees": ["assignees[0]"],
+        "labels": [
+          {
+            "name": "labels[0].name",
+            "color": "labels[0].color"
+          }
+        ],
+        "updatedAt": "updatedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":\"author\",\"assignees\":[\"assignees[0]\"],\"labels\":[{\"name\":\"labels[0].name\",\"color\":\"labels[0].color\"}],\"updatedAt\":\"updatedAt\"}"
+    },
+    {
+      "schema": "GitHubLabelWire",
+      "variant": "minimal",
+      "wire": {
+        "name": "name",
+        "color": "color"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"color\":\"color\"}"
+    },
+    {
+      "schema": "GitHubLabelWire",
+      "variant": "full",
+      "wire": {
+        "name": "name",
+        "color": "color"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"color\":\"color\"}"
+    },
+    {
+      "schema": "GitHubPullDetailWire",
+      "variant": "minimal",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": null,
+        "headBranch": "headBranch",
+        "baseBranch": "baseBranch",
+        "fromFork": true,
+        "updatedAt": "updatedAt",
+        "review": "none",
+        "checks": {
+          "state": "none",
+          "passed": 1,
+          "failed": 1,
+          "pending": 1
+        },
+        "labels": [],
+        "body": "body",
+        "truncated": true,
+        "createdAt": "createdAt",
+        "mergedAt": null,
+        "additions": 1,
+        "deletions": 1,
+        "changedFiles": 1,
+        "mergeable": "yes",
+        "checkRuns": [],
+        "files": [],
+        "comments": [],
+        "commentsTruncated": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":null,\"headBranch\":\"headBranch\",\"baseBranch\":\"baseBranch\",\"fromFork\":true,\"updatedAt\":\"updatedAt\",\"review\":\"none\",\"checks\":{\"state\":\"none\",\"passed\":1,\"failed\":1,\"pending\":1},\"labels\":[],\"body\":\"body\",\"truncated\":true,\"createdAt\":\"createdAt\",\"mergedAt\":null,\"additions\":1,\"deletions\":1,\"changedFiles\":1,\"mergeable\":\"yes\",\"checkRuns\":[],\"files\":[],\"comments\":[],\"commentsTruncated\":true}"
+    },
+    {
+      "schema": "GitHubPullDetailWire",
+      "variant": "full",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": "author",
+        "headBranch": "headBranch",
+        "baseBranch": "baseBranch",
+        "fromFork": true,
+        "updatedAt": "updatedAt",
+        "review": "none",
+        "checks": {
+          "state": "none",
+          "passed": 1,
+          "failed": 1,
+          "pending": 1
+        },
+        "labels": [
+          {
+            "name": "labels[0].name",
+            "color": "labels[0].color"
+          }
+        ],
+        "body": "body",
+        "truncated": true,
+        "createdAt": "createdAt",
+        "mergedAt": "mergedAt",
+        "additions": 1,
+        "deletions": 1,
+        "changedFiles": 1,
+        "mergeable": "yes",
+        "checkRuns": [
+          {
+            "name": "checkRuns[0].name",
+            "state": "pending",
+            "url": "checkRuns[0].url"
+          }
+        ],
+        "files": [
+          {
+            "path": "files[0].path",
+            "additions": 1,
+            "deletions": 1
+          }
+        ],
+        "comments": [
+          {
+            "author": "comments[0].author",
+            "body": "comments[0].body",
+            "truncated": true,
+            "createdAt": "comments[0].createdAt",
+            "url": "comments[0].url",
+            "review": "approved"
+          }
+        ],
+        "commentsTruncated": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":\"author\",\"headBranch\":\"headBranch\",\"baseBranch\":\"baseBranch\",\"fromFork\":true,\"updatedAt\":\"updatedAt\",\"review\":\"none\",\"checks\":{\"state\":\"none\",\"passed\":1,\"failed\":1,\"pending\":1},\"labels\":[{\"name\":\"labels[0].name\",\"color\":\"labels[0].color\"}],\"body\":\"body\",\"truncated\":true,\"createdAt\":\"createdAt\",\"mergedAt\":\"mergedAt\",\"additions\":1,\"deletions\":1,\"changedFiles\":1,\"mergeable\":\"yes\",\"checkRuns\":[{\"name\":\"checkRuns[0].name\",\"state\":\"pending\",\"url\":\"checkRuns[0].url\"}],\"files\":[{\"path\":\"files[0].path\",\"additions\":1,\"deletions\":1}],\"comments\":[{\"author\":\"comments[0].author\",\"body\":\"comments[0].body\",\"truncated\":true,\"createdAt\":\"comments[0].createdAt\",\"url\":\"comments[0].url\",\"review\":\"approved\"}],\"commentsTruncated\":true}"
+    },
+    {
+      "schema": "GitHubPullFileWire",
+      "variant": "minimal",
+      "wire": {
+        "path": "path",
+        "additions": 1,
+        "deletions": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"path\":\"path\",\"additions\":1,\"deletions\":1}"
+    },
+    {
+      "schema": "GitHubPullFileWire",
+      "variant": "full",
+      "wire": {
+        "path": "path",
+        "additions": 1,
+        "deletions": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"path\":\"path\",\"additions\":1,\"deletions\":1}"
+    },
+    {
+      "schema": "GitHubPullSummaryWire",
+      "variant": "minimal",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": null,
+        "headBranch": "headBranch",
+        "baseBranch": "baseBranch",
+        "fromFork": true,
+        "updatedAt": "updatedAt",
+        "review": "none",
+        "checks": {
+          "state": "none",
+          "passed": 1,
+          "failed": 1,
+          "pending": 1
+        },
+        "labels": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":null,\"headBranch\":\"headBranch\",\"baseBranch\":\"baseBranch\",\"fromFork\":true,\"updatedAt\":\"updatedAt\",\"review\":\"none\",\"checks\":{\"state\":\"none\",\"passed\":1,\"failed\":1,\"pending\":1},\"labels\":[]}"
+    },
+    {
+      "schema": "GitHubPullSummaryWire",
+      "variant": "full",
+      "wire": {
+        "number": 1,
+        "title": "title",
+        "url": "url",
+        "state": "open",
+        "author": "author",
+        "headBranch": "headBranch",
+        "baseBranch": "baseBranch",
+        "fromFork": true,
+        "updatedAt": "updatedAt",
+        "review": "none",
+        "checks": {
+          "state": "none",
+          "passed": 1,
+          "failed": 1,
+          "pending": 1
+        },
+        "labels": [
+          {
+            "name": "labels[0].name",
+            "color": "labels[0].color"
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"number\":1,\"title\":\"title\",\"url\":\"url\",\"state\":\"open\",\"author\":\"author\",\"headBranch\":\"headBranch\",\"baseBranch\":\"baseBranch\",\"fromFork\":true,\"updatedAt\":\"updatedAt\",\"review\":\"none\",\"checks\":{\"state\":\"none\",\"passed\":1,\"failed\":1,\"pending\":1},\"labels\":[{\"name\":\"labels[0].name\",\"color\":\"labels[0].color\"}]}"
+    },
+    {
+      "schema": "GitHubReadStateWire",
+      "variant": "minimal",
+      "wire": {
+        "state": "ready"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"ready\"}"
+    },
+    {
+      "schema": "GitHubReadStateWire",
+      "variant": "full/arm0",
+      "wire": {
+        "state": "ready"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"ready\"}"
+    },
+    {
+      "schema": "GitHubReadStateWire",
+      "variant": "full/arm1",
+      "wire": {
+        "state": "missing"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"missing\"}"
+    },
+    {
+      "schema": "GitHubReadStateWire",
+      "variant": "full/arm2",
+      "wire": {
+        "state": "logged-out"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"logged-out\"}"
+    },
+    {
+      "schema": "GitHubReadStateWire",
+      "variant": "full/arm3",
+      "wire": {
+        "state": "no-repository"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"no-repository\"}"
+    },
+    {
+      "schema": "GitHubReadStateWire",
+      "variant": "full/arm4",
+      "wire": {
+        "state": "failed",
+        "message": "message"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"failed\",\"message\":\"message\"}"
+    },
+    {
       "schema": "GitHubRepositoryWire",
       "variant": "minimal",
       "wire": {
@@ -76,6 +586,45 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"nameWithOwner\":\"nameWithOwner\",\"description\":\"description\",\"isPrivate\":true,\"url\":\"https://example.test/url\",\"pushedAt\":\"2026-01-02T03:04:05.000Z\"}"
+    },
+    {
+      "schema": "GitHubThreadWire",
+      "variant": "minimal",
+      "wire": {
+        "id": "id",
+        "path": "path",
+        "line": null,
+        "outdated": true,
+        "comments": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"path\":\"path\",\"line\":null,\"outdated\":true,\"comments\":[]}"
+    },
+    {
+      "schema": "GitHubThreadWire",
+      "variant": "full",
+      "wire": {
+        "id": "id",
+        "path": "path",
+        "line": 1,
+        "outdated": true,
+        "comments": [
+          {
+            "author": "comments[0].author",
+            "body": "comments[0].body",
+            "truncated": true,
+            "createdAt": "comments[0].createdAt",
+            "url": "comments[0].url",
+            "review": "approved"
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"path\":\"path\",\"line\":1,\"outdated\":true,\"comments\":[{\"author\":\"comments[0].author\",\"body\":\"comments[0].body\",\"truncated\":true,\"createdAt\":\"comments[0].createdAt\",\"url\":\"comments[0].url\",\"review\":\"approved\"}]}"
     }
   ]
 }

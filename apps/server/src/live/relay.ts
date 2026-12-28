@@ -178,6 +178,7 @@ import type { LiveAnswers } from '../modules/interactions/live-answers'
 import { GitRefWatch } from '../modules/issues/git-ref-watch'
 import { GitRefWatchRefresh } from '../modules/issues/git-ref-watch-refresh'
 import type { PendingUploadStore } from '../modules/issues/pending-uploads'
+import { PullAutoFixer } from '../modules/issues/pull-auto-fix'
 import { makeAgentRelayDispatch } from '../modules/issues/relay-dispatch'
 import { AgentRelayGate } from '../modules/issues/relay-gate'
 import type { IssueService } from '../modules/issues/service'
@@ -204,6 +205,7 @@ import { MachineNudges, nudgeMachine } from '../modules/machine-nudges'
 import { MachineQueryService } from '../modules/machine-queries'
 import { LinkRows } from '../modules/machine-queries/link-rows'
 import type { LinkHolderPipe } from '../modules/machine-queries/pipe'
+import { memberMayUseMachine } from '../modules/machine-queries/stored-access'
 import {
   type MachineReportPorts,
   MachineReportService,
@@ -708,6 +710,7 @@ export class SessionRegistry {
   /** Installs what other processes write into the resident sessions (POD-8153). */
   readonly sessionFollower: SessionFollower
   readonly gitRefWatch: GitRefWatch
+  private readonly pullAutoFixer: PullAutoFixer
   /** The parking facts of each running session, the daemons' `hibernation-session` (POD-7681). */
   readonly parkingFacts: ParkingFacts
   /** Machine reports (POD-7725): the handshake and the batches of every machine's reports. */
@@ -2383,6 +2386,15 @@ export class SessionRegistry {
           .changed('machine', machineId, GIT_WATCHED_REFS_SETTING_KEY),
     })
     this.gitRefWatch = gitRefWatch
+    this.pullAutoFixer = new PullAutoFixer({
+      store: this.store,
+      messages: data.services.messages,
+      writer: writes.system('messages.server'),
+      save: async (issueId, prAutoFix) =>
+        await issues.crud.update(writes.system('issues.server'), issueId, { prAutoFix }),
+      mayUseMachine: async (member, machineId) =>
+        await memberMayUseMachine(this.store, member, machineId),
+    })
     this.sessionFollower = new SessionFollower({
       feed: localRefreshOf(this.store),
       resident: (sessionId) => sessionsSvc.sessions.has(sessionId),
@@ -3863,6 +3875,7 @@ export class SessionRegistry {
         sessions: sessionsSvc.machineReports,
         machineCommands: this.machineCommands,
         gitRefs: this.gitRefWatch,
+        pulls: this.pullAutoFixer,
         memory: {
           removeFoundConversation: async (machineId, id) =>
             await memory.removeFoundConversation(machineId, id),

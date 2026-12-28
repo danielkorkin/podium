@@ -87,6 +87,7 @@ const EXPECTED_PROC_ACTION: Record<string, 'read' | 'write' | 'manage'> = {
   delete: 'manage',
   restore: 'manage',
   setLabels: 'write',
+  setPullAutoFix: 'write',
   share: 'write',
   unshare: 'write',
   depRemove: 'write',
@@ -130,6 +131,7 @@ const OLD_SCOPED_TARGET_FIELD: Record<string, 'id' | 'fromId' | 'oldId' | 'none'
   delete: 'id',
   restore: 'id',
   setLabels: 'id',
+  setPullAutoFix: 'id',
   share: 'id',
   unshare: 'id',
   move: 'id',
@@ -234,7 +236,8 @@ describe('issue command registry completeness', () => {
     // POD-6767 added `bodies` (an unscoped read of many ids): 45. POD-6921
     // removed it again (the bodies are synced records): 44. POD-8250 removed
     // the delivery commands and POD-8264 `integrate` (scoped): 38 and 43.
-    expect(scoped.length).toBe(38)
+    // Then `setPullAutoFix` (scoped): 39.
+    expect(scoped.length).toBe(39)
     expect(unscoped.length).toBe(43)
     // The predicate the assertion above applies, run on PLANTED pairs so it is
     // observed saying NO before its silence is read as agreement.
@@ -270,8 +273,8 @@ describe('handler↔contract schema identity', () => {
     // 80 at d8525c7398, + `deck` (6ed95fbe5a), POD-6289's four commands and
     // POD-6290's three; POD-6676 moved two subscription writes to the record;
     // POD-6767 added `bodies`; POD-6921 removed it again. POD-8250 removed the
-    // four delivery commands and POD-8264 `integrate`.
-    expect(checked).toBe(81)
+    // four delivery commands and POD-8264 `integrate`. Then `setPullAutoFix`.
+    expect(checked).toBe(82)
   })
 
   it('`toBe` here is load-bearing: an equal-but-separate schema would pass toEqual', () => {

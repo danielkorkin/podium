@@ -64,6 +64,7 @@ import {
 } from '../messages/machine-commands'
 import { ContextObservation } from '../messages/runtime'
 import { ObservationInputOrigin } from '../messages/runtime-state'
+import { SkillAddedFromWire } from '../messages/skill-adds'
 import { ToolMountName } from '../messages/terminal'
 import { TopicKeyField, topicKey } from '../planes/topics'
 import type { SampleOptions } from './sampler'
@@ -160,6 +161,8 @@ export const SAMPLE_OVERRIDES = new Map<z.ZodTypeAny, SampleOverride>([
   [AgentToolHeader, () => ({ name: 'x-api-key', value: '', secret: true })],
   [AgentToolVariable, () => ({ name: 'DOCS_REGION', value: 'west', secret: false })],
   // A desktop home key (POD-7732): a folder-safe name, never a path-derived "".
+  // A source has to name a repository Podium can read.
+  [SkillAddedFromWire, () => ({ label: 'acme/tools', source: 'acme/tools' })],
   [DesktopPerson, () => 'member-1'],
   // A fixed streaming-worker resource (POD-7726): "" is no resource.
   [DesktopStreamPath, () => '/api/status'],

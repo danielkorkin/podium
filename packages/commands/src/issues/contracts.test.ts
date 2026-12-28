@@ -43,9 +43,9 @@ describe('the issue contract table', () => {
     // the subscription record's generic edits (POD-6676).
     // POD-6767 added `bodies`: 87. POD-6921 removed it again (the bodies are
     // synced records): 86. POD-8250 removed the four delivery commands: 82.
-    // POD-8264 removed `integrate`: 81.
-    expect(ISSUE_CONTRACT_LIST).toHaveLength(81)
-    expect(ISSUE_COMMAND_NAMES).toHaveLength(81)
+    // POD-8264 removed `integrate`: 81. Then `setPullAutoFix`: 82.
+    expect(ISSUE_CONTRACT_LIST).toHaveLength(82)
+    expect(ISSUE_COMMAND_NAMES).toHaveLength(82)
     expect([...ISSUE_COMMAND_NAMES]).toEqual([...ISSUE_COMMAND_NAMES].sort())
     // The name list IS the table's keys: a restated list is a second place a command
     // name can live (moved from the deleted issue audit's
@@ -158,6 +158,39 @@ describe('panel additions input', () => {
   })
 })
 
+describe('create input', () => {
+  const create = (githubIssueUrl: string) =>
+    ISSUE_CONTRACTS.create.input.safeParse({
+      repoPath: '/r',
+      title: 't',
+      startNow: false,
+      githubIssueUrl,
+    })
+
+  it.each([
+    'https://github.com/Example/project/issues/7',
+    ' https://github.com/Example/project/issues/7/ ',
+    'https://github.com/Example/project/issues/7?q=1#issuecomment-2',
+  ])('keeps the plain address of a GitHub issue: %s', (url) => {
+    expect(create(url).data).toMatchObject({
+      githubIssueUrl: 'https://github.com/Example/project/issues/7',
+    })
+  })
+
+  it.each([
+    '',
+    'not an address',
+    'http://github.com/example/project/issues/7',
+    'https://github.com/example/project/pull/7',
+    'https://github.com/example/project/issues/0',
+    'https://github.example.com/example/project/issues/7',
+    'https://github.com.example.com/example/project/issues/7',
+    `https://github.com/example/project/issues/7?${'x'.repeat(2048)}`,
+  ])('refuses any other address: %s', (url) => {
+    expect(create(url).success).toBe(false)
+  })
+})
+
 describe('sibling move input', () => {
   const input = ISSUE_CONTRACTS.move.input
 
@@ -199,6 +232,7 @@ describe('transport exposure', () => {
     'resolveRefs',
     'searchNormalized',
     'restoreTextRevision',
+    'setPullAutoFix',
     'textRevisions',
     'setTucked',
   ]
@@ -339,7 +373,8 @@ describe('redaction', () => {
       expect(contract.conflictRule?.trim().length ?? 0, key).toBeGreaterThan(0)
     }
     // 22 before POD-8250 removed three delivery commands and POD-8264 `integrate`.
-    expect(cmd).toBe(18)
+    // `setPullAutoFix` came after.
+    expect(cmd).toBe(19)
   })
 
   it('every command declares a class, mutations a real one and reads `n/a`', () => {
@@ -363,7 +398,8 @@ describe('redaction', () => {
     const mutations = ISSUE_COMMAND_NAMES.filter((k) => classOf(k) !== 'n/a')
     const nonMutating = ISSUE_COMMAND_NAMES.filter((k) => classOf(k) === 'n/a')
     // 53 before POD-8250 removed three delivery mutations and POD-8264 `integrate`.
-    expect(mutations.length).toBe(49)
+    // `setPullAutoFix` came after.
+    expect(mutations.length).toBe(50)
     // 34 less `bodies`, which POD-6921 removed: the bodies are synced records.
     // POD-8250 removed the delivery receipt read: 32.
     expect(nonMutating.length).toBe(32)

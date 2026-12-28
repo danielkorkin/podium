@@ -74,6 +74,7 @@ export type CoreApiAloneOp =
       parentId?: string
       suggestedStage?: 'backlog' | 'planning' | 'in_progress' | 'review' | 'done'
       suggestedReason?: string
+      prUrl?: string
     }
   /** Give a member an "assigned to you by" row on a seeded issue (POD-8328). */
   | { op: 'issueAssigned'; issueId: string; userId: string; assignedBy: string }
@@ -351,7 +352,7 @@ export function coreTestApiAlone(deps: {
       ...(op.stage ? { stage: op.stage } : {}),
       ...(op.parentId ? { parentId: asIssueId(op.parentId) } : {}),
     })
-    if (op.suggestedStage !== undefined || op.suggestedReason !== undefined) {
+    if (op.suggestedStage !== undefined || op.suggestedReason !== undefined || op.prUrl) {
       const row = await store.issues.getIssue(created.id)
       if (!row) throw new Error(`seeded issue ${created.id} disappeared`)
       await writer.commit({
@@ -360,6 +361,13 @@ export function coreTestApiAlone(deps: {
             ...row,
             suggestedStage: op.suggestedStage ?? null,
             suggestedReason: op.suggestedReason ?? null,
+            ...(op.prUrl
+              ? {
+                  prUrl: op.prUrl,
+                  branch: `issue/${row.seq}`,
+                  worktreePath: `${op.repoPath}/.worktrees/issue-${row.seq}`,
+                }
+              : {}),
           }),
       })
     }

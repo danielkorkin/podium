@@ -125,6 +125,18 @@ describe('an issue.start effect', () => {
     expect(await started(o, sessionId)).toHaveLength(1)
   })
 
+  it('keeps the GitHub issue the task is made from, by its plain address, for every device', async () => {
+    const o = await oracle()
+    const issueId = newIssueId()
+    const link = 'https://github.com/Example/project/issues/7'
+    const start = task(newSessionId(), { githubIssueUrl: `${link}?tab=1#issuecomment-1` })
+    const effectId = mintDeviceId('eff_')
+    appliedReply(await submit(o, startEnvelope(effectId, issueId, start, 's-1')))
+    expect((await settled(o, effectId))?.status).toBe('succeeded')
+    expect((await o.store.issues.getIssue(issueId))?.githubIssueUrl).toBe(link)
+    expect((await o.reg.issues.reports.get(issueId))?.githubIssueUrl).toBe(link)
+  })
+
   it('files it at its priority and moves it to the chosen stage once started (POD-6421)', async () => {
     const o = await oracle()
     const effectId = mintDeviceId('eff_')

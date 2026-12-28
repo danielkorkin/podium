@@ -430,6 +430,7 @@ const ISSUE_AGGREGATE_KEYS = [
   'dueAt',
   'duplicateOf',
   'estimateMin',
+  'githubIssueUrl',
   'id',
   'intentOrigin',
   'isDraftVessel',
@@ -448,6 +449,7 @@ const ISSUE_AGGREGATE_KEYS = [
   'panel',
   'parentBranch',
   'parentId',
+  'prAutoFix',
   'prUrl',
   'priority',
   'repoId',
@@ -472,7 +474,7 @@ describe('the canonical key sets are pinned exactly', () => {
     expect(Object.keys(SessionAggregate.shape).sort()).toEqual(SESSION_AGGREGATE_KEYS)
   })
 
-  it('IssueAggregate carries exactly these 60 keys and no others', () => {
+  it('IssueAggregate carries exactly these 61 keys and no others', () => {
     expect(Object.keys(IssueAggregate.shape).sort()).toEqual(ISSUE_AGGREGATE_KEYS)
   })
 
