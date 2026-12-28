@@ -15,6 +15,8 @@ export const TAB_PATHS = {
   credentials: ['credentialDefaults'],
   // The memory switch and the section's budget (POD-7748), beside the facts and the preview.
   memory: ['memory'],
+  // Which skills my agents may use, everywhere or in one project.
+  skills: ['skills'],
   notifications: [
     'notifications.web',
     'notifications.email',
@@ -51,6 +53,7 @@ export const TAB_SURFACE = {
   agents: PERSONAL_SURFACE,
   credentials: PERSONAL_SURFACE,
   memory: PERSONAL_SURFACE,
+  skills: PERSONAL_SURFACE,
   notifications: PERSONAL_SURFACE,
   appearance: PERSONAL_SURFACE,
   account: PERSONAL_SURFACE,
@@ -70,6 +73,7 @@ export const PAGE_SETTINGS_TIER = {
   agents: 'personal-preference',
   credentials: 'personal-preference',
   memory: 'personal-preference',
+  skills: 'personal-preference',
   notifications: 'personal-preference',
   appearance: 'personal-preference',
   account: 'personal-preference',

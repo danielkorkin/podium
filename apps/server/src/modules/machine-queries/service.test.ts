@@ -1075,7 +1075,10 @@ describe('small query access', () => {
         machines: { capabilityRejection: async () => undefined, machineName: async () => 'laptop' },
       },
       store: {
-        repos: { listRepoPaths: async () => ['/registered'] },
+        repos: {
+          listRepoPaths: async () => ['/registered'],
+          listRepos: async () => [{ repoId: 'repo-1', path: '/registered' }],
+        },
         checkouts: {
           ofMachine: async () => [
             { root: '/registered', path: '/registered-worktree' },
@@ -1131,6 +1134,51 @@ describe('small query access', () => {
     })
     service.close()
     await answer
+  })
+
+  it('lists skills in a project by its id, never in a folder the caller names', async () => {
+    const { service, sent } = smallService()
+    const ask = (request: Record<string, string>) =>
+      service
+        .ask(MACHINE_QUERY_KINDS.skillsList, LAPTOP, request as never, { member: MEMBER })
+        .catch((error: unknown) => error)
+    const asked = [ask({ projectPath: '/private' }), ask({ repoId: 'repo-1', projectPath: '/x' })]
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent.map((frame) => (frame as { request?: unknown }).request)).toEqual([
+      {},
+      { repoId: 'repo-1', projectPath: '/registered' },
+    ])
+    expect(await ask({ repoId: 'elsewhere' })).toMatchObject({ reason: 'failed' })
+    service.close()
+    await Promise.all(asked)
+  })
+
+  it('lets who may use the machine search for skills, and only who manages it read a repository', async () => {
+    const search = { catalogue: 'skills.sh', query: 'review' } as const
+    const look = { source: 'acme/tools', projectPath: '/private' }
+    const user = smallService()
+    const asked = [
+      user.service
+        .ask(MACHINE_QUERY_KINDS.skillsSearch, LAPTOP, search, { member: MEMBER })
+        .catch((error: unknown) => error),
+    ]
+    await expect(
+      user.service.ask(MACHINE_QUERY_KINDS.skillsPreview, LAPTOP, look, { member: MEMBER }),
+    ).rejects.toMatchObject({ reason: 'forbidden' })
+    await vi.waitFor(() => expect(user.sent).toHaveLength(1))
+    const manager = smallService({ manage: true })
+    asked.push(
+      manager.service
+        .ask(MACHINE_QUERY_KINDS.skillsPreview, LAPTOP, look, { member: MEMBER })
+        .catch((error: unknown) => error),
+    )
+    await vi.waitFor(() => expect(manager.sent).toHaveLength(1))
+    // The folder is never the caller's to name.
+    expect(manager.sent[0]).toMatchObject({ request: { source: 'acme/tools' } })
+    expect(manager.sent[0]).not.toHaveProperty('request.projectPath')
+    user.service.close()
+    manager.service.close()
+    await Promise.all(asked)
   })
 
   it.each([

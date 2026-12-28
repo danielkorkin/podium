@@ -289,6 +289,8 @@ const EFFECT_LABELS: Readonly<Record<string, string>> = {
   'machine.uninstall': 'Uninstall Podium',
   'repo.clone': 'Clone the repository',
   'repo.create': 'Create the repository',
+  'skill.add': 'Add the skills',
+  'skill.remove': 'Remove the skill',
   'server.update': 'Update the server',
   'server.move': 'Move the server',
 }

@@ -28,6 +28,7 @@ import {
   antigravityRoots,
 } from './paths.js'
 import { antigravityPosture } from './posture.js'
+import { antigravitySkills } from './skills.js'
 import { antigravityState, observeAntigravity } from './state.js'
 import { antigravityTranscript } from './transcript.js'
 import { antigravityUsage } from './usage.js'
@@ -144,6 +145,7 @@ export const antigravityManifest: AgentManifest = {
     'antigravity declares no conversation file to move between its homes',
   ),
   posture: antigravityPosture,
+  skills: antigravitySkills,
   launch(opts) {
     // The session's tool mounts (POD-7776) go where the exec path's do: the session-only
     // workspace's `.agents/mcp_config.json`.

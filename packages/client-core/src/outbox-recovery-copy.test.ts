@@ -34,6 +34,8 @@ describe('describeQueuedChange', () => {
     ['machine.update', 'Update the machine'],
     ['repo.clone', 'Clone the repository'],
     ['repo.create', 'Create the repository'],
+    ['skill.add', 'Add the skills'],
+    ['skill.remove', 'Remove the skill'],
     ['server.update', 'Update the server'],
     ['server.move', 'Move the server'],
   ])('names the %s effect without echoing its input', (kind, label) => {

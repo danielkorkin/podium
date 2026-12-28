@@ -186,7 +186,12 @@ import { createFrameSink } from './frame-sink'
 import { createGrantRunner } from './grant-apply'
 import { exportConversationViaDriver } from './handoff-driver-bridge'
 import { sweepHandoffStage, transcriptForExport } from './handoff-package'
-import { managementQuotaFetcher, resolveManagementAccount } from './harness-management.js'
+import {
+  managementAccountFor,
+  managementQuotaFetcher,
+  ownLoginContextFor,
+  resolveManagementAccount,
+} from './harness-management.js'
 import { DaemonHarnessRuntime } from './harness-runtime'
 import { withHarnessVersionReporting } from './harness-version-reporting'
 import { HeldSessions } from './held-sessions'
@@ -301,6 +306,8 @@ import { storedSessionPosture, useSessionPostureRecords } from './session-postur
 import { sessionModelSize, terminalScreenFor } from './session-screens'
 import { createSessionTitles, type SessionTitlesDeps } from './session-titles'
 import { sessionUploadsDir, sweepUploads, UPLOADS_GC_INTERVAL_MS } from './session-uploads'
+import { registerSkillCommands } from './skills/add'
+import { settleSkills } from './skills/profile'
 import { writeHeadedInput } from './terminal/headed-input.js'
 import { registerCheckoutWatch } from './topics/checkout-watch'
 import { createHostMetricsSampling, hostMetricsFrame } from './topics/host-metrics-sampling'
@@ -1737,6 +1744,10 @@ export async function createDaemonHostRuntime(args: {
     registerRemovalCommandKinds(args.machineCommandKinds, { context: () => ctx })
   // Making a sign-in's home (POD-8117).
   if (args.machineCommandKinds)
+    registerSkillCommands(args.machineCommandKinds, {
+      account: async () => await resolveManagementAccount(ctx),
+    })
+  if (args.machineCommandKinds)
     registerHomeEnsureCommandKind(args.machineCommandKinds, { context: () => ctx })
   // A wave that settled before the service existed: catch up on it now.
   const settledAtStart = harnessRuntime?.settled()
@@ -1951,7 +1962,10 @@ export async function createDaemonHostRuntime(args: {
       await engineContextFor(kind, driverId)(sessionId),
     )
   const launchFolders = (sessionId: SessionId, workdir: string) =>
-    launchFoldersFor({ settingsDir: ctx.settingsDir, sessionId, workdir })
+    launchFoldersFor({ settingsDir: ctx.settingsDir, sessionId, workdir }).then((folders) => {
+      const { skillsOff } = storedSessionPosture(sessionId)
+      return skillsOff ? { ...folders, skillsOff } : folders
+    })
   const machineCommandEnv = async (): Promise<Readonly<Record<string, string>>> =>
     harnessRuntime ? (await harnessRuntime.current()).commandEnvironment.env : {}
   // Session-frame ports shared by the four headless families: the frame sink,
@@ -2515,6 +2529,21 @@ export async function createDaemonHostRuntime(args: {
         onOutcome: (listener) => held.onOutcome(listener),
         placeConversation: (request) => placeConversationHere(ctx, request),
         startMaterial: (request, signal) => startMaterial.fetch(request, signal),
+        settleSkills: (posture, start, signal) =>
+          settleSkills(
+            posture,
+            start,
+            async (harness) => {
+              const account = await resolveManagementAccount(ctx)
+              return (
+                account && {
+                  account: managementAccountFor(account, harness),
+                  context: ownLoginContextFor(account, harness),
+                }
+              )
+            },
+            signal,
+          ),
         start: (msg) => startSessionProcess(ctx, msg),
         // A restart (POD-7759): this daemon's own turn marker, and a park's way to end a process.
         inTurn: (sessionId) => {

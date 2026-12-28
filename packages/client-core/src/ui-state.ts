@@ -594,6 +594,7 @@ export const SETTINGS_PAGE_IDS = [
   'agents',
   'credentials',
   'memory',
+  'skills',
   'notifications',
   'appearance',
   'account',

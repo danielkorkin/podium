@@ -40,6 +40,7 @@ import {
   GitDiscoveryDiagnosticWire,
   GitRepositoryWire,
   IssueGitState,
+  RepoIdField,
   ResumeRef,
   SessionIdField,
   UsageBucketWire,
@@ -71,6 +72,13 @@ import { HarnessActionResult, InstallHarness } from './installs'
 import { jsonByteLength } from './json-bytes'
 import { Refusal } from './refusal'
 import { SessionSnapshot } from './session-snapshot'
+import {
+  SKILL_CATALOGUES,
+  SkillAddedFromWire,
+  SkillPreviewAnswer,
+  SkillPreviewRequest,
+  SkillSearchAnswer,
+} from './skill-adds'
 
 /** The daemon answers machine queries: handshake capability and build-report capability. */
 export const CAP_MACHINE_QUERIES_V1 = 'machine.queries.v1' as const
@@ -288,6 +296,50 @@ const TranscriptAddress = {
   resume: ResumeRef.optional(),
   pathHint: z.string().max(4096).optional(),
 }
+
+/** The most skills one `skills.list` answer holds. */
+export const SKILLS_LIST_MAX = 2_000
+
+/**
+ * One skill an agent program on a machine can use. `agents` are the programs that read it, by
+ * harness kind; plain text, so a newer daemon's harness does not void the answer.
+ */
+export const SkillWire = z.object({
+  name: z.string().min(1).max(128),
+  description: z.string().max(400),
+  scope: z.enum(['global', 'project']),
+  /**
+   * Where it comes from: its own `folder`, a slash-`command` file, a `plugin`, the person's
+   * `account` with the vendor, or the program itself (`builtin`).
+   */
+  source: z.enum(['folder', 'command', 'plugin', 'account', 'builtin']),
+  /** The plugin it came with. */
+  plugin: z.string().max(128).optional(),
+  /**
+   * Its `SKILL.md` or command file, the first one found when several programs have their own
+   * copy. Empty when it is part of the program.
+   */
+  path: z.string().max(4096),
+  /** The project's subfolder it belongs to: only sessions started in or below it have the skill. */
+  within: z.string().max(4096).optional(),
+  agents: z.array(z.string().max(64)).max(64),
+  /** The `agents` whose own config has it off, which Podium cannot turn on. */
+  offIn: z.array(z.string().max(64)).max(64).optional(),
+  /** Where it was added from, by Podium or by `npx skills`; only then can Podium remove it. */
+  added: SkillAddedFromWire.optional(),
+})
+export type SkillWire = z.infer<typeof SkillWire>
+
+/** Whether Podium can leave a skill out when it starts this agent program, or why not. */
+export const SkillAgentWire = z.object({
+  harness: z.string().min(1).max(64),
+  installed: z.boolean(),
+  switchable: z.boolean(),
+  /** It still sees the name of a plugin's skill that is left out. */
+  pluginNamesStay: z.boolean().optional(),
+  reason: z.string().max(500).optional(),
+})
+export type SkillAgentWire = z.infer<typeof SkillAgentWire>
 
 /**
  * THE KINDS, a fixed list; new kinds are added here and nowhere else in the transport.
@@ -630,6 +682,49 @@ export const MACHINE_QUERY_KINDS = {
     answer: DesktopActionResult,
     maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
     timeoutMs: 25_000,
+  }),
+  /**
+   * `skills.list`: the skills the machine's agent programs can use, the person's own and, with
+   * `repoId`, the project's. `projectPath` is the server's: the project's checkout on the machine.
+   */
+  skillsList: machineQueryKind({
+    kind: 'skills.list',
+    request: z.object({
+      repoId: RepoIdField.optional(),
+      projectPath: z.string().max(4096).optional(),
+    }),
+    answer: z.object({
+      agents: boundedArray(SkillAgentWire, 64),
+      skills: boundedArray(SkillWire, SKILLS_LIST_MAX),
+      /** More were found than one answer holds. */
+      truncated: z.boolean().optional(),
+    }),
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 20_000,
+    askedBy: ['member'],
+  }),
+  /** `skills.search`: a public catalogue's answer to some words, asked by the machine. */
+  skillsSearch: machineQueryKind({
+    kind: 'skills.search',
+    request: z.object({
+      catalogue: z.enum(SKILL_CATALOGUES),
+      query: z.string().min(2).max(200),
+    }),
+    answer: SkillSearchAnswer,
+    timeoutMs: 20_000,
+    askedBy: ['member'],
+  }),
+  /**
+   * `skills.preview`: the skills in a repository as they are now, and one of them to read before
+   * it is added. The machine fetches it with its own git, into a folder it deletes again.
+   */
+  skillsPreview: machineQueryKind({
+    kind: 'skills.preview',
+    request: SkillPreviewRequest,
+    answer: SkillPreviewAnswer,
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 90_000,
+    askedBy: ['member'],
   }),
   dirBrowse: machineQueryKind({
     kind: 'dir.browse',

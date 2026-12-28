@@ -833,6 +833,16 @@ export class SessionRun {
             ...(first ? {} : { existingOnly: true }),
             ownerUserId: session.ownerUserId,
           })
+          // A sign-in pane runs no agent, so it has no launch terms.
+          const posture = first?.loginHarness
+            ? undefined
+            : await this.ports.launchConfig.startPosture({
+                harness: session.agentKind,
+                ownerUserId: session.ownerUserId,
+                ...(session.issueId ? { issueId: session.issueId } : {}),
+                cwd: msg.cwd,
+                machineId,
+              })
           // A sign-in pane names the home its login goes into; nothing secret.
           const delivered = first?.loginHome
             ? {
@@ -848,6 +858,7 @@ export class SessionRun {
             ...(prepared.instructions.length ? { instructions: prepared.instructions } : {}),
             // Built again for this process start (POD-7776): never stored, never replayed.
             ...(prepared.toolMounts?.length ? { toolMounts: prepared.toolMounts } : {}),
+            ...(posture ? { posture } : {}),
           })
           committed = prepared
         },

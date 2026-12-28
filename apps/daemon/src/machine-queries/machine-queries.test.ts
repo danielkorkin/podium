@@ -32,6 +32,7 @@ import '../control/transcripts'
 import '../installs/control'
 import '../runtime/context-reads'
 import '../runtime/handlers'
+import '../skills/list'
 import { createQueryKinds, machineQueryKinds, QueryFailure } from './kinds'
 import { MachineQueryRunner } from './runner'
 

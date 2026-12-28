@@ -48,7 +48,8 @@
 import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { createLogger } from '@podium/logger'
-import { asSessionId, type SessionId } from '@podium/model'
+import { type AgentKind, asSessionId, type SessionId } from '@podium/model'
+import type { SessionPosture } from '@podium/protocol'
 import {
   type HeldSessionBind,
   SESSION_RUN_IN_TURN,
@@ -96,6 +97,12 @@ export interface SessionRunCommandDeps {
     request: { commandId: string; sessionId: SessionId; cwd: string },
     signal: AbortSignal,
   ): Promise<SessionStartMaterialMessage>
+  /** Turn a profile's skills into names to leave out, for this start's agent and folder. */
+  settleSkills?(
+    posture: SessionPosture,
+    start: { readonly agentKind: AgentKind; readonly cwd: string },
+    signal: AbortSignal,
+  ): Promise<SessionPosture>
   /** The folder a start runs in: `cwd` when it exists, else the first fallback that does, else
    *  the home folder. Defaults to {@link startFolder}. */
   startFolder?(cwd: string, fallbacks: readonly string[]): Promise<string>
@@ -418,6 +425,19 @@ export async function runSessionRun(
   if (!material.ok) {
     return failedAt('start-material', material.reason ?? 'the server refused the start', result)
   }
+  let posture = material.posture
+  if (posture && deps.settleSkills) {
+    try {
+      posture = await deps.settleSkills(posture, { agentKind: setup.spawn.agentKind, cwd }, signal)
+    } catch (error) {
+      if (aborted()) return cancelled('start')
+      // Skills are not worth a session that does not start: it runs with those switched off by name.
+      log.warn('could not read the installed skills; starting without the profile', {
+        sessionId,
+        error,
+      })
+    }
+  }
   if (aborted()) return cancelled('start')
   // d. THE PROCESS START, once: a session held meanwhile is the one reported.
   const again = deps.holding(sessionId)
@@ -434,6 +454,7 @@ export async function runSessionRun(
     ...(material.instructions?.length ? { instructions: material.instructions } : {}),
     // Built by the server for this start (POD-7776); never stored here, never replayed.
     ...(material.toolMounts?.length ? { toolMounts: material.toolMounts } : {}),
+    ...(posture ? { posture } : {}),
   })
   // e. BOUND OR FAILED
   return outcomeOf((await outcome) ?? { kind: 'released' }, result)

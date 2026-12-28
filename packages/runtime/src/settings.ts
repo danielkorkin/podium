@@ -24,6 +24,7 @@ import {
   type RoleName,
   Roles,
   Sidebar,
+  SkillPreferences,
   StewardPolicy,
   TranscriptPolicy,
   WorktreeGcPolicy,
@@ -301,6 +302,8 @@ export const PodiumSettings = z.object({
   timeZone: PersonTimeZone.default(''),
   /** The person's memory switch and section budget (POD-7746). */
   memory: MemoryPreferences.default({}),
+  /** Each project's skills, and the profiles projects can share. */
+  skills: SkillPreferences.default({}),
 })
 export type PodiumSettings = z.infer<typeof PodiumSettings>
 

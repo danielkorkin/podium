@@ -37,6 +37,7 @@ import {
 } from './instrumentation.js'
 import { claudeCodePosture } from './posture.js'
 import { claudeRoots } from './roots.js'
+import { claudeSkills } from './skills.js'
 import { claudeProjectSlug, locateClaudeSessionFile } from './state-locate.js'
 import { claudeCodeStateProvider } from './state-provider.js'
 import { claudeChainPaths, claudeCodeTranscript } from './transcript.js'
@@ -250,6 +251,7 @@ export const claudeCodeManifest: AgentManifest = {
   managedInstall: supported(claudeCodeManagedInstall),
 
   posture: claudeCodePosture,
+  skills: claudeSkills,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
     const mcp = claudeMcpMount(opts.mcpConfig, opts.runtimeDir)

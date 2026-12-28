@@ -17,12 +17,14 @@
       "schema": "SessionPostureSchema",
       "variant": "full/arm0",
       "wire": {
-        "mode": "supervised"
+        "mode": "supervised",
+        "skillsOff": ["skillsOff[0]"],
+        "skillsOnly": ["skillsOnly[0]"]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"mode\":\"supervised\"}"
+      "encoded": "{\"mode\":\"supervised\",\"skillsOff\":[\"skillsOff[0]\"],\"skillsOnly\":[\"skillsOnly[0]\"]}"
     },
     {
       "schema": "SessionPostureSchema",
@@ -30,12 +32,14 @@
       "wire": {
         "mode": {
           "native": "mode.native"
-        }
+        },
+        "skillsOff": ["skillsOff[0]"],
+        "skillsOnly": ["skillsOnly[0]"]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"mode\":{\"native\":\"mode.native\"}}"
+      "encoded": "{\"mode\":{\"native\":\"mode.native\"},\"skillsOff\":[\"skillsOff[0]\"],\"skillsOnly\":[\"skillsOnly[0]\"]}"
     }
   ]
 }

@@ -827,6 +827,14 @@ describe('open HarnessId vs closed BuiltinHarnessKind (POD-303)', () => {
       // Irreducible (POD-6858): every harness process runs on some terms; the
       // identity section is the honest answer for a harness with no flags yet.
       posture: unchangedPosture,
+      // Irreducible: "reads no skills" is empty lists and a reason.
+      skills: {
+        globalDirs: () => [],
+        projectDirs: [],
+        namedBy: 'frontmatter',
+        nested: false,
+        perLaunchSwitch: unsupported('fictional harness'),
+      },
       discovery: {
         id: 'fictional',
         agentKind: fictional,

@@ -1704,6 +1704,10 @@ const DECLARED = defineSchema({
         type: 'object',
         note: 'Per harness, the credential a launch uses when it names none (credential management §9).',
       },
+      skills: {
+        type: 'object',
+        note: 'Skills switched on or off, per agent program and project.',
+      },
     },
   ),
 

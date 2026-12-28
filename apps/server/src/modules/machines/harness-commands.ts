@@ -91,7 +91,21 @@ const STATUS_OF: Readonly<Record<HarnessInstallAction, AnyCommandStatus>> = {
  * one the caller cannot see answer alike. An ask with no accountable member is refused: the
  * hand-over could not check anyone again.
  */
-export async function harnessCommandTarget(
+export const harnessCommandTarget = (
+  target: EffectTarget,
+  principal: CommandPrincipal,
+  context: Pick<CommandRequestContext, 'services'>,
+): Promise<SyncWriteTarget> =>
+  machineManageTarget(
+    'You cannot manage agent programs on this machine.',
+    target,
+    principal,
+    context,
+  )
+
+/** The same check for another kind that takes `manage`, with the kind's own refusal. */
+export async function machineManageTarget(
+  refusal: string,
   target: EffectTarget,
   principal: CommandPrincipal,
   context: Pick<CommandRequestContext, 'services'>,
@@ -109,7 +123,7 @@ export async function harnessCommandTarget(
   if (failure !== undefined) {
     return refuseTarget({
       kind: 'unauthorized',
-      message: 'You cannot manage agent programs on this machine.',
+      message: refusal,
     })
   }
   return NO_TARGET

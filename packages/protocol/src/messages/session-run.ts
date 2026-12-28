@@ -47,6 +47,7 @@ import {
 } from '@podium/model'
 import { z } from 'zod'
 import { ConversationPlacement, ConversationPlan } from './conversation'
+import { SessionPostureSchema } from './posture'
 import { AccessField } from './session-access'
 import {
   AgentInstruction,
@@ -407,5 +408,10 @@ export const SessionStartMaterialMessage = z.object({
   instructions: z.array(AgentInstruction).optional(),
   /** The session's tool mounts for this process start (POD-7776); headers can hold a secret. */
   toolMounts: z.array(ToolMount).max(16).optional(),
+  /**
+   * The session's launch terms for this process start. Here and not in the command's body, so a
+   * wake runs on the person's choices of this moment. Absent: the default posture.
+   */
+  posture: SessionPostureSchema.optional(),
 })
 export type SessionStartMaterialMessage = z.infer<typeof SessionStartMaterialMessage>

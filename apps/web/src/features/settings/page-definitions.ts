@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Server,
   Shield,
+  Sparkles,
   UserRound,
   Users,
 } from 'lucide-react'
@@ -203,6 +204,25 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'Export and switch',
         'Export everything as JSON or Markdown, or turn memory off.',
         'export json markdown download off disable enable switch',
+      ),
+    ],
+  },
+  {
+    // Which skills each agent may use, everywhere or in one project.
+    key: 'skills',
+    label: 'Skills',
+    group: PERSONAL_SURFACE,
+    icon: Sparkles,
+    description:
+      'Choose which skills your agents can use in each project, and what new projects start with. Changes apply the next time a session starts.',
+    keywords:
+      'skills SKILL.md agents plugins slash commands turn on off enable disable project profile default',
+    rows: [
+      section(
+        'skills',
+        'Skills your agents can use',
+        'Switch a skill on or off in a project, for every agent or for one. Save sets as profiles and pick the default for new projects.',
+        'skill enable disable project profile default new projects plugin built in account claude codex opencode',
       ),
     ],
   },

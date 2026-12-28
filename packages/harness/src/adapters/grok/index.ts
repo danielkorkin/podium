@@ -28,6 +28,7 @@ import { createGrokConversationProvider } from './discovery.js'
 import { grokInstall, grokManagedInstall } from './install.js'
 import { grokInstrumentation, grokSessionPaths } from './instrumentation.js'
 import { grokPosture } from './posture.js'
+import { grokSkills } from './skills.js'
 import { locateGrokTranscript } from './state-locate.js'
 import { grokStateProvider, observeGrokState } from './state-provider.js'
 import { grokTranscript } from './transcript.js'
@@ -178,6 +179,7 @@ export const grokManifest: AgentManifest = {
   managedInstall: supported(grokManagedInstall),
 
   posture: grokPosture,
+  skills: grokSkills,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
     return {

@@ -8,6 +8,8 @@ import {
   commandStatusText,
   defineCommandStatus,
   sessionParkStatus,
+  skillAddStatus,
+  skillRemoveStatus,
   worktreeFreeStatus,
 } from './index'
 
@@ -251,5 +253,42 @@ describe('folder command status (POD-8061)', () => {
           ? 'Renamed'
           : 'Created',
     )
+  })
+})
+
+describe('skill command status', () => {
+  const add = (input: Partial<CommandStatusInput>) =>
+    commandStatusText(skillAddStatus, { ...base, kind: 'skill.add', ...input })
+  const remove = (input: Partial<CommandStatusInput>) =>
+    commandStatusText(skillRemoveStatus, { ...base, kind: 'skill.remove', ...input })
+
+  it('says what it is doing and what was added', () => {
+    expect(add({ machineOnline: false }).line).toBe('Waiting for runner (offline)')
+    expect(add({ status: 'running', stage: 'downloading' }).line).toBe(
+      'Downloading from the repository',
+    )
+    expect(add({ status: 'succeeded', result: { added: ['review'] } }).line).toBe('Added review')
+    expect(add({ status: 'succeeded', result: { added: ['a', 'b'] } }).line).toBe('Added 2 skills')
+    expect(remove({ status: 'succeeded', result: {} }).line).toBe('Removed')
+    expect(add({ status: 'expired' }).line).toMatch(/^Too late: /)
+    expect(add({ status: 'cancelled' }).line).toBe('Cancelled')
+    expect(add({ status: 'unknown' }).line).toMatch(/^Not known/)
+  })
+
+  it('has words for every reason, and lists what was kept', () => {
+    for (const [status, say] of [
+      [skillAddStatus, add],
+      [skillRemoveStatus, remove],
+    ] as const)
+      for (const [code, words] of Object.entries(status.reasons ?? {}))
+        expect(say({ status: 'failed', error: { code, message: '' } }).line).toBe(
+          `Failed: ${words}`,
+        )
+    const kept = { added: ['a'], kept: ['b'], notes: ['Look here'] }
+    expect(skillAddStatus.shortfall?.(kept)).toBe('exists')
+    expect(skillAddStatus.shortfall?.({ added: ['a'] })).toBeUndefined()
+    expect(
+      add({ status: 'failed', error: { code: 'exists', message: '' }, result: kept }),
+    ).toMatchObject({ tone: 'failure', detail: ['Not replaced: b', 'Look here'] })
   })
 })
