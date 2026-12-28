@@ -1,4 +1,6 @@
 // Screenshots the chat harness (POD-2380): node harness/chat-shoot.mjs <outdir>
+// Serve it first, from apps/mobile:
+//   HARNESS_ENTRY=chat-harness.html ../web/node_modules/.bin/vite --config vite.harness.config.ts --port 8198
 import { chromium } from '@playwright/test'
 
 const out = process.argv[2]

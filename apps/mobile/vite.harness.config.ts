@@ -1,15 +1,51 @@
-import { standardDecorators } from '../../scripts/vite-standard-decorators'
-import { fileURLToPath } from 'node:url'
+import { realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { standardDecorators } from '../../scripts/vite-standard-decorators'
 import {
   resolveMobileFile,
   resolveMobilePackage,
   resolveRootFile,
   resolveRootPackage,
+  resolveThroughMobileDep,
 } from './resolve-package'
 
 // Match the Inbox harness: ask the package that declares Vite tooling.
 const webRequire = createRequire(new URL('../web/package.json', import.meta.url))
+
+// Metro's web platform order: a package's `.web` file wins over its native one.
+const extensions = ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.jsx', '.js', '.json']
+
+/**
+ * Compile Reanimated callers with the worklets Babel plugin, as the app build
+ * does. On the web, `useAnimatedStyle` without a dependency array throws unless
+ * the plugin recorded the values its updater reads.
+ */
+function worklets() {
+  const owner = 'react-native-worklets'
+  const babel = createRequire(import.meta.url)(resolveThroughMobileDep(owner, '@babel/core'))
+  const typescript = resolveThroughMobileDep(owner, '@babel/preset-typescript')
+  const plugin = resolveMobileFile(`${owner}/plugin`)
+  return {
+    name: 'harness-worklets',
+    enforce: 'pre' as const,
+    async transform(code: string, id: string) {
+      const file = id.replace(/\?.*$/s, '')
+      if (file.includes('/node_modules/') || !/\.tsx?$/.test(file)) return
+      if (!code.includes("'react-native-reanimated'")) return
+      const out = await babel.transformAsync(code, {
+        filename: file,
+        babelrc: false,
+        configFile: false,
+        sourceMaps: true,
+        presets: [[typescript, { onlyRemoveTypeImports: true }]],
+        plugins: [plugin],
+      })
+      return { code: out.code, map: out.map }
+    },
+  }
+}
 
 /**
  * Serves the working-mark harness (POD-1259) — NOT an app build.
@@ -27,6 +63,7 @@ export default async () => {
     define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"' },
     plugins: [
       standardDecorators(),
+      worklets(),
       react(),
       // react-native-svg's transform parser is CommonJS, served unbundled here
       // because the package is excluded from pre-bundling. Nothing a harness
@@ -48,7 +85,7 @@ export default async () => {
       // A worktree has no package dist: read @podium/* from source, as the
       // unit lane does (vitest.config.ts), then the browser defaults.
       conditions: ['@podium/source', 'module', 'browser', 'development|production'],
-      extensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.jsx', '.js', '.json'],
+      extensions,
       alias: [
         { find: /^react-native$/, replacement: resolveMobilePackage('react-native-web') },
         // The symbols stub draws Lucide web glyphs; only the web app installs them.
@@ -136,6 +173,10 @@ export default async () => {
       // of every harness's, so one page's device-only imports cannot fail the
       // scan for another.
       ...(process.env.HARNESS_ENTRY ? { entries: [process.env.HARNESS_ENTRY] } : {}),
+      // The optimizer does not inherit `resolve.extensions`. Without this, a
+      // pre-bundled package's own relative imports skip its `.web` files and
+      // land in the native ones, which import React Native's Flow source.
+      rolldownOptions: { resolve: { extensions } },
       exclude: [
         'expo-clipboard',
         'expo-blur',
@@ -145,6 +186,19 @@ export default async () => {
         'react-native-svg',
       ],
     },
-    server: { port: 8091, strictPort: true },
+    server: {
+      port: 8091,
+      strictPort: true,
+      // The isolated linker keeps the linked fonts outside the checkout; a page
+      // that cannot read them is drawn in a fallback face.
+      fs: {
+        allow: [
+          fileURLToPath(new URL('../..', import.meta.url)),
+          ...['@expo-google-fonts/geist', '@expo-google-fonts/geist-mono'].map((name) =>
+            dirname(realpathSync(resolveMobileFile(`${name}/package.json`))),
+          ),
+        ],
+      },
+    },
   }
 }

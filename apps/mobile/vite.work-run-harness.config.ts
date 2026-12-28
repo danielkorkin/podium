@@ -1,7 +1,4 @@
-import { realpathSync } from 'node:fs'
-import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveMobileFile } from './resolve-package'
 import base from './vite.harness.config'
 
 export default async () => {
@@ -9,17 +6,6 @@ export default async () => {
   return {
     ...config,
     define: { ...config.define, global: 'globalThis' },
-    server: {
-      ...config.server,
-      fs: {
-        allow: [
-          fileURLToPath(new URL('../..', import.meta.url)),
-          ...['@expo-google-fonts/geist', '@expo-google-fonts/geist-mono'].map((name) =>
-            dirname(realpathSync(resolveMobileFile(`${name}/package.json`))),
-          ),
-        ],
-      },
-    },
     resolve: {
       ...config.resolve,
       alias: [
