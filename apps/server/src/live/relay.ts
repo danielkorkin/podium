@@ -3511,7 +3511,10 @@ export class SessionRegistry {
         const session = await sessionsSvc.readSessionFactsById(sessionId)
         const credentialId = session ? credentialNamedBy(session) : null
         if (enteredError && next.error && credentialId) {
-          const failure = classifyCredentialFailure({ errorClass: next.error.class })
+          const failure = classifyCredentialFailure({
+            errorClass: next.error.class,
+            ...(next.error.detail ? { detail: next.error.detail } : {}),
+          })
           if (failure !== 'other') {
             await credentialHealth.noteFailure({
               credentialId,

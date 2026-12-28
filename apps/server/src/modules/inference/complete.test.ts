@@ -441,12 +441,12 @@ describe('complete: the usage log line and the secret', () => {
 })
 
 describe('complete: a provider that rejects the credential or reports a limit (Task 13)', () => {
-  async function failing(status: number) {
+  async function failing(status: number, message = 'invalid x-api-key') {
     const s = await open()
     const id = await keyCredential(s, 'anthropic.api-key', planted('anthropic', 'chosen'))
     const { fetchImpl } = fakeProvider(() => ({
       status,
-      body: { error: { type: 'authentication_error', message: 'invalid x-api-key' } },
+      body: { error: { type: 'authentication_error', message } },
     }))
     const reported: unknown[] = []
     const run = complete(
@@ -471,9 +471,14 @@ describe('complete: a provider that rejects the credential or reports a limit (T
     expect(JSON.stringify(reported)).not.toContain(planted('anthropic', 'chosen'))
   })
 
-  it('a 429 is reported as a limit', async () => {
-    const { reported } = await failing(429)
+  it('a 429 that says the plan is used up is reported as a limit', async () => {
+    const { reported } = await failing(429, 'You exceeded your current quota')
     expect(reported).toEqual([expect.objectContaining({ failure: 'limit' })])
+  })
+
+  it('a short 429 says nothing about the credential (POD-20)', async () => {
+    const { reported } = await failing(429, 'Rate limit reached for requests per minute')
+    expect(reported).toEqual([])
   })
 
   it('a server error says nothing about the credential', async () => {

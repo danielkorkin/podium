@@ -547,6 +547,7 @@ export {
   redactReport,
   redactUnknownForLog,
 } from './redaction'
+export * from './sessions/after-limit'
 export * from './sessions/command-plane'
 export {
   EXPORTABLE_HARNESSES,

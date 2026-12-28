@@ -1105,7 +1105,7 @@ export function createCodexRuntime(
             t: 'state',
             change: {
               kind: 'turn_failed',
-              errorClass: detail.reason,
+              errorClass: detail.errorClass ?? detail.reason,
               retryable: detail.disposition === 'retryable',
               ...(detail.text ? { detail: detail.text } : {}),
               at,
@@ -1567,7 +1567,7 @@ export function createCodexRuntime(
       )
       change = {
         kind: 'turn_failed',
-        errorClass: detail.reason,
+        errorClass: detail.errorClass ?? detail.reason,
         retryable: detail.disposition === 'retryable',
         ...(detail.text ? { detail: detail.text } : {}),
         at,

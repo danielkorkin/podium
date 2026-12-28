@@ -51,7 +51,7 @@
  *    down), and this module has no arm for them for that reason.
  */
 
-import { isAgentAuthenticationError } from '@podium/model'
+import { isAgentAuthenticationError, isUsageLimitError } from '@podium/model'
 import type { InteractionAskSpec, RecoveryChoice } from '@podium/protocol'
 import type { FailureDisposition, TurnFailureReason } from '@podium/protocol/daemon'
 
@@ -131,6 +131,8 @@ export function failureDisposition(evidence: FailureEvidence): FailureDispositio
   // the pre-existing behaviour of the `errored` arm exactly intact: it minted a
   // `login` for every auth-shaped class and never consulted the flag.
   if (isAgentAuthenticationError({ class: evidence.errorClass })) return 'needs-human'
+  // SO IS A USED-UP PLAN: an older machine reports it as a retryable `rate_limit`.
+  if (usageLimitEvidence(evidence)) return 'needs-human'
   return evidence.retryable ? 'retryable' : 'needs-human'
 }
 
@@ -168,6 +170,17 @@ export function materializeFailure(evidence: FailureEvidence): InteractionAskSpe
   }
 }
 
+/** A failure whose provider said the plan is used up (`rate-limit` for a person to resolve). */
+function usageLimitEvidence(evidence: FailureEvidence): boolean {
+  if (evidence.evidence === 'turn-failed') {
+    return evidence.reason === 'rate-limit' && evidence.disposition === 'needs-human'
+  }
+  return isUsageLimitError({
+    class: evidence.errorClass,
+    ...(evidence.detail ? { detail: evidence.detail } : {}),
+  })
+}
+
 type FailureShape = 'login' | 'overflow' | 'other'
 
 function failureInteractionKind(evidence: FailureEvidence): FailureShape {
@@ -199,7 +212,7 @@ function classOf(evidence: FailureEvidence): string {
 function failurePrompt(evidence: FailureEvidence, shape: FailureShape): string {
   const cause = classOf(evidence)
   const detail = evidence.detail?.trim() ? ` — ${evidence.detail.trim()}` : ''
-  if (cause === 'usage_limit') {
+  if (usageLimitEvidence(evidence)) {
     return `This session stopped because the provider usage limit was reached (${cause})${detail}.`
   }
   if (cause === 'billing_error') {

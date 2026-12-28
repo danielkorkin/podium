@@ -255,6 +255,8 @@ export * from './settings/skills'
 export * from './shape'
 // The declared state-machine helper every persisted lifecycle builds on (POD-4765).
 export * from './state-machine'
+// A used-up plan, told apart from a short rate limit (POD-20).
+export * from './usage-limit'
 // The per-user state family itself (POD-1076). Keyed `(userId, entityId)` over
 // POD-365's one fragment; `user-state/family.ts` is the totality list and records
 // which of inventory §7.1's facts have no server row, and why.

@@ -124,6 +124,27 @@ describe('materializeFailure — legacy agent-state errors', () => {
     )
   })
 
+  it('asks a person about a used-up plan an older machine calls a retryable rate limit (POD-20)', () => {
+    const detail = "You've hit your 5-hour limit · resets 4am (America/New_York)"
+    const spec = materializeFailure({
+      evidence: 'agent-state',
+      errorClass: 'rate_limit',
+      retryable: true,
+      detail,
+    })
+    expect(spec?.kind === 'recovery' && spec.payload.prompt).toBe(
+      `This session stopped because the provider usage limit was reached (rate_limit) — ${detail}.`,
+    )
+    expect(
+      materializeFailure({
+        evidence: 'agent-state',
+        errorClass: 'rate_limit',
+        retryable: true,
+        detail: '429 Too Many Requests',
+      }),
+    ).toBeNull()
+  })
+
   it('a retryable non-auth error class materializes nothing', () => {
     expect(
       materializeFailure({ evidence: 'agent-state', errorClass: 'overloaded', retryable: true }),

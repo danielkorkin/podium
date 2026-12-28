@@ -1,4 +1,4 @@
-import type { AgentRuntimeState, SessionId } from '@podium/model'
+import { type AgentRuntimeState, isUsageLimitError, type SessionId } from '@podium/model'
 import { AUTO_CONTINUE_BASE_DELAY_MS, AUTO_CONTINUE_MAX_DELAY_MS } from '@podium/runtime'
 
 /** Everything the controller needs from the relay, injected so the loop is
@@ -14,9 +14,12 @@ export interface AutoContinueDeps {
   ) => { live: boolean; state: AgentRuntimeState | undefined } | undefined
 }
 
-/** A retryable-errored agent is one stopped on an error a blind retry might clear. */
-function isRetryableErrored(s: AgentRuntimeState | undefined): boolean {
-  return s?.phase === 'errored' && s.error?.retryable === true
+/**
+ * A retryable-errored agent is one stopped on an error a blind retry might clear. A used-up plan
+ * is not one, whatever the hint says: an older machine reports it as a retryable `rate_limit`.
+ */
+export function isRetryableErrored(s: AgentRuntimeState | undefined): boolean {
+  return s?.phase === 'errored' && s.error?.retryable === true && !isUsageLimitError(s.error)
 }
 
 /**

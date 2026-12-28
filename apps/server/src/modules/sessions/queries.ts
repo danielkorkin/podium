@@ -19,6 +19,7 @@
  * able to decide whether they may have them.
  */
 
+import { type LimitOffer, sessionLimitOfferInput } from '@podium/commands'
 import { asUserId, type SessionId, SessionIdField } from '@podium/model'
 import type { SessionIdentifierResolution } from '@podium/protocol'
 import { contextReadFailure, SessionContextReadInput } from '@podium/protocol/daemon'
@@ -75,6 +76,12 @@ export async function resolveReadableIdentifier(
 }
 
 export const SESSION_QUERIES = {
+  /** What a person can do with a session stopped on a used-up plan (POD-20); `null` when it is
+   *  not. Its owner's own credentials and quota, so its owner only. */
+  limitOffer: q(sessionLimitOfferInput, async (s, input): Promise<LimitOffer | null> => {
+    await assertMayReadSession(s, input.sessionId)
+    return await s.services.afterLimit.offer(input.sessionId)
+  }),
   /** Explicit read only. Ownership is checked for every observer and again
    * after IO; missing and unauthorized sessions have the identical answer. */
   contextRead: q(SessionContextReadInput, async (s, input, options) => {

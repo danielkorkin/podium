@@ -47,6 +47,7 @@ const DERIVED_QUERY_REACH: Readonly<Record<string, Reach>> = {
   ),
 
   'sessions.contextRead': ownerChecked(SESSION_READ),
+  'sessions.limitOffer': ownerChecked(SESSION_READ),
   'sessions.list': ownerChecked(SESSION_READ),
   'sessions.activityHistory': ownerChecked(SESSION_READ),
   'sessions.transcriptRead': ownerChecked(SESSION_READ),

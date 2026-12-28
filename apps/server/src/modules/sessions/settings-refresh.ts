@@ -1,5 +1,5 @@
 import { parseUserPreferencesRowId, type SessionId, type UserId } from '@podium/model'
-import type { AutoContinueController } from '../../auto-continue'
+import { type AutoContinueController, isRetryableErrored } from '../../auto-continue'
 import type { SessionStore } from '../../store'
 import { type LocalRefreshChange, localRefreshOf } from '../local-refresh'
 import type { Session } from './session'
@@ -60,8 +60,7 @@ export class AutoContinueSettingsRefresh {
               .filter(
                 (session) =>
                   (session.status === 'live' || session.status === 'starting') &&
-                  session.agentState?.phase === 'errored' &&
-                  session.agentState.error?.retryable === true,
+                  isRetryableErrored(session.agentState),
               )
               .map((session) => session.sessionId)
           : [],

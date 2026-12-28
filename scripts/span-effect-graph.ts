@@ -966,6 +966,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'MessageDeliveryService.endMailOfStoppedSessions fails or marks unknown the waiting mail of stopped sessions through the supplied write scope and stores the sender notices; their delivery waits for commit through afterCommit (POD-9031).',
   },
+  'apps/server/src/api-services.ts#ApiEffects.createInUnit': {
+    kind: 'contained',
+    why: "createEffectInUnit writes one effect row through the supplied writer's commit, inside the caller's transaction, so a rollback takes it back; its dispatcher reads the row after the commit (POD-20).",
+  },
   'apps/server/src/modules/sessions/custody-command.ts#SessionMailEnds.messages': {
     kind: 'contained',
     why: "MessageDeliveryService.endQueuedMessages ends the named rows' messages through the supplied write scope, as endMailOfStoppedSessions does; notice delivery waits for commit through afterCommit (POD-9031).",

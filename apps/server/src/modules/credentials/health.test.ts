@@ -413,15 +413,29 @@ describe('acceptance 2 and 3: rejections and limits', () => {
     // What Claude Code's StopFailure hook sends for a rejected token (live drive).
     expect(classifyCredentialFailure({ errorClass: 'authentication_failed' })).toBe('rejected')
     expect(classifyCredentialFailure({ errorClass: 'usage_limit' })).toBe('limit')
-    expect(classifyCredentialFailure({ errorClass: 'rate_limit' })).toBe('limit')
+    // A short limit or an overload says nothing about the credential (POD-20)…
+    expect(classifyCredentialFailure({ errorClass: 'rate_limit' })).toBe('other')
+    expect(classifyCredentialFailure({ errorClass: 'overloaded' })).toBe('other')
+    // …unless the provider's words say the plan is used up.
+    expect(
+      classifyCredentialFailure({
+        errorClass: 'rate_limit',
+        detail: "You've hit your session limit · resets 3:45pm",
+      }),
+    ).toBe('limit')
     expect(classifyCredentialFailure({ errorClass: 'billing_error' })).toBe('limit')
     expect(classifyCredentialFailure({ errorClass: 'server_error' })).toBe('other')
     expect(classifyCredentialFailure({ turnFailure: 'auth-expired' })).toBe('rejected')
-    expect(classifyCredentialFailure({ turnFailure: 'rate-limit' })).toBe('limit')
     expect(classifyCredentialFailure({ turnFailure: 'timeout' })).toBe('other')
     expect(classifyCredentialFailure({ httpStatus: 401 })).toBe('rejected')
     expect(classifyCredentialFailure({ httpStatus: 403 })).toBe('rejected')
-    expect(classifyCredentialFailure({ httpStatus: 429 })).toBe('limit')
+    expect(classifyCredentialFailure({ httpStatus: 429 })).toBe('other')
+    expect(
+      classifyCredentialFailure({
+        httpStatus: 429,
+        detail: 'openai-responses 429: subscription_sharing_usage_limit_exceeded',
+      }),
+    ).toBe('limit')
     expect(classifyCredentialFailure({ httpStatus: 500 })).toBe('other')
     expect(httpStatusOf(new Error('anthropic 401: {"error":{}}'))).toBe(401)
     expect(httpStatusOf(new Error('https://api.openai.com/v1 429: slow down'))).toBe(429)

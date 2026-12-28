@@ -1,5 +1,7 @@
 /** Classify a Claude Agent SDK turn failure without inventing reset times. */
 
+import { isUsageLimitText } from '@podium/model'
+
 export type ClaudeSdkFailureClass =
   | 'usage_limit'
   | 'rate_limit'
@@ -62,9 +64,9 @@ export function formatClaudeSdkResultFailure(msg: {
 export function classifyClaudeSdkFailure(detail: string): ClaudeSdkFailure {
   const text = detail.toLowerCase()
   if (
-    /monthly spend|spend limit|usage limit|you'?ve hit your(?:\s+\w+)?\s+limit|quota (?:exceeded|exhausted)/.test(
-      text,
-    )
+    isUsageLimitText(detail) ||
+    (/monthly spend|spend limit|usage limit|quota (?:exceeded|exhausted)/.test(text) &&
+      !/not your usage limit|per[- ]minute/.test(text))
   ) {
     return { errorClass: 'usage_limit', retryable: false }
   }

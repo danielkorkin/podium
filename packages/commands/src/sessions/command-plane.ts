@@ -66,6 +66,7 @@ import { RuntimeAttachmentRef } from '@podium/protocol/daemon'
 import { z } from 'zod'
 import type { CommandDef } from '../framework'
 import { defineCommands } from '../framework'
+import { continueAfterLimit, sessionContinueAfterLimitInput } from './after-limit'
 import { senderFocus } from './sender-focus'
 import { sessionSwitchCredentialInput, switchCredential } from './switch-credential'
 
@@ -651,6 +652,7 @@ export const sessionCommandPlane = defineCommands('sessions', {
   answerAskUserQuestion,
   configure,
   continue: continueSession,
+  continueAfterLimit,
   create,
   hibernate,
   interrupt,
@@ -691,6 +693,7 @@ export const sessionCommandPlaneInputs = {
   answerAskUserQuestion: answerInput,
   configure: configureInput,
   continue: targetInput,
+  continueAfterLimit: sessionContinueAfterLimitInput,
   create: createInput,
   hibernate: targetInput,
   interrupt: interruptInput,

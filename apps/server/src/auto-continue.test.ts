@@ -145,6 +145,33 @@ describe('AutoContinueController', () => {
     expect(h.c.isActive(h.sessionId)).toBe(false)
   })
 
+  it('never types into a session whose plan is used up, whatever the retry hint says (POD-20)', async () => {
+    // What a machine from before POD-20 reports for a used-up Claude plan.
+    const usedUp: AgentRuntimeState = {
+      ...errored(),
+      error: {
+        class: 'rate_limit',
+        retryable: true,
+        detail: "You've hit your session limit · resets 3:45pm (America/New_York)",
+      },
+    }
+    const h = harness({ state: usedUp })
+    await h.c.onStateChange(h.sessionId, usedUp)
+    h.c.onSessionRestored(h.sessionId, usedUp)
+    await h.c.onSessionLive(h.sessionId)
+    await h.c.onSettingsChanged(true, [h.sessionId])
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(h.sent).toEqual([])
+    // A loop that a server error started ends when the plan runs out under it.
+    h.setState(errored())
+    await h.c.onStateChange(h.sessionId, errored())
+    expect(h.sent).toHaveLength(1)
+    h.setState(usedUp)
+    await h.c.onStateChange(h.sessionId, usedUp)
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(h.sent).toHaveLength(1)
+  })
+
   it('never sends into a non-live session', async () => {
     const h = harness({ state: errored(), live: false })
     await h.c.onStateChange(h.sessionId, errored())

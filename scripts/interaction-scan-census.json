@@ -2673,6 +2673,26 @@
       "guard": "Exact fingerprint and multiplicity remain enforced; cost-usage.work.test.tsx covers requested detail and session-free disclosure work at 1x/4x."
     },
     {
+      "file": "apps/web/src/features/credentials/session/LimitOfferNotice.tsx",
+      "holder": "OpenLimitOffer/OpenLimitOffer/callback",
+      "rule": "reader-summary",
+      "tokens": "e8e77e18db8d5acdd62cbaeb5c9688f1bb312fb14c24af3f1111180cbd62713d",
+      "gate": [
+        "exit:then:9ec0889eee59d3775483617000c035f1b844cea1ce8b87365051fd08e95d94d0"
+      ],
+      "origin": [
+        "c298d1892631089fa58557d62a7857b20d3719682015b0512a52c7669bab9bc4"
+      ],
+      "fingerprint": "a5e7113423d1e9d0032484d1a6625492618972f8dc7bc811092e763a3f63b7e8",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-20",
+      "trigger": "A person picks a way on for one session whose plan is used up.",
+      "bound": "Constant work: one sessions.continueAfterLimit call and one sessions.limitOffer read for one session id.",
+      "reason": "The scan follows the view model of one session's offer into its choose call; no session, transcript or issue collection is read or iterated here.",
+      "guard": "LimitOfferNotice.test.tsx \"sends one choice at a time, and says why one was refused\" drives one call per pick."
+    },
+    {
       "file": "apps/web/src/features/files/TableFilePanel.tsx",
       "holder": "TablePreview",
       "rule": "consume:map",

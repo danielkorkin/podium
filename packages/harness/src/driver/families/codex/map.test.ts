@@ -238,6 +238,20 @@ describe('turn errors → the failure vocabulary', () => {
     )
   })
 
+  it('a used-up plan waits for a person, by its words or its code (POD-20)', () => {
+    const limit = {
+      reason: 'rate-limit',
+      disposition: 'needs-human',
+      errorClass: 'usage_limit',
+    }
+    expect(
+      describeTurnError({ message: 'You’ve hit your usage limit. Try again at 8:42 PM.' }),
+    ).toMatchObject(limit)
+    expect(
+      describeTurnError({ message: 'request failed', codexErrorInfo: 'usageLimitExceeded' }),
+    ).toMatchObject(limit)
+  })
+
   it('the same 401 off a plan stays a sign-in ask', () => {
     expect(describeTurnError({ message: EXPIRED })).toMatchObject({
       reason: 'auth-expired',

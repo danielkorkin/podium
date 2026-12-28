@@ -93,7 +93,7 @@ export const homeIdOfDelivery = (
 ): string => (delivery?.kind === 'home' ? delivery.homeId : DEFAULT_HOME_ID)
 
 /** The driver a session row asks for, as a launch reads it (`Session.lifecycleDriverRequest`). */
-function driverRequestOf(row: SessionRow): string | undefined {
+export function driverRequestOf(row: SessionRow): string | undefined {
   if (row.requestedDriverId) return row.requestedDriverId
   if (row.selectedDriverId && driverFamilyForId(row.selectedDriverId) === 'server') {
     return row.selectedDriverId
@@ -258,12 +258,8 @@ export async function switchSessionCredential(
 export const HANDOFF_TAIL = 30
 const HANDOFF_ITEM_CHARS = 2_000
 
-/** The first turn of a session that continues a conversation it could not resume. */
-export function handoffPrompt(
-  from: Pick<SwitchSession, 'sessionId' | 'title'>,
-  tail: readonly { role: string; text: string }[],
-  reason: string,
-): string {
+/** The latest messages of a conversation, as the prompt of the session that goes on. */
+export function conversationSummary(tail: readonly { role: string; text: string }[]): string[] {
   const lines = tail.map((item) => {
     const text =
       item.text.length > HANDOFF_ITEM_CHARS
@@ -272,10 +268,21 @@ export function handoffPrompt(
     return `[${item.role}] ${text}`
   })
   return [
-    `You continue the work of session ${from.sessionId}${from.title ? ` ("${from.title}")` : ''}, which moved to another credential and could not resume its conversation (${reason}).`,
     'Its latest messages follow, oldest first. Read them, then carry on with the work where it stopped.',
     '',
     ...(lines.length ? lines : ['(no messages could be read)']),
+  ]
+}
+
+/** The first turn of a session that continues a conversation it could not resume. */
+export function handoffPrompt(
+  from: Pick<SwitchSession, 'sessionId' | 'title'>,
+  tail: readonly { role: string; text: string }[],
+  reason: string,
+): string {
+  return [
+    `You continue the work of session ${from.sessionId}${from.title ? ` ("${from.title}")` : ''}, which moved to another credential and could not resume its conversation (${reason}).`,
+    ...conversationSummary(tail),
   ].join('\n')
 }
 

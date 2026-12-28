@@ -1,3 +1,4 @@
+import { isUsageLimitText } from '@podium/model'
 import {
   isClaudeCompactSummaryRecord,
   isClaudeInterruptMarker,
@@ -433,6 +434,12 @@ function explicitErrorStop(
   text: string,
   errors: string[],
 ): { errorClass: string; retryable: boolean } | undefined {
+  // Claude Code writes a used-up plan as a whole message of one line ("You've hit your session
+  // limit · resets 3pm"). Only that shape counts: an answer that quotes the sentence does not.
+  const only = text.trim()
+  if (/^(?:you['’]|claude |usage limit)/i.test(only) && !/\n/.test(only) && only.length <= 200) {
+    if (isUsageLimitText(only)) return { errorClass: 'usage_limit', retryable: false }
+  }
   const combined = [text, ...errors].join('\n')
   if (
     /\b(login expired|not logged in|logged[- ]out|authentication failed|invalid (?:oauth )?(?:token|credentials?)|run \/login)\b/i.test(

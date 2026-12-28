@@ -35,6 +35,8 @@ import {
   type CommandDef,
   type DraftIssueArtifactInput,
   type SenderFocus,
+  type SessionContinueAfterLimitInput,
+  type SessionContinueAfterLimitOutput,
   sessionCommandPlane,
   type sessionCommandPlaneInputs,
 } from '@podium/commands'
@@ -75,11 +77,13 @@ import {
   machineAccessMessage,
   machineUseDecision,
 } from '../../machine-access'
+import { asSyncCommand } from '../../plain-command-scope'
 import { UPLOAD_MOVE_UNAVAILABLE } from '../files/upload-move-refs'
 import type { IssueSessionLifecycle } from '../issue-session-lifecycle'
 import type { MachineUseResolver } from '../machines/service'
 import type { SendDisposition } from '../messages/service'
 import { scopedMutationId } from '../sync-write/legacy-receipt'
+import type { AfterLimitService } from './after-limit'
 import { type AnswerChoice, inboxPrincipalFromCommand } from './inbox'
 import type { InterruptOutcome } from './interrupt-submit'
 import type { LaunchAccepted } from './launch-submit'
@@ -309,6 +313,8 @@ export interface SessionCommandDeps {
   /** `sessions.switchCredential` (credential management §9). Absent in the
    *  plane's hand-built test contexts. */
   credentialSwitch?: Pick<CredentialSwitcher, 'switchCredential'>
+  /** `sessions.continueAfterLimit` (POD-20). Absent as `credentialSwitch` is. */
+  afterLimit?: Pick<AfterLimitService, 'choose'>
   access: SessionAccessDeps
   ownership: MachineOwnershipIndex
   /**
@@ -1156,6 +1162,27 @@ export const SESSION_COMMAND_HANDLERS = {
     return await switcher.switchCredential(
       { ...input, sessionId: target.sessionId },
       asUserId(actor),
+    )
+  },
+
+  /** What the session's owner chose for a used-up plan (POD-20); parks and wakes as the caller. */
+  continueAfterLimit: async (
+    ctx: SessionCommandCtx,
+    input: SessionContinueAfterLimitInput,
+  ): Promise<SessionContinueAfterLimitOutput> => {
+    const target = await ctx.target(input.sessionId, 'sessions.continueAfterLimit')
+    if (!target) throw new TRPCError({ code: 'NOT_FOUND', message: 'unknown session' })
+    const { afterLimit, lifecycleEdits } = ctx.deps
+    const actor = createdOwnership(ctx.principal).owner
+    if (!afterLimit || !lifecycleEdits || !actor) {
+      throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'this is not available here' })
+    }
+    return await afterLimit.choose(
+      { ...input, sessionId: target.sessionId },
+      asUserId(actor),
+      // The person's own wish, checked and recorded by the sync entry point as their hibernate is.
+      async (sessionId, desired) =>
+        await asSyncCommand(async () => await lifecycleEdits.desire(sessionId, desired, false)),
     )
   },
 

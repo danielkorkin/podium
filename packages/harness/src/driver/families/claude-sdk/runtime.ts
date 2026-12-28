@@ -903,7 +903,8 @@ export function createClaudeSdkRuntime(
               : ('provider-error' as const)
       const disposition = interrupted
         ? ('retryable' as const)
-        : failure.errorClass === 'authentication'
+        : // A used-up plan waits for a person too: `fatal` opened no card for it.
+          failure.errorClass === 'authentication' || failure.errorClass === 'usage_limit'
           ? ('needs-human' as const)
           : failure.retryable
             ? ('retryable' as const)

@@ -556,6 +556,25 @@ describe('translateClaudeHookPayload', () => {
     expect(await t({ hook_event_name: 'StopFailure', error_type: 'billing_error' })).toEqual([
       { kind: 'turn_failed', errorClass: 'billing_error', retryable: false },
     ])
+    // A used-up plan is `rate_limit` too; its sentence says it, and no retry clears it (POD-20).
+    const sentence = "You've hit your session limit · resets 3:45pm (America/New_York)"
+    expect(
+      await t({
+        hook_event_name: 'StopFailure',
+        error: 'rate_limit',
+        last_assistant_message: sentence,
+      }),
+    ).toEqual([
+      { kind: 'turn_failed', errorClass: 'usage_limit', retryable: false, detail: sentence },
+    ])
+    const short = 'Server is temporarily limiting requests (not your usage limit)'
+    expect(
+      await t({
+        hook_event_name: 'StopFailure',
+        error: 'rate_limit',
+        last_assistant_message: short,
+      }),
+    ).toEqual([{ kind: 'turn_failed', errorClass: 'rate_limit', retryable: true, detail: short }])
     // unknown payload shape → still errored, conservatively retryable
     expect(await t({ hook_event_name: 'StopFailure' })).toEqual([
       { kind: 'turn_failed', errorClass: 'unknown', retryable: true },
@@ -1883,6 +1902,29 @@ describe('classifyIdleTranscript', () => {
       assistantLine([text('Let me know if you want me to also update the docs')]),
     ])
     expect(classifyIdleTranscript(records, 'default')?.kind).toBe('done')
+  })
+
+  // Both sentences were captured from the real CLI's transcripts (POD-20).
+  it.each([
+    "You've hit your 5-hour limit · resets 4am (America/New_York)",
+    "You've hit your session limit · resets 5am (America/New_York)",
+  ])('reads a used-up plan as an error no retry clears: %s', (sentence) => {
+    const answered = (words: string) =>
+      classifyClaudeTranscriptState(
+        parse([
+          userLine('Go on with the login form.'),
+          JSON.stringify({
+            type: 'assistant',
+            message: { role: 'assistant', content: [text(words)] },
+          }),
+        ]),
+        'default',
+      )
+    expect(answered(sentence)).toMatchObject({ errorClass: 'usage_limit', retryable: false })
+    // An answer that quotes the sentence is not that error.
+    expect(answered(`The banner then says:\n${sentence}`)).not.toMatchObject({
+      errorClass: 'usage_limit',
+    })
   })
 
   it('projects Claude login-expired transcript errors as non-retryable authentication', () => {

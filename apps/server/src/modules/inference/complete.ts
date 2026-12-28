@@ -227,8 +227,8 @@ export async function complete(deps: CompleteDeps, i: CompleteInput): Promise<Co
 }
 
 /**
- * A provider's answer that names the credential: 401/403 rejects it, 429/402
- * is a limit. The error was already redacted of the secret. A failure to record
+ * A provider's answer that names the credential: 401/403 rejects it; 402, or a
+ * 429 that says the plan is used up, is a limit. The error was already redacted of the secret. A failure to record
  * it is logged and never replaces the call's own error.
  */
 async function reportCredentialFailure(
@@ -238,7 +238,10 @@ async function reportCredentialFailure(
   err: unknown,
 ): Promise<void> {
   if (!deps.onCredentialFailure || err instanceof CredentialRefusal) return
-  const failure = classifyCredentialFailure({ httpStatus: httpStatusOf(err) })
+  const failure = classifyCredentialFailure({
+    httpStatus: httpStatusOf(err),
+    detail: err instanceof Error ? err.message : String(err),
+  })
   if (failure === 'other') return
   try {
     await deps.onCredentialFailure({

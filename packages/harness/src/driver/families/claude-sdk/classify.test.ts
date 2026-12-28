@@ -17,6 +17,11 @@ describe('Claude SDK provider failure classification', () => {
   })
 
   it('keeps a transient 429 as retryable rate_limit', () => {
+    expect(
+      classifyClaudeSdkFailure(
+        '429: Server is temporarily limiting requests (not your usage limit)',
+      ),
+    ).toEqual({ errorClass: 'rate_limit', retryable: true })
     expect(classifyClaudeSdkFailure('stream error: 429 Too Many Requests')).toEqual({
       errorClass: 'rate_limit',
       retryable: true,

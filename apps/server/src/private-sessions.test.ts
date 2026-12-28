@@ -185,6 +185,23 @@ describe('MU-07: admin Alice, who owns the task, cannot read Bob’s session', (
     })
   })
 
+  it('does not get the offer of a used-up plan, nor choose for it (POD-20)', async () => {
+    const [alice, bob] = await Promise.all([trpc('alice'), trpc('bob')])
+    const missing = { data: { code: 'NOT_FOUND', httpStatus: 404 } }
+    await expect(alice.sessions.limitOffer.query({ sessionId: target() })).rejects.toMatchObject(
+      missing,
+    )
+    await expect(
+      alice.sessions.continueAfterLimit.mutate({
+        sessionId: target(),
+        stop: '2026-12-28T06:10:00.000Z',
+        choice: { kind: 'wait' },
+      }),
+    ).rejects.toMatchObject(missing)
+    // Control: its owner is answered. This session is not stopped on a limit.
+    expect(await bob.sessions.limitOffer.query({ sessionId: target() })).toBeNull()
+  })
+
   it.each([
     'rename',
     'setArchived',

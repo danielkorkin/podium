@@ -2630,6 +2630,28 @@ export const API_ALONE_INPUTS: Readonly<Record<string, readonly ApiAloneCase[]>>
     },
     { name: 'a session that does not exist', input: () => ({ sessionId: ABSENT_SESSION }) },
   ],
+  'trpc:sessions.limitOffer': [
+    { name: 'a session that is not stopped on a limit', input: ({ sessionId }) => ({ sessionId }) },
+    { name: 'a session that does not exist', input: () => ({ sessionId: ABSENT_SESSION }) },
+  ],
+  'trpc:sessions.continueAfterLimit': [
+    {
+      name: 'a session that is not stopped on a limit',
+      input: ({ sessionId }) => ({
+        sessionId,
+        stop: '2026-12-28T06:10:00.000Z',
+        choice: { kind: 'wait' },
+      }),
+    },
+    {
+      name: 'a session that does not exist',
+      input: () => ({
+        sessionId: ABSENT_SESSION,
+        stop: '2026-12-28T06:10:00.000Z',
+        choice: { kind: 'wait' },
+      }),
+    },
+  ],
   'trpc:sessions.switchCredential': [
     {
       name: "to the harness's own login it already runs on",

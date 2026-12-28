@@ -18,6 +18,7 @@ import { OPEN_RIGHT_PANEL_EVENT } from '@/app/shell-state'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { useConversation } from '@/features/chat/use-conversation'
+import { LimitOfferNotice } from '@/features/credentials/session/LimitOfferNotice'
 import {
   RefusedLaunchBanner,
   usePaneLaunchRefusal,
@@ -996,6 +997,7 @@ export const AgentPanel = observer(function AgentPanel({
         <SessionLoginBar agentKind={session.agentKind} terminalOutlook={terminalOutlook} />
       )}
       {session && <SessionCredentialNotice session={session} />}
+      {session && <LimitOfferNotice session={session} />}
       <SessionCommandStatusStrip sessionId={sessionId} />
       <SessionChoosingAgentNote sessionId={sessionId} />
       {session && transition && (

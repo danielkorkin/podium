@@ -11,7 +11,8 @@
  *  - ATTENTION: a launch or a call the provider rejects moves the credential to
  *    `attention` with the reason, once: the store moves it only from `ok`, so a
  *    second rejection raises no second notice. A plan or rate limit is not a
- *    broken credential: it sets `limitReachedUntil` and nothing else.
+ *    broken credential: a used-up plan sets `limitReachedUntil` and nothing else, and a short
+ *    rate limit or an overload, which clears by itself, says nothing about it (POD-20).
  *  - EXPIRY: a recorded expiry two weeks ahead raises one notice; a passed one
  *    is `attention`.
  *  - RENEW: the same id and the next version; the notices resolve, the status
@@ -58,6 +59,8 @@ import {
   type CredentialId,
   type CredentialTypeId,
   isCredentialTypeId,
+  isUsageLimitError,
+  isUsageLimitText,
   type SessionId,
   type UserId,
 } from '@podium/model'
@@ -387,27 +390,33 @@ export async function verifyPastedSecret(
 /** What a failed launch or call says about its credential. */
 export type CredentialFailure = 'rejected' | 'limit' | 'other'
 
-const LIMIT_CLASS = /usage[_ -]?limit|rate[_ -]?limit|quota|billing|credit|spend|overloaded/i
+const LIMIT_CLASS = /usage[_ -]?limit|quota|billing|credit|spend/i
 const AUTH_CLASS = /auth|login|credential|unauthor|forbidden|api[_-]?key/i
 
 /**
  * Classify a failure from whichever signal the caller has: a harness error
  * class (`agentState.error.class`), a runtime turn failure reason, or an HTTP
- * status. A limit is checked first: "billing_error" is not a bad key.
+ * status. A limit is checked first: "billing_error" is not a bad key. A 429 or a `rate_limit`
+ * is a limit only when the provider's own words (`detail`) say the plan is used up.
  */
 export function classifyCredentialFailure(signal: {
   errorClass?: string
   turnFailure?: string
   httpStatus?: number
+  detail?: string
 }): CredentialFailure {
-  if (signal.turnFailure === 'rate-limit') return 'limit'
   if (signal.turnFailure === 'auth-expired') return 'rejected'
   if (signal.httpStatus !== undefined) {
-    if (signal.httpStatus === 429 || signal.httpStatus === 402) return 'limit'
+    if (signal.httpStatus === 402) return 'limit'
+    if (signal.httpStatus === 429) return isUsageLimitText(signal.detail) ? 'limit' : 'other'
     if (signal.httpStatus === 401 || signal.httpStatus === 403) return 'rejected'
   }
   if (signal.errorClass !== undefined) {
-    if (LIMIT_CLASS.test(signal.errorClass)) return 'limit'
+    const error = {
+      class: signal.errorClass,
+      ...(signal.detail ? { detail: signal.detail } : {}),
+    }
+    if (LIMIT_CLASS.test(signal.errorClass) || isUsageLimitError(error)) return 'limit'
     if (AUTH_CLASS.test(signal.errorClass)) return 'rejected'
   }
   return 'other'

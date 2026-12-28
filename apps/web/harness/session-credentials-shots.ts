@@ -5,13 +5,16 @@ import { readdirSync } from 'node:fs'
 import { chromium, type Page } from '@playwright/test'
 
 const out = process.argv[2] ?? '.'
-const cache = `${process.env.HOME}/.cache/ms-playwright`
+// Playwright's browser cache and its headless shell, on Linux and on macOS.
+const mac = process.platform === 'darwin'
+const cache = `${process.env.HOME}/${mac ? 'Library/Caches' : '.cache'}/ms-playwright`
+const build = mac ? `chrome-headless-shell-mac-${process.arch}` : 'chrome-headless-shell-linux64'
 const shell = readdirSync(cache)
   .filter((name) => name.startsWith('chromium_headless_shell-'))
   .sort()
   .at(-1)
 const browser = await chromium.launch({
-  executablePath: `${cache}/${shell}/chrome-headless-shell-linux64/chrome-headless-shell`,
+  executablePath: `${cache}/${shell}/${build}/chrome-headless-shell`,
 })
 const errors: string[] = []
 
@@ -44,6 +47,12 @@ const all: { name: string; query: string; act?: (page: Page) => Promise<void> }[
       await page.getByText(/continues in a new session/).waitFor()
     },
   },
+  { name: '30-limit-offer', query: 'scene=limit' },
+  { name: '31-limit-waiting', query: 'scene=limit-waiting' },
+  { name: '32-limit-moving', query: 'scene=limit-moving' },
+  { name: '33-limit-continued', query: 'scene=limit-continued' },
+  { name: '34-limit-nowhere', query: 'scene=limit-nowhere' },
+  { name: '35-limit-offer-light', query: 'scene=limit&theme=light' },
   { name: '07-mismatch-notice', query: 'scene=mismatch' },
   { name: '08-needs-attention-notice', query: 'scene=attention' },
   { name: '09-refused-start-before', query: 'scene=before' },

@@ -54,7 +54,7 @@ import type {
   TranscriptItem,
   TranscriptItemRef,
 } from '@podium/model'
-import { transcriptItemRefOf } from '@podium/model'
+import { isUsageLimitText, transcriptItemRefOf } from '@podium/model'
 import {
   DEFAULT_SESSION_POSTURE,
   type ObservationProvenance,
@@ -1520,7 +1520,7 @@ export function createOpencodeRuntime(
       )
       change = {
         kind: 'turn_failed',
-        errorClass: failure.reason,
+        errorClass: failure.errorClass ?? failure.reason,
         retryable: failure.disposition === 'retryable',
         ...(failure.text ? { detail: failure.text } : {}),
         at,
@@ -1565,6 +1565,8 @@ export function createOpencodeRuntime(
       | 'timeout'
       | 'interrupted'
     disposition: 'retryable' | 'needs-human' | 'fatal'
+    /** The state's error class where it says more than `reason`: the plan is used up. */
+    errorClass?: 'usage_limit'
     text?: string
   } {
     const name =
@@ -1579,6 +1581,13 @@ export function createOpencodeRuntime(
       return { reason: 'context-overflow', disposition: 'needs-human', ...(text ? { text } : {}) }
     if (name.includes('MessageAborted'))
       return { reason: 'interrupted', disposition: 'retryable', ...(text ? { text } : {}) }
+    if (isUsageLimitText(text))
+      return {
+        reason: 'rate-limit',
+        disposition: 'needs-human',
+        errorClass: 'usage_limit',
+        ...(text ? { text } : {}),
+      }
     if (name.includes('MessageOutputLength'))
       return { reason: 'provider-error', disposition: 'retryable', ...(text ? { text } : {}) }
     return { reason: 'provider-error', disposition: 'retryable', ...(text ? { text } : {}) }

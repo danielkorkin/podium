@@ -6,7 +6,8 @@
  * a machine whose Claude Code login is out: only the one on its own login gets
  * the "isn't logged in" bar, POD-7062), `waiting-machine` and `resume-timeout` (a resume's
  * bar while its machine is offline, and after 90 s with it online: POD-7680). `?theme=light`
- * for light.
+ * for light. `limit`, `limit-waiting`, `limit-moving`, `limit-continued` and `limit-nowhere` are
+ * the offer of a session whose plan is used up (POD-20).
  */
 import { sessionValues } from '@podium/client-core/session-values'
 import { sessionCredentialChoices } from '@podium/client-graph/session-credential-facts'
@@ -21,6 +22,7 @@ import {
   type CredentialPick,
   CredentialPicker,
 } from '@/features/credentials/session/CredentialPicker'
+import { LimitOfferNoticeView } from '@/features/credentials/session/LimitOfferNotice'
 import { RefusedLaunchBannerView } from '@/features/credentials/session/RefusedLaunchBanner'
 import {
   type ChipSession,
@@ -299,6 +301,64 @@ function Scene() {
       ) : (
         <>
           {banner}
+          <Transcript />
+        </>
+      )
+    }
+    case 'limit':
+    case 'limit-waiting':
+    case 'limit-moving':
+    case 'limit-continued':
+    case 'limit-nowhere': {
+      const next = asSessionId('00000000-0000-4000-8000-000000000002')
+      const readAt = '2026-12-28T06:05:00.000Z'
+      const nowhere = scene === 'limit-nowhere'
+      return (
+        <>
+          <Header>
+            <SessionCredentialChipView
+              session={session()}
+              views={views}
+              accepts={accepts}
+              custodianOf={custodianOf}
+              onSwitch={onSwitch}
+            />
+          </Header>
+          <LimitOfferNoticeView
+            offer={{
+              stop: '2026-12-28T06:10:00.000Z',
+              resetsAt: '2026-12-28T09:00:00.000Z',
+              canWait: true,
+              credentials: nowhere
+                ? []
+                : [
+                    {
+                      agentKind: 'claude-code',
+                      credentialId: personalPro.id,
+                      label: 'Personal Pro',
+                      quota: { remainingPercent: 62, window: '5-hour', readAt },
+                    },
+                    { agentKind: 'claude-code', credentialId: teamKey.id, label: 'Team key' },
+                  ],
+              agents: nowhere
+                ? []
+                : [
+                    {
+                      agentKind: 'codex',
+                      credentialId: null,
+                      quota: { remainingPercent: 90, window: 'Weekly', readAt },
+                    },
+                    { agentKind: 'grok', credentialId: null },
+                  ],
+              ...(scene === 'limit-waiting' ? { waitingUntil: '2026-12-28T09:01:00.000Z' } : {}),
+              ...(scene === 'limit-moving' ? { moving: true, movingTo: next } : {}),
+              ...(scene === 'limit-continued' ? { continuedIn: next } : {}),
+            }}
+            agentKind="claude-code"
+            now={Date.parse('2026-12-28T06:10:00.000Z')}
+            onChoose={() => {}}
+            onOpenSession={() => {}}
+          />
           <Transcript />
         </>
       )

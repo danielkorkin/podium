@@ -37,6 +37,7 @@ async function planeOnRows(ctx: PlainContext, source: PlainCallSource): Promise<
 
 const UPLOAD = 'sessions.uploadImage'
 const SWITCH = 'sessions.switchCredential'
+const AFTER_LIMIT = 'sessions.continueAfterLimit'
 
 export const SESSION_PLAIN_REGISTRATIONS: readonly PlainDefRegistration[] = [
   {
@@ -56,5 +57,13 @@ export const SESSION_PLAIN_REGISTRATIONS: readonly PlainDefRegistration[] = [
     def: sessionCommandPlane.defs.switchCredential,
     handle: async (ctx, raw, source) =>
       await dispatchSessionCommand(await planeOnRows(ctx, source), 'switchCredential', raw),
+  },
+  // What a person chose for a session whose plan is used up (POD-20): a switch, a park or a saved
+  // job, each the server's own write after this command's checks.
+  {
+    name: AFTER_LIMIT,
+    def: sessionCommandPlane.defs.continueAfterLimit,
+    handle: async (ctx, raw, source) =>
+      await dispatchSessionCommand(await planeOnRows(ctx, source), 'continueAfterLimit', raw),
   },
 ]

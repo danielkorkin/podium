@@ -177,6 +177,7 @@ export async function sessionCommandCtxOnRows(
       ),
     access: rowSessionAccess(store),
     credentialSwitch: services.credentialSwitch,
+    afterLimit: services.afterLimit,
     ownership: await storedMachineOwnership(store),
     mutations: services.mutations,
     lifecycleEdits: lifecycleEditsFor(

@@ -43,7 +43,7 @@ import { commandExecution, executionOutput } from '../../../adapters/shared/exec
  * opinions. The rollout path is untouched and still serves the terminal driver.
  */
 
-import type { TranscriptItem } from '@podium/model'
+import { isUsageLimitText, type TranscriptItem } from '@podium/model'
 import type { AgentStateEvent } from '../../../agent-state/types.js'
 import type { InteractionAnswer, PendingInteraction, Refusal } from '../../host.js'
 import {
@@ -313,6 +313,8 @@ export function describeTurnError(
     | 'timeout'
     | 'interrupted'
   disposition: 'retryable' | 'needs-human' | 'fatal'
+  /** The state's error class where it says more than `reason`: the plan is used up. */
+  errorClass?: 'usage_limit'
   text?: string
 } {
   const message = isRecord(error) ? (str(error.message) ?? '') : ''
@@ -321,6 +323,18 @@ export function describeTurnError(
   // Status codes as whole numbers: Codex's text carries the URL (with its
   // port) and request ids, where "429" or "401" can appear inside another
   // number.
+  // Before the short limit: a used-up plan is a 429 as well, and no retry clears it.
+  if (
+    (isRecord(error) && error.codexErrorInfo === 'usageLimitExceeded') ||
+    isUsageLimitText(message)
+  ) {
+    return {
+      reason: 'rate-limit',
+      disposition: 'needs-human',
+      errorClass: 'usage_limit',
+      ...(text ? { text } : {}),
+    }
+  }
   if (lower.includes('rate limit') || /\b429\b/.test(lower)) {
     return { reason: 'rate-limit', disposition: 'retryable', ...(text ? { text } : {}) }
   }

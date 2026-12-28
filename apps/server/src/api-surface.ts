@@ -289,6 +289,9 @@ export const API_DRIVEN: ReadonlySet<string> = new Set<string>([
   'trpc:sessions.resume',
   'trpc:sessions.continue',
   'trpc:sessions.switchCredential',
+  // A used-up plan's offer and the person's choice, from rows (POD-20).
+  'trpc:sessions.limitOffer',
+  'trpc:sessions.continueAfterLimit',
   'trpc:sessions.uploadImage',
   'trpc:sessions.answerAskUserQuestion',
   'trpc:shells.forWorktree',
@@ -383,6 +386,7 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
     [['stop', 'hibernate', 'resurrect'], A],
     [['kill'], spec('c', 'POD-8066')],
     [['create', 'resume', 'continue', 'switchCredential'], spec('c', 'POD-8161', 'POD-8068')],
+    [['limitOffer', 'continueAfterLimit'], A],
     [['interrupt'], spec('c', 'POD-8016')],
     [['configure'], spec('c', 'POD-8065')],
     [['answerAskUserQuestion'], spec('c', 'POD-8108', 'POD-8161')],

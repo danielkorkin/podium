@@ -1941,6 +1941,22 @@ type Input_sessions_contextRead = {
     };
     sessionId: string;
 };
+type Input_sessions_continueAfterLimit = {
+    choice: {
+        agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
+        credentialId: null | string;
+        kind: "agent";
+    } | {
+        credentialId: null | string;
+        kind: "credential";
+    } | {
+        kind: "cancel-wait";
+    } | {
+        kind: "wait";
+    };
+    sessionId: string;
+    stop: string;
+};
 type Input_sessions_create = {
     agentByRules?: boolean | undefined;
     agentKind?: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell" | undefined;
@@ -6106,6 +6122,38 @@ type Output_sessions_interrupt = ({
     reason?: undefined;
     requested: "protocol" | "retraction";
 });
+type Output_sessions_limitOffer = (null) | ({
+    agents: {
+        agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
+        credentialId: (string & z.BRAND<"CredentialId">) | null;
+        label?: string | undefined;
+        quota?: undefined | {
+            readAt: string;
+            remainingPercent: number;
+            resetsAt?: string | undefined;
+            window: string;
+        };
+    }[];
+    canWait: boolean;
+    continuedIn?: (string & z.BRAND<"SessionId">) | undefined;
+    credentials: {
+        agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
+        credentialId: (string & z.BRAND<"CredentialId">) | null;
+        label?: string | undefined;
+        quota?: undefined | {
+            readAt: string;
+            remainingPercent: number;
+            resetsAt?: string | undefined;
+            window: string;
+        };
+    }[];
+    moving?: true | undefined;
+    movingTo?: (string & z.BRAND<"SessionId">) | undefined;
+    resetsAt?: string | undefined;
+    stop: string;
+    text?: string | undefined;
+    waitingUntil?: string | undefined;
+});
 type Output_sessions_resurrect = ({
     ok: boolean;
     reason: string;
@@ -8458,6 +8506,14 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             };
             meta: unknown;
         }>;
+        "continueAfterLimit": TRPC.TRPCMutationProcedure<{
+            input: Input_sessions_continueAfterLimit;
+            output: {
+                sessionId?: (string & z.BRAND<"SessionId">) | undefined;
+                waitingUntil?: string | undefined;
+            };
+            meta: unknown;
+        }>;
         "create": TRPC.TRPCMutationProcedure<{
             input: Input_sessions_create;
             output: Output_sessions_create;
@@ -8507,6 +8563,13 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 sessionId: string;
             };
             output: void;
+            meta: unknown;
+        }>;
+        "limitOffer": TRPC.TRPCQueryProcedure<{
+            input: {
+                sessionId: string;
+            };
+            output: Output_sessions_limitOffer;
             meta: unknown;
         }>;
         "list": TRPC.TRPCQueryProcedure<{

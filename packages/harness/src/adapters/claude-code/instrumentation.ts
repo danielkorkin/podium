@@ -12,7 +12,12 @@
  */
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AgentInterview, AgentInterviewOption, AgentInterviewQuestion } from '@podium/model'
+import {
+  type AgentInterview,
+  type AgentInterviewOption,
+  type AgentInterviewQuestion,
+  isUsageLimitError,
+} from '@podium/model'
 import type { DeterministicAgentState } from '../../agent-state/deterministic.js'
 import type { AgentStateEvent, ProviderAgentStateEvent } from '../../agent-state/types.js'
 import { withStateChannel } from '../../agent-state/types.js'
@@ -350,9 +355,14 @@ export async function translateClaudeHookPayload(payload: unknown): Promise<Agen
       // (recorded on a live drive, credential management Task 13). The older
       // spellings stay accepted; with none, 'unknown' (still errored, still
       // retryable) rather than dropping the event.
-      const errorClass =
+      const reported =
         str(p.error) ?? str(p.error_type) ?? str(p.errorType) ?? str(p.matcher) ?? 'unknown'
       const detail = str(p.last_assistant_message)?.trim().slice(0, 1000)
+      // A USED-UP PLAN ARRIVES AS `rate_limit` TOO ("You've hit your session limit · resets
+      // 3pm"). Its sentence is what tells it from a short 429, and a retry cannot clear it.
+      const errorClass = isUsageLimitError({ class: reported, ...(detail ? { detail } : {}) })
+        ? 'usage_limit'
+        : reported
       return [
         {
           kind: 'turn_failed',

@@ -200,6 +200,7 @@ import {
   readSessionActivityHistory,
   type SessionActivityHistoryResult,
 } from './modules/sessions/activity-history'
+import { AfterLimitService } from './modules/sessions/after-limit'
 import { createdByForBinding } from './modules/sessions/command-plane'
 import {
   type AgentConcurrencyHistoryResult,
@@ -517,6 +518,8 @@ export interface ApiServiceMembers {
    * move and the restart in one transaction; the machine process runs the restart.
    */
   readonly credentialSwitch: Pick<CredentialSwitcher, 'switchCredential'>
+  /** The offer for a session whose plan is used up, and the person's choice (POD-20), on rows. */
+  readonly afterLimit: AfterLimitService
   /** The request half of the host machine's setup (POD-8187). */
   readonly hostSetup: HostSetup
   /**
@@ -2395,6 +2398,18 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
           actorUserId,
         ),
     },
+    afterLimit: new AfterLimitService({
+      store,
+      now,
+      messages,
+      writer: writes.system('sessions.lifecycle'),
+      switchCredential: async (input, by) =>
+        await switchSessionCredential(
+          { store, writer: writes.system('sessions.lifecycle') },
+          input,
+          by,
+        ),
+    }),
     hostSetup,
     updateTarget: {
       // Only where the rollout runs: a self-hosted server (POD-8160, option c; POD-8408). A hosted

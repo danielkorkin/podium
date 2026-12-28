@@ -14,6 +14,7 @@ import { harnessAccepts } from '@podium/harness/metadata'
 import {
   ACCESS_REFUSAL_MESSAGES,
   type AccessRefusal,
+  type AgentInventory,
   type AgentKind,
   CREDENTIAL_TYPES,
   type CredentialId,
@@ -144,18 +145,11 @@ function acceptedLine(harness: AgentKind, driverId: string | undefined, type: st
  * machine's inventory reports it (§10): the harness's own directory first,
  * then a home Podium made. Undefined when no home there is signed in to it.
  */
-async function homeOnMachine(
-  deps: Pick<SessionStore, 'machines'>,
-  machineId: MachineId,
-  harness: AgentKind,
-  credential: CredentialRecord,
-): Promise<string | undefined> {
-  const fingerprint = credential.identity.fingerprint
-  if (!fingerprint) return undefined
-  const agent = (await deps.machines.getMachine(machineId))?.inventory?.agents.find(
-    (a) => a.kind === harness,
-  )
-  if (!agent) return undefined
+function homeSignedInTo(
+  agent: AgentInventory | undefined,
+  fingerprint: string | undefined,
+): string | undefined {
+  if (!agent || !fingerprint) return undefined
   if (agent.login.state === 'in' && agent.login.identity?.fingerprint === fingerprint) {
     return DEFAULT_HOME_ID
   }
@@ -194,13 +188,63 @@ async function usableBy(
   return { ok: true, credential }
 }
 
+/** What the last checks read of a credential: a stored row and a listed view both fit. */
+export type JudgedCredential = Pick<
+  CredentialRecord,
+  'id' | 'ownerUserId' | 'type' | 'status' | 'identity'
+>
+
+/** What the last checks read of the machine. */
+export interface JudgedMachine {
+  /** The harness as the machine's inventory reports it. */
+  readonly agent: AgentInventory | undefined
+  readonly custodian: UserId | null
+  /** The credential's owner sent it to this machine. */
+  readonly allowed: boolean
+}
+
+/**
+ * WHETHER A CREDENTIAL THE PERSON MAY USE FITS A HARNESS ON A MACHINE, and how it is handed over.
+ * No read and no record, so a list of many credentials asks it once for each (POD-20). A launch
+ * and a switch ask {@link resolveSessionAccess}, which checks the person first.
+ */
+export function judgeCredential(
+  credential: JudgedCredential,
+  harness: AgentKind,
+  driverId: string | undefined,
+  machine: JudgedMachine,
+): SessionAccess {
+  const line = acceptedLine(harness, driverId, credential.type)
+  if (!line) return refusal('wrong-type')
+  const homeId =
+    storedIn(credential.type) === 'home'
+      ? homeSignedInTo(machine.agent, credential.identity.fingerprint)
+      : undefined
+  if (storedIn(credential.type) === 'home' && !homeId) return refusal('not-on-this-machine')
+  if (machine.custodian !== credential.ownerUserId && !machine.allowed) {
+    return refusal('machine-not-allowed')
+  }
+  if (credential.status !== 'ok' && !launchJudgesLogin(credential)) {
+    return refusal('needs-attention')
+  }
+  return {
+    ok: true,
+    credentialId: credential.id,
+    delivery:
+      line.deliver.kind === 'env'
+        ? { kind: 'env', variable: line.deliver.variable }
+        : { kind: 'home', homeId: homeId ?? DEFAULT_HOME_ID },
+  }
+}
+
 /**
  * Which credential a session runs on and how it is handed over, or why not.
  * Checks, stopping at the first failure: with no credential, the acting
  * person holds custody of the machine, and that is the whole check; otherwise
  * the credential exists, is not removed, the person may use it, the harness
  * and driver accept its type, a login is signed in on the machine, its owner
- * holds custody of the machine or sent it there, and it is healthy.
+ * holds custody of the machine or sent it there, and it is healthy
+ * ({@link judgeCredential}).
  */
 export async function resolveSessionAccess(
   deps: AccessDeps,
@@ -221,32 +265,21 @@ export async function resolveSessionAccess(
   const usable = await usableBy(deps, i.credentialId, i.actingUserId)
   if (!usable.ok) return await refuse(deps, usable.refusal, context)
   const { credential } = usable
-  const line = acceptedLine(i.harness, i.driverId, credential.type)
-  if (!line) return await refuse(deps, 'wrong-type', context)
-  const homeId =
+  const agent =
     storedIn(credential.type) === 'home'
-      ? await homeOnMachine(deps, i.machineId, i.harness, credential)
+      ? (await deps.machines.getMachine(i.machineId))?.inventory?.agents.find(
+          (a) => a.kind === i.harness,
+        )
       : undefined
-  if (storedIn(credential.type) === 'home' && !homeId) {
-    return await refuse(deps, 'not-on-this-machine', context)
-  }
-  if (
-    (await deps.machines.custodian(i.machineId)) !== credential.ownerUserId &&
-    !(await deps.credentials.isMachineAllowed(credential.id, i.machineId))
-  ) {
-    return await refuse(deps, 'machine-not-allowed', context)
-  }
-  if (credential.status !== 'ok' && !launchJudgesLogin(credential)) {
-    return await refuse(deps, 'needs-attention', context)
-  }
-  return {
-    ok: true,
-    credentialId: credential.id,
-    delivery:
-      line.deliver.kind === 'env'
-        ? { kind: 'env', variable: line.deliver.variable }
-        : { kind: 'home', homeId: homeId ?? DEFAULT_HOME_ID },
-  }
+  const custodian = await deps.machines.custodian(i.machineId)
+  const access = judgeCredential(credential, i.harness, i.driverId, {
+    agent,
+    custodian,
+    allowed:
+      custodian !== credential.ownerUserId &&
+      (await deps.credentials.isMachineAllowed(credential.id, i.machineId)),
+  })
+  return access.ok ? access : await refuse(deps, access.refusal, context)
 }
 
 /**
