@@ -105,6 +105,8 @@ async function fixture(
     repoPath: '/repo',
     title: 'Mail',
     startNow: false,
+    // Named, so create does not wait out its probe of a repository no daemon answers for.
+    parentBranch: 'main',
   })
   await reg.issues.crud.update(reg.issues.reports.store.serverWriter, issue.id, {
     worktreePath: '/repo/.worktrees/mail',
@@ -146,12 +148,10 @@ async function fixture(
     if (issueMail && i < size)
       await call.messages.send({ to: issue.id, body: `earlier to the issue ${i}` })
   }
-  // A shell's queue is typed one row at a time after the sends answered; let
-  // it drain, or its tail falls into the counted send at the large size.
-  for (let turn = 0; turn < 500; turn++) {
-    await settle(reg)
-    if (((await store.sync.queuedMessageCounts([target])).get(target) ?? 0) === 0) break
-  }
+  // Let the sends' after-commit work finish, or its tail falls into the counted send at the
+  // large size. The queue itself stays: a shell's rows are typed by its machine's
+  // `session.deliver` (POD-8383), which this fixture's daemon never answers.
+  await settle(reg)
   return {
     store,
     reg,

@@ -39,6 +39,7 @@ import {
   assertSourceMatchesHead,
   type BuiltDevBundle,
   buildDevBundle,
+  bunTargetForPlatform,
   classifyIgnoredSourceInputs,
   classifySourceIdentity,
   createDevBundlePublisher,
@@ -114,6 +115,11 @@ describe('standing desktop release origins', () => {
     }
   })
 })
+
+/** The computer running the tests: a build always mints its own platform, and first. */
+const HOST = developmentPlatformTarget()
+/** A second platform in the fleet, whichever computer that is. */
+const OTHER = HOST === 'linux-x86_64' ? 'darwin-aarch64' : 'linux-x86_64'
 
 const publisherDirs: string[] = []
 
@@ -928,7 +934,7 @@ describe('buildDevBundle', () => {
     expect(built.path).toBe(
       join(
         buildBundlesDir(seams.publisherStateDir, built.buildId),
-        'podium-headless-0.1.0-dev.1+1234567-linux-x86_64-20260812T182015Z.tar.gz',
+        `podium-headless-0.1.0-dev.1+1234567-${HOST}-20260812T182015Z.tar.gz`,
       ),
     )
     // And the attempt said what it did: a record naming every artifact, signed.
@@ -936,14 +942,14 @@ describe('buildDevBundle', () => {
     expect(record?.outcome).toBe('signed')
     expect(record?.approvedSha).toBe('1234567')
     expect(record?.artifacts.map((artifact) => artifact.file)).toEqual([
-      'podium-headless-0.1.0-dev.1+1234567-linux-x86_64-20260812T182015Z.tar.gz',
+      `podium-headless-0.1.0-dev.1+1234567-${HOST}-20260812T182015Z.tar.gz`,
     ])
     expect(record?.artifacts[0]?.digest).toBe(digestOf(bytes))
     expect(built.size).toBe(bytes.length)
     expect(built.digest).toBe(digestOf(bytes))
     expect(events).toEqual(['acquire', 'build:0.1.0-dev.1+1234567', 'release'])
     const target = devTarget(built, {
-      platform: 'linux-x86_64',
+      platform: HOST,
       artifactUrl: (platform) =>
         'http://server.test/updates/feed/dev/artifact/' +
         encodeURIComponent(built.version) +
@@ -962,11 +968,11 @@ describe('buildDevBundle', () => {
     expect(target.artifacts.headless).toEqual({
       delivery: 'feed',
       platforms: {
-        'linux-x86_64': {
+        [HOST]: {
           url:
             'http://server.test/updates/feed/dev/artifact/' +
             encodeURIComponent(built.version) +
-            '/linux-x86_64',
+            `/${HOST}`,
           digest: built.digest,
           signature,
         },
@@ -1058,13 +1064,13 @@ describe('buildDevBundle', () => {
     // Same HEAD reuses the mint (F6); the FILE still gets a new stamp so a
     // streaming download of the previous artifact is not overwritten — and both
     // survive, so a request already streaming the first keeps its file.
-    expect(built[0]).toContain('dev.1+aaaaaaa-linux-x86_64-20260812T182015Z')
-    expect(built[1]).toContain('dev.1+aaaaaaa-linux-x86_64-20260812T193045Z')
+    expect(built[0]).toContain(`dev.1+aaaaaaa-${HOST}-20260812T182015Z`)
+    expect(built[1]).toContain(`dev.1+aaaaaaa-${HOST}-20260812T193045Z`)
     expect(store.names()).toContain(
-      'podium-headless-0.1.0-dev.1+aaaaaaa-linux-x86_64-20260812T182015Z.tar.gz',
+      `podium-headless-0.1.0-dev.1+aaaaaaa-${HOST}-20260812T182015Z.tar.gz`,
     )
     expect(store.names()).toContain(
-      'podium-headless-0.1.0-dev.1+aaaaaaa-linux-x86_64-20260812T193045Z.tar.gz',
+      `podium-headless-0.1.0-dev.1+aaaaaaa-${HOST}-20260812T193045Z.tar.gz`,
     )
   })
 
@@ -1091,7 +1097,7 @@ describe('buildDevBundle', () => {
       version: '0.1.0-dev.1+aaaaaaa',
       // WHICH platform, so a restore can tell one build's files apart without
       // re-deriving it from the file name.
-      platform: 'linux-x86_64',
+      platform: HOST,
       digest: digestOf(bytes),
       size: bytes.length,
       keyFingerprint: devBundleKeyFingerprint(signingKey),
@@ -1140,7 +1146,7 @@ describe('buildDevBundle', () => {
       '0.1.0-dev.5+5555555',
     ])
     for (const record of kept) {
-      expect(record.artifacts.map((artifact) => artifact.platform)).toEqual(['linux-x86_64'])
+      expect(record.artifacts.map((artifact) => artifact.platform)).toEqual([HOST])
     }
     expect(
       existsSync(
@@ -1163,7 +1169,7 @@ describe('buildDevBundle', () => {
       fs: store.fs,
       lock: lockFixture([]),
       now: () => Date.UTC(2026, 7, 12, 18, 20, 15),
-      platforms: ['linux-x86_64', 'darwin-aarch64'],
+      platforms: [HOST, OTHER],
       spawnBuild: async ({ artifacts }) => {
         spawns++
         for (const { artifactPath, bunTarget } of artifacts) {
@@ -1184,11 +1190,8 @@ describe('buildDevBundle', () => {
     // Each platform is still a SEPARATE compile with its own bun target — the same flag
     // scripts/release.ts passes, which is what makes the dev host exercise the release
     // path rather than one that merely resembles it.
-    expect(targets).toEqual(['bun-linux-x64', 'bun-darwin-arm64'])
-    expect(built.artifacts.map((artifact) => artifact.platform)).toEqual([
-      'linux-x86_64',
-      'darwin-aarch64',
-    ])
+    expect(targets).toEqual([bunTargetForPlatform(HOST), bunTargetForPlatform(OTHER)])
+    expect(built.artifacts.map((artifact) => artifact.platform)).toEqual([HOST, OTHER])
     // Distinct files: one build that overwrote itself would leave the second platform
     // holding the first platform's bytes.
     expect(new Set(built.artifacts.map((artifact) => artifact.path)).size).toBe(2)
@@ -1206,7 +1209,7 @@ describe('buildDevBundle', () => {
     // per-platform artifacts to enumerate.
     expect(headless?.delivery).toBe('feed')
     const platforms = headless?.delivery === 'feed' ? headless.platforms : {}
-    expect(Object.keys(platforms)).toEqual(['linux-x86_64', 'darwin-aarch64'])
+    expect(Object.keys(platforms)).toEqual([HOST, OTHER])
     // Each platform gets its OWN address; one URL for all of them would hand every
     // machine the same bytes.
     expect(new Set(Object.values(platforms).map((artifact) => artifact.url)).size).toBe(2)
@@ -1434,8 +1437,8 @@ describe('buildDevBundle', () => {
   })
 
   it('reclaims a bundle that no longer covers the fleet, so the next build mints it', async () => {
-    // A Mac enrolled since the last build. The bundle on disk is perfectly valid and
-    // perfectly short: publishing it would offer that Mac a manifest with no entry for
+    // Another platform enrolled since the last build. The bundle on disk is perfectly valid
+    // and perfectly short: publishing it would offer that machine a manifest with no entry for
     // it, so recovery must decline and let the build run.
     const { bytes, signature, signingKey } = signedFixture()
     const release = publishedRecord({
@@ -1459,7 +1462,7 @@ describe('buildDevBundle', () => {
       fs: store.fs,
       lock: lockFixture([]),
       now: () => Date.UTC(2026, 7, 12, 19, 0, 0),
-      fleetPlatforms: () => ['linux-x86_64', 'darwin-aarch64'],
+      fleetPlatforms: () => [HOST, OTHER],
       spawnBuild: async ({ artifacts }) => {
         builds++
         for (const { artifactPath } of artifacts) {
@@ -1475,10 +1478,7 @@ describe('buildDevBundle', () => {
     // platforms. It used to be one spawn per platform, and so one client build per
     // platform; the coordinator now builds the clients once and packages both from it.
     expect(builds).toBe(1)
-    expect(built?.artifacts.map((artifact) => artifact.platform)).toEqual([
-      'linux-x86_64',
-      'darwin-aarch64',
-    ])
+    expect(built?.artifacts.map((artifact) => artifact.platform)).toEqual([HOST, OTHER])
   })
 
   it('reclaims a backlog on restart, from the restore path, without compiling', async () => {
@@ -2326,7 +2326,7 @@ describe('the dev feed manifest the publisher writes', () => {
       proposalRunningSha: '1111111',
       proposalFacts,
       snapshotBuild: async (_approvedSha, build) => build('/repo/podium-snapshot'),
-      platform: 'linux-x86_64',
+      platform: HOST,
       signingKey,
       ...(timing ? { timing } : {}),
       fs: store.fs,
@@ -2537,7 +2537,9 @@ describe('the dev feed manifest the publisher writes', () => {
     expect((await publisher.feedManifest())?.daemonWire).toEqual({ min: 99, max: 100 })
     expect(await publisher.publishFeed()).toBe(false)
     expect(store.text.has(publisher.feedManifestPath())).toBe(false)
-    expect(publisher.unavailable()).toContain('its daemon links only to servers with wire 99 or newer')
+    expect(publisher.unavailable()).toContain(
+      'its daemon links only to servers with wire 99 or newer',
+    )
   })
 
   it('writes nothing until a release for this commit has actually been built', async () => {
@@ -2703,7 +2705,7 @@ describe('the dev feed manifest the publisher writes', () => {
     expect(parsed.artifacts.headless).toMatchObject({
       delivery: 'feed',
       platforms: {
-        'linux-x86_64': {
+        [HOST]: {
           url: `https://ludovico.test/updates/feed/dev/artifact/${encodeURIComponent(
             publisher.current()?.version ?? '',
           )}?token=t`,
@@ -2790,7 +2792,7 @@ describe('the dev feed manifest the publisher writes', () => {
     const manifest = UpdateTarget.parse(
       JSON.parse(await store.fs.readText(restarted.feedManifestPath())),
     )
-    const asset = manifest.artifacts.headless?.platforms['linux-x86_64']
+    const asset = manifest.artifacts.headless?.platforms[HOST]
     expect(asset).toBeDefined()
     if (!asset) throw new Error('fixture manifest did not name the host artifact')
 

@@ -20,7 +20,7 @@ import {
   MEMBER_FENCE_PARAM,
   MEMBER_FENCE_REFUSAL,
 } from '@podium/protocol'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import WebSocket from 'ws'
 import { liveDial } from './test-support/live-dial'
 import {
@@ -29,12 +29,17 @@ import {
   type TwoMemberInstance,
 } from './test-support/two-member-instance'
 
+/** A page on another origin, which the operator named: no local port is trusted by number (POD-23). */
+const NAMED_ORIGIN = 'http://127.0.0.1:8081'
+
 let f: TwoMemberInstance
 beforeAll(async () => {
+  vi.stubEnv('PODIUM_ALLOWED_ORIGINS', NAMED_ORIGIN)
   f = await startTwoMemberInstance()
 }, 60_000)
 afterAll(async () => {
   await f?.close()
+  vi.unstubAllEnvs()
 })
 
 const ALICE = MEMBERS.alice.id
@@ -125,7 +130,7 @@ describe('MU-12: browsers may send the fence across origins', () => {
   // does not admit it would look exactly like the fence refusing every call.
   it.each([
     ['the desktop webview', 'tauri://localhost'],
-    ['a loopback page such as the phone web build', 'http://127.0.0.1:8081'],
+    ['a page the operator allowed, such as a separate phone web server', NAMED_ORIGIN],
   ])('admits the header for %s', async (_name, origin) => {
     for (const path of ['/trpc/issues.update', '/sync/bootstrap']) {
       const preflight = await fetch(new URL(path, f.origin), {

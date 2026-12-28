@@ -531,7 +531,11 @@ it('the issue refusal audit admits only declared genuine bare-error sites', () =
     'service/deck.ts': ['issue deck invariant: missing '],
     'service/attention.ts': ['attachSession unavailable:'],
     'service/workflow.ts': ['ensured.output', 'worktree add failed:'],
-    'registry.ts': ['mail sending is not wired on this server'],
+    // A server built without the service: a wiring fault, not something the caller can fix.
+    'registry.ts': [
+      'mail sending is not wired on this server',
+      'conflicts are not wired on this server',
+    ],
     'authority-arbitration.ts': ['nested issue arbitration scopes are not supported'],
     'conflict.ts': [
       'issues exp-rev arbitration rejected with unexpected reason',

@@ -1239,7 +1239,14 @@ describe('POD-6148 — every repository query is served by an index', () => {
     const candidates = audited.filter(
       (entry) => entry.key === 'apps/server/src/store/sessions.ts:refBackfillCandidates',
     )
-    expect(candidates.map((entry) => entry.plan)).toEqual([
+    // Bun runs its own SQLite on Linux and the system's on macOS. The two word this plan
+    // differently: Apple's reports the subqueries' Bloom filters, and probes EXISTS as a
+    // correlated subquery instead of a join. The indexes read are the same.
+    const indexReads = (plan: readonly string[]) =>
+      plan
+        .filter((line) => !/^(?:CREATE BLOOM FILTER$|CORRELATED SCALAR SUBQUERY )/.test(line))
+        .map((line) => line.replace(/^(SEARCH \S+) EXISTS USING /, '$1 USING '))
+    expect(candidates.map((entry) => indexReads(entry.plan))).toEqual([
       [
         'SEARCH sessions USING INTEGER PRIMARY KEY (rowid=?)',
         'LIST SUBQUERY 4',
@@ -1254,7 +1261,7 @@ describe('POD-6148 — every repository query is served by an index', () => {
         'SEARCH s USING INDEX idx_sessions_refless_issue (workspace_id=? AND issue_id>?)',
         // The probe reads one issue of the workspace, covered by the primary key again since it
         // leads with `workspace_id` (POD-7024).
-        'SEARCH i EXISTS USING COVERING INDEX sqlite_autoindex_issues_1 (workspace_id=? AND id=?)',
+        'SEARCH i USING COVERING INDEX sqlite_autoindex_issues_1 (workspace_id=? AND id=?)',
         'USE TEMP B-TREE FOR ORDER BY',
       ],
     ])

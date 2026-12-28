@@ -1,5 +1,5 @@
 import { asMachineId, type MachineId } from '@podium/model'
-import { SERVER_MOVE_CAPABILITY } from '@podium/protocol'
+import { platformTargetFor, SERVER_MOVE_CAPABILITY } from '@podium/protocol'
 import type { ControlMessage } from '@podium/protocol/daemon'
 import { describe, expect, it, vi } from 'vitest'
 import { startLocalUpdateParticipant } from './local-participant'
@@ -59,7 +59,8 @@ describe('local update participant', () => {
           headless: {
             delivery: 'feed',
             platforms: {
-              'linux-x86_64': {
+              // The participant takes only a release built for the computer it runs on.
+              [platformTargetFor(process.platform, process.arch)]: {
                 url: 'https://updates.test/podium.tgz',
                 digest: 'digest',
                 signature: 'signature',

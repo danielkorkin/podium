@@ -226,7 +226,8 @@ describe('sortKey scope compaction (POD-1102)', () => {
         })
         ids.push(issue.id)
       }
-      const rows = (await op.issues.list({ repoPath: '/r' }))
+      // The whole scope: a list that names no limit answers only the newest 100 (POD-9010).
+      const rows = (await op.issues.list({ repoPath: '/r', limit: ids.length }))
         .slice()
         .sort((a, b) => (a.sortKey ?? '').localeCompare(b.sortKey ?? ''))
       const keys = rows.map((r) => r.sortKey ?? '')
