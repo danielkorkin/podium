@@ -187,6 +187,16 @@ describe('native Antigravity commands', () => {
     expect(result.files).toHaveLength(2)
     expect(() => build({ prompt: 'hello', toolPolicy: 'none' })).toThrow(/all-tools-off/)
   })
+  it('lists the id and display name columns of agy 1.6.4', () => {
+    expect(
+      parseAntigravityModels(
+        'Fetching available models...\ngemini-helium-high\tGemini Helium (High)\r\ngemini-helium\tGemini Helium\n',
+      ),
+    ).toEqual([
+      { value: 'gemini-helium-high', label: 'Gemini Helium (High)', efforts: ['high'] },
+      { value: 'gemini-helium', label: 'Gemini Helium' },
+    ])
+  })
   it('lists account-specific display names and filters auth chatter', () => {
     expect(
       parseAntigravityModels(

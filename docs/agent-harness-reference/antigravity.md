@@ -107,7 +107,9 @@ Assistant text, tool calls and results map to Podium's chat items. Native
 transcript model names and token counts feed runtime identity and usage
 accounting. The model picker enumerates `agy models`; no subscription-specific
 model catalog is hard-coded. The measured subcommand still rejects
-`--output-format`, so its text output is parsed.
+`--output-format`, so its text output is parsed: `<id><TAB><display name>` rows
+on 1.6.4, bare display names on older releases. Podium launches with the id
+where one is printed.
 
 Cross-machine conversation handoff, cloud migration and an all-tools-off mode
 are not advertised: their required contracts have not been verified.
