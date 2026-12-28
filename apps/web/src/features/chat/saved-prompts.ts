@@ -1,10 +1,14 @@
 import type { SavedPromptModel } from '@podium/client-graph/models'
-import { savedPrompts, sessionProject } from '@podium/client-graph/saved-prompts'
+import { placeholdersIn } from '@podium/client-graph/prompt-placeholders'
+import {
+  offeredPrompts,
+  promptAuthors,
+  promptPreview,
+  unfilledPlaces,
+} from '@podium/client-graph/saved-prompts'
 import type { SessionId } from '@podium/model/browser'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { memberDisplayName, useMemberRoster } from '@/lib/member-roster'
-import { promptAuthors } from '@/lib/prompt-authors'
-import { placeholderNames, placeholdersIn } from '@/lib/slash-menu/placeholders'
 import type { SlashEntry, SlashSource } from '@/lib/slash-menu/slash-sources'
 
 const NONE: SlashSource = { id: 'prompts', entries: [] }
@@ -12,7 +16,7 @@ const NO_NAMES: readonly string[] = []
 
 function entryOf(prompt: SavedPromptModel, nameOf: (id: string) => string): SlashEntry {
   const { text } = prompt
-  const preview = text.trim().replace(/\s+/g, ' ').slice(0, 200)
+  const preview = promptPreview(text)
   const mine = prompt.repoId === null
   return {
     id: prompt.id,
@@ -38,16 +42,11 @@ export function useSavedPrompts(
 ): { readonly source: SlashSource; readonly unfilled: readonly string[] } {
   const pool = useWorklistPool()
   const roster = useMemberRoster(open)
-  const left = draft.includes('{{') ? placeholderNames(draft) : NO_NAMES
-  if (!pool || (!open && left.length === 0)) return { source: NONE, unfilled: NO_NAMES }
-  const project = sessionId ? sessionProject(pool, sessionId) : undefined
-  const offered = savedPrompts(pool).filter(
-    (prompt) => prompt.repoId === null || prompt.repoId === project,
-  )
-  const places = new Set(left.length > 0 ? offered.flatMap((p) => placeholderNames(p.text)) : [])
+  if (!pool) return { source: NONE, unfilled: NO_NAMES }
+  const offered = open ? offeredPrompts(pool, sessionId) : []
   return {
     source:
-      open && offered.length > 0
+      offered.length > 0
         ? {
             id: 'prompts',
             title: 'Saved prompts',
@@ -57,6 +56,6 @@ export function useSavedPrompts(
             ),
           }
         : NONE,
-    unfilled: left.filter((name) => places.has(name)),
+    unfilled: unfilledPlaces(pool, sessionId, draft),
   }
 }

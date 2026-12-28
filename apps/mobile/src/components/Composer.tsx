@@ -1,3 +1,4 @@
+import type { TextRange } from '@podium/client-graph/prompt-placeholders'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type {
   LayoutChangeEvent,
@@ -40,9 +41,16 @@ import {
 } from './composer-height'
 import { composerKeyAction, hasHardwareKeyboard } from './composer-keys'
 import { useComposerMeasure } from './composer-measure'
+import {
+  insertPrompt,
+  placeNamed,
+  selectInField,
+  selectionLeft,
+  UnfilledPlaces,
+} from './composer-prompts'
 import { createSendGuard } from './composer-send-guard'
 import { Icon } from './Icon'
-import { ArrowUp, ClipboardPaste, Mic, MicOff, Plus, Square } from './icons'
+import { ArrowUp, Bookmark, ClipboardPaste, Mic, MicOff, Plus, Square } from './icons'
 import { PressableScale } from './PressableScale'
 import type { ComposerAttachmentsApi, SentAttachment } from './useComposerAttachments'
 
@@ -100,6 +108,7 @@ export function Composer({
   caption,
   captionTone = 'working',
   draftInsertion,
+  prompts,
   attachments,
   // Aliased: `leading` is also the theme's line-height helper, imported above.
   leading: leadingSlot,
@@ -133,6 +142,14 @@ export function Composer({
   captionTone?: 'working' | 'attention'
   /** A keyed insertion from a transcript action (for example Quote in reply). */
   draftInsertion?: { id: number; text: string } | null
+  /** Saved prompts (POD-85). Absent draws no control: this person has none for this chat. */
+  prompts?: {
+    onOpen: () => void
+    /** A keyed pick, put in at the cursor. */
+    picked: { id: number; text: string } | null
+    /** Places a saved prompt left in the draft, by name. */
+    unfilled: readonly string[]
+  }
   /**
    * Files riding with this prompt — paste, drop, or the picker. Absent means
    * this composer takes words only, and no attach control is drawn at all: a
@@ -261,6 +278,36 @@ export function Composer({
     )
   }, [takesMedia, pasteInput])
 
+  // The last known cursor; null until the field reports one, and again after a send.
+  const selection = useRef<TextRange | null>(null)
+  // Selected once the field shows the text it points into.
+  const pendingSelection = useRef<TextRange | null>(null)
+  const picked = prompts?.picked
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a keyed pick runs once; each render has the current writer.
+  useEffect(() => {
+    if (!picked) return
+    clearVoiceRef.current()
+    const next = insertPrompt(committedTextRef.current, selection.current, picked.text)
+    pendingSelection.current = next.select
+    writeText(next.text)
+  }, [picked])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the field's text has changed.
+  useEffect(() => {
+    const range = pendingSelection.current
+    if (!range) return
+    pendingSelection.current = null
+    selection.current = range
+    selectInField(inputRef.current, range)
+  }, [composedText])
+
+  const pickPlace = (name: string) => {
+    const range = placeNamed(composedText, name, selection.current)
+    if (!range) return
+    selection.current = range
+    selectInField(inputRef.current, range)
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: a keyed insertion runs once; each render has the current writer.
   useEffect(() => {
     if (!draftInsertion) return
@@ -291,6 +338,7 @@ export function Composer({
     attachments?.clear()
     foldToOneLine()
     writeText('')
+    selection.current = null
     setMeasured(null)
   }
 
@@ -397,6 +445,9 @@ export function Composer({
         {attachments ? (
           <AttachmentStrip attachments={attached} onRemove={attachments.remove} />
         ) : null}
+        {prompts && prompts.unfilled.length > 0 ? (
+          <UnfilledPlaces names={prompts.unfilled} onPick={pickPlace} />
+        ) : null}
         <Text
           accessibilityLiveRegion="polite"
           testID="composer-voice-status"
@@ -424,6 +475,12 @@ export function Composer({
             style={[styles.input, CONTROLLED_HEIGHT && styles.inputFill, { maxHeight }]}
             value={composedText}
             onChangeText={changeText}
+            onSelectionChange={(event) => {
+              selection.current = event.nativeEvent.selection
+            }}
+            onBlur={() => {
+              selection.current = selectionLeft(inputRef.current) ?? selection.current
+            }}
             placeholder={placeholder}
             placeholderTextColor={color.textDim}
             multiline
@@ -461,6 +518,19 @@ export function Composer({
               disabled={disabled === true || sendDisabled}
               onPress={attachments?.pick ?? attachments?.paste ?? (() => {})}
             />
+          ) : null}
+          {prompts ? (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Insert a saved prompt"
+              testID="composer-prompts"
+              disabled={disabled === true}
+              onPress={prompts.onOpen}
+              scaleTo={0.9}
+              style={({ pressed }) => [styles.control, pressed && styles.controlPressed]}
+            >
+              <Icon as={Bookmark} size={GLYPH} color={color.textDim} />
+            </PressableScale>
           ) : null}
           {onStop ? <StopTurnButton onPress={onStop} /> : null}
           {showVoice ? (

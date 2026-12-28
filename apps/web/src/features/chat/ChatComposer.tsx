@@ -2,6 +2,7 @@ import type { SessionView } from '@podium/client-core/session-values'
 import type { TranscriptFreshness } from '@podium/client-core/transcript'
 import { principalShortName } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
+import { nextPlaceholder } from '@podium/client-graph/prompt-placeholders'
 import type { useVoiceInput } from '@podium/terminal-client-react'
 import { ArrowUp, CloudOff, Command, Paperclip, RefreshCw, Square, X } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
@@ -20,7 +21,6 @@ import {
   tokenAround,
   tokenBefore,
 } from '@/lib/quote/quote-tokens'
-import { nextPlaceholder } from '@/lib/slash-menu/placeholders'
 import { SlashMenu, useSlashMenu } from '@/lib/slash-menu/SlashMenu'
 import { readSlashTrigger } from '@/lib/slash-menu/slash-sources'
 import { useNativeDraftText } from '@/lib/use-native-draft-text'

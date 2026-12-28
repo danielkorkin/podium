@@ -29,6 +29,7 @@ import {
 import { here } from '@podium/client-graph/lookup'
 import { currentMessageRecord, ingestMessageRecords } from '@podium/client-graph/message-models'
 import type { SessionModel } from '@podium/client-graph/models'
+import { offeredPrompts, unfilledPlaces } from '@podium/client-graph/saved-prompts'
 import {
   asMutationId,
   asSessionId,
@@ -77,6 +78,7 @@ import { MarkupProvider } from './markup/MarkupProvider'
 import { PendingInteractionBand } from './PendingInteractionBand'
 import { PullToRefreshBoundary } from './PullToRefreshBoundary'
 import { type LocalPendingTurn, pendingTurnOf } from './pending-delivery'
+import { SavedPromptsSheet } from './SavedPromptsSheet'
 import { SessionActionCard } from './SessionActionCard'
 import { MobileSessionLifecycle } from './SessionLifecycle'
 import { TaskSheet } from './TaskSheet'
@@ -154,24 +156,53 @@ const SessionComposer = observer(function SessionComposer({
     },
     [reply],
   )
+  // SAVED PROMPTS (POD-85): the ones this chat offers, picked from a sheet. Not in a mail reply, as
+  // on the web.
+  const pool = useMobilePool()
+  const sessionId = conversation.session?.sessionId
+  const [choosing, setChoosing] = useState(false)
+  const [picked, setPicked] = useState<{ id: number; text: string } | null>(null)
+  const openPrompts = useCallback(() => setChoosing(true), [])
+  const closePrompts = useCallback(() => setChoosing(false), [])
+  const pickPrompt = useCallback(
+    (text: string) => setPicked((last) => ({ id: (last?.id ?? 0) + 1, text })),
+    [],
+  )
+  const prompts =
+    pool && !replying && offeredPrompts(pool, sessionId).length > 0
+      ? { onOpen: openPrompts, picked, unfilled: unfilledPlaces(pool, sessionId, draft) }
+      : undefined
   return (
-    <Composer
-      placeholder={replying ? `Reply to ${asker}` : placeholder}
-      onSend={replying ? sendReply : onSend}
-      value={draft}
-      onChangeText={setDraft}
-      caption={replying ? reply.error : interrupting ? interruptLine : caption}
-      captionTone={replying ? 'attention' : interrupting ? 'working' : captionTone}
-      sendDisabled={replying ? reply.sending : sendDisabled}
-      draftInsertion={draftInsertion}
-      attachments={replying ? undefined : attachments}
-      onRestingHeight={onRestingHeight}
-      onStop={replying ? undefined : onStop}
-      header={replying ? <ComposerReplyHeader asker={asker} onCancel={reply.cancel} /> : undefined}
-      leading={<ComposerModelLabel session={conversation.session} />}
-      stackLeadingAtLargeText
-      maxLines={maxLines}
-    />
+    <>
+      <Composer
+        placeholder={replying ? `Reply to ${asker}` : placeholder}
+        onSend={replying ? sendReply : onSend}
+        value={draft}
+        onChangeText={setDraft}
+        caption={replying ? reply.error : interrupting ? interruptLine : caption}
+        captionTone={replying ? 'attention' : interrupting ? 'working' : captionTone}
+        sendDisabled={replying ? reply.sending : sendDisabled}
+        draftInsertion={draftInsertion}
+        prompts={prompts}
+        attachments={replying ? undefined : attachments}
+        onRestingHeight={onRestingHeight}
+        onStop={replying ? undefined : onStop}
+        header={
+          replying ? <ComposerReplyHeader asker={asker} onCancel={reply.cancel} /> : undefined
+        }
+        leading={<ComposerModelLabel session={conversation.session} />}
+        stackLeadingAtLargeText
+        maxLines={maxLines}
+      />
+      {pool && choosing ? (
+        <SavedPromptsSheet
+          pool={pool}
+          sessionId={sessionId}
+          onPick={pickPrompt}
+          onClosed={closePrompts}
+        />
+      ) : null}
+    </>
   )
 })
 

@@ -2,6 +2,7 @@ import {
   Activity,
   ArrowUp,
   BellRing,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Circle,
@@ -16,6 +17,7 @@ import {
   Plus,
   QrCode,
   RefreshCw,
+  Search,
   Square,
 } from 'lucide-react'
 
@@ -26,6 +28,7 @@ const GLYPHS: Record<string, LucideIcon> = {
   qr_code_scanner: QrCode,
   arrow_upward: ArrowUp,
   attach_file: Paperclip,
+  bookmark: Bookmark,
   chevron_left: ChevronLeft,
   chevron_right: ChevronRight,
   content_paste: ClipboardPaste,
@@ -34,6 +37,7 @@ const GLYPHS: Record<string, LucideIcon> = {
   mic: Mic,
   mic_off: MicOff,
   refresh: RefreshCw,
+  search: Search,
   speed: Gauge,
   stop: Square,
 }

@@ -150,7 +150,10 @@ prompt with a command's name is listed beside it and replaces nothing.
 - When somebody saved a prompt while you were editing it, your save is refused and their text is shown
   beside yours, for you to choose.
 - A name has at most 80 characters and a text 20,000. A person or a project keeps up to 200.
-- Agents cannot change saved prompts, and the phone app does not offer them yet.
+- In the phone app, the bookmark button in a chat's message box lists them; it is there once you have a
+  prompt for that chat. The text goes in at the cursor. The places left are named above the text: tap
+  one to select it, then type. Prompts are added and changed on the web or in the desktop app.
+- Agents cannot change saved prompts.
 
 ## In the code
 
@@ -161,6 +164,9 @@ prompt with a command's name is listed beside it and replaces nothing.
 - Saved prompts: the synced record `savedPrompt` (`packages/model/src/entities/saved-prompt.ts`), written
   by `apps/server/src/modules/saved-prompts/records.ts`; the menu's source is
   `apps/web/src/features/chat/saved-prompts.ts` and the page `apps/web/src/features/saved-prompts`.
+  What a chat offers and what is left to fill in, for the web and the phone:
+  `packages/client-graph/src/saved-prompts.ts`. The phone: `SavedPromptsSheet.tsx` and
+  `composer-prompts.tsx` in `apps/mobile/src/components`.
   Harness: `vite.saved-prompts-harness.config.ts`, then `/harness/saved-prompts.html`.
 
 - Projects, profiles, the default and what wins: `packages/model/src/settings/skills.ts`.

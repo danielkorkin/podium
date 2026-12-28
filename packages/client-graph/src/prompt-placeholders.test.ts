@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextPlaceholder, placeholderNames, placeholdersIn } from './placeholders'
+import { nextPlaceholder, placeholderNames, placeholdersIn } from './prompt-placeholders'
 
 const TEXT = 'Review {{file name}} for {{concern}}, then {{file name}}.'
 const at = (index: number) => ({ start: index, end: index })
