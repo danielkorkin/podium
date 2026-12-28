@@ -194,3 +194,30 @@ it("refuses Podium's own ports, also when a person types them", async () => {
         message: `Port ${port} is one of Podium's own, so it cannot be previewed.`,
       })
 })
+
+it('is shown to the person who opened it, at an address of its own, until they sign out', async () => {
+  const alice = await instance.as('alice')
+  const { trpc } = alice
+  await instance.handle.registry.sessionStore.repos.addRepo(checkout, machineId)
+  const app = await serve(checkout)
+  const input = { machineId, root: checkout, port: app.port, how: 'detected' } as const
+  const opened = await trpc.previews.open.mutate(input)
+  if (!opened.ok) throw new Error(opened.message)
+  const address = new URL(opened.url)
+  const get = async (host: string) => {
+    const response = await fetch(`http://127.0.0.1:${address.port}/`, { headers: { host } })
+    return { status: response.status, text: await response.text(), headers: response.headers }
+  }
+  const page = await get(address.host)
+  expect(page).toMatchObject({ status: 200, text: `${checkout} localhost:${app.port}` })
+  expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'self'")
+  expect(page.headers.get('referrer-policy')).toBe('same-origin')
+  expect((await get(`localhost:${address.port}`)).status).toBe(404)
+
+  // Somebody else on this Podium, who may not use Alice's machine.
+  const bob = await instance.as('bob')
+  expect(await bob.trpc.previews.open.mutate(input)).toMatchObject({ reason: 'no-access' })
+
+  expect((await alice.fetch('/auth/logout', { method: 'POST' })).status).toBe(200)
+  expect(await get(address.host)).toMatchObject({ status: 404 })
+})

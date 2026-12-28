@@ -108,6 +108,7 @@ function world() {
     'session.contextUse': {},
     'session.desktop': desktopTopic,
     'session.murmurLabel': {},
+    'preview.view': {},
   }
   topics = new TopicRouting({
     subscriptions,

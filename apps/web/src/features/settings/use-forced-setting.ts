@@ -23,6 +23,8 @@ export type ForcedSettingKey =
   | 'connectEnabled'
   | 'connectBaseUrl'
   | 'connectProbeKeys'
+  | 'previewDomain'
+  | 'previewPort'
   | 'authOpenMode'
   | 'telemetryUsage'
   | 'telemetryCrash'

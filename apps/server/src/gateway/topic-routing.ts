@@ -30,6 +30,7 @@ import {
   PlaneRouter,
   type Principal,
   parseCheckoutTopicId,
+  parsePreviewViewId,
   parseTopicKey,
   type RoutingKey,
   type SubscriberId,
@@ -700,6 +701,8 @@ export class TopicRouting {
               : ref.id
           return machine !== undefined && use?.canSee(p, { kind: 'machine', id: machine }) === true
         }
+        case 'preview.own':
+          return p.kind === 'user' && p.user === parsePreviewViewId(ref.id)?.person
         case 'account.self':
           return p.kind === 'user' && String(p.user) === ref.id
         case 'session':

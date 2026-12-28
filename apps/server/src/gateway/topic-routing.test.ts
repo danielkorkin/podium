@@ -53,6 +53,7 @@ function fixture(
     'session.contextUse': {},
     'session.desktop': {},
     'session.murmurLabel': {},
+    'preview.view': {},
   }
   const topics = new TopicRouting({
     subscriptions,
@@ -326,6 +327,7 @@ describe('revocation', () => {
         'session.contextUse': {},
         'session.desktop': {},
         'session.murmurLabel': {},
+        'preview.view': {},
       },
     })
     const sent: ServerMessage[] = []

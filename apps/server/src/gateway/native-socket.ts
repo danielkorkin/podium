@@ -20,7 +20,10 @@ const log = createLogger('server:gateway:ws')
 
 export interface NativeServer<T> {
   readonly port: number
-  upgrade(request: Request, options: { data: T }): boolean
+  upgrade(
+    request: Request,
+    options: { data: T; headers?: Readonly<Record<string, string>> },
+  ): boolean
   requestIP?(request: Request): { address: string } | null
   stop(closeActiveConnections?: boolean): void | Promise<void>
 }

@@ -41,6 +41,7 @@ import { foreignPrincipalRefusal } from './modules/front-door'
 import type { IssueCaller } from './modules/issues/command-ctx'
 import { IssueRevisionConflict } from './modules/issues/conflict'
 import { DEPLOYMENT, perf } from './modules/perf/registry'
+import type { RequestPreviews } from './modules/preview/plain-family'
 import type { PrepareCoordinatorUpdate } from './modules/updates/installed-restart'
 import type { ServerPlacement } from './modules/updates/service'
 import type { UpdateRollout } from './modules/updates/update-rollout'
@@ -115,6 +116,8 @@ export interface Context {
    * where this process runs it, the single-process self-hosted server (POD-8160, POD-8190).
    */
   updateRollout?: UpdateRollout
+  /** Live previews (POD-16), for this request's person and device: only where they are served. */
+  previews?: RequestPreviews
   /**
    * A self-hosted parent's call to its machine child (POD-8168, `machine-child-procedures.ts`):
    * present only in a process that starts one. The procedures that read the update rollout or the

@@ -42,6 +42,8 @@
  * | PODIUM_CONNECT                | config.connect.enabled  | `resolveConnectEnabled()` — 'off' = never publish      |
  * | PODIUM_CONNECT_URL            | config.connect.baseUrl  | `resolveConnectBaseUrl()`                              |
  * | PODIUM_CONNECT_PROBE_KEYS     | config.connect.trustedProbeKeys | `resolveConnectProbeKeys()` — extra verifiers  |
+ * | PODIUM_PREVIEW_DOMAIN         | config.preview.domain   | `resolveSetting('previewDomain')` — live previews from other devices |
+ * | PODIUM_PREVIEW_PORT           | config.preview.port     | `resolveSetting('previewPort')` — default: any free loopback port |
  * | DO_NOT_TRACK                  | — (env-only kill switch)| @podium/telemetry `telemetrySuppressedBy()` [SP-f933]  |
  * | PODIUM_TELEMETRY              | — (env-only kill switch)| `=off` suppresses sending AND the setup prompt         |
  * | PODIUM_TELEMETRY_ENDPOINT     | config.telemetry.endpoint| @podium/telemetry `resolveTelemetryEndpoint()`         |
@@ -138,6 +140,7 @@
  * |------------------------|-------|-------------------------------------------------|
  * | port                   | BOOT  | the socket is already bound (`resolvePort`)     |
  * | bindHost               | BOOT  | ditto — the listener's address                  |
+ * | preview.*              | BOOT  | ditto — the preview listener's name and port    |
  * | mode                   | BOOT  | chooses the process shape at startup            |
  * | allowedOrigins         | BOOT  | a trust decision; must not move under an open   |
  * |                        |       | socket (apps/server/src/server.ts says so)      |
@@ -521,6 +524,17 @@ export const PodiumConfig = z.object({
        * box. Written by the daemon, never by hand. Remove with that fallback.
        */
       locateProofVerified: z.boolean().optional(),
+    })
+    .optional(),
+  /**
+   * LIVE PREVIEWS from other devices (POD-16): each at `https://<random>.<domain>`, which a proxy
+   * with a wildcard certificate passes to `port` here. Without them previews work only in a
+   * browser on this computer, at `http://<random>.localhost`.
+   */
+  preview: z
+    .object({
+      domain: z.string().optional(),
+      port: z.number().int().min(1).max(65_535).optional(),
     })
     .optional(),
   telemetry: z
@@ -1669,6 +1683,8 @@ export const LAYERED_KEYS = [
   'connectEnabled',
   'connectBaseUrl',
   'connectProbeKeys',
+  'previewDomain',
+  'previewPort',
   'telemetryUsage',
   'telemetryCrash',
   'authOpenMode',
@@ -1695,6 +1711,8 @@ export const LAYERED_ENV: Readonly<Record<LayeredKey, string | undefined>> = {
   connectEnabled: 'PODIUM_CONNECT',
   connectBaseUrl: 'PODIUM_CONNECT_URL',
   connectProbeKeys: 'PODIUM_CONNECT_PROBE_KEYS',
+  previewDomain: 'PODIUM_PREVIEW_DOMAIN',
+  previewPort: 'PODIUM_PREVIEW_PORT',
   telemetryUsage: 'PODIUM_TELEMETRY',
   telemetryCrash: 'PODIUM_TELEMETRY',
   authOpenMode: undefined,
@@ -1725,6 +1743,8 @@ export interface LayeredValues {
   telemetryUsage: 'on' | 'off' | 'absent'
   telemetryCrash: 'on' | 'off' | 'absent'
   connectProbeKeys: string[]
+  previewDomain: string | undefined
+  previewPort: number | undefined
 }
 export type LayeredValue<K extends LayeredKey> = LayeredValues[K]
 
@@ -1838,6 +1858,13 @@ function registrableDomain(hostname: string): string {
   const labels = hostname.toLowerCase().split('.')
   return labels.slice(-2).join('.')
 }
+
+/**
+ * Whether two hosts may be one site to a browser, and so share cookies. By the last two labels,
+ * so it can say yes for two sites under one public suffix (`a.co.uk`, `b.co.uk`), never no for one.
+ */
+export const mayBeSameSite = (a: string, b: string): boolean =>
+  registrableDomain(a) === registrableDomain(b)
 
 /**
  * A comma-separated origin allowlist.
@@ -2055,6 +2082,51 @@ const LAYERED_READERS: {
         : parseProbeKeys(config.connect.trustedProbeKeys, 'connect.trustedProbeKeys'),
     default: () => [],
   },
+  previewDomain: {
+    env: (env) =>
+      env.PODIUM_PREVIEW_DOMAIN === undefined
+        ? undefined
+        : parsePreviewDomain(env.PODIUM_PREVIEW_DOMAIN, 'PODIUM_PREVIEW_DOMAIN'),
+    file: (config) =>
+      config.preview?.domain === undefined
+        ? undefined
+        : parsePreviewDomain(config.preview.domain, 'preview.domain'),
+    default: () => undefined,
+  },
+  previewPort: {
+    env: (env) =>
+      env.PODIUM_PREVIEW_PORT === undefined
+        ? undefined
+        : parsePreviewPort(env.PODIUM_PREVIEW_PORT, 'PODIUM_PREVIEW_PORT'),
+    file: (config) => config.preview?.port,
+    default: () => undefined,
+  },
+}
+
+/** A bare domain name of two labels or more: `<random>.<this>` is where a live preview is served. */
+function parsePreviewDomain(raw: string, name: string): string {
+  const domain = raw.trim().toLowerCase()
+  const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+  const labels = domain.split('.')
+  if (
+    labels.length < 2 ||
+    !labels.every((part) => label.test(part)) ||
+    /^\d+$/.test(labels.at(-1)!) ||
+    domain.length > 200 ||
+    isLoopbackHostname(domain)
+  )
+    return envError(
+      name,
+      `expected a domain name such as previews.example.net, with no scheme, port or "*.", got ${JSON.stringify(raw)}`,
+    )
+  return domain
+}
+
+function parsePreviewPort(raw: string, name: string): number {
+  const port = /^\d+$/.test(raw.trim()) ? Number(raw) : 0
+  if (port < 1 || port > 65_535)
+    return envError(name, `expected a port from 1 to 65535, got ${JSON.stringify(raw)}`)
+  return port
 }
 
 export const DEFAULT_CONNECT_BASE_URL = 'https://connect.podium.do'
@@ -2118,6 +2190,8 @@ export const LAYERED_SCOPES = {
   updateScope: 'operator',
   connectBaseUrl: 'operator',
   connectProbeKeys: 'operator',
+  previewDomain: 'operator',
+  previewPort: 'operator',
   updateChannel: 'instance',
   transcriptLake: 'instance',
   connectEnabled: 'instance',

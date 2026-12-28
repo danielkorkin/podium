@@ -124,6 +124,8 @@ export interface FamilyState {
    * reads through the query table without reaching the request context.
    */
   readonly updateRollout?: Context['updateRollout']
+  /** Live previews (POD-16): only in the process that serves them. */
+  readonly previews?: Context['previews']
   readonly updateBackup?: Context['updateBackup']
   readonly serverPlacement?: Context['serverPlacement']
   readonly serverInstallKind?: Context['serverInstallKind']
@@ -458,6 +460,7 @@ export const familyState = (ctx: Context): FamilyState => ({
     : {}),
   ...(ctx.handOffActivation ? { handOffActivation: ctx.handOffActivation } : {}),
   ...(ctx.updateRollout ? { updateRollout: ctx.updateRollout } : {}),
+  ...(ctx.previews ? { previews: ctx.previews } : {}),
   ...(ctx.updateBackup ? { updateBackup: ctx.updateBackup } : {}),
   ...(ctx.serverPlacement ? { serverPlacement: ctx.serverPlacement } : {}),
   ...(ctx.serverInstallKind ? { serverInstallKind: ctx.serverInstallKind } : {}),

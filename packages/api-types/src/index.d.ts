@@ -6355,6 +6355,10 @@ type Output_setup_complete = {
     persistence?: "detached" | "systemd" | undefined;
     podiumManaged?: boolean | undefined;
     port?: number | undefined;
+    preview?: undefined | {
+        domain?: string | undefined;
+        port?: number | undefined;
+    };
     profileOnStall?: boolean | undefined;
     publicUrl?: string | undefined;
     serverMovedTo?: undefined | {
@@ -6413,7 +6417,7 @@ type Output_setup_info = ({
     transcriptLake: TranscriptLakeMode;
     transcriptLakeSource: "default" | "settings";
 });
-type Output_setup_provenance = (Partial<Record<"agentHome" | "agentRelayPort" | "allowedOrigins" | "appUrl" | "connectBaseUrl" | "connectProbeKeys" | "hookPort" | "mode" | "port" | "publicUrl" | "updateFeed" | "updateFeedPolling" | "updateScope", never>> & Record<"authOpenMode" | "connectEnabled" | "telemetryCrash" | "telemetryInstallId" | "telemetrySince" | "telemetryUsage" | "transcriptLake" | "updateChannel", {
+type Output_setup_provenance = (Partial<Record<"agentHome" | "agentRelayPort" | "allowedOrigins" | "appUrl" | "connectBaseUrl" | "connectProbeKeys" | "hookPort" | "mode" | "port" | "previewDomain" | "previewPort" | "publicUrl" | "updateFeed" | "updateFeedPolling" | "updateScope", never>> & Record<"authOpenMode" | "connectEnabled" | "telemetryCrash" | "telemetryInstallId" | "telemetrySince" | "telemetryUsage" | "transcriptLake" | "updateChannel", {
     env?: never;
     source: "default" | "settings";
 }>) | ({
@@ -6458,6 +6462,14 @@ type Output_setup_provenance = (Partial<Record<"agentHome" | "agentRelayPort" | 
         source: SettingSource;
     };
     port: {
+        env?: string;
+        source: SettingSource;
+    };
+    previewDomain: {
+        env?: string;
+        source: SettingSource;
+    };
+    previewPort: {
         env?: string;
         source: SettingSource;
     };
@@ -8382,6 +8394,18 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 [k: string]: unknown;
             } & {});
             output: Protocol.PerfSnapshot;
+            meta: unknown;
+        }>;
+    };
+    "previews": {
+        "open": TRPC.TRPCMutationProcedure<{
+            input: {
+                how: "detected" | "typed";
+                machineId: string;
+                port: number;
+                root: string;
+            };
+            output: Protocol.PreviewOpenAnswer;
             meta: unknown;
         }>;
     };

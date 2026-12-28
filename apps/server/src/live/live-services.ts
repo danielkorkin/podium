@@ -44,6 +44,7 @@ import type { MachinesService } from '../modules/machines/service'
 import type { TranscriptLake } from '../modules/memory/lake'
 import type { NotifyService } from '../modules/notify/service'
 import type { OperationsModule } from '../modules/operations'
+import type { PreviewViews } from '../modules/preview/views'
 import type { ServerTransferService } from '../modules/server-transfer/service'
 import type { SessionLifecycle } from '../modules/sessions/lifecycle'
 import type { SessionToolTokens } from '../modules/sessions/session-tool-tokens'
@@ -110,6 +111,8 @@ export interface LiveServiceMembers extends LivePartServices {
   readonly updateEffects?: UpdateEffects
   /** Asking a machine over this process's links (POD-8022), relayed when the link is elsewhere. */
   readonly machineQueries: MachineQueryService
+  /** Who looks at which live preview, on this process's client sockets (POD-16). */
+  readonly previewViews: PreviewViews
   /** Git reads on a machine, through its link. */
   readonly readRepo: GitReader
   /** What a rejected, expiring, renewed or removed credential does to its live sessions. */

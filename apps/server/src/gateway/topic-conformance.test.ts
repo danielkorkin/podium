@@ -7,6 +7,7 @@
 import {
   CAP_TOPICS_V1,
   checkoutTopicId,
+  previewViewId,
   TOPIC_KIND_NAMES,
   type TopicKind,
   topicKey,
@@ -204,6 +205,19 @@ const VALUE_CASES = [
     },
     describeValue: (value) => value?.label ?? 'none',
   } satisfies TopicConformanceCase<'session.murmurLabel'>,
+  {
+    // POD-16: a live preview, which only its own person may hold.
+    kind: 'preview.view',
+    id: previewViewId(USER, 'one'),
+    hiddenId: previewViewId(OTHER_USER, 'one'),
+    revocable: false,
+    prepare: async () => {},
+    produce: async (world) => {
+      world.preview.toggle(previewViewId(USER, 'one'))
+      await settle()
+    },
+    describeValue: (value) => value.state,
+  } satisfies TopicConformanceCase<'preview.view'>,
 ] as const
 
 for (const c of VALUE_CASES) describeTopicConformance(c as TopicConformanceCase<TopicKind>)

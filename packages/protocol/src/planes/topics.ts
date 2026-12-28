@@ -16,6 +16,7 @@ import { SessionOpenUrlMessage, SessionOpenUrlResultMessage } from '../messages/
 import { DesktopTopicPayload, DesktopTopicPublish } from '../messages/desktop'
 import { AttentionEventMessage, HostMemoryBreakdown } from '../messages/host'
 import { SetLogLevelMessage } from '../messages/logs'
+import { PreviewViewPayload } from '../messages/preview'
 import { ServerRelocationMessage } from '../messages/server-transfer'
 import type { RoutingKey } from './routing'
 
@@ -51,8 +52,15 @@ export type TopicProducerSide = (typeof TOPIC_PRODUCERS)[number]
  * - `account.self`: the topic id is the principal's own user.
  * - `session`: the principal may see the session's record (sessions are
  *   private to their owner, POD-6283).
+ * - `preview.own`: the live preview is the principal's own; its id names them.
  */
-export const TOPIC_VISIBILITY = ['machine', 'machine.use', 'account.self', 'session'] as const
+export const TOPIC_VISIBILITY = [
+  'machine',
+  'machine.use',
+  'account.self',
+  'session',
+  'preview.own',
+] as const
 export type TopicVisibility = (typeof TOPIC_VISIBILITY)[number]
 
 // Record topic payloads come from the same declaration the client store reads.
@@ -115,6 +123,19 @@ export type AccountEventPayload = z.infer<typeof AccountEventPayload>
 /** A checkout address has two escaped parts; a path never aliases another machine. */
 export const checkoutTopicId = (machineId: MachineId, path: string): string =>
   joinKeyParts(':', [machineId, path])
+
+/** `preview.view`'s id: the preview's person and a random name that is not its address. */
+export const previewViewId = (person: UserId, name: string): string =>
+  joinKeyParts(':', [person, name])
+
+export const parsePreviewViewId = (id: string): { person: UserId; name: string } | undefined => {
+  try {
+    const [person, name] = splitKeyParts(':', id, 2) as [string, string]
+    return UserId.safeParse(person).success && name ? { person: person as UserId, name } : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export const parseCheckoutTopicId = (
   id: string,
@@ -368,6 +389,18 @@ export const TOPIC_KINDS = {
     id: SessionId,
     payload: DesktopTopicPayload,
     publish: DesktopTopicPublish,
+  },
+  /**
+   * One live preview (POD-16), held while it is on screen: its last holder's leaving is how the
+   * server knows that nobody looks any more. The id names its person, the only one who may hold it.
+   */
+  'preview.view': {
+    style: 'value',
+    producer: 'server',
+    visibility: 'preview.own',
+    minIntervalMs: 100,
+    id: z.string().refine((id) => parsePreviewViewId(id) !== undefined),
+    payload: PreviewViewPayload,
   },
   'account.events': {
     style: 'event',

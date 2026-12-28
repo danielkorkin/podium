@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 export interface ShellPolicy {
   hosted?: boolean
   allowedOrigins?: ReadonlySet<string>
+  /** The domain live previews are served under (POD-16). */
+  previewDomain?: string
 }
 
 function digest(text: string): string {
@@ -22,6 +24,9 @@ export function shellHeaders(
   }
   const connect = new Set(["'self'"])
   const frames = new Set(["'self'", 'blob:'])
+  // Live previews. Only names under `localhost`, so never Podium's own address there.
+  if (!policy.hosted) frames.add('http://*.localhost:*')
+  if (policy.previewDomain) frames.add(`https://*.${policy.previewDomain}`)
   for (const origin of [url, ...(policy.hosted ? (policy.allowedOrigins ?? []) : [])]) {
     const target = URL.parse(origin)
     if (

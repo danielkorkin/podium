@@ -89,6 +89,16 @@ const cases: Record<
     file: { connect: { trustedProbeKeys: [probe] } },
     value: [probe],
   },
+  previewDomain: {
+    env: { PODIUM_PREVIEW_DOMAIN: 'previews.example.net' },
+    file: { preview: { domain: 'previews.example.net' } },
+    value: 'previews.example.net',
+  },
+  previewPort: {
+    env: { PODIUM_PREVIEW_PORT: '18800' },
+    file: { preview: { port: 18800 } },
+    value: 18800,
+  },
   telemetryUsage: {
     env: { PODIUM_TELEMETRY: 'off' },
     file: { telemetry: { usage: 'off' } },

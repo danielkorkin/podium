@@ -37,8 +37,11 @@ const PROCEDURES = new Set([
   'logs.crash',
 ])
 
-/** Families whose every procedure reads the update rollout or its operations engine. */
-const FAMILIES = ['updates.', 'operations.']
+/**
+ * Families whose every procedure reads the update rollout or its operations engine, or the live
+ * previews (POD-16), which that process serves.
+ */
+const FAMILIES = ['updates.', 'operations.', 'previews.']
 
 /** Whether a procedure is answered by the machine child of a self-hosted server. */
 export function runsInMachineChild(path: string): boolean {

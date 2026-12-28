@@ -15,6 +15,7 @@
  * each direction. The receiver returns the bytes with `window` once its own reader took them. A
  * body is cut into pieces of at most {@link PREVIEW_PIECE_BYTES}.
  */
+import { MachineIdField } from '@podium/model'
 import { z } from 'zod'
 import { utf8Decoder, utf8Encoder } from '../utf8'
 
@@ -265,3 +266,43 @@ export function previewJson<S extends z.ZodTypeAny>(
     return undefined
   }
 }
+
+// --- What a client app asks and is told (`previews.open`, the topic `preview.view`) ------------
+
+export const PreviewOpenInput = z.object({
+  machineId: MachineIdField,
+  /** The checkout the preview belongs to: its removal ends the preview. */
+  root: z.string().min(1).max(4_096),
+  port: z.number().int().min(1).max(65_535),
+  /** `detected`: from `checkout.ports`, and checked again on the machine. `typed`: by the person. */
+  how: z.enum(['detected', 'typed']),
+})
+export type PreviewOpenInput = z.infer<typeof PreviewOpenInput>
+
+export type PreviewOpenAnswer =
+  | {
+      readonly ok: true
+      /** Where a browser shows the app. WHOEVER HAS IT SEES THE APP until the preview ends. */
+      readonly url: string
+      /** Hold the topic `preview.view` of this id for as long as the preview is on screen. */
+      readonly viewId: string
+      /**
+       * At `*.localhost`: only a browser on the server's computer reaches it. A WebKit browser
+       * there shows it in Podium's frame only, and keeps none of the app's cookies.
+       */
+      readonly thisComputerOnly: boolean
+    }
+  | {
+      readonly ok: false
+      /**
+       * - `no-access`: no `use` of the machine, or no such checkout.
+       * - `needs-domain`: this device cannot reach a preview until an administrator sets a domain.
+       * - `unavailable`: this server serves no previews; the message says why.
+       */
+      readonly reason: 'no-access' | 'needs-domain' | 'unavailable'
+      readonly message: string
+    }
+
+/** `preview.view`: whether the preview is still there. `ended` is final: open another one. */
+export const PreviewViewPayload = z.object({ state: z.enum(['open', 'ended']) })
+export type PreviewViewPayload = z.infer<typeof PreviewViewPayload>

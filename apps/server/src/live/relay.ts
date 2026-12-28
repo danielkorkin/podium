@@ -165,6 +165,7 @@ import { IssueSessionLifecycle } from '../modules/issue-session-lifecycle'
 import { DurableIssueAccessIndex } from '../modules/issues/access-index'
 import type { IssueArtifactStore } from '../modules/issues/artifact-store'
 import type { IssueCommandDispatcher } from '../modules/issues/dispatcher'
+import { PreviewViews } from '../modules/preview/views'
 import { registerEffectExecutors } from './effect-executors'
 import { EffectsRunner } from './effects-runner'
 import { ClientMux } from './gateway/client-mux'
@@ -1568,6 +1569,11 @@ export class SessionRegistry {
       send: (machineId, frame) => machines.toMachine(machineId, frame),
       publish: (id, value) => topicPublish.read().publish('checkout.ports', id, value),
     })
+    // Who looks at which live preview (POD-16); the previews themselves are the process's
+    // (`server.ts`), which binds them here.
+    const previewViews = new PreviewViews((id, value) =>
+      topicPublish.read().publish('preview.view', id, value),
+    )
     // A Concertmaster's activity labels (POD-7528): written by the session
     // person's background model for the call in flight, only while someone
     // has the chat open.
@@ -1633,6 +1639,7 @@ export class SessionRegistry {
       // machine while someone watches.
       'session.desktop': desktopTopic,
       'session.murmurLabel': murmurLabels,
+      'preview.view': previewViews,
       'account.events': {},
     }
     const topics: TopicRouting = new TopicRouting({
@@ -3601,6 +3608,7 @@ export class SessionRegistry {
         return updateEffects
       },
       machineQueries,
+      previewViews,
       readRepo,
       credentialHealth,
       credentialSwitch,

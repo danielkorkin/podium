@@ -379,6 +379,18 @@ export const PROCESS_GUARD_ALLOWLIST: readonly ProcessGuardEntry[] = [
     why: "Counts the app WebSockets carried by one preview socket this process holds, for that socket's own limit.",
   },
   {
+    file: 'apps/server/src/modules/preview/live-previews.ts',
+    name: 'LivePreview.dial',
+    reason: 'own-links',
+    why: "The one tunnel this process has open for a preview; the preview and the listener that serves it are this process's.",
+  },
+  {
+    file: 'apps/server/src/modules/preview/listener.ts',
+    name: 'Joined.waiting',
+    reason: 'own-links',
+    why: "Counts the bytes one browser WebSocket this process holds has waiting for the app, for that socket's own limit.",
+  },
+  {
     file: 'packages/runtime/src/preview-mux.ts',
     name: 'PreviewStream.delivery',
     reason: 'link-order',

@@ -39,6 +39,7 @@ import { NOTICE_QUERIES } from './modules/notices/queries'
 import { operationProcedures } from './modules/operations/trpc'
 import { perfFamilyProcedures } from './modules/perf/trpc'
 import { MEMORY_QUERIES } from './modules/person-memory/queries'
+import { previewFamilyProcedures } from './modules/preview/trpc'
 import { PROJECT_COMMANDS_QUERIES } from './modules/project-commands/queries'
 import { SESSION_QUERIES, SNOOZE_QUERIES } from './modules/sessions/queries'
 import { settingsAuthzDeps, settingsCommandsPermitted } from './modules/settings/authz'
@@ -237,6 +238,7 @@ export const appRouter = t.router({
    * over and input. The live screen is the `session.desktop` topic.
    */
   desktop: t.router(desktopFamilyProcedures()),
+  previews: t.router(previewFamilyProcedures()),
   sessions: t.router({
     // WRITES — THE DERIVED SURFACE (POD-382). create · resume · kill · handoff ·
     // continue · sendText · answerAskUserQuestion · resumeAndSend · hibernate ·

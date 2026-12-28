@@ -11,6 +11,8 @@ import {
   type LoopMinuteWire,
   type MachineId,
   MOBILE_WEB_RELOAD_PATH,
+  machinePathsEqual,
+  normalizeRepoPath,
   type WorkspaceId,
 } from '@podium/model'
 import {
@@ -38,6 +40,7 @@ import {
   resolveProfileStallMs,
   resolvePublicUrl,
   resolveServerProcessRoles,
+  resolveSetting,
   resolveTranscriptLake,
   resolveUpdateScope,
   type ServerProcessRole,
@@ -180,6 +183,7 @@ import { assertFileDelayCoversSignedUrls } from './modules/files/signed-url-life
 import { IssueArtifactStore } from './modules/issues/artifact-store'
 import type { JobRunner } from './modules/jobs/runner'
 import { scheduleJob } from './modules/jobs/schedule'
+import { localRefreshOf } from './modules/local-refresh'
 import { createJobMachineQueries } from './modules/machine-queries/job-queries'
 import {
   LOCAL_PIPE_SECRET_ENV,
@@ -194,6 +198,10 @@ import {
 import { machineQueriesWithoutLinks } from './modules/machine-queries/without-links'
 import { dropPerfPrincipalCache, perfPrincipalCacheSize } from './modules/perf/principal'
 import { perf } from './modules/perf/registry'
+import { previewDomainRefusal } from './modules/preview/address'
+import { listenForPreviews, type PreviewListener } from './modules/preview/listener'
+import { LivePreviews } from './modules/preview/live-previews'
+import type { RequestPreviews } from './modules/preview/plain-family'
 import { PreviewRelay } from './modules/preview/relay'
 import { assertWritableServerBoot, serverTransferBootMode } from './modules/server-transfer/journal'
 import {
@@ -247,7 +255,7 @@ import {
 import { publicServerInfo, registerReadinessRoute } from './readiness-route'
 import { createProcessReadiness, processReadinessResponse, registerReadyRoute } from './ready-route'
 import { inferRepoFromRoots } from './repo-registry'
-import { createOriginPolicy, type OriginPolicy } from './request-origin'
+import { createOriginPolicy, type OriginPolicy, webOrigin } from './request-origin'
 import { clientAddressForRequest } from './request-scheme'
 import { compressHttpResponse } from './response-compression'
 import { resolveServerRole } from './roles'
@@ -2221,6 +2229,93 @@ async function bootServer(
     previewRelays.set(liveComposition, relay)
     return relay
   }
+  // WHERE PREVIEWS ARE SERVED (POD-16): self-hosted only, on a port of their own, by the process
+  // that holds the machines' links. A domain that may share cookies with Podium is refused.
+  const previewDomainAsked = hosted ? undefined : resolveSetting('previewDomain').value
+  const previewDomainRefused =
+    previewDomainAsked === undefined
+      ? undefined
+      : previewDomainRefusal(previewDomainAsked, [
+          resolvePublicUrl(loadConfig(), process.env),
+          resolveAppUrl(loadConfig(), process.env),
+        ])
+  if (previewDomainRefused)
+    log.error('the live preview domain is not used', { reason: previewDomainRefused })
+  const previewDomain = previewDomainRefused ? undefined : previewDomainAsked
+  let previewListener: PreviewListener | undefined
+  const livePreviews = new Map<LiveComposition, LivePreviews>()
+  const livePreviewsOf = (liveComposition: LiveComposition): LivePreviews => {
+    const known = livePreviews.get(liveComposition)
+    if (known) return known
+    const { store } = liveComposition.data
+    const previews = new LivePreviews({
+      relay: previewRelayOf(liveComposition),
+      views: liveComposition.registry.live.previewViews,
+      addresses: () => ({
+        ...previewListener?.addresses(),
+        ...(previewDomainRefused ? { refusal: previewDomainRefused } : {}),
+      }),
+      hasCheckout: async (machineId, root) =>
+        [
+          ...(await store.checkouts.ofMachine(machineId)).map((checkout) => checkout.path),
+          ...(await store.repos.listRepoPaths(machineId)),
+        ].some((path) => machinePathsEqual(normalizeRepoPath(path), normalizeRepoPath(root))),
+      frameAncestors: [
+        ...allowedOrigins,
+        'tauri://localhost',
+        'http://tauri.localhost',
+        'https://tauri.localhost',
+      ],
+      onChange: (recheck) => {
+        const offRecords = localRefreshOf(store).on(
+          ['machine', 'machineAccess', 'checkout', 'repo'],
+          () => recheck(),
+        )
+        // A sign-in that ended on another process, the self-hosted parent above all.
+        const offMember = store.database.wakeUps.subscribeMemberAccess(store.workspaceId, recheck)
+        return () => {
+          offRecords()
+          offMember()
+        }
+      },
+    })
+    livePreviews.set(liveComposition, previews)
+    return previews
+  }
+  /** What a request may ask of the previews here, as the person and the device it came from. */
+  const requestPreviewsOf = (
+    request: Request,
+    resolution: Awaited<ReturnType<typeof memberOfRequest>>,
+  ): RequestPreviews | undefined => {
+    const live = previewListener && liveHost?.loaded(boundWorkspaceOf(request))
+    if (!live || resolution.kind !== 'member') return undefined
+    const { memberId, role, deviceSignIn, principal } = resolution
+    const held = deviceSignIn
+      ? { deviceSignInId: deviceSignIn.id, memberId, role }
+      : { sameMachine: true as const, memberId, role }
+    const access = privateResourceAccess(
+      { sessionOwnerUserId: async () => undefined, machines: storedMachineRows(live.data.store) },
+      principal,
+    )
+    const page = webOrigin(request.headers.get('origin') ?? undefined)
+    return {
+      open: async (input) =>
+        await livePreviewsOf(live).open(input, {
+          memberId,
+          ...(deviceSignIn ? { credentialId: deviceSignIn.id } : {}),
+          mayUse: async (machineId) =>
+            (await live.data.identity.workspace.revalidate(held)) &&
+            (await access.mayReadMachineFiles(machineId)),
+          ...(page ? { page } : {}),
+          onThisComputer: isHostLocal(request),
+        }),
+    }
+  }
+  const stopPreviews = async (): Promise<void> => {
+    for (const previews of livePreviews.values()) previews.dispose()
+    livePreviews.clear()
+    await previewListener?.stop()
+  }
   // THE DESKTOP STREAM'S HTTP HANDLERS ARE LIVE TRAFFIC (POD-8091): registered only in a process
   // with the `machine` role, on this process's own HTTP binding, where they serve the live
   // composition of the request's workspace that this process holds. An `api` process does not
@@ -2621,6 +2716,7 @@ async function bootServer(
         // behind this context runs over its store.
         contextPrincipal(principal, data.id)
         const machineChildCall = children.machineChildCall(request)
+        const previews = requestPreviewsOf(request, resolution)
         return {
           // The registered repositories, from rows and machine queries (POD-8196).
           repos: data.services.repos,
@@ -2669,6 +2765,7 @@ async function bootServer(
           ...(live ? { telemetry: live.telemetry } : {}),
           // The self-hosted server's update rollout (POD-8160, POD-8190): only where it runs.
           ...(live ? { updateRollout: live.updateRollout } : {}),
+          ...(previews ? { previews } : {}),
           // A self-hosted parent passes the rollout's procedures to its machine child (POD-8168).
           ...(machineChildCall ? { machineChildCall } : {}),
           // Hub-only procs (machines fleet admin + pairing) 404 when the hub
@@ -2823,7 +2920,11 @@ async function bootServer(
 
   const webDir = desktopWebDir()
   if (webDir) {
-    registerDesktopWebStatic(app, webDir, { hosted, allowedOrigins })
+    registerDesktopWebStatic(app, webDir, {
+      hosted,
+      allowedOrigins,
+      ...(previewDomain ? { previewDomain } : {}),
+    })
     // Keep the build-pair grade as an operator diagnostic. The app owns the only
     // compatibility banner; the server must never stamp a second one into HTML.
     const bundle = describeBundleDiagnostic(gradeWebBundle(webDir))
@@ -3008,7 +3109,27 @@ async function bootServer(
         : {}),
     })
     // Signing a device out closes its sockets in every workspace of this process at once.
-    if (ws) serverProcess.sockets.bind((credentialId) => ws.revokeClientCredential(credentialId))
+    if (ws)
+      serverProcess.sockets.bind((credentialId) => {
+        ws.revokeClientCredential(credentialId)
+        for (const previews of livePreviews.values()) previews.revokeCredential(credentialId)
+      })
+    if (ws && !hosted && !rehearsal && !recoveryOnly) {
+      const previewPort = resolveSetting('previewPort').value
+      previewListener = listenForPreviews({
+        find: (label, kind) => {
+          for (const previews of livePreviews.values()) {
+            const preview = previews.at(label, kind)
+            if (preview) return preview
+          }
+          return undefined
+        },
+        host,
+        ...(previewDomain ? { domain: previewDomain } : {}),
+        ...(previewPort === undefined ? {} : { port: previewPort }),
+      })
+      started.add('machine.previews')
+    }
 
     let acceptingRequests = true
     const requestsInFlight = new RequestsInFlight()
@@ -3715,6 +3836,7 @@ async function bootServer(
               ])
               // THE DRAIN (design point 16): every live workspace closes, 8 at a time, while the
               // database is open; its sockets then close with 4503 workspace_moved.
+              await stopPreviews()
               await liveHost?.close()
               await ws?.close()
               // A timer pass keeps its original executor context: awaiting it

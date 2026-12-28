@@ -59,6 +59,7 @@ import { DesktopTopic } from '../modules/desktop/topic'
 import { CheckoutPortsTopic } from '../modules/hosts/ports-topic'
 import { SavedReadings } from '../modules/live-readings'
 import { MachineConditionTopic } from '../modules/machines/condition-topic'
+import { PreviewViews } from '../modules/preview/views'
 import { AccountQuotaTopic, AccountUsageTopic } from '../modules/quota-history/quota-topic'
 import { type SessionLiveKind, SessionLiveTopics } from '../modules/sessions/live-topics'
 import { Session } from '../modules/sessions/session'
@@ -313,6 +314,8 @@ export interface TopicWorld {
     readonly readings: SavedReadings
     produce(): Promise<void>
   }
+  /** The `preview.view` producer: each toggle ends the preview, or has it open again. */
+  readonly preview: { toggle(id: string): void }
   /** The `session.murmurLabel` producer over a fake model: each produce is a new call in flight. */
   readonly murmur: {
     readonly topic: MurmurLabelTopic
@@ -577,7 +580,16 @@ export async function createTopicWorld(
     send: (_machine, frame) => daemon.receive(frame),
     publish: (id, value) => topics.publish('checkout.ports', id, value),
   })
+  // POD-16: whether one live preview is still there.
+  let previewOpen = true
+  const previewViews = new PreviewViews((id, value) => topics.publish('preview.view', id, value))
+  previewViews.bind({ watched: () => {}, isOpen: () => previewOpen })
   const producers: TopicProducers = {
+    'preview.view': counted('preview.view', {
+      start: (id) => previewViews.start(id),
+      stop: (id) => previewViews.stop(id),
+      snapshot: (id) => previewViews.snapshot(id),
+    }),
     'checkout.ports': counted('checkout.ports', {
       start: (id) => portsTopic.start(id),
       stop: (id) => portsTopic.stop(id),
@@ -766,6 +778,12 @@ export async function createTopicWorld(
           MACHINE,
         )
         await savedReadings.changed('session.contextUse', SESSION)
+      },
+    },
+    preview: {
+      toggle(id) {
+        previewOpen = !previewOpen
+        previewViews.publish(id, previewViews.snapshot(id))
       },
     },
     murmur: {
@@ -1414,8 +1432,8 @@ export function describeTopicConformance<K extends TopicKind>(c: TopicConformanc
       })
     }
 
-    // A kind visible to its own account reads nothing on subscribe: no read to fail.
-    const readsVisibility = decl.visibility !== 'account.self'
+    // A kind decided from its own id reads nothing on subscribe: no read to fail.
+    const readsVisibility = !['account.self', 'preview.own'].includes(decl.visibility)
 
     it.skipIf(!readsVisibility)(
       '12k. a visibility read that fails is answered transient, and the next heartbeat asks again',
