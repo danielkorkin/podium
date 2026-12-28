@@ -25,7 +25,7 @@
 
 import { type Draft, draft, lazy, now } from '@podium/mobx-helpers'
 import type { MemoryFactWire } from '@podium/model/browser'
-import { memoryFactRowId, RULE_PROPOSALS } from '@podium/model/browser'
+import { memoryFactRowId } from '@podium/model/browser'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import {
   action,
@@ -294,12 +294,6 @@ export class MemoryScreen {
     return myPreferences(this.deps.pool)?.memory?.enabled !== false
   }
 
-  /** Whether rules are proposed from the person's corrections (POD-8); off while memory is. */
-  @lazy get ruleProposals(): boolean {
-    const chosen = myPreferences(this.deps.pool)?.memory?.ruleProposals
-    return this.enabled && (chosen ?? RULE_PROPOSALS.onByDefault)
-  }
-
   /** The budget the person chose (300..1500 tokens). */
   @lazy get budgetTokens(): number {
     return myPreferences(this.deps.pool)?.memory?.budgetTokens ?? 800
@@ -539,12 +533,6 @@ export class MemoryScreen {
   async setEnabled(on: boolean): Promise<void> {
     await this.run('setting:enabled', null, () =>
       this.deps.setPreferences({ 'memory.enabled': on }),
-    )
-  }
-
-  async setRuleProposals(on: boolean): Promise<void> {
-    await this.run('setting:ruleProposals', null, () =>
-      this.deps.setPreferences({ 'memory.ruleProposals': on }),
     )
   }
 

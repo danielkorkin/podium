@@ -3,7 +3,11 @@
  * this person alone (`memory.corrections`), asked when the page opens. One said in enough sessions
  * is proposed as a project rule; `project-rules.ts` previews and writes it.
  */
+import { myPreferences } from '@podium/client-graph/per-user-records'
+import type { MobxPool } from '@podium/client-graph/pool'
 import { answerError, RequestAnswer } from '@podium/client-graph/request-answer'
+import { lazy } from '@podium/mobx-helpers'
+import { RULE_PROPOSALS } from '@podium/model/browser'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { action, observable, runInAction } from 'mobx'
 
@@ -23,13 +27,37 @@ export interface CorrectionsApi extends SyncSubmitTransport {
   }
 }
 
+/** The person's own setting, for all their projects. */
+export interface CorrectionsSetting {
+  readonly pool: MobxPool | null
+  readonly setPreferences: (values: Readonly<Record<string, unknown>>) => Promise<void>
+}
+
 export class PersonCorrections {
   readonly found = new RequestAnswer<readonly Correction[]>()
   /** The one being settled or deleted. */
   @observable accessor pending: string | null = null
   @observable accessor error: string | null = null
 
-  constructor(private readonly api: CorrectionsApi) {}
+  constructor(
+    private readonly api: CorrectionsApi,
+    private readonly setting: CorrectionsSetting,
+  ) {}
+
+  @lazy private get chosen() {
+    return this.setting.pool ? myPreferences(this.setting.pool)?.memory : undefined
+  }
+  /** Corrections are part of memory: off while it is. */
+  @lazy get memoryOn(): boolean {
+    return this.chosen?.enabled !== false
+  }
+  @lazy get on(): boolean {
+    return this.memoryOn && (this.chosen?.ruleProposals ?? RULE_PROPOSALS.onByDefault)
+  }
+  async turn(on: boolean): Promise<void> {
+    await this.setting.setPreferences({ 'memory.ruleProposals': on })
+    await this.load()
+  }
 
   async load(): Promise<void> {
     await this.found.load(async () => (await this.api.memory.corrections.query()).corrections)

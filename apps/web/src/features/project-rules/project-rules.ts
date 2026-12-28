@@ -34,7 +34,12 @@ import {
   observableRef,
   runInAction,
 } from 'mobx'
-import { type Correction, type CorrectionsApi, PersonCorrections } from './corrections'
+import {
+  type Correction,
+  type CorrectionsApi,
+  type CorrectionsSetting,
+  PersonCorrections,
+} from './corrections'
 
 type RulesAnswer = QueryAnswer<typeof MACHINE_QUERY_KINDS.projectRulesList>
 
@@ -354,8 +359,8 @@ export class RulesOfProjects {
 
   readonly corrections: PersonCorrections
 
-  constructor(api: RulesApi & CorrectionsApi) {
-    this.corrections = new PersonCorrections(api)
+  constructor(api: RulesApi & CorrectionsApi, setting: CorrectionsSetting) {
+    this.corrections = new PersonCorrections(api, setting)
     this.of = companion(
       (repository: SettingsRepository) =>
         new ProjectRules(repository, api, this.inTurn, this.corrections),

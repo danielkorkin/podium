@@ -592,21 +592,6 @@ const Footer = observer(function Footer({ screen }: { screen: MemoryScreen }): J
         Export Markdown
       </button>
       <div className="memory-switch">
-        <span
-          id="rule-proposals-label"
-          title="Agents record what you correct them on. One you repeat in a project is proposed as a project rule, in Settings > Projects. Nothing is written without you."
-        >
-          Propose project rules from my corrections
-        </span>
-        <Switch
-          aria-labelledby="rule-proposals-label"
-          checked={screen.ruleProposals}
-          disabled={!screen.enabled || screen.pending === 'setting:ruleProposals'}
-          onCheckedChange={(next) => void screen.setRuleProposals(next)}
-        />
-        <span className="memory-switch-state">{screen.ruleProposals ? 'On' : 'Off'}</span>
-      </div>
-      <div className="memory-switch">
         <span id="memory-switch-label">Memory</span>
         <Switch
           aria-labelledby="memory-switch-label"

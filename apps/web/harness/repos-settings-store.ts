@@ -316,3 +316,18 @@ const trpc = {
 }
 
 export const useSettingsTrpc = () => trpc as never
+const preferences = (ruleProposals: boolean) =>
+  pool?.apply({
+    type: 'update',
+    rows: [
+      {
+        kind: 'userPreferences',
+        id: 'u-person',
+        value: { id: 'u-person', memory: { enabled: true, budgetTokens: 800, ruleProposals } },
+      } as never,
+    ],
+  })
+preferences(new URLSearchParams(location.search).get('suggest') !== 'off')
+const setPreferences = async (values: Record<string, boolean>) =>
+  preferences(values['memory.ruleProposals'] === true)
+export const useSettingsClient = () => ({ trpc, setPreferences }) as never

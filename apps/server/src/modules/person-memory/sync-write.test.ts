@@ -13,6 +13,7 @@ import {
 } from '@podium/model'
 import type { ControlMessage } from '@podium/protocol/daemon'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { reportToServer } from '../../test-support/machine-reports'
 import { seedRows } from '../../test-support/seed-rows'
 import { disposeOracles, makeOracle, type Oracle } from '../sessions/oracle-support'
 import { FAMILY_COMMAND_NAMES } from '../sync-write/family-commands'
@@ -467,8 +468,7 @@ describe('podium memory correction on the entry point (POD-8)', () => {
     ).result as { outcome: string; result?: { outcome: string }; refusal?: { message: string } }
   /** What the machine reports once a person has written in a session. */
   const personWrites = async (o: Oracle, sessionId: SessionId) =>
-    await o.reg.gateway.routeDaemonFrame(o.store.hostMachine!.id, {
-      type: 'sessionActivity',
+    await reportToServer(o.reg, o.store.hostMachine!.id, 'sessionActivity', {
       sessionId,
       busy: true,
       active: true,
@@ -479,7 +479,7 @@ describe('podium memory correction on the entry point (POD-8)', () => {
       submittedAt: HOUR,
       personSubmittedAt: HOUR,
       observedAt: HOUR,
-    } as never)
+    })
   const instructions = async (o: Oracle, sessionId: SessionId) =>
     await o.reg.services.ruleCorrections.instructionsFor(sessionId)
 
@@ -500,12 +500,10 @@ describe('podium memory correction on the entry point (POD-8)', () => {
     const silent = await correct(o, sessionId, { text: 'Use tabs.' })
     expect(silent.refusal?.message).toMatch(/written nothing in this session/)
     await personWrites(o, sessionId)
-    await vi.waitFor(async () =>
-      expect(await correct(o, sessionId, { text: 'Use tabs.' })).toMatchObject({
-        outcome: 'applied',
-        result: { outcome: 'recorded' },
-      }),
-    )
+    expect(await correct(o, sessionId, { text: 'Use tabs.' })).toMatchObject({
+      outcome: 'applied',
+      result: { outcome: 'recorded' },
+    })
     const [saved] = await o.reg.services.ruleCorrections.of(firstAdminMemberId())
     expect(saved).toMatchObject({ text: 'Use tabs.', proposed: false, sessions: [{ sessionId }] })
     // Memory off means this is off too.

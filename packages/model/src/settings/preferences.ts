@@ -169,7 +169,7 @@ export type PersonTimeZone = z.infer<typeof PersonTimeZone>
  * tokens (about four characters a token); the profile's budget is the same.
  * `ruleProposals`: agents record what the person corrects them on, and Podium proposes a project
  * rule from it (POD-8). It works only while memory is on.
- * All are changed on the Memory screen.
+ * The first two are changed on the Memory screen, `ruleProposals` in a project's Agent rules.
  */
 export const MemoryPreferences = z.object({
   enabled: z.boolean().default(true),

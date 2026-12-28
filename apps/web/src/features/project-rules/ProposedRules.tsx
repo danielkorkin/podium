@@ -4,8 +4,10 @@
  * was recorded and is no proposal, to delete. Only the person who said it sees any of it.
  */
 import { observer } from '@podium/client-graph/react'
+import { RULE_PROPOSALS } from '@podium/model/browser'
 import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
+import { SwitchRow } from '@/features/settings/sections/shared'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
 import type { Correction } from './corrections'
 import type { ProjectRules } from './project-rules'
@@ -24,12 +26,21 @@ export const ProposedRules = observer(function ProposedRules({
 }): JSX.Element | null {
   const { corrections, proposals, recorded } = rules
   const problem = corrections?.error ?? corrections?.found.error
-  if (!corrections || (proposals.length === 0 && recorded.length === 0 && !problem)) return null
+  if (!corrections) return null
   const run = async (done: Promise<boolean>, receipt: string): Promise<void> => {
     if (await done) settingsReceipt(receipt)
   }
   return (
     <>
+      <SwitchRow
+        label="Suggest rules from my corrections"
+        description={`When you correct an agent, it records that correction in one sentence, which only you see. One you repeat in ${RULE_PROPOSALS.sessions} sessions of a project is suggested here. This is for all your projects.${
+          corrections.memoryOn ? '' : ' It needs memory, which you turned off in Settings > Memory.'
+        }`}
+        value={corrections.on}
+        disabled={!corrections.memoryOn}
+        onChange={(on) => corrections.turn(on)}
+      />
       {proposals.map((correction) => (
         <div key={correction.id} className="settings-list-row" data-testid="rules-proposal">
           <span className="settings-micro">Proposed rule</span>
@@ -61,8 +72,7 @@ export const ProposedRules = observer(function ProposedRules({
             Recorded corrections ({recorded.length})
           </summary>
           <p className="settings-prose mt-1">
-            What you corrected agents on in this project. One you repeat in several sessions becomes
-            a proposed rule. Only you see these.
+            What you corrected agents on in this project. Only you see these.
           </p>
           <ul>
             {recorded.map(({ correction, file }) => (

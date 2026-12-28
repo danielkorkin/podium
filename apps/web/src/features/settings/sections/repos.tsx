@@ -23,7 +23,7 @@ import {
 } from '@/features/project-rules/ProjectRulesSection'
 import type { OpenSession } from '@/features/project-rules/ProposedRules'
 import { type ProjectRules, RulesOfProjects } from '@/features/project-rules/project-rules'
-import { useSettingsTrpc } from '@/features/settings/stable-access'
+import { useSettingsClient, useSettingsTrpc } from '@/features/settings/stable-access'
 import { RepoBaseBranchMenu, usePodiumDefaultParentBranch } from '@/lib/BaseBranchMenu'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
@@ -55,9 +55,10 @@ export const ReposSection = observer(function ReposSection({
   /** One project's MCP servers and plugins, for its detail page. */
   agentTools?: AgentToolsOf
 }) {
-  const view = useOpeningView(useWorklistPool(), createRepositories)
-  const trpc = useSettingsTrpc()
-  const [rules] = useState(() => new RulesOfProjects(trpc))
+  const pool = useWorklistPool()
+  const view = useOpeningView(pool, createRepositories)
+  const { trpc, setPreferences } = useSettingsClient()
+  const [rules] = useState(() => new RulesOfProjects(trpc, { pool, setPreferences }))
   useEffect(() => void rules.corrections.load(), [rules])
   const { openTakeover, closeTakeover } = useSettingsFrame()
   const openAddProject = () =>

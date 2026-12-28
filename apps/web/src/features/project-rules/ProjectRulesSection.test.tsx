@@ -53,15 +53,24 @@ afterEach(() => {
   write.mockReset()
   recorded.mockReset()
   submit.mockReset()
+  setPreferences.mockClear()
+  memory = undefined
 })
 
 const openSession = vi.fn()
+const setPreferences = vi.fn(async (_values: object) => {})
+let memory: object | undefined
 async function mount(online = true) {
   const pool = new MobxPool({ selectedIssueId: null, coarseNow: 0 })
   pool.apply({
     type: 'update',
     rows: [{ kind: 'repo', id: alpha, value: { id: alpha, name: 'alpha', path: '/a' } as never }],
   })
+  if (memory)
+    pool.apply({
+      type: 'update',
+      rows: [{ kind: 'userPreferences', id: 'me', value: { id: 'me', memory } as never }],
+    })
   headerEntities(pool).apply([
     ...seedFixtureMachines(pool, [{ id: laptop, name: 'laptop', online }] as never),
     {
@@ -73,7 +82,7 @@ async function mount(online = true) {
   headerEntities(pool).order('repository', ['scan0'])
   const [row] = new SettingsRepositories(pool).rows
   if (!row) throw new Error('no project')
-  const corrections = new PersonCorrections(api as never)
+  const corrections = new PersonCorrections(api as never, { pool, setPreferences })
   if (recorded.getMockImplementation()) await corrections.load()
   const rules = new ProjectRules(row, api, undefined, corrections)
   render(
@@ -215,7 +224,7 @@ describe('agent rules of a project', () => {
 it('asks a few machines at a time', async () => {
   const answers: ((value: unknown) => void)[] = []
   ask.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
-  const projects = new RulesOfProjects(api)
+  const projects = new RulesOfProjects(api as never, { pool: null, setPreferences })
   const checkout = { bare: false, machineId: laptop, machineName: 'laptop', machineOnline: true }
   const rows = Array.from({ length: 6 }, (_, i) =>
     projects.of({ repoId: `repo-${i}`, checkouts: [checkout] } as never),
@@ -293,6 +302,26 @@ describe('rules proposed from corrections', () => {
       input: { correctionId: 'c1', as: 'written' },
     })
     expect(proposals()).toHaveLength(0)
+  })
+
+  it('is off until the person turns it on, and cannot be on while memory is off', async () => {
+    recorded.mockResolvedValue({ corrections: [] })
+    await mount()
+    const toggle = () => screen.getByRole('switch', { name: 'Suggest rules from my corrections' })
+    expect(toggle().getAttribute('aria-checked')).toBe('false')
+    expect(document.body.textContent).toMatch(/records that correction in one sentence/)
+    fireEvent.click(toggle())
+    await act(async () => {})
+    expect(setPreferences).toHaveBeenCalledWith({ 'memory.ruleProposals': true })
+    cleanup()
+    memory = { enabled: true, budgetTokens: 800, ruleProposals: true }
+    await mount()
+    expect(toggle().getAttribute('aria-checked')).toBe('true')
+    cleanup()
+    memory = { enabled: false, budgetTokens: 800, ruleProposals: true }
+    await mount()
+    expect(toggle().getAttribute('aria-checked')).toBe('false')
+    expect(document.body.textContent).toMatch(/It needs memory/)
   })
 
   it('dismisses a proposal without writing anything', async () => {
