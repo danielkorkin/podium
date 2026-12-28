@@ -216,16 +216,35 @@ describe('the budget (§7.1)', () => {
 
 describe('the person’s memory preference', () => {
   it('is on with the default budget unless it says otherwise, field by field', () => {
-    expect(memorySettingsFrom(undefined)).toEqual({ enabled: true, budgetTokens: 800 })
+    expect(memorySettingsFrom(undefined)).toEqual({
+      enabled: true,
+      budgetTokens: 800,
+      ruleProposals: false,
+    })
     expect(memorySettingsFrom({ enabled: true, budgetTokens: 1_200 })).toEqual({
       enabled: true,
       budgetTokens: 1_200,
+      ruleProposals: false,
     })
-    expect(memorySettingsFrom({ enabled: false })).toEqual({ enabled: false, budgetTokens: 800 })
+    expect(memorySettingsFrom({ enabled: false })).toEqual({
+      enabled: false,
+      budgetTokens: 800,
+      ruleProposals: false,
+    })
     // A budget out of range never turns a switched-off memory back on.
     expect(memorySettingsFrom({ enabled: false, budgetTokens: 9_999 })).toEqual({
       enabled: false,
       budgetTokens: 800,
+      ruleProposals: false,
     })
+  })
+
+  it('proposes rules only when the person said so, and never with memory off (POD-8)', () => {
+    for (const stored of [undefined, null, {}, { enabled: true }, { budgetTokens: 1_200 }])
+      expect(memorySettingsFrom(stored).ruleProposals).toBe(false)
+    for (const ruleProposals of [undefined, null, 'true', 1])
+      expect(memorySettingsFrom({ enabled: true, ruleProposals }).ruleProposals).toBe(false)
+    expect(memorySettingsFrom({ ruleProposals: true }).ruleProposals).toBe(true)
+    expect(memorySettingsFrom({ enabled: false, ruleProposals: true }).ruleProposals).toBe(false)
   })
 })

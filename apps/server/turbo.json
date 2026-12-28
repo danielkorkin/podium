@@ -4739,6 +4739,7 @@
         "src/origin-refusal.ts",
         "src/pairing-admission.ts",
         "src/people-memberships.test.ts",
+        "src/person-only-reads.test.ts",
         "src/plain-command-scope.ts",
         "src/plan-limits.test.ts",
         "src/plan-limits.ts",

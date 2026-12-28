@@ -102,13 +102,31 @@ it('the background role on a Claude login answers from its machine', async () =>
   ])
 })
 
-it('a failed turn is the call’s error, asked once, and a limit is recorded', async () => {
-  const { login, asked, failures, deps } = await world({ ok: false, error: 'claude 429: Limit' })
+// What the daemon answers (`parseClaudeOneShot`): Claude Code's own sentence, after the HTTP status
+// when the program gave one.
+it.each([
+  "claude 429: You've hit your session limit · resets 5am (America/New_York)",
+  "Claude Code: You've hit your weekly limit · resets Mon 12:00am (America/New_York)",
+])('a used-up plan is the call’s error, asked once, and recorded as a limit: %s', async (error) => {
+  const { login, asked, failures, deps } = await world({ ok: false, error })
   await expect(
     complete(deps, { credentialId: login.id, messages, actingUserId: OWNER }),
-  ).rejects.toThrow('claude 429: Limit')
+  ).rejects.toThrow(error)
   expect(asked).toHaveLength(1)
   expect(failures).toEqual(['limit'])
+})
+
+it.each([
+  'claude 429: Server is temporarily limiting requests (not your usage limit)',
+  'claude 529: Overloaded',
+  'Claude Code did not answer in time.',
+])('a failure that clears by itself says nothing about the login (POD-20): %s', async (error) => {
+  const { login, asked, failures, deps } = await world({ ok: false, error })
+  await expect(
+    complete(deps, { credentialId: login.id, messages, actingUserId: OWNER }),
+  ).rejects.toThrow(error)
+  expect(asked).toHaveLength(1)
+  expect(failures).toEqual([])
 })
 
 it('a signed-out login and a call with tools are not asked', async () => {

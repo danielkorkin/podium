@@ -78,6 +78,12 @@ const DERIVED_QUERY_REACH: Readonly<Record<string, Reach>> = {
   'memory.preview': callerKeyed("the caller's person memory"),
   'memory.search': callerKeyed("the caller's person memory"),
   'memory.export': callerKeyed("the caller's person memory"),
+  'memory.corrections': callerKeyed(
+    "the caller's own corrections, a person only (person-only-reads.test.ts)",
+  ),
+  'projectCommands.get': callerKeyed(
+    "the caller's own overrides and approval count, a person only (person-only-reads.test.ts)",
+  ),
   'automations.list': callerKeyed('automations the caller owns (listForUser)'),
   'automations.runs': callerKeyed('runs of automations the caller owns (runsForUser)'),
   'usage.summary': callerKeyed("the caller's own usage buckets, on a machine it may read"),

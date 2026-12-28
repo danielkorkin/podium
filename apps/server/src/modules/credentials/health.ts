@@ -397,7 +397,8 @@ const AUTH_CLASS = /auth|login|credential|unauthor|forbidden|api[_-]?key/i
  * Classify a failure from whichever signal the caller has: a harness error
  * class (`agentState.error.class`), a runtime turn failure reason, or an HTTP
  * status. A limit is checked first: "billing_error" is not a bad key. A 429 or a `rate_limit`
- * is a limit only when the provider's own words (`detail`) say the plan is used up.
+ * is a limit only when the provider's own words (`detail`) say the plan is used up. With neither
+ * a status nor a class (Claude Code's one-shot turn may give only its sentence), the words decide.
  */
 export function classifyCredentialFailure(signal: {
   errorClass?: string
@@ -418,6 +419,9 @@ export function classifyCredentialFailure(signal: {
     }
     if (LIMIT_CLASS.test(signal.errorClass) || isUsageLimitError(error)) return 'limit'
     if (AUTH_CLASS.test(signal.errorClass)) return 'rejected'
+  }
+  if (signal.httpStatus === undefined && signal.errorClass === undefined) {
+    return isUsageLimitText(signal.detail) ? 'limit' : 'other'
   }
   return 'other'
 }

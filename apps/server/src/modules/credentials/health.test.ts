@@ -437,6 +437,11 @@ describe('acceptance 2 and 3: rejections and limits', () => {
       }),
     ).toBe('limit')
     expect(classifyCredentialFailure({ httpStatus: 500 })).toBe('other')
+    // A sentence alone, with no status or class.
+    expect(classifyCredentialFailure({ detail: "Claude Code: You've hit your weekly limit" })).toBe(
+      'limit',
+    )
+    expect(classifyCredentialFailure({ detail: 'Claude Code: Not logged in' })).toBe('other')
     expect(httpStatusOf(new Error('anthropic 401: {"error":{}}'))).toBe(401)
     expect(httpStatusOf(new Error('https://api.openai.com/v1 429: slow down'))).toBe(429)
     expect(httpStatusOf(new Error('request timed out after 30s'))).toBeUndefined()
