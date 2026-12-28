@@ -75,6 +75,11 @@ import {
   WAIT_RECORDS,
 } from './api-alone-inputs'
 import { OPTIONAL, sampleOf, type ZodLike } from './api-alone-schema'
+import {
+  SURFACE_ROUTES_PROCESS_ENV,
+  SURFACE_UPLOAD_SESSION_ID,
+  uploadSurfaceBodies,
+} from './api-process-proof/route-fixtures'
 import { seedSurfaceFixtures } from './api-process-proof/seed'
 import type { StoredSurfaceRecords } from './api-process-proof/seed-records'
 import type { CoreApiAloneOp, CoreChangeRow, CoreSnapshot } from './core-test-api-alone'
@@ -992,6 +997,8 @@ export async function startApiAlone(
   } = {},
 ): Promise<ApiAloneHarness> {
   const pipe = await pipeEnv(engine)
+  // Every process alike, the reference too: the routes a deployment turns on (POD-83).
+  const surfaceEnv = opts.surfaceFixtures ? SURFACE_ROUTES_PROCESS_ENV : {}
   const world = await startCoreTestCluster(engine, {
     postgresProcesses: opts.apiProcesses === 1 ? 2 : 3,
     sqliteProcesses: opts.apiProcesses === 1 ? 2 : 3,
@@ -1000,9 +1007,9 @@ export async function startApiAlone(
     // shared local fixture directory stands in for the deployment's shared blob store.
     sharedStateDirectory: opts.surfaceFixtures === true,
     env: {
-      [A]: { ...pipe?.[A] },
-      [M]: { ...pipe?.[M] },
-      [B]: { ...pipe?.[B] },
+      [A]: { ...pipe?.[A], ...surfaceEnv },
+      [M]: { ...pipe?.[M], ...surfaceEnv },
+      [B]: { ...pipe?.[B], ...surfaceEnv },
     },
   })
   let reference: Cluster | undefined
@@ -1596,6 +1603,25 @@ export async function startApiAlone(
                 targetMachineId,
               })) as StoredSurfaceRecords
             },
+            routes: async () => {
+              await world.sessionRow(M, {
+                op: 'seed',
+                row: {
+                  sessionId: SURFACE_UPLOAD_SESSION_ID,
+                  machineId: daemon.machineId,
+                  status: 'live',
+                  agentKind: 'claude-code',
+                },
+              })
+              const token = (await world.apiAlone(M, {
+                op: 'uploadToken',
+                machineId: daemon.machineId,
+              })) as string
+              await uploadSurfaceBodies(world.route(A), token)
+              return {
+                unsubscribePath: (await world.apiAlone(M, { op: 'unsubscribePath' })) as string,
+              }
+            },
             continueAgent: async () => {
               const id = 'sess-api-proof-continue-8169'
               await world.sessionRow(M, {
@@ -1625,6 +1651,7 @@ export async function startApiAlone(
     reference = await startCoreTestCluster(engine, {
       postgresProcesses: 1,
       sqliteProcesses: 1,
+      env: { 0: surfaceEnv },
       copyOf: { root: world.root, cookie, ...(databaseUrl ? { databaseUrl } : {}) },
     })
     await world.start(A)

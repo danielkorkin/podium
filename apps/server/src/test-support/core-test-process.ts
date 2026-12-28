@@ -58,6 +58,11 @@ import { newCredentialId } from '../store/credentials'
 import { afterCommit } from '../store/executor/executor'
 import { syncChildCommand } from '../sync-child'
 import { WORKSPACE_ID_HEADER } from '../workspace-edge'
+import {
+  SURFACE_ROUTES_ENV,
+  surfaceImportPlugin,
+  surfaceMail,
+} from './api-process-proof/route-fixtures'
 import { storeChatItems } from './chat-items'
 import { coreTestApiAlone } from './core-test-api-alone'
 import { coreTestAttentionPush } from './core-test-attention-push'
@@ -336,11 +341,16 @@ const startingServer = startServer({
   ...(process.env.PODIUM_CORE_TEST_EFFECTS === undefined ? {} : { effectsRunnerOffForTests: true }),
   ...(backgroundWorker === undefined ? {} : { backgroundWorker }),
   ...(syncChild === undefined ? {} : { syncChild }),
+  // The routes a deployment turns on, for the surface run (POD-83).
+  ...(process.env[SURFACE_ROUTES_ENV] === '1' ? { mail: surfaceMail } : {}),
   // The test plugin with both per-workspace hooks (POD-8184).
-  ...(process.env[CORE_TEST_PLUGIN_ENV] === '1' || process.env[CORE_TEST_SLOW_WRITE_ENV] === '1'
+  ...([CORE_TEST_PLUGIN_ENV, CORE_TEST_SLOW_WRITE_ENV, SURFACE_ROUTES_ENV].some(
+    (key) => process.env[key] === '1',
+  )
     ? {
         plugins: [
           ...(process.env[CORE_TEST_PLUGIN_ENV] === '1' ? [corePlugin] : []),
+          ...(process.env[SURFACE_ROUTES_ENV] === '1' ? [surfaceImportPlugin] : []),
           // A slow write to stop an api process under (POD-8483).
           ...(process.env[CORE_TEST_SLOW_WRITE_ENV] === '1' ? [slowWritePlugin] : []),
         ],

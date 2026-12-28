@@ -17,6 +17,7 @@ export async function seedSurfaceFixtures(options: {
   replyMessage(): Promise<string>
   memoryFact(name: MemoryTarget): Promise<{ id: string; receiptEntryId: string | null }>
   records(): Promise<StoredSurfaceRecords>
+  routes(): Promise<{ unsubscribePath: string }>
   continueAgent(): Promise<string>
 }): Promise<SurfaceFixtures> {
   const call = async <T>(name: string, input: unknown, type: 'mutation' | 'query' = 'mutation') => {
@@ -187,6 +188,7 @@ export async function seedSurfaceFixtures(options: {
     memoryFactIds,
     memoryUndoEntryId,
     records: await options.records(),
+    ...(await options.routes()),
     cancelMessageId: await options.replyMessage(),
     continueAgentId: await options.continueAgent(),
     targetMachineId: options.targetMachineId,

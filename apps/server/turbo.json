@@ -5048,6 +5048,7 @@
         "src/test-support/agent-session-rows.ts",
         "src/test-support/api-alone-inputs.ts",
         "src/test-support/api-alone-schema.ts",
+        "src/test-support/api-process-proof/route-fixtures.ts",
         "src/test-support/api-process-proof/seed-records.ts",
         "src/test-support/approvals.ts",
         "src/test-support/artifact-store.ts",

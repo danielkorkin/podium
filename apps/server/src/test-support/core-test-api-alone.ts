@@ -48,6 +48,11 @@ import type { SessionStore } from '../store'
 import { storeEngineFor } from '../store-database'
 import type { ApiAloneFixtures } from './api-alone-inputs'
 import { OPTIONAL, sampleOf } from './api-alone-schema'
+import {
+  seedCloudOperation,
+  surfaceUnsubscribePath,
+  surfaceUploadToken,
+} from './api-process-proof/route-fixtures'
 import { seedStoredSurfaceRecords } from './api-process-proof/seed-records'
 import { heapClasses } from './heap-classes'
 import { storeSql } from './store-sql'
@@ -133,6 +138,12 @@ export type CoreApiAloneOp =
   | { op: 'pairingCheck'; code: string }
   /** Verify the actual stored hash, expiry and unused state of a generated fixture link. */
   | { op: 'linkTokenCheck'; recordId: string; token: string; kind: 'invitation' | 'password-reset' }
+  /** A notice email's unsubscribe link, as its path and signed query (POD-83). */
+  | { op: 'unsubscribePath' }
+  /** A cloud machine waiting for its create operation's end report. */
+  | { op: 'cloudOperation' }
+  /** A daemon's token for the upload routes; the first one mints the workspace's key. */
+  | { op: 'uploadToken'; machineId: string }
   /** Sample declared inputs from this process's actual composed sync registry. */
   | { op: 'surfaceInputs'; fixtures: ApiAloneFixtures }
   /** Existing stored conversation, question, approval and mailbox targets for the proof. */
@@ -573,6 +584,14 @@ export function coreTestApiAlone(deps: {
       case 'surfaceRecords':
         if (!services) throw new Error('this core holds no data composition')
         return await seedStoredSurfaceRecords(store, services, op, asAgent)
+      case 'unsubscribePath':
+        return await surfaceUnsubscribePath(store)
+      case 'cloudOperation':
+        if (!services) throw new Error('this core holds no data composition')
+        await seedCloudOperation(store, services)
+        return null
+      case 'uploadToken':
+        return await surfaceUploadToken(store, op.machineId)
       case 'surfaceInputs': {
         if (!services) throw new Error('this core holds no data composition')
         return Object.fromEntries(

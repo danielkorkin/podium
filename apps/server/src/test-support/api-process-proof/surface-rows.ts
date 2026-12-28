@@ -29,14 +29,23 @@
  */
 
 import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { SESSION_INTERRUPT_KIND } from '@podium/model'
 import {
   CAP_SYNC_HTTP_V1,
   CLIENT_WIRE_VERSION,
+  chatBodyPreviewReadPath,
+  chatBodyReadPath,
+  chatBodyUploadPath,
   parseSyncRecord,
   SYNC_WIRE_VERSION_HEADER,
   type SyncRecordLenient,
 } from '@podium/protocol'
+import {
+  CHAT_HISTORY_BELOW_HEADER,
+  chatHistoryUploadPath,
+  MACHINE_UPLOAD_SHA256_HEADER,
+} from '@podium/protocol/daemon'
 import { verifyPasswordHash } from '@podium/runtime/auth-store'
 import WebSocket from 'ws'
 import { API_SURFACE, type SurfaceRow } from '../../api-surface'
@@ -56,6 +65,16 @@ import { type ApiAloneCase, type ApiAloneFixtures, WAIT_RECORDS } from '../api-a
 import type { CoreTestRoute } from '../core-test-cluster'
 import { liveDial } from '../live-dial'
 import { recordSurfaceInput } from './record-inputs'
+import {
+  bodyUploadHeaders,
+  SURFACE_BODIES,
+  SURFACE_CALLBACK_TOKEN,
+  SURFACE_CLOUD_OPERATION,
+  SURFACE_IMPORT_TOKEN,
+  SURFACE_UPLOAD_SESSION_ID,
+  sha256Of,
+  surfaceHistoryPack,
+} from './route-fixtures'
 
 /** Rows the surface run does not send on this deployment, each with why and what covers it. */
 export const SURFACE_EXCEPTIONS: Readonly<Record<string, string>> = {
@@ -622,12 +641,28 @@ async function answerOf(response: Response): Promise<ApiAloneAnswer> {
 
 /** One HTTP request of an edge row. */
 interface EdgeRequest {
-  readonly method: 'GET' | 'POST'
+  readonly method: 'GET' | 'POST' | 'PUT'
   /** The path and query; built from the fixtures. */
   readonly path: (fixtures: ApiAloneFixtures) => string
   readonly body?: (fixtures: ApiAloneFixtures) => unknown
+  /** A body sent as these bytes, with no content type of its own. */
+  readonly bytes?: Uint8Array<ArrayBuffer> | string
+  readonly headers?: Readonly<Record<string, string>>
   /** Sent without the person's sign-in. */
   readonly anonymous?: true
+  /** Sent as the fixture machine's daemon: its upload token, minted for each world's request. */
+  readonly upload?: true
+  /** The cloud machine it reports on is made first, in the world it is sent to. */
+  readonly cloudOperation?: true
+  /** What both worlds must answer, and what the case shows; equal refusals alone prove little. */
+  readonly answers?: {
+    readonly name: string
+    readonly status: number
+    readonly body?: unknown
+    readonly includes?: string
+    /** Text of a row the request must add. */
+    readonly added?: { readonly table: string; readonly includes: string }
+  }
   /** Check that the generated link carries this invitation's token, then compare its path/token. */
   readonly invitationLink?: true
   /** Validate and compare the ordered bootstrap records rather than opaque NDJSON text. */
@@ -650,9 +685,16 @@ const post = (path: string, body: (fixtures: ApiAloneFixtures) => unknown): Edge
   body,
 })
 
+const historyPack = await surfaceHistoryPack()
+const { preview, image, uploaded } = SURFACE_BODIES
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` })
+
 /** The request of each HTTP route (`http:` rows of `API_SURFACE`), by entry. */
 export const EDGE_REQUESTS: Readonly<Record<string, EdgeRequest>> = {
   'http:GET /health': get('/health'),
+  'http:GET /ready': get('/ready', {
+    answers: { name: 'the process admits traffic', status: 200, body: { ready: true } },
+  }),
   'http:GET /.well-known/podium': get('/.well-known/podium'),
   'http:GET /': get('/'),
   'http:GET /workspace': get('/workspace'),
@@ -660,6 +702,13 @@ export const EDGE_REQUESTS: Readonly<Record<string, EdgeRequest>> = {
   'http:GET /mobile/*': get('/mobile/index.html'),
   'http:GET /locate-proof': get('/locate-proof?nonce=api-process-proof'),
   'http:GET /updates/*': get('/updates/latest.json'),
+  // A signed publication would replace every update target the other rows read.
+  'http:GET /updates/daemon/*': get('/updates/daemon/artifact/0.0.0/linux-x64.tar.gz', {
+    answers: {
+      name: 'no route: this deployment publishes no daemon (served bundles: prebuilt-daemon-release.test.ts)',
+      status: 404,
+    },
+  }),
   'http:ALL /platform/*': get('/platform/api-process-proof'),
   'http:GET /version': get('/version', {
     perProcess: 'its public build and pairing identity are the answering process’s',
@@ -668,6 +717,16 @@ export const EDGE_REQUESTS: Readonly<Record<string, EdgeRequest>> = {
   'http:GET /setup/config': get('/setup/config'),
   'http:GET /setup/mobile': get('/setup/mobile'),
   'http:GET /auth/status': get('/auth/status'),
+  'http:GET /notifications/unsubscribe': {
+    method: 'GET',
+    path: (fixtures) => fixtures.surface?.unsubscribePath ?? '/notifications/unsubscribe',
+    anonymous: true,
+    answers: {
+      name: 'the signed link of a notice email opens its page',
+      status: 200,
+      includes: 'Unsubscribe from this type of email?',
+    },
+  },
   'http:POST /auth/logout': post('/auth/logout', () => ({})),
   'http:POST /auth/login': {
     method: 'POST',
@@ -767,6 +826,64 @@ export const EDGE_REQUESTS: Readonly<Record<string, EdgeRequest>> = {
     path: (fixtures) =>
       `/files/artifact/workspace/${encodeURIComponent(fixtures.workspaceId)}/${encodeURIComponent(fixtures.issueId)}/${encodeURIComponent(fixtures.surface?.artifactId ?? '1')}/report.md`,
   },
+  'http:GET /files/chat-body/:sessionId/:sha256': get(
+    chatBodyReadPath(SURFACE_UPLOAD_SESSION_ID, sha256Of(image.text)),
+    { answers: { name: 'a stored body', status: 200, body: image.text } },
+  ),
+  'http:GET /files/chat-body/:sessionId/:sha256/preview': get(
+    chatBodyPreviewReadPath(SURFACE_UPLOAD_SESSION_ID, sha256Of(image.text)),
+    { answers: { name: "a stored image's preview", status: 200, body: preview.text } },
+  ),
+  'http:PUT /machine-upload/history/:sessionId/:first/:last': {
+    method: 'PUT',
+    path: () =>
+      chatHistoryUploadPath(SURFACE_UPLOAD_SESSION_ID, historyPack.firstSeq, historyPack.lastSeq),
+    bytes: new Uint8Array(historyPack.bytes),
+    headers: {
+      [MACHINE_UPLOAD_SHA256_HEADER]: historyPack.sha256,
+      [CHAT_HISTORY_BELOW_HEADER]: 'none',
+    },
+    anonymous: true,
+    upload: true,
+    answers: { name: 'a pack is stored', status: 200, body: { ok: true, state: 'stored' } },
+  },
+  'http:GET /machine-upload/chat-body/:sessionId/:sha256': get(
+    chatBodyUploadPath(SURFACE_UPLOAD_SESSION_ID, sha256Of(image.text)),
+    {
+      anonymous: true,
+      upload: true,
+      answers: { name: 'a stored body', status: 200, body: { ok: true, state: 'stored' } },
+    },
+  ),
+  'http:PUT /machine-upload/chat-body/:sessionId/:sha256/:part': {
+    method: 'PUT',
+    path: () => chatBodyUploadPath(SURFACE_UPLOAD_SESSION_ID, sha256Of(uploaded.text), 0),
+    bytes: uploaded.text,
+    headers: bodyUploadHeaders(uploaded),
+    anonymous: true,
+    upload: true,
+    answers: { name: 'a body is stored', status: 200, body: { ok: true, state: 'stored' } },
+  },
+  'http:ALL /import/v1/*': get('/import/v1/status', {
+    headers: bearer(SURFACE_IMPORT_TOKEN),
+    anonymous: true,
+    answers: {
+      name: 'the status of a waiting import grant',
+      status: 200,
+      includes: '"state":"waiting"',
+    },
+  }),
+  // A slot list would put a connect token on every live dial of the run.
+  'http:GET /live/where': get('/live/where?use=client', {
+    answers: {
+      name: 'a member is recognized; this deployment has no slot list (addresses: live-directory/route.test.ts)',
+      status: 503,
+      body: {
+        error: 'live_directory_unconfigured',
+        message: 'This server has no slot list.',
+      },
+    },
+  }),
   'http:POST /mcp': post('/mcp', () => ({
     jsonrpc: '2.0',
     id: 1,
@@ -781,10 +898,66 @@ export const EDGE_REQUESTS: Readonly<Record<string, EdgeRequest>> = {
     path: (fixtures) => `/operator/workspaces/${encodeURIComponent(fixtures.workspaceId)}/drain`,
     body: () => ({}),
   },
+  // Only a machine process takes a workspace; C is one and A is not, so an operator's own take
+  // cannot be compared. Both refuse a caller without the operator token.
+  'http:POST /operator/workspaces/:id/take': {
+    method: 'POST',
+    path: (fixtures) => `/operator/workspaces/${encodeURIComponent(fixtures.workspaceId)}/take`,
+    body: () => ({}),
+    answers: {
+      name: 'refused without the operator token (the take: operator-routes.test.ts)',
+      status: 401,
+      body: { error: 'unauthorized' },
+    },
+  },
+  'http:POST /internal/cloud-machines/operation-ended': {
+    ...post('/internal/cloud-machines/operation-ended', (fixtures) => ({
+      workspaceId: fixtures.workspaceId,
+      runtimeRef: SURFACE_CLOUD_OPERATION.runtimeRef,
+      operationId: SURFACE_CLOUD_OPERATION.operationId,
+      kind: 'create',
+      status: 'succeeded',
+      state: 'awake',
+      failure: null,
+    })),
+    headers: bearer(SURFACE_CALLBACK_TOKEN),
+    anonymous: true,
+    cloudOperation: true,
+    answers: {
+      name: "a cloud machine's create ended: its row says awake",
+      status: 204,
+      added: { table: 'cloud_machines', includes: '"power_observed":"awake"' },
+    },
+  },
   // The machine process's live routes (verdict e): see `LIVE_PATHS`.
   'http:GET /desktop-stream/*': get('/desktop-stream/api-process-proof'),
   'http:GET /desktop-stream/view/*': get('/desktop-stream/view/api-process-proof'),
 }
+
+/** The case's check that an answer is the one the row declares, in both worlds. */
+const expectedAnswer =
+  (answers: NonNullable<EdgeRequest['answers']>) =>
+  ({
+    answer,
+    added,
+  }: {
+    answer: ApiAloneAnswer
+    added: Readonly<Record<string, readonly string[]>>
+  }): string[] => {
+    const { status, body, includes, added: row } = answers
+    const problems: string[] = []
+    if (
+      answer.status !== status ||
+      (body !== undefined && !isDeepStrictEqual(answer.body, body)) ||
+      (includes !== undefined && !JSON.stringify(answer.body).includes(includes))
+    )
+      problems.push(
+        `expected ${status} ${JSON.stringify(body ?? includes ?? '(any body)')}; received ${JSON.stringify(answer)}`,
+      )
+    if (row && !(added[row.table] ?? []).some((text) => text.includes(row.includes)))
+      problems.push(`no added row of ${row.table} holds ${row.includes}`)
+    return problems
+  }
 
 /** The dial of each socket row (verdict e, and `/feed`), by entry: its path and query. */
 const SOCKET_PATHS: Readonly<Record<string, string>> = {
@@ -1213,7 +1386,10 @@ function rowOf(
                 ? `${request.method} (its body is per process: ${request.perProcess})`
                 : request.invitationLink
                   ? `${request.method} (link origin belongs to the answering server; token must match)`
-                  : request.method,
+                  : request.answers
+                    ? `${request.method} (${request.answers.name})`
+                    : request.method,
+              ...(request.answers ? { expect: expectedAnswer(request.answers) } : {}),
               ...(surface.entry === 'http:GET /files/asset'
                 ? {
                     expect: ({ answer }: { answer: ApiAloneAnswer }) =>
@@ -1225,11 +1401,12 @@ function rowOf(
               input: (fixtures) => ({
                 path: request.path(fixtures),
                 body: request.body?.(fixtures),
+                ...(request.upload ? { machineId: fixtures.machineId } : {}),
               }),
             },
           ],
           send: async (to, input) => {
-            const sent = input as { path: string; body: unknown }
+            const sent = input as { path: string; body: unknown; machineId?: string }
             const headers: Record<string, string> = { ...to.route.clientHeaders }
             // The test router supplies this loopback caller for A. Give C the same trusted
             // proxy fact so failed pairing attempts write the same per-peer budget.
@@ -1238,12 +1415,21 @@ function rowOf(
               headers[SYNC_WIRE_VERSION_HEADER] = String(CLIENT_WIRE_VERSION)
             if (request.anonymous) delete headers.cookie
             if (sent.body !== undefined) headers['content-type'] = 'application/json'
+            Object.assign(headers, request.headers)
+            if (request.cloudOperation) await to.op({ op: 'cloudOperation' })
+            if (sent.machineId !== undefined) {
+              const token = await to.op({ op: 'uploadToken', machineId: sent.machineId })
+              Object.assign(headers, bearer(token as string))
+            }
+            // `null` is a body (the tRPC mount's row); only an absent one sends none.
+            const body =
+              request.bytes ?? (sent.body === undefined ? undefined : JSON.stringify(sent.body))
             const send = async (base: string) =>
               await answerOf(
                 await fetch(`${base}${sent.path}`, {
                   method: request.method,
                   headers,
-                  ...(sent.body === undefined ? {} : { body: JSON.stringify(sent.body) }),
+                  ...(body === undefined ? {} : { body }),
                   redirect: 'manual',
                   signal: AbortSignal.timeout(20_000),
                 }),

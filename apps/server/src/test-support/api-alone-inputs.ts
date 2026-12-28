@@ -118,6 +118,8 @@ export interface ApiAloneFixtures {
     >
     readonly memoryUndoEntryId: string
     readonly records: StoredSurfaceRecords
+    /** The path and signed query of a notice email's unsubscribe link (POD-83). */
+    readonly unsubscribePath: string
     readonly cancelMessageId: string
     readonly continueAgentId: string
     /** Separate paired machine for handoff and a simulated uninstall after other rows. */
