@@ -6,7 +6,9 @@
  * harness. A state folded again from history (`replayed`) takes no checkpoint: its moment is past.
  *
  * NOTHING WAITS FOR IT. A checkpoint is taken beside the agent, never before its turn is allowed to
- * begin; one that fails is logged. The end of the turn before has the files as they were.
+ * begin; one that fails is logged. When nothing changed since the turn before ended, that turn's
+ * checkpoint is this one's start and none is made. When a file changed after the turn began, the
+ * agent was already editing, and the checkpoint is marked `approximate`.
  *
  * ONE AT A TIME PER CHECKOUT, and at most one more waiting: many agents share a main checkout, and
  * a checkpoint that has not started yet will read the files of every turn that ended before it.
@@ -17,12 +19,9 @@ import { isTurnOpen, type SessionId } from '@podium/model'
 import type { CheckpointReason } from '@podium/protocol'
 import { withWorktreePathLock } from '../git/repo-lock'
 import type { Checkout } from './store'
-import { checkoutOf, sweepCheckpoints, takeCheckpoint } from './store'
+import { checkoutOf, takeCheckpoint } from './store'
 
 const log = createLogger('daemon:checkpoints')
-
-/** The most repositories remembered for a clean-up after a worktree's removal. */
-const REPOS_REMEMBERED = 200
 
 /**
  * Whether the agent is in a turn. A question it waits on is inside the turn. An agent whose state
@@ -32,19 +31,27 @@ const REPOS_REMEMBERED = 200
 export const inTurn = (state: ObservedAgentState | undefined): boolean =>
   state !== undefined && state.phase !== 'unknown' && isTurnOpen(state)
 
+/** When the turn began: the harness's own time when it is earlier than the news of it. */
+const beganAt = (state: ObservedAgentState): number => {
+  const since = Date.parse(state.since)
+  return Number.isNaN(since) ? Date.now() : Math.min(since, Date.now())
+}
+
+/** One end of a turn. `turnBegan` (ms) only at its start. */
+export interface Boundary {
+  readonly reason: CheckpointReason
+  readonly sessionId: SessionId
+  readonly turnBegan?: number
+}
+
 export interface CheckpointRecorderDeps {
   /** The folder a session works in now; undefined for one this daemon does not hold. */
   cwdOf(sessionId: SessionId): string | undefined
-  readonly take?: (
-    checkout: Checkout,
-    input: { reason: CheckpointReason; sessionId: SessionId },
-  ) => Promise<unknown>
+  readonly take?: (checkout: Checkout, input: Boundary) => Promise<unknown>
 }
 
 export interface CheckpointRecorder {
   observed(sessionId: SessionId, state: ObservedAgentState, replayed: boolean): void
-  /** A worktree may be gone: drop the checkpoints of those that are. */
-  worktreesChanged(): Promise<void>
   /** Every checkpoint asked for so far is taken. For tests and a clean stop. */
   settled(): Promise<void>
   close(): void
@@ -52,7 +59,7 @@ export interface CheckpointRecorder {
 
 interface Line {
   running: Promise<void>
-  next?: { reason: CheckpointReason; sessionId: SessionId }
+  next?: Boundary
 }
 
 export function createCheckpointRecorder(deps: CheckpointRecorderDeps): CheckpointRecorder {
@@ -62,18 +69,12 @@ export function createCheckpointRecorder(deps: CheckpointRecorderDeps): Checkpoi
       await withWorktreePathLock(checkout.root, () => takeCheckpoint(checkout, input)))
   const turns = new Map<SessionId, boolean>()
   const lines = new Map<string, Line>()
-  /** The git folders of the repositories this daemon took a checkpoint in, the latest last. */
-  const repos = new Set<string>()
   const asked = new Set<Promise<void>>()
   let closed = false
 
-  const run = async (
-    checkout: Checkout,
-    input: { reason: CheckpointReason; sessionId: SessionId },
-  ): Promise<void> => {
+  const run = async (checkout: Checkout, input: Boundary): Promise<void> => {
     try {
       await take(checkout, input)
-      await sweepCheckpoints(checkout.commonDir)
     } catch (err) {
       log.warn('could not take a checkpoint', { root: checkout.root, reason: input.reason, err })
     }
@@ -99,14 +100,11 @@ export function createCheckpointRecorder(deps: CheckpointRecorderDeps): Checkpoi
     return made.running
   }
 
-  const boundary = async (reason: CheckpointReason, sessionId: SessionId): Promise<void> => {
-    const cwd = deps.cwdOf(sessionId)
+  const boundary = async (input: Boundary): Promise<void> => {
+    const cwd = deps.cwdOf(input.sessionId)
     const checkout = cwd ? await checkoutOf(cwd) : undefined
     if (!checkout || closed) return
-    repos.delete(checkout.commonDir)
-    repos.add(checkout.commonDir)
-    if (repos.size > REPOS_REMEMBERED) repos.delete(repos.values().next().value as string)
-    await start(checkout, { reason, sessionId })
+    await start(checkout, input)
   }
 
   return {
@@ -119,20 +117,13 @@ export function createCheckpointRecorder(deps: CheckpointRecorderDeps): Checkpoi
       // The first state after a daemon start may be the end of a turn that ran meanwhile; when it
       // is not, the files are those of the newest checkpoint and none is made.
       if (replayed || before === now || (before === undefined && state.phase === 'unknown')) return
-      const work = boundary(now ? 'turn-start' : 'turn-end', sessionId).catch((err) =>
-        log.warn('could not take a checkpoint', { sessionId, err }),
-      )
+      const work = boundary(
+        now
+          ? { reason: 'turn-start', sessionId, turnBegan: beganAt(state) }
+          : { reason: 'turn-end', sessionId },
+      ).catch((err) => log.warn('could not take a checkpoint', { sessionId, err }))
       asked.add(work)
       void work.finally(() => asked.delete(work))
-    },
-    async worktreesChanged() {
-      for (const commonDir of repos) {
-        try {
-          await sweepCheckpoints(commonDir)
-        } catch (err) {
-          log.warn('could not drop the checkpoints of a removed worktree', { commonDir, err })
-        }
-      }
     },
     async settled() {
       while (asked.size > 0) await Promise.all(asked)

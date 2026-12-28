@@ -26,6 +26,8 @@ import './modules/fleet/uninstall-command'
 // commands are created by an api process, ended by a machine process and expired by the
 // background worker.
 import './modules/machines/harness-commands'
+// Putting files back (POD-17): its end tells the agents of the folder, in any role.
+import './modules/git/checkpoint-restore'
 import './modules/repos/clone-command'
 import './modules/fleet/folder-commands'
 import './modules/machines/skill-commands'

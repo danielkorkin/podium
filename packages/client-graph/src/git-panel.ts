@@ -3,6 +3,7 @@
  * repo ops (statusProbe / logPanel / diffFile / commitFiles) → render-ready
  * rows. Rendering lives in GitPanelView.tsx.
  */
+import { unquotePath } from './git-quote'
 
 /** One changed file — from `git status --porcelain=v1 -b` for the working tree,
  *  or from a commit's own file list (see `committed`). */
@@ -31,14 +32,6 @@ export type StatusHeader = {
   upstream: string | null
   ahead: number
   behind: number
-}
-
-/** Strip the C-style quoting git applies to paths with special characters. */
-function unquotePath(p: string): string {
-  if (!(p.startsWith('"') && p.endsWith('"') && p.length >= 2)) return p
-  return p
-    .slice(1, -1)
-    .replace(/\\([\\"tn])/g, (_, c: string) => (c === 't' ? '\t' : c === 'n' ? '\n' : c))
 }
 
 /** Parse `git status --porcelain=v1 -b` output (the statusProbe op). */

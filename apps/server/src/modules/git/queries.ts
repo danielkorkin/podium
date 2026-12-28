@@ -1,35 +1,18 @@
 /** Git read authorization uses stored repository and checkout facts on any API process. */
-import { machinePathsEqual, normalizeRepoPath } from '@podium/model'
 import { MACHINE_QUERY_KINDS as K } from '@podium/protocol'
-import { inferRepoFromRoots } from '../../repo-registry'
 import { defineQueryKind, type ForMachineContext, type MayAskInput } from '../machine-queries/kinds'
 import { MachineQueryRefused } from '../machine-queries/refusal'
+import { registeredCheckout } from './registered-checkout'
 
 function forbidden(message: string): never {
   throw new MachineQueryRefused('forbidden', message)
 }
 
 async function repositoryRoot(cwd: string, ctx: ForMachineContext) {
-  const registered = await ctx.store.repos.listRepoPaths(ctx.machineId)
-  const repoRoot = inferRepoFromRoots(registered, cwd)
-  if (repoRoot !== undefined) return { repoRoot }
-  const worktrees = (await ctx.store.checkouts.ofMachine(ctx.machineId)).filter(
-    (w) => w.kind === 'worktree',
+  return (
+    (await registeredCheckout(ctx.store, ctx.machineId, cwd)) ??
+    forbidden('root is not a known repository path')
   )
-  const path = inferRepoFromRoots(
-    worktrees.map((w) => w.path),
-    cwd,
-  )
-  const worktree = worktrees.find(
-    (w) => path !== undefined && machinePathsEqual(normalizeRepoPath(w.path), path),
-  )
-  const root =
-    worktree &&
-    registered.find((r) =>
-      machinePathsEqual(normalizeRepoPath(r), normalizeRepoPath(worktree.root)),
-    )
-  if (!root || !worktree) forbidden('root is not a known repository path')
-  return { repoRoot: root, worktreeRoot: worktree.path }
 }
 
 /** `use` on the machine, and a folder of a repository registered on it. */
@@ -98,6 +81,8 @@ for (const kind of [
   K.githubIssues,
   K.githubIssue,
   K.gitBranches,
+  K.checkpointList,
+  K.checkpointDiff,
 ]) {
   defineQueryKind({
     kind,

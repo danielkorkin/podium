@@ -165,3 +165,50 @@ describe('file commands ask the scoped machine', () => {
     })
   })
 })
+
+describe('checkpoints', () => {
+  const ID = '1790000000000-0a1b2c3d'
+
+  it('asks the scoped machine, and restores through one effect record on it', async () => {
+    const machineId = asMachineId('m-file')
+    const ask = vi.fn(async (input: { kind: string }) => ({
+      ok: true,
+      answer:
+        input.kind === 'checkpoint.list'
+          ? { checkpoints: [], working: false, merging: false }
+          : { files: [], total: 0 },
+    }))
+    const mutate = vi.fn(async (_input: unknown) => ({
+      outcome: 'applied',
+      receipt: { feedId: 'f', epoch: 'e', seq: 1 },
+      replayed: false,
+    }))
+    const commands = createFilesCommands(
+      {
+        api: { machineQueries: { ask: { query: ask } }, sync: { submit: { mutate } } },
+        fileMachine: () => machineId,
+      } as unknown as CommandDeps<PodiumClientApi>,
+      () => {},
+    )
+    await commands.checkpoints({ root: '/repo' })
+    await commands.checkpointDiff({ root: '/repo', checkpoint: ID, path: 'a' })
+    expect(ask.mock.calls.map(([input]) => input)).toEqual([
+      { machineId, kind: 'checkpoint.list', request: { cwd: '/repo' } },
+      {
+        machineId,
+        kind: 'checkpoint.diff',
+        request: { cwd: '/repo', checkpoint: ID, path: 'a' },
+      },
+    ])
+    await commands.restore({ id: 'eff_1', root: '/repo', paths: ['a'] })
+    expect(mutate.mock.calls[0]?.[0]).toMatchObject({
+      command: 'effects.create',
+      input: {
+        id: 'eff_1',
+        kind: 'checkpoint.restore',
+        target: { kind: 'machine', id: machineId },
+        input: { root: '/repo', paths: ['a'] },
+      },
+    })
+  })
+})

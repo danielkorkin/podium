@@ -169,6 +169,7 @@ or move the date and say why in the same commit.
 - [frontend-data.md](docs/agents/frontend-data.md): client data models in the MobX pool.
 - [server-data.md](docs/agents/server-data.md): server reads, writes and caches; statement-count and query-plan checks.
 - [command-status.md](docs/agents/command-status.md): declaring a machine command's status, reasons, cancellation and tests.
+- [checkpoints.md](docs/agents/checkpoints.md): files saved at every agent turn, restoring them, and the limits.
 - [driving-podium.md](docs/agents/driving-podium.md) and [driving-desktop.md](docs/agents/driving-desktop.md): runtime verification.
 - [multi-instance.md](docs/agents/multi-instance.md): independent instances on one machine.
 - [boat-windows.md](docs/agents/boat-windows.md): the Windows sandbox.

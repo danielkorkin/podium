@@ -7,7 +7,10 @@
  * before it changes anything, from the sessions it holds:
  * - an agent is mid-turn in the folder: refused `working`, unless the person was told and named
  *   single files (`whileWorking`);
- * - all files in a shared checkout (the main one, or one where another agent runs): `shared`.
+ * - all files in a shared checkout (the main one, or one where another agent runs): `shared`;
+ * - a merge or rebase is unfinished: `merging`, for all files and for a discard, which would drop
+ *   the conflict git recorded in the index. A single file from a checkpoint leaves the index alone.
+ * It looks again once the files are saved, which can take a while.
  *
  * THE FILES ARE SAVED FIRST. Without that checkpoint nothing changes (`not-saved`), so every
  * restore can be undone by restoring it.
@@ -16,6 +19,8 @@
  * while it ran ends `unknown` `check-files`: running it again would save half-restored files as
  * the newest checkpoint and could undo what the person did since.
  */
+
+import { createLogger } from '@podium/logger'
 import {
   CHECKPOINT_FILES_MAX,
   CHECKPOINT_RESULT_FILES_MAX,
@@ -46,6 +51,8 @@ import {
   type CheckpointLimits,
   checkoutOf,
   diffToCheckpoint,
+  dropCheckpointsOf,
+  gitOperationOpen,
   lastCommitTree,
   listCheckpoints,
   takeCheckpoint,
@@ -67,6 +74,8 @@ export interface CheckpointDeps {
   readonly limits?: CheckpointLimits
 }
 
+const log = createLogger('daemon:checkpoints')
+
 const ERROR_MAX = 2000
 /** The bytes of file names a result carries, well inside its 64 KB. */
 const NAMES_MAX_BYTES = 24 * 1024
@@ -75,7 +84,7 @@ const NAMES_MAX_BYTES = 24 * 1024
 async function useOf(
   checkout: Checkout,
   deps: CheckpointDeps,
-): Promise<{ shared?: CheckpointShared; working: boolean }> {
+): Promise<{ shared?: CheckpointShared; working: boolean; merging: boolean }> {
   const near = deps.agents().filter((agent) => agent.cwd !== '')
   const roots = await Promise.all(near.map(async (agent) => (await checkoutOf(agent.cwd))?.root))
   const here = near.filter((_, at) => roots[at] === checkout.root)
@@ -84,7 +93,11 @@ async function useOf(
     : here.length > 1
       ? 'other-sessions'
       : undefined
-  return { ...(shared ? { shared } : {}), working: here.some((agent) => agent.working) }
+  return {
+    ...(shared ? { shared } : {}),
+    working: here.some((agent) => agent.working),
+    merging: await gitOperationOpen(checkout),
+  }
 }
 
 /** As many of `items` as a result may name. */
@@ -122,9 +135,15 @@ export function checkpointRestoreCommand(
   ): Promise<CommandRunOutcome> => {
     if (context.signal.aborted) return { state: 'cancelled' }
     const { root } = checkout
-    const use = await useOf(checkout, deps)
-    if (body.paths === undefined && use.shared) return failed('shared', { root })
-    if (use.working && !(body.whileWorking && body.paths)) return failed('working', { root })
+    const refusal = async (): Promise<CommandRunOutcome | undefined> => {
+      const use = await useOf(checkout, deps)
+      if (use.merging && !(body.checkpoint && body.paths)) return failed('merging', { root })
+      if (body.paths === undefined && use.shared) return failed('shared', { root })
+      if (use.working && !(body.whileWorking && body.paths)) return failed('working', { root })
+      return undefined
+    }
+    const refused = await refusal()
+    if (refused) return refused
 
     const checkpoint = body.checkpoint
       ? (await listCheckpoints(checkout)).find((held) => held.id === body.checkpoint)
@@ -140,6 +159,8 @@ export function checkpointRestoreCommand(
     } catch (error) {
       return failed('not-saved', { root, error: words(error) })
     }
+    const late = context.signal.aborted ? { state: 'cancelled' as const } : await refusal()
+    if (late) return late
     const undo = saved.checkpoint.id
     try {
       const target = checkpoint ?? {
@@ -197,6 +218,29 @@ export function checkpointRestoreCommand(
   }
 }
 
+/**
+ * A worktree removal the server ordered (`worktree.free`, `issue.cleanup`), with the checkpoints of
+ * the worktree dropped after it. The removal's own outcome never changes.
+ */
+export function withCheckpointCleanup<
+  Body extends { repoPath: string; worktreePath?: string | undefined },
+>(definition: CommandKindDefinition<Body>): CommandKindDefinition<Body> {
+  return {
+    ...definition,
+    run: async (body, context) => {
+      const outcome = await definition.run(body, context)
+      if (outcome.state === 'succeeded' && body.worktreePath) {
+        try {
+          await dropCheckpointsOf(body.repoPath, body.worktreePath)
+        } catch (err) {
+          log.warn('could not drop the checkpoints of a removed worktree', { err })
+        }
+      }
+      return outcome
+    },
+  }
+}
+
 // ── The reads ────────────────────────────────────────────────────────────────
 
 async function checkoutAt(cwd: string): Promise<Checkout> {
@@ -232,7 +276,10 @@ export async function answerCheckpointDiff(
     maxPatchBytes: Math.max(1, maxAnswerBytes - PATCH_ROOM_BYTES),
   })
   return {
-    files: found.files.slice(0, CHECKPOINT_FILES_MAX),
+    // Those it would delete first: a person is shown them, however long the list is.
+    files: [...found.files]
+      .sort((a, b) => Number(b.status === 'D') - Number(a.status === 'D'))
+      .slice(0, CHECKPOINT_FILES_MAX),
     total: found.files.length,
     ...(found.patch === undefined ? {} : { patch: found.patch }),
   }

@@ -16,6 +16,7 @@ export const checkpointRestoreStatus = defineCommandStatus<
   Result,
   | 'working'
   | 'shared'
+  | 'merging'
   | 'gone'
   | 'kept'
   | 'refused'
@@ -51,6 +52,8 @@ export const checkpointRestoreStatus = defineCommandStatus<
       'An agent is in the middle of a turn in this folder. Nothing was changed. Wait for it to finish or stop it, then try again.',
     shared:
       'Other sessions work in this folder too, so all files cannot be restored at once. Nothing was changed. Restore single files instead.',
+    merging:
+      'A merge or rebase is unfinished in this folder, and this would disturb it. Nothing was changed. Finish or abort it, then try again.',
     gone: 'This checkpoint is no longer kept. Nothing was changed. Pick a newer one.',
     kept: 'The files were left alone: Podium has no copy of what is there now, so it could not be undone.',
     refused: 'The folder is not in a registered repository. Nothing was changed.',

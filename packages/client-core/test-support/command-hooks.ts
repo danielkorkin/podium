@@ -161,6 +161,18 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
       get commitDiffFile() {
         return read(access(), 'gitCommitDiffFile')
       },
+      get checkpoints() {
+        return (
+          read(access(), 'checkpoints') ??
+          (async () => ({ checkpoints: [], working: false, merging: false }))
+        )
+      },
+      get checkpointDiff() {
+        return read(access(), 'checkpointDiff')
+      },
+      get restore() {
+        return read(access(), 'restoreFiles')
+      },
     },
     get github() {
       return read(access(), 'github')

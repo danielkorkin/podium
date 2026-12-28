@@ -85,6 +85,11 @@ const cases: { kind: PublishingEffectKind; input: Record<string, unknown>; expec
     input: { agentKind: 'codex', cwd: '/repo', credentialId: null },
     expected: { agentKind: 'codex', cwd: '/repo', credentialId: null },
   },
+  {
+    kind: 'checkpoint.restore',
+    input: { cwd: '/repo', repoRoot: '/repo', checkpoint: 'c1', paths: ['a.ts'] },
+    expected: { checkpoint: 'c1', paths: ['a.ts'] },
+  },
 ]
 
 describe('effect input publication policy', () => {

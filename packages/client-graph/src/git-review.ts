@@ -1,5 +1,6 @@
 /** Render-ready Git status and unified-diff parsing for the phone review block.
  * The inputs are the existing fixed, read-only repo operations. */
+import { unquotePath } from './git-quote'
 
 export interface StatusEntry {
   x: string
@@ -14,15 +15,6 @@ export interface StatusHeader {
   upstream: string | null
   ahead: number
   behind: number
-}
-
-function unquotePath(path: string): string {
-  if (!(path.startsWith('"') && path.endsWith('"') && path.length >= 2)) return path
-  return path
-    .slice(1, -1)
-    .replace(/\\([\\"tn])/g, (_, char: string) =>
-      char === 't' ? '\t' : char === 'n' ? '\n' : char,
-    )
 }
 
 export function parseStatus(output: string): { header: StatusHeader; entries: StatusEntry[] } {

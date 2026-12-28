@@ -145,7 +145,11 @@ import { ChatBodyUploader } from './chat-bodies/uploader'
 import { ChatHistoryBackfill } from './chat-history/backfill'
 import { ChatHistoryCalls } from './chat-history/calls'
 import { createCheckpointRecorder, inTurn } from './checkpoints/recorder'
-import { type CheckpointDeps, checkpointRestoreCommand } from './checkpoints/restore-command'
+import {
+  type CheckpointDeps,
+  checkpointRestoreCommand,
+  withCheckpointCleanup,
+} from './checkpoints/restore-command'
 import { type AccessMarker, SessionAccessStore } from './control/access'
 import type { DaemonContext, DurableBackend } from './control/context'
 import { credentialPorts } from './control/credentials'
@@ -2619,20 +2623,18 @@ export async function createDaemonHostRuntime(args: {
     checkpoints.close()
   }
   args.machineCommandKinds?.register('checkpoint.restore', checkpointRestoreCommand(checkpointDeps))
-  const worktreesRemoved = async (): Promise<void> => {
-    void checkpoints.worktreesChanged()
-    await args.refreshCheckouts?.()
-  }
   // A closed issue's worktree is freed by one machine command this daemon runs to its end
   // (POD-7674): its own checks, the sessions it holds, and git's removal.
   args.machineCommandKinds?.register(
     'worktree.free',
-    worktreeFreeCommand({
-      checkoutsChanged: worktreesRemoved,
-      heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
-      runOpen: (sessionId) =>
-        args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,
-    }),
+    withCheckpointCleanup(
+      worktreeFreeCommand({
+        checkoutsChanged: args.refreshCheckouts,
+        heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
+        runOpen: (sessionId) =>
+          args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,
+      }),
+    ),
   )
   // Moving a session to another machine is five machine commands this daemon runs (POD-8072):
   // the export stops the session's process the way a park does, and every binding step goes
@@ -2671,22 +2673,24 @@ export async function createDaemonHostRuntime(args: {
   )
   args.machineCommandKinds?.register(
     'issue.cleanup',
-    worktreeRemoveCommand({
-      checkoutsChanged: worktreesRemoved,
-      heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
-      runOpen: (sessionId) =>
-        args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,
-      processInUse: async (sessionIds, worktreePath) => {
-        if (
-          snapshotProcesses().some(
-            (process) => process.cwd && isMachinePathWithinRoot(worktreePath, process.cwd),
+    withCheckpointCleanup(
+      worktreeRemoveCommand({
+        checkoutsChanged: args.refreshCheckouts,
+        heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
+        runOpen: (sessionId) =>
+          args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,
+        processInUse: async (sessionIds, worktreePath) => {
+          if (
+            snapshotProcesses().some(
+              (process) => process.cwd && isMachinePathWithinRoot(worktreePath, process.cwd),
+            )
           )
-        )
-          return true
-        for (const id of sessionIds) if (await sessionProcessAlive(id as SessionId)) return true
-        return false
-      },
-    }),
+            return true
+          for (const id of sessionIds) if (await sessionProcessAlive(id as SessionId)) return true
+          return false
+        },
+      }),
+    ),
   )
   if (opts.harnessUpdates !== false) harnessUpdater?.start()
 

@@ -137,6 +137,43 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
     }) as FilesCommands<TApi>['write'],
     commitFiles: (args) => gitRead('commitFiles', args),
     commitDiffFile: (args) => gitRead('commitDiffFile', args),
+    checkpoints: async (args) => {
+      const machine = target({ kind: 'worktree', ...args })
+      const { MACHINE_QUERY_KINDS } = await import('@podium/protocol')
+      return await askFile(
+        machine,
+        () => askMachine(api, MACHINE_QUERY_KINDS.checkpointList, machine, { cwd: args.root }),
+        'The list of checkpoints is too large to show.',
+      )
+    },
+    checkpointDiff: async ({ checkpoint, path, ...args }) => {
+      const machine = target({ kind: 'worktree', ...args })
+      const { MACHINE_QUERY_KINDS, GIT_READ_TOO_LARGE } = await import('@podium/protocol')
+      return await askFile(
+        machine,
+        () =>
+          askMachine(api, MACHINE_QUERY_KINDS.checkpointDiff, machine, {
+            cwd: args.root,
+            checkpoint,
+            ...(path === undefined ? {} : { path }),
+          }),
+        GIT_READ_TOO_LARGE,
+      )
+    },
+    restore: async ({ id, machineId, ...input }) => {
+      const machine = target({
+        kind: 'worktree',
+        root: input.root,
+        ...(machineId === undefined ? {} : { machineId }),
+      })
+      const { submitNow } = await import('@podium/protocol')
+      await submitNow(
+        api,
+        'effects.create',
+        { id, kind: 'checkpoint.restore', target: { kind: 'machine', id: machine }, input },
+        { action: 'restore the files' },
+      )
+    },
   }
   return {
     read: reportCommandFailure(commands.read, report),
@@ -147,5 +184,8 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
     write: reportCommandFailure(commands.write, report),
     commitFiles: reportCommandFailure(commands.commitFiles, report),
     commitDiffFile: reportCommandFailure(commands.commitDiffFile, report),
+    checkpoints: reportCommandFailure(commands.checkpoints, report),
+    checkpointDiff: reportCommandFailure(commands.checkpointDiff, report),
+    restore: reportCommandFailure(commands.restore, report),
   }
 }

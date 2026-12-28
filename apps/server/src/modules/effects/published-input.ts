@@ -64,6 +64,13 @@ export const EFFECT_PUBLISHED_INPUT = {
       baseHash: { from: 'baseHash', when: 'truthy' },
     },
   },
+  // Putting files back shows the files and the checkpoint; the folders stay on the server.
+  'checkpoint.restore': {
+    fields: {
+      checkpoint: defined('checkpoint'),
+      paths: defined('paths'),
+    },
+  },
   'upload.place': { fields: { filename: 'filename', mimeType: 'mimeType', size: 'size' } },
   // A model change (a machine command since POD-8065) shows the model and effort chosen; the
   // session is its target, and its latest start stays on the server.

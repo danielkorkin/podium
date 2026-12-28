@@ -18,9 +18,13 @@
  *
  * STORAGE. The newest {@link CHECKPOINTS_KEPT} per checkout are kept; git's own clean-up drops the
  * files only older ones held. The key is a random name in a small file inside the checkout's git
- * folder, which `git worktree remove` deletes, so {@link sweepCheckpoints} finds the refs of a
- * checkout that is gone, and a new worktree at the same path starts empty. (Git's per-worktree
- * refs, `refs/worktree/`, are not used: `git gc` deletes the objects only they hold.)
+ * folder, which `git worktree remove` deletes, so a new worktree at the same path starts empty.
+ * (Git's per-worktree refs, `refs/worktree/`, are not used: `git gc` deletes the objects only they
+ * hold.)
+ *
+ * CLEAN-UP needs two facts: the server ordered the worktree's removal ({@link dropCheckpointsOf}
+ * runs after the removal commands only), and git no longer registers it. A folder that is missing
+ * proves nothing: its disk may be unmounted, or the folder moved.
  *
  * Callers hold the checkout's lock (`withWorktreePathLock`) around everything that writes.
  */
@@ -50,10 +54,12 @@ import {
   CheckpointRecord,
   type CheckpointWire,
 } from '@podium/protocol'
+import { resolvePathLoosely } from '../git/repo-lock'
 import { type CheckpointGitOptions, checkpointGit, splitZ } from './git'
 
 const REF_ROOT = 'refs/podium/checkpoints'
 const KEY_FILE = 'podium-checkpoints'
+const refOf = (key: string, id: string): string => `${REF_ROOT}/${key}/${id}`
 const KEY = /^[0-9a-f]{16}$/
 
 /** The largest untracked file a checkpoint holds. */
@@ -105,6 +111,8 @@ export async function checkoutOf(cwd: string): Promise<Checkout | undefined> {
 }
 
 export interface StoredCheckpoint extends CheckpointWire {
+  readonly key: string
+  readonly root: string
   readonly tree: string
   readonly skipped: readonly string[]
   /** More files were left out than `skipped` names. */
@@ -117,18 +125,25 @@ export const toWire = ({
   reason,
   sessionId,
   changed,
+  approximate,
 }: StoredCheckpoint): CheckpointWire => ({
   id,
   at,
   reason,
   ...(sessionId === undefined ? {} : { sessionId }),
   ...(changed === undefined ? {} : { changed }),
+  ...(approximate ? { approximate } : {}),
 })
 
 // ── The key and the list ─────────────────────────────────────────────────────
 
 async function readKey(gitDir: string): Promise<string | undefined> {
-  const text = await readFile(join(gitDir, KEY_FILE), 'utf8').catch(() => '')
+  const text = await readFile(join(gitDir, KEY_FILE), 'utf8').catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return ''
+      throw error
+    },
+  )
   return KEY.test(text.trim()) ? text.trim() : undefined
 }
 
@@ -151,7 +166,11 @@ async function refsUnder(checkout: Checkout, prefix: string): Promise<StoredChec
   ).split('\0')
   const found: StoredCheckpoint[] = []
   for (let at = 0; at + 2 < parts.length; at += 3) {
-    const id = CheckpointId.safeParse(parts[at]?.trim().split('/').at(-1))
+    const [key, last] = (parts[at] ?? '')
+      .trim()
+      .slice(REF_ROOT.length + 1)
+      .split('/')
+    const id = CheckpointId.safeParse(last)
     let json: unknown
     try {
       json = JSON.parse(parts[at + 2] ?? '')
@@ -159,10 +178,11 @@ async function refsUnder(checkout: Checkout, prefix: string): Promise<StoredChec
       continue
     }
     const meta = CheckpointRecord.safeParse(json)
-    if (!id.success || !meta.success) continue
+    if (!key || !id.success || !meta.success) continue
     const { v: _v, skippedMore, ...rest } = meta.data
     found.push({
       id: id.data,
+      key,
       tree: parts[at + 1] ?? '',
       ...rest,
       skippedMore: skippedMore === true,
@@ -177,26 +197,34 @@ export async function listCheckpoints(checkout: Checkout): Promise<StoredCheckpo
   return key ? await refsUnder(checkout, `${REF_ROOT}/${key}/`) : []
 }
 
-/** Drop the checkpoints of a repository's checkouts that are gone; `commonDir` is its git folder. */
-export async function sweepCheckpoints(commonDir: string): Promise<number> {
+/**
+ * After the server's order to remove the worktree at `root`: drop its checkpoints, if git no longer
+ * registers it. `repoPath` is any folder of the repository. Answers how many went.
+ */
+export async function dropCheckpointsOf(repoPath: string, root: string): Promise<number> {
+  const checkout = await checkoutOf(repoPath)
+  if (!checkout) return 0
   // The refs first, then the keys: a key is written before its first ref, so a checkout that
   // appears meanwhile is never taken for one that is gone.
-  const refs = (
-    await checkpointGit(commonDir, ['for-each-ref', '--format=%(refname)', `${REF_ROOT}/`])
-  )
-    .split('\n')
-    .filter((ref) => ref !== '')
-  if (refs.length === 0) return 0
-  const linked = join(commonDir, 'worktrees')
+  const held = await refsUnder(checkout, `${REF_ROOT}/`)
+  if (held.length === 0) return 0
+  const linked = join(checkout.commonDir, 'worktrees')
   const names = await readdir(linked).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return []
     throw error
   })
   const keys = new Set<string | undefined>(
-    await Promise.all([commonDir, ...names.map((name) => join(linked, name))].map(readKey)),
+    await Promise.all(
+      [checkout.commonDir, ...names.map((name) => join(linked, name))].map(readKey),
+    ),
   )
-  const gone = refs.filter((ref) => !keys.has(ref.slice(REF_ROOT.length + 1).split('/')[0]))
-  await deleteRefs(commonDir, gone)
+  const path = await resolvePathLoosely(root)
+  const gone: string[] = []
+  for (const one of held) {
+    if (!keys.has(one.key) && (await resolvePathLoosely(one.root)) === path)
+      gone.push(refOf(one.key, one.id))
+  }
+  await deleteRefs(checkout.root, gone)
   return gone.length
 }
 
@@ -334,6 +362,8 @@ export interface TakeCheckpoint {
   readonly reason: CheckpointReason
   readonly sessionId?: string
   readonly limits?: CheckpointLimits
+  /** When the turn began (ms): a file changed since makes the checkpoint approximate. */
+  readonly turnBegan?: number
   readonly now?: number
   readonly signal?: AbortSignal
 }
@@ -352,9 +382,13 @@ export async function takeCheckpoint(
     const held = await listCheckpoints(checkout)
     const newest = held[0]
     if (newest?.tree === captured.tree) return { captured, checkpoint: newest, created: false }
-    const changed = newest
-      ? (await changesBetween(checkout.root, newest.tree, captured.tree)).length
-      : undefined
+    const changes = await changesBetween(
+      checkout.root,
+      newest?.tree ?? (await lastCommitTree(checkout)),
+      captured.tree,
+    )
+    const approximate =
+      input.turnBegan !== undefined && (await changedSince(checkout.root, changes, input.turnBegan))
     // After the newest one even when the clock went back: the ids are the order.
     const time = Math.max(input.now ?? Date.now(), newest ? Number(newest.id.slice(0, 13)) + 1 : 0)
     const id = `${String(time).padStart(13, '0')}-${randomBytes(4).toString('hex')}`
@@ -363,7 +397,9 @@ export async function takeCheckpoint(
       at: new Date(time).toISOString(),
       reason: input.reason,
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
-      ...(changed === undefined ? {} : { changed }),
+      ...(newest ? { changed: changes.length } : {}),
+      ...(approximate ? { approximate: true as const } : {}),
+      root: checkout.root,
       skipped: [...captured.skipped],
       ...(captured.skippedMore ? { skippedMore: true as const } : {}),
     }
@@ -379,19 +415,52 @@ export async function takeCheckpoint(
         input: `Podium checkpoint\n\n${JSON.stringify(meta)}\n`,
       })
     ).trim()
-    const ref = (checkpoint: string) => `${REF_ROOT}/${key}/${checkpoint}`
-    await checkpointGit(checkout.root, ['update-ref', ref(id), commit])
+    await checkpointGit(checkout.root, ['update-ref', refOf(key, id), commit])
     await deleteRefs(
       checkout.root,
-      held.slice(CHECKPOINTS_KEPT - 1).map((old) => ref(old.id)),
+      held.slice(CHECKPOINTS_KEPT - 1).map((old) => refOf(key, old.id)),
     )
     const { v: _v, skippedMore: _more, ...rest } = meta
     return {
       captured,
-      checkpoint: { id, tree: captured.tree, ...rest, skippedMore: captured.skippedMore },
+      checkpoint: { id, key, tree: captured.tree, ...rest, skippedMore: captured.skippedMore },
       created: true,
     }
   })
+}
+
+/** File systems keep times to the second at worst. */
+const TIME_STEP_MS = 1000
+
+/** Whether one of `changes` was made at or after `began`. A deletion shows on its folder. */
+async function changedSince(
+  root: string,
+  changes: readonly RawChange[],
+  began: number,
+): Promise<boolean> {
+  for (const { path } of changes) {
+    for (let at = path; ; at = dirname(at)) {
+      const info = await lstat(join(root, at)).catch(() => undefined)
+      if (info && info.mtimeMs >= began - TIME_STEP_MS) return true
+      if (info || at === '.') break
+    }
+  }
+  return false
+}
+
+const UNFINISHED = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply']
+
+/** Whether a merge, rebase, cherry-pick or revert is unfinished in the checkout. */
+export async function gitOperationOpen(checkout: Checkout): Promise<boolean> {
+  const found = await Promise.all(
+    UNFINISHED.map((name) =>
+      lstat(join(checkout.gitDir, name)).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  )
+  return found.includes(true)
 }
 
 // ── What a restore would change ──────────────────────────────────────────────

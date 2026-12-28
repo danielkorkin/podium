@@ -32,6 +32,8 @@ export const CheckpointWire = z.object({
   sessionId: z.string().max(512).optional(),
   /** How many files differ from the checkpoint before it; absent for the first. */
   changed: z.number().int().nonnegative().optional(),
+  /** Taken at a turn's start when the agent had already changed files: not exactly the start. */
+  approximate: z.literal(true).optional(),
 })
 export type CheckpointWire = z.infer<typeof CheckpointWire>
 
@@ -42,6 +44,9 @@ export const CheckpointRecord = z.object({
   reason: CheckpointReason,
   sessionId: z.string().optional(),
   changed: z.number().optional(),
+  approximate: z.literal(true).optional(),
+  /** The checkout's folder: the clean-up after a removed worktree names it. */
+  root: z.string(),
   /** Untracked files left out: too large, or a repository of their own. */
   skipped: z.array(z.string()).default([]),
   /** More were left out than `skipped` names. */
@@ -64,6 +69,8 @@ export const CheckpointListAnswer = z.object({
   shared: CheckpointShared.optional(),
   /** An agent is in the middle of a turn in this folder. */
   working: z.boolean(),
+  /** A merge, rebase, cherry-pick or revert is unfinished here: only single files go back. */
+  merging: z.boolean(),
 })
 export type CheckpointListAnswer = z.infer<typeof CheckpointListAnswer>
 
@@ -84,8 +91,8 @@ export type CheckpointDiffAnswer = z.infer<typeof CheckpointDiffAnswer>
  * THE BODY OF `checkpoint.restore`. `cwd` is the checkout; the server fills the sandbox
  * (`repoRoot`, `worktreeRoot`) from its own rows. Without `checkpoint`, the paths go back to the
  * last commit, staged changes included. Without `paths`, every file is restored, which a shared
- * checkout refuses. `whileWorking`: the person was told that an agent is mid-turn and said go on;
- * it never applies to a restore of every file.
+ * checkout refuses, as does one with an unfinished merge or rebase. `whileWorking`: the person was
+ * told that an agent is mid-turn and said go on; it never applies to a restore of every file.
  */
 export const CheckpointRestoreCommandBody = z
   .object({

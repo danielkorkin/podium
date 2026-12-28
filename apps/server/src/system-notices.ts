@@ -111,6 +111,27 @@ export async function saveSystemIssueNotice(
   issueId: IssueId,
   body: string,
 ): Promise<string> {
+  return await saveNotice(store, writer, job, { kind: 'issue', id: issueId }, body)
+}
+
+/** {@link saveSystemIssueNotice} to one session: in no issue's mailbox, and it wakes nobody. */
+export async function saveSystemSessionNotice(
+  store: SessionStore,
+  writer: MessageWriter,
+  job: string,
+  sessionId: SessionId,
+  body: string,
+): Promise<string> {
+  return await saveNotice(store, writer, job, { kind: 'session', id: sessionId }, body)
+}
+
+async function saveNotice(
+  store: SessionStore,
+  writer: MessageWriter,
+  job: string,
+  to: { kind: 'issue'; id: IssueId } | { kind: 'session'; id: SessionId },
+  body: string,
+): Promise<string> {
   const id = `msg_${randomUUID()}`
   const createdAt = new Date().toISOString()
   const message: MessageRow = {
@@ -122,8 +143,8 @@ export async function saveSystemIssueNotice(
     fromName: job,
     fromIssue: null,
     attribution: { actor: actorSystem(job), onBehalfOf: null },
-    toKind: 'issue',
-    toId: issueId,
+    toKind: to.kind,
+    toId: to.id,
     kind: 'notification',
     urgency: 'next-turn',
     lifecycle: 'wait',
@@ -151,18 +172,18 @@ export async function saveSystemIssueNotice(
           threadId: id,
           fromKind: 'system',
           fromName: job,
-          toKind: 'issue',
-          toId: issueId,
+          toKind: to.kind,
+          toId: to.id,
           kind: 'notification',
           urgency: 'next-turn',
           lifecycle: 'wait',
           deliveryStatus: 'stored',
         },
       })
-      if (await store.issues.getIssue(issueId)) {
+      if (to.kind === 'issue' && (await store.issues.getIssue(to.id))) {
         await store.issues.addIssueMessage({
           id,
-          issueId,
+          issueId: to.id,
           fromAuthor: job,
           body,
           createdAt,

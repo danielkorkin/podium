@@ -41,12 +41,32 @@ const gitCommitDiffFile = vi.fn(async ({ path }: { sha: string; path: string }) 
 }))
 const gitDiffFile = vi.fn(async () => ({ ok: true, output: '' }))
 const readFileScoped = vi.fn(async () => ({ ok: true, content: '' }))
+const checkpoints = vi.fn(
+  async (): Promise<unknown> => ({
+    checkpoints: [
+      { id: '1790000000000-0a1b2c3d', at: '2026-08-18T09:00:00.000Z', reason: 'turn-end' },
+    ],
+    working: false,
+    merging: false,
+  }),
+)
+const checkpointDiff = vi.fn(async ({ path }: { path?: string }) => ({
+  files: [
+    { path: 'src/later.ts', status: 'D' },
+    { path: 'src/live.ts', status: 'M' },
+  ],
+  total: 2,
+  ...(path ? { patch: `diff --git a/${path} b/${path}\n@@ -1 +1 @@\n-now\n+then\n` } : {}),
+}))
+const restoreFiles = vi.fn(async (_input: unknown) => {})
 const uiState = {
   get: (): string | null => null,
   set: (): void => {},
   subscribe: (): (() => void) => () => {},
 }
 
+// The fixture pool holds no effect records; how a restore ends is tested on its view model.
+vi.mock('@podium/client-graph/write/await-effect', () => ({ heldEffect: () => undefined }))
 vi.mock('@/app/store', () => ({
   readFixture: (sel: (s: unknown) => unknown) =>
     sel({
@@ -56,6 +76,9 @@ vi.mock('@/app/store', () => ({
       gitCommitDiffFile,
       gitDiffFile,
       readFileScoped,
+      checkpoints,
+      checkpointDiff,
+      restoreFiles,
       uiState,
     }),
 }))
@@ -65,6 +88,7 @@ afterEach(() => {
   gitCommitFiles.mockClear()
   gitCommitDiffFile.mockClear()
   gitDiffFile.mockClear()
+  restoreFiles.mockClear()
 })
 
 const panel = () => render(<GitPanelView cwd="/w/1289" />)
@@ -118,6 +142,68 @@ describe('GitPanelView history', () => {
     expect(await screen.findByText('bad object')).toBeTruthy()
     // The working-tree half is untouched by a commit that could not be read.
     expect(screen.getByTitle(/src\/live\.ts/)).toBeTruthy()
+  })
+})
+
+describe('GitPanelView checkpoints', () => {
+  it('lists the files a restore deletes before it asks the machine', async () => {
+    panel()
+    await userEvent.click(await screen.findByRole('button', { name: /After a turn/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Restore all files/ }))
+    expect((await screen.findByTestId('restore-deletes')).textContent).toBe('src/later.ts')
+    expect(restoreFiles).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Restore all' }))
+    await waitFor(() =>
+      expect(restoreFiles).toHaveBeenCalledWith(
+        expect.objectContaining({ root: '/w/1289', checkpoint: '1790000000000-0a1b2c3d' }),
+      ),
+    )
+  })
+
+  it('offers single files only in a shared checkout', async () => {
+    checkpoints.mockImplementation(async () => ({
+      checkpoints: [
+        { id: '1790000000000-0a1b2c3d', at: '2026-08-18T09:00:00.000Z', reason: 'turn-end' },
+      ],
+      shared: 'main-checkout',
+      working: false,
+      merging: false,
+    }))
+    panel()
+    await userEvent.click(await screen.findByRole('button', { name: /After a turn/ }))
+    const all = await screen.findByRole('button', { name: /Restore all files/ })
+    expect((all as HTMLButtonElement).disabled).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Restore src/live.ts' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore file' }))
+    await waitFor(() =>
+      expect(restoreFiles).toHaveBeenCalledWith(
+        expect.objectContaining({ paths: ['src/live.ts'] }),
+      ),
+    )
+  })
+
+  it('opens what a restore would do to a file in the diff sheet', async () => {
+    panel()
+    await userEvent.click(await screen.findByRole('button', { name: /After a turn/ }))
+    await userEvent.click(await screen.findByTitle(/Changes — src\/live\.ts/))
+    expect(await screen.findByTestId('diff-sheet')).toBeTruthy()
+    expect(await screen.findByText('then')).toBeTruthy()
+    expect(gitDiffFile).not.toHaveBeenCalled()
+  })
+
+  it('discards one changed file only after the dialog, without a checkpoint', async () => {
+    panel()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Discard changes to src/live.ts' }),
+    )
+    const confirm = await screen.findByRole('button', { name: 'Discard changes' })
+    expect(restoreFiles).not.toHaveBeenCalled()
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false))
+    await userEvent.click(confirm)
+    await waitFor(() => expect(restoreFiles).toHaveBeenCalledOnce())
+    const input = restoreFiles.mock.calls[0]?.[0] as Record<string, unknown>
+    expect(input).toMatchObject({ root: '/w/1289', paths: ['src/live.ts'] })
+    expect(input).not.toHaveProperty('checkpoint')
   })
 })
 

@@ -411,6 +411,8 @@ registered at `server/modules/machine-queries/kinds.ts:77-121`.
 | github.issues | :542 | 1 MiB | member, server; as above |
 | github.issue | :559 | 4 MiB | member, server; as above |
 | git.branches | :568 | 2 MiB | member, server |
+| checkpoint.list | `checkpointList` | 256 KiB; ids, times and counts, no file name | member, server |
+| checkpoint.diff | `checkpointDiff` | 4 MiB | member, server |
 | host.memory-breakdown | :522 | 512 KiB | member, server |
 | host.disk-reclaim-estimate | :530 | 64 KiB | server |
 | harness.home-info | :537 | 64 KiB | member, server |

@@ -281,6 +281,7 @@ const EFFECT_LABELS: Readonly<Record<string, string>> = {
   'issue.artifactPublish': 'Publish an artifact',
   'issue.artifactRemove': 'Remove an artifact',
   'file.write': 'Save the file',
+  'checkpoint.restore': 'Restore the files',
   'folder.scan': 'Scan the folder',
   'folder.create': 'Create the folder',
   'folder.rename': 'Rename the folder',
