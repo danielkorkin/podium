@@ -8,6 +8,7 @@ import {
 import {
   WorktreeRemoveCommandBody,
   type WorktreeRemoveCommandResult,
+  type WorktreeTeardownReport,
 } from '@podium/protocol/daemon'
 import { isGitLocked, retryOnGitLock } from '../git/git-lock-retry'
 import { REPO_BUSY_TEXT, RepoBusyError, withRepoLock } from '../git/repo-lock'
@@ -17,7 +18,12 @@ import type {
   CommandRunOutcome,
 } from '../machine-commands/kinds'
 import { localRepoOp } from '../repo-op-exec'
-import { changedPaths, cutChanges, type WorktreeFreeCommandDeps } from './worktree-free-command'
+import {
+  changedPaths,
+  cutChanges,
+  READY_FOR_TEARDOWN,
+  type WorktreeFreeCommandDeps,
+} from './worktree-free-command'
 
 export interface WorktreeRemoveCommandDeps extends WorktreeFreeCommandDeps {
   /** Includes released sessions whose process has not finished being removed. */
@@ -42,7 +48,8 @@ export function worktreeRemoveCommand(
   const clean = async (
     body: WorktreeRemoveCommandBody,
     context: CommandRunContext,
-  ): Promise<CommandRunOutcome> => {
+    until: 'before-teardown' | 'remove',
+  ): Promise<CommandRunOutcome | typeof READY_FOR_TEARDOWN> => {
     let removed = false
     let gone = false
     let branch = body.branch
@@ -70,6 +77,7 @@ export function worktreeRemoveCommand(
       const status = await repoOp('status', body.worktreePath)
       gone = !status.ok && /cannot change to .*: no such file or directory/i.test(status.output)
       if (gone) {
+        if (until === 'before-teardown') return READY_FOR_TEARDOWN
         // A restart after removal resumes at branch deletion, without a new ancestry gate.
         removed = true
       } else {
@@ -94,6 +102,7 @@ export function worktreeRemoveCommand(
         if (changes.length) return answer('kept-dirty', { changes: cutChanges(changes) })
         if (context.signal.aborted) return { state: 'cancelled' }
         if (await inUse(body)) return answer('in-use')
+        if (until === 'before-teardown') return READY_FOR_TEARDOWN
         const result = await retryOnGitLock(
           () => repoOp('worktreeRemove', body.repoPath, { path: body.worktreePath! }),
           deps.retry,
@@ -168,7 +177,36 @@ export function worktreeRemoveCommand(
     onRestart: 'repeat',
     run: async (body, context) => {
       try {
-        const result = await withRepoLock(body.repoPath, () => clean(body, context), deps.lock)
+        let teardown: WorktreeTeardownReport | undefined
+        let result: CommandRunOutcome | typeof READY_FOR_TEARDOWN = READY_FOR_TEARDOWN
+        // THE PROJECT'S TEARDOWN (POD-18), as `worktree.free` runs it: between two whole passes of
+        // the checks, with no lock held.
+        if (body.projectCommands && body.worktreePath && deps.teardown) {
+          result = await withRepoLock(
+            body.repoPath,
+            () => clean(body, context, 'before-teardown'),
+            deps.lock,
+          )
+          if (result === READY_FOR_TEARDOWN) {
+            teardown = await deps.teardown({
+              repoPath: body.repoPath,
+              worktreePath: body.worktreePath,
+              grant: body.projectCommands,
+              signal: context.signal,
+            })
+          }
+        }
+        if (result === READY_FOR_TEARDOWN) {
+          result = await withRepoLock(
+            body.repoPath,
+            () => clean(body, context, 'remove'),
+            deps.lock,
+          )
+        }
+        if (result === READY_FOR_TEARDOWN) throw new Error('the removal did not run')
+        if (teardown && result.state === 'succeeded') {
+          result = { ...result, result: { ...(result.result as object), teardown } }
+        }
         if (
           'result' in result &&
           (result.result as WorktreeRemoveCommandResult | undefined)?.worktreeRemoved

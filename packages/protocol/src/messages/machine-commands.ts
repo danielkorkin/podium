@@ -40,6 +40,7 @@ import {
 } from '@podium/model'
 import { InteractionAnsweredBy } from '@podium/model/pending-interaction'
 import { z } from 'zod'
+import { ProjectCommandsGrant, ProjectCommandsReview } from '../project-commands'
 import { ApprovalChannelTarget } from './approvals'
 import { DesktopBrowserSummary, DesktopPerson } from './desktop'
 import {
@@ -93,7 +94,9 @@ export const CAP_MACHINE_COMMANDS_V1 = 'machine.commands.v1' as const
  * `skill.add` and `skill.remove` put skills from a repository in an agent skill folder and take
  * them out again (`skill-adds.ts`);
  * `checkpoint.restore` puts files of a checkout back to a checkpoint or to the last commit
- * (`checkpoints.ts`).
+ * (`checkpoints.ts`);
+ * `worktree.setup` copies a project's listed files into a new worktree and runs its setup
+ * commands, once a person approved them (POD-18).
  */
 export const MACHINE_COMMAND_KINDS = [
   'test.probe',
@@ -153,6 +156,7 @@ export const MACHINE_COMMAND_KINDS = [
   'skill.add',
   'skill.remove',
   'checkpoint.restore',
+  'worktree.setup',
 ] as const
 export type MachineCommandKind = (typeof MACHINE_COMMAND_KINDS)[number]
 
@@ -281,6 +285,87 @@ export type SessionRemoveCommandResult = z.infer<typeof SessionRemoveCommandResu
  */
 export const SESSION_REMOVE_LIMIT_MS = 30_000
 
+/**
+ * How a project's teardown went before a worktree's removal (POD-18). It never keeps the worktree:
+ * - `done`: every line ended well;
+ * - `not-approved`: the person has not approved the commands as they are; nothing ran;
+ * - `invalid`: the project file does not read; nothing ran;
+ * - `failed`, `timed-out`: `command` is the line it stopped at, `output` the end of its output.
+ * Absent: the project has no teardown on this system.
+ */
+export const WorktreeTeardownReport = z.object({
+  state: z.enum(['done', 'not-approved', 'invalid', 'failed', 'timed-out']),
+  command: z.string().max(2000).optional(),
+  output: z.string().max(4096).optional(),
+})
+export type WorktreeTeardownReport = z.infer<typeof WorktreeTeardownReport>
+
+/**
+ * THE BODY OF A `worktree.setup` COMMAND (POD-18): read `.podium/project.json` in the worktree, lay
+ * the person's overrides over it, and, only when `grant.approved` holds the hash of exactly that
+ * content, copy the listed files from the main checkout and run the setup lines. With `plan` (an
+ * issue's first start) it first makes the worktree by the one work-folder function, and runs
+ * nothing when the worktree was there already. Without it, a person asked for setup in the
+ * worktree that is there. The partition is the worktree path, `worktree.free`'s.
+ *
+ * The first `session.run` in a worktree waits on the machine for an open one of these. No lock is
+ * held while a command runs.
+ */
+export const WorktreeSetupCommandBody = z.object({
+  issueId: z.string().min(1).max(512),
+  repoPath: z.string().min(1).max(4096),
+  worktreePath: z.string().min(1).max(4096),
+  plan: IssueWorkFolderPlan.optional(),
+  grant: ProjectCommandsGrant,
+})
+export type WorktreeSetupCommandBody = z.infer<typeof WorktreeSetupCommandBody>
+
+/** Why a `worktree.setup` failed; also the command's reason. */
+export const WORKTREE_SETUP_FAILURES = [
+  /** The content is not one the person approved: nothing was copied and nothing ran. */
+  'needs-approval',
+  'invalid-file',
+  'no-worktree',
+  'command-failed',
+  'timed-out',
+  /** Podium on the machine restarted while it ran. */
+  'interrupted',
+] as const
+export type WorktreeSetupFailure = (typeof WORKTREE_SETUP_FAILURES)[number]
+
+/**
+ * One file of the copy list: `copied`; `kept`, one was there already and is never overwritten;
+ * `missing` in the main checkout; `refused`, not a plain file, or it leaves the checkout through
+ * a link. Its contents are never reported.
+ */
+export const WorktreeSetupCopy = z.object({
+  path: z.string().max(1024),
+  state: z.enum(['copied', 'kept', 'missing', 'refused']),
+  /** Git does not ignore it in the worktree: an agent could commit it. */
+  notIgnored: z.literal(true).optional(),
+})
+export type WorktreeSetupCopy = z.infer<typeof WorktreeSetupCopy>
+
+/**
+ * How a `worktree.setup` ended. Succeeded: `done`; `nothing`, the project declares no setup on this
+ * system; `adopted`, the worktree was there already. `output` is the end of the commands' output,
+ * with the values of the copied files taken out.
+ */
+export const WorktreeSetupCommandResult = z.object({
+  outcome: z.enum(['done', 'nothing', 'adopted']).optional(),
+  review: ProjectCommandsReview.optional(),
+  copies: z.array(WorktreeSetupCopy).max(50).optional(),
+  command: z.string().max(2000).optional(),
+  exitCode: z.number().int().optional(),
+  output: z
+    .string()
+    .max(20 * 1024)
+    .optional(),
+  truncated: z.literal(true).optional(),
+  error: z.string().max(2000).optional(),
+})
+export type WorktreeSetupCommandResult = z.infer<typeof WorktreeSetupCommandResult>
+
 /** The most sessions a `worktree.free` body names. */
 export const WORKTREE_FREE_SESSIONS_MAX = 500
 
@@ -310,6 +395,8 @@ export const WorktreeFreeCommandBody = z.object({
    * `skipped`: a session being started there keeps its folder.
    */
   sessionIds: z.array(z.string().min(1).max(512)).max(WORKTREE_FREE_SESSIONS_MAX),
+  /** Run the project's teardown before the removal, when these approvals cover it (POD-18). */
+  projectCommands: ProjectCommandsGrant.optional(),
 })
 export type WorktreeFreeCommandBody = z.infer<typeof WorktreeFreeCommandBody>
 
@@ -343,6 +430,8 @@ export const WorktreeEnsureCommandResult = z.object({
   path: z.string().max(4096).optional(),
   branch: z.string().max(4096).optional(),
   created: z.boolean().optional(),
+  /** The folder holds a `.podium/project.json` (POD-18): the server may ask for its setup. */
+  projectFile: z.literal(true).optional(),
   reason: z.enum(WORK_FOLDER_FAILURE_REASONS).optional(),
   detail: WorkFolderFailureDetail.optional(),
 })
@@ -371,6 +460,7 @@ export const WorktreeFreeCommandResult = z.object({
   head: z.string().max(128).optional(),
   changes: z.array(z.string().max(4096)).max(200).optional(),
   reason: z.string().max(4096).optional(),
+  teardown: WorktreeTeardownReport.optional(),
 })
 export type WorktreeFreeCommandResult = z.infer<typeof WorktreeFreeCommandResult>
 
@@ -385,6 +475,8 @@ export const WorktreeRemoveCommandBody = z.object({
   closedAt: z.string().min(1).max(64),
   job: z.string().min(1).max(128).optional(),
   actor: z.string().min(1).max(1024).optional(),
+  /** As `worktree.free`'s. */
+  projectCommands: ProjectCommandsGrant.optional(),
 })
 export type WorktreeRemoveCommandBody = z.infer<typeof WorktreeRemoveCommandBody>
 
@@ -397,6 +489,7 @@ export const WorktreeRemoveCommandResult = z.object({
   changes: z.array(z.string().max(4096)).max(200).optional(),
   reason: z.string().max(4096).optional(),
   truncated: z.boolean().optional(),
+  teardown: WorktreeTeardownReport.optional(),
 })
 export type WorktreeRemoveCommandResult = z.infer<typeof WorktreeRemoveCommandResult>
 

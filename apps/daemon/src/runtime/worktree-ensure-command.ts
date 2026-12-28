@@ -21,6 +21,7 @@ import type {
   CommandRunContext,
   CommandRunOutcome,
 } from '../machine-commands/kinds'
+import { hasProjectCommandsFile } from '../project-commands/definition'
 import { ensureWorkFolder, type WorkFolderDeps, type WorkFolderPlan } from './work-folder'
 
 export interface WorktreeEnsureCommandDeps {
@@ -63,6 +64,9 @@ export function worktreeEnsureCommand(
       path: outcome.workFolder,
       branch: outcome.branch,
       created: outcome.created,
+      ...(outcome.created && (await hasProjectCommandsFile(outcome.workFolder))
+        ? { projectFile: true as const }
+        : {}),
     }
     return { state: 'succeeded', result }
   }

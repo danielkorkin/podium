@@ -246,6 +246,9 @@ import { type PortableStateControl, PortableStateFence } from './portable-state-
 import { createPreviewPortFinder } from './preview-ports/finder'
 import { podiumProcesses, sessionFolders } from './preview-ports/podium-processes'
 import { PreviewTunnels } from './preview-relay/tunnels'
+import { projectCommandEnv } from './project-commands/env'
+import { plannedSetups } from './project-commands/first-turn'
+import { runTeardown } from './project-commands/teardown'
 import { MachineQuotaReporting } from './quota-reporting'
 import { createReattachGates } from './reattach-gates'
 import { reconcilePendingUpdate } from './reconcile-pending-update'
@@ -291,6 +294,7 @@ import { ensureWorkFolder } from './runtime/work-folder'
 import { worktreeEnsureCommand } from './runtime/worktree-ensure-command'
 import { worktreeFreeCommand } from './runtime/worktree-free-command'
 import { worktreeRemoveCommand } from './runtime/worktree-remove-command'
+import { worktreeSetupCommand } from './runtime/worktree-setup-command'
 import { createSessionClientScope } from './session/clients.js'
 import { driverSlotsOver } from './session/driver-slots.js'
 import { createSessionEngineScope } from './session/engines.js'
@@ -2511,6 +2515,8 @@ export async function createDaemonHostRuntime(args: {
           linked: () => args.isConnected(),
         })
       : undefined
+  // A first start waits for the setup of its new worktree (POD-18).
+  const projectSetups = args.machineCommands ? plannedSetups(args.machineCommands) : undefined
   if (args.heldSessionStore) {
     heldSessions = new HeldSessions({
       store: args.heldSessionStore,
@@ -2597,6 +2603,7 @@ export async function createDaemonHostRuntime(args: {
             },
             signal,
           ),
+        ...(projectSetups ? { setups: projectSetups } : {}),
         start: (msg) => startSessionProcess(ctx, msg),
         // A restart (POD-7759): this daemon's own turn marker, and a park's way to end a process.
         inTurn: (sessionId) => {
@@ -2666,6 +2673,8 @@ export async function createDaemonHostRuntime(args: {
     withCheckpointCleanup(
       worktreeFreeCommand({
         checkoutsChanged: args.refreshCheckouts,
+        teardown: (input) =>
+          runTeardown({ ...input, env: (folders) => projectCommandEnv(ctx, folders) }),
         heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
         runOpen: (sessionId) =>
           args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,
@@ -2707,11 +2716,22 @@ export async function createDaemonHostRuntime(args: {
     'worktree.ensure',
     worktreeEnsureCommand({ checkoutsChanged: args.refreshCheckouts }),
   )
+  // A new worktree's own setup commands (POD-18), run only when a person approved them.
+  args.machineCommandKinds?.register(
+    'worktree.setup',
+    worktreeSetupCommand({
+      checkoutsChanged: args.refreshCheckouts,
+      ...(projectSetups ? { setups: projectSetups } : {}),
+      env: (folders) => projectCommandEnv(ctx, folders),
+    }),
+  )
   args.machineCommandKinds?.register(
     'issue.cleanup',
     withCheckpointCleanup(
       worktreeRemoveCommand({
         checkoutsChanged: args.refreshCheckouts,
+        teardown: (input) =>
+          runTeardown({ ...input, env: (folders) => projectCommandEnv(ctx, folders) }),
         heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
         runOpen: (sessionId) =>
           args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,

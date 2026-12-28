@@ -20,6 +20,10 @@
  * (`IssueGitWorkflowModule.freeWorktreeKeepBranch`), which keeps its copy until that caller moves
  * too. A cancel (a reopen, or a session started there) stops the command before the removal.
  *
+ * THE PROJECT'S TEARDOWN (POD-18): with `projectCommands` in the body, once every check passed the
+ * lock is let go, the approved teardown runs, and the checks and the removal run from the start
+ * under the lock again. Whatever the teardown did, it is reported and the removal goes on.
+ *
  * AFTER A DAEMON RESTART the command runs again (`onRestart: repeat`): every check reads the disk
  * again, and a removal that already happened answers `gone`.
  *
@@ -41,6 +45,7 @@ import {
   MACHINE_COMMAND_JSON_MAX_BYTES,
   WorktreeFreeCommandBody,
   type WorktreeFreeCommandResult,
+  type WorktreeTeardownReport,
 } from '@podium/protocol/daemon'
 import { type GitLockRetryOptions, isGitLocked, retryOnGitLock } from '../git/git-lock-retry'
 import { cutGitOutput } from '../git/output'
@@ -51,9 +56,15 @@ import type {
   CommandRunContext,
   CommandRunOutcome,
 } from '../machine-commands/kinds'
+import type { TeardownInput } from '../project-commands/teardown'
 import { localRepoOp } from '../repo-op-exec'
 
+/** Every check of a removal passed: the teardown may run, then the removal starts over. */
+export const READY_FOR_TEARDOWN = 'ready-for-teardown'
+
 export interface WorktreeFreeCommandDeps {
+  /** Runs a project's teardown (`runTeardown`); without it none runs. */
+  teardown?(input: Omit<TeardownInput, 'env'>): Promise<WorktreeTeardownReport | undefined>
   /** The folders of the sessions this daemon holds (`HeldSessions`), whatever their state. */
   checkoutsChanged?: () => Promise<unknown>
   heldFolders(): readonly string[]
@@ -135,7 +146,32 @@ export function worktreeFreeCommand(
     if (skipped) return skipped
     if (inUse(body.worktreePath)) return succeeded({ outcome: 'in-use' })
     try {
-      const outcome = await withRepoLock(body.repoPath, () => free(body, context), deps.lock)
+      let teardown: WorktreeTeardownReport | undefined
+      let outcome: CommandRunOutcome | typeof READY_FOR_TEARDOWN = READY_FOR_TEARDOWN
+      if (body.projectCommands && deps.teardown) {
+        const first = await withRepoLock(
+          body.repoPath,
+          () => free(body, context, 'before-teardown'),
+          deps.lock,
+        )
+        outcome = first
+        if (first === READY_FOR_TEARDOWN) {
+          // No lock is held while the project's commands run.
+          teardown = await deps.teardown({
+            repoPath: body.repoPath,
+            worktreePath: body.worktreePath,
+            grant: body.projectCommands,
+            signal: context.signal,
+          })
+        }
+      }
+      if (outcome === READY_FOR_TEARDOWN) {
+        outcome = await withRepoLock(body.repoPath, () => free(body, context, 'remove'), deps.lock)
+      }
+      if (outcome === READY_FOR_TEARDOWN) throw new Error('the removal did not run')
+      if (teardown && outcome.state === 'succeeded') {
+        outcome = { ...outcome, result: { ...(outcome.result as object), teardown } }
+      }
       if (
         outcome.state === 'succeeded' &&
         (outcome.result as WorktreeFreeCommandResult | undefined)?.outcome === 'freed'
@@ -155,7 +191,8 @@ export function worktreeFreeCommand(
   const free = async (
     body: WorktreeFreeCommandBody,
     context: CommandRunContext,
-  ): Promise<CommandRunOutcome> => {
+    until: 'before-teardown' | 'remove',
+  ): Promise<CommandRunOutcome | typeof READY_FOR_TEARDOWN> => {
     const { repoPath, worktreePath } = body
     const status = await repoOp('status', worktreePath)
     if (!status.ok && MISSING_FOLDER.test(status.output)) return succeeded({ outcome: 'gone' })
@@ -215,6 +252,7 @@ export function worktreeFreeCommand(
     const skippedLate = starting(body)
     if (skippedLate) return skippedLate
     if (inUse(worktreePath)) return succeeded({ outcome: 'in-use' })
+    if (until === 'before-teardown') return READY_FOR_TEARDOWN
     const removed = await retryOnGitLock(
       () =>
         repoOp('worktreeRemove', repoPath, {

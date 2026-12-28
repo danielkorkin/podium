@@ -68,6 +68,12 @@ import type {
   CommandRunContext,
   CommandRunOutcome,
 } from '../machine-commands/kinds'
+import { hasProjectCommandsFile } from '../project-commands/definition'
+import {
+  type PlannedSetupEnd,
+  type PlannedSetups,
+  SETUP_NOT_COMPLETE_INSTRUCTION,
+} from '../project-commands/first-turn'
 import type { SpawnControl } from '../session-observers'
 import { ensureWorkFolder, type WorkFolderOutcome, type WorkFolderPlan } from './work-folder'
 import { workFolderPlanOf } from './worktree-ensure-command'
@@ -88,6 +94,8 @@ export interface SessionRunCommandDeps {
   onOutcome(listener: (sessionId: SessionId, outcome: HeldOutcome) => void): () => void
   /** The work-folder function (POD-8176); `ensureWorkFolder` on this machine's git by default. */
   ensureWorkFolder?(plan: WorkFolderPlan): Promise<WorkFolderOutcome>
+  /** A first start waits for its new worktree's setup (POD-18). */
+  setups?: Pick<PlannedSetups, 'settle'>
   /** Place a conversation for a resume in another home. */
   placeConversation(
     request: ConversationRequest & { sessionId: SessionId },
@@ -346,6 +354,7 @@ export async function runSessionRun(
   const signal = restart ? new AbortController().signal : context.signal
   // a. THE WORK FOLDER
   let cwd = setup.spawn.cwd
+  let projectSetup: PlannedSetupEnd | undefined
   if (setup.workFolder) {
     if (aborted()) return cancelled('work-folder')
     const made = await makeWorkFolder(deps, setup.workFolder)
@@ -356,11 +365,18 @@ export async function runSessionRun(
         detail: made.detail,
       })
     }
-    result.workFolder = made.folder
+    result.workFolder = {
+      ...made.folder,
+      ...(made.folder.created && (await hasProjectCommandsFile(made.folder.path))
+        ? { projectFile: true as const }
+        : {}),
+    }
     cwd = made.folder.path
   } else if (body.wish.firstStart?.workFolder) {
     // A FIRST START IN AN ISSUE'S PLANNED WORKTREE (POD-8068): the server wrote the plan with the
     // start and never touched git; the folder is made or adopted here, the first step of the run.
+    // The worktree's setup, stored just before this command, makes the folder and is waited for.
+    projectSetup = await deps.setups?.settle(body.wish.firstStart.workFolder.path, signal)
     if (aborted()) return cancelled('work-folder')
     const ensure = deps.ensureWorkFolder ?? ((p: WorkFolderPlan) => ensureWorkFolder(p))
     const made = await ensure(workFolderPlanOf(body.wish.firstStart.workFolder))
@@ -371,7 +387,14 @@ export async function runSessionRun(
         detail: made.detail,
       })
     }
-    result.workFolder = { path: made.workFolder, branch: made.branch, created: made.created }
+    result.workFolder = {
+      path: made.workFolder,
+      branch: made.branch,
+      created: made.created,
+      ...(made.created && (await hasProjectCommandsFile(made.workFolder))
+        ? { projectFile: true as const }
+        : {}),
+    }
     cwd = made.workFolder
   }
   // A FOLDER THAT IS GONE (POD-8837): a session always runs again, in the first fallback that
@@ -444,6 +467,12 @@ export async function runSessionRun(
   if (again) return await alreadyHeld(deps, sessionId, again, result)
   const outcome = nextOutcome(deps, sessionId, false)
   const first = body.wish.firstStart
+  const instructions = [
+    ...(material.instructions ?? []),
+    ...(projectSetup === 'incomplete'
+      ? [{ source: 'project-setup', content: SETUP_NOT_COMPLETE_INSTRUCTION }]
+      : []),
+  ]
   deps.start({
     type: 'spawn',
     ...setup.spawn,
@@ -451,7 +480,7 @@ export async function runSessionRun(
     ...(first?.loginHarness ? { loginHarness: first.loginHarness } : {}),
     ...(first?.initialPrompt ? { initialPrompt: first.initialPrompt } : {}),
     ...(material.access ? { access: material.access } : {}),
-    ...(material.instructions?.length ? { instructions: material.instructions } : {}),
+    ...(instructions.length ? { instructions } : {}),
     // Built by the server for this start (POD-7776); never stored here, never replayed.
     ...(material.toolMounts?.length ? { toolMounts: material.toolMounts } : {}),
     ...(posture ? { posture } : {}),

@@ -83,6 +83,8 @@ interface ActiveRun {
 export class MachineCommandRunner {
   private readonly active = new Map<string, ActiveRun>()
   private readonly work = new Set<Promise<void>>()
+  /** Who waits for a command's end ({@link whenEnded}); each looks again when one ended. */
+  private readonly endWaiters = new Set<() => void>()
   private markQueued = false
   private pumpQueued = false
   private closed = false
@@ -152,6 +154,7 @@ export class MachineCommandRunner {
         epoch: message.epoch,
         dropped: dropped.length,
       })
+      for (const look of [...this.endWaiters]) look()
     }
     this.queueMark()
   }
@@ -166,6 +169,38 @@ export class MachineCommandRunner {
     return this.deps.store
       .open()
       .some((command) => command.kind === kind && command.partition === partition)
+  }
+
+  /**
+   * Resolves once no command `matches` is open here, or when `signal` is raised. Only commands
+   * received by now count: a later one has a higher number than the caller's own command.
+   * Answers whether there was one to wait for.
+   */
+  async whenEnded(
+    matches: (command: HeldMachineCommand) => boolean,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const waited = new Set(
+      this.deps.store
+        .open()
+        .filter(matches)
+        .map((command) => command.id),
+    )
+    const settled = (): boolean =>
+      signal.aborted || !this.deps.store.open().some((command) => waited.has(command.id))
+    if (waited.size === 0) return false
+    if (settled()) return true
+    await new Promise<void>((resolve) => {
+      const look = (): void => {
+        if (!settled()) return
+        this.endWaiters.delete(look)
+        signal.removeEventListener('abort', look)
+        resolve()
+      }
+      this.endWaiters.add(look)
+      signal.addEventListener('abort', look)
+    })
+    return true
   }
 
   /** Resolves once nothing runs and nothing is queued. For tests. */
@@ -431,6 +466,7 @@ export class MachineCommandRunner {
     const run = this.active.get(id)
     this.deps.store.finish(id, bounded, { progressed: run?.progressed === true })
     if (run) run.ended = true
+    for (const look of [...this.endWaiters]) look()
   }
 }
 

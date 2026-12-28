@@ -354,6 +354,8 @@ export const SessionRunCommandResult = z.object({
       branch: z.string().max(4096),
       /** A worktree was added (false: an existing one was used or adopted). */
       created: z.boolean(),
+      /** The folder holds a `.podium/project.json` (POD-18): the server may ask for its setup. */
+      projectFile: z.literal(true).optional(),
       /** For the fallback: the branch that was asked for, and Git's reason. */
       requestedBranch: z.string().max(4096).optional(),
       fallbackReason: z.string().max(4096).optional(),
