@@ -38,6 +38,8 @@ export const ISSUE_PAGE_FIELDS = {
   duplicateOf: field('id'),
   linearIdentifier: field('string'),
   linearUrl: field('string'),
+  githubIssueUrl: field('string'),
+  prUrl: field('string'),
   owner: field('id', false),
   visibility: field('string', false),
   createdBy: field('object', false),

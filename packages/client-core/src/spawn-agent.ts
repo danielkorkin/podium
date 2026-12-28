@@ -70,6 +70,8 @@ export interface SpawnIssueAgentArgs {
   priority?: number
   /** Where the task is moved once started; absent, it reads In progress. */
   stage?: IssueBoardStage
+  /** The GitHub issue the task is made from. */
+  githubIssueUrl?: string
 }
 
 /**
@@ -344,6 +346,7 @@ export function issueStartEffect(
       ...(args.effort ? { defaultEffort: args.effort } : {}),
       ...(args.priority !== undefined ? { priority: args.priority } : {}),
       ...(args.stage !== undefined ? { stage: args.stage } : {}),
+      ...(args.githubIssueUrl !== undefined ? { githubIssueUrl: args.githubIssueUrl } : {}),
     },
   }
 }

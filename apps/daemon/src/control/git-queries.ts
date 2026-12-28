@@ -1,19 +1,37 @@
 /** Read-only git operations and path ranking run on the machine that owns the checkout. */
 import { MACHINE_QUERY_KINDS as K, type QueryParsedRequest } from '@podium/protocol'
+import { readGitBranches } from '../git-branches'
 import { answerGitState } from '../git-watch/probe'
-import { registerQueryKind } from '../machine-queries/kinds'
+import {
+  readGitHubIssue,
+  readGitHubIssues,
+  readGitHubPull,
+  readGitHubPullDiff,
+  readGitHubPulls,
+} from '../github-read'
+import { QueryFailure, registerQueryKind } from '../machine-queries/kinds'
 import { PathIndex, rankPaths } from '../path-search'
 import { localRepoOp } from '../repo-op-exec'
 import { checkRepoOpRoot } from '../repo-root-check'
 
+type Root = { cwd: string; repoRoot?: string | undefined; worktreeRoot?: string | undefined }
+
+/** The folder git may run in, or the refusal. The server's own reads name no `repoRoot`. */
+async function checkedRoot(request: Root) {
+  if (request.repoRoot === undefined) return { ok: true as const, cwd: request.cwd }
+  return await checkRepoOpRoot({ ...request, repoRoot: request.repoRoot })
+}
+
 async function checkedRead(request: QueryParsedRequest<typeof K.gitRead>, signal: AbortSignal) {
-  let cwd = request.cwd
-  if (request.repoRoot !== undefined) {
-    const checked = await checkRepoOpRoot({ ...request, repoRoot: request.repoRoot })
-    if (!checked.ok) return { ok: false, output: checked.error }
-    cwd = checked.cwd
-  }
-  return await localRepoOp(request.op, cwd, request.args, signal)
+  const checked = await checkedRoot(request)
+  if (!checked.ok) return { ok: false, output: checked.error }
+  return await localRepoOp(request.op, checked.cwd, request.args, signal)
+}
+
+async function allowedFolder(request: Root): Promise<string> {
+  const checked = await checkedRoot(request)
+  if (!checked.ok) throw new QueryFailure(checked.error, 'forbidden')
+  return checked.cwd
 }
 
 registerQueryKind(K.gitRead, (request, ctx) => checkedRead(request, ctx.signal))
@@ -32,3 +50,22 @@ registerQueryKind(K.fileSearch, async (request, ctx) => {
   )
   return { paths: rankPaths(listed, request.query.trim(), request.limit).map((hit) => hit.path) }
 })
+
+registerQueryKind(K.gitBranches, async (request, { signal }) =>
+  readGitBranches(await allowedFolder(request), signal),
+)
+registerQueryKind(K.githubPulls, async (request, { signal }) =>
+  readGitHubPulls(request, { cwd: await allowedFolder(request), signal }),
+)
+registerQueryKind(K.githubPull, async (request, { signal }) =>
+  readGitHubPull(request.number, { cwd: await allowedFolder(request), signal }),
+)
+registerQueryKind(K.githubPullDiff, async (request, { signal }) =>
+  readGitHubPullDiff(request.number, { cwd: await allowedFolder(request), signal }),
+)
+registerQueryKind(K.githubIssues, async (request, { signal }) =>
+  readGitHubIssues(request, { cwd: await allowedFolder(request), signal }),
+)
+registerQueryKind(K.githubIssue, async (request, { signal }) =>
+  readGitHubIssue(request.number, { cwd: await allowedFolder(request), signal }),
+)

@@ -56,3 +56,48 @@ export function repoNameFromOrigin(originUrl: string | undefined): string | null
       .pop() ?? null
   )
 }
+
+export interface GitHubRepositoryRef {
+  /** `owner/name`, as GitHub spells it. */
+  readonly nameWithOwner: string
+  readonly url: string
+}
+
+/** `.` and `..` are path steps, never names. */
+const GITHUB_NAME = /^(?!\.{1,2}$)[A-Za-z0-9_.-]+$/
+
+/** The github.com repository a remote names, or null for any other remote or none. */
+export function githubRepositoryFromOrigin(
+  originUrl: string | null | undefined,
+): GitHubRepositoryRef | null {
+  const [host, owner, name, ...rest] = normalizeOriginUrl(originUrl ?? undefined).split('/')
+  // `ssh.github.com` is GitHub's own address for SSH over port 443.
+  if (host !== 'github.com' && host !== 'ssh.github.com') return null
+  if (!owner || !name || rest.length > 0) return null
+  if (!GITHUB_NAME.test(owner) || !GITHUB_NAME.test(name)) return null
+  return { nameWithOwner: `${owner}/${name}`, url: `https://github.com/${owner}/${name}` }
+}
+
+export interface GitHubItemRef {
+  readonly nameWithOwner: string
+  readonly kind: 'issue' | 'pull'
+  readonly number: number
+}
+
+/**
+ * The issue or pull request a github.com address names, or null for any other address. Compare
+ * `nameWithOwner` without case: GitHub does.
+ */
+export function parseGitHubItemUrl(url: string | null | undefined): GitHubItemRef | null {
+  const match = url
+    ?.trim()
+    .match(
+      /^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/(issues|pull)\/([1-9]\d{0,9})(?:[/?#].*)?$/i,
+    )
+  if (!match?.[1]?.split('/').every((name) => GITHUB_NAME.test(name))) return null
+  return {
+    nameWithOwner: match[1],
+    kind: match[2]?.toLowerCase() === 'pull' ? 'pull' : 'issue',
+    number: Number(match[3]),
+  }
+}

@@ -32,11 +32,22 @@ async function repositoryRoot(cwd: string, ctx: ForMachineContext) {
   return { repoRoot: root, worktreeRoot: worktree.path }
 }
 
-async function mayAskGitRead(
-  input: MayAskInput<typeof K.gitRead> | MayAskInput<typeof K.fileSearch>,
+/** `use` on the machine, and a folder of a repository registered on it. */
+async function mayReadCheckout(
+  input: Omit<MayAskInput, 'request'> & { readonly request: { readonly cwd: string } },
 ) {
   if (!(await input.mayUseMachine(input.member, input.machineId))) forbidden('checkout not found')
   await repositoryRoot(input.request.cwd, input)
+}
+
+async function withRepositoryRoot<R extends { cwd: string }>(request: R, ctx: ForMachineContext) {
+  return { ...request, ...(await repositoryRoot(request.cwd, ctx)) }
+}
+
+async function mayAskGitRead(
+  input: MayAskInput<typeof K.gitRead> | MayAskInput<typeof K.fileSearch>,
+) {
+  await mayReadCheckout(input)
   if (
     'op' in input.request &&
     (input.request.op === 'commitFiles' || input.request.op === 'commitDiffFile')
@@ -55,9 +66,7 @@ defineQueryKind({
   serverFields: ['repoRoot', 'worktreeRoot'],
   mayAsk: mayAskGitRead,
   forMachine: async (request, ctx) =>
-    ctx.member === undefined
-      ? request
-      : { ...request, ...(await repositoryRoot(request.cwd, ctx)) },
+    ctx.member === undefined ? request : await withRepositoryRoot(request, ctx),
 })
 
 defineQueryKind({ kind: K.gitState })
@@ -66,5 +75,23 @@ defineQueryKind({
   kind: K.fileSearch,
   serverFields: ['repoRoot', 'worktreeRoot'],
   mayAsk: mayAskGitRead,
-  forMachine: async (request, ctx) => ({ ...request, ...(await repositoryRoot(request.cwd, ctx)) }),
+  forMachine: withRepositoryRoot,
 })
+
+// GitHub is read with the machine owner's `gh` login, so `use` on the machine is what allows it.
+// Every asker's folder is filled and checked, the server's own included.
+for (const kind of [
+  K.githubPulls,
+  K.githubPull,
+  K.githubPullDiff,
+  K.githubIssues,
+  K.githubIssue,
+  K.gitBranches,
+]) {
+  defineQueryKind({
+    kind,
+    serverFields: ['repoRoot', 'worktreeRoot'],
+    mayAsk: mayReadCheckout,
+    forMachine: withRepositoryRoot,
+  })
+}

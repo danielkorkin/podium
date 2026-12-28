@@ -870,7 +870,7 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
   },
   {
     name: 'create',
-    summary: `Create an issue: create --title "…". Agent top-level discoveries land in Proposed; sub-issues are internal decomposition. Description is human-facing; use --brief for technical detail. --type task (default): a unit of work. --type phase: one of two or more sequential stages of its parent, shown as a section on the deck. It only groups: put its tasks under it with --parent-id <phase>, it reads done when they are, and it takes no blocked-by edge (link the tasks instead). Whoever coordinates it is the phase lead. A new sibling lands at the top of the deck: order phases with move <id> --after <ref>. Without --start a task is only filed (Not started); start it later with start <id>. --type decision: a question only the user closes; it blocks what waits on it. Creating a sub-issue under your own issue claims its coordinator seat if the seat is empty. ${TITLE_RULE_TERSE}`,
+    summary: `Create an issue: create --title "…". Agent top-level discoveries land in Proposed; sub-issues are internal decomposition. Description is human-facing; use --brief for technical detail. --type task (default): a unit of work. --type phase: one of two or more sequential stages of its parent, shown as a section on the deck. It only groups: put its tasks under it with --parent-id <phase>, it reads done when they are, and it takes no blocked-by edge (link the tasks instead). Whoever coordinates it is the phase lead. A new sibling lands at the top of the deck: order phases with move <id> --after <ref>. Without --start a task is only filed (Not started); start it later with start <id>. --github-issue <url>: the GitHub issue the task is made from. --type decision: a question only the user closes; it blocks what waits on it. Creating a sub-issue under your own issue claims its coordinator seat if the seat is empty. ${TITLE_RULE_TERSE}`,
     args: z.strictObject({
       ...repoArg,
       title: z.string().min(1),
@@ -890,6 +890,7 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
       // POD-6106: an agent applies only existing labels; this adds missing ones.
       createLabel: z.boolean().optional(),
       parentBranch: z.string().optional(),
+      githubIssue: z.string().min(1).optional(),
       start: z.boolean().optional(),
     }),
     async run(c, a) {
@@ -925,6 +926,7 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
           : {}),
         ...(a.createLabel ? { createLabels: true } : {}),
         ...(a.parentBranch ? { parentBranch: a.parentBranch as string } : {}),
+        ...(a.githubIssue ? { githubIssueUrl: a.githubIssue as string } : {}),
       })) as {
         seq: number
         title: string

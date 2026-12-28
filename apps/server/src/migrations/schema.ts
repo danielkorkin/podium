@@ -2444,6 +2444,8 @@ export const issues = sqliteTable(
     blockedBy: text('blocked_by').default('[]').notNull(),
     dependencyNote: text('dependency_note'),
     prUrl: text('pr_url'),
+    /** The GitHub issue this one was made from; null when it was not. */
+    githubIssueUrl: text('github_issue_url'),
     priority: integer().default(2).notNull(),
     type: text().default('task').notNull(),
     // A LEGACY DISPLAY LABEL (POD-6287), not a member: the assignee is

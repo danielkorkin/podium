@@ -49,4 +49,16 @@ describe('issue create printed id', () => {
     })
     expect(result.text).toBe('created #8 T')
   })
+
+  it('--github-issue names the GitHub issue the task is made from', async () => {
+    const trpc = createClient({ seq: 8, title: 'T' })
+    await command('create').run(trpc, {
+      repoPath: '/r',
+      title: 'T',
+      githubIssue: 'https://github.com/example/project/issues/7',
+    })
+    expect(trpc.issues.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ githubIssueUrl: 'https://github.com/example/project/issues/7' }),
+    )
+  })
 })

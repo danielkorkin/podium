@@ -35,7 +35,7 @@ const fixture = vi.hoisted(() => ({
       issues: { searchNormalized: { query: vi.fn(async () => ({ hits: [], next: null })) } },
       sessions: { handoff: { mutate: vi.fn() } },
     },
-    repos: [],
+    repos: [] as unknown[],
     machines: [],
     pins: { issues: [], repos: [], sessions: [] },
     markIssueRead: vi.fn(),
@@ -123,6 +123,7 @@ afterEach(() => {
   fixture.enabledFeatures.clear()
   fixture.adminSections = []
   fixture.store.openIssueId = null
+  fixture.store.repos = []
 })
 
 describe('CommandPalette', () => {
@@ -294,6 +295,36 @@ describe('CommandPalette', () => {
     expect(fixture.store.closeIssue).toHaveBeenCalledWith('i1', 'done')
     expect(screen.queryByTestId('issue-close-concerns')).toBeNull()
     expect(screen.queryByText('Close this issue?')).toBeNull()
+  })
+})
+
+describe('the active project on GitHub', () => {
+  const rows = (originUrl: string | undefined): string[] => {
+    fixture.store.repos = [{ path: '/r/widgets', machineId: 'm1', originUrl, worktrees: [] }]
+    render(<CommandPalette />)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'widgets' } })
+    return screen.getAllByRole('option').map((entry) => entry.textContent ?? '')
+  }
+
+  it('opens its pull requests, GitHub issues and branches by name', () => {
+    const labels = rows('git@github.com:acme/widgets.git').join(' ')
+    for (const label of ['Pull requests in', 'GitHub issues in', 'Branches in'])
+      expect(labels).toContain(label)
+    const opened = vi.fn()
+    window.addEventListener('podium:open-project-github', opened, { once: true })
+    fireEvent.click(
+      screen.getAllByRole('option').find((row) => row.textContent?.includes('GitHub issues in'))!,
+    )
+    expect(opened.mock.calls[0]?.[0].detail).toEqual(
+      expect.objectContaining({ path: '/r/widgets', machineId: 'm1', tab: 'issues' }),
+    )
+  })
+
+  it('offers only branches when the project is not on GitHub', () => {
+    const labels = rows(undefined).join(' ')
+    expect(labels).toContain('Branches in')
+    expect(labels).not.toContain('Pull requests in')
+    expect(labels).not.toContain('GitHub issues in')
   })
 })
 

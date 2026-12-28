@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeOriginUrl, repoNameFromOrigin } from './git-identity'
+import {
+  githubRepositoryFromOrigin,
+  normalizeOriginUrl,
+  parseGitHubItemUrl,
+  repoNameFromOrigin,
+} from './git-identity'
 
 // Folded in from packages/runtime/src/git.test.ts when POD-299 deleted that
 // re-export shim: these cases only ever exercised the model's implementation
@@ -62,5 +67,73 @@ describe('repoNameFromOrigin', () => {
     expect(repoNameFromOrigin('https://github.com')).toBeNull()
     expect(repoNameFromOrigin('https://github.com/')).toBeNull()
     expect(repoNameFromOrigin('nonsense')).toBeNull()
+  })
+})
+
+describe('githubRepositoryFromOrigin', () => {
+  it('reads every spelling of a github.com remote and drops its login', () => {
+    for (const url of [
+      'https://github.com/Octocat/hello.world.git',
+      'https://GitHub.com/Octocat/hello.world/',
+      'https://user:token@github.com/Octocat/hello.world.git',
+      'git@github.com:Octocat/hello.world.git',
+      'ssh://git@github.com/Octocat/hello.world.git',
+      'ssh://git@ssh.github.com:443/Octocat/hello.world.git',
+    ])
+      expect(githubRepositoryFromOrigin(url)).toEqual({
+        nameWithOwner: 'Octocat/hello.world',
+        url: 'https://github.com/Octocat/hello.world',
+      })
+  })
+
+  it('is null for another host, a path that is no repository, and no remote', () => {
+    for (const url of [
+      undefined,
+      null,
+      '',
+      '/srv/git/hello.git',
+      'https://gitlab.com/octocat/hello.git',
+      'https://github.com.example.com/octocat/hello',
+      'https://example.com/github.com/octocat/hello',
+      'https://github.com',
+      'https://github.com/octocat',
+      'https://github.com/octocat/hello/tree/main',
+      'https://github.com/octocat/..',
+      'https://github.com/octocat/he llo',
+      'https://github.com/octocat/hello?x=1',
+    ])
+      expect(githubRepositoryFromOrigin(url)).toBeNull()
+  })
+})
+
+describe('parseGitHubItemUrl', () => {
+  it('reads an issue and a pull request, whatever follows the number', () => {
+    const issue = { nameWithOwner: 'octocat/hello', kind: 'issue', number: 12 }
+    const pull = { nameWithOwner: 'octocat/hello', kind: 'pull', number: 7 }
+    expect(parseGitHubItemUrl('https://github.com/octocat/hello/issues/12')).toEqual(issue)
+    expect(parseGitHubItemUrl(' https://GitHub.com/octocat/hello/issues/12/ ')).toEqual(issue)
+    expect(parseGitHubItemUrl('https://github.com/octocat/hello/issues/12#issuecomment-1')).toEqual(
+      issue,
+    )
+    expect(parseGitHubItemUrl('https://github.com/octocat/hello/pull/7/files?w=1')).toEqual(pull)
+  })
+
+  it('is null for any other address', () => {
+    for (const url of [
+      undefined,
+      null,
+      '',
+      'https://github.com/octocat/hello',
+      'https://github.com/octocat/hello/issues',
+      'https://github.com/octocat/hello/issues/0',
+      'https://github.com/octocat/hello/issues/12abc',
+      'https://github.com/octocat/hello/pull/new/branch',
+      'https://github.com/../hello/issues/12',
+      'https://github.com.example.com/octocat/hello/issues/12',
+      'https://github.com@example.com/octocat/hello/issues/12',
+      'https://example.com/https://github.com/octocat/hello/issues/12',
+      'javascript:https://github.com/octocat/hello/issues/12',
+    ])
+      expect(parseGitHubItemUrl(url)).toBeNull()
   })
 })

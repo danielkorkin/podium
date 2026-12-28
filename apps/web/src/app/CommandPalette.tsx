@@ -25,9 +25,11 @@ import {
   Bot,
   Brain,
   CalendarClock,
+  CircleDot,
   Clipboard,
   FolderPlus,
   GitBranch,
+  GitPullRequest,
   LayoutPanelLeft,
   Mail,
   MailOpen,
@@ -51,6 +53,7 @@ import { openAddProject } from '@/app/desktop-menu'
 import { IssueReference } from '@/components/IssueReference'
 import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { openProjectGitHub, type ProjectGitHubTab } from '@/features/github/open-project-github'
 import { STAGE_LABELS } from '@/features/issues/issue-card'
 import {
   IssueCloseDialog,
@@ -68,6 +71,7 @@ import { agentIconFor } from '@/lib/agent-tone'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { AgentStatusGlyph, WorkingMark } from '@/lib/motion'
 import { useMyCodingHarness } from '@/lib/my-preferences'
+import { projectCheckout, projectGitHubEntries } from '@/lib/project-github'
 import { sessionMenuEligibility } from '@/lib/session-context-menu'
 import { useSessionHandoff } from '@/lib/session-handoff'
 import { useFeature } from '@/lib/use-feature'
@@ -180,6 +184,13 @@ export function CommandPalette(): JSX.Element {
     </>
   )
 }
+
+const PROJECT_GITHUB_COMMAND: Record<ProjectGitHubTab, { icon: PaletteIcon; keywords: string[] }> =
+  {
+    pulls: { icon: GitPullRequest, keywords: ['github', 'pr', 'review', 'merge'] },
+    issues: { icon: CircleDot, keywords: ['github', 'bug', 'report'] },
+    branches: { icon: GitBranch, keywords: ['git', 'branch', 'remote'] },
+  }
 
 /** Static group names. `on-task` / `on-agent` name their subject instead. */
 const GROUP_LABEL: Record<PaletteGroupId, string> = {
@@ -656,6 +667,28 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
       icon: FolderPlus,
       run: onAddRepo,
     })
+
+    // ── Actions: the active project's GitHub and branches ─────────────────
+    // The open task's project, else the one a new agent would start in, on that one's machine.
+    const active = data.selectedIssue ?? spawnTargets[0]
+    const checkout =
+      pool && active
+        ? projectCheckout(pool, {
+            path: active.repoPath,
+            repoId: active.repoId,
+            machineId: active.machineId,
+          })
+        : undefined
+    if (checkout)
+      for (const entry of projectGitHubEntries(checkout))
+        add({
+          id: `action:project-${entry.tab}`,
+          group: 'action',
+          label: `${entry.label} in ${checkout.name}`,
+          keywords: PROJECT_GITHUB_COMMAND[entry.tab].keywords,
+          icon: PROJECT_GITHUB_COMMAND[entry.tab].icon,
+          run: () => openProjectGitHub({ ...checkout, tab: entry.tab }),
+        })
 
     // ── Actions: go to ────────────────────────────────────────────────────
     const views: [MainView, string, string[], PaletteIcon][] = [

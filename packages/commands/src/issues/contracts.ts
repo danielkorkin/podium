@@ -67,6 +67,7 @@ import {
   MutationIdField,
   NewIssueId,
   NewSessionId,
+  parseGitHubItemUrl,
   Revision,
   SessionIdField,
   SORT_KEY_MAX_LEN,
@@ -333,6 +334,22 @@ export const panelApplyInput = z.object({
   effectId: z.string().min(1).max(4096).optional(),
 })
 
+/** The GitHub issue a task is made from, stored as `https://github.com/owner/name/issues/N`. */
+const GitHubIssueUrl = z
+  .string()
+  .max(2048)
+  .transform((url, ctx) => {
+    const item = parseGitHubItemUrl(url)
+    if (item?.kind === 'issue') {
+      return `https://github.com/${item.nameWithOwner}/issues/${item.number}`
+    }
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'not a GitHub issue address (https://github.com/owner/name/issues/N)',
+    })
+    return z.NEVER
+  })
+
 export const createInput = z.object({
   // Client-minted identities let insert-shaped optimistic UI reconcile in place.
   // The service refuses collisions before it creates or starts anything. ADR 12
@@ -365,6 +382,7 @@ export const createInput = z.object({
       url: z.string().max(4096),
     })
     .optional(),
+  githubIssueUrl: GitHubIssueUrl.optional(),
   priority: z.number().int().min(0).max(4).optional(),
   type: IssueType.optional(),
   assignee: UserIdField.optional(),

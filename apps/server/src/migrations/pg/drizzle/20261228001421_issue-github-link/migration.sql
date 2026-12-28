@@ -1,0 +1,1 @@
+ALTER TABLE "issues" ADD COLUMN "github_issue_url" text COLLATE "C";

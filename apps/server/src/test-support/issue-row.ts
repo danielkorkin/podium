@@ -34,6 +34,7 @@ export function issueRowFixture(over: Partial<UnbrandIds<IssueRow>> = {}): Issue
     blockedBy: ['some-branch'],
     dependencyNote: 'dep note',
     prUrl: 'https://github.com/x/y/pull/1',
+    githubIssueUrl: 'https://github.com/x/y/issues/1',
     createdAt: '2026-07-01T00:00:00.000Z',
     updatedAt: '2026-07-02T00:00:00.000Z',
     archived: false,

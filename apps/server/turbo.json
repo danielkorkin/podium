@@ -466,6 +466,7 @@
         "src/migrations/index.ts",
         "src/migrations/integrity.test.ts",
         "src/migrations/issue-blank-text-backfill.test.ts",
+        "src/migrations/issue-github-link.test.ts",
         "src/migrations/issue-panel-records.test.ts",
         "src/migrations/issue-pins-as-pin-records.test.ts",
         "src/migrations/issue-record-retirement.test.ts",

@@ -268,6 +268,9 @@ export const IssueLinear = z.object({
   linearIdentifier: z.string().optional(),
   linearUrl: z.string().optional(),
   prUrl: z.string().optional(),
+  /** The GitHub issue this one was made from, `https://github.com/owner/name/issues/N`. Set only
+   *  at creation. */
+  githubIssueUrl: z.string().optional(),
 })
 export type IssueLinear = z.infer<typeof IssueLinear>
 

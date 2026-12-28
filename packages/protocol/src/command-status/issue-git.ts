@@ -65,13 +65,20 @@ export const issueRebaseStatus = defineCommandStatus<
 
 export const issuePrStatus = defineCommandStatus<
   Result,
-  'not-signed-in' | 'not-pushed' | 'pr-failed' | 'worktree-missing' | keyof typeof SHARED_REASONS
+  | 'not-signed-in'
+  | 'not-pushed'
+  | 'push-rejected'
+  | 'push-failed'
+  | 'pr-failed'
+  | 'worktree-missing'
+  | keyof typeof SHARED_REASONS
 >({
   kind: 'issue.pr',
   title: 'Create pull request',
   running: 'Creating the pull request',
   stages: {
     checking: 'Looking for a pull request of the branch',
+    pushing: 'Pushing the branch',
     creating: 'Creating the pull request',
   },
   done: (result) =>
@@ -86,6 +93,10 @@ export const issuePrStatus = defineCommandStatus<
     'not-signed-in':
       'The GitHub CLI on {machine} is not signed in. Run "gh auth login" there, then try again.',
     'not-pushed': 'The branch is not on the remote. Push the branch first.',
+    'push-rejected':
+      'The remote branch has commits this branch does not have, so nothing was pushed. Pull or rebase in the worktree, then try again.',
+    'push-failed':
+      'The branch was not pushed and no pull request was created. See the detail, then try again.',
     'pr-failed': 'The GitHub CLI could not create the pull request. See the detail.',
     'worktree-missing': WORKTREE_MISSING,
     ...SHARED_REASONS,

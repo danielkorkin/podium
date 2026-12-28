@@ -1554,6 +1554,7 @@ export const issues = pgTable(
       .$type<SqliteRow<'issues'>['blockedBy']>(),
     dependencyNote: textC('dependency_note').$type<SqliteRow<'issues'>['dependencyNote']>(),
     prUrl: textC('pr_url').$type<SqliteRow<'issues'>['prUrl']>(),
+    githubIssueUrl: textC('github_issue_url').$type<SqliteRow<'issues'>['githubIssueUrl']>(),
     priority: int8('priority').notNull().default(2).$type<SqliteRow<'issues'>['priority']>(),
     type: textC('type').notNull().default(sql`'task'`).$type<SqliteRow<'issues'>['type']>(),
     assignee: textC('assignee').$type<SqliteRow<'issues'>['assignee']>(),

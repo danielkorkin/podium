@@ -265,6 +265,7 @@ export function fromStorage(row: IssueRow): StoredIssue {
     ...opt('linearIdentifier', row.linearIdentifier),
     ...opt('linearUrl', row.linearUrl),
     ...opt('prUrl', row.prUrl),
+    ...opt('githubIssueUrl', row.githubIssueUrl),
 
     // --- timestamps -------------------------------------------------------
     createdAt: row.createdAt,
@@ -393,6 +394,7 @@ export function toStorage(
     linearIdentifier: issue.linearIdentifier ?? null,
     linearUrl: issue.linearUrl ?? null,
     prUrl: issue.prUrl ?? null,
+    githubIssueUrl: issue.githubIssueUrl ?? null,
 
     // --- timestamps ---------------------------------------------------------
     createdAt: issue.createdAt,

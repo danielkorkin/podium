@@ -515,6 +515,7 @@ export interface CreateIssueInput
       | 'type'
       | 'parentId'
       | 'draft'
+      | 'githubIssueUrl'
     > {
   /** Client-minted id for the first session when `startNow` is true. */
   startSessionId?: SessionId

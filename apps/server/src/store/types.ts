@@ -434,6 +434,8 @@ export interface IssueRow {
   blockedBy: string[]
   dependencyNote: string | null
   prUrl: string | null
+  /** The GitHub issue this one was made from; absent and null both mean none. */
+  githubIssueUrl?: string | null
   createdAt: string
   updatedAt: string
   archived: boolean

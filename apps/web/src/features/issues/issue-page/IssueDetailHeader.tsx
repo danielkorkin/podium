@@ -18,6 +18,7 @@ import { issueDisplayRef } from '@podium/protocol'
 import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
 import { Fragment, type JSX, useState } from 'react'
 import type { IssueViewModel } from '@/app/store'
+import { useWorklistPool } from '@/app/store-worklist-pool'
 import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,6 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { copyToClipboard } from '@/lib/clipboard'
 import { WorkingMark } from '@/lib/motion'
+import { issueCheckout } from '@/lib/project-github'
 import { issueRefLong } from '../issue-card'
 import type { IssuePageCommands } from '../issue-page-commands'
 import { repoMatesOf } from '../issue-page-model'
@@ -44,6 +46,7 @@ import {
   issuePageMenuEntries,
   startsGroup,
 } from './issue-page-menu'
+import { openGitHubItem } from './open-github-item'
 
 export const IssueDetailHeader = observer(function IssueDetailHeader({
   issue,
@@ -210,6 +213,7 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const [targetQuery, setTargetQuery] = useState('')
+  const pool = useWorklistPool()
   const page = useIssuePageContext()
   const catalog = useIssuePageCatalog(
     open && suppliedTargets === undefined,
@@ -256,9 +260,15 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
     commands.toggleArchived()
   }
 
+  const openLinked = (url: string | null | undefined): void => {
+    if (url) openGitHubItem(pool ? issueCheckout(pool, issue) : undefined, url)
+  }
+
   const fire: Record<IssuePageMenuAction, () => void> = {
     'copy-branch': () => copyToClipboard(issue.branch ?? '', 'Copied branch name'),
     'open-linear': () => window.open(issue.linearUrl, '_blank', 'noopener,noreferrer'),
+    'open-pull-request': () => openLinked(issue.prUrl),
+    'open-github-issue': () => openLinked(issue.githubIssueUrl),
     'toggle-pin': commands.togglePinned,
     'toggle-archive': handleArchive,
     'flag-human': flagForHuman,

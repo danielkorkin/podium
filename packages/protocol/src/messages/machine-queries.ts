@@ -65,7 +65,17 @@ import {
 import { GitReadOp } from './discovery'
 import { canonicalAssetType, DirListAnswer, FileReadAnswer } from './files'
 import { GitProbeTargetWire } from './git-probe'
-import { GitHubCliStatusWire, GitHubRepositoryWire } from './github'
+import {
+  GITHUB_LIST_MAX,
+  GitBranchWire,
+  GitHubCliStatusWire,
+  GitHubIssueDetailWire,
+  GitHubIssueSummaryWire,
+  GitHubPullDetailWire,
+  GitHubPullSummaryWire,
+  GitHubReadStateWire,
+  GitHubRepositoryWire,
+} from './github'
 import { HostMemoryBreakdown, ReclaimDiskEstimate } from './host'
 import { HarnessActionResult, InstallHarness } from './installs'
 import { jsonByteLength } from './json-bytes'
@@ -239,6 +249,9 @@ export function machineControlKind<
 /** Git output includes JSON escaping; 4 MiB also covers the largest measured recent diff. */
 export const GIT_READ_ANSWER_BYTES = 4 * 1024 * 1024
 export const GIT_READ_TOO_LARGE = 'The git output is too large to show. Choose a smaller diff.'
+
+/** The most branches one `git.branches` answer lists. */
+export const GIT_BRANCHES_MAX = 1000
 
 const GitRoot = {
   cwd: z.string().min(1).max(4096),
@@ -483,6 +496,82 @@ export const MACHINE_QUERY_KINDS = {
       error: z.string().optional(),
     }),
     maxAnswerBytes: 512 * 1024,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /**
+   * THE PROJECT'S GITHUB AND BRANCHES: read in a registered checkout through the machine's own
+   * `gh` and `git`. The server fills the sandbox (`repoRoot`, `worktreeRoot`), as for `git.read`.
+   */
+  githubPulls: machineQueryKind({
+    kind: 'github.pulls',
+    request: z.object({
+      ...GitRoot,
+      state: z.enum(['open', 'merged', 'closed']).default('open'),
+      search: z.string().max(256).optional(),
+    }),
+    answer: z.object({
+      github: GitHubReadStateWire,
+      pulls: boundedArray(GitHubPullSummaryWire, GITHUB_LIST_MAX),
+      /** There are more on GitHub than were answered. */
+      more: z.boolean(),
+    }),
+    maxAnswerBytes: 1024 * 1024,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /** `pull` is null when the number does not exist. */
+  githubPull: machineQueryKind({
+    kind: 'github.pull',
+    request: z.object({ ...GitRoot, number: z.number().int().positive() }),
+    answer: z.object({ github: GitHubReadStateWire, pull: GitHubPullDetailWire.nullable() }),
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /** A pull request's whole diff, as git prints it. */
+  githubPullDiff: machineQueryKind({
+    kind: 'github.pull-diff',
+    request: z.object({ ...GitRoot, number: z.number().int().positive() }),
+    answer: z.object({ github: GitHubReadStateWire, diff: z.string() }),
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  githubIssues: machineQueryKind({
+    kind: 'github.issues',
+    request: z.object({
+      ...GitRoot,
+      state: z.enum(['open', 'closed']).default('open'),
+      search: z.string().max(256).optional(),
+    }),
+    answer: z.object({
+      github: GitHubReadStateWire,
+      issues: boundedArray(GitHubIssueSummaryWire, GITHUB_LIST_MAX),
+      more: z.boolean(),
+    }),
+    maxAnswerBytes: 1024 * 1024,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /** `issue` is null when the number does not exist or names a pull request. */
+  githubIssue: machineQueryKind({
+    kind: 'github.issue',
+    request: z.object({ ...GitRoot, number: z.number().int().positive() }),
+    answer: z.object({ github: GitHubReadStateWire, issue: GitHubIssueDetailWire.nullable() }),
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /** Every local and remote branch, newest commit first; nothing is fetched. */
+  gitBranches: machineQueryKind({
+    kind: 'git.branches',
+    request: z.object({ ...GitRoot }),
+    answer: z.object({
+      branches: boundedArray(GitBranchWire, GIT_BRANCHES_MAX),
+      more: z.boolean(),
+    }),
+    maxAnswerBytes: 2 * 1024 * 1024,
     timeoutMs: 35_000,
     askedBy: ['member', 'server'],
   }),

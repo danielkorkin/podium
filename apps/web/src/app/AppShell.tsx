@@ -19,7 +19,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WaitingForServer } from '@/components/WaitingForServer'
 import { chordLabel } from '@/features/chat/use-composer-chord'
+import { ProjectGitHubHost } from '@/features/github/ProjectGitHubHost'
 import { DockIssueProvider } from '@/features/issues/dock-issue'
+import { NewTaskHost } from '@/features/issues/NewTaskHost'
 import { AdminViewerContext, useAdminSections } from '@/features/settings/admin-viewer'
 import {
   hasActivationState,
@@ -1190,6 +1192,8 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
               <ApprovalDialog />
             </Suspense>
             <SetupAgentsDialogHost />
+            <ProjectGitHubHost />
+            <NewTaskHost />
             {commandPaletteEnabled && <CommandPaletteBoundary />}
             {/* Ref linkify (#474): keep the known-prefix set fresh and host the single
               floating miniview. Both render nothing until there's something to show —

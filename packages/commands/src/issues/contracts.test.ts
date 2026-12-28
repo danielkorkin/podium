@@ -158,6 +158,39 @@ describe('panel additions input', () => {
   })
 })
 
+describe('create input', () => {
+  const create = (githubIssueUrl: string) =>
+    ISSUE_CONTRACTS.create.input.safeParse({
+      repoPath: '/r',
+      title: 't',
+      startNow: false,
+      githubIssueUrl,
+    })
+
+  it.each([
+    'https://github.com/Example/project/issues/7',
+    ' https://github.com/Example/project/issues/7/ ',
+    'https://github.com/Example/project/issues/7?q=1#issuecomment-2',
+  ])('keeps the plain address of a GitHub issue: %s', (url) => {
+    expect(create(url).data).toMatchObject({
+      githubIssueUrl: 'https://github.com/Example/project/issues/7',
+    })
+  })
+
+  it.each([
+    '',
+    'not an address',
+    'http://github.com/example/project/issues/7',
+    'https://github.com/example/project/pull/7',
+    'https://github.com/example/project/issues/0',
+    'https://github.example.com/example/project/issues/7',
+    'https://github.com.example.com/example/project/issues/7',
+    `https://github.com/example/project/issues/7?${'x'.repeat(2048)}`,
+  ])('refuses any other address: %s', (url) => {
+    expect(create(url).success).toBe(false)
+  })
+})
+
 describe('sibling move input', () => {
   const input = ISSUE_CONTRACTS.move.input
 

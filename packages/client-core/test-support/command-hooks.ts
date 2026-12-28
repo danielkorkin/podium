@@ -162,6 +162,9 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
         return read(access(), 'gitCommitDiffFile')
       },
     },
+    get github() {
+      return read(access(), 'github')
+    },
     machines: {
       get rename() {
         return read(access(), 'renameMachine')

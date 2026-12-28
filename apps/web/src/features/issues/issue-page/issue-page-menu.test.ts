@@ -25,9 +25,21 @@ const ids = (over: Parameters<typeof makeIssue>[0] = {}, targetCount = 0): strin
 
 describe('the issue page menu config', () => {
   it('offers the live set for an ordinary issue with siblings', () => {
-    expect(ids({ branch: 'issue/4-x', linearUrl: 'https://linear.app/x' }, 2)).toEqual([
+    expect(
+      ids(
+        {
+          branch: 'issue/4-x',
+          linearUrl: 'https://linear.app/x',
+          prUrl: 'https://github.com/acme/widgets/pull/7',
+          githubIssueUrl: 'https://github.com/acme/widgets/issues/3',
+        },
+        2,
+      ),
+    ).toEqual([
       'copy-branch',
       'open-linear',
+      'open-pull-request',
+      'open-github-issue',
       'toggle-pin',
       'toggle-archive',
       'flag-human',
@@ -42,6 +54,8 @@ describe('the issue page menu config', () => {
     const shown = ids({ branch: null, linearUrl: undefined }, 0)
     expect(shown).not.toContain('copy-branch')
     expect(shown).not.toContain('open-linear')
+    expect(shown).not.toContain('open-pull-request')
+    expect(shown).not.toContain('open-github-issue')
   })
 
   it('hides the relation submenus when there is nowhere to point', () => {

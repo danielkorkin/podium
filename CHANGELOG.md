@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **GitHub pull requests and issues.** A project on GitHub shows its pull requests, issues and branches, from its menu or the command palette. Start a task from a GitHub issue, and see or create a task's pull request on its page. Podium reads GitHub through the machine's own `gh` sign-in and stores no token. Projects without GitHub look as before; other git projects get only the branch list.
+
+### Changed
+- **Creating a pull request needs access to the machine.** It uses the GitHub sign-in of the task's machine, so being able to edit the task is no longer enough. Agents follow the access of the person they work for.
+
 ## [0.4.0] - 2026-12-04
 
 **Podium for teams: several people on one server, each with their own sessions, credentials and machines. Also new: Podium installs harnesses for you, and much less resource usage and faster starts.**
