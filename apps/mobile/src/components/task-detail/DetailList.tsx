@@ -1,21 +1,24 @@
 import type { ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { color, font, sans } from '../../theme/theme'
+import { DRAG_DISMISS_MODE, KeyboardDragBoundary } from '../KeyboardDragBoundary'
 import { PressableScale } from '../PressableScale'
 import { SectionHeading } from './chrome'
 import { DetailText as Text } from './DetailText'
 
 export function DetailList({ children }: { children: ReactNode }) {
   return (
-    <ScrollView
-      testID="issue-detail-list"
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-    >
-      {children}
-    </ScrollView>
+    <KeyboardDragBoundary>
+      <ScrollView
+        testID="issue-detail-list"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={DRAG_DISMISS_MODE}
+      >
+        {children}
+      </ScrollView>
+    </KeyboardDragBoundary>
   )
 }
 

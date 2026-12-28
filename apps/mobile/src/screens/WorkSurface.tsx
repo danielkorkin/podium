@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Icon } from '../components/Icon'
 import { ChevronDown, ChevronRight, Search, Settings, X } from '../components/icons'
+import { DRAG_DISMISS_MODE, KeyboardDragBoundary } from '../components/KeyboardDragBoundary'
 import { BootstrapCrossfade, WorkSkeleton } from '../components/LaunchPlaceholders'
 import { listWindow } from '../components/list-window'
 import { NewWorkButton } from '../components/NewWorkButton'
@@ -149,85 +150,87 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
         </View>
       </View>
       <BootstrapCrossfade resolved={!props.loading} placeholder={<WorkSkeleton />}>
-        <PullToRefreshBoundary
-          connected={refresh.connected}
-          refreshing={refresh.refreshing}
-          onRefresh={refresh.onRefresh}
-        >
-          <SectionList<MobileWorkRef, PhoneListSection>
-            {...listWindow}
-            {...minimizeOnScroll}
-            {...refresh.refreshAccessibilityProps}
-            onScroll={(event) => {
-              props.scrollOffset.current = event.nativeEvent.contentOffset.y
-              minimizeOnScroll.onScroll?.(event)
-            }}
-            onContentSizeChange={restore}
-            ref={refresh.listRef as never}
-            sections={display}
-            keyExtractor={(ref) => ref.listKey}
-            renderItem={renderItem}
-            refreshControl={refresh.refreshControl}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            contentInsetAdjustmentBehavior="automatic"
-            stickySectionHeadersEnabled
-            contentContainerStyle={{ paddingBottom: bottomInset + 24 }}
-            ListHeaderComponent={<View>{props.notices}</View>}
-            renderSectionHeader={({ section }) => (
-              <WebGroupHeader
-                section={section.source}
-                collapsed={!searching && collapsed.has(section.key)}
-                onToggle={onToggle}
-              />
-            )}
-            renderSectionFooter={({ section }) =>
-              !section.source.ids.length && !collapsed.has(section.key) ? (
-                <Text style={styles.emptyProject}>No open tasks</Text>
-              ) : null
-            }
-            ListEmptyComponent={
-              <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>
-                  {searching
-                    ? 'No matching tasks'
-                    : phone.lane === 'open'
-                      ? 'No work yet'
-                      : `No ${phone.lane} tasks`}
-                </Text>
-                <Text style={styles.emptyBody}>
-                  {searching
-                    ? 'Try a title, reference or status.'
-                    : phone.lane === 'closed'
-                      ? 'Tasks closed in the last 7 days appear here.'
-                      : phone.lane === 'snoozed'
-                        ? 'Snoozed tasks will appear here until they return to Open.'
-                        : 'Your tasks will appear here, grouped by project.'}
-                </Text>
-              </View>
-            }
-            ListFooterComponent={
-              <View style={styles.footer}>
-                {phone.lane === 'closed' && sections.length ? (
-                  <Text style={styles.note}>Closed in the last 7 days</Text>
-                ) : null}
-                {WORK_LANES.filter((lane) => phone.otherLaneHits[lane] > 0).map((lane) => (
-                  <PressableScale
-                    key={lane}
-                    accessibilityRole="button"
-                    onPress={() => phone.setLane(lane)}
-                    style={styles.otherLane}
-                  >
-                    <Text style={styles.otherLaneLabel}>
-                      {phone.otherLaneHits[lane]} in {WORK_LANE_LABELS[lane]}
-                    </Text>
-                    <Icon as={ChevronRight} size={14} color={color.textFaint} />
-                  </PressableScale>
-                ))}
-              </View>
-            }
-          />
-        </PullToRefreshBoundary>
+        <KeyboardDragBoundary>
+          <PullToRefreshBoundary
+            connected={refresh.connected}
+            refreshing={refresh.refreshing}
+            onRefresh={refresh.onRefresh}
+          >
+            <SectionList<MobileWorkRef, PhoneListSection>
+              {...listWindow}
+              {...minimizeOnScroll}
+              {...refresh.refreshAccessibilityProps}
+              onScroll={(event) => {
+                props.scrollOffset.current = event.nativeEvent.contentOffset.y
+                minimizeOnScroll.onScroll?.(event)
+              }}
+              onContentSizeChange={restore}
+              ref={refresh.listRef as never}
+              sections={display}
+              keyExtractor={(ref) => ref.listKey}
+              renderItem={renderItem}
+              refreshControl={refresh.refreshControl}
+              keyboardDismissMode={DRAG_DISMISS_MODE}
+              keyboardShouldPersistTaps="handled"
+              contentInsetAdjustmentBehavior="automatic"
+              stickySectionHeadersEnabled
+              contentContainerStyle={{ paddingBottom: bottomInset + 24 }}
+              ListHeaderComponent={<View>{props.notices}</View>}
+              renderSectionHeader={({ section }) => (
+                <WebGroupHeader
+                  section={section.source}
+                  collapsed={!searching && collapsed.has(section.key)}
+                  onToggle={onToggle}
+                />
+              )}
+              renderSectionFooter={({ section }) =>
+                !section.source.ids.length && !collapsed.has(section.key) ? (
+                  <Text style={styles.emptyProject}>No open tasks</Text>
+                ) : null
+              }
+              ListEmptyComponent={
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle}>
+                    {searching
+                      ? 'No matching tasks'
+                      : phone.lane === 'open'
+                        ? 'No work yet'
+                        : `No ${phone.lane} tasks`}
+                  </Text>
+                  <Text style={styles.emptyBody}>
+                    {searching
+                      ? 'Try a title, reference or status.'
+                      : phone.lane === 'closed'
+                        ? 'Tasks closed in the last 7 days appear here.'
+                        : phone.lane === 'snoozed'
+                          ? 'Snoozed tasks will appear here until they return to Open.'
+                          : 'Your tasks will appear here, grouped by project.'}
+                  </Text>
+                </View>
+              }
+              ListFooterComponent={
+                <View style={styles.footer}>
+                  {phone.lane === 'closed' && sections.length ? (
+                    <Text style={styles.note}>Closed in the last 7 days</Text>
+                  ) : null}
+                  {WORK_LANES.filter((lane) => phone.otherLaneHits[lane] > 0).map((lane) => (
+                    <PressableScale
+                      key={lane}
+                      accessibilityRole="button"
+                      onPress={() => phone.setLane(lane)}
+                      style={styles.otherLane}
+                    >
+                      <Text style={styles.otherLaneLabel}>
+                        {phone.otherLaneHits[lane]} in {WORK_LANE_LABELS[lane]}
+                      </Text>
+                      <Icon as={ChevronRight} size={14} color={color.textFaint} />
+                    </PressableScale>
+                  ))}
+                </View>
+              }
+            />
+          </PullToRefreshBoundary>
+        </KeyboardDragBoundary>
       </BootstrapCrossfade>
     </Screen>
   )

@@ -7,6 +7,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   PixelRatio,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -164,6 +165,22 @@ export function ZoomableImage({
   const onLoad = (event: ImageLoadEvent) => {
     const size = loadedSize(event)
     if (!natural && size) setNatural(size)
+  }
+
+  // react-native-web's scroll view cannot zoom. All it did here was claim every
+  // touch, so the pager around it never swiped.
+  if (Platform.OS === 'web') {
+    return (
+      <View style={styles.fill} testID="artifact-zoom">
+        <Image
+          source={source}
+          style={styles.fill}
+          resizeMode="contain"
+          accessibilityLabel={label}
+          onError={onError}
+        />
+      </View>
+    )
   }
 
   return (

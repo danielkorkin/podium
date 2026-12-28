@@ -260,7 +260,8 @@ function ViewerPages({
   return (
     <GestureHandlerRootView style={styles.fill}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.ground, groundStyle]} />
-      <GestureDetector gesture={pan}>
+      {/* Unset, the web handler claims every direction and the pager never swipes. */}
+      <GestureDetector gesture={pan} touchAction={zoomed ? 'none' : 'pan-x'}>
         <Animated.View style={[styles.fill, styles.page, pageStyle]} testID="artifact-viewer">
           <Animated.View style={[styles.bar, { paddingTop: insets.top + space.sm }, chromeStyle]}>
             <BarCap label="Close artifact" icon={X} onPress={onClose} />

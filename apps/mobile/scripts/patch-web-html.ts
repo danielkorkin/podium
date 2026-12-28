@@ -83,6 +83,9 @@ ${startupImages}
       /* A focused text field shows its caret; Safari's blue ring on top of that
          draws two bars across a full-width field. */
       input:focus, textarea:focus { outline: none; }
+      /* Room around a field scrolled clear of the keyboard, with space below
+         for the Save row an inline editor puts there. */
+      input, textarea { scroll-margin: 16px 0 72px; }
       /* The composer rests at one line, so its placeholder gets one line. A
          wrapping one has nowhere to put the second and was clipped mid-word
          [POD-1666]; the field itself keeps wrapping what is typed. */

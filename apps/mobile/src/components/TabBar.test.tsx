@@ -33,6 +33,8 @@ vi.mock('expo-router/build/react-navigation/bottom-tabs', async () => {
   const { createContext } = await import('react')
   return { BottomTabBarHeightCallbackContext: createContext(undefined) }
 })
+const keyboard = vi.hoisted(() => ({ visible: false }))
+vi.mock('../hooks/useKeyboardVisible', () => ({ useKeyboardVisible: () => keyboard.visible }))
 
 const { TabBar } = await import('./TabBar')
 
@@ -53,6 +55,15 @@ const navigation = {
 }
 
 describe('TabBar capsule', () => {
+  it('stays out of the way while the keyboard is up', () => {
+    keyboard.visible = true
+    const { getByTestId } = render(
+      <TabBar state={state} descriptors={descriptors} navigation={navigation} />,
+    )
+    expect(getComputedStyle(getByTestId('tab-bar-dock')).visibility).toBe('hidden')
+    keyboard.visible = false
+  })
+
   it('is one floating tablist capsule that clears the safe area [POD-420]', () => {
     const { getByRole, getAllByRole } = render(
       <TabBar state={state} descriptors={descriptors} navigation={navigation} />,

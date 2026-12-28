@@ -94,6 +94,16 @@ export function VisualViewportRoot({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // iOS brings a field covered by the keyboard into view only on the first
+  // letter typed. Do it as soon as the app has shrunk to the visible space.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `height` is the trigger
+  useEffect(() => {
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+      field.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [height])
+
   const style = {
     display: 'flex',
     flexDirection: 'column',

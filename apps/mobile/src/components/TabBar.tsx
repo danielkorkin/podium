@@ -4,6 +4,7 @@ import { BottomTabBarHeightCallbackContext } from 'expo-router/build/react-navig
 import { useContext, useEffect, useState } from 'react'
 import {
   type LayoutChangeEvent,
+  Platform,
   Pressable,
   type StyleProp,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible'
 import {
   getTabBarMinimized,
   setTabBarMinimized,
@@ -93,6 +95,11 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets()
   const onHeightChange = useContext(BottomTabBarHeightCallbackContext)
 
+  // The web app shrinks to the space above the keyboard, which would carry the
+  // bar up over the content being searched. iOS leaves it behind the keyboard.
+  // Hidden, not unmounted: screens still pad by its measured height.
+  const keyboardVisible = useKeyboardVisible()
+
   const [minimized, setMinimized] = useState(getTabBarMinimized)
   useEffect(() => subscribeTabBarMinimized(setMinimized), [])
 
@@ -112,7 +119,12 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
 
   return (
     <View
-      style={[styles.dock, { paddingBottom: Math.max(insets.bottom, INSET) }]}
+      testID="tab-bar-dock"
+      style={[
+        styles.dock,
+        { paddingBottom: Math.max(insets.bottom, INSET) },
+        keyboardVisible && styles.behindKeyboard,
+      ]}
       onLayout={handleLayout}
       pointerEvents="box-none"
     >
@@ -184,6 +196,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: INSET,
   },
+  behindKeyboard: Platform.OS === 'web' ? ({ visibility: 'hidden' } as object) : {},
   capsule: {
     flexDirection: 'row',
     alignItems: 'stretch',
