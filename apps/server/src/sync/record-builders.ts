@@ -69,6 +69,7 @@ export interface RecordReads {
     | 'messages'
     | 'effects'
     | 'agentProfiles'
+    | 'savedPrompts'
     | 'workflows'
     | 'checkouts'
     | 'cloudMachines'
@@ -587,6 +588,7 @@ export const DATABASE_ONLY_BUILDERS: readonly Builder[] = [
   userPreferences,
   sessionUserState,
   ROW_RECORDS.agentProfile.builder,
+  ROW_RECORDS.savedPrompt.builder,
   workflow,
   ROW_RECORDS.workflowRevision.builder,
   ROW_RECORDS.workflowBinding.builder,

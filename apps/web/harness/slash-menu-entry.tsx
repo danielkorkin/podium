@@ -1,12 +1,13 @@
-/** The shipping composer over a stubbed `session.commands` answer (POD-21): `?theme=light`,
- *  `?compact`, `?width=`, `?state=offline`, `?state=loading`. */
+/** The shipping composer over a stubbed `session.commands` answer (POD-21) and saved prompts
+ *  (POD-15): `?theme=light`, `?compact`, `?width=`, `?state=offline`, `?state=loading`, `?prompts`. */
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider } from '@podium/client-core/react'
-import { asMachineId, asSessionId, asUserId } from '@podium/model/browser'
+import { rosterFacts } from '@podium/client-graph/worklist/view-model'
+import { asMachineId, asRepoId, asSessionId, asUserId, savedPromptId } from '@podium/model/browser'
 import type { SessionCommandWire } from '@podium/protocol'
-import { type ComponentProps, useRef, useState } from 'react'
+import { type ComponentProps, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { attachWorklistPool } from '@/app/store-worklist-pool'
+import { attachWorklistPool, useWorklistPool } from '@/app/store-worklist-pool'
 import { ChatComposer } from '@/features/chat/ChatComposer'
 import { createSidebarFixture } from '../test/sidebar-fixture'
 import '@/index.css'
@@ -72,7 +73,53 @@ const session = {
   cwd: '/repo',
 } as ComponentProps<typeof ChatComposer>['session']
 
+const REPO = asRepoId('repo-website')
+const prompt = (own: number, name: string, text: string, by?: string) => {
+  const id = savedPromptId(by ? null : 'operator', `spr_00000000-0000-4000-8000-00000000000${own}`)
+  const at = '2026-01-01T00:00:00Z'
+  const who = { createdBy: 'mem_ana', updatedBy: by ?? 'mem_ana', createdAt: at, updatedAt: at }
+  return {
+    kind: 'savedPrompt',
+    id,
+    value: { id, repoId: by ? REPO : null, name, text, revision: 1, ...who },
+  }
+}
+const PROMPTS = [
+  prompt(1, 'Review a change', 'Review {{branch}} for bugs. Look hardest at {{area}}.'),
+  prompt(2, 'code-review', 'Read the diff twice, then list what could break.'),
+  prompt(3, 'Release notes', 'Write the release notes for {{version}} in plain words.', 'mem_bo'),
+]
+/** Puts the prompts, their project and their authors on the device. */
+function useSeededPrompts() {
+  const pool = useWorklistPool()
+  useEffect(() => {
+    if (!pool || !params.has('prompts')) return
+    const member = (id: string, name: string) => ({
+      kind: 'member',
+      id,
+      value: { id, displayName: name },
+    })
+    pool.apply({
+      type: 'update',
+      rows: [
+        member('mem_ana', 'Ana'),
+        member('mem_bo', 'Bo'),
+        { kind: 'issue', id: 'iss_harness', value: { id: 'iss_harness', repoId: REPO, seq: 1 } },
+        {
+          kind: 'session',
+          id: 'slash-harness',
+          value: { sessionId: 'slash-harness', issueId: 'iss_harness', cwd: '/repo' },
+        },
+        ...PROMPTS,
+      ],
+    } as never)
+    rosterFacts(pool).accept(['mem_ana', 'mem_bo'], 'mem_ana')
+    document.documentElement.dataset.seeded = 'true'
+  }, [pool])
+}
+
 function Harness() {
+  useSeededPrompts()
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [draft, setDraft] = useState('')
   const [sent, setSent] = useState<string[]>([])

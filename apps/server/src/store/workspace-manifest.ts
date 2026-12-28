@@ -391,6 +391,7 @@ export const TABLE_MANIFEST = {
     'natural',
     'no owner today; UNIQUE(prefix) becomes per workspace, so two workspaces may both use POD',
   ),
+  saved_prompts: workspace('random', 'follows its owner (users row) or its project (repo id)'),
   repos: workspace(
     'derived',
     'repositories on workspace machines; repo_id is a hash of the origin URL',

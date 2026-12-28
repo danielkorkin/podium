@@ -3199,6 +3199,27 @@ export const runtimeEventProjectionCursors = pgTable(
   ],
 )
 
+export const savedPrompts = pgTable(
+  'saved_prompts',
+  {
+    id: textC('id').notNull().$type<SqliteRow<'savedPrompts'>['id']>(),
+    ownerUserId: textC('owner_user_id').$type<SqliteRow<'savedPrompts'>['ownerUserId']>(),
+    repoId: textC('repo_id').$type<SqliteRow<'savedPrompts'>['repoId']>(),
+    name: textC('name').notNull().$type<SqliteRow<'savedPrompts'>['name']>(),
+    text: textC('text').notNull().$type<SqliteRow<'savedPrompts'>['text']>(),
+    revision: int8('revision').notNull().$type<SqliteRow<'savedPrompts'>['revision']>(),
+    createdBy: textC('created_by').notNull().$type<SqliteRow<'savedPrompts'>['createdBy']>(),
+    updatedBy: textC('updated_by').notNull().$type<SqliteRow<'savedPrompts'>['updatedBy']>(),
+    createdAt: isoTimestamp('created_at').notNull().$type<SqliteRow<'savedPrompts'>['createdAt']>(),
+    updatedAt: isoTimestamp('updated_at').notNull().$type<SqliteRow<'savedPrompts'>['updatedAt']>(),
+    workspaceId: textC('workspace_id').notNull().$type<SqliteRow<'savedPrompts'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({ name: 'saved_prompts_pk', columns: [table.workspaceId, table.id] }),
+    index('idx_saved_prompts_place').on(table.workspaceId, table.ownerUserId, table.repoId),
+  ],
+)
+
 export const serverSecrets = pgTable('server_secrets', {
   key: textC('key').primaryKey().$type<SqliteRow<'serverSecrets'>['key']>(),
   value: textC('value').notNull().$type<SqliteRow<'serverSecrets'>['value']>(),

@@ -207,6 +207,7 @@ const SLICE_KINDS: ReadonlySet<ReplicaKind> = new Set([
 
   // POD-6676: profiles, workflows and trigger subscriptions.
   'agentProfiles',
+  'savedPrompts',
   'workflows',
   'workflowRevisions',
   'workflowBindings',
@@ -260,6 +261,7 @@ const RECORD_COMPANIONS = {
   issuePanelState: 'issuePanelStates',
 
   agentProfile: 'agentProfiles',
+  savedPrompt: 'savedPrompts',
   workflow: 'workflows',
   workflowRevision: 'workflowRevisions',
   workflowBinding: 'workflowBindings',

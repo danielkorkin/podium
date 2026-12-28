@@ -105,6 +105,7 @@ export const ROW = {
   workflowRevisions: id('workflow-revisions'),
   workflowBindings: id('workflow-bindings'),
   agentProfiles: id('agent-profiles'),
+  savedPrompts: id('saved-prompts'),
   workflowRuns: id('workflow-runs'),
 
   messages: id('messages-substrate'),

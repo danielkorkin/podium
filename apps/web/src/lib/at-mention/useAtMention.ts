@@ -120,10 +120,10 @@ export function useAtMenu({
   options: readonly AtOption[]
 }): AtMention {
   const [activeIndex, setActiveIndex] = useState(0)
-  // Where the caret belongs after an insertion. React re-renders the textarea
+  // Where the caret (or selection) belongs after an insertion. React re-renders the textarea
   // from `value`, which would otherwise leave the caret wherever the DOM put it,
   // so the position is parked here and applied once the new value has painted.
-  const pendingCaret = useRef<number | null>(null)
+  const pendingCaret = useRef<{ start: number; end: number } | null>(null)
 
   // Reset the highlight when the QUERY changes, not on every caret nudge:
   // re-ranked rows under an unmoved highlight is how a picker inserts the wrong
@@ -142,7 +142,7 @@ export function useAtMenu({
     if (!ta || caret === null) return
     pendingCaret.current = null
     ta.focus()
-    ta.setSelectionRange(caret, caret)
+    ta.setSelectionRange(caret.start, caret.end)
     // `value` alone: the ref is stable, and this must run on the render that
     // paints the inserted text.
   }, [value])
@@ -154,9 +154,16 @@ export function useAtMenu({
     (option: AtOption) => {
       const at = trigger.trigger
       if (!at) return
-      const next = applyMention(taRef.current?.value ?? value, at, option.insert)
-      pendingCaret.current = next.caret
+      const now = taRef.current?.value ?? value
       trigger.close()
+      if (option.select) {
+        const { start, end } = option.select
+        pendingCaret.current = { start: at.at + start, end: at.at + end }
+        onChange(now.slice(0, at.at) + option.insert + now.slice(at.caret))
+        return
+      }
+      const next = applyMention(now, at, option.insert)
+      pendingCaret.current = { start: next.caret, end: next.caret }
       onChange(next.value)
     },
     [onChange, taRef, trigger, value],

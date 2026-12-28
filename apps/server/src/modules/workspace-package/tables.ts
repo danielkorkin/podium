@@ -142,6 +142,7 @@ export const EXPORT_RULES: Readonly<Record<WorkspaceTableName, ExportRule>> = {
   repo_draft_seq: ROWS,
   repo_prefixes: ROWS,
   repos: ROWS,
+  saved_prompts: ROWS,
   runtime_event_checkpoints: ROWS,
   runtime_event_projection_cursors: ROWS,
   session_activity: ROWS,

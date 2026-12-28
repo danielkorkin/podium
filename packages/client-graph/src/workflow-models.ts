@@ -16,6 +16,7 @@
 import { lazy } from '@podium/mobx-helpers'
 import type {
   AgentProfileWire,
+  SavedPromptWire,
   SubscriptionWire,
   WorkflowBindingWire,
   WorkflowRevisionWire,
@@ -29,6 +30,7 @@ import type { FieldSource, FieldSpec, FieldType, ModelSchema } from './shared/sc
 
 type Arrival =
   | 'replica:agentProfiles'
+  | 'replica:savedPrompts'
   | 'replica:workflows'
   | 'replica:workflowRevisions'
   | 'replica:workflowBindings'
@@ -90,6 +92,14 @@ export class AgentProfileModel extends EntityModel {
   }
 }
 export interface AgentProfileModel extends Readonly<Omit<AgentProfileWire, 'id'>> {}
+
+/** Text to insert into the chat box (POD-15): a person's own, or a project's. */
+export class SavedPromptModel extends EntityModel {
+  constructor(id: string, host: ModelHost) {
+    super('savedPrompt', id, host)
+  }
+}
+export interface SavedPromptModel extends Readonly<Omit<SavedPromptWire, 'id'>> {}
 
 /** A workflow definition (design §1.10). */
 export class WorkflowModel extends EntityModel {
@@ -194,6 +204,21 @@ const schema = {
       updatedAt: { type: 'isoDate', note: 'Set by the server.' },
     },
   ),
+  savedPrompt: record(
+    'SavedPromptWire',
+    'replica:savedPrompts',
+    'One prompt, shared by the chat box menu and its settings page.',
+    {
+      repoId: { type: 'id', nullable: true, note: 'Its project; null: a personal prompt.' },
+      name: { type: 'string', note: 'What the menu lists it by; not unique.' },
+      text: { type: 'string', note: 'What it inserts, placeholders as written.' },
+      revision: { type: 'number', note: 'What an edit was made against.' },
+      createdBy: { type: 'id', note: 'The person who wrote it.' },
+      updatedBy: { type: 'id', note: 'The person who changed it last.' },
+      createdAt: { type: 'isoDate', note: 'Set by the server.' },
+      updatedAt: { type: 'isoDate', note: 'Set by the server.' },
+    },
+  ),
   workflow: record(
     'WorkflowWire',
     'replica:workflows',
@@ -284,6 +309,7 @@ const schema = {
 } satisfies Pick<
   ModelSchema,
   | 'agentProfile'
+  | 'savedPrompt'
   | 'workflow'
   | 'workflowRevision'
   | 'workflowBinding'
@@ -293,6 +319,7 @@ const schema = {
 
 registerModels(schema, {
   agentProfile: AgentProfileModel,
+  savedPrompt: SavedPromptModel,
   workflow: WorkflowModel,
   workflowRevision: WorkflowRevisionModel,
   workflowBinding: WorkflowBindingModel,

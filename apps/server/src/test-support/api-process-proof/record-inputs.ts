@@ -6,6 +6,7 @@ import {
   issueUserStateRowId,
   layoutRowId,
   pinRowId,
+  savedPromptId,
   subscriptionRowId,
   tabOrderRowId,
   userPreferencesRowId,
@@ -14,6 +15,7 @@ import {
 import type { ApiAloneFixtures } from '../api-alone-inputs'
 
 const PROFILE_ID = 'agp_81690000-0000-4000-8000-000000000004'
+const PROMPT_OWN_ID = 'spr_81690000-0000-4000-8000-000000000015'
 
 export function recordSurfaceInput(name: string, fixtures: ApiAloneFixtures): unknown {
   const user = asUserId(fixtures.userId)
@@ -24,6 +26,19 @@ export function recordSurfaceInput(name: string, fixtures: ApiAloneFixtures): un
       return { id: PROFILE_ID, patch: { description: 'Edited surface generic profile' } }
     case 'records.agentProfile.remove':
       return { id: PROFILE_ID }
+    case 'records.savedPrompt.create':
+      return {
+        id: savedPromptId(user, PROMPT_OWN_ID),
+        fields: { name: 'Surface prompt', text: 'Review {{file}}' },
+      }
+    case 'records.savedPrompt.edit':
+      return {
+        id: savedPromptId(user, PROMPT_OWN_ID),
+        patch: { name: 'Edited surface prompt' },
+        expectedRevision: 1,
+      }
+    case 'records.savedPrompt.remove':
+      return { id: savedPromptId(user, PROMPT_OWN_ID), expectedRevision: 2 }
     case 'records.issueProjection.create':
       return {
         id: 'iss_81690000-0000-4000-8000-000000000005',

@@ -330,6 +330,7 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   // Size 0 is every issue with a report.
   ['apps/server/src/store/issue-overlaps.ts:endedIssues', [0, ...SIZES]],
   ['apps/server/src/store/issue-overlaps.ts:overlapsOfIssues', SIZES],
+  ['apps/server/src/store/saved-prompts.ts:promptsOfIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:byIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:contextByIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:runningByIds', SIZES],

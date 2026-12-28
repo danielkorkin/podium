@@ -267,6 +267,14 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
     },
   ],
   [
+    'apps/server/src/modules/saved-prompts/records.ts',
+    {
+      sites: 3,
+      disposition:
+        'Three record commands persist a saved prompt create/edit/remove; no process-owned projection is installed.',
+    },
+  ],
+  [
     'apps/server/src/modules/automations/service.ts',
     {
       sites: 6,

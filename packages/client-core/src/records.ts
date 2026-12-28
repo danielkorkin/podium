@@ -34,6 +34,7 @@ import type {
   PIN_RECORD,
   RecordField,
   RecordOp,
+  SAVED_PROMPT_RECORD,
   SESSION_RECORD,
   SESSION_USER_STATE_RECORD,
   SUBSCRIPTION_RECORD,
@@ -127,6 +128,8 @@ interface RecordKindTable {
 
   // Agent profiles, trigger subscriptions and workflow bindings (POD-6676).
   readonly agentProfile: typeof AGENT_PROFILE_RECORD
+  // The prompts a person inserts into the chat box (POD-15).
+  readonly savedPrompt: typeof SAVED_PROMPT_RECORD
   readonly subscription: typeof SUBSCRIPTION_RECORD
   readonly workflowBinding: typeof WORKFLOW_BINDING_RECORD
   // The instance settings (POD-6677): an admin's edits, leaf by leaf.
@@ -158,6 +161,7 @@ export function recordKinds(): RecordKindTable {
     effect: d.EFFECT_RECORD,
 
     agentProfile: d.AGENT_PROFILE_RECORD,
+    savedPrompt: d.SAVED_PROMPT_RECORD,
     subscription: d.SUBSCRIPTION_RECORD,
     workflowBinding: d.WORKFLOW_BINDING_RECORD,
     instancePreferences: d.INSTANCE_PREFERENCES_RECORD,
@@ -318,10 +322,11 @@ export const RECORD_HOMES: {
   userPreferences: { target: 'userPreferences', row: (id) => id },
 
   // POD-6676: a subscription's toggle and removal paint on its pool row, keyed
-  // by its feed id. A profile and a binding are answered now (`submitNow`), so
-  // nothing queues or paints for them.
+  // by its feed id. A profile, a saved prompt and a binding are answered now
+  // (`submitNow`), so nothing queues or paints for them.
   subscription: { target: 'subscriptions', row: (id) => id },
   agentProfile: null,
+  savedPrompt: null,
   workflowBinding: null,
   // POD-6677: the one instance settings record, keyed by its feed id.
   instancePreferences: { target: 'instancePreferences', row: (id) => id },

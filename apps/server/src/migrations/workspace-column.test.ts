@@ -78,6 +78,8 @@ const CREATED_AFTER_M1 = new Set([
   ...removedChatStorage.lateTables,
   // Created already keyed by workspace: cloud machines (POD-8516).
   'cloud_machines',
+  // Created already keyed by workspace: saved prompts (POD-15).
+  'saved_prompts',
   // Created already keyed by workspace: active issues that change the same files (POD-22).
   'issue_worktree_changes',
   'issue_overlaps',

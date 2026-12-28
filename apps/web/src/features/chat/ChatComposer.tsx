@@ -20,6 +20,7 @@ import {
   tokenAround,
   tokenBefore,
 } from '@/lib/quote/quote-tokens'
+import { nextPlaceholder } from '@/lib/slash-menu/placeholders'
 import { SlashMenu, useSlashMenu } from '@/lib/slash-menu/SlashMenu'
 import { readSlashTrigger } from '@/lib/slash-menu/slash-sources'
 import { useNativeDraftText } from '@/lib/use-native-draft-text'
@@ -31,6 +32,7 @@ import type { MailReply } from './mail-reply'
 import { OfferBar } from './OfferBar'
 import { QuoteOverlay, type UseQuotesResult } from './QuoteTokens'
 import { PostureNotices } from './SessionPosture'
+import { useSavedPrompts } from './saved-prompts'
 import { useSessionCommands } from './session-commands'
 import type { UseAttachmentsResult } from './use-attachments'
 import { useChatMentions } from './use-chat-context'
@@ -282,15 +284,19 @@ export const ChatComposer = observer(function ChatComposer({
 
   const replying = reply?.active === true
 
-  // ---- / commands: what this session's agent understands, from a list of sources ----
+  // ---- / commands: what this session's agent understands, then the saved prompts ----
   // Not in a mail reply, which no agent program reads as a command.
   const slashTrigger = useAtTrigger({
     taRef,
     enabled: deliverable && !replying,
     read: readSlashTrigger,
   })
-  const sessionCommands = useSessionCommands(session, slashTrigger.query !== null)
-  const slashSources = useMemo(() => [sessionCommands], [sessionCommands])
+  const sessionCommands = useSessionCommands(session, slashTrigger.trigger?.at === 0)
+  const prompts = useSavedPrompts(session?.sessionId, slashTrigger.query !== null, draft)
+  const slashSources = useMemo(
+    () => [sessionCommands, prompts.source],
+    [sessionCommands, prompts.source],
+  )
   const slash = useSlashMenu({
     trigger: slashTrigger,
     taRef,
@@ -558,6 +564,14 @@ export const ChatComposer = observer(function ChatComposer({
       </div>
       {(stop || interruptError) && <InterruptNotice session={stop} error={interruptError} />}
       {!replying && posture && <PostureNotices session={posture} />}
+      {prompts.unfilled.length > 0 && (
+        <div className="composer-notices">
+          <div className="composer-notice" data-notice="placeholders" role="status">
+            <strong>Not filled in yet</strong>
+            <span>{prompts.unfilled.join(', ')} · Tab goes to the next one</span>
+          </div>
+        </div>
+      )}
       {(turnError !== null ||
         transcriptFreshness !== null ||
         offlineAsOf !== null ||
@@ -737,6 +751,17 @@ export const ChatComposer = observer(function ChatComposer({
                   // while it is open (never during an IME composition). Everything
                   // below is reached unchanged when it declines.
                   if (mention.onKeyDown(e) || slash.onKeyDown(e)) return
+                  // Tab and Shift+Tab step through the places a saved prompt leaves to fill in.
+                  if (e.key === 'Tab' && !e.nativeEvent.isComposing && !e.altKey && !e.ctrlKey) {
+                    const ta = e.currentTarget
+                    const selection = { start: ta.selectionStart, end: ta.selectionEnd }
+                    const place = nextPlaceholder(ta.value, selection, e.shiftKey)
+                    if (place) {
+                      e.preventDefault()
+                      ta.setSelectionRange(place.start, place.end)
+                      return
+                    }
+                  }
                   // Transcript-chat equivalent of the native CLI interrupt: two
                   // Esc presses in an EMPTY composer cancel the active turn. The
                   // first press is consumed so a surrounding sheet/menu cannot

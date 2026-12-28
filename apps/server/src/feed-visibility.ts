@@ -50,6 +50,7 @@ import {
   parseMessageRecordRowId,
   parseNoticeRowId,
   parsePinRowId,
+  parseSavedPromptId,
   parseSessionUserStateRowId,
   parseSubscriptionRowId,
   parseTabOrderRowId,
@@ -398,6 +399,8 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
           entity === 'workflowBinding' ||
           entity === 'workflowRun' ||
           entity === 'subscription' ||
+          // A saved prompt (POD-15): its owner's, or a project's, which every member reads.
+          entity === 'savedPrompt' ||
           // A checkout on a machine (POD-6644): a registered root is readable
           // with MANAGE or USE, a worktree only with USE (ADR 9), the
           // `mayRead` arm below.
@@ -528,6 +531,11 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
             return prefetch.commandMachineManagers?.get(audience.targetId)?.has(userId) === true
           }
           return false
+        }
+        if (ref.entity === 'savedPrompt') {
+          // Read from the id, so a removal is scoped like the row it removes.
+          const place = parseSavedPromptId(ref.entityId)
+          return place !== null && (place.owner === null || place.owner === userId)
         }
         if (ref.entity === 'subscription') {
           // Its SUBSCRIBER's audience (design §1.11): a session's owner, or

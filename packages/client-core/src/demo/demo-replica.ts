@@ -188,6 +188,7 @@ const DEMO_SLICE_KINDS = [
   'tabOrders',
   'userPreferences',
   'agentProfiles',
+  'savedPrompts',
   'workflows',
   'workflowRevisions',
   'workflowBindings',

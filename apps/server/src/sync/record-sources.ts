@@ -845,6 +845,7 @@ export const RECORD_SOURCES: RecordSources = {
     ),
   ],
   agentProfile: ROW_RECORDS.agentProfile.sources,
+  savedPrompt: ROW_RECORDS.savedPrompt.sources,
   workflow: [
     byId(workflows, workflows.id),
     // The workflow's record reads its revisions (its latest one).

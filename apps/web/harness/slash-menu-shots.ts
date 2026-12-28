@@ -1,4 +1,4 @@
-// Drives and screenshots the `/` menu harness (POD-21). Start it first with
+// Drives and screenshots the `/` menu harness (POD-21), saved prompts included (POD-15). Start it first with
 // `bun --bun x vite --config vite.harness.config.ts` from apps/web.
 // Usage: CHROMIUM=<headless shell> bun harness/slash-menu-shots.ts <outDir>
 import { chromium, type Page } from '@playwright/test'
@@ -65,6 +65,35 @@ const offline = await open('state=offline')
 await offline.keyboard.type('/')
 await offline.getByTestId('slash-menu-status').waitFor()
 await shot(offline, '5-machine-offline')
+
+const saved = await open('prompts')
+const text = saved.locator('textarea')
+await saved.locator('html[data-seeded]').waitFor()
+await saved.keyboard.type('/re')
+await saved.getByRole('option', { name: /Release notes/ }).waitFor()
+await shot(saved, '6-saved-prompts')
+await text.fill('')
+await saved.keyboard.type('First the tests. /Rev')
+await saved.getByRole('option', { name: /Review a change/ }).waitFor()
+await shot(saved, '7-in-a-message')
+await saved.keyboard.press('Enter')
+const whole = 'First the tests. Review {{branch}} for bugs. Look hardest at {{area}}.'
+expectThat((await text.inputValue()) === whole, 'a prompt goes in at the cursor, the rest stays')
+const marked = () => saved.evaluate(() => getSelection()?.toString())
+expectThat((await marked()) === '{{branch}}', 'its first place is selected')
+await shot(saved, '8-inserted')
+await saved.keyboard.type('main')
+await saved.keyboard.press('Tab')
+expectThat((await marked()) === '{{area}}', 'Tab goes to the next place')
+await shot(saved, '9-one-left')
+expectThat((await saved.getByTestId('sent').innerText()).trim() === '', 'nothing was sent')
+await saved.keyboard.press('Enter')
+expectThat((await saved.getByTestId('sent').innerText()).includes('{{area}}'), 'Enter still sends')
+const small = await open('prompts&compact&theme=light', 360)
+await small.locator('html[data-seeded]').waitFor()
+await small.keyboard.type('/re')
+await small.getByRole('option', { name: /Release notes/ }).waitFor()
+await shot(small, '10-saved-narrow-light')
 await browser.close()
 if (errors.length) {
   console.error(errors.join('\n'))

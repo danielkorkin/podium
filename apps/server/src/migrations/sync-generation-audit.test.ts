@@ -51,6 +51,7 @@ const kindsByTable: Record<string, readonly string[]> = {
   // The settings blob moved here with the meta split (POD-7013).
   workspace_meta: ['instancePreferences'],
   agent_profiles: ['agentProfile'],
+  saved_prompts: ['savedPrompt'],
   notices: ['inboxNotice'],
   concertmaster_entries: ['concertmasterEntry'],
   memory_facts: ['memoryFact'],
@@ -78,6 +79,9 @@ const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
     'adds nullable sessions.agent_route with no backfill (POD-12): no existing session was routed ' +
     'by a rule, and the records that carry it omit it while unset, so no existing record value ' +
     'changes',
+  '20261228172558_saved-prompts':
+    'creates the empty saved_prompts table (POD-15); no other table is touched, and there are no ' +
+    'existing savedPrompt records to invalidate',
   '20261228035840_worktree-overlaps':
     'creates empty issue_worktree_changes and issue_overlaps tables (POD-22); no other table is ' +
     'touched, and there are no existing issueOverlap records to invalidate',

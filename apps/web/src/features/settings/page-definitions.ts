@@ -3,6 +3,7 @@ import type { ClientServerCapabilities } from '@podium/model'
 import { FEATURES } from '@podium/protocol'
 import {
   Bell,
+  BookmarkCheck,
   Bot,
   Brain,
   FlaskConical,
@@ -230,6 +231,29 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'Skills your agents can use',
         'Switch a skill on or off in a project, for every agent or for one. Save sets of skills, MCP servers and plugins as profiles and pick the default for new projects.',
         'skill enable disable project profile default new projects plugin mcp server built in account claude codex opencode',
+      ),
+    ],
+  },
+  {
+    key: 'prompts',
+    label: 'Saved prompts',
+    group: PERSONAL_SURFACE,
+    icon: BookmarkCheck,
+    description:
+      'Text you use often, for any agent. Type / in a chat to find one: it goes in the box for you to edit, and nothing is sent.',
+    keywords: 'prompts templates snippets reuse insert slash placeholder personal project shared',
+    rows: [
+      section(
+        'prompts',
+        'Your prompts',
+        'Write, edit and delete the prompts only you can see.',
+        'new prompt template snippet placeholder personal',
+      ),
+      section(
+        'prompts',
+        'Project prompts',
+        'Prompts every member of a project can use and change.',
+        'team shared repository template',
       ),
     ],
   },

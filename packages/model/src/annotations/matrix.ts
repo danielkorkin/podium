@@ -2461,6 +2461,49 @@ const COORDINATION_ROWS: readonly MatrixRow[] = [
     open: [],
   },
   {
+    id: ROW.savedPrompts,
+    section: 'coordination',
+    title: 'Saved prompts (`saved_prompts`)',
+    sites: ['packages/model/src/entities/saved-prompt.ts', '`saved_prompts`'],
+    home: 'server',
+    idMinting:
+      'Device id (`spr_<uuid>`, ADR 12 D4) behind the owner’s user id, or behind nothing for a project prompt',
+    writers: ['operator'],
+    replication: 'server-to-clients',
+    conflict: 'exp-rev',
+    conflictNote:
+      'An edit or a delete names the revision it was made against and is refused when the prompt has moved on, so of two people editing a project prompt neither overwrites the other unseen.',
+    tombstone: 'hard-delete',
+    tombstoneNote:
+      'A delete removes the row. The id names the audience, so the removal is scoped without the row.',
+    offline: 'online-only',
+    secret: 'public',
+    owner: {
+      kind: 'user',
+      resolves: 'creating-user',
+      note: 'A personal prompt is its creator’s, named in its id. A project prompt has no owner: it is the repository’s, which every member reads.',
+    },
+    visibility: 'personal',
+    grants: {
+      kind: 'none',
+      reason: 'per-user-state-non-grantable',
+      note: 'Never shared by a grant: a prompt for others is made as a project prompt.',
+    },
+    attribution: { actor: 'required', onBehalfOf: 'required' },
+    systemWriter: 'may-write',
+    systemWriterRule: SYSTEM_WRITER_RULE,
+    inheritanceOnCreate: {
+      kind: 'on-behalf-of-human',
+      note: 'DECLARED: a personal prompt is the creating person’s; a project prompt is every member’s.',
+    },
+    visibilityMutability: {
+      mutable: false,
+      verbs: [],
+      note: 'Whose prompt it is is fixed when it is created and named in its id; no verb moves one.',
+    },
+    open: [],
+  },
+  {
     id: ROW.agentProfiles,
     section: 'coordination',
     title: 'Agent profiles (`agent_profiles`)',

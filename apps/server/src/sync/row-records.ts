@@ -56,6 +56,7 @@ import { source as capturedSource } from './workspace-capture'
  *  both engines. */
 const {
   agentProfiles,
+  savedPrompts,
   automationRuns,
   automations,
   checkouts,
@@ -325,6 +326,18 @@ export const ROW_RECORDS = {
           unique(parsed(ids, parseTabOrderRowId).map((key) => key.userId)),
         ),
       all: ({ store }) => store.sessions.allTabOrdersForBootReconcile(),
+    },
+    identity,
+  ),
+  savedPrompt: rowRecord(
+    'savedPrompt',
+    {
+      table: savedPrompts,
+      key: { id: savedPrompts.id },
+    },
+    {
+      byIds: ({ store }, ids) => store.savedPrompts.byIds(ids),
+      all: ({ store }) => store.savedPrompts.pages(RECORD_PAGE_SIZE),
     },
     identity,
   ),

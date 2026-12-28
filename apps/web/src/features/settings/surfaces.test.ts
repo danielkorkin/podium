@@ -16,10 +16,10 @@ import {
 const pages = SETTINGS_PAGES.map((page) => page.key)
 
 describe('settings page classification', () => {
-  it('declares all sixteen pages in the Personal and Workspace groups', () => {
+  it('declares all seventeen pages in the Personal and Workspace groups', () => {
     expect(SETTINGS_CLASSIFICATION.length).toBeGreaterThanOrEqual(39)
     expect(SETTINGS_SURFACES).toEqual(['personal', 'workspace'])
-    expect(pages).toHaveLength(16)
+    expect(pages).toHaveLength(17)
     expect(Object.keys(TAB_SURFACE)).toEqual(pages)
     for (const page of SETTINGS_PAGES) expect(TAB_SURFACE[page.key]).toBe(page.group)
   })
@@ -102,6 +102,7 @@ describe('page visibility comes from the admin viewer', () => {
         'credentials',
         'memory',
         'skills',
+        'prompts',
         'notifications',
         'appearance',
         'account',
@@ -126,6 +127,7 @@ describe('page visibility comes from the admin viewer', () => {
         'credentials',
         'memory',
         'skills',
+        'prompts',
         'notifications',
         'appearance',
         'account',

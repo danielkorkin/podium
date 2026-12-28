@@ -14512,6 +14512,80 @@
       "encoded": "{\"coding\":{\"accountId\":\"coding.accountId\",\"credentialId\":\"coding.credentialId\",\"model\":\"coding.model\",\"effort\":\"coding.effort\",\"harness\":\"claude-code\",\"subagentModel\":\"coding.subagentModel\",\"startScreen\":\"native\",\"seedCliTheme\":true},\"background\":{\"accountId\":\"background.accountId\",\"credentialId\":\"background.credentialId\",\"model\":\"background.model\",\"effort\":\"background.effort\",\"harness\":\"claude-code\"}}"
     },
     {
+      "schema": "SavedPromptName",
+      "variant": "minimal",
+      "wire": "x",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"x\""
+    },
+    {
+      "schema": "SavedPromptName",
+      "variant": "full",
+      "wire": "x",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"x\""
+    },
+    {
+      "schema": "SavedPromptText",
+      "variant": "minimal",
+      "wire": "Review {{branch}}",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"Review {{branch}}\""
+    },
+    {
+      "schema": "SavedPromptText",
+      "variant": "full",
+      "wire": "Review {{branch}}",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"Review {{branch}}\""
+    },
+    {
+      "schema": "SavedPromptWire",
+      "variant": "minimal",
+      "wire": {
+        "id": "id",
+        "repoId": null,
+        "name": "name",
+        "text": "text",
+        "revision": 1,
+        "createdBy": "createdBy",
+        "updatedBy": "updatedBy",
+        "createdAt": "createdAt",
+        "updatedAt": "updatedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"repoId\":null,\"name\":\"name\",\"text\":\"text\",\"revision\":1,\"createdBy\":\"createdBy\",\"updatedBy\":\"updatedBy\",\"createdAt\":\"createdAt\",\"updatedAt\":\"updatedAt\"}"
+    },
+    {
+      "schema": "SavedPromptWire",
+      "variant": "full",
+      "wire": {
+        "id": "id",
+        "repoId": "repoId",
+        "name": "name",
+        "text": "text",
+        "revision": 1,
+        "createdBy": "createdBy",
+        "updatedBy": "updatedBy",
+        "createdAt": "createdAt",
+        "updatedAt": "updatedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"repoId\":\"repoId\",\"name\":\"name\",\"text\":\"text\",\"revision\":1,\"createdBy\":\"createdBy\",\"updatedBy\":\"updatedBy\",\"createdAt\":\"createdAt\",\"updatedAt\":\"updatedAt\"}"
+    },
+    {
       "schema": "SecretPresenceListWire",
       "variant": "minimal",
       "wire": {

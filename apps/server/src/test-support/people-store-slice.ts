@@ -39,6 +39,7 @@ import { IdentityUpgradeRepository } from '../store/identity-upgrade'
 import { MachinesRepository } from '../store/machines'
 import { NativeLoginsRepository } from '../store/native-logins'
 import { ReposRepository } from '../store/repos'
+import { SavedPromptsRepository } from '../store/saved-prompts'
 import { ServerSecretsRepository } from '../store/server-secrets'
 import { SessionsRepository } from '../store/sessions'
 import { SettingsRepository } from '../store/settings'
@@ -70,6 +71,7 @@ export interface PeopleStoreSlice {
   readonly settings: SettingsRepository
   readonly settingsAudit: SettingsAuditRepository
   readonly agentProfiles: AgentProfilesRepository
+  readonly savedPrompts: SavedPromptsRepository
   readonly identityUpgrade: IdentityUpgradeRepository
   /** The sessions repository, for the session rows the group's reads resolve. */
   readonly sessions: SessionsRepository
@@ -125,6 +127,7 @@ function repositoriesOver(queries: SliceStore['queries'], tableWrites: TableWrit
     settings: new SettingsRepository(queries),
     settingsAudit: new SettingsAuditRepository(queries),
     agentProfiles: new AgentProfilesRepository(queries),
+    savedPrompts: new SavedPromptsRepository(queries),
     identityUpgrade: new IdentityUpgradeRepository(queries),
     sessions: new SessionsRepository(queries),
   }
@@ -173,6 +176,7 @@ function sliceOver(slice: SliceStore): PeopleStoreSlice {
     settings: drained(repositories.settings),
     settingsAudit: drained(repositories.settingsAudit),
     agentProfiles: drained(repositories.agentProfiles),
+    savedPrompts: drained(repositories.savedPrompts),
     identityUpgrade: drained(repositories.identityUpgrade),
     sessions: drained(repositories.sessions),
     tableWrites,

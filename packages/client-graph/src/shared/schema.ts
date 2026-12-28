@@ -111,6 +111,7 @@ export type ModelSchemaName =
   | 'MemoryFactWire'
   | 'IssueOverlapWire'
   | 'AgentProfileWire'
+  | 'SavedPromptWire'
   | 'WorkflowWire'
   | 'WorkflowRevisionWire'
   | 'WorkflowBindingWire'
@@ -220,6 +221,7 @@ export type EntityName =
   | 'memoryFact'
   | 'issueOverlap'
   | 'agentProfile'
+  | 'savedPrompt'
   | 'workflow'
   | 'workflowRevision'
   | 'workflowBinding'
@@ -1915,6 +1917,7 @@ const DECLARED = defineSchema({
   // POD-6676: agent profiles, workflows and trigger subscriptions; their fields
   // and models register from the deferred `workflow-models` module.
   agentProfile: syncedIdentity('AgentProfileWire', 'replica:agentProfiles'),
+  savedPrompt: syncedIdentity('SavedPromptWire', 'replica:savedPrompts'),
   workflow: syncedIdentity('WorkflowWire', 'replica:workflows'),
   workflowRevision: syncedIdentity('WorkflowRevisionWire', 'replica:workflowRevisions'),
   workflowBinding: syncedIdentity('WorkflowBindingWire', 'replica:workflowBindings'),

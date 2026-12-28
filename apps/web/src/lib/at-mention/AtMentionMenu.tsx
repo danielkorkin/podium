@@ -1,5 +1,6 @@
 import {
   AtSign,
+  BookmarkCheck,
   FileCode2,
   FolderGit2,
   GitBranch,
@@ -9,7 +10,7 @@ import {
   SquareSlash,
 } from 'lucide-react'
 import type { JSX } from 'react'
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import type { AtMentionKind, AtOption } from './at-mention'
 import type { AtMention } from './useAtMention'
@@ -41,6 +42,7 @@ const KIND_ICON: Record<AtMentionKind, typeof Hash> = {
   member: AtSign,
   command: SquareSlash,
   skill: Sparkles,
+  prompt: BookmarkCheck,
 }
 
 export function AtMentionMenu({
@@ -82,14 +84,26 @@ export function AtMentionMenu({
       )}
     >
       {options.map((option, i) => (
-        <MenuRow
-          key={option.id}
-          option={option}
-          index={i}
-          active={i === activeIndex}
-          onHover={mention.setActiveIndex}
-          onPick={mention.choose}
-        />
+        <Fragment key={option.id}>
+          {option.group !== undefined && option.group !== options[i - 1]?.group && (
+            <div
+              role="presentation"
+              className={cn(
+                'px-2.5 pt-2 pb-0.5 text-[10px] text-muted-foreground',
+                i > 0 && 'mt-1 border-t border-border',
+              )}
+            >
+              {option.group}
+            </div>
+          )}
+          <MenuRow
+            option={option}
+            index={i}
+            active={i === activeIndex}
+            onHover={mention.setActiveIndex}
+            onPick={mention.choose}
+          />
+        </Fragment>
       ))}
       {hint !== undefined && (
         <div className="sticky bottom-0 border-t border-border bg-muted px-2.5 pt-1 pb-1.5 text-[10px] text-muted-foreground/70">

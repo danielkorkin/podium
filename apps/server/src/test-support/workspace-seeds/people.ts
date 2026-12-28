@@ -18,6 +18,7 @@ import {
   asUserId,
   type MachineId,
   type SessionId,
+  savedPromptId,
   type UserId,
 } from '@podium/model'
 import { sql } from 'drizzle-orm'
@@ -54,6 +55,7 @@ export function idsFor(p = '') {
     prefix: p === '' ? 'AAA' : 'OBB',
     issue: `${p}iss-1`,
     profile: `${p}profile-1`,
+    prompt: savedPromptId(`user:${p}alice`, 'spr_00000000-0000-4000-8000-000000000015'),
     profileName: `${p}profile`,
     account: (name: string) => `${p}account-${name}`,
     email: (name: string) => `${p}${name}@example.test`,
@@ -110,6 +112,7 @@ export const TABLES = [
   'carried_sign_ins',
   'settings_audit_events',
   'agent_profiles',
+  'saved_prompts',
 ] as const
 
 /** Each table's rows of one workspace, in one order on either engine (by their text). */
@@ -405,6 +408,15 @@ export async function seed(store: Store, tag: Tag, ids: Ids = SHARED): Promise<v
     candidates: [],
     machineId: m1,
     instructions: `${tag} instructions`,
+    actor: alice,
+    now: at,
+  })
+  await store.savedPrompts.insert({
+    id: ids.prompt,
+    owner: alice,
+    repoId: null,
+    name: `${tag} prompt`,
+    text: `${tag} text`,
     actor: alice,
     now: at,
   })

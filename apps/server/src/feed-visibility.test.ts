@@ -10,6 +10,7 @@ import {
   issueUserStateRowId,
   machineAccessRowId,
   messageRecordRowId,
+  savedPromptId,
   subscriptionRowId,
 } from '@podium/model'
 import { asCapabilityRef, asDeviceId, type Principal } from '@podium/protocol'
@@ -488,6 +489,19 @@ describe('feed visibility grant semantics', () => {
       // the task is (design §1.11).
       expect(readable(owner)).toEqual([subs[0]!.entityId, subs[1]!.entityId])
       expect(readable(stranger)).toEqual([subs[1]!.entityId])
+    }
+  })
+
+  it('a personal prompt is its owner’s; a project prompt every member’s (POD-15)', async () => {
+    const { policy } = await fixture()
+    const refs: EntityRef[] = [savedPromptId(owner), savedPromptId(null), 'spr_bare'].map(
+      (entityId) => ({ entity: 'savedPrompt', entityId }),
+    )
+    for (const prepare of [policy.state.forBootstrap!, policy.state.forBatch!]) {
+      const state = await prepare(refs)
+      expect(state.classOf('savedPrompt')).toBe('personal')
+      expect(refs.map((ref) => state.mayRead(owner, ref))).toEqual([true, true, false])
+      expect(refs.map((ref) => state.mayRead(stranger, ref))).toEqual([false, true, false])
     }
   })
 

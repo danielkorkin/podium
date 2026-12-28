@@ -78,6 +78,7 @@ import type { AutomationModel, AutomationRunModel, MachineModel } from './synced
 export type { AutomationModel, AutomationRunModel, MachineModel } from './synced-models'
 export type {
   AgentProfileModel,
+  SavedPromptModel,
   SubscriptionModel,
   WorkflowBindingModel,
   WorkflowModel,
@@ -132,6 +133,7 @@ import type { ReaderQueries } from './reader-queries'
 import type { IssueSessionFactReader } from './shared/issue-session-facts'
 import type {
   AgentProfileModel,
+  SavedPromptModel,
   SubscriptionModel,
   WorkflowBindingModel,
   WorkflowModel,
@@ -2922,6 +2924,7 @@ export type ModelOf = {
   memoryFact: MemoryFactModel
   issueOverlap: IssueOverlapModel
   agentProfile: AgentProfileModel
+  savedPrompt: SavedPromptModel
   workflow: WorkflowModel
   workflowRevision: WorkflowRevisionModel
   workflowBinding: WorkflowBindingModel

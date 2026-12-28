@@ -48,6 +48,7 @@ import {
   NewEffectId,
   NewIssueId,
   NewSessionId,
+  SavedPromptText,
   SessionConditionLive,
 } from '@podium/model'
 import type { z } from 'zod'
@@ -150,6 +151,8 @@ export const SAMPLE_OVERRIDES = new Map<z.ZodTypeAny, SampleOverride>([
       notAfter: 1_796_995_600_000,
     }),
   ],
+  // Not blank (POD-15): the exported schema alone has an empty path to derive from.
+  [SavedPromptText, () => 'Review {{branch}}'],
   // A lowercase slug (POD-6107): the path-derived "AgentProfileName" fails the regex.
   [AgentProfileName, () => 'build'],
   // A lowercase MCP server name (POD-7776): the path-derived "toolMounts[0].name" fails the regex.

@@ -423,6 +423,10 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
     timestamp: 'updated_at',
     text: 'projector workspace_id',
   },
+  saved_prompts: {
+    timestamp: 'created_at updated_at',
+    text: 'id owner_user_id repo_id name text created_by updated_by workspace_id',
+  },
   server_secrets: {
     timestamp: 'updated_at',
     text: 'key value',

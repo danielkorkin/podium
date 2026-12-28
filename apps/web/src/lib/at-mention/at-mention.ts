@@ -12,6 +12,7 @@ export type AtMentionKind =
   | 'member'
   | 'command'
   | 'skill'
+  | 'prompt'
 
 export interface AtOption {
   readonly kind: AtMentionKind
@@ -25,6 +26,11 @@ export interface AtOption {
   readonly from?: string
   /** Exactly what replaces the `@…` in the draft. */
   readonly insert: string
+  /** What is selected inside `insert` afterwards. Such an `insert` is a text to go on editing, not a
+   *  token: it goes in as it is, with no space after it. */
+  readonly select?: { readonly start: number; readonly end: number }
+  /** The heading its rows stand under, given with the first of them. */
+  readonly group?: string
 }
 
 /** An open `@…` at the caret: where it starts, what has been typed into it, and

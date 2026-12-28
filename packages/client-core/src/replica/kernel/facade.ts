@@ -154,6 +154,7 @@ const ALL_KINDS: readonly ReplicaKind[] = [
   'cloudMachines',
   'userPreferences',
   'agentProfiles',
+  'savedPrompts',
   'workflows',
   'workflowRevisions',
   'workflowBindings',
@@ -594,6 +595,7 @@ export function createKernelReplica(init: KernelReplicaInit): KernelBackedReplic
         userPreferences: project('userPreferences'),
 
         agentProfiles: project('agentProfiles'),
+        savedPrompts: project('savedPrompts'),
         workflows: project('workflows'),
         workflowRevisions: project('workflowRevisions'),
         workflowBindings: project('workflowBindings'),

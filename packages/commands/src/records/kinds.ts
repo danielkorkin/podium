@@ -20,6 +20,7 @@ import {
   AgentCandidates,
   AgentProfileName,
   AgentProfileWire,
+  asUserId,
   EffectDecision,
   EffectIdField,
   EffectRecordWire,
@@ -40,12 +41,17 @@ import {
   parseInstancePreferencesRowId,
   parseLayoutRowId,
   parsePinRowId,
+  parseSavedPromptId,
   parseSubscriptionRowId,
   parseTabOrderRowId,
   parseUserEntityKey,
   parseUserPreferencesRowId,
   parseWorkflowBindingRowId,
+  RepoIdField,
   ROW,
+  SavedPromptName,
+  SavedPromptText,
+  SavedPromptWire,
   SessionDesired,
   SessionIdField,
   SessionLifecycleFailure,
@@ -823,6 +829,93 @@ export const AGENT_PROFILE_RECORD = defineSyncedKind({
   },
 })
 
+const SavedPromptRef = z
+  .string()
+  .max(4096)
+  .refine((id) => parseSavedPromptId(id) !== null, 'a saved prompt id')
+
+const SAVED_PROMPT_WRITE: CommandPolicy = {
+  action: 'write',
+  roleFloor: 'member',
+  resource: 'none',
+  confirmation: 'none',
+  rationale:
+    'A personal prompt is its owner’s alone, and its id names them, so the adapter’s target check ' +
+    'refuses anybody else’s as unknown. A project prompt is every member’s to add, change and ' +
+    'delete, as the repository is every member’s to read. People only: a prompt is put in a ' +
+    'person’s chat box, so an agent session may not plant one there.',
+}
+
+/**
+ * A SAVED PROMPT (POD-15): its name and its text. Where it belongs is set by the create and never
+ * edited. An edit names the revision it was made against, so the second of two people is refused
+ * and shown the newer text. Online only, as agent profiles are: the editor waits for the answer and
+ * keeps the text when there is none.
+ */
+export const SAVED_PROMPT_RECORD = defineSyncedKind({
+  kind: 'savedPrompt',
+  title: 'saved prompt',
+  wire: SavedPromptWire,
+  ref: SavedPromptRef,
+  newId: SavedPromptRef,
+  conflict: 'exp-rev',
+  revisionField: 'revision',
+  fields: {
+    repoId: key(RepoIdField.nullable(), ROW.savedPrompts, { default: null }),
+    name: spec(SavedPromptName, ROW.savedPrompts, { required: true }),
+    text: spec(SavedPromptText, ROW.savedPrompts, { required: true }),
+    revision: status(z.number().int(), ROW.savedPrompts),
+    createdBy: status(UserIdField, ROW.savedPrompts),
+    updatedBy: status(UserIdField, ROW.savedPrompts),
+    createdAt: status(z.string(), ROW.savedPrompts),
+    updatedAt: status(z.string(), ROW.savedPrompts),
+  },
+  ops: {
+    create: { policy: SAVED_PROMPT_WRITE, note: 'Save a prompt, for yourself or for a project.' },
+    edit: { policy: SAVED_PROMPT_WRITE, note: 'Change its name or its text.' },
+    remove: { policy: SAVED_PROMPT_WRITE, note: 'Delete it.' },
+  },
+  visibility: 'personal',
+  exposure: SUBMIT_ONLY,
+  delivery: {
+    class: 'online-only',
+    outboxReconciliation:
+      'Answered now on `sync.submit` (ADR 12 D2), never queued: the editor stays open with the text ' +
+      'until the server answers, so nothing is lost by refusing one offline.',
+    applyTimeReauthorization: REAUTHORIZATION,
+  },
+  redaction: {
+    reviewed: true,
+    inputPaths: [],
+    outputPaths: [],
+    note: 'Text a person wrote to insert into a chat; it is not a credential field.',
+  },
+  attribution: ISSUE_ATTRIBUTION,
+  errorConsistency: {
+    callerSuppliedTargetId: true,
+    invisibleFailsAs: 'nonexistent',
+    distinguishesUnauthorizedFromUnreachable: false,
+    note: 'Another person’s prompt fails exactly as an unknown id.',
+  },
+  creates: {
+    creates: ['saved-prompt'],
+    owner: 'on-behalf-of-human',
+    visibility: 'personal',
+    inheritanceOnCreate: 'on-behalf-of-human',
+    note: 'The caller’s own, or a project’s, as the new id says.',
+  },
+  fresh: {
+    cells: {},
+    pending: {
+      revision: () => 1,
+      createdBy: (ctx) => asUserId(ctx.by ?? ''),
+      updatedBy: (ctx) => asUserId(ctx.by ?? ''),
+      createdAt: (ctx) => ctx.at,
+      updatedAt: (ctx) => ctx.at,
+    },
+  },
+})
+
 const SUBSCRIPTION_WRITE: CommandPolicy = {
   action: 'write',
   roleFloor: 'member',
@@ -1086,6 +1179,7 @@ export const SYNCED_KINDS: readonly SyncedKindDeclaration[] = [
   USER_PREFERENCES_RECORD,
   EFFECT_RECORD,
   AGENT_PROFILE_RECORD,
+  SAVED_PROMPT_RECORD,
   SUBSCRIPTION_RECORD,
   WORKFLOW_BINDING_RECORD,
   INSTANCE_PREFERENCES_RECORD,

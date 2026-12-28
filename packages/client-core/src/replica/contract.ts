@@ -28,6 +28,7 @@ import type {
   NoticeWire,
   PinWire,
   RepoProjection,
+  SavedPromptWire,
   SessionMeta,
   SessionUserStateWire,
   SlimIssueProjection,
@@ -146,6 +147,8 @@ export interface ReplicaRows {
    *  runs) and automation trigger subscriptions, the records each screen
    *  fetched until then. */
   agentProfiles: AgentProfileWire
+  /** My saved prompts and the projects' (POD-15). */
+  savedPrompts: SavedPromptWire
   workflows: WorkflowWire
   workflowRevisions: WorkflowRevisionWire
   workflowBindings: WorkflowBindingWire
@@ -210,6 +213,7 @@ export interface ReplicaHydrateResult {
   userPreferences: UserPreferencesWire[]
 
   agentProfiles: AgentProfileWire[]
+  savedPrompts: SavedPromptWire[]
   workflows: WorkflowWire[]
   workflowRevisions: WorkflowRevisionWire[]
   workflowBindings: WorkflowBindingWire[]

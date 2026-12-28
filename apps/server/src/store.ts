@@ -151,6 +151,7 @@ import { QuotaHistoryRepository } from './store/quota-history'
 import { ReadWatermarksRepository } from './store/read-watermarks'
 import { normalizeRepoPath, ReposRepository } from './store/repos'
 import { runtimeCommandAge } from './store/runtime-health-reads'
+import { SavedPromptsRepository } from './store/saved-prompts'
 import { SavedReadingsRepository } from './store/saved-readings'
 import {
   InstallSecrets,
@@ -1669,6 +1670,7 @@ export class SessionStore {
   readonly interactions: InteractionsRepository
   readonly workflows: WorkflowsRepository
   readonly agentProfiles: AgentProfilesRepository
+  readonly savedPrompts: SavedPromptsRepository
   /** Advisory named lease locks — podium lock / merge-lock. */
   readonly locks: LocksRepository
   /** CLI bundle uploads in progress (POD-6963 design 2.4): their state; the bytes are blobs. */
@@ -1899,6 +1901,7 @@ export class SessionStore {
     this.queuedInput = new QueuedInputRepository(this.queries)
     this.workflows = new WorkflowsRepository(this.queries)
     this.agentProfiles = new AgentProfilesRepository(this.queries)
+    this.savedPrompts = new SavedPromptsRepository(this.queries)
     this.locks = new LocksRepository(this.queries)
     this.artifactUploads = new ArtifactUploadsRepository(
       this.queries,

@@ -38,6 +38,7 @@ import { ObservationCheckpointsRepository } from '../store/observation-checkpoin
 import { PersonMemoryRepository } from '../store/person-memory'
 import { QuotaHistoryRepository } from '../store/quota-history'
 import { ReposRepository } from '../store/repos'
+import { SavedPromptsRepository } from '../store/saved-prompts'
 import { SessionsRepository } from '../store/sessions'
 import { SettingsRepository } from '../store/settings'
 import { TableWrites } from '../store/table-writes'
@@ -81,6 +82,7 @@ export function recordReadsOf(base: GlobalQueries, options: RecordReadsOptions):
       messages: new MessagesRepository(q),
       effects: new EffectsRepository(q),
       agentProfiles: new AgentProfilesRepository(q),
+      savedPrompts: new SavedPromptsRepository(q),
       workflows: new WorkflowsRepository(q),
       checkouts: new CheckoutsRepository(q),
       cloudMachines: new CloudMachinesRepository(q),

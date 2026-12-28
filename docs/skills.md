@@ -131,12 +131,35 @@ already typed out sends it.
   terminal. In a terminal session chat does not show the screen, and messages sent while it is open do
   not reach Claude. If you typed one anyway, switch to **CLI** and press Escape to close it.
 
+## Saved prompts
+
+Text you use often, kept under **Settings → Saved prompts** and inserted from the `/` menu in any
+agent's chat. Saved prompts stand in their own group under the agent's commands, with a bookmark; a
+prompt with a command's name is listed beside it and replaces nothing.
+
+- Picking one puts its text in the box for you to edit. Nothing is sent. `/` also works in the middle
+  of a message, where only saved prompts are offered: the text goes in at the cursor.
+- `{{branch}}` marks a place to fill in: letters, digits, spaces, `-` and `_`. The first is selected
+  after you insert the prompt; Tab and Shift+Tab go to the next and the one before. A line above the
+  box names the places still left. You can send anyway.
+- A **personal** prompt is yours alone and offered in every chat. A **project** prompt can be used,
+  changed and deleted by every member, is offered in that project's chats, and shows who wrote it and
+  who changed it last.
+- When somebody saved a prompt while you were editing it, your save is refused and their text is shown
+  beside yours, for you to choose.
+- A name has at most 80 characters and a text 20,000. A person or a project keeps up to 200.
+- Agents cannot change saved prompts, and the phone app does not offer them yet.
+
 ## In the code
 
 - The `/` menu: the machine query `session.commands` (`apps/daemon/src/skills/session-commands.ts`);
   how each agent has a skill typed is `skills.typed` in its manifest. The menu itself is
   `apps/web/src/lib/slash-menu`, over a list of `SlashSource`s that `ChatComposer.tsx` hands it: another
   kind of entry is another source. Harness: `/harness/slash-menu.html`.
+- Saved prompts: the synced record `savedPrompt` (`packages/model/src/entities/saved-prompt.ts`), written
+  by `apps/server/src/modules/saved-prompts/records.ts`; the menu's source is
+  `apps/web/src/features/chat/saved-prompts.ts` and the page `apps/web/src/features/saved-prompts`.
+  Harness: `vite.saved-prompts-harness.config.ts`, then `/harness/saved-prompts.html`.
 
 - Projects, profiles, the default and what wins: `packages/model/src/settings/skills.ts`.
 - Each agent's folders, plugins and launch switch: `skills` in its manifest,

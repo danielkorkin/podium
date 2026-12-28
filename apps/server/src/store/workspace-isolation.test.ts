@@ -690,6 +690,28 @@ const peopleGroup: Group = {
         })
       },
     },
+    savedPrompts: {
+      read: async ({ store }) => {
+        const all: unknown[] = []
+        for await (const page of store.savedPrompts.pages()) all.push(...page)
+        return {
+          all,
+          own: await store.savedPrompts.get(people.SHARED.prompt),
+          count: await store.savedPrompts.countIn({ owner: people.SHARED.user(), repoId: null }),
+        }
+      },
+      write: async ({ store }) => {
+        await store.savedPrompts.update({
+          id: people.SHARED.prompt,
+          seen: 1,
+          name: 'moved',
+          text: 'moved',
+          actor: people.SHARED.user(),
+          now: LATER,
+        })
+        await store.savedPrompts.delete(people.SHARED.prompt, 2)
+      },
+    },
     agentProfiles: {
       read: async ({ store }) => ({
         all: await store.agentProfiles.list(),

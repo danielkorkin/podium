@@ -3456,6 +3456,37 @@ export const agentProfiles = sqliteTable(
   ],
 )
 
+/**
+ * SAVED PROMPTS (POD-15): text a person inserts into the chat box. `id` names the owner, or nobody
+ * for a project's prompt (`savedPromptId`), and `owner_user_id` repeats it for the count. A
+ * personal prompt has an owner and no project; a project prompt the reverse. A prompt outlives a
+ * project removed from Podium (the project may come back), so `repo_id` is no reference.
+ *
+ * Synced as the record `savedPrompt`.
+ */
+export const savedPrompts = sqliteTable(
+  'saved_prompts',
+  {
+    id: text().notNull(),
+    ownerUserId: text('owner_user_id').$type<UserId>(),
+    repoId: text('repo_id').$type<RepoId>(),
+    name: text().notNull(),
+    text: text().notNull(),
+    /** Moves by one with every edit, which names the one it was made against. */
+    revision: integer().notNull(),
+    createdBy: text('created_by').$type<UserId>().notNull(),
+    updatedBy: text('updated_by').$type<UserId>().notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.id], name: 'saved_prompts_pk' }),
+    // How many one person, or one project, has.
+    index('idx_saved_prompts_place').on(table.workspaceId, table.ownerUserId, table.repoId),
+  ],
+)
+
 export const workflowRuns = sqliteTable(
   'workflow_runs',
   {

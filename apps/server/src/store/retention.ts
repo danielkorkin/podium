@@ -245,6 +245,9 @@ export const TABLE_RETENTION: Readonly<Record<string, TableRetention>> = {
   workflow_revisions: bounded('Revisions of the workflows people write by hand.'),
   workflow_bindings: bounded('One binding per workflow target, set by hand.'),
   agent_profiles: bounded('Agent profiles people define by hand.'),
+  saved_prompts: bounded(
+    'Prompts people write by hand, at most 200 a person and 200 a project (MAX_SAVED_PROMPTS).',
+  ),
   automations: bounded('Schedules people define by hand.'),
   settings_audit_events: pruned(
     'The event-log-prune job removes rows older than 400 days, oldest first through settings_audit_events_created (SETTINGS_AUDIT_MAX_AGE_DAYS, POD-8457); nothing else updates or deletes a row but the removal of the workspace.',

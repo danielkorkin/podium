@@ -77,6 +77,7 @@ describe('the declared schema', () => {
       'pin',
       'repo',
       'repository',
+      'savedPrompt',
       'session',
       'subscription',
       'tabOrder',

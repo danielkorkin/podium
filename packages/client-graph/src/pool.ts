@@ -90,6 +90,7 @@ import type {
   NoticeWire,
   PersonalPreferences,
   PinWire,
+  SavedPromptWire,
   SubscriptionWire,
   TabOrderWire,
   WorkflowBindingWire,
@@ -321,6 +322,8 @@ export interface PoolRows {
   /** POD-6676: profiles, workflows and trigger subscriptions, each keyed by its
    *  feed id (a binding's and a subscription's stamped as `id`). */
   agentProfile: Readonly<AgentProfileWire> & Readonly<Record<string, unknown>>
+  /** POD-15: my saved prompts and the projects'. */
+  savedPrompt: Readonly<SavedPromptWire> & Readonly<Record<string, unknown>>
   workflow: Readonly<WorkflowWire> & Readonly<Record<string, unknown>>
   workflowRevision: Readonly<WorkflowRevisionWire> & Readonly<Record<string, unknown>>
   workflowBinding: Readonly<WorkflowBindingWire> & { readonly id: string } & Readonly<

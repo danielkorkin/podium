@@ -49,6 +49,10 @@ vi.mock('./session-commands', () => {
   const source = { id: 'session', entries: [] }
   return { useSessionCommands: () => source }
 })
+vi.mock('./saved-prompts', () => {
+  const none = { source: { id: 'prompts', entries: [] }, unfilled: [] }
+  return { useSavedPrompts: () => none }
+})
 
 const id = asSessionId('render-chat')
 const items: TranscriptItem[] = Array.from({ length: 20 }, (_, index) => ({

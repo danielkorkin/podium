@@ -125,6 +125,7 @@ disappearance a scoped feed must be able to signal.
 | `config-features` | Operator `config.features` (feature flags) | deployment-substrate | — | Tenant-visible from creation. |
 | `settings-audit-trail` | Settings audit trail (`settings_audit_events`) — who changed what, and who was refused | secret | — | Never replicated and not grantable, so no principal’s view of it can change. What multi-user changes is WHO MAY READ IT, which is admin-grade and is the open item below rather than a mutability event. |
 | `advisory-locks` | Advisory locks (`locks`, `lock_waiters`) | deployment-substrate | — | Tenant-visible from creation — that is the point of a coordination name. |
+| `saved-prompts` | Saved prompts (`saved_prompts`) | personal | — | Whose prompt it is is fixed when it is created and named in its id; no verb moves one. |
 | `agent-profiles` | Agent profiles (`agent_profiles`) | deployment-substrate | — | A new class created tenant-visible by decision D4 (2026-10-14), not a class moved into substrate. |
 | `maintenance-command-receipts` | Outside-effect receipts (`maintenance_commands`) | personal | — | Never replicated, so no principal’s view of it can change — the `applied-mutations` combination with nothing for Phase 2 to signal. |
 | `steward-state` | Steward cursor KV (`steward_state`) | personal | — | Never replicated, so no principal’s view of it can change — the `applied-mutations` combination with nothing for Phase 2 to signal. |

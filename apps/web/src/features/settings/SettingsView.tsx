@@ -65,6 +65,12 @@ const SkillsSection = lazy(() =>
     default: module.SkillsSection,
   })),
 )
+// The prompts kept for the chat box (POD-15): only needed on Saved prompts.
+const SavedPromptsSection = lazy(() =>
+  throughRestarts(() => import('@/features/saved-prompts/SavedPromptsSection')).then((module) => ({
+    default: module.SavedPromptsSection,
+  })),
+)
 // The repository table, its prefix editor and the grouping model behind it are
 // only needed on the Projects page, and keep the Settings chunk inside its budget.
 const ReposSection = lazy(() =>
@@ -152,6 +158,11 @@ const SECTION_VIEWS: Record<SettingsPage, (ctx: SectionContext) => JSX.Element> 
   skills: ({ settings, patch }) => (
     <SettingsPageSection id="skills">
       <SkillsSection settings={settings} patch={patch} />
+    </SettingsPageSection>
+  ),
+  prompts: () => (
+    <SettingsPageSection id="prompts">
+      <SavedPromptsSection />
     </SettingsPageSection>
   ),
   notifications: (ctx) => (

@@ -18,6 +18,8 @@ export const TAB_PATHS = {
   memory: ['memory'],
   // Which skills my agents may use, everywhere or in one project.
   skills: ['skills'],
+  // Saved prompts are records of their own, not settings.
+  prompts: [],
   notifications: [
     'notifications.web',
     'notifications.email',
@@ -57,6 +59,7 @@ export const TAB_SURFACE = {
   credentials: PERSONAL_SURFACE,
   memory: PERSONAL_SURFACE,
   skills: PERSONAL_SURFACE,
+  prompts: PERSONAL_SURFACE,
   notifications: PERSONAL_SURFACE,
   appearance: PERSONAL_SURFACE,
   account: PERSONAL_SURFACE,
@@ -78,6 +81,7 @@ export const PAGE_SETTINGS_TIER = {
   credentials: 'personal-preference',
   memory: 'personal-preference',
   skills: 'personal-preference',
+  prompts: 'personal-preference',
   notifications: 'personal-preference',
   appearance: 'personal-preference',
   account: 'personal-preference',

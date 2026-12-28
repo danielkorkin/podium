@@ -251,6 +251,7 @@ export const DURABLE_STORES: readonly DurableStore[] = [
   { store: 'user_preferences', kind: 'drizzle-table', row: 'preferences-personal-keys' },
   { store: 'accounts', kind: 'drizzle-table', row: 'managed-credentials' },
   { store: 'agent_profiles', kind: 'drizzle-table', row: 'agent-profiles' },
+  { store: 'saved_prompts', kind: 'drizzle-table', row: 'saved-prompts' },
   {
     store: '<stateDir>/config.json',
     kind: 'filesystem',

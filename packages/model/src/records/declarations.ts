@@ -44,6 +44,7 @@ import { MessageRecordWire } from '../entities/message-record'
 import { NoticeWire, noticeRowId } from '../entities/notice'
 import { PendingInteractionWire } from '../entities/pending-interaction'
 import { RepoProjection } from '../entities/repo'
+import { SavedPromptWire } from '../entities/saved-prompt'
 import { SessionMeta } from '../entities/session'
 import { SubscriptionWire, subscriptionRowIdOf } from '../entities/subscription'
 import {
@@ -966,6 +967,19 @@ const issueOverlap = defineRecord({
   why: 'Two active issues whose worktrees change the same files (POD-22): one record for each direction.',
 })
 
+const savedPrompt = defineRecord({
+  builderShape: 'row',
+  kind: 'savedPrompt',
+  replicaKind: 'savedPrompts',
+  schema: SavedPromptWire,
+  key: 'id',
+  // A few short texts, offered in every chat box, offline too.
+  group: 'always',
+  links: { repoId: { to: 'repo' } },
+  collections: { all: ALL },
+  why: 'One prompt to insert into the chat box: a person’s own, or a project’s (POD-15).',
+})
+
 const memoryFact = defineRecord({
   builderShape: 'row',
   kind: 'memoryFact',
@@ -1028,4 +1042,5 @@ export const RECORDS = [
   memoryFact,
   issueOverlap,
   cloudMachine,
+  savedPrompt,
 ] as const

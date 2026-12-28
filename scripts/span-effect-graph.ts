@@ -1244,6 +1244,14 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'The injected updater clock supplies checkpoint timestamps through a read of time with no external publication.',
   },
+  'apps/server/src/modules/saved-prompts/records.ts#SavedPromptRecordDeps.now': {
+    kind: 'contained',
+    why: 'The clock that dates a saved prompt: a read of time with no external publication.',
+  },
+  'apps/server/src/modules/saved-prompts/records.ts#SavedPromptRecordDeps.store': {
+    kind: 'contained',
+    why: 'Hands over the store whose saved_prompts write joins the open transaction; a rollback takes the row back.',
+  },
   'apps/server/src/store/user-preferences.ts#UserPreferencesRepository.written': {
     kind: 'contained',
     why: "The settings repository's per-operation memo invalidation after a preference row write [POD-6218]: it forgets an in-process resolution, performs no I/O and publishes nothing, so a rollback leaves nothing outside the process changed.",

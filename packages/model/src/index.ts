@@ -109,6 +109,7 @@ export * from './entities/message-record-row'
 export * from './entities/notice'
 export * from './entities/pending-interaction-row'
 export * from './entities/repo'
+export * from './entities/saved-prompt'
 export * from './entities/session'
 export * from './entities/settings-records'
 // Automation trigger subscriptions and workflows as synced records (POD-6676).
