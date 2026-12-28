@@ -297,10 +297,32 @@ beforeEach(() => {
   }
 })
 
-afterEach(() => {
+/** After a drag ends, dnd-kit keeps swallowing clicks at the document for 50ms.
+ *  Every test shares that document, so wait until a click gets through again;
+ *  otherwise the next test's first click disappears. */
+const waitForDocumentClicks = async (): Promise<void> => {
+  const probe = document.createElement('div')
+  const onClick = vi.fn()
+  probe.addEventListener('click', onClick)
+  document.body.append(probe)
+  try {
+    await vi.waitFor(
+      () => {
+        probe.click()
+        expect(onClick).toHaveBeenCalled()
+      },
+      { interval: 5 },
+    )
+  } finally {
+    probe.remove()
+  }
+}
+
+afterEach(async () => {
   cleanup()
   setHoveredSession(null)
   for (const fn of Object.values(actions)) fn.mockClear()
+  await waitForDocumentClicks()
 })
 
 const strip = (): HTMLElement => screen.getByTestId('native-tab-strip')
@@ -1305,10 +1327,6 @@ describe('Workspace splitting', () => {
     await runtime.release()
     await waitFor(() => expect(actions.moveWorkspaceTab).toHaveBeenCalledWith('s1', 'p2', 2))
     expect(document.querySelector('[data-dropzone]')).toBeNull()
-    // PointerSensor keeps its click blocker for 50ms after a completed drag so
-    // the release cannot select the tab underneath. Let that documented guard
-    // detach before the next test clicks a pane control.
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 60))
     rect.mockRestore()
   })
 
