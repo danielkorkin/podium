@@ -31,7 +31,8 @@ const userId = asUserId('first-frame-viewer')
 const issueId = asIssueId('reload-issue')
 const params = new URLSearchParams(location.search)
 const showIssue = params.get('view') === 'issue'
-/** A session start at this stage, e.g. `choosing-agent` (POD-59). */
+/** A session start at this stage, e.g. `choosing-agent` (POD-59); `setup`: waiting for its
+ *  project's setup (POD-18). */
 const stage = params.get('stage')
 const replica = createReplicaFixture()
 const issue = makeIssue({
@@ -89,6 +90,7 @@ replica.applySnapshot('sessions', [
     agentKind: 'codex',
     cwd: '/workspace',
     status: stage ? 'starting' : 'live',
+    ...(stage === 'setup' ? { issueId } : {}),
     ...(params.get('mode') === 'chat' ? { driverFamily: 'server', attachKinds: [] } : {}),
     machineId: 'fixture-machine',
     createdAt: new Date().toISOString(),
@@ -104,9 +106,17 @@ replica.applySnapshot('sessions', [
 if (stage)
   replica.applySnapshot('effects', [
     {
-      id: 'eff_launch',
-      kind: 'session.launch',
-      target: { kind: 'session', id: sessionId },
+      ...(stage === 'setup'
+        ? {
+            id: `eff_worktree-setup_session-run:${sessionId}:first-start`,
+            kind: 'worktree.setup',
+            target: { kind: 'issue', id: issueId },
+          }
+        : {
+            id: 'eff_launch',
+            kind: 'session.launch',
+            target: { kind: 'session', id: sessionId },
+          }),
       input: {},
       cancelRequested: false,
       effect: { status: 'running', attempts: 1, stage },

@@ -1,4 +1,5 @@
-/** Screenshots of a session pane while my rules choose its agent (POD-59), from the repository
+/** Screenshots of a session pane while my rules choose its agent (POD-59) or it waits
+ *  for project setup (POD-18), from the repository
  *  root: bun apps/web/harness/choosing-agent-shots.ts <folder> */
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
@@ -16,7 +17,7 @@ const browser = await chromium.launch(
 )
 try {
   for (const mode of ['cli', 'chat'])
-    for (const stage of ['choosing-agent', 'starting']) {
+    for (const stage of ['choosing-agent', 'starting', 'setup']) {
       const page = await browser.newPage({ viewport: { width: 900, height: 620 } })
       page.on('pageerror', (error) => console.log(`${mode} ${stage}: ${error.message}`))
       await page.goto(
