@@ -13,6 +13,7 @@ import {
   IssueProjection,
   type IssueReport,
   type IssueSearchFilter,
+  type IssueShowOverlap,
   type IssueStats,
   isIssueBlocked,
   isIssueClosed,
@@ -1199,6 +1200,30 @@ export class IssueReportsModule {
       if (ref) out.push({ id: r.id, seq: r.seq, title: r.title, ref })
     }
     return out
+  }
+
+  /**
+   * The other active issues that change the same files (POD-22), for `issue show`: only those this
+   * reader may read, the ones that would conflict first. What git found, never a new check.
+   */
+  async overlapsOf(id: IssueId, reader: IssueReader): Promise<IssueShowOverlap[]> {
+    const { issues, repos } = this.store.deps.store
+    const saved = await issues.overlaps.ofIssues([id])
+    if (saved.length === 0) return []
+    const others = await issues.getIssues(saved.map((overlap) => overlap.otherIssueId))
+    const readable = new Map(
+      (await filterReadable([...others.values()], reader.mayRead)).map((row) => [row.id, row]),
+    )
+    const prefixOf = await repos.prefixResolver()
+    return saved
+      .flatMap(({ issueId: _issueId, otherIssueId, ...facts }) => {
+        const row = readable.get(otherIssueId)
+        if (!row) return []
+        const prefix = prefixOf(row.repoPath)
+        const displayRef = prefix ? formatIssueRef(prefix, row.seq) : `#${row.seq}`
+        return [{ ...facts, issue: { id: row.id, displayRef, title: row.title } }]
+      })
+      .sort((a, b) => Number(b.merge === 'conflict') - Number(a.merge === 'conflict'))
   }
 
   /**

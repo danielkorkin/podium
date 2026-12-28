@@ -8,6 +8,7 @@ import {
   type IssueId,
   type IssueLabelWire,
   type IssueReport,
+  type IssueShowOverlap,
   type IssueShowWire,
   type IssueTreeNode,
   type IssueTreeSession,
@@ -388,7 +389,10 @@ function limitedResult(
  * not repeated here; only the session element is this client's, because it
  * carries the version-skew tolerance documented on {@link ShowSession}.
  */
-type ShowWire = IssueShowWire<ShowSession>
+type ShowWire = IssueShowWire<ShowSession> & {
+  /** Absent from a server before POD-22. */
+  overlaps?: readonly IssueShowOverlap[]
+}
 
 /** Compact session fields the show/tree renderers need. */
 /**
@@ -503,6 +507,28 @@ async function profileNamesFor(
   }
 }
 
+const OVERLAP_FILES_SHOWN = 10
+
+/** One other task on the same files, with what git found. */
+function overlapLines(o: IssueShowOverlap): string {
+  const verdict =
+    o.merge === 'conflict'
+      ? 'WOULD CONFLICT'
+      : o.fileCount === 0
+        ? 'not compared'
+        : o.merge === 'clean'
+          ? 'no conflict so far'
+          : 'conflicts not checked'
+  const files = o.files.slice(0, OVERLAP_FILES_SHOWN)
+  const more = o.fileCount - files.length
+  return [
+    `  ${o.issue.displayRef} ${o.issue.title}: ${verdict}`,
+    ...files.map((file) => `    ${file.path}${file.conflict ? ' (conflict)' : ''}`),
+    ...(more > 0 ? [`    and ${more} more`] : []),
+    ...(o.cut ? ['    one of the two changes too many files to compare them all'] : []),
+  ].join('\n')
+}
+
 /** The single-issue `show` rendering — shared verbatim by single and bulk show.
  *  `comments` is fetched separately (#175); empty ⇒ no comments section.
  *  Sessions list sibling agents on the issue. */
@@ -532,13 +558,16 @@ function renderShow(
         .map((s) => `  ${formatSessionLine(s, { coordinatorSessionId: i.coordinatorSessionId })}`)
         .join('\n')}`
     : ''
+  const overlaps = i.overlaps?.length
+    ? `\n\nsame files in other active tasks (${i.overlaps.length}):\n${i.overlaps.map(overlapLines).join('\n')}`
+    : ''
   const thread = comments.length
     ? `\n\ncomments (${comments.length}):\n${comments
         .map((cm) => `- ${cm.author} (${cm.createdAt}): ${cm.body}`)
         .join('\n')}`
     : ''
   const brief = i.brief ? `\n\nBrief:\n${i.brief}` : ''
-  return `#${i.seq} ${i.title}\n${meta}${sessionBlock}\n\n${i.description}${brief}${thread}`
+  return `#${i.seq} ${i.title}\n${meta}${sessionBlock}${overlaps}\n\n${i.description}${brief}${thread}`
 }
 
 /** `--type` takes task | phase | decision (POD-6106). A retired type is refused

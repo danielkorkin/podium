@@ -57,6 +57,11 @@ export const IssueOverlapWire = z.object({
 })
 export type IssueOverlapWire = z.infer<typeof IssueOverlapWire>
 
+/** An overlap as `podium issue show` prints it: the other task named, for a reader who may see it. */
+export interface IssueShowOverlap extends Omit<IssueOverlapWire, 'issueId' | 'otherIssueId'> {
+  readonly issue: { readonly id: string; readonly displayRef: string; readonly title: string }
+}
+
 const ROW_SEP = '\n'
 
 export function issueOverlapRowId(issueId: string, otherIssueId: string): string {

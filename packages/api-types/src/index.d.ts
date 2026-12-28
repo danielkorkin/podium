@@ -4468,6 +4468,7 @@ type Output_issues_get = (null) | ({
     needsHuman: boolean;
     notesUpdatedAt?: string | undefined;
     origin: _podium_model.IssueProjection["intentOrigin"];
+    overlaps: _podium_model.IssueShowOverlap[];
     panel?: undefined | {
         artifacts: {
             addedAt: string;

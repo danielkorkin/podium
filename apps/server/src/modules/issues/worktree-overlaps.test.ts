@@ -138,6 +138,21 @@ describe('worktree overlaps', () => {
     expect(h.gitOverlap).toHaveBeenCalledTimes(1)
   })
 
+  it('reports them to `issue show`, never naming an issue the reader may not read', async () => {
+    const h = await harness()
+    const [a, b] = [await h.issue('a'), await h.issue('b')]
+    await h.report(a, changes('head-a', ['x.ts']))
+    await h.report(b, changes('head-b', ['x.ts']))
+    const reader = (hidden?: IssueId) => ({
+      viewer: () => null,
+      mayRead: (id: string) => id !== hidden,
+    })
+    expect(await h.svc.reports.overlapsOf(a, reader())).toMatchObject([
+      { issue: { id: b, title: 'b' }, files: [{ path: 'x.ts' }], merge: 'clean' },
+    ])
+    expect(await h.svc.reports.overlapsOf(a, reader(b))).toEqual([])
+  })
+
   it('asks git nothing again for a report it already compared', async () => {
     const h = await harness()
     const [a, b] = [await h.issue('a'), await h.issue('b')]

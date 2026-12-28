@@ -64,4 +64,31 @@ describe('CLI issue statuses', () => {
     expect(await render('list', row)).toContain(`[${status}]`)
     expect(await render('show', row)).toContain(`status=${status}`)
   })
+
+  it('show names the other tasks on the same files and what git found (POD-22)', async () => {
+    const pair = (over: object) => ({
+      issue: { id: 'iss_2', displayRef: 'POD-2', title: 'Tides' },
+      files: [{ path: 'src/a.ts' }],
+      fileCount: 1,
+      generatedCount: 0,
+      merge: 'unknown',
+      cut: false,
+      ...over,
+    })
+    const row = { seq: 1, title: 'Task', stage: 'review', priority: 2, description: '' }
+    const output = await render('show', {
+      ...row,
+      overlaps: [
+        pair({ merge: 'conflict', files: [{ path: 'src/a.ts', conflict: true }], fileCount: 3 }),
+        pair({ merge: 'clean' }),
+        pair({}),
+        pair({ files: [], fileCount: 0, cut: true }),
+      ],
+    })
+    expect(output).toContain('POD-2 Tides: WOULD CONFLICT\n    src/a.ts (conflict)\n    and 2 more')
+    expect(output).toContain('POD-2 Tides: no conflict so far')
+    expect(output).toContain('POD-2 Tides: conflicts not checked')
+    expect(output).toContain('POD-2 Tides: not compared\n    one of the two changes too many')
+    expect(await render('show', row)).not.toContain('same files')
+  })
 })

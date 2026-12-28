@@ -202,7 +202,8 @@ post an offer naming the decision you need (merge, send back, discuss).
 
 A task's page names every other active task of the repository whose worktree changes the same files,
 committed or not, and says when git finds that merging the two would conflict. It informs; it blocks
-no merge.
+no merge. `podium issue show <id>` prints the same (`overlaps` with `--json`): name a task it would
+conflict with when you offer a merge.
 
 - **When it is updated:** at the end of an agent's turn, on a commit, and when a parent branch moves.
   Edits made during a turn show once that turn ends. Nothing polls.
