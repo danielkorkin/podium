@@ -121,6 +121,7 @@ export type IssueGitWorkflowCapability = Pick<
   | 'listReclaimableWorktrees'
   | 'resumeWorktreePlan'
   | 'cleanup'
+  | 'routeTask'
   | 'addSession'
   | 'addShell'
   | 'workMachine'

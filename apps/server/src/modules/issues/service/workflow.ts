@@ -98,6 +98,8 @@ export interface AddSessionOptions {
   initialPrompt?: string
   /** What the starter's agent rules need from the process that runs the start (POD-12). */
   rules?: RouteAsk
+  /** Their choice, when the caller asked before its own transaction; null: they had none. */
+  routed?: RoutedAgent | null
 }
 
 /** The started issue, plus what was spawned when this start spawned a session. */
@@ -1104,13 +1106,14 @@ export class IssueGitWorkflowModule {
     opts?: AddSessionOptions,
   ): Promise<IssueProjection> {
     // The rules first: they may wait for a model, and everything below reads the task after.
-    const routed = isAgentFieldSet(agentKind)
-      ? undefined
-      : await this.routeTask(
-          id,
-          sessionOwnerFor(await this.store.rowOrThrow(id), opts).ownerUserId,
-          opts?.rules,
-        )
+    const routed =
+      isAgentFieldSet(agentKind) || opts?.routed !== undefined
+        ? (opts?.routed ?? undefined)
+        : await this.routeTask(
+            id,
+            sessionOwnerFor(await this.store.rowOrThrow(id), opts).ownerUserId,
+            opts?.rules,
+          )
     const row = await this.store.rowOrThrow(id)
     // The credential it named, before anything is written.
     if (opts?.credential !== undefined && agentKind !== 'shell') {

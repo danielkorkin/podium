@@ -3,6 +3,7 @@
  * machine. Which agent gets it and once, what it is told, and when nothing starts.
  */
 import {
+  AgentRules,
   asSessionId,
   asUserId,
   EffectIdField,
@@ -16,7 +17,7 @@ import type {
   RebaseInProgress,
 } from '@podium/protocol/daemon'
 import { fixtureWriteScope } from '@podium/sync/testing'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userCommandPrincipal } from '../../command-principal'
 import { SessionRegistry } from '../../live/relay'
 import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
@@ -163,9 +164,14 @@ async function world() {
   }
   /** As the effect record's run does it; the route that writes the record has its own test. */
   const answered = new Set<string>()
-  const resolve = async (id: IssueId, recordId: string, capability: unknown = OPERATOR) => {
+  const resolve = async (
+    id: IssueId,
+    recordId: string,
+    capability: unknown = OPERATOR,
+    run: Parameters<typeof registry.issueCommands.forEffectRun>[0] = {},
+  ) => {
     const answer = await registry.issueCommands
-      .forEffectRun()
+      .forEffectRun(run)
       .dispatch({ capability } as never, 'issues', 'resolveConflict', {
         id,
         recordId: EffectIdField.parse(recordId),
@@ -205,7 +211,20 @@ async function world() {
       sessionId: record.target.id,
       owner: record.createdBy,
       prompt: String((record.input as { initialPrompt?: string }).initialPrompt),
+      agent: (record.input as { spawnAgent?: { agentProfileId?: string; agentRoute?: object } })
+        .spawnAgent,
     }))
+  }
+  /** The first admin's agent rules, all of which pick the profile `review`. */
+  const rules = async (of: (profileId: string) => object) => {
+    const review = (await store.agentProfiles.list()).find(({ name }) => name === 'review')!
+    const userId = await firstAdminMemberId(store)
+    await seedRows(store, async () => {
+      const agentRules = AgentRules.parse(of(review.id))
+      const settings = { ...(await store.settings.getSettingsFor(userId)), agentRules }
+      await store.settings.setSettingsFor(userId, settings, new Date().toISOString())
+    })
+    return review.id
   }
   const handedTo = async (recordId: string) =>
     conflictHandedOver((await store.effects.get(recordId))?.result)?.sessionId
@@ -213,7 +232,7 @@ async function world() {
     conflictHandedOver((await store.effects.get(recordId))?.result)?.by
   return {
     ...{ registry, store, edit, issue, ended, resolve, machine, stopped },
-    ...{ session, sentTo, starts, handedTo, handedBy },
+    ...{ session, sentTo, starts, rules, handedTo, handedBy },
   }
 }
 
@@ -283,6 +302,78 @@ describe('handing a conflict over', () => {
     await w.session('mine', mine.id, { status: 'exited' })
     expect(await w.resolve(mine.id, record)).not.toMatchObject({ already: true })
     expect(await w.starts()).toHaveLength(1)
+  })
+
+  it('a new agent follows the asker’s fixed rules, unless the task names one (POD-12)', async () => {
+    const w = await world()
+    const review = await w.rules((profileId) => ({
+      fixed: [{ id: 'f', profileId, titleWords: ['search'] }],
+    }))
+    const open = await w.issue('Search', { defaultAgent: 'auto' })
+    w.stopped(open.branch)
+    await w.resolve(open.id, await w.ended(open.id))
+    const named = await w.issue('Search', { defaultAgent: 'claude-code' })
+    w.stopped(named.branch)
+    await w.resolve(named.id, await w.ended(named.id))
+    const starts = await w.starts()
+    expect(starts.map(({ agent }) => agent?.agentProfileId)).toEqual([review, undefined])
+    expect(starts[0]!.agent?.agentRoute).toMatchObject({ by: 'rule', profile: 'review' })
+    expect(starts[1]!.agent?.agentRoute).toBeUndefined()
+    expect(starts[0]!.prompt).toContain('> src/a.ts')
+  })
+
+  it('a written rule is read outside any transaction, only for a new agent, and a cancel starts nothing', async () => {
+    const w = await world()
+    const review = await w.rules((profileId) => ({
+      described: [{ id: 'd', profileId, text: 'work on search' }],
+    }))
+    const mine = await w.issue('Search', { defaultAgent: 'auto' })
+    const record = await w.ended(mine.id)
+    w.stopped(mine.branch)
+    let depth = 0
+    const transact = w.store.transact.bind(w.store)
+    const transactions = vi.spyOn(w.store, 'transact').mockImplementation(async (work) => {
+      depth++
+      return await transact(work).finally(() => depth--)
+    })
+    const asked: number[] = []
+    const cancel = new AbortController()
+    let press = () => cancel.abort()
+    const complete = async () => {
+      asked.push(depth)
+      press()
+      return { text: '{"rule":"d","sure":true}' } as never
+    }
+    const stages: boolean[] = []
+    const run = (signal: AbortSignal) => ({
+      complete,
+      startWatch: {
+        signal,
+        stopped: new AbortController().signal,
+        choosing: async (on: boolean) => void stages.push(on),
+      },
+    })
+    await expect(w.resolve(mine.id, record, OPERATOR, run(cancel.signal))).rejects.toThrow(
+      'cancelled',
+    )
+    expect(await w.starts()).toEqual([])
+    expect(await w.handedTo(record)).toBeUndefined()
+
+    press = () => {}
+    const go = run(new AbortController().signal)
+    const answer = await w.resolve(mine.id, record, OPERATOR, go)
+    const [start, ...more] = await w.starts()
+    expect(more).toEqual([])
+    expect(answer).toEqual({ sessionId: start!.sessionId })
+    expect(start!.agent).toMatchObject({
+      agentProfileId: review,
+      agentRoute: { by: 'model', profile: 'review' },
+    })
+    // The second press finds that agent, so nobody is asked again.
+    expect(await w.resolve(mine.id, record, OPERATOR, go)).toMatchObject({ already: true })
+    expect(transactions).toHaveBeenCalled()
+    expect(asked).toEqual([0, 0])
+    expect(stages).toEqual([true, false, true, false])
   })
 
   it('starts a new agent beside a parked one that cannot be woken', async () => {

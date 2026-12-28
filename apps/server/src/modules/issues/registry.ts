@@ -1955,10 +1955,16 @@ const defs = {
             ? {}
             : { refused: sent.reason ?? 'The agent could not be reached.' }
         },
-        start: async (sessionId, initialPrompt) =>
+        route: async () =>
+          (await ctx.gitWorkflow.routeTask(issueId, person, {
+            ...ctx.deps.startWatch,
+            modelCall: ctx.deps.complete,
+          })) ?? null,
+        start: async (sessionId, initialPrompt, routed) =>
           await ctx.gitWorkflow.addSession(issueId, undefined, {
             sessionId,
             initialPrompt,
+            routed,
             spawnedBy: ctx.spawnProvenance(),
             ...startedOnBehalfOf(ctx),
           }),

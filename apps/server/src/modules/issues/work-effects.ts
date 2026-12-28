@@ -519,7 +519,13 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
   const resolveConflictRun: EffectExecutor<IssueResolveConflictInput>['run'] = async (ctx) => {
     const caller = await writerOf(ctx.record)
     if (caller === undefined) return failed(REFUSED, WRITER_NO_LONGER_ALLOWED)
-    const outcome = await runHandler(ctx.record, caller, 'resolveConflict', ctx.input)
+    const outcome = await runHandler(
+      ctx.record,
+      caller,
+      'resolveConflict',
+      ctx.input,
+      startWatchOf(ctx),
+    )
     if (outcome.status !== 'succeeded') return outcome
     const answer = outcome.result as { sessionId: string; already?: true }
     // Like a start: the new session's row is there before this record ends.

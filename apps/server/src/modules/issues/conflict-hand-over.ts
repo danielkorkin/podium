@@ -12,7 +12,8 @@
  * 3. WHOSE AGENT: a session of the person asking that is on the task (its coordinator first, then a
  *    running one, then a parked one). It gets a message for its next turn; a running turn is not
  *    interrupted. With only other people's sessions there, or none, a new agent starts under that
- *    person's own rights with the same words as its first prompt.
+ *    person's own rights with the same words as its first prompt. Their agent rules choose it
+ *    when the task names none: read between two transactions, as a model may answer them.
  *
  * A hand-over ends with its session: once that one exited, was archived or never started, the
  * conflict can be handed over again.
@@ -22,6 +23,7 @@ import { type ConflictHandedOver, conflictHandedOver } from '@podium/protocol/co
 import type { GitConflictAnswer } from '@podium/protocol/daemon'
 import { derivedMessageId, derivedSessionId } from '../../message-ids'
 import type { SessionStore } from '../../store'
+import type { RoutedAgent } from '../agent-profiles/routing'
 import { sessionLaunchOf } from '../sessions/launch-submit'
 import {
   conflictedTask,
@@ -55,8 +57,11 @@ export interface ConflictAsk {
   session(id: SessionId): Promise<SessionMeta | undefined>
   /** Send it to a session; the reason when that can never arrive. */
   send(to: SessionId, messageId: string, body: string): Promise<{ refused?: string }>
+  /** What the person's agent rules choose for a new agent (POD-12). It may wait for a model, so
+   *  never in a transaction. Null: they have nothing to say. */
+  route(): Promise<RoutedAgent | null>
   /** Start an agent of the person asking on the task. */
-  start(sessionId: SessionId, prompt: string): Promise<unknown>
+  start(sessionId: SessionId, prompt: string, routed: RoutedAgent | null): Promise<unknown>
 }
 
 export interface ConflictAnswer {
@@ -91,7 +96,8 @@ export async function handOverConflict(
   }
   const key = [ask.issueId, rebase.from, rebase.onto, rebase.startedAt].join('\u0000')
 
-  return await port.store.transact(async (): Promise<ConflictAnswer> => {
+  /** One transaction. Undefined: a new agent is needed and nobody asked which; nothing written. */
+  const handOver = async (routed?: RoutedAgent | null): Promise<ConflictAnswer | undefined> => {
     // Read again: the machine took its time.
     const task = await conflictedTask(port.store, ask.issueId, ask.recordId)
     if (task.issue.worktreePath !== worktreePath) {
@@ -102,20 +108,27 @@ export async function handOverConflict(
       await markHandedOver(port, ask, holder)
       return { sessionId: holder, already: true }
     }
+    const own = await ownAgentOn(ask, worktreePath, task.issue.coordinatorSessionId ?? null)
+    if (own === undefined && routed === undefined) return undefined
     const body = conflictPrompt(
       await readConflict(port.store, task, { rebase, facts }, ask.mayRead),
     )
-    const own = await ownAgentOn(ask, worktreePath, task.issue.coordinatorSessionId ?? null)
     const sessionId = own ?? startedSessionId(key, attempt)
     await markHandedOver(port, ask, sessionId, ask.person)
     if (own === undefined) {
-      await ask.start(sessionId, body)
+      await ask.start(sessionId, body, routed ?? null)
     } else {
       const { refused } = await ask.send(own, sentMessageId(key, attempt), body)
       if (refused !== undefined) throw new IssueRefusal(refused)
     }
     return { sessionId }
-  })
+  }
+  const given = await port.store.transact(async () => await handOver())
+  if (given !== undefined) return given
+  const routed = await ask.route()
+  const answer = await port.store.transact(async () => await handOver(routed))
+  if (answer === undefined) throw new Error('a hand-over with its agent chosen gave no answer')
+  return answer
 }
 
 const sentMessageId = (key: string, attempt: number): string =>

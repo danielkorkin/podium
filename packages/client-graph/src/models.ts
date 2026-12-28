@@ -760,7 +760,7 @@ export class IssueModel extends EntityModel {
   /** A start of this issue whose agent the person's written rules are choosing now (POD-12). */
   @lazy get choosingAgent(): EffectModel | undefined {
     return this.effects.ready.find(
-      (effect) => effect.isStart && effect.inFlight && effect.stage === CHOOSING_AGENT_STAGE,
+      (effect) => effect.inFlight && effect.stage === CHOOSING_AGENT_STAGE,
     )
   }
   /** The newest record of one machine command kind about this issue (`worktree.free`). */
