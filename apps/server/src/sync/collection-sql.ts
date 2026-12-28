@@ -91,6 +91,7 @@ const {
   issueDeps,
   issueGitStates,
   issueOverlaps,
+  issueTestStates,
   issuePanelArtifacts,
   issuePanelDeferred,
   issuePanelStates,
@@ -333,6 +334,9 @@ const TABLES = {
   },
   issueGitState: table(issueGitStates, [issueGitStates.issueId], {
     id: plain(issueGitStates, issueGitStates.issueId),
+  }),
+  issueTestState: table(issueTestStates, [issueTestStates.issueId], {
+    id: plain(issueTestStates, issueTestStates.issueId),
   }),
   issueOverlap: table(
     issueOverlaps,

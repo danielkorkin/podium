@@ -26,6 +26,8 @@ import type {
   IssuePanelStateWire,
   IssuePanelTodoWire,
   IssueProjection,
+  IssueTestState,
+  IssueTestVerdict,
   LayoutWire,
   MemoryFactWire,
   NoticeWire,
@@ -47,6 +49,7 @@ import {
   type DriverContextWire,
   driverContextFor,
   isMachineOfflineForLiveTerminal,
+  issueTestVerdict,
   retentionAt,
 } from '@podium/model/browser'
 import {
@@ -66,6 +69,7 @@ import {
   issueMergeStatus,
   issueRebaseStatus,
   reviewToApprove,
+  testsRunStatus,
   worktreeFreeStatus,
   worktreeRemoveStatus,
   worktreeSetupStatus,
@@ -761,7 +765,10 @@ export class IssueModel extends EntityModel {
   }
   /** The machine commands about this issue a person sees, newest first (POD-8015). */
   @lazy({ equals: compareShallow }) get commandStatuses(): readonly EffectModel[] {
-    return commandStripRecordsOf(this.effects.ready)
+    // Its tests have their own section (`issue-tests.ts`, POD-13).
+    return commandStripRecordsOf(this.effects.ready).filter(
+      (record) => record.kind !== testsRunStatus.kind,
+    )
   }
   /** A start of this issue whose agent the person's written rules are choosing now (POD-12). */
   @lazy get choosingAgent(): EffectModel | undefined {
@@ -2361,6 +2368,12 @@ export class WorktreeModel extends EntityModel {
   }
 }
 
+// side-state: declaration: the kinds whose records can wait for a project approval
+const RUNS_PROJECT_COMMANDS: ReadonlySet<string> = new Set([
+  worktreeSetupStatus.kind,
+  testsRunStatus.kind,
+])
+
 /**
  * ONE EFFECT RECORD (ADR 12 D5 E2, POD-6397): a one-off action outside the
  * database (a Stop, a merge, a file write) whose status the server moves on the
@@ -2427,14 +2440,15 @@ export class EffectModel extends EntityModel {
   }
   /** What a waiting project setup asks its person to approve (POD-18). */
   @lazy({ equals: compareStructural }) get reviewToApprove(): ProjectCommandsReview | undefined {
-    if (this.kind !== worktreeSetupStatus.kind) return undefined
+    if (!RUNS_PROJECT_COMMANDS.has(this.kind)) return undefined
     return reviewToApprove({ errorCode: this.error?.code, result: this.result })
   }
-  /** What a project setup that did not finish offers: its review, or another try (POD-18). */
+  /** What a project setup that did not finish offers: its review, or another try (POD-18). A test
+   *  run that waits for approval offers its review too (POD-13). */
   @lazy get setupOffer(): 'review' | 'retry' | undefined {
-    if (this.kind !== worktreeSetupStatus.kind || this.inFlight) return undefined
-    if (this.status === 'succeeded') return undefined
-    return this.reviewToApprove ? 'review' : 'retry'
+    if (this.inFlight || this.status === 'succeeded') return undefined
+    if (this.reviewToApprove) return 'review'
+    return this.kind === worktreeSetupStatus.kind ? 'retry' : undefined
   }
   /** An ended command can be put away, as on the web app. */
   @lazy get canDismiss(): boolean {
@@ -2807,6 +2821,18 @@ export class IssueOverlapModel extends EntityModel {
 }
 export interface IssueOverlapModel extends Readonly<IssueOverlapWire> {}
 
+/** THE LAST TEST RUN OF A TASK'S WORKTREE (POD-13): held while the task's page shows it. */
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: installFields installs every schema field on this prototype; the interface describes those accessors.
+export class IssueTestStateModel extends EntityModel {
+  constructor(id: string, host: ModelHost) {
+    super('issueTestState', id, host)
+  }
+  @lazy get verdict(): IssueTestVerdict {
+    return issueTestVerdict(this)
+  }
+}
+export interface IssueTestStateModel extends Omit<Readonly<IssueTestState>, 'id'> {}
+
 /**
  * THE INSTANCE SETTINGS (POD-6677): one synced record for the whole instance,
  * every member's, resolved with defaults by the row source from its flat leaf
@@ -2951,6 +2977,7 @@ export type ModelOf = {
   concertmasterEntry: ConcertmasterEntryModel
   memoryFact: MemoryFactModel
   issueOverlap: IssueOverlapModel
+  issueTestState: IssueTestStateModel
   agentProfile: AgentProfileModel
   savedPrompt: SavedPromptModel
   workflow: WorkflowModel
@@ -2988,6 +3015,7 @@ export const MODEL_CLASSES: Readonly<Partial<Record<EntityName, ModelClass>>> = 
   concertmasterEntry: ConcertmasterEntryModel,
   memoryFact: MemoryFactModel,
   issueOverlap: IssueOverlapModel,
+  issueTestState: IssueTestStateModel,
   instancePreferences: InstancePreferencesModel,
 }
 

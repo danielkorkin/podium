@@ -76,6 +76,7 @@ export const TABLES = [
   'issue_git_states',
   'issue_worktree_changes',
   'issue_overlaps',
+  'issue_test_states',
 ] as const
 
 /** One workspace's rows of every table, each in primary-key order, on either engine. */
@@ -226,6 +227,11 @@ export async function seed(store: SessionStore, tag: Tag): Promise<void> {
     branch: `${tag}-issue-branch`,
     shared: false,
     dirtyFiles: tag === 'a' ? 1 : 2,
+  })
+  await s.tests.save(scope, {
+    id: iss(2),
+    run: { id: `${tag}-run`, outcome: 'passed', failures: [], results: [], endedAt: at },
+    updatedAt: at,
   })
   await s.overlaps.saveChanges(
     scope,

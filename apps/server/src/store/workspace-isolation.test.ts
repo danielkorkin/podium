@@ -461,6 +461,20 @@ const issuesGroup: Group = {
         })
       },
     },
+    'issues.tests': {
+      read: async ({ store }) => ({
+        one: await store.issues.tests.get(issues.iss(2)),
+        all: await store.issues.tests.all(),
+      }),
+      write: async ({ store }) => {
+        await store.issues.tests.save(issues.scope, {
+          id: issues.iss(1),
+          stale: true,
+          updatedAt: LATER,
+        })
+        await store.issues.tests.remove(issues.scope, issues.iss(2))
+      },
+    },
     'issues.overlaps': {
       read: async ({ store }) => ({
         of: await store.issues.overlaps.ofIssues([issues.iss(1)]),

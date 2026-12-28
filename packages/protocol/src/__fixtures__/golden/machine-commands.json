@@ -3362,6 +3362,197 @@
       "encoded": "{\"withdrawn\":true,\"tooLate\":\"typing\"}"
     },
     {
+      "schema": "TestsRunCommandBody",
+      "variant": "minimal",
+      "wire": {
+        "issueId": "issueId",
+        "repoPath": "repoPath",
+        "worktreePath": "worktreePath",
+        "grant": {
+          "approved": []
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"issueId\":\"issueId\",\"repoPath\":\"repoPath\",\"worktreePath\":\"worktreePath\",\"grant\":{\"approved\":[]}}"
+    },
+    {
+      "schema": "TestsRunCommandBody",
+      "variant": "full/arm0",
+      "wire": {
+        "issueId": "issueId",
+        "repoPath": "repoPath",
+        "worktreePath": "worktreePath",
+        "grant": {
+          "approved": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "scripts": [
+            {
+              "definition": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scripts": [
+                {
+                  "path": "grant.scripts[0].scripts[0].path",
+                  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ],
+          "overrides": {
+            "copy": ["grant.overrides.copy[0]"],
+            "setup": "grant.overrides.setup",
+            "run": "grant.overrides.run",
+            "test": {
+              "command": "grant.overrides.test.command",
+              "results": "grant.overrides.test.results"
+            },
+            "teardown": "grant.overrides.teardown",
+            "setupTimeoutSeconds": 1,
+            "teardownTimeoutSeconds": 1
+          }
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"issueId\":\"issueId\",\"repoPath\":\"repoPath\",\"worktreePath\":\"worktreePath\",\"grant\":{\"approved\":[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"scripts\":[{\"definition\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"scripts\":[{\"path\":\"grant.scripts[0].scripts[0].path\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"overrides\":{\"copy\":[\"grant.overrides.copy[0]\"],\"setup\":\"grant.overrides.setup\",\"run\":\"grant.overrides.run\",\"test\":{\"command\":\"grant.overrides.test.command\",\"results\":\"grant.overrides.test.results\"},\"teardown\":\"grant.overrides.teardown\",\"setupTimeoutSeconds\":1,\"teardownTimeoutSeconds\":1}}}"
+    },
+    {
+      "schema": "TestsRunCommandBody",
+      "variant": "full/arm1",
+      "wire": {
+        "issueId": "issueId",
+        "repoPath": "repoPath",
+        "worktreePath": "worktreePath",
+        "grant": {
+          "approved": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "scripts": [
+            {
+              "definition": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scripts": [
+                {
+                  "path": "grant.scripts[0].scripts[0].path",
+                  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ],
+          "overrides": {
+            "copy": ["grant.overrides.copy[0]"],
+            "setup": {
+              "posix": ["grant.overrides.setup.posix[0]"],
+              "windows": ["grant.overrides.setup.windows[0]"]
+            },
+            "run": {
+              "posix": ["grant.overrides.run.posix[0]"],
+              "windows": ["grant.overrides.run.windows[0]"]
+            },
+            "test": {
+              "posix": ["grant.overrides.test.posix[0]"],
+              "windows": ["grant.overrides.test.windows[0]"]
+            },
+            "teardown": {
+              "posix": ["grant.overrides.teardown.posix[0]"],
+              "windows": ["grant.overrides.teardown.windows[0]"]
+            },
+            "setupTimeoutSeconds": 2,
+            "teardownTimeoutSeconds": 2
+          }
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"issueId\":\"issueId\",\"repoPath\":\"repoPath\",\"worktreePath\":\"worktreePath\",\"grant\":{\"approved\":[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"scripts\":[{\"definition\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"scripts\":[{\"path\":\"grant.scripts[0].scripts[0].path\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"overrides\":{\"copy\":[\"grant.overrides.copy[0]\"],\"setup\":{\"posix\":[\"grant.overrides.setup.posix[0]\"],\"windows\":[\"grant.overrides.setup.windows[0]\"]},\"run\":{\"posix\":[\"grant.overrides.run.posix[0]\"],\"windows\":[\"grant.overrides.run.windows[0]\"]},\"test\":{\"posix\":[\"grant.overrides.test.posix[0]\"],\"windows\":[\"grant.overrides.test.windows[0]\"]},\"teardown\":{\"posix\":[\"grant.overrides.teardown.posix[0]\"],\"windows\":[\"grant.overrides.teardown.windows[0]\"]},\"setupTimeoutSeconds\":2,\"teardownTimeoutSeconds\":2}}}"
+    },
+    {
+      "schema": "TestsRunCommandResult",
+      "variant": "minimal",
+      "wire": {},
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{}"
+    },
+    {
+      "schema": "TestsRunCommandResult",
+      "variant": "full",
+      "wire": {
+        "run": {
+          "id": "run.id",
+          "outcome": "passed",
+          "incomplete": "stopped",
+          "counts": {
+            "passed": 1,
+            "failed": 1,
+            "skipped": 1
+          },
+          "failures": [
+            {
+              "name": "run.failures[0].name",
+              "suite": "run.failures[0].suite",
+              "message": "run.failures[0].message"
+            }
+          ],
+          "results": ["run.results[0]"],
+          "missing": ["run.missing[0]"],
+          "exitCode": 1,
+          "commit": "run.commit",
+          "uncommitted": true,
+          "tree": "run.tree",
+          "changed": ["run.changed[0]"],
+          "startedAt": "run.startedAt",
+          "endedAt": "run.endedAt"
+        },
+        "review": {
+          "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "commands": {
+            "copy": ["review.commands.copy[0]"],
+            "setup": {
+              "posix": ["review.commands.setup.posix[0]"],
+              "windows": ["review.commands.setup.windows[0]"]
+            },
+            "run": {
+              "posix": ["review.commands.run.posix[0]"],
+              "windows": ["review.commands.run.windows[0]"]
+            },
+            "test": {
+              "posix": ["review.commands.test.posix[0]"],
+              "windows": ["review.commands.test.windows[0]"],
+              "results": ["review.commands.test.results[0]"]
+            },
+            "teardown": {
+              "posix": ["review.commands.teardown.posix[0]"],
+              "windows": ["review.commands.teardown.windows[0]"]
+            },
+            "setupTimeoutSeconds": 1,
+            "teardownTimeoutSeconds": 1
+          },
+          "scripts": [
+            {
+              "path": "review.scripts[0].path",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "changed": [
+            {
+              "path": "review.changed[0].path",
+              "change": "new"
+            }
+          ],
+          "ignored": ["review.ignored[0]"],
+          "overridden": true
+        },
+        "command": "command",
+        "output": "output",
+        "truncated": true,
+        "error": "error"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"run\":{\"id\":\"run.id\",\"outcome\":\"passed\",\"incomplete\":\"stopped\",\"counts\":{\"passed\":1,\"failed\":1,\"skipped\":1},\"failures\":[{\"name\":\"run.failures[0].name\",\"suite\":\"run.failures[0].suite\",\"message\":\"run.failures[0].message\"}],\"results\":[\"run.results[0]\"],\"missing\":[\"run.missing[0]\"],\"exitCode\":1,\"commit\":\"run.commit\",\"uncommitted\":true,\"tree\":\"run.tree\",\"changed\":[\"run.changed[0]\"],\"startedAt\":\"run.startedAt\",\"endedAt\":\"run.endedAt\"},\"review\":{\"hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"commands\":{\"copy\":[\"review.commands.copy[0]\"],\"setup\":{\"posix\":[\"review.commands.setup.posix[0]\"],\"windows\":[\"review.commands.setup.windows[0]\"]},\"run\":{\"posix\":[\"review.commands.run.posix[0]\"],\"windows\":[\"review.commands.run.windows[0]\"]},\"test\":{\"posix\":[\"review.commands.test.posix[0]\"],\"windows\":[\"review.commands.test.windows[0]\"],\"results\":[\"review.commands.test.results[0]\"]},\"teardown\":{\"posix\":[\"review.commands.teardown.posix[0]\"],\"windows\":[\"review.commands.teardown.windows[0]\"]},\"setupTimeoutSeconds\":1,\"teardownTimeoutSeconds\":1},\"scripts\":[{\"path\":\"review.scripts[0].path\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}],\"changed\":[{\"path\":\"review.changed[0].path\",\"change\":\"new\"}],\"ignored\":[\"review.ignored[0]\"],\"overridden\":true},\"command\":\"command\",\"output\":\"output\",\"truncated\":true,\"error\":\"error\"}"
+    },
+    {
       "schema": "UploadPlaceCommandBody",
       "variant": "minimal",
       "wire": {

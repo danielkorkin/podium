@@ -138,6 +138,8 @@ export interface SessionsCommands<_TApi extends PodiumClientApi = PodiumClientAp
    * the person was shown, their approval of it comes first (POD-18). Resolves with the record's id.
    */
   setUpWorktree: (issueId: IssueId, approve?: string) => Promise<string>
+  /** Run the project's tests in the task's worktree (POD-13); `approve` as above. */
+  runTests: (issueId: IssueId, approve?: string) => Promise<string>
   /** Cancel a machine command while its kind allows it (`effects.cancel`). Online-only. */
   cancelEffect: (id: string) => Promise<void>
   /** Take an ended effect record off the feed (`effects.dismiss`). */

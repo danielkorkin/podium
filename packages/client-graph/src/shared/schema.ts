@@ -110,6 +110,7 @@ export type ModelSchemaName =
   | 'ConcertmasterEntryWire'
   | 'MemoryFactWire'
   | 'IssueOverlapWire'
+  | 'IssueTestState'
   | 'AgentProfileWire'
   | 'SavedPromptWire'
   | 'WorkflowWire'
@@ -220,6 +221,7 @@ export type EntityName =
   | 'concertmasterEntry'
   | 'memoryFact'
   | 'issueOverlap'
+  | 'issueTestState'
   | 'agentProfile'
   | 'savedPrompt'
   | 'workflow'
@@ -1811,6 +1813,20 @@ const DECLARED = defineSchema({
       answer: { type: 'string', note: '`ask`: what it was settled with.' },
       settledAt: { type: 'isoDate', note: '`ask`: when it was settled.' },
       settledBy: { type: 'string', note: '`ask`: `user` or `agent`.' },
+    },
+  ),
+  /**
+   * THE LAST TEST RUN OF A TASK'S WORKTREE (POD-13), keyed by the task's id. Held while the
+   * task's page is open (the `issueTestState.ofIssue` collection).
+   */
+  issueTestState: perUser(
+    'IssueTestState',
+    'replica:issueTestStates',
+    'What the task’s machine reported of the project’s tests.',
+    {
+      run: { type: 'object', note: 'The last run (`IssueTestRun`); absent: tests not run.' },
+      stale: { type: 'boolean', note: 'The code changed since `run`.' },
+      updatedAt: { type: 'isoDate', note: 'When either last changed.' },
     },
   ),
   /**

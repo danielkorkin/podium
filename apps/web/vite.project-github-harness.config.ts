@@ -1,7 +1,7 @@
 // Harness config for a project's GitHub sheet: the real sheet, view model, commands and
 // stylesheet over invented machine answers. Open /harness/project-github.html?case=pulls, or
 // /harness/issue-pull.html for a task page's pull request, or /harness/issue-overlaps.html for its
-// notice of other tasks on the same files.
+// notice of other tasks on the same files, or /harness/issue-tests.html for its tests.
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type PluginOption } from 'vite'
 import base from './vite.config'
@@ -30,6 +30,7 @@ export default defineConfig(async (env) => {
         'harness/project-github.html',
         'harness/issue-pull.html',
         'harness/issue-overlaps.html',
+        'harness/issue-tests.html',
       ],
     },
     resolve: {

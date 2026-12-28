@@ -84,6 +84,7 @@ import type {
   IssuePanelDeferredWire,
   IssuePanelStateWire,
   IssuePanelTodoWire,
+  IssueTestState,
   MachineAccessWire,
   MachineProjection,
   MemoryFactWire,
@@ -318,6 +319,9 @@ export interface PoolRows {
   issueOverlap: Readonly<IssueOverlapWire> & { readonly id: string } & Readonly<
       Record<string, unknown>
     >
+
+  /** POD-13: the last test run of a task's worktree. */
+  issueTestState: Readonly<IssueTestState> & Readonly<Record<string, unknown>>
 
   /** POD-6676: profiles, workflows and trigger subscriptions, each keyed by its
    *  feed id (a binding's and a subscription's stamped as `id`). */

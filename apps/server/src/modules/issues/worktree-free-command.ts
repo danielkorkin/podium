@@ -39,7 +39,7 @@ import { issueTarget } from './sync-write'
 import { worktreeMachineUseRefusal } from './worktree-access'
 import { endWorktreeFree, releaseFreedShells, shellHeldFromRows } from './worktree-command-end'
 import { folderOfWorktreePartition, worktreePartition } from './worktree-partition'
-import { cancelWorktreeSetups, teardownGrant } from './worktree-setup-command'
+import { cancelWorktreeRuns, teardownGrant } from './worktree-setup-command'
 
 const log = createLogger('server:worktree-free')
 
@@ -196,8 +196,8 @@ async function planFree(
   ) {
     return 'open'
   }
-  // Every plan is stored by its caller in this transaction: a setup still running stops first.
-  await cancelWorktreeSetups(store, worktreePath)
+  // Every plan is stored by its caller in this transaction: a setup or test run still open stops first.
+  await cancelWorktreeRuns(store, worktreePath)
   const projectCommands = await teardownGrant(store, issue, opts.onBehalfOf)
   return {
     machineId,

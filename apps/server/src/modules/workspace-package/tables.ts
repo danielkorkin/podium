@@ -93,6 +93,7 @@ export const EXPORT_RULES: Readonly<Record<WorkspaceTableName, ExportRule>> = {
   issue_panel_deferred: ROWS,
   issue_panel_states: ROWS,
   issue_panel_todos: ROWS,
+  issue_test_states: ROWS,
   issue_ref_letters: ROWS,
   issue_text_revisions: ROWS,
   issue_worktree_changes: ROWS,

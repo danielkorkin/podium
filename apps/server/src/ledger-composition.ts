@@ -59,6 +59,7 @@ import './modules/credentials/chatgpt-plan/listen-command'
 // starts the issue, ended by the machine's report, a cancel or the worker's expiry.
 import './modules/issues/worktree-ensure-command'
 import './modules/issues/worktree-setup-command'
+import './modules/issues/tests-run-command'
 import './modules/issues/worktree-remove-command'
 // An issue's git actions as machine commands (POD-8067).
 import './modules/issues/issue-git-commands'

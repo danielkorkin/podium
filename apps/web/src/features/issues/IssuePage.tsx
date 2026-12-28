@@ -24,6 +24,7 @@ import { IssueNow } from './issue-page/IssueNow'
 import { IssueOverlaps } from './issue-page/IssueOverlaps'
 import { IssueProperties } from './issue-page/IssueProperties'
 import { IssueSubIssues } from './issue-page/IssueSubIssues'
+import { IssueTests } from './issue-page/IssueTests'
 import { IssueTextHistory } from './issue-page/IssueTextHistory'
 import { issueObserver as observer } from './issue-page/issue-observer'
 import { IssuePull } from './issue-page/issue-pull'
@@ -207,6 +208,9 @@ export const IssuePageBody = observer(function IssuePageBody({
                 <IssueNow issue={issue} onOpenSession={openSession} />
 
                 <IssueOverlaps issue={issue} onNavigate={onNavigate} />
+
+                {/* The last test run its machine reported. */}
+                <IssueTests key={`tests:${issue.id}`} issue={issue} />
 
                 {/* Its open pull request: failing checks and review comments. */}
                 <IssuePull issue={issue} />

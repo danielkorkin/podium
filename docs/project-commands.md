@@ -33,15 +33,15 @@ those per system: `{ "posix": "./setup.sh", "windows": "powershell -File setup.p
 `sh` on macOS and Linux and in `cmd` on Windows, from the worktree's root. The file may be up to
 16 KB. Podium names fields it does not know in the review, and ignores them.
 
-This version runs `setup` and `teardown` and copies files. `run` and `test` are read and approved
-with the rest, for the features that use them.
+This version copies files and runs `setup`, `teardown` and `test`. `run` is read and approved with
+the rest, for the feature that uses it.
 
-Setup and teardown have not been tested on Windows yet.
+None of these commands has been tested on Windows yet.
 
 ## Approval
 
 Nothing is copied or run until you approve it. The task shows **Project setup: waiting for your
-approval**, and **Review** lists the commands, the files to copy, and the path and content hash of
+approval**, or the same under **Tests**, and **Review** lists the commands, the files to copy, and the path and content hash of
 each script a command names. You are asked again when any of these change:
 
 - a command, the copy list, a result path or a time limit, in the file or in your own overrides;
@@ -93,6 +93,31 @@ there does not run it.
 
 Setup holds no repository lock, so a long install does not block other tasks. A cancel or a timeout
 stops the command and everything it started.
+
+## Tests
+
+**Run tests** on the task, or `podium issue test <id> --wait`, runs the `test` command in the task's
+worktree. Nothing runs it by itself. The task then shows what Podium saw, never what an agent said:
+
+| Shown | When |
+|---|---|
+| **Tests not run** | The project names a test command, and it has not run in this worktree. |
+| **Passed** | Every line of the command ended with exit code 0, and the result files, if any are named, report tests that passed and none that failed. |
+| **Failed** | A result file reports a failure, or the command ended with another exit code. |
+| **Incomplete** | The run was stopped, reached its limit of 60 minutes, was cut off by a restart, did not write every file under `results`, or its files name no test that ran. |
+
+`results` names JUnit XML files, which most test tools can write. They give the counts and the names
+of the failed tests. A file counts only if this run wrote it, so an old report is never taken for a
+new one. Without `results`, the exit code alone decides, and the task says that no counts were
+reported.
+
+The result names the commit it tested, and says when there were uncommitted changes. When the
+worktree's files are no longer the ones that were tested, the task says that the code has changed
+since. That is checked at the end of an agent's turn and on commits, so an edit made during a turn
+shows once it ends. Files git ignores do not count.
+
+Only runs started through Podium count. Tests an agent runs in its own terminal do not change the
+task's result.
 
 ## Copied files
 

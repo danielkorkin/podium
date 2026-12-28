@@ -10312,6 +10312,148 @@
       "encoded": "\"proposed\""
     },
     {
+      "schema": "IssueTestFailure",
+      "variant": "minimal",
+      "wire": {
+        "name": "name"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\"}"
+    },
+    {
+      "schema": "IssueTestFailure",
+      "variant": "full",
+      "wire": {
+        "name": "name",
+        "suite": "suite",
+        "message": "message"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"suite\":\"suite\",\"message\":\"message\"}"
+    },
+    {
+      "schema": "IssueTestIncompleteReason",
+      "variant": "minimal",
+      "wire": "stopped",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"stopped\""
+    },
+    {
+      "schema": "IssueTestIncompleteReason",
+      "variant": "full",
+      "wire": "stopped",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"stopped\""
+    },
+    {
+      "schema": "IssueTestRun",
+      "variant": "minimal",
+      "wire": {
+        "id": "id",
+        "outcome": "passed",
+        "failures": [],
+        "results": [],
+        "endedAt": "endedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"outcome\":\"passed\",\"failures\":[],\"results\":[],\"endedAt\":\"endedAt\"}"
+    },
+    {
+      "schema": "IssueTestRun",
+      "variant": "full",
+      "wire": {
+        "id": "id",
+        "outcome": "passed",
+        "incomplete": "stopped",
+        "counts": {
+          "passed": 1,
+          "failed": 1,
+          "skipped": 1
+        },
+        "failures": [
+          {
+            "name": "failures[0].name",
+            "suite": "failures[0].suite",
+            "message": "failures[0].message"
+          }
+        ],
+        "results": ["results[0]"],
+        "missing": ["missing[0]"],
+        "exitCode": 1,
+        "commit": "commit",
+        "uncommitted": true,
+        "tree": "tree",
+        "changed": ["changed[0]"],
+        "startedAt": "startedAt",
+        "endedAt": "endedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"outcome\":\"passed\",\"incomplete\":\"stopped\",\"counts\":{\"passed\":1,\"failed\":1,\"skipped\":1},\"failures\":[{\"name\":\"failures[0].name\",\"suite\":\"failures[0].suite\",\"message\":\"failures[0].message\"}],\"results\":[\"results[0]\"],\"missing\":[\"missing[0]\"],\"exitCode\":1,\"commit\":\"commit\",\"uncommitted\":true,\"tree\":\"tree\",\"changed\":[\"changed[0]\"],\"startedAt\":\"startedAt\",\"endedAt\":\"endedAt\"}"
+    },
+    {
+      "schema": "IssueTestState",
+      "variant": "minimal",
+      "wire": {
+        "id": "id",
+        "updatedAt": "updatedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"updatedAt\":\"updatedAt\"}"
+    },
+    {
+      "schema": "IssueTestState",
+      "variant": "full",
+      "wire": {
+        "id": "id",
+        "run": {
+          "id": "run.id",
+          "outcome": "passed",
+          "incomplete": "stopped",
+          "counts": {
+            "passed": 1,
+            "failed": 1,
+            "skipped": 1
+          },
+          "failures": [
+            {
+              "name": "run.failures[0].name",
+              "suite": "run.failures[0].suite",
+              "message": "run.failures[0].message"
+            }
+          ],
+          "results": ["run.results[0]"],
+          "missing": ["run.missing[0]"],
+          "exitCode": 1,
+          "commit": "run.commit",
+          "uncommitted": true,
+          "tree": "run.tree",
+          "changed": ["run.changed[0]"],
+          "startedAt": "run.startedAt",
+          "endedAt": "run.endedAt"
+        },
+        "stale": true,
+        "updatedAt": "updatedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"run\":{\"id\":\"run.id\",\"outcome\":\"passed\",\"incomplete\":\"stopped\",\"counts\":{\"passed\":1,\"failed\":1,\"skipped\":1},\"failures\":[{\"name\":\"run.failures[0].name\",\"suite\":\"run.failures[0].suite\",\"message\":\"run.failures[0].message\"}],\"results\":[\"run.results[0]\"],\"missing\":[\"run.missing[0]\"],\"exitCode\":1,\"commit\":\"run.commit\",\"uncommitted\":true,\"tree\":\"run.tree\",\"changed\":[\"run.changed[0]\"],\"startedAt\":\"run.startedAt\",\"endedAt\":\"run.endedAt\"},\"stale\":true,\"updatedAt\":\"updatedAt\"}"
+    },
+    {
       "schema": "IssueText",
       "variant": "minimal",
       "wire": {

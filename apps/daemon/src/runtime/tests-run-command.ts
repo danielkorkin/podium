@@ -68,7 +68,6 @@ const failed = (
 /** What a run comes to, from how its command ended and the files it wrote. */
 export function testOutcome(
   ran: RunLinesOutcome,
-  declared: number,
   read: ReadResults,
 ): Pick<IssueTestRun, 'outcome' | 'incomplete'> {
   const incomplete: IssueTestIncompleteReason | undefined =
@@ -83,6 +82,10 @@ export function testOutcome(
     return { outcome: 'failed', ...(incomplete ? { incomplete } : {}) }
   }
   if (incomplete) return { outcome: 'incomplete', incomplete }
+  // An empty or all-skipped report tested nothing, whatever the exit code says.
+  if (read.counts?.passed === 0 && ran.state !== 'failed') {
+    return { outcome: 'incomplete', incomplete: 'none-ran' }
+  }
   // Every declared file is there with no failed test, and yet the command failed: a check that
   // reports to no file, or a runner that broke. Either way this is no pass.
   return { outcome: ran.state === 'failed' ? 'failed' : 'passed' }
@@ -161,7 +164,7 @@ export function testsRunCommand(
       const [commit, committed] = head.ok ? head.stdout.trim().split('\n') : []
       const report: IssueTestRun = {
         id: context.commandId,
-        ...testOutcome(ran, results.length, read),
+        ...testOutcome(ran, read),
         ...(read.counts ? { counts: read.counts } : {}),
         failures: fittingFailures(
           read.failures.map((failure) => ({

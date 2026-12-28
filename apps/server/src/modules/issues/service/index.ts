@@ -159,6 +159,7 @@ export type IssueReportsCapability = Pick<
   | 'stats'
   | 'get'
   | 'overlapsOf'
+  | 'testsOf'
   | 'getMeta'
   | 'getBySeq'
   | 'preloadIssues'

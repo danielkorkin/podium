@@ -201,6 +201,7 @@ const DEMO_SLICE_KINDS = [
   'concertmasterEntries',
   'memoryFacts',
   'issueOverlaps',
+  'issueTestStates',
   'cloudMachines',
 ] as const
 

@@ -65,6 +65,7 @@ const {
   effects,
   issueDeps,
   issueOverlaps,
+  issueTestStates,
   issues,
   issueUserState,
   memoryFacts,
@@ -205,6 +206,15 @@ export const ROW_RECORDS = {
           unique(parsed(ids, parseIssueOverlapRowId).map((key) => key.issueId)),
         ),
       all: ({ store }) => store.issues.overlaps.all(),
+    },
+    identity,
+  ),
+  issueTestState: rowRecord(
+    'issueTestState',
+    { table: issueTestStates, key: { id: issueTestStates.issueId } },
+    {
+      byIds: ({ store }, ids) => store.issues.tests.ofIssues(ids),
+      all: ({ store }) => store.issues.tests.all(),
     },
     identity,
   ),

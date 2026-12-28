@@ -182,6 +182,7 @@ export const TABLE_MANIFEST = {
   issue_labels: workspace('natural', 'issue to label; label_id is an integer surrogate'),
   issue_message_user_state: workspace('natural', "a member's state of an issue message"),
   issue_messages: workspace('random', 'follows issues'),
+  issue_test_states: workspace('natural', 'follows issues'),
   issue_overlaps: workspace('natural', 'pairs of issues that change the same files (POD-22)'),
   issue_panel_artifacts: workspace('random', 'follows issues; UNIQUE(issue_id, path)'),
   issue_panel_deferred: workspace('random', 'follows issues'),

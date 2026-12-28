@@ -79,6 +79,7 @@ import { PropertyBar } from '../components/task-detail/IssueProperties'
 import { IssueSharedSection } from '../components/task-detail/IssueSharedSection'
 import { IssueStartAction } from '../components/task-detail/IssueStartAction'
 import { IssueSubIssues, IssueSubIssuesSection } from '../components/task-detail/IssueSubIssues'
+import { IssueTests } from '../components/task-detail/IssueTests'
 import { PromptSheet } from '../components/task-detail/PromptSheet'
 import { TaskOfferSummary } from '../components/task-detail/TaskOfferSummary'
 import { ArtifactStrip, FoldedSection } from '../components/task-detail/TaskOverview'
@@ -420,6 +421,7 @@ const IssueContent = observer(function IssueContent({
               />
               <IssueChoosingAgentNote issueId={issue.id} />
               <IssueCommandStatus issueId={issue.id} />
+              <IssueTests key={issue.id} issueId={issue.id} />
             </View>
           </DetailContent>
           {seatsLoading ? (

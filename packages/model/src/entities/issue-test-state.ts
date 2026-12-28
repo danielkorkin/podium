@@ -34,6 +34,7 @@ export const IssueTestIncompleteReason = z.enum([
   'interrupted',
   /** A declared result file was not written by this run, or does not read. */
   'results-missing',
+  'none-ran',
 ])
 export type IssueTestIncompleteReason = z.infer<typeof IssueTestIncompleteReason>
 

@@ -31,6 +31,7 @@ import {
   IssuePanelStateWire,
   IssuePanelTodoWire,
 } from '../entities/issue-panel-records'
+import { IssueTestState } from '../entities/issue-test-state'
 import { HostMetricsWire } from '../entities/machine'
 import {
   CheckoutWire,
@@ -967,6 +968,21 @@ const issueOverlap = defineRecord({
   why: 'Two active issues whose worktrees change the same files (POD-22): one record for each direction.',
 })
 
+const issueTestState = defineRecord({
+  builderShape: 'row',
+  kind: 'issueTestState',
+  replicaKind: 'issueTestStates',
+  schema: IssueTestState,
+  key: 'id',
+  // Not listed in what an issue comes with: only the task page reads it, and that read holds it.
+  group: 'comesWithIssue',
+  links: { id: { to: 'issueProjection' } },
+  collections: {
+    ofIssue: ofIssue('id', "One issue's last test run, held while its page is shown."),
+  },
+  why: "The last test run of an issue's worktree, as its machine reported it (POD-13).",
+})
+
 const savedPrompt = defineRecord({
   builderShape: 'row',
   kind: 'savedPrompt',
@@ -1041,6 +1057,7 @@ export const RECORDS = [
   concertmasterEntry,
   memoryFact,
   issueOverlap,
+  issueTestState,
   cloudMachine,
   savedPrompt,
 ] as const

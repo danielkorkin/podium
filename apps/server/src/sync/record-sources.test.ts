@@ -603,12 +603,14 @@ describe('record sources (POD-6920)', () => {
     // `issueOverlap` too (POD-22): `modules/issues/worktree-overlaps.test.ts` and the isolation test.
     // `memoryFact` too (POD-7745): `store/person-memory.test.ts` and the isolation test.
     // `savedPrompt` too (POD-15): `modules/saved-prompts/records.test.ts` and the isolation test.
+    // `issueTestState` too (POD-13): `modules/issues/test-state.test.ts` and the isolation test.
     const AFTER_THE_ORACLE: readonly string[] = [
       'inboxNotice',
       'concertmasterEntry',
       'memoryFact',
       'cloudMachine',
       'issueOverlap',
+      'issueTestState',
       'savedPrompt',
     ]
     /**

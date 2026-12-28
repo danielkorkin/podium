@@ -89,6 +89,8 @@ const CREATED_AFTER_M1 = new Set([
   // Created already keyed by workspace: active issues that change the same files (POD-22).
   'issue_worktree_changes',
   'issue_overlaps',
+  // Created already keyed by workspace: the last test run of an issue (POD-13).
+  'issue_test_states',
   // Created already keyed by workspace: machine pairing codes (POD-7998).
   'machine_pairing_codes',
   // Created already keyed by workspace: ChatGPT sign-in attempts (POD-7999).

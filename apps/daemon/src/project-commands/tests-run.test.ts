@@ -188,6 +188,16 @@ describe.skipIf(process.platform === 'win32')('tests.run', () => {
     expect(await staleNow(run)).toEqual({ declared: true, stale: false })
   })
 
+  it.each([
+    ['no test', '<testsuites/>'],
+    ['only skipped tests', '<testsuite><testcase name="a"><skipped/></testcase></testsuite>'],
+  ])('never calls a report of %s a pass', async (_name, xml) => {
+    put('empty.xml', xml)
+    define({ command: 'cp empty.xml r.xml', results: 'r.xml' })
+    const { run } = await start(await approve())
+    expect(run).toMatchObject({ outcome: 'incomplete', incomplete: 'none-ran' })
+  })
+
   it('stays current when the tested files are committed', async () => {
     define('true')
     put('code.txt', 'two\n')

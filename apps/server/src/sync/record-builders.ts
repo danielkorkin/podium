@@ -601,6 +601,7 @@ export const DATABASE_ONLY_BUILDERS: readonly Builder[] = [
   ROW_RECORDS.concertmasterEntry.builder,
   ROW_RECORDS.memoryFact.builder,
   ROW_RECORDS.issueOverlap.builder,
+  ROW_RECORDS.issueTestState.builder,
   pendingInteraction,
   message,
   session,

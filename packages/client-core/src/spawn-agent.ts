@@ -9,7 +9,11 @@ import type {
   SessionId,
 } from '@podium/model'
 import type { HarnessDescriptorWire } from '@podium/protocol'
-import { worktreeFreeStatus, worktreeSetupStatus } from '@podium/protocol/command-status'
+import {
+  testsRunStatus,
+  worktreeFreeStatus,
+  worktreeSetupStatus,
+} from '@podium/protocol/command-status'
 import type { RuntimeAttachmentRef } from '@podium/protocol/daemon'
 
 /** Where a new agent lands: a worktree path + its owning repo (+ machine). */
@@ -555,6 +559,15 @@ export function setUpWorktreeEffect(args: {
     target: { kind: 'issue', id: args.issueId },
     input: args.approve === undefined ? {} : { approve: args.approve },
   }
+}
+
+/** A run of the project's tests in the task's worktree (POD-13); `approve` as for a setup. */
+export function runTestsEffect(args: {
+  effectId: string
+  issueId: IssueId
+  approve?: string
+}): EffectCreateInput {
+  return { ...setUpWorktreeEffect(args), kind: testsRunStatus.kind }
 }
 
 /** One of those as its effect record. Only a stop takes an input (`force`). */

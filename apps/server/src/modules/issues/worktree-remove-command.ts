@@ -20,7 +20,7 @@ import { issueTarget } from './sync-write'
 import { worktreeMachineUseRefusal } from './worktree-access'
 import { endWorktreeRemove } from './worktree-command-end'
 import { worktreePartition } from './worktree-partition'
-import { cancelWorktreeSetups, teardownGrant } from './worktree-setup-command'
+import { cancelWorktreeRuns, teardownGrant } from './worktree-setup-command'
 
 export const WORKTREE_REMOVE_KIND = 'issue.cleanup' as const
 
@@ -80,8 +80,8 @@ export async function planWorktreeRemoval(
       message:
         'Too many sessions use this worktree to remove it safely. Remove unused sessions, then try again.',
     }
-  // Stored by the caller in this transaction: a setup still running stops first (POD-18).
-  if (issue.worktreePath) await cancelWorktreeSetups(store, issue.worktreePath)
+  // Stored by the caller in this transaction: a setup or test run still open stops first (POD-18).
+  if (issue.worktreePath) await cancelWorktreeRuns(store, issue.worktreePath)
   const projectCommands = issue.worktreePath
     ? await teardownGrant(store, issue, onBehalfOfUser(principal))
     : undefined

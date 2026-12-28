@@ -331,6 +331,7 @@ export const TABLE_RETENTION: Readonly<Record<string, TableRetention>> = {
   issue_overlaps: bounded(
     'Pairs of active issues that share changed files; deleted when they stop.',
   ),
+  issue_test_states: bounded('The last test run of an issue; deleted with it.'),
   issue_panel_todos: bounded("One issue's panel todos; removed when an agent removes them."),
   issue_panel_artifacts: bounded(
     "One issue's panel artifacts; removed when an agent removes them.",

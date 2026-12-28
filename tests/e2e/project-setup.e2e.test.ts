@@ -3,6 +3,8 @@
  * waits for its person, is set up after they approve what the machine read, and is torn down when
  * the task closes; the next started task's worktree is set up before its agent is launched.
  *
+ * Its tests run the same way (POD-13), and the task keeps what the machine saw.
+ *
  * The daemon has no terminal host, so no agent ever binds: how a start ends, and the setup a run
  * that made a worktree asks for, are tested on the server (`worktree-setup-command.test.ts`).
  */
@@ -20,7 +22,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asIssueId, type IssueId, type MachineId, mintDeviceId } from '@podium/model'
 import { submitNow, wireSchemaDigest } from '@podium/protocol'
-import type { WorktreeSetupCommandResult } from '@podium/protocol/daemon'
+import type { TestsRunCommandResult, WorktreeSetupCommandResult } from '@podium/protocol/daemon'
 import { ensureInstanceStateIdentity } from '@podium/runtime/instance'
 import {
   createMachineSupervisorConnection,
@@ -72,10 +74,22 @@ beforeAll(async () => {
       version: 1,
       copy: ['.env'],
       setup: ['cat .env', 'echo ready > installed.txt'],
+      test: { command: 'sh check.sh', results: 'junit.xml' },
       teardown: 'echo "$PODIUM_WORKTREE" >> "$PODIUM_MAIN_CHECKOUT/../torn-down.txt"',
     }),
   )
-  writeFileSync(join(root, '.gitignore'), '.env\ninstalled.txt\n.worktrees/\n')
+  // One test: it passes while value.txt says 1.
+  writeFileSync(
+    join(root, 'check.sh'),
+    [
+      'if [ "$(cat value.txt)" = 1 ]; then fail=; else fail="<failure message=\'not 1\'/>"; fi',
+      "echo \"<testsuite><testcase name='is one' classname='value'>$fail</testcase></testsuite>\" > junit.xml",
+      '[ -z "$fail" ]',
+      '',
+    ].join('\n'),
+  )
+  writeFileSync(join(root, 'value.txt'), '1\n')
+  writeFileSync(join(root, '.gitignore'), '.env\ninstalled.txt\njunit.xml\n.worktrees/\n')
   git('init', '-q', '-b', 'main')
   git('add', '-A')
   git('commit', '-qm', 'fixture')
@@ -184,10 +198,16 @@ const recordsOf = async (issueId: IssueId, kind: string) =>
     (record) => record.kind === kind,
   )
 
-async function setupEnds(issueId: IssueId, status: string) {
+async function commandEnds(
+  issueId: IssueId,
+  status: string,
+  kind = 'worktree.setup',
+  not?: string,
+) {
   return await vi.waitFor(
     async () => {
-      const [record] = await recordsOf(issueId, 'worktree.setup')
+      const [record] = await recordsOf(issueId, kind)
+      expect(record?.id).not.toBe(not)
       expect(record?.status).toBe(status)
       return record!
     },
@@ -196,7 +216,10 @@ async function setupEnds(issueId: IssueId, status: string) {
 }
 
 /** A task whose worktree is there already, as a finished start leaves it. */
-async function taskWithWorktree(title: string): Promise<{ id: IssueId; worktree: string }> {
+async function taskWithWorktree(
+  title: string,
+  name = 'first',
+): Promise<{ id: IssueId; worktree: string }> {
   const { crud, reports } = instance.handle.registry.services.issues
   const created = await submitNow<{ id: IssueId }>(client, 'issues.create', {
     repoPath: root,
@@ -204,11 +227,11 @@ async function taskWithWorktree(title: string): Promise<{ id: IssueId; worktree:
     startNow: false,
     machineId,
   })
-  const worktree = join(root, '.worktrees', 'first')
-  git('worktree', 'add', '-q', '-b', 'issue/first', worktree)
+  const worktree = join(root, '.worktrees', name)
+  git('worktree', 'add', '-q', '-b', `issue/${name}`, worktree)
   await crud.update(reports.store.serverWriter, created.id, {
     worktreePath: worktree,
-    branch: 'issue/first',
+    branch: `issue/${name}`,
   })
   return { id: created.id, worktree }
 }
@@ -216,14 +239,14 @@ async function taskWithWorktree(title: string): Promise<{ id: IssueId; worktree:
 it('waits for approval, runs what was approved, prepares the next worktree before its agent, and tears down', async () => {
   const { id: first, worktree } = await taskWithWorktree('First')
   await createEffect('worktree.setup', first, {})
-  const asked = await setupEnds(first, 'failed')
+  const asked = await commandEnds(first, 'failed')
   expect(asked.error?.code).toBe('needs-approval')
   expect(existsSync(join(worktree, '.env'))).toBe(false)
   expect(existsSync(join(worktree, 'installed.txt'))).toBe(false)
 
   const { review } = asked.result as WorktreeSetupCommandResult
   await createEffect('worktree.setup', first, { approve: review!.hash })
-  const done = await setupEnds(first, 'succeeded')
+  const done = await commandEnds(first, 'succeeded')
   expect(readFileSync(join(worktree, '.env'), 'utf8')).toContain(SECRET)
   expect(readFileSync(join(worktree, 'installed.txt'), 'utf8')).toBe('ready\n')
   expect(done.result).toMatchObject({
@@ -235,7 +258,7 @@ it('waits for approval, runs what was approved, prepares the next worktree befor
 
   // Approved now: the next task's setup makes its worktree before the agent is launched.
   const second = await startTask('Second')
-  await setupEnds(second, 'succeeded')
+  await commandEnds(second, 'succeeded')
   const next = (await store().issues.getIssue(second))!.worktreePath!
   expect(readFileSync(join(next, 'installed.txt'), 'utf8')).toBe('ready\n')
   expect(await recordsOf(second, 'worktree.setup')).toHaveLength(1)
@@ -246,4 +269,53 @@ it('waits for approval, runs what was approved, prepares the next worktree befor
     interval: 100,
   })
   expect(readFileSync(join(dir, 'torn-down.txt'), 'utf8')).toContain('/first')
+}, 150_000)
+
+it('runs the approved tests, keeps the result on the task, and says when the code changed', async () => {
+  const { id, worktree } = await taskWithWorktree('Tested', 'tested')
+  const { gitWorkflow } = instance.handle.registry.services.issues
+  const tests = async () => await store().issues.tests.get(id)
+  const probed = async () => {
+    await gitWorkflow.refreshGitState(id)
+    return await tests()
+  }
+  // This branch changes the definition, so no approval given before covers it.
+  const file = join(worktree, '.podium', 'project.json')
+  const definition = JSON.parse(readFileSync(file, 'utf8')) as object
+  writeFileSync(file, JSON.stringify({ ...definition, setupTimeoutSeconds: 601 }))
+  git('-C', worktree, 'commit', '-qam', 'longer setup')
+  // The file alone makes the task say that nothing ran.
+  expect(await probed()).toMatchObject({ id })
+  expect((await tests())?.run).toBeUndefined()
+
+  await createEffect('tests.run', id, {})
+  const asked = await commandEnds(id, 'failed', 'tests.run')
+  expect(asked.error?.code).toBe('needs-approval')
+  expect(existsSync(join(worktree, 'junit.xml'))).toBe(false)
+  expect((await tests())?.run).toBeUndefined()
+  const { review } = asked.result as TestsRunCommandResult
+  await createEffect('tests.run', id, { approve: review!.hash })
+  const first = await commandEnds(id, 'succeeded', 'tests.run', asked.id)
+  const passed = await tests()
+  expect(passed).toMatchObject({
+    run: { outcome: 'passed', counts: { passed: 1, failed: 0, skipped: 0 } },
+  })
+  expect(passed?.run?.commit).toBe(git('rev-parse', 'issue/tested').toString().trim())
+  expect((await probed())?.stale).toBeUndefined()
+
+  writeFileSync(join(worktree, 'value.txt'), '2\n')
+  expect(await probed()).toMatchObject({ run: { outcome: 'passed' }, stale: true })
+
+  await createEffect('tests.run', id, {})
+  await commandEnds(id, 'succeeded', 'tests.run', first.id)
+  const failed = await tests()
+  expect(failed).toMatchObject({
+    run: {
+      outcome: 'failed',
+      counts: { passed: 0, failed: 1, skipped: 0 },
+      failures: [{ name: 'is one', suite: 'value', message: 'not 1' }],
+      uncommitted: true,
+    },
+  })
+  expect(failed?.stale).toBeUndefined()
 }, 150_000)

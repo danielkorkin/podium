@@ -880,6 +880,8 @@ export const RECORD_SOURCES: RecordSources = {
   memoryFact: ROW_RECORDS.memoryFact.sources,
   // Two active issues that change the same files (POD-22), one record for each direction.
   issueOverlap: ROW_RECORDS.issueOverlap.sources,
+  // The last test run of an issue's worktree (POD-13).
+  issueTestState: ROW_RECORDS.issueTestState.sources,
 
   pendingInteraction: [
     // An ask is on the feed while it is open, and while the answer to it waits for its

@@ -1352,6 +1352,29 @@ export const issueOverlaps = pgTable(
   ],
 )
 
+export const issueTestStates = pgTable(
+  'issue_test_states',
+  {
+    issueId: textC('issue_id').notNull().$type<SqliteRow<'issueTestStates'>['issueId']>(),
+    runJson: jsonText('run_json').$type<SqliteRow<'issueTestStates'>['runJson']>(),
+    stale: boolean('stale').notNull().$type<SqliteRow<'issueTestStates'>['stale']>(),
+    updatedAt: isoTimestamp('updated_at')
+      .notNull()
+      .$type<SqliteRow<'issueTestStates'>['updatedAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'issueTestStates'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({ name: 'issue_test_states_pk', columns: [table.workspaceId, table.issueId] }),
+    foreignKey({
+      name: 'fk_issue_test_states_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.issueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+    }).onDelete('cascade'),
+  ],
+)
+
 export const issuePanelArtifacts = pgTable(
   'issue_panel_artifacts',
   {

@@ -611,6 +611,10 @@ const WHOLE_TABLE_READS: ReadonlyMap<string, string> = new Map([
     'A keyset page of stored conversation records, bounded by the requested page size, for full truth and bootstrap. The first page walks the id index.',
   ],
   [
+    'apps/server/src/store/issue-tests.ts:allStates',
+    'The last test run of every issue that has one, for the `issueTestState` record full stream at client bootstrap. One row per issue of a project that declares tests (POD-13).',
+  ],
+  [
     'apps/server/src/store/issue-overlaps.ts:allOverlaps',
     'Every pair of active issues that share files, for the `issueOverlap` record full stream at client bootstrap. Bounded by the active issues with an overlap; a pair is deleted when either ends (POD-22).',
   ],

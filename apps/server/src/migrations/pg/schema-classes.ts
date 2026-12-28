@@ -272,6 +272,11 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
     timestamp: 'added_at',
     text: 'id issue_id text workspace_id',
   },
+  issue_test_states: {
+    timestamp: 'updated_at',
+    json: 'run_json',
+    text: 'issue_id workspace_id',
+  },
   issue_panel_states: {
     timestamp: 'updated_at',
     text: 'id text workspace_id',

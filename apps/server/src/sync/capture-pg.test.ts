@@ -161,6 +161,7 @@ describe('the capture plan', () => {
       'issues -> issue_panel_deferred(workspace_id, issue_id) cascade',
       'issues -> issue_panel_states(workspace_id, id) cascade',
       'issues -> issue_panel_todos(workspace_id, issue_id) cascade',
+      'issues -> issue_test_states(workspace_id, issue_id) cascade',
       // Composite keys that clear their reference alone (POD-7024, CLEARED_ON_DELETE).
       'issues -> issues(workspace_id, duplicate_of) set null',
       'issues -> issues(workspace_id, parent_id) set null',

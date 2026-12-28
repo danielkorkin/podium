@@ -8,6 +8,7 @@ import { UNSET } from '../records'
 import {
   issueActionEffect,
   removeWorktreeEffect,
+  runTestsEffect,
   sessionAnswerEffect,
   sessionCompactEffect,
   sessionConfigureEffect,
@@ -218,6 +219,14 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
       )
       return id
     },
+    runTests: async (issueId, approve) => {
+      const id = `eff_${randomUUID()}`
+      await rt.write(
+        'effectCreate',
+        runTestsEffect({ effectId: id, issueId, ...(approve === undefined ? {} : { approve }) }),
+      )
+      return id
+    },
     // A cancel while it waits: online-only, so a refusal (it has started) says why at once.
     cancelEffect: async (id) => {
       await submitNow(api, 'effects.cancel', { id }, { action: 'cancel it' })
@@ -272,6 +281,7 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
     // The caller shows the refusal itself (the server's reason), so it is not reported twice.
     removeWorktree: commands.removeWorktree,
     setUpWorktree: commands.setUpWorktree,
+    runTests: commands.runTests,
     cancelEffect: commands.cancelEffect,
     resolveConflict: commands.resolveConflict,
     rename: reportCommandFailure(commands.rename, shared.reportFailure),

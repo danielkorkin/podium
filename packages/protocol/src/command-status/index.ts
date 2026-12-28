@@ -68,6 +68,7 @@ export { sessionCompactStatus, sessionConfigureStatus } from './session-model'
 export { sessionParkStatus } from './session-park'
 export { sessionRunStatus } from './session-run'
 export { skillAddStatus, skillRemoveStatus } from './skills'
+export { TEST_INCOMPLETE_TEXT, testCountsText, testsRunStatus } from './tests-run'
 export {
   type CommandStatusInput,
   type CommandStatusText,

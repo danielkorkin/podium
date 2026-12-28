@@ -52,6 +52,8 @@ const BOOLEAN_COLUMNS = [
   // A worktree changed too many files to report, so the comparison is partial (POD-22).
   'issue_overlaps.cut',
   'issue_panel_todos.done',
+  // The code changed since the last test run (POD-13).
+  'issue_test_states.stale',
   'issues.archived',
   'issues.draft',
   'issues.needs_human',

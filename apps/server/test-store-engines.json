@@ -245,6 +245,7 @@
     "apps/server/src/modules/issues/service/reconcile-truth.test.ts": "Previously in the store shard; its store behavior still runs on Postgres after an import-graph change moved it to another cache shard.",
     "apps/server/src/modules/issues/service/writes.statement-count.test.ts": "Previously in the store shard; its store behavior still runs on Postgres after an import-graph change moved it to another cache shard.",
     "apps/server/src/modules/issues/structure-writes.test.ts": "Issue structure authorization and relay exposure exercise durable rows through the composed services on both engines.",
+    "apps/server/src/modules/issues/test-state.test.ts": "Drives the test result store (save, stale, remove) through the command and the probe; its statements must hold on both engines (POD-13).",
     "apps/server/src/modules/issues/worktree-overlaps.test.ts": "Drives the worktree overlap store (saved reports, pairs, clearing and concurrent reports) through the issue service; its statements must hold on both engines (POD-22).",
     "apps/server/src/modules/issues/worktree-removal-commands.test.ts": "Cleanup, post-park frees, conditional row writes, refusal records and cross-process end handling must hold on both engines (POD-8069).",
     "apps/server/src/modules/layout/feed.test.ts": "Previously in the store shard; its store behavior still runs on Postgres after an import-graph change moved it to another cache shard.",

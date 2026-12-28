@@ -1,6 +1,7 @@
 import { useCommands } from '@podium/client-core/react'
 import type { EffectModel, IssueModel, SessionModel } from '@podium/client-graph/models'
 import { asIssueId, isFinished } from '@podium/model'
+import type { ProjectCommandsReview } from '@podium/protocol'
 import {
   APPROVAL_LIMITS,
   type CommandStatusTone,
@@ -114,27 +115,15 @@ const CommandStatusRow = observer(function CommandStatusRow({
         <CommandButton label="Review" onPress={() => setReviewing(true)} />
       ) : null}
       {review && reviewing ? (
-        <View style={styles.review}>
-          {reviewSections(review).map((section) => (
-            <View key={section.title}>
-              <Text style={styles.title}>{section.title}</Text>
-              {section.note ? <Text style={styles.machine}>{section.note}</Text> : null}
-              <Text style={styles.detail}>{section.lines.join('\n')}</Text>
-            </View>
-          ))}
-          {review.overridden ? (
-            <Text style={styles.machine}>Includes your own changes from Podium settings.</Text>
-          ) : null}
-          <Text style={styles.machine}>{APPROVAL_LIMITS}</Text>
-          <CommandButton
-            label="Allow and run setup"
-            onPress={() => {
-              setReviewing(false)
-              void onSetUp?.(review.hash)
-            }}
-          />
-          <CommandButton label="Not now" onPress={() => setReviewing(false)} />
-        </View>
+        <CommandReview
+          review={review}
+          approveLabel="Allow and run setup"
+          onApprove={() => {
+            setReviewing(false)
+            void onSetUp?.(review.hash)
+          }}
+          onClose={() => setReviewing(false)}
+        />
       ) : null}
       {onSetUp && record.setupOffer === 'retry' ? (
         <CommandButton label="Retry" onPress={() => void onSetUp()} />
@@ -148,6 +137,37 @@ const CommandStatusRow = observer(function CommandStatusRow({
     </View>
   )
 })
+
+/** Everything an approval of a project's commands covers (POD-18), and the approval itself. */
+export function CommandReview({
+  review,
+  approveLabel,
+  onApprove,
+  onClose,
+}: {
+  review: ProjectCommandsReview
+  approveLabel: string
+  onApprove: () => void
+  onClose: () => void
+}) {
+  return (
+    <View style={styles.review}>
+      {reviewSections(review).map((section) => (
+        <View key={section.title}>
+          <Text style={styles.title}>{section.title}</Text>
+          {section.note ? <Text style={styles.machine}>{section.note}</Text> : null}
+          <Text style={styles.detail}>{section.lines.join('\n')}</Text>
+        </View>
+      ))}
+      {review.overridden ? (
+        <Text style={styles.machine}>Includes your own changes from Podium settings.</Text>
+      ) : null}
+      <Text style={styles.machine}>{APPROVAL_LIMITS}</Text>
+      <CommandButton label={approveLabel} onPress={onApprove} />
+      <CommandButton label="Not now" onPress={onClose} />
+    </View>
+  )
+}
 
 /** Who has the conflict; a way there only when this person can see the session. */
 const ConflictAgent = observer(function ConflictAgent({ record }: { record: EffectModel }) {
@@ -244,7 +264,7 @@ export const SessionCommandStatus = observer(function SessionCommandStatus({
   )
 })
 
-function CommandButton({
+export function CommandButton({
   label,
   onPress,
   disabled = false,

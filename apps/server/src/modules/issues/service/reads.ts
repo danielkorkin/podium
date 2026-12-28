@@ -15,6 +15,7 @@ import {
   type IssueSearchFilter,
   type IssueShowOverlap,
   type IssueStats,
+  type IssueTestState,
   isIssueBlocked,
   isIssueClosed,
   isIssueStage,
@@ -1224,6 +1225,11 @@ export class IssueReportsModule {
         return [{ ...facts, issue: { id: row.id, displayRef, title: row.title } }]
       })
       .sort((a, b) => Number(b.merge === 'conflict') - Number(a.merge === 'conflict'))
+  }
+
+  /** The last test run of the issue's worktree (POD-13); the caller may read the issue. */
+  async testsOf(id: IssueId): Promise<IssueTestState | null> {
+    return (await this.store.deps.store.issues.tests.get(id)) ?? null
   }
 
   /**

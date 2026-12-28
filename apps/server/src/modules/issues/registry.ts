@@ -823,6 +823,7 @@ const defs = {
           sessions,
           sessionSummaries: await sessionSummaries(ctx, issue),
           overlaps: await ctx.reports.overlapsOf(issue.id, ctx.issueReader()),
+          tests: await ctx.reports.testsOf(issue.id),
           allowed: await allowedActions(ctx, issue.id),
           ...(viewerUserId !== undefined ? { viewerUserId } : {}),
         }

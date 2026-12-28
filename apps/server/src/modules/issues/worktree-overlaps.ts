@@ -39,6 +39,7 @@ import {
 import type { IssueRow } from '../../store'
 import type { ActiveWorktree, OverlapFacts } from '../../store/issue-overlaps'
 import type { IssueStore } from './service/core'
+import type { ReportedTests } from './test-state'
 
 const log = createLogger('server:issues')
 
@@ -46,6 +47,8 @@ const log = createLogger('server:issues')
 export interface ProbedGitState {
   state: IssueGitState
   changes?: GitWorktreeChanges
+  /** What the project says of tests, and whether the last run's code is there (POD-13). */
+  tests?: ReportedTests
 }
 
 export type GitOverlapPort = (

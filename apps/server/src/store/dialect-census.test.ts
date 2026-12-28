@@ -89,6 +89,7 @@ const TASK_OF_FILE: ReadonlyMap<string, string> = new Map([
   ['apps/server/src/store/issue-revision.ts', 'POD-6984'],
   ['apps/server/src/store/issue-git-states.ts', 'POD-6984'],
   ['apps/server/src/store/issue-overlaps.ts', 'POD-22'],
+  ['apps/server/src/store/issue-tests.ts', 'POD-13'],
   ['apps/server/src/store/saved-prompts.ts', 'POD-15'],
   // Not in design section 5; an issue's artifact uploads go with the issue bindings.
   ['apps/server/src/store/artifact-uploads.ts', 'POD-6984'],

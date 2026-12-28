@@ -10,11 +10,13 @@ import {
   type IssueReport,
   type IssueShowOverlap,
   type IssueShowWire,
+  type IssueTestState,
   type IssueTreeNode,
   type IssueTreeSession,
   isIssueStage,
   issueStatusLabel,
   issueStatusOf,
+  issueTestVerdict,
   machineByRef,
   machineRejectionMessage,
   machinesFor,
@@ -38,6 +40,7 @@ import {
   submitNow,
   TITLE_RULE_TERSE,
 } from '@podium/protocol'
+import { TEST_INCOMPLETE_TEXT, testCountsText } from '@podium/protocol/command-status'
 import { z } from 'zod'
 import {
   artifactFromText,
@@ -50,6 +53,7 @@ import {
   EXIT_NOT_ENDED,
   EXIT_USAGE,
   removeWorktree,
+  runTests,
   startOutcome,
   waitSecondsOf,
 } from './command-status.js'
@@ -392,6 +396,8 @@ function limitedResult(
 type ShowWire = IssueShowWire<ShowSession> & {
   /** Absent from a server before POD-22. */
   overlaps?: readonly IssueShowOverlap[]
+  /** Null: the project declares no tests. Absent from a server before POD-13. */
+  tests?: IssueTestState | null
 }
 
 /** Compact session fields the show/tree renderers need. */
@@ -529,6 +535,30 @@ function overlapLines(o: IssueShowOverlap): string {
   ].join('\n')
 }
 
+const TEST_WORD = {
+  'not-run': 'NOT RUN',
+  passed: 'passed',
+  failed: 'FAILED',
+  incomplete: 'INCOMPLETE',
+} as const
+
+/** The last run its machine reported, never what an agent said of it. */
+function testLines(state: IssueTestState): string {
+  const { run } = state
+  if (!run) return `tests: ${TEST_WORD['not-run']} (podium issue test <id> --wait)`
+  const more = (run.counts?.failed ?? 0) - run.failures.length
+  const on = run.commit
+    ? ` on ${run.commit.slice(0, 7)}${run.uncommitted ? ' with uncommitted changes' : ''}`
+    : ''
+  return [
+    `tests: ${TEST_WORD[issueTestVerdict(state)]}, ${testCountsText(run) ?? 'no counts reported'}${on}, ${run.endedAt}`,
+    ...(state.stale ? ['  STALE: the code has changed since this run'] : []),
+    ...(run.incomplete ? [`  ${TEST_INCOMPLETE_TEXT[run.incomplete]}`] : []),
+    ...run.failures.map((f) => `  failed: ${f.suite ? `${f.suite} › ` : ''}${f.name}`),
+    ...(more > 0 ? [`  and ${more} more failed`] : []),
+  ].join('\n')
+}
+
 /** The single-issue `show` rendering — shared verbatim by single and bulk show.
  *  `comments` is fetched separately (#175); empty ⇒ no comments section.
  *  Sessions list sibling agents on the issue. */
@@ -561,13 +591,14 @@ function renderShow(
   const overlaps = i.overlaps?.length
     ? `\n\nsame files in other active tasks (${i.overlaps.length}):\n${i.overlaps.map(overlapLines).join('\n')}`
     : ''
+  const tests = i.tests ? `\n\n${testLines(i.tests)}` : ''
   const thread = comments.length
     ? `\n\ncomments (${comments.length}):\n${comments
         .map((cm) => `- ${cm.author} (${cm.createdAt}): ${cm.body}`)
         .join('\n')}`
     : ''
   const brief = i.brief ? `\n\nBrief:\n${i.brief}` : ''
-  return `#${i.seq} ${i.title}\n${meta}${sessionBlock}${overlaps}\n\n${i.description}${brief}${thread}`
+  return `#${i.seq} ${i.title}\n${meta}${sessionBlock}${tests}${overlaps}\n\n${i.description}${brief}${thread}`
 }
 
 /** `--type` takes task | phase | decision (POD-6106). A retired type is refused
@@ -1311,6 +1342,28 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
         output: string
       }
       return { text: `cleanup: ${r.ok ? 'OK' : 'REFUSED'}\n${r.output}`.trim(), data: r }
+    },
+  },
+  {
+    name: 'test',
+    summary:
+      "Run the project's tests in an issue's worktree and keep the result on the issue: test <id> [--wait[=seconds]] [--json]. The command is the one .podium/project.json names, and it runs only once the person approved it; without approval nothing runs and the issue asks them. --wait follows it (60 s without a value). Exit 0 passed, 1 failed, incomplete or not run, 75 not ended in time, 2 usage. Stop it with `podium command cancel <command id>`.",
+    args: z.strictObject({
+      id: idArg,
+      wait: z.union([z.boolean(), z.string()]).optional(),
+    }),
+    positionals: ['id'],
+    usageExitCode: EXIT_USAGE,
+    async run(c, a) {
+      const wait = waitSecondsOf(a.wait)
+      const issue = (await c.issues.get.query({ id: a.id as string })) as { id: string } | null
+      if (!issue) throw new Error(`unknown issue ${String(a.id)}`)
+      return await runTests(
+        c as unknown as CommandStatusClient,
+        issue.id,
+        wait,
+        () => `eff_${globalThis.crypto.randomUUID()}`,
+      )
     },
   },
   {

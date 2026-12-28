@@ -275,6 +275,10 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
     },
     { entryId: 'e3', sessionId: 's2', kind: 'user', body: 'Hello', createdAt: ago(1) },
   ],
+  issueTestState: [
+    { id: 'i1', updatedAt: ago(1) },
+    { id: 'i2', updatedAt: ago(1) },
+  ],
   issueOverlap: [
     {
       issueId: 'i1',
@@ -469,6 +473,7 @@ export const CORPUS_CASES: readonly CorpusCase[] = [
     args: { sessionId: 's1' },
     expect: [concertmasterEntryRowId('s1', 'e1'), concertmasterEntryRowId('s1', 'e2')],
   },
+  { rule: 'issueTestState.ofIssue', args: { issueId: 'i2' }, expect: ['i2'] },
   {
     rule: 'issueOverlap.ofIssue',
     args: { issueId: 'i1' },

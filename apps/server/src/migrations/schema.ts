@@ -2711,6 +2711,31 @@ export const issueOverlaps = sqliteTable(
   ],
 )
 
+/**
+ * The tests of an issue's worktree (POD-13): its last run, and whether the code changed since. A
+ * row without a run: the project declares tests and none ran. Synced as `issueTestState`.
+ */
+export const issueTestStates = sqliteTable(
+  'issue_test_states',
+  {
+    issueId: text('issue_id').$type<IssueId>().notNull(),
+    /** `IssueTestRun`. */
+    runJson: text('run_json'),
+    stale: integer({ mode: 'boolean' }).notNull(),
+    updatedAt: text('updated_at').notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.issueId], name: 'issue_test_states_pk' }),
+    workspaceRef({
+      name: 'fk_issue_test_states_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.issueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+      onDelete: 'cascade',
+    }),
+  ],
+)
+
 // LEGACY(remove-after: 2027-02): the approval rows of a binary before POD-6674, kept so a rollback is a binary swap; POD-6674 copied them into `effects`. Dropping it removes that rollback.
 export const approvalRequests = sqliteTable(
   'approval_requests',

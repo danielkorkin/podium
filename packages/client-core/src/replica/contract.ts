@@ -19,6 +19,7 @@ import type {
   IssuePanelDeferredWire,
   IssuePanelStateWire,
   IssuePanelTodoWire,
+  IssueTestState,
   IssueUserStateWire,
   LayoutWire,
   MachineAccessWire,
@@ -173,6 +174,8 @@ export interface ReplicaRows {
   /** Other active tasks that change the same files as one task (POD-22), keyed
    *  `issueOverlapRowId`; held while that task's page is open. */
   issueOverlaps: IssueOverlapWire
+  /** The last test run of a task (POD-13), keyed by its id; held while its page is open. */
+  issueTestStates: IssueTestState
   /** The workspace's cloud machines (POD-8516), keyed by machine id: what was asked of each
    *  and the power state the control plane reported. Kept, like `machineAccess`. */
   cloudMachines: CloudMachineWire
@@ -226,6 +229,7 @@ export interface ReplicaHydrateResult {
   concertmasterEntries: ConcertmasterEntryWire[]
   memoryFacts: MemoryFactWire[]
   issueOverlaps: IssueOverlapWire[]
+  issueTestStates: IssueTestState[]
   cloudMachines: CloudMachineWire[]
   /** Last persisted oplog cursor, or null when never synced (cold client). */
   cursor: number | null

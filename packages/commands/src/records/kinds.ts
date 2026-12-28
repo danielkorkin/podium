@@ -1271,6 +1271,10 @@ export const NOT_YET_GENERIC: Readonly<
     reason: 'All status: found by the server from what worktrees report, never client-written.',
     by: 'never (status)',
   },
+  issueTestState: {
+    reason: 'All status: what a machine reported of a test run, never client-written.',
+    by: 'never (status)',
+  },
   issueGitState: {
     reason: 'All status: observed by the server, never client-written.',
     by: 'never (status)',

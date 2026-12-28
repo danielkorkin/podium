@@ -25,6 +25,7 @@ const kindsByTable: Record<string, readonly string[]> = {
   issue_user_state: ['issueUserState'],
   issue_git_states: ['issueGitState'],
   issue_overlaps: ['issueOverlap'],
+  issue_test_states: ['issueTestState'],
   issue_panel_todos: ['issuePanelTodo'],
   issue_panel_artifacts: ['issuePanelArtifact'],
   issue_panel_deferred: ['issuePanelDeferred'],
@@ -79,6 +80,9 @@ const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
     'adds nullable sessions.agent_route with no backfill (POD-12): no existing session was routed ' +
     'by a rule, and the records that carry it omit it while unset, so no existing record value ' +
     'changes',
+  '20261228221609_test-states':
+    'creates the empty issue_test_states table (POD-13); no other table is touched, and there are ' +
+    'no existing issueTestState records to invalidate',
   '20261228172558_saved-prompts':
     'creates the empty saved_prompts table (POD-15); no other table is touched, and there are no ' +
     'existing savedPrompt records to invalidate',

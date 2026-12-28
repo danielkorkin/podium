@@ -366,6 +366,7 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
           isIssueBodyKind(entity) ||
           isIssuePanelKind(entity) ||
           entity === 'issueGitState' ||
+          entity === 'issueTestState' ||
           entity === 'issueDep' ||
           // Two issues that change the same files (POD-22). `personal`: readable by who may
           // read BOTH, the `mayRead` arm below, so neither issue is named to anyone else.
@@ -428,7 +429,8 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
         if (
           ref.entity === 'issueProjection' ||
           isIssueBodyKind(ref.entity) ||
-          ref.entity === 'issueGitState'
+          ref.entity === 'issueGitState' ||
+          ref.entity === 'issueTestState'
         ) {
           return mayReadIssueFromSnapshot(userId, ref.entityId, prefetch)
         }
@@ -717,7 +719,8 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
       if (
         ref.entity === 'issueProjection' ||
         isIssueBodyKind(ref.entity) ||
-        ref.entity === 'issueGitState'
+        ref.entity === 'issueGitState' ||
+        ref.entity === 'issueTestState'
       ) {
         issueIds.add(ref.entityId)
       } else if (ref.entity === 'issueDep') {

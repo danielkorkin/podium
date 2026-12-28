@@ -449,6 +449,7 @@ export const DURABLE_STORES: readonly DurableStore[] = [
   { store: 'cloud_machines', kind: 'drizzle-table', row: 'machine' },
   { store: 'issue_worktree_changes', kind: 'drizzle-table', row: 'issue-core' },
   { store: 'issue_overlaps', kind: 'drizzle-table', row: 'issue-core' },
+  { store: 'issue_test_states', kind: 'drizzle-table', row: 'issue-core' },
   {
     store: 'blob_deletions',
     kind: 'drizzle-table',

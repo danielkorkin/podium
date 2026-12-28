@@ -151,6 +151,7 @@ const ALL_KINDS: readonly ReplicaKind[] = [
   'concertmasterEntries',
   'memoryFacts',
   'issueOverlaps',
+  'issueTestStates',
   'cloudMachines',
   'userPreferences',
   'agentProfiles',
@@ -591,6 +592,7 @@ export function createKernelReplica(init: KernelReplicaInit): KernelBackedReplic
         concertmasterEntries: project('concertmasterEntries'),
         memoryFacts: project('memoryFacts'),
         issueOverlaps: project('issueOverlaps'),
+        issueTestStates: project('issueTestStates'),
         cloudMachines: project('cloudMachines'),
         userPreferences: project('userPreferences'),
 

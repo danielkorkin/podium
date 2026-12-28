@@ -23,31 +23,18 @@
  * folder there, so its plan says `unfinished` and the setup runs in it.
  *
  * WHEN A PERSON ASKS (`effects.create`, the task's Review and Retry): in the worktree the issue
- * has. `approve` names the hash the person was shown. ONLY A SIGNED-IN PERSON'S OWN REQUEST
- * APPROVES: an agent's principal, a session's capability and support are refused, and the hash must
- * be one a setup of this issue reported. A retry without `approve` may come from anyone who may
- * edit the issue, since only approved content runs.
+ * has. `approve` names the hash the person was shown (`./project-approval.ts`). A retry without
+ * `approve` may come from anyone who may edit the issue, since only approved content runs.
  *
  * - Partition: the worktree's, so a setup and a removal never overlap. A removal cancels an open
- *   setup first (`cancelWorktreeSetups`).
+ *   setup first (`cancelWorktreeRuns`).
  * - Ids: one automatic setup per run (`plannedSetupId`), and one per end that made a
  *   worktree (`madeSetupId`).
  */
-import { createHash } from 'node:crypto'
 import type { EffectTarget, IssueId, MachineId, RepoId, UserId } from '@podium/model'
-import {
-  ApprovalHash,
-  definitionContent,
-  type ProjectCommandsGrant,
-  type ProjectCommandsReview,
-  type SyncSubmitRefusal,
-} from '@podium/protocol'
+import { ApprovalHash, type ProjectCommandsGrant, type SyncSubmitRefusal } from '@podium/protocol'
 import { madeSetupId, plannedSetupId, worktreeSetupStatus } from '@podium/protocol/command-status'
-import {
-  type SessionRunCommandBody,
-  WorktreeSetupCommandBody,
-  WorktreeSetupCommandResult,
-} from '@podium/protocol/daemon'
+import { type SessionRunCommandBody, WorktreeSetupCommandBody } from '@podium/protocol/daemon'
 import { z } from 'zod'
 import { type CommandPrincipal, onBehalfOfUser } from '../../command-principal'
 import type { SessionStore } from '../../store'
@@ -62,6 +49,7 @@ import {
   type RequestedCommand,
 } from '../machine-commands'
 import type { IssueCaller } from './command-ctx'
+import { approveShownCommands } from './project-approval'
 import { type AnyIssueCommandDef, issueRegistry } from './registry'
 import { issueTarget } from './sync-write'
 import { worktreeMachineUseRefusal } from './worktree-access'
@@ -69,17 +57,10 @@ import { worktreePartition } from './worktree-partition'
 
 export const WORKTREE_SETUP_KIND = 'worktree.setup' as const
 
-/** The records of an issue looked through for the hash a person approves. */
+/** The records of an issue looked through for its last setup. */
 const RECORDS_LOOKED_AT = 50
 
 const RequestInput = z.object({ approve: ApprovalHash.optional() }).strict()
-
-/** The person signed in themselves; an agent, a session's capability and support are not. */
-function signedInPerson(principal: CommandPrincipal): UserId | undefined {
-  if (principal.kind !== 'user' || principal.support) return undefined
-  if (principal.capability.actorSessionId !== undefined) return undefined
-  return principal.user
-}
 
 const editDef = (): AnyIssueCommandDef => {
   const def = (issueRegistry.defs as Record<string, AnyIssueCommandDef>).update
@@ -97,24 +78,6 @@ export async function teardownGrant(
   return person && issue.repoId
     ? await store.projectCommands.grant(person, issue.repoId)
     : undefined
-}
-
-/** The review with this hash that a setup of the issue reported. */
-async function reviewed(
-  store: SessionStore,
-  issueId: string,
-  hash: string,
-): Promise<ProjectCommandsReview | undefined> {
-  const records = await store.effects.listCommandRecords(
-    { target: { kind: 'issue', id: issueId } },
-    RECORDS_LOOKED_AT,
-  )
-  for (const record of records) {
-    if (record.kind !== WORKTREE_SETUP_KIND) continue
-    const result = WorktreeSetupCommandResult.safeParse(record.result)
-    if (result.success && result.data.review?.hash === hash) return result.data.review
-  }
-  return undefined
 }
 
 const conflict = (message: string): SyncSubmitRefusal => ({ kind: 'conflict', message })
@@ -137,27 +100,14 @@ async function buildRequest(
   const person = onBehalfOfUser(principal)
   if (person === null) return { kind: 'unauthorized', message: 'Setup runs for a person.' }
   if (input.approve !== undefined) {
-    const approver = signedInPerson(principal)
-    if (approver === undefined) {
-      return {
-        kind: 'unauthorized',
-        message: 'Only a person can approve a project’s commands, signed in as themselves.',
-      }
-    }
-    const review = await reviewed(store, issue.id, input.approve)
-    if (!review) {
-      return conflict('These commands have changed since. Review them again.')
-    }
-    await store.projectCommands.approve(
-      approver,
-      issue.repoId,
+    const refusal = await approveShownCommands(
+      store,
+      principal,
+      { id: issue.id, repoId: issue.repoId },
       input.approve,
-      new Date(now).toISOString(),
-      {
-        definition: createHash('sha256').update(definitionContent(review.commands)).digest('hex'),
-        scripts: review.scripts,
-      },
+      now,
     )
+    if (refusal) return refusal
   }
   return {
     machineId: issue.machineId,
@@ -309,14 +259,13 @@ export async function cancelSetupOfRun(
   await cancelMachineCommand(store, commandIdOfEffect(plannedSetupId(run.id)))
 }
 
-/** A removal of the worktree is being asked for: an open setup of it stops first. */
-export async function cancelWorktreeSetups(
-  store: SessionStore,
-  worktreePath: string,
-): Promise<void> {
-  const open = await store.machineCommands.openAllOfKindInPartition(
-    worktreePartition(worktreePath),
-    WORKTREE_SETUP_KIND,
-  )
-  for (const setup of open) await cancelMachineCommand(store, setup.id)
+/** A removal of the worktree is being asked for: its open setup and test run stop first. */
+export async function cancelWorktreeRuns(store: SessionStore, worktreePath: string): Promise<void> {
+  for (const kind of [WORKTREE_SETUP_KIND, 'tests.run']) {
+    const open = await store.machineCommands.openAllOfKindInPartition(
+      worktreePartition(worktreePath),
+      kind,
+    )
+    for (const command of open) await cancelMachineCommand(store, command.id)
+  }
 }

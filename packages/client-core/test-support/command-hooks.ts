@@ -73,6 +73,9 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
       get setUpWorktree() {
         return read(access(), 'setUpWorktree')
       },
+      get runTests() {
+        return read(access(), 'runTests')
+      },
       get cancelEffect() {
         return read(access(), 'cancelEffect')
       },

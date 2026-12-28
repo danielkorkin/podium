@@ -40,13 +40,14 @@ import type { LocalRefreshChange } from '../../local-refresh'
 import { MachineCommandRefusedError } from '../../machine-commands'
 import { BRANCH_START_BY_MS, type StartTransfer } from '../branch-transfer'
 import { issueWorktreeColumnsOf } from '../issue-worktree-end'
+import { type AskedTests, saveReportedTests, testsToAsk } from '../test-state'
 import { createWorktreeEnsure } from '../worktree-ensure-command'
 import {
   cancelIssueWorktreeFrees,
   freeOptionsOf,
   freeWorktreeIfUnused,
 } from '../worktree-free-command'
-import { WorktreeOverlaps } from '../worktree-overlaps'
+import { type ProbedGitState, WorktreeOverlaps } from '../worktree-overlaps'
 import { cleanupRefusal, orderWorktreeRemoval } from '../worktree-remove-command'
 import { IssueAssistantDigestModule, type ModelCall } from './assistant'
 import type { IssueStore } from './core'
@@ -1437,6 +1438,15 @@ export class IssueGitWorkflowModule {
       await this.overlaps
         .reported(asIssueId(id), observation.changes)
         .catch((err: unknown) => log.warn('could not compare worktrees', { issueId: id, err }))
+    if (observation.tests)
+      await saveReportedTests(
+        this.store.d.store,
+        async (write) => await this.store.writeAsServer(write),
+        observation.row,
+        observation.asked,
+        observation.tests,
+        this.store.now(),
+      ).catch((err: unknown) => log.warn('could not save the test state', { issueId: id, err }))
   }
 
   /** Issues were saved, in any process: an overlap with one that ended goes (POD-22). */
@@ -1449,7 +1459,7 @@ export class IssueGitWorkflowModule {
     id: string,
     fallbackCwd?: string,
   ): Promise<
-    { state: IssueGitState; changes?: GitWorktreeChanges; landedAt: string | null } | undefined
+    (ProbedGitState & { landedAt: string | null; row: IssueRow; asked?: AskedTests }) | undefined
   > {
     const row = await this.store.row(id)
     if (!row || row.deletedAt) return undefined
@@ -1486,10 +1496,16 @@ export class IssueGitWorkflowModule {
         finished: this.store.isClosed(row) || row.stage === 'review',
       }
       const machineId = row.machineId ?? undefined
-      const answer = await this.store.d.gitState(target, machineId, this.store.now())
+      const asked = shared ? undefined : await testsToAsk(this.store.d.store, id)
+      const answer = await this.store.d.gitState(
+        target,
+        machineId,
+        this.store.now(),
+        asked?.request,
+      )
       // Discard it rather than overwrite the state the merge action settled.
       if (((await this.store.row(id))?.landedAt ?? null) !== landedAt) return undefined
-      return { ...answer, landedAt }
+      return { ...answer, landedAt, row, ...(asked ? { asked } : {}) }
     } catch {
       // Probe failure leaves the last completed state intact.
       return undefined

@@ -4825,6 +4825,35 @@ type Output_issues_get = (null) | ({
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
+    tests: null | {
+        id: string & z.BRAND<"IssueId">;
+        run?: undefined | {
+            changed?: string[] | undefined;
+            commit?: string | undefined;
+            counts?: undefined | {
+                failed: number;
+                passed: number;
+                skipped: number;
+            };
+            endedAt: string;
+            exitCode?: number | undefined;
+            failures: {
+                message?: string | undefined;
+                name: string;
+                suite?: string | undefined;
+            }[];
+            id: string;
+            incomplete?: "interrupted" | "none-ran" | "results-missing" | "stopped" | "timed-out" | undefined;
+            missing?: string[] | undefined;
+            outcome: "failed" | "incomplete" | "passed";
+            results: string[];
+            startedAt?: string | undefined;
+            tree?: string | undefined;
+            uncommitted?: boolean | undefined;
+        };
+        stale?: boolean | undefined;
+        updatedAt: string;
+    };
     title: string;
     tuckedAt: null | string;
     type: "decision" | "phase" | "task";

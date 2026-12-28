@@ -17,10 +17,13 @@ import {
 
 export function ProjectCommandsReviewDialog({
   review,
+  approveLabel = 'Allow and run setup',
   onClose,
   onApprove,
 }: {
   review: ProjectCommandsReview
+  /** What the approval starts. */
+  approveLabel?: string
   onClose: () => void
   onApprove: () => void
 }): JSX.Element {
@@ -52,7 +55,7 @@ export function ProjectCommandsReviewDialog({
             Not now
           </Button>
           <Button type="button" onClick={onApprove}>
-            Allow and run setup
+            {approveLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

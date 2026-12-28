@@ -17,6 +17,7 @@ import {
   type CommandStatusText,
   commandStatusOf,
   commandStatusText,
+  testsRunStatus,
   worktreeFreeStatus,
 } from '@podium/protocol/command-status'
 
@@ -260,6 +261,46 @@ export async function listCommands(
   }
 }
 
+/** Ask for a command by its effect record, then answer the record, after the wait if any. */
+async function request(
+  client: CommandStatusClient,
+  ask: { id: string; kind: string; issueId: string; input: Record<string, unknown> },
+  action: string,
+  waitSeconds: number | undefined,
+): Promise<CommandOutcome> {
+  const { id, kind, issueId, input } = ask
+  await submitNow(
+    client as SyncSubmitTransport,
+    'effects.create',
+    { id, kind, target: { kind: 'issue', id: issueId }, input },
+    { action },
+  )
+  if (waitSeconds === undefined) {
+    const outcome = outcomeOf(await readCommand(client, id))
+    return {
+      ...outcome,
+      text: `${outcome.text}\nFollow it with: podium command show ${id} --wait`,
+      exitCode: EXIT_SUCCEEDED,
+    }
+  }
+  return outcomeOf(await waitForCommand(client, id, waitSeconds))
+}
+
+/** `podium issue test <ref> [--wait[=s]]` (POD-13): run the project's tests in its worktree. */
+export async function runTests(
+  client: CommandStatusClient,
+  issueId: string,
+  waitSeconds: number | undefined,
+  mintId: () => string,
+): Promise<CommandOutcome> {
+  return await request(
+    client,
+    { id: mintId(), kind: testsRunStatus.kind, issueId, input: {} },
+    'run the tests',
+    waitSeconds,
+  )
+}
+
 /**
  * `podium issue remove-worktree <ref> [--wait[=s]]`: ask for the removal (the server checks it
  * as it checks its own, and a refusal says why), then answer the record, after the wait.
@@ -271,25 +312,15 @@ export async function removeWorktree(
   mintId: () => string,
   forced = false,
 ): Promise<CommandOutcome> {
-  const id = mintId()
-  await submitNow(
-    client as SyncSubmitTransport,
-    'effects.create',
+  return await request(
+    client,
     {
-      id,
+      id: mintId(),
       kind: worktreeFreeStatus.kind,
-      target: { kind: 'issue', id: issueId },
+      issueId,
       input: forced ? { forced: true } : {},
     },
-    { action: 'remove the worktree' },
+    'remove the worktree',
+    waitSeconds,
   )
-  if (waitSeconds === undefined) {
-    const outcome = outcomeOf(await readCommand(client, id))
-    return {
-      ...outcome,
-      text: `${outcome.text}\nFollow it with: podium command show ${id} --wait`,
-      exitCode: EXIT_SUCCEEDED,
-    }
-  }
-  return outcomeOf(await waitForCommand(client, id, waitSeconds))
 }
