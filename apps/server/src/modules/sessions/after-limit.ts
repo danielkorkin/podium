@@ -42,6 +42,7 @@ import {
   type CredentialId,
   CredentialIdField,
   type CredentialView,
+  isUsageLimitText,
   type SessionDesired,
   type SessionId,
   SessionIdField,
@@ -99,6 +100,16 @@ export const AfterLimitChoice = z.discriminatedUnion('do', [
     agentKind: AgentKind,
     credentialId: CredentialIdField.nullable(),
   }),
+  /** Nothing to do: kept so that {@link waitByDefault} does not save a wait for this stop. */
+  z.object({
+    do: z.literal('settled'),
+    stop: z.string(),
+    /** The person cancelled the wait (absent), or the `continue` was sent when the conversation's
+     *  head stood at this rev (`store/chat-items.ts`): what the session did since is above it. */
+    sentAtRev: z.number().int().nonnegative().optional(),
+    /** The session stopped again and no work was seen yet: look once more when this is due. */
+    lookAgain: z.literal(true).optional(),
+  }),
 ])
 export type AfterLimitChoice = z.infer<typeof AfterLimitChoice>
 
@@ -114,6 +125,19 @@ export const RESET_MARGIN_MS = 60_000
 /** How long a choice waits for its session's park before the row is looked at again. The park's
  *  own end asks for the run; this only heals one that was lost. */
 export const PARK_RECHECK_MS = 10 * 60_000
+
+/** How long a settled stop is remembered. A `continue` with nothing done after it stops again
+ *  within moments of reaching the agent. */
+const SETTLED_KEPT_MS = 7 * 24 * 3_600_000
+
+/** The stop and the conversation before it are separate reports: a stop can be saved first. */
+const LOOK_AGAIN_MS = 10_000
+
+/** Whether the work is being moved elsewhere, once the session is parked. */
+const isMove = (
+  choice: AfterLimitChoice,
+): choice is Extract<AfterLimitChoice, { do: 'switch' | 'launch' }> =>
+  choice.do === 'switch' || choice.do === 'launch'
 
 /** Save `choice` for `sessionId` in place of any other, due at `at`. */
 async function saveChoice(
@@ -139,18 +163,75 @@ async function dropChoice(store: SessionStore, sessionId: SessionId): Promise<vo
   await store.database.jobs.cancel(store.workspaceId, AFTER_LIMIT_JOB.kind, sessionId)
 }
 
+/** That the `continue` of `stop` is sent, and where the conversation stands. */
+const sentChoice = async (
+  store: SessionStore,
+  sessionId: SessionId,
+  stop: string,
+): Promise<AfterLimitChoice> => ({
+  do: 'settled',
+  stop,
+  sentAtRev: await store.chatItems.head(sessionId),
+})
+
+/** What a run leaves in its place. */
+interface NextChoice {
+  readonly choice: AfterLimitChoice
+  readonly at: number
+}
+
+/** Leave `next` for later, in the transaction that finishes the run: the held row stays for it. */
+export async function leaveNext(
+  store: SessionStore,
+  sessionId: SessionId,
+  next: NextChoice,
+): Promise<void> {
+  await scheduleJob(store.database, AFTER_LIMIT_JOB, {
+    workspaceId: store.workspaceId,
+    key: sessionId,
+    payload: next.choice,
+    due: { at: next.at },
+  })
+}
+
+/** The run's own note that it sent the `continue`, in the transaction that finishes it. */
+export async function noteSent(
+  store: SessionStore,
+  sessionId: SessionId,
+  stop: string,
+  now: number,
+): Promise<void> {
+  await leaveNext(store, sessionId, {
+    choice: await sentChoice(store, sessionId, stop),
+    at: now + SETTLED_KEPT_MS,
+  })
+}
+
+interface SavedChoice {
+  readonly choice: AfterLimitChoice
+  readonly dueAt: number | null
+}
+
+/** What is saved for the session, whichever stop it is for. */
+async function savedRow(
+  store: SessionStore,
+  sessionId: SessionId,
+): Promise<SavedChoice | undefined> {
+  const row = await store.database.jobs.get(store.workspaceId, AFTER_LIMIT_JOB.kind, sessionId)
+  if (!row?.payloadJson || row.parkedAt !== null) return undefined
+  const parsed = AfterLimitChoice.safeParse(JSON.parse(row.payloadJson))
+  return parsed.success ? { choice: parsed.data, dueAt: row.dueAt } : undefined
+}
+
 /** What is saved for the session's stop, and when it is due. A saved choice for an earlier stop
  *  is none: its run would do nothing. */
 export async function savedChoice(
   store: SessionStore,
   sessionId: SessionId,
   stop: string,
-): Promise<{ choice: AfterLimitChoice; dueAt: number | null } | undefined> {
-  const row = await store.database.jobs.get(store.workspaceId, AFTER_LIMIT_JOB.kind, sessionId)
-  if (!row?.payloadJson || row.parkedAt !== null) return undefined
-  const parsed = AfterLimitChoice.safeParse(JSON.parse(row.payloadJson))
-  if (!parsed.success || parsed.data.stop !== stop) return undefined
-  return { choice: parsed.data, dueAt: row.dueAt }
+): Promise<SavedChoice | undefined> {
+  const saved = await savedRow(store, sessionId)
+  return saved?.choice.stop === stop ? saved : undefined
 }
 
 /** A reset further away is waited for only when a person chooses it, as in Claude Code. */
@@ -180,11 +261,37 @@ async function continuesByItself(
   return custodian !== row.ownerUserId || agent?.continuesAfterReset !== false
 }
 
+/** How many items after a `continue` are looked at: its own prompt and notices come first. */
+const WORK_LOOKAHEAD = 50
+
+/** Whether the agent did anything since `rev`: a tool call that ended, or a message of its own
+ *  that is not the provider's limit notice. */
+async function workedSince(
+  store: SessionStore,
+  sessionId: SessionId,
+  rev: number,
+): Promise<boolean> {
+  // Runs in the report's transaction too, so never a pack file. Items are packed after a quiet
+  // week: work that is packed already was real.
+  const { items, packedAbove } = await store.chatItems.follow(sessionId, rev, WORK_LOOKAHEAD)
+  if (packedAbove) return true
+  return items.some(({ item }) =>
+    item.role === 'assistant'
+      ? item.text.trim() !== '' && !isUsageLimitText(item.text)
+      : item.role === 'tool' && item.toolResult !== undefined,
+  )
+}
+
 /**
- * A session's state was recorded: when it names a stop on a used-up plan for the first time, save
- * the wait where that is the default. The same stop reported again saves nothing, so a wait the
- * person cancelled stays cancelled. Runs in the transaction that records the state, so the stop
- * and its wait are saved together.
+ * A session's state was recorded: when it names a stop on a used-up plan, save the wait where that
+ * is the default. Runs in the transaction that records the state, so the stop and its wait are
+ * saved together, and decides from rows, so a restart changes nothing:
+ *
+ * - The stop's text may arrive after the stop, and bring the reset with it. It never replaces what
+ *   the person chose for that stop: a move, or no wait.
+ * - A stop after a `continue` gets a wait only if the session did some work in between. A plan that
+ *   is still used up is not tried again and again; a long task goes on from reset to reset. Work
+ *   that is not saved yet is looked for once more by the job ({@link lookAgain}).
  */
 export async function waitByDefault(
   store: SessionStore,
@@ -196,17 +303,69 @@ export async function waitByDefault(
   const stop = usageLimitStop(next)
   if (!stop || stop.menu) return
   const before = usageLimitStop(prev)
-  // The provider's sentence, with the reset in it, may follow the stop.
   if (before?.since === stop.since && before.text === stop.text) return
   const row = await store.sessions.getSession(sessionId)
   if (row?.agentKind !== 'claude-code') return
-  const offer = await limitOffer(store, sessionId, now)
-  if (offer?.stop !== stop.since || !offer.canWait || !offer.resetsAt) return
-  const resetsAt = Date.parse(offer.resetsAt)
-  if (await continuesByItself(store, row, resetsAt, now)) {
-    await saveWait(store, row, stop, resetsAt)
+  const saved = (await savedRow(store, sessionId))?.choice
+  if (saved?.stop === stop.since && saved.do !== 'continue') return
+  const resetsAt = await defaultWaitFor(store, row, stop, now)
+  if (resetsAt === undefined) return
+  if (
+    saved?.do === 'settled' &&
+    saved.sentAtRev !== undefined &&
+    !(await workedSince(store, sessionId, saved.sentAtRev))
+  ) {
+    await saveChoice(store, sessionId, { ...saved, lookAgain: true }, now + LOOK_AGAIN_MS)
+    return
   }
+  await saveWait(store, row, stop, resetsAt)
 }
+
+/** The reset this stop waits for without being asked; undefined where that is not the default. */
+async function defaultWaitFor(
+  store: SessionStore,
+  row: SessionRow,
+  stop: UsageLimitStop,
+  now: number,
+): Promise<number | undefined> {
+  const offer = await limitOffer(store, row.id, now)
+  if (offer?.stop !== stop.since || !offer.canWait || !offer.resetsAt || offer.continuedIn) return
+  const resetsAt = Date.parse(offer.resetsAt)
+  return (await continuesByItself(store, row, resetsAt, now)) ? resetsAt : undefined
+}
+
+/**
+ * The job's second look at a stop after a `continue`: the wait to save if the session did work
+ * after all, else the note itself, kept without another look. It reads before the run's last
+ * transaction; a choice the person makes meanwhile takes the row from the run, which then saves
+ * nothing.
+ */
+export async function lookAgain(
+  store: SessionStore,
+  sessionId: SessionId,
+  note: Extract<AfterLimitChoice, { do: 'settled' }>,
+  now: number,
+): Promise<NextChoice> {
+  const row = await store.sessions.getSession(sessionId)
+  const stop = stopOf(row)
+  const worked =
+    note.sentAtRev !== undefined && (await workedSince(store, sessionId, note.sentAtRev))
+  const resetsAt =
+    row && stop && !stop.menu && stop.since !== note.stop && worked
+      ? await defaultWaitFor(store, row, stop, now)
+      : undefined
+  const { lookAgain: _done, ...kept } = note
+  return row && stop && resetsAt !== undefined
+    ? { choice: waitChoice(row, stop), at: resetsAt + RESET_MARGIN_MS }
+    : { choice: kept, at: now + SETTLED_KEPT_MS }
+}
+
+const waitChoice = (row: SessionRow, stop: UsageLimitStop): AfterLimitChoice => ({
+  do: 'continue',
+  stop: stop.since,
+  credentialId: (row.credentialId ?? null) as CredentialId | null,
+  revision: row.lifecycle?.revision ?? 0,
+})
 
 /** Save the one `continue` for the reset; answers when it is sent. */
 async function saveWait(
@@ -216,17 +375,7 @@ async function saveWait(
   resetsAt: number,
 ): Promise<number> {
   const at = resetsAt + RESET_MARGIN_MS
-  await saveChoice(
-    store,
-    row.id,
-    {
-      do: 'continue',
-      stop: stop.since,
-      credentialId: (row.credentialId ?? null) as CredentialId | null,
-      revision: row.lifecycle?.revision ?? 0,
-    },
-    at,
-  )
+  await saveChoice(store, row.id, waitChoice(row, stop), at)
   return at
 }
 
@@ -238,7 +387,7 @@ onCommandEnded(SESSION_PARK_KIND, async (command, { store }) => {
   const row = await store.database.jobs.get(store.workspaceId, AFTER_LIMIT_JOB.kind, key)
   if (!row?.payloadJson) return
   const parsed = AfterLimitChoice.safeParse(JSON.parse(row.payloadJson))
-  if (!parsed.success || parsed.data.do === 'continue') return
+  if (!parsed.success || !isMove(parsed.data)) return
   await scheduleJob(store.database, AFTER_LIMIT_JOB, {
     workspaceId: store.workspaceId,
     key,
@@ -450,7 +599,7 @@ export async function limitOffer(
           : undefined
     return homeId === undefined ? undefined : quotaOf(row.agentKind, homeId)
   })
-  const moving = saved !== undefined && saved.choice.do !== 'continue'
+  const moving = saved !== undefined && isMove(saved.choice)
   return {
     stop: stop.since,
     ...(stop.text ? { text: stop.text.slice(0, 4096) } : {}),
@@ -537,7 +686,8 @@ export async function chooseAfterLimit(
   if (choice.kind === 'cancel-wait') {
     // Only a wait is taken back: a move already parks the session.
     if ((await savedChoice(store, sessionId, input.stop))?.choice.do === 'continue') {
-      await dropChoice(store, sessionId)
+      const at = ports.now() + SETTLED_KEPT_MS
+      await saveChoice(store, sessionId, { do: 'settled', stop: input.stop }, at)
     }
     return {}
   }
@@ -582,7 +732,8 @@ export async function chooseAfterLimit(
         { sessionId, credentialId: choice.credentialId, whenBusy: 'interrupt' },
         by,
       )
-      await dropChoice(store, sessionId)
+      const sent = await sentChoice(store, sessionId, stop.since)
+      await saveChoice(store, sessionId, sent, ports.now() + SETTLED_KEPT_MS)
       await ports.sendContinue({
         sessionId,
         messageId: continueId(sessionId, stop.since, choice.credentialId),
@@ -639,7 +790,7 @@ async function assertMayRun(
 
 /**
  * Save `choice`, then park the session. Saved FIRST, so the park's end always finds it; a park
- * that is refused takes it back, the wait it replaced included, and nothing has changed.
+ * that is refused puts back what it replaced, and nothing has changed.
  */
 async function parkThen(
   ports: AfterLimitPorts,
@@ -647,9 +798,9 @@ async function parkThen(
   choice: AfterLimitChoice,
 ): Promise<void> {
   const { store, now } = ports
-  const before = await savedChoice(store, row.id, choice.stop)
+  const before = await savedRow(store, row.id)
   const takeBack = async () => {
-    if (before?.choice.do === 'continue' && before.dueAt !== null) {
+    if (before && !isMove(before.choice) && before.dueAt !== null) {
       await saveChoice(store, row.id, before.choice, before.dueAt)
     } else await dropChoice(store, row.id)
   }

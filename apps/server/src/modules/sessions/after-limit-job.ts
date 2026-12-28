@@ -15,6 +15,9 @@ import {
   AFTER_LIMIT_JOB,
   type AfterLimitChoice,
   continueId,
+  leaveNext,
+  lookAgain,
+  noteSent,
   PARK_RECHECK_MS,
   stopOf,
 } from './after-limit'
@@ -66,6 +69,11 @@ async function runChoice(ctx: JobRunContext<AfterLimitChoice>, services: ApiServ
   const store = ctx.store as SessionStore
   const sessionId = ctx.key as SessionId
   const choice = ctx.payload
+  if (choice.do === 'settled') {
+    if (!choice.lookAgain) return 'drop'
+    const next = await lookAgain(store, sessionId, choice, Date.now())
+    return await ctx.commit(async () => await leaveNext(store, sessionId, next), 'done')
+  }
   const row = await store.sessions.getSession(sessionId)
   const stop = stopOf(row)
   // It went on, was archived or deleted, or stopped again: that stop has its own offer.
@@ -78,15 +86,14 @@ async function runChoice(ctx: JobRunContext<AfterLimitChoice>, services: ApiServ
     if (isParked(row) && row.resumeValue === null) return 'drop'
     // A message already waits for this session: that is what continues it.
     if ((await store.sync.listQueuedMessages(sessionId)).length > 0) return 'drop'
-    return await ctx.commit(
-      async () =>
-        await services.afterLimit.sendContinueInTransaction({
-          sessionId,
-          messageId: continueId(sessionId, choice.stop, choice.credentialId),
-          wake: true,
-        }),
-      'done',
-    )
+    return await ctx.commit(async () => {
+      await services.afterLimit.sendContinueInTransaction({
+        sessionId,
+        messageId: continueId(sessionId, choice.stop, choice.credentialId),
+        wake: true,
+      })
+      await noteSent(store, sessionId, choice.stop, Date.now())
+    }, 'done')
   }
 
   const gone = await processGone(store, row)
@@ -98,15 +105,14 @@ async function runChoice(ctx: JobRunContext<AfterLimitChoice>, services: ApiServ
       { sessionId, credentialId: choice.credentialId, whenBusy: 'interrupt' },
       choice.by as UserId,
     )
-    return await ctx.commit(
-      async () =>
-        await services.afterLimit.sendContinueInTransaction({
-          sessionId,
-          messageId: continueId(sessionId, choice.stop, choice.credentialId),
-          wake: true,
-        }),
-      'done',
-    )
+    return await ctx.commit(async () => {
+      await services.afterLimit.sendContinueInTransaction({
+        sessionId,
+        messageId: continueId(sessionId, choice.stop, choice.credentialId),
+        wake: true,
+      })
+      await noteSent(store, sessionId, choice.stop, Date.now())
+    }, 'done')
   }
 
   if (await sessionStartAsked(store, choice.sessionId)) return 'done'

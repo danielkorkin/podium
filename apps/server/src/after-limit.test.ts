@@ -10,6 +10,7 @@ import {
   asUserId,
   type CredentialId,
   firstAdminMemberId,
+  type TranscriptItem,
 } from '@podium/model'
 import { CAP_MACHINE_QUERIES_V1, CAP_SESSION_ACCESS, homeIdFor } from '@podium/protocol'
 import { CAP_MACHINE_COMMANDS_V1, type ControlMessage } from '@podium/protocol/daemon'
@@ -24,6 +25,7 @@ import {
   continuationId,
   continueId,
   RESET_MARGIN_MS,
+  waitByDefault,
 } from './modules/sessions/after-limit'
 import { defineAfterLimitJob } from './modules/sessions/after-limit-job'
 import { appRouter } from './router'
@@ -243,8 +245,12 @@ async function fixture(options: Options = {}) {
     } as never)
   const kinds = createJobKinds()
   defineAfterLimitJob(kinds)
-  const job = async () =>
-    await store.database.jobs.get(store.workspaceId, AFTER_LIMIT_JOB.kind, sessionId)
+  /** What is still to be done for the session; a stop only remembered as settled is nothing. */
+  const job = async () => {
+    const row = await store.database.jobs.get(store.workspaceId, AFTER_LIMIT_JOB.kind, sessionId)
+    return row?.payloadJson && JSON.parse(row.payloadJson).do === 'settled' ? undefined : row
+  }
+  let written = 0
   return {
     reg,
     store,
@@ -254,6 +260,21 @@ async function fixture(options: Options = {}) {
     restarts,
     sessionId,
     report,
+    /** The sent `continue` reaches the agent: it is queued a moment after the run. */
+    arrived: async () => {
+      await until(
+        async () => (await store.sync.listQueuedMessages(sessionId)).length > 0,
+        'the continue to be queued',
+      )
+      await store.sync.deleteQueuedMessagesForSession(sessionId)
+    },
+    /** The conversation as the machine reports it. */
+    says: async (...items: Partial<TranscriptItem>[]) => {
+      await store.chatItems.append(
+        sessionId,
+        items.map((item) => ({ id: `item-${++written}`, role: 'assistant', text: '', ...item })),
+      )
+    },
     endPark,
     parkEnded: async () =>
       await until(async () => {
@@ -279,8 +300,8 @@ async function fixture(options: Options = {}) {
       }),
     row: async () => (await store.sessions.getSession(sessionId))!,
     /** The `continue` of this stop on `credentialId`, as the server stored it. */
-    continued: async (credentialId: CredentialId | null = null) =>
-      await store.messages.getMessage(continueId(sessionId, STOPPED, credentialId)),
+    continued: async (credentialId: CredentialId | null = null, stop = STOPPED) =>
+      await store.messages.getMessage(continueId(sessionId, stop, credentialId)),
     launches: async () => {
       const targets = Array.from({ length: 8 }, (_, n) => ({
         kind: 'session',
@@ -511,6 +532,155 @@ describe('a Claude Code session waits without being asked', () => {
     expect((await f.offer())?.waitingUntil).toBeDefined()
   })
 
+  const PROMPT = { role: 'user', text: 'continue' } as const
+  const NOTICE = { text: SENTENCE }
+  const at = (n: number) => new Date(Date.parse(STOPPED) + n * 1_000).toISOString()
+
+  it('does not wait again when the continue met the limit with no work in between', async () => {
+    const f = await fixture()
+    await f.says({ text: 'Work from before the limit.' }, NOTICE)
+    await f.runJob()
+    expect(await f.continued()).not.toBeNull()
+    await f.arrived()
+    // A call that never ended and reasoning are no work either.
+    await f.says(
+      PROMPT,
+      { role: 'thinking', text: 'Where was I?' },
+      { role: 'tool', toolName: 'Bash' },
+      NOTICE,
+    )
+    await f.report({ ...idle(at(1)), phase: 'working' })
+    await f.report(usedUp(at(2), "You've hit your 5-hour limit"))
+    await f.report(usedUp(at(2)))
+    await f.runJob()
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    // Another server process decides the same from the rows.
+    const restarted = await SessionRegistry.create(f.store, undefined, { instanceId: 'default' })
+    registries.push(restarted)
+    await reportToServer(restarted, f.machineId, 'sessionAgentState', {
+      sessionId: f.sessionId,
+      state: usedUp(at(3)),
+    })
+    expect(await f.job()).toBeUndefined()
+    expect(await f.offer()).toMatchObject({ stop: at(3), canWait: true })
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    // The button still works, and its continue counts the same.
+    await f.choose({ kind: 'wait' }, at(3))
+    await f.runJob()
+    expect(await f.continued(null, at(3))).not.toBeNull()
+    await f.says(PROMPT, NOTICE)
+    await f.report(usedUp(at(4)))
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+  })
+
+  it('waits after all when the work is saved a moment after the stop', async () => {
+    const f = await fixture()
+    await f.runJob()
+    await f.arrived()
+    await f.report(usedUp(at(1)))
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    // It is looked at again soon, once.
+    const due = async () =>
+      (await f.store.database.jobs.get(f.store.workspaceId, AFTER_LIMIT_JOB.kind, f.sessionId))!
+        .dueAt! - Date.now()
+    expect(await due()).toBeLessThan(60_000)
+    await f.says(PROMPT, { role: 'tool', toolName: 'Bash', toolResult: 'done' }, NOTICE)
+    await f.runJob()
+    const { resetsAt, waitingUntil } = (await f.offer())!
+    expect(Date.parse(waitingUntil!)).toBe(Date.parse(resetsAt!) + RESET_MARGIN_MS)
+    await f.runJob()
+    expect(await f.continued(null, at(1))).toMatchObject({ body: 'continue' })
+    // Nothing done this time: the second look keeps the note, without another look.
+    await f.report(usedUp(at(2)))
+    await f.runJob()
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    expect(await due()).toBeGreaterThan(24 * HOUR)
+  })
+
+  it('goes on over three resets while the session works in between', async () => {
+    const f = await fixture()
+    const work = [
+      [{ role: 'tool', toolName: 'Bash', toolResult: '' }],
+      [{ text: 'The first half is done.' }],
+      [{ role: 'tool', toolName: 'Edit', toolResult: 'ok' }, { text: 'Next file.' }],
+    ] as const
+    let stop: string = STOPPED
+    for (const [n, items] of work.entries()) {
+      expect(await f.offer()).toMatchObject({ stop, waitingUntil: expect.any(String) })
+      await f.runJob()
+      expect(await f.continued(null, stop)).toMatchObject({ body: 'continue' })
+      await f.arrived()
+      await f.says(PROMPT, ...items, NOTICE)
+      stop = at(n + 1)
+      await f.report(usedUp(stop))
+    }
+    expect(await f.offer()).toMatchObject({ stop, waitingUntil: expect.any(String) })
+    // The last one meets the limit at once: the chain ends.
+    await f.runJob()
+    await f.says(PROMPT, NOTICE)
+    await f.report(usedUp(at(9)))
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+  })
+
+  it('stays cancelled when the text of the same stop arrives later', async () => {
+    const f = await fixture({ quotas: [quota('claude-code', 100)] })
+    await f.report(usedUp(at(1), "You've hit your 5-hour limit"))
+    // The reset is known from the machine's reading.
+    expect((await f.offer())?.waitingUntil).toBeDefined()
+    await f.choose({ kind: 'cancel-wait' }, at(1))
+    await f.report(usedUp(at(1)))
+    expect(await f.offer()).toMatchObject({ canWait: true })
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
+    // The next stop is a new question.
+    await f.report(usedUp(at(2)))
+    expect((await f.offer())?.waitingUntil).toBeDefined()
+  })
+
+  it('leaves a chosen move alone when the text of the same stop arrives later', async () => {
+    const f = await fixture({ holdPark: true })
+    await f.report(usedUp(at(1), "You've hit your 5-hour limit"))
+    const { sessionId: next } = await f.choose(
+      { kind: 'agent', agentKind: 'codex', credentialId: null },
+      at(1),
+    )
+    const chosen = await f.job()
+    await waitByDefault(
+      f.store,
+      f.sessionId,
+      usedUp(at(1), "You've hit your 5-hour limit"),
+      usedUp(at(1)),
+      Date.now(),
+    )
+    expect(await f.job()).toEqual(chosen)
+    expect(await f.offer()).toMatchObject({ moving: true, movingTo: next })
+    // Nor once the work went on in the new session.
+    await f.endPark('succeeded')
+    await f.parkEnded()
+    await f.runJob()
+    expect(await f.offer()).toMatchObject({ continuedIn: next })
+    await waitByDefault(
+      f.store,
+      f.sessionId,
+      usedUp(at(1), "You've hit your 5-hour limit"),
+      usedUp(at(1)),
+      Date.now(),
+    )
+    expect(await f.job()).toBeUndefined()
+  })
+
+  it('leaves a session alone that already went on with another credential', async () => {
+    const f = await fixture()
+    await f.choose({ kind: 'credential', credentialId: OTHER_PLAN })
+    await waitByDefault(
+      f.store,
+      f.sessionId,
+      usedUp(STOPPED, "You've hit your 5-hour limit"),
+      usedUp(),
+      Date.now(),
+    )
+    expect(await f.job()).toBeUndefined()
+  })
+
   it('leaves a reset more than a day away to the person', async () => {
     const f = await fixture()
     const day = new Intl.DateTimeFormat('en-US', {
@@ -551,12 +721,11 @@ describe('waiting for the reset', () => {
     await f.runJob()
     expect(await f.continued()).toMatchObject({ toId: f.sessionId, body: 'continue' })
     expect(await f.job()).toBeUndefined()
-    // Still used up at the reset: a new stop, a new offer, and a wait for the next reset.
+    // Still used up at the reset: a new stop, a new offer, and the button.
     const again = new Date().toISOString()
     await f.report(usedUp(again))
-    const offer = await f.offer()
-    expect(offer?.stop).toBe(again)
-    expect(Date.parse(offer!.waitingUntil!)).toBeGreaterThan(Date.now())
+    expect(await f.offer()).toMatchObject({ stop: again, canWait: true })
+    expect(await f.offer()).not.toHaveProperty('waitingUntil')
   })
 
   it('can be taken back', async () => {
