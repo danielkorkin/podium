@@ -19,6 +19,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   credentialModelSource,
+  loginModelSource,
   type ModelSource,
   modelFor,
   RoleCredentialSelect,
@@ -335,7 +336,7 @@ const BackgroundModelSection = observer(function BackgroundModelSection({
     return view ? credentialModelSource(view.type) : undefined
   }
   const runsOn: ModelSource = native
-    ? { kind: 'login', harness: resolved.harness }
+    ? loginModelSource(resolved.harness)
     : { kind: 'api', provider }
   const pickedSource = sourceOf(backend.credentialId)
   const source = pickedSource ?? runsOn

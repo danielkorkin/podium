@@ -86,17 +86,23 @@ describe('the model a picked credential implies', () => {
       kind: 'login',
       harness: 'codex',
     })
+    expect(credentialModelSource('anthropic.claude-login')).toEqual({
+      kind: 'api',
+      provider: 'claude-code',
+    })
     expect(credentialModelSource('anthropic.claude-token')).toBeUndefined()
     expect(credentialModelSource('someone.else')).toBeUndefined()
   })
 
   it('keeps a model of the same provider and replaces one of another', () => {
     const anthropic = { kind: 'api', provider: 'anthropic' } as const
-    expect(modelFor(anthropic, 'claude-sonnet-4-5')).toBe('claude-sonnet-4-5')
-    expect(modelFor(anthropic, 'google/gemini-2.5-flash')).toBe('claude-haiku-4-5')
-    expect(modelFor(anthropic, 'auto')).toBe('claude-haiku-4-5')
+    expect(modelFor(anthropic, 'claude-sonnet-5-6')).toBe('claude-sonnet-5-6')
+    expect(modelFor(anthropic, 'anthropic/claude-haiku-5.5')).toBe('claude-haiku-5-5')
+    expect(modelFor(anthropic, 'auto')).toBe('claude-haiku-5-5')
     const login = { kind: 'login', harness: 'codex' } as const
-    expect(modelFor(login, 'claude-haiku-4-5')).toBe(AUTO)
+    expect(modelFor(login, 'claude-haiku-5-5')).toBe(AUTO)
     expect(modelFor(login, 'gpt-5.5')).toBe('gpt-5.5')
+    // A model an earlier list offered is still an API model, not Codex's.
+    expect(modelFor(login, 'google/gemini-2.5-flash')).toBe(AUTO)
   })
 })

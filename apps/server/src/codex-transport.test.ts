@@ -125,6 +125,9 @@ function stubTransport(stub: Stub) {
       calls.push({ machineId: String(machineId), model: input.model, effort: input.effort })
       return await (stub.complete ?? (async () => ({ ok: true, text: 'ok', toolCalls: [] })))(input)
     },
+    oneShot: async () => {
+      throw new Error('a ChatGPT login never takes the one-shot route')
+    },
   }
   return { transport, calls }
 }

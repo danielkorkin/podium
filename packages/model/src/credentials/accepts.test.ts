@@ -3,9 +3,10 @@ import { acceptsProblems, INFERENCE_ROUTES } from './accepts'
 import { CREDENTIAL_TYPES } from './types'
 
 describe('INFERENCE_ROUTES', () => {
-  it('has the five routes that do not wait on measurement S5', () => {
+  it('has a route for each type that serves direct calls', () => {
     expect(INFERENCE_ROUTES).toEqual({
       'anthropic.api-key': { kind: 'http', api: 'anthropic-messages' },
+      'anthropic.claude-login': { kind: 'harness-one-shot', harness: 'claude-code' },
       'openai.api-key': { kind: 'http', api: 'openai-chat' },
       'openrouter.api-key': { kind: 'http', api: 'openai-chat', base: 'openrouter' },
       'openai.chatgpt-login': { kind: 'on-machine', api: 'openai-responses' },

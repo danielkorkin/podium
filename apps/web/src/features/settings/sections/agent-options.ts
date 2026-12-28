@@ -92,24 +92,40 @@ export function backendForAgent(
   return { ...backend, accountId: asAccountId(''), harness: next.harness, model, effort }
 }
 
-/** API providers have no model-directory endpoint. These small lists are only
- * for background work; native CLI choices always use their reported catalog. */
+/** Small models for background work, by API provider: nothing reports these.
+ * A Claude login (`claude-code`) offers Claude Code's own aliases, which it
+ * resolves to the newest model of the family; Codex uses its catalog. */
 export const BACKGROUND_MODELS: Readonly<Record<string, readonly ModelChoice[]>> = {
   openrouter: [
-    { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-    { value: 'anthropic/claude-haiku-4-5', label: 'Claude Haiku 4.5' },
-    { value: 'openai/gpt-5-mini', label: 'GPT-5 mini' },
+    { value: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5' },
+    { value: 'openai/gpt-6-luna', label: 'GPT-6 Luna' },
+    { value: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
   ],
   anthropic: [
-    { value: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
-    { value: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+    { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+    { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
+  ],
+  'claude-code': [
+    { value: 'haiku', label: 'Claude Haiku (latest)' },
+    { value: 'sonnet', label: 'Claude Sonnet (latest)' },
   ],
   openai: [
-    { value: 'gpt-5-mini', label: 'GPT-5 mini' },
-    { value: 'gpt-5-nano', label: 'GPT-5 nano' },
+    { value: 'gpt-6-luna', label: 'GPT-6 Luna' },
+    { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
   ],
 }
 
+/** API models these lists offered before: never taken for a login's own model. */
+export const RETIRED_BACKGROUND_MODELS: readonly string[] = [
+  'google/gemini-2.5-flash',
+  'anthropic/claude-haiku-4-5',
+  'openai/gpt-5-mini',
+  'claude-haiku-4-5',
+  'claude-sonnet-4-5',
+  'gpt-5-mini',
+  'gpt-5-nano',
+]
+
 export function backgroundDefaultModel(provider: string): string {
-  return BACKGROUND_MODELS[provider]?.[0]?.value ?? 'google/gemini-2.5-flash'
+  return BACKGROUND_MODELS[provider]?.[0]?.value ?? 'anthropic/claude-haiku-5.5'
 }

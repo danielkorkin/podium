@@ -254,10 +254,10 @@ it('offers no "Runs on" row; an unset background role lists concrete API models'
   render(<AgentsSection settings={settings} patch={vi.fn()} />)
   expect(screen.queryByRole('combobox', { name: 'Runs on' })).toBeNull()
   const model = screen.getByRole('combobox', { name: 'Model' })
-  expect(model.textContent).toContain('Gemini 2.5 Flash')
+  expect(model.textContent).toContain('Claude Haiku 5.5')
   fireEvent.click(model)
   expect(screen.queryByRole('option', { name: /^Auto/ })).toBeNull()
-  expect(screen.getByRole('option', { name: 'Claude Haiku 4.5' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: 'Gemini 3.8 Flash' })).toBeTruthy()
 })
 
 describe('the background Model row follows the picked credential (credential management §9)', () => {
@@ -286,23 +286,33 @@ describe('the background Model row follows the picked credential (credential man
     pickOption(/Key B/)
     expect(backgroundOf(patch)).toMatchObject({
       credentialId: key.id,
-      model: 'claude-haiku-4-5',
+      model: 'claude-haiku-5-5',
     })
+  })
+
+  it('a Claude login found on a machine can be picked, on the newest Haiku', () => {
+    const login = credentialView({ label: 'My Claude', type: 'anthropic.claude-login' })
+    fixture.credentialViews = [login]
+    const patch = vi.fn()
+    render(<AgentsSection settings={normalizeSettings({})} patch={patch} />)
+    fireEvent.click(screen.getByRole('combobox', { name: 'Credential' }))
+    pickOption(/My Claude/)
+    expect(backgroundOf(patch)).toMatchObject({ credentialId: login.id, model: 'haiku' })
   })
 
   it('with a credential picked the row lists its provider’s models; clearing it returns to the saved choice', () => {
     const key = credentialView({ label: 'Key B', type: 'anthropic.api-key' })
     fixture.credentialViews = [key]
     const settings = normalizeSettings({
-      roles: { background: { credentialId: key.id, model: 'claude-haiku-4-5' } },
+      roles: { background: { credentialId: key.id, model: 'claude-haiku-5-5' } },
     })
     const patch = vi.fn()
     render(<AgentsSection settings={settings} patch={patch} />)
     const model = screen.getByRole('combobox', { name: 'Model' })
-    expect(model.textContent).toContain('Claude Haiku 4.5')
+    expect(model.textContent).toContain('Claude Haiku 5.5')
     fireEvent.click(model)
-    expect(screen.getByRole('option', { name: 'Claude Sonnet 4.5' })).toBeTruthy()
-    expect(screen.queryByRole('option', { name: 'Gemini 2.5 Flash' })).toBeNull()
+    expect(screen.getByRole('option', { name: 'Claude Sonnet 5.6' })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: 'Gemini 3.8 Flash' })).toBeNull()
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     cleanup()
 
@@ -311,19 +321,19 @@ describe('the background Model row follows the picked credential (credential man
     pickOption(/None picked/)
     const cleared = backgroundOf(patch)
     expect(cleared.credentialId).toBeUndefined()
-    expect(cleared.model).toBe('google/gemini-2.5-flash')
+    expect(cleared.model).toBe('anthropic/claude-haiku-5.5')
   })
 
   it('an Anthropic model already stored is kept when an Anthropic key is picked', () => {
     const key = credentialView({ label: 'Key A', type: 'anthropic.api-key' })
     fixture.credentialViews = [key]
     const settings = normalizeSettings({
-      roles: { background: { accountId: 'managed:anthropic', model: 'claude-sonnet-4-5' } },
+      roles: { background: { accountId: 'managed:anthropic', model: 'claude-sonnet-5-6' } },
     })
     const patch = vi.fn()
     render(<AgentsSection settings={settings} patch={patch} />)
     fireEvent.click(screen.getByRole('combobox', { name: 'Credential' }))
     pickOption(/Key A/)
-    expect(backgroundOf(patch)).toMatchObject({ credentialId: key.id, model: 'claude-sonnet-4-5' })
+    expect(backgroundOf(patch)).toMatchObject({ credentialId: key.id, model: 'claude-sonnet-5-6' })
   })
 })

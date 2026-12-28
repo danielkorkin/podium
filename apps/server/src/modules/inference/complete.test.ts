@@ -235,28 +235,6 @@ describe('complete: refusals', () => {
     ).rejects.toMatchObject({ refusal: 'wrong-type' })
     expect(received).toHaveLength(0)
   })
-
-  // S5 (Claude Code's one-shot mode) has not been measured, so the route is
-  // not declared (epic plan Task 12, item 3, the "S5 failed" variant).
-  it('a Claude subscription login is refused with wrong-type: no harness one-shot route', async () => {
-    const s = await open()
-    const login = await s.credentials.insert({
-      ownerUserId: OWNER,
-      label: 'Claude login',
-      type: 'anthropic.claude-login',
-      identity: { fingerprint: 'fp-claude' },
-    })
-    const { received, fetchImpl } = fakeProvider()
-    await expect(
-      complete(deps(s, fetchImpl), {
-        credentialId: login.id,
-        model: 'm',
-        messages,
-        actingUserId: OWNER,
-      }),
-    ).rejects.toMatchObject({ refusal: 'wrong-type' })
-    expect(received).toHaveLength(0)
-  })
 })
 
 async function setRole(
@@ -338,7 +316,7 @@ describe('complete: a role names a credential', () => {
     expect(result.servedBy).toBe(imported)
     expect(received[0]!.url).toBe('https://openrouter.ai/api/v1/chat/completions')
     // The background role's stored default model.
-    expect(received[0]!.body.model).toBe('google/gemini-2.5-flash')
+    expect(received[0]!.body.model).toBe('anthropic/claude-haiku-5.5')
   })
 
   it('a role with no credential and nothing imported is not configured, and records no refusal', async () => {

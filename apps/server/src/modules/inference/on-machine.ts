@@ -17,6 +17,7 @@ import type { SessionStore } from '../../store'
 import type { MachineQueryService } from '../machine-queries/service'
 import type { OnMachineTransport } from './complete'
 import './codex-query'
+import './one-shot-query'
 
 export interface OnMachineDeps {
   readonly store: {
@@ -48,6 +49,13 @@ export function onMachineTransport(deps: OnMachineDeps): OnMachineTransport {
     codexComplete: async (machineId, input) =>
       await deps.queries.ask(
         MACHINE_QUERY_KINDS.codexComplete,
+        machineId,
+        input,
+        deps.signal ? { signal: deps.signal } : {},
+      ),
+    oneShot: async (machineId, input) =>
+      await deps.queries.ask(
+        MACHINE_QUERY_KINDS.harnessOneShot,
         machineId,
         input,
         deps.signal ? { signal: deps.signal } : {},

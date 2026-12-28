@@ -13,6 +13,8 @@
  *    call and only the answer comes back (`codex-machine.ts`, POD-4750), as the
  *    machine query `codex.complete` (`on-machine.ts`, POD-8028). A refusal of
  *    the query is this route's own error, asked once and never retried.
+ *  - `harness-one-shot`: the same, for a Claude login: Claude Code on that
+ *    machine answers one turn without tools (`one-shot-query.ts`);
  *  - `http` with `openai-responses`: a ChatGPT plan signed in to Podium (§11);
  *    the keeper hands out a fresh access token and the server calls OpenAI.
  *
@@ -34,6 +36,7 @@ import {
   type RoleName,
   type UserId,
 } from '@podium/model'
+import type { HarnessOneShotAnswer, HarnessOneShotRequest } from '@podium/protocol'
 import { type PodiumSettings, resolveRole } from '@podium/runtime'
 import {
   type CodexLoginMachineSource,
@@ -113,6 +116,8 @@ export interface OnMachineTransport {
       effort: 'low' | 'medium' | 'high'
     },
   ): Promise<CodexTurnResult>
+  /** One `harness.one-shot` query, asked once. A refusal throws `MachineQueryRefused`. */
+  oneShot(machineId: MachineId, input: HarnessOneShotRequest): Promise<HarnessOneShotAnswer>
 }
 
 export interface CompleteDeps {
@@ -280,8 +285,7 @@ async function runRoute(
     case 'on-machine':
       return await runOnMachine(deps, call)
     case 'harness-one-shot':
-      // No type declares this route until measurement S5 passes (epic Task 6).
-      throw new InferenceNotConfigured("This credential cannot serve Podium's own model calls yet.")
+      return await runOneShot(deps, route.harness, call)
   }
 }
 
@@ -403,13 +407,19 @@ const effortOf = (effort: string): 'low' | 'medium' | 'high' =>
   effort === 'low' || effort === 'high' ? effort : 'medium'
 
 /**
- * Run the call on the machine whose harness reports this login (its
- * fingerprint), signed in, where the credential may be used: its owner holds
- * custody of the machine, or the owner sent it there. The login never leaves
- * that machine.
+ * The machine whose harness reports this login (its fingerprint), signed in,
+ * where the credential may be used: its owner holds custody of the machine, or
+ * the owner sent it there. The login never leaves that machine.
  */
-async function runOnMachine(deps: CompleteDeps, call: RouteCall): Promise<Served> {
-  const harness = homeHarnessOf(call.credential.type)
+async function loginMachine(
+  deps: CompleteDeps,
+  harness: HarnessAgent | undefined,
+  call: RouteCall,
+): Promise<{
+  transport: OnMachineTransport
+  harness: HarnessAgent
+  picked: { machineId: MachineId; machineName: string }
+}> {
   const fingerprint = call.credential.identity.fingerprint
   if (!deps.onMachine || !harness || !fingerprint) {
     throw new InferenceNotConfigured(
@@ -436,6 +446,65 @@ async function runOnMachine(deps: CompleteDeps, call: RouteCall): Promise<Served
     defaultMachineId: await transport.defaultMachineId(),
     label: call.credential.label,
   })
+  return { transport, harness, picked }
+}
+
+/**
+ * One query to the picked machine. A refusal is one more way for the route to
+ * fail, as a missing reply was: its own error, never a second ask (a machine
+ * that went offline is not asked again in a loop).
+ */
+async function askMachine<T>(machineName: string, ask: () => Promise<T>): Promise<T> {
+  try {
+    return await ask()
+  } catch (err) {
+    if (isMachineQueryRefused(err)) throw new LlmConfigError(refusalText(machineName, err))
+    throw err
+  }
+}
+
+/** A tool-less turn of the harness itself, on the machine that holds the login. */
+async function runOneShot(
+  deps: CompleteDeps,
+  harness: HarnessAgent,
+  call: RouteCall,
+): Promise<Served> {
+  if (call.tools.length > 0 || call.messages.some((m) => m.role !== 'system' && m.role !== 'user'))
+    throw new InferenceNotConfigured(
+      `${call.credential.label} answers single prompts only — pick an API key for this call.`,
+    )
+  const { transport, picked } = await loginMachine(deps, harness, call)
+  const textOf = (role: LlmMessage['role']) =>
+    call.messages
+      .filter((m) => m.role === role)
+      .map((m) => m.content)
+      .join('\n\n')
+  const model = call.model || 'auto'
+  const result = await askMachine(picked.machineName, () =>
+    transport.oneShot(picked.machineId, {
+      harness,
+      model,
+      system: textOf('system'),
+      prompt: textOf('user'),
+      // Small jobs: a level is spent only when the person chose one.
+      effort: call.effort === 'auto' ? 'low' : effortOf(call.effort),
+    }),
+  )
+  if (!result.ok) throw new LlmConfigError(result.error ?? 'The model call on the machine failed.')
+  return {
+    answer: { text: result.text ?? '', toolCalls: [] },
+    model,
+    machineId: picked.machineId,
+  }
+}
+
+/** A Responses call the machine makes on its ChatGPT login. */
+async function runOnMachine(deps: CompleteDeps, call: RouteCall): Promise<Served> {
+  const { transport, harness, picked } = await loginMachine(
+    deps,
+    homeHarnessOf(call.credential.type),
+    call,
+  )
   const model =
     call.model && call.model !== 'auto'
       ? call.model
@@ -445,20 +514,14 @@ async function runOnMachine(deps: CompleteDeps, call: RouteCall): Promise<Served
       `no model catalog for ${harness} — pick an explicit model in Settings → Agents → Background model.`,
     )
   }
-  let result: CodexTurnResult
-  try {
-    result = await transport.codexComplete(picked.machineId, {
+  const result = await askMachine(picked.machineName, () =>
+    transport.codexComplete(picked.machineId, {
       model,
       messages: call.messages,
       tools: call.tools,
       effort: effortOf(call.effort),
-    })
-  } catch (err) {
-    // One more way for this route to fail, as a missing reply was: its own error, never a
-    // second ask (a machine that went offline is not asked again in a loop).
-    if (isMachineQueryRefused(err)) throw new LlmConfigError(refusalText(picked.machineName, err))
-    throw err
-  }
+    }),
+  )
   if (!result.ok) throw new LlmConfigError(result.error ?? 'The model call on the machine failed.')
   return {
     answer: { text: result.text ?? '', toolCalls: result.toolCalls ?? [] },

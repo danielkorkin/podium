@@ -26,15 +26,24 @@ import { useSettingsRecords } from '@/features/settings/record-readers'
 import {
   BACKGROUND_MODELS,
   backgroundDefaultModel,
+  RETIRED_BACKGROUND_MODELS,
 } from '@/features/settings/sections/agent-options'
 import { SelectRow } from '@/features/settings/sections/shared'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { identityText, inferenceChoices, typeTitle } from './credential-facts'
 
-/** Where a role's model list comes from: an API provider's list, or a harness login's catalog. */
+/** Where a role's model list comes from: a fixed list (an API provider's, or Claude Code's
+ * aliases for a Claude login), or a harness login's catalog. */
 export type ModelSource =
   | { kind: 'api'; provider: string }
   | { kind: 'login'; harness: HarnessAgent }
+
+/** The models a login of this harness offers the role. */
+export function loginModelSource(harness: HarnessAgent): ModelSource {
+  return BACKGROUND_MODELS[harness]
+    ? { kind: 'api', provider: harness }
+    : { kind: 'login', harness }
+}
 
 /**
  * The model source a picked credential implies: its provider's list for a key
@@ -49,12 +58,14 @@ export function credentialModelSource(type: string): ModelSource | undefined {
   if (route.kind === 'on-machine' || (route.kind === 'http' && route.api === 'openai-responses')) {
     return { kind: 'login', harness: HarnessAgent.enum.codex }
   }
+  if (route.kind === 'harness-one-shot') return loginModelSource(route.harness)
   return { kind: 'api', provider: CREDENTIAL_TYPES[type].provider }
 }
 
-const API_MODELS = new Set(
-  Object.values(BACKGROUND_MODELS).flatMap((models) => models.map((model) => model.value)),
-)
+const API_MODELS = new Set([
+  ...Object.values(BACKGROUND_MODELS).flatMap((models) => models.map((model) => model.value)),
+  ...RETIRED_BACKGROUND_MODELS,
+])
 
 /**
  * The model a role keeps when its model source changes: the stored one when it
@@ -90,7 +101,7 @@ export const RoleCredentialSelect = observer(function RoleCredentialSelect({
     <SelectRow
       setting={`roles.${roleName}.credentialId`}
       label="Credential"
-      description="Podium’s own model calls for this role (the issue assistant) run on this credential. With none picked they use the choice saved before credentials, if you made one; otherwise they are off."
+      description="Podium’s own model calls for this role (the issue assistant) run on this credential: an API key, or a ChatGPT or Claude login. With none picked they use the choice saved before credentials, if you made one; otherwise they are off."
       value={value as string}
       options={[
         { value: NONE, label: 'None picked' },

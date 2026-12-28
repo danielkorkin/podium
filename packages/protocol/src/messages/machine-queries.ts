@@ -82,6 +82,7 @@ import {
 import { HostMemoryBreakdown, ReclaimDiskEstimate } from './host'
 import { HarnessActionResult, InstallHarness } from './installs'
 import { jsonByteLength } from './json-bytes'
+import { HarnessOneShotAnswer, HarnessOneShotRequest } from './one-shot'
 import { Refusal } from './refusal'
 import { SessionSnapshot } from './session-snapshot'
 import {
@@ -405,6 +406,14 @@ export const MACHINE_QUERY_KINDS = {
     kind: 'codex.complete',
     request: CodexTurnRequest,
     answer: CodexTurnAnswer,
+    maxAnswerBytes: 1024 * 1024,
+    timeoutMs: 125_000,
+    askedBy: ['server'],
+  }),
+  harnessOneShot: machineQueryKind({
+    kind: 'harness.one-shot',
+    request: HarnessOneShotRequest,
+    answer: HarnessOneShotAnswer,
     maxAnswerBytes: 1024 * 1024,
     timeoutMs: 125_000,
     askedBy: ['server'],

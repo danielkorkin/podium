@@ -116,7 +116,7 @@ export type CodingRole = z.infer<typeof CodingRole>
 /** Personal backends for interactive sessions and one-shot background work. */
 export const Roles = z.object({
   coding: CodingRole.default({}),
-  background: RoleBackend.default({ model: 'google/gemini-2.5-flash' }),
+  background: RoleBackend.default({ model: 'anthropic/claude-haiku-5.5' }),
 })
 export type Roles = z.infer<typeof Roles>
 export type RoleName = keyof Roles

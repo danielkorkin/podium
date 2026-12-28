@@ -34,6 +34,7 @@ export {
   prepareClaudeHomeLaunch,
   probeClaudeHomeModels,
 } from './adapters/claude-code/home.js'
+export * from './adapters/claude-code/one-shot.js'
 export * from './adapters/claude-code/state-locate.js'
 // Per-harness state sections (POD-4520, spec §4.5): the providers, causal
 // observers, locate/binding helpers and fingerprints live in adapters/<h>/

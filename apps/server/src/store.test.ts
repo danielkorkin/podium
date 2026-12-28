@@ -75,7 +75,9 @@ describe('SessionStore repos', () => {
     'a real migrated store has applied the migration this build’s schema level names',
     async () => {
       const store = await openTestStore(':memory:')
-      expect(latestAppliedMigration(store.database.db)).toBe(schemaLevelMigration(buildSchemaLevel()))
+      expect(latestAppliedMigration(store.database.db)).toBe(
+        schemaLevelMigration(buildSchemaLevel()),
+      )
       await store.close()
     },
   )
@@ -1094,7 +1096,7 @@ describe('settings', () => {
     const store = await openTestStore(':memory:')
     const s = await store.settings.getSettings()
     expect(s.roles.coding.accountId).toBe('') // '' = the role's default (claude-code)
-    expect(s.roles.background.model).toBe('google/gemini-2.5-flash')
+    expect(s.roles.background.model).toBe('anthropic/claude-haiku-5.5')
     expect(s.hibernation.memoryPct).toBe(80)
     expect(s.hibernation.maxIdleSessions).toBe(8)
     await store.close()

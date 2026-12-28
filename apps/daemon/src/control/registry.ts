@@ -1,4 +1,5 @@
 import './codex'
+import './one-shot'
 import './credentials'
 import './desktop'
 import './desktop-sign-ins'

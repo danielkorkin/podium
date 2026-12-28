@@ -70,11 +70,12 @@ export type InferenceRoute =
   | { kind: 'harness-one-shot'; harness: HarnessAgent }
 
 /**
- * The routes direct inference declares. `anthropic.claude-login` through
- * Claude Code's one-shot mode is added only if measurement S5 passes (§19).
+ * The routes direct inference declares. A Claude login answers through Claude
+ * Code's one-shot mode on its machine (measurement S5 passed, §19).
  */
 export const INFERENCE_ROUTES: Readonly<Partial<Record<CredentialTypeId, InferenceRoute>>> = {
   'anthropic.api-key': { kind: 'http', api: 'anthropic-messages' },
+  'anthropic.claude-login': { kind: 'harness-one-shot', harness: 'claude-code' },
   'openai.api-key': { kind: 'http', api: 'openai-chat' },
   'openrouter.api-key': { kind: 'http', api: 'openai-chat', base: 'openrouter' },
   'openai.chatgpt-login': { kind: 'on-machine', api: 'openai-responses' },

@@ -106,7 +106,7 @@ describe('a preference row belongs to one person', () => {
     await prefs.set(ALICE, 'roles.background.model', 'alice-background', AT)
     expect(await prefs.get(BOB, 'roles.background.model')).toBeUndefined()
     expect(await settings.preferenceFor(BOB, 'roles.background.model')).toBe(
-      'google/gemini-2.5-flash',
+      'anthropic/claude-haiku-5.5',
     )
     expect(await settings.preferenceFor(ALICE, 'roles.background.model')).toBe('alice-background')
   })
