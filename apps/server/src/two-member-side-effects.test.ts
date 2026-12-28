@@ -1,4 +1,5 @@
 import { fixtureWriteScope } from '@podium/sync/testing'
+
 /**
  * ONE MEMBER'S ACT ON A SHARED TASK SPENDS NOTHING OF ANOTHER MEMBER'S
  * (POD-6368; design §2.3, MU-21 in §6). Sessions are private, and input into a
@@ -19,9 +20,11 @@ import { fixtureWriteScope } from '@podium/sync/testing'
 
 import { asIssueId, asThreadId, type IssueId, type SessionId } from '@podium/model'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { getMachineCommand } from './modules/machine-commands'
 import { runRegistryDeliveryJobs } from './test-support/message-delivery-jobs'
 import { seedMessage } from './test-support/seed-message'
 import { seedRows } from './test-support/seed-rows'
+import { firstStartRunId } from './test-support/session-run'
 import { runStewardPoll } from './test-support/steward-poll'
 import {
   MEMBERS,
@@ -255,6 +258,39 @@ describe('archiving a shared task archives only the archiver’s own sessions', 
     const alices = await sessionOn('alice', task.id, 'alice-arete')
     await (await trpc('alice')).issues.archive.mutate({ id: task.id } as never)
     expect(await archived(alices)).toBe(true)
+  })
+})
+
+describe('closing a task whose session start no machine has taken (POD-104)', {
+  timeout: 90_000,
+}, () => {
+  const store = () => f.handle.registry.sessionStore
+
+  it('closes the task, ends the start as cancelled, and starts nothing when the machine connects', async () => {
+    const task = await taskOf('alice', 'Alice serac survey')
+    let sessionId: SessionId | undefined
+    await f.reconnectDaemon(f.machines.alice, async () => {
+      sessionId = await sessionOn('alice', task.id, 'alice-serac')
+      const runId = firstStartRunId(sessionId)
+      expect((await getMachineCommand(store(), runId))?.state).toBe('waiting')
+      const before = await store().sync.maxChangeSeq()
+
+      await (await trpc('alice')).issues.close.mutate({ id: task.id } as never)
+
+      expect(await getMachineCommand(store(), runId)).toMatchObject({ state: 'cancelled' })
+      expect(await store().issues.getIssue(asIssueId(task.id))).toMatchObject({
+        stage: 'done',
+        closedAt: expect.any(String),
+      })
+      expect((await store().sessions.getSession(sessionId))?.status).toBe('exited')
+      // The start's end is the server's write, caused by the run; the close stays the client's.
+      const changes = await store().sync.changesSince(before)
+      expect(
+        changes.some((c) => c.entityId === sessionId && c.causationId === runId && !c.mutationId),
+      ).toBe(true)
+      expect(changes.some((c) => c.entityId === task.id && c.mutationId)).toBe(true)
+    })
+    expect((await store().sessions.getSession(sessionId!))?.status).toBe('exited')
   })
 })
 

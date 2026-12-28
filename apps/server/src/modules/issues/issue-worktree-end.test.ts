@@ -5,6 +5,7 @@
  * (`endCommandAsMachine`), cancels it, or expires it.
  */
 import {
+  asMutationId,
   asSessionId,
   BUILTIN_HARNESS_KINDS,
   firstAdminMemberId,
@@ -21,6 +22,7 @@ import { endCommandAsMachine } from '../../test-support/machine-command-end'
 import { openTestStore } from '../../test-support/open-test-store'
 import { seedRows } from '../../test-support/seed-rows'
 import { firstStartRunId } from '../../test-support/session-run'
+import { withWriteProvenance } from '../../write-provenance'
 import {
   cancelMachineCommand,
   commandEndedContext,
@@ -335,6 +337,26 @@ describe('the end handlers are robust (POD-8058 rule 3b)', () => {
     // The issue keeps the folder the run made; the page still offers "Remove worktree".
     const row = await issueRow(r, id)
     expect(row.worktreePath).toBe(PATH)
+    expect(row.worktreePendingSince ?? null).toBeNull()
+  })
+
+  it('POD-104: a client’s close before the machine took the start: the task stays closed, nothing pending', async () => {
+    const r = await makeRegistry()
+    const id = await newIssue(r)
+    const { sessionId, runId } = await start(r, id)
+    const mutationId = asMutationId('mut_close_starting')
+    const writer = commandEndedContext(r.store).ledger.writes.sync(mutationId)
+    await withWriteProvenance(
+      { mutationId, causationId: mutationId },
+      async () =>
+        await r.store.transact(async () => {
+          await r.reg.services.issues.crud.close(writer, id, 'done')
+        }),
+    )
+    expect((await getMachineCommand(r.store, runId))?.state).toBe('cancelled')
+    expect((await r.store.sessions.getSession(sessionId))?.status).toBe('exited')
+    const row = await issueRow(r, id)
+    expect(row).toMatchObject({ stage: 'done', closedAt: expect.any(String) })
     expect(row.worktreePendingSince ?? null).toBeNull()
   })
 

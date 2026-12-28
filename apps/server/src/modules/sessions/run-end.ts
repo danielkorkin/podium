@@ -57,6 +57,7 @@ import type { SessionStore } from '../../store'
 import { afterCommit } from '../../store/executor/executor'
 import type { SessionColumnPatch } from '../../store/sessions'
 import { NO_LIFECYCLE, type SessionRow } from '../../store/types'
+import { outsideWriteProvenance, withWriteProvenance } from '../../write-provenance'
 import {
   applyIssueWorktreeEnd,
   isWorkFolderReason,
@@ -236,7 +237,13 @@ async function sessionEnd(
   return { status: prior, columns: { status: prior } }
 }
 
-/** The end of a run, in the transaction that ended it. */
+/**
+ * The end of a run, in the transaction that ended it.
+ *
+ * That transaction can be a client command's: closing or stopping a task cancels a start no
+ * machine has taken. The end is still the server's own write, so it names the run as its cause
+ * instead of the client's mutation, and its follow-ups run outside the client's command.
+ */
 export async function endSessionRun(
   command: MachineCommandView,
   ctx: CommandEndedContext,
@@ -253,18 +260,24 @@ export async function endSessionRun(
   const writer = ctx.ledger.writes.system('sessions.lifecycle')
   const startFailed = await asSystemWrite(
     async () =>
-      (
-        await writer.commit({
-          write: async (scope) =>
-            await writeEnd(store, scope, { command, body, result, failure, now }),
-        })
-      ).result,
+      await withWriteProvenance(
+        { causationId: command.id },
+        async () =>
+          (
+            await writer.commit({
+              write: async (scope) =>
+                await writeEnd(store, scope, { command, body, result, failure, now }),
+            })
+          ).result,
+      ),
   )
   const f = followUps.get(store)
   if (!f) return
   afterCommit(async () => {
     try {
-      await f.ended({ command, sessionId, body, result, failure, startFailed })
+      await outsideWriteProvenance(
+        async () => await f.ended({ command, sessionId, body, result, failure, startFailed }),
+      )
     } catch (error) {
       log.warn('the follow-up of a session run failed', {
         id: command.id,
