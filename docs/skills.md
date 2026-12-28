@@ -128,7 +128,8 @@ already typed out sends it.
 - Claude Code's `/clear` is not listed: it starts another conversation inside the agent, which chat does
   not follow.
 - **Terminal** marks a Claude Code command that may open a screen in the terminal, which chat does not
-  show.
+  show. In a terminal session, messages sent from chat do not reach Claude while that screen is open:
+  switch to **CLI** and press Escape to close it.
 
 ## In the code
 
