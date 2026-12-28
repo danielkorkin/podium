@@ -7,7 +7,13 @@
  * the setup is added at the hand-over from the data of that moment; no Git, conversation or
  * `spawn` frame is sent; the result settles the row, the folder and the desired state.
  */
-import { asMachineId, firstAdminMemberId, type SessionId } from '@podium/model'
+import {
+  asMachineId,
+  asRepoId,
+  firstAdminMemberId,
+  type SessionId,
+  type SkillPreferences,
+} from '@podium/model'
 import { CAP_SESSION_ACCESS } from '@podium/protocol'
 import { COMMAND_REASONS, sessionRunStatus } from '@podium/protocol/command-status'
 import {
@@ -495,6 +501,47 @@ describe('the start material', () => {
     ) as Extract<ControlMessage, { type: 'sessionStartMaterial' }>
   }
 
+  it('names the skills the owner switched off for this agent in this project, as they are now', async () => {
+    const o = await makeOracle({ runSessionRuns: false })
+    const id = await parkedSession(o)
+    await o.reg.live.issueSessionLifecycle.resurrectSession({ sessionId: id })
+    const command = await nextRunCommand(o.daemon, id)
+    const owner = (await o.store.sessions.getSession(id))!.ownerUserId!
+    const choose = async (skills: Partial<SkillPreferences>) =>
+      await seedRows(o.store, async () => {
+        for (const [key, value] of Object.entries(skills)) {
+          const at = new Date().toISOString()
+          await o.store.settings.userPreferences.set(owner, `skills.${key}`, value, at)
+        }
+      })
+
+    // Nothing chosen: no terms are sent, and the daemon's default applies.
+    expect(await ask(o, command.id, id, 's1')).not.toHaveProperty('posture')
+
+    const repoId = await o.store.repos.resolveRepoIdForPath('/p', o.machineId)
+    const other = {
+      repoId: asRepoId('another-project'),
+      rules: [{ skill: 'elsewhere', enabled: false }],
+    }
+    const profiles = [{ id: 'web', name: 'Web', skills: ['design', 'here'] }]
+    // This project has nothing of its own: the default profile holds.
+    await choose({ projects: [other], profiles, defaultProfileId: 'web' })
+    expect((await ask(o, command.id, id, 's2')).posture).toEqual({
+      mode: 'autonomous',
+      skillsOnly: ['design', 'here'],
+    })
+
+    const rules = [
+      { skill: 'here', enabled: false },
+      { skill: 'codex-only', harness: 'codex' as const, enabled: false },
+    ]
+    await choose({ projects: [other, { repoId, rules }] })
+    expect((await ask(o, command.id, id, 's3')).posture).toEqual({
+      mode: 'autonomous',
+      skillsOff: ['here'],
+    })
+  })
+
   it('is refused for an unknown command, another session, another machine and an ended command', async () => {
     const o = await makeOracle({ runSessionRuns: false })
     const id = await parkedSession(o)
@@ -666,12 +713,10 @@ describe('a link that drops', () => {
     // Exercise an explicit follower consumer at the run-end seam (POD-8283).
     const run = o.reg.live.sessions.sessionRun
     const followUp = run.followUp.bind(run)
-    const following = vi
-      .spyOn(run, 'followUp')
-      .mockImplementation(async (ended) => {
-        await o.reg.sessionFollower.catchUp(ended.sessionId)
-        await followUp(ended)
-      })
+    const following = vi.spyOn(run, 'followUp').mockImplementation(async (ended) => {
+      await o.reg.sessionFollower.catchUp(ended.sessionId)
+      await followUp(ended)
+    })
     o.reg.gateway.detachDaemon(o.machineId)
     await pause(20)
     await o.reg.gateway.attachDaemon(o.machineId, (m) => o.daemon.push(m), [

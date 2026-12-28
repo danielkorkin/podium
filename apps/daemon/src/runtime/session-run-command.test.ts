@@ -261,6 +261,27 @@ describe('the session.run kind, on the daemon', () => {
     expect(JSON.stringify(outcome)).not.toContain('sk-test-secret')
   })
 
+  it('settles the profile for the folder it starts in, and starts without it when that fails', async () => {
+    const f = fake()
+    const posture = { mode: 'autonomous' as const, skillsOnly: ['design'] }
+    f.material = { ...f.material, posture }
+    const settled = { mode: 'autonomous' as const, skillsOff: ['pdf'] }
+    f.deps = {
+      ...f.deps,
+      settleSkills: async (given, start) => {
+        expect([given, start.cwd]).toEqual([posture, PLAN.path])
+        return settled
+      },
+    }
+    await runSessionRun(f.deps, body({ workFolder: PLAN }), context())
+    expect(f.starts[0]).toMatchObject({ posture: settled })
+
+    const g = fake()
+    g.material = { ...g.material, posture }
+    g.deps = { ...g.deps, settleSkills: () => Promise.reject(new Error('unreadable')) }
+    expect(await runSessionRun(g.deps, body({}), context())).toMatchObject({ state: 'succeeded' })
+  })
+
   it('hands the start material’s tool mounts to the process start, never to the result (POD-7776)', async () => {
     const f = fake()
     const mount = {

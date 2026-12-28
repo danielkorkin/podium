@@ -451,7 +451,7 @@ export async function installTerminalInstrumentation(input: {
    * the family cannot reach session fields it was not handed either.
    */
   spec: Pick<SessionSpec, 'instrumentation' | 'harnessContext'> &
-    Partial<Pick<SessionSpec, 'workdir' | 'toolPolicy'>>
+    Partial<Pick<SessionSpec, 'workdir' | 'toolPolicy' | 'posture'>>
   /** Absent preserves the original terminal-only call contract. */
   driverId?: string
   /** The adapter sections this family owns — its only adapter knowledge. */
@@ -477,6 +477,7 @@ export async function installTerminalInstrumentation(input: {
     endpointUrl: channel.endpointUrl,
     ...(channel.socketPath ? { socketPath: channel.socketPath } : {}),
     ...(channel.seedTheme !== undefined ? { seedTheme: channel.seedTheme } : {}),
+    ...(spec.posture?.skillsOff?.length ? { skillsOff: spec.posture.skillsOff } : {}),
     settingsDir: input.settingsDir,
     harnessContext: spec.harnessContext,
     extensionsAllowed: spec.toolPolicy !== 'none',

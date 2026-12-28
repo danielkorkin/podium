@@ -5,6 +5,7 @@ import type {
   PostureResult,
   UnmetRequirement,
 } from '../../posture-types.js'
+import { piSkillSwitch } from './skills.js'
 
 /**
  * Pi's launch terms (POD-6858, docs/design/harness-session-posture.md §4.8).
@@ -17,19 +18,25 @@ import type {
  * - The mode: for the same reason Pi cannot be supervised, and has no mode a
  *   native pick could name. Autonomous is met by default.
  * - Quiet start: met. The update notice is a transcript line, not a menu.
+ * - Skills switched off: a small extension of this launch (`piSkillSwitch`).
  * - Podium material: met by default (no gate on reads, and Pi mounts no MCP).
  */
 export function piPosture(launch: PostureLaunch, request: PostureRequest): PostureResult {
+  // A client joins a run that already decided; `--no-skills` leaves nothing to switch.
+  const skills =
+    request.mode === 'client' || launch.args.includes('--no-skills')
+      ? piSkillSwitch(undefined, '')
+      : piSkillSwitch(request.posture.skillsOff, request.runtimeDir)
   return {
     launch: {
       // Before a `--` prompt boundary, or at the end (a turn's prompt rides
       // stdin).
-      args: optionArgs(launch.args, ['--approve']),
+      args: optionArgs(launch.args, ['--approve', ...skills.args]),
       env:
         request.context.installation.provenance === 'managed'
           ? { ...launch.env, PI_SKIP_VERSION_CHECK: '1' }
           : launch.env,
-      files: launch.files,
+      files: [...launch.files, ...skills.files],
     },
     homeEdits: [],
     requestedMode: null,

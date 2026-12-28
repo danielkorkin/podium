@@ -239,6 +239,7 @@ export * from './settings/path-tiers'
 export * from './settings/preferences'
 export * from './settings/scrub'
 export * from './settings/secrets'
+export * from './settings/skills'
 // The SHARED FIELD SCHEMAS (POD-365, 1.4b) — one vocabulary, composed by the
 // canonical aggregates and by every representation, never restated. See
 // `fields/README.md` for the four rules that keep them useful, in particular

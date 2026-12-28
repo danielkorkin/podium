@@ -1214,6 +1214,121 @@ export function fileTranscript(
 }
 
 // ---------------------------------------------------------------------------
+// Skills: the folders a harness reads them from, and its switch for them.
+// ---------------------------------------------------------------------------
+
+/** Where a skill comes from, for the person: who put it there and who can remove it. */
+export type SkillSourceKind =
+  /** A folder with a `SKILL.md`, in the person's home or in the project. */
+  | 'folder'
+  /** A slash-command file the harness treats as a skill. */
+  | 'command'
+  /** Installed with a plugin. */
+  | 'plugin'
+  /** Brought in by the person's account with the vendor. */
+  | 'account'
+  /** Shipped with the harness itself. */
+  | 'builtin'
+
+/** One folder that holds skills. */
+export interface SkillFolder {
+  dir: string
+  /** In this project only, or everywhere. */
+  scope: 'global' | 'project'
+  source: SkillSourceKind
+  /** The plugin's name, for `source: 'plugin'`. */
+  plugin?: string
+  /**
+   * `skills` (the default): a folder per skill. `one`: the folder is itself a
+   * skill. `commands`: a Markdown file per skill, subfolders joined with `:`.
+   * `files`: the same without subfolders.
+   */
+  holds?: 'skills' | 'one' | 'commands' | 'files'
+  /** The project's subfolder it is in; absent: the project's top. */
+  within?: string
+  /** Names in the folder that the harness is told to pass over. */
+  except?: readonly string[]
+  /** The only names in the folder that the harness is told to read. */
+  only?: readonly string[]
+  /** What the harness puts before each name (`<plugin>:`). */
+  prefix?: string
+}
+
+/** A skill the harness's own program names, for those no folder shows. */
+export interface ReportedSkill {
+  name: string
+  description: string
+  source: SkillSourceKind
+  /** Its `SKILL.md`; empty when it is part of the program. */
+  path: string
+}
+
+/**
+ * How to ask a harness's installed program for the person's skills. It must
+ * need no model and no login, and leave the person's files alone: it runs in
+ * an empty folder that goes afterwards.
+ */
+export interface SkillReport {
+  args: readonly string[]
+  /** Set over the account's environment; `dir` is the empty folder. */
+  env(dir: string): Readonly<Record<string, string>>
+  stdin?: string
+  timeoutMs: number
+  /** The answer changes only with the program, so one per version is enough. */
+  perVersion: boolean
+  parse(stdout: string): ReportedSkill[]
+}
+
+/** What a harness is asked for its {@link HarnessSkills.moreFolders} with. */
+export interface SkillPlace {
+  home: string
+  roots: HarnessRoots
+  /** The project's checkout, when one is asked about. */
+  projectPath?: string
+}
+
+/**
+ * A harness's skills: folders that each hold a `SKILL.md`. Podium lists them
+ * and never writes to them.
+ */
+export interface HarnessSkills {
+  /** The person's own skill folders, most specific first. Pure path arithmetic. */
+  globalDirs(home: string, roots: HarnessRoots): readonly string[]
+  /** Skill folders in a project, relative to its checkout. */
+  projectDirs: readonly string[]
+  /**
+   * The rest: folders of plugins that are switched on, command files, account
+   * and built-in skills. May read the harness's config, never write it.
+   * Absent: this harness has none that Podium can find.
+   */
+  moreFolders?(place: SkillPlace): Promise<readonly SkillFolder[]>
+  /**
+   * The person's skills as the installed program itself lists them, for the
+   * ones in no folder: built in, from a web address, or added by a plugin's
+   * code. Absent: this harness has none, or cannot be asked safely.
+   */
+  report?: SkillReport
+  /**
+   * The skills the person's or the project's own config of this harness has
+   * off, by name. Podium's switch only leaves out, so it cannot turn these on.
+   */
+  switchedOff?(place: SkillPlace): Promise<readonly string[]>
+  /**
+   * What this harness calls a skill, and so what its switch takes: the `name`
+   * in `SKILL.md` or the name of its folder.
+   */
+  namedBy: 'frontmatter' | 'folder'
+  /** It also finds skills in subfolders of the folders above. */
+  nested: boolean
+  /**
+   * Whether one launch can leave a skill out (`SessionPosture.skillsOff`).
+   * Unsupported: the reason is shown on the Skills page, so it is written for
+   * the person.
+   */
+  perLaunchSwitch: Declared<true>
+}
+
+// ---------------------------------------------------------------------------
 // Hook instrumentation: install layout, payload codec, transport (POD-4472).
 //
 // One authoritative definition per harness (spec §4): how Podium's state hooks
@@ -1238,6 +1353,12 @@ export interface InstrumentationDestination {
   socketPath?: string
   /** Seed the harness theme to follow terminal colors. */
   seedTheme?: boolean
+  /**
+   * Skills the person switched off (`SessionPosture.skillsOff`), for a harness whose switch lives
+   * in the settings file this install writes. A harness with a flag of its own takes them from
+   * its posture section instead.
+   */
+  skillsOff?: readonly string[]
   /** Directory holding the per-session settings file the install writes. */
   settingsDir: string
   /** Effective extension policy for this invocation. Headless callers must
@@ -2127,6 +2248,8 @@ export interface AgentManifest {
    * runs on some terms, and `applyTerms` checks the section only added.
    */
   posture: PostureSection
+  /** Where this harness finds skills, and whether a launch can leave one out. */
+  skills: HarnessSkills
   /** Native-conversation discovery provider. */
   discovery: ConversationProvider
 

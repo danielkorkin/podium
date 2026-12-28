@@ -43,6 +43,7 @@ import {
 } from './plan-provider.js'
 import { codexMcpServerKey, codexPosture } from './posture.js'
 import { codexRoots } from './roots.js'
+import { codexSkills } from './skills.js'
 import {
   codexStateProvider,
   observeCodexState,
@@ -419,6 +420,7 @@ export const codexManifest: AgentManifest = {
   managedInstall: supported(codexManagedInstall),
 
   posture: codexPosture,
+  skills: codexSkills,
   launch(opts) {
     // Session identity never enters model-visible instructions.
     // Official hooks bind the stable Podium pane id to Codex's native thread id.

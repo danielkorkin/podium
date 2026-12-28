@@ -55,6 +55,12 @@ export interface AgentTermsInput {
 export interface LaunchFolders {
   readonly runtimeDir: string
   readonly repoRoot?: string
+  /**
+   * The skills switched off for the session's current start, from the daemon's record. An
+   * engine woken or adopted from its journal has a spec rebuilt without a posture; this is how
+   * the person's choices still reach its launch. Absent: the spec's posture says.
+   */
+  readonly skillsOff?: readonly string[]
 }
 
 /** The launch posture of one session, from its parts. */
@@ -63,7 +69,9 @@ export function launchPosture(
   folders: LaunchFolders,
 ): LaunchPosture {
   return {
-    posture: parts.posture,
+    posture: folders.skillsOff
+      ? { ...parts.posture, skillsOff: [...folders.skillsOff] }
+      : parts.posture,
     grants: parts.grants,
     workdir: parts.workdir,
     context: parts.context,

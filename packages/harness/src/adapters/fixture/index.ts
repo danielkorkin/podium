@@ -133,6 +133,13 @@ export const fixtureManifest: AgentManifest = {
   managedInstall: unsupported('The fixture CLI is a test double with no vendor release to install'),
 
   posture: fixturePosture,
+  skills: {
+    globalDirs: (home) => [join(home, '.fixture', 'skills')],
+    projectDirs: ['.fixture/skills'],
+    namedBy: 'frontmatter',
+    nested: false,
+    perLaunchSwitch: unsupported('The fixture reads no skills, so it has none to leave out'),
+  },
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
     return {

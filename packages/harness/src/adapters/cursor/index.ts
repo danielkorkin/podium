@@ -20,6 +20,7 @@ import { cursorLoginRoots, detectCursorLogin } from './login.js'
 import { cursorSelectedModel } from './model-variants.js'
 import { cursorPosture } from './posture.js'
 import { resolveCursorSelection } from './selection.js'
+import { cursorSkills } from './skills.js'
 import { cursorStateProvider, observeCursorState } from './state.js'
 import { cursorTranscript } from './transcript.js'
 import { cursorUsage } from './usage.js'
@@ -97,6 +98,7 @@ export const cursorManifest: AgentManifest = {
   managedInstall: supported(cursorManagedInstall),
 
   posture: cursorPosture,
+  skills: cursorSkills,
   launch(opts) {
     const args = [
       ...(opts.resume ? ['--resume', opts.resume.value] : []),

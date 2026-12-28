@@ -37,6 +37,8 @@ type Rules = Record<string, unknown>
  *   `serve` takes no `--auto`, so autonomous runs OpenCode's own default (shell
  *   and edits run unasked) and the asks that remain reach chat, as today. A
  *   client gets nothing: the engine it attaches to evaluates every permission.
+ * - Skills switched off: `permission.skill[<name>] = "deny"`, after every other
+ *   skill rule, which hides the skill from the agent (vendor docs; not measured).
  *
  * The inline config is read from the launch env, then the context env, then
  * `{}`, and everything else in it survives. A malformed one throws, as
@@ -158,6 +160,9 @@ function permissionFor(
     last: [`${request.grants.uploadsDir}/*`, 'allow'],
   })
   if (supervised) permission.edit = withRules(permission.edit, 'edit', { base: 'ask' })
+  for (const name of request.posture.skillsOff ?? []) {
+    permission.skill = withRules(permission.skill, 'skill', { last: [name, 'deny'] })
+  }
   return permission
 }
 

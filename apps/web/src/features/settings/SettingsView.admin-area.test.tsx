@@ -144,7 +144,7 @@ describe('Settings rail — the admin area', () => {
     expect(screen.queryByRole('heading', { level: 3, name: /^Audit log/ })).toBeNull()
   })
 
-  it('Alice, an admin, sees all fourteen Personal and Workspace pages', async () => {
+  it('Alice, an admin, sees all fifteen Personal and Workspace pages', async () => {
     const fetchMock = viewer(['people', 'access', 'machines', 'instance', 'audit'])
     render(<SettingsView onClose={vi.fn()} />)
     await screen.findByRole('button', { name: 'Audit log' })
@@ -153,6 +153,7 @@ describe('Settings rail — the admin area', () => {
       'Agents',
       'Credentials',
       'Memory',
+      'Skills',
       'Notifications',
       'Appearance',
       'Account',

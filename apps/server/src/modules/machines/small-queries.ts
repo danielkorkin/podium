@@ -47,3 +47,15 @@ defineQueryKind({
 })
 defineQueryKind({ kind: K.harnessChanges, mayAsk: mayUse })
 defineQueryKind({ kind: K.transcriptPaths })
+/** The skills on a machine, and in a project's checkout there, named from the stored repositories. */
+defineQueryKind({
+  kind: K.skillsList,
+  mayAsk: mayUse,
+  serverFields: ['projectPath'],
+  forMachine: async ({ repoId }, { store, machineId }) => {
+    if (repoId === undefined) return {}
+    const repo = (await store.repos.listRepos(machineId)).find((row) => row.repoId === repoId)
+    if (!repo) throw new MachineQueryRefused('failed', 'This project is not on this machine.')
+    return { repoId, projectPath: repo.path }
+  },
+})

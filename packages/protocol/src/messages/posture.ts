@@ -1,3 +1,4 @@
+import { MAX_SKILL_RULES, SkillName } from '@podium/model'
 import { z } from 'zod'
 
 /**
@@ -12,9 +13,23 @@ import { z } from 'zod'
  *
  * Folder trust is not a field: every folder a Podium session runs in was
  * chosen in Podium, so it is always trusted.
+ *
+ * `skillsOff`: skills the person switched off for this agent program in this
+ * project, by name (`skillsForStart` in @podium/model). A harness that can
+ * leave a skill out per launch does; for the others it has no effect, and the
+ * Skills page says so. A daemon from before it strips the field.
+ *
+ * `skillsOnly`: the skills the project's profile keeps on. The daemon turns it
+ * into more `skillsOff` before the launch, because only the machine knows what
+ * is installed (`apps/daemon/src/skills/profile.ts`); no adapter reads it.
  */
 export const SessionPostureSchema = z.object({
   mode: z.union([z.enum(['supervised', 'autonomous']), z.object({ native: z.string().min(1) })]),
+  skillsOff: z.array(SkillName).max(MAX_SKILL_RULES).optional(),
+  skillsOnly: z
+    .array(SkillName)
+    .max(2 * MAX_SKILL_RULES)
+    .optional(),
 })
 export type SessionPosture = z.infer<typeof SessionPostureSchema>
 

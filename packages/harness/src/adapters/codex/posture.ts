@@ -82,6 +82,8 @@ const RULE_FILE = ['rules', 'podium.rules'] as const
  * - Podium material: Podium's MCP servers mounted by this launch get
  *   `default_tools_approval_mode="approve"`. Reads outside the folder are
  *   unrestricted by default.
+ * - Skills switched off: `-c skills.config=[{name=…,enabled=false},…]` in every
+ *   mode but client, whose engine decides (measured on the app-server, 0.156.1).
  */
 export function codexPosture(launch: PostureLaunch, request: PostureRequest): PostureResult {
   const unmet: UnmetRequirement[] = []
@@ -100,6 +102,7 @@ export function codexPosture(launch: PostureLaunch, request: PostureRequest): Po
       '-c',
       `${codexMcpServerKey(name)}.default_tools_approval_mode="approve"`,
     ]),
+    ...skillArgs(request),
     ...approval.args,
   ]
 
@@ -134,6 +137,13 @@ export function codexPosture(launch: PostureLaunch, request: PostureRequest): Po
     requestedMode: approval.mode,
     unmet,
   }
+}
+
+function skillArgs(request: PostureRequest): string[] {
+  const { skillsOff } = request.posture
+  if (request.mode === 'client' || !skillsOff?.length) return []
+  const entries = skillsOff.map((name) => `{name=${tomlString(name)},enabled=false}`)
+  return ['-c', `skills.config=[${entries.join(',')}]`]
 }
 
 /**

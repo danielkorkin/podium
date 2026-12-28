@@ -7,11 +7,13 @@ import {
   type AgentKind,
   CREDENTIAL_ID_PREFIX,
   type CredentialId,
+  type IssueId,
   type MachineId,
   type SessionId,
+  skillsForStart,
   type UserId,
 } from '@podium/model'
-import type { AccessField } from '@podium/protocol'
+import { type AccessField, DEFAULT_SESSION_POSTURE, type SessionPosture } from '@podium/protocol'
 import { resolveRole } from '@podium/runtime'
 import { CLIENT_REFUSAL, type RefusalCode } from '../../client-refusal'
 import { harnessCapabilitiesFor } from '../../harness-manifest'
@@ -28,7 +30,15 @@ import { credentialIdFromLegacy, type LegacyIdDeps } from '../credentials/legacy
 export interface LaunchConfigPorts {
   store: Pick<
     SessionStore,
-    'settings' | 'credentials' | 'machines' | 'settingsAudit' | 'grants' | 'users' | 'vault'
+    | 'settings'
+    | 'credentials'
+    | 'machines'
+    | 'settingsAudit'
+    | 'grants'
+    | 'users'
+    | 'vault'
+    | 'repos'
+    | 'issues'
   >
   /** The live daemon's negotiated capabilities (`MachinesService.daemonSupports`). */
   daemonSupports: AttachAccessDeps['daemonSupports']
@@ -175,6 +185,36 @@ export class SessionLaunchConfig {
       // Per-session CLI theme seeding rides every (re)spawn so a resurrected
       // session keeps the configured behaviour too.
       ...(agentKind !== 'shell' ? { seedCliTheme: coding.seedCliTheme } : {}),
+    }
+  }
+
+  /**
+   * The launch terms of a process start, from the preferences of the session's owner now: the
+   * skills they switched off for this agent program in this project, and those its profile keeps.
+   * Undefined when nothing is set, and for a shell: the daemon's default then applies.
+   */
+  async startPosture(session: {
+    harness: AgentKind
+    ownerUserId: UserId
+    /** Its issue names the project; without one, the folder it runs in does. */
+    issueId?: IssueId
+    cwd: string
+    machineId: MachineId
+  }): Promise<SessionPosture | undefined> {
+    if (session.harness === 'shell') return undefined
+    const { skills } = await this.ports.store.settings.getSettingsFor(session.ownerUserId)
+    // Most people set nothing: nothing else is read for them.
+    if (skills.projects.length === 0 && skills.defaultProfileId === '') return undefined
+    const { issues, repos } = this.ports.store
+    const issue = session.issueId ? await issues.getIssue(session.issueId) : null
+    const repoId =
+      issue?.repoId ?? (await repos.repoIdResolver())(session.cwd, session.machineId) ?? undefined
+    const { off, only } = skillsForStart(skills, { harness: session.harness, repoId })
+    if (off.length === 0 && !only) return undefined
+    return {
+      ...DEFAULT_SESSION_POSTURE,
+      ...(off.length > 0 ? { skillsOff: off } : {}),
+      ...(only ? { skillsOnly: only } : {}),
     }
   }
 

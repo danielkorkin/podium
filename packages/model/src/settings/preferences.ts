@@ -62,6 +62,7 @@ import { PerUserSingletonKey } from '../fields/per-user-key'
 import { AccountIdField, CredentialIdField } from '../ids'
 import { asAccountId } from '../ids/brands'
 import { CidrRange } from '../net/cidr'
+import { SkillPreferences } from './skills'
 
 // ---------------------------------------------------------------------------
 // PERSONAL — the `(userId)`-keyed halves
@@ -253,6 +254,8 @@ export const PersonalPreferences = PerUserSingletonKey.extend({
   timeZone: PersonTimeZone.default(''),
   /** The person's memory: the on/off switch and the section's budget (POD-7746). */
   memory: MemoryPreferences.default({}),
+  /** Each project's skills, and the profiles projects can share (`./skills.ts`). */
+  skills: SkillPreferences.default({}),
 })
 export type PersonalPreferences = z.infer<typeof PersonalPreferences>
 

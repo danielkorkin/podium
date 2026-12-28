@@ -117,6 +117,8 @@ When starting work (feature/project): inject concise starting context auto-disti
 ### 5.7 Skills & MCP management
 Cross-harness. Install once, toggle access per harness, including credential management (env-var injection).
 
+Switching skills on or off per agent and per project is built: see [skills.md](skills.md).
+
 ### 5.8 Notifications
 - Reliable across harnesses; not fooled by auto mode.
 - Smart per-platform routing (desktop/mobile): if you're active on desktop and saw it there, don't also push to mobile.

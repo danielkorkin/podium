@@ -23,6 +23,7 @@ import type {
 } from '../../manifest.js'
 import type { TranscriptClassifier } from '../../observer.js'
 import { claudeStatusLineOverlay } from './context-statusline.js'
+import { claudeSkillSettings } from './skills.js'
 
 // Observation only: every hook replies 200 {} immediately (see the daemon's
 // ingest server), so injecting these can never block or steer the agent.
@@ -546,6 +547,7 @@ async function installClaudeCodeInstrumentation(
     }),
   ) as Record<string, unknown>
   if (status.statusLine) settings.statusLine = status.statusLine
+  Object.assign(settings, claudeSkillSettings(destination.skillsOff))
   return {
     args: ['--settings', settingsPath],
     file: {

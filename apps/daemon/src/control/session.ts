@@ -2507,6 +2507,8 @@ export async function launchServerDriverSession(
    * below.
    */
   if (isServerDriver(msg.agentKind, resolution.driverId) && resolution.driverId !== 'headless') {
+    // Before the wake: its launch reads the skills switched off for this start from the record.
+    recordSessionPosture(msg.sessionId, spawnPosture(msg))
     if (await resumeJournalledServerSession(ctx, msg)) return { handled: true }
   }
   try {

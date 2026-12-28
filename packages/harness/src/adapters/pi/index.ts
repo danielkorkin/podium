@@ -29,6 +29,7 @@ import { piInstall, piManagedInstall } from './install.js'
 import { piInstrumentation } from './instrumentation.js'
 import { piPosture } from './posture.js'
 import { resolvePiSelection } from './selection.js'
+import { piSkills } from './skills.js'
 import { observePiState, piStateProvider } from './state.js'
 import { piTranscript } from './transcript.js'
 import { piUsage } from './usage.js'
@@ -215,6 +216,7 @@ export const piManifest: AgentManifest = {
   managedInstall: supported(piManagedInstall),
 
   posture: piPosture,
+  skills: piSkills,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
     return {

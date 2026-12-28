@@ -22,6 +22,7 @@ import { opencodeHomeFolders } from './home.js'
 import { opencodeInstall, opencodeManagedInstall } from './install.js'
 import { opencodeDataRoot, opencodeDbPathForSession } from './paths.js'
 import { opencodePosture } from './posture.js'
+import { opencodeSkills } from './skills.js'
 import { observeOpencodeState, opencodeStateProvider } from './state.js'
 import { opencodePromptTextMatches, opencodeTranscript } from './transcript.js'
 import { opencodeUsage } from './usage.js'
@@ -128,6 +129,7 @@ export const opencodeManifest: AgentManifest = {
   managedInstall: supported(opencodeManagedInstall),
 
   posture: opencodePosture,
+  skills: opencodeSkills,
   launch(opts) {
     const databasePath = opencodeDbPathForSession({
       homeDir: opts.harnessContext.home,

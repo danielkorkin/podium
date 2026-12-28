@@ -58,6 +58,12 @@ const MemorySection = lazy(() =>
     default: module.MemorySection,
   })),
 )
+// Which skills my agents may use: only needed on Skills.
+const SkillsSection = lazy(() =>
+  throughRestarts(() => import('@/features/skills/SkillsSection')).then((module) => ({
+    default: module.SkillsSection,
+  })),
+)
 // The repository table, its prefix editor and the grouping model behind it are
 // only needed on the Projects page, and keep the Settings chunk inside its budget.
 const ReposSection = lazy(() =>
@@ -133,6 +139,11 @@ const SECTION_VIEWS: Record<SettingsPage, (ctx: SectionContext) => JSX.Element> 
   memory: () => (
     <SettingsPageSection id="memory">
       <MemorySection />
+    </SettingsPageSection>
+  ),
+  skills: ({ settings, patch }) => (
+    <SettingsPageSection id="skills">
+      <SkillsSection settings={settings} patch={patch} />
     </SettingsPageSection>
   ),
   notifications: (ctx) => (

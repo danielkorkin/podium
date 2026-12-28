@@ -10,6 +10,7 @@ import type {
   UnmetRequirement,
 } from '../../posture-types.js'
 import { claudeCredentials } from './credentials.js'
+import { claudeSkillSettings } from './skills.js'
 
 /**
  * Claude Code's own permission modes, as `--permission-mode` takes them. A
@@ -54,6 +55,10 @@ const LEVEL_MODES = { supervised: 'default', autonomous: 'auto' } as const
  *   notices are transcript lines, not menus; the settings keys that remove
  *   the bypass-mode confirmation ride the per-session settings file
  *   (`claudeHookSettings`).
+ * - Skills switched off: `skillOverrides`, in an inline `--settings`. Of two
+ *   `--settings` flags Claude reads only the last (measured, 2.1.358), so a
+ *   terminal and a client get none here: a terminal's go into the per-session
+ *   settings file its hook install writes (./instrumentation.ts).
  */
 export function claudeCodePosture(launch: PostureLaunch, request: PostureRequest): PostureResult {
   const unmet: UnmetRequirement[] = []
@@ -68,6 +73,7 @@ export function claudeCodePosture(launch: PostureLaunch, request: PostureRequest
   const options = [
     ...(mode !== null ? ['--permission-mode', mode] : []),
     ...allowRules(request.grants).map((rule) => `--allowedTools=${rule}`),
+    ...skillArgs(launch, request),
   ]
   let env = launch.env
   const homeEdits = [trustEdit(request)]
@@ -98,6 +104,18 @@ export function claudeCodePosture(launch: PostureLaunch, request: PostureRequest
     requestedMode: mode,
     unmet,
   }
+}
+
+/** The skill switches of an engine or a turn: a launch with no settings file of its own. */
+function skillArgs(launch: PostureLaunch, request: PostureRequest): string[] {
+  if (request.mode !== 'engine' && request.mode !== 'turn') return []
+  const settings = claudeSkillSettings(request.posture.skillsOff)
+  if (!settings.skillOverrides) return []
+  // Fail where it is seen: a second flag would silently drop the first one's settings.
+  if (launch.args.includes('--settings')) {
+    throw new Error('a Claude launch with its own --settings cannot also take skill switches')
+  }
+  return ['--settings', JSON.stringify(settings)]
 }
 
 function permissionModeFor(mode: PostureRequest['posture']['mode']): string | null {

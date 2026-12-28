@@ -112,6 +112,10 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   // POD-7746: the person's memory switch and the memory section's budget.
   'memory.enabled',
   'memory.budgetTokens',
+  // Each project's skills, the profiles projects can share, and the one new projects get.
+  'skills.projects',
+  'skills.profiles',
+  'skills.defaultProfileId',
 ] as const
 
 /** Lifted by the frozen SQL but since removed from the live shape. A stored row
