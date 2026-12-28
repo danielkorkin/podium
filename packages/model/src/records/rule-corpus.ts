@@ -12,6 +12,7 @@
 
 import { HarnessAgent } from '../entities/agent'
 import { concertmasterEntryRowId } from '../entities/concertmaster'
+import { issueOverlapRowId } from '../entities/issue-overlap'
 import { memoryFactRowId } from '../entities/memory-fact'
 import type { IssueId, SessionId, UserId } from '../ids'
 import { issueUserStateRowId } from '../user-state/issue-state'
@@ -274,6 +275,28 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
     },
     { entryId: 'e3', sessionId: 's2', kind: 'user', body: 'Hello', createdAt: ago(1) },
   ],
+  issueOverlap: [
+    {
+      issueId: 'i1',
+      otherIssueId: 'i2',
+      files: [{ path: 'src/a.ts', conflict: true }],
+      fileCount: 1,
+      generatedCount: 0,
+      merge: 'conflict',
+      cut: false,
+      updatedAt: ago(1),
+    },
+    {
+      issueId: 'i2',
+      otherIssueId: 'i1',
+      files: [{ path: 'src/a.ts', conflict: true }],
+      fileCount: 1,
+      generatedCount: 0,
+      merge: 'conflict',
+      cut: false,
+      updatedAt: ago(1),
+    },
+  ],
   memoryFact: [
     {
       factId: 'm1',
@@ -445,6 +468,11 @@ export const CORPUS_CASES: readonly CorpusCase[] = [
     rule: 'concertmasterEntry.ofSession',
     args: { sessionId: 's1' },
     expect: [concertmasterEntryRowId('s1', 'e1'), concertmasterEntryRowId('s1', 'e2')],
+  },
+  {
+    rule: 'issueOverlap.ofIssue',
+    args: { issueId: 'i1' },
+    expect: [issueOverlapRowId('i1', 'i2')],
   },
   { rule: 'memoryFact.recent', args: recent, expect: [memoryFactRowId('u2', 'm2')] },
   { rule: 'memoryFact.one', args: { id: 'm1' }, expect: [memoryFactRowId('u1', 'm1')] },

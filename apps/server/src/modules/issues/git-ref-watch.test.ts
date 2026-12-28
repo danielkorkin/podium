@@ -608,7 +608,7 @@ describe('POD-7677 one question answers the whole git state (9)', () => {
       dirtyFiles: 0,
       ahead: 1,
     }
-    const gitState = vi.fn(async () => answered)
+    const gitState = vi.fn(async () => ({ state: answered }))
     const after = await harness({ strict: true, gitState })
     const b = await after.create('one')
     await after.plant(b)
@@ -626,14 +626,16 @@ describe('POD-7677 one question answers the whole git state (9)', () => {
 
   it('keeps the last state when the machine cannot answer', async () => {
     let fail = false
-    const gitState = vi.fn(async (): Promise<IssueGitState> => {
+    const gitState = vi.fn(async (): Promise<{ state: IssueGitState }> => {
       if (fail) throw new MachineQueryRefused('machine-offline')
       return {
-        updatedAt: '2026-07-20T00:00:00.000Z',
-        branch: 'issue/1',
-        shared: false,
-        dirtyFiles: 0,
-        ahead: 3,
+        state: {
+          updatedAt: '2026-07-20T00:00:00.000Z',
+          branch: 'issue/1',
+          shared: false,
+          dirtyFiles: 0,
+          ahead: 3,
+        },
       }
     })
     const h = await harness({ strict: true, gitState })

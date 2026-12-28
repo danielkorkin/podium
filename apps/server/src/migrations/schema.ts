@@ -2642,6 +2642,73 @@ export const issueGitStates = sqliteTable(
   ],
 )
 
+/**
+ * The files each active issue's own worktree changes, as its machine last reported them (POD-22).
+ * Compared between the issues of one repository; on no synced record.
+ */
+export const issueWorktreeChanges = sqliteTable(
+  'issue_worktree_changes',
+  {
+    issueId: text('issue_id').$type<IssueId>().notNull(),
+    /** `GitWorktreeChanges` of `@podium/model`. */
+    changesJson: text('changes_json').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    /** When these changes were compared with the other issues'; NULL until then, so a comparison
+     *  that a stopped process or an unreachable machine cut short is made at the next report. */
+    comparedAt: text('compared_at'),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.issueId], name: 'issue_worktree_changes_pk' }),
+    workspaceRef({
+      name: 'fk_issue_worktree_changes_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.issueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+      onDelete: 'cascade',
+    }),
+  ],
+)
+
+/**
+ * Two active issues that change the same files (POD-22): one row for each direction of a pair,
+ * written and deleted together. Synced as the record `issueOverlap`.
+ */
+export const issueOverlaps = sqliteTable(
+  'issue_overlaps',
+  {
+    issueId: text('issue_id').$type<IssueId>().notNull(),
+    otherIssueId: text('other_issue_id').$type<IssueId>().notNull(),
+    /** The shared files, `IssueOverlapWire['files']`. */
+    filesJson: text('files_json').notNull(),
+    fileCount: integer('file_count').notNull(),
+    generatedCount: integer('generated_count').notNull(),
+    merge: text().notNull(),
+    cut: integer({ mode: 'boolean' }).notNull(),
+    updatedAt: text('updated_at').notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.issueId, table.otherIssueId],
+      name: 'issue_overlaps_pk',
+    }),
+    // The other direction: deleting an issue finds the rows that name it.
+    index('idx_issue_overlaps_other').on(table.workspaceId, table.otherIssueId),
+    workspaceRef({
+      name: 'fk_issue_overlaps_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.issueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+      onDelete: 'cascade',
+    }),
+    workspaceRef({
+      name: 'fk_issue_overlaps_other_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.otherIssueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+      onDelete: 'cascade',
+    }),
+  ],
+)
+
 // LEGACY(remove-after: 2027-02): the approval rows of a binary before POD-6674, kept so a rollback is a binary swap; POD-6674 copied them into `effects`. Dropping it removes that rollback.
 export const approvalRequests = sqliteTable(
   'approval_requests',

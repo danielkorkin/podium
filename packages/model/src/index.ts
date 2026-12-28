@@ -79,6 +79,8 @@ export * from './entities/handoff'
 export * from './entities/issue'
 export * from './entities/issue-dep'
 export * from './entities/issue-git-state'
+// Two active tasks that change the same files (POD-22).
+export * from './entities/issue-overlap'
 export * from './entities/issue-panel-records'
 // The flat STATUS vocabulary (POD-1074): `stage` and `closedReason` joined into
 // the one list every picker renders, plus the legacy `wontfix` → `cancelled`
@@ -153,6 +155,7 @@ export * from './git-worktree'
 export * from './identity/client-session'
 export * from './identity/delegation'
 export * from './identity/first-admin'
+export * from './identity/generated-path'
 export * from './identity/git-identity'
 export * from './identity/github-text'
 export * from './identity/grant'

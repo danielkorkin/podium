@@ -109,6 +109,7 @@ export type ModelSchemaName =
   | 'NoticeWire'
   | 'ConcertmasterEntryWire'
   | 'MemoryFactWire'
+  | 'IssueOverlapWire'
   | 'AgentProfileWire'
   | 'WorkflowWire'
   | 'WorkflowRevisionWire'
@@ -217,6 +218,7 @@ export type EntityName =
   | 'inboxNotice'
   | 'concertmasterEntry'
   | 'memoryFact'
+  | 'issueOverlap'
   | 'agentProfile'
   | 'workflow'
   | 'workflowRevision'
@@ -1787,6 +1789,29 @@ const DECLARED = defineSchema({
       answer: { type: 'string', note: '`ask`: what it was settled with.' },
       settledAt: { type: 'isoDate', note: '`ask`: when it was settled.' },
       settledBy: { type: 'string', note: '`ask`: `user` or `agent`.' },
+    },
+  ),
+  /**
+   * ANOTHER ACTIVE TASK THAT CHANGES THE SAME FILES (POD-22), keyed by its feed
+   * id (`issueOverlapRowId`, which names both tasks). Held while the page of
+   * `issueId` is open (the `issueOverlap.ofIssue` collection).
+   */
+  issueOverlap: perUser(
+    'IssueOverlapWire',
+    'replica:issueOverlaps',
+    'One task’s view of another active task whose worktree changes the same files.',
+    {
+      issueId: { type: 'id', note: 'The task whose page shows it.' },
+      otherIssueId: { type: 'id', note: 'The task it meets.' },
+      files: { type: 'object', note: 'The shared files, conflicting ones first; at most 50.' },
+      fileCount: { type: 'number', note: 'How many files both change, listed or not.' },
+      generatedCount: { type: 'number', note: 'Lock files and generated files beside them.' },
+      merge: {
+        type: 'string',
+        note: '`conflict`, `clean` or `unknown` (not checked); open, so a newer answer still lists.',
+      },
+      cut: { type: 'boolean', note: 'One of the two changes too many files to compare them all.' },
+      updatedAt: { type: 'isoDate', note: 'When the overlap last changed.' },
     },
   ),
   /**

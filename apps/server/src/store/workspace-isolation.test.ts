@@ -454,6 +454,28 @@ const issuesGroup: Group = {
         })
       },
     },
+    'issues.overlaps': {
+      read: async ({ store }) => ({
+        of: await store.issues.overlaps.ofIssues([issues.iss(1)]),
+        all: await store.issues.overlaps.all(),
+      }),
+      write: async ({ store }) => {
+        await store.issues.overlaps.savePair(
+          issues.scope,
+          issues.iss(1),
+          issues.iss(2),
+          {
+            files: [{ path: 'moved.ts' }],
+            fileCount: 1,
+            generatedCount: 3,
+            merge: 'clean',
+            cut: false,
+          },
+          LATER,
+        )
+        await store.issues.overlaps.forget(issues.scope, issues.iss(2))
+      },
+    },
   },
 }
 

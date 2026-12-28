@@ -6,6 +6,7 @@ import {
   asUserId,
   checkoutRowId,
   interactionRowId,
+  issueOverlapRowId,
   issueUserStateRowId,
   machineAccessRowId,
   messageRecordRowId,
@@ -243,6 +244,21 @@ describe('feed visibility grant semantics', () => {
     expect(
       (await edgeOf(policy.anchors, { entity: 'issueProjection', entityId: 'shared' }))?.subjects,
     ).toContainEqual(git)
+  })
+  it('an overlap is sent only to a person who may read both issues (POD-22)', async () => {
+    const { policy } = await fixture()
+    const overlap = (id: string, other: string): EntityRef => ({
+      entity: 'issueOverlap',
+      entityId: issueOverlapRowId(id, other),
+    })
+    const both = overlap('shared', 'shared')
+    // The fixture holds one issue; the other end of these is not readable by anyone.
+    const hidden = [overlap('shared', 'hidden'), overlap('hidden', 'shared')]
+    const foreign: EntityRef = { entity: 'issueOverlap', entityId: 'malformed' }
+    const state = await policy.state.forBootstrap!([both, ...hidden, foreign])
+    expect(state.classOf('issueOverlap')).toBe('personal')
+    expect(state.mayRead(owner, both)).toBe(true)
+    for (const ref of [...hidden, foreign]) expect(state.mayRead(owner, ref)).toBe(false)
   })
   it('effect records follow current target readership and use model values for re-admission', async () => {
     const { store, policy, grant, records } = await fixture()

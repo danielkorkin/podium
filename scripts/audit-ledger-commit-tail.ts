@@ -101,7 +101,7 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
     {
       sites: 1,
       disposition:
-        'Test-support fixture writes a session\'s items through the system commit; no process projection is installed after the write returns.',
+        "Test-support fixture writes a session's items through the system commit; no process projection is installed after the write returns.",
     },
   ],
   [
@@ -191,7 +191,7 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
     {
       sites: 1,
       disposition:
-        'The history result handler commits the session\'s stored chat-history state and returns whether the row changed; no process projection is installed on return.',
+        "The history result handler commits the session's stored chat-history state and returns whether the row changed; no process projection is installed on return.",
     },
   ],
   [
@@ -295,9 +295,9 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
   [
     'apps/server/src/modules/issues/service/core.ts',
     {
-      sites: 8,
+      sites: 9,
       disposition:
-        'Personal markers, participation, git observation, panel and repo writes, and single/batch issue persistence. Issues have no process-owned row map since POD-6158; worktree announcements defer through afterCommit, and repinning mutates only the caller-owned draft.',
+        'Personal markers, participation, git observation, panel and repo writes, worktree overlap rows (`writeAsServer`, POD-22, which installs nothing in memory), and single/batch issue persistence. Issues have no process-owned row map since POD-6158; worktree announcements defer through afterCommit, and repinning mutates only the caller-owned draft.',
     },
   ],
   [

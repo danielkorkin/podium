@@ -877,6 +877,8 @@ export const RECORD_SOURCES: RecordSources = {
   // Every fact about a person is a record, history included (POD-7745): a
   // forget is a remove from its owner's devices.
   memoryFact: ROW_RECORDS.memoryFact.sources,
+  // Two active issues that change the same files (POD-22), one record for each direction.
+  issueOverlap: ROW_RECORDS.issueOverlap.sources,
 
   pendingInteraction: [
     // An ask is on the feed while it is open, and while the answer to it waits for its

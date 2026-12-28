@@ -515,6 +515,15 @@ export const GOD_OBJECT_LEDGER: readonly LedgerEntry[] = [
       "THE SERVER SCHEMA ON POSTGRES [POD-6978, POD-6958 design 2.2, 2.3]. The twin of '../schema.ts', table for table, under the same export names, so the store's binding ('store/executor/binding.ts') hands a query definition these tables as its… A declaration table over `accountMachineSends` with no exported service class and no owned mutable state: each row or table definition is independently readable and splitting it would split the declared source of truth or the totality pin that keeps entries exhaustive. The declaration-table predicate re-checks the absence of an exported class/owned state and that the named table export accountMachineSends still exists. Reviewed at POD-8863 at 4290 physical / 4118 code lines.",
   },
   {
+    file: 'apps/server/src/migrations/pg/schema-classes.ts',
+    kind: 'declaration-table',
+    table: 'TEXT_COLUMN_CLASSES',
+    budget: 800,
+    review: 'POD-22',
+    argument:
+      'What each SQLite text column holds, for the Postgres twin: one entry per table, read by the schema generator and checked against it (`schema:pg --check`). It grows by a few lines with each new table; splitting it would split the one list the generator reads. No exported class and no owned state. Reviewed at POD-22 at 610 physical / 560 code lines.',
+  },
+  {
     file: 'apps/server/src/modules/issues/registry.ts',
     kind: 'declaration-table',
     table: 'issueRegistry',

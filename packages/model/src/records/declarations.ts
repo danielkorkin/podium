@@ -24,6 +24,7 @@ import { ConversationRecordWire } from '../entities/conversation'
 import { EffectRecordWire } from '../entities/effect'
 import { IssueDepProjection } from '../entities/issue-dep'
 import { IssueGitStateProjection } from '../entities/issue-git-state'
+import { IssueOverlapWire, issueOverlapRowId } from '../entities/issue-overlap'
 import {
   IssuePanelArtifactWire,
   IssuePanelDeferredWire,
@@ -935,6 +936,36 @@ const concertmasterEntry = defineRecord({
   why: "One entry of a Concertmaster's curated conversation (POD-7211): a message the agent sent, one its person sent, or an ask.",
 })
 
+const issueOverlap = defineRecord({
+  builderShape: 'row',
+  kind: 'issueOverlap',
+  replicaKind: 'issueOverlaps',
+  schema: IssueOverlapWire,
+  rowKey: (row) => issueOverlapRowId(row.issueId, row.otherIssueId),
+  // Not listed in what an issue comes with: only the task page reads an issue's overlaps, and
+  // that read of `ofIssue` holds them.
+  group: 'comesWithIssue',
+  links: {
+    issueId: { to: 'issueProjection', why: 'The issue whose page shows it.' },
+    otherIssueId: { to: 'issueProjection', why: 'The other issue that changes the same files.' },
+  },
+  collections: {
+    ofIssue: {
+      part: 'main',
+      where: { issueId: { eq: param('issueId') } },
+      comesWith: [
+        {
+          collection: 'issueProjection.one',
+          key: 'otherIssueId',
+          why: 'The notice names the other issue.',
+        },
+      ],
+      why: "One issue's overlaps with other active issues, held while its page is shown.",
+    },
+  },
+  why: 'Two active issues whose worktrees change the same files (POD-22): one record for each direction.',
+})
+
 const memoryFact = defineRecord({
   builderShape: 'row',
   kind: 'memoryFact',
@@ -995,5 +1026,6 @@ export const RECORDS = [
   inboxNotice,
   concertmasterEntry,
   memoryFact,
+  issueOverlap,
   cloudMachine,
 ] as const

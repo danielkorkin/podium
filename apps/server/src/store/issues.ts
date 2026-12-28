@@ -97,6 +97,7 @@ import {
   perChunk,
   sortScopeOf,
 } from './issue-listings'
+import { IssueOverlapsRepository } from './issue-overlaps'
 import { IssuePanelRepository } from './issue-panel'
 import { StaleIssueRevisionError } from './issue-revision'
 import { prefixUpperBound } from './prefix-range'
@@ -1632,6 +1633,7 @@ export type LabelRow = typeof labels.$inferSelect
 export class IssuesRepository {
   readonly panel: IssuePanelRepository
   readonly gitStates: IssueGitStatesRepository
+  readonly overlaps: IssueOverlapsRepository
   readonly committed: CommittedRows<typeof issues.$inferSelect>
   private sessionRefWrite: (<T>(write: () => Promise<T>) => Promise<T>) | undefined
 
@@ -1783,6 +1785,7 @@ export class IssuesRepository {
   ) {
     this.panel = new IssuePanelRepository(queries)
     this.gitStates = new IssueGitStatesRepository(queries)
+    this.overlaps = new IssueOverlapsRepository(queries)
     this.committed = new CommittedRows(queries.createOrJoinTransaction, 'issues')
     // The per-operation loaders are invalidated after each write (rowsWritten)
     // AND after each commit of one, which makes their memos exact inside write

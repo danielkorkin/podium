@@ -1314,6 +1314,44 @@ export const issueMessages = pgTable(
   ],
 )
 
+export const issueOverlaps = pgTable(
+  'issue_overlaps',
+  {
+    issueId: textC('issue_id').notNull().$type<SqliteRow<'issueOverlaps'>['issueId']>(),
+    otherIssueId: textC('other_issue_id')
+      .notNull()
+      .$type<SqliteRow<'issueOverlaps'>['otherIssueId']>(),
+    filesJson: jsonText('files_json').notNull().$type<SqliteRow<'issueOverlaps'>['filesJson']>(),
+    fileCount: int8('file_count').notNull().$type<SqliteRow<'issueOverlaps'>['fileCount']>(),
+    generatedCount: int8('generated_count')
+      .notNull()
+      .$type<SqliteRow<'issueOverlaps'>['generatedCount']>(),
+    merge: textC('merge').notNull().$type<SqliteRow<'issueOverlaps'>['merge']>(),
+    cut: boolean('cut').notNull().$type<SqliteRow<'issueOverlaps'>['cut']>(),
+    updatedAt: isoTimestamp('updated_at')
+      .notNull()
+      .$type<SqliteRow<'issueOverlaps'>['updatedAt']>(),
+    workspaceId: textC('workspace_id').notNull().$type<SqliteRow<'issueOverlaps'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'issue_overlaps_pk',
+      columns: [table.workspaceId, table.issueId, table.otherIssueId],
+    }),
+    index('idx_issue_overlaps_other').on(table.workspaceId, table.otherIssueId),
+    foreignKey({
+      name: 'fk_issue_overlaps_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.issueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'fk_issue_overlaps_other_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.otherIssueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+    }).onDelete('cascade'),
+  ],
+)
+
 export const issuePanelArtifacts = pgTable(
   'issue_panel_artifacts',
   {
@@ -1498,6 +1536,32 @@ export const issueUserState = pgTable(
       columns: [table.workspaceId, table.userId, table.issueId],
     }),
     index('idx_issue_user_state_issue').on(table.workspaceId, table.issueId),
+  ],
+)
+
+export const issueWorktreeChanges = pgTable(
+  'issue_worktree_changes',
+  {
+    issueId: textC('issue_id').notNull().$type<SqliteRow<'issueWorktreeChanges'>['issueId']>(),
+    changesJson: jsonText('changes_json')
+      .notNull()
+      .$type<SqliteRow<'issueWorktreeChanges'>['changesJson']>(),
+    updatedAt: isoTimestamp('updated_at')
+      .notNull()
+      .$type<SqliteRow<'issueWorktreeChanges'>['updatedAt']>(),
+    comparedAt:
+      isoTimestamp('compared_at').$type<SqliteRow<'issueWorktreeChanges'>['comparedAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'issueWorktreeChanges'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({ name: 'issue_worktree_changes_pk', columns: [table.workspaceId, table.issueId] }),
+    foreignKey({
+      name: 'fk_issue_worktree_changes_issue_id_issues_id_fk',
+      columns: [table.workspaceId, table.issueId],
+      foreignColumns: [issues.workspaceId, issues.id],
+    }).onDelete('cascade'),
   ],
 )
 

@@ -20,11 +20,12 @@ import {
 import { IssueDetailHeader } from './issue-page/IssueDetailHeader'
 import { PageComment, PageMail, PageTimeline } from './issue-page/IssueHistory'
 import { IssueNow } from './issue-page/IssueNow'
-import { IssuePull } from './issue-page/issue-pull'
+import { IssueOverlaps } from './issue-page/IssueOverlaps'
 import { IssueProperties } from './issue-page/IssueProperties'
 import { IssueSubIssues } from './issue-page/IssueSubIssues'
 import { IssueTextHistory } from './issue-page/IssueTextHistory'
 import { issueObserver as observer } from './issue-page/issue-observer'
+import { IssuePull } from './issue-page/issue-pull'
 import { useDetailDesktop } from './issue-page/use-detail-viewport'
 import { useEvictionGuard } from './issue-page/use-eviction-guard'
 import { useIssueSharedDetail } from './issue-page/use-issue-shared-detail'
@@ -202,6 +203,8 @@ export const IssuePageBody = observer(function IssuePageBody({
                 The page used to know less about its own task than the sidebar
                 row for it did — see the module note. */}
                 <IssueNow issue={issue} onOpenSession={openSession} />
+
+                <IssueOverlaps issue={issue} onNavigate={onNavigate} />
 
                 {/* Its open pull request: failing checks and review comments. */}
                 <IssuePull issue={issue} />

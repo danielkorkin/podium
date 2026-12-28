@@ -6,7 +6,13 @@
  * before) over its local git and answers with the whole `IssueGitState`. The server used to send
  * one request per git step, about six per probe.
  */
-import { type GitProbeIo, probeGitState } from '@podium/model'
+import {
+  type GitProbeIo,
+  type GitProbeTarget,
+  type GitWorktreeChanges,
+  type IssueGitState,
+  probeGitState,
+} from '@podium/model'
 import type { MACHINE_QUERY_KINDS, QueryAnswer, QueryRequest, RepoOp } from '@podium/protocol'
 import { gitProbeTargetFromWire } from '@podium/protocol/daemon'
 import { localRepoOp } from '../repo-op-exec'
@@ -16,14 +22,29 @@ export const localGitProbeIo: GitProbeIo = {
   repoOp: async (op, cwd, args) => await localRepoOp(op as RepoOp, cwd, args),
 }
 
-/** Answer one probe query. Never throws: a failed probe answers `ok: false` and its reason. */
+/** The files a worktree changes, or `undefined` when git cannot say. */
+export type ReadChanges = (
+  target: GitProbeTarget,
+  state: IssueGitState,
+) => Promise<GitWorktreeChanges | undefined>
+
+/**
+ * Answer one probe query. Never throws: a failed probe answers `ok: false` and its reason. An
+ * issue's own worktree also says which files it changes (POD-22), so whatever refreshes the git
+ * state refreshes them too; failing to read them leaves the state standing alone.
+ */
 export async function answerGitState(
   msg: QueryRequest<typeof MACHINE_QUERY_KINDS.gitState>,
   io: GitProbeIo = localGitProbeIo,
+  readChanges?: ReadChanges,
 ): Promise<QueryAnswer<typeof MACHINE_QUERY_KINDS.gitState>> {
   try {
-    const state = await probeGitState(io, gitProbeTargetFromWire(msg.target), msg.now)
-    return { ok: true, state }
+    const target = gitProbeTargetFromWire(msg.target)
+    const state = await probeGitState(io, target, msg.now)
+    const changes = target.shared
+      ? undefined
+      : await readChanges?.(target, state).catch(() => undefined)
+    return { ok: true, state, ...(changes ? { changes } : {}) }
   } catch (err) {
     return {
       ok: false,

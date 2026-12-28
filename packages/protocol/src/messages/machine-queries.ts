@@ -39,6 +39,7 @@ import {
   DirectoryListingWire,
   GitDiscoveryDiagnosticWire,
   GitRepositoryWire,
+  GitWorktreeChanges,
   IssueGitState,
   RepoIdField,
   ResumeRef,
@@ -67,7 +68,7 @@ import {
 } from './desktop'
 import { GitReadOp } from './discovery'
 import { canonicalAssetType, DirListAnswer, FileReadAnswer } from './files'
-import { GitProbeTargetWire } from './git-probe'
+import { GitOverlapAnswer, GitOverlapRequest, GitProbeTargetWire } from './git-probe'
 import {
   GITHUB_LIST_MAX,
   GitBranchWire,
@@ -471,9 +472,21 @@ export const MACHINE_QUERY_KINDS = {
     answer: z.object({
       ok: z.boolean(),
       state: IssueGitState.optional(),
+      /** The files the issue's own worktree changes. Absent on a shared checkout, when git
+       *  could not say, and from an older daemon. */
+      changes: GitWorktreeChanges.optional(),
       error: z.string().optional(),
     }),
     maxAnswerBytes: 1024 * 1024,
+    timeoutMs: 60_000,
+    askedBy: ['server'],
+  }),
+  /** Would these pairs of commits conflict? Asked only for tasks that change the same files. */
+  gitOverlap: machineQueryKind({
+    kind: 'git.overlap',
+    request: GitOverlapRequest,
+    answer: GitOverlapAnswer,
+    maxAnswerBytes: 2 * 1024 * 1024,
     timeoutMs: 60_000,
     askedBy: ['server'],
   }),

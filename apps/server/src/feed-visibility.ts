@@ -42,6 +42,7 @@ import {
   parseConcertmasterEntryRowId,
   parseInteractionRowId,
   parseIssueDepId,
+  parseIssueOverlapRowId,
   parseIssueUserStateRowId,
   parseLayoutRowId,
   parseMachineAccessRowId,
@@ -365,6 +366,9 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
           isIssuePanelKind(entity) ||
           entity === 'issueGitState' ||
           entity === 'issueDep' ||
+          // Two issues that change the same files (POD-22). `personal`: readable by who may
+          // read BOTH, the `mayRead` arm below, so neither issue is named to anyone else.
+          entity === 'issueOverlap' ||
           // A curated issue event (POD-1772). `personal` and NOT a class of its
           // own: it is readable by exactly the audience of the issue it is about,
           // which is what `personal` + `mayRead` already spells.
@@ -428,6 +432,14 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
         if (ref.entity === 'issueDep') {
           const dep = parseIssueDepId(ref.entityId)
           return dep !== null && mayReadIssueFromSnapshot(userId, dep.fromId, prefetch)
+        }
+        if (ref.entity === 'issueOverlap') {
+          const pair = parseIssueOverlapRowId(ref.entityId)
+          return (
+            pair !== null &&
+            mayReadIssueFromSnapshot(userId, pair.issueId, prefetch) &&
+            mayReadIssueFromSnapshot(userId, pair.otherIssueId, prefetch)
+          )
         }
         if (ref.entity === 'pendingInteraction') {
           try {
@@ -703,6 +715,9 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
       } else if (ref.entity === 'issueDep') {
         const dep = parseIssueDepId(ref.entityId)
         if (dep !== null) issueIds.add(dep.fromId)
+      } else if (ref.entity === 'issueOverlap') {
+        const pair = parseIssueOverlapRowId(ref.entityId)
+        if (pair !== null) issueIds.add(pair.issueId).add(pair.otherIssueId)
       } else if (ref.entity === 'pendingInteraction') {
         // The subject session is in the id; `mayRead` asks the `session` arm's
         // question about it, which reads only what this pass prefetched.

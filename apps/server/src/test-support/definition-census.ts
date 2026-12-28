@@ -327,6 +327,9 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/conversations/index.ts:recordPage', ['start', 'after']],
   ['apps/server/src/store/machines.ts:scanDiagnostics', ['all', 'machine']],
   ['apps/server/src/store/issue-git-states.ts:byIds', SIZES],
+  // Size 0 is every issue with a report.
+  ['apps/server/src/store/issue-overlaps.ts:endedIssues', [0, ...SIZES]],
+  ['apps/server/src/store/issue-overlaps.ts:overlapsOfIssues', SIZES],
   ['apps/server/src/store/saved-readings.ts:byIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:contextByIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:runningByIds', SIZES],

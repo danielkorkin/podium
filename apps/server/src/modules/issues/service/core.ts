@@ -398,6 +398,11 @@ export class IssueStore {
     return committed.result !== undefined
   }
 
+  /** One change-log commit of the server's own, on tables beside the issue row (POD-22). */
+  async writeAsServer<T>(write: (scope: WriteScope) => Promise<T>): Promise<T> {
+    return (await this.arbitrated(this.serverWriter).commit({ write })).result
+  }
+
   /**
    * DRAFTS, THE ISSUE REGISTRY'S MODEL [POD-3259, spec §3.6 (b)].
    *

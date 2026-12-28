@@ -74,6 +74,8 @@ export const TABLES = [
   'issue_panel_deferred',
   'issue_panel_states',
   'issue_git_states',
+  'issue_worktree_changes',
+  'issue_overlaps',
 ] as const
 
 /** One workspace's rows of every table, each in primary-key order, on either engine. */
@@ -225,6 +227,25 @@ export async function seed(store: SessionStore, tag: Tag): Promise<void> {
     shared: false,
     dirtyFiles: tag === 'a' ? 1 : 2,
   })
+  await s.overlaps.saveChanges(
+    scope,
+    iss(2),
+    { head: `${tag}-head`, committed: [`${tag}.ts`], uncommitted: [] },
+    at,
+  )
+  await s.overlaps.savePair(
+    scope,
+    iss(1),
+    iss(2),
+    {
+      files: [{ path: `${tag}.ts` }],
+      fileCount: 1,
+      generatedCount: 0,
+      merge: 'unknown',
+      cut: false,
+    },
+    at,
+  )
 }
 /** An issue only `tag`'s workspace holds: top level, in the same repository, its own number. */
 /** The session that started each workspace's own planted issue. */

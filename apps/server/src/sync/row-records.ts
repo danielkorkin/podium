@@ -13,6 +13,7 @@ import {
   parseCheckoutRowId,
   parseConcertmasterEntryRowId,
   parseIssueDepId,
+  parseIssueOverlapRowId,
   parseIssueUserStateRowId,
   parseLayoutRowId,
   parseMemoryFactRowId,
@@ -62,6 +63,7 @@ const {
   concertmasterEntries,
   effects,
   issueDeps,
+  issueOverlaps,
   issues,
   issueUserState,
   memoryFacts,
@@ -189,6 +191,21 @@ export const ROW_RECORDS = {
     },
     issueDepToProjection,
     { invalid: 'omit' },
+  ),
+  issueOverlap: rowRecord(
+    'issueOverlap',
+    {
+      table: issueOverlaps,
+      key: { issueId: issueOverlaps.issueId, otherIssueId: issueOverlaps.otherIssueId },
+    },
+    {
+      byIds: ({ store }, ids) =>
+        store.issues.overlaps.ofIssues(
+          unique(parsed(ids, parseIssueOverlapRowId).map((key) => key.issueId)),
+        ),
+      all: ({ store }) => store.issues.overlaps.all(),
+    },
+    identity,
   ),
   issueUserState: rowRecord(
     'issueUserState',

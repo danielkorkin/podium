@@ -155,6 +155,8 @@ describe('the capture plan', () => {
       'issues -> issue_deps(workspace_id, to_id) cascade',
       'issues -> issue_git_states(workspace_id, issue_id) cascade',
       'issues -> issue_labels(workspace_id, issue_id) cascade',
+      'issues -> issue_overlaps(workspace_id, issue_id) cascade',
+      'issues -> issue_overlaps(workspace_id, other_issue_id) cascade',
       'issues -> issue_panel_artifacts(workspace_id, issue_id) cascade',
       'issues -> issue_panel_deferred(workspace_id, issue_id) cascade',
       'issues -> issue_panel_states(workspace_id, id) cascade',

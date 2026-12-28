@@ -1120,8 +1120,14 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       )
       if (!answer.ok || !answer.state)
         throw new Error(answer.error ?? 'The machine could not read the git state.')
-      return answer.state
+      return { state: answer.state, ...(answer.changes ? { changes: answer.changes } : {}) }
     },
+    gitOverlap: async (request, machineId) =>
+      await machineQueries.ask(
+        MACHINE_QUERY_KINDS.gitOverlap,
+        machineId ?? (await resolveGitMachine(store, request.cwd)),
+        request,
+      ),
     readRepo,
     resolveMachine: async (requested, cwd) => {
       try {

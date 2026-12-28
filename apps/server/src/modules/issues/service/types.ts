@@ -271,13 +271,16 @@ export interface IssueDeps {
   /**
    * The whole git state of one checkout, in ONE machine query (POD-7677; ADR 15 D5): the daemon
    * runs the shared probe over its local git. A refusal leaves the last saved state intact.
+   * With it, the files the issue's own worktree changes, when the machine could say (POD-22).
    */
   gitState(
     target: import('@podium/model').GitProbeTarget,
     machineId: MachineId | undefined,
     /** The stamp of the state (`updatedAt`): the server's clock. */
     now: string,
-  ): Promise<import('@podium/model').IssueGitState>
+  ): Promise<import('../worktree-overlaps').ProbedGitState>
+  /** Would these pairs of commits conflict (POD-22)? One machine query; it changes nothing. */
+  gitOverlap: import('../worktree-overlaps').GitOverlapPort
   /**
    * Resolve the target an unpinned machine operation would choose for cwd.
    *

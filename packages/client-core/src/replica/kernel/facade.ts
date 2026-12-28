@@ -150,6 +150,7 @@ const ALL_KINDS: readonly ReplicaKind[] = [
   'inboxNotices',
   'concertmasterEntries',
   'memoryFacts',
+  'issueOverlaps',
   'cloudMachines',
   'userPreferences',
   'agentProfiles',
@@ -588,6 +589,7 @@ export function createKernelReplica(init: KernelReplicaInit): KernelBackedReplic
         inboxNotices: project('inboxNotices'),
         concertmasterEntries: project('concertmasterEntries'),
         memoryFacts: project('memoryFacts'),
+        issueOverlaps: project('issueOverlaps'),
         cloudMachines: project('cloudMachines'),
         userPreferences: project('userPreferences'),
 

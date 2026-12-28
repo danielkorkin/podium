@@ -249,6 +249,11 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
     timestamp: 'created_at claimed_at',
     text: 'id issue_id from_author body actor on_behalf_of status claimed_by workspace_id',
   },
+  issue_overlaps: {
+    timestamp: 'updated_at',
+    json: 'files_json',
+    text: 'issue_id other_issue_id merge workspace_id',
+  },
   issue_panel_artifacts: {
     json: 'value',
     text: 'id issue_id path artifact_id workspace_id',
@@ -274,6 +279,11 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
   issue_user_state: {
     timestamp: 'read_at tucked_at joined_at assigned_at',
     text: 'user_id issue_id joined_via assigned_by workspace_id',
+  },
+  issue_worktree_changes: {
+    timestamp: 'updated_at compared_at',
+    json: 'changes_json',
+    text: 'issue_id workspace_id',
   },
   issues: {
     timestamp:

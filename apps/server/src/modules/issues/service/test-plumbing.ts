@@ -11,14 +11,18 @@ import type { IssueDeps } from './types'
  * The git state of isolated service tests, probed over the test's own scripted `readRepo`;
  * production always asks a machine.
  */
-export function issueGitTestPorts(): Pick<IssueDeps, 'gitState'> {
+export function issueGitTestPorts(): Pick<IssueDeps, 'gitState' | 'gitOverlap'> {
   return {
     async gitState(this: IssueDeps, target, machineId, now) {
-      return await probeGitState(
+      const state = await probeGitState(
         { repoOp: (op, cwd, args) => this.readRepo(op as never, cwd, args, machineId) },
         target,
         now,
       )
+      return { state }
+    },
+    async gitOverlap(request) {
+      return { pairs: request.pairs.map(() => null), generated: [] }
     },
   }
 }
@@ -65,7 +69,7 @@ export function issueTestPlumbing(
      */
     store?: SessionStore
   } = {},
-): Pick<IssueDeps, 'funnel' | 'ledger' | 'gitState'> & {
+): Pick<IssueDeps, 'funnel' | 'ledger' | 'gitState' | 'gitOverlap'> & {
   /** The real Ledger behind `ledger`, for a test that reads the log back. */
   readonly changeLog: Ledger
 } {

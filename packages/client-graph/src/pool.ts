@@ -79,6 +79,7 @@ import type {
   InstancePreferences,
   IssueBriefWire,
   IssueDescriptionWire,
+  IssueOverlapWire,
   IssuePanelArtifactWire,
   IssuePanelDeferredWire,
   IssuePanelStateWire,
@@ -311,6 +312,10 @@ export interface PoolRows {
     >
   /** POD-7745: one fact of my person memory, its feed id stamped as `id`. */
   memoryFact: Readonly<MemoryFactWire> & { readonly id: string } & Readonly<Record<string, unknown>>
+  /** POD-22: another active task that changes the same files, its feed id stamped as `id`. */
+  issueOverlap: Readonly<IssueOverlapWire> & { readonly id: string } & Readonly<
+      Record<string, unknown>
+    >
 
   /** POD-6676: profiles, workflows and trigger subscriptions, each keyed by its
    *  feed id (a binding's and a subscription's stamped as `id`). */

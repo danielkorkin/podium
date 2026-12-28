@@ -848,7 +848,12 @@ export class SessionRegistry {
 
   /** The loops' work that runs after the load: the effect runner's first sweep. */
   private startLoops(rehearseBoot: boolean): void {
-    if (this.recoveryOnly || rehearseBoot || !this.liveLoops || !this.effectsRunnerOn) return
+    if (this.recoveryOnly || rehearseBoot || !this.liveLoops) return
+    // Issues that ended while no local refresh listened here (POD-22).
+    this.startBackground('ended worktree overlaps were not cleared', () =>
+      this.issues.gitWorkflow.clearEndedOverlaps({ kind: 'issueProjection', all: true }),
+    )
+    if (!this.effectsRunnerOn) return
     this.startBackground('the first effect sweep after the load failed', () =>
       this.effectsRunner.sweep(),
     )
@@ -2490,6 +2495,10 @@ export class SessionRegistry {
       localRefreshOf(this.store).on(
         ['session'],
         async (change) => await issues.gitWorkflow.refreshSessionActivity(change),
+      ),
+      localRefreshOf(this.store).on(
+        ['issueProjection'],
+        async (change) => await issues.gitWorkflow.clearEndedOverlaps(change),
       ),
     )
     const applyRuntimeDerived = async (event: EventMap['issue.runtimeDerived']): Promise<void> => {

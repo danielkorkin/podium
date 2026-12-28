@@ -86,6 +86,7 @@ import { DateProperty, EstimateProperty } from './DateProperty'
 import { IssueAbout } from './IssueAbout'
 import { IssueAssignee } from './IssueAssignee'
 import { IssueGitHub } from './IssueGitHub'
+import { IssueConflictLine } from './IssueOverlaps'
 import { IssueParentBranch } from './IssueParentBranch'
 import { IssueParentRow } from './IssueParentRow'
 import { IssueRelations } from './IssueRelations'
@@ -267,6 +268,7 @@ export const IssueProperties = observer(function IssueProperties({
         </PropertyRow>
 
         <IssueParentBranch issue={issue} busy={busy} commands={commands} />
+        <IssueConflictLine issue={issue} onNavigate={onNavigate} />
         <IssueGitHub issue={issue} busy={busy} />
 
         {shows('type') && (

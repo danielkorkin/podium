@@ -24,6 +24,7 @@ const kindsByTable: Record<string, readonly string[]> = {
   issue_labels: ['issueProjection'],
   issue_user_state: ['issueUserState'],
   issue_git_states: ['issueGitState'],
+  issue_overlaps: ['issueOverlap'],
   issue_panel_todos: ['issuePanelTodo'],
   issue_panel_artifacts: ['issuePanelArtifact'],
   issue_panel_deferred: ['issuePanelDeferred'],
@@ -73,6 +74,9 @@ const kindsByTable: Record<string, readonly string[]> = {
  * here with its own reason. A listed migration that does not exist fails the test.
  */
 const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
+  '20261228035840_worktree-overlaps':
+    'creates empty issue_worktree_changes and issue_overlaps tables (POD-22); no other table is ' +
+    'touched, and there are no existing issueOverlap records to invalidate',
   '20261228001421_issue-github-link':
     'adds nullable issues.github_issue_url without a backfill; the issue projection shows ' +
     'githubIssueUrl only when it is set (issue-storage.ts), and no other record reads it',

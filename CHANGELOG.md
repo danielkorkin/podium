@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Profiles choose MCP servers and plugins too.** A profile under Settings → Skills & profiles can hold skills, MCP servers and plugins. Profiles are always per project: each project has its own, and a default covers new ones.
 - **GitHub pull requests and issues.** A project on GitHub shows its pull requests, issues and branches, from its menu or the command palette. Start a task from a GitHub issue, and see or create a task's pull request on its page. Podium reads GitHub through the machine's own `gh` sign-in and stores no token. Projects without GitHub look as before; other git projects get only the branch list.
 - **Pull request checks and review comments on the task.** See failing checks with their logs, and unresolved review comments, and send any of them to the task's agent to fix. Optional auto-fix sends failing checks by itself, up to 3 commits in a row. The agent pushes its fix; Podium never merges the pull request.
+- **Same files in two tasks.** A task's page names the other active tasks whose worktrees change the same files, and says when git finds they would conflict, before either one lands. It is updated at the end of an agent's turn and on commits, so edits made during a turn show once it ends.
 
 ### Changed
 - **Creating a pull request needs access to the machine.** It uses the GitHub sign-in of the task's machine, so being able to edit the task is no longer enough. Agents follow the access of the person they work for.

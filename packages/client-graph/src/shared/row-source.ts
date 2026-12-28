@@ -28,6 +28,7 @@ import {
   type CheckoutWire,
   concertmasterEntryRowId,
   INSTANCE_PREFERENCES_ROW_ID,
+  issueOverlapRowId,
   issueUserStateRowId,
   layoutRowId,
   machineAccessRowId,
@@ -221,6 +222,8 @@ const SLICE_KINDS: ReadonlySet<ReplicaKind> = new Set([
   'concertmasterEntries',
   // POD-7745: my person-memory facts, while the Memory screen reads them.
   'memoryFacts',
+  // POD-22: the tasks that share changed files with the task whose page is open.
+  'issueOverlaps',
 ])
 
 const OVERLAID: readonly OverlayTarget[] = [
@@ -267,6 +270,8 @@ const RECORD_COMPANIONS = {
   // POD-7745: one fact of person memory, keyed by its feed id
   // (`memoryFactRowId`, which names its owner); its own id is `factId`.
   memoryFact: 'memoryFacts',
+  // POD-22: keyed by its feed id (`issueOverlapRowId`); the row names both tasks.
+  issueOverlap: 'issueOverlaps',
 } as const satisfies Record<string, ReplicaKind>
 export type RecordCompanion = keyof typeof RECORD_COMPANIONS
 const RECORD_COMPANION_KINDS = Object.keys(RECORD_COMPANIONS) as RecordCompanion[]
@@ -299,6 +304,11 @@ function recordFeedIdOf(kind: RecordCompanion, row: AnyRow): string | undefined 
   if (kind === 'memoryFact') {
     return typeof row.ownerUserId === 'string' && typeof row.factId === 'string'
       ? memoryFactRowId(row.ownerUserId, row.factId)
+      : undefined
+  }
+  if (kind === 'issueOverlap') {
+    return typeof row.issueId === 'string' && typeof row.otherIssueId === 'string'
+      ? issueOverlapRowId(row.issueId, row.otherIssueId)
       : undefined
   }
   return idOf(row) ?? undefined
@@ -935,7 +945,10 @@ export function createRowSource(
         : { ...value, id: feedId, subscriptionId: raw?.id ?? value.id }
     }
     if (raw === undefined) return undefined
-    return kind === 'workflowBinding' || kind === 'concertmasterEntry' || kind === 'memoryFact'
+    return kind === 'workflowBinding' ||
+      kind === 'concertmasterEntry' ||
+      kind === 'memoryFact' ||
+      kind === 'issueOverlap'
       ? { ...raw, id: feedId }
       : raw
   }

@@ -2,6 +2,7 @@
 import { MACHINE_QUERY_KINDS as K, type QueryParsedRequest } from '@podium/protocol'
 import { answerCheckpointDiff, answerCheckpointList } from '../checkpoints/restore-command'
 import { readGitBranches } from '../git-branches'
+import { compareCommits, readWorktreeChanges } from '../git-watch/overlap'
 import { answerGitState } from '../git-watch/probe'
 import {
   readGitHubCheckLog,
@@ -39,10 +40,18 @@ async function allowedFolder(request: Root): Promise<string> {
 
 registerQueryKind(K.gitRead, (request, ctx) => checkedRead(request, ctx.signal))
 registerQueryKind(K.gitState, (request, ctx) =>
-  answerGitState(request, {
-    repoOp: (op, cwd, args) =>
-      localRepoOp(op as QueryParsedRequest<typeof K.gitRead>['op'], cwd, args, ctx.signal),
-  }),
+  answerGitState(
+    request,
+    {
+      repoOp: (op, cwd, args) =>
+        localRepoOp(op as QueryParsedRequest<typeof K.gitRead>['op'], cwd, args, ctx.signal),
+    },
+    async (target, state) => await readWorktreeChanges(target, state.dirtyFiles > 0, ctx.signal),
+  ),
+)
+registerQueryKind(
+  K.gitOverlap,
+  async (request, { signal }) => await compareCommits(request, signal),
 )
 
 // A burst of typing reads ls-files once. No timer or background work while idle.

@@ -1,10 +1,12 @@
 import { createLogger } from '@podium/logger'
 import {
+  asIssueId,
   asMachineId,
   asSessionId,
   type CredentialId,
   DEFER_NEXT_MESSAGE,
   type GitProbeTarget,
+  type GitWorktreeChanges,
   type IssueGitState,
   type IssueId,
   type IssueProjection,
@@ -40,6 +42,7 @@ import {
   freeOptionsOf,
   freeWorktreeIfUnused,
 } from '../worktree-free-command'
+import { WorktreeOverlaps } from '../worktree-overlaps'
 import { cleanupRefusal, orderWorktreeRemoval } from '../worktree-remove-command'
 import { IssueAssistantDigestModule, type ModelCall } from './assistant'
 import type { IssueStore } from './core'
@@ -125,6 +128,8 @@ export class IssueGitWorkflowModule {
   private readonly assistant: IssueAssistantDigestModule
   /** Closed-worktree reclamation and background-job revalidation (POD-564). */
   private readonly worktreeGc: IssueWorktreeGcModule
+  /** Active issues that change the same files (POD-22). */
+  private readonly overlaps: WorktreeOverlaps
 
   constructor(
     readonly store: IssueStore,
@@ -138,6 +143,7 @@ export class IssueGitWorkflowModule {
     // are triggered by session activity (POD-1606). Assigned here rather than at the
     // declaration so it is an injected collaborator, not owned state.
     this.assistant = new IssueAssistantDigestModule(store)
+    this.overlaps = new WorktreeOverlaps(store)
     // Capability methods are also handed to lifecycle ports as callbacks. Keep
     // the module as the receiver so its per-instance timers and git-attribution
     // maps can never fall through to undefined or leak into module-global state.
@@ -1320,14 +1326,26 @@ export class IssueGitWorkflowModule {
    */
   async refreshGitState(id: string, fallbackCwd?: string): Promise<void> {
     const observation = await this.probeGitStateOnce(id, fallbackCwd)
-    if (observation) await this.store.setGitState(id, observation.state, observation.landedAt)
+    if (!observation) return
+    await this.store.setGitState(id, observation.state, observation.landedAt)
+    if (observation.changes)
+      await this.overlaps
+        .reported(asIssueId(id), observation.changes)
+        .catch((err: unknown) => log.warn('could not compare worktrees', { issueId: id, err }))
+  }
+
+  /** Issues were saved, in any process: an overlap with one that ended goes (POD-22). */
+  async clearEndedOverlaps(change: LocalRefreshChange): Promise<void> {
+    await this.overlaps.clearEnded('all' in change ? undefined : change.ids)
   }
 
   /** Run one probe; its answer, or nothing when the probe failed or the issue moved on. */
   private async probeGitStateOnce(
     id: string,
     fallbackCwd?: string,
-  ): Promise<{ state: IssueGitState; landedAt: string | null } | undefined> {
+  ): Promise<
+    { state: IssueGitState; changes?: GitWorktreeChanges; landedAt: string | null } | undefined
+  > {
     const row = await this.store.row(id)
     if (!row || row.deletedAt) return undefined
     // Landed and freed [POD-2151]: the merge action wrote the settled state
@@ -1363,10 +1381,10 @@ export class IssueGitWorkflowModule {
         finished: this.store.isClosed(row) || row.stage === 'review',
       }
       const machineId = row.machineId ?? undefined
-      const state = await this.store.d.gitState(target, machineId, this.store.now())
+      const answer = await this.store.d.gitState(target, machineId, this.store.now())
       // Discard it rather than overwrite the state the merge action settled.
       if (((await this.store.row(id))?.landedAt ?? null) !== landedAt) return undefined
-      return { state, landedAt }
+      return { ...answer, landedAt }
     } catch {
       // Probe failure leaves the last completed state intact.
       return undefined

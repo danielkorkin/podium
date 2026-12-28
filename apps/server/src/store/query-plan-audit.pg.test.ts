@@ -611,6 +611,18 @@ const WHOLE_TABLE_READS: ReadonlyMap<string, string> = new Map([
     'A keyset page of stored conversation records, bounded by the requested page size, for full truth and bootstrap. The first page walks the id index.',
   ],
   [
+    'apps/server/src/store/issue-overlaps.ts:allOverlaps',
+    'Every pair of active issues that share files, for the `issueOverlap` record full stream at client bootstrap. Bounded by the active issues with an overlap; a pair is deleted when either ends (POD-22).',
+  ],
+  [
+    'apps/server/src/store/issue-overlaps.ts:activeOfRepo',
+    'One row per active issue with a reported worktree, a few dozen; rows are deleted when the issue ends. Run when a worktree reported a change, and once at start (POD-22).',
+  ],
+  [
+    'apps/server/src/store/issue-overlaps.ts:endedIssues [0]',
+    'One row per active issue with a reported worktree, a few dozen; rows are deleted when the issue ends. Run when a worktree reported a change, and once at start (POD-22).',
+  ],
+  [
     'apps/server/src/store/issue-git-states.ts:pageOf',
     'A keyset page of stored git observations joined to live issues, bounded by requested page size. The first page walks the observation primary key.',
   ],

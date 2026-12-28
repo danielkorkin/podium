@@ -198,6 +198,20 @@ post an offer naming the decision you need (merge, send back, discuss).
 
 <a id="landing-on-main"></a>
 
+## Same files in two tasks
+
+A task's page names every other active task of the repository whose worktree changes the same files,
+committed or not, and says when git finds that merging the two would conflict. It informs; it blocks
+no merge.
+
+- **When it is updated:** at the end of an agent's turn, on a commit, and when a parent branch moves.
+  Edits made during a turn show once that turn ends. Nothing polls.
+- **"Conflicts not checked" is not "No conflict so far".** Not checked means the machine was away,
+  it lacks one of the two commits, or a shared file has uncommitted edits.
+- **Very large changes:** a worktree reports at most 2,000 files. Past that, the page says that not
+  all files were compared, also when no shared file was seen.
+- Lock files and generated files are counted, and never raise the notice by themselves.
+
 ## Landing on the parent branch
 
 This is the Podium repository's landing policy. Landing integrates an issue into

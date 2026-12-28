@@ -314,6 +314,10 @@ export const TABLE_RETENTION: Readonly<Record<string, TableRetention>> = {
   issue_user_state: bounded('Per person per issue; deleted with it.'),
   issue_message_user_state: bounded('Per person per issue message; deleted with it (cascade).'),
   issue_git_states: bounded('One git state per issue with a worktree.'),
+  issue_worktree_changes: bounded('One row per active issue with its own worktree.'),
+  issue_overlaps: bounded(
+    'Pairs of active issues that share changed files; deleted when they stop.',
+  ),
   issue_panel_todos: bounded("One issue's panel todos; removed when an agent removes them."),
   issue_panel_artifacts: bounded(
     "One issue's panel artifacts; removed when an agent removes them.",

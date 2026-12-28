@@ -64,6 +64,7 @@ describe('the declared schema', () => {
       'issue',
       'issueBrief',
       'issueDescription',
+      'issueOverlap',
       'issuePanelArtifact',
       'issuePanelDeferred',
       'issuePanelState',

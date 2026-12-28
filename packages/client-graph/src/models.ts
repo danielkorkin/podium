@@ -17,6 +17,7 @@ import type {
   IssueBriefWire,
   IssueDescriptionWire,
   IssueGitState,
+  IssueOverlapWire,
   IssuePanel,
   IssuePanelArtifact,
   IssuePanelArtifactWire,
@@ -2661,6 +2662,15 @@ export class MemoryFactModel extends EntityModel {
 }
 export interface MemoryFactModel extends Readonly<MemoryFactWire> {}
 
+/** ANOTHER ACTIVE TASK THAT CHANGES THE SAME FILES (POD-22): held while a task's page shows it. */
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: installFields installs every schema field on this prototype; the interface describes those accessors.
+export class IssueOverlapModel extends EntityModel {
+  constructor(id: string, host: ModelHost) {
+    super('issueOverlap', id, host)
+  }
+}
+export interface IssueOverlapModel extends Readonly<IssueOverlapWire> {}
+
 /**
  * THE INSTANCE SETTINGS (POD-6677): one synced record for the whole instance,
  * every member's, resolved with defaults by the row source from its flat leaf
@@ -2804,6 +2814,7 @@ export type ModelOf = {
   inboxNotice: InboxNoticeModel
   concertmasterEntry: ConcertmasterEntryModel
   memoryFact: MemoryFactModel
+  issueOverlap: IssueOverlapModel
   agentProfile: AgentProfileModel
   workflow: WorkflowModel
   workflowRevision: WorkflowRevisionModel
@@ -2839,6 +2850,7 @@ export const MODEL_CLASSES: Readonly<Partial<Record<EntityName, ModelClass>>> = 
   inboxNotice: InboxNoticeModel,
   concertmasterEntry: ConcertmasterEntryModel,
   memoryFact: MemoryFactModel,
+  issueOverlap: IssueOverlapModel,
   instancePreferences: InstancePreferencesModel,
 }
 

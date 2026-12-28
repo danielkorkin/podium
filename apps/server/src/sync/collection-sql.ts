@@ -58,6 +58,7 @@ import {
   clausesOf,
   concertmasterEntryRowId,
   issueDepId,
+  issueOverlapRowId,
   issueUserStateRowId,
   memoryFactRowId,
   type PageSpec,
@@ -89,6 +90,7 @@ const {
   conversations,
   issueDeps,
   issueGitStates,
+  issueOverlaps,
   issuePanelArtifacts,
   issuePanelDeferred,
   issuePanelStates,
@@ -332,6 +334,15 @@ const TABLES = {
   issueGitState: table(issueGitStates, [issueGitStates.issueId], {
     id: plain(issueGitStates, issueGitStates.issueId),
   }),
+  issueOverlap: table(
+    issueOverlaps,
+    [issueOverlaps.issueId, issueOverlaps.otherIssueId],
+    {
+      issueId: plain(issueOverlaps, issueOverlaps.issueId),
+      otherIssueId: plain(issueOverlaps, issueOverlaps.otherIssueId),
+    },
+    { idOf: (keys) => issueOverlapRowId(String(keys[0]), String(keys[1])) },
+  ),
   conversation: table(conversations, [conversations.id], {
     id: plain(conversations, conversations.id),
     // A missing time reads as the empty text, which no rule's time passes and

@@ -39276,12 +39276,12 @@
       "file": "apps/mobile/src/client/test-replica.ts",
       "holder": "createMobileTestReplica/replica",
       "rule": "reader-summary",
-      "tokens": "db6b6a87062961c4ed26a07a07cffd0a42671ab8aed8169f8bd0de7cd174d331",
+      "tokens": "93538b0fbab49cb3dd1811462f842eeb26cb0a2b1d3e04715da212c38e646bc1",
       "gate": [],
       "origin": [
         "6f11c75cfd59086594ade3cce541105aa89e50bdeacf7b6418f676ea43226c12"
       ],
-      "fingerprint": "742545f97ac32f884dd10269f14e3fe58e1266e30e7088ebae2b29f6db2743eb",
+      "fingerprint": "5ff12ca2b7f1e446c9a9c2e3a68b26ba63087c09cbe1834d9e36d8309c32c481",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5801",
@@ -39312,12 +39312,12 @@
       "file": "apps/mobile/src/client/test-replica.ts",
       "holder": "createMobileTestReplica/replica",
       "rule": "helper-consumer",
-      "tokens": "d61263041bc3d51de962ea5da3866a4ad726a37c1faadfcd1c9cba70796bfd8b",
+      "tokens": "5cb1e8f4738ce582ed3777c6bef4051ef8b9d22b917d2343e8932f425f3c93d8",
       "gate": [],
       "origin": [
         "6f11c75cfd59086594ade3cce541105aa89e50bdeacf7b6418f676ea43226c12"
       ],
-      "fingerprint": "50cc5ce173622db1ca40dc6b354775599c5aa9b27981dde2f446cf78fa324e86",
+      "fingerprint": "3ef310ebbb745825132af45d929b776917499e4d409f39a49e2be0b7f19bb808",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5801",
@@ -39330,12 +39330,12 @@
       "file": "packages/client-core/src/demo/demo-replica.ts",
       "holder": "createDemoReplica",
       "rule": "reader-summary",
-      "tokens": "16f92b03dfced4c4ae979c51b2e94cd971f7bb9bc292718907d70d0a98dfbf17",
+      "tokens": "2c966e37ed2cf8cda83790233d050a5ea64f5f49a59b8e91a1688a22df0db3f3",
       "gate": [],
       "origin": [
         "6a38dd81c5dae2ff245d1a2187718e0367d4b389f2610fbbf87b1b2efaae894a"
       ],
-      "fingerprint": "2a395b34f708de947d50a0085a95ed748510b3336af20ccda200bfc0016a1a40",
+      "fingerprint": "ef9f417ed1daacff6d8cc3df850fb5d71cab63d389e7237bfb85a3dcc6acc370",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5801",
@@ -39348,14 +39348,14 @@
       "file": "apps/web/src/lib/kernelReplica.ts",
       "holder": "openKernelAssembly/assembly",
       "rule": "helper-consumer",
-      "tokens": "3f3946d5ce1cba2ca9e73217857259165b93a0cb935cc80b07b9da8580d9af87",
+      "tokens": "23f00acc26844d77d4a6a82799d231b1b4d73f35f67ecbb0f16a53acc26abe71",
       "gate": [
         "exit:then:5e2a14e1fded6dcf5bd2bbeb0a38680fd681e01937e3beb0794cbfbe6fbfbbad"
       ],
       "origin": [
         "6eaa0385ee25575a2b8641ff25b6cd72ef2fa78aca967cd7f17f5c096194a7f4"
       ],
-      "fingerprint": "1cd3b8c2aebca461a3ba0e1679959748f55aa31e8236a9602073c638556c0e6f",
+      "fingerprint": "fdee57d6f62247743d07790f86c6329ae1c0490557651bc1b1ff9c9508aa044a",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5801",
@@ -39368,7 +39368,7 @@
       "file": "packages/client-core/src/replica-assembly/assembly.ts",
       "holder": "openReplicaAssembly/facade",
       "rule": "reader-summary",
-      "tokens": "3bd211025f16939bec5adc1f5e3d3518f3272cbd3601df595a6cd998e25be7eb",
+      "tokens": "b97af6697aeea53e27acbff587c7956fce70fc8920e75971d0f4ed176f64ddfd",
       "gate": [
         "exit:then:2add58fa692a9dfe7737492b2446bf6c801473caeea929a8d748c72f5d0a6624",
         "exit:then:99d6c8122697f27293f4373c3ae6b7dddc99d6a1bbe120cb0edfcfddec8ba89a",
@@ -39377,7 +39377,7 @@
       "origin": [
         "06a7d5a6580fad58186482c1a3ea529a3c50d7929ca125adf7a44bafb4c6e455"
       ],
-      "fingerprint": "21deaea1e48d7dc3c0a1d7227ebab6f274fc482928dec3153158da2a2266407f",
+      "fingerprint": "3fb7d90bd9156569b7bdb14526c3ce5650c32935bcd57cd2ccc41b54582a7866",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-8047",
@@ -39390,7 +39390,7 @@
       "file": "packages/client-core/src/replica-assembly/assembly.ts",
       "holder": "openReplicaAssembly/facade",
       "rule": "helper-consumer",
-      "tokens": "469428541200ab611b96df1d127892451bfee9d43871c50c7b9ad8c1a76abf4c",
+      "tokens": "40d12fec1ebfa84f0a6b30e19a031d207887e7a380eec52ba41e4784958d4287",
       "gate": [
         "exit:then:2add58fa692a9dfe7737492b2446bf6c801473caeea929a8d748c72f5d0a6624",
         "exit:then:99d6c8122697f27293f4373c3ae6b7dddc99d6a1bbe120cb0edfcfddec8ba89a",
@@ -39400,7 +39400,7 @@
         "06a7d5a6580fad58186482c1a3ea529a3c50d7929ca125adf7a44bafb4c6e455",
         "a4d15dd05cff7e7b6d651c6208c8ed24cc3d278d5385d9e776ea242048950750"
       ],
-      "fingerprint": "e0b152eb364139fc070c735b92120c5b70eccfdd12a622a0821b7bbf3e8b9ebb",
+      "fingerprint": "835c63a1f4ff556de9e0aa76610423f1508b4ddbfa649b9c7909c2941777e503",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-7193",
@@ -43209,6 +43209,43 @@
       "bound": "The registered repositories, and the unarchived tasks of the one project shown, held on the device.",
       "reason": "One index by branch, checkout and GitHub address per open sheet, so each row is a map lookup. It is released when the sheet closes.",
       "guard": "packages/client-graph/src/project-github-view.test.ts matches tasks in this project only; exact fingerprint and multiplicity."
+    },
+    {
+      "file": "packages/client-graph/src/issue-overlaps.ts",
+      "holder": "issueOverlapIds/view:callback/computed:callback",
+      "rule": "loop:for-of",
+      "tokens": "583ab9050e28f4b6c5d4be0ca3f9d3a572b5bf599414fbe8570d85a8277a32a6",
+      "gate": [],
+      "origin": [
+        "2e756d17df6f179ad0af750d71b4ea9bf7e6f0e618ecb490262fc4fd8db3fb6c",
+        "e50fbd9b08bb045aaeded201778ffaf53529cdfc2929a6f3c311581361ffc3b1"
+      ],
+      "fingerprint": "326899dcd9c8b1e9df2100b0a90e0e707631c97ebabecde2c94f75d4db077b9b",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-22",
+      "trigger": "A change to an open task page's overlaps, or a reader of that page",
+      "bound": "The active tasks that change the same files as the tasks on screen: a device holds a task's overlaps only while its page reads them (the issueOverlap.ofIssue collection).",
+      "reason": "The task page reads the resident issueOverlap rows and keeps one task's; the table holds only the tasks on screen, so the work follows the open page, not the tracker.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-graph/src/issue-overlaps.ts",
+      "holder": "issueOverlapIds/view:callback/computed:callback",
+      "rule": "enumerate:values",
+      "tokens": "32c5d3db6cba34e494e2795c2ceb5ad0c96b758a5ccd604faeb430c3222992ea",
+      "gate": [],
+      "origin": [
+        "2e756d17df6f179ad0af750d71b4ea9bf7e6f0e618ecb490262fc4fd8db3fb6c"
+      ],
+      "fingerprint": "84d14820ecff0ed7b986a79d6d1869717e37e9b4dc3e332c165891440dfbc45b",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-22",
+      "trigger": "A change to an open task page's overlaps, or a reader of that page",
+      "bound": "The active tasks that change the same files as the tasks on screen: a device holds a task's overlaps only while its page reads them (the issueOverlap.ofIssue collection).",
+      "reason": "The task page reads the resident issueOverlap rows and keeps one task's; the table holds only the tasks on screen, so the work follows the open page, not the tracker.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     }
   ]
 }

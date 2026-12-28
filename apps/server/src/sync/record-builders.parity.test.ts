@@ -184,9 +184,10 @@ describe('record builders (POD-6763)', () => {
   it('registers every record kind once', () => {
     const kinds = serverRecordBuilders().kinds()
     // The shipOrder and shipLane builders were removed with the shipper. The
-    // later cloudMachine addition leaves 37; declaration membership is checked below.
-    expect(kinds).toHaveLength(37)
-    expect(new Set(kinds).size).toBe(37)
+    // later cloudMachine and issueOverlap additions leave 38; declaration membership is checked
+    // below.
+    expect(kinds).toHaveLength(38)
+    expect(new Set(kinds).size).toBe(38)
     expect(
       () => new RecordBuilderRegistry([...DATABASE_ONLY_BUILDERS, DATABASE_ONLY_BUILDERS[0]!]),
     ).toThrow(/already registered/)
