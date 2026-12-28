@@ -23,6 +23,9 @@ file it could not save first; it leaves it in place and names it.
 
 ## Limits
 
+- **Agents are told at once, as a turn of their own.** An idle agent starts a short turn to read the
+  message, so restoring all files, an undo included, is refused until that turn ends. The first
+  checkpoint after a restore can be marked approximate, because the files are that new.
 - **The start of a turn is seen just after it began.** When nothing changed since the turn before
   ended, that turn's last checkpoint is this turn's start, and none is made. When the agent had
   already changed a file, the checkpoint is marked approximate, and the panel says so.

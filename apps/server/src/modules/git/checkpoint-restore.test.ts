@@ -11,6 +11,7 @@ import { userCommandPrincipal } from '../../command-principal'
 import { SessionRegistry } from '../../live/relay'
 import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
 import { endCommandAsMachine } from '../../test-support/machine-command-end'
+import { deliveryJob } from '../../test-support/message-delivery-jobs'
 import { openTestStore } from '../../test-support/open-test-store'
 import { commandEndedContext, expireDueCommands } from '../machine-commands'
 import {
@@ -194,6 +195,14 @@ describe('telling the agents', () => {
     expect(record?.status).toBe('succeeded')
     expect(JSON.stringify(record)).toContain('src/b.ts')
     expect(JSON.stringify(record?.result)).not.toContain(TREE)
+  })
+
+  it('hands the message on at once, before anything the person sends next', async () => {
+    await h.session('here', TREE)
+    const { commandId } = await h.ask({ root: TREE, checkpoint: ID })
+    await endCommandAsMachine(h.store, commandId, { state: 'succeeded', result })
+    const job = await deliveryJob(h.store, { kind: 'session', id: 'here' as never })
+    expect(job?.dueAt).toBeLessThanOrEqual(Date.now())
   })
 
   it('leaves out the worktrees inside the main checkout', async () => {

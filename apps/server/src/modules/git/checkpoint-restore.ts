@@ -207,7 +207,8 @@ async function tellAgents(
     const roots = [
       ...new Set([result.root, body.data.worktreeRoot ?? body.data.cwd].filter((r) => !!r)),
     ] as string[]
-    for (const sessionId of await sessionsIn(store, command.machineId, roots)) {
+    const told = await sessionsIn(store, command.machineId, roots)
+    for (const sessionId of told) {
       await saveSystemSessionNotice(
         store,
         ledger.writes.system('messages.server'),
@@ -216,6 +217,12 @@ async function tellAgents(
         text,
       )
     }
+    // Handed on now: a saved notice has no attempt of its own, and the job's safety net is 30
+    // seconds away. A prompt the person sends before then would reach the agent first.
+    await store.messages.scheduleDelivery(
+      told.map((id) => ({ kind: 'session' as const, id })),
+      { delayMs: 0 },
+    )
   }
   if (!parsed.success || result.root === undefined) return undefined
   const { root: _root, ...shown } = result
