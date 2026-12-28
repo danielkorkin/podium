@@ -24,6 +24,7 @@ vi.mock('@/features/settings/stable-access', () => {
   const trpc = {
     repos: { setPrefix: { mutate: h.setPrefix }, remove: { mutate: h.remove } },
     memory: { corrections: { query: async () => ({ corrections: [] }) } },
+    projectCommands: { get: { query: async () => ({ overrides: null, approvals: 0 }) } },
     machineQueries: { ask: { query: async () => ({ ok: false, reason: 'timeout', message: '' }) } },
   }
   return { useSettingsTrpc: () => trpc, useSettingsClient: () => ({ trpc }) }
