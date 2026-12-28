@@ -25,6 +25,7 @@ import { useDeviceState, useUiValue } from '@podium/client-core/react'
  * which project the composer opens on.
  */
 
+import { restoreCancelledTask } from '@podium/client-core/sent-task'
 import { FIRST_TASK_ACTIVATION_DRAFT_KEY } from '@podium/client-core/ui-state'
 import { machinePathsEqual } from '@podium/model/browser'
 import { useEffect, useRef } from 'react'
@@ -34,7 +35,6 @@ import {
   readFirstTaskDraft,
 } from '@/features/setup/first-task-draft'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
-import { boxIsFree, takeCancelledTask } from './cancelled-start'
 import { newTaskOverlayOrigin, openNewTaskOverlay } from './new-task-overlay'
 
 export interface NewTask {
@@ -90,11 +90,9 @@ export function useNewTask(
       return
     }
     // A cancelled start's text that found the box taken shows now, if it is free.
-    const cancelled = boxIsFree(previous) ? takeCancelledTask(uiState) : undefined
-    const sent = previous.launchKind !== '' && !previous.launchError
-    persistFirstTaskDraft(
-      uiState,
-      cancelled ?? {
+    if (!restoreCancelledTask(uiState)) {
+      const sent = previous.launchKind !== '' && !previous.launchError
+      persistFirstTaskDraft(uiState, {
         ...EMPTY_FIRST_TASK_DRAFT,
         repoPath: repoPath ?? previous.repoPath,
         // A named project brings its own machine with it; keeping the last one
@@ -107,8 +105,8 @@ export function useNewTask(
         launchPicked: previous.launchPicked === true,
         title: sent ? '' : previous.title,
         attachments: sent ? [] : previous.attachments,
-      },
-    )
+      })
+    }
     // Opened over the current screen, which stays mounted and selected
     // underneath; only the view is switched, and only if it has to be.
     const active = document.activeElement

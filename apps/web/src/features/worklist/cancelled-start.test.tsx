@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 /** A START CANCELLED WHILE MY RULES CHOOSE GIVES ITS TEXT BACK (POD-59). */
+import { keepSentTask } from '@podium/client-core/sent-task'
 import { FIRST_TASK_ACTIVATION_DRAFT_KEY, NEW_TASK_SENT_KEY } from '@podium/client-core/ui-state'
 import { asIssueId, asMutationId, asSessionId } from '@podium/model'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -11,7 +12,7 @@ import {
   persistFirstTaskDraft,
   readFirstTaskDraft,
 } from '@/features/setup/first-task-draft'
-import { CancelledStarts, keepSentTask } from './cancelled-start'
+import { CancelledStarts } from './cancelled-start'
 import { useNewTask } from './new-task'
 import { closeNewTaskOverlay, newTaskOverlayOrigin } from './new-task-overlay'
 

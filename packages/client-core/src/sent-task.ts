@@ -54,26 +54,29 @@ export function keepSentTask(ui: Ui, draft: FirstTaskDraft): void {
 }
 
 /** Nothing the person is still writing: empty, or a start already on its way. */
-export function newTaskIsFree(draft: FirstTaskDraft): boolean {
+function newTaskIsFree(draft: FirstTaskDraft): boolean {
   if (draft.launchError || draft.pendingIssueId) return false
   return draft.launchKind !== '' || (!draft.title.trim() && draft.attachments.length === 0)
 }
 
-/** A sent start ended. Cancelled, its text goes back into New Task, never over newer text. */
-export function endSentTask(ui: Ui, sent: FirstTaskDraft, cancelled: boolean): void {
+/** A sent start ended. Cancelled, its text goes back into New Task, never over newer text; true
+ *  when it did. */
+export function endSentTask(ui: Ui, sent: FirstTaskDraft, cancelled: boolean): boolean {
   if (!cancelled) {
     writeSent(ui, others(ui, sent))
-    return
+    return false
   }
   writeSent(ui, [...others(ui, sent), { draft: sent, cancelled: true }])
-  restoreCancelledTask(ui)
+  return restoreCancelledTask(ui)
 }
 
-/** Puts the newest cancelled text that is still waiting back into New Task, if that is free. */
-export function restoreCancelledTask(ui: Ui): void {
-  if (!newTaskIsFree(readFirstTaskDraft(ui.get(FIRST_TASK_ACTIVATION_DRAFT_KEY)))) return
+/** Puts the newest cancelled text that is still waiting back into New Task, if that is free.
+ *  True when it did. */
+export function restoreCancelledTask(ui: Ui): boolean {
+  if (!newTaskIsFree(readFirstTaskDraft(ui.get(FIRST_TASK_ACTIVATION_DRAFT_KEY)))) return false
   const waiting = readSentTasks(ui.get(NEW_TASK_SENT_KEY)).findLast((row) => row.cancelled)
-  if (!waiting) return
+  if (!waiting) return false
   persistFirstTaskDraft(ui, withoutCreateReservation(waiting.draft))
   writeSent(ui, others(ui, waiting.draft))
+  return true
 }

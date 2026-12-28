@@ -22,6 +22,7 @@ import {
   rememberLaunchPick,
 } from '@podium/client-core/agent-models'
 import { randomUUID } from '@podium/client-core/id'
+import { keepSentTask } from '@podium/client-core/sent-task'
 import {
   FIRST_TASK_ACTIVATION_DRAFT_KEY,
   FLIGHT_DECK_COLUMN_MODE_KEY,
@@ -69,7 +70,6 @@ import { useSettingsClient } from '@/features/settings/stable-access'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import { useTipMoment } from '@/features/tips'
 import { useGitHubStarOnNewPrompt } from '@/features/tips/github-star-tip'
-import { keepSentTask } from '@/features/worklist/cancelled-start'
 import { noteFirstSend } from '@/features/worklist/first-send-tip'
 import { agentFleetStatus, candidateFromAvailability } from '@/lib/agent-capability'
 import { HelpButton } from '@/lib/ControlHelp'
