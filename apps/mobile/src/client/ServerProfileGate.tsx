@@ -2146,23 +2146,26 @@ function PairingSetup({
       />
     )
 
+  const cancelButton = canCancel ? (
+    <PressableScale
+      style={styles.cancelSetup}
+      onPress={onCancel}
+      accessibilityRole="button"
+      accessibilityLabel="Cancel server setup"
+    >
+      <Text style={styles.linkText}>Cancel</Text>
+    </PressableScale>
+  ) : null
+
   return (
     <KeyboardAvoidingRoot
       style={styles.setup}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       automaticOffset
     >
+      {Platform.OS === 'web' ? cancelButton : null}
       <ScrollView contentContainerStyle={styles.setupContent} keyboardShouldPersistTaps="handled">
-        {canCancel ? (
-          <PressableScale
-            style={styles.cancelSetup}
-            onPress={onCancel}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel server setup"
-          >
-            <Text style={styles.linkText}>Cancel</Text>
-          </PressableScale>
-        ) : null}
+        {Platform.OS === 'web' ? null : cancelButton}
         <Text style={styles.eyebrow}>PODIUM MOBILE</Text>
         <Text style={styles.setupTitle}>
           {step === 'waiting' ? 'Confirm on your computer' : 'Connect to your Podium'}
@@ -2360,9 +2363,13 @@ const styles = StyleSheet.create({
   },
   cancelSetup: {
     // On web the keyboard shrinks the page and the centred title slid under
-    // this; there it takes its own row.
+    // this; there it keeps its own row above the part that scrolls.
     ...(Platform.OS === 'web'
-      ? { alignSelf: 'flex-end' as const }
+      ? {
+          alignSelf: 'flex-end' as const,
+          marginRight: 24,
+          marginTop: 'max(8px, env(safe-area-inset-top))' as unknown as number,
+        }
       : { position: 'absolute' as const, top: 54, right: 24, zIndex: 2 }),
     minHeight: 44,
     justifyContent: 'center',
