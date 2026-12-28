@@ -57,7 +57,12 @@ export function registerSavedPromptRecord(
 
   registerRecordKind(registry, SAVED_PROMPT_RECORD, {
     target: async (_op, id, { principal }) => {
-      if (principal.kind === 'agent') {
+      // An agent's session, in both its shapes: as itself, or as its person with the session named
+      // on the capability. Support staff are refused at the entry point.
+      if (
+        principal.kind === 'agent' ||
+        (principal.kind === 'user' && principal.capability.actorSessionId !== undefined)
+      ) {
         return refuseTarget({
           kind: 'unauthorized',
           message: 'saved prompts are changed by people, not by agent sessions',

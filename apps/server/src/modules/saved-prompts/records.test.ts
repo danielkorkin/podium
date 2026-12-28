@@ -126,7 +126,7 @@ describe('saved prompt records', () => {
     }
   })
 
-  it('refuses an agent session, also for its own person', async () => {
+  it('refuses an agent session in both its shapes, and support staff, every write', async () => {
     const o = await makeOracle()
     const { sessionId } = await o.call.sessions.create({ agentKind: 'shell', cwd: '/a' })
     const agent = await permissiveFixturePrincipalAsync(
@@ -134,9 +134,44 @@ describe('saved prompt records', () => {
       await o.reg.live.sessions.capabilityForSession(sessionId),
       { parentSessionOf: async () => undefined, onBehalfOfFor: async () => admin },
     )
-    const refused = await write(o, agent, 'create', { id: savedPromptId(admin), fields })
-    expect(refused.reply).toMatchObject({ outcome: 'rejected' })
-    expect(refused.rows).toEqual([])
+    const person = as(admin)
+    const callers: Record<string, CommandPrincipal> = {
+      agent,
+      'session as its person': {
+        ...person,
+        capability: { ...person.capability, actorSessionId: sessionId },
+      },
+      support: userCommandPrincipal(SELF_HOSTED_WORKSPACE_ID, admin, 'support'),
+    }
+    expect(agent.kind).toBe('agent')
+    const repoId = await project(o)
+    const places = [
+      { newId: () => savedPromptId(admin), where: {} },
+      { newId: () => savedPromptId(null), where: { repoId } },
+    ]
+    for (const { newId, where } of places) {
+      const id = newId()
+      const made = await write(o, person, 'create', { id, fields: { ...fields, ...where } })
+      expect(made.outcome).toBe('applied')
+      const before = await o.store.savedPrompts.get(id)
+      for (const [name, caller] of Object.entries(callers)) {
+        const planted = newId()
+        const attempts = [
+          await write(o, caller, 'create', { id: planted, fields: { ...fields, ...where } }),
+          await write(o, caller, 'edit', { id, patch: { text: 'planted' }, expectedRevision: 1 }),
+          await write(o, caller, 'remove', { id, expectedRevision: 1 }),
+        ]
+        for (const { reply, rows } of attempts) {
+          expect(reply, name).toMatchObject({
+            outcome: 'rejected',
+            refusal: { kind: 'unauthorized' },
+          })
+          expect(rows, name).toEqual([])
+        }
+        expect(await o.store.savedPrompts.get(planted), name).toBeUndefined()
+        expect(await o.store.savedPrompts.get(id), name).toEqual(before)
+      }
+    }
   })
 
   it('stops at the limit for one person, and counts nobody else’s', async () => {

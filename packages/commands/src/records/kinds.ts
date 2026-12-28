@@ -867,8 +867,8 @@ export const SAVED_PROMPT_RECORD = defineSyncedKind({
     revision: status(z.number().int(), ROW.savedPrompts),
     createdBy: status(UserIdField, ROW.savedPrompts),
     updatedBy: status(UserIdField, ROW.savedPrompts),
-    createdAt: status(z.string(), ROW.savedPrompts),
-    updatedAt: status(z.string(), ROW.savedPrompts),
+    createdAt: status(z.string().max(4096), ROW.savedPrompts),
+    updatedAt: status(z.string().max(4096), ROW.savedPrompts),
   },
   ops: {
     create: { policy: SAVED_PROMPT_WRITE, note: 'Save a prompt, for yourself or for a project.' },
