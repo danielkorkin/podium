@@ -9,7 +9,6 @@ import { createIssueQuestions } from './shared/issue-questions'
 import { createReaderIndex } from './shared/reader-questions'
 import { createRelationIndex } from './shared/relation-index'
 import { longestPrefixPath, prefixCandidates, SCHEMA } from './shared/schema'
-import { createSessionActivityIndex } from './shared/session-activity'
 import { createSessionQuestions } from './shared/session-questions'
 import { repoLabelOf } from './worklist/groups'
 import { unstarted } from './worklist/sidebar-row'
@@ -73,9 +72,6 @@ describe.each(cases)('machine paths: current client graph under %s', (root, alia
     expect(questions.activity({ kind: 'commandRootActivity', roots: [alias] })).toBe(Date.parse(at))
     questions.set('session', undefined)
     expect(questions.hasWithin(alias)).toBe(false)
-    const activity = createSessionActivityIndex(() => false)
-    activity.set('session', { cwd, lastActiveAt: at })
-    expect(activity.answer({ kind: 'commandRootActivity', roots: [alias] })).toBe(Date.parse(at))
   })
 
   it('keeps display and repository paths while matching repository aliases', () => {

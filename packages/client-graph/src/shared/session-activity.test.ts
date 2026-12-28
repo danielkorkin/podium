@@ -1,3 +1,4 @@
+import { isMachinePathWithinRoot } from '@podium/model/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { createDeviceIndex } from './device-index'
 import { SCHEMA } from './schema'
@@ -23,7 +24,8 @@ function fixture(rows: RowRecord[]) {
         if (
           !question.roots.some(
             (root) =>
-              row.cwd === root || (question.match !== 'exact' && row.cwd.startsWith(`${root}/`)),
+              row.cwd === root ||
+              (question.match !== 'exact' && isMachinePathWithinRoot(root, row.cwd)),
           )
         )
           return []
