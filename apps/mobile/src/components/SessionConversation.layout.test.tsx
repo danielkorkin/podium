@@ -225,7 +225,8 @@ describe('native lifecycle footer first layout', () => {
     const scroll = screen.getByTestId('ask-question-scroll')
     expect(getComputedStyle(card.parentElement as HTMLElement).flexShrink).toBe('1')
     expect(getComputedStyle(card).flexShrink).toBe('1')
-    expect(getComputedStyle(scroll).flexShrink).toBe('1')
+    // The options give way before the typed answers and Send below them.
+    expect(Number(getComputedStyle(scroll).flexShrink)).toBeGreaterThan(1)
     expect(layer.contains(screen.getByTestId('measuring-composer'))).toBe(true)
     expect(screen.getByLabelText('Wait')).toBeTruthy()
   })

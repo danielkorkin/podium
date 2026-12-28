@@ -299,7 +299,7 @@ export function AskQuestionCard({
         style={{
           width: '100%',
           maxHeight: optionsHeight,
-          flexShrink: 1,
+          flexShrink: OPTIONS_SHRINK,
           minHeight: 0,
         }}
         contentContainerStyle={styles.scrollContent}
@@ -487,13 +487,16 @@ export function AskQuestionCard({
   )
 }
 
+/** On web the options and the typed answers both shrink; the options go first. */
+const OPTIONS_SHRINK = Platform.OS === 'web' ? 100 : 1
+
 const styles = StyleSheet.create({
   scrollContent: { gap: space.sm, width: '100%' },
   controls: { gap: space.sm, flexShrink: 0 },
   // Above a web keyboard the answers can be taller than the space left. The
   // options give way first, then the answers scroll.
   controlsScroll:
-    Platform.OS === 'web' ? ({ flexShrink: 0.01, minHeight: 0, overflowY: 'auto' } as object) : {},
+    Platform.OS === 'web' ? ({ flexShrink: 1, minHeight: 0, overflowY: 'auto' } as object) : {},
   editor: { gap: space.sm, flexShrink: 0 },
   compact: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 0 },
   compactTitle: { flex: 1, minWidth: 0 },
