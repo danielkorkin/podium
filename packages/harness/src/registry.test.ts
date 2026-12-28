@@ -836,6 +836,7 @@ describe('open HarnessId vs closed BuiltinHarnessKind (POD-303)', () => {
         namedBy: 'frontmatter',
         nested: false,
         perLaunchSwitch: unsupported('fictional harness'),
+        typed: { skill: (name) => `/${name}`, commands: () => [] },
       },
       configuredTools: async () => [],
       discovery: {

@@ -12,6 +12,7 @@ import { promisify } from 'node:util'
 import {
   AGENT_MANIFESTS,
   HARNESS_KINDS,
+  type HarnessCommand,
   type HarnessContext,
   type HarnessRoots,
   type HarnessSkills,
@@ -36,6 +37,12 @@ import { addedFrom, lockEntries } from './lock'
 
 type SkillsAnswer = QueryAnswer<typeof MACHINE_QUERY_KINDS.skillsList>
 type ListedSkill = SkillsAnswer['skills'][number]
+/** A skill as found, with what only the chat box's `/` menu asks (`session-commands.ts`). */
+export interface FoundSkill extends ListedSkill {
+  argumentHint?: string
+  /** Its author says it is for the agent only (`user-invocable: false`). */
+  agentOnly?: true
+}
 
 /** Enough for any frontmatter; the instructions below it are not read. */
 const HEAD_BYTES = 16 * 1024
@@ -63,6 +70,8 @@ interface SkillFile {
   readonly path: string
   readonly name: string | undefined
   readonly description: string
+  readonly argumentHint: string | undefined
+  readonly agentOnly: boolean
   /** How far below the folder it is; 0: the folder itself. */
   readonly depth: number
 }
@@ -98,8 +107,18 @@ async function skillAt(
 ): Promise<SkillFile | undefined> {
   const text = await readHead(path)
   if (text === undefined) return undefined
-  const { name, description = '' } = skillFrontmatter(text)
-  return { folder, path, name, description, depth }
+  const front = skillFrontmatter(text)
+  const { name, description = '' } = front
+  const agentOnly = front['user-invocable']?.toLowerCase() === 'false'
+  return {
+    folder,
+    path,
+    name,
+    description,
+    argumentHint: front['argument-hint'],
+    agentOnly,
+    depth,
+  }
 }
 
 /** Every skill in one folder, at most {@link NESTED_DEPTH} deep, in name order. */
@@ -181,7 +200,7 @@ function nameOf(file: SkillFile, folder: SkillFolder, namedBy: HarnessSkills['na
 export async function collectSkills(
   sources: readonly SkillSource[],
   signal: AbortSignal,
-): Promise<Pick<SkillsAnswer, 'skills' | 'truncated'>> {
+): Promise<{ skills: FoundSkill[]; truncated?: true }> {
   // Several harnesses read the same folder; each is walked once.
   const walks = new Map<string, Promise<SkillFile[]>>()
   const inFolder = (folder: SkillFolder) => {
@@ -190,11 +209,11 @@ export async function collectSkills(
     walks.set(key, walk)
     return walk
   }
-  const entries = new Map<string, ListedSkill>()
+  const entries = new Map<string, FoundSkill>()
   let truncated = false
   for (const { harness, skills, folders, reported = [], switchedOff = [] } of sources) {
     const off = new Set(switchedOff)
-    const add = (skill: Omit<ListedSkill, 'agents' | 'offIn'>): void => {
+    const add = (skill: Omit<FoundSkill, 'agents' | 'offIn'>): void => {
       // A name no rule can hold could not be switched, so it is not offered.
       if (!SkillName.safeParse(skill.name).success) return
       const key = [skill.scope, skill.source, skill.plugin ?? '', skill.name].join('\0')
@@ -237,6 +256,8 @@ export async function collectSkills(
           ...(folder.within ? { within: folder.within } : {}),
           description: file.description,
           path: file.path,
+          ...(file.argumentHint ? { argumentHint: file.argumentHint } : {}),
+          ...(file.agentOnly ? { agentOnly: true } : {}),
         })
       }
     }
@@ -320,13 +341,17 @@ export const subfoldersFor = (
     .map(({ dir, within }) => ({ dir, scope: 'project', source: 'folder', within }))
 
 /** Answers that change only with the program, by executable and version. */
-const reports = new Map<string, Promise<readonly ReportedSkill[]>>()
+const reports = new Map<string, Promise<ProgramReport>>()
+
+/** What a program says of itself: skills in no folder, and its own commands. */
+export interface ProgramReport {
+  readonly skills: readonly ReportedSkill[]
+  readonly commands: readonly HarnessCommand[]
+}
+const NOTHING_REPORTED: ProgramReport = { skills: [], commands: [] }
 
 /** Ask one installed program for its skills, in an empty folder that goes afterwards. */
-async function askProgram(
-  report: SkillReport,
-  context: HarnessContext,
-): Promise<readonly ReportedSkill[]> {
+async function askProgram(report: SkillReport, context: HarnessContext): Promise<ProgramReport> {
   const dir = await mkdtemp(join(tmpdir(), 'podium-skills-'))
   try {
     const command = harnessCommand(
@@ -343,32 +368,38 @@ async function askProgram(
     // A program that ends before it reads closes the pipe; its answer still counts.
     asked.child.stdin?.once('error', () => undefined)
     asked.child.stdin?.end(report.stdin)
-    return report.parse((await asked).stdout)
+    const { stdout } = await asked
+    return { skills: report.parse(stdout), commands: report.commands?.(stdout) ?? [] }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 }
 
 /** What a failed or slow program could not say is left out: the folders still show the rest. */
-export async function reportedSkills(
+export async function programReport(
   skills: HarnessSkills,
   context: HarnessContext | undefined,
-): Promise<readonly ReportedSkill[]> {
+): Promise<ProgramReport> {
   const { report } = skills
-  if (!report || !context) return []
+  if (!report || !context) return NOTHING_REPORTED
   const { executable, version } = context.installation
   const key = `${executable}\0${version}`
   const asked = reports.get(key) ?? askProgram(report, context)
   if (report.perVersion) reports.set(key, asked)
   try {
     const found = await asked
-    if (found.length === 0) reports.delete(key)
+    if (found.skills.length === 0) reports.delete(key)
     return found
   } catch {
     reports.delete(key)
-    return []
+    return NOTHING_REPORTED
   }
 }
+
+export const reportedSkills = async (
+  skills: HarnessSkills,
+  context: HarnessContext | undefined,
+): Promise<readonly ReportedSkill[]> => (await programReport(skills, context)).skills
 
 async function listSkills(
   projectPath: string | undefined,
@@ -412,7 +443,8 @@ async function listSkills(
     })
   }
   const found = await collectSkills(sources, ctx.signal)
-  return { agents, ...found, skills: await withOrigins(found.skills, account, projectPath) }
+  const listed = found.skills.map(({ argumentHint: _, agentOnly: __, ...skill }) => skill)
+  return { agents, ...found, skills: await withOrigins(listed, account, projectPath) }
 }
 
 /** Say which skills were added from a repository, by the lock files that name them. */

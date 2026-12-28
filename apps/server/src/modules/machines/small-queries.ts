@@ -1,8 +1,10 @@
-import { HOST_REPOS, machineRejectionMessage, type RepoId } from '@podium/model'
+import { AgentKind, HOST_REPOS, machineRejectionMessage, type RepoId } from '@podium/model'
 import { MACHINE_QUERY_KINDS as K } from '@podium/protocol'
+import { isPrivateOwner } from '../../private-resources'
 import { memoryBreakdownRoots } from '../hosts/memory-roots'
 import { defineQueryKind, type ForMachineContext, type MayAskInput } from '../machine-queries/kinds'
 import { MachineQueryRefused } from '../machine-queries/refusal'
+import { skillChoicesFor } from '../sessions/skill-choices'
 
 async function mayUse(input: MayAskInput): Promise<void> {
   if (!(await input.mayUseMachine(input.member, input.machineId)))
@@ -72,6 +74,36 @@ defineQueryKind({
   mayAsk: mayUse,
   serverFields: ['projectPath'],
   forMachine: projectOn,
+})
+/** What can be typed to a session's agent: where it runs and its owner's choices, from its row. */
+defineQueryKind({
+  kind: K.sessionCommands,
+  serverFields: ['agentKind', 'cwd', 'driverId', 'skillsOff', 'skillsOnly'],
+  mayAsk: async ({ request, machineId, member, store }) => {
+    const row = await store.sessions.loadSession(request.sessionId)
+    if (!row || row.machineId !== machineId || !isPrivateOwner(member, row.ownerUserId))
+      throw new MachineQueryRefused('forbidden', 'session not found')
+  },
+  forMachine: async ({ sessionId }, { store, machineId }) => {
+    const row = await store.sessions.loadSession(sessionId)
+    const agentKind = AgentKind.safeParse(row?.agentKind)
+    if (!row || row.machineId !== machineId || !row.ownerUserId || !agentKind.success)
+      throw new MachineQueryRefused('forbidden', 'session not found')
+    const driverId = row.boundDriverId ?? row.selectedDriverId
+    return {
+      sessionId,
+      agentKind: agentKind.data,
+      cwd: row.cwd,
+      ...(driverId ? { driverId } : {}),
+      ...(await skillChoicesFor(store, {
+        harness: agentKind.data,
+        ownerUserId: row.ownerUserId,
+        ...(row.issueId ? { issueId: row.issueId } : {}),
+        cwd: row.cwd,
+        machineId,
+      })),
+    }
+  },
 })
 defineQueryKind({ kind: K.skillsSearch, mayAsk: mayUse })
 /** It reads a repository with the machine's own git sign-in, so it takes who may add skills. */

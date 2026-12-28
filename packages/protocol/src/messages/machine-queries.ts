@@ -85,6 +85,7 @@ import { HostMemoryBreakdown, ReclaimDiskEstimate } from './host'
 import { HarnessActionResult, InstallHarness } from './installs'
 import { jsonByteLength } from './json-bytes'
 import { HarnessOneShotAnswer, HarnessOneShotRequest } from './one-shot'
+import { SessionPostureSchema } from './posture'
 import { Refusal } from './refusal'
 import { SessionSnapshot } from './session-snapshot'
 import {
@@ -387,6 +388,28 @@ export const ProjectRulesAgentWire = z.object({
   apart: boundedArray(RulesFileName, 32),
 })
 export type ProjectRulesAgentWire = z.infer<typeof ProjectRulesAgentWire>
+
+/** The most rows one `session.commands` answer holds. */
+export const SESSION_COMMANDS_MAX = SKILLS_LIST_MAX
+
+/** Something a person can start by typing it to one session's agent: a command or a skill. */
+export const SessionCommandWire = z.object({
+  name: z.string().min(1).max(128),
+  /** A command of the agent program, or a skill or slash-command file it reads. */
+  kind: z.enum(['command', 'skill']),
+  description: z.string().max(400),
+  /** What the agent understands when it is sent, without arguments: `/compact`, `$pdf`. */
+  text: z.string().min(1).max(256),
+  /** What may follow it, as the agent says it: `[pr number]`. */
+  argumentHint: z.string().max(200).optional(),
+  /** Where it comes from, as in {@link SkillWire}. */
+  scope: SkillWire.shape.scope,
+  source: SkillWire.shape.source,
+  plugin: SkillWire.shape.plugin,
+  /** It may open a screen of the agent's own terminal, which chat does not show. */
+  terminal: z.literal(true).optional(),
+})
+export type SessionCommandWire = z.infer<typeof SessionCommandWire>
 
 /** One MCP server or plugin of an agent's own config. */
 export const HarnessToolWire = z.object({
@@ -955,6 +978,31 @@ export const MACHINE_QUERY_KINDS = {
       folders: boundedArray(z.object({ path: RulesFileName, count: z.number().int() }), 32),
       /** Rules files further down in the project, which are not compared. */
       below: boundedArray(z.string().max(4096), 50),
+    }),
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 20_000,
+    askedBy: ['member'],
+  }),
+  /**
+   * `session.commands`: what can be typed to one session's agent, for the chat box's `/` menu.
+   * Skills that are switched off, by the person or in the agent's own config, are left out. Only
+   * `sessionId` is the caller's: the server fills the rest from the session's row and its owner's
+   * skill choices (as a start gets them, `SessionPosture`).
+   */
+  sessionCommands: machineQueryKind({
+    kind: 'session.commands',
+    request: z.object({
+      sessionId: z.string().min(1).pipe(SessionIdField),
+      agentKind: AgentKind.optional(),
+      cwd: z.string().max(4096).optional(),
+      /** The driver last bound, for a session that is not running now. */
+      driverId: z.string().max(64).optional(),
+      skillsOff: SessionPostureSchema.shape.skillsOff,
+      skillsOnly: SessionPostureSchema.shape.skillsOnly,
+    }),
+    answer: z.object({
+      commands: boundedArray(SessionCommandWire, SESSION_COMMANDS_MAX),
+      truncated: z.boolean().optional(),
     }),
     maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
     timeoutMs: 20_000,

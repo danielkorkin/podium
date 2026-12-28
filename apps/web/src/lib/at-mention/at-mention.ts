@@ -3,7 +3,15 @@
  * menu maps every kind to an icon, so adding one is a compile error at the place
  * that has to draw it instead of a row with a blank leading column.
  */
-export type AtMentionKind = 'issue' | 'file' | 'repo' | 'worktree' | 'conversation' | 'member'
+export type AtMentionKind =
+  | 'issue'
+  | 'file'
+  | 'repo'
+  | 'worktree'
+  | 'conversation'
+  | 'member'
+  | 'command'
+  | 'skill'
 
 export interface AtOption {
   readonly kind: AtMentionKind
@@ -13,6 +21,8 @@ export interface AtOption {
   readonly label: string
   /** Dim trailing context: the issue title, the containing directory, the path. */
   readonly detail: string
+  /** Where the row comes from, at its right edge. */
+  readonly from?: string
   /** Exactly what replaces the `@…` in the draft. */
   readonly insert: string
 }

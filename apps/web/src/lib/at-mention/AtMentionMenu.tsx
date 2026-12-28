@@ -1,4 +1,13 @@
-import { AtSign, FileCode2, FolderGit2, GitBranch, Hash, MessagesSquare } from 'lucide-react'
+import {
+  AtSign,
+  FileCode2,
+  FolderGit2,
+  GitBranch,
+  Hash,
+  MessagesSquare,
+  Sparkles,
+  SquareSlash,
+} from 'lucide-react'
 import type { JSX } from 'react'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
@@ -30,16 +39,21 @@ const KIND_ICON: Record<AtMentionKind, typeof Hash> = {
   worktree: GitBranch,
   conversation: MessagesSquare,
   member: AtSign,
+  command: SquareSlash,
+  skill: Sparkles,
 }
 
 export function AtMentionMenu({
   mention,
   hint,
+  label = 'Insert a reference',
   className,
 }: {
   mention: AtMention
   /** Optional trailing line — what this composer can reference, in its words. */
   hint?: string
+  /** What the list is, for a screen reader. */
+  label?: string
   className?: string
 }): JSX.Element | null {
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -60,7 +74,7 @@ export function AtMentionMenu({
     <div
       ref={listRef}
       role="listbox"
-      aria-label="Insert a reference"
+      aria-label={label}
       data-testid="at-mention-menu"
       className={cn(
         'absolute right-0 bottom-[calc(100%+10px)] left-0 z-30 flex max-h-[268px] max-w-[520px] flex-col overflow-y-auto rounded-md border border-input bg-muted font-sans shadow-[0_-8px_24px_var(--carve-popover-far)]',
@@ -128,6 +142,11 @@ function MenuRow({
       <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground/70">
         {option.detail}
       </span>
+      {option.from !== undefined && (
+        <span className="ml-auto max-w-[34%] flex-none overflow-hidden pl-2 text-ellipsis whitespace-nowrap text-[10px] text-muted-foreground">
+          {option.from}
+        </span>
+      )}
     </button>
   )
 }

@@ -81,4 +81,6 @@ export const antigravitySkills: HarnessSkills = {
   perLaunchSwitch: unsupported(
     'Antigravity leaves skills out only through files in the project or your home, for every session at once.',
   ),
+  // `agy --help`: slash commands and skills are expanded. Its own commands belong to its terminal.
+  typed: { skill: (name) => `/${name}`, commands: () => [] },
 }

@@ -60,6 +60,9 @@ describe('skillFrontmatter', () => {
       name: 'pdf',
       description: 'one two',
     })
+    expect(
+      skillFrontmatter('---\nargument-hint: "[pr]"\nuser-invocable: false\nmodel: x\n---\n'),
+    ).toEqual({ 'argument-hint': '[pr]', 'user-invocable': 'false' })
     expect(skillFrontmatter('no frontmatter')).toEqual({})
   })
 })

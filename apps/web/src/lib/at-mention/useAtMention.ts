@@ -68,8 +68,11 @@ export interface AtMention {
 export function useAtTrigger({
   taRef,
   enabled = true,
+  read = readAtTrigger,
 }: {
   taRef: RefObject<HTMLTextAreaElement | null>
+  /** What opens the menu: `@…` unless told otherwise. A stable function. */
+  read?: (value: string, caret: number) => AtTrigger | null
   /** False switches the picker off entirely (a disabled composer). */
   enabled?: boolean
 }): AtTriggerState {
@@ -82,19 +85,19 @@ export function useAtTrigger({
 
   const sync = useCallback(() => {
     const ta = taRef.current
-    const found =
-      ta && enabled ? readAtTrigger(ta.value, ta.selectionStart ?? ta.value.length) : null
+    const found = ta && enabled ? read(ta.value, ta.selectionStart ?? ta.value.length) : null
     const next = found && dismissedAt.current !== found.at ? found : null
-    if (next) dismissedAt.current = null
+    // Outside any mention, or in another one: the dismissal is over.
+    if (next || !found) dismissedAt.current = null
     setTrigger(next)
-  }, [taRef, enabled])
+  }, [taRef, enabled, read])
 
+  // Noted now, not in the state update: the same key press can call `sync` too.
+  const at = trigger?.at ?? null
   const dismiss = useCallback(() => {
-    setTrigger((current) => {
-      dismissedAt.current = current?.at ?? null
-      return null
-    })
-  }, [])
+    dismissedAt.current = at
+    setTrigger(null)
+  }, [at])
 
   const close = useCallback(() => setTrigger(null), [])
 

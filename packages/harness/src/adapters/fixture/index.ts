@@ -140,6 +140,7 @@ export const fixtureManifest: AgentManifest = {
     namedBy: 'frontmatter',
     nested: false,
     perLaunchSwitch: unsupported('The fixture reads no skills, so it has none to leave out'),
+    typed: { skill: (name) => `/${name}`, commands: () => [] },
   },
   projectRules: { reads: [['FIXTURE.md']], imports: false, apart: [], folders: [] },
   configuredTools: async () => [],

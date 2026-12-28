@@ -10,7 +10,6 @@ import {
   type IssueId,
   type MachineId,
   type SessionId,
-  skillsForStart,
   type UserId,
 } from '@podium/model'
 import { type AccessField, DEFAULT_SESSION_POSTURE, type SessionPosture } from '@podium/protocol'
@@ -26,6 +25,7 @@ import {
 } from '../credentials/access'
 import { type AttachAccessDeps, attachAccess, checkDelivery } from '../credentials/attach-access'
 import { credentialIdFromLegacy, type LegacyIdDeps } from '../credentials/legacy-ids'
+import { skillChoicesFor } from './skill-choices'
 
 export interface LaunchConfigPorts {
   store: Pick<
@@ -189,8 +189,7 @@ export class SessionLaunchConfig {
   }
 
   /**
-   * The launch terms of a process start, from the preferences of the session's owner now: the
-   * skills they switched off for this agent program in this project, and those its profile keeps.
+   * The launch terms of a process start: the skill choices of the session's owner now.
    * Undefined when nothing is set, and for a shell: the daemon's default then applies.
    */
   async startPosture(session: {
@@ -201,21 +200,9 @@ export class SessionLaunchConfig {
     cwd: string
     machineId: MachineId
   }): Promise<SessionPosture | undefined> {
-    if (session.harness === 'shell') return undefined
-    const { skills } = await this.ports.store.settings.getSettingsFor(session.ownerUserId)
-    // Most people set nothing: nothing else is read for them.
-    if (skills.projects.length === 0 && skills.defaultProfileId === '') return undefined
-    const { issues, repos } = this.ports.store
-    const issue = session.issueId ? await issues.getIssue(session.issueId) : null
-    const repoId =
-      issue?.repoId ?? (await repos.repoIdResolver())(session.cwd, session.machineId) ?? undefined
-    const { off, only } = skillsForStart(skills, { harness: session.harness, repoId })
-    if (off.length === 0 && !only) return undefined
-    return {
-      ...DEFAULT_SESSION_POSTURE,
-      ...(off.length > 0 ? { skillsOff: off } : {}),
-      ...(only ? { skillsOnly: only } : {}),
-    }
+    const choices = await skillChoicesFor(this.ports.store, session)
+    if (!choices.skillsOff && !choices.skillsOnly) return undefined
+    return { ...DEFAULT_SESSION_POSTURE, ...choices }
   }
 
   /**

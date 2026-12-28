@@ -1,5 +1,10 @@
 import { join } from 'node:path'
-import { type HarnessSkills, type SkillFolder, unsupported } from '../../manifest.js'
+import {
+  type HarnessCommand,
+  type HarnessSkills,
+  type SkillFolder,
+  unsupported,
+} from '../../manifest.js'
 import {
   asRecord,
   configuredFolder,
@@ -27,6 +32,23 @@ async function installedPlugins(state: string): Promise<string[]> {
   }
   return roots
 }
+
+const GROK_ACP_COMMANDS: readonly HarnessCommand[] = [
+  { name: 'compact', description: 'Compress conversation history to save context window' },
+  { name: 'context', description: 'Show context window usage and session stats' },
+  { name: 'session-info', description: 'Show session details (model, turns, context usage)' },
+  {
+    name: 'deep-research',
+    description:
+      'Research with bounded parallel agents, cross-check evidence, and write a cited report',
+    argumentHint: '<query>',
+  },
+  {
+    name: 'goal',
+    description: 'Set, manage, or check an autonomous goal',
+    argumentHint: '<objective> | status | pause | resume | clear',
+  },
+]
 
 /**
  * Grok's folders as `grok inspect --json` reports them (1.0.116): skills in
@@ -105,4 +127,9 @@ export const grokSkills: HarnessSkills = {
   perLaunchSwitch: unsupported(
     'Grok switches skills off only in its own config file, for every session at once.',
   ),
+  typed: {
+    skill: (name) => `/${name}`,
+    // From the `availableCommands` its ACP server sends (`grok-acp/__fixtures__/live-frames.jsonl`).
+    commands: (family) => (family === 'server' ? GROK_ACP_COMMANDS : []),
+  },
 }

@@ -107,4 +107,5 @@ export const piSkills: HarnessSkills = {
   namedBy: 'frontmatter',
   nested: true,
   perLaunchSwitch: supported(true),
+  typed: { skill: (name) => `/skill:${name}`, commands: () => [] },
 }

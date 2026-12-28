@@ -32,7 +32,7 @@ import type { UseAttachmentsResult } from './use-attachments'
 vi.mock('./use-chat-context', () => ({ useChatMentions: () => [] }))
 const draftFixture = vi.hoisted(() => ({ drafts: undefined as DraftStore | undefined }))
 
-const composerPorts = vi.hoisted(() => ({ trpc: {} }))
+const composerPorts = vi.hoisted(() => ({ trpc: {} as Record<string, unknown> }))
 vi.mock('@/app/store', () => ({
   readFixture: (read: (state: typeof composerPorts) => unknown) => read(composerPorts),
 }))
@@ -102,6 +102,7 @@ async function mount(
     autoFocusKey?: string
     fromRuntime?: boolean
     modelControl?: ComponentProps<typeof ChatComposer>['modelControl']
+    session?: ComponentProps<typeof ChatComposer>['session']
   } = { compact: true },
 ): Promise<{ ta: HTMLTextAreaElement }> {
   const taRef = createRef<HTMLTextAreaElement>()
@@ -128,7 +129,7 @@ async function mount(
           offer={null}
           onOfferAction={async () => {}}
           onOfferDismiss={async () => {}}
-          session={undefined}
+          session={opts.session}
           turnError={opts.turnError ?? null}
           transcriptFreshness={opts.transcriptFreshness ?? null}
           offlineAsOf={null}
@@ -859,4 +860,108 @@ it.each([
   expect(interrupt).not.toHaveBeenCalled()
   expect(container.querySelector('.composer-reply-mode')).toBeNull()
   expect(container.querySelector('button[title="Attach a file"]')).not.toBeNull()
+})
+
+describe('the / menu', () => {
+  const session = { sessionId: asSessionId('s1'), machineId: 'laptop', cwd: '/repo' } as never
+  const row = (name: string, more: object = {}) => ({
+    name,
+    kind: 'skill',
+    description: `About ${name}`,
+    text: `/${name}`,
+    scope: 'global',
+    source: 'folder',
+    ...more,
+  })
+  const answerWith = (result: unknown) => {
+    const query = vi.fn(async (..._args: unknown[]) => result)
+    composerPorts.trpc.machineQueries = { ask: { query } }
+    return query
+  }
+  const typeText = async (ta: HTMLTextAreaElement, value: string) => {
+    await act(async () => {
+      fireEvent.change(ta, { target: { value } })
+    })
+  }
+  const press = async (ta: HTMLTextAreaElement, key: string) => {
+    await act(async () => {
+      fireEvent.keyDown(ta, { key })
+    })
+  }
+  const names = () =>
+    [...container.querySelectorAll('[role="option"]')].map((option) => option.textContent)
+  afterEach(() => {
+    delete composerPorts.trpc.machineQueries
+  })
+
+  it('lists the session’s commands with where they are from, and inserts the agent’s own text', async () => {
+    const query = answerWith({
+      ok: true,
+      answer: {
+        commands: [
+          row('compact', { kind: 'command', source: 'builtin' }),
+          row('model', { kind: 'command', source: 'builtin', terminal: true }),
+          row('pdf', { text: '$pdf' }),
+          row('ship', { scope: 'project' }),
+        ],
+      },
+    })
+    const onDraftChange = vi.fn()
+    const onSend = vi.fn()
+    const { ta } = await mount({ compact: false, session, onDraftChange, onSend })
+    expect(query).not.toHaveBeenCalled()
+    await typeText(ta, '/')
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(query.mock.calls[0]?.[0]).toEqual({
+      machineId: 'laptop',
+      kind: 'session.commands',
+      request: { sessionId: 's1' },
+    })
+    expect(names()).toEqual([
+      'shipAbout shipThis project',
+      'pdfAbout pdfYour skills',
+      'compactAbout compactBuilt in',
+      'modelAbout modelTerminal · Built in',
+    ])
+    await press(ta, 'ArrowDown')
+    await press(ta, 'Enter')
+    expect(onDraftChange).toHaveBeenLastCalledWith('$pdf ')
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('sends a command that is typed out, and leaves a slash elsewhere alone', async () => {
+    answerWith({ ok: true, answer: { commands: [row('compact')] } })
+    const onSend = vi.fn()
+    const { ta } = await mount({ compact: false, session, onSend, draft: '/compac' })
+    await typeText(ta, '/compact')
+    expect(names()).toHaveLength(1)
+    await press(ta, 'Enter')
+    expect(onSend).toHaveBeenCalledTimes(1)
+    await typeText(ta, 'see /compact')
+    expect(names()).toEqual([])
+  })
+
+  it('opens again after a dismissed command is sent and the box emptied', async () => {
+    answerWith({ ok: true, answer: { commands: [row('compact')] } })
+    const { ta } = await mount({ compact: false, session, draft: '/' })
+    await typeText(ta, '/c')
+    await press(ta, 'Escape')
+    expect(names()).toEqual([])
+    await mount({ compact: false, session, draft: '' })
+    expect(ta.value).toBe('')
+    await typeText(ta, '/')
+    expect(names()).toHaveLength(1)
+  })
+
+  it('says why a bare slash has nothing, and never keeps Enter from sending', async () => {
+    answerWith({ ok: false, reason: 'machine-offline', message: '' })
+    const onSend = vi.fn()
+    const { ta } = await mount({ compact: false, session, onSend, draft: '/x' })
+    await typeText(ta, '/')
+    expect(screen.getByTestId('slash-menu-status').textContent).toMatch(/machine/i)
+    await typeText(ta, '/x')
+    expect(screen.queryByTestId('slash-menu-status')).toBeNull()
+    await press(ta, 'Enter')
+    expect(onSend).toHaveBeenCalledTimes(1)
+  })
 })

@@ -37,6 +37,7 @@ import '../runtime/handlers'
 import '../project-rules/list'
 import '../skills/list'
 import '../skills/preview'
+import '../skills/session-commands'
 import { createQueryKinds, machineQueryKinds, QueryFailure } from './kinds'
 import { MachineQueryRunner } from './runner'
 

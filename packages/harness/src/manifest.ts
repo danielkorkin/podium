@@ -1281,6 +1281,38 @@ export interface SkillReport {
   /** The answer changes only with the program, so one per version is enough. */
   perVersion: boolean
   parse(stdout: string): ReportedSkill[]
+  /** The program's own commands in the same answer ({@link HarnessTyped.commands}). */
+  commands?(stdout: string): HarnessCommand[]
+}
+
+/** A command of a harness's own program, such as `/compact`. */
+export interface HarnessCommand {
+  name: string
+  description: string
+  /** What may follow it, for the person. */
+  argumentHint?: string
+}
+
+/**
+ * What a person can type to this harness to start something, for the chat
+ * box's `/` menu. Text sent from chat reaches a `terminal` driver's composer
+ * and a `server` driver's prompt call, and not every program reads commands in
+ * both, so each is stated.
+ */
+export interface HarnessTyped {
+  /** The text that starts a skill. */
+  skill(name: string, family: 'terminal' | 'server'): string
+  /**
+   * The program's commands that work when sent from chat; those it reports
+   * itself ({@link SkillReport.commands}) are added. Leave out any that work
+   * only in its terminal interface.
+   */
+  commands(family: 'terminal' | 'server'): readonly HarnessCommand[]
+  /**
+   * The commands, by name, that need no screen of a `terminal` session. The
+   * others are marked: they may open one, which chat does not show.
+   */
+  withoutScreen?: ReadonlySet<string>
 }
 
 /** What a harness is asked for its {@link HarnessSkills.moreFolders} with. */
@@ -1332,6 +1364,7 @@ export interface HarnessSkills {
   perLaunchSwitch: Declared<true>
   /** A plugin's skill that is left out cannot be used, but the model still sees its name. */
   pluginNamesStay?: true
+  typed: HarnessTyped
 }
 
 /**

@@ -45,4 +45,7 @@ export const codexSkills: HarnessSkills = {
   namedBy: 'frontmatter',
   nested: true,
   perLaunchSwitch: supported(true),
+  // Codex starts a skill by `$<name>` in any prompt. Its own commands exist only in its terminal
+  // interface: the app-server hands `/compact` to the model as words.
+  typed: { skill: (name) => `$${name}`, commands: () => [] },
 }

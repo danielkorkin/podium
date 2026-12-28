@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path'
 import type { BuiltinHarnessKind } from '@podium/protocol'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { claudeCodeInstrumentation } from './adapters/claude-code/instrumentation.js'
-import { parseClaudeBuiltins } from './adapters/claude-code/skills.js'
+import { parseClaudeBuiltins, parseClaudeCommands } from './adapters/claude-code/skills.js'
 import { testHarnessContext, testPodiumGrants } from './driver/testing/harness-context.js'
 import { launchPosture } from './launch-terms.js'
 import { declinedReasonIsValid } from './manifest.js'
@@ -147,6 +147,61 @@ describe('each harness in its own words', () => {
       ['init', ''],
     ])
     expect(parseClaudeBuiltins('')).toEqual([])
+  })
+
+  it('claude-code: its own commands, without the ones a person cannot use', () => {
+    const command = (name: string, more: object = {}) => ({
+      name,
+      description: `Does ${name}`,
+      argumentHint: '',
+      builtin: true,
+      ...more,
+    })
+    const stdout = JSON.stringify({
+      response: {
+        request_id: 'commands',
+        response: {
+          commands: [
+            command('compact', { argumentHint: '<instructions>' }),
+            command('mine', { builtin: undefined }),
+            command('__remote-workflow'),
+            command('agents', { description: '(removed) Ask Claude' }),
+            command('workflow-launch-exec', { description: 'Execute a server-launched handoff' }),
+            command('heapdump'),
+            command('clear'),
+          ],
+        },
+      },
+    })
+    expect(parseClaudeCommands(stdout)).toEqual([
+      { name: 'compact', description: 'Does compact', argumentHint: '<instructions>' },
+      { name: 'clear', description: 'Does clear' },
+    ])
+    expect(parseClaudeCommands('')).toEqual([])
+  })
+
+  it('types a skill as each program reads it', () => {
+    const typed = (family: 'terminal' | 'server') =>
+      Object.fromEntries(
+        HARNESS_KINDS.map((kind) => [
+          kind,
+          AGENT_MANIFESTS[kind].skills.typed.skill('pdf', family),
+        ]),
+      )
+    expect(typed('terminal')).toMatchObject({
+      'claude-code': '/pdf',
+      codex: '$pdf',
+      cursor: '/pdf',
+      grok: '/pdf',
+      opencode: '/pdf',
+      pi: '/skill:pdf',
+    })
+    expect(typed('server')).toMatchObject({
+      'claude-code': '/pdf',
+      codex: '$pdf',
+      grok: '/pdf',
+      opencode: 'Use the pdf skill:',
+    })
   })
 
   it('opencode: a deny rule per skill', () => {

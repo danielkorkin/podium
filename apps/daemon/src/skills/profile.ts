@@ -19,6 +19,7 @@ import type { AgentKind } from '@podium/model'
 import type { BuiltinHarnessKind, SessionPosture } from '@podium/protocol'
 import {
   collectSkills,
+  type FoundSkill,
   projectSubfolders,
   reportedSkills,
   skillFolders,
@@ -26,7 +27,7 @@ import {
 } from './list'
 
 /** The checkout a folder is in, where agent programs look for the project's skills. */
-async function checkoutOf(cwd: string): Promise<string> {
+export async function checkoutOf(cwd: string): Promise<string> {
   for (let dir = cwd; ; dir = dirname(dir)) {
     if (await stat(join(dir, '.git')).catch(() => undefined)) return dir
     if (dirname(dir) === dir) return cwd
@@ -67,10 +68,18 @@ async function skillsOutsideProfile(
     reported,
   }
   const found = await collectSkills([source], signal)
+  return namesOutside(found.skills, only)
+}
+
+/** The names among these skills that a profile keeping `only` leaves out. */
+export function namesOutside(
+  skills: readonly Pick<FoundSkill, 'name' | 'scope' | 'source'>[],
+  only: readonly string[],
+): string[] {
   const kept = new Set(only)
-  for (const skill of found.skills)
+  for (const skill of skills)
     if (skill.scope === 'project' || skill.source === 'builtin') kept.add(skill.name)
-  return [...new Set(found.skills.map((skill) => skill.name))].filter((name) => !kept.has(name))
+  return [...new Set(skills.map((skill) => skill.name))].filter((name) => !kept.has(name))
 }
 
 /** A start's terms with the profile worked out: `skillsOff` alone, as every adapter reads it. */

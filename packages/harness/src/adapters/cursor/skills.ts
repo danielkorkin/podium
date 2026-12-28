@@ -30,4 +30,6 @@ export const cursorSkills: HarnessSkills = {
   namedBy: 'frontmatter',
   nested: false,
   perLaunchSwitch: unsupported('Cursor has no known way to switch off one skill for a session.'),
+  // From its docs. Its own commands belong to its terminal interface.
+  typed: { skill: (name) => `/${name}`, commands: () => [] },
 }

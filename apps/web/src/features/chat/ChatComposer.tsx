@@ -20,6 +20,8 @@ import {
   tokenAround,
   tokenBefore,
 } from '@/lib/quote/quote-tokens'
+import { SlashMenu, useSlashMenu } from '@/lib/slash-menu/SlashMenu'
+import { readSlashTrigger } from '@/lib/slash-menu/slash-sources'
 import { useNativeDraftText } from '@/lib/use-native-draft-text'
 import { usePromptAutoGrow } from '@/lib/use-prompt-auto-grow'
 import { cn } from '@/lib/utils'
@@ -29,6 +31,7 @@ import type { MailReply } from './mail-reply'
 import { OfferBar } from './OfferBar'
 import { QuoteOverlay, type UseQuotesResult } from './QuoteTokens'
 import { PostureNotices } from './SessionPosture'
+import { useSessionCommands } from './session-commands'
 import type { UseAttachmentsResult } from './use-attachments'
 import { useChatMentions } from './use-chat-context'
 import { chordKeys, useComposerChord } from './use-composer-chord'
@@ -278,6 +281,27 @@ export const ChatComposer = observer(function ChatComposer({
   const mention = useAtMenu({ trigger, taRef, value: draft, onChange: onDraftChange, options })
 
   const replying = reply?.active === true
+
+  // ---- / commands: what this session's agent understands, from a list of sources ----
+  // Not in a mail reply, which no agent program reads as a command.
+  const slashTrigger = useAtTrigger({
+    taRef,
+    enabled: deliverable && !replying,
+    read: readSlashTrigger,
+  })
+  const sessionCommands = useSessionCommands(session, slashTrigger.query !== null)
+  const slashSources = useMemo(() => [sessionCommands], [sessionCommands])
+  const slash = useSlashMenu({
+    trigger: slashTrigger,
+    taRef,
+    value: draft,
+    onChange: onDraftChange,
+    sources: slashSources,
+  })
+  const syncTriggers = (): void => {
+    trigger.sync()
+    slashTrigger.sync()
+  }
   const sendDisabled =
     !deliverable ||
     (replying
@@ -325,7 +349,7 @@ export const ChatComposer = observer(function ChatComposer({
     if (document.execCommand('delete')) return
     ta.setRangeText('', token.start, token.end, 'start')
     onDraftChange(ta.value)
-    trigger.sync()
+    syncTriggers()
   }
 
   /**
@@ -639,6 +663,7 @@ export const ChatComposer = observer(function ChatComposer({
           </div>
         )}
         <AtMentionMenu mention={mention} hint="↑↓ to move · ↵ to insert · esc to dismiss" />
+        <SlashMenu menu={slash} />
         {!replying && (
           <input
             ref={attachments.fileInputRef}
@@ -699,19 +724,19 @@ export const ChatComposer = observer(function ChatComposer({
                     ta.setSelectionRange(healed.caret, healed.caret)
                   }
                   onDraftChange(ta.value)
-                  trigger.sync()
+                  syncTriggers()
                 }}
                 // Caret moves that are not edits — a click, an arrow, a selection —
                 // open and close a mention just as typing does.
                 onSelect={() => {
                   keepTokensWhole()
-                  trigger.sync()
+                  syncTriggers()
                 }}
                 onKeyDown={(e) => {
-                  // The @ menu gets first refusal, and takes ONLY the keys it uses
+                  // The open menu (@ or /) gets first refusal, and takes ONLY the keys it uses
                   // while it is open (never during an IME composition). Everything
                   // below is reached unchanged when it declines.
-                  if (mention.onKeyDown(e)) return
+                  if (mention.onKeyDown(e) || slash.onKeyDown(e)) return
                   // Transcript-chat equivalent of the native CLI interrupt: two
                   // Esc presses in an EMPTY composer cancel the active turn. The
                   // first press is consumed so a surrounding sheet/menu cannot

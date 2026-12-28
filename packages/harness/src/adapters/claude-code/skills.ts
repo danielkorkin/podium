@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import {
+  type HarnessCommand,
   type HarnessSkills,
   type ReportedSkill,
   type SkillFolder,
@@ -154,10 +155,13 @@ const claudeSkillReport: SkillReport = {
   timeoutMs: 12_000,
   perVersion: true,
   parse: parseClaudeBuiltins,
+  commands: parseClaudeCommands,
 }
 
-/** The built-in skills in the answers {@link claudeSkillReport} asks for. */
-export function parseClaudeBuiltins(stdout: string): ReportedSkill[] {
+const list = (value: unknown) => (Array.isArray(value) ? value.map(asRecord) : [])
+
+/** The answers {@link claudeSkillReport} asks for, by request id. */
+function reportAnswers(stdout: string): Record<string, Record<string, unknown>> {
   const answers: Record<string, Record<string, unknown>> = {}
   for (const line of stdout.split('\n')) {
     try {
@@ -168,7 +172,12 @@ export function parseClaudeBuiltins(stdout: string): ReportedSkill[] {
       // Startup notices are not answers.
     }
   }
-  const list = (value: unknown) => (Array.isArray(value) ? value.map(asRecord) : [])
+  return answers
+}
+
+/** The built-in skills in the answers {@link claudeSkillReport} asks for. */
+export function parseClaudeBuiltins(stdout: string): ReportedSkill[] {
+  const answers = reportAnswers(stdout)
   const descriptions = new Map(
     list(answers.commands?.commands).map((command) => [command.name, command.description]),
   )
@@ -182,6 +191,40 @@ export function parseClaudeBuiltins(stdout: string): ReportedSkill[] {
       path: '',
     }))
 }
+
+/**
+ * Claude's commands in the same answer. It is asked on its stream, so these are the ones that work
+ * without its terminal (measured, 2.1.358): no `/resume` or `/login`. Left out: those it says are
+ * gone, those only its own servers start, and debugging aids.
+ */
+export function parseClaudeCommands(stdout: string): HarnessCommand[] {
+  return list(reportAnswers(stdout).commands?.commands).flatMap((command) => {
+    const name = strings(command.name)[0]
+    const description = strings(command.description)[0] ?? ''
+    if (!name || command.builtin !== true || name.startsWith('__')) return []
+    if (/^\(removed\)|server-launched/.test(description) || name === 'heapdump') return []
+    const argumentHint = strings(command.argumentHint)[0]
+    return { name, description, ...(argumentHint ? { argumentHint } : {}) }
+  })
+}
+
+/** Claude's commands that only start work or answer in the conversation, by what they do. */
+const CLAUDE_WITHOUT_SCREEN: ReadonlySet<string> = new Set([
+  'batch',
+  'clear',
+  'code-review',
+  'compact',
+  'debug',
+  'deep-research',
+  'init',
+  'insights',
+  'loop',
+  'recap',
+  'security-review',
+  'simplify',
+  'team-onboarding',
+  'verify',
+])
 
 /** The skills Claude's own settings hide, the project's settings winning. */
 async function switchedOff({ roots, projectPath }: SkillPlace): Promise<string[]> {
@@ -232,4 +275,9 @@ export const claudeSkills: HarnessSkills = {
   perLaunchSwitch: supported(true),
   // Measured with `permissions.deny`, the only switch for plugin skills.
   pluginNamesStay: true,
+  typed: {
+    skill: (name) => `/${name}`,
+    commands: () => [],
+    withoutScreen: CLAUDE_WITHOUT_SCREEN,
+  },
 }

@@ -111,7 +111,29 @@ Limits:
 - A skill that the agent's own config has off by name is shown as off, and cannot be switched on here.
   Codex entries by `path` and Pi's exclude patterns are not read.
 
+## The `/` menu in chat
+
+Typing `/` at the start of the chat box lists what the session's agent understands there: its skills
+and slash-command files, and the agent program's own commands. Each row says where it comes from.
+Typing narrows the list; ↑↓ move, Enter or Tab inserts, Escape closes. Enter on a command that is
+already typed out sends it.
+
+- Skills switched off for the project, or left out by its profile, are not listed. Neither are skills
+  whose author marks them for the agent only (`user-invocable: false`), nor those of a subfolder the
+  session is not in. The choices are read now, so one changed after the session started shows here
+  before the agent has it.
+- What is inserted is what that agent reads: `/pdf` in Claude Code, `$pdf` in Codex, `/skill:pdf` in Pi.
+- The program's own commands are listed for Claude Code, which is asked, and for Grok sessions without
+  a terminal. For the other agents only skills are listed.
+- **Terminal** marks a Claude Code command that may open a screen in the terminal, which chat does not
+  show.
+
 ## In the code
+
+- The `/` menu: the machine query `session.commands` (`apps/daemon/src/skills/session-commands.ts`);
+  how each agent has a skill typed is `skills.typed` in its manifest. The menu itself is
+  `apps/web/src/lib/slash-menu`, over a list of `SlashSource`s that `ChatComposer.tsx` hands it: another
+  kind of entry is another source. Harness: `/harness/slash-menu.html`.
 
 - Projects, profiles, the default and what wins: `packages/model/src/settings/skills.ts`.
 - Each agent's folders, plugins and launch switch: `skills` in its manifest,

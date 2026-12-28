@@ -110,4 +110,9 @@ export const opencodeSkills: HarnessSkills = {
   namedBy: 'frontmatter',
   nested: true,
   perLaunchSwitch: supported(true),
+  typed: {
+    // Its server's prompt call does not read commands, so there the model is asked in words.
+    skill: (name, family) => (family === 'server' ? `Use the ${name} skill:` : `/${name}`),
+    commands: () => [],
+  },
 }

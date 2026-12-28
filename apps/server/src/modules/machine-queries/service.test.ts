@@ -1058,6 +1058,28 @@ describe('the relay between two services (POD-8030)', () => {
 })
 
 describe('small query access', () => {
+  const SESSION_ROW = {
+    machineId: LAPTOP,
+    ownerUserId: MEMBER,
+    agentKind: 'claude-code',
+    cwd: '/registered-worktree',
+    issueId: 'issue-1',
+    boundDriverId: 'claude-sdk',
+  }
+  const SKILL_PREFS = {
+    projects: [
+      {
+        repoId: 'repo-1',
+        profileId: 'p',
+        rules: [
+          { skill: 'pdf', enabled: false },
+          { skill: 'other', harness: 'codex', enabled: false },
+        ],
+      },
+    ],
+    profiles: [{ id: 'p', name: 'P', skills: ['deploy'] }],
+    defaultProfileId: '',
+  }
   function smallService({ use = true, manage = false, linked = true } = {}) {
     const sent: ControlMessage[] = []
     const link = {}
@@ -1079,7 +1101,18 @@ describe('small query access', () => {
         repos: {
           listRepoPaths: async () => ['/registered'],
           listRepos: async () => [{ repoId: 'repo-1', path: '/registered' }],
+          repoIdResolver: async () => () => undefined,
         },
+        sessions: {
+          loadSession: async (id: string) =>
+            new Map<string, unknown>([
+              ['mine', SESSION_ROW],
+              ['theirs', { ...SESSION_ROW, ownerUserId: asUserId('user:bob') }],
+              ['elsewhere', { ...SESSION_ROW, machineId: asMachineId('desktop') }],
+            ]).get(id),
+        },
+        issues: { getIssue: async () => ({ repoId: 'repo-1' }) },
+        settings: { getSettingsFor: async () => ({ skills: SKILL_PREFS }) },
         checkouts: {
           ofMachine: async () => [
             { root: '/registered', path: '/registered-worktree' },
@@ -1135,6 +1168,31 @@ describe('small query access', () => {
     })
     service.close()
     await answer
+  })
+
+  it('reads a session’s commands for its owner, with the session’s own facts and choices', async () => {
+    const { service, sent } = smallService()
+    const ask = (sessionId: string, more: object = {}) =>
+      service
+        .ask(MACHINE_QUERY_KINDS.sessionCommands, LAPTOP, { sessionId, ...more } as never, {
+          member: MEMBER,
+        })
+        .catch((error: unknown) => error)
+    for (const refused of ['theirs', 'elsewhere', 'missing'])
+      expect(await ask(refused)).toMatchObject({ reason: 'forbidden' })
+    expect(sent).toEqual([])
+    const asked = ask('mine', { cwd: '/private', agentKind: 'codex', skillsOff: [] })
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect((sent[0] as { request?: unknown }).request).toEqual({
+      sessionId: 'mine',
+      agentKind: 'claude-code',
+      cwd: '/registered-worktree',
+      driverId: 'claude-sdk',
+      skillsOff: ['pdf'],
+      skillsOnly: ['deploy'],
+    })
+    service.close()
+    await asked
   })
 
   it('lists skills in a project by its id, never in a folder the caller names', async () => {

@@ -45,6 +45,10 @@ vi.mock('@/lib/markdown', () => ({
 }))
 vi.mock('./use-chat-context', () => ({ useChatMentions: () => [] }))
 vi.mock('@/lib/at-mention/useFileMentions', () => ({ useFileMentions: () => [] }))
+vi.mock('./session-commands', () => {
+  const source = { id: 'session', entries: [] }
+  return { useSessionCommands: () => source }
+})
 
 const id = asSessionId('render-chat')
 const items: TranscriptItem[] = Array.from({ length: 20 }, (_, index) => ({

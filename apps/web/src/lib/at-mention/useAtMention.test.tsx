@@ -170,6 +170,15 @@ describe('the @ menu in a composer', () => {
     expect(menu()).not.toBeNull()
   })
 
+  it('opens again at the same place once the dismissed mention is gone', () => {
+    const { ta } = setup()
+    type(ta, '@po')
+    fireEvent.keyDown(ta, { key: 'Escape' })
+    type(ta, '')
+    type(ta, '@')
+    expect(menu()).not.toBeNull()
+  })
+
   it('closes when the mention is finished with a space', () => {
     const { ta } = setup()
     type(ta, '@pod')
