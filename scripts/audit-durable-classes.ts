@@ -380,7 +380,12 @@ export const DURABLE_STORES: readonly DurableStore[] = [
     row: null,
     notEntityState:
       'A source-side crash-recovery control record for one atomic server move. It binds the transfer state, target, endpoint, proof and cleanup outcome so boot can fail closed or the coordinator can reconcile; it is infrastructure state rather than a user-owned entity, is never replicated, and is retained after commit only so the desktop supervisor can verify its retarget decision.',
-    writeSites: ['apps/server/src/modules/server-transfer/journal.ts'],
+    writeSites: [
+      'apps/server/src/modules/server-transfer/journal.ts',
+      // POD-9229: writes a record 0.4.0 left in format 1 again in today's format, once, before the
+      // server opens, and marks the target stage of the same old move acknowledged.
+      'packages/runtime/src/old-server-move.ts',
+    ],
   },
   {
     store: '<stateDir>/daemon.json',
@@ -1023,6 +1028,14 @@ export const DURABLE_STORES: readonly DurableStore[] = [
     writeSites: ['apps/server/src/modules/workspace-package/directory.ts'],
   },
   {
+    store: '<git dir>/podium-checkpoints + refs/podium/checkpoints',
+    kind: 'filesystem',
+    row: null,
+    notEntityState:
+      "Checkpoints of a checkout's files (POD-17): git commits and refs in the person's own repository, listed by a random key in the checkout's git folder. They copy that repository's files on that machine only, have no server row, are never replicated, and go with the worktree; the newest are kept up to a fixed number.",
+    writeSites: ['apps/daemon/src/checkpoints/store.ts'],
+  },
+  {
     store: '<stateDir>/.server-transfer/hosted-credentials.json',
     kind: 'filesystem',
     row: null,
@@ -1051,6 +1064,21 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
       file: 'apps/daemon/src/project-commands/copy.ts',
       reason:
         'Copies the files a project lists (such as .env) from the main checkout into a new worktree on the same machine (POD-18). They are the person’s own checkout files: Podium keeps no copy, and records only their paths.',
+    },
+    {
+      file: 'packages/harness/src/adapters/opencode/auth.ts',
+      reason:
+        "Writes nothing: it opens OpenCode's own database read-only to see which providers are signed in (POD-43), and returns only their names. The scanner lists it because it opens a database.",
+    },
+    {
+      file: 'apps/web/harness/chat-scroll-recording.ts',
+      reason:
+        'Writes frame timelines, CPU profiles and summaries of scripted scrolling over a generated transcript (POD-9015) to the requested output folder; measurement evidence, not a live product store.',
+    },
+    {
+      file: 'apps/web/harness/click-test/click-test.ts',
+      reason:
+        'Writes the steps and probe results of a recorded walk-through on a development instance (POD-9025) to the requested output folder, and a prompt file for its stand-in agent; test evidence, not a live product store.',
     },
     {
       file: 'apps/server/src/private-child.ts',
