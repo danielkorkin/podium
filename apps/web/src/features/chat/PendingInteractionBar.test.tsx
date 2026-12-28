@@ -28,7 +28,10 @@ vi.mock('./use-pool-notices', async () => {
   const { pendingInteractionCards } = await import('@podium/client-core/values')
   return {
     usePoolInteractionCards: (id: string) =>
-      pendingInteractionCards(rows as never, id).filter((card) => card.surface === 'aggregate'),
+      // Fields on the prototype, as on the pool's models: a copy of a card would lose them.
+      pendingInteractionCards(rows as never, id)
+        .filter((card) => card.surface === 'aggregate')
+        .map((card) => Object.create(card) as typeof card),
   }
 })
 
@@ -140,6 +143,35 @@ describe('PendingInteractionBar', () => {
     rows.push({ ...login('ixn_other'), sessionId: 'ses_2' } as PendingInteractionWire)
     render()
     expect(container.textContent).toBe('')
+  })
+
+  it('drops Resume and points to the offer only while the used-up plan offer is shown', () => {
+    rows.push(login('ixn_login'), {
+      ...login('ixn_limit'),
+      kind: 'recovery',
+      payload: {
+        v: 1,
+        reason: 'unknown',
+        prompt: 'This session stopped because the provider usage limit was reached.',
+        offered: ['full-resume'],
+      },
+    } as unknown as PendingInteractionWire)
+    const draw = (shown: boolean) =>
+      act(() =>
+        root.render(<PendingInteractionBar sessionId={'ses_1' as never} limitOfferShown={shown} />),
+      )
+    const labels = () => [...container.querySelectorAll('button')].map((b) => b.textContent)
+    draw(false)
+    expect(labels()).toContain('Resume the session')
+    draw(true)
+    // The other card keeps its buttons.
+    expect(labels()).toEqual(expect.arrayContaining(['I signed in, retry']))
+    expect(labels()).not.toContain('Resume the session')
+    expect(container.textContent).toContain('Session blocked')
+    expect(container.textContent).toContain('usage limit was reached')
+    expect(container.textContent).toContain('The notice at the top of this session shows how')
+    draw(false)
+    expect(labels()).toContain('Resume the session')
   })
 
   it('leaves a readable question to the transcript’s own card', () => {

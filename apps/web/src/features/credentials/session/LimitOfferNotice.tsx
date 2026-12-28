@@ -193,8 +193,11 @@ interface LimitSession {
  *  stopped on a used-up plan. */
 export const LimitOfferNotice = observer(function LimitOfferNotice({
   session,
+  onShown,
 }: {
   session: LimitSession
+  /** Told when the offer appears on screen and when it goes. Must keep its identity. */
+  onShown?: (shown: boolean) => void
 }): JSX.Element | null {
   const stop = usageLimitStop(session.agentState)
   if (!stop || !session.agentKind || session.agentKind === 'shell') return null
@@ -203,6 +206,7 @@ export const LimitOfferNotice = observer(function LimitOfferNotice({
       key={session.sessionId}
       sessionId={session.sessionId}
       agentKind={session.agentKind}
+      onShown={onShown}
     />
   )
 })
@@ -210,9 +214,11 @@ export const LimitOfferNotice = observer(function LimitOfferNotice({
 const OpenLimitOffer = observer(function OpenLimitOffer({
   sessionId,
   agentKind,
+  onShown,
 }: {
   sessionId: SessionId
   agentKind: string
+  onShown: ((shown: boolean) => void) | undefined
 }): JSX.Element | null {
   const trpc = useRequestClient<Trpc>()
   const ui = useUi()
@@ -249,6 +255,12 @@ const OpenLimitOffer = observer(function OpenLimitOffer({
       window.removeEventListener('focus', refresh)
     }
   }, [model])
+  const shown = Boolean(model.offer)
+  useEffect(() => {
+    if (!shown) return
+    onShown?.(true)
+    return () => onShown?.(false)
+  }, [shown, onShown])
   if (!model.offer) return null
   return (
     <LimitOfferNoticeView

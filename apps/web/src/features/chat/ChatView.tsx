@@ -269,6 +269,8 @@ type ChatViewProps = {
   /** How the session's issue ended, closing the transcript (POD-2151). */
   outcome?: SessionIssueOutcome | null
   resumeTimedOut?: boolean
+  /** The host shows the offer for a used-up plan above this chat (POD-20). */
+  limitOfferShown?: boolean
 }
 
 export function ChatView(props: ChatViewProps): JSX.Element {
@@ -295,6 +297,7 @@ const ConversationChatView = observer(function ConversationChatView({
   onLeave,
   outcome = null,
   resumeTimedOut = false,
+  limitOfferShown = false,
 }: {
   conversation: WebConversation
   sessionId: SessionId
@@ -318,6 +321,7 @@ const ConversationChatView = observer(function ConversationChatView({
   onLeave?: (sessionId: SessionId) => void
   outcome?: SessionIssueOutcome | null
   resumeTimedOut?: boolean
+  limitOfferShown?: boolean
 }): JSX.Element {
   const chat = useChatLayout({
     conversation,
@@ -497,7 +501,12 @@ const ConversationChatView = observer(function ConversationChatView({
           something. `fallback={null}` because the bar's own empty state is
           nothing: a one-frame gap before a card appears reads as the card
           appearing, while a spinner over the composer would not. */}
-      <InteractionGate chat={chat} sessionId={sessionId} compact={compact} />
+      <InteractionGate
+        chat={chat}
+        sessionId={sessionId}
+        compact={compact}
+        limitOfferShown={limitOfferShown}
+      />
       {/* Host attachment is state so this leaf re-arms wherever it sits in the
           tree; issue deltas still render only the leaf and mutate attributes. */}
       <IssueChipLiveness root={issueLivenessRoot} />
@@ -658,14 +667,20 @@ const InteractionGate = observer(function InteractionGate({
   chat,
   sessionId,
   compact,
+  limitOfferShown,
 }: {
   chat: ChatSurface
   sessionId: SessionId
   compact: boolean
+  limitOfferShown: boolean
 }) {
   return chat.view.blocked ? (
     <Suspense fallback={null}>
-      <PendingInteractionBar sessionId={sessionId} compact={compact} />
+      <PendingInteractionBar
+        sessionId={sessionId}
+        compact={compact}
+        limitOfferShown={limitOfferShown}
+      />
     </Suspense>
   ) : null
 })

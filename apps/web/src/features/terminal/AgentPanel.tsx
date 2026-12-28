@@ -183,6 +183,8 @@ export const AgentPanel = observer(function AgentPanel({
   // A session its issue's closing stopped ends with that outcome (POD-2151).
   const outcome = usePaneIssueOutcome(sessionId)
   const selectedIssueId = usePaneSelectedIssueId()
+  // The older card in the chat drops its Resume while the offer is on screen (POD-20).
+  const [limitOfferShown, setLimitOfferShown] = useState(false)
   const [loginTerminalBusy, setLoginTerminalBusy] = useState(false)
   const [loginTerminalError, setLoginTerminalError] = useState<string | null>(null)
   const [pendingLoginSessionId, setPendingLoginSessionId] = useState<SessionId | null>(null)
@@ -997,7 +999,7 @@ export const AgentPanel = observer(function AgentPanel({
         <SessionLoginBar agentKind={session.agentKind} terminalOutlook={terminalOutlook} />
       )}
       {session && <SessionCredentialNotice session={session} />}
-      {session && <LimitOfferNotice session={session} />}
+      {session && <LimitOfferNotice session={session} onShown={setLimitOfferShown} />}
       <SessionCommandStatusStrip sessionId={sessionId} />
       <SessionChoosingAgentNote sessionId={sessionId} />
       {session && transition && (
@@ -1056,6 +1058,7 @@ export const AgentPanel = observer(function AgentPanel({
             <ChatView
               sessionId={sessionId}
               resumeTimedOut={resumeTimedOut}
+              limitOfferShown={limitOfferShown}
               active={active}
               initialPendingText={optimisticFirstPrompt}
               onInitialPendingSettled={settleOptimisticFirstPrompt}
@@ -1108,6 +1111,7 @@ export const AgentPanel = observer(function AgentPanel({
             <ChatView
               sessionId={sessionId}
               resumeTimedOut={resumeTimedOut}
+              limitOfferShown={limitOfferShown}
               active={active}
               initialPendingText={optimisticFirstPrompt}
               onInitialPendingSettled={settleOptimisticFirstPrompt}
@@ -1155,6 +1159,7 @@ export const AgentPanel = observer(function AgentPanel({
               <ChatView
                 sessionId={sessionId}
                 resumeTimedOut={resumeTimedOut}
+                limitOfferShown={limitOfferShown}
                 active={active && effectiveMode === 'chat'}
                 initialPendingText={optimisticFirstPrompt}
                 onInitialPendingSettled={settleOptimisticFirstPrompt}

@@ -221,4 +221,24 @@ describe('the notice on a session’s panel', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open new session' }))
     expect(app.navigateToSession).toHaveBeenCalledWith(NEXT)
   })
+  it('tells its host while the offer is on screen, and not when there is none', async () => {
+    const onShown = vi.fn()
+    app.read.mockReset().mockResolvedValue(null)
+    const none = render(<LimitOfferNotice session={stopped} onShown={onShown} />)
+    await act(async () => {})
+    expect(onShown).not.toHaveBeenCalled()
+    none.unmount()
+    app.read.mockResolvedValue(offer)
+    const { rerender } = render(<LimitOfferNotice session={stopped} onShown={onShown} />)
+    await screen.findByRole('region', { name: 'Plan used up' })
+    expect(onShown.mock.calls).toEqual([[true]])
+    // The session went on: the notice leaves, and the card gets its Resume back.
+    rerender(
+      <LimitOfferNotice
+        session={{ sessionId: SESSION, agentKind: 'claude-code' }}
+        onShown={onShown}
+      />,
+    )
+    expect(onShown.mock.calls).toEqual([[true], [false]])
+  })
 })

@@ -37,8 +37,18 @@ import { usePoolInteractionCards } from './use-pool-notices'
  * all `pendingInteractionCards`' decisions, shared with mobile. This file is
  * layout, an answer (a `session.answer` record, POD-6415) and an error line.
  */
-type BarProps = { sessionId: SessionId; compact?: boolean }
-export function PendingInteractionBar({ sessionId, compact }: BarProps): JSX.Element | null {
+type BarProps = {
+  sessionId: SessionId
+  compact?: boolean
+  /** The offer for a used-up plan is on screen for this session (POD-20). */
+  limitOfferShown?: boolean
+}
+
+export function PendingInteractionBar({
+  sessionId,
+  compact,
+  limitOfferShown = false,
+}: BarProps): JSX.Element | null {
   const cards = usePoolInteractionCards(sessionId)
   const answerSession = useAnswerSession()
   if (cards.length === 0) return null
@@ -53,6 +63,7 @@ export function PendingInteractionBar({ sessionId, compact }: BarProps): JSX.Ele
             showTime={cards.length > 1}
             sessionId={sessionId}
             answerSession={answerSession}
+            limitOfferShown={limitOfferShown}
           />
         ))}
       </div>
@@ -67,12 +78,20 @@ const InteractionPrompt = observer(function InteractionPrompt({
   showTime,
   sessionId,
   answerSession,
+  limitOfferShown,
 }: {
   card: PendingInteractionCard
   showTime: boolean
   sessionId: SessionId
   answerSession: ReturnType<typeof useAnswerSession>
+  limitOfferShown: boolean
 }) {
+  // Resume cannot get past a used-up plan, so beside the offer the card only points to it.
+  const pointsToOffer = limitOfferShown && card.kind === 'recovery'
+  const actions = pointsToOffer ? [] : card.actions
+  const note = pointsToOffer
+    ? 'The notice at the top of this session shows how to go on.'
+    : card.note
   const promptId = useId()
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -123,13 +142,11 @@ const InteractionPrompt = observer(function InteractionPrompt({
         >
           {card.detail}
         </p>
-        {card.note !== undefined && (
-          <p className="mt-1 text-xs text-muted-foreground">{card.note}</p>
-        )}
+        {note !== undefined && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
       </div>
-      {card.actions.length > 0 && (
+      {actions.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {card.actions.map((action) => (
+          {actions.map((action) => (
             <Button
               key={action.id}
               type="button"
