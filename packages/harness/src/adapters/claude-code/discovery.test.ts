@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
@@ -131,8 +131,12 @@ describe('createClaudeCodeConversationProvider', () => {
         source: expect.objectContaining({
           providerId: 'claude-code-jsonl',
           root,
+          // File paths are canonical; the root stays as given (macOS's temp folder is a symlink).
           relatedPaths: [
-            join(root, 'projects/-repo-project/claude-session-1/subagents/agent-a.meta.json'),
+            join(
+              await realpath(root),
+              'projects/-repo-project/claude-session-1/subagents/agent-a.meta.json',
+            ),
           ],
         }),
       }),

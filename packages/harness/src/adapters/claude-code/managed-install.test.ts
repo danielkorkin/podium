@@ -205,6 +205,9 @@ describe('Claude Code managed install', () => {
         ledger,
         commandEnv: { HOME: join(dir, 'personal-home'), PATH: '/usr/bin:/bin' },
         vendorOrigins: vendor.origins,
+        platform: 'linux',
+        arch: 'x64',
+        isMusl: async () => false,
         probeTimeoutMs: 30_000,
       })
       expect(result).toMatchObject({ outcome: 'installed', version: VERSION })
