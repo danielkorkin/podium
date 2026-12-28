@@ -41,21 +41,25 @@ const log = createLogger('harness:inventory')
 const execFileAsync = promisify(execFile)
 const PROBE_OUTPUT_LIMIT_BYTES = 1024 * 1024
 
-/** Runs argv with the generation environment. Injectable so tests never shell out. */
+/**
+ * Runs argv with the generation environment. Injectable so tests never shell out.
+ * Answers stdout alone unless `streams` is `'both'`, which appends stderr.
+ */
 export type ProbeExec = (
   argv: readonly string[],
   timeoutMs: number,
   env?: Readonly<Record<string, string>>,
+  streams?: 'stdout' | 'both',
 ) => Promise<string>
 
-const defaultExec: ProbeExec = async (argv, timeoutMs, env) => {
+const defaultExec: ProbeExec = async (argv, timeoutMs, env, streams = 'stdout') => {
   const [cmd, ...args] = argv
-  const { stdout } = await execFileAsync(cmd as string, args, {
+  const { stdout, stderr } = await execFileAsync(cmd as string, args, {
     timeout: timeoutMs,
     maxBuffer: PROBE_OUTPUT_LIMIT_BYTES,
     ...(env ? { env } : {}),
   })
-  return stdout
+  return streams === 'both' ? `${stdout}\n${stderr}` : stdout
 }
 
 export interface ResolvedHarnessExecutable {
@@ -199,10 +203,14 @@ async function probeExecutable(
   }
   if (declaration.identityProbe) {
     try {
+      // Both streams, as the install-time check reads them: agy prints its help
+      // to stderr. The version above stays stdout only, so a warning on stderr
+      // never becomes part of it.
       const output = await exec(
         [candidate, ...declaration.identityProbe.args],
         AGENT_VERSION_PROBE_TIMEOUT_MS,
         env,
+        'both',
       )
       if (!declaration.identityProbe.accepts(output)) return { kind: 'failed' }
     } catch (error) {
