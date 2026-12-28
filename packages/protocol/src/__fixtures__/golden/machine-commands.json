@@ -569,6 +569,66 @@
       "encoded": "{\"machineId\":\"machineId\",\"parentPath\":\"parentPath\",\"name\":\"name\",\"currentName\":\"currentName\"}"
     },
     {
+      "schema": "GitConflictAnswer",
+      "variant": "minimal",
+      "wire": {
+        "rebase": null
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"rebase\":null}"
+    },
+    {
+      "schema": "GitConflictAnswer",
+      "variant": "full",
+      "wire": {
+        "rebase": {
+          "branch": "rebase.branch",
+          "from": "rebase.from",
+          "onto": "rebase.onto",
+          "startedAt": 1
+        },
+        "facts": {
+          "files": ["facts.files[0]"],
+          "fileCount": 1,
+          "ours": [
+            {
+              "sha": "facts.ours[0].sha",
+              "subject": "facts.ours[0].subject",
+              "refs": ["facts.ours[0].refs[0]"],
+              "tips": [
+                {
+                  "branch": "facts.ours[0].tips[0].branch",
+                  "sha": "facts.ours[0].tips[0].sha"
+                }
+              ]
+            }
+          ],
+          "oursCount": 1,
+          "theirs": [
+            {
+              "sha": "facts.theirs[0].sha",
+              "subject": "facts.theirs[0].subject",
+              "refs": ["facts.theirs[0].refs[0]"],
+              "tips": [
+                {
+                  "branch": "facts.theirs[0].tips[0].branch",
+                  "sha": "facts.theirs[0].tips[0].sha"
+                }
+              ]
+            }
+          ],
+          "theirsCount": 1,
+          "stoppedAt": "facts.stoppedAt"
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"rebase\":{\"branch\":\"rebase.branch\",\"from\":\"rebase.from\",\"onto\":\"rebase.onto\",\"startedAt\":1},\"facts\":{\"files\":[\"facts.files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"facts.ours[0].sha\",\"subject\":\"facts.ours[0].subject\",\"refs\":[\"facts.ours[0].refs[0]\"],\"tips\":[{\"branch\":\"facts.ours[0].tips[0].branch\",\"sha\":\"facts.ours[0].tips[0].sha\"}]}],\"oursCount\":1,\"theirs\":[{\"sha\":\"facts.theirs[0].sha\",\"subject\":\"facts.theirs[0].subject\",\"refs\":[\"facts.theirs[0].refs[0]\"],\"tips\":[{\"branch\":\"facts.theirs[0].tips[0].branch\",\"sha\":\"facts.theirs[0].tips[0].sha\"}]}],\"theirsCount\":1,\"stoppedAt\":\"facts.stoppedAt\"}}"
+    },
+    {
       "schema": "HandoffAbortCommandResult",
       "variant": "minimal",
       "wire": {
@@ -1640,6 +1700,63 @@
       "encoded": "{\"outcome\":\"removed\",\"freedBytes\":1,\"error\":\"error\"}"
     },
     {
+      "schema": "IssueConflictFacts",
+      "variant": "minimal",
+      "wire": {
+        "files": [],
+        "fileCount": 1,
+        "ours": [],
+        "oursCount": 1,
+        "theirs": [],
+        "theirsCount": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"files\":[],\"fileCount\":1,\"ours\":[],\"oursCount\":1,\"theirs\":[],\"theirsCount\":1}"
+    },
+    {
+      "schema": "IssueConflictFacts",
+      "variant": "full",
+      "wire": {
+        "files": ["files[0]"],
+        "fileCount": 1,
+        "ours": [
+          {
+            "sha": "ours[0].sha",
+            "subject": "ours[0].subject",
+            "refs": ["ours[0].refs[0]"],
+            "tips": [
+              {
+                "branch": "ours[0].tips[0].branch",
+                "sha": "ours[0].tips[0].sha"
+              }
+            ]
+          }
+        ],
+        "oursCount": 1,
+        "theirs": [
+          {
+            "sha": "theirs[0].sha",
+            "subject": "theirs[0].subject",
+            "refs": ["theirs[0].refs[0]"],
+            "tips": [
+              {
+                "branch": "theirs[0].tips[0].branch",
+                "sha": "theirs[0].tips[0].sha"
+              }
+            ]
+          }
+        ],
+        "theirsCount": 1,
+        "stoppedAt": "stoppedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"files\":[\"files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"ours[0].sha\",\"subject\":\"ours[0].subject\",\"refs\":[\"ours[0].refs[0]\"],\"tips\":[{\"branch\":\"ours[0].tips[0].branch\",\"sha\":\"ours[0].tips[0].sha\"}]}],\"oursCount\":1,\"theirs\":[{\"sha\":\"theirs[0].sha\",\"subject\":\"theirs[0].subject\",\"refs\":[\"theirs[0].refs[0]\"],\"tips\":[{\"branch\":\"theirs[0].tips[0].branch\",\"sha\":\"theirs[0].tips[0].sha\"}]}],\"theirsCount\":1,\"stoppedAt\":\"stoppedAt\"}"
+    },
+    {
       "schema": "IssueGitCommandResult",
       "variant": "minimal",
       "wire": {},
@@ -1662,12 +1779,45 @@
         "rebased": true,
         "rebaseSkipped": "off",
         "currentBranch": "currentBranch",
-        "lockFile": "lockFile"
+        "lockFile": "lockFile",
+        "conflict": {
+          "files": ["conflict.files[0]"],
+          "fileCount": 1,
+          "ours": [
+            {
+              "sha": "conflict.ours[0].sha",
+              "subject": "conflict.ours[0].subject",
+              "refs": ["conflict.ours[0].refs[0]"],
+              "tips": [
+                {
+                  "branch": "conflict.ours[0].tips[0].branch",
+                  "sha": "conflict.ours[0].tips[0].sha"
+                }
+              ]
+            }
+          ],
+          "oursCount": 1,
+          "theirs": [
+            {
+              "sha": "conflict.theirs[0].sha",
+              "subject": "conflict.theirs[0].subject",
+              "refs": ["conflict.theirs[0].refs[0]"],
+              "tips": [
+                {
+                  "branch": "conflict.theirs[0].tips[0].branch",
+                  "sha": "conflict.theirs[0].tips[0].sha"
+                }
+              ]
+            }
+          ],
+          "theirsCount": 1,
+          "stoppedAt": "conflict.stoppedAt"
+        }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"output\":\"output\",\"truncated\":true,\"head\":\"head\",\"prUrl\":\"prUrl\",\"prExisted\":true,\"landedSha\":\"landedSha\",\"alreadyLanded\":true,\"rebased\":true,\"rebaseSkipped\":\"off\",\"currentBranch\":\"currentBranch\",\"lockFile\":\"lockFile\"}"
+      "encoded": "{\"output\":\"output\",\"truncated\":true,\"head\":\"head\",\"prUrl\":\"prUrl\",\"prExisted\":true,\"landedSha\":\"landedSha\",\"alreadyLanded\":true,\"rebased\":true,\"rebaseSkipped\":\"off\",\"currentBranch\":\"currentBranch\",\"lockFile\":\"lockFile\",\"conflict\":{\"files\":[\"conflict.files[0]\"],\"fileCount\":1,\"ours\":[{\"sha\":\"conflict.ours[0].sha\",\"subject\":\"conflict.ours[0].subject\",\"refs\":[\"conflict.ours[0].refs[0]\"],\"tips\":[{\"branch\":\"conflict.ours[0].tips[0].branch\",\"sha\":\"conflict.ours[0].tips[0].sha\"}]}],\"oursCount\":1,\"theirs\":[{\"sha\":\"conflict.theirs[0].sha\",\"subject\":\"conflict.theirs[0].subject\",\"refs\":[\"conflict.theirs[0].refs[0]\"],\"tips\":[{\"branch\":\"conflict.theirs[0].tips[0].branch\",\"sha\":\"conflict.theirs[0].tips[0].sha\"}]}],\"theirsCount\":1,\"stoppedAt\":\"conflict.stoppedAt\"}}"
     },
     {
       "schema": "IssueMergeCommandBody",
@@ -2355,6 +2505,33 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "\"0123456789abcdef0123456789abcdef01234567\""
+    },
+    {
+      "schema": "RebaseInProgress",
+      "variant": "minimal",
+      "wire": {
+        "from": "from",
+        "onto": "onto",
+        "startedAt": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"from\":\"from\",\"onto\":\"onto\",\"startedAt\":1}"
+    },
+    {
+      "schema": "RebaseInProgress",
+      "variant": "full",
+      "wire": {
+        "branch": "branch",
+        "from": "from",
+        "onto": "onto",
+        "startedAt": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"branch\":\"branch\",\"from\":\"from\",\"onto\":\"onto\",\"startedAt\":1}"
     },
     {
       "schema": "RepoCloneCommandBody",
