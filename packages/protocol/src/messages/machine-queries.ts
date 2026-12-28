@@ -337,9 +337,9 @@ export const SkillWire = z.object({
   path: z.string().max(4096),
   /** The project's subfolder it belongs to: only sessions started in or below it have the skill. */
   within: z.string().max(4096).optional(),
-  agents: z.array(z.string().max(64)).max(64),
+  agents: boundedArray(z.string().max(64), 64),
   /** The `agents` whose own config has it off, which Podium cannot turn on. */
-  offIn: z.array(z.string().max(64)).max(64).optional(),
+  offIn: boundedArray(z.string().max(64), 64).optional(),
   /** Where it was added from, by Podium or by `npx skills`; only then can Podium remove it. */
   added: SkillAddedFromWire.optional(),
 })
