@@ -542,14 +542,16 @@ describe('served-local launchMode classification (POD-2510)', () => {
 
     const sampled = watchdog.indexOf('let Ok(current) = window.url()')
     const probe = watchdog.indexOf('let healthy = match showing')
-    const decision = watchdog.indexOf('let Some(target) = watch.observe')
+    const observed = watchdog.indexOf('watch.observe(showing, healthy)')
+    const decision = watchdog.indexOf('let Some(target) = target else { continue }')
     const resampled = watchdog.indexOf('let Ok(latest) = window.url()')
     const movedGuard = watchdog.indexOf('if latest != current')
     const navigate = watchdog.indexOf('window.navigate(url)')
 
     expect(sampled).toBeGreaterThan(-1)
     expect(probe).toBeGreaterThan(sampled)
-    expect(decision).toBeGreaterThan(probe)
+    expect(observed).toBeGreaterThan(probe)
+    expect(decision).toBeGreaterThan(observed)
     expect(resampled).toBeGreaterThan(decision)
     expect(movedGuard).toBeGreaterThan(resampled)
     expect(navigate).toBeGreaterThan(movedGuard)
