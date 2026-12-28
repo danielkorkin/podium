@@ -192,12 +192,8 @@ export function parseClaudeBuiltins(stdout: string): ReportedSkill[] {
     }))
 }
 
-/**
- * `/clear` starts another conversation inside the same process, and Podium's chat does not follow it
- * (measured, 2.1.358): a terminal session's chat shows no later reply, and a headless session still
- * points at the old conversation. `/heapdump` is for debugging Claude itself.
- */
-const CLAUDE_NOT_FROM_CHAT: ReadonlySet<string> = new Set(['clear', 'heapdump'])
+/** `/heapdump` is for debugging Claude itself. */
+const CLAUDE_NOT_FROM_CHAT: ReadonlySet<string> = new Set(['heapdump'])
 
 /**
  * Claude's commands in the same answer. It is asked on its stream, so these are the ones that work
@@ -219,6 +215,7 @@ export function parseClaudeCommands(stdout: string): HarnessCommand[] {
 /** Claude's commands that only start work or answer in the conversation, by what they do. */
 const CLAUDE_WITHOUT_SCREEN: ReadonlySet<string> = new Set([
   'batch',
+  'clear',
   'code-review',
   'compact',
   'debug',

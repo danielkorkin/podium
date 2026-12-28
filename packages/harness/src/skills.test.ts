@@ -176,6 +176,7 @@ describe('each harness in its own words', () => {
     })
     expect(parseClaudeCommands(stdout)).toEqual([
       { name: 'compact', description: 'Does compact', argumentHint: '<instructions>' },
+      { name: 'clear', description: 'Does clear' },
       { name: 'init', description: 'Does init' },
     ])
     expect(parseClaudeCommands('')).toEqual([])
