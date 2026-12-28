@@ -65,8 +65,8 @@ What an approval does not cover:
 
 Settings → Projects → your project → **Your overrides** takes the same fields, without `version`. A
 field there replaces the file's in your worktrees only, and needs your approval like the file does.
-It also works for a repository with no file. People who can see a task can see the commands that ran
-for it, so keep secrets in files listed under `copy`, not in a command.
+It also works for a repository with no file. Everyone who can see a task can read the commands its
+setup shows, your overrides among them. Keep secrets in files listed under `copy`, not in a command.
 
 ## When setup runs
 
@@ -74,7 +74,10 @@ Setup runs once, when Podium makes a worktree for a task. Taking over a worktree
 there does not run it.
 
 - **You approved this project's commands before:** the first agent in the new worktree waits for
-  setup, at most for its time limit. Cancelling the setup lets the agent start at once.
+  setup, at most for its time limit, and its session says so. **Start without setup** there, or
+  cancelling the setup on the task, lets the agent start at once. Podium does not start a cancelled
+  setup again by itself; **Retry** on the task does. Cancelling the agent's start cancels its setup
+  too, and the next start runs setup from the beginning.
 - **You have not:** the agent starts without waiting, so unattended work never hangs. The task shows
   the setup waiting for you, and it runs once you approve.
 - **Setup failed, timed out, was cancelled, or the commands changed since you approved them:** the

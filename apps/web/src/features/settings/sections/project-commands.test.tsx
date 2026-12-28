@@ -31,6 +31,8 @@ describe('a person’s own project commands', () => {
     render(<ProjectCommandsSection repoId="repo-1" name="app" />)
     const box = screen.getByLabelText('Command overrides for app') as HTMLTextAreaElement
     await waitFor(() => expect(box.disabled).toBe(false))
+    // Read before anything is typed: an override shows in the commands of a task.
+    expect(screen.getByText(/Everyone who can see a task can read what you type here/)).toBeTruthy()
     fireEvent.change(box, { target: { value: '{"setup":"mine"}' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>

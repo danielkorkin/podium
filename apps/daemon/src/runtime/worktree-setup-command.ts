@@ -89,7 +89,9 @@ export function worktreeSetupCommand(
     if (body.plan) {
       const made = await ensureWorkFolder(workFolderPlanOf(body.plan), deps.workFolder)
       if (!made.ok) return failed('no-worktree', { error: made.message.slice(0, 2000) })
-      if (!made.created) return { state: 'succeeded', result: { outcome: 'adopted' } }
+      if (!made.created && !body.unfinished) {
+        return { state: 'succeeded', result: { outcome: 'adopted' } }
+      }
       await deps.checkoutsChanged?.()
     } else if (!(await stat(worktreePath).catch(() => undefined))?.isDirectory()) {
       return failed('no-worktree', { error: `${worktreePath} is not on this machine` })

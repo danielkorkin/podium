@@ -28,6 +28,8 @@ export function useSessionTransition(
   machineOnline?: boolean,
   /** Whether the machine is known connected now (`machineReachable`, POD-8158). */
   machineReachable?: boolean,
+  /** Its start waits for its project's setup, which has its own time limit (POD-18): not timed. */
+  waitsForSetup = false,
 ): {
   transition: SessionTransition | undefined
   waking: boolean
@@ -35,11 +37,12 @@ export function useSessionTransition(
   const transition = sessionTransition(session, machineOnline, machineReachable)
   const waking = sessionWaking(session)
   const waiting =
-    transition?.kind === 'starting' ||
-    // The wait for an offline machine is not timed (POD-7680).
-    (machineOnline !== false &&
-      transition === undefined &&
-      (waking || (session?.status === 'starting' && session.desired === 'running')))
+    !waitsForSetup &&
+    (transition?.kind === 'starting' ||
+      // The wait for an offline machine is not timed (POD-7680).
+      (machineOnline !== false &&
+        transition === undefined &&
+        (waking || (session?.status === 'starting' && session.desired === 'running'))))
   const attempt = waiting ? `${session?.sessionId}:${session?.revision ?? 1}` : null
   const [expired, setExpired] = useState<string | null>(null)
   useEffect(() => {

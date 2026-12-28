@@ -16,6 +16,12 @@
  *   ends `needs-approval` and the task shows it.
  * A worktree that was adopted gets neither.
  *
+ * A PERSON'S CANCEL STAYS: a run whose planned setup was cancelled makes the worktree itself, and
+ * its end asks for no second setup; the task offers Retry. One refused at its creation, or that
+ * could not make the worktree, may still get the second. A run that ends without the worktree (its
+ * start was cancelled) cancels its planned setup (`cancelSetupOfRun`). The next start finds the
+ * folder there, so its plan says `unfinished` and the setup runs in it.
+ *
  * WHEN A PERSON ASKS (`effects.create`, the task's Review and Retry): in the worktree the issue
  * has. `approve` names the hash the person was shown. ONLY A SIGNED-IN PERSON'S OWN REQUEST
  * APPROVES: an agent's principal, a session's capability and support are refused, and the hash must
@@ -24,12 +30,12 @@
  *
  * - Partition: the worktree's, so a setup and a removal never overlap. A removal cancels an open
  *   setup first (`cancelWorktreeSetups`).
- * - Ids: one automatic setup per run (`eff_worktree-setup_<run id>`), and one per end that made a
- *   worktree (`…_made`).
+ * - Ids: one automatic setup per run (`plannedSetupId`), and one per end that made a
+ *   worktree (`madeSetupId`).
  */
 import type { EffectTarget, IssueId, MachineId, RepoId, UserId } from '@podium/model'
 import { ApprovalHash, type ProjectCommandsGrant, type SyncSubmitRefusal } from '@podium/protocol'
-import { worktreeSetupStatus } from '@podium/protocol/command-status'
+import { madeSetupId, plannedSetupId, worktreeSetupStatus } from '@podium/protocol/command-status'
 import {
   type SessionRunCommandBody,
   WorktreeSetupCommandBody,
@@ -41,8 +47,10 @@ import type { SessionStore } from '../../store'
 import {
   type CommandRequestContext,
   cancelMachineCommand,
+  commandIdOfEffect,
   createMachineCommand,
   defineCommandKind,
+  getMachineCommand,
   MachineCommandRefusedError,
   type RequestedCommand,
 } from '../machine-commands'
@@ -191,6 +199,23 @@ async function createSetup(store: SessionStore, input: AutomaticSetup): Promise<
   }
 }
 
+/** The issue's last setup began in the worktree at `path` and did not finish. */
+async function leftUnfinished(
+  store: SessionStore,
+  issueId: string,
+  path: string,
+): Promise<boolean> {
+  const records = await store.effects.listCommandRecords(
+    { target: { kind: 'issue', id: issueId } },
+    RECORDS_LOOKED_AT,
+  )
+  const last = records.find((record) => record.kind === WORKTREE_SETUP_KIND)
+  if (!last || last.startedAt === undefined || last.status === 'succeeded') return false
+  const command = await getMachineCommand(store, commandIdOfEffect(last.id))
+  const body = WorktreeSetupCommandBody.safeParse(command?.body)
+  return body.success && body.data.worktreePath === path
+}
+
 /** Before an issue's first run, in its transaction: the setup that run waits for, if any. */
 export async function planSetupBeforeRun(
   store: SessionStore,
@@ -210,7 +235,7 @@ export async function planSetupBeforeRun(
   const grant = await store.projectCommands.grant(person, issue.repoId)
   if (grant.approved.length === 0) return
   await createSetup(store, {
-    effectId: `eff_worktree-setup_${input.runId}`,
+    effectId: plannedSetupId(input.runId),
     machineId: input.machineId,
     person,
     body: {
@@ -218,6 +243,7 @@ export async function planSetupBeforeRun(
       repoPath: plan.repoPath,
       worktreePath: plan.path,
       plan,
+      ...((await leftUnfinished(store, plan.issueId, plan.path)) ? { unfinished: true } : {}),
       grant,
     },
   })
@@ -235,13 +261,15 @@ export async function setupMadeWorktree(
     readonly projectFile: boolean
   },
 ): Promise<void> {
+  const planned = await getMachineCommand(store, commandIdOfEffect(plannedSetupId(input.madeBy)))
+  if (planned && (planned.state === 'cancelled' || planned.cancelRequested)) return
   const issue = await store.issues.getIssue(input.issueId as IssueId)
   const person = input.person ?? issue?.ownerUserId
   if (!issue || issue.deletedAt || !issue.repoId || !person) return
   const grant = await store.projectCommands.grant(person, issue.repoId)
   if (!input.projectFile && !grant.overrides) return
   await createSetup(store, {
-    effectId: `eff_worktree-setup_${input.madeBy}_made`,
+    effectId: madeSetupId(input.madeBy),
     machineId: input.machineId,
     person,
     body: {
@@ -251,6 +279,16 @@ export async function setupMadeWorktree(
       grant,
     },
   })
+}
+
+/** At the end of a run that left its issue without the planned worktree: its setup stops. */
+export async function cancelSetupOfRun(
+  store: SessionStore,
+  run: { readonly id: string; readonly issueId: string; readonly path: string },
+): Promise<void> {
+  const issue = await store.issues.getIssue(run.issueId as IssueId)
+  if (issue && !issue.deletedAt && issue.worktreePath === run.path) return
+  await cancelMachineCommand(store, commandIdOfEffect(plannedSetupId(run.id)))
 }
 
 /** A removal of the worktree is being asked for: an open setup of it stops first. */

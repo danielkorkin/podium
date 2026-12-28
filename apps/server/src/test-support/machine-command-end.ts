@@ -5,7 +5,12 @@
  * the machine command service does (`announceEnded`).
  */
 import type { MachineCommandReportedEnd } from '@podium/protocol/daemon'
-import { announceEnded, commandEndedContext } from '../modules/machine-commands'
+import {
+  announceEnded,
+  commandEndedContext,
+  machineCommandKinds,
+} from '../modules/machine-commands'
+import { commandStarted } from '../modules/machine-commands/command-status'
 import type { SessionStore } from '../store'
 
 export async function endCommandAsMachine(
@@ -36,6 +41,28 @@ export async function endCommandAsMachine(
     })
     if (!ended) throw new Error(`machine command ${id} could not be ended`)
     await announceEnded(commandEndedContext(store), [ended])
+  })
+}
+
+/** Hand a stored command over and report it started, as its machine would. */
+export async function startCommandAsMachine(
+  store: SessionStore,
+  id: string,
+  now: number = Date.now(),
+): Promise<void> {
+  await store.transact(async () => {
+    const row = await store.machineCommands.get(id)
+    if (!row) throw new Error(`no machine command ${id}`)
+    await store.machineCommands.handOver({
+      id,
+      afterSeq: row.seq - 1,
+      epoch: 1,
+      bodyJson: row.bodyJson ?? 'null',
+      now,
+    })
+    const started = await store.machineCommands.startReported(id, row.machineId, now)
+    if (!started) throw new Error(`machine command ${id} could not be started`)
+    await commandStarted(store, machineCommandKinds.get(row.kind), started)
   })
 }
 

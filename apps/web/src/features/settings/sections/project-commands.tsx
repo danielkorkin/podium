@@ -109,7 +109,8 @@ export function ProjectCommandsSection({
         </label>
         <p className="settings-prose">
           JSON with the file’s fields. A field here replaces the file’s in your worktrees only.
-          People who can see a task can see the commands it ran, so keep secrets out.
+          Everyone who can see a task can read what you type here, so leave out tokens and
+          passwords.
         </p>
         <Textarea
           id="project-command-overrides"

@@ -305,7 +305,7 @@ export type WorktreeTeardownReport = z.infer<typeof WorktreeTeardownReport>
  * the person's overrides over it, and, only when `grant.approved` holds the hash of exactly that
  * content, copy the listed files from the main checkout and run the setup lines. With `plan` (an
  * issue's first start) it first makes the worktree by the one work-folder function, and runs
- * nothing when the worktree was there already. Without it, a person asked for setup in the
+ * nothing when the worktree was there already (unless `unfinished`). Without it, a person asked for setup in the
  * worktree that is there. The partition is the worktree path, `worktree.free`'s.
  *
  * The first `session.run` in a worktree waits on the machine for an open one of these. No lock is
@@ -316,6 +316,8 @@ export const WorktreeSetupCommandBody = z.object({
   repoPath: z.string().min(1).max(4096),
   worktreePath: z.string().min(1).max(4096),
   plan: IssueWorkFolderPlan.optional(),
+  /** With `plan`: an earlier setup was stopped in this worktree, so run also when it is there. */
+  unfinished: z.literal(true).optional(),
   grant: ProjectCommandsGrant,
 })
 export type WorktreeSetupCommandBody = z.infer<typeof WorktreeSetupCommandBody>

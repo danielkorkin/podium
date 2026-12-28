@@ -86,4 +86,9 @@ export {
 export { WORK_FOLDER_FAILURE_TEXT, worktreeEnsureStatus } from './worktree-ensure'
 export { worktreeFreeStatus } from './worktree-free'
 export { worktreeRemoveStatus } from './worktree-remove'
-export { worktreeSetupStatus } from './worktree-setup'
+export {
+  isPlannedSetup,
+  madeSetupId,
+  plannedSetupId,
+  worktreeSetupStatus,
+} from './worktree-setup'

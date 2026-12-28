@@ -445,6 +445,28 @@ it('a starting session says its agent is being chosen only while its start is at
   }
 })
 
+it('a starting session waits for the setup planned before it, until that setup ends (POD-18)', () => {
+  const planned = 'eff_worktree-setup_session-run:seat:first-start'
+  const setup = (id: string, status: string) =>
+    effect(id, status, { kind: 'worktree.setup', target: { kind: 'issue', id: 'task' } })
+  const f = fixture([setup(planned, 'pending')])
+  try {
+    f.publishSession({ issueId: 'task', status: 'starting' })
+    const seat = requireHere(f.pool.model('session', 'seat')) as SessionModel
+    expect(seat.waitsForSetup?.id).toBe(planned)
+    f.publish(planned, setup(planned, 'cancelled'))
+    expect(seat.waitsForSetup).toBeUndefined()
+    // No start waits for one asked for after the worktree was made.
+    f.publish(`${planned}_made`, setup(`${planned}_made`, 'running'))
+    expect(seat.waitsForSetup).toBeUndefined()
+    f.publish(planned, setup(planned, 'running'))
+    f.publishSession({ issueId: 'task', status: 'live' })
+    expect(seat.waitsForSetup).toBeUndefined()
+  } finally {
+    f.dispose()
+  }
+})
+
 it('a start from a task is choosing the agent of the session it names, and of no other (POD-59)', () => {
   const start = (sessionId: string, stage: string) => ({
     ...effect('eff_begin', 'running', {

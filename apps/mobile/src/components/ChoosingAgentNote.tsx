@@ -20,12 +20,28 @@ export const IssueChoosingAgentNote = observer(function IssueChoosingAgentNote({
   return start ? <ChoosingAgentNote key={start.id} start={start} onCancel={cancelEffect} /> : null
 })
 
+const CHOOSING = {
+  id: 'choosing-agent',
+  waiting: 'Choosing an agent with your written rules…',
+  cancelling: 'Cancelling the start…',
+  cancel: 'Cancel start',
+}
+/** The start waits for the project's setup (POD-18); without it, the agent starts at once. */
+export const SETUP_NOTE = {
+  id: 'waits-for-setup',
+  waiting: 'The agent starts when project setup is finished…',
+  cancelling: 'Cancelling project setup…',
+  cancel: 'Start without setup',
+}
+
 /** The web's note (its ChoosingAgentNote.tsx), in the same words. */
 export const ChoosingAgentNote = observer(function ChoosingAgentNote({
   start,
+  words = CHOOSING,
   onCancel,
 }: {
   start: EffectModel
+  words?: typeof CHOOSING
   onCancel: (id: string) => Promise<unknown>
 }) {
   const [asked, setAsked] = useState(false)
@@ -40,15 +56,15 @@ export const ChoosingAgentNote = observer(function ChoosingAgentNote({
     })
   }
   return (
-    <View testID="choosing-agent" style={styles.note}>
+    <View testID={words.id} style={styles.note}>
       <View style={styles.row}>
         <WorkingMark size={16} label={null} />
         <Text accessibilityLiveRegion="polite" style={styles.text}>
-          {cancelling ? 'Cancelling the start…' : 'Choosing an agent with your written rules…'}
+          {cancelling ? words.cancelling : words.waiting}
         </Text>
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel="Cancel start"
+          accessibilityLabel={words.cancel}
           accessibilityState={{ disabled: cancelling }}
           disabled={cancelling}
           onPress={cancel}
@@ -58,7 +74,7 @@ export const ChoosingAgentNote = observer(function ChoosingAgentNote({
             cancelling && styles.disabled,
           ]}
         >
-          <Text style={styles.buttonText}>Cancel start</Text>
+          <Text style={styles.buttonText}>{words.cancel}</Text>
         </PressableScale>
       </View>
       {error ? (

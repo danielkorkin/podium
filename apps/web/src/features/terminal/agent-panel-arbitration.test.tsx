@@ -771,6 +771,56 @@ describe('AgentPanel while my rules choose the agent', () => {
   })
 })
 
+// A project's setup may take an hour, and the agent starts after it (POD-18).
+describe('AgentPanel while the start waits for project setup', () => {
+  afterEach(() => vi.useRealTimers())
+  it('says what it waits for, and never that the start stalled or timed out', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    vi.setSystemTime(new Date('2026-06-03T00:00:00.000Z'))
+    storeSessions = [
+      meta({
+        status: 'starting',
+        desired: 'running',
+        queuedMessageCount: 1,
+        issueId: 'task',
+        driverFamily: 'terminal',
+      } as never),
+    ]
+    await render({ active: true })
+    const setup = async (status: string) => {
+      await act(async () => {
+        paneFixture.replica.applySnapshot('effects', [
+          {
+            id: 'eff_worktree-setup_session-run:s1:first-start',
+            kind: 'worktree.setup',
+            target: { kind: 'issue', id: 'task' },
+            input: {},
+            cancelRequested: false,
+            effect: { status, attempts: 1 },
+            createdBy: 'fixture-user',
+            createdAt: '2026-06-03T00:00:00.000Z',
+            updatedAt: '2026-06-03T00:00:00.000Z',
+            revision: 1,
+          },
+        ] as never)
+        paneFixture.sync()
+        await vi.advanceTimersByTimeAsync(1_000)
+      })
+    }
+    const wait = async (ms: number) =>
+      await act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+    await setup('running')
+    await wait(20 * 60_000)
+    expect(container.textContent).toContain('The agent starts when project setup is finished…')
+    expect(container.textContent).not.toMatch(/timed out|hasn\u2019t started|no output yet/)
+    // Only then does the start's own clock run.
+    await setup('succeeded')
+    expect(container.textContent).not.toMatch(/project setup|timed out|hasn\u2019t started/)
+    await wait(95_000)
+    expect(container.textContent).toMatch(/timed out/)
+  })
+})
+
 // ---------------------------------------------------------------------------
 // POD-2290 round 4 — the arm existed and never reached the screen. The pure
 // function returned `awaiting-machine`; the overlay's headline ternary knew

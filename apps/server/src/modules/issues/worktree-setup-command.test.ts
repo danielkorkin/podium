@@ -20,11 +20,17 @@ import { SessionRegistry } from '../../live/relay'
 import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
 import { reportInventoryToServer } from '../../test-support/daemon-inventory'
 import { settledEffects } from '../../test-support/effects'
-import { endCommandAsMachine } from '../../test-support/machine-command-end'
+import { endCommandAsMachine, startCommandAsMachine } from '../../test-support/machine-command-end'
 import { openTestStore } from '../../test-support/open-test-store'
 import { seedRows } from '../../test-support/seed-rows'
 import { firstStartRunId } from '../../test-support/session-run'
-import { getMachineCommand } from '../machine-commands'
+import {
+  cancelMachineCommand,
+  commandIdOfEffect,
+  createMachineCommand,
+  getMachineCommand,
+  MachineCommandRefusedError,
+} from '../machine-commands'
 import { freeWorktreeIfUnused } from './worktree-free-command'
 import { worktreePartition } from './worktree-partition'
 
@@ -167,6 +173,118 @@ describe('when a setup is asked for', () => {
     const t = await setUp()
     await endRun(t, await start(t), folder)
     expect(await openSetup(t)).toBeUndefined()
+  })
+})
+
+describe('a setup planned before the first run', () => {
+  const approved = async () => {
+    const t = await setUp()
+    await t.store.projectCommands.approve(t.owner, t.repoId, HASH, new Date().toISOString())
+    const runId = await start(t)
+    return { t, runId, setup: (await openSetup(t))!.id }
+  }
+  const made = async (t: T, runId: string) =>
+    await getMachineCommand(t.store, commandIdOfEffect(`eff_worktree-setup_${runId}_made`))
+
+  it('stays cancelled when a person cancels it before it began', async () => {
+    const { t, runId, setup } = await approved()
+    expect((await cancelMachineCommand(t.store, setup))?.state).toBe('cancelled')
+    await endRun(t, runId, { created: true, projectFile: true })
+    expect(await openSetup(t)).toBeUndefined()
+    // The issue has its worktree, so the task's Retry asks for it again.
+    expect(await ask(t, {})).toMatchObject({ outcome: 'applied' })
+    expect(bodyOf(await openSetup(t)).grant.approved).toEqual([HASH])
+  })
+
+  it('stays cancelled when it is cancelled on the machine while the run waits', async () => {
+    const { t, runId, setup } = await approved()
+    await endCommandAsMachine(t.store, setup, { state: 'cancelled' })
+    await endRun(t, runId, { created: true, projectFile: true })
+    expect(await openSetup(t)).toBeUndefined()
+  })
+
+  it('is not asked for twice when the run’s end arrives before the cancel’s', async () => {
+    const { t, runId, setup } = await approved()
+    await startCommandAsMachine(t.store, setup)
+    await cancelMachineCommand(t.store, setup)
+    await endRun(t, runId, { created: true, projectFile: true })
+    expect(await made(t, runId)).toBeUndefined()
+  })
+
+  it('may take its whole hour: nothing on the server ends the start that waits', async () => {
+    const { t, runId, setup } = await approved()
+    await startCommandAsMachine(t.store, setup)
+    await startCommandAsMachine(t.store, runId)
+    const { sessionId } = (await getMachineCommand(t.store, runId))!.body as { sessionId: string }
+    const later = Date.now() + 2 * 60 * 60_000
+    expect(await t.store.machineCommands.expireDue(later, 100)).toEqual([])
+    await seedRows(t.store, async () =>
+      expect(await t.store.effects.expireDue(fixtureWriteScope(), later, 100)).toEqual([]),
+    )
+    expect((await getMachineCommand(t.store, runId))?.state).toBe('running')
+    expect(await t.store.sessions.getSession(asSessionId(sessionId))).toMatchObject({
+      status: 'starting',
+    })
+  })
+
+  it('gets another when the machine could not make the worktree for it', async () => {
+    const { t, runId, setup } = await approved()
+    await endCommandAsMachine(t.store, setup, { state: 'failed', reason: 'no-worktree' })
+    await endRun(t, runId, { created: true, projectFile: true })
+    expect((await openSetup(t))?.id).toBe((await made(t, runId))?.id)
+    expect(await openSetup(t)).toBeDefined()
+  })
+
+  it('gets one after the run when it was refused at its creation', async () => {
+    const t = await setUp()
+    await t.store.projectCommands.approve(t.owner, t.repoId, HASH, new Date().toISOString())
+    const partition = worktreePartition(PATH)
+    const fillers: string[] = []
+    for (let n = 0; ; n += 1) {
+      try {
+        const { command } = await createMachineCommand(t.store, {
+          effectId: `eff_filler-${n}`,
+          machineId: t.machineId,
+          kind: 'worktree.setup',
+          partition,
+          body: {
+            issueId: t.id,
+            repoPath: '/r',
+            worktreePath: PATH,
+            grant: { approved: [] },
+          } satisfies WorktreeSetupCommandBody,
+        })
+        fillers.push(command.id)
+      } catch (error) {
+        expect(error).toBeInstanceOf(MachineCommandRefusedError)
+        break
+      }
+    }
+    const runId = await start(t)
+    expect(
+      await getMachineCommand(t.store, commandIdOfEffect(`eff_worktree-setup_${runId}`)),
+    ).toBeUndefined()
+    for (const id of fillers) await cancelMachineCommand(t.store, id)
+    await endRun(t, runId, { created: true, projectFile: true })
+    expect((await made(t, runId))?.state).toBe('waiting')
+  })
+
+  it('stops when the start is cancelled before it has the worktree', async () => {
+    const { t, runId, setup } = await approved()
+    await cancelMachineCommand(t.store, runId)
+    expect((await t.store.issues.getIssue(t.id))?.worktreePath ?? null).toBeNull()
+    expect((await getMachineCommand(t.store, setup))?.state).toBe('cancelled')
+  })
+
+  it('finishes the worktree at the next start when it had begun and was stopped', async () => {
+    const { t, runId, setup } = await approved()
+    expect(bodyOf(await openSetup(t)).unfinished).toBeUndefined()
+    await startCommandAsMachine(t.store, setup)
+    await endCommandAsMachine(t.store, runId, { state: 'cancelled' })
+    expect((await getMachineCommand(t.store, setup))?.cancelRequested).toBe(true)
+    await endCommandAsMachine(t.store, setup, { state: 'cancelled' })
+    await start(t)
+    expect(bodyOf(await openSetup(t))).toMatchObject({ plan: { path: PATH }, unfinished: true })
   })
 })
 

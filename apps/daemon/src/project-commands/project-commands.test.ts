@@ -307,7 +307,7 @@ describe.runIf(posix)('worktree.setup', () => {
   })
 
   it('makes the worktree of a plan and sets it up; an adopted one is left alone', async () => {
-    define({ version: 1, setup: 'echo x >> ran' }, repo)
+    define({ version: 1, setup: 'echo x >> r""an' }, repo)
     git(repo, 'add', '.podium')
     git(repo, 'commit', '-q', '-m', 'commands')
     const path = join(repo, '.worktrees', 'issue-2')
@@ -323,6 +323,12 @@ describe.runIf(posix)('worktree.setup', () => {
     expect((await run(grant, over)).result?.outcome).toBe('done')
     expect((await run(grant, over)).result?.outcome).toBe('adopted')
     expect(readFileSync(join(path, 'ran'), 'utf8')).toBe('x\n')
+    // The next start after a cancelled one: the setup stopped there runs again.
+    expect(await run(grant, { ...over, unfinished: true })).toMatchObject({
+      state: 'succeeded',
+      result: { outcome: 'done' },
+    })
+    expect(readFileSync(join(path, 'ran'), 'utf8')).toBe('x\nx\n')
   })
 
   it('reports a failed command with its output', async () => {

@@ -63,7 +63,7 @@ import { interruptSession } from '../lib/interrupt-session'
 import { MobileConversation } from '../lib/mobile-conversation'
 import { color, font, leading, sans, space } from '../theme/theme'
 import { type AskQuestionAnswer, AskQuestionCard } from './AskQuestionCard'
-import { ChoosingAgentNote } from './ChoosingAgentNote'
+import { ChoosingAgentNote, SETUP_NOTE } from './ChoosingAgentNote'
 import { Composer } from './Composer'
 import { ComposerModelLabel } from './ComposerModelLabel'
 import { ComposerReplyHeader } from './ComposerReplyHeader'
@@ -501,11 +501,13 @@ const SessionConversationBody = observer(function SessionConversationBody({
   const sessionId = session.sessionId
   // A start or a resume for a machine that is not connected waits for it (POD-7680, POD-7758);
   // unknown reads online.
+  const waitsForSetup = pool?.sessionObject(sessionId).waitsForSetup
   const { transition } = useSessionTransition(
     session,
     machine ? !isMachineOfflineForLiveTerminal(machine) : undefined,
     // A stop or hibernate it cannot act on yet says so (POD-8158).
     machine ? machineReachable(machine) : undefined,
+    waitsForSetup !== undefined,
   )
   const resumeTimedOut = transition?.kind === 'resume-timeout'
   const resumeFailed =
@@ -562,7 +564,8 @@ const SessionConversationBody = observer(function SessionConversationBody({
   const [noticesHeight, setNoticesHeight] = useState(0)
   // My written rules are still choosing this session's agent (POD-64).
   const choosingAgent = pool?.sessionObject(sessionId).choosingAgent
-  const transcriptTopInset = topInset + (offlineMachineName || choosingAgent ? noticesHeight : 0)
+  const startWait = choosingAgent ?? waitsForSetup
+  const transcriptTopInset = topInset + (offlineMachineName || startWait ? noticesHeight : 0)
   const transcriptLayout = useRef(false)
   const [askHeight, setAskHeight] = useState(0)
 
@@ -1031,16 +1034,17 @@ const SessionConversationBody = observer(function SessionConversationBody({
         )}
         {/* The transcript must be the first native descendant. An in-flow banner
           before it makes the stack's scroll-view finder stop at the banner. */}
-        {offlineMachineName || choosingAgent ? (
+        {offlineMachineName || startWait ? (
           <View
             style={[styles.noticesLayer, { top: topInset }]}
             onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
           >
-            {choosingAgent ? (
+            {startWait ? (
               <View style={styles.choosing}>
                 <ChoosingAgentNote
-                  key={choosingAgent.id}
-                  start={choosingAgent}
+                  key={startWait.id}
+                  start={startWait}
+                  words={choosingAgent ? undefined : SETUP_NOTE}
                   onCancel={commandModules.sessions.cancelEffect}
                 />
               </View>

@@ -103,7 +103,7 @@ async function mount(
     act(async () =>
       replica.applySnapshot('effects', [choosingEffect(about, status, stage)] as never),
     )
-  return { ...app, submit, becomes }
+  return { ...app, replica, submit, becomes }
 }
 const cancelButton = () => screen.findByRole('button', { name: 'Cancel start' })
 const named = () => document.body.textContent ?? ''
@@ -116,6 +116,31 @@ it('names no agent until one is chosen', async () => {
   await waitFor(() => expect(named()).toMatch(/Claude.*Opus/))
   expect(screen.queryByTestId('choosing-agent')).toBeNull()
   expect(nav.replace).not.toHaveBeenCalled()
+})
+
+it('says when the start waits for project setup, and starts without it (POD-18)', async () => {
+  const id = 'eff_worktree-setup_session-run:seat:first-start'
+  const { submit, replica } = await mount(<SessionScreen />)
+  await act(async () =>
+    replica.applySnapshot('effects', [
+      {
+        ...choosingEffect('issue', 'running', 'running'),
+        id,
+        kind: 'worktree.setup',
+      },
+    ] as never),
+  )
+  await screen.findByText('The agent starts when project setup is finished…')
+  fireEvent.click(screen.getByRole('button', { name: 'Start without setup' }))
+  await screen.findByText('Cancelling project setup…')
+  await waitFor(() =>
+    expect(submit.mock.calls.map(([envelope]) => envelope)).toContainEqual(
+      expect.objectContaining({
+        command: 'effects.cancel',
+        input: expect.objectContaining({ id }),
+      }),
+    ),
+  )
 })
 
 it('cancels, and opens New Task with the text this phone sent', async () => {

@@ -62,6 +62,7 @@ import {
   commandStatusOf,
   commandStatusText,
   conflictHandedOver,
+  isPlannedSetup,
   issueMergeStatus,
   issueRebaseStatus,
   reviewToApprove,
@@ -1628,6 +1629,14 @@ export class SessionModel extends EntityModel {
           choosing(effect) &&
           (effect.input as { sessionId?: unknown } | null | undefined)?.sessionId === this.id,
       )
+  }
+  /** The project setup this session's start waits for (POD-18): cancelling it starts the agent
+   *  without it. */
+  @lazy get waitsForSetup(): EffectModel | undefined {
+    if (this.status !== 'starting' || !this.issueId) return undefined
+    return this.host
+      .issueObject(this.issueId)
+      .effects.ready.find((effect) => effect.inFlight && isPlannedSetup(effect.id))
   }
   /**
    * The issue's record that started this session: the task's own start (`issue.begin`,

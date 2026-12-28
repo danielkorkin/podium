@@ -50,6 +50,14 @@ export function usePaneChoosingAgent(id: SessionId): boolean {
   )
   return useWorklistPoolProjection(read, false)
 }
+/** This session's start waits for its project's setup (POD-18). */
+export function usePaneWaitsForSetup(id: SessionId): boolean {
+  const read = useCallback(
+    (pool: MobxPool) => pool.sessionObject(id).waitsForSetup !== undefined,
+    [id],
+  )
+  return useWorklistPoolProjection(read, false)
+}
 const machinesRead = (pool: MobxPool) => sessionPanes(pool).machines()
 /** How the session's issue ended, when that is what stopped it (POD-2151). */
 export function usePaneIssueOutcome(id: SessionId): SessionIssueOutcome | null {

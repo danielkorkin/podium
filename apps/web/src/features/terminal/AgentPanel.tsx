@@ -124,6 +124,7 @@ import {
   usePaneSelectedIssueId,
   usePaneSession,
   usePaneSpawnConfirmed,
+  usePaneWaitsForSetup,
 } from './use-session-pane-inputs'
 import { useTerminalAppearance } from './use-terminal-appearance'
 
@@ -164,6 +165,7 @@ export const AgentPanel = observer(function AgentPanel({
   }
   const session = usePaneSession(sessionId)
   const choosingAgent = usePaneChoosingAgent(sessionId)
+  const waitsForSetup = usePaneWaitsForSetup(sessionId)
   const namedAgent = choosingAgent ? undefined : session?.agentKind
   const machines = usePaneMachines()
   // A start or a resume for a machine that is not connected waits for it (POD-7680, POD-7758);
@@ -174,6 +176,7 @@ export const AgentPanel = observer(function AgentPanel({
     sessionMachine ? !isMachineOfflineForLiveTerminal(sessionMachine) : undefined,
     // A stop or hibernate it cannot act on yet says so (POD-8158).
     sessionMachine ? machineReachable(sessionMachine) : undefined,
+    waitsForSetup,
   )
   const resumeTimedOut = transition?.kind === 'resume-timeout'
   const resumeFailed =
@@ -654,7 +657,8 @@ export const AgentPanel = observer(function AgentPanel({
   // like `referenceStagesRef`/`savedModeRef`: it derives from `ready`, holds no state the
   // renderer can disagree with, and an effect would lag the very frame it dates.
   const attachWaitSinceRef = useRef(0)
-  if (ready) attachWaitSinceRef.current = 0
+  // Nothing can attach before project setup ends, so that wait is not the attach's (POD-18).
+  if (ready || waitsForSetup) attachWaitSinceRef.current = 0
   else if (attachWaitSinceRef.current === 0) attachWaitSinceRef.current = Date.now()
   /**
    * …and the second clock: how long this mount has been looking at a session
@@ -1285,7 +1289,7 @@ export const AgentPanel = observer(function AgentPanel({
                 <TerminalStartupOverlay
                   ready={ready}
                   outputSeen={outputSeen}
-                  createdAt={session?.createdAt}
+                  createdAt={waitsForSetup ? undefined : session?.createdAt}
                   agentKind={namedAgent}
                   attachWaitSince={attachWaitSinceRef.current}
                   awaitingSince={awaitingSinceRef.current}

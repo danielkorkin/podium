@@ -7,6 +7,16 @@
 import type { WorktreeSetupCommandResult, WorktreeSetupFailure } from '../messages/machine-commands'
 import { defineCommandStatus } from './define'
 
+const PLANNED = 'eff_worktree-setup_'
+const MADE = '_made'
+/** The record of the setup an issue's first run waits for. */
+export const plannedSetupId = (runId: string): string => `${PLANNED}${runId}`
+/** The record of the setup asked for by the end of the command that made the worktree. */
+export const madeSetupId = (madeBy: string): string => `${PLANNED}${madeBy}${MADE}`
+/** Whether a starting session waits for the setup of this record. */
+export const isPlannedSetup = (effectId: string): boolean =>
+  effectId.startsWith(PLANNED) && !effectId.endsWith(MADE)
+
 type Result = Partial<WorktreeSetupCommandResult>
 
 /** The most lines of output a person is shown here; the record keeps the last 16 KB. */

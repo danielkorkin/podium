@@ -314,6 +314,15 @@ async function writeEnd(
         projectFile: result.workFolder.projectFile === true,
       })
     }
+    const planned = body.wish.firstStart?.workFolder
+    if (planned && !result.workFolder) {
+      const { cancelSetupOfRun } = await import('../issues/worktree-setup-command')
+      await cancelSetupOfRun(store, {
+        id: command.id,
+        issueId: issueWrite.issueId,
+        path: planned.path,
+      })
+    }
   }
   if (!row || row.deletedAt) return false
   await settlePlacedMove(store, scope, row, command, body)
