@@ -1893,9 +1893,9 @@ export interface TerminalAcceptCorrelation<Observation> {
  * own words by order plus text, where the program's tolerance was measured.
  */
 export interface TerminalEchoCorrelation {
-  /** A prompt entry: an item holding a message somebody sent. Entries nobody
-   *  typed (compaction summaries, slash-command records, interrupt markers,
-   *  hook feedback) and proof-only queue records are not. */
+  /** A prompt entry: an item holding a message somebody sent, slash commands
+   *  included. Entries nobody typed (compaction summaries, command output,
+   *  interrupt markers, hook feedback) and proof-only queue records are not. */
   accepts(item: TranscriptItem): boolean
   /** The entry's text as it was typed (a recorder may have lifted parts out). */
   typedText(item: TranscriptItem): string

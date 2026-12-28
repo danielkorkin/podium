@@ -182,13 +182,14 @@ function mapClaudeRecord(record: unknown, previousRecord?: unknown): TranscriptI
   if (r.type === 'user') {
     const note = claudeUserNote(r, message)
     if (note !== undefined)
-      return note
+      return note.text
         ? [
             {
               id: uuid ?? '',
               role: 'system',
               ts,
-              text: note,
+              text: note.text,
+              ...(note.command ? { promptEntry: true } : {}),
               ...(r.isCompactSummary === true ? { systemKind: 'compaction' as const } : {}),
             },
           ]
@@ -269,6 +270,23 @@ function mapClaudeRecord(record: unknown, previousRecord?: unknown): TranscriptI
     }
     const text = typeof r.content === 'string' ? r.content : ''
     if (!text.trim()) return []
+    // 2.1.358 writes the commands that open a panel or print (`/usage`,
+    // `/status`, `/context`) here instead of as `user` records, same tags.
+    if (subtype === 'local_command') {
+      const note = commandNote(text)
+      if (note !== undefined)
+        return note.text
+          ? [
+              {
+                id: uuid ?? '',
+                role: 'system',
+                ts,
+                text: note.text,
+                ...(note.command ? { promptEntry: true } : {}),
+              },
+            ]
+          : []
+    }
     if (subtype === 'informational' && text.startsWith(IDLE_COMPACTION_NOTICE)) {
       return [
         {
@@ -356,13 +374,17 @@ function followsToolCall(record: unknown): boolean {
  * a command as the person typed it (`/cmdx arg`), a command's output without
  * its terminal colour codes.
  *
- * Returns the note's text ('' when there is nothing to show), or undefined
+ * A command is still something a person submitted, and its record is the only
+ * one it leaves: it keeps the system role but is marked `promptEntry`, so the
+ * send proof can match it (POD-41).
+ *
+ * Returns the note (text '' when there is nothing to show), or undefined
  * when the record is none of these.
  */
 function claudeUserNote(
   r: Record<string, unknown>,
   message: Record<string, unknown>,
-): string | undefined {
+): RecordNote | undefined {
   const content = message.content
   const blocks = Array.isArray(content) ? (content as { type?: unknown; text?: unknown }[]) : []
   const text =
@@ -371,14 +393,21 @@ function claudeUserNote(
       : blocks
           .flatMap((b) => (b?.type === 'text' && typeof b.text === 'string' ? [b.text] : []))
           .join('\n')
-  if (r.isCompactSummary === true) return text.trim()
+  if (r.isCompactSummary === true) return { text: text.trim() }
+  return commandNote(text)
+}
+
+type RecordNote = { text: string; command?: true }
+
+/** A slash command as typed, or a command's output; undefined for other text. */
+function commandNote(text: string): RecordNote | undefined {
   if (COMMAND_RECORD_RE.test(text)) {
     const tag = (name: string) =>
       new RegExp(`<command-${name}>([\\s\\S]*?)</command-${name}>`).exec(text)?.[1]?.trim() ?? ''
-    return [tag('name'), tag('args')].filter(Boolean).join(' ')
+    return { text: [tag('name'), tag('args')].filter(Boolean).join(' '), command: true }
   }
   const output = COMMAND_OUTPUT_RE.exec(text)
-  if (output) return (output[2] ?? '').replace(ANSI_ESCAPE_RE, '').trim()
+  if (output) return { text: (output[2] ?? '').replace(ANSI_ESCAPE_RE, '').trim() }
   return undefined
 }
 

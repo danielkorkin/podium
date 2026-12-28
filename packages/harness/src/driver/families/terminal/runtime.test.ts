@@ -6796,7 +6796,6 @@ describe('terminal receipts from the history (POD-4905)', () => {
 
     it.each([
       ['the compaction summary', 277, (items: TranscriptItem[]) => items[0]?.text ?? ''],
-      ['a slash-command record', 224, () => '/cmdx CMDARG-A15'],
       ['an interrupt marker', 48, () => '[Request interrupted by user]'],
       ['Stop-hook feedback', 147, () => 'Stop hook feedback:\nSTOPFEEDBACK please say done'],
       ['a task notification', 85, () => '<task-notification>'],
@@ -6813,6 +6812,73 @@ describe('terminal receipts from the history (POD-4905)', () => {
         { origin: 'human', delivery: 'when-ready' },
       )
       expect(receipt.outcome).toBe('unverified')
+      world.runtime.dispose()
+    })
+
+    /** A command as Claude 2.1.358 records it: some as `user`, the ones that
+     *  open a panel or print as `system`/`local_command`. */
+    const commandItems = (form: 'user' | 'system', name: string, at = Date.now(), args = '') => {
+      const content = `<command-name>${name}</command-name>\n            <command-message>${name.slice(1)}</command-message>\n            <command-args>${args}</command-args>`
+      const toItems = transcriptRecordMapperFor('claude-code')
+      if (!toItems) throw new Error('no reader')
+      return toItems({
+        uuid: `cmd-${form}-${name}-${at}`,
+        timestamp: new Date(at).toISOString(),
+        ...(form === 'user'
+          ? { type: 'user', message: { role: 'user', content } }
+          : { type: 'system', subtype: 'local_command', content }),
+      })
+    }
+
+    it.each([
+      ['user', '/compact', ''],
+      ['user', '/clear', ''],
+      ['user', '/cmdx', 'CMDARG-A15 two words'],
+      ['system', '/usage', ''],
+    ] as const)('credits a %s record of %s %s to the send that typed it', async (form, name, args) => {
+      const world = makeWorld()
+      const handle = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)
+      const sessionId = handle.binding.sessionId
+      world.ready(sessionId)
+      post(world, sessionId, await claudeLines(5), true)
+      let id: string | undefined
+      world.onSubmit(sessionId, () => {
+        const entry = commandItems(form, name, world.host.now(), args)
+        id = entry[0]?.id
+        // `/clear` starts a new history file: its record arrives in a re-read.
+        post(world, sessionId, entry, name === '/clear')
+      })
+      const receipt = await handle.send(
+        { id: 'msg-command', text: [name, args].filter(Boolean).join(' ') },
+        { origin: 'human', delivery: 'when-ready' },
+      )
+      expect(id).toBeDefined()
+      expect(receipt).toMatchObject({ outcome: 'accepted', transcriptItem: { id } })
+      world.runtime.dispose()
+    })
+
+    it("another command's record neither proves a send nor takes its place", async () => {
+      const world = makeWorld()
+      const handle = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)
+      const sessionId = handle.binding.sessionId
+      world.ready(sessionId)
+      post(world, sessionId, await claudeLines(5), true)
+      world.onSubmit(sessionId, () => {
+        const at = world.host.now()
+        post(world, sessionId, [
+          ...commandItems('system', '/usage', at),
+          ...commandItems('user', '/compact', at, 'keep the plan'),
+          ...commandItems('user', '/compact', at + 1),
+        ])
+      })
+      const receipt = await handle.send(
+        { id: 'msg-command', text: '/compact' },
+        { origin: 'human', delivery: 'when-ready' },
+      )
+      expect(receipt).toMatchObject({
+        outcome: 'accepted',
+        transcriptItem: { id: expect.stringMatching(/^cmd-user-\/compact-/) },
+      })
       world.runtime.dispose()
     })
 
@@ -7492,7 +7558,11 @@ describe('the driver-local prefix hands over to the provider segment (POD-9169, 
       'human',
     )
     if (!opened) throw new Error('expected a Claude turn-opened observation')
-    expect(opened).toMatchObject({ transitionKind: 'turn_opened', provenance: 'live', turnEpoch: 1 })
+    expect(opened).toMatchObject({
+      transitionKind: 'turn_opened',
+      provenance: 'live',
+      turnEpoch: 1,
+    })
     world.observe(sessionId, opened)
 
     const events = world.frames.flatMap((frame) =>

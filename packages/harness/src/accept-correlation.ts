@@ -183,6 +183,8 @@ export function promptEntryMatches(
  *
  * Display role alone cannot override a reader's explicit prompt exclusion;
  * interrupts remain excluded for readers predating the prompt-entry flag.
+ * Nor can it exclude an entry the reader declares one: a slash command shows
+ * as a system note but is a recorded submit (POD-41).
  * `textMatches`, when given, is the program's measured tolerance and switches
  * order-plus-text credit on for it; without one only a frame id can confirm.
  */
@@ -191,7 +193,7 @@ export function promptEchoCorrelation(
 ): TerminalEchoCorrelation {
   return {
     accepts: (item) =>
-      item.role === 'user' &&
+      (item.role === 'user' || item.promptEntry === true) &&
       item.event !== 'interrupt' &&
       item.promptEntry !== false &&
       item.queued !== true,

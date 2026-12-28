@@ -1401,7 +1401,9 @@ export function createTerminalRuntime(
           const identity = item.id || item.cursor
           if (identity) session.transcriptIds.add(identity)
         }
-        session.restoringProofItems?.push(...msg.items.filter((item) => item.role === 'user'))
+        session.restoringProofItems?.push(
+          ...msg.items.filter((item) => item.role === 'user' || item.promptEntry === true),
+        )
         // A re-read keeps the time floor and deduplicates entries; restarting
         // or rewriting the store does not itself exhaust a proof watch.
         session.transcriptPosition = advancePosition(
@@ -2009,6 +2011,8 @@ export function createTerminalRuntime(
    *   - HOOK PLUS HISTORY: our Enter and text bind a timely submit hook; a
    *     recorded prompt after the time floor carries that hook's native id.
    *     Its recorded text may differ. The hook alone proves nothing.
+   *   - A SLASH COMMAND's record is judged by order plus text, but one that
+   *     matches no open send is passed over (POD-41).
    *
    * A proof-only `queued` record (Claude's `enqueue`) is judged by the same
    * two rules and only HOLDS a send: `accepted`, not delivered.
@@ -2037,6 +2041,15 @@ export function createTerminalRuntime(
       )
       if (after.length === 0) continue
       const typed = queued ? item.text : correlation.typedText(item)
+      // A SLASH COMMAND PROVES ONLY ITS OWN SEND (POD-41). It is an entry shown
+      // as a note, and Claude may write it late (a panel's when the panel
+      // closes, `/compact`'s after the summary) and out of order. So one that is
+      // no open send's words spends no order and counts as no later prompt.
+      if (!queued && item.role !== 'user') {
+        const matches = entryMatcher(correlation, item, typed)
+        if (!matches || !after.some((waiter) => !waiter.orderSpent && matches(waiter.text)))
+          continue
+      }
       const linked =
         !queued && item.harnessRef?.length
           ? after.filter((waiter) =>

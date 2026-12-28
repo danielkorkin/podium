@@ -46,7 +46,7 @@ POD-4766 / POD-4777, designed by the operator; §9 lists only what this phase ne
   stores a message sent while busy at once, and after an interrupt or a crash leaves it unanswered
   until another prompt starts a turn (*run*). Starting that turn is Phase C's.
 - **Prompt entry** — a history entry that holds a message somebody sent. Each program's history
-  reader defines it (§7); entries nobody typed (compaction summaries, slash-command records,
+  reader defines it (§7); entries nobody typed (compaction summaries, slash-command output,
   interrupt markers, hook feedback, task notifications, text-less rows) are not prompt entries.
 - **Foreign write** — any byte written into a terminal session that is not part of the message
   being typed (its paste, its Enter, its submit retries).

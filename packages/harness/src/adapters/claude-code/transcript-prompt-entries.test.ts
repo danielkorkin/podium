@@ -116,8 +116,11 @@ describe('Claude user records that are not a prompt entry', () => {
         role: 'system',
         ts: '2026-09-29T16:17:46.473Z',
         text: '/cmdx CMDARG-A15',
+        promptEntry: true,
       },
     ])
+    // Shown as a note, but still the only record of what the person submitted.
+    expect(promptEntries(custom)).toHaveLength(1)
     const builtIn = {
       type: 'user',
       uuid: '3a80aa28-f6e4-44ca-afdf-72d3e3d8545b',
@@ -131,6 +134,29 @@ describe('Claude user records that are not a prompt entry', () => {
     expect(claudeRecordToItems(builtIn)).toEqual([
       expect.objectContaining({ role: 'system', text: '/compact' }),
     ])
+  })
+
+  it('reads the local_command records of 2.1.358 like the user ones', () => {
+    const record = (content: string) => ({
+      type: 'system',
+      subtype: 'local_command',
+      uuid: 'lc',
+      timestamp: '2026-12-28T04:35:42.982Z',
+      isMeta: false,
+      content,
+    })
+    const item = { id: 'lc', role: 'system', ts: '2026-12-28T04:35:42.982Z' }
+    const usage =
+      '<command-name>/usage</command-name>\n            <command-message>usage</command-message>\n            <command-args></command-args>'
+    expect(claudeRecordToItems(record(usage))).toEqual([
+      { ...item, text: '/usage', promptEntry: true },
+    ])
+    const output = record(
+      '<local-command-stdout>\u001b[1mSettings dialog dismissed\u001b[22m</local-command-stdout>',
+    )
+    expect(claudeRecordToItems(output)).toEqual([{ ...item, text: 'Settings dialog dismissed' }])
+    expect(promptEntries(output)).toEqual([])
+    expect(claudeRecordToItems(record('<local-command-stdout></local-command-stdout>'))).toEqual([])
   })
 
   it("shows a local command's output as a system note without terminal colour codes", () => {
@@ -251,13 +277,14 @@ describe('Claude user records that are not a prompt entry', () => {
           const content = (record.message as Record<string, unknown> | undefined)?.content
           // A submit: a typed, queued or SDK prompt; a prompt taken in at a tool
           // boundary; and the plain record a built-in slash command writes with
-          // the words as typed (`/compact`, no promptSource).
+          // the words as typed (`/compact`, no promptSource). A command's own
+          // `<command-name>` record is one too (POD-41).
           const submit =
             (record.type === 'user' &&
               (['typed', 'queued', 'sdk'].includes(record.promptSource as string) ||
                 (record.promptSource === undefined &&
                   typeof content === 'string' &&
-                  /^\/\S+$/.test(content)))) ||
+                  /^(?:\/\S+$|<command-(?:name|message)>)/.test(content)))) ||
             (record.type === 'attachment' &&
               attachment?.type === 'queued_command' &&
               attachment.commandMode === 'prompt' &&

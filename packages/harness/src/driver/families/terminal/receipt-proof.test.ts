@@ -682,6 +682,41 @@ describe('terminal receipt operator regressions', () => {
     w.runtime.dispose()
   })
 
+  it('confirms a slash command recorded while the restarted watch is being restored (POD-41)', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(START + 60_000)
+    const saved = new Map([
+      [
+        'msg-usage',
+        { turnId: 'msg-usage', text: '/usage', typingStartedAt: new Date(START).toISOString() },
+      ],
+    ])
+    const w = world('claude-code', saved)
+    // Live only: the history read that rebuilds the watch does not have it yet.
+    w.runtime.observe({
+      type: 'transcriptDelta',
+      sessionId: SESSION,
+      items: [
+        {
+          id: 'usage-closed',
+          role: 'system',
+          text: '/usage',
+          promptEntry: true,
+          ts: new Date(Date.now()).toISOString(),
+        },
+      ],
+    })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(outcomes(w.frames)).toContainEqual(
+      expect.objectContaining({
+        rowId: 'msg-usage',
+        outcome: 'delivered',
+        transcriptItem: { id: 'usage-closed' },
+      }),
+    )
+    w.runtime.dispose()
+  })
+
   it('keeps a program-proven failure final through a daemon restart', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(START)
