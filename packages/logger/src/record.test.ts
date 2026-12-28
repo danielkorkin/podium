@@ -160,6 +160,20 @@ describe('buildRecord', () => {
     expect(record.err).toEqual(expect.objectContaining({ name: 'Error', message: 'boom' }))
   })
 
+  it('serializes an Error passed under any other field', () => {
+    const cause = new Error('disk full')
+    const record = buildRecord({
+      ...base,
+      fields: { error: new Error('boom', { cause }) },
+      context: {},
+    })
+    expect(JSON.parse(toNdjson(record)).error).toMatchObject({
+      name: 'Error',
+      message: 'boom',
+      cause: { message: 'disk full' },
+    })
+  })
+
   it('refuses to let a caller field overwrite a reserved key', () => {
     const record = buildRecord({
       ...base,

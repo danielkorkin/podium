@@ -58,7 +58,12 @@ import {
   freeDiskBytes,
   measureBackupSpace,
 } from './backup'
-import { type BackupSeedOutcome, discardBackupSeed, writeBackupSeed } from './backup-seed'
+import {
+  type BackupSeedOutcome,
+  discardBackupSeed,
+  discardLinkedBackupSeed,
+  writeBackupSeed,
+} from './backup-seed'
 import { DRIZZLE_MIGRATIONS } from './drizzle-manifest.generated'
 import {
   appliedDrizzleNames,
@@ -237,7 +242,10 @@ export async function openSqliteStoreLifecycle(
   // receipts, and no workspace's old files (a hosted file has none).
   const { sinks, stage, bootWorkspace } = options
   const memory = path === ':memory:'
-  if (!memory) mkdirSync(dirname(path), { recursive: true })
+  if (!memory) {
+    mkdirSync(dirname(path), { recursive: true })
+    discardLinkedBackupSeed(path)
+  }
   const openStarted = performance.now()
   let database = await openStoreDatabase(path)
   stage('store open', openStarted)

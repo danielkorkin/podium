@@ -20,8 +20,10 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { asMachineId } from '@podium/model'
 import { openDatabase } from '@podium/runtime/sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SessionStore } from '../store'
 import { backupDatabase, measureBackupSpace } from './backup'
 import {
   backupSeedPath,
@@ -30,9 +32,10 @@ import {
   SeedIdentityError,
   writeBackupSeed,
 } from './backup-seed'
-import { runDrizzleMigrations } from './index'
+import { DRIZZLE_MIGRATIONS } from './drizzle-manifest.generated'
+import { latestAppliedMigration, runDrizzleMigrations } from './index'
 import { restoreDatabase } from './restore'
-import { seedBackupFor } from './store-lifecycle'
+import { seedBackupFor, withMigrationForeignKeysDisabled } from './store-lifecycle'
 
 const tempDirs: string[] = []
 
@@ -263,11 +266,55 @@ describe('the boot backup with a seed', () => {
     }
   })
 
-  /** Review F2: a link to the database is never taken over as its backup. */
-  it.each([
-    'hard link',
-    'symlink',
-  ] as const)('copies in full past a seed that is a %s to the database', (kind) => {
+  /**
+   * A seed that is a hard link when the server starts goes before the database is opened:
+   * macOS's SQLite fails every later statement of a connection (SQLITE_IOERR_VNODE) once a
+   * link to its open file is made or removed.
+   */
+  it('boots and migrates with a backup of its own past a seed that is a hard link', async () => {
+    const dir = tempDir()
+    const dbPath = join(dir, 'podium.db')
+    const older = openDatabase(dbPath)
+    try {
+      withMigrationForeignKeysDisabled(older, () =>
+        runDrizzleMigrations(older, DRIZZLE_MIGRATIONS.slice(0, -1)),
+      )
+    } finally {
+      older.close()
+    }
+    linkSync(dbPath, backupSeedPath(dbPath))
+
+    const host = { id: asMachineId('linked-seed-host') }
+    const store = await SessionStore.open(dbPath, host, { vaultKeyFile: join(dir, 'vault.key') })
+    try {
+      expect(await store.repos.listRepoPaths()).toEqual([])
+    } finally {
+      await store.close()
+    }
+
+    expect(existsSync(backupSeedPath(dbPath))).toBe(false)
+    expect(statSync(dbPath).nlink).toBe(1)
+    expect(backupMains(dir)).toHaveLength(1)
+    const headOf = (path: string) => {
+      const db = openDatabase(path, { readOnly: true })
+      try {
+        return latestAppliedMigration(db)
+      } finally {
+        db.close()
+      }
+    }
+    expect(headOf(dbPath)).toBe(DRIZZLE_MIGRATIONS.at(-1)?.name)
+    expect(headOf(join(dir, backupMains(dir)[0]!))).toBe(DRIZZLE_MIGRATIONS.at(-2)?.name)
+  })
+
+  /**
+   * Review F2: a link to the database is never taken over as its backup. A hard link made
+   * under an open connection ends that connection on macOS, whoever removes it, so there
+   * the boot test above covers it.
+   */
+  it.each(
+    process.platform === 'darwin' ? (['symlink'] as const) : (['hard link', 'symlink'] as const),
+  )('copies in full past a seed that is a %s to the database', (kind) => {
     const dir = tempDir()
     const dbPath = join(dir, 'podium.db')
     const db = openDatabase(dbPath)

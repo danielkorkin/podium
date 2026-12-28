@@ -19,8 +19,8 @@ import type {
   IssuePrCommandBody,
   IssueRebaseCommandBody,
 } from '@podium/protocol/daemon'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { withRepoLock } from '../git/repo-lock'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { repoLockKey, repoLockWaiting, withRepoLock } from '../git/repo-lock'
 import { type GitResult, type GitRunner, runGit } from '../git/run-git'
 import { type IssueGitCommandDeps, issueGitKinds } from './issue-git'
 import type { CommandRunContext, CommandRunOutcome } from './kinds'
@@ -291,15 +291,22 @@ describe('issue.merge', () => {
         'main',
       )
     })
+    // Each joins the queue before the next asks: a caller looks the lock's key up with git
+    // first, so callers that ask at once reach the lock in any order.
+    const key = (await repoLockKey(repo)) as string
+    const queued = (count: number) =>
+      vi.waitFor(() => expect(repoLockWaiting(key)).toBe(count), { timeout: 5_000 })
+    await vi.waitFor(() => expect(order).toEqual(['worktree']), { timeout: 5_000 })
     const first = merge.run(mergeBody(), context()).then((o) => {
       order.push('merge-1')
       return o
     })
+    await queued(1)
     const second = merge.run(mergeBody(), context()).then((o) => {
       order.push('merge-2')
       return o
     })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await queued(2)
     expect(order).toEqual(['worktree'])
     release()
     await making

@@ -344,6 +344,29 @@ function writeFully(fd: number, bytes: Buffer, position: number): void {
 }
 
 /**
+ * Remove a published seed that is a link, before the boot opens the database. macOS's
+ * SQLite watches the open file and fails every later statement of the connection
+ * (SQLITE_IOERR_VNODE) once a hard link to it is made or removed, so a seed that is a
+ * hard link to the database cannot be discarded once the connection exists.
+ */
+export function discardLinkedBackupSeed(dbPath: string): void {
+  const seed = backupSeedPath(dbPath)
+  let entry: Stats
+  try {
+    entry = lstatSync(seed)
+  } catch {
+    return
+  }
+  if (entry.isFile() && entry.nlink === 1) return
+  log.warn('removing a pre-migration backup seed that is not a file of its own', {
+    path: seed,
+    symlink: entry.isSymbolicLink(),
+    links: entry.nlink,
+  })
+  discardBackupSeed(dbPath)
+}
+
+/**
  * The published seed, when it can be taken over: a regular file (not a link) with one
  * name, that is not the database itself. Anything else is discarded and the boot copies
  * in full (POD-7576 review F2): a symlink or hard link to the live database would make

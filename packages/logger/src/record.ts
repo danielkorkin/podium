@@ -289,7 +289,9 @@ export function buildRecord(input: BuildRecordInput): LogRecord {
   }
   for (const [key, value] of Object.entries(input.fields)) {
     if (RESERVED_KEYS.has(key)) continue
-    record[key] = value
+    // An Error's name, message and stack are not enumerable, so under any other key it
+    // would reach every sink as `{}`.
+    record[key] = value instanceof Error ? serializeError(value) : value
   }
   for (const [key, value] of Object.entries(input.context)) {
     if (value === undefined) continue
