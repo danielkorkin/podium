@@ -439,6 +439,29 @@ it('a starting session says its agent is being chosen only while its start is at
   }
 })
 
+it('a start from a task is choosing the agent of the session it names, and of no other (POD-59)', () => {
+  const start = (sessionId: string, stage: string) => ({
+    ...effect('eff_begin', 'running', {
+      kind: 'issue.begin',
+      target: { kind: 'issue', id: 'task' },
+      stage,
+    }),
+    input: { sessionId },
+  })
+  const f = fixture([start('seat', 'choosing-agent')])
+  try {
+    f.publishSession({ issueId: 'task' } as never)
+    const seat = requireHere(f.pool.model('session', 'seat')) as SessionModel
+    expect(seat.choosingAgent?.id).toBe('eff_begin')
+    f.publish('eff_begin', start('another', 'choosing-agent'))
+    expect(seat.choosingAgent).toBeUndefined()
+    f.publish('eff_begin', start('seat', 'starting'))
+    expect(seat.choosingAgent).toBeUndefined()
+  } finally {
+    f.dispose()
+  }
+})
+
 it('a queued "Remove worktree" is on the issue at once, pending, before the server named its machine (POD-8015)', () => {
   const f = fixture([])
   try {

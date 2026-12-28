@@ -1607,10 +1607,22 @@ export class SessionModel extends EntityModel {
     }
     return latest
   }
-  /** Its start, while the person's written rules choose its agent (POD-12). */
+  /** Its start, while the person's written rules choose its agent (POD-12). A
+   *  start from a task is recorded on the task and names this session. */
   @lazy get choosingAgent(): EffectModel | undefined {
-    const launch = this.launch
-    return launch?.inFlight && launch.stage === CHOOSING_AGENT_STAGE ? launch : undefined
+    const choosing = (effect: EffectModel | undefined) =>
+      effect?.inFlight && effect.stage === CHOOSING_AGENT_STAGE
+    if (choosing(this.launch)) return this.launch
+    const issueId = this.issueId
+    if (!issueId) return undefined
+    return this.host
+      .issueObject(issueId)
+      .effects.ready.find(
+        (effect) =>
+          effect.isStart &&
+          choosing(effect) &&
+          (effect.input as { sessionId?: unknown } | null | undefined)?.sessionId === this.id,
+      )
   }
   /**
    * The first prompt of a session its task's own start began (`issue.begin`,

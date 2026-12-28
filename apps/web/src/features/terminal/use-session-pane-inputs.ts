@@ -41,6 +41,15 @@ export function usePaneReconnecting(id: SessionId | undefined): boolean {
   )
   return useWorklistPoolProjection(read, false)
 }
+/** My rules are still choosing this session's agent (POD-59): the one on its row
+ *  is only the default until then, so the pane names none. */
+export function usePaneChoosingAgent(id: SessionId): boolean {
+  const read = useCallback(
+    (pool: MobxPool) => pool.sessionObject(id).choosingAgent !== undefined,
+    [id],
+  )
+  return useWorklistPoolProjection(read, false)
+}
 const machinesRead = (pool: MobxPool) => sessionPanes(pool).machines()
 /** How the session's issue ended, when that is what stopped it (POD-2151). */
 export function usePaneIssueOutcome(id: SessionId): SessionIssueOutcome | null {

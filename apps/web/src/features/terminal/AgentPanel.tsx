@@ -119,6 +119,7 @@ import {
   usePaneReconnecting,
   usePaneReferenceStages,
   usePaneSelectedIssueId,
+  usePaneChoosingAgent,
   usePaneSession,
   usePaneSpawnConfirmed,
 } from './use-session-pane-inputs'
@@ -160,6 +161,8 @@ export const AgentPanel = observer(function AgentPanel({
     navigateToSession: useUi().navigateToSession,
   }
   const session = usePaneSession(sessionId)
+  const choosingAgent = usePaneChoosingAgent(sessionId)
+  const namedAgent = choosingAgent ? undefined : session?.agentKind
   const machines = usePaneMachines()
   // A start or a resume for a machine that is not connected waits for it (POD-7680, POD-7758);
   // unknown reads online.
@@ -986,8 +989,9 @@ export const AgentPanel = observer(function AgentPanel({
           </span>
         </div>
       )}
-      {/* A start refused for its credential never ran: no login to ask for. */}
-      {session?.condition === 'logged-out' && !launchRefusal && (
+      {/* A start refused for its credential never ran: no login to ask for. Nor
+          is there one while the agent is still being chosen. */}
+      {session?.condition === 'logged-out' && !launchRefusal && !choosingAgent && (
         <SessionLoginBar agentKind={session.agentKind} terminalOutlook={terminalOutlook} />
       )}
       {session && <SessionCredentialNotice session={session} />}
@@ -1016,7 +1020,7 @@ export const AgentPanel = observer(function AgentPanel({
                 className="size-[22px] animate-spin rounded-full border-2 border-zinc-700 border-t-zinc-300"
                 aria-hidden="true"
               />
-              <span>Starting {session ? panelLabel(session.agentKind) : 'session'}…</span>
+              <span>Starting {namedAgent ? panelLabel(namedAgent) : 'session'}…</span>
             </>
           )}
         </div>
@@ -1268,7 +1272,7 @@ export const AgentPanel = observer(function AgentPanel({
                   ready={ready}
                   outputSeen={outputSeen}
                   createdAt={session?.createdAt}
-                  agentKind={session?.agentKind}
+                  agentKind={namedAgent}
                   attachWaitSince={attachWaitSinceRef.current}
                   awaitingSince={awaitingSinceRef.current}
                   active={gates.terminalActive && effectiveMode !== 'chat'}

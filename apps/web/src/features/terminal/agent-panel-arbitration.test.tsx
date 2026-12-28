@@ -728,6 +728,49 @@ describe('AgentPanel on a server-family client terminal', () => {
   })
 })
 
+// The agent on the row is only the default until my written rules have chosen
+// (POD-59): naming it, or asking for its login, may be about another agent.
+describe('AgentPanel while my rules choose the agent', () => {
+  const launchAt = async (stage: string) => {
+    await act(async () => {
+      paneFixture.replica.applySnapshot('effects', [
+        {
+          id: 'eff_launch',
+          kind: 'session.launch',
+          target: { kind: 'session', id: 's1' },
+          input: {},
+          cancelRequested: false,
+          effect: { status: 'running', attempts: 1, stage },
+          createdBy: 'fixture-user',
+          createdAt: '2026-06-03T00:00:00.000Z',
+          updatedAt: '2026-06-03T00:00:00.000Z',
+          revision: 1,
+        },
+      ] as never)
+      paneFixture.sync()
+    })
+    await flush()
+  }
+
+  it.each([
+    ['before the pane knows its view', 'starting', 'panel-pending'],
+    ['over the terminal', 'live', 'startup-headline'],
+  ] as const)('names no agent and asks for no login %s', async (_where, status, testId) => {
+    storeSessions = [meta({ status, condition: 'logged-out' })]
+    await render({ active: true })
+    await launchAt('choosing-agent')
+    const headline = () => container.querySelector(`[data-testid="${testId}"]`)?.textContent
+    expect(headline()).toBe('Starting session…')
+    expect(container.textContent).toContain('Choosing an agent with your written rules…')
+    expect(container.textContent).not.toContain('Claude')
+
+    await launchAt('starting')
+    expect(headline()).toBe('Starting Claude…')
+    expect(container.textContent).toContain("isn't logged in")
+    expect(container.textContent).not.toContain('Choosing an agent')
+  })
+})
+
 // ---------------------------------------------------------------------------
 // POD-2290 round 4 — the arm existed and never reached the screen. The pure
 // function returned `awaiting-machine`; the overlay's headline ternary knew

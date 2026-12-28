@@ -99,12 +99,15 @@ export function TranscriptStandby({
   session,
   cwd,
   olderMessages = null,
+  choosingAgent = false,
 }: {
   session: Pick<SessionView, 'agentKind' | 'status' | 'observedModel' | 'model'> | undefined
   cwd: string
   /** Why this chat's messages are not here (POD-9195). A session that asks nothing then says
    *  only this: it is not known to have written nothing. */
   olderMessages?: string | null
+  /** My rules are still choosing the agent (POD-59): the one on the row is not named yet. */
+  choosingAgent?: boolean
 }): JSX.Element {
   const standby = standbyCopy(session)
   const copy = olderMessages ? { ...standby, note: olderMessages } : standby
@@ -121,11 +124,11 @@ export function TranscriptStandby({
   // and its icon is a lucide terminal glyph rather than a brand mark, so it has
   // nothing to ghost. The orchestrator gets none either — it is not a harness,
   // which is the same reason its coordinates are suppressed below.
-  const Mark = copy.asking && session ? agentIconFor(session.agentKind) : undefined
+  const Mark = copy.asking && session && !choosingAgent ? agentIconFor(session.agentKind) : undefined
   // The orchestrator's coordinates are noise: its cwd is the home directory (it
   // works ACROSS checkouts rather than in one), and "the wrong worktree" — the
   // expensive mistake this line exists to prevent — is not a mistake it can make.
-  const where = coordinates(session, cwd)
+  const where = coordinates(choosingAgent ? undefined : session, cwd)
 
   return (
     <div

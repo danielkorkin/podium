@@ -68,6 +68,13 @@ describe('the ghost harness mark', () => {
     expect(ghost()?.getAttribute('aria-hidden')).toBe('true')
   })
 
+  it('names no agent while my rules are still choosing it (POD-59)', () => {
+    render(<TranscriptStandby session={session({ model: 'opus' })} cwd="/w" choosingAgent />)
+    expect(ghost()).toBeNull()
+    expect(document.body.textContent).toContain('/w')
+    expect(document.body.textContent).not.toMatch(/claude|opus/i)
+  })
+
   it('gives a shell none — it never asks, and its glyph is not a brand mark', () => {
     render(<TranscriptStandby session={session({ agentKind: 'shell' })} cwd="/w" />)
     expect(ghost()).toBeNull()

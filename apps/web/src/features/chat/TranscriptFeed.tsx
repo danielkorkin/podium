@@ -952,7 +952,14 @@ export const TranscriptFeed = observer(function TranscriptFeed(
           <div className="mt-auto" aria-hidden="true" />
           {phase === 'loading' && <TranscriptCold compact={compact} />}
           {phase === 'empty' && (
-            <TranscriptStandby session={session} cwd={cwd} olderMessages={olderMessages} />
+            <TranscriptStandby
+              session={session}
+              cwd={cwd}
+              olderMessages={olderMessages}
+              choosingAgent={
+                session !== undefined && 'choosingAgent' in session && !!session.choosingAgent
+              }
+            />
           )}
           {presenceOfflineMachineName && phase !== 'empty' && phase !== 'loading' && (
             <div

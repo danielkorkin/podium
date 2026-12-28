@@ -29,7 +29,10 @@ import '@/styles.css'
 const sessionId = asSessionId('first-frame')
 const userId = asUserId('first-frame-viewer')
 const issueId = asIssueId('reload-issue')
-const showIssue = new URLSearchParams(location.search).get('view') === 'issue'
+const params = new URLSearchParams(location.search)
+const showIssue = params.get('view') === 'issue'
+/** A session start at this stage, e.g. `choosing-agent` (POD-59). */
+const stage = params.get('stage')
 const replica = createReplicaFixture()
 const issue = makeIssue({
   id: issueId,
@@ -85,7 +88,8 @@ replica.applySnapshot('sessions', [
     title: 'Live geometry',
     agentKind: 'codex',
     cwd: '/workspace',
-    status: 'live',
+    status: stage ? 'starting' : 'live',
+    ...(params.get('mode') === 'chat' ? { driverFamily: 'server', attachKinds: [] } : {}),
     machineId: 'fixture-machine',
     createdAt: new Date().toISOString(),
     lastActiveAt: new Date().toISOString(),
@@ -97,6 +101,21 @@ replica.applySnapshot('sessions', [
     resumable: true,
   } as unknown as SessionMeta,
 ])
+if (stage)
+  replica.applySnapshot('effects', [
+    {
+      id: 'eff_launch',
+      kind: 'session.launch',
+      target: { kind: 'session', id: sessionId },
+      input: {},
+      cancelRequested: false,
+      effect: { status: 'running', attempts: 1, stage },
+      createdBy: userId,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      revision: 1,
+    } as never,
+  ])
 const records = machineRecords(userId, {
   id: 'fixture-machine',
   name: 'Fixture host',
@@ -126,7 +145,7 @@ const api = {
   },
 } as unknown as PodiumClientApi
 function attach(runtime: ClientRuntime) {
-  runtime.ui.setPanelMode(sessionId, 'native')
+  runtime.ui.setPanelMode(sessionId, params.get('mode') === 'chat' ? 'chat' : 'native')
   runInAction(() => {
     runtime.live.applyTopic(
       'machine.condition',
