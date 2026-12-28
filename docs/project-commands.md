@@ -121,7 +121,12 @@ agent started the run. Podium compares the files before and after the run:
   while the tests ran, and names it.
 - **New untracked files, such as a log or `coverage/`:** these count as output of the tests and do
   not make the result stale. The task names them, because an agent may have added one of them.
-- **Files git ignores** do not count.
+- **Files git ignores**, and those under `results`, do not count.
+
+If every result says that the code changed, look at the file it names. When your tests write that
+file (a log that was there before the first run, or one git tracks), add it to `.gitignore`, and
+take it out of git with `git rm --cached` if it is tracked. A JUnit report belongs under `results`
+instead. Name no other kind of file there: Podium could not read it, and the run would be incomplete.
 
 After that, Podium compares again at the end of an agent's turn and on commits. The task shows when
 it last did, and says when the code has changed since the run. An edit made during a turn shows once

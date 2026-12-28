@@ -82,6 +82,8 @@ const firstLine = (text: string): string =>
 interface Open {
   readonly name: string
   readonly tag: string
+  /** The name of the nearest suite that has one, itself included. */
+  readonly suite: string | undefined
 }
 
 /** The report's test cases, or `undefined` when the text is not a whole JUnit report. */
@@ -112,14 +114,7 @@ export function readJunit(
     if (body !== undefined && body.length < BODY_MAX_CHARS) body += text
   }
 
-  const suiteName = (): string | undefined => {
-    for (let i = open.length - 1; i >= 0; i -= 1) {
-      const suite = open[i] as Open
-      const name = suite.name === 'testsuite' ? attribute(suite.tag, 'name') : undefined
-      if (name) return name
-    }
-    return undefined
-  }
+  const suiteName = (): string | undefined => open.at(-1)?.suite
   const addFailure = (name: string, suite: string | undefined): void => {
     failed += 1
     if (failures.length >= failuresMax) return
@@ -206,7 +201,10 @@ export function readJunit(
           if (parent === 'testsuite') addFailure(suiteName() ?? 'Test suite', undefined)
         } else body = ''
       }
-      if (!alone) open.push({ name, tag })
+      if (!alone) {
+        const own = name === 'testsuite' ? attribute(tag, 'name') : undefined
+        open.push({ name, tag, suite: own ?? open.at(-1)?.suite })
+      }
     }
     if (at < 0) return undefined
   }

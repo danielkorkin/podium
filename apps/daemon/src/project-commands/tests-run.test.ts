@@ -14,6 +14,7 @@ import { type CommandRunContext, NO_COMMAND_LINK } from '../machine-commands/kin
 import { testsRunCommand } from '../runtime/tests-run-command'
 import { resolveProjectCommands } from './definition'
 import { readJunit } from './junit'
+import { plain } from './run-lines'
 
 describe('readJunit', () => {
   it('counts test cases, not the totals a suite states', () => {
@@ -55,6 +56,24 @@ describe('readJunit', () => {
       failures: [{ name: 'broken.ts', message: 'cannot load' }],
       stated: false,
     })
+  })
+
+  it('keeps what a redrawn line shows last', () => {
+    expect(plain('a\r\nb\n10%\r50%\rdone\nend\r\n\r')).toBe('a\nb\ndone\nend\n')
+  })
+
+  it('reads a large report without holding up the machine', () => {
+    const one = `<testcase classname="a.test.ts" name="does it"><system-out>${'a log line\n'.repeat(40)}</system-out></testcase>`
+    const bad = `<testcase name="bad"><failure>${'x'.repeat(60_000)}</failure></testcase>`
+    const suites = '<testsuite>'.repeat(61)
+    const xml = `<testsuite name="top">${suites}${one.repeat(28_000)}${bad.repeat(50)}${suites.replaceAll('<', '</')}</testsuite>`
+    expect(xml.length).toBeGreaterThan(16 * 1024 * 1024)
+    const start = performance.now()
+    const report = readJunit(xml, 50)
+    // About 20 ms alone; a scan that is not linear takes minutes.
+    expect(performance.now() - start).toBeLessThan(2_000)
+    expect(report).toMatchObject({ passed: 28_000, failed: 50 })
+    expect(report?.failures[0]).toMatchObject({ name: 'bad', suite: 'top' })
   })
 
   it('refuses a report that is too deep or too long, and one that declares entities', () => {

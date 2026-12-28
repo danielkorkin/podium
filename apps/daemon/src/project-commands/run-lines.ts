@@ -73,13 +73,18 @@ async function endTree(child: ChildProcess): Promise<void> {
   send('SIGKILL')
 }
 
+/** What a line shows after its last redraw. By index: a pattern takes quadratic time on a long line. */
+const redrawn = (line: string): string => line.slice(line.lastIndexOf('\r', line.length - 2) + 1)
+
 /** Colours, cursor moves and other control characters are no text; a lone CR redraws a line. */
 export const plain = (text: string): string =>
   text
     // biome-ignore lint/suspicious/noControlCharactersInRegex: this removes them.
     .replace(/\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_])/gu, '')
     .replace(/\r\n/gu, '\n')
-    .replace(/[^\n]*\r(?=[^\n])/gu, '')
+    .split('\n')
+    .map(redrawn)
+    .join('\n')
     // biome-ignore lint/suspicious/noControlCharactersInRegex: this removes them.
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/gu, '')
 

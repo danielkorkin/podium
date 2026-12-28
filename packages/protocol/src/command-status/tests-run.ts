@@ -58,7 +58,9 @@ export function testRunNotes(run: IssueTestRun): string[] {
       ? [`Not written by this run, or not readable: ${run.missing.join(', ')}`]
       : []),
     ...(run.wrote?.length
-      ? [`New files, taken as output of the tests: ${run.wrote.join(', ')}`]
+      ? [
+          `New files, taken as output of the tests: ${run.wrote.join(', ')}. Let git ignore them if they are.`,
+        ]
       : []),
     ...(run.byAgent ? ['Started by an agent.'] : []),
   ]
@@ -68,7 +70,7 @@ export function testRunNotes(run: IssueTestRun): string[] {
 export function testStaleText(run: IssueTestRun, stale: boolean): string | undefined {
   if (run.changed?.length) {
     const more = (run.changedCount ?? 0) - run.changed.length
-    return `The code changed while the tests ran: ${run.changed.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
+    return `The code changed while the tests ran: ${run.changed.join(', ')}${more > 0 ? ` and ${more} more` : ''}. If the tests write such a file, let git ignore it, or name it under “results” if it is a JUnit report.`
   }
   if (run.startedAt && !run.tree) return 'Podium could not check whether the code changed since.'
   return stale ? 'The code has changed since this run.' : undefined
