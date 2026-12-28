@@ -50,7 +50,7 @@ export const AgentRulesSettings = observer(function AgentRulesSettings({
     <>
       <RuleList<FixedAgentRule>
         title="Agent rules"
-        hint="For a task that starts with no agent chosen. The first rule that fits picks the agent profile. An agent chosen on the task, or a profile it gets from its parent task, always wins."
+        hint="For a task that starts with no agent chosen. The first rule that fits picks the agent profile. An agent chosen on the task, or a profile it gets from its parent task, always wins. If the profile’s agent cannot run on the machine, your default agent starts."
         empty="No rules yet"
         emptyHint="For example: tasks with the label “docs” start with a cheap model."
         setting="agentRules.fixed"
@@ -171,7 +171,8 @@ const RuleList = observer(function RuleList<T extends { id: string; profileId: s
                 `Starts with ${profile.name}`
               ) : (
                 <span className="text-warning">
-                  Skipped: its agent profile no longer exists. Edit the rule to pick another.
+                  Its agent profile no longer exists, so tasks that fit start with your default
+                  agent. Edit the rule to pick another.
                 </span>
               )
             }

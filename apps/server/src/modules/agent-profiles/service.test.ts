@@ -61,6 +61,7 @@ beforeEach(async () => {
       { id: 'm-flat', name: 'workstation', hostname: 'workstation', online: true } as never,
     ],
     machineNames: async () => new Map([['m-flat', 'workstation']]),
+    requireRuleAgent: async () => {},
     requireRunnable: async ({ agentKind }) => {
       probes.push(agentKind)
       if (!runnable.has(agentKind)) throw new Error(`${agentKind} is not installed`)

@@ -33,7 +33,7 @@ import { type LinearIssue, searchIssues } from '../../../linear'
 import { resolveLaunchSelection } from '../../../model-validation'
 import type { IssueRow } from '../../../store'
 import { afterCommit } from '../../../store/executor/executor'
-import type { RoutedAgent } from '../../agent-profiles/routing'
+import { type RouteAsk, type RoutedAgent, routeCannotRun } from '../../agent-profiles/routing'
 import { CredentialRefError, credentialIdForRef } from '../../credentials/credential-ref'
 import type { LocalRefreshChange } from '../../local-refresh'
 import { MachineCommandRefusedError } from '../../machine-commands'
@@ -80,8 +80,8 @@ export interface IssueStartOptions {
   /** The credential the spawned session runs on: a label, an id or `none`
    *  (credential management §9). Launch-only: never stored on the issue. */
   credential?: string
-  /** Podium's own model call, for the starter's written agent rules (POD-12). */
-  modelCall?: ModelCall
+  /** What the starter's agent rules need from the process that runs the start (POD-12). */
+  rules?: RouteAsk
 }
 
 /** What `addSession` takes besides the agent: who, what it runs on and its first words. */
@@ -96,8 +96,8 @@ export interface AddSessionOptions {
   credentialId?: CredentialId | null
   /** Its first prompt. */
   initialPrompt?: string
-  /** Podium's own model call, for the starter's written agent rules (POD-12). */
-  modelCall?: ModelCall
+  /** What the starter's agent rules need from the process that runs the start (POD-12). */
+  rules?: RouteAsk
 }
 
 /** The started issue, plus what was spawned when this start spawned a session. */
@@ -327,17 +327,27 @@ export class IssueGitWorkflowModule {
     if (!profileId && profiles) profileId = await this.inheritedAgentProfileId(row)
     const byRule = routed && agentLeftOpen({ ...fields, agentProfileId: profileId })
     if (byRule) profileId = routed.profileId ?? null
-    const launch =
+    // A rule's agent has to run where this start will, so that place is asked about.
+    const ruleMachine =
+      byRule && profileId
+        ? (row.machineId ??
+          (await this.store.d.resolveMachine(undefined, cwd).catch(() => undefined)))
+        : undefined
+    const resolved =
       profileId && profiles
         ? await profiles.launch({
             profileId,
-            fields: { ...fields, machineId: row.machineId ?? null },
+            fields: { ...fields, machineId: ruleMachine ?? row.machineId ?? null },
             cwd,
-            ...(byRule ? { ignoreMachine: true } : {}),
+            ...(byRule && forUser ? { byRuleOf: forUser } : {}),
           })
         : null
-    const agentRoute =
-      byRule && (routed.profileId === undefined || launch?.profile) ? routed.route : undefined
+    const launch = resolved?.cannotRun ? null : resolved
+    const agentRoute = !byRule
+      ? undefined
+      : resolved?.cannotRun
+        ? routeCannotRun(routed.route)
+        : routed.route
     let agent = launch?.agentKind ?? fields.agent
     if (!isAgentFieldSet(agent)) {
       agent = resolveSpawnDefaults(await this.store.settingsFor(row, forUser), {
@@ -351,7 +361,7 @@ export class IssueGitWorkflowModule {
         model: launch?.model ?? fields.model,
         effort: launch?.effort ?? fields.effort,
       },
-      machineId: row.machineId ?? launch?.machineId ?? null,
+      machineId: row.machineId ?? (byRule ? null : launch?.machineId) ?? null,
       ...(launch?.profile ? { agentProfileId: launch.profile.id } : {}),
       ...(agentRoute ? { agentRoute } : {}),
     }
@@ -365,7 +375,7 @@ export class IssueGitWorkflowModule {
   async routeTask(
     id: string,
     forUser: UserId | undefined,
-    modelCall?: ModelCall,
+    ask?: RouteAsk,
   ): Promise<RoutedAgent | undefined> {
     const routing = this.store.d.agentRouting
     if (!routing || !forUser) return undefined
@@ -389,7 +399,7 @@ export class IssueGitWorkflowModule {
         brief: row.brief,
       },
       userId: forUser,
-      modelCall,
+      ask,
     })
   }
 
@@ -462,7 +472,7 @@ export class IssueGitWorkflowModule {
     if (!agentLeftOpen(named)) return undefined
     const row = await this.store.draftOrThrow(id)
     if ((await this.startedNoOp(row, opts)) !== undefined) return undefined
-    return await this.routeTask(id, sessionOwnerFor(row, opts).ownerUserId, opts?.modelCall)
+    return await this.routeTask(id, sessionOwnerFor(row, opts).ownerUserId, opts?.rules)
   }
 
   /** Cleanup's own refusals, before any machine: (a) only a closed issue is
@@ -829,7 +839,7 @@ export class IssueGitWorkflowModule {
   async createAndMaybeStart(
     writer: IssueWriter,
     input: CreateIssueInput,
-    opts?: Pick<IssueStartOptions, 'spawnedBy' | 'modelCall'>,
+    opts?: Pick<IssueStartOptions, 'spawnedBy' | 'rules'>,
   ): Promise<IssueProjection> {
     const created = await this.crud().create(writer, input)
     return input.startNow
@@ -1099,7 +1109,7 @@ export class IssueGitWorkflowModule {
       : await this.routeTask(
           id,
           sessionOwnerFor(await this.store.rowOrThrow(id), opts).ownerUserId,
-          opts?.modelCall,
+          opts?.rules,
         )
     const row = await this.store.rowOrThrow(id)
     // The credential it named, before anything is written.

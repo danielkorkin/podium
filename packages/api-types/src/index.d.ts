@@ -4531,7 +4531,9 @@ type Output_issues_get = (null) | ({
         agentProfileId?: string | undefined;
         agentRoute?: undefined | {
             by: "default";
-            reason: "failed" | "no-match" | "not-configured" | "slow" | "unsure";
+            profile?: string | undefined;
+            reason: "cannot-run" | "failed" | "no-match" | "not-configured" | "profile-gone" | "slow" | "unreadable" | "unsure";
+            rule?: string | undefined;
         } | {
             by: "model" | "rule";
             profile: string;

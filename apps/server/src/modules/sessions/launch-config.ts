@@ -169,6 +169,24 @@ export async function storedCredentialOf(
   )
 }
 
+/** The credential a launch that names none runs on: the owner's default for the harness. */
+export async function defaultCredentialOf(
+  store: Parameters<typeof legacyChoiceOf>[0] & Pick<SessionStore, 'settings'>,
+  i: { harness: AgentKind; owner: UserId; machineId: MachineId },
+): Promise<CredentialChoice> {
+  if (i.harness === 'shell') return { ok: true, credentialId: null }
+  const settings = await store.settings.getSettingsFor(i.owner)
+  const chosen = settings.credentialDefaults[i.harness]
+  if (chosen) return { ok: true, credentialId: chosen }
+  return await legacyChoiceOf(
+    store,
+    i.harness,
+    resolveRole(settings, 'coding').accountId,
+    i.owner,
+    i.machineId,
+  )
+}
+
 export class SessionLaunchConfig {
   constructor(private readonly ports: LaunchConfigPorts) {}
 
@@ -217,17 +235,7 @@ export class SessionLaunchConfig {
     machineId: MachineId
   }): Promise<CredentialChoice> {
     if (i.named !== undefined) return { ok: true, credentialId: i.named }
-    if (i.harness === 'shell') return { ok: true, credentialId: null }
-    const settings = await this.ports.store.settings.getSettingsFor(i.owner)
-    const chosen = settings.credentialDefaults[i.harness]
-    if (chosen) return { ok: true, credentialId: chosen }
-    return await legacyChoiceOf(
-      this.ports.store,
-      i.harness,
-      resolveRole(settings, 'coding').accountId,
-      i.owner,
-      i.machineId,
-    )
+    return await defaultCredentialOf(this.ports.store, i)
   }
 
   /** {@link storedCredentialOf} over this launch's store. */

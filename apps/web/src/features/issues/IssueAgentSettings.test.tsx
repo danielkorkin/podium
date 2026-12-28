@@ -14,8 +14,8 @@ const state = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/my-preferences', () => ({
   useMyCodingHarness: () => state.settings?.codingHarness,
-  useAgentRulePreview: () => state.preview,
 }))
+vi.mock('./use-agent-rule-preview', () => ({ useAgentRulePreview: () => state.preview }))
 vi.mock('@/app/store', () => ({
   readFixture: (select: (store: unknown) => unknown) =>
     select({ updateIssue: state.updateIssue, trpc: {} }),

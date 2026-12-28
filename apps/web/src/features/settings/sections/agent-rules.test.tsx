@@ -91,7 +91,7 @@ it('reorders, edits and removes rules, and says when a profile is gone', () => {
       }}
     />,
   )
-  expect(screen.getByText(/its agent profile no longer exists/)).toBeTruthy()
+  expect(screen.getByText(/agent profile no longer exists/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Move up: database work' }))
   expect(saved.agentRules.described.map((rule) => rule.id)).toEqual(['b', 'a'])
   fireEvent.click(screen.getByRole('button', { name: 'Edit: database work' }))

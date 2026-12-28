@@ -83,8 +83,9 @@ import type { SessionStore } from '../../store'
 import type { EffectRow } from '../../store/effects'
 import type { UsersRepository } from '../../store/users'
 import { defineEffectKind } from '../effects/kinds'
-import type { EffectExecutor, EffectOutcome } from '../effects/registry'
+import type { EffectExecutor, EffectOutcome, EffectRunContext } from '../effects/registry'
 import type { EffectRun } from '../effects/run-parts'
+import { type StartWatch, startCancelled, startWatchOf } from '../effects/start-watch'
 import {
   agentCommandPrincipal,
   WRITER_NO_LONGER_ALLOWED,
@@ -383,27 +384,29 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
     caller: IssueCaller,
     name: IssueWorkCommand,
     input: Record<string, unknown>,
+    startWatch?: StartWatch,
   ): Promise<EffectOutcome> => {
     const def = defOf(name)
     try {
       const parsed: unknown = def.input.parse({ ...input, id: record.target.id })
       // The assistant's model call is this process's (`issue.assistant`, POD-8167).
       const result = await deps.services.issueCommands
-        .forEffectRun({ complete: deps.live().modelCall })
+        .forEffectRun({ complete: deps.live().modelCall, ...(startWatch ? { startWatch } : {}) })
         .run(caller, name, def, parsed)
       return { status: 'succeeded', result: result ?? null }
     } catch (error) {
-      return failedOf(error)
+      return startCancelled(error, startWatch) ?? failedOf(error)
     }
   }
 
   // ---- issue.begin / issue.addSession: a spawn, once per session id --------
 
   const spawnOnce = async (
-    record: EffectRow,
+    ctx: EffectRunContext<unknown>,
     name: 'start' | 'addSession' | 'addShell',
     input: Record<string, unknown> & { sessionId: string },
   ): Promise<EffectOutcome> => {
+    const { record } = ctx
     if (await sessionExists(input.sessionId)) {
       return {
         status: 'succeeded',
@@ -414,7 +417,7 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
     if (caller === undefined) return failed(REFUSED, WRITER_NO_LONGER_ALLOWED)
     if (!(await mayUseIssueMachine(record, caller)))
       return failed(REFUSED, WRITER_NO_LONGER_ALLOWED)
-    const outcome = await runHandler(record, caller, name, input)
+    const outcome = await runHandler(record, caller, name, input, startWatchOf(ctx))
     // Its session's launch, written by that run, ends before this record does.
     if (outcome.status === 'succeeded') await runSessionLaunchNow(deps, input.sessionId)
     return outcome
@@ -430,7 +433,7 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
   const begin: EffectExecutor<IssueBeginInput> = {
     kind: ISSUE_WORK_EFFECT_KIND.start,
     run: async (ctx) =>
-      await spawnOnce(ctx.record, 'start', ctx.input as IssueBeginInput & { sessionId: string }),
+      await spawnOnce(ctx, 'start', ctx.input as IssueBeginInput & { sessionId: string }),
     recover: async (ctx) => await spawnRecover(String(ctx.input.sessionId)),
   }
 
@@ -439,8 +442,8 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
     run: async (ctx) => {
       const { shell, agentKind, forceUnknownModel, credential, sessionId } = ctx.input
       return shell === true
-        ? await spawnOnce(ctx.record, 'addShell', { sessionId })
-        : await spawnOnce(ctx.record, 'addSession', {
+        ? await spawnOnce(ctx, 'addShell', { sessionId })
+        : await spawnOnce(ctx, 'addSession', {
             sessionId,
             ...(agentKind !== undefined ? { agentKind } : {}),
             ...(forceUnknownModel !== undefined ? { forceUnknownModel } : {}),

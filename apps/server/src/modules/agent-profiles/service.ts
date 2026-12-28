@@ -74,6 +74,14 @@ export interface AgentProfileDeps {
     cwd: string
     agentKind: string
   }): Promise<void>
+  /** {@link requireRunnable} for an agent a rule chose for a person (POD-12): also throws when
+   *  the machine is signed out of it and the person has no credential of their own for it. */
+  requireRuleAgent(input: {
+    machineId: MachineId | null
+    cwd: string
+    agentKind: string
+    userId: UserId
+  }): Promise<void>
   /** Instance role of a person; edits are admin-grade (matrix row `agent-profiles`). */
   roleOf(userId: UserId): Promise<string | undefined>
 }
@@ -86,6 +94,8 @@ export interface AgentLaunch {
   effort: string
   machineId: MachineId | null
   instructions: string
+  /** A rule chose the profile and none of its agents can run there: use the default instead. */
+  cannotRun?: true
 }
 
 /** A profile as the CLI shows it: the stored row plus the machine's name. */
@@ -262,31 +272,31 @@ export class AgentProfileService {
     pinned?: AgentProfileWire | null
     fields: AgentSetupFields
     cwd: string
-    /** Leave the profile's machine out: an agent rule chose the profile (POD-12), and who may
-     *  use which machine was checked before the rule was known. */
-    ignoreMachine?: boolean
+    /** An agent rule of this person chose the profile (POD-12). Its machine is left out: who may
+     *  use which machine was checked before the rule was known. Every candidate is probed,
+     *  because a rule never fails a start. */
+    byRuleOf?: UserId
   }): Promise<AgentLaunch> {
     const profile =
       input.pinned ?? (input.profileId ? await this.deps.store.get(input.profileId) : null)
     const setup = resolveAgentSetup(profile, input.fields)
-    const wanted = input.ignoreMachine ? input.fields.machineId : setup.machineId
+    const wanted = input.byRuleOf ? input.fields.machineId : setup.machineId
     const machineId = wanted ? asMachineId(wanted) : null
     const picked =
-      setup.candidates.length > 1
+      setup.candidates.length > 1 || input.byRuleOf
         ? await pickAgentCandidate(setup.candidates, async (candidate) => {
             if (!isAgentFieldSet(candidate.harness)) return true
             try {
-              await this.deps.requireRunnable({
-                machineId,
-                cwd: input.cwd,
-                agentKind: candidate.harness,
-              })
+              const at = { machineId, cwd: input.cwd, agentKind: candidate.harness }
+              await (input.byRuleOf
+                ? this.deps.requireRuleAgent({ ...at, userId: input.byRuleOf })
+                : this.deps.requireRunnable(at))
               return true
             } catch {
               return false
             }
           })
-        : { candidate: setup.candidates[0] as (typeof setup.candidates)[number] }
+        : { candidate: setup.candidates[0] as (typeof setup.candidates)[number], usable: true }
     return {
       profile: setup.profile,
       agentKind: picked.candidate.harness,
@@ -294,6 +304,7 @@ export class AgentProfileService {
       effort: picked.candidate.effort,
       machineId,
       instructions: setup.instructions,
+      ...(input.byRuleOf && !picked.usable ? { cannotRun: true } : {}),
     }
   }
 

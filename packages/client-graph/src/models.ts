@@ -34,7 +34,7 @@ import type {
   PinWire,
   TabOrderWire,
 } from '@podium/model'
-import { isBuiltinHarnessKind } from '@podium/model'
+import { CHOOSING_AGENT_STAGE, isBuiltinHarnessKind } from '@podium/model'
 import {
   type ContextAvailability,
   type ContextCapability,
@@ -756,6 +756,12 @@ export class IssueModel extends EntityModel {
   /** The machine commands about this issue a person sees, newest first (POD-8015). */
   @lazy({ equals: compareShallow }) get commandStatuses(): readonly EffectModel[] {
     return commandStripRecordsOf(this.effects.ready)
+  }
+  /** A start of this issue whose agent the person's written rules are choosing now (POD-12). */
+  @lazy get choosingAgent(): EffectModel | undefined {
+    return this.effects.ready.find(
+      (effect) => effect.isStart && effect.inFlight && effect.stage === CHOOSING_AGENT_STAGE,
+    )
   }
   /** The newest record of one machine command kind about this issue (`worktree.free`). */
   commandStatus(kind: string): EffectModel | undefined {

@@ -121,7 +121,7 @@ export class IssueCommandDispatcher {
    * (the tray answer's delivery, the assistant's model call; POD-8167).
    */
   forEffectRun(
-    live: Pick<IssueCommandDeps, 'answerSessionQuestion' | 'complete'> = {},
+    live: Pick<IssueCommandDeps, 'answerSessionQuestion' | 'complete' | 'startWatch'> = {},
   ): IssueCommandDispatcher {
     const { workEffects: _workEffects, ...rest } = this.deps
     const deps = { ...rest, ...live }

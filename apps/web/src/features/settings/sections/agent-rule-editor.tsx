@@ -170,7 +170,7 @@ function RuleForm<T extends { id: string; profileId: string }>({
         {children}
         <Row
           label="Start with"
-          description="The agent profile: its agent, model, effort and instructions. Its machine is not used."
+          description="The agent profile: its agent, model, effort and instructions. A rule never sets the machine or the credential."
         >
           <Select value={profileId} onValueChange={(next) => setProfileId(next ?? '')}>
             <SelectTrigger aria-label="Start with" className="w-full">

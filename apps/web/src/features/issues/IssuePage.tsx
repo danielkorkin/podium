@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import type { IssueViewModel, IssueWithBodies } from '@/app/store'
 import { useMemberRoster } from '@/lib/member-roster'
+import { ChoosingAgentNote } from './ChoosingAgentNote'
 import { IssueLoadingBlock } from './IssueLoadingBlock'
 import { IssueCloseDialog, type IssueCloseReason, useIssueCloseGuard } from './issue-lifecycle'
 import { CommandStatusStrip } from './issue-page/CommandStatusStrip'
@@ -197,6 +198,7 @@ export const IssuePageBody = observer(function IssuePageBody({
               <StatusStrip issue={issue} />
 
               <CommandStatusStrip issue={issue} />
+              <ChoosingAgentNote issueId={issue.id} />
 
               <IssueLoadingBlock key={issue.id} contentClassName="block">
                 {/* What is true right now: live agents, and where the branch is.

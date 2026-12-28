@@ -14,11 +14,12 @@ import { machineOptionLabel, useMachineChoices } from '@/features/machines/machi
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
-import { useAgentRulePreview, useMyCodingHarness } from '@/lib/my-preferences'
+import { useMyCodingHarness } from '@/lib/my-preferences'
 import { PropertyMenu } from '@/lib/PropertyMenu'
 import { cn } from '@/lib/utils'
 import type { LaunchMachine } from './LaunchBox'
 import { useAgentFleet } from './use-agent-fleet-options'
+import { useAgentRulePreview } from './use-agent-rule-preview'
 
 type SettingsIssue = Pick<IssueViewModel, 'id'> &
   Partial<
@@ -235,7 +236,9 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
           >
             {preview.by === 'rule'
               ? `Your rule picks the profile ${preview.profile} instead: ${preview.rule}.`
-              : 'Your written rules may pick another agent at the start.'}{' '}
+              : preview.by === 'gone'
+                ? `Your default agent starts: the agent profile of the rule that fits no longer exists (${preview.rule}).`
+                : 'Your written rules may pick another agent at the start.'}{' '}
             Choose an agent here to override it.
           </p>
         )}

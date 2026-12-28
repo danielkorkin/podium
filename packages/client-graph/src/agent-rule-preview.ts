@@ -19,6 +19,8 @@ import { agentProfileModels } from './workflow-views'
 export type AgentRulePreview =
   | { readonly by: 'rule'; readonly rule: string; readonly profile: string }
   | { readonly by: 'written' }
+  /** The rule that fits names a profile that no longer exists: the default agent starts. */
+  | { readonly by: 'gone'; readonly rule: string }
 
 const stored = (issue: IssueModel, field: string) =>
   issue.storedField(field) as string | null | undefined
@@ -37,17 +39,16 @@ export function agentRulePreview(pool: MobxPool, issueId: IssueId): AgentRulePre
   })
   if (!open || inheritsProfile(pool, issue) !== false) return undefined
   const profiles = new Map(agentProfileModels(pool).map(({ id, name }) => [id as string, name]))
-  const fixed = matchFixedAgentRule(rules, issue, (id) => profiles.has(id))
+  const fixed = matchFixedAgentRule(rules, issue)
   if (fixed) {
     const rule = describeFixedAgentRule(
       fixed,
       (id) => here(pool.model('repo', id))?.name ?? undefined,
     )
-    return { by: 'rule', rule, profile: profiles.get(fixed.profileId) ?? '' }
+    const profile = profiles.get(fixed.profileId)
+    return profile === undefined ? { by: 'gone', rule } : { by: 'rule', rule, profile }
   }
-  return rules.described.some((rule) => profiles.has(rule.profileId))
-    ? { by: 'written' }
-    : undefined
+  return rules.described.length > 0 ? { by: 'written' } : undefined
 }
 
 /** The server's rule (`inheritedAgentProfileId`): the nearest ancestor with a profile, or for a

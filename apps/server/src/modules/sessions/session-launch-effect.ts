@@ -55,7 +55,8 @@ import type { SessionStore } from '../../store'
 import type { EffectRow } from '../../store/effects'
 import type { UsersRepository } from '../../store/users'
 import { credentialRefusalIn } from '../credentials/refusal-error'
-import type { EffectExecutor, EffectOutcome } from '../effects/registry'
+import type { EffectExecutor, EffectOutcome, EffectRunContext } from '../effects/registry'
+import { type StartWatch, startCancelled, startWatchOf } from '../effects/start-watch'
 import { applyIssueWorktreeEnd } from '../issues/issue-worktree-end'
 import { type CreateInput, createSessionNow, resumeSessionNow } from './command-plane'
 import { LAUNCH_FAULT, LAUNCH_REFUSED } from './launch-error'
@@ -123,7 +124,9 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
     return delegated === undefined || delegated.has(machineId)
   }
 
-  const run = async (record: EffectRow, input: SessionLaunchInput): Promise<EffectOutcome> => {
+  const run = async (launch: EffectRunContext<SessionLaunchInput>): Promise<EffectOutcome> => {
+    const { record, input } = launch
+    const startWatch = startWatchOf(launch)
     const sessionId = record.target.id as SessionId
     if (await sessionExists(sessionId)) {
       return { status: 'succeeded', result: { sessionId, output: 'already started' } }
@@ -148,10 +151,10 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
       try {
         return {
           status: 'succeeded',
-          result: await spawnAgentNow(parts(), sessionId, input, input.spawnAgent),
+          result: await spawnAgentNow(parts(), sessionId, input, input.spawnAgent, startWatch),
         }
       } catch (error) {
-        return launchFailed(error)
+        return startCancelled(error, startWatch) ?? launchFailed(error)
       }
     }
     const capability = userCommandPrincipal(
@@ -258,7 +261,7 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
     // `session.run` that waits for the machine itself, so it starts the row at once.
     ready: (_record, input) =>
       input.spawnAgent?.issueSession !== undefined || reachable(input.machineId),
-    run: async (ctx) => await settleSpawn(ctx.record, ctx.input, await run(ctx.record, ctx.input)),
+    run: async (ctx) => await settleSpawn(ctx.record, ctx.input, await run(ctx)),
     recover: async (ctx) =>
       await settleSpawn(ctx.record, ctx.input, await recoverLaunch(ctx.record, ctx.input)),
   }
@@ -310,10 +313,12 @@ async function spawnAgentNow(
   sessionId: SessionId,
   input: SessionLaunchInput,
   spawn: NonNullable<SessionLaunchInput['spawnAgent']>,
+  startWatch: StartWatch,
 ): Promise<SessionSpawnResult> {
   const issue = spawn.issueSession
   return await live.sessions.createSession({
     requestTerminalDriver: true,
+    startWatch,
     sessionId,
     ownerUserId: asUserId(spawn.ownerUserId),
     cwd: input.cwd,

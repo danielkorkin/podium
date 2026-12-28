@@ -1,6 +1,4 @@
-import type { Trpc } from '@/app/trpc'
-import { useRequestClient, useHttpOrigin, useCommands } from '@podium/client-core/react'
-import { useUiValue } from '@podium/client-core/react'
+import { useCommands, useHttpOrigin, useRequestClient, useUiValue } from '@podium/client-core/react'
 import { artifactKind, artifactUrl, basename, operationalState } from '@podium/client-core/values'
 import type { issuePages, PageIssue } from '@podium/client-graph/issue-page'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
@@ -22,7 +20,8 @@ import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { DockHeaderActions } from '@/app/DockHeaderSlot'
 import { useOperatorFocus } from '@/app/operator-focus'
-import { type IssueViewModel, type IssueWithBodies } from '@/app/store'
+import type { IssueViewModel, IssueWithBodies } from '@/app/store'
+import type { Trpc } from '@/app/trpc'
 import { ArtifactLightbox, artifactLightboxKey } from '@/components/ArtifactLightbox'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -33,6 +32,7 @@ import { SessionNameEditor } from '@/lib/WorkerLabel'
 import { currentWorkspaceSlug } from '@/lib/workspace-request'
 import { inlineRenameEditor, type OpenedOn, useInlineRename } from '../worklist/use-inline-rename'
 import { BodyPending } from './BodyPending'
+import { ChoosingAgentNote } from './ChoosingAgentNote'
 import { type FirstArtifactAnchorProps, useFirstArtifactAnchor } from './first-artifact-tip'
 import { IssueCompactControls } from './IssueCompactControls'
 import { IssueLoadingBlock } from './IssueLoadingBlock'
@@ -259,6 +259,7 @@ const InspectHead = observer(function InspectHead({
         </h2>
       )}
       <IssueCompactControls issue={issue} onRename={rename.begin} meta={subtasks} />
+      <ChoosingAgentNote issueId={issue.id} />
     </header>
   )
 })

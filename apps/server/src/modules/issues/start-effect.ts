@@ -52,8 +52,9 @@ import type { SessionStore } from '../../store'
 import type { EffectRow } from '../../store/effects'
 import type { UsersRepository } from '../../store/users'
 import { defineEffectKind } from '../effects/kinds'
-import type { EffectExecutor, EffectOutcome } from '../effects/registry'
+import type { EffectExecutor, EffectOutcome, EffectRunContext } from '../effects/registry'
 import type { EffectRun } from '../effects/run-parts'
+import { startCancelled, startWatchOf } from '../effects/start-watch'
 import { runSessionLaunchNow, sessionStartAsked } from '../sessions/launch-submit'
 import { NO_LONGER_ALLOWED } from '../sessions/lifecycle-wish'
 import { NO_TARGET } from '../sync-write/registry'
@@ -160,7 +161,12 @@ export function registerIssueStartEffect(deps: IssueStartEffectDeps): void {
       await ownershipSnapshotFromMachines(deps.services.machines),
     )
 
-  const run = async (record: EffectRow, input: IssueStartInput): Promise<EffectOutcome> => {
+  const run = async (
+    ctx: EffectRunContext<unknown>,
+    input: IssueStartInput,
+  ): Promise<EffectOutcome> => {
+    const { record } = ctx
+    const startWatch = startWatchOf(ctx)
     const issueId = record.target.id as IssueId
     const { sessionId, stage, ...create } = input
     if (await sessionExists(sessionId)) {
@@ -188,7 +194,7 @@ export function registerIssueStartEffect(deps: IssueStartEffectDeps): void {
       await deps.services.issueCommands
         .withoutDedup()
         // The starter's written agent rules ask their background model (POD-12).
-        .forEffectRun({ complete: deps.live().modelCall })
+        .forEffectRun({ complete: deps.live().modelCall, startWatch })
         .run(caller, 'create', def, parsed.data)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -196,7 +202,7 @@ export function registerIssueStartEffect(deps: IssueStartEffectDeps): void {
       // writer's now), and the record says why its agent did not.
       if (await issueExists(issueId)) {
         if (stage !== undefined) await moveTo(caller, issueId, stage)
-        return failed('start-failed', message)
+        return startCancelled(error, startWatch) ?? failed('start-failed', message)
       }
       return failed(refusalOf(error) ? 'refused' : 'failed', message)
     }
@@ -245,7 +251,7 @@ export function registerIssueStartEffect(deps: IssueStartEffectDeps): void {
         ? machines.linkedHere(input.machineId)
         : machines.linkedHereIds().length > 0
     },
-    run: async (ctx) => await run(ctx.record, ctx.input),
+    run: async (ctx) => await run(ctx, ctx.input),
     recover: async (ctx) => {
       if (await sessionExists(ctx.input.sessionId)) {
         return { status: 'succeeded', result: { issueId: ctx.record.target.id } }

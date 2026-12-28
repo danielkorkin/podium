@@ -30,6 +30,7 @@ import { TRPCError } from '@trpc/server'
 import { type CommandPrincipal, onBehalfOfUser } from '../../command-principal'
 import { authorize, type Capability, type IssueAccessReader } from '../../issue-authz'
 import type { IssueRow } from '../../store/types'
+import type { RouteAsk } from '../agent-profiles/routing'
 import type { CompleteInput, CompleteResult } from '../inference/complete'
 import {
   type MessageSender,
@@ -243,6 +244,9 @@ export interface IssueCommandDeps {
    *  transport (the assistant's digest): an effect record's run hands it over (POD-8167).
    *  Absent, the call runs over HTTP credentials only. */
   complete?(i: CompleteInput): Promise<CompleteResult>
+  /** How an effect record's run shows that a start's agent is being chosen, and hears that the
+   *  start was cancelled (POD-12). */
+  startWatch?: Pick<RouteAsk, 'choosing' | 'signal'>
   /** Whether the session is a Concertmaster right now (POD-7211): its `seat`
    *  then refuses a harness's own ask-the-user tool. Optional in bare tests. */
   isConcertmaster?(sessionId: SessionId): Promise<boolean>

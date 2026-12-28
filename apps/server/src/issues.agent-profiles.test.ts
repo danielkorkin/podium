@@ -24,6 +24,7 @@ async function harness() {
     listMachines: async () => [],
     machineNames: async () => new Map(),
     // Only claude-code is installed: a profile preferring codex falls through.
+    requireRuleAgent: async () => {},
     requireRunnable: async ({ agentKind }) => {
       if (agentKind !== 'claude-code') throw new Error(`${agentKind} is not installed`)
     },

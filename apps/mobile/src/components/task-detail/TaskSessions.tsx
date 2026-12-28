@@ -4,7 +4,7 @@ import type { SessionView } from '@podium/client-core/session-values'
 import { readoutModel, sessionTitle } from '@podium/client-core/values'
 import { here } from '@podium/client-graph/lookup'
 import type { SessionId } from '@podium/model'
-import { SESSION_WORD_LABEL } from '@podium/model/browser'
+import { agentRouteText, SESSION_WORD_LABEL } from '@podium/model/browser'
 import { StyleSheet, View } from 'react-native'
 import { issueObserver as observer } from '../../client/issue-observer'
 import { useMobilePool } from '../../client/mobile-pool'
@@ -68,10 +68,11 @@ const TaskSessionRow = observer(function TaskSessionRow({
   const agent = `${issueAgentLabel(session.agentKind)} · ${role}`
   const model = modelName(session.agentKind, readoutModel(view))
   const word = session.word
+  const route = view.agentRoute ? agentRouteText(view.agentRoute) : undefined
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${agent}, ${model} · ${SESSION_WORD_LABEL[word]}`}
+      accessibilityLabel={`${name}, ${agent}, ${model} · ${SESSION_WORD_LABEL[word]}${route ? `. ${route}` : ''}`}
       accessibilityHint="Opens the session"
       onPress={() => onOpenSession(sessionId)}
       scaleTo={1}
@@ -104,6 +105,7 @@ const TaskSessionRow = observer(function TaskSessionRow({
             {` · ${model === 'Auto' ? '' : `${model} · `}${role}`}
           </Text>
         </View>
+        {route ? <Text style={[styles.meta, styles.metadata]}>{route}</Text> : null}
       </View>
       {!accessibility ? (
         <Icon as={ChevronRight} size={accessorySize(14)} color={color.textFaint} />

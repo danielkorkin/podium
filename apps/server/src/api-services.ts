@@ -25,6 +25,7 @@ import { type HumanCeiling, workflowAssignInput } from '@podium/commands'
 import { createLogger } from '@podium/logger'
 import {
   type AgentKind,
+  agentLoginCondition,
   asIssueId,
   asMachineId,
   asMutationId,
@@ -32,6 +33,7 @@ import {
   asUserId,
   type EffectTarget,
   firstAdminMemberId,
+  harnessRejection,
   type MachineId,
   machinePathBasename,
   mintDeviceId,
@@ -202,6 +204,7 @@ import {
 } from './modules/sessions/concurrency-history'
 import { SessionContextReads } from './modules/sessions/context-reads'
 import { SYSTEM_INBOX_PRINCIPAL } from './modules/sessions/inbox'
+import { defaultCredentialOf } from './modules/sessions/launch-config'
 import { createSpawnLaunchInUnit, spawnThroughLaunchRecord } from './modules/sessions/launch-submit'
 import { LifecycleWishes } from './modules/sessions/lifecycle-wish'
 import { registerOfferCommands } from './modules/sessions/offer-sync-write'
@@ -864,6 +867,18 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       new Map((await store.machines.listMachines()).map((m) => [m.id as string, m.name])),
     requireRunnable: async ({ machineId, cwd, agentKind }) => {
       await machines.resolveMachineForAgent(machineId ?? undefined, cwd, agentKind as AgentKind)
+    },
+    requireRuleAgent: async ({ machineId, cwd, agentKind, userId }) => {
+      const harness = agentKind as AgentKind
+      const id = await machines.resolveMachineForAgent(machineId ?? undefined, cwd, harness)
+      const machine = (await machines.listMachines()).find((candidate) => candidate.id === id)
+      if (!machine) throw new Error('its machine is gone')
+      // Saved facts answer for a machine that is offline: the start waits for it.
+      if (harnessRejection(machine, harness) === 'harness-missing')
+        throw new Error('its agent is not installed')
+      if (agentLoginCondition(machine, harness) === undefined) return
+      const own = await defaultCredentialOf(store, { harness, owner: userId, machineId: id })
+      if (!own.ok || own.credentialId === null) throw new Error('its agent is not signed in')
     },
     roleOf: async (userId) => await store.users.roleOf(userId),
   })

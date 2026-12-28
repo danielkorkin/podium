@@ -13,7 +13,10 @@ import { issueTestPlumbing } from './modules/issues/service/test-plumbing'
 import { openTestStore } from './test-support/open-test-store'
 import { sessionReadPorts } from './test-support/session-facts'
 
-async function harness(rules: (profileId: string) => object) {
+async function harness(
+  rules: (profileId: string) => object,
+  requireRuleAgent: (at: { machineId: string | null }) => Promise<void> = async () => {},
+) {
   const store = await openTestStore(':memory:')
   await store.repos.addRepo('/r', store.hostMachine!.id)
   const agentProfiles = new AgentProfileService({
@@ -22,6 +25,7 @@ async function harness(rules: (profileId: string) => object) {
     listMachines: async () => [],
     machineNames: async () => new Map(),
     requireRunnable: async () => {},
+    requireRuleAgent,
     roleOf: async () => 'admin',
   })
   const review = await agentProfiles.show('review')
@@ -98,9 +102,9 @@ it('an agent picked while the model is asked wins over its answer', async () => 
   const issue = await task()
   const modelCall = (async () => {
     await svc.crud.update(svc.reports.store.serverWriter, issue.id, { defaultAgent: 'codex' })
-    return { text: '{"rule":1,"sure":true}' }
+    return { text: '{"rule":"d","sure":true}' }
   }) as unknown as ModelCall
-  await svc.gitWorkflow.start(issue.id, undefined, { modelCall })
+  await svc.gitWorkflow.start(issue.id, undefined, { rules: { modelCall } })
   expect(spawned()).toMatchObject({ agentKind: 'codex' })
   expect(spawned()).not.toHaveProperty('agentRoute')
 })
@@ -118,4 +122,35 @@ it('a session added to a started task follows the rules too', async () => {
   await svc.gitWorkflow.start(issue.id)
   await svc.gitWorkflow.addSession(issue.id)
   expect(spawned()).toMatchObject({ agentProfileId: review.id, agentRoute: { by: 'rule' } })
+})
+
+it('a rule whose agent cannot run where the task starts leaves the default agent', async () => {
+  const asked: (string | null)[] = []
+  const { svc, task, spawned } = await harness(byTitle, async ({ machineId }) => {
+    asked.push(machineId)
+    throw new Error('signed out')
+  })
+  await svc.gitWorkflow.start((await task()).id)
+  expect(spawned()).toMatchObject({
+    agentKind: 'claude-code',
+    agentRoute: { by: 'default', reason: 'cannot-run', profile: 'review' },
+  })
+  expect(spawned()).not.toHaveProperty('agentProfileId')
+  expect(asked.length).toBeGreaterThan(0)
+  expect(asked).not.toContain(null)
+})
+
+it('a start cancelled while its agent is chosen starts nothing', async () => {
+  const { svc, task, spawned } = await harness(byModel)
+  const issue = await task()
+  const cancel = new AbortController()
+  const modelCall = (async () => {
+    cancel.abort()
+    return await new Promise(() => {})
+  }) as unknown as ModelCall
+  await expect(
+    svc.gitWorkflow.start(issue.id, undefined, { rules: { modelCall, signal: cancel.signal } }),
+  ).rejects.toThrow('cancelled')
+  expect(spawned()).toBeUndefined()
+  expect((await svc.reports.get(issue.id))?.worktreePath ?? null).toBeNull()
 })

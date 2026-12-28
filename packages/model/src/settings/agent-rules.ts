@@ -12,7 +12,8 @@
  * place that turns a profile into a harness, model and effort. It does not take the
  * profile's machine, because where a task runs is checked before its rule is known.
  *
- * A rule whose profile no longer exists is skipped.
+ * A rule whose profile no longer exists still decides: the task starts with the default
+ * agent, and the session says so.
  */
 import { z } from 'zod'
 import { isAgentFieldSet } from '../entities/agent-profile'
@@ -52,6 +53,9 @@ export const AgentRules = z.object({
   described: z.array(DescribedAgentRule).max(MAX_AGENT_RULES).default([]),
 })
 export type AgentRules = z.infer<typeof AgentRules>
+
+/** The stage of a start's effect record while the model reads the written rules. */
+export const CHOOSING_AGENT_STAGE = 'choosing-agent'
 
 /** What the rules may look at. */
 export interface RoutableTask {
@@ -103,15 +107,12 @@ export function fixedAgentRuleMatches(rule: FixedAgentRule, task: RoutableTask):
   return titleWords.length === 0 || titleWords.some((phrase) => hasWords(task.title, phrase))
 }
 
-/** The first fixed rule that matches and whose profile exists. */
+/** The first fixed rule that matches. */
 export function matchFixedAgentRule(
   rules: AgentRules,
   task: RoutableTask,
-  profileExists: (profileId: string) => boolean,
 ): FixedAgentRule | undefined {
-  return rules.fixed.find(
-    (rule) => profileExists(rule.profileId) && fixedAgentRuleMatches(rule, task),
-  )
+  return rules.fixed.find((rule) => fixedAgentRuleMatches(rule, task))
 }
 
 const oneOf = (values: readonly string[]): string =>
@@ -134,13 +135,16 @@ export function describeFixedAgentRule(
   return parts.join(', ')
 }
 
-/** Why the described rules chose nothing and the normal default ran. */
+/** Why no rule's profile was used and the normal default ran. */
 export const AGENT_ROUTE_FALLBACKS = [
   'not-configured',
   'failed',
   'slow',
   'unsure',
   'no-match',
+  'profile-gone',
+  'cannot-run',
+  'unreadable',
 ] as const
 export type AgentRouteFallback = (typeof AGENT_ROUTE_FALLBACKS)[number]
 
@@ -156,7 +160,13 @@ export const AgentRoute = z.discriminatedUnion('by', [
     /** The profile's name at that moment. */
     profile: z.string().max(256),
   }),
-  z.object({ by: z.literal('default'), reason: z.enum(AGENT_ROUTE_FALLBACKS) }),
+  z.object({
+    by: z.literal('default'),
+    reason: z.enum(AGENT_ROUTE_FALLBACKS),
+    /** The rule that did fit, when its profile could not be used. */
+    rule: z.string().max(4096).optional(),
+    profile: z.string().max(256).optional(),
+  }),
 ])
 export type AgentRoute = z.infer<typeof AgentRoute>
 
@@ -166,11 +176,18 @@ const FALLBACK_TEXT: Readonly<Record<AgentRouteFallback, string>> = {
   slow: 'the background model took too long',
   unsure: 'the background model was not sure which rule fits',
   'no-match': 'no rule fits this task',
+  'profile-gone': 'the agent profile of the rule that fits no longer exists',
+  'cannot-run': 'the agent of the rule that fits is not installed or signed in on the machine',
+  unreadable: 'your agent rules could not be read',
 }
 
 /** The one sentence every screen and the CLI show for a {@link AgentRoute}. */
 export function agentRouteText(route: AgentRoute): string {
-  if (route.by === 'default') return `Default agent: ${FALLBACK_TEXT[route.reason]}`
+  if (route.by === 'default') {
+    const fits = [route.profile && `profile ${route.profile}`, route.rule && `rule: ${route.rule}`]
+    const which = fits.filter(Boolean).join(', ')
+    return `Default agent: ${FALLBACK_TEXT[route.reason]}${which && ` (${which})`}`
+  }
   return route.by === 'rule'
     ? `Profile ${route.profile}, by rule: ${route.rule}`
     : `Profile ${route.profile}, by written rule: ${route.rule}`

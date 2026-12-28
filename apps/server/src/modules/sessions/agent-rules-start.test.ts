@@ -77,9 +77,11 @@ it('a saved choice that cannot be read is left out, and the session stays readab
   }))
   const row = await spawn(o, issueId)
   if (!row) throw new Error('no session')
-  await storeSql(o.store).run(
-    sql`UPDATE sessions SET agent_route = '{"by":"someone"}' WHERE id = ${row.id}`,
-  )
+  await seedRows(o.store, async () => {
+    await storeSql(o.store).run(
+      sql`UPDATE sessions SET agent_route = '{"by":"someone"}' WHERE id = ${row.id}`,
+    )
+  })
   const read = await o.store.sessions.getSession(row.id)
   expect(read?.id).toBe(row.id)
   expect(read).not.toHaveProperty('agentRoute')

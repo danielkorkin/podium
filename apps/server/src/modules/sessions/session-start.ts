@@ -95,7 +95,7 @@ import { type ResolvedLaunchSelection, resolveLaunchSelection } from '../../mode
 import { soleMemberFor } from '../../sole-member'
 import type { SessionRow, SessionStore } from '../../store'
 import { NO_LIFECYCLE } from '../../store/types'
-import type { RoutedAgent } from '../agent-profiles/routing'
+import { type RouteAsk, type RoutedAgent, routeCannotRun } from '../agent-profiles/routing'
 import { ACCESS_REFUSAL_MESSAGES } from '../credentials/access'
 import { recordCredentialEvent } from '../credentials/events'
 import { openBranchTransfer, type StartTransfer, startRevisionOf } from '../issues/branch-transfer'
@@ -206,20 +206,25 @@ export interface SessionStartPorts {
     via: 'start' | 'agent',
   ): Promise<void>
   /** The owner's agent rules for a task that leaves its agent open (POD-12). May wait for a
-   *  model, never fails. Absent = no rules. */
-  routeTask?(issueId: IssueId, ownerUserId: UserId): Promise<RoutedAgent | undefined>
+   *  model; only a cancel of the start fails it. Absent = no rules. */
+  routeTask?(
+    issueId: IssueId,
+    ownerUserId: UserId,
+    ask?: Pick<RouteAsk, 'choosing' | 'signal'>,
+  ): Promise<RoutedAgent | undefined>
   /** The agent-profile launch resolver (POD-6107). Absent = profiles ignored. */
   agentLaunch?(input: {
     profileId: string
     fields: AgentSetupFields
     cwd: string
-    ignoreMachine?: boolean
+    byRuleOf?: UserId
   }): Promise<{
     profile: { id: string; name: string } | null
     agentKind: string
     model: string
     effort: string
     machineId: MachineId | null
+    cannotRun?: true
   }>
   sessionOwner(sessionId: SessionId): Promise<{ owner: UserId } | undefined>
   queueInitialPrompt(input: {
@@ -293,6 +298,8 @@ export interface SessionStartInput {
   agentProfileId?: string
   /** How a rule chose that profile, when an issue's start already asked (POD-12). */
   agentRoute?: AgentRoute
+  /** How this start's record shows that an agent is being chosen, and hears a cancel. */
+  startWatch?: Pick<RouteAsk, 'choosing' | 'signal'>
   issueId?: IssueId
   sessionId?: SessionId
   workflowRevisionId?: string
@@ -475,7 +482,7 @@ export class SessionStart {
       !input.launchSelection &&
       !input.concertmaster &&
       agentLeftOpen({ ...input, agent: input.agentKind })
-        ? await this.ports.routeTask?.(input.issueId, ownerUserId)
+        ? await this.ports.routeTask?.(input.issueId, ownerUserId, input.startWatch)
         : undefined
     if (byRule) {
       agentProfileId = byRule.profileId
@@ -494,18 +501,23 @@ export class SessionStart {
           machineId: input.machineId ?? null,
         },
         cwd: input.cwd,
-        ...(byRule ? { ignoreMachine: true } : {}),
+        ...(byRule ? { byRuleOf: ownerUserId } : {}),
       })
-      if (!launch.profile) agentProfileId = agentRoute = undefined
-      requestedAgentKind = launch.agentKind
-      inheritedSelection = {
-        agentKind: launch.agentKind,
-        model: launch.model,
-        effort: launch.effort,
+      if (byRule && launch.cannotRun) {
+        agentProfileId = undefined
+        agentRoute = routeCannotRun(byRule.route)
+      } else {
+        if (!launch.profile) agentProfileId = agentRoute = undefined
+        requestedAgentKind = launch.agentKind
+        inheritedSelection = {
+          agentKind: launch.agentKind,
+          model: launch.model,
+          effort: launch.effort,
+        }
       }
       // A profile machine places only a session that is not bound to an issue:
       // an issue session runs where the issue's worktree is (its start homed it).
-      if (launch.machineId && !input.machineId && !input.issueId)
+      if (launch.machineId && !byRule && !input.machineId && !input.issueId)
         profileMachineId = launch.machineId
     }
     // Resolve the agent down to a concrete AgentKind. `agentKind` may be absent,

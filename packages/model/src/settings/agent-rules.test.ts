@@ -11,11 +11,8 @@ const rules = (...fixed: object[]) =>
   AgentRules.parse({
     fixed: fixed.map((rule, i) => ({ id: `r${i}`, profileId: `p${i}`, ...rule })),
   })
-const pick = (
-  set: AgentRules,
-  task: Parameters<typeof matchFixedAgentRule>[1],
-  exists = (_id: string) => true,
-) => matchFixedAgentRule(set, task, exists)?.id
+const pick = (set: AgentRules, task: Parameters<typeof matchFixedAgentRule>[1]) =>
+  matchFixedAgentRule(set, task)?.id
 
 describe('fixed agent rules', () => {
   it('the first match in order wins', () => {
@@ -44,11 +41,6 @@ describe('fixed agent rules', () => {
   it('a rule with no condition, or only punctuation, matches nothing', () => {
     expect(pick(rules({}), { title: 'anything' })).toBeUndefined()
     expect(pick(rules({ titleWords: ['!!'] }), { title: 'wow !!' })).toBeUndefined()
-  })
-
-  it('skips a rule whose profile is gone', () => {
-    const set = rules({ labels: ['docs'] }, { labels: ['docs'] })
-    expect(pick(set, { title: 't', labels: ['docs'] }, (id) => id !== 'p0')).toBe('r1')
   })
 
   it('reads as words', () => {
