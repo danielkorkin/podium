@@ -45,7 +45,7 @@ import { createDurableProcess, hostSocketPath, scopeUnitName } from '@podium/pro
 import type { AgentFrame, AgentPicture, DurableAttachment } from '@podium/process/screen'
 import type { BuiltinHarnessKind } from '@podium/protocol'
 import { BUILTIN_HARNESS_KINDS } from '@podium/protocol'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attributeMemory, type ProcSample } from '../memory-breakdown'
 import { type ClientProcessOwner, createSessionClientScope } from '../session/clients.js'
 import { SessionRegistry } from '../session/registry.js'
@@ -62,11 +62,23 @@ import {
   WARM_TTL_MS,
 } from './opencode-attach'
 
+/** A home on the real filesystem: attach applies the harness's home edits
+ *  (Codex's rule file) before it spawns. On macOS `/home` is an automounter
+ *  mount whose open() blocks, and Bun's realpath opens what it resolves. */
+let clientHome: string
+beforeAll(() => {
+  clientHome = mkdtempSync(join(tmpdir(), 'podium-attach-home-'))
+})
+afterAll(() => {
+  rmSync(clientHome, { recursive: true, force: true })
+})
+
 /** The session's pinned harness context (POD-6546): a client terminal runs the
  *  session's executable, never the harness's bare name. */
 const testClientContext = async (_sessionId: string, target: { kind: string; driverId?: string }) =>
   testHarnessContext({
     kind: target.kind as BuiltinHarnessKind,
+    home: clientHome,
     executable: `/opt/rig/bin/${target.driverId === 'opencode2-server' ? 'opencode2' : target.kind}`,
   })
 

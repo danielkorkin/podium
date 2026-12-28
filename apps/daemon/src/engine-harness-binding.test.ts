@@ -349,10 +349,10 @@ const stageAttachment = async () => {
   throw new Error('unused')
 }
 
-function selectedContext(kind: BuiltinHarnessKind, name: string = kind) {
+function selectedContext(kind: BuiltinHarnessKind, name: string = kind, home = '/home/agent-6546') {
   return testHarnessContext({
     kind,
-    home: '/home/agent-6546',
+    home,
     executable: `${SELECTED_DIR}/${name}`,
     version: '9.9.9',
     env: { PATH: COMMAND_PATH, CONTEXT_MARK: 'command-env' },
@@ -581,7 +581,6 @@ describe('native attach spawns the session context', () => {
   it.each([
     [
       'codex',
-      selectedContext('codex'),
       {
         kind: 'codex',
         conversation: 'thread-1',
@@ -589,14 +588,9 @@ describe('native attach spawns the session context', () => {
         workdir: '/work',
       },
     ],
-    [
-      'grok',
-      selectedContext('grok'),
-      { kind: 'grok', conversation: 'grok-1', endpoint: {}, workdir: '/work' },
-    ],
+    ['grok', { kind: 'grok', conversation: 'grok-1', endpoint: {}, workdir: '/work' }],
     [
       'opencode',
-      selectedContext('opencode'),
       {
         kind: 'opencode',
         conversation: 'ses_1',
@@ -604,7 +598,11 @@ describe('native attach spawns the session context', () => {
         workdir: '/work',
       },
     ],
-  ] as const)('%s: the client runs the selected path over the context env', async (_kind, context, target) => {
+  ] as const)('%s: the client runs the selected path over the context env', async (kind, target) => {
+    // A home on the real filesystem: attach applies the harness's home edits
+    // (Codex's rule file) before it spawns. On macOS `/home` is an automounter
+    // mount whose open() blocks, and Bun's realpath opens what it resolves.
+    const context = selectedContext(kind, kind, join(root, 'attach-home'))
     const sessionId = asSessionId(`attach-${target.kind}`)
     const sessions = new SessionRegistry()
     sessions.ensure(sessionId).harnessContext = context
