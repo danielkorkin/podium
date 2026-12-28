@@ -12,18 +12,19 @@ import {
   type ControlMessage,
   HIBERNATION_SESSION_SETTING_KEY,
   HIBERNATION_SETTING_KEY,
+  KEEP_AWAKE_SETTING_KEY,
   MACHINE_SETTINGS_CAPABILITY,
 } from '@podium/protocol/daemon'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userCommandPrincipal } from '../../command-principal'
 import { SessionRegistry } from '../../live/relay'
-import { localRefreshOf } from '../local-refresh'
 import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
 import { attachTestClient } from '../../test-support/client-transport'
 import { attachHostDaemon } from '../../test-support/host-daemon'
 import { openTestStore } from '../../test-support/open-test-store'
 import { sessionColumns } from '../../test-support/session-columns'
 import type { WriteContexts } from '../../write-contexts'
+import { localRefreshOf } from '../local-refresh'
 
 const registries: SessionRegistry[] = []
 afterEach(async () => {
@@ -144,6 +145,28 @@ describe('the hibernation policy setting', () => {
         value: expect.objectContaining({ idleMinutes: 45 }),
       }),
     )
+  })
+})
+
+describe('the keep-awake policy setting (POD-29)', () => {
+  it('a change reaches the machine with a raised revision, and leaves the hibernation setting alone', async () => {
+    const w = await world()
+    const before = await w.store.settings.keepAwakeRevision()
+    const hibernationSent = w.settingFrames(HIBERNATION_SETTING_KEY).length
+    const current = await w.reg.services.settings.getSettings()
+    expect(current.keepAwake.enabled).toBe(false)
+    await w.reg.services.settings.setSettingsFor(firstAdminMemberId(), {
+      ...current,
+      keepAwake: { ...current.keepAwake, enabled: true },
+    })
+    await vi.waitFor(() =>
+      expect(w.settingFrames(KEEP_AWAKE_SETTING_KEY, w.machine).at(-1)).toMatchObject({
+        type: 'machineSettingSet',
+        revision: before + 1,
+        value: { enabled: true, onBattery: false },
+      }),
+    )
+    expect(w.settingFrames(HIBERNATION_SETTING_KEY)).toHaveLength(hibernationSent)
   })
 })
 

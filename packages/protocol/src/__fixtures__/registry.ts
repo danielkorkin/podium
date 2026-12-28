@@ -54,6 +54,7 @@ import * as host from '../messages/host'
 import * as installs from '../messages/installs'
 import * as inventory from '../messages/inventory'
 import * as issues from '../messages/issues'
+import * as keepAwake from '../messages/keep-awake'
 import * as localLink from '../messages/local-link'
 import * as logs from '../messages/logs'
 import * as machineCommandFiles from '../messages/machine-command-files'
@@ -118,6 +119,8 @@ const MODULES: ReadonlyArray<readonly [family: string, module: Record<string, un
   ['git-watch', gitWatch],
   // Hibernation decided on the daemon (POD-7681): the two setting values and the park reasons.
   ['hibernation', hibernation],
+  // Keeping a Mac awake while its agents work (POD-29): the setting value.
+  ['keep-awake', keepAwake],
   ['handoff', handoff],
   ['harness', harness],
   ['homes', homes],

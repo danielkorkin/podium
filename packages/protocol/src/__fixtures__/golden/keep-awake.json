@@ -1,0 +1,34 @@
+{
+  "family": "keep-awake",
+  "note": "Golden wire fixtures (POD-360). Generated — regenerate with `bun run fixtures:wire:update`. `wire` is what a peer sends; `parseAdded` is what the schema defaults in; `parseChanged` must stay empty (parse is value-transparent); `encoded` pins the serialized bytes.",
+  "cases": [
+    {
+      "schema": "KeepAwakeSettingValue",
+      "variant": "minimal",
+      "wire": {},
+      "parseAdded": {
+        "enabled": false,
+        "onBattery": false,
+        "minBatteryPct": 40,
+        "maxTurnHours": 8
+      },
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"enabled\":false,\"onBattery\":false,\"minBatteryPct\":40,\"maxTurnHours\":8}"
+    },
+    {
+      "schema": "KeepAwakeSettingValue",
+      "variant": "full",
+      "wire": {
+        "enabled": true,
+        "onBattery": true,
+        "minBatteryPct": 10,
+        "maxTurnHours": 1
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"enabled\":true,\"onBattery\":true,\"minBatteryPct\":10,\"maxTurnHours\":1}"
+    }
+  ]
+}

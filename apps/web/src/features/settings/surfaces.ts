@@ -27,7 +27,7 @@ export const TAB_PATHS = {
   ],
   appearance: ['sidebar.repoSort'],
   account: [],
-  machines: ['hibernation', 'daemonLink'],
+  machines: ['hibernation', 'keepAwake', 'daemonLink'],
   projects: [
     'gitWorkflow.defaultParentBranch',
     'gitWorkflow.autoRebaseBeforeMerge',

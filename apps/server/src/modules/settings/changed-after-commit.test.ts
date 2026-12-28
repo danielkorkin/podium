@@ -41,6 +41,7 @@ async function world() {
   const follower = new SettingsFollower({
     store,
     hibernationChanged: async () => {},
+    keepAwakeChanged: async () => {},
     notificationsChanged: changed,
   })
   await follower.load()

@@ -1860,6 +1860,10 @@ const DECLARED = defineSchema({
         type: 'object',
         note: 'Deployment choices: update channel, open sign-up, telemetry.',
       },
+      keepAwake: {
+        type: 'object',
+        note: 'Whether a Mac stays awake while its agents work, and the limits on that.',
+      },
     },
   ),
   messageRecord: syncedIdentity('MessageRecordWire', 'replica:messageRecords'),

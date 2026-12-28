@@ -17,6 +17,7 @@ import {
   HibernationPolicy,
   IntegrationSecrets,
   IssueAssistantPolicy,
+  KeepAwakePolicy,
   MachineIdField,
   MemoryPreferences,
   NotificationRouting,
@@ -307,6 +308,8 @@ export const PodiumSettings = z.object({
   skills: SkillPreferences.default({}),
   /** The shared MCP servers, and which of each agent's own tools sessions start without. */
   agentTools: AgentToolsPolicy.default({}),
+  /** Whether a Mac stays awake while its agents work, and when it may not (POD-29). */
+  keepAwake: KeepAwakePolicy.default({}),
 })
 export type PodiumSettings = z.infer<typeof PodiumSettings>
 

@@ -1,0 +1,210 @@
+import type { ObservedAgentState } from '@podium/harness'
+import type { HostTemperatureWire, KeepAwakePolicy, SessionId } from '@podium/model'
+import { KEEP_AWAKE_SETTING_KEY } from '@podium/protocol/daemon'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AgentStateListener } from '../agent-state/owner'
+import type { SettingHandler } from '../settings'
+import { createKeepAwake, KEEP_AWAKE_CHECK_MS, KEEP_AWAKE_LEASE_MS, type KeepAwake } from '.'
+import { caffeinateArgs, type PowerSource, parsePower } from './caffeinate'
+
+const POLICY: KeepAwakePolicy = {
+  enabled: true,
+  onBattery: false,
+  minBatteryPct: 40,
+  maxTurnHours: 8,
+}
+const HOUR = 3_600_000
+const SESSION = 's1' as SessionId
+
+function world(options: { policy?: KeepAwakePolicy; platform?: NodeJS.Platform } = {}) {
+  let policy: KeepAwakePolicy | undefined = options.policy ?? POLICY
+  let handler: SettingHandler<unknown> | undefined
+  let listener: AgentStateListener | undefined
+  const holds: { live: boolean; end: (error?: Error) => void }[] = []
+  const w = {
+    states: [] as ObservedAgentState[],
+    power: { source: 'ac', percent: 90 } as PowerSource | undefined,
+    temperature: undefined as HostTemperatureWire | undefined,
+    readPower: vi.fn(async () => w.power),
+    holds,
+    /** How many `caffeinate` processes run now. */
+    live: () => holds.filter((hold) => hold.live).length,
+    working(since = Date.now()): void {
+      const at = new Date(since).toISOString()
+      const state: ObservedAgentState = {
+        phase: 'working',
+        since: at,
+        turnStartedAt: at,
+        nativeSubagentCount: 0,
+      }
+      w.states = [state]
+      listener?.(SESSION, state, false)
+    },
+    async setPolicy(next: KeepAwakePolicy | undefined): Promise<void> {
+      policy = next
+      await handler?.apply(next, {} as never)
+      await vi.advanceTimersByTimeAsync(0)
+    },
+    async after(ms: number): Promise<void> {
+      await vi.advanceTimersByTimeAsync(ms)
+    },
+    keepAwake: undefined as unknown as KeepAwake,
+  }
+  w.keepAwake = createKeepAwake({
+    settings: {
+      registerSettingHandler: (key, next) => {
+        expect(key).toBe(KEEP_AWAKE_SETTING_KEY)
+        handler = next as SettingHandler<unknown>
+        return () => {}
+      },
+      currentSetting: () => policy && { revision: 1, value: policy, actedOnRevision: 1 },
+    },
+    machineId: () => 'm1',
+    agentStates: () => w.states,
+    agentState: {
+      onChange: (next) => {
+        listener = next
+        return () => {}
+      },
+    },
+    temperature: () => w.temperature,
+    platform: options.platform ?? 'darwin',
+    power: w.readPower,
+    start: (_leaseMs, ended) => {
+      const hold = {
+        live: true,
+        end: (error?: Error) => {
+          hold.live = false
+          ended(error)
+        },
+      }
+      holds.push(hold)
+      return () => hold.end()
+    },
+  })
+  return w
+}
+
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => void vi.useRealTimers())
+
+describe('keeping a Mac awake', () => {
+  it('holds as soon as an agent works, and only then', async () => {
+    const w = world()
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.holds).toHaveLength(0)
+    w.working()
+    await w.after(0)
+    expect(w.live()).toBe(1)
+  })
+
+  it('renews the lease before it ends, with one process at a time', async () => {
+    const w = world()
+    w.working()
+    await w.after(KEEP_AWAKE_LEASE_MS * 3)
+    expect(w.holds.length).toBeGreaterThan(3)
+    expect(w.live()).toBe(1)
+  })
+
+  it('starts nothing new once the agents stop, so the lease runs out', async () => {
+    const w = world()
+    w.working()
+    await w.after(0)
+    w.states = [{ ...w.states[0]!, phase: 'idle' }]
+    await w.after(KEEP_AWAKE_LEASE_MS)
+    expect(w.holds).toHaveLength(1)
+  })
+
+  it('starts another when caffeinate ended by itself', async () => {
+    const w = world()
+    w.working()
+    await w.after(0)
+    w.holds[0]!.end(new Error('killed'))
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.live()).toBe(1)
+  })
+
+  it.each<[string, Partial<ReturnType<typeof world>>]>([
+    ['the power cable is pulled', { power: { source: 'battery', percent: 90 } }],
+    ['the power source cannot be read', { power: undefined }],
+    ['the Mac is critically hot', { temperature: { pressure: 'critical' } }],
+  ])('lets go at the next check when %s', async (_name, change) => {
+    const w = world()
+    w.working()
+    await w.after(0)
+    expect(w.live()).toBe(1)
+    Object.assign(w, change)
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.live()).toBe(0)
+  })
+
+  it('on battery, holds down to the set charge when that is allowed', async () => {
+    const w = world({ policy: { ...POLICY, onBattery: true } })
+    w.power = { source: 'battery', percent: 40 }
+    w.working()
+    await w.after(0)
+    expect(w.live()).toBe(1)
+    w.power = { source: 'battery', percent: 39 }
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.live()).toBe(0)
+  })
+
+  it('does not count a turn older than the limit', async () => {
+    const w = world()
+    w.working(Date.now() - 8 * HOUR)
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.holds).toHaveLength(0)
+  })
+
+  it('lets go at once when turned off, dropped or closed', async () => {
+    const w = world()
+    w.working()
+    await w.after(0)
+    await w.setPolicy({ ...POLICY, enabled: false })
+    expect(w.live()).toBe(0)
+    await w.setPolicy(POLICY)
+    expect(w.live()).toBe(1)
+    await w.setPolicy(undefined)
+    expect(w.live()).toBe(0)
+    await w.setPolicy(POLICY)
+    expect(w.live()).toBe(1)
+    w.keepAwake.close()
+    expect(w.live()).toBe(0)
+  })
+
+  it('takes no hold when it is turned off while the power is being read', async () => {
+    const w = world()
+    let answer: (power: PowerSource) => void = () => {}
+    w.readPower.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    w.working()
+    w.keepAwake.close()
+    answer({ source: 'ac' })
+    await w.after(0)
+    expect(w.holds).toHaveLength(0)
+  })
+
+  it('does nothing on another system', async () => {
+    const w = world({ platform: 'linux' })
+    w.working()
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.readPower).not.toHaveBeenCalled()
+    expect(w.holds).toHaveLength(0)
+  })
+})
+
+describe('the macOS commands', () => {
+  it('reads the power source and charge', () => {
+    const battery =
+      ' -InternalBattery-0 (id=22544483)\t63%; discharging; 4:10 remaining present: true'
+    expect(parsePower(`Now drawing from 'Battery Power'\n${battery}\n`)).toEqual({
+      source: 'battery',
+      percent: 63,
+    })
+    expect(parsePower("Now drawing from 'AC Power'\n")).toEqual({ source: 'ac' })
+    expect(parsePower('')).toBeUndefined()
+  })
+
+  it('ends with the lease or the daemon, and leaves the display alone', () => {
+    expect(caffeinateArgs(120_000, 42)).toEqual(['-i', '-s', '-t', '120', '-w', '42'])
+  })
+})

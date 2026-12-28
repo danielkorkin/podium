@@ -472,6 +472,23 @@ export const DaemonLinkPolicy = z.object({
 })
 export type DaemonLinkPolicy = z.infer<typeof DaemonLinkPolicy>
 
+/**
+ * Whether a Mac stays awake while its agents work (POD-29), and the safeguards on it.
+ *
+ * INSTANCE tier for {@link HibernationPolicy}'s reason: a machine sleeps for everybody on it or
+ * for nobody. Off by default: whether a computer may refuse to sleep is its owner's to say.
+ */
+export const KeepAwakePolicy = z.object({
+  enabled: z.boolean().default(false),
+  /** Also on battery power, down to `minBatteryPct`. Off: only while plugged in. */
+  onBattery: z.boolean().default(false),
+  /** On battery, let the Mac sleep once its charge is below this. */
+  minBatteryPct: z.number().int().min(10).max(95).default(40),
+  /** A turn that has run longer than this is taken for a stuck one and no longer counts. */
+  maxTurnHours: z.number().int().min(1).max(72).default(8),
+})
+export type KeepAwakePolicy = z.infer<typeof KeepAwakePolicy>
+
 export const InstancePreferences = z.object({
   hibernation: HibernationPolicy.default({}),
   gitWorkflow: GitWorkflowPolicy.default({}),
@@ -487,5 +504,6 @@ export const InstancePreferences = z.object({
   deployment: DeploymentPreferences.default({}),
   daemonLink: DaemonLinkPolicy.default({}),
   agentTools: AgentToolsPolicy.default({}),
+  keepAwake: KeepAwakePolicy.default({}),
 })
 export type InstancePreferences = z.infer<typeof InstancePreferences>

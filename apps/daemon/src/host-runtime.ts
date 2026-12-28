@@ -212,6 +212,7 @@ import { registerHarnessCommandKinds } from './installs/commands'
 import { HarnessInstalls } from './installs/service'
 import { HarnessUpdater } from './installs/updater'
 import type { DaemonInstanceBootstrap } from './instance-bootstrap'
+import { createKeepAwake } from './keep-awake'
 import { registerLogLevelSetting } from './log-level-setting'
 import { dumpLoopTotals, reportLongTick, startLoopAttribution } from './loop-attribution'
 import { ChatgptCallbackRelay, chatgptListenCommand } from './machine-commands/chatgpt-listen'
@@ -2673,6 +2674,17 @@ export async function createDaemonHostRuntime(args: {
   let disposed = false
   const hostDiskSample = createHostDiskSampler()
   const hostTemperatureSample = createHostTemperatureSampler()
+  const agentState = args.agentState
+  const keepAwake =
+    args.machineSettings && agentState
+      ? createKeepAwake({
+          settings: args.machineSettings,
+          machineId: () => machineId,
+          agentStates: () => [...ctx.sessions.entries()].map(([id]) => agentState.current(id)),
+          agentState,
+          temperature: hostTemperatureSample,
+        })
+      : undefined
   const pushHostMetrics = (): void => {
     const sessionsMemory = scopeMonitor.sessionsMemory()
     // This daemon's last COMPLETE minute of event-loop accounting (loop-profile
@@ -2945,6 +2957,7 @@ export async function createDaemonHostRuntime(args: {
     scopeMonitor.dispose()
     metricsSampling.close()
     hibernation?.close()
+    keepAwake?.close()
     chatHistory?.close()
     chatBodies?.close()
     activity.close()

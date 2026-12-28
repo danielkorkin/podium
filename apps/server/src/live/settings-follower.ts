@@ -7,10 +7,11 @@
  * the personal preferences, in the machine process that holds the sessions and the daemon
  * links. A record arrives only after its commit, so a rolled-back change reaches no reaction.
  *
- * Two reactions, each with the last value this process saw, so one change reacts once:
+ * Three reactions, each with the last value this process saw, so one change reacts once:
  *
  * - the hibernation policy (POD-7681): every machine holds the same `hibernation` value, and a
  *   change is pushed to each machine as a changed machine setting;
+ * - the keep-awake policy (POD-29): the same, for the `keep-awake` value;
  * - a member's resolved notification routing (POD-6291): a newly configured external target
  *   is sent the member's current blocked states. An instance change resolves every member's
  *   routing again, and each member whose routing moved is replayed to.
@@ -30,6 +31,8 @@ export interface SettingsFollowerDeps {
   readonly store: SessionStore
   /** The workspace's hibernation policy changed: tell every machine. */
   hibernationChanged(): Promise<void>
+  /** The workspace's keep-awake policy changed: tell every machine. */
+  keepAwakeChanged(): Promise<void>
   /** `member`'s resolved notification routing changed from `previous` to `next`. */
   notificationsChanged(
     previous: NotificationSettings,
@@ -40,6 +43,7 @@ export interface SettingsFollowerDeps {
 
 export class SettingsFollower {
   private hibernation: string | undefined
+  private keepAwake: string | undefined
   private readonly lastNotifications = new Map<UserId, NotificationSettings>()
   private readonly off: () => void
 
@@ -52,7 +56,9 @@ export class SettingsFollower {
 
   /** The values the reactions compare against, read once when the workspace loads. */
   async load(): Promise<void> {
-    this.hibernation = JSON.stringify((await this.deps.store.settings.getSettings()).hibernation)
+    const settings = await this.deps.store.settings.getSettings()
+    this.hibernation = JSON.stringify(settings.hibernation)
+    this.keepAwake = JSON.stringify(settings.keepAwake)
     for (const member of await this.members()) await this.seen(member)
   }
 
@@ -80,12 +86,21 @@ export class SettingsFollower {
   private async refresh(change: LocalRefreshChange): Promise<void> {
     const instance = change.kind === 'instancePreferences' || 'all' in change
     if (instance) {
-      const hibernation = JSON.stringify((await this.deps.store.settings.getSettings()).hibernation)
+      const settings = await this.deps.store.settings.getSettings()
+      const hibernation = JSON.stringify(settings.hibernation)
+      const keepAwake = JSON.stringify(settings.keepAwake)
+      const awakeBefore = this.keepAwake
+      this.keepAwake = keepAwake
       const before = this.hibernation
       this.hibernation = hibernation
       if (before !== undefined && before !== hibernation) {
         await this.deps.hibernationChanged().catch((err: unknown) => {
           log.warn('could not send the changed hibernation policy', { err })
+        })
+      }
+      if (awakeBefore !== undefined && awakeBefore !== keepAwake) {
+        await this.deps.keepAwakeChanged().catch((err: unknown) => {
+          log.warn('could not send the changed keep-awake policy', { err })
         })
       }
     }

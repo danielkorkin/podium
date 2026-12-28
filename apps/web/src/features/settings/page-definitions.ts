@@ -429,6 +429,30 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'backstop timeout suspend hours',
       ),
       row(
+        'keep-awake',
+        'Keep Macs awake while agents work',
+        'The display still turns off. The Mac sleeps as usual once agents stop.',
+        'caffeinate sleep mac macos insomnia amphetamine lid screen display power',
+      ),
+      row(
+        'keep-awake',
+        'Ignore a turn after',
+        'An agent working longer than this without finishing is treated as stuck.',
+        'caffeinate sleep mac hours limit timeout stuck',
+      ),
+      row(
+        'keep-awake',
+        'Also on battery',
+        'Off keeps a Mac awake only while it is plugged in.',
+        'caffeinate sleep mac unplugged laptop power',
+      ),
+      row(
+        'keep-awake',
+        'Let it sleep below',
+        'On battery, the charge at which a Mac may sleep even if agents are working.',
+        'caffeinate sleep mac battery percent charge',
+      ),
+      row(
         'trusted-networks',
         'Add a network',
         'A range such as 100.64.0.0/10 or fd7a:115c:a1e0::/48.',

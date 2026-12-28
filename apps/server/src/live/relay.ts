@@ -54,6 +54,7 @@ import {
   GIT_WATCHED_REFS_SETTING_KEY,
   HIBERNATION_SESSION_SETTING_KEY,
   HIBERNATION_SETTING_KEY,
+  KEEP_AWAKE_SETTING_KEY,
   type MessageFailedCause,
   type QueueDrainAbandonedReason,
   type RuntimeAttachmentRef,
@@ -174,6 +175,7 @@ import '../modules/machines/refresh-query'
 import '../modules/machines/small-queries'
 import '../modules/machines/login-queries'
 import '../modules/hibernation/settings'
+import '../modules/keep-awake/settings'
 import { deliverAnswerToSession } from '../modules/interactions/answer-delivery'
 import type { LiveAnswers } from '../modules/interactions/live-answers'
 import { GitRefWatch } from '../modules/issues/git-ref-watch'
@@ -2309,6 +2311,11 @@ export class SessionRegistry {
       hibernationChanged: async () => {
         for (const machineId of await this.store.machines.recordIds()) {
           await machineSettingsChanges.read().changed('machine', machineId, HIBERNATION_SETTING_KEY)
+        }
+      },
+      keepAwakeChanged: async () => {
+        for (const machineId of await this.store.machines.recordIds()) {
+          await machineSettingsChanges.read().changed('machine', machineId, KEEP_AWAKE_SETTING_KEY)
         }
       },
       notificationsChanged: async (previous, next, member) =>

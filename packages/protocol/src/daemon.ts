@@ -18,6 +18,7 @@ export {
 export * from './messages/fleet-logs'
 export * from './messages/git-watch'
 export * from './messages/hibernation'
+export * from './messages/keep-awake'
 export * from './messages/machine-command-files'
 export * from './messages/machine-commands'
 export * from './messages/machine-report-bodies'

@@ -30,6 +30,7 @@ import type { SecretSurfaceState } from './secret-presence'
 import { AgentsSection } from './sections/agents'
 import { AppearanceSection } from './sections/appearance'
 import { HibernationSection } from './sections/hibernation'
+import { KeepAwakeSection } from './sections/keep-awake'
 import { LabsSection } from './sections/labs'
 import { MembersSection } from './sections/members'
 import { NotificationsSection } from './sections/notifications'
@@ -169,6 +170,7 @@ const SECTION_VIEWS: Record<SettingsPage, (ctx: SectionContext) => JSX.Element> 
       <SettingsPageSection id="hibernation">
         <HibernationSettingsSection settings={settings} patch={patch} />
       </SettingsPageSection>
+      <KeepAwakeSettingsSection settings={settings} patch={patch} />
       <TrustedNetworksSettingsSection settings={settings} patch={patch} />
     </>
   ),
@@ -239,6 +241,16 @@ function HibernationSettingsSection({
 }: Pick<SectionContext, 'settings' | 'patch'>) {
   const permitted = useSettingsPermitted('records.instancePreferences.edit')
   return permitted ? <IdleSessionLimits settings={settings} patch={patch} /> : null
+}
+
+/** Whether Macs stay awake while agents work: admins only, like the limits above. */
+function KeepAwakeSettingsSection({ settings, patch }: Pick<SectionContext, 'settings' | 'patch'>) {
+  const permitted = useSettingsPermitted('records.instancePreferences.edit')
+  return permitted ? (
+    <SettingsPageSection id="keep-awake">
+      <KeepAwakeSection settings={settings} patch={patch} />
+    </SettingsPageSection>
+  ) : null
 }
 
 /** Which networks count as safe for credentials: admins only, like the limits above. */

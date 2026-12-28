@@ -116,6 +116,7 @@ beforeEach(async () => {
   const follower = new SettingsFollower({
     store,
     hibernationChanged: async () => {},
+    keepAwakeChanged: async () => {},
     notificationsChanged: async (previous, next, member) =>
       await notify.notifyAttentionForNewExternalTargets(previous, next, member),
   })

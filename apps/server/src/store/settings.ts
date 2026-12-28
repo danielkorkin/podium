@@ -128,6 +128,8 @@ export function resolveAboveDatabase<K extends LayeredKey>(
 
 /** The workspace key holding the hibernation policy's revision (POD-7681). */
 const HIBERNATION_REVISION_KEY = 'hibernation_revision'
+/** The workspace key holding the keep-awake policy's revision (POD-29). */
+const KEEP_AWAKE_REVISION_KEY = 'keep_awake_revision'
 const APPLIED_MEMBERSHIP_VERSION_KEY = 'identity.appliedMembershipVersion'
 /**
  * A client app's log level (POD-8164): the raise, and one answer per process holding client
@@ -582,12 +584,16 @@ export class SettingsRepository {
     const next = normalizeSettings(settings)
     await this.createOrJoinTransaction(async () => {
       const write = async (): Promise<void> => {
-        // THE POLICY'S REVISION (POD-7681): raised in this transaction when, and only when, the
-        // hibernation part changes, so the machines' `hibernation` setting moves with it.
+        // A POLICY'S REVISION (POD-7681, POD-29): raised in this transaction when, and only when,
+        // that part changes, so the machines' setting of the same name moves with it.
         const previous = await this.getSettings()
         if (JSON.stringify(previous.hibernation) !== JSON.stringify(next.hibernation)) {
           const revision = await this.hibernationRevision()
           await this.writeMeta(HIBERNATION_REVISION_KEY, String(revision + 1))
+        }
+        if (JSON.stringify(previous.keepAwake) !== JSON.stringify(next.keepAwake)) {
+          const revision = await this.keepAwakeRevision()
+          await this.writeMeta(KEEP_AWAKE_REVISION_KEY, String(revision + 1))
         }
         await this.writeMeta('settings', JSON.stringify(next))
         this.settingsWritten()
@@ -603,7 +609,16 @@ export class SettingsRepository {
    * machine's `hibernation` setting. 1 until the policy first changes.
    */
   async hibernationRevision(): Promise<number> {
-    const row = await workspaceValue(this.db).get({ key: HIBERNATION_REVISION_KEY })
+    return await this.policyRevision(HIBERNATION_REVISION_KEY)
+  }
+
+  /** The same for the keep-awake policy (POD-29) and every machine's `keep-awake` setting. */
+  async keepAwakeRevision(): Promise<number> {
+    return await this.policyRevision(KEEP_AWAKE_REVISION_KEY)
+  }
+
+  private async policyRevision(key: string): Promise<number> {
+    const row = await workspaceValue(this.db).get({ key })
     const stored = row ? Number(row.value) : Number.NaN
     return Number.isInteger(stored) && stored >= 1 ? stored : 1
   }

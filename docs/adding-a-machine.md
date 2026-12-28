@@ -316,6 +316,27 @@ Run `podium join-config <TOKEN>` as that user first so the daemon has its config
   shell or login session without it. Reinstall Podium on the machine, or make a C compiler
   available so podium-host can be built, then restart the daemon.
 
+## Keeping a Mac awake while agents work
+
+**Settings → Machines → Sleep → Keep Macs awake while agents work** is off by default and applies
+to every Mac in the workspace. While an agent is working, the Mac's daemon runs macOS's own
+`caffeinate`, so the Mac does not go to sleep when nobody is using it. The display still turns off.
+
+The Mac is allowed to sleep again when any of these is true:
+
+- No agent has worked for about two minutes. An agent waiting for your answer is not working.
+- It runs on battery. **Also on battery** allows that down to a charge you choose (40% by default).
+- The power source cannot be read, or macOS reports critical heat.
+- The only working agents have been in the same turn for longer than the limit (8 hours by
+  default), which is taken for a stuck agent.
+
+Each `caffeinate` ends by itself after two minutes unless the daemon renews it, and ends with the
+daemon, so a crash cannot leave the Mac awake. `pmset -g assertions` shows it while it runs.
+
+**Closing the lid is different.** macOS puts a MacBook to sleep when its lid closes, and
+`caffeinate` does not reliably stop that, even on AC power. Keep the lid open, or attach power and
+an external display.
+
 ## Known limitations
 
 - **Windows preview starts no sessions.** podium-host does not run on Windows yet, and Podium
