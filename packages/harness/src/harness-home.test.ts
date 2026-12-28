@@ -140,7 +140,7 @@ describe('a context in a home', () => {
       expect(context.roots.state).toBe(HOME_B)
       expect(context.roots.transcripts).toBe(join(HOME_B, 'projects'))
       const child = harnessChildEnv(context, {
-        // The stream engine pins the instance's own `.claude` in its session env.
+        // A config folder in the session env never moves it out of the home.
         sessionEnv: { CLAUDE_CONFIG_DIR: `${accountHome}/.claude` },
       })
       expect(child.env.CLAUDE_CONFIG_DIR).toBe(HOME_B)

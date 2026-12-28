@@ -167,8 +167,8 @@ function mcpServerRuleName(server: string): string {
 /**
  * Folder trust: the one documented key, in the `.claude.json` the child reads.
  * That file sits in the home unless the context selects a config folder:
- * Claude reads `join(CLAUDE_CONFIG_DIR || homedir(), '.claude.json')`, and the
- * stream engine pins `CLAUDE_CONFIG_DIR` (read in the 2.1.323 bundle).
+ * Claude reads `join(CLAUDE_CONFIG_DIR || homedir(), '.claude.json')` (read in
+ * the 2.1.323 bundle).
  *
  * A selected config folder is Podium's own agent home: its `.claude.json` does
  * not exist until Claude's first start there, so the edit may create it, and

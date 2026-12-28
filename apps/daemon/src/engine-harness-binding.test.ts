@@ -322,10 +322,20 @@ describe('a session keeps its context across an inventory refresh', () => {
 /** Every engine spawn the session owner was asked for; each one then fails,
  *  which is all these tests need. */
 function recordingOwner<T extends { sessionId: SessionId }>() {
-  const started: { cmd: string; args: readonly string[]; env: Record<string, string> }[] = []
+  const started: {
+    cmd: string
+    args: readonly string[]
+    env: Record<string, string>
+    stripEnv: readonly string[]
+  }[] = []
   const owner = createTestEngineOwner<T>({
     startEngine: async (req) => {
-      started.push({ cmd: req.cmd, args: req.args, env: { ...req.env } })
+      started.push({
+        cmd: req.cmd,
+        args: req.args,
+        env: { ...req.env },
+        stripEnv: req.stripEnv,
+      })
       throw new Error('recorded')
     },
   })
@@ -360,6 +370,7 @@ const families: {
   launch(context: ReturnType<typeof selectedContext>): Promise<{
     cmd: string
     env: Record<string, string>
+    stripEnv: readonly string[]
   }>
 }[] = [
   {
@@ -426,7 +437,7 @@ const families: {
       const { owner, started } = recordingOwner<{ sessionId: SessionId }>()
       const manifest = manifestFor('claude-code')!
       const host = createClaudeEngineHost({
-        facts: claudeEngineFacts({ kind: manifest.kind, inventory: manifest.inventory }),
+        facts: claudeEngineFacts(manifest),
         engines: owner,
         ...testEngineTerms(),
         buildEnv: engineEnvBuilder(() => ({})),
@@ -536,6 +547,33 @@ describe('every engine family launches the session context', () => {
     }
     expect(started?.env.PATH?.split(delimiter)).toContain(SELECTED_DIR)
     expect(started?.env.CONTEXT_MARK).toBe('command-env')
+  })
+})
+
+describe("the Claude engine leaves Claude's config folder to the session context (POD-42)", () => {
+  // Setting CLAUDE_CONFIG_DIR, even to the default `<home>/.claude`, makes
+  // Claude on macOS read another keychain item and answer "not logged in".
+  const claude = families.find((family) => family.name === 'claude stream')!
+
+  it('sets no CLAUDE_CONFIG_DIR of its own, and keeps the daemon copy out', async () => {
+    const started = await claude.launch(claude.context)
+    expect(started.env.HOME).toBe(claude.context.home)
+    expect(started.env).not.toHaveProperty('CLAUDE_CONFIG_DIR')
+    expect(started.stripEnv).toContain('CLAUDE_CONFIG_DIR')
+    expect(started.stripEnv).toContain('CLAUDE_SECURESTORAGE_CONFIG_DIR')
+    expect(started.stripEnv).toContain('ANTHROPIC_API_KEY')
+  })
+
+  it('passes on the folder the context selects', async () => {
+    const context = testHarnessContext({
+      kind: 'claude-code',
+      home: '/home/agent-42',
+      executable: `${SELECTED_DIR}/claude`,
+      env: { PATH: COMMAND_PATH, CLAUDE_CONFIG_DIR: '/home/agent-42/claude-alt' },
+    })
+    const started = await claude.launch(context)
+    expect(started.env.CLAUDE_CONFIG_DIR).toBe('/home/agent-42/claude-alt')
+    expect(started.stripEnv).not.toContain('CLAUDE_CONFIG_DIR')
   })
 })
 

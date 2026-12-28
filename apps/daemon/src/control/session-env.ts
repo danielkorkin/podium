@@ -63,10 +63,9 @@ export function shellChildEnv(
  * it survives the strip. Every other credential the command env carries is
  * inherited and is stripped (F10). The adapter's per-invocation env (codex's MCP bearer,
  * POD-1021) and the family's overlay (claude's IS_SANDBOX as root) are wiring.
- * `instanceEnv` is what the instance decided for this turn (the relay pair,
- * a tool-less turn's pinned config folder): it rides with Podium's vars, so
- * an adapter can add to it and never override it. The account HOME comes from
- * the context and beats the wiring too (POD-3059).
+ * `instanceEnv` is what the instance decided for this turn (the relay pair):
+ * it rides with Podium's vars, so an adapter can add to it and never override
+ * it. The account HOME comes from the context and beats the wiring too (POD-3059).
  */
 export function headlessTurnChildEnv(input: {
   context: HarnessContext

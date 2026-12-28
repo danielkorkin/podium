@@ -17,7 +17,11 @@ import {
   createClaudeSdkSessionRuntime,
   pageHistory,
 } from '@podium/harness/driver/host'
-import { testHarnessContext, testPodiumGrants, testSessionTerms } from '@podium/harness/driver/testing'
+import {
+  testHarnessContext,
+  testPodiumGrants,
+  testSessionTerms,
+} from '@podium/harness/driver/testing'
 import type { ResumeRef, SessionId, TranscriptItem } from '@podium/model'
 import type { DaemonMessage } from '@podium/protocol/daemon'
 import { describe, expect, it, vi } from 'vitest'
@@ -79,6 +83,7 @@ const FACTS = {
   harnessKind: 'claude-code',
   command: 'claude',
   stripEnv: [],
+  operatorSelectors: [],
   scopeToken: 'cl',
   journalNamespace: 'claude-engines',
   attachKind: 'claude-code',

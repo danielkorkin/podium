@@ -189,15 +189,14 @@ export interface HeadlessDriverHost {
     accountId: AccountId,
     inventory: Pick<Inventory, 'agents'>,
   ): void
-  /** What the instance decides for one turn's child (relay routing, a
-   *  tool-less turn's pinned config folder). Never the command env or HOME:
+  /** What the instance decides for one turn's child (relay routing).
+   *  Never the command env, HOME or a harness's config folder:
    *  `turnChildEnv` composes those from the turn's account context
    *  (`harnessChildEnv`, POD-6535), so nothing here can make an inherited
    *  credential look chosen. */
   sessionEnv(input: {
     sessionId: SessionId
     agent: HarnessAgent
-    toolPolicyNone: boolean
     snapshot: ResolvedHarnessInventory
   }): Record<string, string>
   /**
@@ -976,7 +975,6 @@ export function createHeadlessRuntime(
       env: host.sessionEnv({
         sessionId: session.sessionId,
         agent,
-        toolPolicyNone: identity.toolPolicy === 'none',
         snapshot,
       }),
       durableLabel: session.label,

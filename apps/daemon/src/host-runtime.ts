@@ -12,7 +12,6 @@ import {
   harnessInstallationFor,
   harnessInterrupt,
   harnessLoginReadEnv,
-  harnessRoots,
   harnessSupportsHandoff,
   launchPosture,
   manifestFor,
@@ -1897,10 +1896,11 @@ export async function createDaemonHostRuntime(args: {
   // stays wiring-only (1.5).
   const engineSections = (
     kind: AgentKind,
-  ): Pick<AgentManifest, 'kind' | 'runtime' | 'inventory'> => {
+  ): Pick<AgentManifest, 'kind' | 'runtime' | 'inventory' | 'environment'> => {
     const manifest = manifestFor(kind)
     if (!manifest) throw new Error(`no harness adapter for '${kind}'`)
-    return { kind: manifest.kind, runtime: manifest.runtime, inventory: manifest.inventory }
+    const { runtime, inventory, environment } = manifest
+    return { kind: manifest.kind, runtime, inventory, environment }
   }
   const codexFacts = codexEngineFacts(engineSections(codexHarnessKind))
   const grokFacts = grokEngineFacts(engineSections(grokHarnessKind))
@@ -2020,10 +2020,6 @@ export async function createDaemonHostRuntime(args: {
     supervision: sessionEngines,
     buildEnv: buildEngineEnv,
     gracefulExitMs: SERVER_GRACEFUL_EXIT_MS,
-    // The instance agent home the transcript reader already resolves against
-    // (control/transcripts.ts sourceForRead), so the engine child writes its
-    // JSONL where sessions.read looks for it (POD-3057).
-    ...(homeDir ? { homeDir } : {}),
     harnessContextFor: engineContextFor(claudeSdkHarnessKind, CLAUDE_SDK_DRIVER_ID),
     podiumGrantsFor: engineGrantsFor(claudeSdkHarnessKind, CLAUDE_SDK_DRIVER_ID),
     launchFoldersFor: launchFolders,
@@ -2315,20 +2311,11 @@ export async function createDaemonHostRuntime(args: {
           accountHome: ctx.accountHome,
           inventory,
         }),
-      // What the instance decides for one turn: the relay pair and, for a
-      // tool-less turn, the account home's own Claude config folder. HOME and
-      // the command env are the context's (turnChildEnv above), never copied
-      // in here, so nothing here can make an inherited key look chosen (F10).
-      sessionEnv: ({ sessionId, agent, toolPolicyNone }) => ({
-        ...sessionProcessEnv(ctx, sessionId, agent),
-        // The account home's Claude folder by the adapter's roots rule over a
-        // clean env: `<home>/.claude`, whatever the operator's selector says.
-        ...(toolPolicyNone && ctx.accountHome
-          ? {
-              CLAUDE_CONFIG_DIR: harnessRoots(claudeSdkHarnessKind, ctx.accountHome.path, {}).state,
-            }
-          : {}),
-      }),
+      // What the instance decides for one turn: the relay pair. HOME, the
+      // harness's folders and the command env are the context's (turnChildEnv
+      // above), never copied in here, so nothing here can make an inherited
+      // key look chosen (F10) or point Claude at another keychain item (POD-42).
+      sessionEnv: ({ sessionId, agent }) => sessionProcessEnv(ctx, sessionId, agent),
       // WHAT ONE TURN STATES ITS LAUNCH TERMS FROM (POD-6858): the same account
       // context `turnChildEnv` composes over, the session's own grants with
       // the turn's MCP servers, and its launch folders.

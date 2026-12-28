@@ -83,7 +83,7 @@ describe('engines per session, each in its session’s home (acceptance 6)', () 
     expect(two.PODIUM_SESSION_ID).toBe('two')
   })
 
-  it('the Claude stream engine’s pinned config folder yields to the home', async () => {
+  it('a config folder in the session env yields to the home', async () => {
     const { homes, access, engineEnv } = await world()
     const a = (await homes.ensure(CRED_A, 'claude-code')).home
     access.remember(
@@ -91,7 +91,7 @@ describe('engines per session, each in its session’s home (acceptance 6)', () 
       { credentialId: CRED_A, delivery: { kind: 'home', homeId: a.homeId } },
       'claude-code',
     )
-    // engine-host.ts pins the instance's own `.claude` in the session env.
+    // A config folder in the spawn frame's env never moves a session out of its home.
     const pinned = { CLAUDE_CONFIG_DIR: join(root, 'person', '.claude') }
     expect((await engineEnv('claude', 'claude-code', pinned)).CLAUDE_CONFIG_DIR).toBe(a.dir)
   })

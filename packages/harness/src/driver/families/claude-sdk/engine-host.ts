@@ -31,7 +31,6 @@ import { readFile } from 'node:fs/promises'
 import { createLogger } from '@podium/logger'
 import type { HarnessAgent, SessionId } from '@podium/model'
 import type { ContextReadOptions } from '../../../context-types.js'
-import { harnessRoots } from '../../../harness-context.js'
 import type { HarnessContext } from '../../../harness-context-types.js'
 import { agentTermsFor, type LaunchFolders, launchPosture } from '../../../launch-terms.js'
 import { withoutSharedServers } from '../../../mcp-servers.js'
@@ -70,35 +69,6 @@ import type {
 } from './runtime.js'
 
 const log = createLogger('harness:claude-engine-host')
-
-/**
- * The instance-owned overlay every engine child runs under (see `startTurn`):
- * the instance agent home, and that home's own `.claude` as the config root.
- */
-export function claudeEngineInstanceEnv(homeDir: string): Record<string, string> {
-  return { HOME: homeDir, CLAUDE_CONFIG_DIR: `${homeDir}/.claude` }
-}
-
-/**
- * The context the engine's launch terms are stated against: the session's,
- * with the instance overlay the child actually runs under. The overlay moves
- * Claude's `.claude.json` to `<home>/.claude/.claude.json` (Claude reads it
- * from `CLAUDE_CONFIG_DIR` when set), so the posture section's trust key must
- * be written there, not in `<home>/.claude.json`, or the engine never sees it.
- */
-export function engineChildContext(
-  context: HarnessContext,
-  homeDir: string | undefined,
-): HarnessContext {
-  if (!homeDir) return context
-  const env = { ...context.env, ...claudeEngineInstanceEnv(homeDir) }
-  return {
-    ...context,
-    home: homeDir,
-    env,
-    roots: harnessRoots(context.installation.kind, homeDir, env),
-  }
-}
 
 /**
  * ONE TURN'S USER LINE (POD-6093): images as base64 blocks the model sees as
@@ -195,13 +165,6 @@ export interface ClaudeEngineHostDeps {
     scopeUnit?: string
   }): ScopeResources | undefined
   /**
-   * The instance agent home (`ctx.homeDir`), overriding the child's `HOME`
-   * the same way the PTY path does (POD-2247). Absent = default instance,
-   * daemon env unchanged. Without it a named instance's `claude` reads and
-   * writes the operator's REAL `~/.claude` credentials and session stores.
-   */
-  homeDir?: string
-  /**
    * Compose the engine child's environment (stored-login precedence, instance
    * overlay, managed credentials). Owned by the supervisor — the same merge
    * every other child gets — so this family never re-derives it.
@@ -211,7 +174,6 @@ export interface ClaudeEngineHostDeps {
     agentKind: HarnessAgent
     /** The session's pinned context: its environment is the child's base. */
     harnessContext: HarnessContext
-    homeDir?: string
     sessionEnv?: Readonly<Record<string, string>>
     harnessEnv?: Readonly<Record<string, string>>
     instanceUuid?: string
@@ -674,7 +636,7 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
     // is the owner's job, never this family's. The engine runs on the
     // harness's `engine` terms (POD-6858); what they add to the env is wiring.
     const posture = launchPosture(
-      { ...sessionSpec, context: engineChildContext(context, deps.homeDir) },
+      { ...sessionSpec, context },
       await deps.launchFoldersFor(sessionId, workdir),
     )
     const command = buildClaudeStreamInvocation(spec, context, {
@@ -692,7 +654,12 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
           command,
           cwd: workdir,
           env,
-          stripEnv: deps.facts.stripEnv,
+          // The process layer spreads the daemon's own env underneath: a folder
+          // selector the context does not carry must not come back from there.
+          stripEnv: [
+            ...deps.facts.stripEnv,
+            ...deps.facts.operatorSelectors.filter((key) => !(key in env)),
+          ],
         })
       ).attachment,
     )
@@ -766,16 +733,12 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
     startTurn(input) {
       const sessionId = input.sessionId
       const spec = spawnSpec(input)
-      /**
-       * The instance-owned overlay, layered LAST so it outranks the spawn
-       * frame's env. `CLAUDE_CONFIG_DIR` rides along because the CLI honours
-       * it over `HOME` for its config root while the reader knows only
-       * `HOME`: pinning it to this home's own `.claude` keeps a value
-       * inherited from the daemon's environment from re-opening the
-       * reader/child home split (POD-3057).
-       */
-      const instanceEnv = deps.homeDir ? claudeEngineInstanceEnv(deps.homeDir) : undefined
-      const sessionEnv = { ...input.spec.env, ...instanceEnv }
+      // HOME and the config folder are the session context's, read by the
+      // child, the transcript reader and the login probe alike. Never set
+      // `CLAUDE_CONFIG_DIR` here, not even to `<home>/.claude`: on macOS a
+      // set value makes Claude read another keychain item, so a signed-in
+      // machine answers "not logged in" (POD-42).
+      const sessionEnv = { ...input.spec.env }
       // The launch terms' env is wiring: it is known only once the engine's
       // command is built, so the child env is composed there.
       const envFor = (wiringEnv: Readonly<Record<string, string>>) => ({
@@ -784,7 +747,6 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
           sessionId,
           agentKind: deps.facts.harnessKind,
           harnessContext: input.spec.harnessContext,
-          ...(deps.homeDir ? { homeDir: deps.homeDir } : {}),
           ...(Object.keys(sessionEnv).length > 0 ? { sessionEnv } : {}),
           ...(Object.keys(wiringEnv).length > 0 ? { harnessEnv: wiringEnv } : {}),
         }),

@@ -8,7 +8,7 @@ describe('the claude engine facts', () => {
   it('reads the executable and credential strip list off the adapter inventory', () => {
     const manifest = manifestFor('claude-code')
     expect(manifest).toBeDefined()
-    const facts = claudeEngineFacts({ kind: manifest!.kind, inventory: manifest!.inventory })
+    const facts = claudeEngineFacts(manifest!)
     expect(facts).toMatchObject({
       harnessKind: 'claude-code',
       command: 'claude',
@@ -16,12 +16,14 @@ describe('the claude engine facts', () => {
       journalNamespace: 'claude-engines',
     })
     expect(facts.stripEnv).toContain('ANTHROPIC_API_KEY')
+    expect(facts.operatorSelectors).toContain('CLAUDE_CONFIG_DIR')
   })
 
   it('throws honestly when the adapter stops declaring the executable', () => {
     expect(() =>
       claudeEngineFacts({
         kind: 'claude-code',
+        environment: {} as Parameters<typeof claudeEngineFacts>[0]['environment'],
         inventory: { executable: { names: [] } } as unknown as Parameters<
           typeof claudeEngineFacts
         >[0]['inventory'],
@@ -31,7 +33,7 @@ describe('the claude engine facts', () => {
 
   it('derives the durable label from the Podium session id', () => {
     const manifest = manifestFor('claude-code')
-    const facts = claudeEngineFacts({ kind: manifest!.kind, inventory: manifest!.inventory })
+    const facts = claudeEngineFacts(manifest!)
     expect(claudeEngineProcessKey(facts, 'abc-123')).toBe('podium-cl-abc-123')
   })
 })

@@ -20,7 +20,7 @@
 // (`podium-cl-…` beside `podium-cx-…`); nothing else reads it.
 
 import type { HarnessAgent } from '@podium/model'
-import { type AgentManifest } from '../../../manifest.js'
+import type { AgentManifest } from '../../../manifest.js'
 
 /** The claude engine's per-harness facts, read off its adapter sections. */
 export interface ClaudeEngineFacts {
@@ -32,6 +32,9 @@ export interface ClaudeEngineFacts {
   command: string
   /** Env vars that override the stored login and must not reach the child. */
   stripEnv: readonly string[]
+  /** Env vars that move Claude's folders (`environment.operatorSelectors`):
+   *  stripped too, unless the session's own env carries them. */
+  operatorSelectors: readonly string[]
   /** `podium-<token>-<sessionId>`: the durable label fragment. A family
    *  constant (see above) — the adapter declares no server section to read
    *  a client-terminal token from. */
@@ -50,16 +53,14 @@ function required<T>(value: T | undefined, what: string): T {
 /** Read the claude engine facts off the HANDED adapter sections. Throws
  *  honestly when the sections stop declaring what the engine host needs. */
 export function claudeEngineFacts(
-  sections: Pick<AgentManifest, 'kind' | 'inventory'>,
+  sections: Pick<AgentManifest, 'kind' | 'inventory' | 'environment'>,
 ): ClaudeEngineFacts {
-  const command = required(
-    sections.inventory.executable.names[0],
-    'inventory.executable.names[0]',
-  )
+  const command = required(sections.inventory.executable.names[0], 'inventory.executable.names[0]')
   return {
     harnessKind: sections.kind,
     command,
     stripEnv: sections.inventory.foreignCredentialEnv,
+    operatorSelectors: sections.environment.operatorSelectors ?? [],
     scopeToken: 'cl',
     journalNamespace: 'claude-engines',
     attachKind: 'claude-code',

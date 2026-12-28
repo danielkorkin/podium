@@ -42,10 +42,7 @@ const SESSION_ID = 'claude-engine-session' as SessionId
 /** The session's pinned installation (POD-6546): argv[0] comes from here. */
 const CONTEXT = testHarnessContext({ kind: 'claude-code', executable: '/bin/claude' })
 
-const FACTS = claudeEngineFacts({
-  kind: manifestFor('claude-code')!.kind,
-  inventory: manifestFor('claude-code')!.inventory,
-})
+const FACTS = claudeEngineFacts(manifestFor('claude-code')!)
 
 function fakeAttachment(opts: { lease?: boolean; childPid?: number } = {}): EngineAttachment & {
   writes: string[]
@@ -155,7 +152,6 @@ function hostDeps(
     },
     buildEnv: ({ sessionEnv }) => ({ ...(sessionEnv ?? {}) }),
     gracefulExitMs: 50,
-    homeDir: '/state/agent-home',
     ...testEngineTerms(),
     harnessContextFor: async () => CONTEXT,
     ...extra,
@@ -360,10 +356,6 @@ describe('the claude stream engine host', () => {
     // The default posture's mode, from the Claude posture section (POD-6858).
     expect(args[args.indexOf('--permission-mode') + 1]).toBe('auto')
     expect(args[args.indexOf('--permission-prompt-tool') + 1]).toBe('stdio')
-    expect(spawned[0]?.env).toMatchObject({
-      HOME: '/state/agent-home',
-      CLAUDE_CONFIG_DIR: '/state/agent-home/.claude',
-    })
     answerHandshake(attachment, 'claude-native-1')
     await vi.waitFor(() =>
       expect(
@@ -385,9 +377,8 @@ describe('the claude stream engine host', () => {
   })
 
   it('writes the trust key in the .claude.json the engine child reads (POD-6858)', async () => {
-    // The instance overlay pins CLAUDE_CONFIG_DIR to <home>/.claude, and Claude
-    // reads .claude.json from there: a key in <home>/.claude.json would never
-    // reach the engine.
+    // The context picks the file: `<home>/.claude.json`, or the one inside
+    // the config folder the context selects (a Podium home).
     const attachment = fakeAttachment({ childPid: 4243 })
     const ports = fakePorts({ spawn: attachment })
     const terms: unknown[] = []
@@ -401,13 +392,19 @@ describe('the claude stream engine host', () => {
     const host = createClaudeEngineHost(
       hostDeps({ supervision: ports.supervision, engines }, journalStore()),
     )
-    host.startTurn(turnInput())
+    const input = turnInput()
+    input.spec.harnessContext = testHarnessContext({
+      kind: 'claude-code',
+      executable: '/bin/claude',
+      env: { CLAUDE_CONFIG_DIR: '/state/homes/a' },
+    })
+    host.startTurn(input)
     await vi.waitFor(() => expect(terms).toHaveLength(1))
     expect(terms[0]).toMatchObject({
       homeEdits: [
         {
           kind: 'json-key',
-          file: '/state/agent-home/.claude/.claude.json',
+          file: '/state/homes/a/.claude.json',
           path: ['projects', '/project', 'hasTrustDialogAccepted'],
           value: true,
           serves: 'workspace-trust',
@@ -416,9 +413,6 @@ describe('the claude stream engine host', () => {
       ],
       requestedMode: 'auto',
       unmet: [],
-    })
-    expect(ports.spawned[0]?.env).toMatchObject({
-      CLAUDE_CONFIG_DIR: '/state/agent-home/.claude',
     })
   })
 
