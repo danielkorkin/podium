@@ -50,6 +50,7 @@ import {
   type WorkflowBindingTarget,
   workflowBindingRowId,
 } from '@podium/model'
+import { conflictHandedOver } from '@podium/protocol/command-status'
 import { SideMap, SideSet, signalledRead } from '@podium/sync/side-state'
 import { isSideStateReadError } from '../side-state-guard'
 import { repositoriesFromCheckouts } from './checkout-repositories'
@@ -974,11 +975,16 @@ export function createRowSource(
     const forViewer =
       viewer !== undefined &&
       (Array.isArray(deciders) ? deciders.includes(viewer) : raw['createdBy'] === viewer)
+    const handed = conflictHandedOver(raw['result'])
+    const stamped = {
+      forViewer,
+      ...(handed ? { conflictWithViewer: viewer !== undefined && handed.by === viewer } : {}),
+    }
     const target = raw['target'] as { kind?: unknown; id?: unknown } | undefined
-    if (typeof target?.id !== 'string') return { ...raw, forViewer }
-    if (target.kind === 'session') return { ...raw, sessionId: target.id, forViewer }
-    if (target.kind === 'issue') return { ...raw, issueId: target.id, forViewer }
-    return { ...raw, forViewer }
+    if (typeof target?.id !== 'string') return { ...raw, ...stamped }
+    if (target.kind === 'session') return { ...raw, sessionId: target.id, ...stamped }
+    if (target.kind === 'issue') return { ...raw, issueId: target.id, ...stamped }
+    return { ...raw, ...stamped }
   }
 
   /**

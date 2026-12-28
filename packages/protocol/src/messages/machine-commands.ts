@@ -446,6 +446,64 @@ export type IssueMergeCommandBody = z.infer<typeof IssueMergeCommandBody>
 /** The most bytes of git output an issue git result keeps (the last 32 KB, `truncated`). */
 export const ISSUE_GIT_OUTPUT_MAX_BYTES = 32 * 1024
 
+/** The most conflicted files, and commits of one side, an {@link IssueConflictFacts} names. */
+export const CONFLICT_FILES_MAX = 50
+export const CONFLICT_COMMITS_MAX = 20
+
+/** One commit that touched a conflicted file. */
+const ConflictCommit = z.object({
+  sha: z.string().max(128),
+  subject: z.string().max(300),
+  /** Issue references the commit names itself (`Podium-Issue: POD-9`, `[POD-9]`, `… (POD-9)`). */
+  refs: z.array(z.string().max(64)).max(5).optional(),
+  /**
+   * Local issue branches whose tip is this commit or a later one of the same side, the nearest
+   * first. One of them that landed at that tip brought the commit in, or landed after it.
+   */
+  tips: z
+    .array(z.object({ branch: z.string().max(1024), sha: z.string().max(128) }))
+    .max(5)
+    .optional(),
+})
+export type ConflictCommit = z.infer<typeof ConflictCommit>
+
+/**
+ * WHAT A STOPPED REBASE STOPPED ON (POD-14), read while it is still in progress: the files with
+ * conflicts, and the commits of each side, since the two parted, that touched those files (newest
+ * first). `ours` is the task's branch, `theirs` the branch it is rebased onto. The counts are of
+ * all; the lists are cut.
+ */
+export const IssueConflictFacts = z.object({
+  files: z.array(z.string().max(4096)).max(CONFLICT_FILES_MAX),
+  fileCount: z.number().int().nonnegative(),
+  ours: z.array(ConflictCommit).max(CONFLICT_COMMITS_MAX),
+  oursCount: z.number().int().nonnegative(),
+  theirs: z.array(ConflictCommit).max(CONFLICT_COMMITS_MAX),
+  theirsCount: z.number().int().nonnegative(),
+  /** The commit of the task that could not be applied. */
+  stoppedAt: z.string().max(128).optional(),
+})
+export type IssueConflictFacts = z.infer<typeof IssueConflictFacts>
+
+/** A rebase in progress in a worktree, by git's own notes. */
+export const RebaseInProgress = z.object({
+  /** The branch being rebased (`issue/12-search`); absent when HEAD was detached before it. */
+  branch: z.string().max(1024).optional(),
+  /** Where that branch was, and the commit it is put onto. */
+  from: z.string().max(128),
+  onto: z.string().max(128),
+  /** When it began (milliseconds): a later rebase of the same commits is another one. */
+  startedAt: z.number().int().nonnegative(),
+})
+export type RebaseInProgress = z.infer<typeof RebaseInProgress>
+
+/** `rebase: null`: none is in progress there. `facts` is what it stands at now. */
+export const GitConflictAnswer = z.object({
+  rebase: RebaseInProgress.nullable(),
+  facts: IssueConflictFacts.optional(),
+})
+export type GitConflictAnswer = z.infer<typeof GitConflictAnswer>
+
 /**
  * What an issue git command reports, succeeded or failed. `output` is git's (or the GitHub
  * CLI's) words, cut to their last 32 KB. `head`: the rebased branch's commit. `prUrl`: the pull
@@ -470,6 +528,8 @@ export const IssueGitCommandResult = z.object({
   rebaseSkipped: z.enum(['off', 'no-worktree', 'worktree-missing']).optional(),
   currentBranch: z.string().max(1024).optional(),
   lockFile: z.string().max(4096).optional(),
+  /** With `conflict`; absent from an older machine, or when git could not say. */
+  conflict: IssueConflictFacts.optional(),
 })
 export type IssueGitCommandResult = z.infer<typeof IssueGitCommandResult>
 

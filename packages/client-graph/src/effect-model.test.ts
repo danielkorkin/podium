@@ -466,3 +466,37 @@ it('a save may be cancelled while it waits; once its machine has it, only "Stop 
     f.dispose()
   }
 })
+
+it('a conflict can be handed to an agent until one has it, and again once that one ended (POD-14)', () => {
+  const ended = (code: string, handedOver?: { sessionId: string; at: string; by?: string }) => ({
+    ...effect('eff_r', 'failed', {
+      kind: 'issue.rebase',
+      target: { kind: 'issue', id: 'task' },
+    }),
+    effect: { status: 'failed', attempts: 1, error: { code, message: code } },
+    result: { output: 'CONFLICT', ...(handedOver ? { handedOver } : {}) },
+  })
+  const f = fixture([ended('conflict')])
+  try {
+    const model = requireHere(f.pool.model('effect', 'eff_r')) as EffectModel
+    expect(model.canResolveConflict).toBe(true)
+    f.publish('eff_r', ended('dirty'))
+    expect(model.canResolveConflict).toBe(false)
+    f.publish('eff_r', ended('conflict', { sessionId: 'seat', at: later }))
+    expect(model.canResolveConflict).toBe(false)
+    expect(model.conflictSessionName).toBe('Working session')
+    f.publishSession({ status: 'exited' })
+    expect(model.canResolveConflict).toBe(true)
+    // A session this person cannot see: an agent has it, and that is all there is to say.
+    f.publish('eff_r', ended('conflict', { sessionId: 'hidden', at: later }))
+    expect(model.canResolveConflict).toBe(false)
+    expect(model.conflictSessionId).toBe('hidden')
+    expect(model.conflictSessionName).toBeUndefined()
+    // Their own that is not there any more was deleted.
+    f.publish('eff_r', ended('conflict', { sessionId: 'gone', at: later, by: 'operator' }))
+    expect(model.conflictSessionId).toBeUndefined()
+    expect(model.canResolveConflict).toBe(true)
+  } finally {
+    f.dispose()
+  }
+})

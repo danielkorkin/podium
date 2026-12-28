@@ -9,7 +9,8 @@
  *
  * - `issue.rebase`: the worktree must be there and clean (`dirty` names the changes). The rebase
  *   onto the parent branch either finishes (the branch's new head) or stops on a conflict, which
- *   is LEFT IN PROGRESS for the agent to resolve (`conflict`, with git's words). After a daemon
+ *   is LEFT IN PROGRESS for the agent to resolve (`conflict`, with git's words and what it stopped
+ *   on, `../git/conflict-facts.ts`). After a daemon
  *   restart it is checked: a rebase in progress is `conflict`; otherwise it finished.
  * - `issue.pr`: a GitHub CLI that is not signed in is `not-signed-in`. With `push` the branch is
  *   pushed first, when the remote does not have its tip: this one branch, never forced and never
@@ -36,6 +37,7 @@ import {
   IssuePrCommandBody,
   IssueRebaseCommandBody,
 } from '@podium/protocol/daemon'
+import { readConflictFacts } from '../git/conflict-facts'
 import { type GitLockRetryOptions, isGitLocked, retryOnGitLock } from '../git/git-lock-retry'
 import { cutGitOutput } from '../git/output'
 import { RepoBusyError, type RepoLockOptions, withRepoLock } from '../git/repo-lock'
@@ -169,6 +171,12 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
     return false
   }
 
+  /** The end of a rebase that stopped on a conflict, with what it stopped on. */
+  const conflicted = async (worktree: string, result: Result): Promise<CommandRunOutcome> => {
+    const conflict = await readConflictFacts(git, worktree)
+    return failed('conflict', { ...result, ...(conflict ? { conflict } : {}) })
+  }
+
   const headOf = async (cwd: string): Promise<string | undefined> => {
     const res = await git(['rev-parse', '--verify', '--quiet', 'HEAD'], cwd)
     const sha = res.stdout.trim()
@@ -208,7 +216,7 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
     }
     if (await rebaseInProgress(worktree)) {
       return {
-        ended: failed('conflict', {
+        ended: await conflicted(worktree, {
           output: 'A rebase is already in progress in the worktree; finish or abort it first.',
         }),
       }
@@ -224,10 +232,9 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
     if (!res.ok) {
       // The conflict stays in progress: the agent resolves it in the worktree.
       return {
-        ended: failed(
-          (await rebaseInProgress(worktree)) ? 'conflict' : 'git-failed',
-          kept(res.output),
-        ),
+        ended: (await rebaseInProgress(worktree))
+          ? await conflicted(worktree, kept(res.output))
+          : failed('git-failed', kept(res.output)),
       }
     }
     const head = await headOf(worktree)
@@ -262,7 +269,7 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
       check: async (body): Promise<CommandCheckOutcome> => {
         if (!(await present(body.worktreePath))) return failed('worktree-missing')
         if (await rebaseInProgress(body.worktreePath)) {
-          return failed('conflict', {
+          return await conflicted(body.worktreePath, {
             output: 'The rebase stopped before the machine restarted and is still in progress.',
           })
         }
@@ -428,7 +435,7 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
         }
         if (body.worktreePath && (await present(body.worktreePath))) {
           if (await rebaseInProgress(body.worktreePath)) {
-            return failed('conflict', {
+            return await conflicted(body.worktreePath, {
               output: 'The rebase stopped before the machine restarted and is still in progress.',
               rebased: false,
               ...lock,

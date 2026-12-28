@@ -2129,6 +2129,16 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     inferRepoFromPath: async (path) => inferRepoFromRoots(await store.repos.listRepoPaths(), path),
     sendMessage: async (writer, from, input) => await messages.send(writer, from, input),
     mailHandOnOf: async (messageId) => await messages.handOnOf(messageId),
+    // One machine query says whether the rebase is still stopped (POD-14).
+    conflicts: {
+      store,
+      ask: async (machineId, cwd) =>
+        await machineQueries.ask(
+          MACHINE_QUERY_KINDS.gitConflict,
+          machineId === undefined ? await resolveGitMachine(store, cwd) : asMachineId(machineId),
+          { cwd },
+        ),
+    },
     // Answering an agent's question is driving it (design §2.3, POD-6283): only the session's
     // own human may, read from rows (POD-8187). The delivery is the live session's: the
     // `session.answer` record's run hands it over (`forEffectRun`, POD-8167).

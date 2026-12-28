@@ -203,6 +203,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
     'promote',
     'refreshAssistant',
     'reparent',
+    'resolveConflict',
     'restore',
     'restoreTextRevision',
     'setCoordinator',

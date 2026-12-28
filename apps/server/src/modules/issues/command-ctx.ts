@@ -40,6 +40,7 @@ import {
 import type { SyncWriteEntry } from '../sync-write/entry'
 import type { IssueArtifactEffectPort } from './artifact-effect-record'
 import type { IssueAuthorityArbitration } from './authority-arbitration'
+import type { ConflictPort } from './conflict-hand-over'
 import type { ExecutionFactsStore } from './execution-visibility'
 import type { IssueGitEffectPort } from './git-effects'
 import type {
@@ -220,6 +221,8 @@ export interface IssueCommandDeps {
     from: MessageSender,
     input: MessageSendInput,
   ): MessageSendResult | Promise<MessageSendResult>
+  /** What handing a conflict to an agent reads and asks (POD-14). Absent in bare tests. */
+  conflicts?: ConflictPort
   /** What a send's hand-on after its commit found (POD-6525,
    *  `MessageDeliveryService.handOnOf`): `mailSend`'s old doors answer with it. */
   mailHandOnOf?(messageId: string): Promise<MailHandOn | undefined>

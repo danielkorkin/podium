@@ -132,6 +132,28 @@ describe('ensureWorkFolder, every decision', () => {
     expect(listedAt(wt('issue-7-x'))).toEqual(['detached'])
   })
 
+  it('b: a worktree in the middle of a rebase of this branch is adopted (POD-14)', async () => {
+    const at = wt('issue-7-x')
+    git(repo, 'worktree', 'add', '-q', '-b', 'issue/7-x', at)
+    const commit = (cwd: string, text: string) => {
+      writeFileSync(join(cwd, 'same.txt'), text)
+      git(cwd, 'add', 'same.txt')
+      git(cwd, 'commit', '-q', '-m', text.trim())
+    }
+    commit(at, 'mine\n')
+    commit(repo, 'theirs\n')
+    expect(() => git(at, 'rebase', '-q', 'main')).toThrow()
+    expect(listedAt(at)).toEqual(['detached'])
+    expect(await ensureWorkFolder(plan({ mustExist: 'branch' }))).toMatchObject({
+      ok: true,
+      created: false,
+    })
+    expect(await ensureWorkFolder(plan({ branch: 'issue/8-y', create: {} }))).toMatchObject({
+      ok: false,
+      reason: 'path-in-use',
+    })
+  })
+
   it('c: a folder that is not a worktree is path-in-use and untouched; an empty one is used', async () => {
     mkdirSync(wt('issue-7-x'), { recursive: true })
     writeFileSync(join(wt('issue-7-x'), 'notes.txt'), 'mine\n')

@@ -1843,6 +1843,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'opaque',
     why: 'The source queue write passed through writeQueue and sessionRecordWrite; its body is supplied and analysed at the call site.',
   },
+  'apps/server/src/store/repos.ts#ReposRepository.prefixResolver()': {
+    kind: 'contained',
+    why: 'the resolver closure prefixResolver() returns: pure over a snapshot',
+  },
   'apps/server/src/store/repos.ts#ReposRepository.repoIdResolver()': {
     kind: 'contained',
     why: 'the resolver closure repoIdResolver() returns: pure over a snapshot',
@@ -1970,6 +1974,30 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
   'apps/server/src/modules/issues/service/types.ts#IssueDeps.findRepoOnMachine': {
     kind: 'contained',
     why: 'looks up an existing checkout by repository identity in the workspace store; it clones nothing and contacts no machine',
+  },
+  'apps/server/src/modules/issues/conflict-hand-over.ts#ConflictAsk.maySendTo': {
+    kind: 'contained',
+    why: 'Reads the session row and whether the person asking may write to it; no write or publication.',
+  },
+  'apps/server/src/modules/issues/conflict-hand-over.ts#ConflictAsk.members': {
+    kind: 'contained',
+    why: 'Reads the session rows of the issue; no write or publication.',
+  },
+  'apps/server/src/modules/issues/conflict-hand-over.ts#ConflictAsk.session': {
+    kind: 'contained',
+    why: 'Reads one session row; no write or publication.',
+  },
+  'apps/server/src/modules/issues/conflict-hand-over.ts#ConflictAsk.send': {
+    kind: 'contained',
+    why: 'Sends through the message service with `terminalInUnit`, as the sync entry does: the message row joins this transaction and its delivery hand-off waits in afterCommit.',
+  },
+  'apps/server/src/modules/issues/conflict-hand-over.ts#ConflictAsk.start': {
+    kind: 'contained',
+    why: 'Adds a session through its launch record, written in this transaction (IssueDeps.spawnSession); the machine process runs the record after the commit.',
+  },
+  'apps/server/src/modules/issues/conflict-resolution.ts#MayRead.MayRead': {
+    kind: 'contained',
+    why: 'Reads whether the person asking may read an issue; no write or publication.',
   },
   'apps/server/src/modules/issues/service/types.ts#IssueDeps.spawnSession': {
     kind: 'contained',

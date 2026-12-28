@@ -295,6 +295,7 @@ export interface PoolRows {
   effect: Readonly<EffectRecordWire> & {
     readonly sessionId?: string
     readonly forViewer?: boolean
+    readonly conflictWithViewer?: boolean
   } & Readonly<Record<string, unknown>>
   /** POD-6673's per-user records, each with its feed id stamped as `id`. */
   pin: Readonly<PinWire> & { readonly id: string } & Readonly<Record<string, unknown>>

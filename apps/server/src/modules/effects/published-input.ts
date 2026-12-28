@@ -206,6 +206,7 @@ export const SERVED_EFFECT_KINDS: readonly string[] = [
   'issue.artifactRemove',
   'issue.assistant',
   'issue.begin',
+  'issue.resolveConflict',
   'issue.start',
   'issue.stop',
   'machine.scan',

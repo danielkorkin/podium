@@ -7611,6 +7611,17 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             output: Output_issues_addComment;
             meta: unknown;
         }>;
+        "resolveConflict": TRPC.TRPCMutationProcedure<{
+            input: {
+                id: string;
+                recordId: string;
+            };
+            output: {
+                readonly already?: true | undefined;
+                readonly sessionId: string;
+            };
+            meta: unknown;
+        }>;
         "resolveRefs": TRPC.TRPCQueryProcedure<{
             input: {
                 refs: string[];

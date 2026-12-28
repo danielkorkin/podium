@@ -25,6 +25,7 @@ import {
   SessionCommandStatus,
 } from './CommandStatusStrip'
 
+vi.mock('expo-router', () => ({ router: { push: vi.fn() } }))
 vi.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
   impactAsync: vi.fn(async () => {}),
@@ -279,4 +280,40 @@ it('the mounted phone changes its line from live machine presence without a serv
   )
   await screen.findByText('Queued on build-box')
   expect(f.submit).not.toHaveBeenCalled()
+})
+
+it('hands a conflict to an agent from the task, and says why when it cannot (POD-14)', async () => {
+  const replica = createMobileTestReplica()
+  const row = { ...issueRow, stage: 'review', closedReason: null }
+  seedIssueFixtures(replica, [row] as never, asUserId('user:test'))
+  replica.applySnapshot('sessions', [sessionRow] as never)
+  replica.applySnapshot('messageRecords', [])
+  replica.applySnapshot('machines', [])
+  const stopped = {
+    ...commandEffect('failed'),
+    kind: 'issue.rebase',
+    effect: { status: 'failed', attempts: 1, error: { code: 'conflict', message: 'conflict' } },
+    result: { output: 'CONFLICT' },
+  }
+  replica.applySnapshot('effects', [stopped] as never)
+  replica.finishBootstrap()
+  const mutate = vi.fn(async (_input: { id: string; recordId: string }) => ({ sessionId: 'seat' }))
+  mutate.mockRejectedValueOnce(new Error('The rebase is not in progress any more.'))
+  await renderWithMobileStore(<IssueCommandStatus issueId="task" />, {
+    replica,
+    api: { issues: { resolveConflict: { mutate } } },
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Resolve with agent' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('not in progress any more')
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve with agent' }))
+  await waitFor(() => expect(mutate).toHaveBeenCalledTimes(2))
+  expect(mutate).toHaveBeenLastCalledWith({ id: 'task', recordId: 'eff_free' })
+  // The record says who has it; the session is this person's own.
+  await act(async () =>
+    replica.applySnapshot('effects', [
+      { ...stopped, result: { handedOver: { sessionId: 'seat', at: '2026-12-28T10:00:00.000Z' } } },
+    ] as never),
+  )
+  expect(await screen.findByRole('button', { name: 'Handed to Search index agent' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Resolve with agent' })).toBeNull()
 })

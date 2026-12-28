@@ -86,6 +86,12 @@ function quotedWithin(text: string, max: number, keep: (text: string, max: numbe
   return quote.length > max ? '' : quote
 }
 
+/** The start of `text`, quoted, in at most `max` characters; `cut` when some is left out. */
+export function quotedStart(text: string, max: number): { quote: string; cut: boolean } {
+  const quote = quotedWithin(text, max, head)
+  return { quote, cut: quote !== quoted(text) }
+}
+
 const cutName = (text: string, max: number): string => {
   const name = oneLine(text)
   return name.length <= max ? name : `${name.slice(0, max)}…`

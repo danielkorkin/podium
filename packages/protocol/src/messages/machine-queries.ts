@@ -84,6 +84,7 @@ import {
 import { HostMemoryBreakdown, ReclaimDiskEstimate } from './host'
 import { HarnessActionResult, InstallHarness } from './installs'
 import { jsonByteLength } from './json-bytes'
+import { GitConflictAnswer } from './machine-commands'
 import { HarnessOneShotAnswer, HarnessOneShotRequest } from './one-shot'
 import { SessionPostureSchema } from './posture'
 import { Refusal } from './refusal'
@@ -538,6 +539,15 @@ export const MACHINE_QUERY_KINDS = {
     request: GitOverlapRequest,
     answer: GitOverlapAnswer,
     maxAnswerBytes: 2 * 1024 * 1024,
+    timeoutMs: 60_000,
+    askedBy: ['server'],
+  }),
+  /** Is a rebase stopped in this worktree right now, and on what (POD-14)? */
+  gitConflict: machineQueryKind({
+    kind: 'git.conflict',
+    request: z.object({ cwd: z.string().min(1).max(4096) }),
+    answer: GitConflictAnswer,
+    maxAnswerBytes: 1024 * 1024,
     timeoutMs: 60_000,
     askedBy: ['server'],
   }),

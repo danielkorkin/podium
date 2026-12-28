@@ -1584,6 +1584,12 @@ const DECLARED = defineSchema({
         source: effectWire('deciders'),
         note: 'Stamped at the row-source boundary: the viewer is one the record is routed to, its deciders or else its creator (POD-6674).',
       },
+      conflictWithViewer: {
+        type: 'boolean',
+        optional: true,
+        source: effectWire('result'),
+        note: 'Stamped at the row-source boundary: the agent a conflict was handed to is the viewer’s own (POD-14).',
+      },
       createdBy: { type: 'id', nullable: true, source: effectWire() },
       createdAt: { type: 'isoDate', source: effectWire() },
       updatedAt: { type: 'isoDate', source: effectWire() },

@@ -73,6 +73,9 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
       get cancelEffect() {
         return read(access(), 'cancelEffect')
       },
+      get resolveConflict() {
+        return read(access(), 'resolveConflict')
+      },
       get rename() {
         return read(access(), 'renameSession')
       },

@@ -34,6 +34,8 @@ export {
   harnessTakeSettingsStatus,
 } from './harness'
 export {
+  type ConflictHandedOver,
+  conflictHandedOver,
   ISSUE_GIT_STATUSES,
   issueMergeStatus,
   issuePrStatus,

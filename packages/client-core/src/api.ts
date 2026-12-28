@@ -291,6 +291,11 @@ export interface PodiumClientApi extends MachineQueryApi {
       WithMutationId<{ id: string; placement: 'own' | 'mission'; originId: string }>
     >
     restore: ApiMutation<WithMutationId<{ id: string }>>
+    /** Hand a stopped rebase to an agent (POD-14): never queued, since the machine is asked. */
+    resolveConflict: ApiMutation<
+      { id: string; recordId: string },
+      { readonly sessionId: string; readonly already?: true }
+    >
   }
   layout: {
     get: ApiQuery<void, LayoutSnapshot>

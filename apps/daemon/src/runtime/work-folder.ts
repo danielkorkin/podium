@@ -7,7 +7,8 @@
  * one path never interleave. Decisions, in order:
  *
  *   a. `repoPath` is not a git repository on this machine: `missing-repository`;
- *   b. `path` is a worktree of the repository ON THIS BRANCH: adopt it;
+ *   b. `path` is a worktree of the repository ON THIS BRANCH: adopt it. Also while a rebase of the
+ *      branch is stopped there, which detaches HEAD (POD-14);
  *   c. `path` is a worktree on ANOTHER branch (or a detached HEAD), a registered worktree whose
  *      folder is gone, or a folder that is not a worktree of the repository: `path-in-use`. It is
  *      never adopted and never touched. An EMPTY folder is not in use: git adds into it;
@@ -28,6 +29,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { parseGitWorktreeList, sameWorktreePath } from '@podium/model'
 import type { WorkFolderFailureDetail, WorkFolderFailureReason } from '@podium/protocol/daemon'
+import { branchBeingRebased } from '../git/conflict-facts'
 import { type GitLockRetryOptions, gitWithLockRetry, isGitLocked } from '../git/git-lock-retry'
 import { cutGitOutput } from '../git/output'
 import {
@@ -181,6 +183,15 @@ async function decide(
   if (entry) {
     // b. THIS WORKTREE ON THIS BRANCH
     if (entry.branch === plan.branch && onDisk !== 'absent') return adopted
+    // …also while a rebase of it is stopped there, which detaches HEAD: an agent resolves the
+    // conflict in this folder (POD-14).
+    if (
+      entry.detached &&
+      onDisk === 'occupied' &&
+      (await branchBeingRebased(git, plan.path)) === plan.branch
+    ) {
+      return adopted
+    }
     // c. ANOTHER BRANCH, A DETACHED HEAD, OR A REGISTERED WORKTREE WHOSE FOLDER IS GONE
     const found = entry.branch ? { foundBranch: entry.branch } : {}
     return fail(

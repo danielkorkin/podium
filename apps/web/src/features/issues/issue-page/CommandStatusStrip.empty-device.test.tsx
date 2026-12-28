@@ -90,6 +90,102 @@ function runningInstall(server: CollectionServer, stage: string): void {
   })
 }
 
+/** A rebase or merge of an open issue that ended failed, for `code`. */
+function stopped(
+  server: CollectionServer,
+  kind: string,
+  code: string,
+  handedOver?: { sessionId: string; at: string },
+): void {
+  const now = new Date().toISOString()
+  putIssueWithBodies(server, ID, {
+    seq: 1,
+    stage: 'review',
+    repoPath: '/r',
+    worktreePath: WORKTREE,
+  })
+  server.put('effect', 'eff_stopped', {
+    id: 'eff_stopped',
+    kind,
+    target: { kind: 'issue', id: ID },
+    machineId: 'm1',
+    input: {},
+    cancelRequested: false,
+    effect: { status: 'failed', attempts: 1, error: { code, message: code } },
+    result: {
+      ...(handedOver ? { handedOver } : {}),
+      output: 'CONFLICT (content): Merge conflict in src/a.ts',
+      conflict: {
+        files: ['src/a.ts', 'src/b.ts'],
+        fileCount: 2,
+        ours: [],
+        oursCount: 0,
+        theirs: [],
+        theirsCount: 0,
+      },
+    },
+    createdBy: null,
+    createdAt: now,
+    updatedAt: now,
+    revision: 2,
+  })
+}
+const open = { ...issue, stage: 'review', closedReason: null } as unknown as IssueViewModel
+
+describe('a rebase or merge that stopped on a conflict (POD-14)', () => {
+  it.each([
+    'issue.rebase',
+    'issue.merge',
+  ])('%s names the files and hands them to an agent once', async (kind) => {
+    const mounted = await mountOnEmptyDevice(<CommandStatusStrip issue={open} />, {
+      world: (server) => stopped(server, kind, 'conflict'),
+    })
+    const strip = await screen.findByTestId('command-status-strip')
+    expect(strip.textContent).toContain('src/a.ts\nsrc/b.ts')
+    const button = screen.getByRole('button', { name: 'Resolve with agent' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(mounted.commands.resolveConflict.mock.calls).toEqual([[ID, 'eff_stopped']])
+  })
+
+  it('says on every device that an agent has it, and offers nothing more', async () => {
+    await mountOnEmptyDevice(<CommandStatusStrip issue={open} />, {
+      world: (server) =>
+        stopped(server, 'issue.merge', 'conflict', {
+          sessionId: 'someone-elses',
+          at: '2026-12-28T10:00:00.000Z',
+        }),
+    })
+    expect((await screen.findByTestId('command-status-strip')).textContent).toContain(
+      'Handed to an agent',
+    )
+    expect(screen.queryByRole('button', { name: 'Resolve with agent' })).toBeNull()
+  })
+
+  it('offers it again after a refusal', async () => {
+    const mounted = await mountOnEmptyDevice(<CommandStatusStrip issue={open} />, {
+      world: (server) => stopped(server, 'issue.rebase', 'conflict'),
+    })
+    const button = await screen.findByRole('button', { name: 'Resolve with agent' })
+    mounted.commands.resolveConflict.mockRejectedValueOnce(new Error('no'))
+    fireEvent.click(button)
+    await vi.waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+    expect(button.textContent).toBe('Resolve with agent')
+  })
+
+  it.each([
+    ['another end', open, 'dirty'],
+    ['a closed task', issue, 'conflict'],
+    ['a task without its worktree', { ...open, worktreePath: null } as IssueViewModel, 'conflict'],
+  ])('is not offered for %s', async (_name, shown, code) => {
+    await mountOnEmptyDevice(<CommandStatusStrip issue={shown} />, {
+      world: (server) => stopped(server, 'issue.rebase', code),
+    })
+    await screen.findByTestId('command-status-strip')
+    expect(screen.queryByRole('button', { name: 'Resolve with agent' })).toBeNull()
+  })
+})
+
 describe('the machine command strip', () => {
   it('shows the declared text of the step a running command is at (POD-8017)', async () => {
     await mountOnEmptyDevice(<CommandStatusStrip issue={issue} />, {

@@ -34,6 +34,8 @@ describe('commandStripView', () => {
         canCancel: true,
         cancelLabel: 'Cancel',
         canDismiss: false,
+        canResolve: false,
+        handedTo: undefined,
       },
     ])
     expect(view.removeWorktree).toBe('busy')

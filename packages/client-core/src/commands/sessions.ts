@@ -210,6 +210,11 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
       await submitNow(api, 'effects.cancel', { id }, { action: 'cancel it' })
     },
     dismissEffect: async (id) => await rt.write('effectDismiss', { id }),
+    // Its own route: the server asks the machine before it writes (POD-14). Who has it arrives on
+    // the record.
+    resolveConflict: async (issueId, recordId) => {
+      await api.issues.resolveConflict.mutate({ id: issueId, recordId })
+    },
     // The session's labels are plain fields of its record (POD-6406): one edit
     // each, last writer wins per field; an archive marks the work done in the
     // same edit.
@@ -254,6 +259,7 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
     // The caller shows the refusal itself (the server's reason), so it is not reported twice.
     removeWorktree: commands.removeWorktree,
     cancelEffect: commands.cancelEffect,
+    resolveConflict: commands.resolveConflict,
     rename: reportCommandFailure(commands.rename, shared.reportFailure),
     markRead: reportCommandFailure(commands.markRead, shared.reportFailure),
     markUnread: reportCommandFailure(commands.markUnread, shared.reportFailure),

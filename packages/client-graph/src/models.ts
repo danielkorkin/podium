@@ -6,6 +6,7 @@ import {
   type MissionTaskBucket,
   missionTaskBucket,
   type SessionOlderMessages,
+  sessionDisplayName,
 } from '@podium/client-core/values'
 import { canonicalDriverIdOf } from '@podium/harness/browser'
 import type {
@@ -59,6 +60,9 @@ import {
   type CommandStatusText,
   commandStatusOf,
   commandStatusText,
+  conflictHandedOver,
+  issueMergeStatus,
+  issueRebaseStatus,
   worktreeFreeStatus,
   worktreeRemoveStatus,
 } from '@podium/protocol/command-status'
@@ -2369,6 +2373,42 @@ export class EffectModel extends EntityModel {
   @lazy get canDismiss(): boolean {
     return !this.inFlight
   }
+  /** A rebase, or the rebase of a merge, that stopped on a conflict. */
+  @lazy private get onConflict(): boolean {
+    return (
+      (this.kind === issueRebaseStatus.kind || this.kind === issueMergeStatus.kind) &&
+      this.status === 'failed' &&
+      this.error?.code === 'conflict'
+    )
+  }
+  /**
+   * The session its conflict was handed to (POD-14), as the server wrote it on the record; none
+   * once the viewer's own session is gone. Someone else's may only be out of sight.
+   */
+  @lazy get conflictSessionId(): ReturnType<typeof asSessionId> | undefined {
+    if (!this.onConflict) return undefined
+    const handed = conflictHandedOver(this.result)
+    if (handed === undefined) return undefined
+    const id = asSessionId(handed.sessionId)
+    return this.conflictWithViewer && !this.host.sessionObject(id).exists ? undefined : id
+  }
+  /** That session, when this person can see it. */
+  @lazy get conflictSession(): SessionModel | undefined {
+    const id = this.conflictSessionId
+    if (id === undefined) return undefined
+    const session = this.host.sessionObject(id)
+    return session.exists ? session : undefined
+  }
+  @lazy get conflictSessionName(): string | undefined {
+    const session = this.conflictSession
+    return session && sessionDisplayName(session as unknown as SessionView)
+  }
+  /** An agent can be asked to resolve it: nobody has it, or the one that had it ended. */
+  @lazy get canResolveConflict(): boolean {
+    if (!this.onConflict) return false
+    if (this.conflictSessionId === undefined) return true
+    return this.conflictSession !== undefined && !this.conflictSession.open
+  }
   /** Whether the command's machine is online now; `undefined` while that is not known. */
   @lazy private get machineOnline(): boolean | undefined {
     const machine = this.commandMachine
@@ -2483,6 +2523,8 @@ export interface EffectModel
     RelationGetters<'effect'> {
   /** Stamped at the row-source boundary: the record is routed to the viewer. */
   readonly forViewer?: boolean
+  /** Stamped there too: the agent its conflict was handed to is the viewer's own (POD-14). */
+  readonly conflictWithViewer?: boolean
 }
 
 class RepoModel extends EntityModel {

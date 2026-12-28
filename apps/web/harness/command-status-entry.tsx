@@ -3,11 +3,14 @@
  * the states of a file save (POD-8060) and of a repository clone (POD-8082), with the
  * declarations' real words. `?theme=light` draws the light theme.
  */
+
 import {
   type AnyCommandStatus,
   type CommandStatusInput,
   commandStatusText,
   fileWriteStatus,
+  issueMergeStatus,
+  issueRebaseStatus,
   repoCloneStatus,
   sessionParkStatus,
   worktreeFreeStatus,
@@ -42,7 +45,12 @@ const CLOSED = {
 const record = (
   id: string,
   input: Omit<CommandStatusInput, 'kind' | 'formatTime'>,
-  flags: { inFlight: boolean; canCancel: boolean; cancelLabel?: string },
+  flags: {
+    inFlight: boolean
+    canCancel: boolean
+    cancelLabel?: string
+    canResolveConflict?: boolean
+  },
   view: AnyCommandStatus = worktreeFreeStatus,
 ): CommandRecordLike => ({
   id,
@@ -56,7 +64,60 @@ const record = (
   }),
 })
 
-const SCENES: { label: string; records: CommandRecordLike[]; closed?: boolean }[] = [
+const conflict = (files: string[]) => ({
+  status: 'failed',
+  cancelRequested: false,
+  machineName: 'build-box',
+  error: { code: 'conflict', message: '' },
+  result: {
+    output: 'CONFLICT (content): Merge conflict',
+    conflict: {
+      files,
+      fileCount: files.length,
+      ours: [],
+      oursCount: 0,
+      theirs: [],
+      theirsCount: 0,
+    },
+  },
+})
+const stopped = { inFlight: false, canCancel: false, canResolveConflict: true }
+
+const SCENES: {
+  label: string
+  records: CommandRecordLike[]
+  closed?: boolean
+  /** An open task that still has its worktree. */
+  open?: boolean
+}[] = [
+  {
+    label: 'Conflict: a rebase stopped',
+    open: true,
+    records: [
+      record(
+        'cr1',
+        conflict(['src/search/index.ts', 'src/search/query.ts']),
+        stopped,
+        issueRebaseStatus,
+      ),
+    ],
+  },
+  {
+    label: 'Conflict: a merge stopped, handed to the agent',
+    open: true,
+    records: [
+      {
+        ...record(
+          'cm1',
+          conflict(['src/search/index.ts']),
+          { ...stopped, canResolveConflict: false },
+          issueMergeStatus,
+        ),
+        conflictSessionId: 'seat',
+        conflictSessionName: 'Search index',
+      },
+    ],
+  },
   {
     label: 'Park: the machine could not end the session’s process',
     closed: false,
@@ -355,11 +416,17 @@ function Harness() {
           <p className="mb-2 text-[12px] text-muted-foreground">{scene.label}</p>
           <CommandStatusStripView
             view={commandStripView(
-              scene.closed === false ? { ...CLOSED, worktreePath: null } : CLOSED,
+              scene.open
+                ? { ...CLOSED, closed: false }
+                : scene.closed === false
+                  ? { ...CLOSED, worktreePath: null }
+                  : CLOSED,
               scene.records,
             )}
             worktreePath={WORKTREE}
             asking={false}
+            onResolve={() => {}}
+            onOpenSession={() => {}}
             onCancel={() => {}}
             onDismiss={() => {}}
             onRemove={() => {}}

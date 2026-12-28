@@ -40,6 +40,7 @@ import { withReadScope } from '../../store/executor/read-scope'
 import { CONCERTMASTER_ASK_USER_REFUSAL } from '../concertmaster/briefing'
 import { artifactEffectCommitOf } from './artifact-effect-record'
 import type { IssueCaller, IssueCommandAccess, IssueCommandCtx } from './command-ctx'
+import { handOverConflict } from './conflict-hand-over'
 import { eventsForMember } from './event-visibility'
 import { isCommentAuthor } from './service/mail'
 import { IssueNotFound } from './service/not-found'
@@ -1911,6 +1912,52 @@ const defs = {
         disposition: r.disposition,
         ...(r.reason ? { reason: r.reason } : {}),
       }
+    },
+  }),
+  resolveConflict: def('resolveConflict', {
+    kind: 'mutation',
+    target: targetId,
+    // Not on the sync write entry point: it asks the machine before it writes.
+    handler: async (ctx, input) => {
+      const person = personHuman(ctx)
+      if (person === undefined)
+        throw new IssueRefusal('Only a person can hand a conflict to an agent.')
+      const { conflicts, sendMessage } = ctx.deps
+      if (!conflicts || !sendMessage) throw new Error('conflicts are not wired on this server')
+      const issueId = await ctx.reports.resolveRef(input.id)
+      await workMachineGate(ctx, issueId, 'start an agent on')
+      const reader = ctx.issueReader()
+      return await handOverConflict(conflicts, {
+        issueId,
+        recordId: input.recordId,
+        person,
+        writer: ctx.writer,
+        mayRead: (id) => reader.mayRead(id),
+        maySendTo: async (sessionId) =>
+          (await ctx.deps.mayAnswerSession?.(ctx.caller, sessionId)) ?? true,
+        members: async (worktreePath, id) => await ctx.deps.listSessionsForIssue(worktreePath, id),
+        session: async (id) => await ctx.deps.sessionById(id),
+        send: async (id, messageId, body) => {
+          const sent = await sendMessage(ctx.writer, ctx.messageSender(), {
+            to: { kind: 'session', id },
+            body,
+            messageId,
+            urgency: 'next-turn',
+            lifecycle: 'wake',
+            terminalInUnit: true,
+          })
+          return sent.ok && sent.disposition !== 'dead_letter'
+            ? {}
+            : { refused: sent.reason ?? 'The agent could not be reached.' }
+        },
+        start: async (sessionId, initialPrompt) =>
+          await ctx.gitWorkflow.addSession(issueId, undefined, {
+            sessionId,
+            initialPrompt,
+            spawnedBy: ctx.spawnProvenance(),
+            ...startedOnBehalfOf(ctx),
+          }),
+      })
     },
   }),
   // A mutation (listing marks the returned unread messages read), but authz-wise

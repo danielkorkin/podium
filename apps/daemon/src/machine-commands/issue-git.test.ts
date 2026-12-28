@@ -20,6 +20,7 @@ import type {
   IssueRebaseCommandBody,
 } from '@podium/protocol/daemon'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { issueRefsOf, readConflictNow } from '../git/conflict-facts'
 import { repoLockKey, repoLockWaiting, withRepoLock } from '../git/repo-lock'
 import { type GitResult, type GitRunner, runGit } from '../git/run-git'
 import { type IssueGitCommandDeps, issueGitKinds } from './issue-git'
@@ -340,6 +341,83 @@ describe('issue.rebase', () => {
     expect(await check(rebase, rebaseBody())).toMatchObject({ state: 'failed', reason: 'conflict' })
     // A second ask meets the rebase in progress and does not start another.
     expect(await rebase.run(rebaseBody(), context())).toMatchObject({ reason: 'conflict' })
+  })
+
+  it('POD-14: a conflict names its files and the commits of both sides that touched them', async () => {
+    const older = commit(worktree, 'a.txt', 'branch\n', 'Our change')
+    commit(worktree, 'mine.txt', 'x\n', 'Not about the conflict')
+    // Three landings on the parent: one commit names its issue, one does not but its branch is
+    // still there, one touches another file.
+    const named = commit(repo, 'a.txt', 'p1\n', 'First (POD-9)\n\nSee POD-77.')
+    const unnamed = commit(repo, 'a.txt', 'p2\n', 'Second')
+    const landed = commit(repo, 'c.txt', 'three\n', 'Third')
+    git(repo, 'branch', 'issue/8-second', landed)
+    git(repo, 'branch', 'elsewhere', landed)
+    const { rebase, merge } = kinds()
+    const conflict = {
+      files: ['a.txt'],
+      fileCount: 1,
+      ours: [{ sha: older, subject: 'Our change' }],
+      oursCount: 1,
+      theirs: [
+        { sha: unnamed, subject: 'Second', tips: [{ branch: 'issue/8-second', sha: landed }] },
+        { sha: named, subject: 'First (POD-9)', refs: ['POD-9'] },
+      ],
+      theirsCount: 2,
+      stoppedAt: older,
+    }
+    const outcome = await rebase.run(rebaseBody(), context())
+    expect(resultOf(outcome).conflict).toEqual(conflict)
+    // The same facts while it stays in progress: asked again, after a restart, from a merge.
+    expect(resultOf(await rebase.run(rebaseBody(), context())).conflict).toEqual(conflict)
+    expect(resultOf(await check(rebase, rebaseBody())).conflict).toEqual(conflict)
+    const merged = await merge.run(mergeBody({ autoRebase: true }), context())
+    expect(merged).toMatchObject({ state: 'failed', reason: 'conflict' })
+    expect(resultOf(merged)).toMatchObject({ conflict, rebased: false })
+  })
+
+  it('POD-14: asked now, a stopped rebase says what is still in conflict; an aborted one says none', async () => {
+    const from = commit(worktree, 'a.txt', 'branch\n', 'Ours')
+    const onto = commit(repo, 'a.txt', 'parent\n', 'Theirs')
+    const now = async () => await readConflictNow(runGit, worktree)
+    expect(await now()).toEqual({ rebase: null })
+    await kinds().rebase.run(rebaseBody(), context())
+    const stopped = await now()
+    expect(stopped).toMatchObject({
+      rebase: { branch: BRANCH, from, onto, startedAt: expect.any(Number) },
+      facts: { files: ['a.txt'], fileCount: 1 },
+    })
+    // The same rebase answers the same start: that is what makes two presses one hand-over.
+    expect((await now()).rebase).toEqual(stopped.rebase)
+    writeFileSync(join(worktree, 'a.txt'), 'both\n')
+    git(worktree, 'add', 'a.txt')
+    expect((await now()).facts?.files ?? []).toEqual([])
+    git(worktree, 'rebase', '--abort')
+    expect(await now()).toEqual({ rebase: null })
+  })
+
+  it('POD-14: git that cannot say leaves the conflict without facts, never another end', async () => {
+    commit(worktree, 'a.txt', 'branch\n')
+    commit(repo, 'a.txt', 'parent\n')
+    const { rebase } = kinds({
+      git: async (argv, cwd) => {
+        if (argv[0] === 'diff') throw new Error('gone')
+        return await runGit(argv, cwd)
+      },
+    })
+    const outcome = await rebase.run(rebaseBody(), context())
+    expect(outcome).toMatchObject({ state: 'failed', reason: 'conflict' })
+    expect(resultOf(outcome)).not.toHaveProperty('conflict')
+  })
+
+  it('POD-14: a commit belongs to the issues it names, not to every one it mentions', () => {
+    expect(issueRefsOf('Fix it (POD-9)\n\nLike POD-1 (POD-2).\n\nPodium-Issue: POD-3')).toEqual([
+      'POD-3',
+      'POD-9',
+    ])
+    expect(issueRefsOf('[POD-4] Fix')).toEqual(['POD-4'])
+    expect(issueRefsOf('Merge pull request (#12)\n\nPodium-Issue: #7')).toEqual(['#7'])
+    expect(issueRefsOf('Undo what POD-5 did')).toEqual([])
   })
 
   it('7: a dirty worktree is dirty, naming its changes; nothing rebased', async () => {

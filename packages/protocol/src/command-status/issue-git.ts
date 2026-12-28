@@ -4,7 +4,7 @@
  *
  * Each waits for an offline machine for at most ten minutes and may be cancelled until the
  * machine has it. A merge reports its steps (rebasing, checking, merging). The detail of an
- * ended record is the end of git's own output.
+ * ended record is the end of git's own output, or the files in conflict.
  */
 
 import type { IssueGitCommandResult } from '../messages/machine-commands'
@@ -23,6 +23,19 @@ const outputTail = (result: Result): readonly string[] | undefined => {
     .slice(-OUTPUT_LINES_SHOWN)
   const extra = result.lockFile ? [`Git lock file left behind: ${result.lockFile}`] : []
   return lines.length + extra.length > 0 ? [...extra, ...lines] : undefined
+}
+
+/** A conflict names its files; git's own lines are for a machine that did not say them. */
+const conflictOrOutput = (result: Result): readonly string[] | undefined => {
+  const conflict = result.conflict
+  if (!conflict || conflict.files.length === 0) return outputTail(result)
+  const shown = conflict.files.slice(0, OUTPUT_LINES_SHOWN)
+  const more = conflict.fileCount - shown.length
+  return [
+    ...(result.lockFile ? [`Git lock file left behind: ${result.lockFile}`] : []),
+    ...shown,
+    ...(more > 0 ? [`… and ${more} more`] : []),
+  ]
 }
 
 const shortSha = (sha: string): string => sha.slice(0, 12)
@@ -54,7 +67,7 @@ export const issueRebaseStatus = defineCommandStatus<
   done: (result) =>
     result.head ? `Rebased; the branch is at ${shortSha(result.head)}` : 'Rebased',
   cancel: 'before-start',
-  detail: outputTail,
+  detail: conflictOrOutput,
   reasons: {
     conflict: CONFLICT,
     dirty: DIRTY,
@@ -128,7 +141,7 @@ export const issueMergeStatus = defineCommandStatus<
       : at
   },
   cancel: 'before-start',
-  detail: outputTail,
+  detail: conflictOrOutput,
   reasons: {
     conflict: CONFLICT,
     dirty: DIRTY,
@@ -141,6 +154,29 @@ export const issueMergeStatus = defineCommandStatus<
     ...SHARED_REASONS,
   },
 })
+
+/**
+ * THE AGENT A CONFLICT WAS HANDED TO (POD-14), which the server writes into the ended record's
+ * `result` as `handedOver`. A machine never reports it.
+ */
+export interface ConflictHandedOver {
+  readonly sessionId: string
+  readonly at: string
+  /** Whose session it is: only they can tell a session that is gone from one they may not see. */
+  readonly by?: string
+}
+
+export function conflictHandedOver(result: unknown): ConflictHandedOver | undefined {
+  const handed = (result as { handedOver?: Partial<ConflictHandedOver> } | null | undefined)
+    ?.handedOver
+  return typeof handed?.sessionId === 'string' && typeof handed.at === 'string'
+    ? {
+        sessionId: handed.sessionId,
+        at: handed.at,
+        ...(typeof handed.by === 'string' ? { by: handed.by } : {}),
+      }
+    : undefined
+}
 
 /** The three declarations, by git action. */
 export const ISSUE_GIT_STATUSES = {

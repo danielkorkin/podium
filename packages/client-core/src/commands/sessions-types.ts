@@ -137,6 +137,12 @@ export interface SessionsCommands<_TApi extends PodiumClientApi = PodiumClientAp
   cancelEffect: (id: string) => Promise<void>
   /** Take an ended effect record off the feed (`effects.dismiss`). */
   dismissEffect: (id: string) => Promise<void>
+  /**
+   * Hand the conflict a rebase or merge stopped on to an agent (POD-14): this person's own on the
+   * task, or a new one in its worktree. `recordId` is the ended effect record, which then says who
+   * has it. Online-only; rejects with the server's reason. Asked twice, one agent has it.
+   */
+  resolveConflict: (issueId: IssueId, recordId: string) => Promise<void>
   rename: (sessionId: SessionId, name: string) => Promise<void>
   /** Mark a session read. Automatic receipts pass the observed activity;
    * explicit gestures omit it to acknowledge current server activity. Outboxed. */

@@ -274,6 +274,7 @@ const EFFECT_LABELS: Readonly<Record<string, string>> = {
   'issue.addSession': 'Add a session',
   'issue.cleanup': 'Clean up the task',
   'issue.assistant': 'Refresh the assistant',
+  'issue.resolveConflict': 'Hand the conflict to an agent',
   'issue.merge': 'Merge the task',
   'issue.rebase': 'Rebase the task',
   'issue.pr': 'Create a pull request',

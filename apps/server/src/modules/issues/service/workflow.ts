@@ -79,7 +79,7 @@ export interface IssueStartOptions {
   credential?: string
 }
 
-/** What `addSession` takes besides the agent: who and what the session runs on. */
+/** What `addSession` takes besides the agent: who, what it runs on and its first words. */
 export interface AddSessionOptions {
   spawnedBy?: string
   forceUnknownModel?: boolean
@@ -89,6 +89,8 @@ export interface AddSessionOptions {
   credential?: string
   /** That reference resolved; set by `addSession` itself before it spawns. */
   credentialId?: CredentialId | null
+  /** Its first prompt. */
+  initialPrompt?: string
 }
 
 /** The started issue, plus what was spawned when this start spawned a session. */
@@ -1087,6 +1089,7 @@ export class IssueGitWorkflowModule {
         effort: selection.effort,
         ...(selection.forced ? { forceUnknownModel: true } : {}),
         spawnedBy: opts?.spawnedBy ?? spawnedByTag({ kind: 'issue', id: at.id }),
+        ...(opts?.initialPrompt ? { initialPrompt: opts.initialPrompt } : {}),
         ...sessionOwnerFor(at, opts),
         machineId: sessionMachineId,
         ...(launch?.agentProfileId ? { agentProfileId: launch.agentProfileId } : {}),

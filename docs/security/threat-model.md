@@ -398,6 +398,7 @@ registered at `server/modules/machine-queries/kinds.ts:77-121`.
 | git.read | :413 | `GIT_READ_ANSWER_BYTES` | member, server |
 | git.state | :421 | 1 MiB | server |
 | git.overlap | `gitOverlap` | 2 MiB; paths and commit ids of worktrees the server already holds, never file contents | server |
+| git.conflict | `gitConflict` | 1 MiB; paths, commit ids and commit subjects of a stopped rebase in a task's worktree, never file contents | server |
 | file.search | :433 | 512 KiB | member, server |
 | file.list | :446 | 512 KiB | member, server |
 | file.read | :458 | 4 MiB | member, server |

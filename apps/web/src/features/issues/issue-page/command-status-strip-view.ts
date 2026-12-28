@@ -22,6 +22,11 @@ export interface CommandRecordLike {
   /** The cancel's words; "Cancel" when absent. */
   readonly cancelLabel?: string
   readonly cancelling: boolean
+  /** It stopped on a conflict, and no agent has it. */
+  readonly canResolveConflict?: boolean
+  /** The session the conflict was handed to, and its name when this person can see it. */
+  readonly conflictSessionId?: string | undefined
+  readonly conflictSessionName?: string | undefined
   readonly statusText: CommandStatusText | undefined
 }
 
@@ -47,6 +52,10 @@ export interface CommandStripRow {
   readonly cancelLabel: string
   /** Ended: the row can be put away. */
   readonly canDismiss: boolean
+  /** "Resolve with agent" is offered: the task is open and its worktree is there. */
+  readonly canResolve: boolean
+  /** Who has the conflict: `title` and a way there only for a session this person can see. */
+  readonly handedTo: { readonly sessionId: string; readonly title: string | undefined } | undefined
 }
 
 export interface CommandStripView {
@@ -72,6 +81,19 @@ export function commandStripView(
       canCancel: record.canCancel,
       cancelLabel: record.cancelLabel ?? 'Cancel',
       canDismiss: !record.inFlight,
+      canResolve:
+        record.canResolveConflict === true &&
+        issue !== undefined &&
+        !issue.closed &&
+        !issue.deleted &&
+        issue.worktreePath !== null,
+      handedTo:
+        record.conflictSessionId === undefined
+          ? undefined
+          : {
+              sessionId: record.conflictSessionId,
+              title: record.conflictSessionName,
+            },
     })
   }
   const applies =

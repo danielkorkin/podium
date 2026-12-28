@@ -58,6 +58,7 @@
 
 import {
   ArtifactUploadPacket,
+  EffectIdField,
   IssueIdField,
   IssueStage,
   IssueType,
@@ -810,6 +811,9 @@ export const mailSendInput = z.object({
     .max(256 * 1024),
   messageId: MessageId.optional(),
 })
+
+/** `recordId` is the effect record of the rebase or merge that stopped on a conflict. */
+export const resolveConflictInput = z.object({ id: IssueIdField, recordId: EffectIdField })
 
 export const mailInboxInput = z.object({ id: IssueIdField.optional() }).optional()
 
@@ -2074,6 +2078,31 @@ export const issueMailSendContract = {
   conflict: 'append',
 } as const satisfies MutatingCommandContract
 
+/**
+ * Hand a rebase's or merge's conflict to an agent on the task (POD-14), as an effect record: its
+ * run asks the task's machine whether the rebase is still stopped, then writes a message or a
+ * session start under an id derived from that rebase, so two presses reach one agent.
+ */
+export const issueResolveConflictContract = {
+  name: 'issues.resolveConflict',
+  version: 1,
+  visibility: ISSUE_VISIBILITY,
+  input: resolveConflictInput,
+  policy: WRITE_POLICY,
+  // A person's button in the apps; an agent that met the conflict already has it.
+  exposure: SERVED_ON_WIRE,
+  delivery: MACHINE_WORK_DELIVERY,
+  redaction: ISSUE_REDACTION,
+  ownership: owns(
+    ['issue-message'],
+    'parent',
+    'The message inherits the issue it is addressed to, as `mailSend`’s does.',
+  ),
+  attribution: ISSUE_ATTRIBUTION,
+  errorConsistency: TARGETED_ERRORS,
+  conflict: 'append',
+} as const satisfies MutatingCommandContract
+
 export const issueSubscriptionAddContract = {
   name: 'issues.subscriptionAdd',
   version: 1,
@@ -2275,6 +2304,7 @@ export const ISSUE_CONTRACTS = {
   refreshAssistant: issueRefreshAssistantContract,
   reparent: issueReparentContract,
   restore: issueRestoreContract,
+  resolveConflict: issueResolveConflictContract,
   restoreTextRevision: issueRestoreTextRevisionContract,
   search: issueSearchContract,
   searchNormalized: issueSearchNormalizedContract,

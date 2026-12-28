@@ -78,6 +78,10 @@ const CASES: Readonly<Record<string, CommandCase>> = {
   stop: { kind: 'issue.stop', input: () => ({}) },
   cleanup: { kind: 'issue.cleanup', input: () => ({}) },
   refreshAssistant: { kind: 'issue.assistant', input: () => ({}) },
+  resolveConflict: {
+    kind: 'issue.resolveConflict',
+    input: () => ({ recordId: `eff_${crypto.randomUUID()}` }),
+  },
   answerQuestion: { kind: 'session.answer', input: () => ({ via: 'issue', text: 'yes' }) },
   action: { kind: 'issue.merge', input: () => ({}) },
 }

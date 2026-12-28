@@ -6,11 +6,15 @@
  * ended one can be put away. A closed issue that still has a worktree offers "Remove worktree",
  * which asks the server for the same removal it asks for itself; a refusal says why.
  *
+ * A rebase or merge that stopped on a conflict offers "Resolve with agent" (POD-14), whoever ran
+ * it: a person, an agent's offer or the command line. The server writes what the agent is told,
+ * and on the record who has it, so every device names the session.
+ *
  * Every device shows the same thing: the words come from the record and its kind's declaration
  * (`EffectModel.statusText`), never from this screen.
  */
-import { useCommands } from '@podium/client-core/react'
-import { isIssueClosed } from '@podium/model/browser'
+import { useCommands, useUiValue } from '@podium/client-core/react'
+import { asSessionId, isIssueClosed } from '@podium/model/browser'
 import { LoaderCircle } from 'lucide-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
@@ -46,6 +50,9 @@ export const CommandStatusStrip = observer(function CommandStatusStrip({
   const pool = useWorklistPool()
   const commands = useCommands<Trpc>().sessions
   const [asking, setAsking] = useState(false)
+  /** The record whose conflict is being handed over. */
+  const [resolving, setResolving] = useState<string>()
+  const navigateToSession = useUiValue('navigateToSession')
   const records = pool?.issueObject(issue.id).commandStatuses ?? []
   const view = commandStripView(
     {
@@ -61,6 +68,15 @@ export const CommandStatusStrip = observer(function CommandStatusStrip({
       view={view}
       worktreePath={issue.worktreePath}
       asking={asking}
+      resolving={resolving}
+      onResolve={(id) => {
+        setResolving(id)
+        void commands
+          .resolveConflict(issue.id, id)
+          .catch(failed)
+          .finally(() => setResolving(undefined))
+      }}
+      onOpenSession={(id) => navigateToSession(asSessionId(id))}
       onCancel={(id) => void commands.cancelEffect(id).catch(failed)}
       onDismiss={(id) => void commands.dismissEffect(id).catch(failed)}
       onRemove={() => {
@@ -79,6 +95,9 @@ export function CommandStatusStripView({
   view,
   worktreePath,
   asking,
+  resolving,
+  onResolve,
+  onOpenSession,
   onCancel,
   onDismiss,
   onRemove,
@@ -87,6 +106,10 @@ export function CommandStatusStripView({
   worktreePath: string | null
   /** A removal ask is on its way to the server. */
   asking: boolean
+  /** The record whose conflict is being handed to an agent. */
+  resolving?: string | undefined
+  onResolve?: (id: string) => void
+  onOpenSession?: (id: string) => void
   onCancel: (id: string) => void
   onDismiss: (id: string) => void
   onRemove: () => void
@@ -117,6 +140,18 @@ export function CommandStatusStripView({
               {row.line}
             </span>
             <span className="ml-auto flex shrink-0 gap-1">
+              {row.canResolve && onResolve && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={resolving !== undefined}
+                  title="Gives your agent on this task the conflicted files, both sides' commits and both briefs. Starts one if you have none here."
+                  onClick={() => onResolve(row.id)}
+                >
+                  {resolving === row.id ? 'Handing over…' : 'Resolve with agent'}
+                </Button>
+              )}
               {row.canCancel && (
                 <Button type="button" variant="ghost" size="sm" onClick={() => onCancel(row.id)}>
                   {row.cancelLabel}
@@ -133,6 +168,24 @@ export function CommandStatusStripView({
             <pre className="whitespace-pre-wrap font-mono text-[12px] text-muted-foreground">
               {row.detail.join('\n')}
             </pre>
+          )}
+          {row.handedTo !== undefined && (
+            <p className="flex min-w-0 items-baseline gap-1 text-muted-foreground">
+              {row.handedTo.title === undefined ? (
+                'Handed to an agent'
+              ) : (
+                <>
+                  Handed to
+                  <button
+                    type="button"
+                    className="min-w-0 truncate text-foreground underline underline-offset-2"
+                    onClick={() => row.handedTo && onOpenSession?.(row.handedTo.sessionId)}
+                  >
+                    {row.handedTo.title}
+                  </button>
+                </>
+              )}
+            </p>
           )}
         </div>
       ))}

@@ -433,6 +433,29 @@ const stageEffect = prepared((db, t) =>
   ).prepare(),
 )
 
+/** An ended, failed record's result, replaced against the revision it was read at (POD-14). */
+const amendFailedEffect = prepared((db, t) =>
+  captureWrite(
+    db
+      .update(t.effects)
+      .set({
+        resultJson: P('resultJson'),
+        updatedAt: P('now'),
+        revision: sql`${t.effects.revision} + 1`,
+      })
+      .where(
+        inWorkspace(
+          t.effects,
+          idIs(t),
+          live(t),
+          eq(t.effects.status, 'failed'),
+          eq(t.effects.revision, P('revision')),
+        ),
+      )
+      .returning(),
+  ).prepare(),
+)
+
 /** Cancel asked of a record that has not started: it ends here, never runs. */
 const cancelPendingEffect = prepared((db, t) =>
   captureWrite(
@@ -1220,6 +1243,28 @@ export class EffectsRepository {
     const resultJson = result === undefined ? null : JSON.stringify(result)
     return await this.one(
       async () => await stageEffect(this.db).all({ id, stage, now, resultJson }),
+    )
+  }
+
+  /**
+   * What was done about a failure, in its record's result (POD-14: the agent a conflict was
+   * handed to). `undefined`: it moved since `revision`, or did not fail.
+   */
+  async amendFailed(
+    _scope: WriteScope,
+    id: string,
+    revision: number,
+    result: unknown,
+    now: number,
+  ): Promise<EffectRow | undefined> {
+    return await this.one(
+      async () =>
+        await amendFailedEffect(this.db).all({
+          id,
+          revision,
+          now,
+          resultJson: JSON.stringify(result),
+        }),
     )
   }
 

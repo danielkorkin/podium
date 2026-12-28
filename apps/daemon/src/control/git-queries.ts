@@ -1,6 +1,8 @@
 /** Read-only git operations and path ranking run on the machine that owns the checkout. */
 import { MACHINE_QUERY_KINDS as K, type QueryParsedRequest } from '@podium/protocol'
 import { answerCheckpointDiff, answerCheckpointList } from '../checkpoints/restore-command'
+import { readConflictNow } from '../git/conflict-facts'
+import { runGit } from '../git/run-git'
 import { readGitBranches } from '../git-branches'
 import { compareCommits, readWorktreeChanges } from '../git-watch/overlap'
 import { answerGitState } from '../git-watch/probe'
@@ -53,6 +55,7 @@ registerQueryKind(
   K.gitOverlap,
   async (request, { signal }) => await compareCommits(request, signal),
 )
+registerQueryKind(K.gitConflict, async (request) => await readConflictNow(runGit, request.cwd))
 
 // A burst of typing reads ls-files once. No timer or background work while idle.
 const paths = new PathIndex()

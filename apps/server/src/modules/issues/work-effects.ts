@@ -15,6 +15,8 @@
  *   issue.stop        `issues.stop`: every member stopped, then the worktree freed
  *   issue.cleanup     `issues.cleanup`: worktree and branch removed
  *   issue.assistant   `issues.refreshAssistant`: the LLM call
+ *   issue.resolveConflict  `issues.resolveConflict`: the machine is asked whether the rebase is
+ *                     still stopped, then a message or a session start (`conflict-hand-over.ts`)
  *
  * THE WRITER AS THEY ARE NOW. Every run re-reads who wrote the record: a
  * person's active account and current role, or an agent's current capability
@@ -110,6 +112,7 @@ export const ISSUE_WORK_EFFECT_KIND = {
   addShell: 'issue.addSession',
   cleanup: 'issue.cleanup',
   refreshAssistant: 'issue.assistant',
+  resolveConflict: 'issue.resolveConflict',
   /** The Tray's answer (POD-6415): the one answer kind, its target the issue
    *  (`modules/interactions/answer-effect.ts` registers it). */
   answerQuestion: 'session.answer',
@@ -154,6 +157,7 @@ const WAIT_MS: Readonly<Record<Exclude<IssueWorkCommand, IssueStartCommand>, num
   stop: 5 * 60 * 1000,
   cleanup: 5 * 60 * 1000,
   refreshAssistant: 2 * 60 * 1000,
+  resolveConflict: 2 * 60 * 1000,
   answerQuestion: 60 * 1000,
 }
 
@@ -191,6 +195,10 @@ export type IssueAddSessionInput = z.infer<typeof IssueAddSessionInput>
 
 export const IssueStopInput = z.object({ force: z.boolean().optional() }).strict()
 export type IssueStopInput = z.infer<typeof IssueStopInput>
+
+/** `recordId`: the rebase or merge that stopped on the conflict. */
+export const IssueResolveConflictInput = objectOf('resolveConflict').omit({ id: true }).strict()
+export type IssueResolveConflictInput = z.infer<typeof IssueResolveConflictInput>
 
 const Nothing = z.object({}).strict()
 
@@ -301,7 +309,7 @@ export async function effectWriterOf(
 // ---------------------------------------------------------------------------
 
 const workKind = <In>(
-  name: 'start' | 'addSession' | 'stop' | 'refreshAssistant',
+  name: 'start' | 'addSession' | 'stop' | 'refreshAssistant' | 'resolveConflict',
   input: z.ZodType<In, z.ZodTypeDef, unknown>,
 ) =>
   defineEffectKind<In>({
@@ -338,6 +346,11 @@ export const ISSUE_WORK_KINDS = [
   workKind('stop', IssueStopInput as unknown as z.ZodType<IssueStopInput>),
   // Podium's own model call: no machine.
   workKind('refreshAssistant', Nothing as unknown as z.ZodType<object>),
+  // The run's own gate asks for machine `use`; an offline machine is an answer, not a wait.
+  workKind(
+    'resolveConflict',
+    IssueResolveConflictInput as unknown as z.ZodType<IssueResolveConflictInput>,
+  ),
 ] as const
 
 export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
@@ -498,10 +511,30 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
     recover: opts.recover ?? (async () => LOST_TRACK),
   })
 
+  // ---- issue.resolveConflict: one hand-over per rebase, however often it runs ------
+
+  const resolveConflictRun: EffectExecutor<IssueResolveConflictInput>['run'] = async (ctx) => {
+    const caller = await writerOf(ctx.record)
+    if (caller === undefined) return failed(REFUSED, WRITER_NO_LONGER_ALLOWED)
+    const outcome = await runHandler(ctx.record, caller, 'resolveConflict', ctx.input)
+    if (outcome.status !== 'succeeded') return outcome
+    const answer = outcome.result as { sessionId: string; already?: true }
+    // Like a start: the new session's row is there before this record ends.
+    if (!answer.already) await runSessionLaunchNow(deps, answer.sessionId)
+    return outcome
+  }
+  const resolveConflict: EffectExecutor<IssueResolveConflictInput> = {
+    kind: ISSUE_WORK_EFFECT_KIND.resolveConflict,
+    run: resolveConflictRun,
+    // Its ids are the rebase's: a run that got as far as its commit is found, not repeated.
+    recover: resolveConflictRun,
+  }
+
   effects.executors.register(begin)
   effects.executors.register(addSession)
   effects.executors.register(stop)
   effects.executors.register(plain('refreshAssistant', {}))
+  effects.executors.register(resolveConflict)
 
   // A machine attached: its waiting records can run now rather than at the sweep.
   const kinds = new Set<string>(Object.values(ISSUE_WORK_EFFECT_KIND))
@@ -509,6 +542,7 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
     for (const kind of kinds) {
       if (
         kind === ISSUE_WORK_EFFECT_KIND.refreshAssistant ||
+        kind === ISSUE_WORK_EFFECT_KIND.resolveConflict ||
         kind === ISSUE_WORK_EFFECT_KIND.answerQuestion
       ) {
         continue
@@ -585,6 +619,8 @@ function recordInputOf(name: IssueWorkCommand, rest: Record<string, unknown>): o
       return { shell: true, sessionId: rest.sessionId ?? randomUUID() }
     case 'stop':
       return rest.force === true ? { force: true } : {}
+    case 'resolveConflict':
+      return { recordId: rest.recordId }
     case 'answerQuestion':
       return { via: 'issue', text: rest.answer }
     default:

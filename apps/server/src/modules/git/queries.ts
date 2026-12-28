@@ -63,6 +63,7 @@ defineQueryKind({
 
 defineQueryKind({ kind: K.gitState })
 defineQueryKind({ kind: K.gitOverlap })
+defineQueryKind({ kind: K.gitConflict })
 
 defineQueryKind({
   kind: K.fileSearch,

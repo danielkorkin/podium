@@ -43,9 +43,10 @@ describe('the issue contract table', () => {
     // the subscription record's generic edits (POD-6676).
     // POD-6767 added `bodies`: 87. POD-6921 removed it again (the bodies are
     // synced records): 86. POD-8250 removed the four delivery commands: 82.
-    // POD-8264 removed `integrate`: 81. Then `setPullAutoFix`: 82.
-    expect(ISSUE_CONTRACT_LIST).toHaveLength(82)
-    expect(ISSUE_COMMAND_NAMES).toHaveLength(82)
+    // POD-8264 removed `integrate`: 81. Then `setPullAutoFix`: 82, and
+    // `resolveConflict`: 83.
+    expect(ISSUE_CONTRACT_LIST).toHaveLength(83)
+    expect(ISSUE_COMMAND_NAMES).toHaveLength(83)
     expect([...ISSUE_COMMAND_NAMES]).toEqual([...ISSUE_COMMAND_NAMES].sort())
     // The name list IS the table's keys: a restated list is a second place a command
     // name can live (moved from the deleted issue audit's
@@ -229,6 +230,7 @@ describe('transport exposure', () => {
     'markRead',
     'markUnread',
     'refreshAssistant',
+    'resolveConflict',
     'resolveRefs',
     'searchNormalized',
     'restoreTextRevision',
@@ -264,6 +266,7 @@ describe('transport exposure', () => {
       'cleanup',
       'action',
       'refreshAssistant',
+      'resolveConflict',
       'answerQuestion',
     ] as const satisfies readonly IssueContractName[]
     for (const name of work) {
@@ -398,8 +401,8 @@ describe('redaction', () => {
     const mutations = ISSUE_COMMAND_NAMES.filter((k) => classOf(k) !== 'n/a')
     const nonMutating = ISSUE_COMMAND_NAMES.filter((k) => classOf(k) === 'n/a')
     // 53 before POD-8250 removed three delivery mutations and POD-8264 `integrate`.
-    // `setPullAutoFix` came after.
-    expect(mutations.length).toBe(50)
+    // `setPullAutoFix` and `resolveConflict` came after.
+    expect(mutations.length).toBe(51)
     // 34 less `bodies`, which POD-6921 removed: the bodies are synced records.
     // POD-8250 removed the delivery receipt read: 32.
     expect(nonMutating.length).toBe(32)

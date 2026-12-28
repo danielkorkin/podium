@@ -1,12 +1,14 @@
 import { useCommands } from '@podium/client-core/react'
 import type { EffectModel, IssueModel, SessionModel } from '@podium/client-graph/models'
-import { asIssueId } from '@podium/model'
+import { asIssueId, isFinished } from '@podium/model'
 import type { CommandStatusTone } from '@podium/protocol/command-status'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { issueObserver as observer } from '../client/issue-observer'
 import { useMobilePool } from '../client/mobile-pool'
 import type { MobileTrpc } from '../client/trpc'
+import { sessionHref } from '../lib/session-route'
 import { color, font, leading, mono, radius, sans, space } from '../theme/theme'
 import { PressableScale } from './PressableScale'
 
@@ -17,10 +19,13 @@ export const CommandStatusStrip = observer(function CommandStatusStrip({
   about,
   onCancel,
   onDismiss,
+  onResolve,
 }: {
   about: IssueModel | SessionModel
   onCancel: CommandAction
   onDismiss: CommandAction
+  /** Hand a conflict to an agent (POD-14); absent where there is no task to work on. */
+  onResolve?: CommandAction
 }) {
   const [error, setError] = useState<string | null>(null)
   const run = async (action: CommandAction, id: string) => {
@@ -40,6 +45,7 @@ export const CommandStatusStrip = observer(function CommandStatusStrip({
           record={record}
           onCancel={(id) => run(onCancel, id)}
           onDismiss={(id) => run(onDismiss, id)}
+          onResolve={onResolve ? (id) => run(onResolve, id) : undefined}
         />
       ))}
       {error ? (
@@ -55,11 +61,14 @@ const CommandStatusRow = observer(function CommandStatusRow({
   record,
   onCancel,
   onDismiss,
+  onResolve,
 }: {
   record: EffectModel
   onCancel: CommandAction
   onDismiss: CommandAction
+  onResolve: CommandAction | undefined
 }) {
+  const [resolving, setResolving] = useState(false)
   const statusText = record.statusText
   if (statusText === undefined) return null
   return (
@@ -76,6 +85,17 @@ const CommandStatusRow = observer(function CommandStatusRow({
           {line}
         </Text>
       ))}
+      {onResolve && record.canResolveConflict ? (
+        <CommandButton
+          label={resolving ? 'Handing over…' : 'Resolve with agent'}
+          disabled={resolving}
+          onPress={() => {
+            setResolving(true)
+            void onResolve(record.id).finally(() => setResolving(false))
+          }}
+        />
+      ) : null}
+      <ConflictAgent record={record} />
       {record.canCancel ? (
         <CommandButton label={record.cancelLabel} onPress={() => void onCancel(record.id)} />
       ) : null}
@@ -83,6 +103,19 @@ const CommandStatusRow = observer(function CommandStatusRow({
         <CommandButton label="Dismiss" onPress={() => void onDismiss(record.id)} />
       ) : null}
     </View>
+  )
+})
+
+/** Who has the conflict; a way there only when this person can see the session. */
+const ConflictAgent = observer(function ConflictAgent({ record }: { record: EffectModel }) {
+  const { conflictSessionId: sessionId, conflictSessionName: name } = record
+  if (sessionId === undefined) return null
+  if (name === undefined) return <Text style={styles.machine}>Handed to an agent</Text>
+  return (
+    <CommandButton
+      label={`Handed to ${name}`}
+      onPress={() => router.push(sessionHref(sessionId, '/work'))}
+    />
   )
 })
 
@@ -132,6 +165,11 @@ export const IssueCommandStatus = observer(function IssueCommandStatus({
         about={issue}
         onCancel={commands.cancelEffect}
         onDismiss={commands.dismissEffect}
+        onResolve={
+          isFinished(issue) || issue.deletedAt || !issue.worktreePath
+            ? undefined
+            : (recordId) => commands.resolveConflict(asIssueId(issueId), recordId)
+        }
       />
       <RemoveWorktreeAction
         issue={issue}
