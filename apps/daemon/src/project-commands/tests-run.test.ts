@@ -14,7 +14,7 @@ import { type CommandRunContext, NO_COMMAND_LINK } from '../machine-commands/kin
 import { testsRunCommand } from '../runtime/tests-run-command'
 import { resolveProjectCommands } from './definition'
 import { readJunit } from './junit'
-import { plain } from './run-lines'
+import { plainOutput } from './run-lines'
 
 describe('readJunit', () => {
   it('counts test cases, not the totals a suite states', () => {
@@ -59,7 +59,7 @@ describe('readJunit', () => {
   })
 
   it('keeps what a redrawn line shows last', () => {
-    expect(plain('a\r\nb\n10%\r50%\rdone\nend\r\n\r')).toBe('a\nb\ndone\nend\n')
+    expect(plainOutput('a\r\nb\n10%\r50%\rdone\nend\r\n\r')).toBe('a\nb\ndone\nend\n')
   })
 
   it('reads a large report without holding up the machine', () => {
