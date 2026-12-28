@@ -110,6 +110,23 @@ export function passwdHome(
 }
 
 /**
+ * The account's home on macOS, whose accounts live in directory services and not
+ * in `/etc/passwd`. `id -P` prints the account's passwd entry (master.passwd
+ * format: the home is the ninth field) and does not read `$HOME`.
+ */
+function macAccountHome(): string | undefined {
+  try {
+    const entry = execFileSync('/usr/bin/id', ['-P'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    return entry.trim().split(':')[8] || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The home the build runs under. Read from the passwd entry, not `$HOME`: tests
  * run daemons under a temporary HOME, and neither the build cache nor cargo's
  * registry and toolchains should move with it. `os.userInfo()` is not enough on
@@ -119,6 +136,8 @@ export function passwdHome(
 function buildHome(): string | undefined {
   const fromPasswd = process.platform === 'win32' ? undefined : passwdHome(process.getuid?.())
   if (fromPasswd) return fromPasswd
+  const fromMac = process.platform === 'darwin' ? macAccountHome() : undefined
+  if (fromMac) return fromMac
   try {
     return userInfo().homedir || process.env.HOME
   } catch {
@@ -134,8 +153,8 @@ function buildHome(): string | undefined {
 export function sourceRustHostCacheDir(): string | undefined {
   const override = process.env.PODIUM_RUST_HOST_BUILD_DIR?.trim()
   if (override) return override
-  const cache =
-    process.env.XDG_CACHE_HOME || (buildHome() ? join(buildHome() as string, '.cache') : undefined)
+  const home = process.env.XDG_CACHE_HOME ? undefined : buildHome()
+  const cache = process.env.XDG_CACHE_HOME || (home ? join(home, '.cache') : undefined)
   return cache ? join(cache, 'podium', 'podium-host-src') : undefined
 }
 

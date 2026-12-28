@@ -5,16 +5,13 @@
  * answers from `$HOME`, which is what sent the build into the temporary home.
  */
 import { afterEach, describe, expect, test } from 'bun:test'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { passwdHome, sourceRustHostCacheDir } from './host-bin'
+import { passwdHome } from './host-bin'
 
-const saved = {
-  HOME: process.env.HOME,
-  XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
-  PODIUM_RUST_HOST_BUILD_DIR: process.env.PODIUM_RUST_HOST_BUILD_DIR,
-}
+const HOST_BIN = join(import.meta.dir, 'host-bin.ts')
 const dirs: string[] = []
 
 function tempDir(): string {
@@ -24,10 +21,6 @@ function tempDir(): string {
 }
 
 afterEach(() => {
-  for (const [key, value] of Object.entries(saved)) {
-    if (value === undefined) delete process.env[key]
-    else process.env[key] = value
-  }
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -57,13 +50,35 @@ describe('passwdHome', () => {
   })
 })
 
+/** The account's home, read another way than the code under test reads it on macOS. */
+function accountHome(): string | undefined {
+  const uid = process.getuid?.()
+  if (process.platform !== 'darwin') return passwdHome(uid)
+  const out = execFileSync('/usr/bin/dscacheutil', ['-q', 'user', '-a', 'uid', String(uid)], {
+    encoding: 'utf8',
+  })
+  return /^dir: (.+)$/m.exec(out)?.[1]
+}
+
 describe.skipIf(process.platform === 'win32')('the source build cache', () => {
-  test('stays in the account home when HOME points at a temporary directory', () => {
-    const real = passwdHome(process.getuid?.())
-    if (!real) return // an account with no /etc/passwd entry (directory services) cannot be checked here
-    delete process.env.XDG_CACHE_HOME
-    delete process.env.PODIUM_RUST_HOST_BUILD_DIR
-    process.env.HOME = tempDir()
-    expect(sourceRustHostCacheDir()).toBe(join(real, '.cache', 'podium', 'podium-host-src'))
+  // In a child process: the daemon is STARTED with the temporary HOME, and Bun's
+  // userInfo() does not see a HOME assigned after start.
+  test('stays in the account home when the process starts with a temporary HOME', () => {
+    const real = accountHome()
+    if (!real) return // an account with no /etc/passwd entry (LDAP) cannot be checked here
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: tempDir() }
+    delete env.XDG_CACHE_HOME
+    delete env.PODIUM_RUST_HOST_BUILD_DIR
+    const out = execFileSync(
+      process.execPath,
+      [
+        '--conditions=@podium/source',
+        '-e',
+        `import { sourceRustHostCacheDir } from ${JSON.stringify(HOST_BIN)}
+         process.stdout.write(sourceRustHostCacheDir() ?? '')`,
+      ],
+      { encoding: 'utf8', env },
+    )
+    expect(out).toBe(join(real, '.cache', 'podium', 'podium-host-src'))
   })
 })
