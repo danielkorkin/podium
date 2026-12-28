@@ -203,7 +203,7 @@ export const CLIENT_DEVICE_LOCAL_UI_KEYS = [
   'podium.onboarding.vpsServerDraft',
   /** Project, agent, model, effort, and prompt for first-task activation. */
   'podium.firstTaskActivation.draft',
-  /** What the New task box sent while agent rules may still be choosing, for a cancel. */
+  /** What the New task box sent, until its start ends: a cancel or failure gives it back. */
   'podium.newTask.sent',
   /**
    * Set while first-run setup is underway, cleared when it is finished.

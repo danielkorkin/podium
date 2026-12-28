@@ -26,6 +26,7 @@ import { SessionCredentialChip } from '@/features/credentials/session/SessionCre
 import { SessionCredentialNotice } from '@/features/credentials/session/SessionCredentialNotice'
 import { AgentRouteChip } from '@/features/issues/AgentRouteNote'
 import { SessionChoosingAgentNote } from '@/features/issues/ChoosingAgentNote'
+import { EditFailedStart } from '@/features/worklist/cancelled-start'
 import { InstallCurrentHarness } from './InstallCurrentHarness'
 import { SessionLoginBar } from './SessionLoginBar'
 
@@ -113,13 +114,13 @@ import { SessionWatchers } from './SessionWatchers'
 import { sessionAgeMs, startupOverlay } from './startup-overlay'
 import { usePanelSurface } from './use-panel-surface'
 import {
+  usePaneChoosingAgent,
   usePaneGeometry,
   usePaneIssueOutcome,
   usePaneMachines,
   usePaneReconnecting,
   usePaneReferenceStages,
   usePaneSelectedIssueId,
-  usePaneChoosingAgent,
   usePaneSession,
   usePaneSpawnConfirmed,
 } from './use-session-pane-inputs'
@@ -1087,11 +1088,14 @@ export const AgentPanel = observer(function AgentPanel({
                 sessionId={sessionId}
                 exitCode={session.exitCode}
                 spawnFailure={session.spawnFailure}
-                installRecovery={
-                  <InstallCurrentHarness
-                    sessionId={sessionId}
-                    firstPrompt={optimisticFirstPrompt}
-                  />
+                startRecovery={
+                  <>
+                    <InstallCurrentHarness
+                      sessionId={sessionId}
+                      firstPrompt={optimisticFirstPrompt}
+                    />
+                    <EditFailedStart sessionId={sessionId} />
+                  </>
                 }
                 isShell={session.agentKind === 'shell'}
                 resumable={session.resumable === true}
@@ -1122,8 +1126,11 @@ export const AgentPanel = observer(function AgentPanel({
             sessionId={sessionId}
             exitCode={session.exitCode}
             spawnFailure={session.spawnFailure}
-            installRecovery={
-              <InstallCurrentHarness sessionId={sessionId} firstPrompt={optimisticFirstPrompt} />
+            startRecovery={
+              <>
+                <InstallCurrentHarness sessionId={sessionId} firstPrompt={optimisticFirstPrompt} />
+                <EditFailedStart sessionId={sessionId} />
+              </>
             }
             isShell={session.agentKind === 'shell'}
             resumable={session.resumable === true}

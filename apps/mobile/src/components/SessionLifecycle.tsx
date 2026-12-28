@@ -170,7 +170,7 @@ export function MobileSessionLifecycle({
   hasTranscript,
   onResume,
   onRemove,
-  installRecovery,
+  startRecovery,
 }: {
   session: Pick<
     SessionMeta,
@@ -183,7 +183,7 @@ export function MobileSessionLifecycle({
     | 'resumable'
     | 'neverBound'
   >
-  installRecovery?: JSX.Element
+  startRecovery?: JSX.Element
   hasTranscript: boolean
   onResume: (sessionId: SessionMeta['sessionId']) => Promise<SessionResurrectionResult>
   onRemove: (sessionId: SessionMeta['sessionId']) => Promise<void>
@@ -217,7 +217,7 @@ export function MobileSessionLifecycle({
             ? 'Its process was stopped to free memory.\nThe conversation is intact.'
             : `${detail} Transcript is read-only.`}
         </Text>
-        {!parked && installRecovery}
+        {!parked && startRecovery}
         <LifecycleButton
           key={`${session.status}:${session.stoppedAt ?? session.exitCode ?? ''}`}
           action={action}
@@ -234,7 +234,7 @@ export function MobileSessionLifecycle({
     <View style={styles.pane} testID="lifecycle-pane">
       <Icon as={parked ? Moon : RotateCcw} size={28} color={color.accentTint} />
       <Text style={styles.paneCopy}>{parked ? action.hint : `${detail} ${action.hint}`}</Text>
-      {!parked && installRecovery}
+      {!parked && startRecovery}
       <LifecycleButton
         key={`${session.status}:${session.stoppedAt ?? session.exitCode ?? ''}`}
         action={action}

@@ -1,4 +1,9 @@
-import { useCommands, useUi } from '@podium/client-core/react'
+import { useCommands, useDeviceState, useUi } from '@podium/client-core/react'
+import {
+  resendReturnedTask,
+  returnedTaskFiles,
+  unchangedReturnedTask,
+} from '@podium/client-core/sent-task'
 import { LOADING, type SessionModel } from '@podium/client-graph'
 import type { MachineHarness } from '@podium/client-graph/machine-harness'
 import type { BuiltinHarnessKind, IssueId, SessionId } from '@podium/model'
@@ -43,14 +48,44 @@ const InstallCurrentHarnessControl = observer(function InstallCurrentHarnessCont
   const taskPrompt = session.taskStartPrompt
   const prompt = taskPrompt === LOADING ? undefined : (taskPrompt ?? firstPrompt)
   const ui = useUi()
+  const device = useDeviceState()
   const restart = (harness: BuiltinHarnessKind) => {
     if (!session.cwd) return
     // The person may set up and start another harness from the panel; the failed
     // launch's model and effort belong to the harness it named.
     const same = harness === row.kind
     const input = session.launch?.input as
-      | { issueId?: IssueId; model?: string; effort?: string }
+      | {
+          issueId?: IssueId
+          model?: string
+          effort?: string
+          draftIssue?: { repoPath: string }
+        }
       | undefined
+    // A New task start: its text and files go with it, as the box sent them.
+    const task = unchangedReturnedTask(device, session.sessionId)
+    if (task && input?.draftIssue) {
+      const attachments = returnedTaskFiles(task)
+      const again = commands.sessions.spawnDraftAgent({
+        target: {
+          path: session.cwd,
+          repoPath: input.draftIssue.repoPath,
+          machineId: row.machine.id,
+        },
+        agentKind: harness,
+        firstPrompt: task.title,
+        ...(attachments.length ? { attachments } : {}),
+        ...(same && input.model ? { model: input.model } : {}),
+        ...(same && input.effort ? { effort: input.effort } : {}),
+      })
+      resendReturnedTask(device, session.sessionId, {
+        createSessionId: again.sessionId,
+        createIssueId: again.issueId,
+      })
+      void commands.sessions.killSession(session.sessionId)
+      ui.navigateToSession(again.sessionId)
+      return
+    }
     const started = commands.sessions.launch({
       target: { path: session.cwd, repoPath: session.cwd, machineId: row.machine.id },
       agentKind: harness,

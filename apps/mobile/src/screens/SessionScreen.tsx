@@ -59,6 +59,7 @@ import {
   XOctagon,
 } from '../components/icons'
 import { BootstrapCrossfade, DetailSkeleton } from '../components/LaunchPlaceholders'
+import { OpenNewTaskContext } from '../components/open-new-task'
 import { OpenTerminalContext } from '../components/open-terminal'
 import { Screen, type ScreenAction, type ScreenMenuEntry } from '../components/Screen'
 import { SessionConversation } from '../components/SessionConversation'
@@ -135,6 +136,7 @@ export function SessionScreen() {
   const openTerminal = useCallback(() => {
     if (sessionId) router.push(`/session/${encodeURIComponent(sessionId)}/terminal`)
   }, [router, sessionId])
+  const openNewTask = useCallback(() => router.push('/new-issue'), [router])
   // Replica confirmation retires the engine-owned prompt in the same update
   // that replaces the provisional session. Keep the text until the transcript
   // itself proves the first turn landed.
@@ -236,14 +238,16 @@ export function SessionScreen() {
       <OpenTerminalContext.Provider
         value={sessionTerminalOutlook(session) !== 'none' ? openTerminal : undefined}
       >
-        <HeaderInsetConversation
-          session={session}
-          issue={issue}
-          findRequest={findRequest}
-          initialPendingText={optimisticFirstPrompt}
-          onInitialPendingSettled={settleOptimisticFirstPrompt}
-          deferInitialTranscript={spawnPending}
-        />
+        <OpenNewTaskContext.Provider value={openNewTask}>
+          <HeaderInsetConversation
+            session={session}
+            issue={issue}
+            findRequest={findRequest}
+            initialPendingText={optimisticFirstPrompt}
+            onInitialPendingSettled={settleOptimisticFirstPrompt}
+            deferInitialTranscript={spawnPending}
+          />
+        </OpenNewTaskContext.Provider>
       </OpenTerminalContext.Provider>
       <SessionMenus ref={menus} issue={issue} onDeleted={goBack} />
     </SessionChrome>

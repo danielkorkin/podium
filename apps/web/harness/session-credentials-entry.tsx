@@ -2,7 +2,7 @@
  * The credential controls on sessions (epic Task 18), with planted data and no
  * server. `?scene=` picks one: `composer`, `header`, `busy`, `outcomes`,
  * `mismatch`, `attention`, `refused`, `refused-pane`, `refused-elsewhere`,
- * `before` (the bar a refused start used to get), `login-bar` (three sessions on
+ * `before` (the bar a refused start used to get), `failed-start` (POD-68), `login-bar` (three sessions on
  * a machine whose Claude Code login is out: only the one on its own login gets
  * the "isn't logged in" bar, POD-7062), `waiting-machine` and `resume-timeout` (a resume's
  * bar while its machine is offline, and after 90 s with it online: POD-7680). `?theme=light`
@@ -28,8 +28,13 @@ import {
 } from '@/features/credentials/session/SessionCredentialChip'
 import { SessionCredentialNoticeView } from '@/features/credentials/session/SessionCredentialNotice'
 import { switchOutcome } from '@/features/credentials/session/switch-outcome'
-import { ExitedBanner, LifecycleTransitionBar } from '@/features/terminal/SessionLifecyclePanes'
+import {
+  ExitedBanner,
+  ExitedPane,
+  LifecycleTransitionBar,
+} from '@/features/terminal/SessionLifecyclePanes'
 import { SessionLoginBar } from '@/features/terminal/SessionLoginBar'
+import { EditFailedStart } from '@/features/worklist/cancelled-start'
 import '@/index.css'
 import '@/styles.css'
 
@@ -312,6 +317,24 @@ function Scene() {
           />
         </>
       )
+    // A start that failed before its session existed, while this device holds its text (POD-68).
+    case 'failed-start': {
+      const sessionId = asSessionId('00000000-0000-4000-8000-000000000001')
+      const failed = {
+        exitCode: -1,
+        spawnFailure: 'Codex is not installed on studio.',
+        isShell: false,
+        resumable: false,
+        startRecovery: <EditFailedStart sessionId={sessionId} />,
+      }
+      return (
+        <>
+          <ExitedBanner sessionId={sessionId} {...failed} />
+          <Transcript />
+          <ExitedPane sessionId={sessionId} {...failed} />
+        </>
+      )
+    }
     case 'before':
       return (
         <>

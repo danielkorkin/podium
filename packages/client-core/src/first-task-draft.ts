@@ -91,6 +91,8 @@ export type FirstTaskDraft = {
   /** Survives the optimistic workspace being removed so the remounted composer
    * can explain why the saved request returned. */
   launchError: string
+  /** The failed start this text came back from (POD-68). Starting again replaces it. */
+  returnedFrom: SessionId | ''
 }
 
 export const EMPTY_FIRST_TASK_DRAFT: FirstTaskDraft = {
@@ -112,6 +114,7 @@ export const EMPTY_FIRST_TASK_DRAFT: FirstTaskDraft = {
   attachmentPaths: [],
   attachments: [],
   launchError: '',
+  returnedFrom: '',
 }
 
 export function readFirstTaskDraft(raw: string | null): FirstTaskDraft {
@@ -158,6 +161,10 @@ export function readFirstTaskDraft(raw: string | null): FirstTaskDraft {
         : [],
       attachments: boundedAttachmentPreviews(readAttachments(value.attachments)),
       launchError: typeof value.launchError === 'string' ? value.launchError : '',
+      returnedFrom:
+        typeof value.returnedFrom === 'string' && value.returnedFrom
+          ? asSessionId(value.returnedFrom)
+          : '',
     }
   } catch {
     return EMPTY_FIRST_TASK_DRAFT

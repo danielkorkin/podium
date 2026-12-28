@@ -22,7 +22,7 @@ import {
   rememberLaunchPick,
 } from '@podium/client-core/agent-models'
 import { randomUUID } from '@podium/client-core/id'
-import { keepSentTask } from '@podium/client-core/sent-task'
+import { dropSentTask, giveBackSentTask, keepSentTask } from '@podium/client-core/sent-task'
 import {
   FIRST_TASK_ACTIVATION_DRAFT_KEY,
   FLIGHT_DECK_COLUMN_MODE_KEY,
@@ -741,8 +741,8 @@ export function ColdStartComposer({
       // the mutation, the next Launch reuses these exact identities instead of
       // minting a second draft session around a response it never saw.
       setDraft(launchDraft)
-      // The start can be cancelled while my rules choose: its text comes back then.
-      if (rulePreview) keepSentTask(uiState, launchDraft)
+      // The start can still be cancelled or fail: its text comes back then.
+      keepSentTask(uiState, launchDraft)
       const started = spawnDraftAgent({
         ...retryCreate,
         ...(uploaded.length ? { attachments: uploaded } : {}),
@@ -771,9 +771,12 @@ export function ColdStartComposer({
             clearFirstTaskDraft(uiState)
           return
         }
+        // Never queued: the box still holds the text, unless something newer took it.
+        const launchError = "Couldn't start the agent."
         if (current.createMutationId === launchDraft.createMutationId) {
-          setDraft({ ...launchDraft, launchError: "Couldn't start the agent." })
-        }
+          dropSentTask(uiState, launchDraft.createSessionId)
+          setDraft({ ...launchDraft, launchError })
+        } else giveBackSentTask(uiState, launchDraft, launchError)
         setBusy(false)
       })
       // First Flights: the task this first launch opens gets the list tip.

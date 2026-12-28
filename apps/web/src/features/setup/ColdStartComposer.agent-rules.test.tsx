@@ -127,7 +127,11 @@ it('leaves the choice to my rules, and still sends what it shows', async () => {
   })
 })
 
-it('empties the box once started, and keeps what it sent for a cancel', async () => {
+it.each([
+  ['with', true],
+  ['without', false],
+])('empties the box once started, and keeps what it sent (%s rules)', async (_, byRules) => {
+  if (!byRules) rules.preview = undefined
   render(<ColdStartComposer first={false} />)
   write('Fix the docs')
   await launch()

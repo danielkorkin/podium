@@ -271,25 +271,29 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
     record: EffectRow,
     input: SessionLaunchInput,
   ): Promise<EffectOutcome> {
-    return (await sessionExists(record.target.id))
-      ? { status: 'succeeded', result: { sessionId: record.target.id } }
-      : input.resume !== undefined
-        ? {
-            // A resume may have landed on the row that already held the
-            // conversation; asking again finds it and does nothing twice.
-            status: 'failed',
-            error: {
-              code: 'interrupted',
-              message: 'The server stopped while resuming; resume again to reattach.',
-            },
-          }
-        : {
-            status: 'failed',
-            error: {
-              code: 'interrupted',
-              message: 'The server stopped before the session started; nothing was started.',
-            },
-          }
+    if (await sessionExists(record.target.id))
+      return { status: 'succeeded', result: { sessionId: record.target.id } }
+    // The stop may have come after the start made its draft task and claimed its files: the
+    // draft goes and the files are free for the next start (POD-68).
+    if (input.draftIssue?.issueId)
+      await deps.services.issues.attention.discardUnlaunchedDraft(input.draftIssue.issueId)
+    return input.resume !== undefined
+      ? {
+          // A resume may have landed on the row that already held the
+          // conversation; asking again finds it and does nothing twice.
+          status: 'failed',
+          error: {
+            code: 'interrupted',
+            message: 'The server stopped while resuming; resume again to reattach.',
+          },
+        }
+      : {
+          status: 'failed',
+          error: {
+            code: 'interrupted',
+            message: 'The server stopped before the session started; nothing was started.',
+          },
+        }
   }
 
   // A machine attached: its waiting launches (and those that name no machine)

@@ -40,7 +40,13 @@ import {
   useHarnessDescriptors,
   useModelCatalog,
 } from '@podium/client-core/react'
-import { keepSentTask, readSentTasks, restoreCancelledTask } from '@podium/client-core/sent-task'
+import {
+  dropSentTask,
+  giveBackSentTask,
+  keepSentTask,
+  readSentTasks,
+  restoreWaitingTask,
+} from '@podium/client-core/sent-task'
 import {
   FIRST_TASK_ACTIVATION_DRAFT_KEY,
   LAST_LAUNCH_PICK_KEY,
@@ -210,9 +216,9 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
   const keyboardLift = useKeyboardLift()
   const promptReady = useComposePresentation()
 
-  // A cancelled start's text that found newer text here comes back once this is free.
+  // Text of a start that did not run and found newer text here comes back once this is free.
   useEffect(() => {
-    if (!draftLoading) restoreCancelledTask(uiState)
+    if (!draftLoading) restoreWaitingTask(uiState)
   }, [draftLoading, uiState])
 
   // Same context restoration as desktop, after the coding role and stored draft arrive.
@@ -306,11 +312,12 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
         ? 'This agent cannot accept file attachments.'
         : undefined))
 
-  // Newer text here keeps a cancelled start's text waiting (sent-task.ts).
+  // Newer text here keeps the text of a start that did not run waiting (sent-task.ts).
+  const waitingStart = readSentTasks(sentTasks).findLast((sent) => sent.waiting)
   const cancelledStart = busy
     ? undefined
-    : readSentTasks(sentTasks).some((sent) => sent.cancelled)
-      ? 'A start was cancelled. Its text comes back here after you start or clear this.'
+    : waitingStart
+      ? `A start ${waitingStart.error ? 'failed' : 'was cancelled'}. Its text comes back here after you start or clear this.`
       : params.startCancelled && (draft.title.trim() || draft.attachments.length)
         ? 'The start was cancelled. Its text is back.'
         : undefined
@@ -358,11 +365,12 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           : asMutationId(randomUUID()),
     }
     setDraft(reserved)
-    // Until this start ends, a cancel gives the text back.
-    if (rulePreview) keepSentTask(uiState, reserved)
     try {
       const files = attachments.ready()
       const refs = files.flatMap((file) => file.ref ?? [])
+      // The start can still be cancelled or fail after the box let go: its text comes back then.
+      const prompted = !shell && current.title.trim() !== ''
+      if (prompted) keepSentTask(uiState, reserved)
       const launched = spawnDraftAgent({
         issueId: asIssueId(reserved.createIssueId),
         sessionId: asSessionId(reserved.createSessionId),
@@ -391,7 +399,15 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
         void setPreferences({ 'roles.coding.accountId': nativeAccountId(agent) }).catch(() => {})
       void launched.settled.then((accepted) => {
         if (accepted) clearAccepted(reserved)
-        else persistFailure(reserved, "Couldn't start the agent.")
+        else {
+          // Never queued: the box still holds the text, unless something newer took it.
+          const message = "Couldn't start the agent."
+          const box = readFirstTaskDraft(uiState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY))
+          if (box.createMutationId === reserved.createMutationId)
+            dropSentTask(uiState, reserved.createSessionId)
+          else if (prompted) giveBackSentTask(uiState, reserved, message)
+          persistFailure(reserved, message)
+        }
       })
       const backTo = sessionBackTarget(params.backTo)
       // A plain session, shell, or headed login needs the existing usable terminal route.

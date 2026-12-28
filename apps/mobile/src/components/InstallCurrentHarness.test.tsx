@@ -15,6 +15,7 @@ vi.mock('expo-haptics', () => ({
 }))
 vi.mock('@podium/client-core/react', () => ({
   useCommands: () => ({ sessions: { launch: state.launch, killSession: state.kill } }),
+  useDeviceState: () => ({ get: () => null, set: () => {} }),
   useUi: () => ({ navigateToSession: state.navigate }),
 }))
 vi.mock('../client/mobile-pool', () => ({

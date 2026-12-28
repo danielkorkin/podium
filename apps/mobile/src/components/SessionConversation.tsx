@@ -66,6 +66,7 @@ import { Composer } from './Composer'
 import { ComposerModelLabel } from './ComposerModelLabel'
 import { ComposerReplyHeader } from './ComposerReplyHeader'
 import { EmptyTranscript } from './EmptyTranscript'
+import { EditFailedStart } from './FailedStart'
 import { PhoneInstallCurrentHarness } from './InstallCurrentHarness'
 import { BootstrapCrossfade, TranscriptSkeleton } from './LaunchPlaceholders'
 import { LongOutputSession } from './LongOutputView'
@@ -833,6 +834,12 @@ const SessionConversationBody = observer(function SessionConversationBody({
       ) : undefined,
     [offer, issue, session.lastInputAt, acceptOffer, dismissOfferRow, openOfferEvidence],
   )
+  const startRecovery = (
+    <>
+      <PhoneInstallCurrentHarness sessionId={session.sessionId} firstPrompt={initialPendingText} />
+      <EditFailedStart sessionId={session.sessionId} />
+    </>
+  )
   const captionTone = conversation.interruptError ? 'attention' : 'working'
 
   return (
@@ -844,12 +851,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
     >
       {!hasTranscript && !resumeFailed ? (
         <MobileSessionLifecycle
-          installRecovery={
-            <PhoneInstallCurrentHarness
-              sessionId={session.sessionId}
-              firstPrompt={initialPendingText}
-            />
-          }
+          startRecovery={startRecovery}
           session={session}
           hasTranscript={hasTranscript}
           onResume={store.resurrectSession}
@@ -952,12 +954,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                         <>
                           {footerNode}
                           <MobileSessionLifecycle
-                            installRecovery={
-                              <PhoneInstallCurrentHarness
-                                sessionId={session.sessionId}
-                                firstPrompt={initialPendingText}
-                              />
-                            }
+                            startRecovery={startRecovery}
                             session={session}
                             hasTranscript={hasTranscript}
                             onResume={store.resurrectSession}

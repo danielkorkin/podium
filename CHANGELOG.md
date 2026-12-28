@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Creating a pull request needs access to the machine.** It uses the GitHub sign-in of the task's machine, so being able to edit the task is no longer enough. Agents follow the access of the person they work for.
 - **Browser pages are recognised by their full address, port included.** Podium trusts its own address, the desktop app and the origins you name in `PODIUM_ALLOWED_ORIGINS`; other local ports are no longer trusted by default. If Podium runs behind a proxy that changes `Host`, set `PODIUM_PUBLIC_URL`. A refused page is logged with how to allow it. See [configuration](docs/configuration.md#podium_allowed_origins).
 
+### Fixed
+- **A start that fails gives your text back.** When a task started from New task cannot start, for example because its agent is not on that machine, its text and attachments return to the box with the reason, on desktop and phone. The failed session offers “Edit and try again”. Newer text in the box is never overwritten.
+
 ## [0.4.0] - 2026-12-04
 
 **Podium for teams: several people on one server, each with their own sessions, credentials and machines. Also new: Podium installs harnesses for you, and much less resource usage and faster starts.**

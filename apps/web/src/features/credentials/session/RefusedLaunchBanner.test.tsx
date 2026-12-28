@@ -1,3 +1,8 @@
+import {
+  EMPTY_FIRST_TASK_DRAFT,
+  serializeFirstTaskDraft,
+} from '@podium/client-core/first-task-draft'
+import { FIRST_TASK_ACTIVATION_DRAFT_KEY, NEW_TASK_SENT_KEY } from '@podium/client-core/ui-state'
 import { LOADING } from '@podium/client-graph'
 import { ACCESS_REFUSAL_MESSAGES, asIssueId, asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -12,6 +17,8 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   issueStart: undefined as unknown,
   defaultAgent: 'claude-code',
+  draftIssue: undefined as { repoPath: string; issueId: string } | undefined,
+  device: new Map<string, string>(),
 }))
 vi.mock('@podium/client-core/react', () => ({
   useCommands: () => ({
@@ -22,8 +29,14 @@ vi.mock('@podium/client-core/react', () => ({
       killSession: state.kill,
     },
   }),
+  useDeviceState: () => ({
+    get: (key: string) => state.device.get(key) ?? null,
+    set: (key: string, value: string | null) =>
+      void (value === null ? state.device.delete(key) : state.device.set(key, value)),
+  }),
   useUi: () => ({ navigateToSession: state.navigate }),
 }))
+vi.mock('@/features/worklist/cancelled-start', () => ({ EditFailedStart: () => null }))
 vi.mock('./SessionCredentialNotice', () => ({ useOpenCredentials: () => vi.fn() }))
 vi.mock('./use-session-credentials', () => ({
   usePaneLaunchRefusal: () => undefined,
@@ -44,6 +57,7 @@ vi.mock('@/app/store-worklist-pool', () => {
           issueId: 'iss_1',
           model: 'chosen-model',
           effort: 'high',
+          draftIssue: state.draftIssue,
         },
       },
     }),
@@ -115,6 +129,8 @@ describe('starting again on another credential (POD-73)', () => {
     vi.clearAllMocks()
     state.issueStart = undefined
     state.defaultAgent = 'claude-code'
+    state.draftIssue = undefined
+    state.device.clear()
     for (const start of [state.startIssueSession, state.launch])
       start.mockReturnValue({ sessionId: NEXT })
   })
@@ -166,6 +182,34 @@ describe('starting again on another credential (POD-73)', () => {
     expect(state.launch).toHaveBeenCalledWith(
       expect.objectContaining({ firstPrompt: 'held', credentialId: null }),
     )
+  })
+
+  it('a New task start goes again with its own text and files (POD-68)', () => {
+    state.draftIssue = { repoPath: '/r', issueId: 'iss_1' }
+    state.spawnDraftAgent.mockReturnValue({ sessionId: NEXT, issueId: asIssueId('iss_2') })
+    const file = { id: 'up_1', filename: 'a.png', mediaType: 'image/png', kind: 'image' as const }
+    state.device.set(
+      FIRST_TASK_ACTIVATION_DRAFT_KEY,
+      serializeFirstTaskDraft({
+        ...EMPTY_FIRST_TASK_DRAFT,
+        title: 'The whole prompt',
+        attachments: [{ id: 'f', name: 'a.png', previewUri: '', state: 'ready', ref: file }],
+        launchError: 'It failed.',
+        returnedFrom: REFUSED,
+      }),
+    )
+    pickOwnLogin()
+    expect(state.spawnDraftAgent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        firstPrompt: 'The whole prompt',
+        attachments: [file],
+        credentialId: null,
+      }),
+    )
+    // It left the box, and is kept in case this start fails too.
+    expect(state.device.get(FIRST_TASK_ACTIVATION_DRAFT_KEY)).toBeUndefined()
+    expect(state.device.get(NEW_TASK_SENT_KEY)).toContain('The whole prompt')
+    expect(state.navigate).toHaveBeenCalledWith(NEXT)
   })
 
   it('waits for the task to be on the device', () => {

@@ -659,3 +659,37 @@ it('a new task cancelled while my rules choose its agent leaves no session and n
   expect(await o.store.sessions.getSession(sessionId)).toBeUndefined()
   expect(await o.store.issues.getIssue(issueId)).toBeNull()
 })
+
+it('a start the server stopped in the middle of leaves no draft, and its files are free again (POD-68)', async () => {
+  const o = await makeOracle()
+  await o.store.repos.addRepo('/p', o.machineId)
+  const effectId = mintDeviceId('eff_')
+  const sessionId = newSessionId()
+  const issueId = asIssueId(`iss_${crypto.randomUUID()}`)
+  const input = {
+    agentKind: 'claude-code',
+    cwd: '/p',
+    draftIssue: { repoPath: '/p', issueId },
+    initialPrompt: 'Fix the docs',
+  }
+  // The start got as far as its draft task when the server stopped.
+  vi.spyOn(o.reg.live.sessions, 'createSession').mockRejectedValue(new Error('stopped'))
+  const discard = vi.spyOn(o.reg.services.issues.attention, 'discardUnlaunchedDraft')
+  discard.mockResolvedValueOnce(false)
+  appliedReply(await submit(o, launchEnvelope(effectId, sessionId, input, 'l-stop')))
+  const record = await settled(o, effectId)
+  expect(await o.store.issues.getIssue(issueId)).toMatchObject({ draft: true })
+
+  const executor = o.reg.live.effects.executors.get(SESSION_LAUNCH_KIND)!
+  const ended = await executor.recover!({
+    record: record!,
+    input: sessionLaunchKind.input.parse(record!.input),
+    stage: async () => {},
+    cancelRequested: async () => false,
+    signal: new AbortController().signal,
+    stopped: new AbortController().signal,
+  })
+  expect(ended).toMatchObject({ status: 'failed', error: { code: 'interrupted' } })
+  expect(discard).toHaveBeenLastCalledWith(issueId)
+  expect(await o.store.issues.getIssue(issueId)).toBeNull()
+})

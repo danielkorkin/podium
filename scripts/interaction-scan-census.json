@@ -40593,20 +40593,20 @@
       "file": "apps/web/src/features/chat/use-attachments.ts",
       "holder": "useAttachments/setAttachments/useCallback:callback",
       "rule": "helper-consumer",
-      "tokens": "a0f63b3256071674b8b6797b5a6c18c131db3e16b51b4a81a8af068894890e4a",
+      "tokens": "a32b20c816161c0844e3cb726542adb0dcf6cf9025e5f085789f6878e8be98b3",
       "gate": [
         "exit:then:7cbb3dda517cef0e15b2d03a79992e0e0d57e616f846209524ab02e1f842c176"
       ],
       "origin": [
         "494d02408d3f43bbe39eb7b846caf08035e78594479151a517b34221eeefc3ee"
       ],
-      "fingerprint": "f65ce82f1a25ec63fa42b0d4764729cebb19a90cf2ad87e9d853868fb4a1dcef",
+      "fingerprint": "7ecb3c5318e26f25973f4f5241c209338a8d9595f99cd48ed698da06767566b6",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-2607",
       "trigger": "Invocation of useAttachments/setAttachments/useCallback:callback while reading or editing the current composer attachment list.",
       "bound": "Current composer attachments only; no proven cardinality cap or named-demand bound is claimed.",
-      "reason": "The draft-backed attachment hook makes this composer-local chip operation traceable by the conservative collection census. Predecessor hook evidence: 3b65b2cae512d7d505fbc3d70b0f0d9c6beef9597fe23fcaa0908f64d0b41893. This records the operation, not a performance repair. Predecessor: 1eb3b696a7fc05374c90e683dc91ade89632e5d739729fcaaf5dd989f2190d27. Shared previewUri removes per-render conversion; classification and bound are unchanged. Predecessor: c9d1dcf9c3c5f23e30c8684c445b9b370acc9450c195d6bf29b8536c49945fb9. Predecessor e205221ddc86fe97ed7e566d20f12aada5581b7b4a316b5b727a2e5d64ea4a17. POD-59: the draft this chip operation reads also keeps whether the person picked the agent; the collection bound and classification are unchanged.",
+      "reason": "The draft-backed attachment hook makes this composer-local chip operation traceable by the conservative collection census. Predecessor hook evidence: 3b65b2cae512d7d505fbc3d70b0f0d9c6beef9597fe23fcaa0908f64d0b41893. This records the operation, not a performance repair. Predecessor: 1eb3b696a7fc05374c90e683dc91ade89632e5d739729fcaaf5dd989f2190d27. Shared previewUri removes per-render conversion; classification and bound are unchanged. Predecessor: c9d1dcf9c3c5f23e30c8684c445b9b370acc9450c195d6bf29b8536c49945fb9. Predecessor e205221ddc86fe97ed7e566d20f12aada5581b7b4a316b5b727a2e5d64ea4a17. POD-59: the draft this chip operation reads also keeps whether the person picked the agent; the collection bound and classification are unchanged. POD-68 adds one scalar draft field (returnedFrom); the operation and bound are unchanged. Predecessor: f65ce82f1a25ec63fa42b0d4764729cebb19a90cf2ad87e9d853868fb4a1dcef.",
       "guard": "Exact fingerprint and multiplicity only. Attachment recovery is covered by NewIssueScreen.selectors.test.tsx, ColdStartComposer.test.tsx and first-task-draft.test.ts; these are correctness guards and do not establish bounded work."
     },
     {
@@ -41907,6 +41907,27 @@
       "guard": "pulse-view.test.ts, QuotaPanel.test.tsx, UsageView.test.tsx, header-source.test.ts, header-idle-cap.test.ts, quota-machines.test.ts"
     },
     {
+      "file": "apps/mobile/src/components/InstallCurrentHarness.tsx",
+      "holder": "Recovery/Recovery/start/callback",
+      "rule": "helper-consumer",
+      "tokens": "e7c0c994a658643836e439c90fe2b78febb8d7064849f0aa0088e6a2db0b93cd",
+      "gate": [
+        "exit:then:a41be9140847501a98e35adbd0fcc4232456d8c779e65d38c1bf4c0787c52e05",
+        "then:179e6bb156672f04087dc8a13b68cceb9bc1e43599fa5eca3e417016529bd956"
+      ],
+      "origin": [
+        "a4ae350a4f0f0fdab8aef7cf7c17fd161eb06ccdae7698e301b85a7cc7f326b3"
+      ],
+      "fingerprint": "ffa9f34067cbb6573da5ccea096ee37f04bf08f3e4847a4ce4e3ce925c77a0b1",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-68",
+      "trigger": "The person starts a failed New task start again from its session.",
+      "bound": "The starts this device still keeps text for: at most 20 (KEPT in client-core/sent-task.ts), and the files of one of them.",
+      "reason": "One click reads and rewrites the device-local list of sent starts, so a second failure can give the text back again. It runs once per retry, never on render. This records the operation, not a performance repair.",
+      "guard": "Exact fingerprint and multiplicity only. Behaviour is covered by sent-task.test.ts and the web InstallCurrentHarness.test.tsx; these are correctness guards."
+    },
+    {
       "file": "apps/web/src/app/header-data.ts",
       "holder": "readQuotas/callback",
       "rule": "reader-summary",
@@ -42671,6 +42692,28 @@
       "guard": "apps/mobile/src/lib/logging.test.ts: Unicode unload regression proves the newest crash and stack survive, older records are counted as dropped, and the request fits keepalive. The exact fingerprint guards each literal bound."
     },
     {
+      "file": "apps/web/src/features/credentials/session/RefusedLaunchBanner.tsx",
+      "holder": "RefusedLaunchBanner/RefusedLaunchBanner/startAgain/callback",
+      "rule": "helper-consumer",
+      "tokens": "8d003bf9a40495dcb70a219159140cd1bf6ba45a3ddb15c36b7f32834ac6c33c",
+      "gate": [
+        "exit:then:26a36ce315907836348f939a1e779486b48bc6fff560b363b36fe4deadd01f29",
+        "else:0e13b79946fb6f9344803b18908aa2ee56ee4ea1dc9f2ad1a4709a2863042947",
+        "then:a1c3f29521c7e3c8ccaf50bc0a25fc38ff26f7c331aa6dc203692fd4192a375c"
+      ],
+      "origin": [
+        "1166731959f2e4a838c5818d0a8a88da7992ab48c93814c0caf5c067dbb7739a"
+      ],
+      "fingerprint": "1aa8589482e41f98695d4cc90041a2242523d915ade31562e363d7ad630f1934",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-68",
+      "trigger": "The person starts a failed New task start again from its session.",
+      "bound": "The starts this device still keeps text for: at most 20 (KEPT in client-core/sent-task.ts), and the files of one of them.",
+      "reason": "One click reads and rewrites the device-local list of sent starts, so a second failure can give the text back again. It runs once per retry, never on render. This records the operation, not a performance repair.",
+      "guard": "Exact fingerprint and multiplicity only. Behaviour is covered by sent-task.test.ts and the web InstallCurrentHarness.test.tsx; these are correctness guards."
+    },
+    {
       "file": "packages/client-core/src/conversation/transcript-log.ts",
       "holder": "firstAnchor",
       "rule": "loop:for-of",
@@ -43077,6 +43120,27 @@
       "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
       "reason": "Finds one checkout by path through repositoryScanOf, or by its own id when the machine is known.",
       "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/features/terminal/InstallCurrentHarness.tsx",
+      "holder": "InstallCurrentHarnessControl/InstallCurrentHarnessControl/restart/callback",
+      "rule": "helper-consumer",
+      "tokens": "e7c0c994a658643836e439c90fe2b78febb8d7064849f0aa0088e6a2db0b93cd",
+      "gate": [
+        "exit:then:a41be9140847501a98e35adbd0fcc4232456d8c779e65d38c1bf4c0787c52e05",
+        "then:179e6bb156672f04087dc8a13b68cceb9bc1e43599fa5eca3e417016529bd956"
+      ],
+      "origin": [
+        "943b896986d11446a6417e5cc339ab59c0eff039e00be40d7595ce6b568d8e8c"
+      ],
+      "fingerprint": "fd0ddc96e453001d82afb4e46c691f7fe6d2cbd56de5af90f29b2608459d60b3",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-68",
+      "trigger": "The person starts a failed New task start again from its session.",
+      "bound": "The starts this device still keeps text for: at most 20 (KEPT in client-core/sent-task.ts), and the files of one of them.",
+      "reason": "One click reads and rewrites the device-local list of sent starts, so a second failure can give the text back again. It runs once per retry, never on render. This records the operation, not a performance repair.",
+      "guard": "Exact fingerprint and multiplicity only. Behaviour is covered by sent-task.test.ts and the web InstallCurrentHarness.test.tsx; these are correctness guards."
     },
     {
       "file": "apps/web/src/lib/project-github.ts",

@@ -8,7 +8,12 @@
  * the way out: renew the credential, or start again on another one.
  */
 
-import { useCommands, useUi } from '@podium/client-core/react'
+import { useCommands, useDeviceState, useUi } from '@podium/client-core/react'
+import {
+  resendReturnedTask,
+  returnedTaskFiles,
+  unchangedReturnedTask,
+} from '@podium/client-core/sent-task'
 import { ISSUE_ADD_SESSION_KIND } from '@podium/client-core/spawn-agent'
 import { LOADING, type MobxPool } from '@podium/client-graph'
 import { here } from '@podium/client-graph/lookup'
@@ -37,6 +42,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { EditFailedStart } from '@/features/worklist/cancelled-start'
 import { CredentialMenuItems } from './CredentialMenuItems'
 import { useOpenCredentials } from './SessionCredentialNotice'
 import { useHarnessAccepts, useSessionCredentials } from './use-session-credentials'
@@ -53,6 +59,7 @@ export function RefusedLaunchBannerView({
   onRenew,
   onPick,
   onDismiss,
+  edit,
 }: {
   refusal: AccessRefusal
   choices: readonly CredentialChoice[]
@@ -61,6 +68,8 @@ export function RefusedLaunchBannerView({
   onRenew: () => void
   onPick: (credentialId: CredentialId | null) => void
   onDismiss: () => void
+  /** The way back to the text it was started with. */
+  edit?: JSX.Element
 }): JSX.Element {
   return (
     <div className="pane-state-bar" data-tone="fault" role="status">
@@ -93,6 +102,7 @@ export function RefusedLaunchBannerView({
           <CredentialMenuItems choices={choices} selected={undefined} onSelect={onPick} />
         </DropdownMenuContent>
       </DropdownMenu>
+      {edit}
       <Button type="button" size="xs" variant="ghost" className="shrink-0" onClick={onDismiss}>
         Dismiss
       </Button>
@@ -163,6 +173,7 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
   const acceptsOf = useHarnessAccepts(launch?.machineId)
   const commands = useCommands<Trpc>()
   const ui = useUi()
+  const device = useDeviceState()
   const openCredentials = useOpenCredentials()
   const choices =
     credentials.views && launch?.agentKind && launch.machineId
@@ -187,28 +198,40 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
     // made goes through the issue again: the server plans its folder (the refused
     // one was never made) and composes its prompt from the task. An agent the issue
     // does not name is kept as it was chosen, since the credential is for it.
-    const started = issueStart
-      ? commands.sessions.startIssueSession({
-          issueId: issueStart.issueId,
-          mode: issueStart.mode,
-          ...(issueStart.issueNamesAgent ? {} : chosenAgent),
-          ...(issueStart.forceUnknownModel ? { forceUnknownModel: true } : {}),
-          credentialId,
-        })
-      : launch.draftIssue
-        ? commands.sessions.spawnDraftAgent({
-            target: { path: launch.cwd, repoPath: launch.draftIssue.repoPath, ...machine },
-            ...chosenAgent,
-            ...(firstPrompt ? { firstPrompt } : {}),
-            credentialId,
-          })
-        : commands.sessions.launch({
-            target: { path: launch.cwd, repoPath: launch.cwd, ...machine },
-            ...chosenAgent,
-            ...(launch.issueId ? { issueId: launch.issueId } : {}),
-            ...(firstPrompt ? { firstPrompt } : {}),
-            credentialId,
-          })
+    const task = unchangedReturnedTask(device, sessionId)
+    const prompt = task?.title ?? firstPrompt
+    const attachments = task ? returnedTaskFiles(task) : []
+    let started: { sessionId: SessionId }
+    if (issueStart) {
+      started = commands.sessions.startIssueSession({
+        issueId: issueStart.issueId,
+        mode: issueStart.mode,
+        ...(issueStart.issueNamesAgent ? {} : chosenAgent),
+        ...(issueStart.forceUnknownModel ? { forceUnknownModel: true } : {}),
+        credentialId,
+      })
+    } else if (launch.draftIssue) {
+      const again = commands.sessions.spawnDraftAgent({
+        target: { path: launch.cwd, repoPath: launch.draftIssue.repoPath, ...machine },
+        ...chosenAgent,
+        ...(prompt ? { firstPrompt: prompt } : {}),
+        ...(attachments.length ? { attachments } : {}),
+        credentialId,
+      })
+      started = again
+      resendReturnedTask(device, sessionId, {
+        createSessionId: again.sessionId,
+        createIssueId: again.issueId,
+      })
+    } else {
+      started = commands.sessions.launch({
+        target: { path: launch.cwd, repoPath: launch.cwd, ...machine },
+        ...chosenAgent,
+        ...(launch.issueId ? { issueId: launch.issueId } : {}),
+        ...(prompt ? { firstPrompt: prompt } : {}),
+        credentialId,
+      })
+    }
     dismiss()
     ui.navigateToSession(started.sessionId)
   }
@@ -220,6 +243,7 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
       onRenew={openCredentials}
       onPick={startAgain}
       onDismiss={dismiss}
+      edit={<EditFailedStart sessionId={sessionId} />}
     />
   )
 })
