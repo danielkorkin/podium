@@ -37,6 +37,7 @@ import {
   configureClaudeTranscriptClassifier,
 } from './instrumentation.js'
 import { claudeCodePosture } from './posture.js'
+import { claudeProjectRules } from './project-rules.js'
 import { claudeRoots } from './roots.js'
 import { claudeSkills } from './skills.js'
 import { claudeProjectSlug, locateClaudeSessionFile } from './state-locate.js'
@@ -258,6 +259,7 @@ export const claudeCodeManifest: AgentManifest = {
 
   posture: claudeCodePosture,
   skills: claudeSkills,
+  projectRules: claudeProjectRules,
   configuredTools: claudeConfiguredTools,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)

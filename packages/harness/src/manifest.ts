@@ -1334,6 +1334,26 @@ export interface HarnessSkills {
   pluginNamesStay?: true
 }
 
+/**
+ * The rules files a harness reads in a project (`AGENTS.md`, `CLAUDE.md`, …), by
+ * path from the folder they are for. Podium compares them and writes one only when
+ * a person has seen the change (`packages/model/src/settings/project-rules.ts`).
+ */
+export interface HarnessProjectRules {
+  /**
+   * What it reads in one folder: every file of the FIRST list that has one there. So
+   * `[['A.md'], ['B.md']]` reads `B.md` only without an `A.md`, and `[['A.md', 'B.md']]`
+   * reads both.
+   */
+  readonly reads: readonly (readonly string[])[]
+  /** An `@path` in one of them brings in that file. */
+  readonly imports: boolean
+  /** Those of `reads` that differ on purpose: a personal file, or an override. */
+  readonly apart: readonly string[]
+  /** Folders of single rules in its own format, which are listed and never compared. */
+  readonly folders: readonly string[]
+}
+
 // ---------------------------------------------------------------------------
 // Hook instrumentation: install layout, payload codec, transport (POD-4472).
 //
@@ -2266,6 +2286,8 @@ export interface AgentManifest {
   posture: PostureSection
   /** Where this harness finds skills, and whether a launch can leave one out. */
   skills: HarnessSkills
+  /** Which rules files it reads in a project. */
+  projectRules: HarnessProjectRules
   /** The MCP servers and plugins this agent is already set up with (names only). */
   configuredTools: ReadConfiguredTools
   /** Native-conversation discovery provider. */

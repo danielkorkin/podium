@@ -28,3 +28,5 @@ export function RepoBaseBranchMenu(props: {
     />
   )
 }
+
+export const usePodiumDefaultParentBranch = (): string => 'main'

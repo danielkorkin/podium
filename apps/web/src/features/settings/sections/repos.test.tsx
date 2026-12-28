@@ -23,6 +23,7 @@ vi.mock('@/app/store-worklist-pool', () => ({ useWorklistPool: () => h.pool }))
 vi.mock('@/features/settings/stable-access', () => ({
   useSettingsTrpc: () => ({
     repos: { setPrefix: { mutate: h.setPrefix }, remove: { mutate: h.remove } },
+    machineQueries: { ask: { query: async () => ({ ok: false, reason: 'timeout', message: '' }) } },
   }),
 }))
 vi.mock('@/lib/BaseBranchMenu', () => ({
@@ -154,7 +155,8 @@ it('opens a project detail with machine checkouts and worktrees on request', () 
   openProject()
   expect(screen.getByText('github.com/acme/podium')).toBeTruthy()
   expect(screen.getByText('flatblock')).toBeTruthy()
-  expect(screen.getByText('ludovico')).toBeTruthy()
+  // The checkout, and the machine its rules files are checked on.
+  expect(screen.getAllByText('ludovico')).toHaveLength(2)
   expect(screen.getByText('Online')).toBeTruthy()
   expect(screen.getByText('Offline')).toBeTruthy()
   expect(screen.queryByText('pod-12')).toBeNull()

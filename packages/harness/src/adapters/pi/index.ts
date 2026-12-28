@@ -29,6 +29,7 @@ import { createPiConversationProvider } from './discovery.js'
 import { piInstall, piManagedInstall } from './install.js'
 import { piInstrumentation } from './instrumentation.js'
 import { piPosture } from './posture.js'
+import { piProjectRules } from './project-rules.js'
 import { resolvePiSelection } from './selection.js'
 import { piSkills } from './skills.js'
 import { observePiState, piStateProvider } from './state.js'
@@ -224,6 +225,7 @@ export const piManifest: AgentManifest = {
 
   posture: piPosture,
   skills: piSkills,
+  projectRules: piProjectRules,
   configuredTools: piConfiguredTools,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)

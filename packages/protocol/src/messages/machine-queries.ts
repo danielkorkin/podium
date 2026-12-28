@@ -358,6 +358,36 @@ export const SkillAgentWire = z.object({
   reason: z.string().max(500).optional(),
 })
 export type SkillAgentWire = z.infer<typeof SkillAgentWire>
+/** The longest rules file a `project-rules.list` answer carries, in bytes. */
+export const PROJECT_RULES_FILE_MAX_BYTES = 128 * 1024
+
+const RulesFileName = z.string().min(1).max(256)
+
+/** One rules file at the top of a project, by its path from there. */
+export const ProjectRulesFileWire = z.object({
+  name: RulesFileName,
+  /** Absent: it is too large, or could not be read inside the project. */
+  text: z.string().max(PROJECT_RULES_FILE_MAX_BYTES).optional(),
+  /** What a save checks the file against (`files.write`). */
+  baseHash: z.string().max(128).optional(),
+  /** The file of the project it is a link to, by its path from the project's top. */
+  linkTo: z.string().max(4096).optional(),
+  problem: z.enum(['too-large', 'unreadable']).optional(),
+  /** Git has changes of it that are not committed, or does not have it at all. */
+  uncommitted: z.boolean().optional(),
+})
+export type ProjectRulesFileWire = z.infer<typeof ProjectRulesFileWire>
+
+/** Which rules files an agent program reads (`HarnessProjectRules` in `@podium/harness`). */
+export const ProjectRulesAgentWire = z.object({
+  harness: z.string().min(1).max(64),
+  installed: z.boolean(),
+  reads: boundedArray(boundedArray(RulesFileName, 32), 8),
+  imports: z.boolean(),
+  apart: boundedArray(RulesFileName, 32),
+})
+export type ProjectRulesAgentWire = z.infer<typeof ProjectRulesAgentWire>
+
 /** One MCP server or plugin of an agent's own config. */
 export const HarnessToolWire = z.object({
   kind: z.enum(['mcp', 'plugin']),
@@ -902,6 +932,29 @@ export const MACHINE_QUERY_KINDS = {
       skills: boundedArray(SkillWire, SKILLS_LIST_MAX),
       /** More were found than one answer holds. */
       truncated: z.boolean().optional(),
+    }),
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 20_000,
+    askedBy: ['member'],
+  }),
+  /**
+   * `project-rules.list`: the rules files (`AGENTS.md`, `CLAUDE.md`, …) at the top of a project's
+   * checkout, with their text, and which agent program reads which. `projectPath` is the server's.
+   */
+  projectRulesList: machineQueryKind({
+    kind: 'project-rules.list',
+    request: z.object({
+      repoId: RepoIdField,
+      projectPath: z.string().max(4096).optional(),
+    }),
+    answer: z.object({
+      projectPath: z.string().max(4096),
+      agents: boundedArray(ProjectRulesAgentWire, 64),
+      files: boundedArray(ProjectRulesFileWire, 64),
+      /** Folders of single rules in one agent program's own format, with how many are in each. */
+      folders: boundedArray(z.object({ path: RulesFileName, count: z.number().int() }), 32),
+      /** Rules files further down in the project, which are not compared. */
+      below: boundedArray(z.string().max(4096), 50),
     }),
     maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
     timeoutMs: 20_000,

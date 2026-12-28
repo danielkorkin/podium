@@ -29,6 +29,7 @@ import {
   antigravityRoots,
 } from './paths.js'
 import { antigravityPosture } from './posture.js'
+import { antigravityProjectRules } from './project-rules.js'
 import { antigravitySkills } from './skills.js'
 import { antigravityState, observeAntigravity } from './state.js'
 import { antigravityTranscript } from './transcript.js'
@@ -152,6 +153,7 @@ export const antigravityManifest: AgentManifest = {
   ),
   posture: antigravityPosture,
   skills: antigravitySkills,
+  projectRules: antigravityProjectRules,
   configuredTools: antigravityConfiguredTools,
   launch(opts) {
     // The session's tool mounts (POD-7776) go where the exec path's do: the session-only

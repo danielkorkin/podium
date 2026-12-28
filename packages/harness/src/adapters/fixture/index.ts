@@ -141,6 +141,7 @@ export const fixtureManifest: AgentManifest = {
     nested: false,
     perLaunchSwitch: unsupported('The fixture reads no skills, so it has none to leave out'),
   },
+  projectRules: { reads: [['FIXTURE.md']], imports: false, apart: [], folders: [] },
   configuredTools: async () => [],
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)

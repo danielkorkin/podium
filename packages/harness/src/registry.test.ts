@@ -827,6 +827,8 @@ describe('open HarnessId vs closed BuiltinHarnessKind (POD-303)', () => {
       // Irreducible (POD-6858): every harness process runs on some terms; the
       // identity section is the honest answer for a harness with no flags yet.
       posture: unchangedPosture,
+      // Irreducible: which of a project's rules files it reads.
+      projectRules: { reads: [['AGENTS.md']], imports: false, apart: [], folders: [] },
       // Irreducible: "reads no skills" is empty lists and a reason.
       skills: {
         globalDirs: () => [],

@@ -66,6 +66,13 @@ defineQueryKind({
   serverFields: ['projectPath'],
   forMachine: projectOn,
 })
+/** The rules files in a project's checkout: what `files.read` of them takes. */
+defineQueryKind({
+  kind: K.projectRulesList,
+  mayAsk: mayUse,
+  serverFields: ['projectPath'],
+  forMachine: projectOn,
+})
 defineQueryKind({ kind: K.skillsSearch, mayAsk: mayUse })
 /** It reads a repository with the machine's own git sign-in, so it takes who may add skills. */
 defineQueryKind({

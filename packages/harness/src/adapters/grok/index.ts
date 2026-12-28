@@ -30,6 +30,7 @@ import { grokInstall, grokManagedInstall } from './install.js'
 import { grokInstrumentation, grokSessionPaths } from './instrumentation.js'
 import { grokMcpPlugin } from './mcp.js'
 import { grokPosture } from './posture.js'
+import { grokProjectRules } from './project-rules.js'
 import { grokSkills } from './skills.js'
 import { locateGrokTranscript } from './state-locate.js'
 import { grokStateProvider, observeGrokState } from './state-provider.js'
@@ -187,6 +188,7 @@ export const grokManifest: AgentManifest = {
 
   posture: grokPosture,
   skills: grokSkills,
+  projectRules: grokProjectRules,
   configuredTools: grokConfiguredTools,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)

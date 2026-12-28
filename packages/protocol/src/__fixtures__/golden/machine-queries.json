@@ -193,6 +193,63 @@
       "encoded": "\"machine-offline\""
     },
     {
+      "schema": "ProjectRulesAgentWire",
+      "variant": "minimal",
+      "wire": {
+        "harness": "harness",
+        "installed": true,
+        "reads": [],
+        "imports": true,
+        "apart": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"harness\":\"harness\",\"installed\":true,\"reads\":[],\"imports\":true,\"apart\":[]}"
+    },
+    {
+      "schema": "ProjectRulesAgentWire",
+      "variant": "full",
+      "wire": {
+        "harness": "harness",
+        "installed": true,
+        "reads": [["reads[0][0]"]],
+        "imports": true,
+        "apart": ["apart[0]"]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"harness\":\"harness\",\"installed\":true,\"reads\":[[\"reads[0][0]\"]],\"imports\":true,\"apart\":[\"apart[0]\"]}"
+    },
+    {
+      "schema": "ProjectRulesFileWire",
+      "variant": "minimal",
+      "wire": {
+        "name": "name"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\"}"
+    },
+    {
+      "schema": "ProjectRulesFileWire",
+      "variant": "full",
+      "wire": {
+        "name": "name",
+        "text": "text",
+        "baseHash": "baseHash",
+        "linkTo": "linkTo",
+        "problem": "too-large",
+        "uncommitted": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"name\",\"text\":\"text\",\"baseHash\":\"baseHash\",\"linkTo\":\"linkTo\",\"problem\":\"too-large\",\"uncommitted\":true}"
+    },
+    {
       "schema": "SkillAgentWire",
       "variant": "minimal",
       "wire": {

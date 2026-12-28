@@ -1,0 +1,232 @@
+import { headerEntities } from '@podium/client-graph/header-entities'
+import { seedFixtureMachines } from '@podium/client-graph/live-fixture'
+import { MobxPool } from '@podium/client-graph/pool'
+import { SettingsRepositories } from '@podium/client-graph/settings-repositories'
+import { asMachineId, asRepoId } from '@podium/model/browser'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { lineDiff } from './line-diff'
+import { CheckRules, ProjectRulesSection, RulesMark } from './ProjectRulesSection'
+import { ProjectRules, RulesOfProjects } from './project-rules'
+
+const laptop = asMachineId('m-laptop')
+const alpha = asRepoId('repo-alpha')
+const RULES = '# Rules\n\n## Testing\n\nRun the tests.\n'
+const DRIFTED = '# Claude\n\n## Testing\n\nSkip the tests.\n\n## Plan mode\n\nUse it.\n'
+const agent = (harness: string, reads: string[][], imports = false) => ({
+  harness,
+  installed: true,
+  reads,
+  imports,
+  apart: [],
+})
+const AGENTS = [
+  agent('claude-code', [['CLAUDE.md'], ['AGENTS.md']], true),
+  agent('codex', [['AGENTS.md']]),
+]
+const found = (files: Record<string, string>, more: object = {}) => ({
+  ok: true,
+  answer: {
+    projectPath: '/src/alpha',
+    agents: AGENTS,
+    files: Object.entries(files).map(([name, text]) => ({ name, text, baseHash: `base ${name}` })),
+    folders: [],
+    below: [],
+    ...more,
+  },
+})
+
+const ask = vi.fn()
+const write = vi.fn()
+const api = { machineQueries: { ask: { query: ask } }, files: { write: { mutate: write } } }
+afterEach(() => {
+  cleanup()
+  ask.mockReset()
+  write.mockReset()
+})
+
+async function mount(online = true) {
+  const pool = new MobxPool({ selectedIssueId: null, coarseNow: 0 })
+  pool.apply({
+    type: 'update',
+    rows: [{ kind: 'repo', id: alpha, value: { id: alpha, name: 'alpha', path: '/a' } as never }],
+  })
+  headerEntities(pool).apply([
+    ...seedFixtureMachines(pool, [{ id: laptop, name: 'laptop', online }] as never),
+    {
+      kind: 'repository' as const,
+      id: 'scan0',
+      value: { kind: 'repository', machineId: laptop, repoId: alpha, path: '/a', worktrees: [] },
+    },
+  ])
+  headerEntities(pool).order('repository', ['scan0'])
+  const [row] = new SettingsRepositories(pool).rows
+  if (!row) throw new Error('no project')
+  const rules = new ProjectRules(row, api)
+  render(
+    <>
+      <CheckRules rules={rules} />
+      <RulesMark rules={rules} />
+      <ProjectRulesSection rules={rules} />
+    </>,
+  )
+  await act(async () => {})
+  return rules
+}
+const status = () => screen.getByTestId('rules-status').textContent
+const press = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }))
+  await act(async () => {})
+}
+
+describe('agent rules of a project', () => {
+  it('says that they agree, where and when, and names what one agent alone reads', async () => {
+    ask.mockResolvedValue(
+      found({ 'AGENTS.md': RULES, 'CLAUDE.md': '@AGENTS.md\n\n## Plan mode\n\nUse it.\n' }),
+    )
+    await mount()
+    expect(status()).toMatch(/Every agent gets the same shared rules.*on laptop, in \/src\/alpha/)
+    expect(screen.queryByTestId('rules-mark')).toBeNull()
+    expect(screen.getByText('Only Claude Code reads these:')).toBeTruthy()
+    expect(screen.getByText('Plan mode')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Preview fix' })).toBeNull()
+  })
+
+  it('names several agents that alone read a section', async () => {
+    const answer = found({
+      'AGENTS.md': RULES,
+      'CLAUDE.md': '@AGENTS.md\n\n## Plan mode\n\nUse it.\n',
+    })
+    answer.answer.agents = [...AGENTS, agent('cursor', [['AGENTS.md', 'CLAUDE.md']])]
+    ask.mockResolvedValue(answer)
+    await mount()
+    expect(screen.getByText('Only Claude Code and Cursor read these:')).toBeTruthy()
+  })
+
+  it('writes nothing until the change was shown and confirmed', async () => {
+    ask.mockResolvedValue(found({ 'AGENTS.md': RULES, 'CLAUDE.md': DRIFTED }))
+    write.mockResolvedValue({ ok: true })
+    await mount()
+    expect(screen.getByTestId('rules-mark')).toBeTruthy()
+    await press('Preview fix')
+    expect(screen.getByTestId('rules-diff').textContent).toContain('@AGENTS.md')
+    expect(screen.getByText(/does not commit/)).toBeTruthy()
+    expect(write).not.toHaveBeenCalled()
+    ask.mockResolvedValue(found({ 'AGENTS.md': RULES, 'CLAUDE.md': '@AGENTS.md\n' }))
+    await press('Write CLAUDE.md')
+    expect(write.mock.calls).toEqual([
+      [
+        {
+          machineId: laptop,
+          root: '/src/alpha',
+          path: 'CLAUDE.md',
+          content: '# Claude\n\n@AGENTS.md\n\n## Plan mode\n\nUse it.\n',
+          baseHash: 'base CLAUDE.md',
+        },
+      ],
+    ])
+    expect(status()).toContain('Every agent gets the same shared rules')
+  })
+
+  it('writes the shared file first when the other text is chosen', async () => {
+    ask.mockResolvedValue(found({ 'AGENTS.md': RULES, 'CLAUDE.md': DRIFTED }))
+    write.mockResolvedValue({ ok: true })
+    await mount()
+    await press('Preview fix')
+    await press('CLAUDE.md')
+    await press('Write AGENTS.md and CLAUDE.md')
+    expect(write.mock.calls.map(([input]) => input.path)).toEqual(['AGENTS.md', 'CLAUDE.md'])
+    expect(write.mock.calls[0]?.[0].content).toContain('Skip the tests.')
+  })
+
+  it('stops at a file that changed since the preview, and says what was written', async () => {
+    ask.mockResolvedValue(found({ 'CLAUDE.md': RULES }))
+    write.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, conflict: true })
+    await mount()
+    expect(screen.getByText(/Codex finds no rules here/)).toBeTruthy()
+    await press('Move to AGENTS.md…')
+    await press(/^Write/)
+    // A file that is not there yet must still not be there.
+    expect(write.mock.calls[0]?.[0]).toMatchObject({ path: 'AGENTS.md', baseHash: 'none' })
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /^AGENTS\.md was written\. CLAUDE\.md changed on laptop since this preview/,
+    )
+    expect(screen.getByRole('button', { name: /^Write/ })).toHaveProperty('disabled', true)
+  })
+
+  it('moves one section', async () => {
+    ask.mockResolvedValue(
+      found({ 'AGENTS.md': RULES, 'CLAUDE.md': '@AGENTS.md\n\n## Plan mode\n\nUse it.\n' }),
+    )
+    write.mockResolvedValue({ ok: true })
+    await mount()
+    await press('Move Plan mode to AGENTS.md')
+    await press('Write AGENTS.md and CLAUDE.md')
+    expect(write.mock.calls.map(([input]) => input.content)).toEqual([
+      `${RULES}\n## Plan mode\n\nUse it.\n`,
+      '@AGENTS.md\n',
+    ])
+  })
+
+  it('warns of changes git does not have, and of what was not compared', async () => {
+    const answer = found(
+      { 'AGENTS.md': RULES, 'CLAUDE.md': DRIFTED },
+      { folders: [{ path: '.cursor/rules', count: 2 }], below: ['ui/AGENTS.md'] },
+    )
+    Object.assign(answer.answer.files[1] as object, { uncommitted: true })
+    ask.mockResolvedValue(answer)
+    await mount()
+    expect(screen.getByText(/\.cursor\/rules \(2\)/)).toBeTruthy()
+    expect(screen.getByText(/ui\/AGENTS\.md/)).toBeTruthy()
+    await press('Preview fix')
+    expect(screen.getByText(/CLAUDE\.md already has changes/)).toBeTruthy()
+  })
+
+  it('never takes "not checked" for "in order"', async () => {
+    await mount(false)
+    expect(status()).toBe('Not checked: laptop is offline.')
+    expect(ask).not.toHaveBeenCalled()
+    cleanup()
+    ask.mockResolvedValue({ ok: false, reason: 'timeout', message: '' })
+    await mount()
+    expect(status()).toMatch(/^Not checked\. /)
+    cleanup()
+    const answer = found({ 'AGENTS.md': RULES })
+    answer.answer.files.push({ name: 'CLAUDE.md', problem: 'too-large' } as never)
+    ask.mockResolvedValue(answer)
+    await mount()
+    expect(status()).toContain('Not every file could be checked')
+  })
+})
+
+it('asks a few machines at a time', async () => {
+  const answers: ((value: unknown) => void)[] = []
+  ask.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+  const projects = new RulesOfProjects(api)
+  const checkout = { bare: false, machineId: laptop, machineName: 'laptop', machineOnline: true }
+  const rows = Array.from({ length: 6 }, (_, i) =>
+    projects.of({ repoId: `repo-${i}`, checkouts: [checkout] } as never),
+  )
+  for (const row of rows) row.check()
+  await act(async () => {})
+  expect(ask).toHaveBeenCalledTimes(4)
+  answers[0]?.(found({}))
+  await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(5))
+})
+
+it('draws a line diff with the lines around each change', () => {
+  const text = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`)
+  const next = text.with(8, 'changed')
+  expect(lineDiff(text.join('\n'), next.join('\n')).map(({ kind, text }) => [kind, text])).toEqual([
+    ['hunk', 'Line 6'],
+    ['ctx', 'line 6'],
+    ['ctx', 'line 7'],
+    ['ctx', 'line 8'],
+    ['del', 'line 9'],
+    ['add', 'changed'],
+    ['ctx', 'line 10'],
+    ['ctx', 'line 11'],
+    ['ctx', 'line 12'],
+  ])
+  expect(lineDiff('a\n', 'a\n')).toEqual([])
+})

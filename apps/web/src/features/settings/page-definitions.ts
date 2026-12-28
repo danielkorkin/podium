@@ -505,6 +505,12 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'add project scan clone folder remote prefix base branch worktrees remove',
       ),
       row(
+        'repos',
+        'Agent rules',
+        'Whether AGENTS.md, CLAUDE.md and similar files in a project say the same.',
+        'agents.md claude.md gemini.md instructions drift differ sync import',
+      ),
+      row(
         'workflow',
         'Default base branch',
         'Where new tasks branch from and land, unless the project sets its own.',

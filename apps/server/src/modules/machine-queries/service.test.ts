@@ -1154,6 +1154,18 @@ describe('small query access', () => {
     await Promise.all(asked)
   })
 
+  it('reads the rules files of a project by its id, never of a folder the caller names', async () => {
+    const { service, sent } = smallService()
+    const request = { repoId: 'repo-1', projectPath: '/private' } as never
+    const asked = service
+      .ask(MACHINE_QUERY_KINDS.projectRulesList, LAPTOP, request, { member: MEMBER })
+      .catch((error: unknown) => error)
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ request: { repoId: 'repo-1', projectPath: '/registered' } })
+    service.close()
+    await asked
+  })
+
   it('lets who may use the machine search for skills, and only who manages it read a repository', async () => {
     const search = { catalogue: 'skills.sh', query: 'review' } as const
     const look = { source: 'acme/tools', projectPath: '/private' }

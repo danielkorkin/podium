@@ -16,6 +16,12 @@ import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import {
+  CheckRules,
+  ProjectRulesSection,
+  RulesMark,
+} from '@/features/project-rules/ProjectRulesSection'
+import { type ProjectRules, RulesOfProjects } from '@/features/project-rules/project-rules'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { RepoBaseBranchMenu, usePodiumDefaultParentBranch } from '@/lib/BaseBranchMenu'
 import { throughRestarts } from '@/lib/chunk-recovery'
@@ -46,6 +52,8 @@ export const ReposSection = observer(function ReposSection({
   agentTools?: AgentToolsOf
 }) {
   const view = useOpeningView(useWorklistPool(), createRepositories)
+  const trpc = useSettingsTrpc()
+  const [rules] = useState(() => new RulesOfProjects(trpc))
   const { openTakeover, closeTakeover } = useSettingsFrame()
   const openAddProject = () =>
     openTakeover({
@@ -89,6 +97,7 @@ export const ReposSection = observer(function ReposSection({
             <ProjectRow
               key={row.key}
               row={row}
+              rules={rules.of(row)}
               podiumDefault={podiumDefault}
               agentTools={agentTools}
             />
@@ -101,10 +110,12 @@ export const ReposSection = observer(function ReposSection({
 
 const ProjectRow = observer(function ProjectRow({
   row,
+  rules,
   podiumDefault,
   agentTools,
 }: {
   row: SettingsRepository
+  rules: ProjectRules
   podiumDefault: string | undefined
   agentTools: AgentToolsOf | undefined
 }) {
@@ -116,7 +127,7 @@ const ProjectRow = observer(function ProjectRow({
       onClick={() =>
         openTakeover({
           title: row.name,
-          content: <ProjectDetail row={row} agentTools={agentTools} />,
+          content: <ProjectDetail row={row} rules={rules} agentTools={agentTools} />,
         })
       }
       subtitle={
@@ -136,6 +147,8 @@ const ProjectRow = observer(function ProjectRow({
           <span>
             {row.worktreeCount} {row.worktreeCount === 1 ? 'worktree' : 'worktrees'}
           </span>
+          <CheckRules rules={rules} />
+          <RulesMark rules={rules} />
         </>
       }
     />
@@ -144,9 +157,11 @@ const ProjectRow = observer(function ProjectRow({
 
 const ProjectDetail = observer(function ProjectDetail({
   row,
+  rules,
   agentTools,
 }: {
   row: SettingsRepository
+  rules: ProjectRules
   agentTools: AgentToolsOf | undefined
 }) {
   const { openTakeover } = useSettingsFrame()
@@ -190,6 +205,8 @@ const ProjectDetail = observer(function ProjectDetail({
           value={<span className="settings-value break-all">{row.origin ?? 'Local only'}</span>}
         />
       </Section>
+      <CheckRules rules={rules} />
+      <ProjectRulesSection rules={rules} />
       <Section title="Checkouts" hint="Where this repository lives on each machine." list>
         {row.checkouts.map((checkout) => (
           <CheckoutRow key={checkout.scan.id} checkout={checkout} />

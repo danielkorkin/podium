@@ -44,6 +44,7 @@ import {
   OPENAI_API_KEY_VARIABLE,
 } from './plan-provider.js'
 import { codexMcpServerKey, codexPosture } from './posture.js'
+import { codexProjectRules } from './project-rules.js'
 import { codexRoots } from './roots.js'
 import { codexSkills } from './skills.js'
 import {
@@ -476,6 +477,7 @@ export const codexManifest: AgentManifest = {
 
   posture: codexPosture,
   skills: codexSkills,
+  projectRules: codexProjectRules,
   configuredTools: codexConfiguredTools,
   launch(opts) {
     // Session identity never enters model-visible instructions.

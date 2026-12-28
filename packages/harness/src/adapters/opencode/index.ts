@@ -26,6 +26,7 @@ import { opencodeInstall, opencodeManagedInstall } from './install.js'
 import { opencodeMcpLaunch, opencodeMcpServers } from './mcp.js'
 import { opencodeDataRoot, opencodeDbPathForSession, opencodeNewSessionId } from './paths.js'
 import { opencodePosture } from './posture.js'
+import { opencodeProjectRules } from './project-rules.js'
 import { opencodeSkills } from './skills.js'
 import { observeOpencodeState, opencodeStateProvider } from './state.js'
 import { opencodePromptTextMatches, opencodeTranscript } from './transcript.js'
@@ -140,6 +141,7 @@ export const opencodeManifest: AgentManifest = {
 
   posture: opencodePosture,
   skills: opencodeSkills,
+  projectRules: opencodeProjectRules,
   configuredTools: opencodeConfiguredTools,
   newSessionId: opencodeNewSessionId,
   launch(opts) {

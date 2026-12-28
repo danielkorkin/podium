@@ -9,7 +9,8 @@ import { AppSheet } from '@/app/AppSheet'
 import type { Trpc } from '@/app/trpc'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
-import { type DiffRow, splitPath } from './diff-model'
+import { DiffLines } from './DiffLines'
+import { splitPath } from './diff-model'
 import { DiffView } from './diff-view'
 import { entryBadge, entryStatus, entryTone, type StatusEntry } from './git-panel'
 
@@ -435,12 +436,7 @@ const FilePane = observer(function FilePane({
           </div>
         ) : (
           <>
-            <div className="diff-lines">
-              {parsed.rows.map((row, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a static parsed list
-                <Row key={i} row={row} />
-              ))}
-            </div>
+            <DiffLines rows={parsed.rows} />
             {parsed.truncated > 0 && (
               <div className="diff-notice">
                 {parsed.truncated.toLocaleString()} further lines are not shown — this diff is
@@ -453,32 +449,6 @@ const FilePane = observer(function FilePane({
     </>
   )
 })
-
-function Row({ row }: { row: DiffRow }): JSX.Element {
-  if (row.kind === 'hunk')
-    return (
-      <div className="diff-row diff-row-hunk">
-        <span className="diff-hunk-inner">
-          <span className="diff-hunk-span">{row.text}</span>
-          {row.context && <span className="diff-hunk-context">{row.context}</span>}
-        </span>
-      </div>
-    )
-  if (row.kind === 'note')
-    return (
-      <div className="diff-row diff-row-note">
-        <span className="diff-note-text">{row.text}</span>
-      </div>
-    )
-  return (
-    <div className={`diff-row diff-row-${row.kind}`}>
-      <span className="diff-num">{row.oldNo ?? ''}</span>
-      <span className="diff-num">{row.newNo ?? ''}</span>
-      <span className="diff-sign">{row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ' '}</span>
-      <span className="diff-code">{row.text === '' ? ' ' : row.text}</span>
-    </div>
-  )
-}
 
 /**
  * Loading is a shape (POD-394): the diff arrives as lines, so the wait is drawn

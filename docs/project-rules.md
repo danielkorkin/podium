@@ -1,0 +1,50 @@
+# Agent rules of a project
+
+Agents take a project's rules from different files: most read `AGENTS.md`, Claude Code reads
+`CLAUDE.md`, others have a file of their own. When two of them say different things, two agents
+work by different rules in the same project. Settings → Projects → a project → **Agent rules** shows
+the files, which agents read them, and whether they agree. A project whose files differ is marked in
+the list.
+
+## When files agree
+
+`AGENTS.md` is the shared file. Another file agrees with it when it is a link to it, imports it
+(`@AGENTS.md`) or points to it, or holds the same sections. White space, line endings and list
+markers do not count.
+
+Podium warns when:
+
+- a section with the same heading says something else in the other file;
+- an agent reads only the other file, and that file lacks a section of `AGENTS.md`;
+- there is no `AGENTS.md`, and an agent installed on that machine finds no rules.
+
+Sections that only one agent reads are allowed. They are listed ("Only Claude Code reads these") and
+each can be moved to `AGENTS.md`.
+
+Not compared: files in subfolders (named on the page), folders of single rules such as
+`.cursor/rules`, and personal files such as `CLAUDE.local.md`. Your global files in your home folder
+are never read.
+
+## Fixing them
+
+**Preview fix** shows every line that would change. The other file becomes an import of `AGENTS.md`
+followed by its own sections. For a section that differs, choose whose text stays, or keep both.
+Where an agent does not follow imports, no fix is offered that would leave it without the rules.
+
+Nothing is written before you press **Write**. Podium then writes to the checkout and machine named
+on the page, and does not commit: running tasks and new worktrees get the change after you commit it.
+A file that changed since the preview is left alone. If two files are written and the second is
+refused, the page says that the first was written.
+
+## What a check covers
+
+A check runs when you open the page or press **Check again**, on one machine's checkout, and shows
+its time. "Not checked" (the machine is offline, or a file is too long or cannot be read) never
+means that the files agree.
+
+## For developers
+
+- Which files an agent reads: `projectRules` in each adapter's manifest (`packages/harness`).
+- Comparing and fixing, without any I/O: `packages/model/src/settings/project-rules.ts`.
+- Reading the files: the machine query `project-rules.list` (`apps/daemon/src/project-rules/list.ts`).
+- The page and the previewed write: `apps/web/src/features/project-rules/`.

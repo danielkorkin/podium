@@ -1,36 +1,44 @@
 /**
  * SETTINGS → Projects, REAL, IN A BROWSER (POD-6267).
  *
- * Mounts the SHIPPING `ReposSection` inside the settings pane's own classes, at
- * the sheet's form width, on the sheet's card ground, so spacing and type read
- * as they do in the app. `?theme=light` opens the Paper appearance; `?width=`
- * narrows the pane to check the stacked layout.
+ * Mounts the SHIPPING `ReposSection` in the real settings frame, which owns the
+ * page of one project. `?theme=light` opens the Paper appearance; a narrow
+ * window checks the stacked layout.
  */
+import {
+  legacyServerCapabilities,
+  ServerCapabilitiesContext,
+} from '@podium/client-core/react/server-capabilities'
 import type { JSX } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ReposSection } from '@/features/settings/sections/repos'
+import { SettingsControlsContext } from '@/features/settings/sections/shared'
+import { SettingsFrame } from '@/features/settings/settings-frame'
 import { sceneName } from './repos-settings-store'
 import '@/index.css'
 import '@/styles.css'
 
 const params = new URLSearchParams(location.search)
-const width = Number(params.get('width') ?? 940)
 
 function Shell(): JSX.Element {
   return (
-    // `.app-sheet-settings` carries the pane's padding and form-width variables.
-    <div
-      className="app-sheet-settings settings-pane"
-      style={{ width, background: 'var(--card)', color: 'var(--text)', minHeight: '100vh' }}
-      data-testid="repos-harness"
-      data-scene={sceneName()}
-    >
-      <div className="settings-pane-scroll" style={{ overflow: 'visible' }}>
-        <div className="settings-measure settings-section-enter">
-          <ReposSection podiumDefault="main" />
+    <ServerCapabilitiesContext.Provider value={legacyServerCapabilities}>
+      <SettingsControlsContext.Provider
+        value={{ permitted: { 'records.instancePreferences.edit': true } }}
+      >
+        <div data-testid="repos-harness" data-scene={sceneName()}>
+          <SettingsFrame
+            page="projects"
+            selectedPage
+            viewer={{ status: 'ready', sections: [], retry() {} }}
+            onClose={() => {}}
+            onPageChange={() => {}}
+          >
+            <ReposSection podiumDefault="main" />
+          </SettingsFrame>
         </div>
-      </div>
-    </div>
+      </SettingsControlsContext.Provider>
+    </ServerCapabilitiesContext.Provider>
   )
 }
 

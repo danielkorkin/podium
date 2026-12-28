@@ -20,6 +20,7 @@ import { cursorInstall, cursorManagedInstall } from './install.js'
 import { cursorLoginRoots, detectCursorLogin } from './login.js'
 import { cursorSelectedModel } from './model-variants.js'
 import { cursorPosture } from './posture.js'
+import { cursorProjectRules } from './project-rules.js'
 import { resolveCursorSelection } from './selection.js'
 import { cursorSessionPlugin } from './session-plugin.js'
 import { cursorSkills } from './skills.js'
@@ -112,6 +113,7 @@ export const cursorManifest: AgentManifest = {
 
   posture: cursorPosture,
   skills: cursorSkills,
+  projectRules: cursorProjectRules,
   configuredTools: cursorConfiguredTools,
   launch(opts) {
     const args = [

@@ -12,6 +12,7 @@ import { fullDevice } from '@podium/client-graph/full-device-fixture'
  * `?scene=` picks the data: `full` (default), `single`, `empty`, `loading`.
  */
 import { headerEntities } from '@podium/client-graph/header-entities'
+import { seedFixtureMachines } from '@podium/client-graph/live-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
 import type { GitRepositoryWire } from '@podium/model'
 import { asMachineId, asRepoId } from '@podium/model/browser'
@@ -182,21 +183,11 @@ function buildPool(scene: SceneName): MobxPool | null {
   })
   const rows = scans(scene)
   headerEntities(pool).apply([
-    {
-      kind: 'machine',
-      id: ludovico,
-      value: { id: ludovico, name: 'ludovico', online: true } as never,
-    },
-    {
-      kind: 'machine',
-      id: flatblock,
-      value: { id: flatblock, name: 'flatblock', online: true } as never,
-    },
-    {
-      kind: 'machine',
-      id: polaris,
-      value: { id: polaris, name: 'polaris', online: false } as never,
-    },
+    ...seedFixtureMachines(pool, [
+      { id: ludovico, name: 'ludovico', online: true },
+      { id: flatblock, name: 'flatblock', online: true },
+      { id: polaris, name: 'polaris', online: false },
+    ] as never),
     ...rows.map((value, i) => ({ kind: 'repository' as const, id: `scan${i}`, value })),
   ])
   headerEntities(pool).order(
@@ -209,9 +200,59 @@ function buildPool(scene: SceneName): MobxPool | null {
 const pool = buildPool(sceneName())
 
 export const useWorklistPool = (): MobxPool | null => pool
+export const useWorklistPoolProjection = <T>(read: (pool: MobxPool) => T, empty: T): T =>
+  pool ? read(pool) : empty
 
 /** The one write the section makes, answered the way the server answers it. */
+const AGENTS = [
+  { harness: 'claude-code', reads: [['CLAUDE.md'], ['AGENTS.md']], imports: true },
+  { harness: 'codex', reads: [['AGENTS.md']], imports: false },
+  { harness: 'antigravity', reads: [['AGENTS.md', 'GEMINI.md']], imports: false },
+].map((agent) => ({ ...agent, installed: true, apart: [] }))
+const SHARED =
+  '# Podium\n\nA self-hosted workspace for agents.\n\n## Testing\n\nRun `bun run test` before you hand over.\n\n## Style\n\nFormat only the files you changed.\n\n## Landing\n\nAsk before you merge.\n'
+const files: Record<string, Record<string, string>> = {
+  [podium]: {
+    'AGENTS.md': SHARED,
+    'CLAUDE.md':
+      '# Claude\n\nA self-hosted workspace for agents.\n\n## Testing\n\nRun every suite after each edit.\n\n## Style\n\nFormat only the files you changed.\n\n## Plan mode\n\nUse it for changes over three files.\n',
+    'GEMINI.md': '[Shared rules](AGENTS.md)\n',
+  },
+  [site]: { 'AGENTS.md': SHARED, 'CLAUDE.md': '@AGENTS.md\n\n## Plan mode\n\nUse it.\n' },
+  [notes]: { 'CLAUDE.md': SHARED },
+}
 const trpc = {
+  machineQueries: {
+    ask: {
+      async query({ machineId, request }: { machineId: string; request: { repoId: string } }) {
+        const answer = {
+          projectPath:
+            scans('full').find(
+              (scan) => scan.repoId === request.repoId && scan.machineId === machineId,
+            )?.path ?? '/src',
+          agents: AGENTS,
+          files: Object.entries(files[request.repoId] ?? {}).map(([name, text]) => ({
+            name,
+            text,
+            baseHash: 'x',
+            ...(name === 'CLAUDE.md' && request.repoId === podium ? { uncommitted: true } : {}),
+          })),
+          folders: request.repoId === podium ? [{ path: '.cursor/rules', count: 3 }] : [],
+          below: request.repoId === podium ? ['apps/web/AGENTS.md'] : [],
+        }
+        return { ok: true, answer }
+      },
+    },
+  },
+  files: {
+    write: {
+      async mutate({ root, path, content }: { root: string; path: string; content: string }) {
+        const repoId = scans('full').find((scan) => scan.path === root)?.repoId as string
+        files[repoId] = { ...files[repoId], [path]: content }
+        return { ok: true }
+      },
+    },
+  },
   repos: {
     setPrefix: {
       async mutate(input: { path: string; prefix: string }) {
