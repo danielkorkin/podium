@@ -40,7 +40,7 @@ const cases = [
     driver: 'opencode-server',
     probe: opencodeVersionProbe,
     reset: resetOpencodeVersionProbe,
-    newer: '2.0.0',
+    newer: '1.99.0',
     old: '1.17.99',
     floor: '1.18',
   },

@@ -11,7 +11,7 @@ import {
   supported,
   unsupported,
 } from '../../manifest.js'
-import { harnessVersionFloor, OPENCODE_VERSION_POLICY } from '../../version-policy.js'
+import { harnessServerVersionRange, OPENCODE_VERSION_POLICY } from '../../version-policy.js'
 import { isRecord } from '../shared/json-util.js'
 import { detectOpencodeLogin } from './auth.js'
 import { opencodeCatalog } from './catalog.js'
@@ -20,10 +20,11 @@ import { opencodeContext } from './context.js'
 import { opencodeCredentials } from './credentials.js'
 import { opencodeDescriptor } from './descriptor.js'
 import { createOpencodeConversationProvider } from './discovery.js'
+import { isOpencode2 } from './generation.js'
 import { opencodeHomeFolders } from './home.js'
 import { opencodeInstall, opencodeManagedInstall } from './install.js'
 import { opencodeMcpLaunch, opencodeMcpServers } from './mcp.js'
-import { opencodeDataRoot, opencodeDbPathForSession } from './paths.js'
+import { opencodeDataRoot, opencodeDbPathForSession, opencodeNewSessionId } from './paths.js'
 import { opencodePosture } from './posture.js'
 import { opencodeSkills } from './skills.js'
 import { observeOpencodeState, opencodeStateProvider } from './state.js'
@@ -38,6 +39,7 @@ export const opencodeManifest: AgentManifest = {
     argvPrompt: true,
     effortFlag: 'variant',
     systemPromptFlag: false,
+    // OpenCode 2 only, so `newSessionId` below decides by version.
     newSessionIdFlag: false,
     quota: false,
     oscTitle: true,
@@ -139,12 +141,16 @@ export const opencodeManifest: AgentManifest = {
   posture: opencodePosture,
   skills: opencodeSkills,
   configuredTools: opencodeConfiguredTools,
+  newSessionId: opencodeNewSessionId,
   launch(opts) {
+    const { version } = opts.harnessContext.installation
     const databasePath = opencodeDbPathForSession({
       homeDir: opts.harnessContext.home,
       podiumSessionId: opts.podiumSessionId,
       resumeValue: opts.resume?.value,
+      version,
     })
+    const nativeId = opts.resume?.value ?? opts.newSessionId
     // --variant belongs to `run`, not the persistent TUI. Seed the TUI's
     // native per-model selection in session-owned XDG state instead. Never
     // overwrite the operator's shared model.json or another session's effort.
@@ -164,7 +170,10 @@ export const opencodeManifest: AgentManifest = {
       // The permission mode (`--auto` or ask rules) is the posture section's
       // (./posture.ts), chosen by the session's mode.
       args: [
-        ...(opts.resume ? ['--session', opts.resume.value] : []),
+        // A private server: the shared background one keeps the store, config
+        // and permissions of whichever launch started it (./generation.ts).
+        ...(isOpencode2(version) ? ['--standalone'] : []),
+        ...(nativeId ? ['--session', nativeId] : []),
         ...(isSet(opts.model) ? ['-m', opts.model] : []),
         // The TUI submits this only after its model and composer are ready.
         // A named, equals-form argument also preserves option-looking text.
@@ -256,8 +265,9 @@ export const opencodeManifest: AgentManifest = {
       transport: 'loopback-tcp',
       requiresPerSessionSecret: true,
       openapiPath: '/doc',
-      // Only the floor controls admission; fixture verification is informational.
-      versionRange: supported(harnessVersionFloor(OPENCODE_VERSION_POLICY)),
+      // The floor and the 2.x bound control admission; fixture verification is
+      // informational.
+      versionRange: supported(harnessServerVersionRange(OPENCODE_VERSION_POLICY)),
       verifiedThrough: OPENCODE_VERSION_POLICY.verifiedThrough,
       /**
        * `opencode attach <url> --session <id>` — the stock TUI, pointed at the
@@ -422,6 +432,11 @@ export const opencodeManifest: AgentManifest = {
   // are already cursor-stamped (stampOpencodeItems), so the live delta carries
   // the same cursors the on-demand read produces.
   observer: supported((input, host) => {
+    // OpenCode 2 runs the conversation under the id it was given, so that id is
+    // the resume value from the start, with nothing to discover.
+    if (input.resumeValue && isOpencode2(input.harnessContext?.installation.version)) {
+      host.onResumeValue(input.resumeValue)
+    }
     const obs = observeOpencodeState({
       cwd: input.cwd,
       ...(input.podiumSessionId ? { podiumSessionId: input.podiumSessionId } : {}),

@@ -13,27 +13,75 @@ async function authHome(auth: unknown): Promise<string> {
   return home
 }
 
-/** OpenCode 2's `credential` table, as 2.6.7 creates it. */
-async function databaseHome(rows: [provider: string, value: unknown][]): Promise<string> {
-  const home = await mkdtemp(join(tmpdir(), 'podium-opencode-db-'))
-  const root = join(home, '.local', 'share', 'opencode')
-  await mkdir(root, { recursive: true })
-  const db = openDatabase(join(root, 'opencode.db'))
-  db.exec(`CREATE TABLE credential (id text PRIMARY KEY, integration_id text, label text NOT NULL,
-    value text NOT NULL, connector_id text, method_id text, active integer,
-    time_created integer NOT NULL, time_updated integer NOT NULL)`)
-  for (const [provider, value] of rows)
-    db.prepare('INSERT INTO credential VALUES (?, ?, ?, ?, NULL, NULL, 1, 0, 0)').run(
+/** A home whose OpenCode database holds these `credential` rows, by provider. */
+async function databaseHome(
+  rows: Record<string, unknown>,
+  opts: { two?: boolean; auth?: unknown } = {},
+): Promise<string> {
+  const home = await authHome(opts.auth ?? {})
+  const db = openDatabase(join(home, '.local', 'share', 'opencode', 'opencode.db'))
+  db.exec('CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, value TEXT)')
+  if (opts.two !== false) db.exec('CREATE TABLE session_v2 (id TEXT PRIMARY KEY)')
+  for (const [provider, value] of Object.entries(rows)) {
+    db.prepare('INSERT INTO credential VALUES (?, ?, ?)').run(
       `cred_${provider}`,
       provider,
-      'person@example.com',
       JSON.stringify(value),
     )
+  }
   db.close()
   return home
 }
 
 describe('OpenCode login detection', () => {
+  it('reads an OpenCode 2 sign-in from its database', async () => {
+    const home = await databaseHome({
+      openrouter: { type: 'key', key: 'test-secret' },
+      anthropic: { type: 'oauth', methodID: 'oauth', access: 'a', refresh: 'r', expires: 1 },
+    })
+    expect(detectOpencodeLogin(home)).toEqual({
+      state: 'in',
+      account: 'OpenCode · anthropic, openrouter',
+    })
+  })
+
+  it('reports out after an OpenCode 2 sign-out, whatever auth.json still says', async () => {
+    const home = await databaseHome({}, { auth: { openrouter: { type: 'api', key: 'old' } } })
+    expect(detectOpencodeLogin(home)).toEqual({ state: 'out' })
+  })
+
+  it('does not count a login whose refresh the provider refused', async () => {
+    const home = await databaseHome({
+      openai: {
+        type: 'oauth',
+        methodID: 'chatgpt-browser',
+        access: '',
+        refresh: '',
+        expires: 0,
+        metadata: { rejected: true },
+      },
+    })
+    expect(detectOpencodeLogin(home)).toEqual({ state: 'out' })
+  })
+
+  it('does not call a locked database signed out', async () => {
+    const home = await databaseHome({ openrouter: { type: 'key', key: 'test-secret' } })
+    const holder = openDatabase(join(home, '.local', 'share', 'opencode', 'opencode.db'))
+    holder.exec('BEGIN EXCLUSIVE')
+    expect(detectOpencodeLogin(home)).toEqual({ state: 'unknown' })
+    holder.exec('COMMIT')
+    holder.close()
+    expect(detectOpencodeLogin(home).state).toBe('in')
+  })
+
+  it('keeps reading auth.json beside a 1.x database, whose credential table is empty', async () => {
+    const home = await databaseHome(
+      {},
+      { two: false, auth: { openrouter: { type: 'api', key: 'test-secret' } } },
+    )
+    expect(detectOpencodeLogin(home)).toEqual({ state: 'in', account: 'OpenCode · openrouter' })
+  })
+
   it('reports configured provider names without exposing credential values', async () => {
     const home = await authHome({
       'opencode-go': { type: 'api', key: 'test-secret' },
@@ -54,20 +102,10 @@ describe('OpenCode login detection', () => {
     const home = await authHome({ 'opencode-go': { type: 'api' } })
     expect(detectOpencodeLogin(home)).toEqual({ state: 'out' })
   })
-  it('reads the logins OpenCode 2 keeps in its database', async () => {
-    const home = await databaseHome([
-      ['opencode', { type: 'oauth', methodID: 'device', access: 'test-access', expires: 1 }],
-      ['openrouter', { type: 'key', key: 'test-secret' }],
-    ])
-    expect(detectOpencodeLogin(home)).toEqual({
-      state: 'in',
-      account: 'OpenCode · opencode, openrouter',
-    })
-  })
 
   it('reports out for a database without a credential', async () => {
-    expect(detectOpencodeLogin(await databaseHome([]))).toEqual({ state: 'out' })
-    const hollow = await databaseHome([['opencode', { type: 'oauth', methodID: 'device' }]])
+    expect(detectOpencodeLogin(await databaseHome({}))).toEqual({ state: 'out' })
+    const hollow = await databaseHome({ opencode: { type: 'oauth', methodID: 'device' } })
     expect(detectOpencodeLogin(hollow)).toEqual({ state: 'out' })
   })
 

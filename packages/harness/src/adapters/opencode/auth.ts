@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openDatabase } from '@podium/runtime/sqlite'
 import type { HarnessEnvironment } from '../../manifest.js'
-import { opencodeDbPath } from './paths.js'
+import { opencodeDataRoot, opencodeDbPath } from './paths.js'
 
 export type OpencodeLogin = {
   state: 'in' | 'out' | 'unknown'
@@ -10,17 +10,17 @@ export type OpencodeLogin = {
 }
 
 /**
- * WHERE OPENCODE 1 KEEPS THE CREDENTIAL under a given home. OpenCode 2 keeps it
- * in `opencode.db` instead and imports this file when it finds one.
+ * WHERE OPENCODE 1.x KEEPS THE CREDENTIAL under a given home.
  *
  * Exported because {@link detectOpencodeLogin} is no longer the only thing that
  * needs it: a lane running the daemon against an ISOLATED home has to WRITE the
  * file this module READS, and a hand-copied path in a test helper is a path
  * that can drift from this one (POD-2772). Ask for it instead.
+ *
+ * OpenCode 2 keeps it in its database instead ({@link providersInDatabase}).
  */
 export function opencodeAuthPath(homeDir: string, env: HarnessEnvironment = {}): string {
-  const dataHome = env.XDG_DATA_HOME?.trim() || join(homeDir, '.local', 'share')
-  return join(dataHome, 'opencode', 'auth.json')
+  return join(opencodeDataRoot(homeDir, env), 'auth.json')
 }
 
 /**
@@ -45,18 +45,28 @@ export function opencodeAuthPath(homeDir: string, env: HarnessEnvironment = {}):
  * `env` is the account env: its `XDG_DATA_HOME` moves the data folder, as it
  * moves OpenCode's own, so a read for the Podium home (managed installs §4.7)
  * answers for the login there and never for the person's.
+ *
+ * Once OpenCode 2 has run here its database is the login, and `auth.json` is
+ * the leftover it imported: a sign-in adds nothing to that file and a sign-out
+ * leaves it behind, so the file is read only without such a database.
  */
 export function detectOpencodeLogin(homeDir: string, env: HarnessEnvironment = {}): OpencodeLogin {
-  const stored = databaseProviders(opencodeDbPath(homeDir, env))
-  const providers = [
-    ...new Set([...(stored ?? []), ...fileProviders(opencodeAuthPath(homeDir, env))]),
-  ].sort()
-  if (providers.length > 0) return { state: 'in', account: `OpenCode · ${providers.join(', ')}` }
-  return { state: stored === undefined ? 'unknown' : 'out' }
+  let providers: string[]
+  try {
+    providers =
+      providersInDatabase(opencodeDbPath(homeDir, env)) ??
+      providersInFile(opencodeAuthPath(homeDir, env))
+  } catch {
+    return { state: 'unknown' }
+  }
+  if (providers.length === 0) return { state: 'out' }
+  return {
+    state: 'in',
+    account: `OpenCode · ${[...new Set(providers)].sort().join(', ')}`,
+  }
 }
 
-/** The providers OpenCode 1's `auth.json` holds a credential for. */
-function fileProviders(path: string): string[] {
+function providersInFile(path: string): string[] {
   try {
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
     if (!isRecord(parsed)) return []
@@ -69,39 +79,47 @@ function fileProviders(path: string): string[] {
 }
 
 /**
- * The providers OpenCode 2's database holds a credential for; none when there is
- * no database or it has no such table (OpenCode 1). `undefined`: unreadable.
+ * The providers signed in to in an OpenCode 2 database, or undefined when the
+ * file is not one. 1.x has a `credential` table too and leaves it empty
+ * (measured, 1.19.6), so `session_v2`, which only 2.x makes, tells them apart.
+ *
+ * A server that is exiting holds the file locked for a moment (measured,
+ * 2.6.7), so the read waits for it. One that still fails throws, which the caller
+ * reports as unknown: "signed out" would be a guess.
  */
-function databaseProviders(path: string): string[] | undefined {
-  if (!existsSync(path)) return []
+function providersInDatabase(path: string): string[] | undefined {
+  if (!existsSync(path)) return undefined
+  const db = openDatabase(path, { readOnly: true })
   try {
-    const db = openDatabase(path, { readOnly: true })
-    try {
-      const table = db
-        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'credential'")
-        .get()
-      if (!table) return []
-      const rows = db.prepare('SELECT integration_id AS provider, value FROM credential').all() as {
-        provider: string | null
-        value: string
-      }[]
-      return rows.flatMap(({ provider, value }) =>
-        provider && hasCredential(parseJson(value)) ? [provider] : [],
-      )
-    } finally {
-      db.close()
-    }
-  } catch {
-    return undefined
+    db.exec('PRAGMA busy_timeout = 500')
+    const two = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'session_v2'").all()
+    if (two.length === 0) return undefined
+    const rows = db.prepare('SELECT integration_id AS provider, value FROM credential').all() as {
+      provider: string | null
+      value: string
+    }[]
+    return rows.flatMap(({ provider, value }) =>
+      provider && isStoredCredential(value) ? [provider] : [],
+    )
+  } finally {
+    db.close()
   }
 }
 
-function parseJson(text: string): unknown {
+/** One stored value: a key, OAuth tokens, or `external` (a login another tool
+ *  holds). OpenCode blanks the tokens when the provider refuses a refresh. */
+function isStoredCredential(raw: string): boolean {
+  let value: unknown
   try {
-    return JSON.parse(text)
+    value = JSON.parse(raw)
   } catch {
-    return undefined
+    return false
   }
+  if (!isRecord(value)) return false
+  if (value.type === 'external') return true
+  return [value.key, value.access, value.refresh].some(
+    (secret) => typeof secret === 'string' && secret.trim().length > 0,
+  )
 }
 
 function hasCredential(value: unknown): boolean {

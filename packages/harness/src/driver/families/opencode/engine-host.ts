@@ -83,6 +83,7 @@ import {
   gateHarnessVersion,
   harnessVersionDiagnostic,
   OPENCODE_VERSION_POLICY,
+  pastServerDriver,
 } from '../../../version-policy.js'
 import type { ScopeResources } from '../../capabilities.js'
 import type { AttachmentStager } from '../../turns.js'
@@ -219,7 +220,7 @@ async function waitForReady(
  * retained only for a short retry interval: long enough that a spawn burst pays
  * for one child, not long enough to turn load or ENOENT into a permanent refusal.
  */
-/** Only a version below the policy floor prevents full-driver admission. */
+/** Only a version outside the policy's server range prevents full-driver admission. */
 export type OpencodeProbeVerdict =
   | { drivable: true; reason?: 'unprobeable'; diagnostic?: OpencodeVersionDiagnostic }
   | {
@@ -240,6 +241,18 @@ export function evaluateOpencodeVersionProbe(output: string, ok: boolean): Openc
   const diagnostic = harnessVersionDiagnostic('opencode', OPENCODE_VERSION_POLICY, observed)
   if (status === 'too-old' && diagnostic) {
     return { drivable: false, reason: 'unsupported', diagnostic }
+  }
+  if (pastServerDriver(OPENCODE_VERSION_POLICY, observed)) {
+    return {
+      drivable: false,
+      reason: 'unsupported',
+      diagnostic: {
+        code: 'opencode-version-unsupported',
+        title: 'opencode 2 runs in a terminal only',
+        body: `Podium's opencode server driver does not speak the protocol of ${observed.trim()}. Start the session in a terminal instead.`,
+        observedVersion: observed.trim(),
+      },
+    }
   }
   return {
     drivable: true,

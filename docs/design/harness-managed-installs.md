@@ -376,7 +376,7 @@ back for every command the agent runs (OpenCode's shell tool and terminal).
 Measured: the agent's command saw the person's four folders; without the
 plugin it saw the home's.
 
-Conversations are in neither folder. A Podium terminal session keeps its own
+Conversations of OpenCode 1.x are in neither folder. A Podium terminal session keeps its own
 store, `~/.local/share/podium/opencode/<hash>.db` (`OPENCODE_DB`), and the
 server driver keeps its sessions in the daemon's state folder, so a
 conversation moves between the person's side and the Podium home with no
@@ -391,11 +391,30 @@ store. Three limits remain:
   a turn made on the other side cannot be undone after a move. A terminal
   session older than the per-session store (before 2026-08-26) keeps its
   conversation in the shared `opencode.db` of the folder it ran in and is not
-  found in the other one.
+  found in the other one. So does every new OpenCode 2 session, below.
 - A machine that had only Podium's OpenCode before this change ran it in the
   default folders, so a sign-in made there stays there; the machine's own
   login is now the Podium home's and asks for a sign-in again. Nothing is
   moved or removed.
+
+**OpenCode 2** (measured on 2.6.7) keeps the login in its database, so a store
+per session is a signed-out session. It also runs `opencode` against one
+background server per machine: two sessions given two `OPENCODE_DB` values both
+wrote to the first one's, so the variable did not separate them either. A
+2.x terminal session therefore runs on the account's own `opencode.db`, with:
+
+- `--standalone`, a private server that ends with the session, so the session
+  has its own config and permissions and does not depend on the shared
+  server's fixed port;
+- `--session ses_<id>`, an id Podium makes up. 2.x creates the conversation
+  under it, so two sessions in one folder are told apart by id. 1.x refuses an
+  unknown id and keeps the store per session.
+
+The login is shared, never copied: OAuth refresh tokens rotate, so copies sign
+each other out. OpenCode refreshes one login at a time across processes with a
+lock file in the state folder, which these sessions also share. A session that
+already has a store from 1.x keeps it, since its conversation is there, and
+2.x imports `auth.json` into it once. Its login is then such a copy.
 
 Cursor still has no Podium home. Podium can manage it only on a machine where
 the person has no install of their own. The install action and machine setup
@@ -948,7 +967,10 @@ output was byte-identical to the uncontained listing:
   folder in a temporary folder. The person's `auth.json` is linked in, their
   models.dev cache is read through `OPENCODE_MODELS_PATH` and `OPENCODE_DB` is
   set. The config folder stays the person's. `OPENCODE_PRINT_LOGS` does not
-  stop the log file.
+  stop the log file. OpenCode 2 has no `models --verbose` and lists through a
+  private server instead. Its data and cache folders move too, but it opens the
+  person's `opencode.db` in place, because the login is there. A listing leaves
+  one `project` row for the home folder in it (2.6.7).
 - **Codex** (POD-7392). Codex 0.171.0's `codex debug models` creates an `arg0`
   helper folder (a lock and three links) under `CODEX_HOME/tmp/arg0-linux` on
   every start and removes stale ones. It also refreshes an expiring ChatGPT

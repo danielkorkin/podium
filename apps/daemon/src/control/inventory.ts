@@ -15,6 +15,7 @@ import {
   manifestFor,
   PROBEABLE_AGENTS,
   type ProbeableAgent,
+  pastServerDriver,
   probeAllModels,
 } from '@podium/harness'
 import { compactSupported } from '@podium/harness/driver'
@@ -164,6 +165,8 @@ export function runtimeDriverInventory(
       if (policy !== undefined) {
         const version = versionFor(harness)
         if (version === undefined || gateHarnessVersion(policy, version) === 'too-old') return []
+        // Past the server's protocol: this harness runs in its terminal only.
+        if (pastServerDriver(policy, version)) return []
       }
       return servers.map((server) => ({ harness, id: server.driverId, family: 'server' as const }))
     }),

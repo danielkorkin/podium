@@ -40,12 +40,17 @@ describe('opencode version gate', () => {
   })
 
   it.each([
-    '2.0.0',
     '1.25.0',
     'command not found: opencode',
     '   ',
   ])('admits newer or unknown %s', (output) => {
     expect(gateOpencodeVersion(output)).toBeNull()
+  })
+
+  it('leaves the server driver out for OpenCode 2, which still installs', () => {
+    expect(supportsOpencodeServerDriver({ raw: '', major: 1, minor: 99, patch: 0 })).toBe(true)
+    expect(supportsOpencodeServerDriver({ raw: '', major: 2, minor: 0, patch: 0 })).toBe(false)
+    expect(gateOpencodeVersion('2.6.7')).toBeNull()
   })
 
   it('refuses only below the floor with an actionable message', () => {

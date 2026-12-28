@@ -1,4 +1,6 @@
-import { join } from 'node:path'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import type { AgentKind } from '@podium/model'
 import { asSessionId } from '@podium/model'
 import { describe, expect, it } from 'vitest'
@@ -10,6 +12,7 @@ import {
   type LaunchSpec,
   windowsDefaultShell,
 } from './launch'
+import { newHarnessSessionId } from './registry.js'
 
 /** The installation every harness launch below is bound to (POD-6536): argv[0]
  *  is the context's executable, never the CLI's bare name. */
@@ -356,6 +359,50 @@ describe('agentLaunchCommand', () => {
     const { OPENCODE_CONFIG_CONTENT: _posture, ...env } = spec.env ?? {}
     expect(env).toEqual({
       OPENCODE_DB: opencodeSessionDbPath('/instance/home', 'podium-opencode-a'),
+    })
+  })
+
+  describe('OpenCode 2', () => {
+    const two = (home: string) => ({
+      ...ctx('opencode', home),
+      harnessContext: testHarnessContext({ kind: 'opencode', version: '2.6.7', home }),
+    })
+
+    it('starts on the shared store, where the login is, under an id of its own', () => {
+      const id = newHarnessSessionId('opencode', '2.6.7')
+      expect(id).toMatch(/^ses_[0-9a-f]{32}$/)
+      const spec = agentLaunchCommand('opencode', {
+        ...two('/instance/home'),
+        cwd: '/w',
+        podiumSessionId: asSessionId('podium-opencode-a'),
+        newSessionId: id,
+      })
+      expect(spec.env).not.toHaveProperty('OPENCODE_DB')
+      expect(spec.args).toEqual(['--standalone', '--session', id, '--auto'])
+    })
+
+    it('resumes there too, but keeps the store a 1.x session already has', () => {
+      const home = mkdtempSync(join(tmpdir(), 'podium-opencode2-launch-'))
+      const resumed = () =>
+        agentLaunchCommand('opencode', {
+          ...two(home),
+          cwd: '/w',
+          podiumSessionId: asSessionId('podium-opencode-a'),
+          resume: { kind: 'opencode-session', value: 'ses_abc' },
+        })
+      expect(resumed().args).toEqual(['--standalone', '--session', 'ses_abc', '--auto'])
+      expect(resumed().env).not.toHaveProperty('OPENCODE_DB')
+      const own = opencodeSessionDbPath(home, 'podium-opencode-a')
+      mkdirSync(dirname(own), { recursive: true })
+      writeFileSync(own, '')
+      expect(resumed().env?.OPENCODE_DB).toBe(own)
+    })
+
+    it('gives 1.x no id, because it refuses one it did not make', () => {
+      expect(newHarnessSessionId('opencode', '1.19.6')).toBeUndefined()
+      expect(newHarnessSessionId('opencode', undefined)).toBeUndefined()
+      expect(newHarnessSessionId('claude-code', '9.9.9')).toBeUndefined()
+      expect(newHarnessSessionId('grok', '1.0.44')).toMatch(/^[0-9a-f-]{36}$/)
     })
   })
 

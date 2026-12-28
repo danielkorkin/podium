@@ -154,6 +154,18 @@ export function harnessCapabilitiesFor(kind: AgentKind | string): HarnessCapabil
   return manifestFor(kind)?.capabilities
 }
 
+/** The native id to give a NEW conversation of this harness and version, or
+ *  undefined when the CLI cannot be told one. Minted per call: a CLI may refuse
+ *  an id that already exists. */
+export function newHarnessSessionId(
+  kind: AgentKind | string,
+  version: string | undefined,
+): string | undefined {
+  const manifest = manifestFor(kind)
+  if (manifest?.newSessionId) return manifest.newSessionId(version ?? '')
+  return manifest?.capabilities.newSessionIdFlag ? globalThis.crypto.randomUUID() : undefined
+}
+
 /**
  * THE ONE LOOKUP THE ATTACH PATH USES (POD-2823).
  *

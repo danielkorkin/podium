@@ -3,6 +3,9 @@ export interface HarnessVersionPolicy {
   minimum: { major: number; minor: number; patch?: number } | null
   verifiedThrough: string
   recordedAt?: string
+  /** First release whose server speaks another protocol than Podium's server
+   *  driver. It still installs and runs in a terminal. */
+  serverDriverBelow?: { major: number; minor: number }
 }
 
 export type HarnessVersionStatus = 'too-old' | 'verified' | 'unverified' | 'unparseable'
@@ -24,6 +27,8 @@ export const OPENCODE_VERSION_POLICY = {
   minimum: { major: 1, minor: 18 },
   verifiedThrough: '1.18.16',
   recordedAt: '1.18.16',
+  // 2.x answers the routes the driver uses with its web page (measured, 2.6.7).
+  serverDriverBelow: { major: 2, minor: 0 },
 } as const satisfies HarnessVersionPolicy
 
 export const GROK_ACP_VERSION_POLICY = {
@@ -85,6 +90,19 @@ export function harnessVersionFloor(policy: HarnessVersionPolicy): string {
   return floor
     ? `>=${floor.major}.${floor.minor}${floor.patch === undefined ? '' : `.${floor.patch}`}`
     : '*'
+}
+
+/** The versions a harness's server driver runs on, as its manifest declares them. */
+export function harnessServerVersionRange(policy: HarnessVersionPolicy): string {
+  const end = policy.serverDriverBelow
+  return `${harnessVersionFloor(policy)}${end ? ` <${end.major}.${end.minor}` : ''}`
+}
+
+/** Whether a version is past what the harness's server driver speaks. */
+export function pastServerDriver(policy: HarnessVersionPolicy, output: string): boolean {
+  const version = parseHarnessVersion(output)
+  const end = policy.serverDriverBelow
+  return version !== null && end !== undefined && compareVersion(version, end) >= 0
 }
 
 export function gateHarnessVersion(

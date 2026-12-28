@@ -2247,6 +2247,13 @@ export interface AgentManifest {
    * person's own install of this harness.
    */
   managedInstall: Declared<HarnessInstall>
+  /**
+   * The native id for a NEW conversation, for a harness where only some versions
+   * take one or that needs its own id form. Absent ⇒ `capabilities.newSessionIdFlag`
+   * decides and the id is a UUID. `undefined` ⇒ this version takes none, and the
+   * observer discovers the conversation.
+   */
+  newSessionId?(version: string): string | undefined
   /** Interactive spawn command (fresh vs resume, model/effort flags, argv prompt). */
   launch(opts: HarnessLaunchOptions): LaunchArgv
   /**

@@ -23,12 +23,17 @@ import {
   grokModelProbeInput,
   parseGrokModels,
 } from './adapters/grok/model-probe.js'
+import { isOpencode2 } from './adapters/opencode/generation.js'
 import {
   opencodeModelProbeArgv,
   opencodeModelProbeContainment,
   parseOpencodeModels,
 } from './adapters/opencode/model-probe.js'
-import { probeOpencode2Models, usesOpencode2Probe } from './adapters/opencode/model-probe-v2.js'
+import {
+  probeOpencode2Models,
+  probeOpencode2ModelsContained,
+  usesOpencode2Probe,
+} from './adapters/opencode/model-probe-v2.js'
 import {
   parsePiModels,
   piModelProbeArgv,
@@ -262,11 +267,18 @@ export async function probeAgentModels(
   const command =
     context?.installation.executable ?? (opts.exec ? MODEL_PROBES[kind][0] : undefined)
   if (!command) return []
-  // OpenCode's preview builds list through their metadata query, which
-  // containment was never measured on: they are listed as before.
+  // OpenCode 2 and its preview builds list through their metadata query.
+  // Containment was never measured on the previews: they are listed as before.
   if (context && usesOpencode2Probe(kind, context.installation.version)) {
+    const probe = opts.opencode2 ?? probeOpencode2Models
     try {
-      return await (opts.opencode2 ?? probeOpencode2Models)(context, timeoutMs)
+      if (
+        isOpencode2(context.installation.version) &&
+        isFullContext(context) &&
+        !context.harnessHome
+      )
+        return await probeOpencode2ModelsContained(context, timeoutMs, probe)
+      return await probe(context, timeoutMs)
     } catch {
       opts.onFailure?.(kind)
       return []

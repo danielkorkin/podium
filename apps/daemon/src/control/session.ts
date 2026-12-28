@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
@@ -9,12 +8,12 @@ import {
   type HarnessContext,
   type HarnessInstallation,
   type HarnessVersionDiagnostic,
-  harnessCapabilitiesFor,
   harnessChildEnv,
   harnessCommand,
   harnessTranscriptStorage,
   type LaunchFile,
   type LaunchSpec,
+  newHarnessSessionId,
   noAgentTerms,
   parseHarnessVersion,
   prepareClaudeHomeLaunch,
@@ -797,8 +796,9 @@ export async function launchTerminalProcess(
     // otherwise never bind and its chat would stay empty. Minted per spawn (never
     // derived from the session id): the CLI rejects an id that already exists, so
     // a re-spawn of the same row must not reuse one. [POD-386]
-    const newSessionId =
-      !resume && harnessCapabilitiesFor(agentKind)?.newSessionIdFlag ? randomUUID() : undefined
+    const newSessionId = resume
+      ? undefined
+      : newHarnessSessionId(agentKind, harnessContext?.installation.version)
     // MANAGEMENT OWNERSHIP (POD-4305 F12): the native login argv resolves before
     // any agent handle can exist — static manifest declaration only, bound to the
     // generation's verified executable below. Never a shell manifest/driver

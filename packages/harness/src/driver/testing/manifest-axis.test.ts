@@ -13,10 +13,10 @@
  * typo in a taxonomy.
  */
 
-import { AGENT_MANIFESTS } from '../../registry.js'
-import { DRIVER_IDS } from '../../manifest.js'
-import { HARNESS_VERSION_POLICIES, harnessVersionFloor } from '../../version-policy.js'
 import { describe, expect, it } from 'vitest'
+import { DRIVER_IDS } from '../../manifest.js'
+import { AGENT_MANIFESTS } from '../../registry.js'
+import { HARNESS_VERSION_POLICIES, harnessServerVersionRange } from '../../version-policy.js'
 
 const MANIFESTS = Object.entries(AGENT_MANIFESTS)
 
@@ -247,7 +247,7 @@ describe('server specs carry their security posture', () => {
     if (!server.supported) return
     expect(server.value.versionRange).toEqual({
       supported: true,
-      value: harnessVersionFloor(HARNESS_VERSION_POLICIES[kind]),
+      value: harnessServerVersionRange(HARNESS_VERSION_POLICIES[kind]),
     })
     expect(server.value.verifiedThrough).toBe(HARNESS_VERSION_POLICIES[kind].verifiedThrough)
   })
