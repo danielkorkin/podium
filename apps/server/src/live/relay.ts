@@ -126,6 +126,7 @@ import {
   NATIVE_LOGIN_REPORT_NUDGE,
   NativeLoginService,
   nativeLoginInventoryReported,
+  nativeLoginRefreshAnswered,
 } from '../modules/credentials/native-login'
 import { Placements } from '../modules/credentials/placements'
 import { judgeSessionAccess } from '../modules/credentials/session-judgment'
@@ -2126,8 +2127,8 @@ export class SessionRegistry {
         presence.ensureLeft(client, { kind: 'session', id: sessionId }),
     })
     topicLate.sessionLive = sessionsSvc.liveTopics
-    const requestRefresh = async (machineId: MachineId, member: UserId): Promise<void> => {
-      await machineQueries.ask(
+    const requestRefresh = async (machineId: MachineId, member: UserId) => {
+      return await machineQueries.ask(
         MACHINE_QUERY_KINDS.machineRefresh,
         machineId,
         { what: ['inventory'] },
@@ -3825,7 +3826,10 @@ export class SessionRegistry {
     })
     machineNudges.on(NATIVE_LOGIN_REPORT_NUDGE, async (machineId) => {
       for (const attempt of await this.store.nativeLogins.refreshingOnMachine(machineId)) {
-        await requestRefresh(machineId, attempt.userId).catch(async (error: unknown) => {
+        try {
+          const { changed } = await requestRefresh(machineId, attempt.userId)
+          await nativeLoginRefreshAnswered(this.store, machineId, changed, this.now())
+        } catch (error) {
           await this.store.nativeLogins.moveAttempt({
             userId: attempt.userId,
             harness: attempt.harness,
@@ -3835,7 +3839,7 @@ export class SessionRegistry {
             error: error instanceof Error ? error.message : String(error),
             now: this.now(),
           })
-        })
+        }
       }
     })
     // MACHINE COMMANDS (POD-7688; ADR 15 D5). Sent only over this process's own socket of a

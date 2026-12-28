@@ -101,7 +101,7 @@ export const opencodeManifest: AgentManifest = {
     // account's harness context (POD-2914, POD-6536).
     loginCommand: supported({ args: ['auth', 'login'] }),
     loginCommandProbe: unsupported(
-      'OpenCode login detection still uses its local authentication database',
+      'OpenCode login detection reads its local database and auth.json',
     ),
     loginIdentity: unsupported('OpenCode does not expose a stable local account identity yet'),
     portableCredential: unsupported('OpenCode credential portability is not supported yet'),

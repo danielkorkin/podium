@@ -14,12 +14,14 @@ import { MachinePresenceDot } from '@/components/machine-presence'
  */
 
 import { relativeTime } from '@podium/client-core/focus'
-import type {
-  AgentSetupBlock,
-  AgentSetupDetail,
-  AgentSetupGroup,
-  AgentSetupItem,
-  AgentSetupView,
+import {
+  type AgentSetupBlock,
+  type AgentSetupDetail,
+  type AgentSetupGroup,
+  type AgentSetupItem,
+  type AgentSetupView,
+  type AgentSignIn,
+  SIGN_IN_REPORT_WAIT_MS,
 } from '@podium/client-graph/agent-setup-view'
 import { observer } from '@podium/client-graph/react'
 import type { BuiltinHarnessKind, MachineId } from '@podium/model'
@@ -219,6 +221,7 @@ export const SetupAgentsPanel = observer(function SetupAgentsPanel({
     setPage({ kind: 'sign-in', harness })
   }
   const loginItem = view.items.find((item) => item.signIn.loginSessionId)
+  useReportWait(loginItem?.signIn)
   return (
     <div
       className={cn(
@@ -271,6 +274,16 @@ export const SetupAgentsPanel = observer(function SetupAgentsPanel({
     </div>
   )
 })
+
+/** Ends a sign-in's `checking` when the machine never reports the login. */
+function useReportWait(signIn: AgentSignIn | undefined): void {
+  const checking = signIn?.loginEnding?.kind === 'checking' ? signIn.loginSessionId : null
+  useEffect(() => {
+    if (!signIn || !checking) return
+    const timer = setTimeout(() => signIn.reportWaitOver(), SIGN_IN_REPORT_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [signIn, checking])
+}
 
 /** Harnesses whose install this panel watched finish, in this opening. */
 function useJustInstalled(

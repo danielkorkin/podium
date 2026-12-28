@@ -22,6 +22,9 @@ export interface NativeLoginAttempt {
 /** The nudge topic that asks the machine's link holder for an inventory after a login exited 0. */
 export const NATIVE_LOGIN_REPORT_NUDGE = 'native-login-report'
 
+/** How long a login may wait for the machine's inventory before a new start replaces it. */
+export const NATIVE_LOGIN_REPORT_WAIT_MS = 30_000
+
 /** A user's latest login attempt for a harness, from its row: any process reads it (POD-8162). */
 export async function nativeLoginAttempt(
   store: Pick<SessionStore, 'nativeLogins' | 'machines'>,
@@ -94,8 +97,14 @@ export class NativeLoginService {
     ownerUserId: UserId
   }): Promise<NativeLoginAttempt> {
     const existing = await this.attempt(input.ownerUserId, input.harness)
-    if (existing && (existing.status === 'running' || existing.status === 'refreshing'))
-      return existing
+    if (existing?.status === 'running') return existing
+    if (existing?.status === 'refreshing') {
+      // Its terminal has ended. One whose report never came must not answer every later start
+      // with that dead terminal.
+      const row = await this.deps.store.nativeLogins.attemptOf(input.ownerUserId, input.harness)
+      const at = this.deps.now?.() ?? Date.now()
+      if (row && at - row.updatedAt < NATIVE_LOGIN_REPORT_WAIT_MS) return existing
+    }
 
     const candidates = (await this.deps.machines.listMachines()).filter(
       (machine) =>
@@ -235,4 +244,22 @@ export async function nativeLoginInventoryReported(
       now,
     })
   }
+}
+
+/**
+ * THE MACHINE ANSWERED THE ASK FOR ITS INVENTORY. It reports only an inventory that changed, so
+ * after an unchanged one no report comes: the logins that wait are settled from the inventory the
+ * server already holds. After a changed one the report settles them.
+ */
+export async function nativeLoginRefreshAnswered(
+  store: SessionStore,
+  machineId: MachineId,
+  changed: boolean,
+  now: number = Date.now(),
+): Promise<void> {
+  if (changed) return
+  await store.transact(async () => {
+    const inventory = (await store.machines.getMachine(machineId))?.inventory
+    if (inventory) await nativeLoginInventoryReported(store, machineId, inventory, now)
+  })
 }

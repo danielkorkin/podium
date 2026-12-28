@@ -732,6 +732,29 @@ describe('agent setup sign-in', () => {
     expect(signIn.loginEnding).toBeUndefined()
   })
 
+  it('stops checking when the machine never reports the login; a late report still wins', async () => {
+    const { item, logins, machine, sessions } = setup()
+    const signIn = item('claude-code').signIn
+    const pending = signIn.signInWithBrowser()
+    logins[0]?.reply.resolve({ sessionId: 'ses_login' as SessionId })
+    await pending
+    signIn.reportWaitOver()
+    expect(signIn.loginEnding).toBeUndefined()
+
+    sessions.exit('ses_login', 0)
+    expect(signIn.loginEnding?.kind).toBe('checking')
+    signIn.reportWaitOver()
+    expect(signIn.loginEnding).toEqual({
+      kind: 'failed',
+      title: 'Sign-in not confirmed',
+      detail: 'The sign-in finished, but Build box still reports Claude Code as signed out.',
+    })
+    expect(signIn.state).toBe('signed-out')
+
+    machine.patchAgent('claude-code', { login: { state: 'in' } })
+    expect(signIn.loginEnding?.kind).toBe('signed-in')
+  })
+
   it('ends a sign-in that stopped early as not finished, and Try again opens a new one', async () => {
     const { item, logins, sessions } = setup()
     const signIn = item('claude-code').signIn

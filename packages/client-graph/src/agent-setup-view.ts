@@ -484,11 +484,15 @@ export interface AgentSignInChoice {
 export interface AgentLoginEnding {
   /** `signed-in`: the machine reports the login. `finished`: the command finished on a
    *  harness Podium cannot read the login of. `checking`: finished, the machine's fresh
-   *  report has not shown the login yet. `failed`: the command stopped without finishing. */
+   *  report has not shown the login yet. `failed`: the command stopped without finishing, or
+   *  the machine still reports signed out after {@link SIGN_IN_REPORT_WAIT_MS}. */
   readonly kind: 'signed-in' | 'finished' | 'checking' | 'failed'
   readonly title: string
   readonly detail: string
 }
+
+/** How long a finished sign-in may stay `checking` before the dialog says it is not confirmed. */
+export const SIGN_IN_REPORT_WAIT_MS = 30_000
 
 /** The exit code of a process stopped by Ctrl-C (128 + SIGINT). */
 const INTERRUPTED = 130
@@ -499,6 +503,8 @@ export class AgentSignIn {
   @observable accessor opening = false
   @observable accessor loginSessionId: SessionId | null = null
   @observable accessor error: string | null = null
+  /** The sign-in terminal whose login the machine did not report in time. */
+  @observable accessor unconfirmedSessionId: SessionId | null = null
   /** The saved credential being written, until the synced preference shows it. */
   @observableRef accessor savingCredential: string | null = null
   private sequence = 0
@@ -671,11 +677,23 @@ export class AgentSignIn {
         detail: `Podium can’t see ${label}’s sign-in on ${machine}; the first session asks again if it didn’t take.`,
       }
     }
+    if (this.unconfirmedSessionId === id) {
+      return {
+        kind: 'failed',
+        title: 'Sign-in not confirmed',
+        detail: `The sign-in finished, but ${machine} still reports ${label} as signed out.`,
+      }
+    }
     return {
       kind: 'checking',
       title: 'Checking the sign-in…',
       detail: `The sign-in finished. Waiting for ${machine} to report ${label} as signed in.`,
     }
+  }
+
+  /** The dialog waited {@link SIGN_IN_REPORT_WAIT_MS} on `checking`. A later report still wins. */
+  @action reportWaitOver(): void {
+    if (this.loginEnding?.kind === 'checking') this.unconfirmedSessionId = this.loginSessionId
   }
 
   /** The person closed the sign-in terminal; the machine's next report decides. */

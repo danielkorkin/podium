@@ -19,8 +19,10 @@ import { openTestStore } from '../../test-support/open-test-store'
 import { runCommandId } from '../sessions/run-command'
 import {
   NATIVE_LOGIN_REPORT_NUDGE,
+  NATIVE_LOGIN_REPORT_WAIT_MS,
   NativeLoginService,
   nativeLoginInventoryReported,
+  nativeLoginRefreshAnswered,
   nativeLoginTerminalExited,
 } from './native-login'
 
@@ -191,6 +193,34 @@ describe('NativeLoginService', () => {
       status: 'failed',
       error: 'login command exited 2',
     })
+  })
+
+  // A machine reports only an inventory that changed: "still signed out" never arrives.
+  it.each([
+    ['out', 'failed'],
+    ['in', 'succeeded'],
+  ] as const)('an unchanged inventory that says %s settles it as %s', async (login, status) => {
+    await store.machines.setMachineInventory(MACHINE, JSON.stringify(inventory(login)))
+    const s = service()
+    const attempt = await s.start({ harness: 'codex', ownerUserId: OWNER })
+    await exited(attempt.sessionId, 0)
+    await nativeLoginRefreshAnswered(store, MACHINE, true, now)
+    expect((await s.attempt(OWNER, 'codex'))?.status).toBe('refreshing')
+    await nativeLoginRefreshAnswered(store, MACHINE, false, now)
+    expect((await s.attempt(OWNER, 'codex'))?.status).toBe(status)
+  })
+
+  it('a login whose report never came is replaced by the next start', async () => {
+    const s = service()
+    const first = await s.start({ harness: 'codex', ownerUserId: OWNER })
+    await exited(first.sessionId, 0)
+    expect((await s.start({ harness: 'codex', ownerUserId: OWNER })).sessionId).toBe(
+      first.sessionId,
+    )
+    now += NATIVE_LOGIN_REPORT_WAIT_MS
+    const second = await s.start({ harness: 'codex', ownerUserId: OWNER })
+    expect(second.sessionId).not.toBe(first.sessionId)
+    expect(second.status).toBe('running')
   })
 
   it("never hands one user's running attempt to another user (POD-6360)", async () => {
