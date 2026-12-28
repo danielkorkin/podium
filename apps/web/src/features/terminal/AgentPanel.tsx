@@ -24,6 +24,7 @@ import {
 } from '@/features/credentials/session/RefusedLaunchBanner'
 import { SessionCredentialChip } from '@/features/credentials/session/SessionCredentialChip'
 import { SessionCredentialNotice } from '@/features/credentials/session/SessionCredentialNotice'
+import { AgentRouteChip } from '@/features/issues/AgentRouteNote'
 import { InstallCurrentHarness } from './InstallCurrentHarness'
 import { SessionLoginBar } from './SessionLoginBar'
 
@@ -775,6 +776,8 @@ export const AgentPanel = observer(function AgentPanel({
               exited transcript with you), and distinguishes "only you" from
               "we do not know" rather than collapsing both to blank. */}
             <SessionWatchers sessionId={sessionId} view={effectiveMode} />
+            {/* Which agent rule chose this agent, or why none did (POD-12). */}
+            <AgentRouteChip route={session?.agentRoute} />
             {/* THE CREDENTIAL (credential management §9): in both views, so a
               person sees at a glance what this session spends, and switches it. */}
             <span className="flex min-w-0 max-w-[14rem] flex-none">

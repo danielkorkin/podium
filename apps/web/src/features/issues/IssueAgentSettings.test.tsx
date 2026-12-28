@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { closeSetupAgents, setupAgentsRequest } from '@/features/setup-agents/open-setup-agents'
 import { makeIssue } from '@/lib/test-issue'
 import { modelCatalogFixture } from '@/test-support/model-catalog-mock'
+import { AgentRouteChip } from './AgentRouteNote'
 import { IssueAgentSettings } from './IssueAgentSettings'
 
 const state = vi.hoisted(() => ({
@@ -111,5 +112,13 @@ it('selects the setup result as the planned agent without starting a session', a
     expect(state.updateIssue).toHaveBeenCalledWith(issue.id, {
       defaultAgent: 'codex',
     }),
+  )
+})
+
+it('an open session says in short how its agent was chosen, and in full on hover', () => {
+  render(<AgentRouteChip route={{ by: 'rule', rule: 'label docs', profile: 'Quick edits' }} />)
+  expect(screen.getByText('Rule: Quick edits')).toBeTruthy()
+  expect(screen.getByTestId('agent-route-chip').title).toBe(
+    'Profile Quick edits, by rule: label docs',
   )
 })
