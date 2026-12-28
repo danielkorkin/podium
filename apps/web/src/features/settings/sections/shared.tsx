@@ -17,6 +17,7 @@ import {
   useState,
 } from 'react'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -153,6 +154,8 @@ export { SettingsControlsContext, type SettingsControlsState, useSettingsPermitt
 type Setting = string | readonly string[]
 interface RowProps {
   label: string
+  /** A short warning beside the label. */
+  tag?: string
   description?: ReactNode
   setting?: Setting
   readOnly?: boolean
@@ -221,7 +224,7 @@ export function ThisDeviceTag() {
 }
 
 export const Row = observer(function Row(props: RowProps): JSX.Element {
-  const { label, description, children, device, readOnlyValue } = props
+  const { label, tag, description, children, device, readOnlyValue } = props
   const searchId = useSettingsRowId(label)
   const id = useId()
   const state = useRowState(props)
@@ -239,6 +242,7 @@ export const Row = observer(function Row(props: RowProps): JSX.Element {
           className="settings-label inline-flex flex-wrap items-center gap-2"
         >
           {label}
+          {tag && <Badge variant="warning">{tag}</Badge>}
           {device && <ThisDeviceTag />}
         </span>
         {description && (

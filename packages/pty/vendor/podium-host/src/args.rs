@@ -35,6 +35,10 @@ pub struct CreateOpts {
 #[derive(Debug)]
 pub enum Command {
     Version,
+    #[cfg(target_os = "macos")]
+    LidHold(crate::lid::Limits, OsString),
+    #[cfg(target_os = "macos")]
+    LidClear,
     #[cfg(windows)]
     Connect(OsString),
     Create(CreateOpts),
@@ -81,10 +85,59 @@ fn is_env_name(v: &[u8]) -> bool {
         && v.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
 }
 
+#[cfg(target_os = "macos")]
+fn parse_lid_hold(args: &[Vec<u8>]) -> Result<Command, ArgError> {
+    use std::time::Duration;
+    let (mut lease, mut shut, mut floor, mut battery) = (None, None, None, None);
+    let (ignore_block, args) = match args.split_first() {
+        Some((first, rest)) if first == b"--ignore-block" => (true, rest),
+        _ => (false, args),
+    };
+    let mut marker = None;
+    let (pairs, rest) = args.as_chunks::<2>();
+    if !rest.is_empty() {
+        return Err(ArgError::Usage);
+    }
+    for [name, value] in pairs {
+        if name == b"--marker" {
+            marker = Some(OsString::from_vec(value.clone()));
+            continue;
+        }
+        let (slot, hi) = match name.as_slice() {
+            b"--lease-secs" => (&mut lease, 600),
+            b"--shut-secs" => (&mut shut, 86_400),
+            b"--battery-floor" => (&mut floor, 100),
+            b"--battery-secs" => (&mut battery, 86_400),
+            _ => return Err(ArgError::Usage),
+        };
+        *slot = Some(arg_long(name, value, 1, hi)? as u64);
+    }
+    let secs = Duration::from_secs;
+    let battery = match (floor, battery) {
+        (None, None) => None,
+        (Some(floor), Some(longest)) => Some((floor as u8, secs(longest))),
+        _ => return Err(ArgError::Usage),
+    };
+    let (Some(lease), Some(shut), Some(marker)) = (lease, shut, marker) else {
+        return Err(ArgError::Usage);
+    };
+    let limits = crate::lid::Limits {
+        lease: secs(lease),
+        shut: secs(shut),
+        battery,
+        ignore_block,
+    };
+    Ok(Command::LidHold(limits, marker))
+}
+
 pub fn parse(argv: &[Vec<u8>]) -> Result<Command, ArgError> {
     use ArgError::Usage;
     match argv.get(1).map(Vec::as_slice) {
         Some(b"version") => return Ok(Command::Version),
+        #[cfg(target_os = "macos")]
+        Some(b"lid-hold") => return parse_lid_hold(&argv[2..]),
+        #[cfg(target_os = "macos")]
+        Some(b"lid-clear") if argv.len() == 2 => return Ok(Command::LidClear),
         #[cfg(windows)]
         Some(b"connect") if argv.len() == 4 && argv[2] == b"--socket" => {
             return Ok(Command::Connect(os_string(argv[3].clone())));
@@ -190,6 +243,32 @@ mod tests {
     #[test]
     fn version() {
         assert!(matches!(parse(&argv("version")), Ok(Command::Version)));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn lid_hold() {
+        use std::time::Duration;
+        let ok = parse(&argv(
+            "lid-hold --ignore-block --marker /m --lease-secs 120 --shut-secs 60 --battery-floor 50 --battery-secs 30",
+        ));
+        let Ok(Command::LidHold(limits, marker)) = ok else {
+            panic!("refused")
+        };
+        assert!(limits.ignore_block && marker == "/m");
+        assert_eq!(limits.lease, Duration::from_secs(120));
+        assert_eq!(limits.battery, Some((50, Duration::from_secs(30))));
+        for bad in [
+            "lid-hold",
+            "lid-hold --marker /m --lease-secs 120",
+            "lid-hold --lease-secs 120 --shut-secs 60",
+            "lid-hold --marker /m --lease-secs 120 --shut-secs 60 --battery-floor 50",
+            "lid-hold --marker /m --lease-secs 120 --shut-secs",
+            "lid-hold --marker /m --lease-secs 0 --shut-secs 60",
+            "lid-clear now",
+        ] {
+            assert!(parse(&argv(bad)).is_err(), "{bad}");
+        }
     }
 
     #[test]

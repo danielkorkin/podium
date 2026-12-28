@@ -453,6 +453,36 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'caffeinate sleep mac battery percent charge',
       ),
       row(
+        'keep-awake',
+        'Stay awake with the lid closed',
+        'Not recommended. Untested, and only while plugged in.',
+        'caffeinate sleep mac macbook clamshell lid closed shut',
+      ),
+      row(
+        'keep-awake',
+        'Lid closed: let it sleep after',
+        'The longest a Mac stays awake with its lid closed.',
+        'clamshell sleep mac hours limit',
+      ),
+      row(
+        'keep-awake',
+        'Also on battery with the lid closed',
+        'Not recommended. Untested.',
+        'clamshell sleep mac unplugged laptop power',
+      ),
+      row(
+        'keep-awake',
+        'Lid closed on battery: let it sleep below',
+        'The charge at which a Mac with its lid closed may sleep.',
+        'clamshell sleep mac percent charge',
+      ),
+      row(
+        'keep-awake',
+        'Lid closed on battery: let it sleep after',
+        'The longest a Mac stays awake on battery with its lid closed.',
+        'clamshell sleep mac hours limit',
+      ),
+      row(
         'trusted-networks',
         'Add a network',
         'A range such as 100.64.0.0/10 or fd7a:115c:a1e0::/48.',

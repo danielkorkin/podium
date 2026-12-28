@@ -16,8 +16,10 @@
  * out, which also covers the short gap before a queued message starts the next turn. A failed
  * safeguard ends it at once.
  *
- * WHAT IT CANNOT DO: on Apple silicon macOS sleeps when the lid closes, whatever `caffeinate` holds,
- * unless an external display is attached or something with more privilege prevents it.
+ * WHAT `caffeinate` CANNOT DO: on Apple silicon macOS sleeps when the lid closes, whatever it holds,
+ * unless an external display is attached. The policy's `lid` part, off by default and not
+ * recommended, goes further through a watchdog process (`./lid`), only while everything above holds.
+ * It too is a lease: when the agents stop, the beats stop.
  */
 import type { ObservedAgentState } from '@podium/harness'
 import { createLogger } from '@podium/logger'
@@ -26,6 +28,7 @@ import { KEEP_AWAKE_SETTING_KEY, KeepAwakeSettingValue } from '@podium/protocol/
 import type { AgentStateOwner } from '../agent-state/owner'
 import type { DaemonSettings } from '../settings'
 import { type PowerSource, readPower, startCaffeinate } from './caffeinate'
+import { type LidHold, lidBlock } from './lid'
 
 const log = createLogger('daemon:keep-awake')
 
@@ -42,6 +45,7 @@ export interface KeepAwakeDeps {
   readonly platform?: NodeJS.Platform
   readonly power?: () => Promise<PowerSource | undefined>
   readonly start?: typeof startCaffeinate
+  readonly lid?: LidHold
   readonly now?: () => number
 }
 
@@ -97,6 +101,7 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
   }
 
   const release = (reason: string): void => {
+    deps.lid?.release()
     const held = hold
     hold = undefined
     held?.stop()
@@ -142,8 +147,14 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
     const cfg = policy()
     if (!cfg) return
     const block = keepAwakeBlock(cfg, source, deps.temperature())
-    if (block) release(block)
-    else renew()
+    if (block || !source) {
+      release(block ?? 'power-unknown')
+      return
+    }
+    renew()
+    const lid = lidBlock(cfg, source, deps.temperature())
+    if (lid) deps.lid?.release()
+    else deps.lid?.hold(cfg)
   }
 
   const passes = async (): Promise<void> => {
@@ -172,6 +183,7 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
       timer = undefined
       agentsWork = false
       if (hold) release('off')
+      else deps.lid?.release()
       return
     }
     if (!timer) {

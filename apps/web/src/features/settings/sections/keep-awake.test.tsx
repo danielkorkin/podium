@@ -34,3 +34,24 @@ test('the charge limit applies only when battery use is allowed', () => {
   )
   expect(group('Battery limit').disabled).toBe(false)
 })
+
+test('both lid settings start off, say they are not recommended, and need their parent', () => {
+  const patch = vi.fn()
+  const view = render(
+    <KeepAwakeSection settings={settingsWith({ enabled: true, onBattery: true })} patch={patch} />,
+  )
+  const lid = screen.getByRole('switch', { name: 'Stay awake with the lid closed' })
+  expect(lid.getAttribute('aria-checked')).toBe('false')
+  expect(screen.getAllByText('Not recommended')).toHaveLength(2)
+  expect(group('Lid on battery').disabled).toBe(true)
+  fireEvent.click(lid)
+  expect(patch.mock.calls[0]![0].keepAwake).toMatchObject({ lid: true, lidOnBattery: false })
+  view.rerender(
+    <KeepAwakeSection
+      settings={settingsWith({ enabled: true, onBattery: true, lid: true })}
+      patch={patch}
+    />,
+  )
+  expect(group('Lid on battery').disabled).toBe(false)
+  expect(group('Lid battery limits').disabled).toBe(true)
+})

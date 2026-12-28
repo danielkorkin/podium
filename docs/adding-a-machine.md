@@ -337,6 +337,26 @@ daemon, so a crash cannot leave the Mac awake. `pmset -g assertions` shows it wh
 `caffeinate` does not reliably stop that, even on AC power. Keep the lid open, or attach power and
 an external display.
 
+### Staying awake with the lid closed (not recommended)
+
+**Stay awake with the lid closed** and, under it, **Also on battery with the lid closed** are both
+off by default. **Neither has been tested with a lid actually closed.** They may not keep the Mac
+awake, and the Mac may not go to sleep again afterwards. Never put a Mac in a bag with them on.
+
+They use an undocumented macOS switch, set by a small watchdog process (`podium-host lid-hold`). It
+starts only while every rule above allows it, the lid is open, and nothing else has already turned
+lid sleep off. It clears the switch when:
+
+- no agent has worked for about 90 seconds, or the daemon stops, crashes or hangs;
+- macOS reports serious heat, or the heat, power source or lid cannot be read;
+- the lid has been closed for the limit (4 hours by default);
+- the Mac is unplugged. With the battery setting, instead below 50% charge or after 1 hour with the
+  lid closed on battery, both adjustable. That setting also needs **Also on battery**.
+
+If the watchdog itself is killed, the daemon clears the switch, at once or at its next start. The
+switch is one for the whole Mac, so clearing it also ends the hold of another app that set it after
+Podium did. A restart of the Mac always clears it.
+
 ## Known limitations
 
 - **Windows preview starts no sessions.** podium-host does not run on Windows yet, and Podium

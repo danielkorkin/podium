@@ -324,6 +324,12 @@ pub fn run() {
                 "podium-host {VERSION} features={HOST_FEATURES}"
             );
         }
+        #[cfg(target_os = "macos")]
+        Ok(Command::LidHold(limits, marker)) => {
+            process::exit(crate::lid::run_hold(&limits, Path::new(&marker)))
+        }
+        #[cfg(target_os = "macos")]
+        Ok(Command::LidClear) => process::exit(crate::lid::run_clear()),
         Ok(Command::Create(opts)) => {
             // Before the host opens anything of its own: nothing this process
             // inherited may reach the child (POD-4842 C-7).

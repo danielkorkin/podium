@@ -18,6 +18,8 @@ mod args;
 #[cfg(feature = "screen")]
 mod cut;
 mod host;
+#[cfg(target_os = "macos")]
+mod lid;
 mod proto;
 mod ring;
 #[cfg(feature = "screen")]
@@ -61,7 +63,10 @@ fn usage() -> ! {
           \x20                         [--ring-bytes N] [--linger-secs N] [--cwd <dir>]\n\
           \x20                         [--screen-scrollback N] [--pipe-env <VARIABLE>]\n\
           \x20                         -- <cmd> [args...]\n\
-          \x20      podium-host version\n",
+          \x20      podium-host version\n\
+          \x20      podium-host lid-hold [--ignore-block] --marker <path> --lease-secs N --shut-secs N\n\
+          \x20                         [--battery-floor N --battery-secs N]   (macOS)\n\
+          \x20      podium-host lid-clear                               (macOS)\n",
     );
     std::process::exit(2)
 }

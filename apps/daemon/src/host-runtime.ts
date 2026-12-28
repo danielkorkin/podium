@@ -81,6 +81,7 @@ import {
   createDurableProcess,
   durableProcessFor,
   isHostAvailable,
+  resolveHostBin,
   sweepStaleDurableBindTemps,
 } from '@podium/process/durable'
 import type {
@@ -213,6 +214,7 @@ import { HarnessInstalls } from './installs/service'
 import { HarnessUpdater } from './installs/updater'
 import type { DaemonInstanceBootstrap } from './instance-bootstrap'
 import { createKeepAwake } from './keep-awake'
+import { createLidHold } from './keep-awake/lid'
 import { registerLogLevelSetting } from './log-level-setting'
 import { dumpLoopTotals, reportLongTick, startLoopAttribution } from './loop-attribution'
 import { ChatgptCallbackRelay, chatgptListenCommand } from './machine-commands/chatgpt-listen'
@@ -2683,6 +2685,14 @@ export async function createDaemonHostRuntime(args: {
           agentStates: () => [...ctx.sessions.entries()].map(([id]) => agentState.current(id)),
           agentState,
           temperature: hostTemperatureSample,
+          ...(process.platform === 'darwin'
+            ? {
+                lid: createLidHold({
+                  hostBin: resolveHostBin,
+                  marker: join(stateDir(), 'lid-hold.marker'),
+                }),
+              }
+            : {}),
         })
       : undefined
   const pushHostMetrics = (): void => {

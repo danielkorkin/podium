@@ -486,6 +486,20 @@ export const KeepAwakePolicy = z.object({
   minBatteryPct: z.number().int().min(10).max(95).default(40),
   /** A turn that has run longer than this is taken for a stuck one and no longer counts. */
   maxTurnHours: z.number().int().min(1).max(72).default(8),
+  /**
+   * Also stop a closed lid from putting the Mac to sleep. NOT RECOMMENDED, and no Mac with its lid
+   * shut has confirmed that it works or that the Mac sleeps again afterwards. Every rule above
+   * must hold too, and only plugged in unless `lidOnBattery`.
+   */
+  lid: z.boolean().default(false),
+  /** Let go once the lid has been shut this long. */
+  lidMaxHours: z.number().int().min(1).max(24).default(4),
+  /** `lid` on battery power too; needs `onBattery`. Not recommended either. */
+  lidOnBattery: z.boolean().default(false),
+  /** On battery with the lid shut, let go below this charge. */
+  lidMinBatteryPct: z.number().int().min(10).max(95).default(50),
+  /** On battery with the lid shut, let go after this long. */
+  lidBatteryMaxHours: z.number().int().min(1).max(12).default(1),
 })
 export type KeepAwakePolicy = z.infer<typeof KeepAwakePolicy>
 

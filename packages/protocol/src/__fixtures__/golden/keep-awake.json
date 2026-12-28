@@ -10,11 +10,16 @@
         "enabled": false,
         "onBattery": false,
         "minBatteryPct": 40,
-        "maxTurnHours": 8
+        "maxTurnHours": 8,
+        "lid": false,
+        "lidMaxHours": 4,
+        "lidOnBattery": false,
+        "lidMinBatteryPct": 50,
+        "lidBatteryMaxHours": 1
       },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"enabled\":false,\"onBattery\":false,\"minBatteryPct\":40,\"maxTurnHours\":8}"
+      "encoded": "{\"enabled\":false,\"onBattery\":false,\"minBatteryPct\":40,\"maxTurnHours\":8,\"lid\":false,\"lidMaxHours\":4,\"lidOnBattery\":false,\"lidMinBatteryPct\":50,\"lidBatteryMaxHours\":1}"
     },
     {
       "schema": "KeepAwakeSettingValue",
@@ -23,12 +28,17 @@
         "enabled": true,
         "onBattery": true,
         "minBatteryPct": 10,
-        "maxTurnHours": 1
+        "maxTurnHours": 1,
+        "lid": true,
+        "lidMaxHours": 1,
+        "lidOnBattery": true,
+        "lidMinBatteryPct": 10,
+        "lidBatteryMaxHours": 1
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"enabled\":true,\"onBattery\":true,\"minBatteryPct\":10,\"maxTurnHours\":1}"
+      "encoded": "{\"enabled\":true,\"onBattery\":true,\"minBatteryPct\":10,\"maxTurnHours\":1,\"lid\":true,\"lidMaxHours\":1,\"lidOnBattery\":true,\"lidMinBatteryPct\":10,\"lidBatteryMaxHours\":1}"
     }
   ]
 }

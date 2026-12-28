@@ -6,12 +6,18 @@ import type { AgentStateListener } from '../agent-state/owner'
 import type { SettingHandler } from '../settings'
 import { createKeepAwake, KEEP_AWAKE_CHECK_MS, KEEP_AWAKE_LEASE_MS, type KeepAwake } from '.'
 import { caffeinateArgs, type PowerSource, parsePower } from './caffeinate'
+import { lidHoldArgs } from './lid'
 
 const POLICY: KeepAwakePolicy = {
   enabled: true,
   onBattery: false,
   minBatteryPct: 40,
   maxTurnHours: 8,
+  lid: false,
+  lidMaxHours: 4,
+  lidOnBattery: false,
+  lidMinBatteryPct: 50,
+  lidBatteryMaxHours: 1,
 }
 const HOUR = 3_600_000
 const SESSION = 's1' as SessionId
@@ -25,6 +31,7 @@ function world(options: { policy?: KeepAwakePolicy; platform?: NodeJS.Platform }
     states: [] as ObservedAgentState[],
     power: { source: 'ac', percent: 90 } as PowerSource | undefined,
     temperature: undefined as HostTemperatureWire | undefined,
+    lid: { hold: vi.fn(), release: vi.fn() },
     readPower: vi.fn(async () => w.power),
     holds,
     /** How many `caffeinate` processes run now. */
@@ -70,6 +77,7 @@ function world(options: { policy?: KeepAwakePolicy; platform?: NodeJS.Platform }
     temperature: () => w.temperature,
     platform: options.platform ?? 'darwin',
     power: w.readPower,
+    lid: w.lid,
     start: (_leaseMs, ended) => {
       const hold = {
         live: true,
@@ -189,6 +197,70 @@ describe('keeping a Mac awake', () => {
     await w.after(KEEP_AWAKE_CHECK_MS)
     expect(w.readPower).not.toHaveBeenCalled()
     expect(w.holds).toHaveLength(0)
+  })
+})
+
+describe('the lid settings', () => {
+  const LID = { ...POLICY, lid: true }
+  const lidWorld = async (policy: KeepAwakePolicy, change = {}) => {
+    const w = world({ policy })
+    w.temperature = { pressure: 'nominal' }
+    Object.assign(w, change)
+    w.working()
+    await w.after(0)
+    return w
+  }
+
+  it('leaves the lid alone unless asked to', async () => {
+    expect((await lidWorld(POLICY)).lid.hold).not.toHaveBeenCalled()
+  })
+
+  it('beats at every pass while an agent works, then stops beating', async () => {
+    const w = await lidWorld(LID)
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.lid.hold).toHaveBeenCalledTimes(2)
+    w.states = [{ ...w.states[0]!, phase: 'idle' }]
+    await w.after(KEEP_AWAKE_CHECK_MS * 3)
+    expect(w.lid.hold).toHaveBeenCalledTimes(2)
+  })
+
+  it.each<[string, KeepAwakePolicy, object]>([
+    ['the Mac is hot', LID, { temperature: { pressure: 'serious' } }],
+    ['its heat is unknown', LID, { temperature: undefined }],
+    ['it is unplugged', { ...LID, onBattery: true }, { power: { source: 'battery', percent: 90 } }],
+    [
+      'the charge is below the lid limit',
+      { ...LID, onBattery: true, lidOnBattery: true },
+      { power: { source: 'battery', percent: 49 } },
+    ],
+  ])('lets the lid put it to sleep when %s, and still stops idle sleep', async (_n, policy, change) => {
+    const w = await lidWorld(policy, change)
+    expect(w.live()).toBe(1)
+    expect(w.lid.hold).not.toHaveBeenCalled()
+    expect(w.lid.release).toHaveBeenCalled()
+  })
+
+  it('needs "Also on battery" for its own battery setting', async () => {
+    const power = { source: 'battery', percent: 90 }
+    const without = await lidWorld({ ...LID, lidOnBattery: true }, { power })
+    expect(without.lid.hold).not.toHaveBeenCalled()
+    const both = await lidWorld({ ...LID, onBattery: true, lidOnBattery: true }, { power })
+    expect(both.lid.hold).toHaveBeenCalled()
+  })
+
+  it('lets go when turned off', async () => {
+    const w = await lidWorld(LID)
+    await w.setPolicy({ ...LID, enabled: false })
+    expect(w.lid.release).toHaveBeenCalled()
+  })
+
+  it('gives the watchdog the limits', () => {
+    expect(lidHoldArgs(LID, '/m', false).join(' ')).toBe(
+      'lid-hold --marker /m --lease-secs 90 --shut-secs 14400',
+    )
+    expect(lidHoldArgs({ ...LID, lidOnBattery: true }, '/m', true).join(' ')).toBe(
+      'lid-hold --ignore-block --marker /m --lease-secs 90 --shut-secs 14400 --battery-floor 50 --battery-secs 3600',
+    )
   })
 })
 

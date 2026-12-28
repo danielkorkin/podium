@@ -124,7 +124,7 @@ input once.
 (command line), `host.rs` (state and poll loop), `main.rs` (bind, spawn, daemonize).
 The child is spawned with `std::process::Command`; the POSIX calls std does not cover
 go through [rustix](https://docs.rs/rustix)'s safe wrappers. All `unsafe` is in
-`sys.rs`: six blocks on Linux, seven on macOS, each something no wrapper makes safe.
+`sys.rs`: six blocks on Linux, eight on macOS, each something no wrapper makes safe.
 
 | where | why it cannot be safe |
 |---|---|
@@ -134,6 +134,14 @@ go through [rustix](https://docs.rs/rustix)'s safe wrappers. All `unsafe` is in
 | marking inherited fds close-on-exec | `fcntl` on fds the process does not own as `OwnedFd` |
 | the `pre_exec` hook (`fchdir`, `setsid`, `TIOCSCTTY`) | runs between fork and exec |
 | macOS only: `LOCAL_PEERCRED` | rustix does not wrap it; std's `peer_cred` is unstable |
+| macOS only: `set_lid_switch` | IOKit, opened at run time |
+
+## The lid watchdog (macOS, POD-29)
+
+`lid-hold` and `lid-clear` are not part of the session host. They set and clear the kernel's
+lid switch for the daemon's "Stay awake with the lid closed" setting; `src/lid.rs` says when it
+lets go. **Its effect with a lid actually shut has not been tested.** An older binary answers
+them with its usage text and exit 2, which the daemon takes as "not available".
 
 ## Build and test
 

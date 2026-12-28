@@ -318,3 +318,54 @@ pub type Stream = std::os::unix::net::UnixStream;
 pub type SignalSource = std::fs::File;
 pub const SIGTERM: i32 = libc::SIGTERM;
 pub const SIGKILL: i32 = libc::SIGKILL;
+
+/// Set or clear the kernel's lid switch (`kPMSetClamshellSleepState`): set, a lid close does not
+/// put the Mac to sleep. False when macOS refused. IOKit is opened at run time, so a cross-build
+/// needs no Apple SDK. The connection is left to process exit, which does not change the switch.
+#[cfg(target_os = "macos")]
+pub fn set_lid_switch(on: bool) -> bool {
+    use std::ffi::{c_char, c_void};
+    use std::sync::OnceLock;
+    type Matching = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+    type Service = unsafe extern "C" fn(u32, *mut c_void) -> u32;
+    type Open = unsafe extern "C" fn(u32, u32, u32, *mut u32) -> i32;
+    type Call = unsafe extern "C" fn(u32, u32, *const u64, u32, *mut u64, *mut u32) -> i32;
+    const SET_CLAMSHELL_SLEEP_STATE: u32 = 12;
+    static SWITCH: OnceLock<Option<(u32, Call)>> = OnceLock::new();
+    // SAFETY: the four symbols have these signatures in IOKitLib.h; each is checked for null
+    // before it becomes a function pointer, and every pointer passed outlives its call.
+    unsafe {
+        let switch = SWITCH.get_or_init(|| {
+            let path = c"/System/Library/Frameworks/IOKit.framework/IOKit";
+            let lib = libc::dlopen(path.as_ptr(), libc::RTLD_LAZY);
+            if lib.is_null() {
+                return None;
+            }
+            let symbol = |name: &std::ffi::CStr| {
+                let found = libc::dlsym(lib, name.as_ptr());
+                (!found.is_null()).then_some(found)
+            };
+            let matching: Matching = std::mem::transmute(symbol(c"IOServiceMatching")?);
+            let service: Service = std::mem::transmute(symbol(c"IOServiceGetMatchingService")?);
+            let open: Open = std::mem::transmute(symbol(c"IOServiceOpen")?);
+            let call: Call = std::mem::transmute(symbol(c"IOConnectCallScalarMethod")?);
+            let root = service(0, matching(c"IOPMrootDomain".as_ptr()));
+            let mut connection = 0;
+            #[allow(deprecated)]
+            let task = libc::mach_task_self();
+            (root != 0 && open(root, task, 0, &mut connection) == 0).then_some((connection, call))
+        });
+        let Some((connection, call)) = switch else {
+            return false;
+        };
+        let input = u64::from(on);
+        call(
+            *connection,
+            SET_CLAMSHELL_SLEEP_STATE,
+            &input,
+            1,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        ) == 0
+    }
+}
