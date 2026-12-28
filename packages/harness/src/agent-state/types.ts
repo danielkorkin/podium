@@ -168,6 +168,12 @@ export interface AgentScreenObservation {
    * next message would be typed after it (POD-4651).
    */
   inputDraft?: string
+  /**
+   * What stands where the harness's input box should be (POD-20): `closable-menu`, a menu known by
+   * its own lines that Esc closes without choosing anything; `other`, anything else. Absent when
+   * the box is there or the provider does not say.
+   */
+  inputCover?: 'closable-menu' | 'other'
 }
 
 export interface AgentStateProvider {

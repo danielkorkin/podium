@@ -145,8 +145,12 @@ export const INPUT_FLUSH_POLLS = 10
  * The delivery queue's stuck ceiling, on purpose.
  */
 export const INPUT_HELD_CEILING_MS = 60_000
+/** How long after a person's last key in the terminal a menu there is still theirs to answer. */
+export const MENU_PERSON_QUIET_MS = 15_000
 /** Rows remembered as waiting on the box; the oldest is forgotten past this. */
 const INPUT_HELD_ROWS = 64
+
+const MENU_IN_THE_WAY = "the agent's terminal shows a menu; answer or close it there"
 
 /** What a send says about a box it would not type into (POD-9033), for the log. */
 export interface InputHeldNotice {
@@ -157,6 +161,8 @@ export interface InputHeldNotice {
   draftLength: number
   /** The box held this machine's own unconfirmed sends, which did not submit. */
   ours: boolean
+  /** A menu is in the way, not text (POD-20). */
+  menu?: true
   waitedMs: number
 }
 /** Unconfirmed sends remembered as possibly still sitting in the box. */
@@ -327,6 +333,12 @@ export interface TerminalInjectionPorts {
   phase(): string | undefined
   /** Fresh input-box evidence; undefined means no identifiable input box. */
   readInput?(): Promise<string | undefined>
+  /** What stands in place of the input box on the screen as it is now (`inputCover`). */
+  readInputCover?(): Promise<'closable-menu' | 'other' | undefined>
+  /** Whether the session is stopped on a used-up plan, where the harness may open a menu. */
+  stoppedOnUsageLimit?(): boolean
+  /** When a person last pressed a key in the terminal; undefined when none was seen. */
+  personTypedAtMs?(): number | undefined
   /** A send waits on, or gave up on, a box holding text (POD-9033). */
   inputHeld?(notice: InputHeldNotice): void
   /** Foreign writes while the host owns the writer lease; undefined otherwise. */
@@ -613,6 +625,33 @@ export function createTerminalInjection(
     )
   }
 
+  const readCover = async () => await ports.readInputCover?.().catch(() => undefined)
+
+  /**
+   * THE MENU BEFORE A SEND (POD-20). A used-up plan can leave a menu open whose rows include paid
+   * ones: text typed into it is lost and its Enter picks a row. True when the way is free.
+   *
+   * Esc goes out only while the screen shows that menu by its own lines, read just before the key,
+   * and once: in a running turn it interrupts, and in an empty box a second one means something
+   * else. Whatever else covers the box of a session stopped on its plan may be the same menu in
+   * other words: nothing is pressed and the send waits. So it does while a person is at the menu.
+   */
+  async function menuGone(escSent: boolean): Promise<boolean> {
+    const cover = await readCover()
+    if (cover === undefined) return true
+    if (cover === 'other') return ports.stoppedOnUsageLimit?.() !== true
+    if (!escSent) {
+      if (ports.now() - (ports.personTypedAtMs?.() ?? 0) < MENU_PERSON_QUIET_MS) return false
+      if (!ports.running()) return true
+      ports.write('\x1b', 'control')
+    }
+    for (let poll = 0; poll < INPUT_FLUSH_POLLS; poll++) {
+      await sleep(INPUT_FLUSH_POLL_MS)
+      if (!ports.running() || (await readCover()) === undefined) return true
+    }
+    return false
+  }
+
   /**
    * THE BOX BEFORE A SEND (POD-9033): `undefined` when it is empty, or held
    * only this machine's own unconfirmed sends and their Enter emptied it;
@@ -638,9 +677,12 @@ export function createTerminalInjection(
   /** Rows waiting on the box, by turn id: the text they saw, and since when. */
   const heldRows = new Map<string, { draft: string; since: number }>()
 
+  /** A send that waits because a menu, not text, is in the way. */
+  const HELD_BY_MENU = { draft: '', ours: false, menu: true } as const
+
   /** The answer for a send the box would not take: wait, or past the ceiling give up. */
   function holdOnInput(
-    held: { draft: string; ours: boolean },
+    held: { draft: string; ours: boolean; menu?: true },
     turnId: string | undefined,
   ): TurnReceipt {
     const key = turnId ?? ''
@@ -654,13 +696,17 @@ export function createTerminalInjection(
       turnId,
       draftLength: held.draft.length,
       ours: held.ours,
+      ...(held.menu ? { menu: held.menu } : {}),
       waitedMs: now - row.since,
     }
     if (row !== seen) ports.inputHeld?.({ kind: 'waiting', ...notice })
     if (notice.waitedMs < INPUT_HELD_CEILING_MS) {
       return {
         outcome: 'refused',
-        refusal: { reason: 'busy', detail: 'the input box holds text that was not submitted' },
+        refusal: {
+          reason: 'busy',
+          detail: held.menu ? MENU_IN_THE_WAY : 'the input box holds text that was not submitted',
+        },
       }
     }
     // A later hand-over of the same row is a new try with its own wait.
@@ -671,9 +717,11 @@ export function createTerminalInjection(
       refusal: {
         reason: 'input_held',
         cause: 'not-accepting-input',
-        detail: held.ours
-          ? "the agent's input box holds earlier text that would not submit"
-          : "the agent's input box holds text somebody typed there",
+        detail: held.menu
+          ? MENU_IN_THE_WAY
+          : held.ours
+            ? "the agent's input box holds earlier text that would not submit"
+            : "the agent's input box holds text somebody typed there",
       },
     }
   }
@@ -805,6 +853,9 @@ export function createTerminalInjection(
       }
     }
 
+    if (ports.readInputCover && !(await menuGone(options.afterEsc === true)))
+      return holdOnInput(HELD_BY_MENU, options.turnId)
+
     // BEFORE ANY WATCH IS ARMED: the Enter for text already in the box makes
     // a prompt entry, which is those sends', never this one's (POD-9033).
     // Synchronous without input evidence: the paste goes out as before.
@@ -870,6 +921,9 @@ export function createTerminalInjection(
       const initialInput = ports.readInput ? await readInput() : undefined
       if (options.signal?.aborted || !ports.running())
         return { outcome: 'refused', refusal: { reason: 'not_running' } }
+      // The menu can open while the lines above wait: no byte goes into it.
+      if (ports.stoppedOnUsageLimit?.() === true && (await readCover()) !== undefined)
+        return holdOnInput(HELD_BY_MENU, options.turnId)
       const inputSubmission: InputSubmission = {
         body: payload.body,
         inputWasKnown: initialInput !== undefined,

@@ -2385,6 +2385,10 @@ export function createSessionObservers(deps: SessionObserversDeps) {
   const readInput = async (sessionId: SessionId): Promise<string | undefined> =>
     (await screenObservers.get(sessionId)?.read())?.inputDraft
 
+  /** What stands in place of the input box now (POD-20). */
+  const readInputCover = async (sessionId: SessionId) =>
+    (await screenObservers.get(sessionId)?.read())?.inputCover
+
   /** Tear down every observer + tail + tracker one session holds (exit/kill path). */
   const clearSession = (sessionId: SessionId): void => {
     cancelPendingIdleEmit(sessionId)
@@ -2432,6 +2436,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
     onResize,
     trackedState,
     readInput,
+    readInputCover,
     onInterruptRequested,
     recordInputOrigin,
     titleSeen,

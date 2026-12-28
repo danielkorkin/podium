@@ -40,6 +40,7 @@ import type {
   RuntimeHistoryPage,
   RuntimeHistoryRange,
 } from '@podium/protocol/daemon'
+import type { AgentScreenObservation } from '../../../agent-state/types.js'
 import type { SessionBinding } from '../../binding.js'
 import type { ScopeResources } from '../../capabilities.js'
 import type { RuntimeEvent } from '../../events.js'
@@ -180,6 +181,10 @@ export interface TerminalHostPorts {
   trackedState(sessionId: SessionId): AgentRuntimeState | undefined
   /** Flush and read the current harness input box, without changing tracked state. */
   readInput?(sessionId: SessionId): Promise<string | undefined>
+  /** What the current screen shows in place of the input box (`inputCover`). */
+  readInputCover?(sessionId: SessionId): Promise<AgentScreenObservation['inputCover']>
+  /** When a person last pressed a key in this session's terminal, if this host saw one. */
+  personTypedAtMs?(sessionId: SessionId): number | undefined
   /**
    * The observation lease the server issued with the spawn or reattach this
    * host is carrying out for a session — the generation and binding version

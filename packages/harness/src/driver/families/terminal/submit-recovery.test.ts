@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { classifyClaudeScreen } from '../../../adapters/claude-code/state.js'
 import {
   type AcceptSeen,
   createTerminalInjection,
@@ -6,6 +7,7 @@ import {
   INPUT_FLUSH_POLLS,
   INPUT_HELD_CEILING_MS,
   type InputHeldNotice,
+  MENU_PERSON_QUIET_MS,
   SUBMIT_VERIFY_DELAY_MS,
   type TerminalInjectionPorts,
 } from './injection.js'
@@ -638,5 +640,126 @@ describe('the input box before a send (POD-9033)', () => {
       run.machine.dispose()
       vi.useRealTimers()
     }
+  })
+})
+
+/**
+ * CLAUDE CODE'S MENU ON A USED-UP PLAN (POD-20), with the screens 2.1.358 draws, read by the real
+ * classifier. What it did when text was typed into the open menu: a word or a paste was dropped and
+ * its Enter picked the first row; a "3" opened the usage credits page.
+ */
+describe('a menu a message would answer (POD-20)', () => {
+  const RULE = '─'.repeat(80)
+  const BOX = [RULE, '❯ ', RULE, '  ⏵⏵ auto mode on (shift+tab to cycle)']
+  const menu = (reset: string, title = 'What do you want to do?') => [
+    `  ⎿  You've hit your limit · resets ${reset} (America/New_York)`,
+    '▔'.repeat(80),
+    `  ${title}`,
+    '  ❯ 1. Stop and wait for limit to reset',
+    `    2. Wait here, then continue automatically at ${reset}`,
+    '    3. Switch to usage credits',
+    '    4. Upgrade your plan',
+    '  enter to confirm · esc to cancel',
+  ]
+  const paste = (text: string) => injectionPayload(text, { rawFirstTurn: false }).bytes
+
+  function menuWorld(options: {
+    screen: string[]
+    escCloses?: boolean
+    typedAt?: number
+    limit?: boolean
+  }) {
+    const writes: string[] = []
+    const notices: InputHeldNotice[] = []
+    const world = { screen: options.screen, typedAt: options.typedAt }
+    const machine = createTerminalInjection({
+      now: Date.now,
+      running: () => true,
+      live: () => true,
+      phase: () => 'errored',
+      lastOutputAtMs: () => Date.now(),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      rawFirstTurn: () => false,
+      needsSubmitVerification: () => true,
+      observedTurnEpoch: () => 0,
+      echoAccept: { watch: () => ({ accepted: Promise.resolve({}), cancel() {} }) },
+      readInput: async () => classifyClaudeScreen(world.screen).inputDraft,
+      readInputCover: async () => classifyClaudeScreen(world.screen).inputCover,
+      stoppedOnUsageLimit: () => options.limit ?? true,
+      personTypedAtMs: () => world.typedAt,
+      inputHeld: (notice) => notices.push(notice),
+      write(bytes) {
+        writes.push(bytes)
+        if (bytes === '\x1b' && options.escCloses !== false) world.screen = BOX
+      },
+    })
+    const send = async (text: string, origin: 'human' | 'auto_continue' = 'human') => {
+      const delivery = machine.deliver(text, { origin, delivery: 'when-ready', turnId: 'row' })
+      await vi.advanceTimersByTimeAsync(INPUT_FLUSH_POLL_MS * (INPUT_FLUSH_POLLS + 1))
+      return await delivery
+    }
+    return { writes, notices, world, send }
+  }
+  const MENU_BUSY = { outcome: 'refused', refusal: { reason: 'busy' } }
+
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  it.each([
+    ['the short limit', '10:12am'],
+    ['the weekly limit', 'Dec 31 at 9:43am'],
+  ])('sends a lone "3" as text at %s, after one Esc closed the menu', async (_, reset) => {
+    const { send, writes } = menuWorld({ screen: menu(reset) })
+    expect(await send('3')).toMatchObject({ outcome: 'accepted' })
+    expect(writes).toEqual(['\x1b', paste('3'), '\r'])
+  })
+
+  it('types nothing into a menu that stays, and gives the send up after the ceiling', async () => {
+    const { send, writes, notices } = menuWorld({ screen: menu('10:12am'), escCloses: false })
+    expect(await send('3')).toMatchObject(MENU_BUSY)
+    await vi.advanceTimersByTimeAsync(INPUT_HELD_CEILING_MS)
+    expect(await send('3')).toMatchObject({
+      refusal: {
+        reason: 'input_held',
+        cause: 'not-accepting-input',
+        detail: expect.stringContaining('shows a menu'),
+      },
+    })
+    // One Esc a try, and never the text or an Enter.
+    expect(new Set(writes)).toEqual(new Set(['\x1b']))
+    expect(notices.map((notice) => [notice.kind, notice.menu])).toEqual([
+      ['waiting', true],
+      ['gave-up', true],
+    ])
+  })
+
+  it('presses and types nothing at a menu in other words, and sends once it is gone', async () => {
+    const { send, writes, world } = menuWorld({ screen: menu('10:12am', 'How do you go on?') })
+    expect(await send('3')).toMatchObject(MENU_BUSY)
+    expect(writes).toEqual([])
+    world.screen = BOX
+    expect(await send('3')).toMatchObject({ outcome: 'accepted' })
+    expect(writes).toEqual([paste('3'), '\r'])
+  })
+
+  it('leaves the menu to a person whose last key is recent', async () => {
+    const { send, writes } = menuWorld({ screen: menu('10:12am'), typedAt: Date.now() - 1_000 })
+    expect(await send('continue', 'auto_continue')).toMatchObject(MENU_BUSY)
+    expect(writes).toEqual([])
+    await vi.advanceTimersByTimeAsync(MENU_PERSON_QUIET_MS)
+    expect(await send('continue', 'auto_continue')).toMatchObject({ outcome: 'accepted' })
+    expect(writes).toEqual(['\x1b', paste('continue'), '\r'])
+  })
+
+  it('presses nothing when no menu is open, and leaves other screens as they were', async () => {
+    const plain = menuWorld({ screen: BOX })
+    await plain.send('go on')
+    expect(plain.writes).toEqual([paste('go on'), '\r'])
+    // Not stopped on a plan: a screen without an input box is no reason to wait.
+    const other = menuWorld({ screen: ['  Some other view'], limit: false })
+    await other.send('go on')
+    expect(other.writes).toContain(paste('go on'))
+    expect(other.writes).not.toContain('\x1b')
   })
 })

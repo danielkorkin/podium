@@ -83,6 +83,8 @@ interface Facts {
   agentKind?: AgentKind
   lastInputAtMs?: number
   lastHumanInputAtMs?: number
+  /** A person's last keys in the terminal itself; a message they sent does not count. */
+  lastPersonKeysAtMs?: number
   lastOutputAtMs?: number
   /** The fine activity time (POD-8054). */
   activityAtMs?: number
@@ -111,6 +113,7 @@ interface Facts {
 export interface ActivityTimes {
   readonly lastInputAtMs: number | undefined
   readonly lastOutputAtMs: number | undefined
+  readonly lastPersonKeysAtMs?: number | undefined
 }
 
 export interface SessionActivityKeeperDeps {
@@ -360,6 +363,7 @@ export function createSessionActivityKeeper(
       const person = isHumanInputOrigin(origin)
       f.lastInputAtMs = at
       if (person) f.lastHumanInputAtMs = at
+      if (person && bytes !== undefined) f.lastPersonKeysAtMs = at
       const line = bytes !== undefined && (bytes.includes(CR) || bytes.includes(LF))
       let submitted: boolean
       if (bytes !== undefined) {
@@ -460,7 +464,11 @@ export function createSessionActivityKeeper(
     },
     times(sessionId) {
       const f = sessions.get(sessionId)
-      return { lastInputAtMs: f?.lastInputAtMs, lastOutputAtMs: f?.lastOutputAtMs }
+      return {
+        lastInputAtMs: f?.lastInputAtMs,
+        lastOutputAtMs: f?.lastOutputAtMs,
+        lastPersonKeysAtMs: f?.lastPersonKeysAtMs,
+      }
     },
     current(sessionId) {
       const f = sessions.get(sessionId)

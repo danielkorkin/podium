@@ -66,6 +66,8 @@ describe('claude-code instrumentation', () => {
         skipAutoPermissionPrompt: true,
         skipDangerousModePermissionPrompt: true,
         enableAllProjectMcpServers: true,
+        // Podium's wait for a plan's reset is the only one (POD-20).
+        autoContinueAtUsageLimit: false,
       })
     }
   })

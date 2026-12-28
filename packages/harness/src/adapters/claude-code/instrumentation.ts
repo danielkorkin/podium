@@ -57,6 +57,11 @@ export function claudeHookSettings(endpointUrl: string, opts?: { seedTheme?: boo
       // chat message cannot answer; a stream session connects them unasked.
       // Read from every settings source, `--settings` included (2.1.323 bundle).
       enableAllProjectMcpServers: true,
+      // One wait for a plan's reset, and it is Podium's (POD-20): Claude Code's own (2.1.234 and
+      // later, on by default) has no part in the card's Cancel, would race Podium's `continue`,
+      // and ends with the process. An older one ignores the key. With it off Claude Code opens a
+      // menu instead, which the driver closes before it types (./state.ts, `limitMenuVisible`).
+      autoContinueAtUsageLimit: false,
       hooks: {
         SessionStart: [h],
         UserPromptSubmit: [h],

@@ -164,6 +164,23 @@ function apiKeyVisible(text: string, visibleLines: readonly string[]): boolean {
 }
 
 /**
+ * The menu Claude Code opens on a used-up plan when it does not wait for the reset by itself
+ * (2.1.358): stop, wait, switch to usage credits, upgrade. Text typed there is dropped and its
+ * Enter picks the first row, so a message sent to the session is lost; a lone digit picks that row,
+ * the paid ones included. Its title alone is too common a sentence, so its first row and its key
+ * hint must be lines of their own as well.
+ */
+const LIMIT_MENU_LINES = [
+  /^What do you want to do\?$/,
+  /^(?:❯ )?(?:\d+\. )?Stop and wait for limit to reset$/,
+  /^enter to confirm · esc to cancel$/i,
+] as const
+
+function limitMenuVisible(visibleLines: readonly string[]): boolean {
+  return LIMIT_MENU_LINES.every((pattern) => visibleLines.some((line) => pattern.test(line)))
+}
+
+/**
  * Claude's own marks that a turn is running, measured on 2.1.280 (POD-4633): the
  * footer's "esc to interrupt" hint, and the spinner row ("✽ Precipitating… (3s ·
  * thinking)"). Each covers the other's gap — a draft in the input box drops the
@@ -253,6 +270,7 @@ export function classifyClaudeScreen(
   const interactionVisible = autoMode || folderTrust || apiKey
   const transcriptDisabled = visibleLines.some((line) => line.includes(CLAUDE_TRANSCRIPT_DISABLED))
   const inputDraft = inputDraftVisible(lines, dimless)
+  const turnRunning = turnRunningVisible(visibleLines)
   const events: AgentStateEvent[] = autoMode
     ? [{ kind: 'needs_user', need: 'question', summary: CLAUDE_AUTO_MODE_PROMPT }]
     : folderTrust
@@ -266,8 +284,16 @@ export function classifyClaudeScreen(
   return {
     events: withStateChannel(events, 'classifier'),
     interactionVisible,
-    turnRunning: turnRunningVisible(visibleLines),
+    turnRunning,
     ...(inputDraft !== undefined ? { inputDraft } : {}),
+    ...(inputDraft === undefined
+      ? {
+          inputCover:
+            !turnRunning && limitMenuVisible(visibleLines)
+              ? ('closable-menu' as const)
+              : ('other' as const),
+        }
+      : {}),
     // Claude prints this exact standalone status line after the browser login
     // callback. It is the event that lets the daemon re-probe immediately;
     // the inventory command remains the authority for the resulting state.

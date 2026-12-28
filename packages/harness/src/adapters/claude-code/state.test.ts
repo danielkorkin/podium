@@ -279,6 +279,61 @@ describe('Claude turn-running screen rule [POD-4633]', () => {
     '  ⏸ manual mode on · ? for shortcuts · ← 3 agents',
   ]
 
+  // Copied from 2.1.358 on a used-up plan with its own wait off (POD-20).
+  const LIMIT_MENU = [
+    ...HEADER,
+    '❯ again',
+    "  ⎿  You've hit your 5-hour limit · resets 10:12am (America/New_York)",
+    '▔'.repeat(80),
+    '  What do you want to do?',
+    '  ❯ 1. Stop and wait for limit to reset',
+    '    2. Wait here, then continue automatically at 10:12am',
+    '    3. Switch to usage credits',
+    '    4. Upgrade your plan',
+    '  enter to confirm · esc to cancel',
+  ]
+
+  it('names the used-up plan menu as one Esc closes, on any of its rows', () => {
+    const moved = LIMIT_MENU.map((line) =>
+      line.includes('1. Stop') ? '    1. Stop and wait for limit to reset' : line,
+    )
+    for (const screen of [LIMIT_MENU, moved]) {
+      expect(classifyClaudeScreen(screen)).toMatchObject({
+        inputCover: 'closable-menu',
+        events: [],
+      })
+      expect(classifyClaudeScreen(screen).inputDraft).toBeUndefined()
+    }
+  })
+
+  it('names the menu of 2.1.233 and of a weekly limit, and not one in other words', () => {
+    const older = LIMIT_MENU.filter((line) => !line.includes('2. Wait here')).map((line) =>
+      line.replace('enter to confirm · esc to cancel', 'Enter to confirm · Esc to cancel'),
+    )
+    const weekly = LIMIT_MENU.map((line) => line.replace('at 10:12am', 'at Dec 31 at 9:43am'))
+    for (const screen of [older, weekly])
+      expect(classifyClaudeScreen(screen).inputCover).toBe('closable-menu')
+    const reworded = LIMIT_MENU.map((line) =>
+      line.replace('What do you want to do?', 'How do you want to go on?'),
+    )
+    expect(classifyClaudeScreen(reworded).inputCover).toBe('other')
+    // A running turn: Esc would interrupt it, whatever else is on the screen.
+    expect(classifyClaudeScreen([...LIMIT_MENU, '  esc to interrupt']).inputCover).toBe('other')
+  })
+
+  it('does not take a stopped session or a quoted menu for the open one', () => {
+    const stopped = [...LIMIT_MENU.slice(0, HEADER.length + 2), RULE, '❯ ', RULE]
+    const quoted = [
+      ...HEADER,
+      '● It asks "What do you want to do?" and offers "Stop and wait for limit to reset".',
+      RULE,
+      '❯ ',
+      RULE,
+    ]
+    for (const screen of [stopped, quoted, FINISHED])
+      expect(classifyClaudeScreen(screen).inputCover).toBeUndefined()
+  })
+
   it('reads a running turn from the spinner row or the footer hint', () => {
     expect(classifyClaudeScreen(THINKING).turnRunning).toBe(true)
     expect(classifyClaudeScreen(THINKING_WITH_DRAFT).turnRunning).toBe(true)

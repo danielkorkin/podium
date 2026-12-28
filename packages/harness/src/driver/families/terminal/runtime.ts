@@ -2617,11 +2617,16 @@ export function createTerminalRuntime(
         live: () => session.live && session.alive && terminalFor(session) !== undefined,
         phase: () => host.trackedState(session.sessionId)?.phase,
         ...(host.readInput ? { readInput: () => host.readInput!(session.sessionId) } : {}),
+        ...(host.readInputCover
+          ? { readInputCover: () => host.readInputCover!(session.sessionId) }
+          : {}),
+        stoppedOnUsageLimit: () => isUsageLimitError(host.trackedState(session.sessionId)?.error),
+        personTypedAtMs: () => host.personTypedAtMs?.(session.sessionId),
         inputHeld: (notice) =>
           log[notice.kind === 'gave-up' ? 'warn' : 'info'](
             notice.kind === 'gave-up'
-              ? 'a send gave up on an input box holding text; not typed'
-              : 'a send waits: the input box holds text',
+              ? 'a send gave up on an input box it may not type into; not typed'
+              : 'a send waits: the input box holds text, or a menu covers it',
             { sessionId: session.sessionId, ...notice },
           ),
         foreignWriteCount: () =>
