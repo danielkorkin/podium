@@ -36,6 +36,8 @@ those per system: `{ "posix": "./setup.sh", "windows": "powershell -File setup.p
 This version runs `setup` and `teardown` and copies files. `run` and `test` are read and approved
 with the rest, for the features that use them.
 
+Setup and teardown have not been tested on Windows yet.
+
 ## Approval
 
 Nothing is copied or run until you approve it. The task shows **Project setup: waiting for your
