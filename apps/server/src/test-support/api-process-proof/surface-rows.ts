@@ -30,6 +30,7 @@
 
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
+import { CLOUD_MACHINE_CONTRACTS } from '@podium/commands'
 import { SESSION_INTERRUPT_KIND } from '@podium/model'
 import {
   CAP_SYNC_HTTP_V1,
@@ -70,7 +71,9 @@ import {
   SURFACE_BODIES,
   SURFACE_CALLBACK_TOKEN,
   SURFACE_CLOUD_OPERATION,
+  SURFACE_CONFLICT,
   SURFACE_IMPORT_TOKEN,
+  SURFACE_POWER_MACHINES,
   SURFACE_UPLOAD_SESSION_ID,
   sha256Of,
   surfaceHistoryPack,
@@ -265,6 +268,11 @@ function sampledInput(name: string, fixtures: ApiAloneFixtures, forSync = false)
   if (name === 'mail.pendingReminders') return {}
   if (extra && name === 'issues.action')
     return { id: extra.records.gitIssueIds.action, kind: 'rebase' }
+  if (extra && name === 'issues.resolveConflict')
+    return { id: extra.records.gitIssueIds.conflict, recordId: SURFACE_CONFLICT.recordId }
+  if (name === 'cloud.createMachine') return { name: 'Surface cloud machine', size: 'small' }
+  const powerMachine = SURFACE_POWER_MACHINES[name]
+  if (powerMachine) return { machineId: powerMachine.machineId }
   if (extra && name === 'issues.cleanup') return { id: extra.records.gitIssueIds.cleanup }
   if (extra && name === 'concertmaster.respond') {
     return {
@@ -484,6 +492,31 @@ const fromSchema = (name: string): ApiAloneCase => ({
             )
             ? []
             : [`the simulated interrupt was not acknowledged: ${JSON.stringify(answer)}`]
+        },
+      }
+    : {}),
+  ...(name === 'issues.resolveConflict'
+    ? {
+        name: "the agent on the task is given its stopped rebase, and the rebase's record says so",
+        expect: ({ answer, added }) => {
+          const value = (answer.body as { result?: { data?: { sessionId?: string } } })?.result
+            ?.data
+          const told = (added.messages ?? []).some(
+            (row) =>
+              row.includes(SURFACE_CONFLICT.sessionId) &&
+              row.includes('Resolve the rebase conflict of'),
+          )
+          const recorded = (added.effects ?? []).some(
+            (row) => row.includes(SURFACE_CONFLICT.recordId) && row.includes('handedOver'),
+          )
+          return answer.status === 200 &&
+            value?.sessionId === SURFACE_CONFLICT.sessionId &&
+            told &&
+            recorded
+            ? []
+            : [
+                `the conflict was not handed over (told ${told}, recorded ${recorded}): ${JSON.stringify(answer)}`,
+              ]
         },
       }
     : {}),
@@ -1085,6 +1118,63 @@ const POSITIVE_DRIVEN_ROWS = [
   'agentProfiles.show',
 ]
 
+/** What each cloud machine command leaves: the wish on the machine's row, and the job for it. */
+const CLOUD_COMMANDS = {
+  'cloud.createMachine': {
+    version: CLOUD_MACHINE_CONTRACTS.createMachine.version,
+    desired: 'awake',
+    job: 'cloud-machine-create',
+  },
+  'cloud.sleep': {
+    version: CLOUD_MACHINE_CONTRACTS.sleep.version,
+    desired: 'asleep',
+    job: 'cloud-machine-sleep',
+  },
+  'cloud.wake': {
+    version: CLOUD_MACHINE_CONTRACTS.wake.version,
+    desired: 'awake',
+    job: 'cloud-machine-wake',
+  },
+  'cloud.delete': {
+    version: CLOUD_MACHINE_CONTRACTS.delete.version,
+    desired: 'deleted',
+    job: 'cloud-machine-delete',
+  },
+} as const
+
+/** A cloud machine command's version and what it must save; nothing for any other command. */
+function cloudCommandCase(name: string): Partial<ApiAloneCase> {
+  if (!(name in CLOUD_COMMANDS)) return {}
+  const { version, desired, job } = CLOUD_COMMANDS[name as keyof typeof CLOUD_COMMANDS]
+  return {
+    name: `the machine's row wants ${desired}, and ${job} is scheduled`,
+    version,
+    expect: ({ answer, added, tables }) => {
+      const reply = (
+        answer.body as {
+          result?: { data?: { outcome?: string; result?: { machineId?: string } } }
+        } | null
+      )?.result?.data
+      const machineId = reply?.result?.machineId
+      const row = (added.cloud_machines ?? [])
+        .map((text) => JSON.parse(text))
+        .find((saved) => saved.machine_id === machineId)
+      const scheduled = (tables.jobs ?? []).some(
+        (text) => text.includes(`"${job}"`) && text.includes(`"${machineId}"`),
+      )
+      return answer.status === 200 &&
+        reply?.outcome === 'applied' &&
+        machineId !== undefined &&
+        row?.power_desired === desired &&
+        scheduled
+        ? []
+        : [
+            `expected ${desired} and its job (scheduled ${scheduled}, row ${JSON.stringify(row)}): ${JSON.stringify(answer)}`,
+          ]
+    },
+  }
+}
+
 function rowOf(
   surface: SurfaceRow,
   driven: ReadonlyMap<string, DrivenRow>,
@@ -1324,6 +1414,7 @@ function rowOf(
               name: 'declared command input (the harness adds its sync envelope)',
               input: (fixtures) => sampledInput(name, fixtures, true) ?? {},
               ...(name === 'mail.spawnAgent' ? { starts: 1 } : {}),
+              ...cloudCommandCase(name),
               ...(taskSharingRefusal
                 ? {
                     name: 'tasks are visible to all members',
@@ -1363,11 +1454,14 @@ function rowOf(
                 : {}),
             },
           ],
-          send: async (to, input) => {
+          send: async (to, input, which) => {
+            const machine = SURFACE_POWER_MACHINES[name]
+            if (machine) await to.op({ op: 'cloudMachine', machine })
             return await sendSyncCommand(
               to,
               name,
               input as { mutationId: string; input: unknown; agent?: string },
+              which.version ?? 1,
             )
           },
         },
@@ -1417,7 +1511,8 @@ function rowOf(
             if (request.anonymous) delete headers.cookie
             if (sent.body !== undefined) headers['content-type'] = 'application/json'
             Object.assign(headers, request.headers)
-            if (request.cloudOperation) await to.op({ op: 'cloudOperation' })
+            if (request.cloudOperation)
+              await to.op({ op: 'cloudMachine', machine: SURFACE_CLOUD_OPERATION })
             if (sent.machineId !== undefined) {
               const token = await to.op({ op: 'uploadToken', machineId: sent.machineId })
               Object.assign(headers, bearer(token as string))

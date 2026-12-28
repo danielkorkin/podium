@@ -76,6 +76,8 @@ import {
 } from './api-alone-inputs'
 import { OPTIONAL, sampleOf, type ZodLike } from './api-alone-schema'
 import {
+  SURFACE_CONFLICT,
+  SURFACE_CONFLICT_ANSWER,
   SURFACE_ROUTES_PROCESS_ENV,
   SURFACE_UPLOAD_SESSION_ID,
   uploadSurfaceBodies,
@@ -895,7 +897,11 @@ export function answerMachineQueries(socket: WebSocket, simulateUtilities = fals
             frame.kind === 'desktop.act' &&
             (frame.request as { action?: { kind?: string } }).action?.kind === 'stop'
           ? { ok: true, desktop: { state: 'stopped' } }
-          : machineAnswer(frame.kind, frame.request)
+          : simulateUtilities &&
+              frame.kind === 'git.conflict' &&
+              (frame.request as { cwd?: string }).cwd === SURFACE_CONFLICT.worktreePath
+            ? SURFACE_CONFLICT_ANSWER
+            : machineAnswer(frame.kind, frame.request)
     const reply: DaemonMessage =
       answer === undefined
         ? { type: 'machineQueryAnswer', id: frame.id, ok: false, reason: 'unknown-kind' }

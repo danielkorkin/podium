@@ -5,6 +5,10 @@
  * the import of a moved workspace (a plugin with import grants) and the cloud control plane's end
  * report (a callback token). {@link SURFACE_ROUTES_ENV} turns them on in every process of the
  * surface run, with a mail port that sends nothing and one grant that only ever waits.
+ *
+ * The cloud machine commands need more (POD-87): a configured control plane and a plan with cloud
+ * machines. Nothing listens at that control plane's address: a command writes rows and schedules
+ * a job, and the surface run runs no background worker.
  */
 import { createHash } from 'node:crypto'
 import {
@@ -20,7 +24,7 @@ import {
   CHAT_BODY_PREVIEW_HEADER,
   chatBodyUploadPath,
 } from '@podium/protocol'
-import { MACHINE_UPLOAD_SHA256_HEADER } from '@podium/protocol/daemon'
+import { type GitConflictAnswer, MACHINE_UPLOAD_SHA256_HEADER } from '@podium/protocol/daemon'
 import { type EncodedChatPack, encodeChatPack } from '@podium/runtime/chat-pack'
 import type { ApiServices } from '../../api-services'
 import { mintMachineUploadToken } from '../../modules/chat-history/upload-token'
@@ -40,6 +44,9 @@ export const SURFACE_IMPORT_TOKEN = 'surface-fixture-import-grant'
 export const SURFACE_ROUTES_PROCESS_ENV: Readonly<Record<string, string>> = {
   [SURFACE_ROUTES_ENV]: '1',
   [CLOUD_CALLBACK_TOKEN_ENV]: SURFACE_CALLBACK_TOKEN,
+  PODIUM_CLOUD_PROVIDER: 'hosted',
+  PODIUM_CLOUD_API_URL: 'http://127.0.0.1:9',
+  PODIUM_CLOUD_INTERNAL_TOKEN: 'surface-fixture-cloud-internal-token',
 }
 
 /** Contacts nobody. */
@@ -80,6 +87,25 @@ export const surfaceImportPlugin: PodiumPlugin = {
   name: 'surface-fixture-imports',
   register: () => {},
   workspaceImports,
+  // Cloud machines, and no limit on members, machines or files.
+  workspaceLimits: async () => ({
+    cloudMachines: {
+      perMember: 10,
+      awakePerMember: 10,
+      awakePerWorkspace: 10,
+      sizes: ['small', 'medium', 'large'],
+    },
+  }),
+}
+
+/** A cloud machine one row makes for itself, in each world. */
+export interface SurfaceCloudMachine {
+  readonly machineId: string
+  readonly runtimeRef: string
+  /** The create operation it still waits for. Absent: its create ended. */
+  readonly operationId?: string
+  /** What its create, or a sleep after it, left: awake when absent. */
+  readonly power?: 'awake' | 'asleep'
 }
 
 /** A cloud machine that waits for the end of its create operation. */
@@ -87,7 +113,52 @@ export const SURFACE_CLOUD_OPERATION = {
   machineId: 'api-proof-cloud-machine',
   runtimeRef: 'surface-fixture-runtime',
   operationId: 'surface-fixture-operation',
+} as const satisfies SurfaceCloudMachine
+
+/** The machine each power command acts on: one each, as a delete is final. */
+export const SURFACE_POWER_MACHINES: Readonly<Record<string, SurfaceCloudMachine>> = {
+  'cloud.sleep': {
+    machineId: 'api-proof-cloud-sleep',
+    runtimeRef: 'surface-fixture-runtime-sleep',
+    power: 'awake',
+  },
+  'cloud.wake': {
+    machineId: 'api-proof-cloud-wake',
+    runtimeRef: 'surface-fixture-runtime-wake',
+    power: 'asleep',
+  },
+  'cloud.delete': {
+    machineId: 'api-proof-cloud-delete',
+    runtimeRef: 'surface-fixture-runtime-delete',
+    power: 'awake',
+  },
+}
+
+/** A rebase that stopped on a conflict, and the agent on its task (`issues.resolveConflict`). */
+export const SURFACE_CONFLICT = {
+  recordId: 'eff-api-proof-conflict',
+  sessionId: 'sess-api-proof-conflict-87',
+  branch: 'issue/api-proof-conflict',
+  worktreePath: '/srv/repo/.worktrees/api-proof-conflict',
 } as const
+
+/** What the simulated machine says of that worktree (`git.conflict`). */
+export const SURFACE_CONFLICT_ANSWER: GitConflictAnswer = {
+  rebase: {
+    branch: SURFACE_CONFLICT.branch,
+    from: 'a'.repeat(40),
+    onto: 'b'.repeat(40),
+    startedAt: Date.parse('2026-12-01T00:00:00.000Z'),
+  },
+  facts: {
+    files: ['src/surface.ts'],
+    fileCount: 1,
+    ours: [{ sha: 'a'.repeat(40), subject: 'Surface change of the task' }],
+    oursCount: 1,
+    theirs: [{ sha: 'b'.repeat(40), subject: 'Surface change of the parent' }],
+    theirsCount: 1,
+  },
+}
 
 /** The session whose bodies and history the machine uploads. */
 export const SURFACE_UPLOAD_SESSION_ID = 'sess-api-proof-upload-83'
@@ -178,15 +249,16 @@ export async function surfaceUnsubscribePath(store: SessionStore): Promise<strin
 }
 
 /**
- * The cloud machine whose create the control plane reports. Made by that row alone, in each
- * world: it never links, and `quota.refresh` refuses while any managed machine is offline.
+ * A cloud machine for one row. Made by that row alone, in each world: it never links, and
+ * `quota.refresh` refuses while any managed machine is offline.
  */
-export async function seedCloudOperation(
+export async function seedCloudMachine(
   store: SessionStore,
   services: ApiServices,
+  machine: SurfaceCloudMachine,
 ): Promise<void> {
   const user = await surfacePerson(store)
-  const machineId = asMachineId(SURFACE_CLOUD_OPERATION.machineId)
+  const machineId = asMachineId(machine.machineId)
   await services.issues.reports.store.serverWriter.commit({
     write: async () => {
       await store.machines.enrollMachine({
@@ -200,16 +272,28 @@ export async function seedCloudOperation(
         assignment: { server: false, agentExecution: true },
         assignmentEvidence: { version: 1, source: 'cloud-create', requestId: machineId },
       })
+      const at = new Date().toISOString()
       await store.cloudMachines.insert({
         machineId,
         size: 'small',
         createdByUserId: user,
-        createdAt: new Date().toISOString(),
+        createdAt: at,
       })
-      await store.cloudMachines.setRuntimeRef(machineId, SURFACE_CLOUD_OPERATION.runtimeRef)
-      await store.cloudMachines.setOperation(machineId, 1, {
-        ref: SURFACE_CLOUD_OPERATION.operationId,
-        kind: 'create',
+      await store.cloudMachines.setRuntimeRef(machineId, machine.runtimeRef)
+      if (machine.operationId !== undefined) {
+        await store.cloudMachines.setOperation(machineId, 1, {
+          ref: machine.operationId,
+          kind: 'create',
+        })
+        return
+      }
+      const power = machine.power ?? 'awake'
+      if (power === 'asleep') await store.cloudMachines.setDesired(machineId, 'asleep', 1)
+      await store.cloudMachines.observe(machineId, {
+        powerObserved: power,
+        observedAt: at,
+        failureCode: null,
+        failureReason: null,
       })
     },
   })

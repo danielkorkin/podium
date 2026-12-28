@@ -1,11 +1,13 @@
 /** Stored targets made before the reference copy; no API process holds these objects live. */
-import { actorUser, asMachineId, asSessionId, asUserId } from '@podium/model'
+import { actorUser, asIssueId, asMachineId, asSessionId, asUserId } from '@podium/model'
 import type { ApiServices } from '../../api-services'
+import { ISSUE_GIT_KIND } from '../../modules/issues/issue-git-commands'
 import { senderFromPrincipal } from '../../modules/messages/service'
 import { snapshotOf } from '../../modules/sessions/lifecycle-wish'
 import type { SessionStore } from '../../store'
 import { seedAgentSessions } from '../agent-session-rows'
 import type { AgentCall } from '../core-test-api-alone'
+import { SURFACE_CONFLICT, SURFACE_CONFLICT_ANSWER } from './route-fixtures'
 
 export interface StoredSurfaceRecords {
   readonly profileId: string
@@ -18,7 +20,7 @@ export interface StoredSurfaceRecords {
   readonly noticeMessageId: string
   readonly removeSessionId: string
   readonly removeSessionRevision: number
-  readonly gitIssueIds: Readonly<Record<'action' | 'cleanup', string>>
+  readonly gitIssueIds: Readonly<Record<'action' | 'cleanup' | 'conflict', string>>
   readonly attachSessionId: string
   readonly handoffSessionId: string
   readonly askSessionIds: Readonly<Record<'trpc' | 'sync', string>>
@@ -179,8 +181,8 @@ export async function seedStoredSurfaceRecords(
   )
   if (failedMail.message.deliveryStatus !== 'failed')
     throw new Error('the archived surface target did not produce a failed message')
-  const gitIssueIds = {} as Record<'action' | 'cleanup', string>
-  for (const kind of ['action', 'cleanup'] as const) {
+  const gitIssueIds = {} as Record<'action' | 'cleanup' | 'conflict', string>
+  for (const kind of ['action', 'cleanup', 'conflict'] as const) {
     const created = await services.issues.crud.create(writer, {
       repoPath: '/srv/repo',
       machineId,
@@ -205,6 +207,39 @@ export async function seedStoredSurfaceRecords(
     })
     gitIssueIds[kind] = created.id
   }
+  // The conflict target's rebase stopped, and one agent of the person works on the task. The
+  // opt-in daemon says the rebase is still in progress there (SURFACE_CONFLICT_ANSWER).
+  const conflictSessionId = asSessionId(SURFACE_CONFLICT.sessionId)
+  await writer.commit({
+    write: async (scope) => {
+      await seedAgentSessions(store, [conflictSessionId], user, { machineId })
+      await store.sessions.updateColumns(scope, conflictSessionId, {
+        status: 'live',
+        cwd: SURFACE_CONFLICT.worktreePath,
+        issueId: asIssueId(gitIssueIds.conflict),
+      })
+      await store.effects.insertEndedCommand(
+        scope,
+        {
+          id: SURFACE_CONFLICT.recordId,
+          kind: ISSUE_GIT_KIND.rebase,
+          target: { kind: 'issue', id: gitIssueIds.conflict },
+          input: {},
+          deadlineAt: undefined,
+          createdBy: user,
+          machineId,
+        },
+        {
+          status: 'failed',
+          settlement: {
+            error: { code: 'conflict', message: 'The surface rebase stopped on a conflict.' },
+            result: { output: 'CONFLICT', conflict: SURFACE_CONFLICT_ANSWER.facts },
+          },
+        },
+        Date.now(),
+      )
+    },
+  })
   return {
     profileId: profile.id,
     conversationId,

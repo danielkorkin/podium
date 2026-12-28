@@ -50,7 +50,8 @@ import { storeEngineFor } from '../store-database'
 import type { ApiAloneFixtures } from './api-alone-inputs'
 import { OPTIONAL, sampleOf } from './api-alone-schema'
 import {
-  seedCloudOperation,
+  type SurfaceCloudMachine,
+  seedCloudMachine,
   surfaceUnsubscribePath,
   surfaceUploadToken,
 } from './api-process-proof/route-fixtures'
@@ -143,8 +144,8 @@ export type CoreApiAloneOp =
   | { op: 'linkTokenCheck'; recordId: string; token: string; kind: 'invitation' | 'password-reset' }
   /** A notice email's unsubscribe link, as its path and signed query (POD-83). */
   | { op: 'unsubscribePath' }
-  /** A cloud machine waiting for its create operation's end report. */
-  | { op: 'cloudOperation' }
+  /** A cloud machine for the one row that acts on it. */
+  | { op: 'cloudMachine'; machine: SurfaceCloudMachine }
   /** A daemon's token for the upload routes; the first one mints the workspace's key. */
   | { op: 'uploadToken'; machineId: string }
   /** Sample declared inputs from this process's actual composed sync registry. */
@@ -603,9 +604,9 @@ export function coreTestApiAlone(deps: {
         return await seedStoredSurfaceRecords(store, services, op, asAgent)
       case 'unsubscribePath':
         return await surfaceUnsubscribePath(store)
-      case 'cloudOperation':
+      case 'cloudMachine':
         if (!services) throw new Error('this core holds no data composition')
-        await seedCloudOperation(store, services)
+        await seedCloudMachine(store, services, op.machine)
         return null
       case 'uploadToken':
         return await surfaceUploadToken(store, op.machineId)
