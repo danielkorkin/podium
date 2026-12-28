@@ -1954,6 +1954,9 @@ describe('Claude causal daemon emission', () => {
       transitionKind: 'turn_opened',
       priorPhase: 'idle',
       nextPhase: 'working',
+      // The session's second turn, though the conversation's first (POD-40): counted from 1
+      // again, the driver takes it for the turn it already closed.
+      turnEpoch: 2,
     })
     const beforeLate = {
       observations: sent.filter((message) => message.type === 'driverObservation').length,

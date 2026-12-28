@@ -121,6 +121,8 @@ export interface ClaudeCausalObserverOptions {
   bootstrapState: AgentRuntimeState
   bootstrapOffset: number
   acceptedCheckpoint?: SessionObservationCheckpointV1
+  /** Without a checkpoint: the session's turn epoch when it left its previous conversation. */
+  priorTurnEpoch?: number
   bootstrapAdvanced?: boolean
   bootstrapPromptOrigin?: ObservationInputOrigin
   bootstrapPromptCount?: number
@@ -228,7 +230,7 @@ export class ClaudeCausalObserver {
     this.state = reconciledState
       ? carryAcrossRebuild(options.bootstrapState, checkpoint?.turnState)
       : (checkpoint?.turnState ?? options.bootstrapState)
-    this.turnEpoch = (checkpoint?.turnEpoch ?? 0) + reconciledEpochs
+    this.turnEpoch = (checkpoint?.turnEpoch ?? options.priorTurnEpoch ?? 0) + reconciledEpochs
     this.providerPromptId = reconciledNewEpoch ? null : (checkpoint?.providerPromptId ?? null)
     if (options.bootstrapPromptOrigin !== undefined) {
       this.currentOrigin = options.bootstrapPromptOrigin

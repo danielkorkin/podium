@@ -526,6 +526,9 @@ export interface ClaudeStreamClient {
    *  CLI-reported one, else the one the invocation named — or, with neither,
    *  once the CLI reports one. Never a gate on the first user line. */
   readonly ready: Promise<string>
+  /** The conversation the CLI is on now. `ready` keeps its first answer, but the CLI starts a new
+   *  conversation on `/clear` (POD-40). */
+  readonly conversationId: string | undefined
   /** Opaque adapter operation over this already-owned child. */
   request(operation: unknown, options: ContextReadOptions): Promise<unknown>
   /** Run one turn over the long-lived child. Strictly serial: one open turn.
@@ -1349,6 +1352,9 @@ export function createClaudeStreamClient(
 
   return {
     ready,
+    get conversationId() {
+      return sessionId || namedSessionId || undefined
+    },
     turn(prompt, callbacks, options) {
       if (closed) throw new Error('the Claude stream client is closed')
       if (openTurn && !openTurn.settled) throw new Error('a Claude stream turn is already open')

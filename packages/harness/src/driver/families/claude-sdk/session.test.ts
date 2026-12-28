@@ -507,6 +507,50 @@ describe('Claude SDK daemon host adapter', () => {
     runtime.dispose()
   })
 
+  it('tells the server and the journal when Claude goes on in another conversation (POD-40)', async () => {
+    const sent: DaemonMessage[] = []
+    let entry: ClaudeEngineJournalEntry = {
+      sessionId: SESSION_ID,
+      claudeSessionId: RESUME.value,
+      workdir: '/project',
+      process: { key: 'podium-cl-claude-adapter-session' },
+      bindingVersion: 1,
+    }
+    const engine = fakeEngine(() => ({
+      done: Promise.resolve({ resumeValue: 'claude-after-clear', output: '' }),
+      accepted: Promise.resolve(),
+      interrupt: vi.fn(),
+      requestInterrupt: vi.fn(async () => ({ outcome: 'accepted' as const })),
+      answerPermission: vi.fn(),
+      dispose: vi.fn(),
+    }))
+    const runtime = sessionWorld(sent, [], {
+      ...engine,
+      bindings: {
+        recorded: () => entry,
+        bound: (next) => {
+          entry = next
+        },
+        released: () => {},
+      },
+    })
+    const handle = await runtime.launch(
+      launchOf({ sessionId: SESSION_ID, cwd: '/project', resume: RESUME }),
+    )
+    sent.length = 0
+    await handle.send({ text: '/clear' }, { origin: 'human', delivery: 'when-ready' })
+    await vi.waitFor(() =>
+      expect(sent).toContainEqual({
+        type: 'sessionResumeRef',
+        sessionId: SESSION_ID,
+        resume: { kind: 'claude-session', value: 'claude-after-clear' },
+        confidence: 'exact',
+      }),
+    )
+    expect(entry.claudeSessionId).toBe('claude-after-clear')
+    runtime.dispose()
+  })
+
   describe('adoptFromJournal', () => {
     it('resumes the journalled conversation under the exact Podium id', async () => {
       const sent: DaemonMessage[] = []

@@ -60,6 +60,7 @@ import type { OnQueueAbandoned } from '../../queue-abandonment.js'
 import { ReadOnGate, type ReadOnOutcome, readOnOnce } from '../../read-on.js'
 import { type AskUserGate, askUserRefusal, isAskUserTool } from '../ask-user-gate.js'
 import type { SessionDriverSlots } from '../session-slots.js'
+import { HeadlessTurnFailure } from '../turn-error.js'
 import { claudeSdkCapabilities } from './capabilities.js'
 import { classifyClaudeSdkFailure, redactClaudeSdkFailureDetail } from './classify.js'
 import { claudeUserMessageUuid } from './message-uuid.js'
@@ -288,6 +289,8 @@ export interface ClaudeSdkRuntimeHost {
   /** Report the permission mode the CLI says the session is in (POD-6858
    *  §4.8): the chat view's mode chip shows it over the requested one. */
   reportObservedMode?(input: { sessionId: SessionId; mode: string }): void
+  /** Claude went on in another conversation (`/clear`, POD-40): what a later resume must open. */
+  reportConversation?(input: { sessionId: SessionId; resumeValue: string }): void
   /** Report accepted turns that cannot be delivered after teardown or failure. */
   onQueueAbandoned?: OnQueueAbandoned
   /**
@@ -1309,16 +1312,7 @@ export function createClaudeSdkRuntime(
     void child.done.then(
       (result) => {
         if (!core.turnOpen || core.turnEpoch !== epoch) return
-        core.binding = {
-          ...core.binding,
-          resume: { kind: 'claude-session', value: result.resumeValue },
-        }
-        for (const message of core.heldMessages) {
-          if (!message.resumeValues.includes(result.resumeValue))
-            message.resumeValues.push(result.resumeValue)
-        }
-        // The CLI may have moved the conversation (a fork): follow the new file.
-        watchFile(core, 'start')
+        followConversation(core, result.resumeValue)
         if (result.observedModel) {
           host.reportObservedConfiguration?.({
             sessionId: core.sessionId,
@@ -1337,11 +1331,30 @@ export function createClaudeSdkRuntime(
       },
       (error) => {
         if (!core.turnOpen || core.turnEpoch !== epoch) return
+        if (error instanceof HeadlessTurnFailure && error.harnessSessionId) {
+          followConversation(core, error.harnessSessionId)
+        }
         void child.dispose?.()
         closeTurn(core, error instanceof Error ? error : new Error(String(error)))
       },
     )
     return accepted(options, userItemId, epoch)
+  }
+
+  /**
+   * THE CONVERSATION THE TURN ENDED IN. Claude keeps it, except on `/clear` (POD-40) or a fork,
+   * where it goes on in a new file. Then the driver follows that file, held lines are looked for
+   * there too, and the host is told, so a later resume opens the new one.
+   */
+  function followConversation(core: SessionCore, resumeValue: string): void {
+    const previous = core.binding.resume?.value
+    core.binding = { ...core.binding, resume: { kind: 'claude-session', value: resumeValue } }
+    watchFile(core, 'start')
+    if (previous === undefined || previous === resumeValue) return
+    for (const message of core.heldMessages) {
+      if (!message.resumeValues.includes(resumeValue)) message.resumeValues.push(resumeValue)
+    }
+    host.reportConversation?.({ sessionId: core.sessionId, resumeValue })
   }
 
   function accepted(options: SendOptions, userItemId: string, turnEpoch: number): TurnReceipt {

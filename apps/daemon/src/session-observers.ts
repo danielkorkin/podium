@@ -328,6 +328,8 @@ export function createSessionObservers(deps: SessionObserversDeps) {
     }
   >()
   type CausalLease = HarnessObservationLease & {
+    /** The turn epoch the session reached in the conversation it left, until a checkpoint holds it. */
+    priorTurnEpoch?: number
     cwd: string
   }
   type ClaudeCausalTracker = {
@@ -1018,6 +1020,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
       transcriptSegmentId: segmentId,
       bootstrapState,
       ...(checkpoint ? { acceptedCheckpoint: checkpoint } : {}),
+      ...(lease.priorTurnEpoch !== undefined ? { priorTurnEpoch: lease.priorTurnEpoch } : {}),
       bootstrapAdvanced,
       bootstrapPromptCount: gapPromptCount,
       ...(bootstrapPromptOrigin !== undefined ? { bootstrapPromptOrigin } : {}),
@@ -1361,6 +1364,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
       msg.checkpoint.lifecycleObservationGeneration <= msg.observerGeneration
         ? msg.checkpoint
         : null
+    const priorTurnEpoch = lease.acceptedCheckpoint?.turnEpoch ?? lease.priorTurnEpoch
     causalLeases.set(msg.sessionId, {
       provider: msg.provider,
       providerSessionId: msg.providerSessionId,
@@ -1368,6 +1372,9 @@ export function createSessionObservers(deps: SessionObserversDeps) {
       bindingVersion: msg.bindingVersion,
       acceptedCheckpoint,
       cwd: lease.cwd,
+      // The turns of a session count on across conversations (Claude's `/clear`, POD-40): an epoch
+      // that starts over reads as one the driver and the server have already closed.
+      ...(priorTurnEpoch !== undefined ? { priorTurnEpoch } : {}),
     })
     // A pending idle decision belongs to the old identity. The same private
     // screen/provider objects continue only under the acknowledged fence.

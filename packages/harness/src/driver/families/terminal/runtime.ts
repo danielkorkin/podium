@@ -140,6 +140,7 @@ import {
   DriverRefusalError,
   driverLocalCursor,
   ESC,
+  isDriverLocalCursor,
   RAW_FIRST_TURN_ATTACHMENT_REFUSAL,
   SUBMIT_CR_DELAY_MS,
   sessionHealth,
@@ -382,9 +383,13 @@ interface DriverSession {
    * machine (state changes, POD-7682), and a link carried by one of those alone
    * never reached the server, which then refused the whole segment as an
    * unproven rotation. Once the server's checkpoint is on the segment the link
-   * is ignored.
+   * is ignored. A conversation the agent replaced hands over the same way (POD-40).
    */
   segmentHandover?: { segmentId: string; predecessorSegmentId: string }
+  /** The provider's own id for the conversation the last observation came from. */
+  observedConversation?: string
+  /** The provider segment of the last event that moved the server's position. */
+  sentSegmentId?: string
   /** Driver-local event counter — the `seq` inside a driver-local cursor, and
    *  the position an `events(after)` consumer resumes from. */
   seq: number
@@ -933,6 +938,16 @@ export function createTerminalRuntime(
     }
     session.lastEmittedCursor = event.cursor
     session.publishedCursor = event.cursor
+    // Only what moves the server's position: a state change stays on the machine (POD-7682), and
+    // a delivery report, context telemetry or a live fragment has no place in the order.
+    if (
+      event.t !== 'state' &&
+      event.t !== 'delivery' &&
+      !(event.t === 'metadata' && event.change.kind === 'context-observation') &&
+      !isRuntimeFineEvent(event) &&
+      !isDriverLocalCursor(event.cursor)
+    )
+      session.sentSegmentId = event.cursor.segmentId
     if (event.t === 'metadata' && event.change.kind !== 'context-observation')
       session.metadata.set(event.change.kind, event)
     session.log.push({ seq: session.seq, event })
@@ -1695,6 +1710,27 @@ export function createTerminalRuntime(
     ) {
       session.answerScript?.cancel('observer ownership changed')
     }
+    /**
+     * THE AGENT REPLACED ITS CONVERSATION (Claude's `/clear`, POD-40). The daemon proved the move
+     * by advancing the binding, but the new conversation's segment has no order against the old
+     * one, and the server refuses every event of an unlinked segment. Name the last segment the
+     * server saw as its predecessor.
+     */
+    if (
+      observation.providerSessionId !== null &&
+      session.observedConversation !== undefined &&
+      session.observedConversation !== observation.providerSessionId &&
+      observation.bindingVersion > session.bindingVersion
+    ) {
+      const predecessorSegmentId = session.sentSegmentId ?? session.providerCursor?.segmentId
+      if (predecessorSegmentId && predecessorSegmentId !== observation.providerCursor.segmentId)
+        session.segmentHandover = {
+          segmentId: observation.providerCursor.segmentId,
+          predecessorSegmentId,
+        }
+    }
+    if (observation.providerSessionId !== null)
+      session.observedConversation = observation.providerSessionId
     session.observerGeneration = observation.observerGeneration
     session.bindingVersion = Math.max(session.bindingVersion, observation.bindingVersion)
     session.providerCursor = observation.providerCursor

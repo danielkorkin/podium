@@ -374,6 +374,17 @@ describe('the claude stream engine host', () => {
       workdir: '/project',
       process: { key: 'podium-cl-claude-engine-session', pid: 4242 },
     })
+
+    // `/clear` moved the engine to a new conversation: the next turn journals that one (POD-40).
+    attachment.emitStdout(
+      `${frame({ type: 'system', subtype: 'init', session_id: 'claude-after-clear' })}\n`,
+    )
+    const next = host.startTurn(turnInput())
+    await vi.waitFor(() =>
+      expect(journal.recorded(SESSION_ID)?.claudeSessionId).toBe('claude-after-clear'),
+    )
+    endTurn(attachment)
+    await next.done
   })
 
   it('writes the trust key in the .claude.json the engine child reads (POD-6858)', async () => {

@@ -3460,6 +3460,63 @@ describe('observation translation', () => {
     world.runtime.dispose()
   })
 
+  it('links the conversation /clear started to the last segment the server saw (POD-40)', async () => {
+    const world = makeWorld()
+    const handle = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)
+    const sessionId = handle.binding.sessionId
+    const conversation = (id: string, step: number, over: Partial<AgentObservation> = {}) =>
+      world.observe(sessionId, {
+        providerSessionId: id,
+        providerCursor: { segmentId: `claude:${id}`, components: { transcript: 0, hook: step } },
+        ...over,
+      })
+    const opened = { transitionKind: 'turn_opened' as const }
+    conversation('one', 0)
+    conversation('one', 1, { ...opened, turnEpoch: 1 })
+    const moved = { observerGeneration: 2, bindingVersion: 2 }
+    // A state change first: it stays on the machine, so it must not use the link up.
+    conversation('two', 0, { ...moved, turnEpoch: 1, nextPhase: 'idle' })
+    conversation('two', 1, { ...moved, ...opened, turnEpoch: 2 })
+    conversation('two', 2, {
+      ...moved,
+      transitionKind: 'turn_terminal',
+      priorPhase: 'working',
+      nextPhase: 'idle',
+      turnEpoch: 2,
+      state: { phase: 'idle', since: '2026-01-01T00:00:00.000Z', nativeSubagentCount: 0 },
+    })
+    // Then two /clears in a row: only context telemetry leaves under 'three', and that does not
+    // move the server's position.
+    const again = { observerGeneration: 3, bindingVersion: 3 }
+    const idle = {
+      transitionKind: 'snapshot' as const,
+      provenance: 'bootstrap' as const,
+      nextPhase: 'idle' as const,
+      turnEpoch: 2,
+      state: { phase: 'idle' as const, since: '2026-01-01T00:00:00.000Z', nativeSubagentCount: 0 },
+    }
+    conversation('three', 0, { ...again, ...idle })
+    conversation('four', 0, { observerGeneration: 4, bindingVersion: 4, ...idle })
+    conversation('four', 1, {
+      observerGeneration: 4,
+      bindingVersion: 4,
+      ...opened,
+      turnEpoch: 3,
+    })
+    const started = world.frames.flatMap((frame) =>
+      frame.type === 'runtimeEvent' && frame.event.t === 'turn' && frame.event.ev.ev === 'started'
+        ? [frame.event.cursor]
+        : [],
+    )
+    expect(started.map((cursor) => [cursor.segmentId, cursor.predecessorSegmentId])).toEqual([
+      ['claude:one', undefined],
+      ['claude:two', 'claude:one'],
+      // 'three' never reached the server, so 'four' names the one that did.
+      ['claude:four', 'claude:two'],
+    ])
+    world.runtime.dispose()
+  })
+
   const base: AgentObservation = {
     podiumSessionId: 'session-1' as SessionId,
     provider: 'claude-code',

@@ -47,6 +47,7 @@ async function world(initialHistory = '') {
   frame({ type: 'system', subtype: 'init', session_id: NATIVE })
   let history = initialHistory
   const otherFiles = new Map<string, string>()
+  const reportConversation = vi.fn()
   const readArchive = vi.fn(async ({ resumeValue }: { resumeValue: string }) => ({
     path: `${resumeValue}.jsonl`,
     bytes: new TextEncoder().encode(otherFiles.get(resumeValue) ?? history),
@@ -78,6 +79,7 @@ async function world(initialHistory = '') {
     },
     readTranscript: async () => ({ items: [], hasMore: false }),
     readArchive,
+    reportConversation,
   }
   const runtime = createClaudeSdkRuntime(host, createMemoryDriverSlots())
   const handle = await runtime.resumeWithId(
@@ -114,6 +116,7 @@ async function world(initialHistory = '') {
     events,
     writes,
     readArchive,
+    reportConversation,
     frame,
     dispose,
     append(record: unknown) {
@@ -282,6 +285,12 @@ describe('Claude SDK receipt proof from its history (POD-4889)', () => {
     expect(confirmed).toHaveBeenCalledExactlyOnceWith({ id: UUID }, [
       { kind: 'claude-uuid', id: UUID },
     ])
+    // A later resume must open the new conversation, so the host hears of it (POD-40).
+    expect(w.handle.binding.resume).toEqual({ kind: 'claude-session', value: next })
+    expect(w.reportConversation).toHaveBeenCalledExactlyOnceWith({
+      sessionId: SESSION,
+      resumeValue: next,
+    })
     expect(unrecorded).not.toHaveBeenCalled()
   })
 

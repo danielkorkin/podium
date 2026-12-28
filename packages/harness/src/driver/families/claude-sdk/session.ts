@@ -223,6 +223,21 @@ export function createClaudeSdkSessionRuntime(deps: ClaudeSdkSessionDeps): Daemo
     reportObservedConfiguration: ({ sessionId, model, effort }) =>
       deps.sessionFacts?.model(sessionId, model, effort || undefined),
     reportObservedMode: ({ sessionId, mode }) => deps.sessionFacts?.mode(sessionId, mode),
+    // Kept twice: the journal's id is what a daemon restart adopts or resumes, the server's is
+    // what a resume or a handoff opens.
+    reportConversation({ sessionId, resumeValue }) {
+      const entry = deps.engine.bindings.recorded(sessionId)
+      if (entry) {
+        const { address: _address, ...facts } = entry
+        deps.engine.bindings.bound({ ...facts, claudeSessionId: resumeValue })
+      }
+      deps.send({
+        type: 'sessionResumeRef',
+        sessionId,
+        resume: { kind: 'claude-session', value: resumeValue },
+        confidence: 'exact',
+      })
+    },
     onQueueAbandoned: reportQueueAbandonment('claude-sdk', deps.send),
     ...(deps.askUserGate ? { askUserGate: deps.askUserGate } : {}),
     ...(deps.isSessionWorktree ? { isSessionWorktree: deps.isSessionWorktree } : {}),

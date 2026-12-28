@@ -898,7 +898,8 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
       // falls back to `--resume` off exactly this id.
       const bound = held
       void bound.client.ready
-        .then((claudeSessionId) => {
+        .then((readyAs) => {
+          const claudeSessionId = bound.client.conversationId ?? readyAs
           const scopeUnit = scopeFor(sessionId).scopeUnitFor(
             claudeEngineProcessKey(deps.facts, sessionId),
           )
