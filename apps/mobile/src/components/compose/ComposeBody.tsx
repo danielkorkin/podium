@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
+import { caretToEnd } from '../../lib/caret-to-end'
 import { color } from '../../theme/theme'
 import { AgentMark } from '../AgentMark'
 import { useComposerMeasure } from '../composer-measure'
@@ -266,6 +267,7 @@ export function ComposeBody({
             <TextInput
               ref={inputRef}
               autoFocus
+              onFocus={caretToEnd}
               multiline
               scrollEnabled={
                 maxPromptHeight !== undefined && (promptHeight ?? 0) >= maxPromptHeight

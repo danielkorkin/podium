@@ -1367,7 +1367,10 @@ export function useDomTranscriptScroll(
     }
     const onUpwardInput = (input: string): void => {
       trace('upward input', { input })
-      releaseFollow(input)
+      // With nothing to scroll the reader is still at the newest message, and no
+      // scroll event would ever follow to resume.
+      if (scroller.scrollHeight - scroller.clientHeight > SCROLL_ROUNDING_EPSILON)
+        releaseFollow(input)
       // A short/collapsed page has no scroll range, and input at the top
       // produces no scroll event. The reader can still request older history.
       if (scroller.scrollTop <= 0) loadOlderAnchored()

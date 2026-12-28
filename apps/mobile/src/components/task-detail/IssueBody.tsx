@@ -189,7 +189,7 @@ export const IssueDescriptionPreview = observer(function IssueDescriptionPreview
 export const IssueBrief = observer(function IssueBrief({ issue }: { issue: IssueWithBodies }) {
   const [open, setOpen] = useState(false)
   if (issue.brief === LOADING)
-    return <BodyPending label="Brief" unavailable={issue.briefUnavailable} />
+    return <BodyPending inset label="Brief" unavailable={issue.briefUnavailable} />
   if (!issue.brief) return null
   // A fold among folds now: no section gap of its own.
   return (

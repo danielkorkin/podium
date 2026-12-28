@@ -480,6 +480,7 @@ const IssueContent = observer(function IssueContent({
               {brief === LOADING || brief?.trim() ? <IssueBrief issue={issue} /> : null}
               {panel === LOADING ? (
                 <BodyPending
+                  inset
                   label="Artifacts and deferred items"
                   unavailable={issue.panelUnavailable}
                 />

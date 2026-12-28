@@ -746,6 +746,16 @@ describe('transcript scrolling', () => {
     expect(scroller().scrollTop).toBe(840)
   })
 
+  it('keeps following when everything fits, where no scroll could resume it', () => {
+    renderHarness(<Harness />)
+    Object.defineProperty(scroller(), 'scrollHeight', {
+      configurable: true,
+      get: () => scroller().clientHeight,
+    })
+    act(() => scroller().dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true })))
+    expect(api.atBottom).toBe(true)
+  })
+
   it('releases on an upward touch drag before streaming can steal it', () => {
     renderHarness(<Harness />)
     act(() => {

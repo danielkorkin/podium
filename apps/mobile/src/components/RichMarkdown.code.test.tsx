@@ -126,3 +126,8 @@ it('renders quoted and ordered-list note subjects without raw markdown', () => {
   )
   expect(second.container.textContent).toBe('Review the patch')
 })
+
+it('draws one box for a checklist item', () => {
+  const { container } = render(<RichMarkdown text={'- [ ] open task\n- [x] closed task'} />)
+  expect(container.textContent).toBe('☐open task☑closed task')
+})

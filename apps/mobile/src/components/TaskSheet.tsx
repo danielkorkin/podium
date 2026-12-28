@@ -21,7 +21,7 @@ import {
 } from '@podium/model'
 import { issueDisplayRef } from '@podium/protocol'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useHttpOrigin, useTrpc } from '../client/hooks'
 import { issueObserver as observer } from '../client/issue-observer'
@@ -55,6 +55,7 @@ import { IdSquare } from './IdSquare'
 import { IssueCloseSheet } from './IssueCloseSheet'
 import { ChevronDown, ChevronRight } from './icons'
 import { PressableScale } from './PressableScale'
+import { RichMarkdown } from './RichMarkdown'
 import { StageGlyph } from './StageGlyph'
 
 const NO_SESSIONS: readonly never[] = []
@@ -109,11 +110,30 @@ export const TaskSheet = observer(function TaskSheet({
   const issue = typeof resolved === 'symbol' ? null : resolved
   const router = useRouter()
 
+  const [comment, setComment] = useState('')
+  const [unsent, setUnsent] = useState(false)
+  // A draft belongs to the task it was written on.
+  const issueId = issue?.id
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `issueId` is the trigger
+  useEffect(() => {
+    setComment('')
+    setUnsent(false)
+  }, [issueId])
+  const shownIssue = useRef(issueId)
+  shownIssue.current = issueId
+
   const post = (body: string) => {
     if (!issue) return
+    const target = issue.id
+    setUnsent(false)
     void issueWrites(trpc)
-      .addComment.mutate({ id: issue.id, body })
-      .catch(() => {})
+      .addComment.mutate({ id: target, body })
+      .catch(() => {
+        if (shownIssue.current !== target) return
+        // Give the words back, in front of anything typed since.
+        setComment((typed) => (typed.trim() ? `${body}\n${typed}` : body))
+        setUnsent(true)
+      })
   }
 
   /**
@@ -148,7 +168,23 @@ export const TaskSheet = observer(function TaskSheet({
           head={
             issue ? <SheetHead pool={pool} issue={issue} onOpenSession={onOpenSession} /> : null
           }
-          footer={issue ? <Composer placeholder="Comment on this task…" onSend={post} /> : null}
+          footer={
+            issue ? (
+              <Composer
+                placeholder="Comment on this task…"
+                onSend={post}
+                value={comment}
+                onChangeText={setComment}
+                header={
+                  unsent ? (
+                    <Text accessibilityRole="alert" style={styles.failed}>
+                      Comment not sent. Check the connection and try again.
+                    </Text>
+                  ) : null
+                }
+              />
+            ) : null
+          }
           footerRule={false}
         >
           {issue ? (
@@ -195,6 +231,8 @@ const SheetHead = observer(function SheetHead({
   const hasCloseBlockers = useIssueCloseGuard()
   const [stageOpen, setStageOpen] = useState(false)
   const [closeReason, setCloseReason] = useState<IssueCloseReason | null>(null)
+  const [statusFailed, setStatusFailed] = useState(false)
+  const failed = () => setStatusFailed(true)
   const views = useIssueOpening()
   const detail = views?.row(issue.id)
   // Refused (POD-7595): the head claims nothing about who is on the task and
@@ -296,6 +334,12 @@ const SheetHead = observer(function SheetHead({
         <Text style={styles.presence}>{presence.text}</Text>
       ) : null}
 
+      {statusFailed ? (
+        <Text accessibilityRole="alert" style={styles.failed}>
+          Status not changed. Check the connection and try again.
+        </Text>
+      ) : null}
+
       {/* The deck card gets the SAME status list as everywhere else (POD-1074),
           endings included — marking a task done from the deck is the most
           ordinary thing anyone does here. The terminal picks close with their
@@ -313,8 +357,9 @@ const SheetHead = observer(function SheetHead({
           onPress: () => {
             const intent = parseIssueStatusValue(entry.value)
             if (!intent) return
+            setStatusFailed(false)
             if (intent.kind === 'stage') {
-              void updateIssue(issue.id, { stage: intent.stage }).catch(() => {})
+              void updateIssue(issue.id, { stage: intent.stage }).catch(failed)
               return
             }
             // The SAME guard the task page and the desktop raise (POD-1129),
@@ -324,7 +369,7 @@ const SheetHead = observer(function SheetHead({
               setCloseReason(intent.reason)
               return
             }
-            void closeIssue(issue.id, intent.reason).catch(() => {})
+            void closeIssue(issue.id, intent.reason).catch(failed)
           },
         }))}
       />
@@ -333,7 +378,7 @@ const SheetHead = observer(function SheetHead({
         issue={issue}
         reason={closeReason}
         onConfirm={(reason) => {
-          void closeIssue(issue.id, reason).catch(() => {})
+          void closeIssue(issue.id, reason).catch(failed)
         }}
         onClose={() => setCloseReason(null)}
       />
@@ -377,7 +422,7 @@ const SheetBody = observer(function SheetBody({
       {description === LOADING ? (
         <BodyPending label="Description" unavailable={issue.descriptionUnavailable} />
       ) : description.trim() ? (
-        <Text style={styles.prose}>{description}</Text>
+        <RichMarkdown text={description} textStyle={styles.prose} />
       ) : null}
 
       <Part
@@ -645,6 +690,7 @@ const styles = StyleSheet.create({
   askingLead: { ...sans(600), color: color.accentTint },
   blocked: { backgroundColor: color.dangerSoft, borderColor: alpha(color.danger, 0.4) },
   blockedText: { color: '#f0a0a6' },
+  failed: { ...sans(400), fontSize: font.tiny, color: color.dangerText, marginVertical: space.sm },
   presence: { ...mono(400), fontSize: font.micro, color: color.textMicro, marginTop: 10 },
 
   body: { paddingHorizontal: 18, paddingTop: space.md },

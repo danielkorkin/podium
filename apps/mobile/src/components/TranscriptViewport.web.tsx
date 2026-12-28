@@ -180,6 +180,9 @@ export const TranscriptViewport = forwardRef(function WebViewport<Item>(
       <ScrollView
         {...props}
         keyboardDismissMode="none"
+        // The composer floats over the feed: a field scrolled into view must
+        // stop above it, not behind it.
+        style={[props.style, { scrollPaddingBottom: visibleInsets?.bottom ?? 0 } as object]}
         testID="transcript-scroller"
         ref={setScrollView}
         onScroll={() => {

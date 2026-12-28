@@ -337,6 +337,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 20,
     padding: 24,
+    // Above the keyboard the form can be taller than the page: scroll it from
+    // the top instead of pushing the logo under the clock.
+    ...(Platform.OS === 'web'
+      ? ({
+          justifyContent: 'safe center',
+          overflowY: 'auto',
+          paddingTop: 'max(24px, env(safe-area-inset-top))',
+        } as object)
+      : null),
   },
   host: {
     ...monoLabel(),

@@ -10,7 +10,15 @@ import {
 } from '@podium/client-core/values'
 import type { TranscriptItem } from '@podium/model'
 import { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native'
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import { color, compactInputSize, font, leading, radius, sans, space } from '../theme/theme'
 import { decisionTile } from './decision-tile'
 import { Icon } from './Icon'
@@ -288,7 +296,12 @@ export function AskQuestionCard({
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustContentInsets={false}
         contentInsetAdjustmentBehavior="never"
-        style={{ width: '100%', maxHeight: optionsHeight, flexShrink: 1, minHeight: 0 }}
+        style={{
+          width: '100%',
+          maxHeight: optionsHeight,
+          flexShrink: 1,
+          minHeight: 0,
+        }}
         contentContainerStyle={styles.scrollContent}
       >
         {resultDetail ? (
@@ -409,7 +422,7 @@ export function AskQuestionCard({
       {controlsVisible ? (
         <View
           testID="ask-question-controls"
-          style={styles.controls}
+          style={[styles.controls, styles.controlsScroll]}
           onLayout={(event) => setControlsHeight(event.nativeEvent.layout.height)}
         >
           {live && !answerSent
@@ -477,6 +490,10 @@ export function AskQuestionCard({
 const styles = StyleSheet.create({
   scrollContent: { gap: space.sm, width: '100%' },
   controls: { gap: space.sm, flexShrink: 0 },
+  // Above a web keyboard the answers can be taller than the space left. The
+  // options give way first, then the answers scroll.
+  controlsScroll:
+    Platform.OS === 'web' ? ({ flexShrink: 0.01, minHeight: 0, overflowY: 'auto' } as object) : {},
   editor: { gap: space.sm, flexShrink: 0 },
   compact: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 0 },
   compactTitle: { flex: 1, minWidth: 0 },

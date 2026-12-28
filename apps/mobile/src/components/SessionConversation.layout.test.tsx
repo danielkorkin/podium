@@ -31,6 +31,7 @@ vi.mock('react-native', async (original) => {
     }),
   }
 })
+vi.mock('../hooks/useKeyboardVisible', () => ({ useKeyboardVisible: () => false }))
 vi.mock('../hooks/useKeyboardHeight', () => ({ useKeyboardLift: () => layout.keyboardLift }))
 const originalOS = Platform.OS
 afterEach(() => {

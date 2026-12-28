@@ -261,6 +261,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
   const note = catalogLoading
     ? undefined
     : (firstTaskLaunchNote({
+        hasProject: repoChoices.length > 0,
         machineDenied,
         signInFirst,
         ready,

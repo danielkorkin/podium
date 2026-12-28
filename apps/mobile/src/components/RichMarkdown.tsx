@@ -193,6 +193,8 @@ function renderInline(
         return token.tokens?.length
           ? renderInline(token.tokens, ctx, tokenKey)
           : renderText(plainText(token), ctx, tokenKey)
+      case 'checkbox':
+        return null
       case 'html':
         return /^<br\s*\/?\s*>$/i.test(token.raw ?? '') ? '\n' : null
       default:
@@ -611,6 +613,8 @@ const MarkdownBlock = memo(
       case 'table':
         return <MarkdownTable key={key} token={token} ctx={ctx} />
       case 'html':
+      // The list item already draws its box.
+      case 'checkbox':
         return null
       default:
         return plainText(token) ? (

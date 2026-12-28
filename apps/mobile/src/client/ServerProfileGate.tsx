@@ -2359,10 +2359,11 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   cancelSetup: {
-    position: 'absolute',
-    top: 54,
-    right: 24,
-    zIndex: 2,
+    // On web the keyboard shrinks the page and the centred title slid under
+    // this; there it takes its own row.
+    ...(Platform.OS === 'web'
+      ? { alignSelf: 'flex-end' as const }
+      : { position: 'absolute' as const, top: 54, right: 24, zIndex: 2 }),
     minHeight: 44,
     justifyContent: 'center',
   },

@@ -52,6 +52,7 @@ import {
   useSessionConversationPorts,
 } from '../client/use-session-context'
 import { useKeyboardLift } from '../hooks/useKeyboardHeight'
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible'
 import { useRefreshableList } from '../hooks/useRefreshableTab'
 import { menuAnswer, useAnswerSession } from '../lib/answer-session'
 import { chatSendTransport } from '../lib/chat-send-transport'
@@ -492,6 +493,9 @@ const SessionConversationBody = observer(function SessionConversationBody({
   const { connected, onRefresh, refreshing, refreshControl, refreshAccessibilityProps } =
     useRefreshableList()
   const keyboardLift = useKeyboardLift()
+  // The lift is 0 on web, where the app itself shrinks to the space left.
+  const webKeyboard = useKeyboardVisible()
+  const keyboardUp = Platform.OS === 'web' ? webKeyboard : keyboardLift > 0
 
   const followTranscript = model.setFollowing
   const searchTranscript = model.setSearching
@@ -1005,7 +1009,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                 live={askAnswerable}
                 onAnswer={answerAsk}
                 presentation="band"
-                compact={keyboardLift > 0}
+                compact={keyboardUp}
                 {...(pendingAskedAt ? { askedAt: pendingAskedAt } : {})}
               />
             </View>
@@ -1028,7 +1032,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
             onRestingHeight={setComposerHeight}
             turnActive={turnActive}
             canInterrupt={conversation.canInterrupt}
-            maxLines={pendingQuestion && keyboardLift > 0 ? 3 : undefined}
+            maxLines={pendingQuestion && keyboardUp ? 3 : undefined}
           />
         </View>
       )}

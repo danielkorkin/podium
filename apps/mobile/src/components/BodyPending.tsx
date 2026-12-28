@@ -12,9 +12,12 @@ import { color, font, sans, space } from '../theme/theme'
 export const BodyPending = observer(function BodyPending({
   label,
   unavailable = false,
+  inset = false,
 }: {
   label: string
   unavailable?: boolean
+  /** Sits straight in a grouped card, which has no side padding of its own. */
+  inset?: boolean
 }) {
   const pool = useMobilePool()
   const offline = !unavailable && pool?.collections.reading(LOADING) === 'offline'
@@ -26,7 +29,7 @@ export const BodyPending = observer(function BodyPending({
       accessibilityLabel={`${label}: ${message}`}
       accessibilityState={{ busy }}
       aria-busy={busy}
-      style={styles.pending}
+      style={[styles.pending, inset && styles.inset]}
     >
       <Text style={styles.text}>{message}</Text>
     </View>
@@ -35,5 +38,6 @@ export const BodyPending = observer(function BodyPending({
 
 const styles = StyleSheet.create({
   pending: { paddingVertical: space.md },
+  inset: { paddingHorizontal: 16 },
   text: { ...sans(400), fontSize: font.small, color: color.textDim },
 })

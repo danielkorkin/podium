@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native'
 import { useReduceMotion } from '../../hooks/useReduceMotion'
+import { caretToEnd } from '../../lib/caret-to-end'
 import { alpha } from '../../theme/mix'
 import { color, font, leading, radius, sans, space, spring } from '../../theme/theme'
 import { useLiveInk } from '../../theme/use-live-ink'
@@ -297,6 +298,7 @@ export function InlineEditable({
         multiline={multiline}
         lineBreakStrategyIOS="standard"
         autoFocus
+        onFocus={caretToEnd}
         editable={!busy}
         style={[styles.field, textStyle, { color: ink }, multiline && styles.fieldMultiline]}
       />

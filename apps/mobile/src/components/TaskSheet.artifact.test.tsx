@@ -58,10 +58,17 @@ vi.mock('react-native-svg', async () => {
 })
 vi.mock('./WorkingMark', () => ({ WorkingMark: () => null }))
 vi.mock('./AgentMark', () => ({ HarnessChip: () => null, AgentMark: () => null }))
-vi.mock('./Composer', () => ({ Composer: () => null }))
+const composer = vi.hoisted(() => ({ props: null as null | Record<string, never> }))
+vi.mock('./Composer', () => ({
+  Composer: (props: Record<string, never>) => {
+    composer.props = props
+    return props.header ?? null
+  },
+}))
+const addComment = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('../client/hooks', () => ({
   useHttpOrigin: () => 'https://podium.local',
-  useTrpc: () => ({ issues: { addComment: { mutate: vi.fn(async () => {}) } } }),
+  useTrpc: () => ({ issues: { addComment: { mutate: addComment } } }),
   useStoreActions: () => ({ updateIssue: vi.fn(), closeIssue: vi.fn() }),
 }))
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
@@ -73,16 +80,19 @@ vi.mock('./BottomSheet', async () => {
     BottomSheet: ({
       visible,
       head,
+      footer,
       children,
     }: {
       visible: boolean
       head?: React.ReactNode
+      footer?: React.ReactNode
       children: React.ReactNode
     }) =>
       visible ? (
         <View testID="sheet">
           {state.head ? head : null}
           {children}
+          {footer}
         </View>
       ) : null,
     dismissThen: (close: () => void, action: () => void) => () => {
@@ -244,6 +254,20 @@ const issue = {
   createdAt: '2026-08-28T09:00:00.000Z',
   updatedAt: '2026-08-28T10:00:00.000Z',
 } as unknown as IssueViewModel
+
+it('gives a comment back when it could not be sent', async () => {
+  const pool = fullDevice(new MobxPool({ selectedIssueId: null, coarseNow: 0 }))
+  pool.apply({ type: 'replace', rows: [{ kind: 'issue', id: issue.id, value: issue }] as never })
+  render(<TaskSheet issue={issue} pool={pool} onClose={vi.fn()} onOpenSession={vi.fn()} />)
+  addComment.mockRejectedValueOnce(new Error('offline'))
+
+  const props = () => composer.props as unknown as { value: string; onSend(text: string): void }
+  act(() => props().onSend('Please check the wording'))
+
+  await waitFor(() => expect(props().value).toBe('Please check the wording'))
+  expect(screen.getByRole('alert').textContent).toContain('Comment not sent')
+  pool.dispose()
+})
 
 describe('TaskSheet artifacts', () => {
   it('closes the sheet first, then opens the viewer outside it', async () => {

@@ -192,6 +192,9 @@ describe('shared New Task helpers', () => {
       }),
     ).toBe('Codex is not signed in on MBP-Cofo. It opens in its terminal, where you can sign in.')
     expect(firstTaskLaunchNote({ ...input, ready: true })).toBeUndefined()
+    expect(firstTaskLaunchNote({ ...input, hasProject: false, hasCheckout: false })).toBe(
+      'Podium has no projects yet. Add one from Podium on a computer first.',
+    )
   })
 
   it('skips a remembered offline default but respects a machine picked in this opening', () => {

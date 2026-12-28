@@ -186,6 +186,8 @@ export function firstTaskMachineDenied(
 
 /** The desktop compose footnotes, in their existing precedence and wording. */
 export function firstTaskLaunchNote(args: {
+  /** False only once the project list is known and empty. */
+  hasProject?: boolean
   machineDenied: boolean
   signInFirst: boolean
   ready: boolean
@@ -195,6 +197,8 @@ export function firstTaskLaunchNote(args: {
   projectLabel: string
   machineLabel: string
 }): string | undefined {
+  if (args.hasProject === false)
+    return 'Podium has no projects yet. Add one from Podium on a computer first.'
   if (args.machineDenied)
     return 'You do not have access to run work on this machine. Ask its owner for access, or pick another machine.'
   if (args.signInFirst) return signInInTerminalCopy(args.readiness, args.agentLabel)
