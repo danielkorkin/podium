@@ -1625,6 +1625,24 @@ export class SessionModel extends EntityModel {
       )
   }
   /**
+   * The issue's record that started this session: the task's own start (`issue.begin`,
+   * `issue.start`) or one more agent on it (`issue.addSession`). The server placed such a
+   * session and composed its prompt, so it starts again through the issue, never from its
+   * launch record's folder (POD-73). Undefined for any other session; LOADING until the
+   * issue is on the device.
+   */
+  @lazy get issueStart(): EffectModel | undefined | typeof LOADING {
+    const found = this.issueId ? this.host.model('issue', this.issueId) : undefined
+    if (found === LOADING) return LOADING
+    return (found && here(found))?.effects.ready.find(
+      (effect) =>
+        (effect.kind === ISSUE_BEGIN_KIND ||
+          effect.kind === ISSUE_START_KIND ||
+          effect.kind === ISSUE_ADD_SESSION_KIND) &&
+        (effect.input as { sessionId?: unknown } | null | undefined)?.sessionId === this.sessionId,
+    )
+  }
+  /**
    * The first prompt of a session its task's own start began (`issue.begin`,
    * `issue.start`): the server composes it from the task's summary and brief
    * and no record publishes it, so starting again composes it the same way
@@ -1632,15 +1650,12 @@ export class SessionModel extends EntityModel {
    * the device, unless the server refused them.
    */
   @lazy get taskStartPrompt(): string | undefined | typeof LOADING {
+    const start = this.issueStart
+    if (start === LOADING) return LOADING
+    if (!start || start.kind === ISSUE_ADD_SESSION_KIND) return undefined
     const found = this.issueId ? this.host.model('issue', this.issueId) : undefined
-    if (found === LOADING) return LOADING
     const issue = found && here(found)
-    const began = issue?.effects.ready.some(
-      (effect) =>
-        (effect.kind === ISSUE_BEGIN_KIND || effect.kind === ISSUE_START_KIND) &&
-        (effect.input as { sessionId?: unknown } | null | undefined)?.sessionId === this.sessionId,
-    )
-    if (!issue || !began) return undefined
+    if (!issue) return undefined
     const { description, brief } = issue
     if (description === LOADING && !issue.descriptionUnavailable) return LOADING
     if (brief === LOADING && !issue.briefUnavailable) return LOADING

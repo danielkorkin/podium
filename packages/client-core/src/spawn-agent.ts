@@ -413,6 +413,9 @@ export interface StartIssueSessionArgs {
   model?: string
   effort?: string
   forceUnknownModel?: boolean
+  /** The credential it runs on (credential management §9): an id, or `null` for the harness's
+   *  own login. Absent: the person's default, then none. A shell takes none. */
+  credentialId?: CredentialId | null
 }
 
 /** The store action that starts one (`Store.startIssueSession`). */
@@ -440,8 +443,12 @@ export function issueSessionEffect(args: {
   model?: string
   effort?: string
   forceUnknownModel?: boolean
+  credentialId?: CredentialId | null
 }): EffectCreateInput {
   const force = args.forceUnknownModel === true ? { forceUnknownModel: true } : {}
+  // The issue commands take a reference: an id, or `none` for the harness's own login.
+  const credential =
+    args.credentialId !== undefined ? { credential: args.credentialId ?? 'none' } : {}
   const agent = args.agentKind !== undefined ? { agentKind: args.agentKind } : {}
   const target = { kind: 'issue' as const, id: args.issueId }
   if (args.mode === 'begin') {
@@ -455,6 +462,7 @@ export function issueSessionEffect(args: {
         ...(args.model ? { defaultModel: args.model } : {}),
         ...(args.effort ? { defaultEffort: args.effort } : {}),
         ...force,
+        ...credential,
       },
     }
   }
@@ -465,7 +473,7 @@ export function issueSessionEffect(args: {
     input:
       args.mode === 'shell'
         ? { sessionId: args.sessionId, shell: true }
-        : { sessionId: args.sessionId, ...agent, ...force },
+        : { sessionId: args.sessionId, ...agent, ...force, ...credential },
   }
 }
 

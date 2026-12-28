@@ -21,6 +21,7 @@ import {
   asMutationId,
   asSessionId,
   asUserId,
+  type CredentialId,
   type EffectRecordWire,
   type EffectStatus,
 } from '@podium/model'
@@ -866,6 +867,21 @@ describe('a session on an existing issue as its effect record (POD-6526)', () =>
     })
     // Until a begin cuts the worktree, the session paints in the repo.
     expect(p.shown('sessions', SESSION)).toMatchObject({ cwd: '/r', agentKind: 'grok' })
+    p.tx.dispose()
+  })
+
+  it('names the credential chosen, or none for the own login, on a begin and an added agent (POD-73)', async () => {
+    const p = pool()
+    p.row('issueProjections', ISSUE, ISSUE_ROW)
+    const credentialId = 'cred_1' as CredentialId
+    p.tx.startIssueSession({ issueId: ISSUE, mode: 'begin', credentialId })
+    p.tx.startIssueSession({ issueId: ISSUE, mode: 'agent', credentialId: null })
+    p.tx.startIssueSession({ issueId: ISSUE, mode: 'agent' })
+    await Promise.resolve()
+    const inputs = p.queue().map((entry) => (entry.input as { input: object }).input)
+    expect(inputs[0]).toMatchObject({ credential: 'cred_1' })
+    expect(inputs[1]).toMatchObject({ credential: 'none' })
+    expect(inputs[2]).not.toHaveProperty('credential')
     p.tx.dispose()
   })
 

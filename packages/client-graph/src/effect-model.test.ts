@@ -289,8 +289,14 @@ it("a session its task's own start began starts again with the task's texts (POD
     const seat = f.pool.sessionObject('seat')
     // Another session was the task's start: this one's prompt is not the task's.
     expect(seat.taskStartPrompt).toBeUndefined()
+    expect(seat.issueStart).toBeUndefined()
     f.publish('eff_begin', begin('seat'))
     expect(seat.taskStartPrompt).toBe('Fix the docs.\n\nStart with setup.')
+    expect(seat.issueStart).toMatchObject({ id: 'eff_begin' })
+    // One more agent on the task is the issue's start too, but is sent no task text.
+    f.publish('eff_begin', { ...begin('seat'), kind: 'issue.addSession' })
+    expect(seat.taskStartPrompt).toBeUndefined()
+    expect(seat.issueStart).toMatchObject({ kind: 'issue.addSession' })
   } finally {
     f.dispose()
   }

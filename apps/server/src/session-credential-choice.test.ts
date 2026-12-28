@@ -10,6 +10,7 @@
  * shows up here. Planted secrets are obviously fake.
  */
 
+import { issueSessionEffect } from '@podium/client-core/spawn-agent'
 import {
   asMachineId,
   asUserId,
@@ -24,6 +25,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { SessionRegistry } from './live/relay'
 import { ACCESS_REFUSAL_MESSAGES } from './modules/credentials/access'
 import { sealCredentialSecret } from './modules/credentials/vault'
+import { IssueBeginInput } from './modules/issues/work-effects'
 import type { appRouter } from './router'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import type { SessionStore } from './store'
@@ -352,6 +354,55 @@ describe('a credential refusal answers as a refusal, not a 500 (POD-7066)', () =
       status: 'failed',
       error: { code: 'credential:not-found', message: ACCESS_REFUSAL_MESSAGES['not-found'] },
     })
+  })
+})
+
+describe('a task start refused for its credential starts again on another (POD-73)', () => {
+  it("runs in the task's own worktree, with the task's text, on the credential picked", async () => {
+    const f = await fixture()
+    // A default with no stored secret: the start is refused after the task's folder is planned.
+    const empty = await f.store.credentials.insert({
+      ownerUserId: f.admin,
+      label: 'Empty key',
+      type: 'anthropic.api-key',
+    })
+    await setDefault(f, empty.id)
+    const work = await f.credential('Work key', FAKE_WORK)
+    const issueId = await f.issue('Refused once')
+    await f.reg.issues.crud.update(f.reg.issues.reports.store.serverWriter, issueId, {
+      description: 'Fix the docs.',
+      brief: 'Start with setup.',
+    })
+    const refused = crypto.randomUUID() as SessionId
+    await expect(f.caller().issues.start({ id: issueId, sessionId: refused })).rejects.toThrow(
+      ACCESS_REFUSAL_MESSAGES['needs-attention'],
+    )
+    const [launch] = await f.store.effects.liveOnTargets([{ kind: 'session', id: refused }])
+    expect((await f.store.effects.get(launch!.id))?.error?.code).toBe('credential:needs-attention')
+    expect(f.spawns()).toEqual([])
+    // The folder it planned was never made, and the task no longer names it.
+    expect((await f.reg.issues.reports.getMeta(issueId))?.worktreePath ?? null).toBeNull()
+
+    // What the app queues for the credential picked.
+    const again = crypto.randomUUID() as SessionId
+    const { input } = issueSessionEffect({
+      effectId: 'eff_again',
+      issueId,
+      sessionId: again,
+      mode: 'begin',
+      credentialId: work,
+    })
+    await f
+      .caller()
+      .issues.start({ ...IssueBeginInput.parse(input), id: issueId, sessionId: again })
+
+    expect(await f.sessionsOf(issueId)).toEqual([{ sessionId: again, credentialId: work }])
+    const frame = (await f.started()).at(-1)
+    expect(delivered(frame)).toEqual({ ANTHROPIC_API_KEY: FAKE_WORK })
+    expect(JSON.stringify(frame)).toContain('Fix the docs.\\n\\nStart with setup.')
+    const worktree = (await f.reg.issues.reports.getMeta(issueId))?.worktreePath
+    expect(worktree).toBeTruthy()
+    expect(frame?.cwd).toBe(worktree)
   })
 })
 

@@ -9,7 +9,9 @@
  */
 
 import { useCommands, useUi } from '@podium/client-core/react'
-import type { MobxPool } from '@podium/client-graph'
+import { ISSUE_ADD_SESSION_KIND } from '@podium/client-core/spawn-agent'
+import { LOADING, type MobxPool } from '@podium/client-graph'
+import { here } from '@podium/client-graph/lookup'
 import {
   type CredentialChoice,
   sessionCredentialChoices,
@@ -20,13 +22,14 @@ import {
   type AgentKind,
   type CredentialId,
   type IssueId,
+  isAgentFieldSet,
   type MachineId,
   type SessionId,
 } from '@podium/model'
 import { KeyRound } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, useCallback } from 'react'
-import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
+import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import {
@@ -46,12 +49,15 @@ const RENEWABLE: ReadonlySet<AccessRefusal> = new Set(['needs-attention'])
 export function RefusedLaunchBannerView({
   refusal,
   choices,
+  loading = false,
   onRenew,
   onPick,
   onDismiss,
 }: {
   refusal: AccessRefusal
   choices: readonly CredentialChoice[]
+  /** How the session was started is not on the device yet, so it cannot start again. */
+  loading?: boolean
   onRenew: () => void
   onPick: (credentialId: CredentialId | null) => void
   onDismiss: () => void
@@ -72,7 +78,13 @@ export function RefusedLaunchBannerView({
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={
-            <Button type="button" size="xs" variant="outline" className="shrink-0">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              className="shrink-0"
+              disabled={loading}
+            >
               Pick another credential
             </Button>
           }
@@ -99,6 +111,37 @@ interface LaunchFacts {
   readonly effort?: string
 }
 
+/** How the session's issue started it, when the issue did. */
+interface IssueStartFacts {
+  readonly issueId: IssueId
+  readonly mode: 'begin' | 'agent'
+  readonly forceUnknownModel: boolean
+  /** The issue names the agent this start runs. Otherwise the person, their defaults or
+   *  their rules chose it for this start. */
+  readonly issueNamesAgent: boolean
+}
+
+function issueStartFacts(
+  pool: MobxPool,
+  sessionId: SessionId,
+): IssueStartFacts | undefined | typeof LOADING {
+  const session = pool.sessionObject(sessionId)
+  const start = session.issueStart
+  if (start === LOADING || start === undefined) return start
+  const issue = here(pool.model('issue', session.issueId as IssueId))
+  if (!issue) return undefined
+  const added = start.kind === ISSUE_ADD_SESSION_KIND
+  return {
+    issueId: issue.id as IssueId,
+    mode: added ? 'agent' : 'begin',
+    forceUnknownModel:
+      (start.input as { forceUnknownModel?: boolean } | null)?.forceUnknownModel === true,
+    // An added session may run another agent than the issue's; its choice is not stored there.
+    issueNamesAgent:
+      !added && isAgentFieldSet(issue.storedField('defaultAgent') as string | undefined),
+  }
+}
+
 export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
   sessionId,
   refusal,
@@ -114,6 +157,8 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
     [sessionId],
   )
   const launch = useWorklistPoolProjection(readLaunch, undefined)
+  const pool = useWorklistPool()
+  const issueStart = pool ? issueStartFacts(pool, sessionId) : undefined
   const credentials = useSessionCredentials()
   const acceptsOf = useHarnessAccepts(launch?.machineId)
   const commands = useCommands<Trpc>()
@@ -130,28 +175,40 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
       : []
   const dismiss = () => void commands.sessions.killSession(sessionId)
   const startAgain = (credentialId: CredentialId | null) => {
-    if (!launch?.agentKind || !launch.cwd) return
+    if (!launch?.agentKind || !launch.cwd || issueStart === LOADING) return
     const machine = launch.machineId ? { machineId: launch.machineId } : {}
+    const chosenAgent = {
+      agentKind: launch.agentKind,
+      ...(launch.model ? { model: launch.model } : {}),
+      ...(launch.effort ? { effort: launch.effort } : {}),
+    }
     // The same start, on the credential picked: a refused start created nothing,
-    // so it goes again under new ids and the refused one is let go.
-    const started = launch.draftIssue
-      ? commands.sessions.spawnDraftAgent({
-          target: { path: launch.cwd, repoPath: launch.draftIssue.repoPath, ...machine },
-          agentKind: launch.agentKind,
-          ...(firstPrompt ? { firstPrompt } : {}),
-          ...(launch.model ? { model: launch.model } : {}),
-          ...(launch.effort ? { effort: launch.effort } : {}),
+    // so it goes again under new ids and the refused one is let go. One its issue
+    // made goes through the issue again: the server plans its folder (the refused
+    // one was never made) and composes its prompt from the task. An agent the issue
+    // does not name is kept as it was chosen, since the credential is for it.
+    const started = issueStart
+      ? commands.sessions.startIssueSession({
+          issueId: issueStart.issueId,
+          mode: issueStart.mode,
+          ...(issueStart.issueNamesAgent ? {} : chosenAgent),
+          ...(issueStart.forceUnknownModel ? { forceUnknownModel: true } : {}),
           credentialId,
         })
-      : commands.sessions.launch({
-          target: { path: launch.cwd, repoPath: launch.cwd, ...machine },
-          agentKind: launch.agentKind,
-          ...(launch.issueId ? { issueId: launch.issueId } : {}),
-          ...(firstPrompt ? { firstPrompt } : {}),
-          ...(launch.model ? { model: launch.model } : {}),
-          ...(launch.effort ? { effort: launch.effort } : {}),
-          credentialId,
-        })
+      : launch.draftIssue
+        ? commands.sessions.spawnDraftAgent({
+            target: { path: launch.cwd, repoPath: launch.draftIssue.repoPath, ...machine },
+            ...chosenAgent,
+            ...(firstPrompt ? { firstPrompt } : {}),
+            credentialId,
+          })
+        : commands.sessions.launch({
+            target: { path: launch.cwd, repoPath: launch.cwd, ...machine },
+            ...chosenAgent,
+            ...(launch.issueId ? { issueId: launch.issueId } : {}),
+            ...(firstPrompt ? { firstPrompt } : {}),
+            credentialId,
+          })
     dismiss()
     ui.navigateToSession(started.sessionId)
   }
@@ -159,6 +216,7 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
     <RefusedLaunchBannerView
       refusal={refusal}
       choices={choices}
+      loading={issueStart === LOADING}
       onRenew={openCredentials}
       onPick={startAgain}
       onDismiss={dismiss}

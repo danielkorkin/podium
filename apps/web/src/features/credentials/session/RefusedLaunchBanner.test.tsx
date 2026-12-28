@@ -1,8 +1,61 @@
-import { ACCESS_REFUSAL_MESSAGES } from '@podium/model'
+import { LOADING } from '@podium/client-graph'
+import { ACCESS_REFUSAL_MESSAGES, asIssueId, asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { credentialView } from '@/test-support/credential-view'
-import { RefusedLaunchBannerView } from './RefusedLaunchBanner'
+
+const state = vi.hoisted(() => ({
+  startIssueSession: vi.fn(),
+  spawnDraftAgent: vi.fn(),
+  launch: vi.fn(),
+  kill: vi.fn(),
+  navigate: vi.fn(),
+  issueStart: undefined as unknown,
+  defaultAgent: 'claude-code',
+}))
+vi.mock('@podium/client-core/react', () => ({
+  useCommands: () => ({
+    sessions: {
+      startIssueSession: state.startIssueSession,
+      spawnDraftAgent: state.spawnDraftAgent,
+      launch: state.launch,
+      killSession: state.kill,
+    },
+  }),
+  useUi: () => ({ navigateToSession: state.navigate }),
+}))
+vi.mock('./SessionCredentialNotice', () => ({ useOpenCredentials: () => vi.fn() }))
+vi.mock('./use-session-credentials', () => ({
+  usePaneLaunchRefusal: () => undefined,
+  useHarnessAccepts: () => () => [],
+  useSessionCredentials: () => ({ views: undefined, custodianOf: () => undefined }),
+}))
+vi.mock('@/app/store-worklist-pool', () => {
+  const pool = {
+    sessionObject: () => ({
+      sessionId: 'refused',
+      issueId: 'iss_1',
+      issueStart: state.issueStart,
+      launch: {
+        input: {
+          agentKind: 'claude-code',
+          cwd: '/r/.worktrees/never-made',
+          machineId: 'm-1',
+          issueId: 'iss_1',
+          model: 'chosen-model',
+          effort: 'high',
+        },
+      },
+    }),
+    model: () => ({ id: 'iss_1', storedField: () => state.defaultAgent }),
+  }
+  return {
+    useWorklistPool: () => pool,
+    useWorklistPoolProjection: (read: (p: typeof pool) => unknown) => read(pool),
+  }
+})
+
+import { RefusedLaunchBanner, RefusedLaunchBannerView } from './RefusedLaunchBanner'
 
 afterEach(cleanup)
 
@@ -52,5 +105,73 @@ describe('a start refused for its credential (coordinator note on Task 3)', () =
     const props = show('revoked')
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(props.onDismiss).toHaveBeenCalled()
+  })
+})
+
+describe('starting again on another credential (POD-73)', () => {
+  const REFUSED = asSessionId('refused')
+  const NEXT = asSessionId('next')
+  beforeEach(() => {
+    vi.clearAllMocks()
+    state.issueStart = undefined
+    state.defaultAgent = 'claude-code'
+    for (const start of [state.startIssueSession, state.launch])
+      start.mockReturnValue({ sessionId: NEXT })
+  })
+  const pickOwnLogin = () => {
+    render(<RefusedLaunchBanner sessionId={REFUSED} refusal="needs-attention" firstPrompt="held" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pick another credential' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Whatever it is signed in to/ }))
+  }
+
+  it("a task's own start goes through the task again, never into the folder it planned", () => {
+    state.issueStart = { kind: 'issue.begin', input: { sessionId: 'refused' } }
+    pickOwnLogin()
+    expect(state.startIssueSession).toHaveBeenCalledWith({
+      issueId: asIssueId('iss_1'),
+      mode: 'begin',
+      credentialId: null,
+    })
+    expect(state.launch).not.toHaveBeenCalled()
+    expect(state.kill).toHaveBeenCalledWith(REFUSED)
+    expect(state.navigate).toHaveBeenCalledWith(NEXT)
+  })
+
+  it('keeps the agent, model and effort chosen for a task that names none', () => {
+    state.issueStart = { kind: 'issue.start', input: { sessionId: 'refused' } }
+    state.defaultAgent = 'auto'
+    pickOwnLogin()
+    expect(state.startIssueSession).toHaveBeenCalledWith({
+      issueId: asIssueId('iss_1'),
+      mode: 'begin',
+      agentKind: 'claude-code',
+      model: 'chosen-model',
+      effort: 'high',
+      credentialId: null,
+    })
+  })
+
+  it('an agent added to a task is added again, as the agent it was', () => {
+    state.issueStart = { kind: 'issue.addSession', input: { sessionId: 'refused' } }
+    state.defaultAgent = 'codex'
+    pickOwnLogin()
+    expect(state.startIssueSession).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'agent', agentKind: 'claude-code', credentialId: null }),
+    )
+  })
+
+  it('a start no task made launches in its own folder with the prompt the pane holds', () => {
+    pickOwnLogin()
+    expect(state.startIssueSession).not.toHaveBeenCalled()
+    expect(state.launch).toHaveBeenCalledWith(
+      expect.objectContaining({ firstPrompt: 'held', credentialId: null }),
+    )
+  })
+
+  it('waits for the task to be on the device', () => {
+    state.issueStart = LOADING
+    render(<RefusedLaunchBanner sessionId={REFUSED} refusal="needs-attention" firstPrompt="" />)
+    const pick = screen.getByRole('button', { name: 'Pick another credential' })
+    expect((pick as HTMLButtonElement).disabled).toBe(true)
   })
 })

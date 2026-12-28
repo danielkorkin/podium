@@ -457,6 +457,7 @@ export class PoolLaunches {
       ...(args.model !== undefined ? { model: args.model } : {}),
       ...(args.effort !== undefined ? { effort: args.effort } : {}),
       ...(args.forceUnknownModel === true ? { forceUnknownModel: true } : {}),
+      ...(args.credentialId !== undefined ? { credentialId: args.credentialId } : {}),
     })
     const path = issue?.worktreePath ?? issue?.repoPath ?? ''
     this.local.set(sessionId, {
