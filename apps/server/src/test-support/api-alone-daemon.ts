@@ -63,7 +63,12 @@ function controlLink(socket: WebSocket): ReportLink {
 
 /** Each world's daemon keeps its command mark and report history across reconnects. */
 export function apiAloneDaemon(
-  options: { simulateUtilities?: true | undefined; databaseId?: string } = {},
+  options: {
+    simulateUtilities?: true | undefined
+    databaseId?: string
+    /** Resolves once the server has handled the `bind` this daemon sent for the session. */
+    bound?: (sessionId: string) => Promise<unknown>
+  } = {},
 ) {
   const databaseId = options.databaseId ?? 'api-alone-daemon'
   const reports = daemonReportHistory(databaseId)
@@ -180,6 +185,10 @@ export function apiAloneDaemon(
     })
     started.add(body.sessionId)
     print(body.sessionId)
+    // The server handles a bind and a saved result on separate paths, in either order: the session
+    // row's commit and the issue row's could swap in one world only. One after the other here, so
+    // two worlds write the same change log (POD-71).
+    await options.bound?.(body.sessionId)
     const saved = await reports.send([
       {
         kind: 'machineCommandResult',

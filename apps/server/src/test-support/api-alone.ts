@@ -1008,15 +1008,26 @@ export async function startApiAlone(
   let reference: Cluster | undefined
   const sockets: WebSocket[] = []
   const clients: FeedTestClient[] = []
-  const machineDaemon = apiAloneDaemon({ simulateUtilities: opts.simulateUtilities })
-  const referenceDaemon = apiAloneDaemon({ simulateUtilities: opts.simulateUtilities })
+  const boundOnMachine = (sessionId: string) => world.apiAlone(M, { op: 'bound', sessionId })
+  const boundOnReference = async (sessionId: string) =>
+    await reference?.apiAlone(0, { op: 'bound', sessionId })
+  const machineDaemon = apiAloneDaemon({
+    simulateUtilities: opts.simulateUtilities,
+    bound: boundOnMachine,
+  })
+  const referenceDaemon = apiAloneDaemon({
+    simulateUtilities: opts.simulateUtilities,
+    bound: boundOnReference,
+  })
   const targetMachineDaemon = apiAloneDaemon({
     simulateUtilities: opts.simulateUtilities,
     databaseId: 'api-alone-target-daemon',
+    bound: boundOnMachine,
   })
   const targetReferenceDaemon = apiAloneDaemon({
     simulateUtilities: opts.simulateUtilities,
     databaseId: 'api-alone-target-daemon',
+    bound: boundOnReference,
   })
   let targetDaemon: CoreTestDaemon | undefined
   let router: TestRouter | undefined

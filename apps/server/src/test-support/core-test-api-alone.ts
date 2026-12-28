@@ -9,6 +9,8 @@
  *   before its record ran is then compared after the run, in both worlds. With `receiptsFor`,
  *   also wait for that machine's offered commands to be received (POD-8382), waking on the
  *   receipt handler's completion rather than a timer.
+ * - `bound`: wait until this machine process has handled one `bind` of the session, its commit
+ *   included, waking on the handler's completion rather than a timer.
  * - `snapshot`: every table of the database, each row as sorted JSON, and the change log's head.
  * - `changes`: the change-log rows after a position, in order.
  * - `resident`: the name this process's resident copy of a session holds (a machine process),
@@ -53,6 +55,8 @@ import { storeSql } from './store-sql'
 export type CoreApiAloneOp =
   | { op: 'liveCensus' }
   | { op: 'settle'; receiptsFor?: string }
+  /** Wait until one `bind` of the session is handled, once per bind. */
+  | { op: 'bound'; sessionId: string }
   | { op: 'snapshot' }
   | { op: 'changes'; after: number }
   | {
@@ -198,6 +202,30 @@ export function coreTestApiAlone(deps: {
       }
       void saved.then(notify, notify)
       return saved
+    }
+  }
+
+  // The binds handled and not yet waited for, by session; and who waits for one still to come.
+  const boundSessions = new Set<string>()
+  const boundWaiters = new Map<string, () => void>()
+  const liveSessions = live?.registry.live.sessions
+  if (liveSessions !== undefined) {
+    const receive = liveSessions.onSessionDaemonFrame.bind(liveSessions)
+    liveSessions.onSessionDaemonFrame = (principal, message) => {
+      const handled = receive(principal, message)
+      if (message.type !== 'bind') return handled
+      const { sessionId } = message
+      const notify = () => {
+        const waiter = boundWaiters.get(sessionId)
+        if (waiter === undefined) {
+          boundSessions.add(sessionId)
+          return
+        }
+        boundWaiters.delete(sessionId)
+        waiter()
+      }
+      void handled.then(notify, notify)
+      return handled
     }
   }
 
@@ -493,6 +521,11 @@ export function coreTestApiAlone(deps: {
         if (op.receiptsFor !== undefined) await receiptsSettled(op.receiptsFor)
         return null
       }
+      case 'bound':
+        if (liveSessions === undefined) throw new Error('this core holds no live sessions')
+        if (boundSessions.delete(op.sessionId)) return null
+        await new Promise<void>((resolve) => boundWaiters.set(op.sessionId, resolve))
+        return null
       case 'snapshot':
         return await snapshot()
       case 'changes':
