@@ -59,11 +59,12 @@ export function parseLsofFolders(output: string): Map<number, string> {
   return folders
 }
 
-const perProcess = (output: string): Map<number, string> =>
+const perProcess = (output: string, wanted: ReadonlySet<number>): Map<number, string> =>
   new Map(
     output.split('\n').flatMap((line) => {
       const match = /^\s*(\d+)\s(.*)$/.exec(line)
-      return match ? [[Number(match[1]), match[2] ?? ''] as const] : []
+      const pid = Number(match?.[1])
+      return match && wanted.has(pid) ? [[pid, match[2] ?? ''] as const] : []
     }),
   )
 
@@ -91,12 +92,14 @@ export function macosPortProbe(run: RunTool = runTool): PortProbe {
     },
     async describe(pids) {
       if (pids.length === 0) return new Map()
-      const list = pids.join(',')
+      const wanted = new Set(pids)
+      // Every process, though few are wanted: `ps -p` with a list takes 200 ms however short it
+      // is, and all of them take 75 ms (130 ms with environments), measured on macOS 26.5.
       const [commands, environments, folders] = await Promise.all([
-        run(PS, ['-ww', '-o', 'pid=,command=', '-p', list]).then(perProcess),
+        run(PS, ['-axww', '-o', 'pid=,command=']).then((text) => perProcess(text, wanted)),
         // macOS leaves the environment out for its own protected programs, such as /bin/sleep.
-        run(PS, ['-E', '-ww', '-o', 'pid=,command=', '-p', list]).then(perProcess),
-        run(LSOF, ['-nP', '-a', '-d', 'cwd', '-p', list, '-Fpn']).then(parseLsofFolders),
+        run(PS, ['-E', '-axww', '-o', 'pid=,command=']).then((text) => perProcess(text, wanted)),
+        run(LSOF, ['-nP', '-a', '-d', 'cwd', '-p', pids.join(','), '-Fpn']).then(parseLsofFolders),
       ])
       return new Map(
         [...commands].map(([pid, command]): [number, ProcessDetail] => {

@@ -163,6 +163,16 @@ describe('what is never offered', () => {
     for (const port of [9000, 45_777, 18_787]) expect(read.refusal(port)).toBe('podium')
   })
 
+  it('another Podium instance run from a checkout, which is a plain `bun` process', () => {
+    const command = 'bun --conditions=@podium/source /work/scripts/cli.ts sync-process'
+    const read = attribution([on(41, 8123)], [[41, { ...inWork, command }]])
+    expect(read.refusal(8123)).toBe('podium')
+    expect(read.ports(CHECKOUT)).toEqual([])
+    // The checkout's own web dev server is an app like any other.
+    const web = attribution([on(41, 5173)], [[41, { ...inWork, command: 'node vite' }]])
+    expect(web.refusal(5173)).toBeUndefined()
+  })
+
   it("an agent's own listeners, but not a shell's own process", () => {
     const listeners = [on(21, 4096), on(31, 4097)]
     expect(attribution(listeners).refusal(4096)).toBe('agent')

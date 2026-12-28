@@ -180,9 +180,34 @@ it('checks a typed port: found, not verified, or refused', async () => {
   expect(await finder.check(checkout, 8080)).toEqual({ state: 'not-verified' })
   expect(await finder.check(checkout, 9229)).toEqual({ state: 'refused', reason: 'debugger' })
   expect(await finder.check(checkout, 18_787)).toEqual({ state: 'refused', reason: 'podium' })
+  // The same answer without a checkout, for every new connection of the preview relay.
+  expect(await finder.refused(9229)).toBe('debugger')
+  expect(await finder.refused(5173)).toBeUndefined()
   // The app stopped: the next connection is no longer its own.
   listeners = []
   expect(await finder.check(checkout, 5173)).toEqual({ state: 'not-verified' })
+})
+
+it('says it cannot tell, rather than that a port is free to open', async () => {
+  const deps = {
+    podium: () => ({
+      pids: [],
+      ports: new Set<number>(),
+      agentPrograms: new Set(''),
+      sessions: [],
+    }),
+    sessionFolders: () => new Map(),
+    runScripts: () => [],
+  }
+  await expect(
+    createPreviewPortFinder({ ...deps, probe: undefined }).refused(3000),
+  ).rejects.toThrow()
+  const probe: PortProbe = {
+    listeners: () => Promise.reject(new Error('lsof failed')),
+    processes: async () => [],
+    describe: async () => new Map(),
+  }
+  await expect(createPreviewPortFinder({ ...deps, probe }).refused(3000)).rejects.toThrow('lsof')
 })
 
 it("knows the server's port only when the server runs on this computer", () => {

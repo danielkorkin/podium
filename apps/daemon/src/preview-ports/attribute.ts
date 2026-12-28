@@ -58,6 +58,12 @@ const PODIUM_PROGRAMS = new Set([
   'podium-host',
   'podium-tunnel',
 ])
+/**
+ * Podium run from a checkout, this instance's or another's: the program is `bun`, and every
+ * process of it is started with this condition (`cli-spawn.ts`, `sync-child.ts`, ...).
+ */
+const PODIUM_FROM_SOURCE = /(?:^|\s)--conditions[= ]@podium\/source(?=\s|$)/
+
 const SESSION_HOSTS = new Set(['podium-host', 'abduco'])
 
 const program = (name: string): string => name.replace(/\.exe$/i, '').toLowerCase()
@@ -150,9 +156,15 @@ export class PortAttribution {
       if (listener.port !== port || listener.pid === undefined) continue
       const { pid } = listener
       const name = this.rows.get(pid)?.name ?? ''
-      if (this.podium.has(pid) || PODIUM_PROGRAMS.has(program(name))) return 'podium'
+      const detail = this.machine.details.get(pid)
+      if (
+        this.podium.has(pid) ||
+        PODIUM_PROGRAMS.has(program(name)) ||
+        PODIUM_FROM_SOURCE.test(detail?.command ?? '')
+      )
+        return 'podium'
       if (this.agents.has(pid) || this.own.agentPrograms.has(program(name))) return 'agent'
-      if (isDebuggerPort(port, name, this.machine.details.get(pid))) return 'debugger'
+      if (isDebuggerPort(port, name, detail)) return 'debugger'
     }
     return undefined
   }

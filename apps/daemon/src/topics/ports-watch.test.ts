@@ -19,7 +19,7 @@ function fixture(supported = true) {
   const find = vi.fn<PreviewPortFinder['find']>(async () => [port(3000)])
   const send = vi.fn()
   const onError = vi.fn()
-  const finder: PreviewPortFinder = { supported, find, check: vi.fn() }
+  const finder: PreviewPortFinder = { supported, find, refused: vi.fn(), check: vi.fn() }
   registerPortsWatch({ machineId: SELF, watches, finder, send, onError })
   return { watches, find, onError, sent: () => send.mock.calls.map(([frame]) => frame.payload) }
 }

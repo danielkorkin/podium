@@ -41,6 +41,12 @@ export interface PreviewPortFinder {
   readonly supported: boolean
   /** Most trusted first. Throws when the system refuses to list the ports. */
   find(checkout: string): Promise<PreviewPort[]>
+  /**
+   * Why nobody may preview this port, whoever asks and however it was chosen. Asked before every
+   * new connection. Throws when the machine's ports cannot be read: treat that as refused.
+   */
+  refused(port: number): Promise<RefusedPort | undefined>
+  /** `refused`, and then whether the checkout's own app holds the port. One reading for both. */
   check(checkout: string, port: number): Promise<PreviewPortCheck>
 }
 
@@ -75,15 +81,18 @@ export async function inCheckout(root: string, folder: string): Promise<boolean>
 
 export function createPreviewPortFinder(deps: PreviewPortDeps): PreviewPortFinder {
   const probe = 'probe' in deps ? deps.probe : systemPortProbe()
-  let reading: Promise<Reading> | undefined
+  /** The readings under way: of every port, or of one. */
+  const readings = new Map<number | 'every', Promise<Reading>>()
 
   interface Reading {
     readonly attribution: PortAttribution
     readonly folders: readonly string[]
   }
-  const readMachine = async (): Promise<Reading> => {
+  const readMachine = async (only: number | 'every'): Promise<Reading> => {
     if (!probe) throw new Error(`listening ports cannot be read on ${process.platform}`)
-    const [listeners, processes] = await Promise.all([probe.listeners(), probe.processes()])
+    const [all, processes] = await Promise.all([probe.listeners(), probe.processes()])
+    // Describing every listener is most of the cost on macOS.
+    const listeners = only === 'every' ? all : all.filter(({ port }) => port === only)
     const wanted = new Set(listeners.flatMap(({ pid }) => pid ?? []))
     for (const { pid, name } of processes) if (isSessionHost(name)) wanted.add(pid)
     const details = await probe.describe([...wanted])
@@ -92,12 +101,13 @@ export function createPreviewPortFinder(deps: PreviewPortDeps): PreviewPortFinde
       folders: [...new Set([...details.values()].flatMap(({ cwd }) => cwd ?? []))],
     }
   }
-  /** Questions asked while a reading runs share it: two open panes cost one. */
-  const read = (): Promise<Reading> => {
-    reading ??= readMachine().finally(() => {
-      reading = undefined
-    })
-    return reading
+  /** The same question asked while its reading runs shares it: two open panes cost one. */
+  const read = (only: number | 'every'): Promise<Reading> => {
+    const running = readings.get(only)
+    if (running) return running
+    const started = readMachine(only).finally(() => readings.delete(only))
+    readings.set(only, started)
+    return started
   }
 
   const portsOf = async (
@@ -122,10 +132,13 @@ export function createPreviewPortFinder(deps: PreviewPortDeps): PreviewPortFinde
   return {
     supported: probe !== undefined,
     async find(checkout) {
-      return await portsOf(checkout, await read())
+      return await portsOf(checkout, await read('every'))
+    },
+    async refused(port) {
+      return (await read(port)).attribution.refusal(port)
     },
     async check(checkout, port) {
-      const machine = await read()
+      const machine = await read(port)
       const reason = machine.attribution.refusal(port)
       if (reason) return { state: 'refused', reason }
       const found = (await portsOf(checkout, machine)).find((each) => each.port === port)
