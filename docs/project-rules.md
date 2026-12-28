@@ -59,6 +59,9 @@ the sentence is what you said: read it before you write it. Agents get the instr
 session starts, so turning it on does not reach sessions that are running. It needs memory to be on
 (Settings → Memory).
 
+This has been tried with stand-in sessions only: how reliably real agents follow the instruction is
+not yet known.
+
 ## What a check covers
 
 A check runs when you open the page or press **Check again**, on one machine's checkout, and shows

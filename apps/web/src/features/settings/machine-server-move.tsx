@@ -199,30 +199,30 @@ export const ActiveServerMove = observer(function ActiveServerMove({
         </p>
       )}
       {canCheck && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-3"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true)
-            setError(null)
-            setChecked(undefined)
-            void settleServerMoveRecovery(trpc, operation.id)
-              .then(async (outcome) => {
-                await status.refresh()
-                setChecked({ outcome })
-              })
-              .catch((cause: unknown) =>
-                setError(cause instanceof Error ? cause.message : String(cause)),
-              )
-              .finally(() => setBusy(false))
-          }}
-        >
-          {busy ? 'Checking…' : 'Check the new server'}
-        </Button>
-      )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              setError(null)
+              setChecked(undefined)
+              void settleServerMoveRecovery(trpc, operation.id)
+                .then(async (outcome) => {
+                  await status.refresh()
+                  setChecked({ outcome })
+                })
+                .catch((cause: unknown) =>
+                  setError(cause instanceof Error ? cause.message : String(cause)),
+                )
+                .finally(() => setBusy(false))
+            }}
+          >
+            {busy ? 'Checking…' : 'Check the new server'}
+          </Button>
+        )}
       {checked && operation.state !== 'done' && (
         <p className="settings-prose mt-2" role="status">
           {/* A check that went on and has stopped since: the button is back. */}
