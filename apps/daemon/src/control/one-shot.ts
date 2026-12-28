@@ -9,15 +9,7 @@ import { execFile } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  CLAUDE_ONE_SHOT_DEFAULT_MODEL,
-  claudeOneShotArgs,
-  harnessChildEnv,
-  harnessCommand,
-  noAgentTerms,
-  parseClaudeOneShot,
-} from '@podium/harness'
-import { HarnessAgent } from '@podium/model'
+import { harnessChildEnv, harnessCommand, harnessOneShot, noAgentTerms } from '@podium/harness'
 import { MACHINE_QUERY_KINDS, type QueryAnswer, type QueryParsedRequest } from '@podium/protocol'
 import { ownLoginContextFor } from '../harness-management'
 import { type QueryRunContext, registerQueryKind } from '../machine-queries/kinds'
@@ -31,21 +23,21 @@ export async function answerOneShot(
   request: QueryParsedRequest<Kind>,
   ctx: Pick<QueryRunContext, 'managementAccount' | 'signal'>,
 ): Promise<QueryAnswer<Kind>> {
-  const kind = HarnessAgent.enum['claude-code']
-  if (request.harness !== kind) {
+  const turn = harnessOneShot(request.harness)
+  if (!turn) {
     return { ok: false, error: `${request.harness} has no one-shot turn on this machine.` }
   }
   const account = await ctx.managementAccount?.()
-  const context = account && ownLoginContextFor(account, kind)
-  if (!context) return { ok: false, error: 'Claude Code is not installed on this machine.' }
+  const context = account && ownLoginContextFor(account, turn.kind)
+  if (!context) return { ok: false, error: `${turn.label} is not installed on this machine.` }
   // An empty folder: no project instructions are read into the turn.
   const cwd = await mkdtemp(join(tmpdir(), 'podium-one-shot-'))
   try {
     const command = harnessCommand(
       context,
       {
-        args: claudeOneShotArgs({
-          model: request.model === 'auto' ? CLAUDE_ONE_SHOT_DEFAULT_MODEL : request.model,
+        args: turn.args({
+          model: request.model === 'auto' ? turn.defaultModel : request.model,
           system: request.system,
           effort: request.effort,
         }),
@@ -60,14 +52,14 @@ export async function answerOneShot(
         command.args,
         { cwd, env, signal: ctx.signal, timeout: ONE_SHOT_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
         (error, stdout) => {
-          const answer = parseClaudeOneShot(stdout)
+          const answer = turn.parse(stdout)
           if (answer) return resolve(answer)
           // Never `error.message`: it quotes the command, and with it the prompt.
           resolve({
             ok: false,
             error: error?.killed
-              ? 'Claude Code did not answer in time.'
-              : `Claude Code ended without an answer (${error?.code ?? 'no output'}).`,
+              ? `${turn.label} did not answer in time.`
+              : `${turn.label} ended without an answer (${error?.code ?? 'no output'}).`,
           })
         },
       )

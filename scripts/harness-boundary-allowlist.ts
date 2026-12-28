@@ -15,10 +15,10 @@ export interface HarnessBoundaryAllowlistEntry {
 }
 
 // POD-5544 retired two cursor homonyms; POD-7196 removes five obsolete entries.
-// Constants must equal the seeded sums (leak 20, policy 33, total 53), so lowering the list lowers them too.
+// Constants must equal the seeded sums (leak 20, policy 34, total 54), so lowering the list lowers them too.
 export const HARNESS_BASELINE_LEAK_COUNT = 20
-export const HARNESS_BASELINE_POLICY_COUNT = 33
-export const HARNESS_BASELINE_TOTAL = 53
+export const HARNESS_BASELINE_POLICY_COUNT = 34
+export const HARNESS_BASELINE_TOTAL = 54
 
 export const HARNESS_BOUNDARY_ALLOWLIST: readonly HarnessBoundaryAllowlistEntry[] = [
   {
@@ -89,6 +89,14 @@ export const HARNESS_BOUNDARY_ALLOWLIST: readonly HarnessBoundaryAllowlistEntry[
     category: 'policy',
     reason: 'registry is the allowed closed-set home; lookups degrade for unknown harnesses',
     policy: 'packages/harness/src/registry.ts',
+  },
+  {
+    file: 'packages/model/src/credentials/accepts.ts',
+    count: 1,
+    category: 'policy',
+    reason:
+      'data: the inference route table names which harness answers for a Claude login; packages/model sits below @podium/harness, and callers run whatever harness the route names',
+    policy: 'packages/model/src/credentials/accepts.ts',
   },
   {
     file: 'packages/runtime/src/settings.ts',

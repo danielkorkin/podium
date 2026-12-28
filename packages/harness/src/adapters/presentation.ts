@@ -1,9 +1,10 @@
 /**
  * Per-harness presentation copy shared by browser-safe clients: maker and
- * sign-in labels, the suggested onboarding set, and session posture copy.
+ * sign-in labels, background models, the suggested onboarding set, and session posture copy.
  * Vendor wording lives under adapters/ so clients never restate harness names.
  */
 import type { AgentKind, BuiltinHarnessKind } from '@podium/model'
+import type { ModelChoiceWire } from '@podium/protocol'
 
 const MAKER: Readonly<Partial<Record<BuiltinHarnessKind, string>>> = {
   'claude-code': 'Anthropic',
@@ -18,6 +19,20 @@ const SIGN_IN_WITH: Readonly<Partial<Record<BuiltinHarnessKind, string>>> = {
   grok: 'xAI',
   cursor: 'Cursor',
   antigravity: 'Google',
+}
+
+/**
+ * Small models a login of the harness offers for Podium's background work, the default first. A
+ * harness that is not here offers its own catalog. Claude Code's are its aliases, which it resolves
+ * to the newest model of the family.
+ */
+export const HARNESS_BACKGROUND_MODELS: Readonly<
+  Partial<Record<BuiltinHarnessKind, readonly ModelChoiceWire[]>>
+> = {
+  'claude-code': [
+    { value: 'haiku', label: 'Claude Haiku (latest)' },
+    { value: 'sonnet', label: 'Claude Sonnet (latest)' },
+  ],
 }
 
 /** General-purpose harnesses onboarding ticks when they can be installed here. */

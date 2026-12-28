@@ -419,6 +419,12 @@ export function harnessRequiresExclusiveInteractiveResume(kind: AgentKind | stri
   return harnessCapabilitiesFor(kind)?.exclusiveInteractiveResume ?? false
 }
 
+/** Whether this harness goes on by itself once a used-up plan resets: only such a harness has the
+ *  setting that turns it off (`HarnessInventory.staysAfterReset`). */
+export function harnessContinuesAfterReset(kind: AgentKind | string): boolean {
+  return manifestFor(kind)?.inventory.staysAfterReset !== undefined
+}
+
 export function harnessUsesPromptTitleFallback(kind: AgentKind | string): boolean {
   return harnessCapabilitiesFor(kind)?.promptTitleFallback ?? false
 }

@@ -69,6 +69,7 @@ import {
 } from './desktop'
 import { GitReadOp } from './discovery'
 import { canonicalAssetType, DirListAnswer, FileReadAnswer } from './files'
+import { GitConflictAnswer } from './git-conflict'
 import { GitOverlapAnswer, GitOverlapRequest, GitProbeTargetWire } from './git-probe'
 import {
   GITHUB_LIST_MAX,
@@ -85,7 +86,6 @@ import {
 import { HostMemoryBreakdown, ReclaimDiskEstimate } from './host'
 import { HarnessActionResult, InstallHarness } from './installs'
 import { jsonByteLength } from './json-bytes'
-import { GitConflictAnswer } from './machine-commands'
 import { HarnessOneShotAnswer, HarnessOneShotRequest } from './one-shot'
 import { SessionPostureSchema } from './posture'
 import {

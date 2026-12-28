@@ -121,6 +121,7 @@ export {
   harnessAccepts,
   harnessCapabilitiesFor,
   harnessComposerReadiness,
+  harnessContinuesAfterReset,
   harnessDetectLogin,
   harnessDisplayName,
   harnessHideFromCommands,

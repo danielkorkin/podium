@@ -2511,7 +2511,7 @@ const COORDINATION_ROWS: readonly MatrixRow[] = [
     visibilityMutability: {
       mutable: false,
       verbs: [],
-      note: 'Whose prompt it is is fixed when it is created and named in its id; no verb moves one.',
+      note: 'Whose prompt it is is fixed when it is created and named in its id; no verb moves one. A personal prompt is its owner’s alone; a project prompt is read by every member from creation.',
     },
     open: [],
   },

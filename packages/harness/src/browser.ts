@@ -100,6 +100,7 @@ export {
   isCursorHarness,
 } from './adapters/cursor/model-variants'
 export {
+  HARNESS_BACKGROUND_MODELS,
   HARNESS_SUGGESTED_KINDS,
   harnessAgentHelp,
   harnessAutonomyNotice,

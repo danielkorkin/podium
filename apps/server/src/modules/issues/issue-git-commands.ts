@@ -37,7 +37,6 @@ import {
   IssueMergeCommandBody,
   IssuePrCommandBody,
   IssueRebaseCommandBody,
-  type MachineCommandKind,
 } from '@podium/protocol/daemon'
 import { z } from 'zod'
 import type { CommandPrincipal } from '../../command-principal'
@@ -57,17 +56,11 @@ import {
 } from '../machine-commands'
 import type { IssueCaller } from './command-ctx'
 import { awaitsLandingClose, scheduleFinishLanding } from './finish-landing-job'
+import { ISSUE_GIT_KIND } from './issue-git-kinds'
 import { type AnyIssueCommandDef, issueRegistry } from './registry'
 import { issueTarget } from './sync-write'
 
-export type IssueGitAction = 'merge' | 'rebase' | 'pr'
-
-/** The machine command (and effect record) kind of each git action. */
-export const ISSUE_GIT_KIND = {
-  merge: 'issue.merge',
-  rebase: 'issue.rebase',
-  pr: 'issue.pr',
-} as const satisfies Readonly<Record<IssueGitAction, MachineCommandKind>>
+export { ISSUE_GIT_KIND, type IssueGitAction } from './issue-git-kinds'
 
 /** How long a git action waits for its machine to take it. */
 export const ISSUE_GIT_START_BY_MS = 10 * 60 * 1000

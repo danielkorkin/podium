@@ -33,6 +33,7 @@ import {
   type SessionContinueAfterLimitInput,
   type SessionContinueAfterLimitOutput,
 } from '@podium/commands'
+import { harnessContinuesAfterReset } from '@podium/harness/metadata'
 import {
   type AgentInventory,
   AgentKind,
@@ -250,7 +251,8 @@ async function continuesByItself(
   resetsAt: number,
   now: number,
 ): Promise<boolean> {
-  if (row.agentKind !== 'claude-code' || resetsAt - now > DEFAULT_WAIT_MAX_MS) return false
+  if (!harnessContinuesAfterReset(row.agentKind) || resetsAt - now > DEFAULT_WAIT_MAX_MS)
+    return false
   if (row.credentialId) {
     const credential = await store.credentials.get(row.credentialId as CredentialId)
     if (credential?.type === 'anthropic.api-key') return false
@@ -307,7 +309,7 @@ export async function waitByDefault(
   const before = usageLimitStop(prev)
   if (before?.since === stop.since && before.text === stop.text) return
   const row = await store.sessions.getSession(sessionId)
-  if (row?.agentKind !== 'claude-code') return
+  if (!row || !harnessContinuesAfterReset(row.agentKind)) return
   const saved = (await savedRow(store, sessionId))?.choice
   if (saved?.stop === stop.since && saved.do !== 'continue') return
   const resetsAt = await defaultWaitFor(store, row, stop, now)

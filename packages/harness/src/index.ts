@@ -34,7 +34,6 @@ export {
   prepareClaudeHomeLaunch,
   probeClaudeHomeModels,
 } from './adapters/claude-code/home.js'
-export * from './adapters/claude-code/one-shot.js'
 export * from './adapters/claude-code/state-locate.js'
 // Per-harness state sections (POD-4520, spec §4.5): the providers, causal
 // observers, locate/binding helpers and fingerprints live in adapters/<h>/
@@ -66,6 +65,7 @@ export * from './adapters/grok/state-binding.js'
 export * from './adapters/grok/state-causal.js'
 export * from './adapters/grok/state-locate.js'
 export * from './adapters/grok/state-provider.js'
+export { type HarnessOneShot, harnessOneShot } from './adapters/one-shots.js'
 export { opencodeAuthPath } from './adapters/opencode/auth.js'
 export {
   opencodeHomeConfig,

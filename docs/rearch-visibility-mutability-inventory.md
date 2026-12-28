@@ -28,7 +28,7 @@ disappearance a scoped feed must be able to signal.
 
 ## What POD-1077 should read off this
 
-1. **47 of 81 classes have mutable visibility.** This is the majority of
+1. **47 of 83 classes have mutable visibility.** This is the majority of
    the matrix, which is the quantitative form of "the machinery is load-bearing
    from day one, not inert" (readiness header decision).
 2. **The `change-log` row is the one the whole inventory is for.** Its delivery
@@ -119,13 +119,14 @@ disappearance a scoped feed must be able to signal.
 | `tab-order` | Tab order | per-user-state | — | Non-grantable by construction, so no verb can change who sees it. The only lifecycle event is the owner’s account being removed. |
 | `sidebar-tab-layout` | Sidebar / tab layout | per-user-state | — | Non-grantable by construction, so no verb can change who sees it. The only lifecycle event is the owner’s account being removed. |
 | `dock-shell-mapping` | Dock shell per worktree | per-user-state | — | Non-grantable by construction, so no verb can change who sees it. The only lifecycle event is the owner’s account being removed. |
+| `project-commands` | Project commands: approvals and personal overrides | per-user-state | — | Non-grantable by construction, so no verb can change who sees it. The only lifecycle event is the owner’s account being removed. |
 | `preferences-personal-keys` | Preferences — PERSONAL keys (session defaults, sidebar, autoContinue, ntfy topic, …) | per-user-state | — | Non-grantable by construction, so no verb can change who sees it. The only lifecycle event is the owner’s account being removed. |
 | `preferences-instance-keys` | Preferences — INSTANCE / deployment keys (instance-level settings, feature flags) | deployment-substrate | — | Tenant-visible from creation. Note the RATCHET: moving a class INTO deployment-substrate, or widening a grant verb set, requires an ADR 1 amendment (D9.3) — privacy is free, exposure is reviewed. |
 | `server-owned-secrets` | Server-owned secrets (`apiKeys.*`, `integrations.linearApiKey`) | secret | — | Never replicated, so replica visibility cannot change. What multi-user changes is WHO MAY ROTATE: management is ADMIN-GRADE once there is more than one human (D15) — "any authenticated principal may replace the org’s provider key" is a privilege escalation with a billing blast radius. |
 | `config-features` | Operator `config.features` (feature flags) | deployment-substrate | — | Tenant-visible from creation. |
 | `settings-audit-trail` | Settings audit trail (`settings_audit_events`) — who changed what, and who was refused | secret | — | Never replicated and not grantable, so no principal’s view of it can change. What multi-user changes is WHO MAY READ IT, which is admin-grade and is the open item below rather than a mutability event. |
 | `advisory-locks` | Advisory locks (`locks`, `lock_waiters`) | deployment-substrate | — | Tenant-visible from creation — that is the point of a coordination name. |
-| `saved-prompts` | Saved prompts (`saved_prompts`) | personal | — | Whose prompt it is is fixed when it is created and named in its id; no verb moves one. |
+| `saved-prompts` | Saved prompts (`saved_prompts`) | personal | — | Whose prompt it is is fixed when it is created and named in its id; no verb moves one. A personal prompt is its owner’s alone; a project prompt is read by every member from creation. |
 | `agent-profiles` | Agent profiles (`agent_profiles`) | deployment-substrate | — | A new class created tenant-visible by decision D4 (2026-10-14), not a class moved into substrate. |
 | `maintenance-command-receipts` | Outside-effect receipts (`maintenance_commands`) | personal | — | Never replicated, so no principal’s view of it can change — the `applied-mutations` combination with nothing for Phase 2 to signal. |
 | `steward-state` | Steward cursor KV (`steward_state`) | personal | — | Never replicated, so no principal’s view of it can change — the `applied-mutations` combination with nothing for Phase 2 to signal. |

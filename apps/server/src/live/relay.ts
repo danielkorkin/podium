@@ -1985,6 +1985,44 @@ export class SessionRegistry {
         'draftForStart' | 'discardUnlaunchedDraft' | 'recordParticipation'
       >
     >('session issue workflows')
+    // Sign in with ChatGPT and its keeper (§11). DEFERRED READ: health is built below.
+    const planHealth = new LifecyclePort<Pick<CredentialHealth, 'noteFailure'>>(
+      'credential plan health',
+    )
+    const providerFetch = options.credentialProviderFetch ?? workspaceFetch(this.capabilities.mode)
+    const chatgptPlan = composeChatgptPlan({
+      store: this.store,
+      now: () => this.now(),
+      fetch: providerFetch,
+    })
+
+    // Podium's own model calls (credential management §9). A ChatGPT login's
+    // calls run on the machine whose Codex home holds it (POD-4750): that
+    // machine's daemon performs the Responses call, so the login never leaves
+    // it and never crosses this interface. The call is the machine query
+    // `codex.complete` (POD-8028), asked here or through the link holder.
+    const onMachine = onMachineTransport({
+      store: this.store,
+      queries: machineQueries,
+      linked: (id) => machines.linkedHere(id),
+    })
+    // Podium's own model call: the credential keeper and the machine transport of this
+    // process. The issue assistant's digest takes it as an argument; activity labels (POD-7528)
+    // call it through the topics.
+    const modelCall: ModelCall = async (input) =>
+      await complete(
+        {
+          store: this.store,
+          onMachine,
+          chatgptPlan: chatgptPlan.keeper,
+          fetch: providerFetch,
+          // A provider that rejects the credential, or reports a limit (§7).
+          onCredentialFailure: async (failure) => await planHealth.read().noteFailure(failure),
+        },
+        input,
+      )
+    topicLate.complete = modelCall
+
     const sessionsSvc = new SessionLifecycle({
       savedReadings,
       issueToken: async (credentialId, to) => {
@@ -2375,43 +2413,6 @@ export class SessionRegistry {
     // into the artifact store.
     const pendingUploads = data.services.pendingUploads
 
-    // Sign in with ChatGPT and its keeper (§11). DEFERRED READ: health is built below.
-    const planHealth = new LifecyclePort<Pick<CredentialHealth, 'noteFailure'>>(
-      'credential plan health',
-    )
-    const providerFetch = options.credentialProviderFetch ?? workspaceFetch(this.capabilities.mode)
-    const chatgptPlan = composeChatgptPlan({
-      store: this.store,
-      now: () => this.now(),
-      fetch: providerFetch,
-    })
-
-    // Podium's own model calls (credential management §9). A ChatGPT login's
-    // calls run on the machine whose Codex home holds it (POD-4750): that
-    // machine's daemon performs the Responses call, so the login never leaves
-    // it and never crosses this interface. The call is the machine query
-    // `codex.complete` (POD-8028), asked here or through the link holder.
-    const onMachine = onMachineTransport({
-      store: this.store,
-      queries: machineQueries,
-      linked: (id) => machines.linkedHere(id),
-    })
-    // Podium's own model call: the credential keeper and the machine transport of this
-    // process. The issue assistant's digest takes it as an argument; activity labels (POD-7528)
-    // call it through the topics.
-    const modelCall: ModelCall = async (input) =>
-      await complete(
-        {
-          store: this.store,
-          onMachine,
-          chatgptPlan: chatgptPlan.keeper,
-          fetch: providerFetch,
-          // A provider that rejects the credential, or reports a limit (§7).
-          onCredentialFailure: async (failure) => await planHealth.read().noteFailure(failure),
-        },
-        input,
-      )
-    topicLate.complete = modelCall
     const issues = data.services.issues
     // THE BRANCHES THE DAEMONS WATCH (POD-7677; ADR 15 D2, D6): no server timer asks a machine
     // about branches. Each machine holds the refs to watch as its `git-watched-refs` setting and

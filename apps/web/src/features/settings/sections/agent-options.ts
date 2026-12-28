@@ -1,4 +1,5 @@
 import { AUTO, type ModelChoice } from '@podium/client-core/agent-models'
+import { HARNESS_BACKGROUND_MODELS } from '@podium/harness/browser'
 import type { CredentialView } from '@podium/model'
 import { asAccountId } from '@podium/model/browser'
 import type { HarnessDescriptorWire } from '@podium/protocol'
@@ -93,9 +94,9 @@ export function backendForAgent(
 }
 
 /** Small models for background work, by API provider: nothing reports these.
- * A Claude login (`claude-code`) offers Claude Code's own aliases, which it
- * resolves to the newest model of the family; Codex uses its catalog. */
+ * A login's come from the harness catalogue, by harness. */
 export const BACKGROUND_MODELS: Readonly<Record<string, readonly ModelChoice[]>> = {
+  ...HARNESS_BACKGROUND_MODELS,
   openrouter: [
     { value: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5' },
     { value: 'openai/gpt-6-luna', label: 'GPT-6 Luna' },
@@ -104,10 +105,6 @@ export const BACKGROUND_MODELS: Readonly<Record<string, readonly ModelChoice[]>>
   anthropic: [
     { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
     { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
-  ],
-  'claude-code': [
-    { value: 'haiku', label: 'Claude Haiku (latest)' },
-    { value: 'sonnet', label: 'Claude Sonnet (latest)' },
   ],
   openai: [
     { value: 'gpt-6-luna', label: 'GPT-6 Luna' },

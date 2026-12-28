@@ -33,7 +33,7 @@ import { formatIssueRef, parseIssueRef } from '@podium/protocol'
 import type { ConflictCommit, IssueConflictFacts, RebaseInProgress } from '@podium/protocol/daemon'
 import type { IssueRow, SessionStore } from '../../store'
 import type { EffectRow } from '../../store/effects'
-import { ISSUE_GIT_KIND } from './issue-git-commands'
+import { ISSUE_GIT_KIND } from './issue-git-kinds'
 import { IssueRefusal } from './service/refusal'
 
 /** A longer message is typed to the agent as a pointer to its inbox (`INLINE_BODY_MAX`, 6,000). */
