@@ -3536,6 +3536,7 @@ export const sessions = pgTable(
     workflowRunId: textC('workflow_run_id').$type<SqliteRow<'sessions'>['workflowRunId']>(),
     workflowStepId: textC('workflow_step_id').$type<SqliteRow<'sessions'>['workflowStepId']>(),
     agentProfileId: textC('agent_profile_id').$type<SqliteRow<'sessions'>['agentProfileId']>(),
+    agentRoute: jsonText('agent_route').$type<SqliteRow<'sessions'>['agentRoute']>(),
     nameSource: textC('name_source').$type<SqliteRow<'sessions'>['nameSource']>(),
     refIssueId: textC('ref_issue_id').$type<SqliteRow<'sessions'>['refIssueId']>(),
     refLetter: textC('ref_letter').$type<SqliteRow<'sessions'>['refLetter']>(),

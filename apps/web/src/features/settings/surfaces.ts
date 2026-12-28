@@ -11,6 +11,7 @@ export const TAB_PATHS = {
     'autoContinue.enabled',
     'roles.background',
     'concertmaster.activityLabels',
+    'agentRules',
   ],
   credentials: ['credentialDefaults'],
   // The memory switch and the section's budget (POD-7748), beside the facts and the preview.

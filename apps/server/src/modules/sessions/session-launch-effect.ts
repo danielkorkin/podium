@@ -330,6 +330,7 @@ async function spawnAgentNow(
     ...(spawn.workflowRunId !== undefined ? { workflowRunId: spawn.workflowRunId } : {}),
     ...(spawn.workflowStepId !== undefined ? { workflowStepId: spawn.workflowStepId } : {}),
     ...(spawn.agentProfileId !== undefined ? { agentProfileId: spawn.agentProfileId } : {}),
+    ...(spawn.agentRoute !== undefined ? { agentRoute: spawn.agentRoute } : {}),
     ...(spawn.credentialId !== undefined ? { credentialId: spawn.credentialId } : {}),
     ...(spawn.concertmaster ? { concertmaster: true } : {}),
     // AN ISSUE'S SESSION (POD-8400): placed and vetted by the issue's start or add-session.

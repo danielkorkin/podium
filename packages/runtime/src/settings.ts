@@ -2,6 +2,7 @@ import {
   type AccountId,
   AccountIdField,
   AGENT_CHOICE_HARNESS_KINDS,
+  AgentRules,
   AgentToolsPolicy,
   AutoContinuePreferences,
   asAccountId,
@@ -310,6 +311,8 @@ export const PodiumSettings = z.object({
   agentTools: AgentToolsPolicy.default({}),
   /** Whether a Mac stays awake while its agents work, and when it may not (POD-29). */
   keepAwake: KeepAwakePolicy.default({}),
+  /** Which agent profile a task starts with when it names none (POD-12). */
+  agentRules: AgentRules.default({}),
 })
 export type PodiumSettings = z.infer<typeof PodiumSettings>
 

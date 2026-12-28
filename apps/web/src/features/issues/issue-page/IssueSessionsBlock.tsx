@@ -41,6 +41,7 @@ import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
 import { PhaseTimer } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { sessionDisplayName } from '@/lib/WorkerLabel'
+import { AgentRouteNote } from '../AgentRouteNote'
 import { NotAvailable } from '../BodyPending'
 import { issueRefLong } from '../issue-card'
 import type { IssuePageCommands } from '../issue-page-commands'
@@ -84,41 +85,44 @@ const SessionRosterRow = observer(function SessionRosterRow({
         : (session as SessionModel).motion
       : motionPhase(session, issue)
   return (
-    <button
-      data-pressable
-      type="button"
-      className={cn(
-        // 28px, the rail's one list-row height (POD-1163) — the relations rows
-        // below ran 24 and this ran 30, so two lists in the same column had two
-        // cadences and neither matched the 30px property rows above them.
-        '-mx-1.5 flex h-7 items-center gap-2 rounded-[4.8px] px-1.5 text-left transition-colors hover:bg-accent/60',
-        muted && 'opacity-70',
-      )}
-      title={title ?? `Open ${sessionDisplayName(session)}`}
-      onClick={onOpen}
-    >
-      <span
+    <>
+      <button
+        data-pressable
+        type="button"
         className={cn(
-          'flex size-[17px] flex-none items-center justify-center rounded-[5px] border',
-          agentFleetTileTint(session.agentKind),
+          // 28px, the rail's one list-row height (POD-1163) — the relations rows
+          // below ran 24 and this ran 30, so two lists in the same column had two
+          // cadences and neither matched the 30px property rows above them.
+          '-mx-1.5 flex h-7 items-center gap-2 rounded-[4.8px] px-1.5 text-left transition-colors hover:bg-accent/60',
+          muted && 'opacity-70',
         )}
+        title={title ?? `Open ${sessionDisplayName(session)}`}
+        onClick={onOpen}
       >
-        {AgentIcon ? <AgentIcon size={11} strokeWidth={1.8} aria-hidden="true" /> : '✳'}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90">
-        {sessionDisplayName(session)}
-      </span>
-      {trailing ?? (
-        <PhaseTimer
-          phase={timing.phase}
-          sinceMs={timing.sinceMs}
-          {...(timing.baseMs !== undefined ? { baseMs: timing.baseMs } : {})}
-          {...(timing.totalMs !== undefined ? { totalMs: timing.totalMs } : {})}
-          size={9}
-          mutedWaiting={phase !== 'waiting'}
-        />
-      )}
-    </button>
+        <span
+          className={cn(
+            'flex size-[17px] flex-none items-center justify-center rounded-[5px] border',
+            agentFleetTileTint(session.agentKind),
+          )}
+        >
+          {AgentIcon ? <AgentIcon size={11} strokeWidth={1.8} aria-hidden="true" /> : '✳'}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90">
+          {sessionDisplayName(session)}
+        </span>
+        {trailing ?? (
+          <PhaseTimer
+            phase={timing.phase}
+            sinceMs={timing.sinceMs}
+            {...(timing.baseMs !== undefined ? { baseMs: timing.baseMs } : {})}
+            {...(timing.totalMs !== undefined ? { totalMs: timing.totalMs } : {})}
+            size={9}
+            mutedWaiting={phase !== 'waiting'}
+          />
+        )}
+      </button>
+      <AgentRouteNote session={session} className="mb-1 pl-[25px]" />
+    </>
   )
 })
 

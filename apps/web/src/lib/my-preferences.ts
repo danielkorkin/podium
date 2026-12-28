@@ -6,7 +6,10 @@
  */
 
 import type { MobxPool } from '@podium/client-graph'
+import { type AgentRulePreview, agentRulePreview } from '@podium/client-graph/agent-rule-preview'
 import { myPreferences } from '@podium/client-graph/per-user-records'
+import type { IssueId } from '@podium/model/browser'
+import { useCallback } from 'react'
 import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
 
 const codingHarnessOf = (pool: MobxPool): string | undefined => myPreferences(pool)?.codingHarness
@@ -22,4 +25,10 @@ const startScreenOf = (pool: MobxPool) => myPreferences(pool)?.startScreen
 /** Which panel a new session of mine opens on. */
 export function useMyStartScreen(): 'native' | 'chat' | 'auto' | undefined {
   return useWorklistPoolProjection(startScreenOf, undefined)
+}
+
+/** What my agent rules will do when I start this task (POD-12). */
+export function useAgentRulePreview(issueId: IssueId): AgentRulePreview | undefined {
+  const read = useCallback((pool: MobxPool) => agentRulePreview(pool, issueId), [issueId])
+  return useWorklistPoolProjection(read, undefined)
 }

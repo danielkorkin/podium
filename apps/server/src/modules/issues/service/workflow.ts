@@ -1,5 +1,7 @@
 import { createLogger } from '@podium/logger'
 import {
+  type AgentRoute,
+  agentLeftOpen,
   asIssueId,
   asMachineId,
   asSessionId,
@@ -31,6 +33,7 @@ import { type LinearIssue, searchIssues } from '../../../linear'
 import { resolveLaunchSelection } from '../../../model-validation'
 import type { IssueRow } from '../../../store'
 import { afterCommit } from '../../../store/executor/executor'
+import type { RoutedAgent } from '../../agent-profiles/routing'
 import { CredentialRefError, credentialIdForRef } from '../../credentials/credential-ref'
 import type { LocalRefreshChange } from '../../local-refresh'
 import { MachineCommandRefusedError } from '../../machine-commands'
@@ -77,6 +80,8 @@ export interface IssueStartOptions {
   /** The credential the spawned session runs on: a label, an id or `none`
    *  (credential management §9). Launch-only: never stored on the issue. */
   credential?: string
+  /** Podium's own model call, for the starter's written agent rules (POD-12). */
+  modelCall?: ModelCall
 }
 
 /** What `addSession` takes besides the agent: who, what it runs on and its first words. */
@@ -91,6 +96,8 @@ export interface AddSessionOptions {
   credentialId?: CredentialId | null
   /** Its first prompt. */
   initialPrompt?: string
+  /** Podium's own model call, for the starter's written agent rules (POD-12). */
+  modelCall?: ModelCall
 }
 
 /** The started issue, plus what was spawned when this start spawned a session. */
@@ -305,23 +312,32 @@ export class IssueGitWorkflowModule {
     /** The person the spawn runs for: an unset agent takes THEIR default
      *  harness, never the first admin's (POD-6285). */
     forUser: UserId | undefined,
+    /** What the starter's rules chose ({@link routeTask}); it counts only while nothing is
+     *  set or inherited here, so a choice made while the rules were read wins. */
+    routed?: RoutedAgent,
   ): Promise<{
     agent: string
     issueProfile: { agentKind: string; model: string; effort: string }
     machineId: MachineId | null
     agentProfileId?: string
+    agentRoute?: AgentRoute
   }> {
     const profiles = this.store.d.agentProfiles
     let profileId = row.agentProfileId ?? null
     if (!profileId && profiles) profileId = await this.inheritedAgentProfileId(row)
+    const byRule = routed && agentLeftOpen({ ...fields, agentProfileId: profileId })
+    if (byRule) profileId = routed.profileId ?? null
     const launch =
       profileId && profiles
         ? await profiles.launch({
             profileId,
             fields: { ...fields, machineId: row.machineId ?? null },
             cwd,
+            ...(byRule ? { ignoreMachine: true } : {}),
           })
         : null
+    const agentRoute =
+      byRule && (routed.profileId === undefined || launch?.profile) ? routed.route : undefined
     let agent = launch?.agentKind ?? fields.agent
     if (!isAgentFieldSet(agent)) {
       agent = resolveSpawnDefaults(await this.store.settingsFor(row, forUser), {
@@ -337,7 +353,44 @@ export class IssueGitWorkflowModule {
       },
       machineId: row.machineId ?? launch?.machineId ?? null,
       ...(launch?.profile ? { agentProfileId: launch.profile.id } : {}),
+      ...(agentRoute ? { agentRoute } : {}),
     }
+  }
+
+  /**
+   * THE STARTER'S RULES FOR A TASK THAT LEAVES ITS AGENT OPEN (POD-12): undefined when the
+   * task sets or inherits a choice, or the person has no rules. It may wait for a model, so
+   * it runs before a start reads the row it writes from, and never in a transaction.
+   */
+  async routeTask(
+    id: string,
+    forUser: UserId | undefined,
+    modelCall?: ModelCall,
+  ): Promise<RoutedAgent | undefined> {
+    const routing = this.store.d.agentRouting
+    if (!routing || !forUser) return undefined
+    const row = await this.store.row(id)
+    if (!row) return undefined
+    const open = agentLeftOpen({
+      agentProfileId: row.agentProfileId,
+      agent: row.defaultAgent,
+      model: row.defaultModel,
+      effort: row.defaultEffort,
+    })
+    if (!open || (await this.inheritedAgentProfileId(row))) return undefined
+    const labels = await this.store.deps.store.issues.labelsOfIssues([row.id])
+    return await routing.route({
+      task: {
+        title: row.title,
+        type: row.type,
+        labels: labels.get(row.id) ?? [],
+        repoId: row.repoId,
+        description: row.description,
+        brief: row.brief,
+      },
+      userId: forUser,
+      modelCall,
+    })
   }
 
   /**
@@ -394,6 +447,24 @@ export class IssueGitWorkflowModule {
     }
   }
 
+  /** The rules' choice for a start that will spawn and names no agent itself. */
+  private async routeStart(
+    id: string,
+    agentKind?: string,
+    opts?: IssueStartOptions,
+  ): Promise<RoutedAgent | undefined> {
+    const named = {
+      agent: agentKind,
+      model: opts?.model,
+      effort: opts?.effort,
+      agentProfileId: opts?.agentProfile,
+    }
+    if (!agentLeftOpen(named)) return undefined
+    const row = await this.store.draftOrThrow(id)
+    if ((await this.startedNoOp(row, opts)) !== undefined) return undefined
+    return await this.routeTask(id, sessionOwnerFor(row, opts).ownerUserId, opts?.modelCall)
+  }
+
   /** Cleanup's own refusals, before any machine: (a) only a closed issue is
    *  cleanable; (b) nothing recorded is nothing to do. */
   private async startOnce(
@@ -401,6 +472,8 @@ export class IssueGitWorkflowModule {
     agentKind?: string,
     opts?: IssueStartOptions,
   ): Promise<IssueStartResult> {
+    // The rules first: they may wait for a model, and everything below reads the task after.
+    const routed = await this.routeStart(id, agentKind, opts)
     // `let`, because this draft does NOT survive the worktree phase below — see the
     // re-draft after it (POD-3373).
     const row = await this.store.draftOrThrow(id)
@@ -442,6 +515,7 @@ export class IssueGitWorkflowModule {
       { agent, model: stored.model, effort: stored.effort },
       row.repoPath,
       starter,
+      routed,
     )
     // Where the worktree is cut: the issue's pin, else its profile's machine.
     const homeMachineId = launch.machineId ?? undefined
@@ -576,6 +650,7 @@ export class IssueGitWorkflowModule {
         ...(selection.forced ? { forceUnknownModel: true } : {}),
         ...(initialPrompt ? { initialPrompt } : {}),
         ...(launch.agentProfileId ? { agentProfileId: launch.agentProfileId } : {}),
+        ...(launch.agentRoute ? { agentRoute: launch.agentRoute } : {}),
         ...(credentialId !== undefined ? { credentialId } : {}),
         spawnedBy: opts?.spawnedBy ?? spawnedByTag({ kind: 'issue', id: at.id }),
         ...sessionOwnerFor(at, opts),
@@ -754,7 +829,7 @@ export class IssueGitWorkflowModule {
   async createAndMaybeStart(
     writer: IssueWriter,
     input: CreateIssueInput,
-    opts?: { spawnedBy?: string },
+    opts?: Pick<IssueStartOptions, 'spawnedBy' | 'modelCall'>,
   ): Promise<IssueProjection> {
     const created = await this.crud().create(writer, input)
     return input.startNow
@@ -1018,6 +1093,14 @@ export class IssueGitWorkflowModule {
     agentKind?: string,
     opts?: AddSessionOptions,
   ): Promise<IssueProjection> {
+    // The rules first: they may wait for a model, and everything below reads the task after.
+    const routed = isAgentFieldSet(agentKind)
+      ? undefined
+      : await this.routeTask(
+          id,
+          sessionOwnerFor(await this.store.rowOrThrow(id), opts).ownerUserId,
+          opts?.modelCall,
+        )
     const row = await this.store.rowOrThrow(id)
     // The credential it named, before anything is written.
     if (opts?.credential !== undefined && agentKind !== 'shell') {
@@ -1028,7 +1111,7 @@ export class IssueGitWorkflowModule {
       opts = { ...opts, credentialId: credentialId ?? null }
     }
     if (!row.worktreePath && !row.branch) throw new IssueRefusal('issue not started')
-    return await this.spawnAddedSession(row, agentKind, opts)
+    return await this.spawnAddedSession(row, agentKind, opts, routed)
   }
 
   /** The added session's launch, read before its transaction; the rows written in one. */
@@ -1036,6 +1119,7 @@ export class IssueGitWorkflowModule {
     row: IssueRow,
     agentKind?: string,
     opts?: AddSessionOptions,
+    routed?: RoutedAgent,
   ): Promise<IssueProjection> {
     // The person this session runs for, whose preferences fill every default.
     const starter = sessionOwnerFor(row, opts).ownerUserId
@@ -1053,6 +1137,7 @@ export class IssueGitWorkflowModule {
             },
             launchCwd,
             starter,
+            routed,
           )
     const kind = agentKind === 'shell' ? 'shell' : (launch?.agent ?? row.defaultAgent)
     const sessionMachineId =
@@ -1093,6 +1178,7 @@ export class IssueGitWorkflowModule {
         ...sessionOwnerFor(at, opts),
         machineId: sessionMachineId,
         ...(launch?.agentProfileId ? { agentProfileId: launch.agentProfileId } : {}),
+        ...(launch?.agentRoute ? { agentRoute: launch.agentRoute } : {}),
         ...(opts?.credentialId !== undefined && kind !== 'shell'
           ? { credentialId: opts.credentialId }
           : {}),

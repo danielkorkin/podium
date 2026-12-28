@@ -664,3 +664,11 @@ it('prints the saved context percent with freshness and both observation and mea
     'context=unknown',
   )
 })
+
+it('session status says which agent rule chose the profile', () => {
+  const agentRoute = { by: 'rule', rule: 'label docs', profile: 'Cheap' }
+  expect(renderStatus({ ...STATUS, agentRoute } as never)).toContain(
+    'agent: Profile Cheap, by rule: label docs',
+  )
+  expect(renderStatus(STATUS as never)).not.toContain('agent: ')
+})

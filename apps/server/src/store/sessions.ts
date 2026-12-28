@@ -8,6 +8,7 @@
 import {
   type ActorKind,
   AgentKind,
+  AgentRoute,
   AgentRuntimeState,
   actorColumns,
   actorFromColumns,
@@ -956,6 +957,7 @@ export function sessionColumnValues(row: SessionRow) {
     workflowRunId: row.workflowRunId ?? null,
     workflowStepId: row.workflowStepId ?? null,
     agentProfileId: row.agentProfileId ?? null,
+    agentRoute: row.agentRoute ? JSON.stringify(row.agentRoute) : null,
     refIssueId: row.refIssueId ?? null,
     refLetter: row.refLetter ?? null,
     refDraft: row.refDraft ?? null,
@@ -3470,6 +3472,12 @@ function parsedJson(raw: string | null): unknown {
   }
 }
 
+/** A note for the person: one that cannot be read is left out, and the session stays readable. */
+function decodeAgentRoute(raw: string | null): { agentRoute?: AgentRoute } {
+  const parsed = AgentRoute.safeParse(parsedJson(raw))
+  return parsed.success ? { agentRoute: parsed.data } : {}
+}
+
 /** What the harness last reported; absent when nothing parses as one. */
 function decodeEffectiveAuth(raw: string | null): { effectiveAuth?: EffectiveAuth } {
   const parsed = EffectiveAuth.safeParse(parsedJson(raw))
@@ -3622,6 +3630,7 @@ function mapSession(r: SessionSelect): SessionRow {
     workflowRunId: r.workflowRunId ?? null,
     workflowStepId: r.workflowStepId ?? null,
     agentProfileId: r.agentProfileId ?? null,
+    ...decodeAgentRoute(r.agentRoute),
     deletedAt: r.deletedAt ?? null,
     deletionSource: (r.deletionSource as SessionDeletionSource | null) ?? null,
     deletedByIssueId: r.deletedByIssueId ?? null,

@@ -62,6 +62,7 @@ import { PerUserSingletonKey } from '../fields/per-user-key'
 import { AccountIdField, CredentialIdField } from '../ids'
 import { asAccountId } from '../ids/brands'
 import { CidrRange } from '../net/cidr'
+import { AgentRules } from './agent-rules'
 import { AgentToolsPolicy } from './agent-tools'
 import { SkillPreferences } from './skills'
 
@@ -257,6 +258,8 @@ export const PersonalPreferences = PerUserSingletonKey.extend({
   memory: MemoryPreferences.default({}),
   /** Each project's skills, and the profiles projects can share (`./skills.ts`). */
   skills: SkillPreferences.default({}),
+  /** Which agent profile a task starts with when it names none (`./agent-rules.ts`). */
+  agentRules: AgentRules.default({}),
 })
 export type PersonalPreferences = z.infer<typeof PersonalPreferences>
 

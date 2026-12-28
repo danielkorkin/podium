@@ -77,6 +77,32 @@ const profiled = {
   defaultProfileId: 'writing',
   projects: [{ repoId: 'repo-podium', profileId: 'web', rules: [] }],
 }
+/** With `?rules`: agent rules of every kind, one naming a profile that is gone (POD-12). */
+const agentRules = {
+  fixed: [
+    {
+      id: 'docs',
+      profileId: 'quick',
+      labels: ['docs', 'copy'],
+      types: [],
+      repoIds: [],
+      titleWords: [],
+    },
+    {
+      id: 'data',
+      profileId: 'careful',
+      labels: [],
+      types: ['task'],
+      repoIds: ['repo-podium'],
+      titleWords: ['migration', 'database schema'],
+    },
+    { id: 'old', profileId: 'gone', labels: ['spike'], types: [], repoIds: [], titleWords: [] },
+  ],
+  described: [
+    { id: 'words', profileId: 'quick', text: 'Small wording changes in the interface' },
+    { id: 'hard', profileId: 'careful', text: 'Anything that changes how data is stored' },
+  ],
+}
 export const pool = fullDevice(new MobxPool({ selectedIssueId: null, coarseNow: 0 }))
 pool.apply({
   type: 'update',
@@ -87,6 +113,7 @@ pool.apply({
       value: {
         ...resolveUserPreferences(undefined, asUserId('demo')),
         ...(params.has('tools') && { skills: profiled }),
+        ...(params.has('rules') && { agentRules }),
         id: 'demo',
       } as never,
     },
@@ -101,6 +128,15 @@ pool.apply({
     },
   ],
 })
+if (params.has('rules'))
+  pool.apply({
+    type: 'update',
+    rows: ['quick', 'careful'].map((id, i) => ({
+      kind: 'agentProfile',
+      id,
+      value: { id, name: ['Quick edits', 'Careful work'][i], createdAt: '2026-01-01T00:00:00Z' },
+    })),
+  } as never)
 const catalog: { machines: string[]; repositories: string[] } = { machines: [], repositories: [] }
 pool.sources.register(['settingsWindow', 'settingsCatalog', 'settingsRepository', 'preference'], {
   read(entity, id) {
@@ -387,6 +423,9 @@ export const useClientRuntime = () => ({})
 export const useCommands = () => ({
   machines: { rename: noop, setUpdateChannel: noop },
   preferences: { setPreferences: client.setPreferences },
+  // The planned agent and a session row (`agent-rules-entry.tsx`).
+  issues: { update: noop },
+  sessions: { rename: noop },
 })
 export const useModelCatalog = () => ({})
 export const useModelCatalogState = () => ({ catalog: {}, status: 'unavailable' })

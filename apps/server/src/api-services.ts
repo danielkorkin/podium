@@ -33,6 +33,7 @@ import {
   type EffectTarget,
   firstAdminMemberId,
   type MachineId,
+  machinePathBasename,
   mintDeviceId,
   type SessionId,
   type UpdateChannel,
@@ -68,6 +69,7 @@ import {
   ownershipSnapshotFromMachines,
 } from './machine-access'
 import { resolveLaunchSelection } from './model-validation'
+import { AgentRoutingService } from './modules/agent-profiles/routing'
 import { AgentProfileService } from './modules/agent-profiles/service'
 import { ApprovalService } from './modules/approvals/service'
 import { placeAutomation } from './modules/automations/placement'
@@ -865,6 +867,16 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     },
     roleOf: async (userId) => await store.users.roleOf(userId),
   })
+  const agentRouting = new AgentRoutingService({
+    settingsFor: async (userId) => await store.settings.getSettingsFor(userId),
+    profiles: async () => await store.agentProfiles.list(),
+    repoNames: async () =>
+      new Map(
+        (await store.repos.listRepos()).flatMap(({ repoId, path }) =>
+          repoId ? [[repoId as string, machinePathBasename(path)] as const] : [],
+        ),
+      ),
+  })
   // The transcript lake's reads, rows and parts, in every process (POD-8163); its mirror is the
   // machine process's.
   const lakeReads = transcriptLakeReadsOf(store, parts.transcriptLake)
@@ -1090,6 +1102,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
         ...(o.spawnedBy ? { spawnedBy: o.spawnedBy } : {}),
         machineId: o.machineId,
         ...(o.agentProfileId ? { agentProfileId: o.agentProfileId } : {}),
+        ...(o.agentRoute ? { agentRoute: o.agentRoute } : {}),
         ...(o.credentialId !== undefined ? { credentialId: o.credentialId } : {}),
         issueSession: {
           // The issue resolved both, a deliberate `auto` included.
@@ -1111,6 +1124,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       }
     },
     agentProfiles,
+    agentRouting,
     // One machine query answers an issue's whole git state (POD-7677).
     gitState: async (target, machineId, at) => {
       const answer = await machineQueries.ask(

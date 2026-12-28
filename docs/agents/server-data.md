@@ -719,7 +719,7 @@ A session row is written by an api process (a request: rename, archive, move to 
 
 | owner | written by | columns |
 |---|---|---|
-| `creation` | the insert only (`insertSession`) | id, owner, agent kind, model, effort, account, login harness, origin, conversation id, durable label, created at, spawned by, workflow run and step, agent profile, delegation, creator attribution |
+| `creation` | the insert only (`insertSession`) | id, owner, agent kind, model, effort, account, login harness, origin, conversation id, durable label, created at, spawned by, workflow run and step, agent profile and the rule that chose it, delegation, creator attribution |
 | `request` | a request, by row (`modules/sessions/session-rows.ts`, `SessionRows`) | name, name source, archived, work state, concertmaster, issue id, the desired state and its revision, force and who asked |
 | `machine` | the machine process that runs the session | status, exit, spawn failure, agent state and asks-user, activity times and counters, colour, observed model/effort/mode, launch posture, auth, drivers, requested driver/model/effort, resume, conversation binding, stop, OOM, terminal size, last resumed, observed revision, lifecycle failure, title and its lock |
 | `both` | either, each with a condition (`BOTH_COLUMN_CONDITIONS`) | machine id and cwd (moved together, on the machine the writer knows), handoff target, credential, birth ref (issue, letter, draft), the stop request (`stopping_json`), a login switch the next start places (`pending_conversation_move_json`, POD-8118) |

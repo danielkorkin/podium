@@ -8,7 +8,7 @@ export default defineConfig(async (env) => {
   return {
     ...real,
     // A default scan visits every harness HTML, including mobile-only fixtures.
-    optimizeDeps: { entries: ['harness/settings-frame.html'] },
+    optimizeDeps: { entries: ['harness/settings-frame.html', 'harness/agent-rules.html'] },
     plugins: ((real.plugins as PluginOption[]) ?? []).filter(
       (p) =>
         !(

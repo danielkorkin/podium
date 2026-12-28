@@ -4529,6 +4529,14 @@ type Output_issues_get = (null) | ({
         agentColor?: string | undefined;
         agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
         agentProfileId?: string | undefined;
+        agentRoute?: undefined | {
+            by: "default";
+            reason: "failed" | "no-match" | "not-configured" | "slow" | "unsure";
+        } | {
+            by: "model" | "rule";
+            profile: string;
+            rule: string;
+        };
         agentState?: undefined | {
             awaitingSubagents?: boolean | undefined;
             compactingFrom?: undefined | {

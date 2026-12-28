@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DraftIssueArtifactInput } from '@podium/commands'
 import {
+  type AgentRoute,
   asMutationId,
   type CredentialId,
   mintDeviceId,
@@ -229,6 +230,8 @@ export interface DirectSpawn {
   readonly workflowRunId?: string
   readonly workflowStepId?: string
   readonly agentProfileId?: string
+  /** How a rule chose that profile, or why none did (POD-12). */
+  readonly agentRoute?: AgentRoute
   readonly credentialId?: CredentialId | null
   readonly concertmaster?: boolean
   /**
@@ -275,6 +278,7 @@ export async function spawnThroughLaunchRecord(
         ...(spawn.workflowRunId ? { workflowRunId: spawn.workflowRunId } : {}),
         ...(spawn.workflowStepId ? { workflowStepId: spawn.workflowStepId } : {}),
         ...(spawn.agentProfileId ? { agentProfileId: spawn.agentProfileId } : {}),
+        ...(spawn.agentRoute ? { agentRoute: spawn.agentRoute } : {}),
         ...(spawn.credentialId !== undefined ? { credentialId: spawn.credentialId } : {}),
         ...(spawn.wakeMessageId ? { wakeMessageId: spawn.wakeMessageId } : {}),
         ...(spawn.issueSession ? { issueSession: spawn.issueSession } : {}),

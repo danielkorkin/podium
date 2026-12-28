@@ -53,6 +53,7 @@ import {
   SessionIdField,
 } from '../ids'
 import { SESSION_FLAT_PROVENANCE_SHAPE } from '../provenance/envelope'
+import { AgentRoute } from '../settings/agent-rules'
 import { boundedArray, WIRE_FRAME_LIST_MAX, WIRE_SHORT_LIST_MAX } from '../wire-bounds'
 import { AgentKind, DriverFamilyWire } from './agent'
 
@@ -559,6 +560,8 @@ export const SessionMetaEntity = z.object({
   credentialMismatch: CredentialMismatch.optional(),
   /** The agent profile this session started from (POD-6107). */
   agentProfileId: z.string().optional(),
+  /** How the owner's agent rules chose it, or why none did (POD-12). Absent: not asked. */
+  agentRoute: AgentRoute.optional(),
   /** WHO set `name` (#490): 'user' = a human named it, and no agent may overwrite it;
    *  'agent' = the session named itself (it may re-title itself). Absent = unnamed. */
   nameSource: z.enum(['user', 'agent']).optional(),

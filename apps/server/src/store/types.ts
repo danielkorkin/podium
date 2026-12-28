@@ -265,6 +265,8 @@ export interface SessionRow {
   workflowStepId?: string | null
   /** The agent profile the session started from (POD-6107). */
   agentProfileId?: string | null
+  /** How a rule chose that profile, or why none did (`agent_route`, POD-12). */
+  agentRoute?: import('@podium/model').AgentRoute | null
   /** Issue-lifecycle tombstone. Tombstoned rows are excluded from active session loads. */
   deletedAt?: string | null
   /** User-facing path that created the tombstone. */

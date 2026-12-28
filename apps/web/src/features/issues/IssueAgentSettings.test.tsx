@@ -10,9 +10,11 @@ import { IssueAgentSettings } from './IssueAgentSettings'
 const state = vi.hoisted(() => ({
   updateIssue: vi.fn(async () => {}),
   settings: undefined as { codingHarness: string } | undefined,
+  preview: undefined as { by: 'rule'; rule: string; profile: string } | undefined,
 }))
 vi.mock('@/lib/my-preferences', () => ({
   useMyCodingHarness: () => state.settings?.codingHarness,
+  useAgentRulePreview: () => state.preview,
 }))
 vi.mock('@/app/store', () => ({
   readFixture: (select: (store: unknown) => unknown) =>
@@ -30,6 +32,7 @@ afterEach(() => {
   closeSetupAgents()
   modelCatalogFixture.current = {}
   state.settings = undefined
+  state.preview = undefined
   vi.clearAllMocks()
 })
 
@@ -54,6 +57,14 @@ it('follows my coding harness for auto and pins it with a chosen model', async (
       defaultAgent: 'codex',
       defaultModel: 'reported-codex',
     }),
+  )
+})
+
+it('names the rule that will choose the agent, and how to override it', () => {
+  state.preview = { by: 'rule', rule: 'label docs', profile: 'Cheap' }
+  render(<IssueAgentSettings issue={makeIssue({ defaultAgent: 'auto' })} machines={[]} />)
+  expect(screen.getByTestId('agent-rule-preview').textContent).toBe(
+    'Your rule picks the profile Cheap instead: label docs. Choose an agent here to override it.',
   )
 })
 

@@ -1093,7 +1093,10 @@ const defs = {
             ...(isAgentTopLevel ? { stage: 'proposed' as const, startNow: false } : {}),
             ...(underProposed ? { startNow: false } : {}),
           },
-          { spawnedBy: ctx.spawnProvenance() },
+          {
+            spawnedBy: ctx.spawnProvenance(),
+            ...(ctx.deps.complete ? { modelCall: ctx.deps.complete } : {}),
+          },
         )
         // D3 (POD-6108): the first child a session creates under its own issue
         // makes it that issue's coordinator — announced here, where it happened.
@@ -1145,6 +1148,7 @@ const defs = {
             ...(input.sessionId ? { sessionId: input.sessionId as SessionId } : {}),
             // Launch-only (credential management §9): resolved for the starter.
             ...(input.credential ? { credential: input.credential } : {}),
+            ...(ctx.deps.complete ? { modelCall: ctx.deps.complete } : {}),
           }),
         ),
       )
@@ -1361,6 +1365,7 @@ const defs = {
           ...(input.sessionId ? { sessionId: input.sessionId as SessionId } : {}),
           ...(input.forceUnknownModel ? { forceUnknownModel: true } : {}),
           ...(input.credential ? { credential: input.credential } : {}),
+          ...(ctx.deps.complete ? { modelCall: ctx.deps.complete } : {}),
         }),
       )
     },

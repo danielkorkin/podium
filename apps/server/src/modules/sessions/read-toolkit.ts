@@ -359,6 +359,7 @@ export class SessionReadToolkit {
     return {
       sessionId: target.sessionId,
       agentKind: target.agentKind,
+      ...(target.agentRoute ? { agentRoute: target.agentRoute } : {}),
       harness: target.agentKind,
       driverId: target.driverId ?? null,
       requestedDriverId: target.requestedDriverId ?? null,

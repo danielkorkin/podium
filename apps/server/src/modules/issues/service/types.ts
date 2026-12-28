@@ -248,6 +248,8 @@ export interface IssueDeps {
     ownerUserId?: import('@podium/model').UserId
     /** The agent profile the session starts from (POD-6107). */
     agentProfileId?: string
+    /** How a rule chose that profile, or why none did (POD-12). */
+    agentRoute?: import('@podium/model').AgentRoute
     /** The credential the start named, already resolved (`null`: none). */
     credentialId?: import('@podium/model').CredentialId | null
     /** The issue's planned worktree (POD-8068): the run's first step makes it. */
@@ -317,6 +319,8 @@ export interface IssueDeps {
     import('../../agent-profiles/service').AgentProfileService,
     'find' | 'launch'
   >
+  /** The starter's agent rules (POD-12); absent = no rules. */
+  agentRouting?: Pick<import('../../agent-profiles/routing').AgentRoutingService, 'route'>
   /** THE write funnel (modules/funnel): every mutation's store write + fan-out
    *  runs through it, so "durable before fan-out" holds by construction. */
   funnel: IssueFunnel

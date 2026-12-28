@@ -1150,6 +1150,12 @@ const DECLARED = defineSchema({
         source: meta(),
         note: 'What became of the history from before the item store (POD-9060): absent while its machine has not copied it up; `done`, `none` or `cannot-join`.',
       },
+      agentRoute: {
+        type: 'object',
+        optional: true,
+        source: meta(),
+        note: 'How the owner’s agent rules chose its profile, or why none did (POD-12), in words saved at the start. Absent: no rule was asked.',
+      },
       historyProblem: {
         type: 'string',
         optional: true,
@@ -1715,6 +1721,10 @@ const DECLARED = defineSchema({
       skills: {
         type: 'object',
         note: 'Skills switched on or off, per agent program and project.',
+      },
+      agentRules: {
+        type: 'object',
+        note: 'Which agent profile a task starts with when it names none (POD-12).',
       },
     },
   ),

@@ -1,0 +1,78 @@
+/**
+ * WHAT MY AGENT RULES WILL DO WITH A TASK I START (POD-12), before it starts. The fixed rules
+ * give the server's own answer (one matcher, `@podium/model`); written rules are read by a model
+ * only at the start, so here they are only announced.
+ */
+import {
+  agentLeftOpen,
+  describeFixedAgentRule,
+  type IssueId,
+  matchFixedAgentRule,
+} from '@podium/model/browser'
+import { LOADING } from './loading'
+import { here, isGone } from './lookup'
+import type { IssueModel } from './models'
+import { myPreferences } from './per-user-records'
+import type { MobxPool } from './pool'
+import { agentProfileModels } from './workflow-views'
+
+export type AgentRulePreview =
+  | { readonly by: 'rule'; readonly rule: string; readonly profile: string }
+  | { readonly by: 'written' }
+
+const stored = (issue: IssueModel, field: string) =>
+  issue.storedField(field) as string | null | undefined
+
+/** Undefined: no rule of mine applies, something is chosen, or it is not known yet. */
+export function agentRulePreview(pool: MobxPool, issueId: IssueId): AgentRulePreview | undefined {
+  const rules = myPreferences(pool)?.agentRules
+  if (!rules || rules.fixed.length + rules.described.length === 0) return undefined
+  const issue = here(pool.model('issue', issueId))
+  if (!issue) return undefined
+  const open = agentLeftOpen({
+    agentProfileId: stored(issue, 'agentProfileId'),
+    agent: stored(issue, 'defaultAgent'),
+    model: stored(issue, 'defaultModel'),
+    effort: stored(issue, 'defaultEffort'),
+  })
+  if (!open || inheritsProfile(pool, issue) !== false) return undefined
+  const profiles = new Map(agentProfileModels(pool).map(({ id, name }) => [id as string, name]))
+  const fixed = matchFixedAgentRule(rules, issue, (id) => profiles.has(id))
+  if (fixed) {
+    const rule = describeFixedAgentRule(
+      fixed,
+      (id) => here(pool.model('repo', id))?.name ?? undefined,
+    )
+    return { by: 'rule', rule, profile: profiles.get(fixed.profileId) ?? '' }
+  }
+  return rules.described.some((rule) => profiles.has(rule.profileId))
+    ? { by: 'written' }
+    : undefined
+}
+
+/** The server's rule (`inheritedAgentProfileId`): the nearest ancestor with a profile, or for a
+ *  top-level task the root above the task it was discovered from. Undefined while one loads. */
+function inheritsProfile(
+  pool: MobxPool,
+  issue: {
+    readonly id: string
+    readonly parentId?: string | null | undefined
+    readonly deps?: readonly { readonly id: string; readonly type: string }[] | undefined
+  },
+): boolean | undefined {
+  const origin = issue.parentId
+    ? undefined
+    : issue.deps?.find((dep) => dep.type === 'discovered-from')?.id
+  const seen = new Set<string>([issue.id])
+  let root = false
+  for (let id = issue.parentId ?? origin; id && !seen.has(id); ) {
+    seen.add(id)
+    const at = pool.model('issue', id)
+    if (at === LOADING) return undefined
+    if (isGone(at)) break
+    root = Boolean(stored(at, 'agentProfileId'))
+    if (root && !origin) return true
+    id = at.parentId ?? undefined
+  }
+  return root
+}

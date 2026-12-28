@@ -1,6 +1,7 @@
 import type { SessionId } from '../ids/brands'
 import { type MachineOnline, shownSessionStatus } from '../predicates/session-reconnecting'
 import type { SessionContextUseSaved } from '../records/live-payloads'
+import type { AgentRoute } from '../settings/agent-rules'
 /**
  * Session READ projections (ADR 4 R4) — the tier-1/2/3 session read models, in
  * the one place both the server that produces them and the CLI that renders
@@ -95,6 +96,9 @@ export interface SessionStatusResult {
   /** SCHEMA: SessionLaunchConfig (`model`, `effort`, `accountId`). */
   model: string | null
   effort: string | null
+  /** SCHEMA: SessionLaunchConfig.agentRoute: how the owner's agent rules chose the profile, or
+   *  why none did (POD-12). Absent: no rule was asked. */
+  agentRoute?: AgentRoute
   /** The saved session.contextUse percentage; null before its first measurement. */
   contextUse?: {
     state: 'live' | 'lastKnown'

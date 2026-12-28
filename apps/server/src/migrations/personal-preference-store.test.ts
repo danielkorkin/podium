@@ -116,6 +116,9 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   'skills.projects',
   'skills.profiles',
   'skills.defaultProfileId',
+  // Which agent profile a task starts with when it names none.
+  'agentRules.fixed',
+  'agentRules.described',
 ] as const
 
 /** Lifted by the frozen SQL but since removed from the live shape. A stored row

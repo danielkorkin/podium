@@ -46,6 +46,7 @@ import { MENU_HEADER, MENU_HEADER_REF, MENU_RULE } from '@/lib/menu-surface'
 import type { ContextMenuAnchor } from '@/lib/session-context-menu'
 import { cn } from '@/lib/utils'
 import { SessionNameEditor, sessionDisplayName, WorkerLabel } from '@/lib/WorkerLabel'
+import { AgentRouteNote } from './AgentRouteNote'
 import { IssueStatusMenuContent } from './IssueStatusPicker'
 import { CalmStatusMark } from './issue-glyphs'
 import type { IssueCloseReason } from './issue-lifecycle'
@@ -344,6 +345,7 @@ export const IssueSessionRow = observer(function IssueSessionRow({
           <MoreHorizontal size={13} aria-hidden="true" />
         </button>
       </div>
+      <AgentRouteNote session={session} className="px-1 pb-1.5" />
       {menu && (
         <Suspense fallback={null}>
           <PoolSessionContextMenu

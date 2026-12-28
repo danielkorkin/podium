@@ -1,6 +1,7 @@
 import {
   type AccountId,
   AgentKind,
+  type AgentRoute,
   type AgentRuntimeState,
   type Attribution,
   type HarnessAgent,
@@ -59,6 +60,7 @@ export interface SessionIdentity {
   readonly workflowRunId: string | undefined
   readonly workflowStepId: string | undefined
   readonly agentProfileId: string | undefined
+  readonly agentRoute: AgentRoute | undefined
 }
 
 /**
@@ -92,6 +94,7 @@ export function identityFromInit(init: StoredSessionInit): SessionIdentity {
     workflowRunId: init.workflowRunId,
     workflowStepId: init.workflowStepId,
     agentProfileId: init.agentProfileId,
+    agentRoute: init.agentRoute,
   }
 }
 
@@ -296,6 +299,7 @@ export function projectSessionRow(
     workflowRunId: s.workflowRunId ?? null,
     workflowStepId: s.workflowStepId ?? null,
     agentProfileId: s.agentProfileId ?? null,
+    agentRoute: s.agentRoute ?? null,
   }
 }
 
@@ -382,6 +386,7 @@ export function storedSessionInit(
     ...(r.workflowRunId ? { workflowRunId: r.workflowRunId } : {}),
     ...(r.workflowStepId ? { workflowStepId: r.workflowStepId } : {}),
     ...(r.agentProfileId ? { agentProfileId: r.agentProfileId } : {}),
+    ...(r.agentRoute ? { agentRoute: r.agentRoute } : {}),
     archived: r.archived,
     ...(r.concertmaster ? { concertmaster: true } : {}),
     ...(r.historyState ? { historyState: r.historyState } : {}),
@@ -541,6 +546,7 @@ export function projectSessionMeta(s: SessionIdentity, d: SessionDurableFields):
     ...(s.workflowRunId ? { workflowRunId: s.workflowRunId } : {}),
     ...(s.workflowStepId ? { workflowStepId: s.workflowStepId } : {}),
     ...(s.agentProfileId ? { agentProfileId: s.agentProfileId } : {}),
+    ...(s.agentRoute ? { agentRoute: s.agentRoute } : {}),
   }
 }
 

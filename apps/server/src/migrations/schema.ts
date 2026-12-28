@@ -335,6 +335,8 @@ export const sessions = sqliteTable(
      *  editing or deleting the profile later never rewrites this session's
      *  history. Dangling-tolerant TEXT, no FK, for the same reason. */
     agentProfileId: text('agent_profile_id'),
+    /** How the owner's agent rules chose that profile, or why none did (POD-12), as JSON. Additive. */
+    agentRoute: text('agent_route'),
     nameSource: text('name_source'),
     refIssueId: text('ref_issue_id').$type<IssueId>(),
     refLetter: text('ref_letter'),

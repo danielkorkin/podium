@@ -15,7 +15,7 @@ import type {
   SessionRecapResult,
   SessionStatusResult,
 } from '@podium/model'
-import { canonicalIssueCloseReason } from '@podium/model'
+import { agentRouteText, canonicalIssueCloseReason } from '@podium/model'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { resolveAgentRelay } from '@podium/runtime/config'
 import { declareFlags, flagTable, parseFlags, withUnknownFlagAs } from './argv'
@@ -137,6 +137,7 @@ export function renderStatus(s: StatusWire): string {
   return [
     `${s.sessionId} ${s.status}/${s.phase}`,
     `runtime: driver=${driverSelection} harness=${s.harness ?? s.agentKind} model=${s.model ?? 'default'} effort=${s.effort ?? 'default'} context=${contextLabel(s.contextUsagePercent, s.contextUse)}`,
+    s.agentRoute ? `agent: ${agentRouteText(s.agentRoute)}` : null,
     `placement: machine=${s.machine ?? 'unknown'} account=${s.account ?? 'default'}`,
     `state: nativeSubagentCount=${s.nativeSubagentCount} draft=${s.draft ? 'yes' : 'no'}`,
     renderSubagents(s),

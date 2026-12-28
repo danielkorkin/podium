@@ -318,6 +318,8 @@ export interface SessionLifecycleDeps {
   }): Promise<PreparedSessionInstructions>
   /** Agent-profile launch resolver (POD-6107); absent = profiles are ignored. */
   agentLaunch?: SessionStartPorts['agentLaunch']
+  /** The owner's agent rules (POD-12); absent = no rules. */
+  routeTask?: SessionStartPorts['routeTask']
   /** The draft task an agent started outside every task joins; absent = none. */
   draftForStart?: SessionStartPorts['draftForStart']
   discardUnlaunchedDraft?: SessionStartPorts['discardUnlaunchedDraft']

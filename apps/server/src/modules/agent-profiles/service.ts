@@ -262,11 +262,15 @@ export class AgentProfileService {
     pinned?: AgentProfileWire | null
     fields: AgentSetupFields
     cwd: string
+    /** Leave the profile's machine out: an agent rule chose the profile (POD-12), and who may
+     *  use which machine was checked before the rule was known. */
+    ignoreMachine?: boolean
   }): Promise<AgentLaunch> {
     const profile =
       input.pinned ?? (input.profileId ? await this.deps.store.get(input.profileId) : null)
     const setup = resolveAgentSetup(profile, input.fields)
-    const machineId = setup.machineId ? asMachineId(setup.machineId) : null
+    const wanted = input.ignoreMachine ? input.fields.machineId : setup.machineId
+    const machineId = wanted ? asMachineId(wanted) : null
     const picked =
       setup.candidates.length > 1
         ? await pickAgentCandidate(setup.candidates, async (candidate) => {

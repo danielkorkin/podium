@@ -104,6 +104,8 @@ describe('the blob COMPOSES the model schemas — no restatement', () => {
     ['timeZone', model.PersonTimeZone],
     ['memory', model.MemoryPreferences],
     ['skills', model.SkillPreferences],
+    ['keepAwake', model.KeepAwakePolicy],
+    ['agentRules', model.AgentRules],
     ['agentTools', model.AgentToolsPolicy],
   ]
 
@@ -207,6 +209,18 @@ describe('the composed blob still parses exactly as before', () => {
       timeZone: '',
       memory: { enabled: true, budgetTokens: 800 },
       skills: { projects: [], profiles: [], defaultProfileId: '' },
+      keepAwake: {
+        enabled: false,
+        onBattery: false,
+        minBatteryPct: 40,
+        maxTurnHours: 8,
+        lid: false,
+        lidOnBattery: false,
+        lidMaxHours: 4,
+        lidBatteryMaxHours: 1,
+        lidMinBatteryPct: 50,
+      },
+      agentRules: { fixed: [], described: [] },
     })
   })
 
@@ -235,6 +249,8 @@ describe('the composed blob still parses exactly as before', () => {
       'memory',
       'skills',
       'agentTools',
+      'keepAwake',
+      'agentRules',
     ])
     expect(Object.keys(parsed.notifications)).toEqual(['web', 'ntfyTopic', 'notices'])
   })

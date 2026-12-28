@@ -96,6 +96,12 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'helpers subagent task tool',
       ),
       section(
+        'agent-rules',
+        'Agent rules',
+        'Pick an agent profile for a new task by its label, type, project or title, or by a rule in your own words.',
+        'routing route automatic profile model choose cheap strong docs migration written rules',
+      ),
+      section(
         'session-behaviour',
         'Session behaviour',
         'How new sessions open, look and recover from errors.',

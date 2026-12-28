@@ -34,6 +34,8 @@ vi.mock('@/lib/use-model-catalog', () => ({
 }))
 vi.mock('@/lib/use-harness-descriptors', () => ({ useHarnessDescriptors: () => ({ served: [] }) }))
 vi.mock('@/lib/use-feature', () => ({ useFeature: () => false }))
+// The rules have their own test (`agent-rules.test.tsx`).
+vi.mock('./agent-rules', () => ({ AgentRulesSettings: () => null }))
 // The background role's credential row reads `credentials.list`; the fixture stands in for it.
 vi.mock('@/features/credentials/role-credential', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/credentials/role-credential')>()),

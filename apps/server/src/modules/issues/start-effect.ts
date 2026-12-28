@@ -187,7 +187,8 @@ export function registerIssueStartEffect(deps: IssueStartEffectDeps): void {
     try {
       await deps.services.issueCommands
         .withoutDedup()
-        .forEffectRun()
+        // The starter's written agent rules ask their background model (POD-12).
+        .forEffectRun({ complete: deps.live().modelCall })
         .run(caller, 'create', def, parsed.data)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

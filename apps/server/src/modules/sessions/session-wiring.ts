@@ -453,6 +453,7 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
     mayJoinIssue: async (issueId, userId) =>
       (await bag.deps.issueAccess.has(issueId)) && (await store.users.roleOf(userId)) !== undefined,
     ...(bag.deps.agentLaunch ? { agentLaunch: bag.deps.agentLaunch } : {}),
+    ...(bag.deps.routeTask ? { routeTask: bag.deps.routeTask } : {}),
     ...(bag.deps.draftForStart ? { draftForStart: bag.deps.draftForStart } : {}),
     ...(bag.deps.discardUnlaunchedDraft
       ? { discardUnlaunchedDraft: bag.deps.discardUnlaunchedDraft }

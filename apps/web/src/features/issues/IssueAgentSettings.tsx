@@ -14,7 +14,7 @@ import { machineOptionLabel, useMachineChoices } from '@/features/machines/machi
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
-import { useMyCodingHarness } from '@/lib/my-preferences'
+import { useAgentRulePreview, useMyCodingHarness } from '@/lib/my-preferences'
 import { PropertyMenu } from '@/lib/PropertyMenu'
 import { cn } from '@/lib/utils'
 import type { LaunchMachine } from './LaunchBox'
@@ -56,6 +56,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
 }): JSX.Element {
   const updateIssue = useCommands<Trpc>().issues.update
   const codingHarness = useMyCodingHarness()
+  const preview = useAgentRulePreview(issue.id)
   const selected = useMemo(
     () => agentSettingsDraft(issue, (patch) => updateIssue(issue.id, patch)),
     [issue, updateIssue],
@@ -227,6 +228,17 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
             />
           </div>
         </div>
+        {preview && (
+          <p
+            data-testid="agent-rule-preview"
+            className="text-[10.5px] leading-snug text-muted-foreground"
+          >
+            {preview.by === 'rule'
+              ? `Your rule picks the profile ${preview.profile} instead: ${preview.rule}.`
+              : 'Your written rules may pick another agent at the start.'}{' '}
+            Choose an agent here to override it.
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-[10.5px] leading-snug text-destructive">
             {error}

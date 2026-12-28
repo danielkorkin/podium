@@ -345,6 +345,9 @@ const SESSION_AGGREGATE_KEYS = [
   'accountId',
   'agentKind',
   'agentProfileId',
+  // POD-12: how the owner's rules chose that profile (`agent_route`). Durable truth: written once
+  // at the start, the same for every viewer, no provenance and no right.
+  'agentRoute',
   'agentState',
   'archived',
   // POD-7211: the Concertmaster mark. Durable truth by this list's test: it

@@ -2,7 +2,7 @@
   "conversation": "b150b5234a846d59:1",
   "issueGitState": "696c4798afd53ed2:1",
   "machine": "23041746e0e08b00:1",
-  "machineAccess": "6b091092fdb32d48:1",
+  "machineAccess": "e53987202278c05e:1",
   "repo": "8ff17f6430d8be9e:1",
   "issueProjection": "fa6e41ae78134d84:1",
   "issueBrief": "0c1e40ece7c08cb6:0",
@@ -19,7 +19,7 @@
   "userLayout": "321332db10565e05:1",
   "pin": "750648c59de5c603:1",
   "tabOrder": "7745da3a85176e90:1",
-  "userPreferences": "9898aa633de114d5:1",
+  "userPreferences": "818c887ab9027758:1",
   "sessionUserState": "ac717c08c70a021a:3",
   "agentProfile": "c6430673d72cc0e9:1",
   "workflow": "0bd8aa7487fe3686:1",
@@ -36,5 +36,5 @@
   "issueOverlap": "4e6508405611e0de:0",
   "pendingInteraction": "593294e1543282d7:1",
   "message": "3e1718024f83588c:3",
-  "session": "8add199e53394d1c:3"
+  "session": "23e85d0c413cd0be:3"
 }

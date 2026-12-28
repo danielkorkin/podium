@@ -3,6 +3,7 @@ import { createLogger } from '@podium/logger'
 import type {
   AccountId,
   AgentKind,
+  AgentRoute,
   AgentRuntimeState,
   Attribution,
   ConversationId,
@@ -156,6 +157,8 @@ export interface SessionInit {
   workflowStepId?: string
   /** The agent profile this session started from (POD-6107); launch identity. */
   agentProfileId?: string
+  /** How a rule chose it, or why none did (POD-12); launch identity. */
+  agentRoute?: AgentRoute
   stoppedAt?: string | null
   stopReason?: 'self' | 'parent' | 'forced' | 'exited' | 'oom' | null
   /** Event time of the last kernel OOM kill observed in this session's scope. */
@@ -317,6 +320,7 @@ export class Session {
   readonly workflowRunId: string | undefined
   readonly workflowStepId: string | undefined
   readonly agentProfileId: string | undefined
+  readonly agentRoute: AgentRoute | undefined
   /** Explicit issue attachment (issue-as-workspace) — mutable: the agent can
    *  re-home itself (attach) and the user can move a session between issues. */
   readonly issueId: IssueId | undefined
@@ -789,6 +793,7 @@ export class Session {
     this.workflowRunId = identity.workflowRunId
     this.workflowStepId = identity.workflowStepId
     this.agentProfileId = identity.agentProfileId
+    this.agentRoute = identity.agentRoute
     this.terminal = new SessionTerminal({
       sessionId: init.sessionId,
       agentKind: init.agentKind,

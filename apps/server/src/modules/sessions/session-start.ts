@@ -60,10 +60,11 @@ import { TRPCError } from '@trpc/server'
  */
 
 import { randomUUID } from 'node:crypto'
-import type { Attribution, ResumeRef } from '@podium/model'
+import type { AgentRoute, Attribution, ResumeRef } from '@podium/model'
 import {
   AgentKind,
   type AgentSetupFields,
+  agentLeftOpen,
   asMachineId,
   asSessionId,
   type CredentialId,
@@ -94,6 +95,7 @@ import { type ResolvedLaunchSelection, resolveLaunchSelection } from '../../mode
 import { soleMemberFor } from '../../sole-member'
 import type { SessionRow, SessionStore } from '../../store'
 import { NO_LIFECYCLE } from '../../store/types'
+import type { RoutedAgent } from '../agent-profiles/routing'
 import { ACCESS_REFUSAL_MESSAGES } from '../credentials/access'
 import { recordCredentialEvent } from '../credentials/events'
 import { openBranchTransfer, type StartTransfer, startRevisionOf } from '../issues/branch-transfer'
@@ -203,8 +205,16 @@ export interface SessionStartPorts {
     userId: UserId,
     via: 'start' | 'agent',
   ): Promise<void>
+  /** The owner's agent rules for a task that leaves its agent open (POD-12). May wait for a
+   *  model, never fails. Absent = no rules. */
+  routeTask?(issueId: IssueId, ownerUserId: UserId): Promise<RoutedAgent | undefined>
   /** The agent-profile launch resolver (POD-6107). Absent = profiles ignored. */
-  agentLaunch?(input: { profileId: string; fields: AgentSetupFields; cwd: string }): Promise<{
+  agentLaunch?(input: {
+    profileId: string
+    fields: AgentSetupFields
+    cwd: string
+    ignoreMachine?: boolean
+  }): Promise<{
     profile: { id: string; name: string } | null
     agentKind: string
     model: string
@@ -281,6 +291,8 @@ export interface SessionStartInput {
    * on top. Recorded on the session either way.
    */
   agentProfileId?: string
+  /** How a rule chose that profile, when an issue's start already asked (POD-12). */
+  agentRoute?: AgentRoute
   issueId?: IssueId
   sessionId?: SessionId
   workflowRevisionId?: string
@@ -455,6 +467,20 @@ export class SessionStart {
     // vetted a launchSelection (issue start / add-session) resolved it itself;
     // the profile is then only recorded and its instructions attached.
     let agentProfileId = input.agentProfileId
+    let agentRoute = input.agentRoute
+    // A SPAWN ONTO A TASK THAT NAMES NO AGENT (`podium agent spawn`, a wake): the owner's rules
+    // choose, as at the task's own start, which asked them before it came here.
+    const byRule =
+      input.issueId &&
+      !input.launchSelection &&
+      !input.concertmaster &&
+      agentLeftOpen({ ...input, agent: input.agentKind })
+        ? await this.ports.routeTask?.(input.issueId, ownerUserId)
+        : undefined
+    if (byRule) {
+      agentProfileId = byRule.profileId
+      agentRoute = byRule.route
+    }
     let requestedAgentKind: string | undefined = input.agentKind
     let profileMachineId: MachineId | undefined
     let inheritedSelection: { agentKind: string; model: string; effort: string } | undefined
@@ -468,8 +494,9 @@ export class SessionStart {
           machineId: input.machineId ?? null,
         },
         cwd: input.cwd,
+        ...(byRule ? { ignoreMachine: true } : {}),
       })
-      if (!launch.profile) agentProfileId = undefined
+      if (!launch.profile) agentProfileId = agentRoute = undefined
       requestedAgentKind = launch.agentKind
       inheritedSelection = {
         agentKind: launch.agentKind,
@@ -644,6 +671,7 @@ export class SessionStart {
       ...(input.workflowRunId ? { workflowRunId: input.workflowRunId } : {}),
       ...(input.workflowStepId ? { workflowStepId: input.workflowStepId } : {}),
       ...(agentProfileId ? { agentProfileId } : {}),
+      ...(agentRoute ? { agentRoute } : {}),
       ...(issueId ? { issueId } : {}),
       ...(input.concertmaster ? { concertmaster: true } : {}),
       binding,
@@ -779,6 +807,7 @@ export class SessionSpawn {
     workflowRunId?: string
     workflowStepId?: string
     agentProfileId?: string
+    agentRoute?: AgentRoute
     issueId?: IssueId
     sessionId?: SessionId
     binding?: Omit<SessionBindingSpawnInstruction, 'transitionId' | 'machineAccess' | 'issueId'>
@@ -940,6 +969,7 @@ export class SessionSpawn {
       ...(input.workflowRunId ? { workflowRunId: input.workflowRunId } : {}),
       ...(input.workflowStepId ? { workflowStepId: input.workflowStepId } : {}),
       ...(input.agentProfileId ? { agentProfileId: input.agentProfileId } : {}),
+      ...(input.agentRoute ? { agentRoute: input.agentRoute } : {}),
       ...(input.issueId ? { issueId: input.issueId } : {}),
       ...(input.name ? { name: input.name } : {}),
       ...(input.nameSource ? { nameSource: input.nameSource } : {}),

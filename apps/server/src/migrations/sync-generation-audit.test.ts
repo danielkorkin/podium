@@ -74,6 +74,10 @@ const kindsByTable: Record<string, readonly string[]> = {
  * here with its own reason. A listed migration that does not exist fails the test.
  */
 const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
+  '20261228141148_session-agent-route':
+    'adds nullable sessions.agent_route with no backfill (POD-12): no existing session was routed ' +
+    'by a rule, and the records that carry it omit it while unset, so no existing record value ' +
+    'changes',
   '20261228035840_worktree-overlaps':
     'creates empty issue_worktree_changes and issue_overlaps tables (POD-22); no other table is ' +
     'touched, and there are no existing issueOverlap records to invalidate',

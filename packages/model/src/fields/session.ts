@@ -76,6 +76,7 @@ import {
   SessionIdField,
   ThreadIdField,
 } from '../ids'
+import { AgentRoute } from '../settings/agent-rules'
 import { Attribution, StampedAttribution } from './attribution'
 import { OpStreamDocument } from './op-stream'
 
@@ -282,6 +283,8 @@ export const SessionLaunchConfig = z.object({
    *  with are `model`/`effort` here and the harness kind; the profile may change
    *  or vanish later without rewriting them. */
   agentProfileId: z.string().optional(),
+  /** How the owner's agent rules chose that profile, or why none did (POD-12). */
+  agentRoute: AgentRoute.optional(),
 })
 export type SessionLaunchConfig = z.infer<typeof SessionLaunchConfig>
 

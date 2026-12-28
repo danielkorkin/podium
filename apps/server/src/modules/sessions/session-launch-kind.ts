@@ -14,6 +14,7 @@
 
 import { draftIssueArtifactInput, sessionCommandPlaneInputs } from '@podium/commands'
 import {
+  AgentRoute,
   CredentialIdField,
   MachineIdField,
   NewSessionId,
@@ -142,6 +143,8 @@ export const SessionLaunchInput = sessionCommandPlaneInputs.create
         workflowRunId: z.string().max(4096).optional(),
         workflowStepId: z.string().max(4096).optional(),
         agentProfileId: z.string().max(4096).optional(),
+        /** How a rule chose that profile, or why none did (POD-12). */
+        agentRoute: AgentRoute.optional(),
         /** The credential the spawn named, resolved by its write (`null`: none). */
         credentialId: CredentialIdField.nullable().optional(),
         /** Born a Concertmaster (POD-7720): a Concertmaster's teammate. */

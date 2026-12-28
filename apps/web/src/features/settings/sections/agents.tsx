@@ -38,6 +38,7 @@ import {
   backendForAgent,
   backgroundDefaultModel,
 } from './agent-options'
+import { AgentRulesSettings } from './agent-rules'
 import { ModelAvailabilityWarning } from './model-availability-warning'
 import { Row, Section, SegmentedRow, SelectRow, SwitchRow } from './shared'
 
@@ -82,6 +83,9 @@ export const AgentsSection = observer(function AgentsSection({ settings, patch }
             />
           )}
         </Section>
+      </SettingsPageSection>
+      <SettingsPageSection id="agent-rules">
+        <AgentRulesSettings settings={settings} patch={patch} />
       </SettingsPageSection>
       <SettingsPageSection id="session-behaviour">
         <Section title="Session behaviour">
