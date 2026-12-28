@@ -117,7 +117,7 @@ When starting work (feature/project): inject concise starting context auto-disti
 ### 5.7 Skills & MCP management
 Cross-harness. Install once, toggle access per harness, including credential management (env-var injection).
 
-Switching skills on or off per agent and per project is built: see [skills.md](skills.md). So are shared MCP servers, switches for MCP servers and plugins, and profiles that choose all three: see [agent-tools.md](agent-tools.md). Podium also checks that a project's rules files agree across agents: see [project-rules.md](project-rules.md). Live previews of a running app are built for self-hosted servers: see [live-previews.md](live-previews.md).
+Switching skills on or off per agent and per project is built: see [skills.md](skills.md). So are shared MCP servers, switches for MCP servers and plugins, and profiles that choose all three: see [agent-tools.md](agent-tools.md). Podium also checks that a project's rules files agree across agents: see [project-rules.md](project-rules.md). Saved prompts, agent choice, used-up plans, conflicts and file undo are described in [everyday-tools.md](everyday-tools.md), and a project's setup, run and test commands in [project-commands.md](project-commands.md). Live previews of a running app are built for self-hosted servers: see [live-previews.md](live-previews.md).
 
 ### 5.8 Notifications
 - Reliable across harnesses; not fooled by auto mode.

@@ -40,8 +40,9 @@ None of these commands has been tested on Windows yet.
 
 ## Approval
 
-Nothing is copied or run until you approve it. The task shows **Project setup: waiting for your
-approval**, or the same under **Tests**, and **Review** lists the commands, the files to copy, and the path and content hash of
+Nothing is copied or run until you approve it. The task's own page shows **Project setup: waiting
+for your approval**, or the same under **Tests**, and **Review** lists the commands, the files to
+copy, and the path and content hash of
 each script a command names. You are asked again when any of these change:
 
 - a command, the copy list, a result path or a time limit, in the file or in your own overrides;
