@@ -610,13 +610,18 @@ describe('record sources (POD-6920)', () => {
     /**
      * WHAT CREDENTIAL MANAGEMENT CHANGED SINCE THE ORACLE (POD-6857), each named, so
      * everything else stays byte-equal to it. The instance record gained the daemon
-     * link's trusted networks; the session rows gained their credential columns,
+     * link's trusted networks and the shared agent tools; the session rows gained their credential columns,
      * which the current capture SQL golden watches. Shape tokens also have a current
      * golden below: collection predicates became fingerprint inputs after this oracle.
      */
     const sinceTheOracle = (kind: string, recordBytes: string): string =>
       kind === 'instancePreferences'
-        ? recordBytes.replaceAll(',"daemonLink.trustedNetworks":[]', '')
+        ? recordBytes
+            .replaceAll(',"daemonLink.trustedNetworks":[]', '')
+            .replaceAll(
+              ',"agentTools.servers":[],"agentTools.projects":[],"agentTools.switches":[]',
+              '',
+            )
         : recordBytes
     const bytes = (rows: readonly unknown[]) => JSON.stringify(rows)
     const byId = (streamed: string): string =>

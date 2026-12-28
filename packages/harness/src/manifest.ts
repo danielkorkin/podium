@@ -22,10 +22,11 @@ import type {
   SessionObservationCheckpointV1,
 } from '@podium/protocol'
 import type { CausalEnvelope } from '@podium/protocol/daemon'
+import type { ReadConfiguredTools } from './configured-tools.js'
 import type { HarnessContextSection } from './context-types.js'
 import { canonicalDriverIdOf, RETIRED_DRIVER_IDS } from './driver-alias.js'
 import type { HarnessContext } from './harness-context-types.js'
-import type { PostureSection } from './posture-types.js'
+import type { PostureSection, SwitchedOffTool } from './posture-types.js'
 import type {
   Declared,
   OpencodeMessagePartRow,
@@ -1361,6 +1362,9 @@ export interface InstrumentationDestination {
   skillsOff?: readonly string[]
   /** Directory holding the per-session settings file the install writes. */
   settingsDir: string
+  /** The agent's own MCP servers and plugins this session starts without
+   *  (`PodiumGrants.switchedOff`), for a harness whose settings file is this install's. */
+  switchedOff?: readonly SwitchedOffTool[]
   /** Effective extension policy for this invocation. Headless callers must
    * supply the decision; absence preserves existing terminal behavior. */
   extensionsAllowed?: boolean
@@ -2250,6 +2254,8 @@ export interface AgentManifest {
   posture: PostureSection
   /** Where this harness finds skills, and whether a launch can leave one out. */
   skills: HarnessSkills
+  /** The MCP servers and plugins this agent is already set up with (names only). */
+  configuredTools: ReadConfiguredTools
   /** Native-conversation discovery provider. */
   discovery: ConversationProvider
 
@@ -2336,6 +2342,8 @@ export interface HarnessCapabilities {
   handoff: boolean
   /** A one-shot invocation can mount Podium's HTTP MCP tool endpoint. */
   mcp: 'full' | 'none'
+  /** What Podium can do per session with MCP servers and plugins (`agentTools` settings). */
+  agentTools: AgentToolSupport
   /** How Podium state hooks reach the harness. */
   hookInstall: 'settings-args' | 'global-env' | 'none'
   /** Durable observation provider persisted on the server, when one exists. */
@@ -2401,6 +2409,23 @@ export interface HarnessCapabilities {
    * can be harmless in one CLI and terminal in another.
    */
   interruptQuitsWhenIdle: boolean
+}
+
+/**
+ * WHAT PODIUM CAN DO WITH AN AGENT'S TOOLS, PER SESSION. Every harness is given the workspace's
+ * shared MCP servers; whether one of the person's own servers or plugins can be left out of one
+ * session is the harness's to offer, and Podium never edits its config files to get it.
+ */
+export interface AgentToolSupport {
+  /** `off`: the server is not started. `blocked`: it starts, and its tools cannot be used.
+   *  `none`: no per-session switch. */
+  mcpSwitch: 'off' | 'blocked' | 'none'
+  pluginSwitch: 'off' | 'none'
+  /** It refuses to start on a switch for a server or plugin its config does not have, so the
+   *  host checks the names against {@link AgentManifest.configuredTools} first. */
+  switchNeedsKnownName?: true
+  /** What a person should know about this agent, in a sentence for the settings page. */
+  note?: string
 }
 
 /** @deprecated Renamed to `AgentManifest` (POD-303/POD-325 vocabulary: the object

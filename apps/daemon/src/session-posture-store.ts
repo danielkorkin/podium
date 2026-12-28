@@ -9,12 +9,16 @@
  * engine — runs on the recorded terms, so a resume or wake while the server
  * is unreachable keeps the posture the session started with.
  *
+ * Beside it: the agent's own MCP servers and plugins the session starts without, as the server
+ * named them (never a shared server, whose secrets stay off this disk), and its folder.
+ *
  * The vendor engine families need none of this: they journal the session's
  * spec, posture included, and adopt from it.
  */
 
 import type { SessionId } from '@podium/model'
 import {
+  AgentToolOffWire,
   DEFAULT_SESSION_POSTURE,
   type SessionPosture,
   SessionPostureSchema,
@@ -25,6 +29,8 @@ import { createEngineJournal, inMemorySessionRecords } from './session/journal'
 interface SessionPostureEntry {
   sessionId: SessionId
   posture: SessionPosture
+  toolsOff?: AgentToolOffWire[]
+  workdir?: string
 }
 
 /** The records' namespace in the daemon database's session records. */
@@ -59,8 +65,30 @@ export function spawnPosture(msg: { posture?: SessionPosture | undefined }): Ses
 
 /** Record the posture a session runs on. A write that fails is logged by the
  *  journal and costs only a later frameless launch its recorded terms. */
-export function recordSessionPosture(sessionId: SessionId, posture: SessionPosture): void {
-  store().write({ sessionId, posture })
+export function recordSessionPosture(
+  sessionId: SessionId,
+  posture: SessionPosture,
+  tools: { toolsOff?: AgentToolOffWire[] | undefined; workdir?: string } = {},
+): void {
+  store().write({
+    sessionId,
+    posture,
+    ...(tools.toolsOff?.length ? { toolsOff: tools.toolsOff } : {}),
+    ...(tools.workdir ? { workdir: tools.workdir } : {}),
+  })
+}
+
+/** The tools a session was recorded to start without, and the folder it runs in. */
+export function storedToolsOff(sessionId: SessionId): {
+  toolsOff: AgentToolOffWire[]
+  workdir?: string
+} {
+  const entry = store().read(sessionId)
+  const parsed = AgentToolOffWire.array().safeParse(entry?.toolsOff ?? [])
+  return {
+    toolsOff: parsed.success ? parsed.data : [],
+    ...(typeof entry?.workdir === 'string' ? { workdir: entry.workdir } : {}),
+  }
 }
 
 /** The posture a session was recorded with, or the default when there is no

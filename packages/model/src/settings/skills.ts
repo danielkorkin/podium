@@ -1,5 +1,6 @@
 /**
- * WHICH SKILLS A PERSON'S AGENTS MAY USE.
+ * WHICH SKILLS A PERSON'S AGENTS MAY USE, and the profiles that choose them. A profile can also
+ * choose MCP servers and plugins (`tools`); `resolveAgentTools` applies that part.
  *
  * A skill is a folder with a `SKILL.md` that an agent program finds by itself,
  * in the person's home or in a project. Podium does not own those folders and
@@ -23,6 +24,7 @@
 import { z } from 'zod'
 import { HarnessAgent } from '../entities/agent'
 import { type RepoId, RepoIdField } from '../ids/brands'
+import { AgentToolSelection } from './agent-tools'
 
 /**
  * A skill's name as its agent program lists it. `*` and `?` are out: OpenCode
@@ -52,6 +54,8 @@ export const SkillProfile = z.object({
   name: z.string().trim().min(1).max(80),
   /** The skills that are on; every other one it decides about is off. */
   skills: z.array(SkillName).max(MAX_SKILL_RULES),
+  /** The MCP servers and plugins that are on. Absent: the profile leaves them all as they are. */
+  tools: AgentToolSelection.optional(),
 })
 export type SkillProfile = z.infer<typeof SkillProfile>
 

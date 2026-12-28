@@ -22,6 +22,61 @@ const params = new URLSearchParams(location.search)
 export const hosted = params.has('hosted')
 export const member = params.get('as') === 'member'
 const selected = observable.map<string, string | null>([['page', params.get('page')]])
+/** Shared MCP servers and switches (`?tools`): one is missing its secret, one is off. */
+const sharedTools = {
+  servers: [
+    {
+      id: 'docs',
+      name: 'docs',
+      enabled: true,
+      transport: {
+        type: 'http',
+        url: 'https://mcp.example.com/docs',
+        headers: [{ name: 'Authorization', value: '', secret: true }],
+      },
+    },
+    {
+      id: 'issues',
+      name: 'issues',
+      enabled: true,
+      harnesses: ['claude-code', 'codex'],
+      transport: {
+        type: 'stdio',
+        command: 'npx',
+        args: ['-y', '@example/issues-mcp'],
+        env: [
+          { name: 'ISSUES_TOKEN', value: '', secret: true },
+          { name: 'ISSUES_REGION', value: 'eu', secret: false },
+        ],
+      },
+    },
+    {
+      id: 'staging-db',
+      name: 'staging-db',
+      enabled: false,
+      transport: { type: 'stdio', command: 'uvx', args: ['example-db-mcp'], env: [] },
+    },
+  ],
+  projects: [{ serverId: 'staging-db', repoId: 'repo-podium', enabled: true }],
+  switches: [
+    { harness: 'claude-code', kind: 'mcp', name: 'tracker', enabled: false },
+    { harness: 'claude-code', kind: 'mcp', name: 'tracker', repoId: 'repo-podium', enabled: true },
+  ],
+}
+/** With `?tools`: the demo project uses a profile that keeps some of them. */
+const profiled = {
+  profiles: [
+    {
+      id: 'web',
+      name: 'Web work',
+      skills: [],
+      tools: { servers: ['docs'], mcp: ['browser'], plugins: [] },
+    },
+    { id: 'writing', name: 'Writing', skills: [] },
+  ],
+  defaultProfileId: 'writing',
+  projects: [{ repoId: 'repo-podium', profileId: 'web', rules: [] }],
+}
 export const pool = fullDevice(new MobxPool({ selectedIssueId: null, coarseNow: 0 }))
 pool.apply({
   type: 'update',
@@ -29,12 +84,20 @@ pool.apply({
     {
       kind: 'userPreferences',
       id: 'demo',
-      value: { ...resolveUserPreferences(undefined, asUserId('demo')), id: 'demo' } as never,
+      value: {
+        ...resolveUserPreferences(undefined, asUserId('demo')),
+        ...(params.has('tools') && { skills: profiled }),
+        id: 'demo',
+      } as never,
     },
     {
       kind: 'instancePreferences',
       id: INSTANCE_PREFERENCES_ROW_ID,
-      value: { ...resolveInstancePreferences(undefined), id: INSTANCE_PREFERENCES_ROW_ID } as never,
+      value: {
+        ...resolveInstancePreferences(undefined),
+        ...(params.has('tools') && { agentTools: sharedTools }),
+        id: INSTANCE_PREFERENCES_ROW_ID,
+      } as never,
     },
   ],
 })
@@ -126,7 +189,9 @@ const answers: Record<string, unknown> = {
       ...(!member && { 'records.instancePreferences.edit': true, 'settings.setSecret': true }),
     },
   },
-  'settings.secretPresence.query': [],
+  'settings.secretPresence.query': params.has('tools')
+    ? [{ key: 'agentTools.docs.Authorization', present: true, fingerprint: null, updatedAt: null }]
+    : [],
   'credentials.list.query': [],
   'credentials.serverAiStatus.query': undefined,
   'auth.profile.query': { email: member ? 'member@example.com' : 'admin@example.com' },
@@ -154,6 +219,43 @@ const answers: Record<string, unknown> = {
   },
   'telemetry.preview.query': { version: '0.3.1', os: 'linux', machines: 0 },
 }
+/** The agents' own MCP servers and plugins, as a machine reports them (`?tools`). */
+const agentConfigs = (project: boolean) => [
+  {
+    harness: 'claude-code',
+    mcpSwitch: 'off',
+    pluginSwitch: 'off',
+    note: "Connectors you added on claude.ai are not in Claude Code's files, so they are not listed here.",
+    tools: [
+      { kind: 'mcp', name: 'browser', scope: 'global', transport: 'stdio', enabled: true },
+      { kind: 'mcp', name: 'tracker', scope: 'global', transport: 'http', enabled: true },
+      ...(project
+        ? [{ kind: 'mcp', name: 'database', scope: 'project', transport: 'stdio', enabled: true }]
+        : []),
+      { kind: 'plugin', name: 'reviewer@example-market', scope: 'global', enabled: true },
+      { kind: 'plugin', name: 'old-helper@example-market', scope: 'global', enabled: false },
+    ],
+  },
+  {
+    harness: 'grok',
+    mcpSwitch: 'blocked',
+    pluginSwitch: 'none',
+    tools: [{ kind: 'mcp', name: 'search', scope: 'global', transport: 'http', enabled: true }],
+  },
+  {
+    harness: 'antigravity',
+    mcpSwitch: 'none',
+    pluginSwitch: 'none',
+    tools: [{ kind: 'mcp', name: 'maps', scope: 'global', transport: 'stdio', enabled: true }],
+  },
+  {
+    harness: 'codex',
+    mcpSwitch: 'off',
+    pluginSwitch: 'off',
+    tools: [],
+    error: 'config.toml could not be read',
+  },
+]
 const calls: { key: string; input?: unknown }[] = []
 // Reproduce the deployed Connect's 443-only refusal in the real address flow.
 if (params.has('unsupported-port')) {
@@ -182,10 +284,12 @@ function endpoint(path: string[] = []): unknown {
         return Promise.resolve(
           args[0].machineId === 'laptop'
             ? { ok: false, reason: 'machine-offline', message: 'The machine is offline.' }
-            : args[0].kind === 'desktop.sign-in-summary'
-              ? // The Browser row (POD-7732, POD-8075): the viewer's sign-ins on a machine.
-                { ok: true, answer: { state: 'ready', signedInSites: 4 } }
-              : { ok: true, answer: { changed: false } },
+            : args[0].kind === 'harness.tools'
+              ? { ok: true, answer: { harnesses: agentConfigs(args[0].request.cwd !== undefined) } }
+              : args[0].kind === 'desktop.sign-in-summary'
+                ? // The Browser row (POD-7732, POD-8075): the viewer's sign-ins on a machine.
+                  { ok: true, answer: { state: 'ready', signedInSites: 4 } }
+                : { ok: true, answer: { changed: false } },
         )
       }
       calls.push({ key, input: args[0] })

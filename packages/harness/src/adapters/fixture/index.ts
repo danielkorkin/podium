@@ -70,6 +70,7 @@ export const fixtureManifest: AgentManifest = {
     promptModeHints: false,
     handoff: true,
     mcp: 'none',
+    agentTools: { mcpSwitch: 'none', pluginSwitch: 'none' },
     hookInstall: 'none',
     observationProvider: 'none',
     observationProtocol: 'generic',
@@ -140,6 +141,7 @@ export const fixtureManifest: AgentManifest = {
     nested: false,
     perLaunchSwitch: unsupported('The fixture reads no skills, so it has none to leave out'),
   },
+  configuredTools: async () => [],
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
     return {

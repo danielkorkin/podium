@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import type { LaunchFile } from '../../manifest.js'
+import { commonMcpConfig, mcpServerEntries } from '../../mcp-servers.js'
 import { isRecord } from '../shared/json-util.js'
 
 /** Additional workspaces participate in native rules, hooks and MCP discovery.
@@ -23,7 +24,10 @@ export function antigravityContext(
     for (const [name, server] of Object.entries(parsed.mcpServers)) {
       if (!isRecord(server)) throw new Error(`Invalid MCP server ${name}`)
     }
-    files.push({ path: join(root, '.agents', 'mcp_config.json'), contents: JSON.stringify(parsed) })
+    files.push({
+      path: join(root, '.agents', 'mcp_config.json'),
+      contents: commonMcpConfig(mcpServerEntries(mcpConfig, 'Antigravity MCP config is not JSON')),
+    })
   }
   return { args: ['--add-dir', root], files }
 }

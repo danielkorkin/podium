@@ -1,12 +1,13 @@
 import { join } from 'node:path'
 import { optionArgs } from '../../posture.js'
-import type {
-  HomeEdit,
-  LaunchMode,
-  PostureLaunch,
-  PostureRequest,
-  PostureResult,
-  UnmetRequirement,
+import {
+  type HomeEdit,
+  type LaunchMode,
+  type PostureLaunch,
+  type PostureRequest,
+  type PostureResult,
+  switchedOffNames,
+  type UnmetRequirement,
 } from '../../posture-types.js'
 import { parseHarnessVersion } from '../../version-policy.js'
 
@@ -83,6 +84,12 @@ export function grokPosture(launch: PostureLaunch, request: PostureRequest): Pos
     '--allow',
     `Bash(${request.grants.podiumCli.name} *)`,
     ...request.grants.mcpServers.flatMap((server) => ['--allow', `MCPTool(${server}__*)`]),
+    // Grok has no switch for one server of one session; a deny rule refuses its tools, and the
+    // server still starts.
+    ...switchedOffNames(request.grants, 'mcp').flatMap((server) => [
+      '--deny',
+      `MCPTool(${server}__*)`,
+    ]),
   ]
   return {
     launch: {

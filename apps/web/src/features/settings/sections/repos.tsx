@@ -10,7 +10,7 @@ import { repoWrites } from '@podium/commands/fleet-synced'
 import { isValidPrefix } from '@podium/protocol'
 import { ChevronDown, GitBranch, Monitor, Plus } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
-import { Suspense, useState } from 'react'
+import { type ReactNode, Suspense, useState } from 'react'
 import { toast } from 'sonner'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
@@ -34,11 +34,16 @@ const RepoScanFlow = lazy(() =>
 
 const createRepositories = (pool: MobxPool) => new SettingsRepositories(pool)
 
+type AgentToolsOf = (project: SettingsRepository) => ReactNode
+
 /** The list stays compact; edits and checkout details live in a pane takeover. */
 export const ReposSection = observer(function ReposSection({
   podiumDefault,
+  agentTools,
 }: {
   podiumDefault: string | undefined
+  /** One project's MCP servers and plugins, for its detail page. */
+  agentTools?: AgentToolsOf
 }) {
   const view = useOpeningView(useWorklistPool(), createRepositories)
   const { openTakeover, closeTakeover } = useSettingsFrame()
@@ -80,7 +85,14 @@ export const ReposSection = observer(function ReposSection({
             <p className="settings-prose mt-1">Add a repository for Podium to work in.</p>
           </div>
         ) : (
-          rows.map((row) => <ProjectRow key={row.key} row={row} podiumDefault={podiumDefault} />)
+          rows.map((row) => (
+            <ProjectRow
+              key={row.key}
+              row={row}
+              podiumDefault={podiumDefault}
+              agentTools={agentTools}
+            />
+          ))
         )}
       </Section>
     </>
@@ -90,16 +102,23 @@ export const ReposSection = observer(function ReposSection({
 const ProjectRow = observer(function ProjectRow({
   row,
   podiumDefault,
+  agentTools,
 }: {
   row: SettingsRepository
   podiumDefault: string | undefined
+  agentTools: AgentToolsOf | undefined
 }) {
   const { openTakeover } = useSettingsFrame()
   return (
     <EntityRow
       leading={<span className="font-mono shell-type-micro">{row.prefix ?? '—'}</span>}
       title={row.name}
-      onClick={() => openTakeover({ title: row.name, content: <ProjectDetail row={row} /> })}
+      onClick={() =>
+        openTakeover({
+          title: row.name,
+          content: <ProjectDetail row={row} agentTools={agentTools} />,
+        })
+      }
       subtitle={
         <>
           <span className="inline-flex min-w-0 items-center gap-1">
@@ -123,7 +142,14 @@ const ProjectRow = observer(function ProjectRow({
   )
 })
 
-const ProjectDetail = observer(function ProjectDetail({ row }: { row: SettingsRepository }) {
+const ProjectDetail = observer(function ProjectDetail({
+  row,
+  agentTools,
+}: {
+  row: SettingsRepository
+  agentTools: AgentToolsOf | undefined
+}) {
+  const { openTakeover } = useSettingsFrame()
   const podiumDefault = usePodiumDefaultParentBranch()
   const canManage = useSettingsPermitted('records.instancePreferences.edit')
   const [showWorktrees, setShowWorktrees] = useState(false)
@@ -143,6 +169,22 @@ const ProjectDetail = observer(function ProjectDetail({ row }: { row: SettingsRe
         >
           <BaseBranchField row={row} podiumDefault={podiumDefault} />
         </Row>
+        {agentTools && (
+          <Row
+            label="MCP servers and plugins"
+            description="What agents start with in this project."
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                openTakeover({ title: `${row.name}: MCP & plugins`, content: agentTools(row) })
+              }
+            >
+              Choose
+            </Button>
+          </Row>
+        )}
         <ValueRow
           label="Remote"
           value={<span className="settings-value break-all">{row.origin ?? 'Local only'}</span>}

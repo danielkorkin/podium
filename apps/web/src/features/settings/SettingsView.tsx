@@ -7,7 +7,7 @@ import {
 import { instancePreferences } from '@podium/client-graph/instance-preferences'
 import { here } from '@podium/client-graph/lookup'
 import { myPreferences } from '@podium/client-graph/per-user-records'
-import { INSTANCE_PREFERENCES_ROW_ID, type ServerSecretKey } from '@podium/model/browser'
+import { INSTANCE_PREFERENCES_ROW_ID, type SettingsSecretKey } from '@podium/model/browser'
 import type { PodiumSettings } from '@podium/runtime'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
@@ -71,6 +71,13 @@ const ReposSection = lazy(() =>
     default: module.ReposSection,
   })),
 )
+// The shared MCP servers, their form and the agents' own tools: only needed on their page and
+// when a project opens them.
+const agentTools = () => throughRestarts(() => import('./sections/agent-tools'))
+const AgentToolsSection = lazy(() =>
+  agentTools().then((module) => ({ default: module.AgentToolsSection })),
+)
+const AgentToolsFor = lazy(() => agentTools().then((module) => ({ default: module.AgentToolsFor })))
 const MachinesPanel = lazy(() =>
   throughRestarts(() => import('./MachinesPanel')).then((module) => ({
     default: module.MachinesPanel,
@@ -118,8 +125,8 @@ interface SectionContext {
   canManageSecrets: boolean
   secretBusy: boolean
   secretError: string | null
-  setSecret: (key: ServerSecretKey, value: string) => Promise<void>
-  clearSecret: (key: ServerSecretKey) => Promise<void>
+  setSecret: (key: SettingsSecretKey, value: string) => Promise<void>
+  clearSecret: (key: SettingsSecretKey) => Promise<void>
 }
 
 /** The page-to-section lookup. Controls edit their own settings leaves; the
@@ -165,10 +172,21 @@ const SECTION_VIEWS: Record<SettingsPage, (ctx: SectionContext) => JSX.Element> 
       <TrustedNetworksSettingsSection settings={settings} patch={patch} />
     </>
   ),
+  tools: (ctx) => <AgentToolsSection {...ctx} />,
   projects: ({ settings, patch, secrets, secretBusy, secretError, setSecret, clearSecret }) => (
     <>
       <SettingsPageSection id="repos">
-        <ReposSection podiumDefault={settings.gitWorkflow?.defaultParentBranch ?? ''} />
+        <ReposSection
+          podiumDefault={settings.gitWorkflow?.defaultParentBranch ?? ''}
+          agentTools={(project) => (
+            <Suspense fallback={<WaitingForServer className="flex min-h-24" />}>
+              <AgentToolsFor
+                {...{ settings, patch, secrets, setSecret, clearSecret }}
+                project={project}
+              />
+            </Suspense>
+          )}
+        />
       </SettingsPageSection>
       <SettingsPageSection id="workflow">
         <WorkflowSection
@@ -458,11 +476,12 @@ const SettingsViewBody = observer(function SettingsViewBody({
         // operator is staring at during a handover (POD-2762). It says
         // so, and only when it is true.
         <Suspense fallback={<WaitingForServer className="flex min-h-24" />}>
-          {tab === 'projects' && permitted['records.instancePreferences.edit'] !== true && (
-            <p className="settings-prose mb-4">
-              Only admins can change these. You can see what is set.
-            </p>
-          )}
+          {(tab === 'projects' || tab === 'tools') &&
+            permitted['records.instancePreferences.edit'] !== true && (
+              <p className="settings-prose mb-4">
+                Only admins can change these. You can see what is set.
+              </p>
+            )}
           {SECTION_VIEWS[tab]({
             settings,
             patch,

@@ -34,6 +34,7 @@ import type { ContextReadOptions } from '../../../context-types.js'
 import { harnessRoots } from '../../../harness-context.js'
 import type { HarnessContext } from '../../../harness-context-types.js'
 import { agentTermsFor, type LaunchFolders, launchPosture } from '../../../launch-terms.js'
+import { withoutSharedServers } from '../../../mcp-servers.js'
 import type { PodiumGrants } from '../../../posture-types.js'
 import type { ProcessIdentity } from '../../binding.js'
 import { type BoundaryContextSource, createBoundaryContext } from '../../boundary-context.js'
@@ -942,6 +943,7 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
           // The stream position is the runtime's to write: carry it across
           // this per-turn rewrite of the engine facts.
           const stream = records.recorded(sessionId)?.stream
+          const journalledMcp = withoutSharedServers(spec.mcpConfig)
           records.bound({
             sessionId,
             claudeSessionId,
@@ -955,7 +957,8 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
             engineConfiguration: { model: spec.model, effort: spec.effort },
             ...(Object.keys(sessionEnv).length > 0 ? { env: sessionEnv } : {}),
             ...(spec.systemPrompt ? { instructions: spec.systemPrompt } : {}),
-            ...(spec.mcpConfig ? { mcpConfig: spec.mcpConfig } : {}),
+            // The workspace's shared servers stay out: their secrets are never stored here.
+            ...(journalledMcp ? { mcpConfig: journalledMcp } : {}),
             bindingVersion: stream?.bindingVersion ?? 1,
             ...(stream ? { stream } : {}),
           })

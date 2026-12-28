@@ -1,12 +1,13 @@
 import { join } from 'node:path'
 import { optionArgs } from '../../posture.js'
-import type {
-  HomeEdit,
-  LaunchMode,
-  PostureLaunch,
-  PostureRequest,
-  PostureResult,
-  UnmetRequirement,
+import {
+  type HomeEdit,
+  type LaunchMode,
+  type PostureLaunch,
+  type PostureRequest,
+  type PostureResult,
+  switchedOffNames,
+  type UnmetRequirement,
 } from '../../posture-types.js'
 import { parseHarnessVersion } from '../../version-policy.js'
 
@@ -103,6 +104,7 @@ export function codexPosture(launch: PostureLaunch, request: PostureRequest): Po
       `${codexMcpServerKey(name)}.default_tools_approval_mode="approve"`,
     ]),
     ...skillArgs(request),
+    ...switchedOffArgs(request),
     ...approval.args,
   ]
 
@@ -286,6 +288,22 @@ export function tomlString(value: string): string {
     else out += char
   }
   return `${out}"`
+}
+
+/**
+ * The person's own servers and plugins this session starts without (measured, 0.156.1). Codex
+ * splits a `-c` key on "." and takes no quotes, so a name with a dot cannot be named here; it
+ * stays on. A client takes none: the engine it joins runs the tools.
+ */
+function switchedOffArgs(request: PostureRequest): string[] {
+  if (request.mode === 'client') return []
+  const off = [
+    ...switchedOffNames(request.grants, 'mcp').map(codexMcpServerKey),
+    ...switchedOffNames(request.grants, 'plugin').map((name) => `plugins.${name}`),
+  ]
+  return off
+    .filter((key) => /^[^.=\s"']+\.[^.=\s"']+$/.test(key))
+    .flatMap((key) => ['-c', `${key}.enabled=false`])
 }
 
 /**

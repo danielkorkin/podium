@@ -14,6 +14,7 @@ import {
   unsupported,
 } from '../../manifest.js'
 import { piCatalog } from './catalog.js'
+import { piConfiguredTools } from './configured-tools.js'
 import { piContext } from './context.js'
 import { piConversationFile } from './conversation-file.js'
 import {
@@ -31,6 +32,7 @@ import { piPosture } from './posture.js'
 import { resolvePiSelection } from './selection.js'
 import { piSkills } from './skills.js'
 import { observePiState, piStateProvider } from './state.js'
+import { piSharedServersExtension } from './tools-extension.js'
 import { piTranscript } from './transcript.js'
 import { piUsage } from './usage.js'
 
@@ -115,6 +117,11 @@ export const piManifest: AgentManifest = {
     promptModeHints: false,
     handoff: false,
     mcp: 'none',
+    agentTools: {
+      mcpSwitch: 'blocked',
+      pluginSwitch: 'none',
+      note: 'Pi still starts a switched-off server but refuses its tools. Shared servers need Pi 1.6 or later.',
+    },
     hookInstall: 'settings-args',
     observationProvider: 'none',
     observationProtocol: 'generic',
@@ -217,8 +224,10 @@ export const piManifest: AgentManifest = {
 
   posture: piPosture,
   skills: piSkills,
+  configuredTools: piConfiguredTools,
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
+    const mcp = piSharedServersExtension(opts.mcpConfig, opts.runtimeDir)
     return {
       args: [
         ...(opts.resume
@@ -229,10 +238,12 @@ export const piManifest: AgentManifest = {
         ...modelArgs(opts.model),
         ...thinkingArgs(opts.effort),
         ...systemPromptArgs(instructions),
+        ...mcp.args,
         // `--` ends option parsing (documented: `pi -p -- "- Summarize…"`).
         ...promptArgv(opts.initialPrompt),
       ],
       cwd: opts.cwd,
+      ...(mcp.files.length ? { files: mcp.files } : {}),
     }
   },
 
@@ -261,7 +272,11 @@ export const piManifest: AgentManifest = {
     buildExec: supported((opts) => {
       const sessionId = opts.resumeValue ?? opts.sessionId ?? ''
       const toolLess = opts.toolPolicy === 'none'
+      const mcp = toolLess
+        ? { args: [], files: [] }
+        : piSharedServersExtension(opts.mcpConfig, opts.runtimeDir)
       return {
+        ...(mcp.files.length ? { files: mcp.files } : {}),
         args: [
           '-p',
           '--mode',
@@ -271,6 +286,7 @@ export const piManifest: AgentManifest = {
           ...modelArgs(opts.model),
           ...thinkingArgs(opts.effort),
           ...systemPromptArgs(opts.systemPrompt, opts.contextPrompt),
+          ...mcp.args,
           // Project trust (`--approve`) is the posture section's (POD-6858).
           // A tool-less turn runs on no-agent terms and refuses it itself.
           ...(toolLess ? NO_TOOLS_ARGS : []),

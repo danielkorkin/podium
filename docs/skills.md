@@ -1,16 +1,20 @@
-# Skills
+# Skills and profiles
 
-Settings → Personal → Skills chooses which skills your agents can use, project by project.
+Settings → Personal → Skills & profiles chooses which skills your agents can use, project by project.
+Its profiles can choose MCP servers and plugins too.
 
 ## What a choice does
 
 - **On or off is per project.** Switching a skill in one project never changes another. It can be for
   every agent or for one.
-- **A profile is a named set of skills to have on.** A project uses one profile or none; with none,
+- **A profile is a named set of skills to have on, and is always chosen per project.** Each project
+  uses one profile or none, and picking one never affects another project; with none,
   every skill is on. Switches in the project win over its profile. Editing a profile changes every
   project that uses it.
 - **A profile covers the skills that follow you**: those in your home folder, from plugins and from
   your account. A project's own skills and built-in ones stay on until you switch them off there.
+- **A profile can also choose MCP servers and plugins.** Until you switch that on in the profile, it
+  leaves them alone. See [MCP servers and plugins](agent-tools.md#profiles).
 - **New projects start with the default profile** (or with every skill). Changing the default leaves
   the projects you already have as they are. A session outside any project uses the default too.
 - Choices are personal (`skills` in your preferences) and go by the skill's **name**, so they apply

@@ -106,6 +106,7 @@ import type {
 import type { OnQueueAbandoned } from '../../queue-abandonment.js'
 import {
   type EngineSessionSpec,
+  inlineMcpConfig,
   instructionsText,
   type ModelPolicy,
   type SessionSpec,
@@ -249,6 +250,8 @@ export interface OpencodeRuntimeHost {
     /** Podium's grants: the spec's on create and resume, from
      *  {@link podiumGrantsFor} on wake. */
     grants: PodiumGrants
+    /** The session's MCP servers for this process start; never journalled. */
+    mcpConfig?: string
     env?: Readonly<Record<string, string>>
   }): Promise<OpencodeServerEndpoint>
   /**
@@ -3003,6 +3006,11 @@ export function createOpencodeRuntime(
     }
   }
 
+  const mcpOf = (spec: SessionSpec): { mcpConfig?: string } => {
+    const mcpConfig = inlineMcpConfig(spec)
+    return mcpConfig ? { mcpConfig } : {}
+  }
+
   async function createWithId(
     sessionId: SessionId,
     spec: SessionSpec,
@@ -3017,6 +3025,7 @@ export function createOpencodeRuntime(
       harnessContext: spec.harnessContext,
       posture: spec.posture,
       grants: spec.grants,
+      ...mcpOf(spec),
       ...(spec.env ? { env: spec.env } : {}),
     })
     const make = host.makeClient ?? createOpencodeClient
@@ -3084,6 +3093,7 @@ export function createOpencodeRuntime(
         harnessContext: spec.harnessContext,
         posture: spec.posture,
         grants: spec.grants,
+        ...mcpOf(spec),
         ...(spec.env ? { env: spec.env } : {}),
       })
       return attachSession({

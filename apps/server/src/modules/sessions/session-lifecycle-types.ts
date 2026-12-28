@@ -307,6 +307,8 @@ export interface SessionLifecycleDeps {
   instructionsForStart(input: {
     sessionId: SessionId
     cwd: string
+    /** Where it starts: with its folder, the project whose tool settings apply. */
+    machineId?: MachineId
     agentKind: AgentKind
     issueId?: IssueId
     workflowRevisionId?: string

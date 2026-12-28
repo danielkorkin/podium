@@ -1007,6 +1007,438 @@
       "encoded": "{\"phase\":\"unknown\",\"since\":\"since\",\"workingMsTotal\":1,\"nativeSubagentCount\":1,\"nativeSubagents\":[{\"id\":\"nativeSubagents[0].id\",\"type\":\"nativeSubagents[0].type\"}],\"awaitingSubagents\":true,\"idle\":{\"kind\":\"done\",\"summary\":\"idle.summary\"},\"need\":{\"kind\":\"question\",\"summary\":\"need.summary\",\"ask\":{\"toolName\":\"need.ask.toolName\",\"detail\":\"need.ask.detail\",\"canAlwaysAllow\":true},\"interview\":{\"questions\":[{\"question\":\"need.interview.questions[0].question\",\"header\":\"need.interview.questions[0].header\",\"multiSelect\":true,\"options\":[{\"label\":\"need.interview.questions[0].options[0].label\",\"description\":\"need.interview.questions[0].options[0].description\",\"preview\":\"need.interview.questions[0].options[0].preview\"}]}]}},\"error\":{\"class\":\"error.class\",\"retryable\":true,\"detail\":\"error.detail\"},\"compactingFrom\":{\"phase\":\"working\",\"awaitingSubagents\":true,\"idle\":{\"kind\":\"done\",\"summary\":\"compactingFrom.idle.summary\"},\"need\":{\"kind\":\"question\",\"summary\":\"compactingFrom.need.summary\",\"ask\":{\"toolName\":\"compactingFrom.need.ask.toolName\",\"detail\":\"compactingFrom.need.ask.detail\",\"canAlwaysAllow\":true},\"interview\":{\"questions\":[{\"question\":\"compactingFrom.need.interview.questions[0].question\",\"header\":\"compactingFrom.need.interview.questions[0].header\",\"multiSelect\":true,\"options\":[{\"label\":\"compactingFrom.need.interview.questions[0].options[0].label\",\"description\":\"compactingFrom.need.interview.questions[0].options[0].description\",\"preview\":\"compactingFrom.need.interview.questions[0].options[0].preview\"}]}]}},\"error\":{\"class\":\"compactingFrom.error.class\",\"retryable\":true,\"detail\":\"compactingFrom.error.detail\"}},\"observationGap\":{\"reason\":\"transcript_disabled\"},\"stateSource\":\"hook\",\"turnStartedAt\":\"turnStartedAt\"}"
     },
     {
+      "schema": "AgentToolHeader",
+      "variant": "minimal",
+      "wire": {
+        "name": "x-api-key",
+        "value": "",
+        "secret": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}"
+    },
+    {
+      "schema": "AgentToolHeader",
+      "variant": "full",
+      "wire": {
+        "name": "x-api-key",
+        "value": "",
+        "secret": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}"
+    },
+    {
+      "schema": "AgentToolKind",
+      "variant": "minimal",
+      "wire": "mcp",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"mcp\""
+    },
+    {
+      "schema": "AgentToolKind",
+      "variant": "full",
+      "wire": "mcp",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"mcp\""
+    },
+    {
+      "schema": "AgentToolProjectChoice",
+      "variant": "minimal",
+      "wire": {
+        "serverId": "server-1",
+        "repoId": "repoId",
+        "enabled": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"serverId\":\"server-1\",\"repoId\":\"repoId\",\"enabled\":true}"
+    },
+    {
+      "schema": "AgentToolProjectChoice",
+      "variant": "full",
+      "wire": {
+        "serverId": "server-1",
+        "repoId": "repoId",
+        "enabled": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"serverId\":\"server-1\",\"repoId\":\"repoId\",\"enabled\":true}"
+    },
+    {
+      "schema": "AgentToolSecretKey",
+      "variant": "minimal",
+      "wire": "agentTools.server-1.x-api-key",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"agentTools.server-1.x-api-key\""
+    },
+    {
+      "schema": "AgentToolSecretKey",
+      "variant": "full",
+      "wire": "agentTools.server-1.x-api-key",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"agentTools.server-1.x-api-key\""
+    },
+    {
+      "schema": "AgentToolSelection",
+      "variant": "minimal",
+      "wire": {},
+      "parseAdded": {
+        "servers": [],
+        "mcp": [],
+        "plugins": []
+      },
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"servers\":[],\"mcp\":[],\"plugins\":[]}"
+    },
+    {
+      "schema": "AgentToolSelection",
+      "variant": "full",
+      "wire": {
+        "servers": ["server-1"],
+        "mcp": ["mcp[0]"],
+        "plugins": ["plugins[0]"]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"servers\":[\"server-1\"],\"mcp\":[\"mcp[0]\"],\"plugins\":[\"plugins[0]\"]}"
+    },
+    {
+      "schema": "AgentToolServer",
+      "variant": "minimal",
+      "wire": {
+        "id": "server-1",
+        "name": "docs",
+        "transport": {
+          "type": "http",
+          "url": "https://example.test/transport.url"
+        }
+      },
+      "parseAdded": {
+        "transport.headers": [],
+        "enabled": true
+      },
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/transport.url\",\"headers\":[]},\"enabled\":true}"
+    },
+    {
+      "schema": "AgentToolServer",
+      "variant": "full/arm0",
+      "wire": {
+        "id": "server-1",
+        "name": "docs",
+        "transport": {
+          "type": "http",
+          "url": "https://example.test/transport.url",
+          "headers": [
+            {
+              "name": "x-api-key",
+              "value": "",
+              "secret": true
+            }
+          ]
+        },
+        "enabled": true,
+        "harnesses": ["harnesses[0]"]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"harnesses[0]\"]}"
+    },
+    {
+      "schema": "AgentToolServer",
+      "variant": "full/arm1",
+      "wire": {
+        "id": "server-1",
+        "name": "docs",
+        "transport": {
+          "type": "stdio",
+          "command": "transport.command",
+          "args": ["transport.args[0]"],
+          "env": [
+            {
+              "name": "DOCS_REGION",
+              "value": "west",
+              "secret": false
+            }
+          ]
+        },
+        "enabled": false,
+        "harnesses": ["harnesses[0]"]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"transport.command\",\"args\":[\"transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}]},\"enabled\":false,\"harnesses\":[\"harnesses[0]\"]}"
+    },
+    {
+      "schema": "AgentToolServerId",
+      "variant": "minimal",
+      "wire": "server-1",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"server-1\""
+    },
+    {
+      "schema": "AgentToolServerId",
+      "variant": "full",
+      "wire": "server-1",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"server-1\""
+    },
+    {
+      "schema": "AgentToolServerName",
+      "variant": "minimal",
+      "wire": "docs",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"docs\""
+    },
+    {
+      "schema": "AgentToolServerName",
+      "variant": "full",
+      "wire": "docs",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"docs\""
+    },
+    {
+      "schema": "AgentToolsPolicy",
+      "variant": "minimal",
+      "wire": {},
+      "parseAdded": {
+        "servers": [],
+        "projects": [],
+        "switches": []
+      },
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"servers\":[],\"projects\":[],\"switches\":[]}"
+    },
+    {
+      "schema": "AgentToolsPolicy",
+      "variant": "full/arm0",
+      "wire": {
+        "servers": [
+          {
+            "id": "server-1",
+            "name": "docs",
+            "transport": {
+              "type": "http",
+              "url": "https://example.test/servers%5B0%5D.transport.url",
+              "headers": [
+                {
+                  "name": "x-api-key",
+                  "value": "",
+                  "secret": true
+                }
+              ]
+            },
+            "enabled": true,
+            "harnesses": ["servers[0].harnesses[0]"]
+          }
+        ],
+        "projects": [
+          {
+            "serverId": "server-1",
+            "repoId": "projects[0].repoId",
+            "enabled": true
+          }
+        ],
+        "switches": [
+          {
+            "harness": "switches[0].harness",
+            "kind": "mcp",
+            "name": "switches[0].name",
+            "repoId": "switches[0].repoId",
+            "enabled": true
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"projects[0].repoId\",\"enabled\":true}],\"switches\":[{\"harness\":\"switches[0].harness\",\"kind\":\"mcp\",\"name\":\"switches[0].name\",\"repoId\":\"switches[0].repoId\",\"enabled\":true}]}"
+    },
+    {
+      "schema": "AgentToolsPolicy",
+      "variant": "full/arm1",
+      "wire": {
+        "servers": [
+          {
+            "id": "server-1",
+            "name": "docs",
+            "transport": {
+              "type": "stdio",
+              "command": "servers[0].transport.command",
+              "args": ["servers[0].transport.args[0]"],
+              "env": [
+                {
+                  "name": "DOCS_REGION",
+                  "value": "west",
+                  "secret": false
+                }
+              ]
+            },
+            "enabled": false,
+            "harnesses": ["servers[0].harnesses[0]"]
+          }
+        ],
+        "projects": [
+          {
+            "serverId": "server-1",
+            "repoId": "projects[0].repoId",
+            "enabled": false
+          }
+        ],
+        "switches": [
+          {
+            "harness": "switches[0].harness",
+            "kind": "plugin",
+            "name": "switches[0].name",
+            "repoId": "switches[0].repoId",
+            "enabled": false
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"servers[0].transport.command\",\"args\":[\"servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}]},\"enabled\":false,\"harnesses\":[\"servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"projects[0].repoId\",\"enabled\":false}],\"switches\":[{\"harness\":\"switches[0].harness\",\"kind\":\"plugin\",\"name\":\"switches[0].name\",\"repoId\":\"switches[0].repoId\",\"enabled\":false}]}"
+    },
+    {
+      "schema": "AgentToolSwitch",
+      "variant": "minimal",
+      "wire": {
+        "harness": "harness",
+        "kind": "mcp",
+        "name": "name",
+        "enabled": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"harness\":\"harness\",\"kind\":\"mcp\",\"name\":\"name\",\"enabled\":true}"
+    },
+    {
+      "schema": "AgentToolSwitch",
+      "variant": "full",
+      "wire": {
+        "harness": "harness",
+        "kind": "mcp",
+        "name": "name",
+        "repoId": "repoId",
+        "enabled": true
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"harness\":\"harness\",\"kind\":\"mcp\",\"name\":\"name\",\"repoId\":\"repoId\",\"enabled\":true}"
+    },
+    {
+      "schema": "AgentToolTransport",
+      "variant": "minimal",
+      "wire": {
+        "type": "http",
+        "url": "https://example.test/url"
+      },
+      "parseAdded": {
+        "headers": []
+      },
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"type\":\"http\",\"url\":\"https://example.test/url\",\"headers\":[]}"
+    },
+    {
+      "schema": "AgentToolTransport",
+      "variant": "full/arm0",
+      "wire": {
+        "type": "http",
+        "url": "https://example.test/url",
+        "headers": [
+          {
+            "name": "x-api-key",
+            "value": "",
+            "secret": true
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"type\":\"http\",\"url\":\"https://example.test/url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]}"
+    },
+    {
+      "schema": "AgentToolTransport",
+      "variant": "full/arm1",
+      "wire": {
+        "type": "stdio",
+        "command": "command",
+        "args": ["args[0]"],
+        "env": [
+          {
+            "name": "DOCS_REGION",
+            "value": "west",
+            "secret": false
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"type\":\"stdio\",\"command\":\"command\",\"args\":[\"args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}]}"
+    },
+    {
+      "schema": "AgentToolVariable",
+      "variant": "minimal",
+      "wire": {
+        "name": "DOCS_REGION",
+        "value": "west",
+        "secret": false
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}"
+    },
+    {
+      "schema": "AgentToolVariable",
+      "variant": "full",
+      "wire": {
+        "name": "DOCS_REGION",
+        "value": "west",
+        "secret": false
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}"
+    },
+    {
       "schema": "ArtifactId",
       "variant": "minimal",
       "wire": "x",
@@ -5818,15 +6250,20 @@
         "deployment": {},
         "daemonLink": {
           "trustedNetworks": []
+        },
+        "agentTools": {
+          "servers": [],
+          "projects": [],
+          "switches": []
         }
       },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":80,\"loadPerCore\":1.5,\"maxIdleSessions\":8,\"idleMinutes\":30,\"idleShellMinutes\":60,\"backstopMinutes\":2880},\"gitWorkflow\":{\"defaultParentBranch\":\"\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{},\"worktreeGc\":{\"mode\":\"propose\",\"afterDays\":14},\"transcripts\":{},\"deployment\":{},\"daemonLink\":{\"trustedNetworks\":[]}}"
+      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":80,\"loadPerCore\":1.5,\"maxIdleSessions\":8,\"idleMinutes\":30,\"idleShellMinutes\":60,\"backstopMinutes\":2880},\"gitWorkflow\":{\"defaultParentBranch\":\"\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{},\"worktreeGc\":{\"mode\":\"propose\",\"afterDays\":14},\"transcripts\":{},\"deployment\":{},\"daemonLink\":{\"trustedNetworks\":[]},\"agentTools\":{\"servers\":[],\"projects\":[],\"switches\":[]}}"
     },
     {
       "schema": "InstancePreferences",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "hibernation": {
           "enabled": true,
@@ -5868,12 +6305,138 @@
         },
         "daemonLink": {
           "trustedNetworks": ["192.168.1.0/24"]
+        },
+        "agentTools": {
+          "servers": [
+            {
+              "id": "server-1",
+              "name": "docs",
+              "transport": {
+                "type": "http",
+                "url": "https://example.test/agentTools.servers%5B0%5D.transport.url",
+                "headers": [
+                  {
+                    "name": "x-api-key",
+                    "value": "",
+                    "secret": true
+                  }
+                ]
+              },
+              "enabled": true,
+              "harnesses": ["agentTools.servers[0].harnesses[0]"]
+            }
+          ],
+          "projects": [
+            {
+              "serverId": "server-1",
+              "repoId": "agentTools.projects[0].repoId",
+              "enabled": true
+            }
+          ],
+          "switches": [
+            {
+              "harness": "agentTools.switches[0].harness",
+              "kind": "mcp",
+              "name": "agentTools.switches[0].name",
+              "repoId": "agentTools.switches[0].repoId",
+              "enabled": true
+            }
+          ]
         }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":50,\"loadPerCore\":1,\"maxIdleSessions\":1,\"idleMinutes\":1,\"idleShellMinutes\":1,\"backstopMinutes\":60},\"gitWorkflow\":{\"defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{\"experimental.key\":true},\"worktreeGc\":{\"mode\":\"off\",\"afterDays\":1},\"transcripts\":{\"mirror\":true},\"deployment\":{\"authOpenMode\":true,\"updateChannel\":\"stable\",\"connectEnabled\":true,\"telemetryUsage\":\"on\",\"telemetryCrash\":\"on\",\"telemetryInstallId\":\"deployment.telemetryInstallId\",\"telemetrySince\":1},\"daemonLink\":{\"trustedNetworks\":[\"192.168.1.0/24\"]}}"
+      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":50,\"loadPerCore\":1,\"maxIdleSessions\":1,\"idleMinutes\":1,\"idleShellMinutes\":1,\"backstopMinutes\":60},\"gitWorkflow\":{\"defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{\"experimental.key\":true},\"worktreeGc\":{\"mode\":\"off\",\"afterDays\":1},\"transcripts\":{\"mirror\":true},\"deployment\":{\"authOpenMode\":true,\"updateChannel\":\"stable\",\"connectEnabled\":true,\"telemetryUsage\":\"on\",\"telemetryCrash\":\"on\",\"telemetryInstallId\":\"deployment.telemetryInstallId\",\"telemetrySince\":1},\"daemonLink\":{\"trustedNetworks\":[\"192.168.1.0/24\"]},\"agentTools\":{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/agentTools.servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":true}],\"switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"mcp\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":true}]}}"
+    },
+    {
+      "schema": "InstancePreferences",
+      "variant": "full/arm1",
+      "wire": {
+        "hibernation": {
+          "enabled": false,
+          "memoryPct": 51,
+          "loadPerCore": 2,
+          "maxIdleSessions": 2,
+          "idleMinutes": 2,
+          "idleShellMinutes": 2,
+          "backstopMinutes": 61
+        },
+        "gitWorkflow": {
+          "defaultParentBranch": "gitWorkflow.defaultParentBranch",
+          "autoRebaseBeforeMerge": false
+        },
+        "issues": {
+          "assistantEnabled": false
+        },
+        "steward": {
+          "enabled": false
+        },
+        "experimental": {
+          "experimental.key": false
+        },
+        "worktreeGc": {
+          "mode": "propose",
+          "afterDays": 2
+        },
+        "transcripts": {
+          "mirror": false
+        },
+        "deployment": {
+          "authOpenMode": false,
+          "updateChannel": "edge",
+          "connectEnabled": false,
+          "telemetryUsage": "off",
+          "telemetryCrash": "off",
+          "telemetryInstallId": "deployment.telemetryInstallId",
+          "telemetrySince": 2
+        },
+        "daemonLink": {
+          "trustedNetworks": ["192.168.1.0/24"]
+        },
+        "agentTools": {
+          "servers": [
+            {
+              "id": "server-1",
+              "name": "docs",
+              "transport": {
+                "type": "stdio",
+                "command": "agentTools.servers[0].transport.command",
+                "args": ["agentTools.servers[0].transport.args[0]"],
+                "env": [
+                  {
+                    "name": "DOCS_REGION",
+                    "value": "west",
+                    "secret": false
+                  }
+                ]
+              },
+              "enabled": false,
+              "harnesses": ["agentTools.servers[0].harnesses[0]"]
+            }
+          ],
+          "projects": [
+            {
+              "serverId": "server-1",
+              "repoId": "agentTools.projects[0].repoId",
+              "enabled": false
+            }
+          ],
+          "switches": [
+            {
+              "harness": "agentTools.switches[0].harness",
+              "kind": "plugin",
+              "name": "agentTools.switches[0].name",
+              "repoId": "agentTools.switches[0].repoId",
+              "enabled": false
+            }
+          ]
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"hibernation\":{\"enabled\":false,\"memoryPct\":51,\"loadPerCore\":2,\"maxIdleSessions\":2,\"idleMinutes\":2,\"idleShellMinutes\":2,\"backstopMinutes\":61},\"gitWorkflow\":{\"defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"autoRebaseBeforeMerge\":false},\"issues\":{\"assistantEnabled\":false},\"steward\":{\"enabled\":false},\"experimental\":{\"experimental.key\":false},\"worktreeGc\":{\"mode\":\"propose\",\"afterDays\":2},\"transcripts\":{\"mirror\":false},\"deployment\":{\"authOpenMode\":false,\"updateChannel\":\"edge\",\"connectEnabled\":false,\"telemetryUsage\":\"off\",\"telemetryCrash\":\"off\",\"telemetryInstallId\":\"deployment.telemetryInstallId\",\"telemetrySince\":2},\"daemonLink\":{\"trustedNetworks\":[\"192.168.1.0/24\"]},\"agentTools\":{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"agentTools.servers[0].transport.command\",\"args\":[\"agentTools.servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}]},\"enabled\":false,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":false}],\"switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"plugin\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":false}]}}"
     },
     {
       "schema": "InstancePreferencesWire",
@@ -5886,7 +6449,7 @@
     },
     {
       "schema": "InstancePreferencesWire",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "hibernation.enabled": true,
         "hibernation.memoryPct": 50,
@@ -5912,12 +6475,118 @@
         "deployment.telemetryCrash": "on",
         "deployment.telemetryInstallId": "deployment.telemetryInstallId",
         "deployment.telemetrySince": 1,
-        "daemonLink.trustedNetworks": ["192.168.1.0/24"]
+        "daemonLink.trustedNetworks": ["192.168.1.0/24"],
+        "agentTools.servers": [
+          {
+            "id": "server-1",
+            "name": "docs",
+            "transport": {
+              "type": "http",
+              "url": "https://example.test/agentTools.servers%5B0%5D.transport.url",
+              "headers": [
+                {
+                  "name": "x-api-key",
+                  "value": "",
+                  "secret": true
+                }
+              ]
+            },
+            "enabled": true,
+            "harnesses": ["agentTools.servers[0].harnesses[0]"]
+          }
+        ],
+        "agentTools.projects": [
+          {
+            "serverId": "server-1",
+            "repoId": "agentTools.projects[0].repoId",
+            "enabled": true
+          }
+        ],
+        "agentTools.switches": [
+          {
+            "harness": "agentTools.switches[0].harness",
+            "kind": "mcp",
+            "name": "agentTools.switches[0].name",
+            "repoId": "agentTools.switches[0].repoId",
+            "enabled": true
+          }
+        ]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation.enabled\":true,\"hibernation.memoryPct\":50,\"hibernation.loadPerCore\":1,\"hibernation.maxIdleSessions\":1,\"hibernation.idleMinutes\":1,\"hibernation.idleShellMinutes\":1,\"hibernation.backstopMinutes\":60,\"gitWorkflow.defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"gitWorkflow.autoRebaseBeforeMerge\":true,\"issues.assistantEnabled\":true,\"steward.enabled\":true,\"experimental\":{\"experimental.key\":true},\"worktreeGc.mode\":\"off\",\"worktreeGc.afterDays\":1,\"transcripts.mirror\":true,\"deployment.authOpenMode\":true,\"deployment.updateChannel\":\"stable\",\"deployment.connectEnabled\":true,\"deployment.telemetryUsage\":\"on\",\"deployment.telemetryCrash\":\"on\",\"deployment.telemetryInstallId\":\"deployment.telemetryInstallId\",\"deployment.telemetrySince\":1,\"daemonLink.trustedNetworks\":[\"192.168.1.0/24\"]}"
+      "encoded": "{\"hibernation.enabled\":true,\"hibernation.memoryPct\":50,\"hibernation.loadPerCore\":1,\"hibernation.maxIdleSessions\":1,\"hibernation.idleMinutes\":1,\"hibernation.idleShellMinutes\":1,\"hibernation.backstopMinutes\":60,\"gitWorkflow.defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"gitWorkflow.autoRebaseBeforeMerge\":true,\"issues.assistantEnabled\":true,\"steward.enabled\":true,\"experimental\":{\"experimental.key\":true},\"worktreeGc.mode\":\"off\",\"worktreeGc.afterDays\":1,\"transcripts.mirror\":true,\"deployment.authOpenMode\":true,\"deployment.updateChannel\":\"stable\",\"deployment.connectEnabled\":true,\"deployment.telemetryUsage\":\"on\",\"deployment.telemetryCrash\":\"on\",\"deployment.telemetryInstallId\":\"deployment.telemetryInstallId\",\"deployment.telemetrySince\":1,\"daemonLink.trustedNetworks\":[\"192.168.1.0/24\"],\"agentTools.servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/agentTools.servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"agentTools.projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":true}],\"agentTools.switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"mcp\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":true}]}"
+    },
+    {
+      "schema": "InstancePreferencesWire",
+      "variant": "full/arm1",
+      "wire": {
+        "hibernation.enabled": false,
+        "hibernation.memoryPct": 51,
+        "hibernation.loadPerCore": 2,
+        "hibernation.maxIdleSessions": 2,
+        "hibernation.idleMinutes": 2,
+        "hibernation.idleShellMinutes": 2,
+        "hibernation.backstopMinutes": 61,
+        "gitWorkflow.defaultParentBranch": "gitWorkflow.defaultParentBranch",
+        "gitWorkflow.autoRebaseBeforeMerge": false,
+        "issues.assistantEnabled": false,
+        "steward.enabled": false,
+        "experimental": {
+          "experimental.key": false
+        },
+        "worktreeGc.mode": "propose",
+        "worktreeGc.afterDays": 2,
+        "transcripts.mirror": false,
+        "deployment.authOpenMode": false,
+        "deployment.updateChannel": "edge",
+        "deployment.connectEnabled": false,
+        "deployment.telemetryUsage": "off",
+        "deployment.telemetryCrash": "off",
+        "deployment.telemetryInstallId": "deployment.telemetryInstallId",
+        "deployment.telemetrySince": 2,
+        "daemonLink.trustedNetworks": ["192.168.1.0/24"],
+        "agentTools.servers": [
+          {
+            "id": "server-1",
+            "name": "docs",
+            "transport": {
+              "type": "stdio",
+              "command": "agentTools.servers[0].transport.command",
+              "args": ["agentTools.servers[0].transport.args[0]"],
+              "env": [
+                {
+                  "name": "DOCS_REGION",
+                  "value": "west",
+                  "secret": false
+                }
+              ]
+            },
+            "enabled": false,
+            "harnesses": ["agentTools.servers[0].harnesses[0]"]
+          }
+        ],
+        "agentTools.projects": [
+          {
+            "serverId": "server-1",
+            "repoId": "agentTools.projects[0].repoId",
+            "enabled": false
+          }
+        ],
+        "agentTools.switches": [
+          {
+            "harness": "agentTools.switches[0].harness",
+            "kind": "plugin",
+            "name": "agentTools.switches[0].name",
+            "repoId": "agentTools.switches[0].repoId",
+            "enabled": false
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"hibernation.enabled\":false,\"hibernation.memoryPct\":51,\"hibernation.loadPerCore\":2,\"hibernation.maxIdleSessions\":2,\"hibernation.idleMinutes\":2,\"hibernation.idleShellMinutes\":2,\"hibernation.backstopMinutes\":61,\"gitWorkflow.defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"gitWorkflow.autoRebaseBeforeMerge\":false,\"issues.assistantEnabled\":false,\"steward.enabled\":false,\"experimental\":{\"experimental.key\":false},\"worktreeGc.mode\":\"propose\",\"worktreeGc.afterDays\":2,\"transcripts.mirror\":false,\"deployment.authOpenMode\":false,\"deployment.updateChannel\":\"edge\",\"deployment.connectEnabled\":false,\"deployment.telemetryUsage\":\"off\",\"deployment.telemetryCrash\":\"off\",\"deployment.telemetryInstallId\":\"deployment.telemetryInstallId\",\"deployment.telemetrySince\":2,\"daemonLink.trustedNetworks\":[\"192.168.1.0/24\"],\"agentTools.servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"agentTools.servers[0].transport.command\",\"args\":[\"agentTools.servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}]},\"enabled\":false,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"agentTools.projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":false}],\"agentTools.switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"plugin\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":false}]}"
     },
     {
       "schema": "IntegrationSecrets",
@@ -12685,7 +13354,12 @@
             {
               "id": "skills.profiles[0].id",
               "name": "skills.profiles[0].name",
-              "skills": ["skills.profiles[0].skills[0]"]
+              "skills": ["skills.profiles[0].skills[0]"],
+              "tools": {
+                "servers": ["server-1"],
+                "mcp": ["skills.profiles[0].tools.mcp[0]"],
+                "plugins": ["skills.profiles[0].tools.plugins[0]"]
+              }
             }
           ],
           "defaultProfileId": "skills.defaultProfileId"
@@ -12694,7 +13368,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"userId\":\"userId\",\"roles\":{\"coding\":{\"accountId\":\"roles.coding.accountId\",\"credentialId\":\"roles.coding.credentialId\",\"model\":\"roles.coding.model\",\"effort\":\"roles.coding.effort\",\"harness\":\"claude-code\",\"subagentModel\":\"roles.coding.subagentModel\",\"startScreen\":\"native\",\"seedCliTheme\":true},\"background\":{\"accountId\":\"roles.background.accountId\",\"credentialId\":\"roles.background.credentialId\",\"model\":\"roles.background.model\",\"effort\":\"roles.background.effort\",\"harness\":\"claude-code\"}},\"sidebar\":{\"repoSort\":\"alphabetical\",\"repoOrder\":[\"sidebar.repoOrder[0]\"]},\"autoContinue\":{\"enabled\":true,\"promptDismissed\":true},\"notifications\":{\"web\":true,\"email\":true,\"emailMuted\":[\"mention\"],\"ntfyTopic\":\"notifications.ntfyTopic\",\"notices\":{\"mention\":true,\"credentialAttention\":true,\"credentialShared\":true,\"harnessInstalls\":true,\"serverHealth\":true,\"concertmasterAsk\":true}},\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster\":{\"activityLabels\":true},\"timeZone\":\"timeZone\",\"memory\":{\"enabled\":true,\"budgetTokens\":300},\"skills\":{\"projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"]}],\"defaultProfileId\":\"skills.defaultProfileId\"}}"
+      "encoded": "{\"userId\":\"userId\",\"roles\":{\"coding\":{\"accountId\":\"roles.coding.accountId\",\"credentialId\":\"roles.coding.credentialId\",\"model\":\"roles.coding.model\",\"effort\":\"roles.coding.effort\",\"harness\":\"claude-code\",\"subagentModel\":\"roles.coding.subagentModel\",\"startScreen\":\"native\",\"seedCliTheme\":true},\"background\":{\"accountId\":\"roles.background.accountId\",\"credentialId\":\"roles.background.credentialId\",\"model\":\"roles.background.model\",\"effort\":\"roles.background.effort\",\"harness\":\"claude-code\"}},\"sidebar\":{\"repoSort\":\"alphabetical\",\"repoOrder\":[\"sidebar.repoOrder[0]\"]},\"autoContinue\":{\"enabled\":true,\"promptDismissed\":true},\"notifications\":{\"web\":true,\"email\":true,\"emailMuted\":[\"mention\"],\"ntfyTopic\":\"notifications.ntfyTopic\",\"notices\":{\"mention\":true,\"credentialAttention\":true,\"credentialShared\":true,\"harnessInstalls\":true,\"serverHealth\":true,\"concertmasterAsk\":true}},\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster\":{\"activityLabels\":true},\"timeZone\":\"timeZone\",\"memory\":{\"enabled\":true,\"budgetTokens\":300},\"skills\":{\"projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"defaultProfileId\":\"skills.defaultProfileId\"}}"
     },
     {
       "schema": "PersonalPreferenceState",
@@ -13366,7 +14040,7 @@
     },
     {
       "schema": "SecretPresenceListWire",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "presence": [
           {
@@ -13381,6 +14055,24 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"presence\":[{\"key\":\"integrations.linearApiKey\",\"present\":true,\"fingerprint\":\"presence[0].fingerprint\",\"updatedAt\":\"presence[0].updatedAt\"}]}"
+    },
+    {
+      "schema": "SecretPresenceListWire",
+      "variant": "full/arm1",
+      "wire": {
+        "presence": [
+          {
+            "key": "agentTools.server-1.x-api-key",
+            "present": false,
+            "fingerprint": "presence[0].fingerprint",
+            "updatedAt": "presence[0].updatedAt"
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"presence\":[{\"key\":\"agentTools.server-1.x-api-key\",\"present\":false,\"fingerprint\":\"presence[0].fingerprint\",\"updatedAt\":\"presence[0].updatedAt\"}]}"
     },
     {
       "schema": "SecretPresenceWire",
@@ -13398,7 +14090,7 @@
     },
     {
       "schema": "SecretPresenceWire",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "key": "integrations.linearApiKey",
         "present": true,
@@ -13409,6 +14101,20 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"key\":\"integrations.linearApiKey\",\"present\":true,\"fingerprint\":\"fingerprint\",\"updatedAt\":\"updatedAt\"}"
+    },
+    {
+      "schema": "SecretPresenceWire",
+      "variant": "full/arm1",
+      "wire": {
+        "key": "agentTools.server-1.x-api-key",
+        "present": false,
+        "fingerprint": "fingerprint",
+        "updatedAt": "updatedAt"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"key\":\"agentTools.server-1.x-api-key\",\"present\":false,\"fingerprint\":\"fingerprint\",\"updatedAt\":\"updatedAt\"}"
     },
     {
       "schema": "ServerSecret",
@@ -18666,6 +19372,33 @@
       "encoded": "{\"workState\":\"planning\"}"
     },
     {
+      "schema": "SettingsSecretKey",
+      "variant": "minimal",
+      "wire": "integrations.linearApiKey",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"integrations.linearApiKey\""
+    },
+    {
+      "schema": "SettingsSecretKey",
+      "variant": "full/arm0",
+      "wire": "integrations.linearApiKey",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"integrations.linearApiKey\""
+    },
+    {
+      "schema": "SettingsSecretKey",
+      "variant": "full/arm1",
+      "wire": "agentTools.server-1.x-api-key",
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "\"agentTools.server-1.x-api-key\""
+    },
+    {
       "schema": "Sidebar",
       "variant": "minimal",
       "wire": {},
@@ -18741,7 +19474,12 @@
           {
             "id": "profiles[0].id",
             "name": "profiles[0].name",
-            "skills": ["profiles[0].skills[0]"]
+            "skills": ["profiles[0].skills[0]"],
+            "tools": {
+              "servers": ["server-1"],
+              "mcp": ["profiles[0].tools.mcp[0]"],
+              "plugins": ["profiles[0].tools.plugins[0]"]
+            }
           }
         ],
         "defaultProfileId": "defaultProfileId"
@@ -18749,7 +19487,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"projects\":[{\"repoId\":\"projects[0].repoId\",\"profileId\":\"projects[0].profileId\",\"rules\":[{\"skill\":\"projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"profiles\":[{\"id\":\"profiles[0].id\",\"name\":\"profiles[0].name\",\"skills\":[\"profiles[0].skills[0]\"]}],\"defaultProfileId\":\"defaultProfileId\"}"
+      "encoded": "{\"projects\":[{\"repoId\":\"projects[0].repoId\",\"profileId\":\"projects[0].profileId\",\"rules\":[{\"skill\":\"projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"profiles\":[{\"id\":\"profiles[0].id\",\"name\":\"profiles[0].name\",\"skills\":[\"profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"profiles[0].tools.mcp[0]\"],\"plugins\":[\"profiles[0].tools.plugins[0]\"]}}],\"defaultProfileId\":\"defaultProfileId\"}"
     },
     {
       "schema": "SkillProfile",
@@ -18770,12 +19508,17 @@
       "wire": {
         "id": "id",
         "name": "name",
-        "skills": ["skills[0]"]
+        "skills": ["skills[0]"],
+        "tools": {
+          "servers": ["server-1"],
+          "mcp": ["tools.mcp[0]"],
+          "plugins": ["tools.plugins[0]"]
+        }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"id\":\"id\",\"name\":\"name\",\"skills\":[\"skills[0]\"]}"
+      "encoded": "{\"id\":\"id\",\"name\":\"name\",\"skills\":[\"skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"tools.mcp[0]\"],\"plugins\":[\"tools.plugins[0]\"]}}"
     },
     {
       "schema": "SkillRule",
@@ -21456,7 +22199,12 @@
           {
             "id": "skills.profiles[0].id",
             "name": "skills.profiles[0].name",
-            "skills": ["skills.profiles[0].skills[0]"]
+            "skills": ["skills.profiles[0].skills[0]"],
+            "tools": {
+              "servers": ["server-1"],
+              "mcp": ["skills.profiles[0].tools.mcp[0]"],
+              "plugins": ["skills.profiles[0].tools.plugins[0]"]
+            }
           }
         ],
         "skills.defaultProfileId": "skills.defaultProfileId"
@@ -21464,7 +22212,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"userId\":\"userId\",\"roles.coding.accountId\":\"roles.coding.accountId\",\"roles.coding.credentialId\":\"roles.coding.credentialId\",\"roles.coding.model\":\"roles.coding.model\",\"roles.coding.effort\":\"roles.coding.effort\",\"roles.coding.harness\":\"claude-code\",\"roles.coding.subagentModel\":\"roles.coding.subagentModel\",\"roles.coding.startScreen\":\"native\",\"roles.coding.seedCliTheme\":true,\"roles.background.accountId\":\"roles.background.accountId\",\"roles.background.credentialId\":\"roles.background.credentialId\",\"roles.background.model\":\"roles.background.model\",\"roles.background.effort\":\"roles.background.effort\",\"roles.background.harness\":\"claude-code\",\"sidebar.repoSort\":\"alphabetical\",\"sidebar.repoOrder\":[\"sidebar.repoOrder[0]\"],\"autoContinue.enabled\":true,\"autoContinue.promptDismissed\":true,\"notifications.web\":true,\"notifications.email\":true,\"notifications.emailMuted\":[\"mention\"],\"notifications.ntfyTopic\":\"notifications.ntfyTopic\",\"notifications.notices.mention\":true,\"notifications.notices.credentialAttention\":true,\"notifications.notices.credentialShared\":true,\"notifications.notices.harnessInstalls\":true,\"notifications.notices.serverHealth\":true,\"notifications.notices.concertmasterAsk\":true,\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster.activityLabels\":true,\"timeZone\":\"timeZone\",\"memory.enabled\":true,\"memory.budgetTokens\":300,\"skills.projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"skills.profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"]}],\"skills.defaultProfileId\":\"skills.defaultProfileId\"}"
+      "encoded": "{\"userId\":\"userId\",\"roles.coding.accountId\":\"roles.coding.accountId\",\"roles.coding.credentialId\":\"roles.coding.credentialId\",\"roles.coding.model\":\"roles.coding.model\",\"roles.coding.effort\":\"roles.coding.effort\",\"roles.coding.harness\":\"claude-code\",\"roles.coding.subagentModel\":\"roles.coding.subagentModel\",\"roles.coding.startScreen\":\"native\",\"roles.coding.seedCliTheme\":true,\"roles.background.accountId\":\"roles.background.accountId\",\"roles.background.credentialId\":\"roles.background.credentialId\",\"roles.background.model\":\"roles.background.model\",\"roles.background.effort\":\"roles.background.effort\",\"roles.background.harness\":\"claude-code\",\"sidebar.repoSort\":\"alphabetical\",\"sidebar.repoOrder\":[\"sidebar.repoOrder[0]\"],\"autoContinue.enabled\":true,\"autoContinue.promptDismissed\":true,\"notifications.web\":true,\"notifications.email\":true,\"notifications.emailMuted\":[\"mention\"],\"notifications.ntfyTopic\":\"notifications.ntfyTopic\",\"notifications.notices.mention\":true,\"notifications.notices.credentialAttention\":true,\"notifications.notices.credentialShared\":true,\"notifications.notices.harnessInstalls\":true,\"notifications.notices.serverHealth\":true,\"notifications.notices.concertmasterAsk\":true,\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster.activityLabels\":true,\"timeZone\":\"timeZone\",\"memory.enabled\":true,\"memory.budgetTokens\":300,\"skills.projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"skills.profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"skills.defaultProfileId\":\"skills.defaultProfileId\"}"
     },
     {
       "schema": "UserRole",

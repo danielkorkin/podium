@@ -101,7 +101,7 @@
 import {
   SERVER_SECRET_KEYS,
   SETTINGS_CLASSIFICATION,
-  ServerSecretKey,
+  SettingsSecretKey,
   type SettingsTier,
   settingsPathsInTier,
   settingsTierRow,
@@ -295,7 +295,7 @@ const CLOSED_VOCABULARY_ERRORS: ErrorConsistency = {
  * is precisely the ambiguity this pair removes at the command layer.
  */
 export const settingsSetSecretInput = z.object({
-  key: ServerSecretKey,
+  key: SettingsSecretKey,
   value: z
     .string()
     .min(1)
@@ -343,7 +343,7 @@ export const settingsSetSecretContract = {
 
 /** Remove one server-owned secret. ADR 1: `tombstone: 'hard-delete'`, "cleared
  *  server-side" — there is no tombstone and no recovery path. */
-export const settingsClearSecretInput = z.object({ key: ServerSecretKey })
+export const settingsClearSecretInput = z.object({ key: SettingsSecretKey })
 
 export const settingsClearSecretContract = {
   name: 'settings.clearSecret',

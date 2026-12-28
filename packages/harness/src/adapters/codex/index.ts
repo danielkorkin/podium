@@ -20,11 +20,13 @@ import {
 } from '../../manifest.js'
 import { classifyCodexLoginStatus } from '../../manifests/codex-login-status.js'
 import { MCP_HEADER_ENV_PREFIX, mcpHeaderEnvVariable } from '../../mcp-header-env.js'
+import { type McpServerEntry, mcpServerEntries } from '../../mcp-servers.js'
 import { scheduleStatPoll } from '../../transcript-types.js'
 import { CODEX_VERSION_POLICY, harnessVersionFloor } from '../../version-policy.js'
 import { readFreshnessFromAuthContents, readIdentityFromAuthContents } from './auth-identity.js'
 import { codexCatalog } from './catalog.js'
 import { codexComposer } from './composer.js'
+import { codexConfiguredTools } from './configured-tools.js'
 import { codexContext } from './context.js'
 import { codexInvocationPublisher } from './context-invocation.js'
 import { codexConversationFile } from './conversation-file.js'
@@ -137,11 +139,51 @@ function bearerEnvVar(serverName: string): string {
   return `${MCP_BEARER_ENV_PREFIX}${serverName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`
 }
 
-const CODEX_COMMAND_ENV_EXCLUDE = `shell_environment_policy.exclude=${JSON.stringify([
-  ...deliveredEnvVariables(CODEX_ACCEPTS),
-  `${MCP_BEARER_ENV_PREFIX}*`,
-  `${MCP_HEADER_ENV_PREFIX}*`,
-])}`
+/** The prefix of the variables that carry a command server's own variables to it. */
+const MCP_STDIO_ENV_PREFIX = 'PODIUM_MCP_ENV_'
+
+const codexCommandEnvExclude = (alsoHidden: readonly string[] = []): string =>
+  `shell_environment_policy.exclude=${JSON.stringify([
+    ...deliveredEnvVariables(CODEX_ACCEPTS),
+    `${MCP_BEARER_ENV_PREFIX}*`,
+    `${MCP_HEADER_ENV_PREFIX}*`,
+    `${MCP_STDIO_ENV_PREFIX}*`,
+    ...alsoHidden,
+  ])}`
+
+const CODEX_COMMAND_ENV_EXCLUDE = codexCommandEnvExclude()
+
+/**
+ * A command server's variables, out of the argv. Codex passes a server only the variables
+ * `env_vars` names, from its own environment and under the same name, so a plain one would also
+ * change Codex itself (`PATH`, `OPENAI_API_KEY`) and two servers could not differ. Each value
+ * therefore rides a variable of Podium's own, and a one-line shell gives it its real name before
+ * it becomes the server (measured, 0.156.1: the server gets the value and no `PODIUM_MCP_ENV_*`).
+ * Windows has no such shell: there the real names are used, and kept from the agent's commands.
+ */
+function codexStdioServer(
+  server: Extract<McpServerEntry, { type: 'stdio' }>,
+  platform: NodeJS.Platform,
+): { command: string; args: string[]; env: Record<string, string> } {
+  const variables = Object.entries(server.env)
+  if (variables.length === 0 || platform === 'win32') {
+    return { command: server.command, args: [...server.args], env: { ...server.env } }
+  }
+  const env: Record<string, string> = {}
+  const steps = variables.map(([name, value]) => {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+      throw new Error(`MCP server ${server.name} has a variable codex cannot be given: ${name}`)
+    }
+    const carrier = `${MCP_STDIO_ENV_PREFIX}${server.name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}__${name}`
+    env[carrier] = value
+    return `${name}="$${carrier}"; export ${name}; unset ${carrier}`
+  })
+  return {
+    command: '/bin/sh',
+    args: ['-c', `${steps.join('; ')}; exec "$@"`, 'podium-mcp', server.command, ...server.args],
+    env,
+  }
+}
 
 /**
  * A server name as Codex's `-c mcp_servers.<name>` takes it: a bare TOML key. Codex splits a
@@ -187,11 +229,12 @@ const CODEX_MCP_SERVER_NAME = /^[A-Za-z0-9_-]+$/
 export function codexMcpArgs(
   mcpConfig: string | undefined,
   context: 'harness' | 'headless' | 'app-server',
+  platform: NodeJS.Platform = process.platform,
 ): { args: string[]; env: Record<string, string> } {
   if (!mcpConfig) return { args: [], env: {} }
-  let servers: Record<string, { url?: string; headers?: Record<string, string> }>
+  let servers: McpServerEntry[]
   try {
-    servers = (JSON.parse(mcpConfig) as { mcpServers?: typeof servers }).mcpServers ?? {}
+    servers = mcpServerEntries(mcpConfig, 'malformed')
   } catch {
     if (context === 'headless') {
       throw new Error('malformed MCP config for codex — refusing a tool-less headless turn')
@@ -201,8 +244,9 @@ export function codexMcpArgs(
   }
   const args: string[] = []
   const env: Record<string, string> = {}
-  for (const [name, srv] of Object.entries(servers)) {
-    if (!srv.url) continue
+  const hidden: string[] = []
+  for (const srv of servers) {
+    const { name } = srv
     if (!CODEX_MCP_SERVER_NAME.test(name)) {
       // Codex would drop it without a word; a run without its tools must not look like one with.
       throw new Error(
@@ -212,8 +256,18 @@ export function codexMcpArgs(
     // One spelling of the key, shared with the posture section, which reads
     // these args to approve the Podium servers a launch mounts.
     const key = codexMcpServerKey(name)
+    if (srv.type === 'stdio') {
+      const stdio = codexStdioServer(srv, platform)
+      args.push('-c', `${key}.command=${JSON.stringify(stdio.command)}`)
+      if (stdio.args.length > 0) args.push('-c', `${key}.args=${JSON.stringify(stdio.args)}`)
+      const variables = Object.keys(stdio.env)
+      if (variables.length > 0) args.push('-c', `${key}.env_vars=${JSON.stringify(variables)}`)
+      Object.assign(env, stdio.env)
+      hidden.push(...variables.filter((name) => !name.startsWith(MCP_STDIO_ENV_PREFIX)))
+      continue
+    }
     args.push('-c', `${key}.url=${JSON.stringify(srv.url)}`)
-    const headers = Object.entries(srv.headers ?? {})
+    const headers = Object.entries(srv.headers)
     const auth = headers.find(([k]) => CODEX_AUTH_HEADERS.has(k.toLowerCase()))
     if (auth) {
       const envVar = bearerEnvVar(name)
@@ -238,7 +292,7 @@ export function codexMcpArgs(
     }
   }
   // The values ride codex's env; the commands the agent runs must not inherit them (POD-7893).
-  if (Object.keys(env).length > 0) args.push('-c', CODEX_COMMAND_ENV_EXCLUDE)
+  if (Object.keys(env).length > 0) args.push('-c', codexCommandEnvExclude(hidden))
   return { args, env }
 }
 export function codexTranscriptPlacement(
@@ -284,6 +338,7 @@ export const codexManifest: AgentManifest = {
     promptModeHints: false,
     handoff: true,
     mcp: 'full',
+    agentTools: { mcpSwitch: 'off', pluginSwitch: 'off', switchNeedsKnownName: true },
     hookInstall: 'global-env',
     observationProvider: 'codex',
     observationProtocol: 'codex-exact',
@@ -421,6 +476,7 @@ export const codexManifest: AgentManifest = {
 
   posture: codexPosture,
   skills: codexSkills,
+  configuredTools: codexConfiguredTools,
   launch(opts) {
     // Session identity never enters model-visible instructions.
     // Official hooks bind the stable Podium pane id to Codex's native thread id.

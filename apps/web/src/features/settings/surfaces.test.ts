@@ -16,10 +16,10 @@ import {
 const pages = SETTINGS_PAGES.map((page) => page.key)
 
 describe('settings page classification', () => {
-  it('declares all fifteen pages in the Personal and Workspace groups', () => {
+  it('declares all sixteen pages in the Personal and Workspace groups', () => {
     expect(SETTINGS_CLASSIFICATION.length).toBeGreaterThanOrEqual(39)
     expect(SETTINGS_SURFACES).toEqual(['personal', 'workspace'])
-    expect(pages).toHaveLength(15)
+    expect(pages).toHaveLength(16)
     expect(Object.keys(TAB_SURFACE)).toEqual(pages)
     for (const page of SETTINGS_PAGES) expect(TAB_SURFACE[page.key]).toBe(page.group)
   })
@@ -109,6 +109,7 @@ describe('page visibility comes from the admin viewer', () => {
       workspace: [
         'machines',
         'projects',
+        'tools',
         'members',
         'access',
         'audit',
@@ -118,7 +119,7 @@ describe('page visibility comes from the admin viewer', () => {
       ],
     })
   })
-  it('keeps the four shared workspace pages for members', () => {
+  it('keeps the five shared workspace pages for members', () => {
     expect(rail([])).toEqual({
       personal: [
         'agents',
@@ -129,7 +130,7 @@ describe('page visibility comes from the admin viewer', () => {
         'appearance',
         'account',
       ],
-      workspace: ['machines', 'projects', 'members', 'updates'],
+      workspace: ['machines', 'projects', 'tools', 'members', 'updates'],
     })
     expect(pages.filter((page) => adminSectionOf(page) !== undefined)).toEqual([
       'access',

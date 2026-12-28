@@ -600,6 +600,7 @@ export const SETTINGS_PAGE_IDS = [
   'account',
   'machines',
   'projects',
+  'tools',
   'members',
   'access',
   'audit',

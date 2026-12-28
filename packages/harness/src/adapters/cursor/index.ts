@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { transcriptEchoAcceptCorrelation } from '../../accept-correlation.js'
 import { withStateChannel } from '../../agent-state/types.js'
+import { mcpJsonReader } from '../../configured-tools.js'
 import { cursorRoot, cursorSessionPaths } from '../../cursor/paths.js'
 import { composeAgentInstructions } from '../../instructions.js'
 import {
@@ -20,6 +21,7 @@ import { cursorLoginRoots, detectCursorLogin } from './login.js'
 import { cursorSelectedModel } from './model-variants.js'
 import { cursorPosture } from './posture.js'
 import { resolveCursorSelection } from './selection.js'
+import { cursorSessionPlugin } from './session-plugin.js'
 import { cursorSkills } from './skills.js'
 import { cursorStateProvider, observeCursorState } from './state.js'
 import { cursorTranscript } from './transcript.js'
@@ -27,6 +29,12 @@ import { cursorUsage } from './usage.js'
 
 /** Cursor's headless chat allocation, surfaced on the adapter's own index for the supervisor's headless machinery (reached through the registry — POD-4530). */
 export { cursorCreateChatInvocation, parseCursorChatId } from './chat.js'
+
+/** Cursor's own MCP servers: `mcp.json` in `~/.cursor` and in the project's `.cursor`. */
+const cursorConfiguredTools = mcpJsonReader(
+  (input) => join(input.context.roots.state, 'mcp.json'),
+  ['.cursor', 'mcp.json'],
+)
 
 export const cursorManifest: AgentManifest = {
   kind: 'cursor',
@@ -45,6 +53,11 @@ export const cursorManifest: AgentManifest = {
     promptModeHints: false,
     handoff: false,
     mcp: 'none',
+    agentTools: {
+      mcpSwitch: 'none',
+      pluginSwitch: 'none',
+      note: 'Cursor has no switch for one session. It may ask before it uses a shared server.',
+    },
     hookInstall: 'none',
     observationProvider: 'none',
     observationProtocol: 'generic',
@@ -99,37 +112,22 @@ export const cursorManifest: AgentManifest = {
 
   posture: cursorPosture,
   skills: cursorSkills,
+  configuredTools: cursorConfiguredTools,
   launch(opts) {
     const args = [
       ...(opts.resume ? ['--resume', opts.resume.value] : []),
       ...(isSet(opts.model) ? ['--model', cursorSelectedModel(opts.model, opts.effort)] : []),
     ]
-    const instructions = composeAgentInstructions(opts.instructions)
-    if (!instructions) return { args, cwd: opts.cwd }
-    if (!opts.runtimeDir) throw new Error('cursor launch requires an instruction runtime directory')
-    const manifestPath = join(opts.runtimeDir, '.cursor-plugin', 'plugin.json')
-    const rulePath = join(opts.runtimeDir, 'rules', 'podium-session-context.mdc')
-    const manifest = `${JSON.stringify(
-      {
-        name: 'podium-session-context',
-        displayName: 'Podium Session Context',
-        version: '1.0.0',
-        description: 'Machine-authored instructions supplied by Podium for this session.',
-        author: { name: 'Podium' },
-        license: 'MIT',
-      },
-      null,
-      2,
-    )}\n`
-    const rule = `---\ndescription: Podium session context\nalwaysApply: true\n---\n\n${instructions}\n`
+    const plugin = cursorSessionPlugin(
+      opts.runtimeDir,
+      composeAgentInstructions(opts.instructions),
+      opts.mcpConfig,
+    )
     // Effort is encoded in the selected native model id; no argv prompt.
     return {
-      args: [...args, '--plugin-dir', opts.runtimeDir],
+      args: [...args, ...plugin.args],
       cwd: opts.cwd,
-      files: [
-        { path: manifestPath, contents: manifest },
-        { path: rulePath, contents: rule },
-      ],
+      ...(plugin.files.length ? { files: plugin.files } : {}),
     }
   },
 
@@ -180,13 +178,16 @@ export const cursorManifest: AgentManifest = {
       const sys = opts.systemPrompt?.trim()
       const context = opts.contextPrompt?.trim()
       const prompt = [sys, context, opts.prompt].filter(Boolean).join('\n\n---\n\n')
+      const plugin = cursorSessionPlugin(opts.runtimeDir, undefined, opts.mcpConfig)
       return {
+        ...(plugin.files.length ? { files: plugin.files } : {}),
         args: [
           '-p',
           '--resume',
           opts.sessionId ?? '',
           '--model',
           model,
+          ...plugin.args,
           // Trust and the mode are the posture section's (POD-6858).
           prompt,
         ],

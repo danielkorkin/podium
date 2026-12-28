@@ -1,11 +1,13 @@
 import { optionArgs } from '../../posture.js'
-import type {
-  PostureLaunch,
-  PostureRequest,
-  PostureResult,
-  UnmetRequirement,
+import {
+  type PostureLaunch,
+  type PostureRequest,
+  type PostureResult,
+  switchedOffNames,
+  type UnmetRequirement,
 } from '../../posture-types.js'
 import { piSkillSwitch } from './skills.js'
+import { piBlockedServersExtension } from './tools-extension.js'
 
 /**
  * Pi's launch terms (POD-6858, docs/design/harness-session-posture.md §4.8).
@@ -19,9 +21,13 @@ import { piSkillSwitch } from './skills.js'
  *   native pick could name. Autonomous is met by default.
  * - Quiet start: met. The update notice is a transcript line, not a menu.
  * - Skills switched off: a small extension of this launch (`piSkillSwitch`).
- * - Podium material: met by default (no gate on reads, and Pi mounts no MCP).
+ * - Podium material: met by default (no gate on reads or on MCP tools).
  */
 export function piPosture(launch: PostureLaunch, request: PostureRequest): PostureResult {
+  const blocked = piBlockedServersExtension(
+    switchedOffNames(request.grants, 'mcp'),
+    request.runtimeDir,
+  )
   // A client joins a run that already decided; `--no-skills` leaves nothing to switch.
   const skills =
     request.mode === 'client' || launch.args.includes('--no-skills')
@@ -31,12 +37,12 @@ export function piPosture(launch: PostureLaunch, request: PostureRequest): Postu
     launch: {
       // Before a `--` prompt boundary, or at the end (a turn's prompt rides
       // stdin).
-      args: optionArgs(launch.args, ['--approve', ...skills.args]),
+      args: optionArgs(launch.args, ['--approve', ...skills.args, ...blocked.args]),
       env:
         request.context.installation.provenance === 'managed'
           ? { ...launch.env, PI_SKIP_VERSION_CHECK: '1' }
           : launch.env,
-      files: [...launch.files, ...skills.files],
+      files: [...launch.files, ...skills.files, ...blocked.files],
     },
     homeEdits: [],
     requestedMode: null,

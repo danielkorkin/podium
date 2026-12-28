@@ -232,6 +232,9 @@ export const PURE_FACTORIES: readonly { name: string; reason: string }[] = [
   // Harness declarations (packages/harness): constant descriptions of an agent's support.
   { name: 'supported', reason: 'a harness capability declaration' },
   { name: 'unsupported', reason: 'a harness capability declaration' },
+  { name: 'namedValue', reason: 'a zod schema of one MCP header or variable' },
+  { name: 'mcpJsonReader', reason: 'a function that reads an agent config afresh on every call' },
+  { name: 'codexCommandEnvExclude', reason: 'a constant codex argument, from constants' },
   { name: 'promptEchoCorrelation', reason: 'a set of matching functions' },
 ]
 

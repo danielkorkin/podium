@@ -1,5 +1,10 @@
 import type { AgentKind, IssueId, SessionId, UserId } from '@podium/model'
-import type { AgentInstruction, ToolMount } from '@podium/protocol'
+import type {
+  AgentInstruction,
+  AgentToolOffWire,
+  SharedMcpServer,
+  ToolMount,
+} from '@podium/protocol'
 
 export interface SessionInstructionContext {
   sessionId: SessionId
@@ -35,6 +40,12 @@ export interface PreparedSessionInstructions {
   /** The session's tool mounts for this process start (POD-7776), resolved beside the
    *  instructions; absent or empty when no provider mounts anything for it. */
   toolMounts?: ToolMount[]
+  /** The workspace's shared MCP servers this start gets, secrets filled in. */
+  sharedMcpServers?: SharedMcpServer[]
+  /** The agent's own MCP servers and plugins this start goes without. */
+  toolsOff?: AgentToolOffWire[]
+  /** With a profile that chooses tools: the only ones of its own this start keeps. */
+  toolsOnly?: AgentToolOffWire[]
   commit(): Promise<void>
 }
 

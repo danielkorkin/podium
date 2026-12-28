@@ -30,8 +30,30 @@ export interface PodiumGrants {
   readonly podiumCli: { name: string; path: string }
   /** Where this session's chat attachments are saved. Read-only for the agent. */
   readonly uploadsDir: string
-  /** Podium's own MCP servers; their tools need no approval. */
+  /** Podium's own MCP servers; their tools need no approval. A shared server the workspace
+   *  added is not one of them: the person's own permission rules decide its tools. */
   readonly mcpServers: readonly string[]
+  /**
+   * The agent's own MCP servers and plugins this session starts without (the `agentTools`
+   * settings). Only names the agent's config on this machine has: Codex refuses to start on a
+   * switch for a server it does not know. A section switches off what its harness can; the
+   * manifest's `agentTools` capability says what that is.
+   */
+  readonly switchedOff?: readonly SwitchedOffTool[]
+}
+
+/** One MCP server or plugin of an agent's own config, as that agent names it. */
+export interface SwitchedOffTool {
+  readonly kind: 'mcp' | 'plugin'
+  readonly name: string
+}
+
+/** The names of one kind a session starts without. */
+export function switchedOffNames(
+  grants: Pick<PodiumGrants, 'switchedOff'>,
+  kind: SwitchedOffTool['kind'],
+): string[] {
+  return (grants.switchedOff ?? []).filter((tool) => tool.kind === kind).map((tool) => tool.name)
 }
 
 /** The ways Podium starts a harness process (§4.5). */

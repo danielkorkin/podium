@@ -19,6 +19,11 @@
 
 import {
   AgentProfileName,
+  AgentToolHeader,
+  AgentToolSecretKey,
+  AgentToolServerId,
+  AgentToolServerName,
+  AgentToolVariable,
   CidrRange,
   ContextComposition,
   ContextDetail,
@@ -147,6 +152,13 @@ export const SAMPLE_OVERRIDES = new Map<z.ZodTypeAny, SampleOverride>([
   [AgentProfileName, () => 'build'],
   // A lowercase MCP server name (POD-7776): the path-derived "toolMounts[0].name" fails the regex.
   [ToolMountName, () => 'podium'],
+  // A shared MCP server: a lowercase name, an id a secret's key can hold, and header and variable
+  // names a request and a shell take. A secret's value is never in the settings.
+  [AgentToolServerName, () => 'docs'],
+  [AgentToolServerId, () => 'server-1'],
+  [AgentToolSecretKey, () => 'agentTools.server-1.x-api-key'],
+  [AgentToolHeader, () => ({ name: 'x-api-key', value: '', secret: true })],
+  [AgentToolVariable, () => ({ name: 'DOCS_REGION', value: 'west', secret: false })],
   // A desktop home key (POD-7732): a folder-safe name, never a path-derived "".
   [DesktopPerson, () => 'member-1'],
   // A fixed streaming-worker resource (POD-7726): "" is no resource.

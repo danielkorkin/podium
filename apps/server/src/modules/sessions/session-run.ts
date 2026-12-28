@@ -155,6 +155,8 @@ export interface SessionRunPorts {
   instructionsForStart(input: {
     sessionId: SessionId
     cwd: string
+    /** Where it starts: with its folder, the project whose tool settings apply. */
+    machineId?: MachineId
     agentKind: Session['agentKind']
     issueId?: IssueId
     workflowRevisionId?: string
@@ -826,6 +828,7 @@ export class SessionRun {
           const prepared = await this.ports.instructionsForStart({
             sessionId,
             cwd: msg.cwd,
+            machineId,
             agentKind: session.agentKind,
             ...(session.issueId ? { issueId: session.issueId } : {}),
             ...(first?.workflowRevisionId ? { workflowRevisionId: first.workflowRevisionId } : {}),
@@ -859,6 +862,11 @@ export class SessionRun {
             // Built again for this process start (POD-7776): never stored, never replayed.
             ...(prepared.toolMounts?.length ? { toolMounts: prepared.toolMounts } : {}),
             ...(posture ? { posture } : {}),
+            ...(prepared.sharedMcpServers?.length
+              ? { sharedMcpServers: prepared.sharedMcpServers }
+              : {}),
+            ...(prepared.toolsOff?.length ? { toolsOff: prepared.toolsOff } : {}),
+            ...(prepared.toolsOnly ? { toolsOnly: prepared.toolsOnly } : {}),
           })
           committed = prepared
         },

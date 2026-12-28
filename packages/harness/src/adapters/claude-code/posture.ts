@@ -1,5 +1,4 @@
 import { join } from 'node:path'
-import { resolveCredentialFilePath } from '../../manifest.js'
 import { optionArgs } from '../../posture.js'
 import type {
   HomeEdit,
@@ -9,8 +8,9 @@ import type {
   PostureResult,
   UnmetRequirement,
 } from '../../posture-types.js'
-import { claudeCredentials } from './credentials.js'
 import { claudeSkillSettings } from './skills.js'
+import { claudeStateFile } from './state-file.js'
+import { claudeToolSwitchSettings } from './tool-switches.js'
 
 /**
  * Claude Code's own permission modes, as `--permission-mode` takes them. A
@@ -73,7 +73,7 @@ export function claudeCodePosture(launch: PostureLaunch, request: PostureRequest
   const options = [
     ...(mode !== null ? ['--permission-mode', mode] : []),
     ...allowRules(request.grants).map((rule) => `--allowedTools=${rule}`),
-    ...skillArgs(launch, request),
+    ...switchArgs(launch, request),
   ]
   let env = launch.env
   const homeEdits = [trustEdit(request)]
@@ -106,14 +106,23 @@ export function claudeCodePosture(launch: PostureLaunch, request: PostureRequest
   }
 }
 
-/** The skill switches of an engine or a turn: a launch with no settings file of its own. */
-function skillArgs(launch: PostureLaunch, request: PostureRequest): string[] {
+/**
+ * The skills and tools an engine or a turn starts without. One `--settings` holds both: Claude
+ * reads only the last. A terminal's are in the settings file its hook install writes
+ * (`installClaudeCodeInstrumentation`).
+ */
+function switchArgs(launch: PostureLaunch, request: PostureRequest): string[] {
   if (request.mode !== 'engine' && request.mode !== 'turn') return []
-  const settings = claudeSkillSettings(request.posture.skillsOff)
-  if (!settings.skillOverrides) return []
+  const settings = {
+    ...claudeSkillSettings(request.posture.skillsOff),
+    ...claudeToolSwitchSettings(request.grants),
+  }
+  if (Object.keys(settings).length === 0) return []
   // Fail where it is seen: a second flag would silently drop the first one's settings.
   if (launch.args.includes('--settings')) {
-    throw new Error('a Claude launch with its own --settings cannot also take skill switches')
+    throw new Error(
+      'a Claude launch with its own --settings cannot also take skill or tool switches',
+    )
   }
   return ['--settings', JSON.stringify(settings)]
 }
@@ -155,9 +164,6 @@ function mcpServerRuleName(server: string): string {
   return server.replace(/[^A-Za-z0-9_-]/g, '_')
 }
 
-/** The `.claude.json` layout entry: the file that holds `projects`. */
-const CLAUDE_STATE_FILE = claudeCredentials.files.find((file) => file.kind === 'claude-code-state')
-
 /**
  * Folder trust: the one documented key, in the `.claude.json` the child reads.
  * That file sits in the home unless the context selects a config folder:
@@ -170,13 +176,8 @@ const CLAUDE_STATE_FILE = claudeCredentials.files.find((file) => file.kind === '
  * never created by Podium.
  */
 function trustEdit(request: PostureRequest): HomeEdit {
-  if (!CLAUDE_STATE_FILE) throw new Error('Claude credentials declare no .claude.json layout')
   const configDir = request.context.env.CLAUDE_CONFIG_DIR?.trim()
-  const file = resolveCredentialFilePath(
-    { ...CLAUDE_STATE_FILE, homeEnvVar: 'CLAUDE_CONFIG_DIR' },
-    request.context.home,
-    { env: request.context.env },
-  )
+  const file = claudeStateFile(request.context.home, request.context.env)
   return {
     kind: 'json-key',
     file,

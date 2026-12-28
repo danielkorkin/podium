@@ -115,6 +115,25 @@ describe('git machine queries', () => {
     expect(f.sent).toEqual([])
   })
 
+  it('reads the agents’ own tools for everywhere or a known repository, and nowhere else', async () => {
+    const f = await harness()
+    const ask = (request: { cwd?: string }) =>
+      f.service.ask(K.harnessTools, machineId, request, { member })
+    await expect(ask({ cwd: '/elsewhere' })).rejects.toMatchObject({ reason: 'forbidden' })
+    f.access.allowed = false
+    await expect(ask({})).rejects.toMatchObject({ reason: 'forbidden' })
+    expect(f.sent).toEqual([])
+    f.access.allowed = true
+    const asked = [ask({}), ask({ cwd: '/repo' })]
+    await sent(f, 2)
+    const answer = {
+      harnesses: [{ harness: 'codex', tools: [], mcpSwitch: 'off', pluginSwitch: 'off' }],
+    }
+    for (const { id } of f.sent)
+      f.service.onAnswer(machineId, { type: 'machineQueryAnswer', id, ok: true, answer })
+    expect(await Promise.all(asked)).toEqual([answer, answer])
+  })
+
   it('refuses offline machines and links without machine queries immediately', async () => {
     const f = await harness()
     f.link.current = undefined

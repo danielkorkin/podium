@@ -43,7 +43,13 @@
 
 import { randomBytes } from 'node:crypto'
 import { createLogger } from '@podium/logger'
-import { SERVER_SECRET_KEYS, type SecretPresenceWire, type ServerSecretKey } from '@podium/model'
+import {
+  isAgentToolSecretKey,
+  SERVER_SECRET_KEYS,
+  type SecretPresenceWire,
+  type ServerSecretKey,
+  type SettingsSecretKey,
+} from '@podium/model'
 import {
   type InstallSecretCodec,
   openInstallValue,
@@ -116,8 +122,10 @@ export const SEALED_WORKSPACE_SECRET_KEYS = [
   MACHINE_UPLOAD_TOKEN_SECRET_KEY,
 ] as const
 
+/** The shared MCP servers' values (`agentTools.…`) are sealed like the closed keys; there is no
+ *  plain-text row of one to seal in place, because none was ever written before the vault. */
 const isVaultSealedKey = (key: string): boolean =>
-  (VAULT_SEALED_SECRET_KEYS as readonly string[]).includes(key)
+  (VAULT_SEALED_SECRET_KEYS as readonly string[]).includes(key) || isAgentToolSecretKey(key)
 
 /**
  * A sealed secret the server needs cannot be opened: the vault is locked, has no data key, or
@@ -873,7 +881,7 @@ export class ServerSecretsRepository {
   }
 
   /** String consumers own their lifetime; wiping the decode buffer cannot wipe these strings. */
-  async get(key: ServerSecretKey): Promise<string | undefined> {
+  async get(key: SettingsSecretKey): Promise<string | undefined> {
     const row = await secretValue(this.db).get({ key })
     if (!row) return undefined
     return isVaultSealedKey(key) ? this.openSealed(key, row.value) : row.value
@@ -918,7 +926,11 @@ export class ServerSecretsRepository {
   }
 
   /** Seal outside the writer, then check the key under the same lock as reset. */
-  private async storeSealed(key: ServerSecretKey, value: string, updatedAt: string): Promise<void> {
+  private async storeSealed(
+    key: SettingsSecretKey,
+    value: string,
+    updatedAt: string,
+  ): Promise<void> {
     const vault = this.requireVault()
     await vault.sealAndStore(bindingFor(key), value, (sealed) =>
       this.createOrJoinTransaction(async () => {
@@ -993,12 +1005,17 @@ export class ServerSecretsRepository {
         await deleteSecret(this.db).run({ key })
       }
     }
+    for (const { key } of (await secretPresence(this.db).all()).filter((row) =>
+      isAgentToolSecretKey(row.key),
+    )) {
+      await deleteSecret(this.db).run({ key })
+    }
   }
 
   /** {@link get}, with the empty string for absent — for the several consumers
    *  whose downstream shape is a `string` and whose "not configured" test is
    *  already `!value`. Named so the substitution is visible at the call site. */
-  async getOrEmpty(key: ServerSecretKey): Promise<string> {
+  async getOrEmpty(key: SettingsSecretKey): Promise<string> {
     return (await this.get(key)) ?? ''
   }
 
@@ -1010,7 +1027,7 @@ export class ServerSecretsRepository {
    * ambiguity the keyed store exists to remove, and every caller that "clears by
    * writing empty" would then create a row that reads as configured.
    */
-  async set(key: ServerSecretKey, value: string, updatedAt: string): Promise<void> {
+  async set(key: SettingsSecretKey, value: string, updatedAt: string): Promise<void> {
     if (value === '') {
       await this.clear(key)
       return
@@ -1019,19 +1036,19 @@ export class ServerSecretsRepository {
     await upsertSecret(this.db).run({ key, value, updatedAt })
   }
 
-  async clear(key: ServerSecretKey): Promise<void> {
+  async clear(key: SettingsSecretKey): Promise<void> {
     await deleteSecret(this.db).run({ key })
   }
 
   /** When this key's secret was last replaced, or `undefined` when absent. */
-  async updatedAt(key: ServerSecretKey): Promise<string | undefined> {
+  async updatedAt(key: SettingsSecretKey): Promise<string | undefined> {
     const row = await secretUpdatedAt(this.db).get({ key })
     return row?.updatedAt
   }
 
   /**
    * The presence projection: one row per key in the closed vocabulary, ALWAYS
-   * all of them, so "absent from the list" is never a third state a reader has
+   * all of them (plus one per stored shared MCP server value), so "absent from the list" is never a third state a reader has
    * to distinguish from `present: false`.
    *
    * `fingerprint` is computed by the caller (it needs the server-held MAC key,
@@ -1041,7 +1058,9 @@ export class ServerSecretsRepository {
   async presence(): Promise<SecretPresenceWire[]> {
     const rows = await secretPresence(this.db).all()
     const byKey = new Map(rows.map((r) => [r.key, r]))
-    return SERVER_SECRET_KEYS.map((key) => {
+    // A shared MCP server's values are an open set, so only the ones there are listed.
+    const toolKeys = rows.map((r) => r.key).filter(isAgentToolSecretKey)
+    return [...SERVER_SECRET_KEYS, ...toolKeys].map((key) => {
       const row = byKey.get(key)
       return {
         key,

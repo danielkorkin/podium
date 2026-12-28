@@ -50,8 +50,10 @@ import type {
   AgentInstruction,
   AgentObservation,
   AgentObservationAck,
+  AgentToolOffWire,
   ObservationInputOrigin,
   ProviderRebindAck,
+  SharedMcpServer,
   ToolMount,
 } from '@podium/protocol'
 import { ObservationProvider, type SessionObservationCheckpointV1 } from '@podium/protocol'
@@ -97,6 +99,12 @@ export type SpawnControl = Extract<ControlMessage, { type: 'spawn' }> & {
   initialPrompt?: string
   /** The session's tool mounts, from the start material (POD-7776). */
   toolMounts?: ToolMount[]
+  /** The workspace's shared MCP servers this session gets, secrets filled in; never stored. */
+  sharedMcpServers?: SharedMcpServer[]
+  /** The agent's own MCP servers and plugins this session starts without. */
+  toolsOff?: AgentToolOffWire[]
+  /** With a profile: the only ones it keeps. Worked into `toolsOff` before the launch. */
+  toolsOnly?: AgentToolOffWire[]
 }
 export type ReattachControl = Extract<ControlMessage, { type: 'reattach' }>
 

@@ -180,6 +180,13 @@ export interface RoleProfile {
   escalateAfterMs?: number
 }
 
+/** The spec's inline MCP configuration, or `undefined` when the session has none. */
+export function inlineMcpConfig(spec: Pick<SessionSpec, 'mcpServers'>): string | undefined {
+  return spec.mcpServers.supported && spec.mcpServers.value.transport === 'inline'
+    ? spec.mcpServers.value.config
+    : undefined
+}
+
 /**
  * The spec's instructions as the one text a harness channel carries, or
  * `undefined` when the session has none. Every family that maps the channel

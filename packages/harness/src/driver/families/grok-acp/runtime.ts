@@ -21,6 +21,7 @@ import {
   classifyGrokProviderFailure,
   translateGrokUpdatePayload,
 } from '../../../adapters/grok/instrumentation.js'
+import { grokAcpMcpServers } from '../../../adapters/grok/mcp.js'
 import { type GrokModelState, grokModelEfforts } from '../../../adapters/grok/model-state.js'
 import { grokAcpUpdatesPath } from '../../../adapters/grok/state-locate.js'
 import {
@@ -79,6 +80,7 @@ import { ReadOnGate, type ReadOnOutcome, readOnOnce } from '../../read-on.js'
 import type { ModelPolicy } from '../../session-spec.js'
 import {
   type EngineSessionSpec,
+  inlineMcpConfig,
   instructionsText,
   type SessionSpec,
   sessionPostureOf,
@@ -2789,7 +2791,7 @@ export function createGrokAcpRuntime(
     const created = GrokAcpSessionResult.parse(
       await connection.client.call(GROK_ACP_METHODS.sessionNew, {
         cwd: spec.workdir,
-        mcpServers: [],
+        mcpServers: grokAcpMcpServers(inlineMcpConfig(spec)),
         ...sessionMeta(spec, endpoint),
       }),
     )
@@ -2859,7 +2861,7 @@ export function createGrokAcpRuntime(
         await connection.client.call(GROK_ACP_METHODS.sessionLoad, {
           sessionId: input.grokSessionId,
           cwd: input.spec.workdir,
-          mcpServers: [],
+          mcpServers: grokAcpMcpServers(inlineMcpConfig(input.spec)),
           ...sessionMeta(input.spec, endpoint),
         }),
       )

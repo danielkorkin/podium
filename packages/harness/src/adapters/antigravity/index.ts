@@ -10,6 +10,7 @@ import {
   unsupported,
 } from '../../manifest.js'
 import { antigravityCatalog } from './catalog.js'
+import { antigravityConfiguredTools } from './configured-tools.js'
 import { antigravityContext } from './context.js'
 import {
   antigravityCredentialIdentity,
@@ -60,6 +61,11 @@ export const antigravityManifest: AgentManifest = {
     promptModeHints: false,
     handoff: false,
     mcp: 'full',
+    agentTools: {
+      mcpSwitch: 'none',
+      pluginSwitch: 'none',
+      note: 'Antigravity only switches its own servers and plugins for every session at once. Use `agy` for that.',
+    },
     hookInstall: 'settings-args',
     observationProvider: 'antigravity',
     observationProtocol: 'generic',
@@ -146,6 +152,7 @@ export const antigravityManifest: AgentManifest = {
   ),
   posture: antigravityPosture,
   skills: antigravitySkills,
+  configuredTools: antigravityConfiguredTools,
   launch(opts) {
     // The session's tool mounts (POD-7776) go where the exec path's do: the session-only
     // workspace's `.agents/mcp_config.json`.

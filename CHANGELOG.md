@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **MCP servers and plugins in one place.** Settings → MCP & plugins sets up an MCP server once for every agent, and turns servers and plugins on or off everywhere or for one project. See [what each agent supports](docs/agent-tools.md).
+- **Profiles choose MCP servers and plugins too.** A profile under Settings → Skills & profiles can hold skills, MCP servers and plugins. Profiles are always per project: each project has its own, and a default covers new ones.
+
 ## [0.4.0] - 2026-12-04
 
 **Podium for teams: several people on one server, each with their own sessions, credentials and machines. Also new: Podium installs harnesses for you, and much less resource usage and faster starts.**

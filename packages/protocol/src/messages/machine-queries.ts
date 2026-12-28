@@ -47,6 +47,7 @@ import {
   UsageSourceWire,
   WIRE_ANSWER_LIST_MAX,
   WIRE_FRAME_LIST_MAX,
+  WIRE_SHORT_LIST_MAX,
 } from '@podium/model'
 import { z } from 'zod'
 import { CodexTurnAnswer, CodexTurnRequest } from './codex'
@@ -329,6 +330,17 @@ export const SkillAgentWire = z.object({
   reason: z.string().max(500).optional(),
 })
 export type SkillAgentWire = z.infer<typeof SkillAgentWire>
+/** One MCP server or plugin of an agent's own config. */
+export const HarnessToolWire = z.object({
+  kind: z.enum(['mcp', 'plugin']),
+  name: z.string().min(1).max(256),
+  /** `global`: the person's config on that machine. `project`: the asked folder's. */
+  scope: z.enum(['global', 'project']),
+  transport: z.enum(['http', 'stdio']).optional(),
+  /** Off in the agent's own config, whatever Podium says. */
+  enabled: z.boolean(),
+})
+export type HarnessToolWire = z.infer<typeof HarnessToolWire>
 
 /**
  * THE KINDS, a fixed list; new kinds are added here and nowhere else in the transport.
@@ -548,6 +560,38 @@ export const MACHINE_QUERY_KINDS = {
     answer: HarnessActionResult,
     timeoutMs: 120_000,
     askedBy: ['member', 'server'],
+  }),
+  /**
+   * `harness.tools`: the MCP servers and plugins each installed agent is already set up with on
+   * this machine, for everywhere and for one project's folder. Names and kinds only: a header,
+   * a variable, an argument or an address is never part of the answer.
+   */
+  harnessTools: machineQueryKind({
+    kind: 'harness.tools',
+    request: z.object({
+      /** A project's folder: its own config is read too. Must be a known repository path. */
+      cwd: z.string().max(4096).optional(),
+    }),
+    answer: z.object({
+      harnesses: boundedArray(
+        z.object({
+          harness: z.string(),
+          tools: boundedArray(HarnessToolWire, WIRE_FRAME_LIST_MAX),
+          /** What this machine's build can switch off for one session. `blocked`: the server
+           *  starts, and its tools are refused. */
+          mcpSwitch: z.enum(['off', 'blocked', 'none']),
+          pluginSwitch: z.enum(['off', 'none']),
+          /** What a person should know about this agent's list. */
+          note: z.string().max(500).optional(),
+          /** Why this agent's config could not be read. */
+          error: z.string().max(500).optional(),
+        }),
+        WIRE_SHORT_LIST_MAX,
+      ),
+    }),
+    maxAnswerBytes: 512 * 1024,
+    timeoutMs: 20_000,
+    askedBy: ['member'],
   }),
   harnessChanges: machineQueryKind({
     kind: 'harness.changes',

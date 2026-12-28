@@ -401,6 +401,7 @@ registered at `server/modules/machine-queries/kinds.ts:77-121`.
 | host.memory-breakdown | :522 | 512 KiB | member, server |
 | host.disk-reclaim-estimate | :530 | 64 KiB | server |
 | harness.home-info | :537 | 64 KiB | member, server |
+| harness.tools | `harnessTools` | 512 KiB; names and on/off only, never an address, argument, header or variable | member |
 | harness.changes | :544 | 512 KiB | member, server |
 | transcript.read | :559 | 4 MiB | server |
 | transcript.mirror-read | :579 | 2 MiB | server |

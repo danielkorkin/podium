@@ -233,6 +233,7 @@ export * from './representations/registry'
 // path→tier table by walking those shapes, so a leaf that belongs to no tier is
 // a missing classification rather than a silent default. `packages/runtime`
 // COMPOSES the blob from these bindings and redeclares none of them.
+export * from './settings/agent-tools'
 export * from './settings/classification'
 export * from './settings/instance-record'
 export * from './settings/path-tiers'
