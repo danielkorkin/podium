@@ -2,6 +2,8 @@ import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native
 import { color, font, radius, sans, space } from '../theme/theme'
 import { Icon } from './Icon'
 import { FileText, X } from './icons'
+import { DrawThumb, REMOVE_ROOM, REMOVE_SLOP } from './markup/DrawThumb'
+import { useOpenMarkup } from './markup/markup-context'
 import { PressableScale } from './PressableScale'
 import type { ComposerAttachment } from './useComposerAttachments'
 
@@ -22,6 +24,7 @@ export function AttachmentStrip({
   attachments: readonly ComposerAttachment[]
   onRemove: (id: string) => void
 }) {
+  const canDraw = useOpenMarkup() !== null
   if (attachments.length === 0) return null
   return (
     <View>
@@ -34,13 +37,23 @@ export function AttachmentStrip({
       >
         {attachments.map((attachment) => {
           const failed = attachment.state === 'failed'
+          const drawable = canDraw && !failed && attachment.previewUri !== ''
           return (
             <View
               key={attachment.id}
               testID="composer-attachment"
-              style={[styles.chip, failed && styles.chipFailed]}
+              style={[styles.chip, failed && styles.chipFailed, drawable && styles.chipDrawable]}
             >
-              {attachment.previewUri ? (
+              {drawable ? (
+                <DrawThumb uri={attachment.previewUri} name={attachment.name}>
+                  <Image
+                    source={{ uri: attachment.previewUri }}
+                    accessibilityLabel={attachment.name}
+                    resizeMode="cover"
+                    style={[styles.thumb, attachment.state === 'uploading' && styles.pending]}
+                  />
+                </DrawThumb>
+              ) : attachment.previewUri ? (
                 <Image
                   source={{ uri: attachment.previewUri }}
                   accessibilityLabel={attachment.name}
@@ -68,7 +81,7 @@ export function AttachmentStrip({
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${attachment.name}`}
                 onPress={() => onRemove(attachment.id)}
-                hitSlop={8}
+                hitSlop={drawable ? REMOVE_SLOP : 8}
                 style={styles.remove}
               >
                 <View pointerEvents="none" style={styles.removeBadge}>
@@ -123,6 +136,12 @@ const styles = StyleSheet.create({
     height: CHIP,
     borderRadius: radius.md,
     overflow: 'visible',
+  },
+  chipDrawable: {
+    paddingRight: REMOVE_ROOM,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
+    backgroundColor: color.elevated,
   },
   chipFailed: {
     opacity: 0.75,

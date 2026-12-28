@@ -91,6 +91,7 @@ import type { ComposeMenuItem } from '../components/compose/ComposeMenu'
 import { ComposeSheetHeader } from '../components/compose/ComposeSheetHeader'
 import { ComposeStartButton } from '../components/compose/ComposeStartButton'
 import { useComposePresentation } from '../components/compose/useComposePresentation'
+import { MarkupProvider } from '../components/markup/MarkupProvider'
 import { useComposerAttachments } from '../components/useComposerAttachments'
 import { usePoolPreference } from '../hooks/mobile-preferences'
 import { useKeyboardLift } from '../hooks/useKeyboardHeight'
@@ -607,41 +608,45 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
   return (
     <View collapsable={false} style={{ flex: 1, minHeight: 0, backgroundColor: color.groupedCard }}>
       <ComposeSheetHeader {...headerProps} />
-      <ComposeBody
-        trailingAction={Platform.OS === 'ios' ? <ComposeStartButton {...headerProps} /> : undefined}
-        promptReady={promptReady}
-        fields={fields}
-        prompt={draft.title}
-        promptRef={promptRef}
-        onPromptLayout={setPasteInput}
-        onPrompt={(title) => write({ title })}
-        onStart={start}
-        onCancel={() => router.back()}
-        onCoordinator={() => {
-          const current = draft.title.trimEnd()
-          write({ title: current ? `${current}\n\n${COORDINATOR_PROMPT}` : COORDINATOR_PROMPT })
-          promptRef.current?.focus()
-        }}
-        busy={busy}
-        note={note}
-        cancelledStart={cancelledStart}
-        rules={
-          !promptPreview || !ready || busy
-            ? undefined
-            : rulePreview
-              ? { text: rulePreviewText(rulePreview, issueAgentLabel(agent, served)) }
-              : { text: RULES_SKIPPED_TEXT, onUse: () => write({ launchPicked: false }) }
-        }
-        error={draft.launchError || error}
-        attachments={attachments.attachments}
-        onRemoveAttachment={attachments.remove}
-        bottomInset={insets.bottom}
-        topInset={Platform.OS === 'ios' ? headerHeight : 0}
-        keyboardLift={keyboardLift}
-        onPhotos={shell ? undefined : () => attachments.fromSource(pickPhotos)}
-        onCamera={shell ? undefined : () => attachments.fromSource(takePhoto)}
-        onFiles={shell ? undefined : () => attachments.fromSource(pickDocuments)}
-      />
+      <MarkupProvider target={uploadScope} attach={shell || busy ? undefined : attachments.accept}>
+        <ComposeBody
+          trailingAction={
+            Platform.OS === 'ios' ? <ComposeStartButton {...headerProps} /> : undefined
+          }
+          promptReady={promptReady}
+          fields={fields}
+          prompt={draft.title}
+          promptRef={promptRef}
+          onPromptLayout={setPasteInput}
+          onPrompt={(title) => write({ title })}
+          onStart={start}
+          onCancel={() => router.back()}
+          onCoordinator={() => {
+            const current = draft.title.trimEnd()
+            write({ title: current ? `${current}\n\n${COORDINATOR_PROMPT}` : COORDINATOR_PROMPT })
+            promptRef.current?.focus()
+          }}
+          busy={busy}
+          note={note}
+          cancelledStart={cancelledStart}
+          rules={
+            !promptPreview || !ready || busy
+              ? undefined
+              : rulePreview
+                ? { text: rulePreviewText(rulePreview, issueAgentLabel(agent, served)) }
+                : { text: RULES_SKIPPED_TEXT, onUse: () => write({ launchPicked: false }) }
+          }
+          error={draft.launchError || error}
+          attachments={attachments.attachments}
+          onRemoveAttachment={attachments.remove}
+          bottomInset={insets.bottom}
+          topInset={Platform.OS === 'ios' ? headerHeight : 0}
+          keyboardLift={keyboardLift}
+          onPhotos={shell ? undefined : () => attachments.fromSource(pickPhotos)}
+          onCamera={shell ? undefined : () => attachments.fromSource(takePhoto)}
+          onFiles={shell ? undefined : () => attachments.fromSource(pickDocuments)}
+        />
+      </MarkupProvider>
       {settingUp && machine ? (
         <PhoneAgentSetupSheet
           machineId={machine.id}

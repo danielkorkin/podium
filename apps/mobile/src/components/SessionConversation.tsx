@@ -70,6 +70,7 @@ import { PhoneInstallCurrentHarness } from './InstallCurrentHarness'
 import { BootstrapCrossfade, TranscriptSkeleton } from './LaunchPlaceholders'
 import { LongOutputSession } from './LongOutputView'
 import { lifecycleBarStyles, MobileLifecycleTransition } from './MobileLifecycleTransition'
+import { MarkupProvider } from './markup/MarkupProvider'
 import { PendingInteractionBand } from './PendingInteractionBand'
 import { PullToRefreshBoundary } from './PullToRefreshBoundary'
 import { type LocalPendingTurn, pendingTurnOf } from './pending-delivery'
@@ -871,193 +872,200 @@ const SessionConversationBody = observer(function SessionConversationBody({
           onHibernate={(id) => void store.hibernateSession(id)}
         />
       )}
-      {readOnly && !hasTranscript ? null : (
-        <BootstrapCrossfade
-          // Cached history is ready before the composer reports its height.
-          // Keep that layout gate on the list alone, never on the skeleton.
-          resolved={loaded || itemCount > 0 || pendingTurns.length > 0}
-          placeholder={
-            // While stored history is still being read, hold a blank frame:
-            // a cached chat never shows the opening skeleton.
-            transcript.storedSettled ? (
-              <TranscriptSkeleton
-                topInset={transcriptTopInset}
-                bottomInset={composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift}
-              />
-            ) : (
-              <View style={styles.storedPending} />
-            )
-          }
-        >
-          {transcriptLayoutReady ? (
-            <PullToRefreshBoundary
-              connected={connected}
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-            >
-              <LongOutputSession.Provider value={sessionId}>
-                <TranscriptList
-                  transcript={transcript}
-                  presentation={model.presentation}
-                  preview={model}
-                  thoughts={model.thoughts}
-                  agentKind={session.agentKind}
-                  transcriptQuestion={transcriptQuestion}
-                  live={session.status === 'live'}
-                  assetContext={assetContext}
-                  pendingTurns={pendingTurns}
-                  pinRequest={pinRequest}
-                  hidePendingQuestion={!composerHidden}
-                  findRequest={findRequest}
-                  onRetryPending={retry}
-                  onDiscardPending={discard}
-                  onSendAgainPending={sendAgain}
-                  onRetractPending={retractPending}
-                  onQuote={composerHidden ? undefined : quoteIntoDraft}
-                  mailReply={model.reply}
+      <MarkupProvider
+        target={sessionId}
+        attach={composerHidden || conversation.reply.active ? undefined : attachments.accept}
+      >
+        {readOnly && !hasTranscript ? null : (
+          <BootstrapCrossfade
+            // Cached history is ready before the composer reports its height.
+            // Keep that layout gate on the list alone, never on the skeleton.
+            resolved={loaded || itemCount > 0 || pendingTurns.length > 0}
+            placeholder={
+              // While stored history is still being read, hold a blank frame:
+              // a cached chat never shows the opening skeleton.
+              transcript.storedSettled ? (
+                <TranscriptSkeleton
+                  topInset={transcriptTopInset}
                   bottomInset={
                     composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
                   }
-                  overlayInset={
-                    composerHidden
-                      ? 0
-                      : floatingHeight > 0
-                        ? floatingHeight + keyboardLift
-                        : undefined
-                  }
-                  topInset={transcriptTopInset}
-                  tail={tailState}
-                  refreshControl={refreshControl}
-                  refreshAccessibilityProps={refreshAccessibilityProps}
-                  emptyComponent={emptyState}
-                  onAnswer={answerAsk}
-                  answerInteractionId={currentQuestion?.id}
-                  onLoadOlder={loadOlder}
-                  moreAbove={transcript.hasMoreOlder}
-                  loadingOlder={transcript.loadingOlder}
-                  olderMessages={olderMessages}
-                  onFollowChange={followTranscript}
-                  find={model.find}
-                  onSearchChange={searchTranscript}
-                  onRefPress={setRequestedRef}
-                  footer={
-                    readOnly && !resumeFailed ? (
-                      <>
-                        {footerNode}
-                        <MobileSessionLifecycle
-                          installRecovery={
-                            <PhoneInstallCurrentHarness
-                              sessionId={session.sessionId}
-                              firstPrompt={initialPendingText}
-                            />
-                          }
-                          session={session}
-                          hasTranscript={hasTranscript}
-                          onResume={store.resurrectSession}
-                          onRemove={store.killSession}
-                        />
-                      </>
-                    ) : (
-                      footerNode
-                    )
-                  }
                 />
-              </LongOutputSession.Provider>
-            </PullToRefreshBoundary>
-          ) : null}
-        </BootstrapCrossfade>
-      )}
-      {/* The transcript must be the first native descendant. An in-flow banner
+              ) : (
+                <View style={styles.storedPending} />
+              )
+            }
+          >
+            {transcriptLayoutReady ? (
+              <PullToRefreshBoundary
+                connected={connected}
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+              >
+                <LongOutputSession.Provider value={sessionId}>
+                  <TranscriptList
+                    transcript={transcript}
+                    presentation={model.presentation}
+                    preview={model}
+                    thoughts={model.thoughts}
+                    agentKind={session.agentKind}
+                    transcriptQuestion={transcriptQuestion}
+                    live={session.status === 'live'}
+                    assetContext={assetContext}
+                    pendingTurns={pendingTurns}
+                    pinRequest={pinRequest}
+                    hidePendingQuestion={!composerHidden}
+                    findRequest={findRequest}
+                    onRetryPending={retry}
+                    onDiscardPending={discard}
+                    onSendAgainPending={sendAgain}
+                    onRetractPending={retractPending}
+                    onQuote={composerHidden ? undefined : quoteIntoDraft}
+                    mailReply={model.reply}
+                    bottomInset={
+                      composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
+                    }
+                    overlayInset={
+                      composerHidden
+                        ? 0
+                        : floatingHeight > 0
+                          ? floatingHeight + keyboardLift
+                          : undefined
+                    }
+                    topInset={transcriptTopInset}
+                    tail={tailState}
+                    refreshControl={refreshControl}
+                    refreshAccessibilityProps={refreshAccessibilityProps}
+                    emptyComponent={emptyState}
+                    onAnswer={answerAsk}
+                    answerInteractionId={currentQuestion?.id}
+                    onLoadOlder={loadOlder}
+                    moreAbove={transcript.hasMoreOlder}
+                    loadingOlder={transcript.loadingOlder}
+                    olderMessages={olderMessages}
+                    onFollowChange={followTranscript}
+                    find={model.find}
+                    onSearchChange={searchTranscript}
+                    onRefPress={setRequestedRef}
+                    footer={
+                      readOnly && !resumeFailed ? (
+                        <>
+                          {footerNode}
+                          <MobileSessionLifecycle
+                            installRecovery={
+                              <PhoneInstallCurrentHarness
+                                sessionId={session.sessionId}
+                                firstPrompt={initialPendingText}
+                              />
+                            }
+                            session={session}
+                            hasTranscript={hasTranscript}
+                            onResume={store.resurrectSession}
+                            onRemove={store.killSession}
+                          />
+                        </>
+                      ) : (
+                        footerNode
+                      )
+                    }
+                  />
+                </LongOutputSession.Provider>
+              </PullToRefreshBoundary>
+            ) : null}
+          </BootstrapCrossfade>
+        )}
+        {/* The transcript must be the first native descendant. An in-flow banner
           before it makes the stack's scroll-view finder stop at the banner. */}
-      {offlineMachineName || choosingAgent ? (
-        <View
-          style={[styles.noticesLayer, { top: topInset }]}
-          onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
-        >
-          {choosingAgent ? (
-            <View style={styles.choosing}>
-              <ChoosingAgentNote
-                key={choosingAgent.id}
-                start={choosingAgent}
-                onCancel={commandModules.sessions.cancelEffect}
-              />
-            </View>
-          ) : null}
-          {offlineMachineName ? (
-            <View
-              style={lifecycleBarStyles.offlineBanner}
-              testID="machine-offline-banner"
-              accessibilityRole="alert"
-            >
-              <Text style={lifecycleBarStyles.offlineText}>
-                {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {/* The composer floats OVER the feed rather than ending it [POD-502]. The
+        {offlineMachineName || choosingAgent ? (
+          <View
+            style={[styles.noticesLayer, { top: topInset }]}
+            onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
+          >
+            {choosingAgent ? (
+              <View style={styles.choosing}>
+                <ChoosingAgentNote
+                  key={choosingAgent.id}
+                  start={choosingAgent}
+                  onCancel={commandModules.sessions.cancelEffect}
+                />
+              </View>
+            ) : null}
+            {offlineMachineName ? (
+              <View
+                style={lifecycleBarStyles.offlineBanner}
+                testID="machine-offline-banner"
+                accessibilityRole="alert"
+              >
+                <Text style={lifecycleBarStyles.offlineText}>
+                  {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {/* The composer floats OVER the feed rather than ending it [POD-502]. The
           feed pays for it with the composer's own resting height. */}
-      {composerHidden ? null : (
-        <View
-          testID="conversation-composer-layer"
-          style={[
-            styles.composerLayer,
-            {
-              bottom: keyboardLift,
-              maxHeight: viewportHeight
-                ? Math.max(0, viewportHeight - topInset - keyboardLift)
-                : undefined,
-            },
-          ]}
-          pointerEvents="box-none"
-          onLayout={(event) => setFloatingHeight(event.nativeEvent.layout.height)}
-        >
-          {/* THE BLOCKED-SESSION BAND (POD-2414) — above the ask card, because
+        {composerHidden ? null : (
+          <View
+            testID="conversation-composer-layer"
+            style={[
+              styles.composerLayer,
+              {
+                bottom: keyboardLift,
+                maxHeight: viewportHeight
+                  ? Math.max(0, viewportHeight - topInset - keyboardLift)
+                  : undefined,
+              },
+            ]}
+            pointerEvents="box-none"
+            onLayout={(event) => setFloatingHeight(event.nativeEvent.layout.height)}
+          >
+            {/* THE BLOCKED-SESSION BAND (POD-2414) — above the ask card, because
               the kinds it renders are the ones nothing else on this screen can
               show, and a session blocked on one of them has nothing else to
               read. It draws only while an ask is open. */}
-          <PendingInteractionBand sessionId={sessionId} />
-          {pendingQuestion ? (
-            <View
-              onLayout={(event) => setAskHeight(event.nativeEvent.layout.height)}
-              style={styles.askLayer}
-            >
-              <AskQuestionCard
-                key={currentQuestion?.id}
-                interactionId={currentQuestion?.id}
-                awaitingMenu={currentQuestion === undefined}
-                item={pendingQuestion}
-                live={askAnswerable}
-                onAnswer={answerAsk}
-                presentation="band"
-                compact={keyboardUp}
-                {...(pendingAskedAt ? { askedAt: pendingAskedAt } : {})}
-              />
-            </View>
-          ) : null}
-          <SessionComposer
-            conversation={model}
-            placeholder={
-              resumeTimedOut
-                ? 'Message the agent…'
-                : session.status === 'hibernated'
-                  ? 'Message to wake it'
-                  : composer.placeholder
-            }
-            onSend={send}
-            caption={composerCaption}
-            captionTone={captionTone}
-            sendDisabled={!composer.deliverable}
-            draftInsertion={draftInsertion}
-            attachments={attachments}
-            onRestingHeight={setComposerHeight}
-            turnActive={turnActive}
-            canInterrupt={conversation.canInterrupt}
-            maxLines={pendingQuestion && keyboardUp ? 3 : undefined}
-          />
-        </View>
-      )}
+            <PendingInteractionBand sessionId={sessionId} />
+            {pendingQuestion ? (
+              <View
+                onLayout={(event) => setAskHeight(event.nativeEvent.layout.height)}
+                style={styles.askLayer}
+              >
+                <AskQuestionCard
+                  key={currentQuestion?.id}
+                  interactionId={currentQuestion?.id}
+                  awaitingMenu={currentQuestion === undefined}
+                  item={pendingQuestion}
+                  live={askAnswerable}
+                  onAnswer={answerAsk}
+                  presentation="band"
+                  compact={keyboardUp}
+                  {...(pendingAskedAt ? { askedAt: pendingAskedAt } : {})}
+                />
+              </View>
+            ) : null}
+            <SessionComposer
+              conversation={model}
+              placeholder={
+                resumeTimedOut
+                  ? 'Message the agent…'
+                  : session.status === 'hibernated'
+                    ? 'Message to wake it'
+                    : composer.placeholder
+              }
+              onSend={send}
+              caption={composerCaption}
+              captionTone={captionTone}
+              sendDisabled={!composer.deliverable}
+              draftInsertion={draftInsertion}
+              attachments={attachments}
+              onRestingHeight={setComposerHeight}
+              turnActive={turnActive}
+              canInterrupt={conversation.canInterrupt}
+              maxLines={pendingQuestion && keyboardUp ? 3 : undefined}
+            />
+          </View>
+        )}
+      </MarkupProvider>
       <TaskSheet
         pool={pool}
         issue={livePeekIssue}

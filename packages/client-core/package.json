@@ -345,6 +345,11 @@
       "types": "./src/commands/index.ts",
       "import": "./src/commands/index.ts"
     },
+    "./markup": {
+      "@podium/source": "./src/markup.ts",
+      "types": "./src/markup.ts",
+      "import": "./src/markup.ts"
+    },
     "./notices": {
       "@podium/source": "./src/notices.ts",
       "types": "./src/notices.ts",

@@ -30,6 +30,8 @@ import {
   Paperclip,
   XCircle,
 } from '../icons'
+import { DrawThumb, REMOVE_ROOM, REMOVE_SLOP } from '../markup/DrawThumb'
+import { useOpenMarkup } from '../markup/markup-context'
 import { PressableScale } from '../PressableScale'
 import type { ComposerAttachment } from '../useComposerAttachments'
 import { ComposeMenu, type ComposeMenuItem } from './ComposeMenu'
@@ -167,6 +169,9 @@ export function ComposeBody({
   keyboardLift?: number
   trailingAction?: ReactNode
 }) {
+  const canDraw = useOpenMarkup() !== null
+  const drawable = (file: ComposerAttachment) =>
+    canDraw && file.state !== 'failed' && file.previewUri !== ''
   const words = countWords(prompt)
   const ownRef = useRef<TextInput>(null)
   const inputRef = promptRef ?? ownRef
@@ -326,9 +331,22 @@ export function ComposeBody({
               {attachments.map((file) => (
                 <View
                   key={file.id}
-                  style={[styles.attachment, !file.previewUri && styles.document]}
+                  style={[
+                    styles.attachment,
+                    !file.previewUri && styles.document,
+                    drawable(file) && styles.drawable,
+                  ]}
                 >
-                  {file.previewUri ? (
+                  {drawable(file) ? (
+                    <DrawThumb uri={file.previewUri} name={file.name}>
+                      <Image
+                        accessibilityLabel={file.name}
+                        source={{ uri: file.previewUri }}
+                        resizeMode="cover"
+                        style={styles.preview}
+                      />
+                    </DrawThumb>
+                  ) : file.previewUri ? (
                     <Image
                       accessibilityLabel={file.name}
                       source={{ uri: file.previewUri }}
@@ -344,7 +362,7 @@ export function ComposeBody({
                     </>
                   )}
                   {file.state === 'uploading' ? (
-                    <View style={styles.uploading}>
+                    <View pointerEvents="none" style={styles.uploading}>
                       <ActivityIndicator size="small" color={color.text} />
                     </View>
                   ) : null}
@@ -358,7 +376,7 @@ export function ComposeBody({
                     accessibilityLabel={`Remove ${file.name}`}
                     disabled={busy}
                     onPress={() => onRemoveAttachment(file.id)}
-                    hitSlop={8}
+                    hitSlop={drawable(file) ? REMOVE_SLOP : 8}
                     style={styles.remove}
                   >
                     <View pointerEvents="none" style={styles.removeBadge}>
@@ -540,6 +558,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: color.quaternaryFill,
   },
+  drawable: { width: 72 + REMOVE_ROOM },
   preview: { width: 72, height: 72 },
   document: { width: 152, padding: 12, justifyContent: 'space-between' },
   filename: { fontWeight: '400', fontSize: 13, lineHeight: 16, color: color.text },
