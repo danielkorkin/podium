@@ -38,10 +38,7 @@ check(
   JSON.stringify(tasks),
 )
 check("the reader's own task names no assignee", !tasks.join(' ').includes('Bob Keller'))
-check(
-  'Me counts as no active filter',
-  !(await page.getByLabel('Clear all task filters').isVisible()),
-)
+check('Me counts as no active filter', !(await page.getByLabel('Reset task filters').isVisible()))
 await page.screenshot({ path: join(OUT, 'phone-1-default-me.png'), fullPage: true })
 
 // 2. The Assigned to picker: Me, All users, then the other members by name.
@@ -69,13 +66,13 @@ check(
   tasks.some((t) => t.includes('Invite flow copy') && t.includes('Alice Martin')),
 )
 check(
-  'All users counts as one active filter, with Clear all',
-  await page.getByLabel('Clear all task filters').isVisible(),
+  'All users counts as one active filter, with Reset',
+  await page.getByLabel('Reset task filters').isVisible(),
 )
 await page.screenshot({ path: join(OUT, 'phone-3-all-users.png'), fullPage: true })
-await page.getByLabel('Clear all task filters').click()
+await page.getByLabel('Reset task filters').click()
 await page.getByLabel('Assigned to, Me').waitFor()
-check('Clear all puts Assigned to back to Me', (await rowTexts('task-row')).length === 1)
+check('Reset puts Assigned to back to Me', (await rowTexts('task-row')).length === 1)
 
 // 4. The Work list stays personal; Alice's joined task wears her badge.
 const work = await rowTexts('work-row')

@@ -3,6 +3,7 @@ import {
   ArrowUp,
   BellRing,
   ChevronLeft,
+  ChevronRight,
   Circle,
   ClipboardPaste,
   Cpu,
@@ -13,6 +14,7 @@ import {
   Paperclip,
   Plus,
   QrCode,
+  RefreshCw,
   Square,
 } from 'lucide-react'
 
@@ -24,10 +26,12 @@ const GLYPHS: Record<string, LucideIcon> = {
   arrow_upward: ArrowUp,
   attach_file: Paperclip,
   chevron_left: ChevronLeft,
+  chevron_right: ChevronRight,
   content_paste: ClipboardPaste,
   memory: Cpu,
   mic: Mic,
   mic_off: MicOff,
+  refresh: RefreshCw,
   speed: Gauge,
   stop: Square,
 }

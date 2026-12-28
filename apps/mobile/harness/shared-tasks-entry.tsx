@@ -5,7 +5,7 @@
  * roster (the reader is Bob):
  *
  * - the Tasks filter sheet, Assigned to Me by default, its members by name,
- *   with the count and Clear all; the Tasks rows it leaves, where another
+ *   with the count and Reset; the Tasks rows it leaves, where another
  *   member's task names its assignee;
  * - the Work list (the phone's sidebar), personal: Bob's own row, and one of
  *   Alice's he joined, with its owner badge;
@@ -58,6 +58,7 @@ function Frame({
 function TasksPanel() {
   const [filter, setFilter] = useState<BoardFilter>({})
   const [assignedTo, setAssignedTo] = useState<IssuesAssignedTo>(DEFAULT_ISSUES_FILTERS.assignedTo)
+  const [showDone, setShowDone] = useState(false)
   const [showAgentTasks, setShowAgentTasks] = useState(false)
   const assignee = assigneeFacet(assignedTo, {
     shared: harnessRoster.shared,
@@ -71,12 +72,14 @@ function TasksPanel() {
           visible
           filter={filter}
           ordering="priority"
+          showDone={showDone}
           showAgentTasks={showAgentTasks}
           assignedTo={assignedTo}
           roster={harnessRoster}
           count={activeFilterCount(filter, { assignedTo, showAgentTasks }, true)}
           onFilter={setFilter}
           onOrdering={() => {}}
+          onShowDone={setShowDone}
           onShowAgentTasks={setShowAgentTasks}
           onAssignedTo={setAssignedTo}
           onReset={() => {
