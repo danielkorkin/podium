@@ -7,8 +7,9 @@
  *   runner has run every record it can run now (POD-8364): a sweep dispatches each pending
  *   record, whichever process wrote it, and `idle` waits for the runs. A start that answers
  *   before its record ran is then compared after the run, in both worlds. With `receiptsFor`,
- *   also wait for that machine's offered commands to be received (POD-8382), waking on the
- *   receipt handler's completion rather than a timer.
+ *   also hand over the commands already written for that machine (POD-78) and wait for the
+ *   offered ones to be received (POD-8382), waking on the receipt handler's completion rather
+ *   than a timer.
  * - `bound`: wait until this machine process has handled one `bind` of the session, its commit
  *   included, waking on the handler's completion rather than a timer.
  * - `snapshot`: every table of the database, each row as sorted JSON, and the change log's head.
@@ -60,6 +61,8 @@ import { storeSql } from './store-sql'
 export type CoreApiAloneOp =
   | { op: 'liveCensus' }
   | { op: 'settle'; receiptsFor?: string }
+  /** From now on this process drops every machine nudge signal: a wake-up still on its way. */
+  | { op: 'loseMachineNudges' }
   /** Wait until one `bind` of the session is handled, once per bind. */
   | { op: 'bound'; sessionId: string }
   | { op: 'snapshot' }
@@ -201,6 +204,8 @@ export function coreTestApiAlone(deps: {
     })
     return { promise, resolve }
   }
+  const nudges = live?.registry.machineNudges
+  const checkNudges = nudges?.check.bind(nudges)
   let receipt = nextReceipt()
   if (commands !== undefined) {
     const receive = commands.onCommandsReceived.bind(commands)
@@ -241,13 +246,20 @@ export function coreTestApiAlone(deps: {
   }
 
   /**
+   * Equal heads do not mean that nothing is outstanding: a command another process just wrote is
+   * offered only once its wake-up arrives here (POD-78). So read the nudge counters now: the
+   * writer committed them with the command, and the hand-over they start is settled below.
+   *
    * Observe the receipt before reading its heads, so a commit during the read cannot be lost.
    * `settled` alone cannot cover a receipt still travelling from the fake daemon's socket.
    * The caller's existing IPC deadline bounds a missing receipt; no polling or extra timer.
    */
   async function receiptsSettled(id: string): Promise<void> {
-    if (commands === undefined) throw new Error('this core holds no machine command service')
+    if (commands === undefined || nudges === undefined || checkNudges === undefined)
+      throw new Error('this core holds no machine command service')
     const machineId = asMachineId(id)
+    checkNudges()
+    await nudges.settled()
     for (;;) {
       const changed = receipt.promise
       await commands.settled()
@@ -532,6 +544,11 @@ export function coreTestApiAlone(deps: {
         if (op.receiptsFor !== undefined) await receiptsSettled(op.receiptsFor)
         return null
       }
+      case 'loseMachineNudges':
+        if (nudges === undefined) throw new Error('this core holds no machine nudges')
+        nudges.stopPolling()
+        nudges.check = () => undefined
+        return null
       case 'bound':
         if (liveSessions === undefined) throw new Error('this core holds no live sessions')
         if (boundSessions.delete(op.sessionId)) return null

@@ -623,6 +623,44 @@ for (const engine of ENGINES) {
     }
   }, 180_000)
 
+  // POD-78: the wake-up that a command was written travels between processes. A case read before
+  // it arrived showed the command `waiting` in one world, or left its hand-over to a later case.
+  test(`${engine}: a send to a shell is compared after its hand-over, however late the wake-up`, async () => {
+    const row = drivenRows().find((row) => row.entry === 'trpc:messages.send')
+    const cases = row?.cases.filter((which) =>
+      ['to a running shell', 'to a parked shell, which it wakes'].includes(which.name),
+    )
+    if (!row || cases?.length !== 2) throw new Error('the shell sends are not driven')
+    const harness = await startApiAlone(engine)
+    try {
+      // Only M: C keeps its signals, so an early read also differs between the worlds.
+      await harness.machineOp({ op: 'loseMachineNudges' })
+      const handedOver: string[] = []
+      const failures = await harness.drive([
+        {
+          ...row,
+          cases: cases.map((which) => ({
+            ...which,
+            expect: (shown) => {
+              const waiting = (shown.added.machine_commands ?? [])
+                .map((text) => JSON.parse(text) as { kind: string; state: string })
+                .filter((command) => command.state === 'waiting')
+              handedOver.push(which.name)
+              return [
+                ...((which.expect?.(shown) as string[] | undefined) ?? []),
+                ...waiting.map((command) => `${command.kind} was not handed over`),
+              ]
+            },
+          })),
+        },
+      ])
+      expect(failures).toEqual([])
+      expect(handedOver).toHaveLength(4)
+    } finally {
+      await harness.close()
+    }
+  }, 180_000)
+
   test(`${engine}: an api-only process orders an errored continue for its machine, shell and agent`, async () => {
     const harness = await startApiAlone(engine, { machineCommandMark: false })
     try {
