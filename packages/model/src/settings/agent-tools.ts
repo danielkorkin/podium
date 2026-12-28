@@ -256,7 +256,7 @@ const AGENT_TOOL_SECRET_PREFIX = 'agentTools.'
 const AGENT_TOOL_SECRET_KEY = /^agentTools\.[A-Za-z0-9-]{1,64}\.[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/
 
 /** The sealed secret holding one library server's header or variable value. */
-export const AgentToolSecretKey = z.string().regex(AGENT_TOOL_SECRET_KEY)
+export const AgentToolSecretKey = z.string().max(204).regex(AGENT_TOOL_SECRET_KEY)
 
 export const agentToolSecretKey = (serverId: string, name: string): string =>
   `${AGENT_TOOL_SECRET_PREFIX}${serverId}.${name}`

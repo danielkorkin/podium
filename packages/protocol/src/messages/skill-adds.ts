@@ -21,7 +21,10 @@ const Source = z
 const Name = z.string().min(1).max(128)
 /** A skill's folder in its repository; empty when the repository is the skill. */
 const Folder = z.string().max(1024)
-const Commit = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
+const Commit = z
+  .string()
+  .max(64)
+  .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
 
 export const SkillAddedFromWire = z.object({
   /** `owner/repo`, or the address. */
