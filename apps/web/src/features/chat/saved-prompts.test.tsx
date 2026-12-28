@@ -6,6 +6,7 @@ import { asRepoId, asSessionId, savedPromptId } from '@podium/model/browser'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ComponentProps, createRef, useRef, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { SLASH_WAIT_MS } from '@/lib/slash-menu/SlashMenu'
 import { ChatComposer } from './ChatComposer'
 
 const ports = vi.hoisted(() => ({
@@ -185,4 +186,54 @@ it('does not name braces that no saved prompt left', async () => {
   render(<Chat initial="" />)
   await type('Why does {{ user }} not render?')
   expect(screen.queryByText('Not filled in yet')).toBeNull()
+})
+
+it('shows the prompts after a second when the machine is slow, and holds them still', async () => {
+  vi.useFakeTimers()
+  try {
+    let answer: (result: unknown) => void = () => {}
+    const slow = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    )
+    ports.trpc.machineQueries = { ask: { query: slow } }
+    render(<Chat initial="" />)
+    await type('/')
+    expect(screen.getByTestId('slash-menu-status').textContent).toBe('Loading commands…')
+    await act(async () => vi.advanceTimersByTime(SLASH_WAIT_MS - 1))
+    expect(rows()).toEqual([])
+    await act(async () => vi.advanceTimersByTime(1))
+    const prompts = rows()
+    expect(prompts).toHaveLength(2)
+    expect(screen.getByText(/Commands are still loading/)).toBeTruthy()
+
+    // The commands come later: nothing moves until the menu is opened again.
+    const command = { name: 'review', kind: 'skill', text: '/review', description: 'Own' }
+    await act(async () =>
+      answer({
+        ok: true,
+        answer: { commands: [{ ...command, scope: 'global', source: 'folder' }] },
+      }),
+    )
+    expect(rows()).toEqual(prompts)
+    expect(screen.getByText(/Type \/ again for commands/)).toBeTruthy()
+    await type('')
+    await type('/')
+    expect(rows()).toHaveLength(3)
+    expect(rows()[0]).toBe('reviewOwnYour skills')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('shows the prompts at once, and why the commands are missing, when the machine is offline', async () => {
+  ports.trpc.machineQueries = {
+    ask: { query: async () => ({ ok: false, reason: 'machine-offline', message: '' }) },
+  }
+  render(<Chat initial="" />)
+  await type('/')
+  expect(rows()).toHaveLength(2)
+  expect(screen.getByText(/The machine is offline/)).toBeTruthy()
 })

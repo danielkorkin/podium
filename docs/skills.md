@@ -139,6 +139,8 @@ prompt with a command's name is listed beside it and replaces nothing.
 
 - Picking one puts its text in the box for you to edit. Nothing is sent. `/` also works in the middle
   of a message, where only saved prompts are offered: the text goes in at the cursor.
+- When the machine has not listed the agent's commands after a second, the prompts are shown without
+  them. The commands are there when you open the menu again.
 - `{{branch}}` marks a place to fill in: letters, digits, spaces, `-` and `_`. The first is selected
   after you insert the prompt; Tab and Shift+Tab go to the next and the one before. A line above the
   box names the places still left. You can send anyway.

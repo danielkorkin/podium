@@ -1,5 +1,5 @@
 import type { JSX, KeyboardEvent, RefObject } from 'react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AtMentionMenu } from '../at-mention/AtMentionMenu'
 import { type AtMention, type AtTriggerState, useAtMenu } from '../at-mention/useAtMention'
 import { type SlashSource, slashOptions, sourcesAt } from './slash-sources'
@@ -10,7 +10,7 @@ export interface SlashMention extends AtMention {
   readonly more: number
   /** Said in place of rows while a bare `/` has none. */
   readonly status: string | null
-  /** Why a source has no rows, beside the rows of another. */
+  /** What is missing beside the rows shown, and why. */
   readonly trouble: string | null
 }
 
@@ -25,14 +25,19 @@ export function useSlashMenu({
   onChange: (next: string) => void
   sources: readonly SlashSource[]
 }): SlashMention {
-  const at = trigger.trigger?.at ?? 0
-  const offered = useMemo(() => sourcesAt(sources, at), [sources, at])
-  // Rows wait for every source's first answer: a late one would push them down under the pointer.
+  const opening = trigger.trigger?.at ?? null
+  const offered = useMemo(() => sourcesAt(sources, opening ?? 0), [sources, opening])
   const loading = offered.some((source) => source.loading)
-  const { options, more } = useMemo(
-    () => slashOptions(loading ? [] : offered, trigger.query),
-    [loading, offered, trigger.query],
-  )
+  const late = useLateSources(opening, offered, loading)
+  const { options, more, held } = useMemo(() => {
+    if (loading && late === null) return { options: [], more: 0, held: false }
+    // Rows shown without a late source stay without it, so none moves when it answers.
+    const settled = offered.filter((source) => !late?.has(source.id))
+    const shown = slashOptions(settled, trigger.query)
+    if (shown.options.length > 0) return { ...shown, held: settled.length < offered.length }
+    const answered = offered.filter((source) => !source.loading)
+    return { ...slashOptions(answered, trigger.query), held: false }
+  }, [loading, late, offered, trigger.query])
   const menu = useAtMenu({ trigger, options, ...field })
   // Sending empties the box without an input event: close, and forget an Escape.
   const { sync } = trigger
@@ -50,10 +55,37 @@ export function useSlashMenu({
     return menu.onKeyDown(event)
   }
   const waiting = trigger.query !== null && options.length === 0
+  const error = trigger.query === '' ? offered.find((source) => source.error)?.error : undefined
   const trouble =
-    trigger.query === '' ? (offered.find((source) => source.error)?.error ?? null) : null
+    error ?? (!held ? null : loading ? 'Commands are still loading' : 'Type / again for commands')
   const status = !waiting ? null : loading ? 'Loading commands…' : trouble
   return { ...menu, onKeyDown, more, status, trouble }
+}
+
+/** How long the rows wait for a source that has not answered. A machine may take 20 seconds. */
+export const SLASH_WAIT_MS = 1_000
+
+/** The sources that had not answered when this opening of the menu stopped waiting for them. They
+ *  stay out until it is opened again. Null while nothing is late. */
+function useLateSources(
+  opening: number | null,
+  sources: readonly SlashSource[],
+  loading: boolean,
+): ReadonlySet<string> | null {
+  const [late, setLate] = useState<ReadonlySet<string> | null>(null)
+  const latest = useRef(sources)
+  latest.current = sources
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each opening starts over
+  useEffect(() => setLate(null), [opening])
+  useEffect(() => {
+    if (opening === null || !loading || late !== null) return
+    const timer = setTimeout(
+      () => setLate(new Set(latest.current.filter((s) => s.loading).map((s) => s.id))),
+      SLASH_WAIT_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [opening, loading, late])
+  return late
 }
 
 export function SlashMenu({ menu }: { menu: SlashMention }): JSX.Element | null {

@@ -72,7 +72,8 @@ export class SessionCommandsView extends RequestAnswer<readonly SessionCommandWi
     return {
       id: 'session',
       entries: [...(answer ?? [])].sort((a, b) => rank(a) - rank(b)).map(entryOf),
-      loading: answer === undefined && this.loading,
+      // Before the question is sent as well: the menu opens first.
+      loading: answer === undefined && (this.loading || this.error === null),
       error: answer === undefined ? this.error : null,
     }
   }
