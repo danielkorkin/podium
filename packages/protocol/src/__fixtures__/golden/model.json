@@ -975,6 +975,35 @@
       "encoded": "{\"fixed\":[{\"id\":\"fixed[0].id\",\"profileId\":\"fixed[0].profileId\",\"labels\":[\"fixed[0].labels[0]\"],\"types\":[\"task\"],\"repoIds\":[\"fixed[0].repoIds[0]\"],\"titleWords\":[\"fixed[0].titleWords[0]\"]}],\"described\":[{\"id\":\"described[0].id\",\"profileId\":\"described[0].profileId\",\"text\":\"described[0].text\"}]}"
     },
     {
+      "schema": "AgentRuleTrial",
+      "variant": "minimal",
+      "wire": {
+        "title": "title"
+      },
+      "parseAdded": {
+        "text": "",
+        "labels": []
+      },
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"title\":\"title\",\"text\":\"\",\"labels\":[]}"
+    },
+    {
+      "schema": "AgentRuleTrial",
+      "variant": "full",
+      "wire": {
+        "title": "title",
+        "text": "text",
+        "labels": ["labels[0]"],
+        "type": "task",
+        "repoId": "repoId"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"title\":\"title\",\"text\":\"text\",\"labels\":[\"labels[0]\"],\"type\":\"task\",\"repoId\":\"repoId\"}"
+    },
+    {
       "schema": "AgentRuntimeState",
       "variant": "minimal",
       "wire": {
