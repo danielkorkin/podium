@@ -46,7 +46,7 @@ import { SessionConversation } from '../components/SessionConversation'
 import { TaskSheet } from '../components/TaskSheet'
 import { EmptyState } from '../components/ui'
 import { WorkIssueMenu, type WorkMenuSheet } from '../components/WorkIssueMenu'
-import { launchAgentHref } from '../lib/session-route'
+import { launchAgentHref, sessionHref } from '../lib/session-route'
 import { deckBackReturnsToChat } from '../navigation/back-targets'
 import { useHeaderInset } from '../navigation/header-inset'
 import { type DeckOpen, deckTaskOpen } from '../navigation/mission-deck-targets'
@@ -246,6 +246,19 @@ export const MissionScreen = observer(function MissionScreen() {
     },
     [follow, rootId, screen, seatMemory],
   )
+  // Where the work went on after a used-up plan: a chat of this page when the crew already lists
+  // it, else its own screen.
+  const crewIds = missionSessions.map((session) => session.sessionId).join(' ')
+  const openContinued = useCallback(
+    (sessionId: SessionId) => {
+      if (crewIds.split(' ').includes(sessionId)) showSession(sessionId)
+      else
+        router.push(
+          sessionHref(sessionId, rootId ? `/mission/${encodeURIComponent(rootId)}` : '/work'),
+        )
+    },
+    [crewIds, rootId, router, showSession],
+  )
   const screenProposals = useCallback(() => router.push('/screen-proposed'), [router])
   const [menu, setMenu] = useState<{
     issue: IssueNavigationModel
@@ -364,10 +377,11 @@ export const MissionScreen = observer(function MissionScreen() {
           current={current}
           currentIssue={currentIssue}
           findRequest={findRequest}
+          onOpenSession={openContinued}
           bar={<MissionBar full={screen.full} onOpen={openDeck} />}
         />
       ) : null,
-    [current, currentIssue, findRequest, openDeck, root, screen],
+    [current, currentIssue, findRequest, openContinued, openDeck, root, screen],
   )
   const deckPage = useMemo(
     () =>
@@ -455,11 +469,13 @@ function MissionChat({
   current,
   currentIssue,
   findRequest,
+  onOpenSession,
   bar,
 }: {
   current: SessionView | undefined
   currentIssue: IssueViewModel | undefined
   findRequest: number
+  onOpenSession: (sessionId: SessionId) => void
   bar: React.ReactNode
 }) {
   const headerInset = useHeaderInset()
@@ -480,6 +496,7 @@ function MissionChat({
             session={current}
             issue={currentIssue}
             findRequest={findRequest}
+            onOpenSession={onOpenSession}
             topInset={headerInset + barHeight}
           />
         ) : (

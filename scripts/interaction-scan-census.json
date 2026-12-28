@@ -154,6 +154,26 @@
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
+      "file": "apps/mobile/src/components/LimitOfferCard.tsx",
+      "holder": "LimitOfferCard/LimitOfferCard/callback",
+      "rule": "reader-summary",
+      "tokens": "e8e77e18db8d5acdd62cbaeb5c9688f1bb312fb14c24af3f1111180cbd62713d",
+      "gate": [
+        "exit:then:9ec0889eee59d3775483617000c035f1b844cea1ce8b87365051fd08e95d94d0"
+      ],
+      "origin": [
+        "c8d9bc27116eb4875559226e9f1b5db11b7e3a20561b4a03d4d1a0976b637b72"
+      ],
+      "fingerprint": "1e5401473e8224f3310e79a799f147fb6ed162bd7d5332fdde99cca8ac9488cc",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-52",
+      "trigger": "A person picks a way on for one session whose plan is used up.",
+      "bound": "Constant work: one sessions.continueAfterLimit call and one sessions.limitOffer read for one session id.",
+      "reason": "The scan follows the view model of one session's offer into its choose call; no session, transcript or issue collection is read or iterated here.",
+      "guard": "LimitOfferCard.test.tsx \"sends one choice at a time for the stop on screen, and says why one was refused\" drives one call per pick."
+    },
+    {
       "file": "apps/mobile/src/components/task-detail/IssueSharedSection.tsx",
       "holder": "IssueSharedSection/IssueSharedSection",
       "rule": "consume:map",

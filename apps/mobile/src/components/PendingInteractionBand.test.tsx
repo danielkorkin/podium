@@ -74,6 +74,17 @@ describe('PendingInteractionBand', () => {
     expect(screen.queryByTestId('pending-interaction-action-abandon')).toBeNull()
   })
 
+  it('has no Resume beside the offer for a used-up plan, and points to it', () => {
+    rows.push(recovery())
+    const id = 'ses_1' as never
+    const view = render(<PendingInteractionBand sessionId={id} limitOfferShown />)
+    expect(screen.getByText('The turn outgrew the context window.')).toBeTruthy()
+    expect(screen.getByText('The card at the end of this chat shows how to go on.')).toBeTruthy()
+    expect(screen.queryAllByRole('button')).toEqual([])
+    view.rerender(<PendingInteractionBand sessionId={id} limitOfferShown={false} />)
+    expect(screen.getByTestId('pending-interaction-action-full-resume')).toBeTruthy()
+  })
+
   it('submits the typed answer, not a label', async () => {
     rows.push(recovery())
     render(<PendingInteractionBand sessionId={'ses_1' as never} />)

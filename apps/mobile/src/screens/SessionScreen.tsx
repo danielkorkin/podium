@@ -182,6 +182,10 @@ export function SessionScreen() {
     const next = readNextSession(sessionId)
     if (next && next !== sessionId) router.replace(sessionHref(next, backTarget))
   }, [backTarget, readNextSession, router, sessionId])
+  const openSession = useCallback(
+    (next: SessionId) => router.replace(sessionHref(next, backTarget)),
+    [backTarget, router],
+  )
   const menuHandlers = useMemo<SessionMenuHandlers>(
     () => ({ nextSession, onFind: find, onDelete: confirmDelete, openTerminal }),
     [confirmDelete, find, nextSession, openTerminal],
@@ -243,6 +247,7 @@ export function SessionScreen() {
             session={session}
             issue={issue}
             findRequest={findRequest}
+            onOpenSession={openSession}
             initialPendingText={optimisticFirstPrompt}
             onInitialPendingSettled={settleOptimisticFirstPrompt}
             deferInitialTranscript={spawnPending}

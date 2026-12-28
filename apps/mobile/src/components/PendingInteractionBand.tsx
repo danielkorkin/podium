@@ -30,16 +30,31 @@ import { PressableScale } from './PressableScale'
  * desktop bar sits above the composer: a blocking ask that scrolls out of the
  * feed is the failure the aggregate exists to remove.
  */
-export function PendingInteractionBand({ sessionId }: { sessionId: SessionId }) {
+export function PendingInteractionBand({
+  sessionId,
+  limitOfferShown = false,
+}: {
+  sessionId: SessionId
+  /** The offer for a used-up plan is in this chat (POD-52). */
+  limitOfferShown?: boolean
+}) {
   const cards = usePoolInteractionCards(sessionId)
-  return <PendingInteractionBandBody cards={cards} />
+  return <PendingInteractionBandBody cards={cards} limitOfferShown={limitOfferShown} />
 }
 
 const PendingInteractionBandBody = observer(function PendingInteractionBandBody({
-  cards,
+  cards: asked,
+  limitOfferShown,
 }: {
   cards: readonly PendingInteractionCard[]
+  limitOfferShown: boolean
 }) {
+  // Resume cannot get past a used-up plan, so beside the offer the card only points to it.
+  const cards = asked.map((card) =>
+    limitOfferShown && card.kind === 'recovery'
+      ? { ...card, actions: [], note: 'The card at the end of this chat shows how to go on.' }
+      : card,
+  )
   const { height } = useWindowDimensions()
   const answerSession = useAnswerSession()
   const [sending, setSending] = useState<string | null>(null)

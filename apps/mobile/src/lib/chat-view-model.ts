@@ -6,7 +6,7 @@ import { MailReply, type MailReplyApi } from '@podium/client-graph/mail-reply'
 import type { CurrentMessageRecord } from '@podium/client-graph/message-models'
 
 import { lazy } from '@podium/mobx-helpers'
-import { isAgentComputing } from '@podium/model'
+import { isAgentComputing, usageLimitStop } from '@podium/model'
 import { actionBound, compareStructural, observable } from 'mobx'
 import { MobileTranscriptSearch } from './conversation-presentation'
 import type { MobileConversation } from './mobile-conversation'
@@ -157,6 +157,15 @@ export class MobileChatViewModel {
   }
   @lazy get turnActive(): boolean {
     return (this.session !== undefined && isAgentComputing(this.session)) || this.justSent
+  }
+  /** Stopped because its plan is used up: the ways on are offered at the feed's end (POD-52). */
+  @lazy get planUsedUp(): boolean {
+    const session = this.session
+    return (
+      session !== undefined &&
+      session.agentKind !== 'shell' &&
+      usageLimitStop(session.agentState) !== undefined
+    )
   }
   @lazy get justSent() {
     return this.service.sends.justSent

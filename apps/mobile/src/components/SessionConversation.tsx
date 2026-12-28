@@ -34,6 +34,7 @@ import {
   asSessionId,
   isMachineOfflineForLiveTerminal,
   type MessageDeliveryStatus,
+  type SessionId,
 } from '@podium/model'
 import { sessionInterruptStatus } from '@podium/protocol/command-status'
 import * as Haptics from 'expo-haptics'
@@ -69,6 +70,7 @@ import { EmptyTranscript } from './EmptyTranscript'
 import { EditFailedStart } from './FailedStart'
 import { PhoneInstallCurrentHarness } from './InstallCurrentHarness'
 import { BootstrapCrossfade, TranscriptSkeleton } from './LaunchPlaceholders'
+import { LimitOfferCard } from './LimitOfferCard'
 import { LongOutputSession } from './LongOutputView'
 import { lifecycleBarStyles, MobileLifecycleTransition } from './MobileLifecycleTransition'
 import { MarkupProvider } from './markup/MarkupProvider'
@@ -404,6 +406,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
   model,
   issue,
   onOpenTerminalRef,
+  onOpenSession,
   findRequest = 0,
   initialPendingText,
   onInitialPendingSettled,
@@ -417,6 +420,9 @@ const SessionConversationBody = observer(function SessionConversationBody({
   /** Where a tapped `POD-…` ref in the transcript should go when it is NOT this
    *  task — absent keeps the peek sheet, which is the default everywhere. */
   onOpenTerminalRef?: (issue: IssueViewModel) => void
+  /** Show another session: where the work went on after a used-up plan (POD-52).
+   *  Without it the card says so and offers no button. */
+  onOpenSession?: (sessionId: SessionId) => void
   /** Incremented by screen chrome to open transcript search. */
   findRequest?: number
   /** First turn supplied by the shared spawn optimism engine. */
@@ -818,7 +824,10 @@ const SessionConversationBody = observer(function SessionConversationBody({
       olderMessages,
     ],
   )
-  const footerNode = useMemo(
+  const planUsedUp = conversation.planUsedUp
+  // The blocked-session band drops its Resume while the offer is shown.
+  const [limitOfferShown, setLimitOfferShown] = useState(false)
+  const offerNode = useMemo(
     () =>
       offer ? (
         <SessionActionCard
@@ -839,6 +848,24 @@ const SessionConversationBody = observer(function SessionConversationBody({
       <PhoneInstallCurrentHarness sessionId={session.sessionId} firstPrompt={initialPendingText} />
       <EditFailedStart sessionId={session.sessionId} />
     </>
+  )
+  const footerNode = useMemo(
+    () =>
+      planUsedUp ? (
+        <View style={styles.footerCards}>
+          <LimitOfferCard
+            key={sessionId}
+            sessionId={sessionId}
+            agentKind={session.agentKind}
+            onShown={setLimitOfferShown}
+            {...(onOpenSession ? { onOpenSession } : {})}
+          />
+          {offerNode}
+        </View>
+      ) : (
+        offerNode
+      ),
+    [planUsedUp, sessionId, session.agentKind, onOpenSession, offerNode],
   )
   const captionTone = conversation.interruptError ? 'attention' : 'working'
 
@@ -1021,7 +1048,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
               the kinds it renders are the ones nothing else on this screen can
               show, and a session blocked on one of them has nothing else to
               read. It draws only while an ask is open. */}
-            <PendingInteractionBand sessionId={sessionId} />
+            <PendingInteractionBand sessionId={sessionId} limitOfferShown={limitOfferShown} />
             {pendingQuestion ? (
               <View
                 onLayout={(event) => setAskHeight(event.nativeEvent.layout.height)}
@@ -1075,6 +1102,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
 
 const styles = StyleSheet.create({
   storedPending: { flex: 1 },
+  footerCards: { gap: space.sm },
   flex: {
     flex: 1,
     minHeight: 0,
