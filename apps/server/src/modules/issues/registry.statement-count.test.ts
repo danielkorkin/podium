@@ -1,3 +1,4 @@
+import { ISSUE_LISTING_LIMIT_MAX } from '@podium/commands'
 import { asIssueId, asSessionId, asUserId, firstAdminMemberId, type IssueDeck } from '@podium/model'
 /**
  * Issue reports and listings run a fixed number of statements, whatever the
@@ -299,7 +300,8 @@ describe('issue listings: pinned statement counts at 5 and 200 issues', () => {
     await expectConstantStatements(
       pin(
         'issues.list',
-        (f) => call(f, 'list', {}),
+        // Above the default limit of 100 (POD-9010), so the count covers every row.
+        (f) => call(f, 'list', { limit: ISSUE_LISTING_LIMIT_MAX }),
         (rows, size) => expect(lengthOf(rows)).toBe(readableChildren(size) + 1),
       ),
       16,

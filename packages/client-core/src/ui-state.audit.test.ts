@@ -41,6 +41,9 @@ const SANCTIONED_STORAGE_FILES = new Set([
   'packages/client-core/src/replica/kernel/facade.ts',
   // The shared account metadata port, used before a principal replica can open.
   'packages/client-core/src/accounts/storage.ts',
+  // Marks that the phone's stand-in replica database may hold queued writes (POD-36).
+  // It cannot live in IndexedDB: it is written when that database is locked.
+  'apps/mobile/src/client/mobile-entity-store.web.ts',
   // Platform composition roots that *inject* storage into the replica factory.
   'apps/web/src/lib/kernelReplica.ts',
   'apps/web/src/lib/use-kernel-replica.ts',
@@ -227,12 +230,13 @@ describe('UI persistence ownership lint', () => {
     expect(offenders).toEqual([])
   })
 
-  it('the account storage owner exposes only browser metadata reads and writes', () => {
+  it('the account storage owner exposes only browser metadata reads, writes and removals', () => {
     expect(
       rawStorageAccesses(
         readFileSync(join(ROOT, 'packages/client-core/src/accounts/storage.ts'), 'utf8'),
       ),
-    ).toEqual(['localStorage.getItem', 'localStorage.setItem'])
+      // Removal empties the signed-in-workspaces record at sign-out (POD-9215).
+    ).toEqual(['localStorage.getItem', 'localStorage.setItem', 'localStorage.removeItem'])
   })
 
   it.each([
