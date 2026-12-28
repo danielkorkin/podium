@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -138,12 +139,24 @@ function fakeServer(port = 0): WebSocketServer {
 
 // POD-518: every mkdtemp in this file is tracked and removed when the file's
 // tests finish, so a suite run leaves nothing behind in tmp.
+// The REAL path: git and the daemon report canonical paths, and macOS's tmpdir is
+// behind a symlink (/var -> /private/var).
 const tmpDirs: string[] = []
 function trackTmp(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix))
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
   tmpDirs.push(dir)
   return dir
 }
+
+// macOS has no user runtime dir, so host sockets land in the hermetic state dir under
+// $TMPDIR, past its 103 usable `sun_path` bytes, and every host refuses to start. Use a
+// short root there. It is the same on every run so the sweep below still finds the hosts
+// of crashed ones. Set at module scope: the abduco suite saves the env at collection.
+const savedHostSocketDir = process.env.PODIUM_HOST_SOCKET_DIR
+if (process.platform === 'darwin') {
+  process.env.PODIUM_HOST_SOCKET_DIR = `/tmp/pdt-${process.getuid?.()}`
+}
+
 afterAll(async () => {
   // POD-107: the per-test killHostSession calls sit inside try/finally blocks
   // that a mid-phase assertion failure can bypass (ab-restart-seed's first phase
@@ -157,6 +170,8 @@ afterAll(async () => {
         await killHostSession(label)
     }
   }
+  if (savedHostSocketDir === undefined) delete process.env.PODIUM_HOST_SOCKET_DIR
+  else process.env.PODIUM_HOST_SOCKET_DIR = savedHostSocketDir
   for (const dir of tmpDirs) rmSync(dir, { recursive: true, force: true })
 })
 
