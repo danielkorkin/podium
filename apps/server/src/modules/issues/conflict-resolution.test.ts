@@ -311,15 +311,21 @@ describe('handing a conflict over', () => {
     }))
     const open = await w.issue('Search', { defaultAgent: 'auto' })
     w.stopped(open.branch)
-    await w.resolve(open.id, await w.ended(open.id))
+    const byRule = await w.resolve(open.id, await w.ended(open.id))
     const named = await w.issue('Search', { defaultAgent: 'claude-code' })
     w.stopped(named.branch)
-    await w.resolve(named.id, await w.ended(named.id))
+    const byTask = await w.resolve(named.id, await w.ended(named.id))
     const starts = await w.starts()
-    expect(starts.map(({ agent }) => agent?.agentProfileId)).toEqual([review, undefined])
-    expect(starts[0]!.agent?.agentRoute).toMatchObject({ by: 'rule', profile: 'review' })
-    expect(starts[1]!.agent?.agentRoute).toBeUndefined()
-    expect(starts[0]!.prompt).toContain('> src/a.ts')
+    expect(starts).toHaveLength(2)
+    const startOf = (answer: unknown) =>
+      starts.find(({ sessionId }) => sessionId === (answer as { sessionId: string }).sessionId)!
+    expect(startOf(byRule).agent).toMatchObject({
+      agentProfileId: review,
+      agentRoute: { by: 'rule', profile: 'review' },
+    })
+    expect(startOf(byRule).prompt).toContain('> src/a.ts')
+    expect(startOf(byTask).agent?.agentProfileId).toBeUndefined()
+    expect(startOf(byTask).agent?.agentRoute).toBeUndefined()
   })
 
   it('a written rule is read outside any transaction, only for a new agent, and a cancel starts nothing', async () => {
