@@ -50,6 +50,7 @@ import {
   WIRE_SHORT_LIST_MAX,
 } from '@podium/model'
 import { z } from 'zod'
+import { CheckpointDiffAnswer, CheckpointId, CheckpointListAnswer } from './checkpoints'
 import { CodexTurnAnswer, CodexTurnRequest } from './codex'
 import { ContextReadResult, SessionContextReadInput } from './context-read'
 import {
@@ -672,6 +673,28 @@ export const MACHINE_QUERY_KINDS = {
     }),
     maxAnswerBytes: 2 * 1024 * 1024,
     timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /** The checkpoints of a checkout's files, newest first (POD-17). */
+  checkpointList: machineQueryKind({
+    kind: 'checkpoint.list',
+    request: z.object({ ...GitRoot }),
+    answer: CheckpointListAnswer,
+    maxAnswerBytes: 256 * 1024,
+    timeoutMs: 35_000,
+    askedBy: ['member', 'server'],
+  }),
+  /** What restoring a checkpoint would change now; with `path`, that file's patch. */
+  checkpointDiff: machineQueryKind({
+    kind: 'checkpoint.diff',
+    request: z.object({
+      ...GitRoot,
+      checkpoint: CheckpointId,
+      path: z.string().min(1).max(4096).optional(),
+    }),
+    answer: CheckpointDiffAnswer,
+    maxAnswerBytes: GIT_READ_ANSWER_BYTES,
+    timeoutMs: 60_000,
     askedBy: ['member', 'server'],
   }),
   hostMemoryBreakdown: machineQueryKind({

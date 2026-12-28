@@ -1,5 +1,6 @@
 /** Read-only git operations and path ranking run on the machine that owns the checkout. */
 import { MACHINE_QUERY_KINDS as K, type QueryParsedRequest } from '@podium/protocol'
+import { answerCheckpointDiff, answerCheckpointList } from '../checkpoints/restore-command'
 import { readGitBranches } from '../git-branches'
 import { answerGitState } from '../git-watch/probe'
 import {
@@ -76,4 +77,15 @@ registerQueryKind(K.githubIssues, async (request, { signal }) =>
 )
 registerQueryKind(K.githubIssue, async (request, { signal }) =>
   readGitHubIssue(request.number, { cwd: await allowedFolder(request), signal }),
+)
+registerQueryKind(K.checkpointList, async (request, { checkpoints }) =>
+  answerCheckpointList(await allowedFolder(request), checkpoints ?? { agents: () => [] }),
+)
+registerQueryKind(K.checkpointDiff, async (request, { signal }) =>
+  answerCheckpointDiff(
+    await allowedFolder(request),
+    request,
+    K.checkpointDiff.maxAnswerBytes,
+    signal,
+  ),
 )

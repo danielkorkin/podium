@@ -1,0 +1,604 @@
+/**
+ * THE CHECKPOINTS OF A CHECKOUT'S FILES (POD-17).
+ *
+ * A checkpoint is a git commit without a parent whose tree is the checkout's files at one moment:
+ * the tracked files as they are on disk, and the untracked files git does not ignore. It is held
+ * by the ref `refs/podium/checkpoints/<checkout key>/<checkpoint id>` in the checkout's own
+ * repository. There is no database row: the refs are the list, and the commit's message holds the
+ * rest (why, when, which session).
+ *
+ * TAKING ONE CHANGES NOTHING A PERSON SEES. The files are read through a scratch copy of the
+ * index; the real index, HEAD and every branch stay as they are. The copy keeps the index's file
+ * times, so git reads again only the files that changed. Equal to the newest checkpoint: none is
+ * made.
+ *
+ * WHAT IS LEFT OUT. Ignored files, and untracked files over {@link UNTRACKED_FILE_MAX_BYTES} or
+ * past the totals below. A file Podium has no copy of is never overwritten and never deleted: a
+ * restore leaves it alone and says so.
+ *
+ * STORAGE. The newest {@link CHECKPOINTS_KEPT} per checkout are kept; git's own clean-up drops the
+ * files only older ones held. The key is a random name in a small file inside the checkout's git
+ * folder, which `git worktree remove` deletes, so {@link sweepCheckpoints} finds the refs of a
+ * checkout that is gone, and a new worktree at the same path starts empty. (Git's per-worktree
+ * refs, `refs/worktree/`, are not used: `git gc` deletes the objects only they hold.)
+ *
+ * Callers hold the checkout's lock (`withWorktreePathLock`) around everything that writes.
+ */
+import { randomBytes } from 'node:crypto'
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  rmdir,
+  stat,
+  unlink,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import {
+  CHECKPOINTS_KEPT,
+  type CheckpointFile,
+  CheckpointId,
+  type CheckpointKeptReason,
+  type CheckpointReason,
+  CheckpointRecord,
+  type CheckpointWire,
+} from '@podium/protocol'
+import { type CheckpointGitOptions, checkpointGit, splitZ } from './git'
+
+const REF_ROOT = 'refs/podium/checkpoints'
+const KEY_FILE = 'podium-checkpoints'
+const KEY = /^[0-9a-f]{16}$/
+
+/** The largest untracked file a checkpoint holds. */
+export const UNTRACKED_FILE_MAX_BYTES = 10 * 1024 * 1024
+/** The most bytes, and files, of untracked files in one checkpoint. */
+export const UNTRACKED_TOTAL_MAX_BYTES = 200 * 1024 * 1024
+export const UNTRACKED_FILES_MAX = 20_000
+/** The most left-out files a checkpoint names; with more, a restore deletes no untracked file. */
+const SKIPPED_NAMED_MAX = 2000
+
+const SUBMODULE = '160000'
+
+export interface CheckpointLimits {
+  readonly fileBytes: number
+  readonly totalBytes: number
+  readonly files: number
+}
+const LIMITS: CheckpointLimits = {
+  fileBytes: UNTRACKED_FILE_MAX_BYTES,
+  totalBytes: UNTRACKED_TOTAL_MAX_BYTES,
+  files: UNTRACKED_FILES_MAX,
+}
+
+/** A checkout: its root, its own git folder and the repository's shared one. */
+export interface Checkout {
+  readonly root: string
+  readonly gitDir: string
+  readonly commonDir: string
+  readonly main: boolean
+}
+
+/** The checkout that contains `cwd`; undefined outside a repository or in a bare one. */
+export async function checkoutOf(cwd: string): Promise<Checkout | undefined> {
+  try {
+    const lines = (
+      await checkpointGit(cwd, ['rev-parse', '--show-toplevel', '--git-dir', '--git-common-dir'])
+    )
+      .split('\n')
+      .filter((line) => line !== '')
+    // An older git prints an option it does not know instead of failing.
+    if (lines.length !== 3 || lines.some((line) => line.startsWith('-'))) return undefined
+    const [root, gitDir, commonDir] = lines as [string, string, string]
+    const own = resolve(cwd, gitDir)
+    const common = resolve(cwd, commonDir)
+    return { root: resolve(root), gitDir: own, commonDir: common, main: own === common }
+  } catch {
+    return undefined
+  }
+}
+
+export interface StoredCheckpoint extends CheckpointWire {
+  readonly tree: string
+  readonly skipped: readonly string[]
+  /** More files were left out than `skipped` names. */
+  readonly skippedMore: boolean
+}
+
+export const toWire = ({
+  id,
+  at,
+  reason,
+  sessionId,
+  changed,
+}: StoredCheckpoint): CheckpointWire => ({
+  id,
+  at,
+  reason,
+  ...(sessionId === undefined ? {} : { sessionId }),
+  ...(changed === undefined ? {} : { changed }),
+})
+
+// ── The key and the list ─────────────────────────────────────────────────────
+
+async function readKey(gitDir: string): Promise<string | undefined> {
+  const text = await readFile(join(gitDir, KEY_FILE), 'utf8').catch(() => '')
+  return KEY.test(text.trim()) ? text.trim() : undefined
+}
+
+async function ensureKey(checkout: Checkout): Promise<string> {
+  const held = await readKey(checkout.gitDir)
+  if (held) return held
+  const key = randomBytes(8).toString('hex')
+  await writeFile(join(checkout.gitDir, KEY_FILE), `${key}\n`)
+  return key
+}
+
+async function refsUnder(checkout: Checkout, prefix: string): Promise<StoredCheckpoint[]> {
+  const parts = (
+    await checkpointGit(checkout.root, [
+      'for-each-ref',
+      '--sort=-refname',
+      '--format=%(refname)%00%(tree)%00%(contents:body)%00',
+      prefix,
+    ])
+  ).split('\0')
+  const found: StoredCheckpoint[] = []
+  for (let at = 0; at + 2 < parts.length; at += 3) {
+    const id = CheckpointId.safeParse(parts[at]?.trim().split('/').at(-1))
+    let json: unknown
+    try {
+      json = JSON.parse(parts[at + 2] ?? '')
+    } catch {
+      continue
+    }
+    const meta = CheckpointRecord.safeParse(json)
+    if (!id.success || !meta.success) continue
+    const { v: _v, skippedMore, ...rest } = meta.data
+    found.push({
+      id: id.data,
+      tree: parts[at + 1] ?? '',
+      ...rest,
+      skippedMore: skippedMore === true,
+    })
+  }
+  return found
+}
+
+/** The checkout's checkpoints, newest first. */
+export async function listCheckpoints(checkout: Checkout): Promise<StoredCheckpoint[]> {
+  const key = await readKey(checkout.gitDir)
+  return key ? await refsUnder(checkout, `${REF_ROOT}/${key}/`) : []
+}
+
+/** Drop the checkpoints of a repository's checkouts that are gone; `commonDir` is its git folder. */
+export async function sweepCheckpoints(commonDir: string): Promise<number> {
+  // The refs first, then the keys: a key is written before its first ref, so a checkout that
+  // appears meanwhile is never taken for one that is gone.
+  const refs = (
+    await checkpointGit(commonDir, ['for-each-ref', '--format=%(refname)', `${REF_ROOT}/`])
+  )
+    .split('\n')
+    .filter((ref) => ref !== '')
+  if (refs.length === 0) return 0
+  const linked = join(commonDir, 'worktrees')
+  const names = await readdir(linked).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const keys = new Set<string | undefined>(
+    await Promise.all([commonDir, ...names.map((name) => join(linked, name))].map(readKey)),
+  )
+  const gone = refs.filter((ref) => !keys.has(ref.slice(REF_ROOT.length + 1).split('/')[0]))
+  await deleteRefs(commonDir, gone)
+  return gone.length
+}
+
+async function deleteRefs(cwd: string, refs: readonly string[]): Promise<void> {
+  if (refs.length === 0) return
+  await checkpointGit(cwd, ['update-ref', '--stdin'], {
+    input: refs.map((ref) => `delete ${ref}\n`).join(''),
+  })
+}
+
+// ── Reading the files ────────────────────────────────────────────────────────
+
+/** The checkout's files at one moment, as a git tree. */
+export interface CapturedFiles {
+  readonly tree: string
+  readonly skipped: readonly string[]
+  readonly skippedMore: boolean
+}
+
+async function withScratch<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), 'podium-checkpoint-'))
+  try {
+    return await fn(dir)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Read the checkout's files into a tree. The blobs go into the repository, or where `env` says:
+ * a query must not change the machine, so it sends them to a scratch folder.
+ */
+async function captureInto(
+  checkout: Checkout,
+  scratch: string,
+  options: {
+    limits?: CheckpointLimits
+    env?: Readonly<Record<string, string>>
+    signal?: AbortSignal
+  },
+): Promise<CapturedFiles> {
+  const limits = options.limits ?? LIMITS
+  const { root } = checkout
+  const index = join(scratch, 'index')
+  const git = (argv: readonly string[], more: CheckpointGitOptions = {}) =>
+    checkpointGit(root, argv, {
+      index,
+      ...(options.env ? { env: options.env } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...more,
+    })
+  const real = join(checkout.gitDir, 'index')
+  const found = await stat(real).catch(() => undefined)
+  if (found) {
+    await copyFile(real, index)
+    // Git trusts a file whose time is before the index's own. The copy must not look newer than
+    // the original, or an edit in the same moment as the last index write would be missed.
+    const time = Math.floor(found.mtimeMs / 1000)
+    await utimes(index, time, time)
+  } else {
+    await git(['read-tree', '--empty'])
+  }
+  await git(['add', '--update'])
+  const untracked = splitZ(await git(['ls-files', '--others', '--exclude-standard', '-z']))
+  const add: string[] = []
+  const skipped: string[] = []
+  let bytes = 0
+  for (const path of untracked) {
+    // `folder/`: a repository of its own inside this one.
+    const info = path.endsWith('/') ? undefined : await lstat(join(root, path)).catch(() => null)
+    // It went away meanwhile.
+    if (info === null) continue
+    if (
+      info === undefined ||
+      !(info.isFile() || info.isSymbolicLink()) ||
+      info.size > limits.fileBytes ||
+      bytes + info.size > limits.totalBytes ||
+      add.length >= limits.files
+    ) {
+      skipped.push(path)
+      continue
+    }
+    bytes += info.size
+    add.push(path)
+  }
+  if (add.length > 0) {
+    await git(['update-index', '-z', '--add', '--remove', '--replace', '--stdin'], {
+      input: `${add.join('\0')}\0`,
+    })
+  }
+  return {
+    tree: (await git(['write-tree'])).trim(),
+    skipped: skipped.slice(0, SKIPPED_NAMED_MAX),
+    skippedMore: skipped.length > SKIPPED_NAMED_MAX,
+  }
+}
+
+interface RawChange {
+  readonly path: string
+  readonly status: 'A' | 'M' | 'D'
+  readonly submodule: boolean
+}
+
+/** What turns tree `from` into tree `to`. */
+async function changesBetween(
+  root: string,
+  from: string,
+  to: string,
+  paths: readonly string[] = [],
+  options: CheckpointGitOptions = {},
+): Promise<RawChange[]> {
+  const parts = splitZ(
+    await checkpointGit(
+      root,
+      ['diff-tree', '-r', '-z', '--raw', '--no-renames', from, to, '--', ...paths],
+      options,
+    ),
+  )
+  const changes: RawChange[] = []
+  for (let at = 0; at + 1 < parts.length; at += 2) {
+    const [before, after, , , status] = (parts[at] ?? '').replace(/^:/, '').split(' ')
+    changes.push({
+      path: parts[at + 1] ?? '',
+      // `T`, a file that became a link, is a change of the file.
+      status: status === 'A' || status === 'D' ? status : 'M',
+      submodule: before === SUBMODULE || after === SUBMODULE,
+    })
+  }
+  return changes
+}
+
+// ── Taking one ───────────────────────────────────────────────────────────────
+
+export interface TakeCheckpoint {
+  readonly reason: CheckpointReason
+  readonly sessionId?: string
+  readonly limits?: CheckpointLimits
+  readonly now?: number
+  readonly signal?: AbortSignal
+}
+
+/**
+ * Save the checkout's files. Answers the files read and the newest checkpoint, which holds
+ * exactly them: a new one, or the one before when nothing changed since.
+ */
+export async function takeCheckpoint(
+  checkout: Checkout,
+  input: TakeCheckpoint,
+): Promise<{ captured: CapturedFiles; checkpoint: StoredCheckpoint; created: boolean }> {
+  return await withScratch(async (scratch) => {
+    const captured = await captureInto(checkout, scratch, input)
+    const key = await ensureKey(checkout)
+    const held = await listCheckpoints(checkout)
+    const newest = held[0]
+    if (newest?.tree === captured.tree) return { captured, checkpoint: newest, created: false }
+    const changed = newest
+      ? (await changesBetween(checkout.root, newest.tree, captured.tree)).length
+      : undefined
+    // After the newest one even when the clock went back: the ids are the order.
+    const time = Math.max(input.now ?? Date.now(), newest ? Number(newest.id.slice(0, 13)) + 1 : 0)
+    const id = `${String(time).padStart(13, '0')}-${randomBytes(4).toString('hex')}`
+    const meta: CheckpointRecord = {
+      v: 1,
+      at: new Date(time).toISOString(),
+      reason: input.reason,
+      ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+      ...(changed === undefined ? {} : { changed }),
+      skipped: [...captured.skipped],
+      ...(captured.skippedMore ? { skippedMore: true as const } : {}),
+    }
+    const who = {
+      GIT_AUTHOR_NAME: 'Podium',
+      GIT_AUTHOR_EMAIL: 'podium@localhost',
+      GIT_COMMITTER_NAME: 'Podium',
+      GIT_COMMITTER_EMAIL: 'podium@localhost',
+    }
+    const commit = (
+      await checkpointGit(checkout.root, ['commit-tree', captured.tree, '-F', '-'], {
+        env: who,
+        input: `Podium checkpoint\n\n${JSON.stringify(meta)}\n`,
+      })
+    ).trim()
+    const ref = (checkpoint: string) => `${REF_ROOT}/${key}/${checkpoint}`
+    await checkpointGit(checkout.root, ['update-ref', ref(id), commit])
+    await deleteRefs(
+      checkout.root,
+      held.slice(CHECKPOINTS_KEPT - 1).map((old) => ref(old.id)),
+    )
+    const { v: _v, skippedMore: _more, ...rest } = meta
+    return {
+      captured,
+      checkpoint: { id, tree: captured.tree, ...rest, skippedMore: captured.skippedMore },
+      created: true,
+    }
+  })
+}
+
+// ── What a restore would change ──────────────────────────────────────────────
+
+/** From the files as they are now to `target`: the files, and with `path` that file's patch. */
+export async function diffToCheckpoint(
+  checkout: Checkout,
+  target: StoredCheckpoint,
+  input: { path?: string; signal?: AbortSignal; maxPatchBytes: number },
+): Promise<{ files: CheckpointFile[]; patch?: string }> {
+  return await withScratch(async (scratch) => {
+    const objects = resolve(
+      checkout.root,
+      (await checkpointGit(checkout.root, ['rev-parse', '--git-path', 'objects'])).trim(),
+    )
+    const own = join(scratch, 'objects')
+    const env = { GIT_OBJECT_DIRECTORY: own, GIT_ALTERNATE_OBJECT_DIRECTORIES: objects }
+    await mkdir(own)
+    const signal = input.signal ? { signal: input.signal } : {}
+    const now = await captureInto(checkout, scratch, { env, ...signal })
+    const paths = input.path === undefined ? [] : [input.path]
+    const plan = await planChanges(checkout, now, target, paths, { env, ...signal })
+    if (input.path === undefined) return { files: plan.changes }
+    const patch = await checkpointGit(
+      checkout.root,
+      [
+        'diff',
+        '--no-color',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-renames',
+        now.tree,
+        target.tree,
+        '--',
+        input.path,
+      ],
+      { env, ...signal, maxBytes: input.maxPatchBytes },
+    )
+    return { files: plan.changes, patch }
+  })
+}
+
+// ── Restoring ────────────────────────────────────────────────────────────────
+
+export interface KeptFile {
+  readonly path: string
+  readonly reason: CheckpointKeptReason
+}
+
+type RestoreTarget = Pick<StoredCheckpoint, 'tree' | 'skipped' | 'skippedMore'>
+
+/** The changes a restore makes, and the files it leaves alone because it holds no copy of them. */
+async function planChanges(
+  checkout: Checkout,
+  now: CapturedFiles,
+  target: RestoreTarget,
+  paths: readonly string[],
+  options: CheckpointGitOptions = {},
+): Promise<{ changes: CheckpointFile[]; kept: KeptFile[] }> {
+  const changes: CheckpointFile[] = []
+  const kept: KeptFile[] = []
+  const leftOut = new Set(target.skipped)
+  const raw = await changesBetween(checkout.root, now.tree, target.tree, paths, options)
+  const deleted = new Set(raw.filter((c) => c.status === 'D').map((c) => c.path))
+  for (const { path, status, submodule } of raw) {
+    if (submodule) kept.push({ path, reason: 'submodule' })
+    // The checkpoint left this file out, so its absence there does not mean it was absent.
+    else if (status === 'D' && (target.skippedMore || leftOut.has(path)))
+      kept.push({ path, reason: 'not-saved' })
+    // Something is there now that is not in the files just read: ignored, or too large.
+    else if (status === 'A' && (await somethingInTheWay(checkout.root, path, deleted)))
+      kept.push({ path, reason: 'not-saved' })
+    else changes.push({ path, status })
+  }
+  return { changes, kept }
+}
+
+/**
+ * Whether writing `path` would replace something the current files do not hold: a file or folder at
+ * the path itself, or a file where one of its folders must be. A file in `deleted` is saved and
+ * goes first; so does a folder all of whose files are.
+ */
+async function somethingInTheWay(
+  root: string,
+  path: string,
+  deleted: ReadonlySet<string>,
+): Promise<boolean> {
+  const parts = path.split('/')
+  for (let count = 1; count <= parts.length; count += 1) {
+    const at = parts.slice(0, count).join('/')
+    const info = await lstat(join(root, at)).catch(() => null)
+    if (info === null) return false
+    if (count < parts.length && info.isDirectory()) continue
+    if (deleted.has(at)) return false
+    if (count === parts.length && info.isDirectory()) return !(await onlyHolds(root, at, deleted))
+    return true
+  }
+  return false
+}
+
+async function onlyHolds(
+  root: string,
+  folder: string,
+  files: ReadonlySet<string>,
+): Promise<boolean> {
+  for (const entry of await readdir(join(root, folder), { withFileTypes: true })) {
+    const at = `${folder}/${entry.name}`
+    if (entry.isDirectory() ? !(await onlyHolds(root, at, files)) : !files.has(at)) return false
+  }
+  return true
+}
+
+/**
+ * Make the checkout's files those of `target`, all of them or `paths`. `now` is what
+ * {@link takeCheckpoint} just read and saved. The index stays as it is.
+ *
+ * ORDER. The `.gitignore` files first: a file the target's rules ignore was not in the checkpoint
+ * because it was ignored, and must not be deleted for that. Then the deletions, so that a folder
+ * can take a file's place and the other way round, then the rest.
+ */
+export async function applyFiles(
+  checkout: Checkout,
+  now: CapturedFiles,
+  target: RestoreTarget,
+  paths: readonly string[] = [],
+): Promise<{ changed: string[]; kept: KeptFile[] }> {
+  const { root } = checkout
+  const plan = await planChanges(checkout, now, target, paths)
+  const kept = [...plan.kept]
+  const changed: string[] = []
+  await withScratch(async (scratch) => {
+    const index = join(scratch, 'index')
+    await checkpointGit(root, ['read-tree', target.tree], { index })
+    const write = async (files: readonly string[]): Promise<void> => {
+      if (files.length === 0) return
+      await checkpointGit(root, ['checkout-index', '--force', '--quiet', '-z', '--stdin'], {
+        index,
+        input: `${files.join('\0')}\0`,
+      })
+      changed.push(...files)
+    }
+    const remove = async (files: readonly string[]): Promise<void> => {
+      for (const file of files) {
+        await unlink(join(root, file)).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== 'ENOENT') throw error
+        })
+        changed.push(file)
+        await removeEmptyFolders(root, file)
+      }
+    }
+    const rules = (path: string) => path === '.gitignore' || path.endsWith('/.gitignore')
+    const writes = plan.changes.filter((c) => c.status !== 'D').map((c) => c.path)
+    const removals = plan.changes.filter((c) => c.status === 'D').map((c) => c.path)
+    const clear = (path: string) => !removals.some((gone) => path.startsWith(`${gone}/`))
+    const rulesFirst = writes.filter((path) => rules(path) && clear(path))
+    await write(rulesFirst)
+    await remove(removals.filter(rules))
+    const others = removals.filter((path) => !rules(path))
+    const ignored = new Set(await ignoredOf(root, others))
+    for (const path of ignored) kept.push({ path, reason: 'not-saved' })
+    await remove(others.filter((path) => !ignored.has(path)))
+    const blocked = (path: string) => [...ignored].some((held) => path.startsWith(`${held}/`))
+    const rest = writes.filter((path) => !rulesFirst.includes(path))
+    for (const path of rest.filter(blocked)) kept.push({ path, reason: 'not-saved' })
+    await write(rest.filter((path) => !blocked(path)))
+  })
+  return { changed: changed.sort(), kept }
+}
+
+/** Those of `paths` the ignore rules on disk name now; a file in the index is never one. */
+async function ignoredOf(root: string, paths: readonly string[]): Promise<string[]> {
+  if (paths.length === 0) return []
+  // `./` keeps a name that starts with `:` from being read as a pattern.
+  const said = await checkpointGit(root, ['check-ignore', '-z', '--stdin'], {
+    input: paths.map((path) => `./${path}\0`).join(''),
+    okCodes: [1],
+    literal: false,
+  })
+  return splitZ(said).map((path) => path.slice(2))
+}
+
+/** Git holds no empty folder: one that lost its last file goes too. */
+async function removeEmptyFolders(root: string, file: string): Promise<void> {
+  for (let at = dirname(file); at !== '.' && at !== '/'; at = dirname(at)) {
+    try {
+      await rmdir(join(root, at))
+    } catch {
+      return
+    }
+  }
+}
+
+/** The files of the last commit; an empty tree before the first one. */
+export async function lastCommitTree(checkout: Checkout): Promise<string> {
+  try {
+    return (
+      await checkpointGit(checkout.root, ['rev-parse', '--verify', '--quiet', 'HEAD^{tree}'])
+    ).trim()
+  } catch {
+    return (
+      await checkpointGit(checkout.root, ['hash-object', '-t', 'tree', '--stdin', '-w'])
+    ).trim()
+  }
+}
+
+/** Take `paths` back to the last commit in the real index: what was staged for them is dropped. */
+export async function unstage(checkout: Checkout, paths: readonly string[]): Promise<void> {
+  const head = await lastCommitTree(checkout)
+  await checkpointGit(checkout.root, ['reset', '--quiet', head, '--', ...paths])
+}

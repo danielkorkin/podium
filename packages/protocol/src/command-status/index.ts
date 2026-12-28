@@ -7,6 +7,7 @@
  * process that imports this entry.
  */
 
+export { CHECKPOINT_RESTORE_KIND, checkpointRestoreStatus } from './checkpoint-restore'
 export {
   type AnyCommandStatus,
   type CommandCancelRule,

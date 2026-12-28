@@ -91,7 +91,9 @@ export const CAP_MACHINE_COMMANDS_V1 = 'machine.commands.v1' as const
  * `issue.rebase`, `issue.pr` and `issue.merge` are an issue's git actions, each run whole by the
  * machine (POD-8067);
  * `skill.add` and `skill.remove` put skills from a repository in an agent skill folder and take
- * them out again (`skill-adds.ts`).
+ * them out again (`skill-adds.ts`);
+ * `checkpoint.restore` puts files of a checkout back to a checkpoint or to the last commit
+ * (`checkpoints.ts`).
  */
 export const MACHINE_COMMAND_KINDS = [
   'test.probe',
@@ -150,6 +152,7 @@ export const MACHINE_COMMAND_KINDS = [
   'issue.merge',
   'skill.add',
   'skill.remove',
+  'checkpoint.restore',
 ] as const
 export type MachineCommandKind = (typeof MACHINE_COMMAND_KINDS)[number]
 

@@ -25,6 +25,7 @@ import type {
   QueryAnswer,
   QueryParsedRequest,
 } from '@podium/protocol'
+import type { CheckpointDeps } from '../checkpoints/restore-command'
 import type { DaemonContext } from '../control/context'
 import type { TranscriptArchiveContext } from '../control/transcripts'
 import type { HarnessManagementContext, ManagementAccount } from '../harness-management.js'
@@ -60,6 +61,8 @@ export interface QueryRunContext {
   readonly archive?: TranscriptArchiveContext
   /** The usage memo and the account its walk reads, for `usage.read` (POD-8163). */
   readonly usage?: HarnessManagementContext
+  /** The agents running here, for `checkpoint.list` (POD-17): who shares a folder, who is busy. */
+  readonly checkpoints?: CheckpointDeps
 }
 
 /** An outcome of the question a person should read: answered `failed` with this message. */

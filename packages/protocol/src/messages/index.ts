@@ -6,6 +6,7 @@
 
 export * from './approvals'
 export * from './browser-open'
+export * from './checkpoints'
 export * from './client'
 export * from './codec'
 export * from './codex'

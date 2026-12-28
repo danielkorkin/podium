@@ -144,6 +144,8 @@ import { ChatBodySpool } from './chat-bodies/spool'
 import { ChatBodyUploader } from './chat-bodies/uploader'
 import { ChatHistoryBackfill } from './chat-history/backfill'
 import { ChatHistoryCalls } from './chat-history/calls'
+import { createCheckpointRecorder, inTurn } from './checkpoints/recorder'
+import { type CheckpointDeps, checkpointRestoreCommand } from './checkpoints/restore-command'
 import { type AccessMarker, SessionAccessStore } from './control/access'
 import type { DaemonContext, DurableBackend } from './control/context'
 import { credentialPorts } from './control/credentials'
@@ -594,6 +596,18 @@ export async function createDaemonHostRuntime(args: {
   let context: DaemonContext | undefined
   /** The sessions this daemon holds (POD-7684), built once the context exists. */
   let heldSessions: HeldSessions | undefined
+  let closeCheckpoints: (() => void) | undefined
+  /** Who works in a folder now, for the checkpoints of its files (POD-17). */
+  const checkpointDeps: CheckpointDeps = {
+    agents: () =>
+      (heldSessions?.rows() ?? [])
+        .filter((row) => row.agentKind !== 'shell')
+        .map((row) => ({
+          sessionId: row.sessionId,
+          cwd: row.cwd,
+          working: inTurn(args.agentState?.current(row.sessionId as SessionId)),
+        })),
+  }
   /** The daemon's hibernation decider (POD-7681), built with the held sessions. */
   let hibernation: Hibernation | undefined
   /**
@@ -1605,6 +1619,7 @@ export async function createDaemonHostRuntime(args: {
         managementAccount: async () => await resolveManagementAccount(ctx),
         archive: ctx,
         usage: ctx,
+        checkpoints: checkpointDeps,
       }),
     }),
     ...(args.agentState ? { agentState: args.agentState } : {}),
@@ -2593,12 +2608,27 @@ export async function createDaemonHostRuntime(args: {
         }),
     }),
   )
+  // The files of a checkout are saved at every turn's start and end, and put back by one machine
+  // command (POD-17). Every harness's turns pass through the one agent state.
+  const checkpoints = createCheckpointRecorder({
+    cwdOf: (sessionId) => heldSessions?.rows().find((row) => row.sessionId === sessionId)?.cwd,
+  })
+  const stopCheckpoints = agentStateOwner?.onChange(checkpoints.observed)
+  closeCheckpoints = () => {
+    stopCheckpoints?.()
+    checkpoints.close()
+  }
+  args.machineCommandKinds?.register('checkpoint.restore', checkpointRestoreCommand(checkpointDeps))
+  const worktreesRemoved = async (): Promise<void> => {
+    void checkpoints.worktreesChanged()
+    await args.refreshCheckouts?.()
+  }
   // A closed issue's worktree is freed by one machine command this daemon runs to its end
   // (POD-7674): its own checks, the sessions it holds, and git's removal.
   args.machineCommandKinds?.register(
     'worktree.free',
     worktreeFreeCommand({
-      checkoutsChanged: args.refreshCheckouts,
+      checkoutsChanged: worktreesRemoved,
       heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
       runOpen: (sessionId) =>
         args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,
@@ -2642,7 +2672,7 @@ export async function createDaemonHostRuntime(args: {
   args.machineCommandKinds?.register(
     'issue.cleanup',
     worktreeRemoveCommand({
-      checkoutsChanged: args.refreshCheckouts,
+      checkoutsChanged: worktreesRemoved,
       heldFolders: () => (heldSessions?.rows() ?? []).map((row) => row.cwd),
       runOpen: (sessionId) =>
         args.machineCommands?.hasOpen('session.run', `session:${sessionId}`) ?? false,
@@ -2955,6 +2985,7 @@ export async function createDaemonHostRuntime(args: {
     await bindingRecovery?.catch(() => {})
     if (disposed) return
     disposed = true
+    closeCheckpoints?.()
     bindingReaper.close()
     if (recoveryRetry) clearTimeout(recoveryRetry)
     observers.stopAllTails()
