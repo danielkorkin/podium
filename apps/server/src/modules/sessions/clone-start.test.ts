@@ -13,8 +13,10 @@ import { join } from 'node:path'
 import {
   asAgentIdentityId,
   asMachineId,
+  asMutationId,
   asSessionId,
   firstAdminMemberId,
+  type IssueId,
   type MachineId,
   type SessionId,
   type UserId,
@@ -33,6 +35,8 @@ import { openTestStore } from '../../test-support/open-test-store'
 import { testRecordWritingStores } from '../../test-support/record-writing-stores'
 import { seedSessionRow } from '../../test-support/session-row-seed'
 import { firstStartRunId } from '../../test-support/session-run'
+import type { SyncCommandWriter } from '../../write-contexts'
+import { withWriteProvenance } from '../../write-provenance'
 import {
   cancelMachineCommand,
   commandEndedContext,
@@ -110,7 +114,7 @@ async function makeRegistry(file = ':memory:', opts: { targetInventory?: boolean
 type Reg = Awaited<ReturnType<typeof makeRegistry>>
 
 /** A person's new session pinned to the target, as the request asks for it. */
-async function startOnTarget(r: Reg, cwd = `${SOURCE_REPO}/apps/web`) {
+async function startOnTarget(r: Reg, cwd = `${SOURCE_REPO}/apps/web`, issueId?: IssueId) {
   const started = await r.reg.live.sessions.createSession({
     agentKind: 'claude-code',
     cwd,
@@ -118,8 +122,23 @@ async function startOnTarget(r: Reg, cwd = `${SOURCE_REPO}/apps/web`) {
     planTarget: true,
     ownerUserId: r.owner,
     initialPrompt: 'look at the repository',
+    ...(issueId ? { issueId } : {}),
   })
   return { sessionId: asSessionId(started.sessionId) }
+}
+
+/** Run `fn` with the writer of a client's command, inside its scope and transaction. */
+async function asClient<T>(
+  store: SessionStore,
+  id: string,
+  fn: (writer: SyncCommandWriter) => Promise<T>,
+): Promise<T> {
+  const mutationId = asMutationId(id)
+  const writer = commandEndedContext(store).ledger.writes.sync(mutationId)
+  return await withWriteProvenance(
+    { mutationId, causationId: mutationId },
+    async () => await store.transact(async () => await fn(writer)),
+  )
 }
 
 /** Where the request's start plans the session on the target, from rows only. */
@@ -418,6 +437,45 @@ describe('6 and stop: the person ends the wait', () => {
     await endCommandAsMachine(r.store, runningClone!.id, clonedTo(folder))
     expect(await r.store.repos.listRepos(TARGET)).toMatchObject([{ path: folder }])
     expect(await runOf(r.store, runs.sessionId)).toBeUndefined()
+  })
+
+  it('POD-106: a client’s delete before the machine took the clone: deleted, clone cancelled', async () => {
+    const r = await makeRegistry()
+    const { sessionId } = await startOnTarget(r)
+    const [clone] = await clonesOn(r.store)
+    const before = await r.store.sync.maxChangeSeq()
+    await asClient(
+      r.store,
+      'mut_delete_cloning',
+      async (writer) => await r.reg.live.sessions.killSession(writer, { sessionId }),
+    )
+    expect((await getMachineCommand(r.store, clone!.id))?.state).toBe('cancelled')
+    expect((await r.store.sessions.getSession(sessionId))?.deletedAt).toEqual(expect.any(String))
+    expect(await runOf(r.store, sessionId)).toBeUndefined()
+    // The delete itself stays the client's change.
+    const changes = await r.store.sync.changesSince(before)
+    expect(
+      changes.some((c) => c.entityId === sessionId && c.mutationId === 'mut_delete_cloning'),
+    ).toBe(true)
+  })
+
+  it('POD-106: a client’s delete of the issue takes its waiting session and clone with it', async () => {
+    const r = await makeRegistry()
+    const issue = await r.reg.services.issues.crud.create(
+      r.reg.services.issues.reports.store.serverWriter,
+      { repoPath: SOURCE_REPO, title: 'Planned', startNow: false, stage: 'proposed' },
+    )
+    const { sessionId } = await startOnTarget(r, undefined, issue.id)
+    const [clone] = await clonesOn(r.store)
+    const { deletedSessionIds } = await asClient(
+      r.store,
+      'mut_delete_issue',
+      async (writer) => await r.reg.services.issueSessions.deleteIssue(writer, issue.id),
+    )
+    expect(deletedSessionIds).toEqual([sessionId])
+    expect((await getMachineCommand(r.store, clone!.id))?.state).toBe('cancelled')
+    expect((await r.store.sessions.getSession(sessionId))?.deletedAt).toEqual(expect.any(String))
+    expect((await r.store.issues.getIssue(issue.id))?.deletedAt).toEqual(expect.any(String))
   })
 
   it('a stop ends the wait: exited with no start failure; a running clone finishes and finds nothing', async () => {

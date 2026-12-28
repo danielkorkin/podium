@@ -19,6 +19,7 @@ import type { LedgerComposition } from '../../ledger-composition'
 import type { SessionStore } from '../../store'
 import type { MachineCommandRow } from '../../store/machine-commands'
 import { workspaceRates } from '../../workspace-rates'
+import { currentWriteProvenance, withWriteProvenance } from '../../write-provenance'
 import { nudgeMachine } from '../machine-nudges'
 import {
   commandFilesEnded,
@@ -194,6 +195,11 @@ export function commandEndedContext(store: SessionStore): CommandEndedContext {
 /**
  * Run every `onCommandEnded` handler of each ended row, in the current transaction, and schedule
  * the removal of the rows after their retention.
+ *
+ * A client command can be what ended a row (a delete cancels a clone no machine has taken). The
+ * end is still the server's own write, so inside a client command it names the ended command as
+ * its cause instead of the client's mutation (POD-106). Outside one nothing is stamped: a stamped
+ * change is never collapsed out of a catch-up delta.
  */
 export async function announceEnded(
   ctx: CommandEndedContext,
@@ -218,21 +224,26 @@ export async function announceEnded(
     named.length === 0
       ? undefined
       : await store.machines.getMachines(named.map((row) => row.machineId))
+  const insideClientCommand = currentWriteProvenance()?.mutationId !== undefined
   for (const row of rows) {
     const kind = kinds.get(row.kind)
     const handlers = kinds.endedHandlers(row.kind)
     if (kind?.status === undefined && handlers.length === 0) continue
     const view = viewOf(row)
-    // A kind with a status: its record ends first, then the kind's own handlers (POD-8015). A
-    // kind whose own end decides what the record says runs that end first (POD-8082).
-    const amended = await kind?.status?.ended?.(view, ctx)
-    await commandEnded(
-      store,
-      kind,
-      amended === undefined ? view : { ...view, ...amended },
-      machines?.get(row.machineId)?.name,
-    )
-    for (const handler of handlers) await handler(view, ctx)
+    const end = async (): Promise<void> => {
+      // A kind with a status: its record ends first, then the kind's own handlers (POD-8015). A
+      // kind whose own end decides what the record says runs that end first (POD-8082).
+      const amended = await kind?.status?.ended?.(view, ctx)
+      await commandEnded(
+        store,
+        kind,
+        amended === undefined ? view : { ...view, ...amended },
+        machines?.get(row.machineId)?.name,
+      )
+      for (const handler of handlers) await handler(view, ctx)
+    }
+    if (insideClientCommand) await withWriteProvenance({ causationId: row.id }, end)
+    else await end()
   }
   // After every handler of the batch read them: the command's files go, and a body holding a
   // person's text is emptied (POD-8060).
