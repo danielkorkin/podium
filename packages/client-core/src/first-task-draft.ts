@@ -68,6 +68,9 @@ export type FirstTaskDraft = {
   effort: string
   /** Explicit Auto is a draft choice too; untouched Auto may inherit the last launch. */
   launchPickTouched?: boolean
+  /** The person chose the agent, model or effort themselves, so their agent rules stay out of
+   *  it (POD-59). The composer fills in `agent` and restores the last pair without this. */
+  launchPicked?: boolean
   title: string
   description: string
   /** Distinguishes current draft-session launches from persisted pre-POD-1838
@@ -97,6 +100,7 @@ export const EMPTY_FIRST_TASK_DRAFT: FirstTaskDraft = {
   model: 'auto',
   effort: 'auto',
   launchPickTouched: false,
+  launchPicked: false,
   title: '',
   description: '',
   launchKind: '',
@@ -124,6 +128,7 @@ export function readFirstTaskDraft(raw: string | null): FirstTaskDraft {
         value.launchPickTouched === true ||
         (typeof value.model === 'string' && Boolean(value.model) && value.model !== 'auto') ||
         (typeof value.effort === 'string' && Boolean(value.effort) && value.effort !== 'auto'),
+      launchPicked: value.launchPicked === true,
       title: typeof value.title === 'string' ? value.title : '',
       description: typeof value.description === 'string' ? value.description : '',
       launchKind:

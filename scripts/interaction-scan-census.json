@@ -38621,15 +38621,15 @@
       "tokens": "13ef17782b6405cf4b9b35419df4cd34bf4a649ee723ae92cf63b01ff4197cee",
       "gate": [],
       "origin": [
-        "f5b977e6e8ecbf9af1504c61091d5b1917b2e77fd916e4c3e6bfcb71028389ff"
+        "5bee2e9cabba0e6cdbfc95d713510d98b8f66c079fe7dd422de3bd15974be18a"
       ],
-      "fingerprint": "114a7ffcbca39738a95b0ba32f25527bac67b88b13909483d1e8be9c1a6ffd34",
+      "fingerprint": "b98d014b6b592411d8cb3a7185918d9144dc2d90765e86f279b8885fe20b329f",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c740114ce0ab6fde80d17ce190f961e77fad376123a73ae28e20070e5a6a4a25. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c740114ce0ab6fde80d17ce190f961e77fad376123a73ae28e20070e5a6a4a25. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 114a7ffcbca39738a95b0ba32f25527bac67b88b13909483d1e8be9c1a6ffd34. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -38639,15 +38639,15 @@
       "tokens": "91507048cf3a0aa918473b05a097d720856787d6fe7750a41761252d79ee985e",
       "gate": [],
       "origin": [
-        "f5b977e6e8ecbf9af1504c61091d5b1917b2e77fd916e4c3e6bfcb71028389ff"
+        "5bee2e9cabba0e6cdbfc95d713510d98b8f66c079fe7dd422de3bd15974be18a"
       ],
-      "fingerprint": "196c15dcfe95fae46ab0ebc7104ad71e76293b67161360907f0f8144ed514c97",
+      "fingerprint": "0d042bde1b8a4c1ec956c993221b58084069eb040356f1020e4ad005e7d0746c",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c6bbbaff49de6401eac2286c82fbdf68f834d87f7402a83fda60d1690b3a41d6. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c6bbbaff49de6401eac2286c82fbdf68f834d87f7402a83fda60d1690b3a41d6. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 196c15dcfe95fae46ab0ebc7104ad71e76293b67161360907f0f8144ed514c97. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -38657,15 +38657,15 @@
       "tokens": "9d568caf5a90b51bebc99904094887220fe92b47cb9082ef9b1c6cb75a567483",
       "gate": [],
       "origin": [
-        "f5b977e6e8ecbf9af1504c61091d5b1917b2e77fd916e4c3e6bfcb71028389ff"
+        "5bee2e9cabba0e6cdbfc95d713510d98b8f66c079fe7dd422de3bd15974be18a"
       ],
-      "fingerprint": "4f0ef11be76a3be4b829715adab9041d0b32eaabfe289533175e903ddd441e16",
+      "fingerprint": "7d0ab25b72b82065076d1280dd4ef539d98d25c13aaa1c13f66d33e7acf70a1e",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor af0c9517f2618635abb8dcf42d41f71cb909a82c44be1981567d09bec72f1cd2. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor af0c9517f2618635abb8dcf42d41f71cb909a82c44be1981567d09bec72f1cd2. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 4f0ef11be76a3be4b829715adab9041d0b32eaabfe289533175e903ddd441e16. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -38675,15 +38675,15 @@
       "tokens": "8ab2f40bac70a6159fbb5e6fc6c177d5787b6f865de6e8f9a2047ee6fecf75b3",
       "gate": [],
       "origin": [
-        "f5b977e6e8ecbf9af1504c61091d5b1917b2e77fd916e4c3e6bfcb71028389ff"
+        "5bee2e9cabba0e6cdbfc95d713510d98b8f66c079fe7dd422de3bd15974be18a"
       ],
-      "fingerprint": "51d0f71e39072b53b290c46f40c0e39833ec9988cf2b40954449f5b81462b82f",
+      "fingerprint": "cc41b709c85c4e38b85b08d8fd39e238d7f2f1e65555a492c0b0d2cc8df72ddf",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor cd5010126514b6f063005d75dbb6205ee05c39004110ac2c28ac924c6b1446f6. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor cd5010126514b6f063005d75dbb6205ee05c39004110ac2c28ac924c6b1446f6. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 51d0f71e39072b53b290c46f40c0e39833ec9988cf2b40954449f5b81462b82f. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -38693,15 +38693,15 @@
       "tokens": "d2d05d1c37ef45cf369f926cb04c72847d22b56a30d5092ea278f52d41786d17",
       "gate": [],
       "origin": [
-        "f5b977e6e8ecbf9af1504c61091d5b1917b2e77fd916e4c3e6bfcb71028389ff"
+        "5bee2e9cabba0e6cdbfc95d713510d98b8f66c079fe7dd422de3bd15974be18a"
       ],
-      "fingerprint": "58c5d64e089c9468d2ce23b01dba9e7b90b045108421f4ee4cc3ecd2401814ec",
+      "fingerprint": "9f6ec3b8b7242a1a633c3d2cbd1aea11d300a29d8e90c9929525f4c19e489ca1",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Added by POD-6904: the chosen credential (an id or null) rides the session.launch input like the driver override beside it.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Added by POD-6904: the chosen credential (an id or null) rides the session.launch input like the driver override beside it. Predecessor 58c5d64e089c9468d2ce23b01dba9e7b90b045108421f4ee4cc3ecd2401814ec. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -38711,15 +38711,15 @@
       "tokens": "6c6f73f46c2ed9761c6445db21c60df66f68cf696b7557c267fba9d81acc2970",
       "gate": [],
       "origin": [
-        "f5b977e6e8ecbf9af1504c61091d5b1917b2e77fd916e4c3e6bfcb71028389ff"
+        "5bee2e9cabba0e6cdbfc95d713510d98b8f66c079fe7dd422de3bd15974be18a"
       ],
-      "fingerprint": "6ad79b113c018db26de67bea87ca9cb490dc6bab1f0c99a243ae5d42ec0a87aa",
+      "fingerprint": "ab2c7e0f7577716007b27a7c7fbf0ec04cd051e61e057792a29498196ebff16f",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor 93175f76f015524f389d0030ddc127c35c904483acc338349bfe2fdb2a050c03. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor 93175f76f015524f389d0030ddc127c35c904483acc338349bfe2fdb2a050c03. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 6ad79b113c018db26de67bea87ca9cb490dc6bab1f0c99a243ae5d42ec0a87aa. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -38729,15 +38729,15 @@
       "tokens": "d951be76e189ea640c61c75fcd0e6668526e758dce38b8c2a60a0c34a5850b8f",
       "gate": [],
       "origin": [
-        "f5b977e6e8ecbf9af1504c61091d5b1917b2e77fd916e4c3e6bfcb71028389ff"
+        "5bee2e9cabba0e6cdbfc95d713510d98b8f66c079fe7dd422de3bd15974be18a"
       ],
-      "fingerprint": "fc3990f84eba37e4cc0f4efb5e51996d6a1a4f0dd73a2d08b69de2ac0d24933f",
+      "fingerprint": "75b43ad4676ce3d06181cf3a66dcba403001f38094857ccf667c2bdd129d12f3",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor 59ff77482e33e510d3d0b8915d827ee9debb29bf1ee794860f5281fd42b2d0dd. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor 59ff77482e33e510d3d0b8915d827ee9debb29bf1ee794860f5281fd42b2d0dd. POD-6904: the launch carries the chosen credential (credential management \u00a79), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor fc3990f84eba37e4cc0f4efb5e51996d6a1a4f0dd73a2d08b69de2ac0d24933f. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -40593,20 +40593,20 @@
       "file": "apps/web/src/features/chat/use-attachments.ts",
       "holder": "useAttachments/setAttachments/useCallback:callback",
       "rule": "helper-consumer",
-      "tokens": "84e4878026487ecb712969ad7c2664d9e5ec15e7278842191e658cbd3dece74e",
+      "tokens": "a0f63b3256071674b8b6797b5a6c18c131db3e16b51b4a81a8af068894890e4a",
       "gate": [
         "exit:then:7cbb3dda517cef0e15b2d03a79992e0e0d57e616f846209524ab02e1f842c176"
       ],
       "origin": [
         "494d02408d3f43bbe39eb7b846caf08035e78594479151a517b34221eeefc3ee"
       ],
-      "fingerprint": "e205221ddc86fe97ed7e566d20f12aada5581b7b4a316b5b727a2e5d64ea4a17",
+      "fingerprint": "f65ce82f1a25ec63fa42b0d4764729cebb19a90cf2ad87e9d853868fb4a1dcef",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-2607",
       "trigger": "Invocation of useAttachments/setAttachments/useCallback:callback while reading or editing the current composer attachment list.",
       "bound": "Current composer attachments only; no proven cardinality cap or named-demand bound is claimed.",
-      "reason": "The draft-backed attachment hook makes this composer-local chip operation traceable by the conservative collection census. Predecessor hook evidence: 3b65b2cae512d7d505fbc3d70b0f0d9c6beef9597fe23fcaa0908f64d0b41893. This records the operation, not a performance repair. Predecessor: 1eb3b696a7fc05374c90e683dc91ade89632e5d739729fcaaf5dd989f2190d27. Shared previewUri removes per-render conversion; classification and bound are unchanged. Predecessor: c9d1dcf9c3c5f23e30c8684c445b9b370acc9450c195d6bf29b8536c49945fb9.",
+      "reason": "The draft-backed attachment hook makes this composer-local chip operation traceable by the conservative collection census. Predecessor hook evidence: 3b65b2cae512d7d505fbc3d70b0f0d9c6beef9597fe23fcaa0908f64d0b41893. This records the operation, not a performance repair. Predecessor: 1eb3b696a7fc05374c90e683dc91ade89632e5d739729fcaaf5dd989f2190d27. Shared previewUri removes per-render conversion; classification and bound are unchanged. Predecessor: c9d1dcf9c3c5f23e30c8684c445b9b370acc9450c195d6bf29b8536c49945fb9. Predecessor e205221ddc86fe97ed7e566d20f12aada5581b7b4a316b5b727a2e5d64ea4a17. POD-59: the draft this chip operation reads also keeps whether the person picked the agent; the collection bound and classification are unchanged.",
       "guard": "Exact fingerprint and multiplicity only. Attachment recovery is covered by NewIssueScreen.selectors.test.tsx, ColdStartComposer.test.tsx and first-task-draft.test.ts; these are correctness guards and do not establish bounded work."
     },
     {

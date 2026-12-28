@@ -2111,8 +2111,13 @@ export class SessionRegistry {
         return { ...prepared, ...(toolMounts.length ? { toolMounts } : {}), ...tools }
       },
       agentLaunch: async (input) => await agentProfiles.launch(input),
-      routeTask: async (issueId, owner, ask) =>
-        await data.services.issues.gitWorkflow.routeTask(issueId, owner, { ...ask, modelCall }),
+      routeTask: async (issueId, owner, ask, prompt) =>
+        await data.services.issues.gitWorkflow.routeTask(
+          issueId,
+          owner,
+          { ...ask, modelCall },
+          prompt,
+        ),
       // Installed at the existing issue/session workflow boundary before hydration.
       draftForStart: async (_writer, input) =>
         (await this.store.repos.machineHasRootContaining(input.cwd, input.machineId))

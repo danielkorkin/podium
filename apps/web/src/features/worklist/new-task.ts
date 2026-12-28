@@ -98,6 +98,7 @@ export function useNewTask(
       agent: previous.agent,
       model: previous.model,
       effort: previous.effort,
+      launchPicked: previous.launchPicked === true,
       title: previous.launchKind && !previous.launchError ? '' : previous.title,
     })
     // Opened over the current screen, which stays mounted and selected

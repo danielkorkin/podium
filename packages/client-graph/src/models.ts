@@ -1607,6 +1607,11 @@ export class SessionModel extends EntityModel {
     }
     return latest
   }
+  /** Its start, while the person's written rules choose its agent (POD-12). */
+  @lazy get choosingAgent(): EffectModel | undefined {
+    const launch = this.launch
+    return launch?.inFlight && launch.stage === CHOOSING_AGENT_STAGE ? launch : undefined
+  }
   /**
    * The first prompt of a session its task's own start began (`issue.begin`,
    * `issue.start`): the server composes it from the task's summary and brief

@@ -332,6 +332,7 @@ export class PoolLaunches {
       issueId,
       target: args.target,
       agentKind: args.agentKind,
+      ...(args.agentByRules ? { agentByRules: true } : {}),
       ...(args.attachments?.length ? { attachments: args.attachments } : {}),
       ...(args.firstPrompt ? { firstPrompt: args.firstPrompt } : {}),
       ...(args.model ? { model: args.model } : {}),

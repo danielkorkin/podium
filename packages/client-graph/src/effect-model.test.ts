@@ -421,6 +421,24 @@ it('a start refused for its credential names the refusal by its code, never by i
   }
 })
 
+it('a starting session says its agent is being chosen only while its start is at that stage (POD-59)', () => {
+  const launch = (status: string, stage: string) => ({
+    ...effect('eff_launch', status, { kind: 'session.launch' }),
+    effect: { status, attempts: 1, stage },
+  })
+  const f = fixture([launch('running', 'choosing-agent')])
+  try {
+    const seat = requireHere(f.pool.model('session', 'seat')) as SessionModel
+    expect(seat.choosingAgent?.id).toBe('eff_launch')
+    f.publish('eff_launch', launch('running', 'starting'))
+    expect(seat.choosingAgent).toBeUndefined()
+    f.publish('eff_launch', launch('cancelled', 'choosing-agent'))
+    expect(seat.choosingAgent).toBeUndefined()
+  } finally {
+    f.dispose()
+  }
+})
+
 it('a queued "Remove worktree" is on the issue at once, pending, before the server named its machine (POD-8015)', () => {
   const f = fixture([])
   try {

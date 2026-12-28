@@ -4,7 +4,7 @@
  */
 import { AgentRules, firstAdminMemberId, type IssueId } from '@podium/model'
 import { sql } from 'drizzle-orm'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { seedRows } from '../../test-support/seed-rows'
 import { storeSql } from '../../test-support/store-sql'
 import { sealCredentialSecret } from '../credentials/vault'
@@ -156,4 +156,75 @@ it('a trial answers as a start would, on the caller’s own rules and model, and
     sessions: (await o.call.sessions.list()).length,
     issues: (await o.call.issues.list({})).length,
   }).toEqual(before)
+})
+
+describe('the New task box, where nobody picked the agent shown (POD-59)', () => {
+  /** What the box sends: the agent it shows with everything that belongs to it. */
+  const box = async (
+    o: Oracle,
+    initialPrompt: string,
+    over: { agentKind?: 'claude-code' | 'codex'; agentByRules?: boolean } = {},
+  ) => {
+    const agentKind = over.agentKind ?? 'claude-code'
+    const { sessionId } = await o.call.sessions.create({
+      cwd: '/p',
+      draftIssue: { repoPath: '/p' },
+      agentKind,
+      effort: 'low',
+      requestedDriverId: `${agentKind}-pty`,
+      credentialId: null,
+      initialPrompt,
+      agentByRules: true,
+      ...over,
+    })
+    const session = await o.store.sessions.getSession(sessionId)
+    if (!session) throw new Error('no session')
+    const task = session.issueId ? await o.store.issues.getIssue(session.issueId) : undefined
+    return { session, task }
+  }
+  const docsRule = (profileId: string) => ({
+    fixed: [{ id: 'f', profileId, titleWords: ['docs'] }],
+  })
+
+  it('the first line of the prompt is the title a rule reads, and the rule replaces what was shown', async () => {
+    const { o, review } = await withRules(docsRule)
+    const { session, task } = await box(o, '\nFix the docs\nand nothing else')
+    expect(session).toMatchObject({
+      agentKind: 'codex',
+      agentProfileId: review.id,
+      agentRoute: { by: 'rule', profile: 'review' },
+    })
+    expect(session.requestedDriverId).not.toBe('claude-code-pty')
+    expect(session.effort).toBe('high')
+    // The task keeps its agent open, so later agents on it follow the rules too.
+    expect(task).toMatchObject({ draft: true, defaultAgent: 'auto' })
+  })
+
+  it('what was shown starts as it was shown when no rule fits', async () => {
+    const { o } = await withRules(docsRule)
+    const { session } = await box(o, 'Repair the build\nnot the docs')
+    expect(session).toMatchObject({
+      agentKind: 'claude-code',
+      effort: 'low',
+      requestedDriverId: 'claude-code-pty',
+      agentProfileId: null,
+      agentRoute: { by: 'default', reason: 'no-match' },
+    })
+  })
+
+  it('keeps the driver shown when the rule chose the same agent program', async () => {
+    const { o, review } = await withRules(docsRule)
+    const { session } = await box(o, 'Fix the docs', { agentKind: 'codex' })
+    expect(session).toMatchObject({
+      agentProfileId: review.id,
+      requestedDriverId: 'codex-pty',
+    })
+  })
+
+  it('a picked agent starts and no rule is asked', async () => {
+    const { o } = await withRules(docsRule)
+    const { session } = await box(o, 'Fix the docs', { agentByRules: false })
+    expect(session).toMatchObject({ agentKind: 'claude-code', agentProfileId: null })
+    expect(session).not.toHaveProperty('agentRoute')
+  })
 })

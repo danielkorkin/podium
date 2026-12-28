@@ -1942,6 +1942,7 @@ type Input_sessions_contextRead = {
     sessionId: string;
 };
 type Input_sessions_create = {
+    agentByRules?: boolean | undefined;
     agentKind?: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell" | undefined;
     attachments?: undefined | {
         filename: string;

@@ -211,6 +211,8 @@ export interface SessionStartPorts {
     issueId: IssueId,
     ownerUserId: UserId,
     ask?: Pick<RouteAsk, 'choosing' | 'signal'>,
+    /** What a new draft task was started with: its row has no title or text yet. */
+    prompt?: string,
   ): Promise<RoutedAgent | undefined>
   /** The agent-profile launch resolver (POD-6107). Absent = profiles ignored. */
   agentLaunch?(input: {
@@ -298,6 +300,9 @@ export interface SessionStartInput {
   agentProfileId?: string
   /** How a rule chose that profile, when an issue's start already asked (POD-12). */
   agentRoute?: AgentRoute
+  /** Nobody picked the agent named here (POD-59): the owner's rules read the prompt and may choose
+   *  another. When none does, what is named here starts as given. Only with `issueId`. */
+  agentByRules?: true
   /** How this start's record shows that an agent is being chosen, and hears a cancel. */
   startWatch?: Pick<RouteAsk, 'choosing' | 'signal'>
   issueId?: IssueId
@@ -369,6 +374,15 @@ export async function requestedTerminalDriver(
     })
   }
   return driver.id
+}
+
+/** A start whose agent a rule chose, without what was named for the agent nobody picked. A driver
+ *  and a credential belong to one harness, so they stay when the rule chose the same one. */
+function withoutUnpickedAgent(input: SessionStartInput, chosen: string): SessionStartInput {
+  const { agentKind, model: _model, effort: _effort, ...rest } = input
+  if (chosen === agentKind) return rest
+  const { requestedDriverId: _driver, credentialId: _credential, ...open } = rest
+  return open
 }
 
 export class SessionStart {
@@ -481,8 +495,13 @@ export class SessionStart {
       input.issueId &&
       !input.launchSelection &&
       !input.concertmaster &&
-      agentLeftOpen({ ...input, agent: input.agentKind })
-        ? await this.ports.routeTask?.(input.issueId, ownerUserId, input.startWatch)
+      (input.agentByRules || agentLeftOpen({ ...input, agent: input.agentKind }))
+        ? await this.ports.routeTask?.(
+            input.issueId,
+            ownerUserId,
+            input.startWatch,
+            input.agentByRules ? input.initialPrompt : undefined,
+          )
         : undefined
     if (byRule) {
       agentProfileId = byRule.profileId
@@ -495,9 +514,13 @@ export class SessionStart {
       const launch = await this.ports.agentLaunch({
         profileId: agentProfileId,
         fields: {
-          agent: input.agentKind ?? null,
-          model: input.model ?? null,
-          effort: input.effort ?? null,
+          ...(byRule
+            ? { agent: null, model: null, effort: null }
+            : {
+                agent: input.agentKind ?? null,
+                model: input.model ?? null,
+                effort: input.effort ?? null,
+              }),
           machineId: input.machineId ?? null,
         },
         cwd: input.cwd,
@@ -508,11 +531,14 @@ export class SessionStart {
         agentRoute = routeCannotRun(byRule.route)
       } else {
         if (!launch.profile) agentProfileId = agentRoute = undefined
-        requestedAgentKind = launch.agentKind
-        inheritedSelection = {
-          agentKind: launch.agentKind,
-          model: launch.model,
-          effort: launch.effort,
+        if (launch.profile || !input.agentByRules) {
+          requestedAgentKind = launch.agentKind
+          inheritedSelection = {
+            agentKind: launch.agentKind,
+            model: launch.model,
+            effort: launch.effort,
+          }
+          if (input.agentByRules) input = withoutUnpickedAgent(input, launch.agentKind)
         }
       }
       // A profile machine places only a session that is not bound to an issue:

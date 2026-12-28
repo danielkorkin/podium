@@ -38,6 +38,9 @@ export type SpawnDraftAgentArgs = DraftSpawnReservation & {
   attachments?: RuntimeAttachmentRef[]
   target: SpawnTarget
   agentKind: AgentKind
+  /** Nobody picked the agent: the server asks the person's agent rules about the first prompt,
+   *  and starts what is named here when none of them chooses (POD-59). */
+  agentByRules?: boolean
   firstPrompt?: string
   model?: string
   effort?: string
@@ -152,6 +155,7 @@ export function draftLaunchEffect(args: {
   attachments?: RuntimeAttachmentRef[]
   target: SpawnTarget
   agentKind: AgentKind
+  agentByRules?: boolean
   firstPrompt?: string
   model?: string
   effort?: string
@@ -166,6 +170,7 @@ export function draftLaunchEffect(args: {
     target: { kind: 'session', id: args.sessionId },
     input: {
       agentKind: args.agentKind,
+      ...(args.agentByRules ? { agentByRules: true } : {}),
       cwd: args.target.path,
       draftIssue: { repoPath: args.target.repoPath, issueId: args.issueId },
       ...(args.attachments?.length ? { attachments: args.attachments } : {}),

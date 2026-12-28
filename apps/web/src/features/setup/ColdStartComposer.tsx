@@ -34,6 +34,7 @@ import {
   launchAgentKind,
   machineViewsFromWire,
 } from '@podium/client-core/values'
+import type { AgentRulePreview } from '@podium/client-graph/agent-rule-preview'
 import { asIssueId, asMutationId, asSessionId } from '@podium/model'
 import {
   agentLoginCondition,
@@ -57,6 +58,7 @@ import {
   useHarnessAccepts,
   useSessionCredentials,
 } from '@/features/credentials/session/use-session-credentials'
+import { usePromptRulePreview } from '@/features/issues/use-agent-rule-preview'
 import {
   useSettingsPersistedUiState as usePersistedUiState,
   useSettingsCatalog,
@@ -97,6 +99,15 @@ import {
 import { RunModeMenu } from './RunModeMenu'
 import { type RunMode, runModeChoice } from './run-mode'
 import { SetupError } from './SetupFeedback'
+
+/** What my rules will do with the prompt in the box; the agent shown is what starts otherwise. */
+function rulePreviewText(preview: AgentRulePreview, agent: string): string {
+  if (preview.by === 'rule')
+    return `Your rule picks the profile ${preview.profile} for this task: ${preview.rule}. Pick an agent to override it.`
+  if (preview.by === 'gone')
+    return `${agent} starts: the agent profile of the rule that fits no longer exists (${preview.rule}).`
+  return `Your written rules may pick another agent than ${agent}. Pick an agent to override them.`
+}
 
 function repoLabel(repo: { path: string; name?: string }): string {
   return repo.name ?? (machinePathBasename(repo.path) || repo.path)
@@ -336,6 +347,17 @@ export function ColdStartComposer({
     pick: credentialPick,
   }
   const credentialId = shownCredential(credentialInput)
+  // MY AGENT RULES (POD-59) choose only while nothing in this box was picked: a way to run and a
+  // credential belong to the agent shown, so picking one of those keeps that agent too.
+  const picked =
+    draft.launchPicked === true || pickedRunMode !== undefined || credentialPick !== undefined
+  const promptPreview = usePromptRulePreview(draft.title, selectedRepo?.repoId)
+  const rulePreview = picked || draft.pendingIssueId ? undefined : promptPreview
+  const followRules = (): void => {
+    setPickedRunMode(undefined)
+    setCredentialPick(undefined)
+    setDraft(withoutCreateReservation({ ...draft, launchPicked: false }))
+  }
   /**
    * THE SAME REFUSAL VOCABULARY AS EVERY OTHER SPAWN MENU (POD-1201).
    *
@@ -738,6 +760,8 @@ export function ColdStartComposer({
         },
         firstPrompt: [prompt, brief].filter(Boolean).join('\n\n'),
         agentKind: agent,
+        // Sent with what is shown: that starts when no rule chooses (POD-59).
+        ...(rulePreview ? { agentByRules: true } : {}),
         ...(draft.model !== AUTO ? { model: draft.model } : {}),
         ...(draft.effort !== AUTO ? { effort: draft.effort } : {}),
         ...(requestedDriverId !== undefined ? { requestedDriverId } : {}),
@@ -989,6 +1013,7 @@ export function ColdStartComposer({
                       withoutCreateReservation({
                         ...draft,
                         agent: kind,
+                        launchPicked: true,
                       }),
                     )
                   }}
@@ -1007,6 +1032,7 @@ export function ColdStartComposer({
                         model,
                         effort: AUTO,
                         launchPickTouched: true,
+                        launchPicked: true,
                       }),
                     )
                   }
@@ -1023,7 +1049,12 @@ export function ColdStartComposer({
                   className="h-7 pr-2 pl-1 text-text-faint enabled:hover:text-text-strong"
                   onChange={(effort) =>
                     setDraft(
-                      withoutCreateReservation({ ...draft, effort, launchPickTouched: true }),
+                      withoutCreateReservation({
+                        ...draft,
+                        effort,
+                        launchPickTouched: true,
+                        launchPicked: true,
+                      }),
                     )
                   }
                 />
@@ -1153,6 +1184,25 @@ export function ColdStartComposer({
               A MISSING CHECKOUT: the machine picker is the control that fixes
               that one, so name it. */}
           {launchNote ? <p className="cold-start-note">{launchNote}</p> : null}
+          {promptPreview && ready && !busy && !draft.pendingIssueId && (
+            <p className="cold-start-note" data-testid="cold-start-rules">
+              {rulePreview ? (
+                rulePreviewText(rulePreview, issueAgentLabel(agent))
+              ) : (
+                <>
+                  Your agent rules are skipped because you picked how this task runs.{' '}
+                  <button
+                    type="button"
+                    data-pressable
+                    className="underline underline-offset-2 hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={followRules}
+                  >
+                    Use my rules
+                  </button>
+                </>
+              )}
+            </p>
+          )}
           {draft.pendingIssueId && !error && (
             <p className="cold-start-note">
               The task is saved. Podium is retrying the same task, so it cannot create a duplicate.

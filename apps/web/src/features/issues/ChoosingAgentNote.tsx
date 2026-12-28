@@ -1,5 +1,6 @@
 import { useCommands } from '@podium/client-core/react'
-import type { IssueId } from '@podium/model/browser'
+import type { EffectModel } from '@podium/client-graph/models'
+import type { IssueId, SessionId } from '@podium/model/browser'
 import { LoaderCircle } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, useState } from 'react'
@@ -14,15 +15,34 @@ export const ChoosingAgentNote = observer(function ChoosingAgentNote({
 }: {
   issueId: IssueId
 }): JSX.Element | null {
+  const start = useWorklistPool()?.issueObject(issueId).choosingAgent
+  return start ? <ChoosingAgent start={start} className="mb-2" /> : null
+})
+
+/** The same in the pane of the session that is starting (POD-59). */
+export const SessionChoosingAgentNote = observer(function SessionChoosingAgentNote({
+  sessionId,
+}: {
+  sessionId: SessionId
+}): JSX.Element | null {
+  const start = useWorklistPool()?.sessionObject(sessionId).choosingAgent
+  return start ? <ChoosingAgent start={start} className="px-3 py-1.5" /> : null
+})
+
+const ChoosingAgent = observer(function ChoosingAgent({
+  start,
+  className,
+}: {
+  start: EffectModel
+  className: string
+}): JSX.Element {
   const commands = useCommands<Trpc>().sessions
   const [asked, setAsked] = useState<string>()
-  const start = useWorklistPool()?.issueObject(issueId).choosingAgent
-  if (!start) return null
   const cancelling = asked === start.id || start.cancelRequested
   return (
     <div
       data-testid="choosing-agent"
-      className="mb-2 flex items-center gap-2 text-[12px] text-muted-foreground"
+      className={`flex items-center gap-2 text-[12px] text-muted-foreground ${className}`}
     >
       <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
       <span role="status" className="min-w-0 flex-1">

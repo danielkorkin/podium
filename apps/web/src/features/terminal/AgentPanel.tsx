@@ -25,6 +25,7 @@ import {
 import { SessionCredentialChip } from '@/features/credentials/session/SessionCredentialChip'
 import { SessionCredentialNotice } from '@/features/credentials/session/SessionCredentialNotice'
 import { AgentRouteChip } from '@/features/issues/AgentRouteNote'
+import { SessionChoosingAgentNote } from '@/features/issues/ChoosingAgentNote'
 import { InstallCurrentHarness } from './InstallCurrentHarness'
 import { SessionLoginBar } from './SessionLoginBar'
 
@@ -991,6 +992,7 @@ export const AgentPanel = observer(function AgentPanel({
       )}
       {session && <SessionCredentialNotice session={session} />}
       <SessionCommandStatusStrip sessionId={sessionId} />
+      <SessionChoosingAgentNote sessionId={sessionId} />
       {session && transition && (
         <LifecycleTransitionBar session={session} transition={transition} />
       )}

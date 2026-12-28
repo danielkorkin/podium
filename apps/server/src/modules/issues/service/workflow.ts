@@ -18,6 +18,7 @@ import {
   joinMachinePath,
   type MachineId,
   machinePathsEqual,
+  promptTitle,
   type SessionId,
   type SessionMeta,
   sameWorktreePath,
@@ -378,6 +379,8 @@ export class IssueGitWorkflowModule {
     id: string,
     forUser: UserId | undefined,
     ask?: RouteAsk,
+    /** What a new draft task was started with (POD-59): read as its title and text. */
+    prompt?: string,
   ): Promise<RoutedAgent | undefined> {
     const routing = this.store.d.agentRouting
     if (!routing || !forUser) return undefined
@@ -393,11 +396,11 @@ export class IssueGitWorkflowModule {
     const labels = await this.store.deps.store.issues.labelsOfIssues([row.id])
     return await routing.route({
       task: {
-        title: row.title,
+        title: prompt === undefined ? row.title : promptTitle(prompt),
         type: row.type,
         labels: labels.get(row.id) ?? [],
         repoId: row.repoId,
-        description: row.description,
+        description: prompt ?? row.description,
         brief: row.brief,
       },
       userId: forUser,

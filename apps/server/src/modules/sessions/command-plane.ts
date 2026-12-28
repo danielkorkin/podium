@@ -96,6 +96,7 @@ import {
   type SessionTargetRow,
 } from './session-access'
 import type { ExplicitWake, ExplicitWakeAnswer } from './session-revival'
+import type { SessionStartInput } from './session-start'
 import type { CredentialSwitcher } from './switch-credential'
 import type { ShellImageUploadPort } from './upload-submit'
 // ---------------------------------------------------------------------------
@@ -882,8 +883,27 @@ type Handler = (ctx: SessionCommandCtx, input: any) => unknown
  * launcher runs this after the commit, under the writer's principal; the route
  * runs it directly only when nothing could be submitted.
  */
-export async function createSessionNow(ctx: SessionCommandCtx, input: CreateInput) {
-  const { draftIssue, draftArtifacts, attachments, mutationId: _mutationId, ...rest } = input
+export async function createSessionNow(
+  ctx: SessionCommandCtx,
+  input: CreateInput,
+  startWatch?: SessionStartInput['startWatch'],
+) {
+  const {
+    draftIssue,
+    draftArtifacts,
+    attachments,
+    agentByRules,
+    mutationId: _mutationId,
+    ...rest
+  } = input
+  // The rules read the prompt of a new draft task; any other start keeps the agent it names.
+  const byRules = Boolean(
+    agentByRules &&
+      draftIssue &&
+      !rest.issueId &&
+      rest.initialPrompt?.trim() &&
+      rest.agentKind !== 'shell',
+  )
   // A shell has no driver to hand files to, so it refuses them before any
   // claim or spawn, as a send to one does (POD-2148).
   if (attachments?.length && rest.agentKind === 'shell') {
@@ -912,11 +932,16 @@ export async function createSessionNow(ctx: SessionCommandCtx, input: CreateInpu
   const createdDraftId =
     !rest.issueId && draftIssue
       ? (
-          await ctx.deps.createDraftIssue(draftIssue.repoPath, rest.agentKind, draftIssue.issueId, {
-            ownerUserId: ownership.owner as import('@podium/model').UserId,
-            createdByActor: attributionOf(ctx.principal).actor,
-            createdByOnBehalfOf: ownership.owner as import('@podium/model').UserId,
-          })
+          await ctx.deps.createDraftIssue(
+            draftIssue.repoPath,
+            byRules ? undefined : rest.agentKind,
+            draftIssue.issueId,
+            {
+              ownerUserId: ownership.owner as import('@podium/model').UserId,
+              createdByActor: attributionOf(ctx.principal).actor,
+              createdByOnBehalfOf: ownership.owner as import('@podium/model').UserId,
+            },
+          )
         ).id
       : undefined
   const issueId = rest.issueId ?? createdDraftId
@@ -945,6 +970,8 @@ export async function createSessionNow(ctx: SessionCommandCtx, input: CreateInpu
     }
     return await ctx.machineSessions.createSession({
       ...rest,
+      ...(byRules ? { agentByRules: true as const } : {}),
+      ...(startWatch ? { startWatch } : {}),
       // Where it runs on its machine is the start's, from rows only (POD-8115): a machine that
       // lacks the repository gets its clone in the start's own transaction, and nothing waits.
       ...(rest.machineId ? { planTarget: true as const } : {}),

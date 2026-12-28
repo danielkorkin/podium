@@ -182,7 +182,7 @@ pool.bindLayout({
   write: (key, value) => deviceState.set(key, value as string | null),
   ready: () => true,
 })
-const live = liveFixture(pool)
+export const live = liveFixture(pool)
 live.outbox({ pending: 0, deadLetters: [] })
 const repositories: {
   path: string
@@ -633,6 +633,8 @@ if (populated) {
     name: 'Podium',
     prefix: 'POD',
     defaultParentBranch: 'main',
+    // The New task box reads it as a checkout (`new-task-rules-entry.tsx`).
+    ...{ kind: 'repository', machineId: 'studio', branch: 'main', worktrees: [] },
     checkouts: [{ machineId: 'studio', path: '/workspace/podium', branch: 'main', worktrees: [] }],
   })
   catalog.repositories.push(...repositories.map((repo) => repo.path))

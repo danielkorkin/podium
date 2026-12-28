@@ -62,13 +62,7 @@ export function checkoutForMachine(
   return undefined
 }
 
-export function promptTitle(prompt: string): string {
-  const firstLine = prompt
-    .split('\n')
-    .map((line) => line.trim())
-    .find(Boolean)
-  return (firstLine ?? prompt.trim()).slice(0, 120)
-}
+export { promptTitle } from '@podium/model/browser'
 
 /** Optional instructions for coordinating a complex epic. */
 export const COORDINATOR_PROMPT =

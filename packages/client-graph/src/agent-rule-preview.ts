@@ -8,6 +8,8 @@ import {
   describeFixedAgentRule,
   type IssueId,
   matchFixedAgentRule,
+  promptTitle,
+  type RoutableTask,
 } from '@podium/model/browser'
 import { LOADING } from './loading'
 import { here, isGone } from './lookup'
@@ -27,8 +29,7 @@ const stored = (issue: IssueModel, field: string) =>
 
 /** Undefined: no rule of mine applies, something is chosen, or it is not known yet. */
 export function agentRulePreview(pool: MobxPool, issueId: IssueId): AgentRulePreview | undefined {
-  const rules = myPreferences(pool)?.agentRules
-  if (!rules || rules.fixed.length + rules.described.length === 0) return undefined
+  if (!hasRules(pool)) return undefined
   const issue = here(pool.model('issue', issueId))
   if (!issue) return undefined
   const open = agentLeftOpen({
@@ -38,8 +39,29 @@ export function agentRulePreview(pool: MobxPool, issueId: IssueId): AgentRulePre
     effort: stored(issue, 'defaultEffort'),
   })
   if (!open || inheritsProfile(pool, issue) !== false) return undefined
+  return previewOf(pool, issue)
+}
+
+/** The same for a new task that a prompt starts, before any task exists (POD-59). */
+export function promptRulePreview(
+  pool: MobxPool,
+  prompt: string,
+  repoId: string | undefined,
+): AgentRulePreview | undefined {
+  if (!prompt.trim() || !hasRules(pool)) return undefined
+  return previewOf(pool, { title: promptTitle(prompt), type: 'task', labels: [], repoId })
+}
+
+function hasRules(pool: MobxPool): boolean {
+  const rules = myPreferences(pool)?.agentRules
+  return rules !== undefined && rules.fixed.length + rules.described.length > 0
+}
+
+function previewOf(pool: MobxPool, task: RoutableTask): AgentRulePreview | undefined {
+  const rules = myPreferences(pool)?.agentRules
+  if (!rules) return undefined
   const profiles = new Map(agentProfileModels(pool).map(({ id, name }) => [id as string, name]))
-  const fixed = matchFixedAgentRule(rules, issue)
+  const fixed = matchFixedAgentRule(rules, task)
   if (fixed) {
     const rule = describeFixedAgentRule(
       fixed,

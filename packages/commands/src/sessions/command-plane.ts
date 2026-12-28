@@ -255,6 +255,10 @@ const createInput = z.object({
    *  person's default for the harness, then none. Refused before anything is
    *  created when it names nothing the person may use. */
   credentialId: CredentialIdField.nullable().optional(),
+  /** Nobody picked the agent named here (POD-59): the person's agent rules read the first prompt
+   *  of the new draft task and may choose another. When none does, the agent, model, effort,
+   *  driver and credential named here start as given. */
+  agentByRules: z.boolean().optional(),
   mutationId,
 })
 

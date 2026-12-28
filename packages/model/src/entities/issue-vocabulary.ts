@@ -308,3 +308,12 @@ export type IssueGitState = z.infer<typeof IssueGitState>
  * so. Here, both sides import the same constant.
  */
 export const DRAFT_ISSUE_TITLE = 'Draft'
+
+/** The title a prompt gives its task: its first line with words in it. */
+export function promptTitle(prompt: string): string {
+  const firstLine = prompt
+    .split('\n')
+    .map((line) => line.trim())
+    .find(Boolean)
+  return (firstLine ?? prompt.trim()).slice(0, 120)
+}

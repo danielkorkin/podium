@@ -15,6 +15,7 @@ import {
   asSessionId,
   asUserId,
   BUILTIN_HARNESS_KINDS,
+  CHOOSING_AGENT_STAGE,
   type CredentialId,
   type EffectRecordWire,
   firstAdminMemberId,
@@ -35,6 +36,7 @@ import {
   runCommandsSent,
   runStarted,
 } from '../../test-support/session-run'
+import { StartCancelled } from '../agent-profiles/routing'
 import { appliedReply, changeRows, envelope, submit } from '../sync-write/outbox-test-support'
 import { disposeOracles, makeOracle, type Oracle, waitFor } from './oracle-support'
 import { SESSION_LAUNCH_KIND, sessionLaunchKind } from './session-launch-kind'
@@ -613,4 +615,47 @@ describe('sessions.create is an adapter onto the effect', () => {
     expect((await settled(o, answer.effectId))?.status).toBe('succeeded')
     expect(await started(o, sessionId)).toHaveLength(1)
   })
+})
+
+it('a new task cancelled while my rules choose its agent leaves no session and no draft (POD-59)', async () => {
+  const o = await makeOracle()
+  await o.store.repos.addRepo('/p', o.machineId)
+  vi.spyOn(o.reg.services.issues.gitWorkflow, 'routeTask').mockImplementation(
+    async (_id, _owner, ask) => {
+      await ask?.choosing?.(true)
+      await new Promise<void>((resolve) =>
+        ask?.signal?.addEventListener('abort', () => resolve(), { once: true }),
+      )
+      throw new StartCancelled('The start was cancelled.')
+    },
+  )
+  const effectId = mintDeviceId('eff_')
+  const sessionId = newSessionId()
+  const issueId = asIssueId(`iss_${crypto.randomUUID()}`)
+  appliedReply(
+    await submit(
+      o,
+      launchEnvelope(
+        effectId,
+        sessionId,
+        {
+          agentKind: 'claude-code',
+          agentByRules: true,
+          cwd: '/p',
+          draftIssue: { repoPath: '/p', issueId },
+          initialPrompt: 'Fix the docs',
+        },
+        'l-rules',
+      ),
+    ),
+  )
+  await waitFor(
+    async () => (await effectOf(o, effectId))?.stage === CHOOSING_AGENT_STAGE,
+    'the record to say an agent is being chosen',
+  )
+  expect(await o.store.issues.getIssue(issueId)).toMatchObject({ draft: true })
+  appliedReply(await submit(o, envelope('effects.cancel', { id: effectId }, 'c-rules')))
+  expect((await settled(o, effectId))?.status).toBe('cancelled')
+  expect(await o.store.sessions.getSession(sessionId)).toBeUndefined()
+  expect(await o.store.issues.getIssue(issueId)).toBeNull()
 })
