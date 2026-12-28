@@ -610,9 +610,10 @@ describe('record sources (POD-6920)', () => {
       'issueOverlap',
     ]
     /**
-     * WHAT CREDENTIAL MANAGEMENT CHANGED SINCE THE ORACLE (POD-6857), each named, so
+     * WHAT CHANGED SINCE THE ORACLE (POD-6857 and later), each named, so
      * everything else stays byte-equal to it. The instance record gained the daemon
-     * link's trusted networks and the shared agent tools; the session rows gained their credential columns,
+     * link's trusted networks, the shared agent tools and the keep-awake policy (POD-29, off by
+     * default); the session rows gained their credential columns,
      * which the current capture SQL golden watches. Shape tokens also have a current
      * golden below: collection predicates became fingerprint inputs after this oracle.
      */
@@ -622,6 +623,11 @@ describe('record sources (POD-6920)', () => {
             .replaceAll(',"daemonLink.trustedNetworks":[]', '')
             .replaceAll(
               ',"agentTools.servers":[],"agentTools.projects":[],"agentTools.switches":[]',
+              '',
+            )
+            .replaceAll(
+              ',"keepAwake.enabled":false,"keepAwake.onBattery":false,"keepAwake.minBatteryPct":40,"keepAwake.maxTurnHours":8' +
+                ',"keepAwake.lid":false,"keepAwake.lidMaxHours":4,"keepAwake.lidOnBattery":false,"keepAwake.lidMinBatteryPct":50,"keepAwake.lidBatteryMaxHours":1',
               '',
             )
         : recordBytes
