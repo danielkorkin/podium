@@ -59,6 +59,20 @@ const VALUE_CASES = [
     describeValue: () => 'changed',
   } satisfies TopicConformanceCase<'checkout.changed'>,
   {
+    // POD-26: the ports a checkout's apps listen on, found by its machine.
+    kind: 'checkout.ports',
+    id: checkoutTopicId(MACHINE, '/checkout'),
+    hiddenId: checkoutTopicId(OTHER_MACHINE, '/checkout'),
+    revocable: true,
+    prepare: async (world) => await world.attachDaemon(),
+    produce: async (world) => {
+      world.daemon.sample()
+      await settle()
+    },
+    describeValue: (value) =>
+      value.state === 'ready' ? value.ports.map(({ port }) => port).join() : value.reason,
+  } satisfies TopicConformanceCase<'checkout.ports'>,
+  {
     kind: 'machine.processes',
     id: MACHINE,
     hiddenId: OTHER_MACHINE,

@@ -181,6 +181,8 @@ export interface SessionCwdTracker {
    *
    *  Undefined until a hook reports; callers fall back to the root. */
   rawCwd(sessionId: SessionId): string | undefined
+  /** The checkout root the session is grouped under, as last reported. Undefined until known. */
+  root(sessionId: SessionId): string | undefined
   /** Forget a session (on exit, or when the daemon no longer holds it), and remove its
    *  reported value, so a respawn re-reports from scratch. A report that already waits
    *  is still sent. */
@@ -362,6 +364,9 @@ export function createSessionCwdTracker(opts: {
     },
     rawCwd(sessionId) {
       return lastRawCwd.get(sessionId)
+    },
+    root(sessionId) {
+      return lastSentRoot.get(sessionId)
     },
     clear(sessionId) {
       forget(sessionId)

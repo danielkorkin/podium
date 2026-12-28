@@ -46,6 +46,7 @@ import {
 } from '@podium/model'
 import {
   CAP_CHECKOUT_CHANGED_V1,
+  CAP_CHECKOUT_PORTS_V1,
   CAP_MACHINE_PROCESSES_V1,
   CAP_TOPICS_V1,
   checkoutTopicId,
@@ -3207,7 +3208,12 @@ describe('daemon host metrics', () => {
           const ok: PeerHelloReply = {
             type: 'peerHelloOk',
             v: DAEMON_WIRE_VERSION,
-            caps: [CAP_TOPICS_V1, CAP_CHECKOUT_CHANGED_V1, CAP_MACHINE_PROCESSES_V1],
+            caps: [
+              CAP_TOPICS_V1,
+              CAP_CHECKOUT_CHANGED_V1,
+              CAP_CHECKOUT_PORTS_V1,
+              CAP_MACHINE_PROCESSES_V1,
+            ],
             name: 'test',
           }
           if (index === 0) ws.send(JSON.stringify(ok))
@@ -3255,6 +3261,7 @@ describe('daemon host metrics', () => {
         metrics: metricsKey,
         processes: topicKey('machine.processes', machineId),
         checkout: topicKey('checkout.changed', checkoutTopicId(machineId, repo)),
+        ports: topicKey('checkout.ports', checkoutTopicId(machineId, repo)),
       }
       const demand = (ws: WS | undefined, key: string, on: boolean) =>
         ws?.send(
@@ -3266,10 +3273,11 @@ describe('daemon host metrics', () => {
           }),
         )
       for (const key of Object.values(keys)) demand(servers[0], key, true)
-      await waitFor('all three producers', () =>
+      await waitFor('every producer', () =>
         Object.values(keys).every((key) => watches.isRunning(key)),
       )
       await waitFor('metrics samples', () => published(keys.metrics) > 3)
+      await waitFor('the ports of the checkout', () => published(keys.ports) === 1)
 
       // THE SERVER LINK DROPS. Every producer stops with it, before any reconnect.
       servers[0]?.terminate()
@@ -3292,6 +3300,7 @@ describe('daemon host metrics', () => {
       expect(watches.isRunning(keys.metrics)).toBe(true)
       expect(watches.isRunning(keys.processes)).toBe(false)
       expect(watches.isRunning(keys.checkout)).toBe(false)
+      expect(watches.isRunning(keys.ports)).toBe(false)
       const afterLink = received.slice(before)
       expect(afterLink.filter((m) => m.type === 'topicPublish' && m.key !== keys.metrics)).toEqual(
         [],

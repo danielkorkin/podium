@@ -6,6 +6,7 @@ import { isNotInConversationCause } from '@podium/model'
 import type { BindingConfirmations } from '@podium/protocol'
 import {
   CAP_CHECKOUT_CHANGED_V1,
+  CAP_CHECKOUT_PORTS_V1,
   CAP_CREDENTIAL_IDENTITY_GUARD,
   CAP_DAEMON_GEOMETRY_APPLIED,
   CAP_MACHINE_PROCESSES_V1,
@@ -1408,6 +1409,7 @@ export function createDaemonConnection(deps: DaemonConnectionDeps): DaemonConnec
         CAP_TOPICS_V1,
         CAP_CHECKOUT_CHANGED_V1,
         CAP_MACHINE_PROCESSES_V1,
+        CAP_CHECKOUT_PORTS_V1,
         // POD-7503: root-addressed file and repo-op requests are checked against
         // their repository on disk; the server sends them only when accepted.
         CAP_REPO_ROOT_CHECK,

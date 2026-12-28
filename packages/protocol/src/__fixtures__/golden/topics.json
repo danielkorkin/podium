@@ -192,6 +192,92 @@
       "encoded": "{\"hostname\":\"hostname\",\"sampledAt\":\"sampledAt\",\"buckets\":[{\"hour\":\"buckets[0].hour\",\"model\":\"buckets[0].model\",\"inputTokens\":1,\"outputTokens\":1,\"cacheReadTokens\":1,\"cacheCreationTokens\":1,\"cacheCreation1hTokens\":1,\"messages\":1}]}"
     },
     {
+      "schema": "CheckoutPortsPayload",
+      "variant": "minimal",
+      "wire": {
+        "state": "ready",
+        "ports": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"ready\",\"ports\":[]}"
+    },
+    {
+      "schema": "CheckoutPortsPayload",
+      "variant": "full/arm0",
+      "wire": {
+        "state": "ready",
+        "ports": [
+          {
+            "port": 1,
+            "source": "run-script",
+            "addresses": ["127.0.0.1"],
+            "process": "ports[0].process"
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"ready\",\"ports\":[{\"port\":1,\"source\":\"run-script\",\"addresses\":[\"127.0.0.1\"],\"process\":\"ports[0].process\"}]}"
+    },
+    {
+      "schema": "CheckoutPortsPayload",
+      "variant": "full/arm1",
+      "wire": {
+        "state": "unavailable",
+        "reason": "failed"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"unavailable\",\"reason\":\"failed\"}"
+    },
+    {
+      "schema": "CheckoutPortsPublish",
+      "variant": "minimal",
+      "wire": {
+        "state": "ready",
+        "ports": []
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"ready\",\"ports\":[]}"
+    },
+    {
+      "schema": "CheckoutPortsPublish",
+      "variant": "full/arm0",
+      "wire": {
+        "state": "ready",
+        "ports": [
+          {
+            "port": 1,
+            "source": "run-script",
+            "addresses": ["127.0.0.1"],
+            "process": "ports[0].process"
+          }
+        ]
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"ready\",\"ports\":[{\"port\":1,\"source\":\"run-script\",\"addresses\":[\"127.0.0.1\"],\"process\":\"ports[0].process\"}]}"
+    },
+    {
+      "schema": "CheckoutPortsPublish",
+      "variant": "full/arm1",
+      "wire": {
+        "state": "unavailable",
+        "reason": "failed"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"state\":\"unavailable\",\"reason\":\"failed\"}"
+    },
+    {
       "schema": "HostProcessBreakdown",
       "variant": "minimal",
       "wire": {
@@ -592,6 +678,34 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"roots\":[\"roots[0]\"]}"
+    },
+    {
+      "schema": "PreviewPort",
+      "variant": "minimal",
+      "wire": {
+        "port": 1,
+        "source": "run-script",
+        "addresses": [],
+        "process": "process"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"port\":1,\"source\":\"run-script\",\"addresses\":[],\"process\":\"process\"}"
+    },
+    {
+      "schema": "PreviewPort",
+      "variant": "full",
+      "wire": {
+        "port": 1,
+        "source": "run-script",
+        "addresses": ["127.0.0.1"],
+        "process": "process"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"port\":1,\"source\":\"run-script\",\"addresses\":[\"127.0.0.1\"],\"process\":\"process\"}"
     },
     {
       "schema": "ReclaimInventoryPayload",

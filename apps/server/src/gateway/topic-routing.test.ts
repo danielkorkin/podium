@@ -45,6 +45,7 @@ function fixture(
     'account.usage': {},
     'account.events': {},
     'checkout.changed': {},
+    'checkout.ports': {},
     'machine.processes': {},
     'session.terminalState': {},
     'session.condition': {},
@@ -105,6 +106,7 @@ describe('TopicRouting', () => {
     await f.topics.route(conn, { type: 'topicSubscribe', key: topicKey('machine.metrics', M1) })
     for (const key of [
       topicKey('checkout.changed', checkoutTopicId(M1, '/repo')),
+      topicKey('checkout.ports', checkoutTopicId(M1, '/repo')),
       topicKey('machine.processes', M1),
     ]) {
       await f.topics.route(conn, { type: 'topicSubscribe', key })
@@ -236,6 +238,7 @@ describe('daemon topic ingress', () => {
       sinks: {
         'machine.metrics': vi.fn(),
         'machine.processes': vi.fn(),
+        'checkout.ports': vi.fn(),
         'checkout.changed': sink,
         'session.desktop': vi.fn(),
       },
@@ -264,6 +267,7 @@ describe('daemon topic ingress', () => {
         'machine.metrics': sink,
         'checkout.changed': vi.fn(),
         'machine.processes': vi.fn(),
+        'checkout.ports': vi.fn(),
         'session.desktop': vi.fn(),
       },
     })
@@ -314,6 +318,7 @@ describe('revocation', () => {
         'account.usage': {},
         'account.events': {},
         'checkout.changed': {},
+        'checkout.ports': {},
         'machine.processes': {},
         'session.terminalState': {},
         'session.condition': {},

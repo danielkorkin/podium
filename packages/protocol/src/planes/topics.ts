@@ -1,4 +1,5 @@
 import {
+  boundedArray,
   HostMetricsWire,
   IssueId,
   joinKeyParts,
@@ -172,6 +173,51 @@ export const MachineProcessesPayload = z.object({
   reclaimError: z.string().optional(),
 })
 
+/**
+ * WHY A LISTENING PORT BELONGS TO A CHECKOUT (live previews), most trusted first: the project's
+ * run script started it, a session of this checkout started it, or its process works in a
+ * folder of this checkout.
+ */
+export const PREVIEW_PORT_SOURCES = ['run-script', 'session', 'directory'] as const
+export type PreviewPortSource = (typeof PREVIEW_PORT_SOURCES)[number]
+
+/** Ports listed for one checkout. The machine sends the most trusted first and drops the rest. */
+export const PREVIEW_PORTS_MAX = 64
+
+export const PreviewPort = z.object({
+  port: z.number().int().min(1).max(65_535),
+  source: z.enum(PREVIEW_PORT_SOURCES),
+  /** The loopback addresses that reach this app. Another app may hold the port on the other one. */
+  addresses: boundedArray(z.enum(['127.0.0.1', '::1']), 2),
+  /** The program's name only: its arguments can hold secrets. */
+  process: z.string().max(256),
+})
+export type PreviewPort = z.infer<typeof PreviewPort>
+
+const CheckoutPortsReady = z.object({
+  state: z.literal('ready'),
+  ports: boundedArray(PreviewPort, PREVIEW_PORTS_MAX),
+})
+/**
+ * `checkout.ports`: the local ports a checkout's running apps listen on, found by the machine
+ * only while someone watches. Podium's own ports, an agent's and debugger ports are never
+ * listed. A port a person types (Docker owns its containers' listeners, so those are not found)
+ * is no part of this value; the machine checks it when it is used and calls it not verified.
+ */
+export const CheckoutPortsPublish = z.discriminatedUnion('state', [
+  CheckoutPortsReady,
+  z.object({ state: z.literal('unavailable'), reason: z.enum(['unsupported-system', 'failed']) }),
+])
+export type CheckoutPortsPublish = z.infer<typeof CheckoutPortsPublish>
+export const CheckoutPortsPayload = z.discriminatedUnion('state', [
+  CheckoutPortsReady,
+  z.object({
+    state: z.literal('unavailable'),
+    reason: z.enum(['unsupported-system', 'failed', 'machine-too-old']),
+  }),
+])
+export type CheckoutPortsPayload = z.infer<typeof CheckoutPortsPayload>
+
 export interface TopicKindDeclaration {
   readonly style: TopicStyle
   readonly producer: TopicProducerSide
@@ -221,6 +267,16 @@ export const TOPIC_KINDS = {
     id: z.string().refine((id) => parseCheckoutTopicId(id) !== undefined),
     payload: z.null(),
     publish: z.null(),
+  },
+  /** The machine samples every 3 s and publishes changes only, so 1 s delays nothing. */
+  'checkout.ports': {
+    style: 'value',
+    producer: 'daemon',
+    visibility: 'machine.use',
+    minIntervalMs: 1_000,
+    id: z.string().refine((id) => parseCheckoutTopicId(id) !== undefined),
+    payload: CheckoutPortsPayload,
+    publish: CheckoutPortsPublish,
   },
   'machine.processes': {
     style: 'value',
@@ -337,6 +393,7 @@ export const CAP_TOPICS_V1 = 'topics.v1'
 /** Additive daemon producers; topics.v1 alone does not imply these exist. */
 export const CAP_CHECKOUT_CHANGED_V1 = 'topics.checkout-changed.v1'
 export const CAP_MACHINE_PROCESSES_V1 = 'topics.machine-processes.v1'
+export const CAP_CHECKOUT_PORTS_V1 = 'topics.checkout-ports.v1'
 
 /** One connection may hold at most this many keys (D21). */
 export const TOPIC_KEYS_PER_CONNECTION_MAX = 1_000

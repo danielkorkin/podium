@@ -56,6 +56,7 @@ import { createDaemonTopicIngress } from '../gateway/topic-ingress'
 import { daemonTopicProducer, type TopicProducers, TopicRouting } from '../gateway/topic-routing'
 import { MurmurLabelTopic } from '../modules/concertmaster/labels/murmur-labels'
 import { DesktopTopic } from '../modules/desktop/topic'
+import { CheckoutPortsTopic } from '../modules/hosts/ports-topic'
 import { SavedReadings } from '../modules/live-readings'
 import { MachineConditionTopic } from '../modules/machines/condition-topic'
 import { AccountQuotaTopic, AccountUsageTopic } from '../modules/quota-history/quota-topic'
@@ -104,6 +105,19 @@ export const hostSample = (n: number): HostMetricsWire => ({
  * watch: it survives a link loss (reporting nothing while no link is up) and
  * stops only with the process.
  */
+/** A new port per host sample: each sample is a change. */
+const portsSample = (sample: HostMetricsWire): import('@podium/protocol').CheckoutPortsPublish => ({
+  state: 'ready',
+  ports: [
+    {
+      port: 3_000 + (sample.memory.availableBytes % 1_000),
+      source: 'session',
+      addresses: ['127.0.0.1'],
+      process: 'node',
+    },
+  ],
+})
+
 /** A desktop frame per host sample: each sample is a new screen. */
 const desktopSample = (
   sample: HostMetricsWire,
@@ -556,7 +570,20 @@ export async function createTopicWorld(
     now: () => Date.now(),
     minGapMs: 0,
   })
+  // POD-26: the ports of one checkout, found by its machine.
+  const portsTopic = new CheckoutPortsTopic({
+    online: () => daemon.connected,
+    supports: () => daemon.topics,
+    send: (_machine, frame) => daemon.receive(frame),
+    publish: (id, value) => topics.publish('checkout.ports', id, value),
+  })
   const producers: TopicProducers = {
+    'checkout.ports': counted('checkout.ports', {
+      start: (id) => portsTopic.start(id),
+      stop: (id) => portsTopic.stop(id),
+      snapshot: (id) => portsTopic.snapshot(id),
+      machineOf: (id) => portsTopic.machineOf(id),
+    }),
     'session.murmurLabel': counted('session.murmurLabel', {
       start: (id) => murmurTopic.start(id),
       stop: (id) => murmurTopic.stop(id),
@@ -645,6 +672,8 @@ export async function createTopicWorld(
     sinks: {
       'checkout.changed': (_machine, payload, id) =>
         topics.publish('checkout.changed', id, payload),
+      'checkout.ports': (_machine, payload, id) =>
+        portsTopic.receive(id, payload as import('@podium/protocol').CheckoutPortsPublish),
       'session.desktop': (_machine, payload, id) =>
         desktopTopic.receive(id, payload as import('@podium/protocol').DesktopTopicPublish),
       'machine.processes': (_machine, payload, id) => {
@@ -670,7 +699,9 @@ export async function createTopicWorld(
                 ? { ...sample, supported: true, agents: [], projects: [], otherBytes: 0 }
                 : parseTopicKey(key ?? '')?.kind === 'session.desktop'
                   ? desktopSample(sample)
-                  : sample,
+                  : parseTopicKey(key ?? '')?.kind === 'checkout.ports'
+                    ? portsSample(sample)
+                    : sample,
         })
       } else {
         // The pre-topics `hostMetrics` frame: the same sink, the old envelope.

@@ -242,6 +242,8 @@ import { attributeMemory, snapshotProcesses } from './memory-breakdown'
 import { OutputScheduler } from './output-scheduler'
 import { readPendingGrant, writePendingGrant } from './pending-grant'
 import { type PortableStateControl, PortableStateFence } from './portable-state-fence'
+import { createPreviewPortFinder } from './preview-ports/finder'
+import { podiumProcesses, sessionFolders } from './preview-ports/podium-processes'
 import { MachineQuotaReporting } from './quota-reporting'
 import { createReattachGates } from './reattach-gates'
 import { reconcilePendingUpdate } from './reconcile-pending-update'
@@ -321,6 +323,7 @@ import { switchedOffTools } from './switched-off-tools'
 import { writeHeadedInput } from './terminal/headed-input.js'
 import { registerCheckoutWatch } from './topics/checkout-watch'
 import { createHostMetricsSampling, hostMetricsFrame } from './topics/host-metrics-sampling'
+import { registerPortsWatch } from './topics/ports-watch'
 import { registerProcessesWatch } from './topics/processes-watch'
 import { TopicWatchRegistry } from './topics/watch-registry'
 import { restartAsServer, retireTargetDaemonAfterAcknowledgement } from './transfer-lifecycle'
@@ -1504,6 +1507,29 @@ export async function createDaemonHostRuntime(args: {
     send,
     read: (roots) => readMemoryBreakdown(ctx, roots),
     onError: (err) => log.warn('process topic sample failed', { err }),
+  })
+  // The local ports a checkout's apps listen on (POD-26), read only when asked.
+  const previewPorts = createPreviewPortFinder({
+    podium: () =>
+      podiumProcesses(ctx, {
+        bindings: agentRuntime?.registeredBindings() ?? [],
+        held: heldSessions?.rows() ?? [],
+        serverUrl: args.serverUrl?.() ?? opts.serverUrl,
+      }),
+    sessionFolders: () =>
+      sessionFolders(ctx, {
+        bindings: agentRuntime?.registeredBindings() ?? [],
+        held: heldSessions?.rows() ?? [],
+      }),
+    // Nothing starts a project's run script yet; live previews (POD-16) will name what it started.
+    runScripts: () => [],
+  })
+  registerPortsWatch({
+    machineId,
+    watches: topicWatches,
+    finder: previewPorts,
+    send,
+    onError: (err) => log.warn('could not read the listening ports', { err }),
   })
   // THE SESSION RECORDS (POD-7709): engine bindings, credential markers and postures, in the
   // daemon database. The files of a daemon before the update are taken in first, before any

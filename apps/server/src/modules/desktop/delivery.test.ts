@@ -100,6 +100,7 @@ function world() {
     'account.usage': {},
     'account.events': {},
     'checkout.changed': {},
+    'checkout.ports': {},
     'machine.processes': {},
     'session.terminalState': {},
     'session.condition': {},
@@ -123,6 +124,7 @@ function world() {
       'session.desktop': (_machine, payload, id) =>
         desktopTopic.receive(id, payload as DesktopTopicPublish),
       'checkout.changed': () => {},
+      'checkout.ports': () => {},
       'machine.metrics': () => {},
       'machine.processes': () => {},
     },

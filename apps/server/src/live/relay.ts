@@ -38,9 +38,11 @@ import type {
 import {
   asSubscriberId,
   CAP_CHECKOUT_CHANGED_V1,
+  CAP_CHECKOUT_PORTS_V1,
   CAP_MACHINE_PROCESSES_V1,
   CAP_MACHINE_QUERIES_V1,
   CAP_TOPICS_V1,
+  type CheckoutPortsPublish,
   type DesktopTopicPublish,
   type HostMemoryBreakdown,
   MACHINE_QUERY_KINDS,
@@ -145,6 +147,7 @@ import type { WriteFunnel } from '../modules/funnel'
 import { createGitReader, type GitReader, resolveGitMachine } from '../modules/git/read'
 import { ParkingFacts, type ParkingFactsSession } from '../modules/hibernation/parking-facts'
 import { memoryBreakdownRoots } from '../modules/hosts/memory-roots'
+import { CheckoutPortsTopic } from '../modules/hosts/ports-topic'
 import { MachineProcessesTopic } from '../modules/hosts/processes-topic'
 import { type HostState, reclaimInventory } from '../modules/hosts/reclaim-inventory'
 import type { HostsService, MemoryBreakdown } from '../modules/hosts/service'
@@ -1526,7 +1529,8 @@ export class SessionRegistry {
       publish: (id, value) => this.bus.emit('machine.processesChanged', { id, value }),
       onError: (err) => log.warn('process topic failed', { err }),
     })
-    // The desktop picture and murmur labels publish through topic routing, composed further down.
+    // The desktop picture, preview ports and murmur labels publish through topic routing, composed
+    // further down.
     const topicPublish = new LifecyclePort<Pick<TopicRouting, 'publish'>>('session topic routing')
     // SAVED READINGS (POD-8050): the last-known value of a live reading, outside the change log.
     // A value is live while its machine is linked: its `machine_links` row (POD-8030), read with
@@ -1556,6 +1560,13 @@ export class SessionRegistry {
       online: (machineId) => machines.linkedHere(machineId),
       send: (machineId, frame) => machines.toMachine(machineId, frame),
       publish: (id, value) => topicPublish.read().publish('session.desktop', id, value),
+    })
+    // The ports a checkout's apps listen on (POD-26), found by its machine while someone watches.
+    const portsTopic = new CheckoutPortsTopic({
+      online: (machineId) => machines.linkedHere(machineId),
+      supports: (machineId) => machines.daemonSupports(machineId, CAP_CHECKOUT_PORTS_V1),
+      send: (machineId, frame) => machines.toMachine(machineId, frame),
+      publish: (id, value) => topicPublish.read().publish('checkout.ports', id, value),
     })
     // A Concertmaster's activity labels (POD-7528): written by the session
     // person's background model for the call in flight, only while someone
@@ -1600,6 +1611,7 @@ export class SessionRegistry {
         send: (id, frame) => machines.toMachine(id, frame),
         snapshot: () => null,
       }),
+      'checkout.ports': portsTopic,
       'machine.processes': processTopic,
       // POD-5798: the sampler is built further down; its holders start the live passes.
       'account.quota': {
@@ -1707,6 +1719,7 @@ export class SessionRegistry {
     this.bus.on('machine.disconnected', ({ machineId }) => {
       machineConditions.changed(machineId)
       processTopic.unavailable(machineId)
+      portsTopic.machineGone(machineId)
     })
     // WHERE THE FEED STANDS, WITHOUT A SOCKET (POD-7766, design 9): the HTTP catch-up, the
     // write receipt and the live feed answer identity, floor and access moves from one unit.
@@ -4071,6 +4084,8 @@ export class SessionRegistry {
           sinks: {
             'checkout.changed': (_machine, payload, id) =>
               topics.publish('checkout.changed', id, payload),
+            'checkout.ports': (_machine, payload, id) =>
+              portsTopic.receive(id, payload as CheckoutPortsPublish),
             'machine.processes': (_machine, payload, id) =>
               processTopic.receive(id, payload as HostMemoryBreakdown),
             'session.desktop': (_machine, payload, id) =>

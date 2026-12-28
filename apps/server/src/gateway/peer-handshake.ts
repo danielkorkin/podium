@@ -25,6 +25,7 @@ import type { MachineId, UserId } from '@podium/model'
 import {
   type AcceptorStep,
   CAP_CHECKOUT_CHANGED_V1,
+  CAP_CHECKOUT_PORTS_V1,
   CAP_CREDENTIAL_IDENTITY_GUARD,
   CAP_DAEMON_GEOMETRY_APPLIED,
   CAP_MACHINE_PROCESSES_V1,
@@ -152,6 +153,7 @@ const createResolvedDaemonAcceptor = (deps: ResolvedDaemonAcceptorDeps): Handsha
       CAP_TOPICS_V1,
       CAP_CHECKOUT_CHANGED_V1,
       CAP_MACHINE_PROCESSES_V1,
+      CAP_CHECKOUT_PORTS_V1,
       // POD-7689: this server sends settings to, and reads the held list of, a daemon that
       // accepted this.
       MACHINE_SETTINGS_CAPABILITY,

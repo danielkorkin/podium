@@ -695,7 +695,9 @@ export class TopicRouting {
           return resolver?.canSee(p, { kind: 'machine', id: ref.id }) === true
         case 'machine.use': {
           const machine =
-            ref.kind === 'checkout.changed' ? parseCheckoutTopicId(ref.id)?.machineId : ref.id
+            ref.kind === 'checkout.changed' || ref.kind === 'checkout.ports'
+              ? parseCheckoutTopicId(ref.id)?.machineId
+              : ref.id
           return machine !== undefined && use?.canSee(p, { kind: 'machine', id: machine }) === true
         }
         case 'account.self':
