@@ -24,6 +24,9 @@ export interface StoredSurfaceRecords {
   readonly attachSessionId: string
   readonly handoffSessionId: string
   readonly askSessionIds: Readonly<Record<'trpc' | 'sync', string>>
+  /** The agent whose person corrected it, and two corrections it recorded. */
+  readonly correctionSessionId: string
+  readonly correctionIds: Readonly<Record<'settle' | 'remove', string>>
 }
 
 export async function seedStoredSurfaceRecords(
@@ -126,11 +129,16 @@ export async function seedStoredSurfaceRecords(
     },
   })
   if (!ask) throw new Error('the surface question was not stored')
-  const submit = async <T>(actor: string, command: string, input: unknown): Promise<T> => {
+  const submit = async <T>(
+    actor: string,
+    command: string,
+    input: unknown,
+    key = command,
+  ): Promise<T> => {
     const reply = (await asAgent(actor, {
       kind: 'sync',
       command,
-      mutationId: `mut_api_proof_stored_${command}`,
+      mutationId: `mut_api_proof_stored_${key}`,
       input,
     })) as { ok?: { outcome?: string; result?: T } }
     if (reply.ok?.outcome !== 'applied' || !reply.ok.result)
@@ -149,6 +157,46 @@ export async function seedStoredSurfaceRecords(
     'concertmaster.ask',
     { title: 'Surface response target' },
   )
+  // Corrections are recorded with the person's setting on, in a registered project, and only
+  // from a session a person has written in (POD-8).
+  const wrote = new Date().toISOString()
+  const correctionSessionId = asSessionId('sess-api-proof-correction-8169')
+  await writer.commit({
+    write: async (scope) => {
+      await seedAgentSessions(store, [correctionSessionId], user, { machineId })
+      await store.sessions.updateColumns(scope, correctionSessionId, {
+        status: 'live',
+        cwd: '/srv/api-proof-handoff',
+      })
+      await store.settings.userPreferences.set(user, 'memory.ruleProposals', true, wrote)
+    },
+  })
+  await store.savedReadings.saveSessionActivity(
+    correctionSessionId,
+    {
+      busy: false,
+      active: false,
+      lastInputAt: wrote,
+      lastHumanInputAt: wrote,
+      lastOutputAt: null,
+      activityAt: wrote,
+      submittedAt: wrote,
+      personSubmittedAt: wrote,
+    },
+    wrote,
+    machineId,
+  )
+  const correctionIds = {} as Record<'settle' | 'remove', string>
+  for (const kind of ['settle', 'remove'] as const) {
+    const answer = await submit<{ correction: { id: string } | null }>(
+      correctionSessionId,
+      'memory.correction',
+      { text: `The ${kind} fixture rule.`, fresh: true },
+      `memory.correction.${kind}`,
+    )
+    if (!answer.correction) throw new Error(`the surface ${kind} correction was not stored`)
+    correctionIds[kind] = answer.correction.id
+  }
   const capability = await services.sessionPrincipals.capabilityForSession(sessionId)
   const agent = await services.sessionPrincipals.principalFor(capability)
   const personMail = await services.messages.send(writer, senderFromPrincipal(agent), {
@@ -255,5 +303,7 @@ export async function seedStoredSurfaceRecords(
     attachSessionId,
     handoffSessionId,
     askSessionIds,
+    correctionSessionId,
+    correctionIds,
   }
 }

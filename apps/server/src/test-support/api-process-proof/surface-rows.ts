@@ -316,6 +316,13 @@ function sampledInput(name: string, fixtures: ApiAloneFixtures, forSync = false)
   if (name === 'memory.write') {
     return { text: 'The API proof fixture uses isolated state.', tier: 'log' }
   }
+  if (name === 'memory.correction') {
+    return { text: 'The API proof fixture records one correction.', fresh: true }
+  }
+  if (extra && name === 'memory.settleCorrection')
+    return { correctionId: extra.records.correctionIds.settle, as: 'dismissed' }
+  if (extra && name === 'memory.removeCorrection')
+    return { correctionId: extra.records.correctionIds.remove }
   if (extra && (name === 'memory.correct' || name === 'memory.edit')) {
     const operation = name === 'memory.correct' ? 'correct' : 'edit'
     return {
@@ -1417,7 +1424,11 @@ function rowOf(
         'offer.set',
       ].includes(name)
         ? (fixtures: ApiAloneFixtures) =>
-            name.startsWith('offer.') ? fixtures.columnSessionId : fixtures.mailAgentId
+            name.startsWith('offer.')
+              ? fixtures.columnSessionId
+              : name === 'memory.correction' && fixtures.surface
+                ? fixtures.surface.records.correctionSessionId
+                : fixtures.mailAgentId
         : undefined
       return {
         source: taskSharingRefusal ? 'refusal' : agent ? 'agent-control' : 'sampled',
