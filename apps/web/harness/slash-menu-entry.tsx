@@ -33,7 +33,6 @@ const skill = (name: string, description: string, more: Partial<SessionCommandWi
   command(name, description, { kind: 'skill', source: 'folder', ...more })
 
 const COMMANDS: SessionCommandWire[] = [
-  command('clear', 'Start a new conversation with empty context'),
   command('compact', 'Free up context by summarizing the conversation so far', {
     argumentHint: '<optional custom summarization instructions>',
   }),

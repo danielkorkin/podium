@@ -169,13 +169,14 @@ describe('each harness in its own words', () => {
             command('workflow-launch-exec', { description: 'Execute a server-launched handoff' }),
             command('heapdump'),
             command('clear'),
+            command('init'),
           ],
         },
       },
     })
     expect(parseClaudeCommands(stdout)).toEqual([
       { name: 'compact', description: 'Does compact', argumentHint: '<instructions>' },
-      { name: 'clear', description: 'Does clear' },
+      { name: 'init', description: 'Does init' },
     ])
     expect(parseClaudeCommands('')).toEqual([])
   })

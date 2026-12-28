@@ -125,6 +125,8 @@ already typed out sends it.
 - What is inserted is what that agent reads: `/pdf` in Claude Code, `$pdf` in Codex, `/skill:pdf` in Pi.
 - The program's own commands are listed for Claude Code, which is asked, and for Grok sessions without
   a terminal. For the other agents only skills are listed.
+- Claude Code's `/clear` is not listed: it starts another conversation inside the agent, which chat does
+  not follow.
 - **Terminal** marks a Claude Code command that may open a screen in the terminal, which chat does not
   show.
 
