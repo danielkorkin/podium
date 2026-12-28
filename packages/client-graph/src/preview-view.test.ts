@@ -180,6 +180,40 @@ describe('a preview pane', () => {
     expect(view.shown?.viewId).toBe('v3')
   })
 
+  it('says why a preview ended, and leaves opening it again to the person', async () => {
+    view.open()
+    view.show({ port: 1, how: 'typed' })
+    await settle()
+    say('preview.view v1', { state: 'open' })
+    say('preview.view v1', { state: 'ended', message: 'Another preview was opened.' })
+    await settle()
+    expect(asked).toHaveLength(1)
+    expect(view.shown).toBeUndefined()
+    expect(view.refused).toBe('Another preview was opened.')
+    view.reload()
+    await settle()
+    expect([view.shown?.viewId, view.refused]).toEqual(['v2', undefined])
+  })
+
+  it('gets a new address for each load of one that opens once', async () => {
+    const once = (code: string): PreviewOpenAnswer => ({
+      ...(opened('v') as Extract<PreviewOpenAnswer, { ok: true }>),
+      url: `https://podium.example:8443/__podium/open#${code}`,
+      oneUse: true,
+    })
+    answers = [once('a'), once('b'), once('c')]
+    view.open()
+    view.show({ port: 1, how: 'typed' })
+    await settle()
+    // Another browser's address leaves the one shown here alone.
+    expect(await view.freshUrl()).toContain('#b')
+    expect(view.shown?.url).toContain('#a')
+    view.reload()
+    await settle()
+    expect(view.shown?.url).toContain('#c')
+    expect(view.loads).toBe(0)
+  })
+
   it('waits for its machine, and loads the address again on reload', async () => {
     server = undefined
     view.open()

@@ -2115,6 +2115,25 @@ const LAYERED_READERS: {
   },
 }
 
+/**
+ * Where live previews are served without a domain (POD-24): `https://<public URL's host>:<port>`.
+ * `refusal` says why a port that is set cannot be used. Undefined: no such port is set.
+ */
+export function resolvePreviewSecondPort(
+  config: PodiumConfig,
+  env: Record<string, string | undefined>,
+): { readonly origin: string } | { readonly refusal: string } | undefined {
+  const port = config.preview?.secondPort
+  if (port === undefined) return undefined
+  const publicUrl = resolvePublicUrl(config, env)
+  const url = publicUrl === undefined ? null : URL.parse(publicUrl)
+  if (url?.protocol !== 'https:' || isLoopbackHostname(url.hostname))
+    return { refusal: 'The second preview port needs an https public URL.' }
+  if (Number(url.port || 443) === port)
+    return { refusal: `The second preview port ${port} is Podium's own.` }
+  return { origin: new URL(`https://${url.hostname}:${port}`).origin }
+}
+
 /** The names of this server's sign-in cookies; undefined is the ordinary ones. */
 export function resolveSignInCookies(
   config: Pick<PodiumConfig, 'preview' | 'signInCookies'>,

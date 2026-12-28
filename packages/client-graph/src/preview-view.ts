@@ -8,7 +8,9 @@
  * - The project's own `run` command starts and stops from here too. The machine says whether the
  *   person allowed it; the running app itself comes with the ports.
  * - A preview that ended is asked for again: the server decides anew whether this person may see
- *   it, and says why not.
+ *   it, and says why not. One that ended with a message is not: another preview took its place, or
+ *   this browser may not show it any more.
+ * - On a second port of Podium's (POD-24) an address opens the app once, in one browser.
  */
 import type { SocketHub, TopicState } from '@podium/client-core/socket-transport'
 import { lazy } from '@podium/mobx-helpers'
@@ -47,6 +49,8 @@ export class PreviewView {
   private machine: MachineId | undefined
   /** The person has not chosen anything here yet. */
   private untouched = true
+  /** Why the preview ended, when the server said so. */
+  @observable private accessor endedWhy: string | undefined = undefined
   private askedAgain = false
   /** The person started the project's app: it is shown as soon as it listens. */
   private awaitsApp = false
@@ -154,7 +158,7 @@ export class PreviewView {
   }
 
   reload(): void {
-    if (this.shown) this.reloaded()
+    if (this.shown && !this.shown.oneUse) this.reloaded()
     else this.ask()
   }
 
@@ -162,13 +166,27 @@ export class PreviewView {
     this.loads += 1
   }
 
-  private ask(): void {
+  /** An address for another browser than the one that shows the app here. */
+  async freshUrl(): Promise<string | undefined> {
     const { machine, chosen } = this
+    if (!machine || !chosen) return undefined
+    const answer = await this.deps.open({ machineId: machine, root: this.root, ...chosen })
+    return answer.ok ? answer.url : undefined
+  }
+
+  @action private ask(): void {
+    const { machine, chosen } = this
+    this.endedWhy = undefined
     if (machine && chosen)
       void this.answer.load(
         () => this.deps.open({ machineId: machine, root: this.root, ...chosen }),
         true,
       )
+  }
+
+  @action private endedWith(message: string): void {
+    this.answer.close()
+    this.endedWhy = message
   }
 
   private hold(viewId: string | undefined): void {
@@ -181,6 +199,7 @@ export class PreviewView {
             onState: (state) => {
               if (state.status !== 'value') return
               if (state.value.state === 'open') open = true
+              else if (state.value.message) this.endedWith(state.value.message)
               // Ended before it was ever seen open: asking at once again could go on for ever.
               else if (open || !this.askedAgain) {
                 this.askedAgain = !open
@@ -231,7 +250,7 @@ export class PreviewView {
   /** Why the chosen port is not shown, for the person. */
   @lazy get refused(): string | undefined {
     const answer = this.answer.answer
-    return answer?.ok === false ? answer.message : (this.answer.error ?? undefined)
+    return answer?.ok === false ? answer.message : (this.answer.error ?? this.endedWhy)
   }
 
   @lazy get opening(): boolean {

@@ -99,6 +99,8 @@ export function registerMemberRoutes(
      * so the ones whose sign-ins ended close now (POD-7288).
      */
     onSignedOutEverywhere?: (memberId: UserId) => void
+    /** After an invitation: a rule that rests on how many people there are is asked again. */
+    onInvited?: (memberId: string) => void
     /**
      * A device sign-in of its own for a caller admitted only by the same-machine
      * rule: the Set-Cookie headers to add, or undefined when the caller already
@@ -294,6 +296,7 @@ export function registerMemberRoutes(
     if (data.role === 'admin' && !(await confirmed(c.req.raw, actor, current)))
       return reauthRequired(c, actor)
     const result = await memberships.invite({ actor: { memberId: actor.memberId }, ...data })
+    options.onInvited?.(result.membership.memberId)
     // A FIRST INVITATION MUST NOT SIGN ITS ADMIN OUT (POD-7838). An admin who
     // never set a password is served by the same-machine rule, which holds no
     // sign-in and ends when a second member becomes active: the moment this

@@ -162,7 +162,17 @@ export const PreviewPane = observer(function PreviewPane({
             nativeButton={false}
             render={
               // biome-ignore lint/a11y/useAnchorContent: Button gives it its content.
-              <a href={shown.url} target="_blank" rel="noopener noreferrer" />
+              <a
+                href={shown.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => {
+                  const outside = nativeDesktopBridge()?.openExternal
+                  if (!shown.oneUse || !outside) return
+                  event.preventDefault()
+                  void view.freshUrl().then((url) => (url ? outside(url) : undefined))
+                }}
+              />
             }
           >
             Open in browser

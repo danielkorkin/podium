@@ -167,7 +167,11 @@ const CheckoutPreview = observer(function CheckoutPreview({
               {
                 label: 'Open in browser',
                 icon: ExternalLink,
-                onPress: () => void Linking.openURL(shown.url),
+                // The browser keeps other cookies than the app's web view and Chrome's frame here.
+                onPress: () =>
+                  shown.oneUse && !webKit
+                    ? void view.freshUrl().then((url) => (url ? Linking.openURL(url) : undefined))
+                    : void Linking.openURL(shown.url),
               },
             ]
           : []),

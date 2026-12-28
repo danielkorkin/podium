@@ -6,6 +6,7 @@ import {
   type LayeredKey,
   type LayeredSettings,
   type PodiumConfig,
+  resolvePreviewSecondPort,
   resolveSetting,
   resolveSignInCookies,
 } from './config'
@@ -145,4 +146,22 @@ it('uses the http-only sign-in cookies from the first second port on, and never 
   ).toBeUndefined()
   expect(resolveSignInCookies({ preview: { secondPort: 8443 } })).toBe('http-only')
   expect(resolveSignInCookies({ signInCookies: 'http-only' })).toBe('http-only')
+})
+
+it('serves the second port at the public URL’s host over https, on another port', () => {
+  const at = (publicUrl: string | undefined, secondPort?: number) =>
+    resolvePreviewSecondPort(
+      { ...(publicUrl ? { publicUrl } : {}), ...(secondPort ? { preview: { secondPort } } : {}) },
+      {},
+    )
+  expect(at('https://podium.example')).toBeUndefined()
+  expect(at('https://podium.example', 8443)).toEqual({ origin: 'https://podium.example:8443' })
+  expect(at('https://podium.example:9443', 443)).toEqual({ origin: 'https://podium.example' })
+  for (const url of [
+    undefined,
+    'http://podium.example',
+    'https://localhost',
+    'https://podium.example:8443',
+  ])
+    expect(at(url, 8443), url).toHaveProperty('refusal')
 })

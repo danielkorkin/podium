@@ -51,6 +51,8 @@ beforeEach(() => {
     views,
     addresses: () => addresses,
     hasCheckout: async (_machine, root) => checkouts.includes(root),
+    isOwnTask: async () => true,
+    hasOnePerson: async () => true,
     frameAncestors: ['tauri://localhost'],
     onChange: (listener) => {
       recheck = listener

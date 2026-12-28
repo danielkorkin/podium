@@ -3,7 +3,8 @@
  * is at `localhost:<port>`; the relay carries its headers untouched, and this is what changes:
  *
  * - `Location` and `Refresh` to the app itself point at the preview.
- * - `Set-Cookie` loses `Domain`: a cookie stays with the preview that set it.
+ * - `Set-Cookie` loses `Domain`: a cookie stays with the preview that set it. One that names a
+ *   cookie of Podium's anywhere goes: WebKit reads two cookies out of `a=1, b=2`.
  * - `X-Frame-Options` goes and `frame-ancestors` names Podium, the one page that may show it.
  * - `Referrer-Policy` is `same-origin`: the preview's address is its key, and a browser would
  *   otherwise name it to every other site the app loads something from. An app's own
@@ -23,6 +24,8 @@ const DROPPED = new Set([
   'clear-site-data',
   'referrer-policy',
 ])
+
+const PODIUM_COOKIE_IN = /(?:^|[\s,;="])(?:__(?:[a-z]+-)+)?podium(?:[._=-]|\s*=)/i
 
 export interface PreviewPage {
   /** The preview's own address, no path. */
@@ -75,6 +78,7 @@ export function previewResponseHeaders(headers: PreviewHeaders, page: PreviewPag
           ),
         ],
       ]
+    if (lower === 'set-cookie' && PODIUM_COOKIE_IN.test(value)) return []
     if (lower === 'set-cookie')
       return [[name, value.replace(/;\s*domain\s*(?:=[^;]*)?(?=;|$)/gi, '')]]
     if (lower === 'content-security-policy') {

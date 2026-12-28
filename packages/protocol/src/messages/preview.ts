@@ -292,6 +292,8 @@ export type PreviewOpenAnswer =
        * there shows it in Podium's frame only, and keeps none of the app's cookies.
        */
       readonly thisComputerOnly: boolean
+      /** `url` opens the app once, in one browser. Ask again for another one. */
+      readonly oneUse?: true
     }
   | {
       readonly ok: false
@@ -305,7 +307,11 @@ export type PreviewOpenAnswer =
     }
 
 /** `preview.view`: whether the preview is still there. `ended` is final: open another one. */
-export const PreviewViewPayload = z.object({ state: z.enum(['open', 'ended']) })
+export const PreviewViewPayload = z.object({
+  state: z.enum(['open', 'ended']),
+  /** Why it ended, for the person, when opening it again by itself would be wrong. */
+  message: z.string().max(400).optional(),
+})
 export type PreviewViewPayload = z.infer<typeof PreviewViewPayload>
 
 /** WebKit under any name: every browser on an iPhone is one, and none of them says `Chrome/`. */

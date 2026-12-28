@@ -4,6 +4,7 @@
  * - `http://<label>.localhost:<port>`: for a browser on the server's own computer, no setup.
  * - `https://<label>.<preview domain>`: for every other device. A proxy with a wildcard
  *   certificate passes the domain to the preview port.
+ * - `https://<Podium's host>:<second port>`: every preview at one address (`second-port.ts`).
  *
  * THE LABEL IS THE GRANT: 128 random bits. Whoever has the name sees the app while the preview is
  * open, so no other check of a request rests on anything a page could send or plant, a cookie
@@ -42,15 +43,18 @@ export const previewLabel = {
   },
 }
 
-/** Where previews are served: one of the two shapes above. */
+/** Where previews are served: one of the shapes above. */
 export type PreviewBase =
   | { readonly kind: 'localhost'; readonly port: number }
   | { readonly kind: 'domain'; readonly domain: string }
+  | { readonly kind: 'second-port'; readonly origin: string }
 
 export const previewOrigin = (base: PreviewBase, label: string): string =>
   base.kind === 'localhost'
     ? `http://${label}.localhost:${base.port}`
-    : `https://${label}.${base.domain}`
+    : base.kind === 'domain'
+      ? `https://${label}.${base.domain}`
+      : base.origin
 
 /** Which preview a request's `Host` names, and at which kind of address. */
 export function previewOfHost(

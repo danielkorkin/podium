@@ -5,6 +5,8 @@ export interface ShellPolicy {
   allowedOrigins?: ReadonlySet<string>
   /** The domain live previews are served under (POD-16). */
   previewDomain?: string
+  /** Podium's host on the port previews have there (POD-24). */
+  previewOrigin?: string
 }
 
 function digest(text: string): string {
@@ -27,6 +29,7 @@ export function shellHeaders(
   // Live previews. Only names under `localhost`, so never Podium's own address there.
   if (!policy.hosted) frames.add('http://*.localhost:*')
   if (policy.previewDomain) frames.add(`https://*.${policy.previewDomain}`)
+  if (policy.previewOrigin) frames.add(policy.previewOrigin)
   for (const origin of [url, ...(policy.hosted ? (policy.allowedOrigins ?? []) : [])]) {
     const target = URL.parse(origin)
     if (

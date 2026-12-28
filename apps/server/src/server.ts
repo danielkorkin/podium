@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import http from 'node:http'
 import { join } from 'node:path'
 import type { WorkspaceIdentity } from '@podium/identity'
 import { createLogger } from '@podium/logger'
@@ -36,6 +37,7 @@ import {
   resolveFileStorage,
   resolveInstanceId,
   resolveMode,
+  resolvePreviewSecondPort,
   resolveProfileOnStall,
   resolveProfileStallMs,
   resolvePublicUrl,
@@ -205,6 +207,8 @@ import { LivePreviews } from './modules/preview/live-previews'
 import type { RequestPreviews } from './modules/preview/plain-family'
 import { runProjectApp } from './modules/preview/project-app'
 import { PreviewRelay } from './modules/preview/relay'
+import { hasOnePerson } from './modules/preview/script-cookies-rule'
+import { SecondPort } from './modules/preview/second-port'
 import { personOf } from './modules/project-commands/sync-write'
 import { assertWritableServerBoot, serverTransferBootMode } from './modules/server-transfer/journal'
 import {
@@ -264,6 +268,7 @@ import { compressHttpResponse } from './response-compression'
 import { resolveServerRole } from './roles'
 import { appRouter } from './router'
 import { ProcessRuntimeHealth, type RuntimeHealthSnapshot } from './runtime-health'
+import { createSecondPortGuard, SECOND_PORT_MAX_HEADER_BYTES } from './second-port-guard'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import {
   pluginServerErrorHook,
@@ -1164,6 +1169,16 @@ async function bootServer(
         trustedProxyHops,
         publicUrl: claimedPublicUrl,
       })
+  // PREVIEWS ON A SECOND PORT OF THIS HOST (POD-24): what their apps may ask of this one. A
+  // machine child has its parent in front.
+  const guardsSecondPort =
+    !hosted && !asMachineChild && loadConfig().preview?.secondPort !== undefined
+  const secondPortRefusal = guardsSecondPort
+    ? createSecondPortGuard({ originPolicy, trustedProxyHops })
+    : undefined
+  // Bun reads it when a server starts, and only from here. Node's types call it read-only.
+  if (guardsSecondPort)
+    (http as { maxHeaderSize: number }).maxHeaderSize = SECOND_PORT_MAX_HEADER_BYTES
   const requestPeerAddresses = new WeakMap<Request, string>()
   /**
    * The request as the HTTP app sees it: `x-podium-peer-address` is the peer the
@@ -2245,6 +2260,14 @@ async function bootServer(
   if (previewDomainRefused)
     log.error('the live preview domain is not used', { reason: previewDomainRefused })
   const previewDomain = previewDomainRefused ? undefined : previewDomainAsked
+  // THE SECOND PORT (POD-24): off unless `podium setup` turned it on.
+  const secondPortAsked = hosted ? undefined : resolvePreviewSecondPort(loadConfig(), process.env)
+  if (secondPortAsked && 'refusal' in secondPortAsked)
+    log.error('the second preview port is not used', { reason: secondPortAsked.refusal })
+  const secondPort =
+    secondPortAsked && 'origin' in secondPortAsked
+      ? new SecondPort(secondPortAsked.origin)
+      : undefined
   let previewListener: PreviewListener | undefined
   /** The machine's registered checkout at exactly this path. */
   const previewCheckout = async (store: SessionStore, machineId: MachineId, root: string) =>
@@ -2274,6 +2297,19 @@ async function bootServer(
       }),
       hasCheckout: async (machineId, root) =>
         (await previewCheckout(store, machineId, root)) !== undefined,
+      isOwnTask: async (machineId, root, memberId) => {
+        const tasks = (await store.issues.worktreeOwnerCandidates([root])).filter(
+          (task) =>
+            task.worktreePath !== null &&
+            machinePathsEqual(task.worktreePath, root) &&
+            (task.machineId === null || task.machineId === machineId),
+        )
+        const rows = await store.issues.getIssues(tasks.map((task) => task.id))
+        return (
+          tasks.length > 0 && tasks.every((task) => rows.get(task.id)?.ownerUserId === memberId)
+        )
+      },
+      hasOnePerson: async () => await hasOnePerson(liveComposition.data.identity.workspace),
       frameAncestors: [
         ...allowedOrigins,
         'tauri://localhost',
@@ -2481,6 +2517,8 @@ async function bootServer(
       users: data.store.users,
       identity: data.identity.workspace,
       onDeviceSignInEnded: signInEndedFor(data),
+      onInvited: (memberId) =>
+        data.store.database.wakeUps.publishMemberAccess(data.id, asUserId(memberId)),
       onSignedOutEverywhere: (memberId) =>
         data.store.database.wakeUps.publishMemberAccess(data.id, memberId),
       resolveUserId: memberIdOfRequest,
@@ -2956,6 +2994,7 @@ async function bootServer(
       hosted,
       allowedOrigins,
       ...(previewDomain ? { previewDomain } : {}),
+      ...(secondPort ? { previewOrigin: secondPort.origin } : {}),
     })
     // Keep the build-pair grade as an operator diagnostic. The app owns the only
     // compatibility banner; the server must never stamp a second one into HTML.
@@ -3158,6 +3197,7 @@ async function bootServer(
         },
         host,
         ...(previewDomain ? { domain: previewDomain } : {}),
+        ...(secondPort ? { secondPort } : {}),
         ...(previewPort === undefined ? {} : { port: previewPort }),
       })
       started.add('machine.previews')
@@ -3239,6 +3279,8 @@ async function bootServer(
             if (childSecret !== undefined && !relaySecretMatches(request, childSecret)) {
               return new Response('Forbidden', { status: 403 })
             }
+            const refusal = secondPortRefusal?.(request)
+            if (refusal) return refusal
             // THE OPERATOR PATHS ARE NEVER THE FRONT'S (POD-9106): refused in any spelling when
             // the peer is one of its addresses, before a plugin or a route sees the request.
             if (

@@ -3,8 +3,9 @@
  * previews. The request's hostname names the preview (`address.ts`) and is the whole check; no
  * cookie, header or path of Podium's means anything here, and none of Podium's routes exist.
  *
- * It always listens on this computer. With a preview domain it also listens where the server
- * does, for the proxy that holds the certificate.
+ * It always listens on this computer. With a preview domain or a second port it also listens where
+ * the server does, for the proxy that holds the certificate. On the second port a cookie names the
+ * preview instead (`second-port.ts`).
  *
  * SAFARI AND `*.localhost`. A WebKit browser lets a page there set a cookie for all of
  * `localhost`, so an app in a tab of its own could plant Podium's sign-in cookie (tested, POD-16;
@@ -30,6 +31,7 @@ import type { LivePreview, PreviewAddresses } from './live-previews'
 import { askedPlain, isPageLoad, pageScriptAnswer, withPageScript } from './page-script'
 import { PreviewRefusal, type PreviewSocket, PreviewStreamError } from './relay'
 import { previewResponseHeaders } from './response-headers'
+import type { SecondPort } from './second-port'
 
 const log = createLogger('server:preview')
 
@@ -43,9 +45,10 @@ const MAX_WAITING_BYTES = 2 * PREVIEW_MAX_MESSAGE_BYTES
 export interface PreviewListenerOptions {
   find(label: string, kind: PreviewBase['kind']): LivePreview | undefined
   readonly domain?: string
+  readonly secondPort?: SecondPort
   /** Default: any free port. */
   readonly port?: number
-  /** The server's own listening address, used with a domain. */
+  /** The server's own listening address, used with a domain or a second port. */
   readonly host: string
 }
 
@@ -293,8 +296,13 @@ async function http(request: Request, preview: LivePreview, path: string): Promi
 export async function servePreview(
   request: Request,
   server: NativeServer<Joined>,
-  options: Pick<PreviewListenerOptions, 'find' | 'domain'>,
+  options: Pick<PreviewListenerOptions, 'find' | 'domain' | 'secondPort'>,
 ): Promise<Response | undefined> {
+  const { secondPort } = options
+  if (secondPort?.owns(request.headers.get('host'))) {
+    const preview = await secondPort.route(request)
+    return preview instanceof Response ? preview : await answer(request, server, preview)
+  }
   const named = previewOfHost(request.headers.get('host'), options.domain)
   const preview = named && options.find(named.label, named.kind)
   // `*.localhost` is this computer's own name for itself: nobody else has a reason to use it.
@@ -316,6 +324,14 @@ export async function servePreview(
       'Open this preview in Podium',
       'In Safari, an app in its own tab here could sign you out of Podium or into another account. Use the preview pane in Podium, or open this address in Chrome or Firefox.',
     )
+  return await answer(request, server, preview)
+}
+
+async function answer(
+  request: Request,
+  server: NativeServer<Joined>,
+  preview: LivePreview,
+): Promise<Response | undefined> {
   const url = new URL(request.url)
   const path = url.pathname + url.search
   if (url.pathname === PREVIEW_PAGE_SCRIPT_PATH) return pageScriptAnswer()
@@ -325,9 +341,8 @@ export async function servePreview(
 }
 
 /** Every address to listen on. One that covers all of them stands for the others. */
-function addressesFor(host: string, domain: string | undefined): readonly string[] {
-  if (domain === undefined || isLoopbackAddress(host) || host === 'localhost')
-    return ['127.0.0.1', '::1']
+function addressesFor(host: string, proxied: boolean): readonly string[] {
+  if (!proxied || isLoopbackAddress(host) || host === 'localhost') return ['127.0.0.1', '::1']
   if (host === '::') return ['::']
   return host === '0.0.0.0' ? ['0.0.0.0', '::1'] : ['127.0.0.1', '::1', host]
 }
@@ -337,7 +352,10 @@ function addressesFor(host: string, domain: string | undefined): readonly string
  * answer that they are unavailable, and the log says why.
  */
 export function listenForPreviews(options: PreviewListenerOptions): PreviewListener {
-  const hosts = addressesFor(options.host, options.domain)
+  const hosts = addressesFor(
+    options.host,
+    options.domain !== undefined || options.secondPort !== undefined,
+  )
   const serve = (hostname: string, port: number) =>
     serveNative<Joined>({
       hostname,
@@ -377,7 +395,11 @@ export function listenForPreviews(options: PreviewListenerOptions): PreviewListe
     addresses: () =>
       port === undefined
         ? {}
-        : { localPort: port, ...(options.domain ? { domain: options.domain } : {}) },
+        : {
+            localPort: port,
+            ...(options.domain ? { domain: options.domain } : {}),
+            ...(options.secondPort ? { secondPort: options.secondPort } : {}),
+          },
     stop: async () => {
       port = undefined
       const stopping = servers

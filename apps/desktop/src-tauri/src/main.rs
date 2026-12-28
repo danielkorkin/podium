@@ -3729,6 +3729,25 @@ mod tests {
         assert!(remote_capability_pattern("not a URL").is_err());
     }
 
+    /// Live previews may be served on another port of Podium's own host (POD-24). A previewed app
+    /// there must reach no native command.
+    #[test]
+    fn remote_capability_is_not_granted_to_another_port_of_the_host() {
+        for (podium, preview) in [
+            ("https://podium.example/", "https://podium.example:8443/"),
+            ("https://podium.example:8443/", "https://podium.example/"),
+            ("https://podium.example:8443/", "https://podium.example:8444/"),
+        ] {
+            let pattern: tauri::utils::acl::RemoteUrlPattern =
+                remote_capability_pattern(podium).unwrap().parse().unwrap();
+            assert!(pattern.test(&Url::parse(podium).unwrap()));
+            for path in ["", "a/b?c=d#e", "__podium/open"] {
+                let page = Url::parse(preview).unwrap().join(path).unwrap();
+                assert!(!pattern.test(&page), "{podium} grants {page}");
+            }
+        }
+    }
+
     #[test]
     fn remote_capability_is_granted_to_the_app_host_under_split_hosting() {
         // PDM-34: the page lives on the app host, so the grant has to name the app host.

@@ -77,14 +77,31 @@ describe("the app's answer", () => {
     expect(
       read(
         ['set-cookie', 'a=1; Domain=localhost; Path=/; HttpOnly'],
-        ['Set-Cookie', 'podium.session_token=x;domain=.localhost'],
+        ['Set-Cookie', 'other=x;domain=.localhost'],
         ['set-cookie', 'domain=mine; Path=/'],
       ),
     ).toEqual([
       ['set-cookie', 'a=1; Path=/; HttpOnly'],
-      ['Set-Cookie', 'podium.session_token=x'],
+      ['Set-Cookie', 'other=x'],
       ['set-cookie', 'domain=mine; Path=/'],
     ])
+  })
+
+  it('sets no cookie of Podium’s, however it is spelled', () => {
+    for (const value of [
+      'podium.session_token=x',
+      '__Secure-podium.session_token=x; Path=/',
+      '__Host-Http-podium.session_token=x; HttpOnly; Secure; Path=/',
+      '__HOST-HTTP-PODIUM.SESSION_TOKEN=x',
+      '__Host-Http-podium-preview=x',
+      'podium_session=x',
+      '=__Host-Http-podium.session_token=x',
+      '\t__Host-Http-podium.session_token=x',
+      'a=1, __Host-Http-podium.session_token=x; HttpOnly',
+      'a="1; __Host-Http-podium.session_token=x"',
+    ])
+      expect(read(['set-cookie', value]), value).toEqual([])
+    expect(read(['set-cookie', 'theme=podiums; Path=/podium'])).toHaveLength(1)
   })
 
   it('may be framed by Podium and by itself, whatever the app said', () => {

@@ -22,6 +22,8 @@ import { type PreviewOpenAnswer, type PreviewOpenInput, previewViewId } from '@p
 import { mayBeSameSite } from '@podium/runtime/config'
 import { type PreviewBase, previewLabel, previewOrigin } from './address'
 import type { PreviewRelay, PreviewTunnel } from './relay'
+import { TOO_MANY_PEOPLE } from './script-cookies-rule'
+import type { SecondPort } from './second-port'
 import type { PreviewViews } from './views'
 
 /** How long a preview outlives its last view. */
@@ -46,6 +48,8 @@ export interface PreviewAddresses {
   /** Set while the listener serves `*.localhost`. */
   readonly localPort?: number
   readonly domain?: string
+  /** Podium's own host on another port, for devices without a domain to use. */
+  readonly secondPort?: SecondPort
   /** Why a configured domain is not served, for the person who set it. */
   readonly refusal?: string
 }
@@ -56,6 +60,10 @@ export interface LivePreviewsDeps {
   addresses(): PreviewAddresses
   /** Whether the machine still has a checkout at exactly this path. */
   hasCheckout(machineId: MachineId, root: string): Promise<boolean>
+  /** Whether every task at this checkout is this person's, and there is one. */
+  isOwnTask(machineId: MachineId, root: string, memberId: UserId): Promise<boolean>
+  /** Whether this server has exactly one person (`script-cookies-rule.ts`). */
+  hasOnePerson(): Promise<boolean>
   /** Other pages of Podium that may show a preview: its desktop shell, its listed origins. */
   readonly frameAncestors: readonly string[]
   /** Something access rests on changed; for one person, or for anybody. Returns its end. */
@@ -73,6 +81,8 @@ export class LivePreview {
   private idle: ReturnType<typeof setTimeout> | undefined
   private watched = false
   private running = 0
+  /** A browser that sees it lets scripts set the sign-in's cookie name. */
+  private scriptCookies = false
 
   /** @internal Made by {@link LivePreviews}. */
   constructor(
@@ -81,7 +91,7 @@ export class LivePreview {
     readonly input: PreviewOpenInput,
     readonly opener: PreviewOpener,
     private readonly deps: LivePreviewsDeps,
-    private readonly ended: (preview: LivePreview) => void,
+    private readonly ended: (preview: LivePreview, why?: string) => void,
   ) {
     this.viewId = previewViewId(opener.memberId, randomUUID())
     this.origin = previewOrigin(base, label)
@@ -98,13 +108,25 @@ export class LivePreview {
     return (
       !this.over.signal.aborted &&
       (await this.opener.mayUse(machineId)) &&
-      (await this.deps.hasCheckout(machineId, root))
+      (await this.deps.hasCheckout(machineId, root)) &&
+      (this.base.kind !== 'second-port' ||
+        (await this.deps.isOwnTask(machineId, root, this.opener.memberId)))
     )
   }
 
+  /** A browser of that kind wants to see it (`script-cookies-rule.ts`). */
+  async allowScriptCookies(): Promise<boolean> {
+    if (!(await this.deps.hasOnePerson().catch(() => false))) return false
+    this.scriptCookies = true
+    return true
+  }
+
   /** End it unless its person may still see it. No answer is a no. */
-  async recheck(): Promise<void> {
+  async recheck(): Promise<boolean> {
     if (!(await this.mayGoOn().catch(() => false))) this.end()
+    else if (this.scriptCookies && !(await this.deps.hasOnePerson().catch(() => false)))
+      this.end(TOO_MANY_PEOPLE)
+    return !this.over.signal.aborted
   }
 
   /** The way to the app, dialled at the first request and again after the machine was away. */
@@ -118,7 +140,7 @@ export class LivePreview {
         origin: this.origin,
       },
       {
-        maintain: () => this.mayGoOn(),
+        maintain: () => this.recheck(),
         ...(this.opener.credentialId ? { credentialId: this.opener.credentialId } : {}),
       },
     )
@@ -168,7 +190,8 @@ export class LivePreview {
     this.idle.unref?.()
   }
 
-  end(): void {
+  /** `why`: a sentence for the person. With one, their pane does not open the preview again. */
+  end(why?: string): void {
     if (this.over.signal.aborted) return
     this.over.abort()
     clearTimeout(this.idle)
@@ -176,7 +199,7 @@ export class LivePreview {
       (tunnel) => tunnel.close(),
       () => {},
     )
-    this.ended(this)
+    this.ended(this, why)
   }
 }
 
@@ -192,8 +215,14 @@ export class LivePreviews {
       isOpen: (viewId) => this.byView.has(viewId),
     })
     this.offChange = deps.onChange((memberId) => {
+      // One more person ends previews of others too.
       for (const preview of this.byLabel.values())
-        if (memberId === undefined || preview.opener.memberId === memberId) void preview.recheck()
+        if (
+          memberId === undefined ||
+          preview.opener.memberId === memberId ||
+          preview.base.kind === 'second-port'
+        )
+          void preview.recheck()
     })
   }
 
@@ -217,6 +246,15 @@ export class LivePreviews {
         reason: 'no-access',
         message: 'You cannot use this machine, or it no longer has this checkout.',
       }
+    if (
+      base.kind === 'second-port' &&
+      !(await this.deps.isOwnTask(machineId, root, opener.memberId))
+    )
+      return {
+        ok: false,
+        reason: 'no-access',
+        message: 'On this device you can preview only the worktrees of your own tasks.',
+      }
     // The same person's same preview keeps its address, and with it what the app stored there.
     let preview = [...this.byLabel.values()].find(
       (open) =>
@@ -231,25 +269,38 @@ export class LivePreviews {
     if (!preview) {
       if (this.byLabel.size >= MAX_PREVIEWS)
         return { ok: false, reason: 'unavailable', message: 'Too many previews are open.' }
-      preview = new LivePreview(previewLabel.mint(), base, input, opener, this.deps, (ended) => {
-        this.byLabel.delete(ended.label)
-        this.byView.delete(ended.viewId)
-        this.deps.views.publish(ended.viewId, { state: 'ended' })
-      })
+      preview = new LivePreview(
+        previewLabel.mint(),
+        base,
+        input,
+        opener,
+        this.deps,
+        (ended, why) => {
+          this.byLabel.delete(ended.label)
+          this.byView.delete(ended.viewId)
+          this.deps.views.publish(ended.viewId, {
+            state: 'ended',
+            ...(why ? { message: why } : {}),
+          })
+        },
+      )
       this.byLabel.set(preview.label, preview)
       this.byView.set(preview.viewId, preview)
     }
     if (opener.page) preview.frameAncestors.add(opener.page)
+    const { secondPort } = this.deps.addresses()
+    const oneUse = base.kind === 'second-port' && secondPort !== undefined
     return {
       ok: true,
-      url: `${preview.origin}/`,
+      url: oneUse ? secondPort.address(preview) : `${preview.origin}/`,
       viewId: preview.viewId,
       thisComputerOnly: base.kind === 'localhost',
+      ...(oneUse ? { oneUse } : {}),
     }
   }
 
   private baseFor(opener: PreviewOpener): PreviewBase | Extract<PreviewOpenAnswer, { ok: false }> {
-    const { domain, localPort, refusal } = this.deps.addresses()
+    const { domain, localPort, refusal, secondPort } = this.deps.addresses()
     const host = opener.page === undefined ? undefined : URL.parse(opener.page)?.hostname
     // Podium may be opened at an address the server was never told of.
     const shared = domain !== undefined && host !== undefined && mayBeSameSite(host, domain)
@@ -264,13 +315,23 @@ export class LivePreviews {
         reason: 'unavailable',
         message: 'The server could not open its preview port. Its log says why.',
       }
+    // The page's own host, or it could not show the preview's cookie. An app without a page (the
+    // phone's) opens the address by itself.
+    if (
+      secondPort &&
+      (opener.page === undefined ||
+        (opener.page.startsWith('https:') && host === new URL(secondPort.origin).hostname))
+    )
+      return { kind: 'second-port', origin: secondPort.origin }
     return {
       ok: false,
       reason: 'needs-domain',
       message: shared
         ? `The preview domain ${domain} may share cookies with Podium at ${host}. An administrator can choose another one.`
         : (refusal ??
-          'Previews on this device need a preview domain, which an administrator sets up on the server.'),
+          (secondPort
+            ? `Previews on this device work when Podium is opened at https://${new URL(secondPort.origin).hostname}.`
+            : 'Previews on this device need a preview domain or a second port, which an administrator sets up on the server.')),
     }
   }
 
