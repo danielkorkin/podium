@@ -5,6 +5,7 @@ import {
   type QuotaLedgerView,
 } from '@podium/client-core/values'
 import type { JSX, ReactNode } from 'react'
+import { InlineError } from '@/components/ui/states'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Unfilled } from './Unfilled'
 import type { QuotaLedgerFeed } from './useQuotaLedger'
@@ -294,19 +295,12 @@ export function QuotaLedger({
       </div>
 
       {unreachable ? (
-        <p className="quota-empty">
-          Couldn't read the window ledger.{' '}
-          {feed?.retry ? (
-            <button data-pressable type="button" className="usage-retry" onClick={feed.retry}>
-              Try again
-            </button>
-          ) : null}
-        </p>
+        <InlineError onRetry={feed?.retry}>Couldn’t read your weekly limits.</InlineError>
       ) : strips.length === 0 ? (
         <p className="quota-empty">
           {cold
-            ? 'Reading the window ledger…'
-            : 'No pool has reset yet. Each weekly window becomes a column here once it rolls over.'}
+            ? 'Reading your weekly limits…'
+            : 'No weekly limit has reset yet. Each week becomes a column here once it ends.'}
         </p>
       ) : (
         strips.map((strip) => <Strip key={strip.key} strip={strip} />)

@@ -442,18 +442,18 @@ export function formatCostWeightRatio(ratio: number | null): string {
   return `${ratio.toFixed(digits).replace(/\.0$/, '')}x`
 }
 
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** `AUG 02 – AUG 08 · ROLLING` — the actual local calendar span in the chrome. */
+/** `Aug 2 – Aug 8`: the actual local calendar span in the chrome. */
 export function formatWindowSpan(days: UsageDay[]): string {
   const first = days[0]?.hours[0]?.startMs
   const last = days[days.length - 1]?.hours[0]?.startMs
   if (first === undefined || last === undefined) return ''
   const stamp = (ms: number): string => {
     const date = new Date(ms)
-    return `${MONTHS[date.getMonth()]} ${String(date.getDate()).padStart(2, '0')}`
+    return `${MONTHS[date.getMonth()]} ${date.getDate()}`
   }
-  return `${stamp(first)} – ${stamp(last)} · ROLLING`
+  return `${stamp(first)} – ${stamp(last)}`
 }
 
 /** `97.3%` / `0.3%` — a share, at the one decimal that keeps a sliver from reading as zero. */

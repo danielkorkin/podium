@@ -96,7 +96,7 @@ function CostRow({
     <div
       className={cn(
         'flex items-center justify-between gap-2.5 py-[3px]',
-        'text-[11.5px] leading-[1.4] tabular-nums',
+        'type-secondary tabular-nums',
         faint ? 'text-text-dim' : 'text-text-dim',
       )}
       data-testid="cost-row"
@@ -104,7 +104,7 @@ function CostRow({
       <span className="min-w-0 truncate">{label}</span>
       <span
         className={cn(
-          'flex-none font-mono text-[11px] tabular-nums',
+          'flex-none font-mono type-micro tabular-nums',
           faint ? 'text-text-dim' : 'text-text-strong',
         )}
       >
@@ -267,7 +267,7 @@ function SessionCostRow({ session }: { session: SessionCostView }): JSX.Element 
 /** The section's one line of copy that is a sentence rather than a reading. */
 function Hedge(): JSX.Element {
   return (
-    <p className="mt-[5px] text-[11.5px] text-text-dim leading-[1.45]" data-testid="cost-hedge">
+    <p className="mt-[5px] type-secondary text-text-dim" data-testid="cost-hedge">
       {COST_HEDGE}
     </p>
   )
@@ -414,7 +414,7 @@ export function TaskCostSection({ view }: { view: TaskCostView | null }): JSX.El
             // marker keeps its own fixed column so the label hangs against
             // itself. `leading-none` becomes `leading-[1.35]` for the same
             // reason — two mono lines set solid touch.
-            className="flex w-full gap-1 px-1 py-1.5 text-left font-mono text-[11px] text-text-dim leading-[1.35] hover:text-foreground"
+            className="flex w-full gap-1 px-1 py-1.5 text-left font-mono type-micro text-text-dim hover:text-foreground"
             data-testid="cost-disclosure"
           >
             <span className="flex-none" aria-hidden="true">
@@ -485,14 +485,14 @@ export function TaskCostLine({ view }: { view: TaskCostView | null }): JSX.Eleme
       : ''
   return (
     <div className="flex flex-col gap-1.5" data-testid="cost-section" data-state={state}>
-      <div className="flex items-baseline gap-2 text-[11.5px]">
+      <div className="flex items-baseline gap-2 type-secondary">
         <span className="font-semibold text-muted-foreground">Cost</span>
         {view?.provisional && <span className="text-text-dim">so far</span>}
         <span className="flex-1" />
         <span
           className={cn(
             view?.state === 'costed'
-              ? 'font-mono text-[12px] text-foreground tabular-nums'
+              ? 'font-mono type-secondary text-foreground tabular-nums'
               : 'text-text-dim',
           )}
           data-testid={view?.state === 'costed' ? 'cost-figure' : 'cost-word'}
@@ -501,7 +501,7 @@ export function TaskCostLine({ view }: { view: TaskCostView | null }): JSX.Eleme
         </span>
       </div>
       {view?.state === 'costed' && (
-        <div className="flex items-center gap-2 text-[11.5px] text-text-dim">
+        <div className="flex items-center gap-2 type-secondary text-text-dim">
           <span className="min-w-0 flex-1 truncate" title={detail || undefined}>
             {detail}
           </span>

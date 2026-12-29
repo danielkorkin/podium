@@ -70,7 +70,7 @@ describe('cold and empty', () => {
     // Quota history has to be COLLECTED — nothing on this path was ever written
     // down before — so an empty ledger is a fact about elapsed time, not a fault.
     render(<QuotaLedger ledger={quotaLedger([])} cold={false} />)
-    expect(screen.getByText(/No pool has reset yet/)).toBeTruthy()
+    expect(screen.getByText(/No weekly limit has reset yet/)).toBeTruthy()
     expect(figure().querySelectorAll('.usage-unfilled')).toHaveLength(0)
   })
 
@@ -80,14 +80,14 @@ describe('cold and empty', () => {
     // error and no way out, unlike the trace beside it.
     const retry = vi.fn()
     render(<QuotaLedger ledger={null} cold feed={{ failed: true, retry }} />)
-    expect(screen.getByText(/Couldn't read the window ledger/)).toBeTruthy()
+    expect(screen.getByText(/Couldn’t read your weekly limits/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(retry).toHaveBeenCalledTimes(1)
   })
 
   it('stays in the loading state while a slow read is merely slow', () => {
     render(<QuotaLedger ledger={null} cold feed={{ failed: false, retry: vi.fn() }} />)
-    expect(screen.getByText(/Reading the window ledger/)).toBeTruthy()
+    expect(screen.getByText(/Reading your weekly limits/)).toBeTruthy()
   })
 
   it('does not show a pending rule for a number that is known to be nil', () => {

@@ -8,9 +8,14 @@ import {
   RATE_COHORT_MIN_REPLIES,
   type TaskCostRowView,
 } from '@podium/client-core/values'
+import {
+  COST_FULL_ATTRIBUTION_HARNESS,
+  type CostHarness,
+  type IssueStage,
+} from '@podium/model/browser'
 import type { HarnessDescriptorWire } from '@podium/protocol'
-import { COST_FULL_ATTRIBUTION_HARNESS, type CostHarness, type IssueStage } from '@podium/model/browser'
 import { type JSX, useMemo, useState } from 'react'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { descriptorForKind } from '@/lib/agent-tone'
 import { issueRefLabel } from '@/lib/issue-labels'
 import { Unfilled } from './Unfilled'
@@ -239,28 +244,16 @@ export function UsageTasks({ feed, cold }: { feed: TaskCostsFeed; cold: boolean 
         </span>
         {/* The same segmented control the trace uses for Cost/Tokens: one idiom
             for "the same table, measured the other way", not a second one. */}
-        <fieldset className="usage-measure-toggle" aria-label="Task ranking">
-          <button
-            type="button"
-            className="usage-measure-button"
-            data-pressable
-            data-active={ranking === 'total' || undefined}
-            aria-pressed={ranking === 'total'}
-            onClick={() => setRanking('total')}
-          >
-            Total
-          </button>
-          <button
-            type="button"
-            className="usage-measure-button"
-            data-pressable
-            data-active={ranking === 'rate' || undefined}
-            aria-pressed={ranking === 'rate'}
-            onClick={() => setRanking('rate')}
-          >
-            Rate
-          </button>
-        </fieldset>
+        <SegmentedControl
+          size="sm"
+          label="Task ranking"
+          value={ranking}
+          onValueChange={setRanking}
+          options={[
+            { value: 'total', label: 'Total' },
+            { value: 'rate', label: 'Rate' },
+          ]}
+        />
       </h3>
 
       <div className="usage-readings usage-task-readings">
@@ -413,7 +406,7 @@ export function UsageTasks({ feed, cold }: { feed: TaskCostsFeed; cold: boolean 
       </div>
       {loaded && ranked.length === 0 && (
         <p className="usage-task-note">
-          No task has a cost on record yet. Figures appear as the harvest reads each session's
+          No task has a cost on record yet. Figures appear once Podium has read each session’s
           transcript.
         </p>
       )}

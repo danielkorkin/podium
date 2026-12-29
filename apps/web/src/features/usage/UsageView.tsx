@@ -14,9 +14,13 @@ import {
   type UsageSummaryView,
   usageSummary,
 } from '@podium/client-core/values'
+import { ChartColumn } from 'lucide-react'
 import { type CSSProperties, type JSX, useMemo, useState } from 'react'
 import { AppSheet } from '@/app/AppSheet'
 import type { Trpc } from '@/app/trpc'
+import { Hint } from '@/components/ui/hint'
+import { SegmentedControl } from '@/components/ui/segmented'
+import { EmptyState, ErrorState } from '@/components/ui/states'
 import { QuotaLedger } from './QuotaLedger'
 import { Unfilled } from './Unfilled'
 import { UsageTasks } from './UsageTasks'
@@ -93,7 +97,9 @@ export function UsageView({ onClose }: { onClose: () => void }): JSX.Element {
            week still sees their window history rather than losing it to a message
            about tokens. */
         <div className="usage-body usage-body-empty">
-          <div className="usage-empty">No token usage recorded yet.</div>
+          <EmptyState icon={<ChartColumn />} title="No token usage recorded yet.">
+            Costs appear here after an agent’s first reply.
+          </EmptyState>
           <QuotaLedger ledger={ledger.ledger} cold={ledger.ledger === null} feed={ledger} />
         </div>
       ) : (
@@ -137,24 +143,19 @@ function UsageToolbar({
 function UsageStamp({ feed }: { feed: UsageFeed }): JSX.Element | null {
   if (!feed.failed || feed.fetchedAt === null) return null
   return (
-    <span
-      className="usage-stamp"
-      title="Couldn't reach the daemon for a fresh reading, so these are the last readings. Retrying automatically."
-    >
-      LAST READ {formatClock(feed.fetchedAt)}
-    </span>
+    <Hint label="Couldn’t get new figures, so these are the last ones. Podium keeps trying.">
+      <span className="usage-stamp">Last read {formatClock(feed.fetchedAt)}</span>
+    </Hint>
   )
 }
 
 /** Cold and unreachable — the one state with nothing truthful to draw. */
-/** Usage is pushed (POD-5798): there is nothing to retry, it appears when the daemon answers. */
+/** Usage is pushed (POD-5798): there is nothing to retry, it appears when the machine answers. */
 function UsageUnreachable(): JSX.Element {
   return (
-    <div className="usage-unreachable">
-      <p className="usage-unreachable-line">
-        Couldn't read usage from the daemon. It appears here as soon as the daemon answers.
-      </p>
-    </div>
+    <ErrorState title="Couldn’t read usage" className="flex-1">
+      Podium on this machine isn’t answering. The figures appear here as soon as it does.
+    </ErrorState>
   )
 }
 
@@ -490,28 +491,16 @@ function UsageTrace({
         <span className="usage-figure-title">
           {measure === 'cost' ? 'Cost per hour' : 'Tokens per hour'}
         </span>
-        <fieldset className="usage-measure-toggle" aria-label="Trace measure">
-          <button
-            type="button"
-            className="usage-measure-button"
-            data-pressable
-            data-active={measure === 'cost' || undefined}
-            aria-pressed={measure === 'cost'}
-            onClick={() => setMeasure('cost')}
-          >
-            Cost
-          </button>
-          <button
-            type="button"
-            className="usage-measure-button"
-            data-pressable
-            data-active={measure === 'tokens' || undefined}
-            aria-pressed={measure === 'tokens'}
-            onClick={() => setMeasure('tokens')}
-          >
-            Tokens
-          </button>
-        </fieldset>
+        <SegmentedControl
+          size="sm"
+          label="Trace measure"
+          value={measure}
+          onValueChange={setMeasure}
+          options={[
+            { value: 'cost', label: 'Cost' },
+            { value: 'tokens', label: 'Tokens' },
+          ]}
+        />
         {/* The peak reads out beside the caption rather than as a label pinned
             over its own column: at 168 columns a direct label is 6px wide and
             collides with its neighbours the moment the busiest hour is not at
