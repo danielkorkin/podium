@@ -30,6 +30,7 @@ import {
 import { AccessibilityInfo, Alert, AppState } from 'react-native'
 import { withBackgroundTime } from '../lib/background-time'
 import { answerTo, type HeldAnswer } from '../lib/held-answer'
+import { followApp } from '../lib/hold-lifecycle'
 import {
   type HeldSend,
   type HoldKind,
@@ -139,7 +140,20 @@ export function UndoHoldProvider({ owner, children }: { owner: string; children:
     }
   }, [hold, api, answer, poolNow])
 
-  useEffect(() => hold?.setOnline(connected), [hold, connected])
+  // Sending does not use the live connection; `followApp` says when that connection counts.
+  const app = useRef<ReturnType<typeof followApp> | null>(null)
+  useEffect(() => {
+    if (!hold) return
+    const following = followApp(
+      hold,
+      AppState,
+      (work) => withBackgroundTime('undo-hold', work),
+      live.current.connected,
+    )
+    app.current = following
+    return () => following.stop()
+  }, [hold])
+  useEffect(() => app.current?.connected(connected), [connected])
 
   // A late send waits for the question's own record; look again when questions arrive.
   useEffect(() => {
@@ -150,16 +164,6 @@ export function UndoHoldProvider({ owner, children }: { owner: string; children:
       { fireImmediately: true },
     )
   }, [hold, pool])
-
-  // `inactive` (Control Center, a call banner) is not leaving: the timers keep running.
-  useEffect(() => {
-    if (!hold) return
-    const listening = AppState.addEventListener('change', (state) => {
-      if (state === 'background' && hold.unsent().length > 0)
-        void withBackgroundTime('undo-hold', () => hold.sendAll(25_000))
-    })
-    return () => listening.remove()
-  }, [hold])
 
   return <HoldContext.Provider value={hold}>{children}</HoldContext.Provider>
 }
