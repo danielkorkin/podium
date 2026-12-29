@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Give an agent a secret with `/secret`.** Type it in a session's chat box or the New task box, on the web, in the desktop app or on the phone. The agent gets a private file on its machine, and the message only says where it is. See [chat secrets](docs/chat-secrets.md).
 - **Away mode.** Turn it on under Settings → Agents or from the command palette when you leave. Podium then accepts the recommended option of every prompt and offer of your sessions, and starts an overseer agent that keeps idle sessions working and records what it decided. The bar at the bottom shows that it is on, and one click there turns it off. See [away mode](docs/away-mode.md).
 - **MCP servers and plugins in one place.** Settings → MCP & plugins sets up an MCP server once for every agent, and turns servers and plugins on or off everywhere or for one project. See [what each agent supports](docs/agent-tools.md).
 - **Shared MCP servers start on first use.** A shared command server no longer runs in every open session: on macOS and Linux it starts when the agent first calls one of its tools. **Start with every session** turns this off for one server. See [when a command server starts](docs/agent-tools.md#when-a-command-server-starts).
