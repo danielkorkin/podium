@@ -43,6 +43,7 @@ export default defineConfig({
         '**/draft-caret.browser.e2e.ts',
         '**/live-preview.browser.e2e.ts',
         '**/preview-keyboard.browser.e2e.ts',
+        '**/second-port.browser.e2e.ts',
       ],
       use: {
         ...devices['Desktop Safari'],

@@ -8,26 +8,16 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { MachineId } from '@podium/model'
-import { wireSchemaDigest } from '@podium/protocol'
-import { ensureInstanceStateIdentity } from '@podium/runtime/instance'
-import {
-  createMachineSupervisorConnection,
-  loadSupervisorState,
-  type MachineSupervisorConnection,
-  saveSupervisorState,
-} from '@podium/runtime/machine-supervisor'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { loadIdentity } from '../../apps/daemon/src/identity'
+import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { PreviewTarget } from '../../apps/server/src/modules/preview/relay'
 import {
   startTwoMemberInstance,
   type TwoMemberInstance,
 } from '../../apps/server/src/test-support/two-member-instance'
-import { type DaemonProcessHandle, startDaemonProcess } from './daemon-restart-harness'
+import { type PreviewMachine, startPreviewMachine } from './preview-machine'
 
 let instance: TwoMemberInstance
-let daemon: DaemonProcessHandle | undefined
-let supervisor: MachineSupervisorConnection | undefined
+let machine: PreviewMachine | undefined
 let dir: string
 let checkout: string
 let elsewhere: string
@@ -67,74 +57,14 @@ beforeAll(async () => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'preview-relay-')))
   checkout = join(dir, 'checkout')
   elsewhere = join(dir, 'elsewhere')
-  const home = join(dir, 'home')
-  const state = join(dir, 'state')
-  for (const path of [checkout, elsewhere, home, state]) mkdirSync(path, { recursive: true })
-  ensureInstanceStateIdentity({ instanceId: 'preview-relay', dir: state })
-  const { code } = await (await instance.as('alice')).trpc.machines.pairingCode.mutate({})
-  const supervisorState = loadSupervisorState(state)
-  supervisorState.assignment = { server: false, agentExecution: true }
-  supervisorState.generation = 1
-  saveSupervisorState(state, supervisorState)
-  const serverUrl = `ws://127.0.0.1:${instance.handle.port}`
-  supervisor = createMachineSupervisorConnection({
-    serverUrl,
-    stateDir: state,
-    state: supervisorState,
-    pairCode: code,
-    name: 'preview-fixture',
-    build: { appVersion: 'fixture', wireSchemaDigest: wireSchemaDigest(), supervisorGeneration: 1 },
-    deliveryCaps: [],
-    report: () => ({
-      server: { policy: 'disabled', state: 'stopped', observedAt: new Date().toISOString() },
-      agentExecution: {
-        policy: 'enabled',
-        state: 'available',
-        observedAt: new Date().toISOString(),
-      },
-    }),
-    onGrant: () => {},
-    liveDirectory: true,
-  })
-  supervisor.start()
-  expect(await supervisor.waitUntilConnected(15_000)).toBe(true)
-  daemon = await startDaemonProcess({
-    dir,
-    inheritEnv: false,
-    env: {
-      PATH: process.env.PATH ?? '/usr/bin:/bin',
-      NODE_ENV: 'test',
-      PODIUM_DEVELOPMENT: '1',
-      HOME: home,
-      PODIUM_STATE_DIR: state,
-      PODIUM_AGENT_HOME: join(dir, 'agent-home'),
-      PODIUM_INSTANCE: 'preview-relay',
-      PODIUM_NO_RELAY: '1',
-      XDG_CONFIG_HOME: join(dir, 'xdg-config'),
-      XDG_CACHE_HOME: join(dir, 'xdg-cache'),
-      XDG_DATA_HOME: join(dir, 'xdg-data'),
-    },
-    options: {
-      serverUrl,
-      identityDir: state,
-      backend: 'none',
-      discovery: { background: false, homeDir: home, cachePath: join(dir, 'discovery.db') },
-      metrics: { background: false },
-      hooks: { port: 0, settingsDir: join(dir, 'hooks') },
-      agentRelay: { port: 0 },
-    },
-  })
-  machineId = loadIdentity({ dir: state }).machineId
-  await vi.waitFor(
-    () => expect(instance.handle.registry.live.machines.linkedHere(machineId)).toBe(true),
-    { timeout: 25_000 },
-  )
+  for (const path of [checkout, elsewhere]) mkdirSync(path, { recursive: true })
+  machine = await startPreviewMachine(instance, dir)
+  machineId = machine.machineId
 }, 90_000)
 
 afterAll(async () => {
   for (const app of apps) app.kill()
-  await daemon?.stop()
-  supervisor?.close()
+  await machine?.stop()
   await instance?.close()
   if (dir) rmSync(dir, { recursive: true, force: true })
 })
@@ -173,7 +103,7 @@ it("refuses Podium's own ports, also when a person types them", async () => {
       '-nP',
       '-a',
       '-p',
-      String(daemon?.pid),
+      String(machine?.pid),
       '-iTCP',
       '-sTCP:LISTEN',
       '-Fn',
