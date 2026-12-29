@@ -7,10 +7,11 @@ import {
 import type { MachineModel } from '@podium/client-graph'
 import { observer } from '@podium/client-graph/react'
 import { HOST_REPOS, machinesFor } from '@podium/model'
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Bot, Check } from 'lucide-react'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { serverConfig } from '@/app/trpc'
+import { Button } from '@/components/ui/button'
 import { useSettingsCatalog, useSettingsDraft } from '@/features/settings/readers'
 import { SetupAgentsPanel } from '@/features/setup-agents/SetupAgentsPanel'
 import { useAgentSetupView } from '@/features/setup-agents/use-agent-setup-view'
@@ -118,32 +119,23 @@ export const FirstTaskActivation = observer(function FirstTaskActivation({
         title="Podium is good to go."
         description="Your project and agents are set up. You can start working."
         icon={<Check aria-hidden="true" />}
-        contentClassName="mt-8"
-        frameClassName="lg:pt-14 lg:pb-11 [&>div:first-child]:bg-[#2a2418] [&>div:first-child]:shadow-[inset_0_0_0_1px_#4a4331]"
       >
-        {error && <SetupError>{error}</SetupError>}
-        <div className="flex items-center gap-3.5">
-          <button
-            type="button"
-            data-pressable
+        {error && (
+          <div className="mb-4">
+            <SetupError>{error}</SetupError>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ActivationBack
+            label="Back to agents"
             disabled={finishing}
-            onClick={() => onRouteChange('agent')}
-            className="inline-flex items-center gap-2 text-[13px] leading-none text-muted-foreground hover:text-text-strong disabled:opacity-50"
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            Back to agents
-          </button>
+            onBack={() => onRouteChange('agent')}
+          />
           <span className="flex-1" />
-          <button
-            type="button"
-            data-pressable
-            onClick={() => void finishSetup()}
-            disabled={finishing}
-            className="inline-flex h-[38px] items-center gap-2 rounded-[9px] bg-[#d9b477] px-[18px] text-[13.5px] leading-none font-semibold text-[#191308] hover:bg-[#e8ca97] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span>{finishing ? 'Finishing setup…' : 'Finish setup'}</span>
-            <ArrowRight size={17} aria-hidden="true" />
-          </button>
+          <Button type="button" disabled={finishing} onClick={() => void finishSetup()}>
+            {finishing ? 'Finishing setup…' : 'Finish setup'}
+            <ArrowRight aria-hidden="true" />
+          </Button>
         </div>
       </ActivationShell>
     )
@@ -156,14 +148,14 @@ export const FirstTaskActivation = observer(function FirstTaskActivation({
       description={
         <>
           Podium runs coding agents on{' '}
-          <code className="font-mono text-[13.5px] text-foreground">
+          <code className="font-mono type-primary text-foreground">
             {selectedMachine?.hostname ?? selectedMachine?.name ?? 'this machine'}
           </code>
           . Pick the ones you want and Podium installs its own copy of each; your own installs stay
           as they are. Sign in now or later.
         </>
       }
-      contentClassName="mt-7 max-w-[860px]"
+      icon={<Bot aria-hidden="true" />}
     >
       {selectedMachine ? (
         <OnboardingAgentSetup
@@ -174,7 +166,7 @@ export const FirstTaskActivation = observer(function FirstTaskActivation({
       ) : (
         <>
           <SetupError>No machine currently hosts this project. Choose another project.</SetupError>
-          <div className="mt-8">
+          <div className="mt-6">
             <ActivationBack label="Change project" onBack={() => onRouteChange('local-project')} />
           </div>
         </>
@@ -207,42 +199,36 @@ const OnboardingAgentSetup = observer(function OnboardingAgentSetup({
 
   return (
     <>
-      <div className="[--background:#16171a] [--border:#2f343d] [--card:#1b1e24] [--foreground:#f2f3f5] [--muted:#2b2f37] [--muted-foreground:#a8adb6] [--primary:#d9b477] [--primary-foreground:#191308] [--ring:#d9b477] [--success:#69c48a] [--warning:#f5c518]">
-        <SetupAgentsPanel view={view} variant="onboarding" />
-      </div>
+      <SetupAgentsPanel view={view} variant="onboarding" />
 
       <OnboardingAccountChoices />
 
-      <div className="mt-8 flex flex-wrap items-center gap-3.5">
-        <ActivationBack label="Change project" onBack={() => onRouteChange('local-project')} />
-        <span className="flex-1" />
-        {installed && selectedCount > 0 && (
-          <button
+      {/* The list is longer than a small window; the way on stays in view. */}
+      <div className="sticky bottom-0 -mb-8 mt-4 border-t border-border-strong bg-card py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <ActivationBack label="Change project" onBack={() => onRouteChange('local-project')} />
+          <span className="flex-1" />
+          {installed && selectedCount > 0 && (
+            <Button type="button" variant="ghost" onClick={continueSetup}>
+              Continue without installing
+            </Button>
+          )}
+          <Button
             type="button"
-            data-pressable
-            onClick={continueSetup}
-            className="min-h-11 text-[13px] text-muted-foreground hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            disabled={selectedCount > 0 ? !view.canInstallSelected : !canContinue}
+            onClick={() => {
+              if (selectedCount > 0) view.installSelected()
+              continueSetup()
+            }}
           >
-            Continue without installing
-          </button>
-        )}
-        <button
-          type="button"
-          data-pressable
-          disabled={selectedCount > 0 ? !view.canInstallSelected : !canContinue}
-          onClick={() => {
-            if (selectedCount > 0) view.installSelected()
-            continueSetup()
-          }}
-          className="inline-flex min-h-11 items-center gap-2 rounded-[9px] bg-[#d9b477] px-[15px] text-[13px] leading-none font-semibold text-[#191308] hover:bg-[#e8ca97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2f3f5] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[34px]"
-        >
-          {selectedCount > 0 ? `Install ${selectedCount} and continue` : 'Continue'}
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
+            {selectedCount > 0 ? `Install ${selectedCount} and continue` : 'Continue'}
+            <ArrowRight aria-hidden="true" />
+          </Button>
+        </div>
+        <p className="mt-1 text-right type-secondary text-muted-foreground">
+          Installs keep running while you finish setup.
+        </p>
       </div>
-      <p className="mt-3 text-right text-xs text-muted-foreground">
-        Installs keep running while you finish setup.
-      </p>
     </>
   )
 })

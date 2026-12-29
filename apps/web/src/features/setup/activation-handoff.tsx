@@ -85,30 +85,21 @@ export function ActivationHandoffPanel({
     <div
       role="status"
       aria-live="polite"
-      className="rounded-[11px] bg-[#17251d] px-4 py-3.5 shadow-[inset_0_0_0_1px_#2c5340]"
+      className="rounded-lg border border-success/30 bg-success/8 px-3 py-3"
     >
-      <div className="flex items-start gap-2.5">
-        <CheckCircle2 size={17} className="mt-px flex-none text-[#6fbc8c]" aria-hidden="true" />
+      <div className="flex items-start gap-2">
+        <CheckCircle2 size={16} className="mt-px flex-none text-success" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <strong className="block text-[12.5px] leading-[1.4] font-semibold text-[#cfead9]">
-            {title}
-          </strong>
-          <p className="mt-1 flex items-center gap-1.5 text-[12.5px] leading-[1.5] text-[#93b7a3]">
+          <strong className="block type-primary font-medium text-text-strong">{title}</strong>
+          <p className="mt-0.5 flex items-center gap-1.5 type-secondary text-muted-foreground">
             {waiting && <Spinner className="flex-none" />}
             {waiting ? restartingDetail : restartDetail}
           </p>
         </div>
       </div>
       {!waiting && (
-        <Button
-          type="button"
-          // Amber is what "press this" looks like everywhere in the wizard;
-          // green is what "it worked" looks like. This panel is both, so the
-          // colours stay in their own jobs rather than swapping.
-          className="mt-3 h-[34px] rounded-[9px] border-0 bg-[#d9b477] px-3.5 text-[12.5px] font-semibold text-[#191308] hover:bg-[#e8ca97]"
-          onClick={onRestart}
-        >
-          <RotateCcw size={15} aria-hidden="true" />
+        <Button type="button" className="mt-3" onClick={onRestart}>
+          <RotateCcw aria-hidden="true" />
           Restart Podium
         </Button>
       )}

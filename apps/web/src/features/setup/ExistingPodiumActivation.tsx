@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Ban,
   History,
-  KeyRound,
   Laptop,
   LockKeyhole,
   MonitorUp,
@@ -18,12 +17,23 @@ import {
 } from 'lucide-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { useSettingsClient } from '@/features/settings/stable-access'
-import { useSettingsDraft, parseSettingsText, serializeSettingsText } from '@/features/settings/readers'
 import { parseServerOrigin, type Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ActivationBack, ActivationChoice, ActivationShell } from './ActivationShell'
+import { InlineError, Notice } from '@/components/ui/states'
+import {
+  parseSettingsText,
+  serializeSettingsText,
+  useSettingsDraft,
+} from '@/features/settings/readers'
+import { useSettingsClient } from '@/features/settings/stable-access'
+import {
+  ActivationBack,
+  ActivationCard,
+  ActivationCardHeading,
+  ActivationChoice,
+  ActivationShell,
+} from './ActivationShell'
 import { ActivationHandoffPanel, useActivationHandoff } from './activation-handoff'
 import type { ActivationRoute } from './activation-route'
 import type { ShellRestart } from './restart-shell'
@@ -49,7 +59,7 @@ export function normalizeExistingPodiumUrl(value: string): string | null {
 
 /**
  * Accept either the raw token consumed by setup.join or the ready-to-paste
- * shell command emitted by MachinePairing. This only reads an argument: the
+ * shell command shown in Settings › Machines. This only reads an argument: the
  * pasted command is never evaluated or interpolated.
  */
 export function existingPodiumJoinToken(value: string): string | null {
@@ -64,22 +74,10 @@ export function existingPodiumJoinToken(value: string): string | null {
   return matches[0]?.[1] ?? matches[0]?.[2] ?? matches[0]?.[3] ?? null
 }
 
-function ConnectionError({ error }: { error: string | null }): JSX.Element | null {
-  if (!error) return null
-  return (
-    <p
-      role="alert"
-      className="rounded-[10px] bg-destructive/[0.08] px-3.5 py-3 text-[12.5px] leading-5 text-destructive shadow-[inset_0_0_0_1px_rgba(210,80,80,.3)]"
-    >
-      {error}
-    </p>
-  )
-}
-
 function Consequence({ icon, children }: { icon: JSX.Element; children: string }): JSX.Element {
   return (
-    <li className="flex gap-[11px] text-[13.5px] leading-[1.5] text-[#b9bec6]">
-      <span className="mt-0.5 flex-none text-[#8a9099] [&_svg]:size-[17px]" aria-hidden="true">
+    <li className="flex gap-2 type-primary text-pretty text-muted-foreground">
+      <span className="mt-0.5 flex-none text-text-faint [&_svg]:size-4" aria-hidden="true">
         {icon}
       </span>
       <span>{children}</span>
@@ -126,9 +124,8 @@ export function ExistingPodiumActivation({
     <ActivationShell
       eyebrow="Set up Podium · Your VPS"
       title="How should this computer connect?"
-      description="Either way the other Podium stays in charge. The difference is whether it may also use what is on this computer."
+      description="Either way the other Podium stays in charge. The difference is whether agents may also run on this computer."
       icon={<Network aria-hidden="true" />}
-      descriptionClassName="max-w-[660px]"
     >
       <div>
         <div className="grid gap-4 md:grid-cols-2">
@@ -136,7 +133,7 @@ export function ExistingPodiumActivation({
             primary
             icon={<Laptop aria-hidden="true" />}
             title="Just open it here"
-            description="This app becomes a window onto the other Podium. Nothing runs on this computer."
+            description="This app opens the other Podium. No agents run on this computer."
             action="Use as a client"
             onSelect={() => onRouteChange('existing-client')}
           />
@@ -144,12 +141,12 @@ export function ExistingPodiumActivation({
             icon={<MonitorUp aria-hidden="true" />}
             title="Add this computer to it"
             badge="Shares this machine"
-            description="The other Podium stays the server, and may run agents on the projects, credentials, and repositories that live here."
+            description="The other Podium stays the server and can run agents in the projects on this computer, with its agent sign-ins."
             action="Add this machine"
             onSelect={() => onRouteChange('existing-machine')}
           />
         </div>
-        <div className="mt-[18px]">
+        <div className="mt-6">
           <ActivationBack onBack={() => onRouteChange('vps-choice')} />
         </div>
       </div>
@@ -168,7 +165,11 @@ function ExistingClientStep({
   onBack: () => void
   onConfigured: () => Promise<ShellRestart>
 }): JSX.Element {
-  const [serverUrl, setServerUrl] = useSettingsDraft(EXISTING_PODIUM_CLIENT_DRAFT_KEY, parseSettingsText, serializeSettingsText)
+  const [serverUrl, setServerUrl] = useSettingsDraft(
+    EXISTING_PODIUM_CLIENT_DRAFT_KEY,
+    parseSettingsText,
+    serializeSettingsText,
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const handoff = useActivationHandoff(onConfigured)
@@ -197,23 +198,17 @@ function ExistingClientStep({
     <ActivationShell
       eyebrow="Set up Podium · Client"
       title="Open your Podium here."
-      description="This computer becomes a client for the other installation. It stops keeping Podium state, projects, or agents of its own."
+      description="This app shows the other Podium. It stops keeping its own tasks and running its own agents."
       icon={<Laptop aria-hidden="true" />}
-      contentClassName="mt-[38px]"
     >
       <div>
-        <div className="rounded-[13px] bg-[#1b1e24] p-[22px] shadow-[inset_0_0_0_1px_#2f343d]">
-          <label
-            htmlFor="existing-podium-url"
-            className="text-[13px] leading-none font-semibold text-[#a8adb6]"
-          >
-            Existing Podium URL
-          </label>
+        <ActivationCard>
+          <ActivationCardHeading htmlFor="existing-podium-url" title="Existing Podium URL" />
           {handoff.phase === 'idle' ? (
-            <div className="mt-[11px] flex gap-3 max-sm:flex-col">
+            <div className="mt-3 flex gap-2 max-sm:flex-col">
               <Input
                 id="existing-podium-url"
-                className="h-[42px] flex-1 rounded-[10px] border-0 bg-[#15171b] px-3.5 font-mono text-[14px] text-[#e6e8ec] shadow-[inset_0_0_0_1px_#2f343d] placeholder:text-[#6f757f]"
+                className="flex-1 font-mono"
                 type="url"
                 inputMode="url"
                 autoComplete="url"
@@ -229,46 +224,41 @@ function ExistingClientStep({
               />
               <Button
                 type="button"
-                className="h-[42px] rounded-[10px] border-0 bg-[#d9b477] px-4 text-[13.5px] font-semibold text-[#191308] hover:bg-[#e8ca97]"
                 pending={busy}
                 pendingLabel="Saving connection…"
                 disabled={!serverUrl.trim()}
                 onClick={() => void connect()}
               >
                 Save and restart
-                <ArrowRight size={17} aria-hidden="true" />
+                <ArrowRight aria-hidden="true" />
               </Button>
             </div>
           ) : (
-            <div className="mt-[11px]">
+            <div className="mt-3">
               <ActivationHandoffPanel
                 phase={handoff.phase}
                 title="Connection saved."
-                restartingDetail="Restarting Podium to open the remote installation…"
-                restartDetail="Restart Podium to open the remote installation."
+                restartingDetail="Restarting Podium to open the other one…"
+                restartDetail="Restart Podium to open the other one."
                 onRestart={() => void handoff.begin()}
               />
             </div>
           )}
-          <ul className="mt-[18px] flex flex-col gap-[11px] border-t border-[#272b33] pt-4">
-            <Consequence icon={<Ban />}>
-              No agents run on this device in client-only mode.
-            </Consequence>
+          <ul className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
+            <Consequence icon={<Ban />}>No agents run on this device.</Consequence>
             <Consequence icon={<LockKeyhole />}>
-              If the remote Podium requires a password, it asks you to sign in after the app
-              restarts — this URL doesn't bypass its authentication.
+              If the other Podium requires a password, it asks you to sign in after the app
+              restarts.
             </Consequence>
             <Consequence icon={<History />}>
-              Everything you have set up so far stays available until you confirm the change.
+              Nothing you have set up so far changes until you save.
             </Consequence>
           </ul>
-        </div>
+        </ActivationCard>
         {!handoff.handedOff && (
           <>
-            <div className="mt-3">
-              <ConnectionError error={error} />
-            </div>
-            <div className="mt-5">
+            {error && <InlineError className="mt-3">{error}</InlineError>}
+            <div className="mt-6">
               <ActivationBack disabled={busy} onBack={onBack} />
             </div>
           </>
@@ -289,7 +279,11 @@ function ExistingMachineStep({
   onBack: () => void
   onConfigured: () => Promise<ShellRestart>
 }): JSX.Element {
-  const [joinCode, setJoinCode] = useSettingsDraft(EXISTING_PODIUM_MACHINE_DRAFT_KEY, parseSettingsText, serializeSettingsText)
+  const [joinCode, setJoinCode] = useSettingsDraft(
+    EXISTING_PODIUM_MACHINE_DRAFT_KEY,
+    parseSettingsText,
+    serializeSettingsText,
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
@@ -330,34 +324,20 @@ function ExistingMachineStep({
     <ActivationShell
       eyebrow="Set up Podium · Machine"
       title="Let your Podium use this computer."
-      description="A join code points this computer at the other server and pairs it as a place where projects and agents can run."
+      description="A join code adds this computer to the other Podium as a machine where agents can run."
       icon={<MonitorUp aria-hidden="true" />}
-      contentClassName="mt-[38px]"
     >
       <div>
-        <div className="rounded-[13px] bg-[#1b1e24] p-[22px] shadow-[inset_0_0_0_1px_#2f343d]">
-          <div className="flex items-start gap-3.5">
-            <span className="flex size-9 flex-none items-center justify-center rounded-[9px] bg-[#22262d] text-[#d9b477] shadow-[inset_0_0_0_1px_#333842]">
-              <KeyRound size={19} aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor="existing-podium-join"
-                className="text-[15px] leading-none font-semibold text-[#f2f3f5]"
-              >
-                Join token or command
-              </label>
-              <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[#9ba1ab]">
-                In the other Podium, open Machines › Add a machine, then paste its one-line code
-                here.
-              </p>
-            </div>
-          </div>
+        <ActivationCard>
+          <ActivationCardHeading htmlFor="existing-podium-join" title="Join token or command">
+            In the other Podium, open Settings › Machines, choose Add a machine, then paste its code
+            here.
+          </ActivationCardHeading>
           {handoff.phase === 'idle' ? (
-            <div className="mt-3.5 flex gap-3 max-sm:flex-col">
+            <div className="mt-3 flex gap-2 max-sm:flex-col">
               <Input
                 id="existing-podium-join"
-                className="h-[42px] flex-1 rounded-[10px] border-0 bg-[#15171b] px-3.5 font-mono text-[13.5px] text-[#e6e8ec] shadow-[inset_0_0_0_1px_#2f343d] placeholder:text-[#6f757f]"
+                className="flex-1 font-mono"
                 type="text"
                 autoComplete="off"
                 spellCheck={false}
@@ -373,7 +353,6 @@ function ExistingMachineStep({
               {warning ? (
                 <Button
                   type="button"
-                  className="h-[42px] rounded-[10px] px-4"
                   pending={busy}
                   pendingLabel="Restarting…"
                   onClick={() => void restart()}
@@ -383,19 +362,18 @@ function ExistingMachineStep({
               ) : (
                 <Button
                   type="button"
-                  className="h-[42px] rounded-[10px] border-0 bg-[#d9b477] px-4 text-[13.5px] font-semibold text-[#191308] hover:bg-[#e8ca97]"
                   pending={busy}
                   pendingLabel="Joining machine…"
                   disabled={!joinCode.trim()}
                   onClick={() => void join()}
                 >
                   Join and restart
-                  <ArrowRight size={17} aria-hidden="true" />
+                  <ArrowRight aria-hidden="true" />
                 </Button>
               )}
             </div>
           ) : (
-            <div className="mt-3.5">
+            <div className="mt-3">
               <ActivationHandoffPanel
                 phase={handoff.phase}
                 title={`${machineName} is connected.`}
@@ -405,33 +383,30 @@ function ExistingMachineStep({
               />
             </div>
           )}
-          <ul className="mt-[18px] flex flex-col gap-[11px] border-t border-[#272b33] pt-4">
+          <ul className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
             <Consequence icon={<Timer />}>
-              The code is a short-lived, single-use machine credential — not your Podium login
+              The code is a short-lived, single-use machine credential. It is not your Podium
               password.
             </Consequence>
             <Consequence icon={<Repeat2 />}>
-              This machine stops hosting separate Podium state and instead runs projects and agents
-              for the existing installation.
+              This computer stops keeping its own tasks and runs agents for the other Podium
+              instead.
             </Consequence>
             <Consequence icon={<Shield />}>
-              A managed join may copy the remote installation’s configured agent credentials; human
-              access still follows its normal login screen after restart.
+              The other Podium may copy its agent sign-ins to this computer. You still sign in
+              yourself after the restart.
             </Consequence>
           </ul>
-        </div>
+        </ActivationCard>
         {warning && (
-          <div className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2" role="alert">
-            <p className="settings-label text-warning">Connection saved with a temporary URL</p>
-            <p className="settings-prose mt-1">{warning}</p>
-          </div>
+          <Notice tone="warning" title="Connection saved with a temporary URL" className="mt-3">
+            {warning}
+          </Notice>
         )}
         {!handoff.handedOff && (
           <>
-            <div className="mt-3">
-              <ConnectionError error={error} />
-            </div>
-            <div className="mt-5">
+            {error && <InlineError className="mt-3">{error}</InlineError>}
+            <div className="mt-6">
               <ActivationBack disabled={busy} onBack={onBack} />
             </div>
           </>

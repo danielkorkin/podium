@@ -1,14 +1,16 @@
 import { HOST_REPOS, machineRejection } from '@podium/model'
-import { useSettingsCatalog } from '@/features/settings/readers'
 import { ArrowRight, Check, Laptop, Link2, Server, Terminal } from 'lucide-react'
 import type { JSX } from 'react'
 import { serverConfig, type Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { InlineError } from '@/components/ui/states'
+import { useSettingsCatalog } from '@/features/settings/readers'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
 import {
   ActivationBack,
+  ActivationCard,
+  ActivationCardHeading,
   ActivationChoice,
-  ActivationChoiceNote,
   ActivationShell,
 } from './ActivationShell'
 import { type ActivationRoute, projectIntakeReturnRoute } from './activation-route'
@@ -55,13 +57,20 @@ export function OnboardingWizard({
   vps: ConfirmedVpsActivation
 }): JSX.Element {
   const { machines } = useSettingsCatalog()
-  const machineReady = machines.some((machine) => machineRejection(machine, HOST_REPOS) === undefined)
+  const machineReady = machines.some(
+    (machine) => machineRejection(machine, HOST_REPOS) === undefined,
+  )
   if (!machineReady && (route === 'local-project' || route === 'agent' || route === 'first-task')) {
-    return <ActivationShell eyebrow="Set up Podium" title="Waiting for your machine"
-      description="Finish enrolling a machine and wait for its daemon to connect before choosing a project."
-      icon={<Laptop aria-hidden="true" />}>
-      <Button onClick={() => onRouteChange('welcome')}>Back to setup</Button>
-    </ActivationShell>
+    return (
+      <ActivationShell
+        eyebrow="Set up Podium"
+        title="Waiting for your machine"
+        description="Podium needs a connected machine before you can choose a project. Finish adding one, and this step opens by itself."
+        icon={<Laptop aria-hidden="true" />}
+      >
+        <ActivationBack label="Back to setup" onBack={() => onRouteChange('welcome')} />
+      </ActivationShell>
+    )
   }
   if (isExistingPodiumRoute(route)) {
     return (
@@ -113,36 +122,30 @@ export function OnboardingWizard({
         }
         icon={<Server aria-hidden="true" />}
       >
-        <div className="max-w-[760px] space-y-4">
-          <section className="flex items-start gap-3.5 rounded-[13px] bg-[#1b1e24] p-5 shadow-[inset_0_0_0_1px_#2f343d] sm:p-6">
-            <span className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-[#22321f] text-[#6fbc8c] shadow-[inset_0_0_0_1px_#31462f]">
-              <Check size={17} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-[#f2f3f5]">Connected</h2>
-              <p className="mt-1.5 font-mono text-[13px] leading-[1.55] break-all text-[#9ba1ab]">
-                {serverConfig(window.location).httpOrigin}
-              </p>
-            </div>
-          </section>
-
-          <section className="rounded-[13px] bg-[#1b1e24] p-5 shadow-[inset_0_0_0_1px_#2f343d] sm:p-6">
-            <h2 className="text-[15px] font-semibold text-[#f2f3f5]">
-              One step left: point it at a project
-            </h2>
-            <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#9ba1ab]">
-              Pick a repository that lives on the server. Agents work in it there — nothing is
-              copied from this computer.
-            </p>
-            <Button
-              type="button"
-              className="mt-5 h-[42px] rounded-[10px] border-0 bg-[#d9b477] px-4 text-[13.5px] font-semibold text-[#191308] hover:bg-[#e8ca97]"
-              onClick={() => onRouteChange('local-project')}
+        <div className="flex flex-col gap-4">
+          <ActivationCard>
+            <ActivationCardHeading
+              mark={
+                <Check size={16} className="mt-0.5 flex-none text-success" aria-hidden="true" />
+              }
+              title="Connected"
             >
+              <span className="font-mono break-all">
+                {serverConfig(window.location).httpOrigin}
+              </span>
+            </ActivationCardHeading>
+          </ActivationCard>
+
+          <ActivationCard>
+            <ActivationCardHeading title="One step left: choose a project">
+              Pick a repository that lives on the server. Agents work in it there, and nothing is
+              copied from this computer.
+            </ActivationCardHeading>
+            <Button type="button" className="mt-4" onClick={() => onRouteChange('local-project')}>
               Find a project
-              <ArrowRight size={17} aria-hidden="true" />
+              <ArrowRight aria-hidden="true" />
             </Button>
-          </section>
+          </ActivationCard>
         </div>
       </ActivationShell>
     )
@@ -162,7 +165,6 @@ export function OnboardingWizard({
             icon={<Terminal aria-hidden="true" />}
             title="No — set it up now"
             badge="Guided"
-            badgeLit
             description="Paste one command into your server over SSH. It installs Podium and the agents, then asks for a URL and a password."
             action="Set up my VPS"
             onSelect={() => void onEnterVps().catch(() => {})}
@@ -175,14 +177,10 @@ export function OnboardingWizard({
             onSelect={() => onRouteChange('existing-podium')}
           />
         </div>
-        <div className="mt-[18px]">
+        <div className="mt-6">
           <ActivationBack onBack={() => onRouteChange('welcome')} />
         </div>
-        {vps.error && (
-          <p role="alert" className="settings-prose mt-3 text-destructive">
-            {vps.error}
-          </p>
-        )}
+        {vps.error && <InlineError className="mt-2">{vps.error}</InlineError>}
       </ActivationShell>
     )
   }
@@ -191,8 +189,7 @@ export function OnboardingWizard({
     <ActivationShell
       eyebrow="Set up Podium"
       title="Where should Podium run?"
-      description="Podium keeps your agents working. Pick the computer it lives on — you can move it later."
-      descriptionClassName="max-w-[640px]"
+      description="Pick the computer that keeps your tasks and history. You can move them to another one later in Settings › Machines; project folders stay where they are."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ActivationChoice
@@ -200,15 +197,8 @@ export function OnboardingWizard({
           icon={<Laptop aria-hidden="true" />}
           title="Work locally"
           badge="Simplest"
-          badgeLit
-          description="Podium runs on this computer. Point it at a project and start — there is nothing else to set up."
+          description="Podium runs on this computer. Choose a project and start; there is nothing else to set up."
           action="Pick a project"
-          note={
-            <ActivationChoiceNote>
-              Moving to a VPS later means starting fresh there: your projects, tasks and history
-              can’t move across yet. Carrying them over is coming.
-            </ActivationChoiceNote>
-          }
           onSelect={() => onRouteChange('local-project')}
         />
         <ActivationChoice

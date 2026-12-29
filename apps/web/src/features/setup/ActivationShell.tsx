@@ -1,5 +1,7 @@
-import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /**
@@ -48,34 +50,86 @@ export function ActivationShell({
             bottom padding back UNDER the last row where it was written to be. */}
         <div
           className={cn(
-            'mx-auto flex min-h-full w-full max-w-[1180px] shrink-0 flex-col px-6 pt-10 pb-12 font-sans sm:px-12 sm:pt-14 sm:pb-14 lg:px-[72px] lg:pt-16 lg:pb-14',
+            'mx-auto flex min-h-full w-full max-w-[928px] shrink-0 flex-col px-6 py-8 font-sans',
             frameClassName,
           )}
         >
-          <div className="flex size-10 flex-none items-center justify-center rounded-[11px] bg-[#2b2f37] text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049] [&_svg]:size-[21px]">
-            {icon ?? <Sparkles aria-hidden="true" />}
-          </div>
-          <p className="mt-[22px] font-mono text-[11px] leading-none font-semibold tracking-[0.22em] text-attention uppercase">
+          <p className="flex items-center gap-2 type-secondary font-medium text-muted-foreground [&_svg]:size-4 [&_svg]:text-text-faint">
+            {icon}
             {eyebrow}
           </p>
           <h1
             id="activation-title"
-            className="mt-3.5 max-w-[780px] text-[clamp(28px,3.2vw,36px)] leading-[1.12] font-semibold tracking-[-0.024em] text-text-strong text-wrap-pretty"
+            className="mt-3 type-subject font-semibold text-balance text-text-strong"
           >
             {title}
           </h1>
           <p
             className={cn(
-              'mt-3.5 max-w-[680px] text-[14.5px] leading-[1.6] text-muted-foreground text-wrap-pretty',
+              'mt-2 max-w-[68ch] type-reading text-pretty text-muted-foreground',
               descriptionClassName,
             )}
           >
             {description}
           </p>
-          <div className={cn('mt-11', contentClassName)}>{children}</div>
+          <div className={cn('mt-8', contentClassName)}>{children}</div>
         </div>
       </div>
     </main>
+  )
+}
+
+/** A panel inside a setup step. Every step's content sits in these. */
+export function ActivationCard({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}): JSX.Element {
+  return (
+    <section className={cn('rounded-xl border border-border-strong bg-engraved p-6', className)}>
+      {children}
+    </section>
+  )
+}
+
+/** The heading and one explanation at the top of a card, after an optional mark. */
+export function ActivationCardHeading({
+  mark,
+  title,
+  htmlFor,
+  children,
+}: {
+  mark?: ReactNode
+  title: ReactNode
+  /** Makes the heading the label of the card's one field. */
+  htmlFor?: string
+  children?: ReactNode
+}): JSX.Element {
+  return (
+    <div className="flex items-start gap-3">
+      {mark}
+      <div className="min-w-0">
+        <h2 className="type-reading font-semibold text-text-strong">
+          {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : title}
+        </h2>
+        {children && (
+          <p className="mt-1 max-w-[72ch] type-primary text-pretty text-muted-foreground">
+            {children}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The step's place in a real sequence. */
+export function ActivationStepNumber({ children }: { children: number }): JSX.Element {
+  return (
+    <span className="mt-px flex size-5 flex-none items-center justify-center rounded-full border border-border-strong font-mono type-micro text-muted-foreground">
+      {children}
+    </span>
   )
 }
 
@@ -89,80 +143,41 @@ export function ActivationChoice({
   icon,
   title,
   badge,
-  badgeLit = false,
   description,
   action,
-  note,
   primary = false,
   onSelect,
 }: {
   icon: ReactNode
   title: string
   badge?: string
-  badgeLit?: boolean
   description: ReactNode
   action: string
-  note?: ReactNode
   primary?: boolean
   onSelect: () => void
 }): JSX.Element {
   return (
-    <article className="group relative flex flex-col rounded-[13px] bg-[#1b1e24] p-5 shadow-[inset_0_0_0_1px_#2f343d] transition-colors hover:bg-[#1e2128] hover:shadow-[inset_0_0_0_1px_#454b56]">
-      <span
-        className="flex size-9 flex-none items-center justify-center rounded-[9px] bg-[#22262d] text-[#d7dae0] shadow-[inset_0_0_0_1px_#333842] [&_svg]:size-[19px]"
-        aria-hidden="true"
-      >
+    <article className="group relative flex flex-col rounded-xl border border-border-strong bg-engraved p-6 transition-colors duration-(--motion-state) hover:border-text-faint">
+      <span className="flex-none text-text-dim [&_svg]:size-5" aria-hidden="true">
         {icon}
       </span>
-      <div className="mt-[18px] flex flex-wrap items-center gap-2.5">
-        <h2 className="text-[15px] leading-none font-semibold text-[#f2f3f5]">{title}</h2>
-        {badge && (
-          <span
-            className={cn(
-              // At the 10.5px floor, with a min height rather than a fixed one
-              // so a badge that wraps on a narrow column stays inside its pill
-              // (POD-1157).
-              'shell-type-micro inline-flex min-h-[19px] items-center rounded-[5px] bg-[#2b2f37] px-2 py-[2px] font-mono tracking-[0.14em] uppercase',
-              badgeLit ? 'text-[#d9b477]' : 'text-[#a8adb6]',
-            )}
-          >
-            {badge}
-          </span>
-        )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <h2 className="type-reading font-semibold text-text-strong">{title}</h2>
+        {badge && <Badge variant="outline">{badge}</Badge>}
       </div>
-      <p className="mt-2 text-[13px] leading-[1.6] text-[#9ba1ab] text-wrap-pretty">
-        {description}
-      </p>
-      {note}
-      <span className="min-h-[18px] flex-1" aria-hidden="true" />
-      <button
+      <p className="mt-1 mb-6 type-primary text-pretty text-muted-foreground">{description}</p>
+      <Button
         type="button"
-        data-pressable
+        variant={primary ? 'default' : 'outline'}
         onClick={onSelect}
-        className={cn(
-          'mt-[18px] inline-flex h-[34px] self-start items-center gap-2 rounded-[9px] px-[15px] text-[13px] leading-none font-semibold transition-colors after:absolute after:inset-0 after:rounded-[13px] after:content-[""] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d9b477]',
-          primary
-            ? 'bg-[#d9b477] text-[#191308] group-hover:bg-[#e8ca97]'
-            : 'text-[#f2f3f5] shadow-[inset_0_0_0_1px_#454b56] group-hover:bg-white/[0.04]',
-        )}
+        // Without the pressed transform: it would shrink `::after` to the button
+        // mid-press and lose a click made elsewhere on the card.
+        className="mt-auto self-start after:absolute after:inset-0 after:rounded-xl after:content-[''] active:transform-none"
       >
         {action}
-        <ArrowRight
-          size={16}
-          className={primary ? undefined : 'text-[#9ba1ab]'}
-          aria-hidden="true"
-        />
-      </button>
+        <ArrowRight aria-hidden="true" />
+      </Button>
     </article>
-  )
-}
-
-/** A limit worth knowing before the choice, not after it. Quiet on purpose. */
-export function ActivationChoiceNote({ children }: { children: ReactNode }): JSX.Element {
-  return (
-    <p className="mt-3.5 border-t border-[#272b33] pt-3.5 text-[12.5px] leading-[1.5] text-[#8a9099]">
-      {children}
-    </p>
   )
 }
 
@@ -177,15 +192,15 @@ export function ActivationBack({
   onBack: () => void
 }): JSX.Element {
   return (
-    <button
+    <Button
       type="button"
-      data-pressable
+      variant="ghost"
       onClick={onBack}
       disabled={disabled}
-      className="inline-flex items-center gap-2 text-[13px] leading-none text-muted-foreground transition-colors hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+      className="-ml-2.5 text-muted-foreground"
     >
-      <ArrowLeft size={16} aria-hidden="true" />
+      <ArrowLeft aria-hidden="true" />
       {label}
-    </button>
+    </Button>
   )
 }

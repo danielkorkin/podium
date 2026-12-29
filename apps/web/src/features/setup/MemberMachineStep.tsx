@@ -50,23 +50,23 @@ export function MemberMachineStep(): JSX.Element {
       className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-10 font-sans"
     >
       <section aria-labelledby="member-machine-title" className="w-full max-w-[460px]">
-        <Laptop size={20} className="text-text-dim" aria-hidden="true" />
-        <h2 id="member-machine-title" className="mt-3 text-[17px] font-semibold text-text-strong">
+        <Laptop size={20} className="text-text-faint" aria-hidden="true" />
+        <h2 id="member-machine-title" className="mt-3 type-title font-semibold text-text-strong">
           Add your machine
         </h2>
         {mayAddMachines ? (
-          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 type-primary text-pretty text-muted-foreground">
             Agents run on a computer you add to this workspace. In Settings › Machines, choose Add a
             machine, then run its one-line install command on that computer.
           </p>
         ) : (
-          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 type-primary text-pretty text-muted-foreground">
             Agents run on a computer added to this workspace, and an admin adds them. Ask an admin
             to add your computer, or to let you use one that is already here. It appears in Settings
             › Machines when it is ready.
           </p>
         )}
-        <Button type="button" size="sm" className="mt-5" onClick={openMachines}>
+        <Button type="button" className="mt-4" onClick={openMachines}>
           {mayAddMachines ? 'Add a machine' : 'Open Machines'}
         </Button>
       </section>

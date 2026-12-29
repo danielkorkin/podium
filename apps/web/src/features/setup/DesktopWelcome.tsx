@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { InlineError } from '@/components/ui/states'
 import { type NativeDesktopBridge, nativeDesktopBridge } from '@/lib/nativeDesktop'
-import { AsciiWordmark } from './podium-wordmark'
+import { SetupPage } from './SetupPage'
 
 export async function beginDesktopSignIn(
   desktop: NativeDesktopBridge,
@@ -73,49 +75,49 @@ export function DesktopWelcome(props: Welcome) {
   }, [props, run])
   const choosing = 'choose' in props
   return (
-    <main className="flex h-full flex-col items-center justify-center gap-8 overflow-auto bg-[#16171a] px-8 py-10 text-center text-[#f2f3f5]">
-      <AsciiWordmark color="#f2f3f5" />
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {choosing ? 'Welcome to Podium' : 'Sign in to Podium Cloud'}
-        </h1>
-        <p className="mt-2 text-base text-[#b3b7c0]">
-          {choosing
-            ? 'Choose where to run your workspace.'
-            : 'Finish signing in in your browser, then return to Podium.'}
-        </p>
-      </div>
-      <div className="flex w-full max-w-[340px] flex-col gap-3">
-        <button
+    <SetupPage
+      wordmark
+      title={choosing ? 'Welcome to Podium' : 'Sign in to Podium Cloud'}
+      description={
+        choosing
+          ? 'Choose where to run your workspace.'
+          : 'Finish signing in in your browser, then return to Podium.'
+      }
+    >
+      <div className="flex flex-col gap-2">
+        <Button
           type="button"
+          size="lg"
+          className="w-full"
           disabled={busy}
           onClick={() => void run(true)}
-          className="min-h-12 cursor-pointer rounded-xl bg-[#ffe4c4] px-5 font-semibold text-[#221c15] hover:brightness-95 disabled:opacity-60"
         >
           {choosing
             ? 'Continue with Podium Cloud'
             : busy
               ? 'Opening browser…'
               : 'Open browser again'}
-        </button>
+        </Button>
         {choosing && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="lg"
+            className="w-full"
             disabled={busy}
             onClick={() => void run(false)}
-            className="min-h-12 cursor-pointer rounded-xl border border-[#444852] bg-[#23262d] px-5 font-semibold hover:bg-[#30343c] disabled:opacity-60"
           >
             Use my own server
-          </button>
-        )}
-        {failed && (
-          <p role="alert">
-            {choosing
-              ? 'Could not save your choice. Restart Podium and try again.'
-              : 'Could not open sign-in. Please try again.'}
-          </p>
+          </Button>
         )}
       </div>
-    </main>
+      {failed && (
+        <InlineError>
+          {choosing
+            ? 'Could not save your choice. Restart Podium and try again.'
+            : 'Could not open sign-in. Please try again.'}
+        </InlineError>
+      )}
+    </SetupPage>
   )
 }

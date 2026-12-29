@@ -72,7 +72,7 @@ describe('existing Podium activation', () => {
     expect(normalizeExistingPodiumUrl('ftp://host.test')).toBeNull()
   })
 
-  it('extracts the MachinePairing join token without evaluating the command', () => {
+  it('extracts the pairing join token without evaluating the command', () => {
     expect(existingPodiumJoinToken(MACHINE_PAIRING_COMMAND)).toBe(MACHINE_PAIRING_TOKEN)
     expect(existingPodiumJoinToken('RAW-TOKEN')).toBe('RAW-TOKEN')
     expect(existingPodiumJoinToken('sh install.sh --join first --join second')).toBeNull()
@@ -215,7 +215,7 @@ describe('existing Podium activation', () => {
     )
 
     expect(screen.getByText(/single-use machine credential/)).toBeTruthy()
-    expect(screen.getByText(/human access still follows/)).toBeTruthy()
+    expect(screen.getByText(/You still sign in\s+yourself after the restart/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Join token or command'), {
       target: { value: '  JOIN-CODE  ' },
     })
@@ -230,7 +230,7 @@ describe('existing Podium activation', () => {
     await waitFor(() => expect(onConfigured).toHaveBeenCalledOnce())
   })
 
-  it('accepts the complete MachinePairing command and restores it until joining succeeds', async () => {
+  it('accepts the complete pairing command and restores it until joining succeeds', async () => {
     const command = MACHINE_PAIRING_COMMAND
     const expectedToken = MACHINE_PAIRING_TOKEN
     const failedJoin = vi.fn().mockRejectedValue(new Error('pairing expired'))

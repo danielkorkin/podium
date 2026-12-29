@@ -2,20 +2,27 @@ import { ONBOARDING_VPS_SERVER_DRAFT_KEY } from '@podium/client-core/ui-state'
 import { createLogger } from '@podium/logger'
 import { isServerReadiness } from '@podium/model'
 import { buildVpsBootstrapCommand, type VpsReleaseChannel } from '@podium/runtime/vps-bootstrap'
-import { ArrowRight, Check, Copy, RefreshCw, Server, ShieldCheck, Terminal } from 'lucide-react'
+import { ArrowRight, Check, Copy, Server } from 'lucide-react'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseServerOrigin, type Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { InlineError, Notice } from '@/components/ui/states'
 import {
   parseSettingsText,
   serializeSettingsText,
   useSettingsDraft,
 } from '@/features/settings/readers'
 import { useSettingsClient } from '@/features/settings/stable-access'
-import { ActivationBack, ActivationShell } from './ActivationShell'
+import {
+  ActivationBack,
+  ActivationCard,
+  ActivationCardHeading,
+  ActivationShell,
+  ActivationStepNumber,
+} from './ActivationShell'
 import { ActivationHandoffPanel, useActivationHandoff } from './activation-handoff'
 import type { ActivationRoute } from './activation-route'
 import type { ShellRestart } from './restart-shell'
@@ -94,13 +101,9 @@ type ChannelRead =
 function ConnectionError({ error }: { error: string | null }): JSX.Element | null {
   if (!error) return null
   return (
-    <div
-      role="alert"
-      className="rounded-[11px] bg-[#2a1c1d] px-4 py-3 text-[12.5px] leading-[1.5] text-[#e7a3a8] shadow-[inset_0_0_0_1px_#633236]"
-    >
-      <strong className="mb-0.5 block text-[#f0c0c4]">Could not connect yet</strong>
+    <Notice tone="error" title="Could not connect yet">
       {error}
-    </div>
+    </Notice>
   )
 }
 
@@ -239,99 +242,67 @@ export function VpsFirstActivation({
       title="Put Podium on your VPS."
       description="Install a new always-on Podium on the VPS, then connect this app to it. Nothing on this computer is exposed, paired, or transferred."
       icon={<Server aria-hidden="true" />}
-      contentClassName="mt-[34px]"
-      frameClassName="pb-16 sm:pb-[72px] lg:pb-[72px]"
     >
-      <div className="max-w-[760px] space-y-4">
-        <section className="rounded-[13px] bg-[#1b1e24] p-5 shadow-[inset_0_0_0_1px_#2f343d] sm:p-6">
-          <div className="flex items-start gap-3.5">
-            <span className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-[#2b2f37] font-mono text-[11px] font-semibold text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049]">
-              01
-            </span>
-            <div>
-              <h2 className="text-[15px] font-semibold text-[#f2f3f5]">Run this over SSH</h2>
-              <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#9ba1ab]">
-                Sign in to a fresh Linux VPS and paste this one command. It safely downloads the
-                installer first, installs Podium and the supported agents, then guides you through
-                its reachable URL, login password, and whether it should survive reboots.
-              </p>
-            </div>
-          </div>
-          <div className="mt-5 overflow-hidden rounded-[10px] bg-[#15171b] shadow-[inset_0_0_0_1px_#2f343d]">
-            <div className="flex items-center justify-between border-b border-[#2b2f37] px-3.5 py-2.5">
-              <span className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-[#8a9099] uppercase">
-                <Terminal size={14} aria-hidden="true" /> VPS terminal
-              </span>
-              {command !== null && (
-                <button
-                  type="button"
-                  data-pressable
-                  onClick={copyCommand}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-semibold text-[#d9b477] hover:bg-[#d9b477]/10"
-                >
-                  {copyState === 'copied' ? <Check size={14} /> : <Copy size={14} />}
+      <div className="flex flex-col gap-4">
+        <ActivationCard>
+          <ActivationCardHeading
+            mark={<ActivationStepNumber>{1}</ActivationStepNumber>}
+            title="Run this over SSH"
+          >
+            Sign in to a fresh Linux VPS and paste this one command. It installs Podium and the
+            supported agents, then asks for the server’s URL, a password, and whether Podium should
+            start again after a reboot.
+          </ActivationCardHeading>
+          <div className="mt-4 rounded-lg border border-border-strong bg-background">
+            {command !== null ? (
+              <div className="flex items-start gap-2 p-2 pl-3">
+                <code className="max-h-[132px] min-w-0 flex-1 overflow-auto py-1 font-mono type-secondary break-all whitespace-pre-wrap text-foreground [scrollbar-width:thin]">
+                  {command}
+                </code>
+                <Button type="button" variant="outline" size="sm" onClick={copyCommand}>
+                  {copyState === 'copied' ? (
+                    <Check aria-hidden="true" />
+                  ) : (
+                    <Copy aria-hidden="true" />
+                  )}
                   {copyState === 'copied'
                     ? 'Copied'
                     : copyState === 'failed'
                       ? 'Copy failed'
                       : 'Copy'}
-                </button>
-              )}
-            </div>
-            {command !== null ? (
-              <code className="block max-h-[132px] overflow-auto whitespace-pre-wrap break-all px-4 py-3.5 font-mono text-[12px] leading-[1.6] text-[#d7dae0] [scrollbar-width:thin]">
-                {command}
-              </code>
+                </Button>
+              </div>
             ) : read.status === 'reading' ? (
               <p
                 role="status"
-                className="flex items-center gap-2 px-4 py-3.5 text-[12.5px] leading-[1.6] text-[#8a9099]"
+                className="flex items-center gap-2 px-3 py-3 type-secondary text-muted-foreground"
               >
                 <Spinner className="flex-none" />
                 Reading which release train this Podium installs from…
               </p>
             ) : (
-              <div role="alert" className="px-4 py-3.5 text-[12.5px] leading-[1.6] text-[#e7a3a8]">
+              <InlineError
+                className="px-3 py-3"
+                onRetry={() => setAttempt((previous) => previous + 1)}
+              >
                 Could not read which release train this Podium installs from, so there is no command
-                yet. The installer lives at a different address per channel, and the wrong address
-                downloads nothing at all.
-                <button
-                  type="button"
-                  data-pressable
-                  onClick={() => setAttempt((previous) => previous + 1)}
-                  className="mt-2 -ml-2.5 flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-semibold text-[#d9b477] hover:bg-[#d9b477]/10"
-                >
-                  <RefreshCw size={14} aria-hidden="true" /> Try again
-                </button>
-              </div>
+                yet.
+              </InlineError>
             )}
           </div>
-          {command !== null && (
-            <p className="mt-3 text-[12.5px] leading-[1.55] text-[#7f858f]">
-              The shorter <code className="font-mono text-[#a8adb6]">curl … | sh</code> command only
-              installs Podium and exits. This complete command also installs the supported agents
-              and starts the interactive VPS setup while your SSH terminal is still attached.
-            </p>
-          )}
-        </section>
+        </ActivationCard>
 
-        <section className="rounded-[13px] bg-[#1b1e24] p-5 shadow-[inset_0_0_0_1px_#2f343d] sm:p-6">
-          <div className="flex items-start gap-3.5">
-            <span className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-[#2b2f37] font-mono text-[11px] font-semibold text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049]">
-              02
-            </span>
-            <div>
-              <h2 className="text-[15px] font-semibold text-[#f2f3f5]">Connect this app</h2>
-              <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#9ba1ab]">
-                When setup finishes, paste the Podium URL it printed. No pairing number is needed:
-                we verify that the URL is a ready Podium server before changing anything, then this
-                app restarts and asks for the login you created.
-              </p>
-            </div>
-          </div>
+        <ActivationCard>
+          <ActivationCardHeading
+            mark={<ActivationStepNumber>{2}</ActivationStepNumber>}
+            title="Connect this app"
+          >
+            When setup finishes, paste the Podium URL it printed. Podium checks the URL before
+            changing anything, then this app restarts and asks for the password you created.
+          </ActivationCardHeading>
           {handoff.phase === 'idle' ? (
             <>
-              <div className="mt-5 flex gap-3 max-sm:flex-col">
+              <div className="mt-4 flex gap-2 max-sm:flex-col">
                 <Input
                   aria-label="New VPS Podium URL"
                   type="url"
@@ -341,7 +312,7 @@ export function VpsFirstActivation({
                   placeholder="https://your-vps.example.com"
                   value={serverUrl}
                   disabled={busy}
-                  className="h-[42px] flex-1 rounded-[10px] border-0 bg-[#15171b] px-3.5 font-mono text-[14px] text-[#e6e8ec] shadow-[inset_0_0_0_1px_#2f343d] placeholder:text-[#6f757f]"
+                  className="flex-1 font-mono"
                   onChange={(event) => {
                     const value = event.currentTarget.value
                     setServerUrl(value)
@@ -353,19 +324,20 @@ export function VpsFirstActivation({
                   pending={busy}
                   pendingLabel="Checking VPS…"
                   disabled={!serverUrl.trim()}
-                  className="h-[42px] rounded-[10px] border-0 bg-[#d9b477] px-4 text-[13.5px] font-semibold text-[#191308] hover:bg-[#e8ca97]"
                   onClick={() => void connect()}
                 >
                   Connect to VPS
-                  <ArrowRight size={17} aria-hidden="true" />
+                  <ArrowRight aria-hidden="true" />
                 </Button>
               </div>
-              <div className="mt-3">
-                <ConnectionError error={error} />
-              </div>
+              {error && (
+                <div className="mt-3">
+                  <ConnectionError error={error} />
+                </div>
+              )}
             </>
           ) : (
-            <div className="mt-5">
+            <div className="mt-4">
               <ActivationHandoffPanel
                 phase={handoff.phase}
                 title="Connected to your VPS."
@@ -375,12 +347,11 @@ export function VpsFirstActivation({
               />
             </div>
           )}
-          <p className="mt-4 flex items-start gap-2 border-t border-[#2b2f37] pt-4 text-[12.5px] leading-[1.5] text-[#7f858f]">
-            <ShieldCheck size={16} className="mt-0.5 flex-none text-[#6fbc8c]" aria-hidden="true" />
-            Your VPS becomes the only Podium server. This computer starts in client-only mode; you
-            can let it run agents later from Settings.
+          <p className="mt-4 type-secondary text-pretty text-muted-foreground">
+            Your VPS becomes the Podium server, and this app opens it. You can let it run agents on
+            this computer later, in Settings › Machines.
           </p>
-        </section>
+        </ActivationCard>
 
         {/* Both are for a step still being MADE. Once the connection is durable
             there is nothing to go back to and no controller error worth

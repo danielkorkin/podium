@@ -1,8 +1,9 @@
 import { Check, Copy, X } from 'lucide-react'
 import { type JSX, type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { InlineError } from '@/components/ui/states'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { WorkingMark } from '@/lib/motion/WorkingMark'
 import type { ChecklistState } from './first-run-checklist'
 
 /** Where the desktop app is downloaded; the hosted edition's public site. */
@@ -52,10 +53,10 @@ export function FirstRunChecklistView(props: FirstRunChecklistViewProps): JSX.El
       <section aria-labelledby="first-run-title" className="w-full max-w-[560px]">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="first-run-title" className="text-[17px] font-semibold text-text-strong">
+            <h2 id="first-run-title" className="type-title font-semibold text-text-strong">
               {allDone ? 'Your workspace is ready' : 'Get started'}
             </h2>
-            <p className="mt-1 text-[13px] text-muted-foreground" data-testid="first-run-progress">
+            <p className="mt-1 type-primary text-muted-foreground" data-testid="first-run-progress">
               {state.done} of 3 done
             </p>
           </div>
@@ -100,7 +101,7 @@ export function FirstRunChecklistView(props: FirstRunChecklistViewProps): JSX.El
   )
 }
 
-const prose = 'mt-1 text-[13px] leading-relaxed text-muted-foreground'
+const prose = 'mt-1 type-primary text-pretty text-muted-foreground'
 
 function Step({
   number,
@@ -116,7 +117,7 @@ function Step({
   return (
     <li className="flex min-w-0 gap-4" data-step={number} data-done={done ? 'true' : 'false'}>
       <span
-        className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-[12px] ${
+        className={`flex size-6 shrink-0 items-center justify-center rounded-full border type-secondary ${
           done ? 'border-success bg-success/10 text-success' : 'border-border text-muted-foreground'
         }`}
         aria-hidden="true"
@@ -124,7 +125,7 @@ function Step({
         {done ? <Check size={13} /> : number}
       </span>
       <div className="min-w-0 flex-1">
-        <h3 className="text-[14px] font-medium text-text-strong">
+        <h3 className="pt-0.5 type-primary font-medium text-text-strong">
           {title}
           {done && <span className="sr-only"> (done)</span>}
         </h3>
@@ -163,20 +164,16 @@ function PairStep({
           </p>
           {pairing.loading && (
             <p className={`${prose} mt-3 flex items-center gap-2`} role="status">
-              <WorkingMark size={13} />
+              <Spinner className="flex-none" />
               Creating the command…
             </p>
           )}
-          {pairing.error && (
-            <p className={`${prose} mt-3 text-destructive`} role="alert">
-              {pairing.error}
-            </p>
-          )}
+          {pairing.error && <InlineError className="mt-3">{pairing.error}</InlineError>}
           {pairing.command && (
             <div className="mt-3 flex min-w-0 flex-col gap-3">
               <code
                 data-testid="first-run-join-command"
-                className="block max-w-full overflow-x-auto whitespace-nowrap rounded-md border border-border bg-muted px-3 py-3 font-mono text-[12px]"
+                className="block max-w-full overflow-x-auto whitespace-nowrap rounded-lg border border-border-strong bg-engraved px-3 py-2 font-mono type-secondary"
                 title={pairing.command}
               >
                 {pairing.command}
@@ -213,13 +210,9 @@ function PairStep({
                   New code
                 </Button>
               </div>
-              {copyError && (
-                <p className={`${prose} text-destructive`} role="alert">
-                  {copyError}
-                </p>
-              )}
+              {copyError && <InlineError>{copyError}</InlineError>}
               <p className={`${prose} flex items-center gap-2`} role="status">
-                <WorkingMark size={13} />
+                <Spinner className="flex-none" />
                 Waiting for the machine…
               </p>
             </div>
@@ -260,7 +253,7 @@ function PairStep({
             </p>
           )}
           <a
-            className="mt-3 inline-block text-[13px] font-medium text-primary underline-offset-4 hover:underline"
+            className="mt-3 inline-block type-primary font-medium text-info underline-offset-4 hover:underline"
             href={DESKTOP_DOWNLOAD_URL}
             target="_blank"
             rel="noreferrer"

@@ -28,22 +28,24 @@ export const OnboardingAccountChoices = observer(
     return (
       <section
         aria-label="Detected accounts"
-        className="mt-3 overflow-hidden rounded-[13px] bg-[#1b1e24] shadow-[inset_0_0_0_1px_#2f343d]"
+        className="mt-4 overflow-hidden rounded-xl border border-border-strong bg-engraved"
       >
-        <div className="border-b border-[#272b33] bg-[#1f2329] px-5 py-2.5 text-[12px] leading-none font-semibold text-[#a8adb6]">
+        <h2 className="px-6 pt-4 pb-1 type-secondary font-medium text-muted-foreground">
           Accounts on your machines
-        </div>
+        </h2>
         {detected.map((account, index) => (
           <div
             key={account.id}
             className={
-              index < detected.length - 1 ? 'border-b border-[#272b33] px-5 pt-3' : 'px-5 pt-3'
+              index < detected.length - 1 ? 'border-b border-border px-6 pt-3' : 'px-6 pt-3'
             }
           >
-            <p className="pb-2 text-[13.5px] leading-none font-semibold text-[#e6e8ec]">
+            <p className="pb-2 type-primary font-medium text-foreground">
               {account.label}
               {identityText(account) ? (
-                <span className="ml-2 font-normal text-[#9ba1ab]">{identityText(account)}</span>
+                <span className="ml-2 font-normal text-muted-foreground">
+                  {identityText(account)}
+                </span>
               ) : null}
             </p>
             <FoundLoginSwitch

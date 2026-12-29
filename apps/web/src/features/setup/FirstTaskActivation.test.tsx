@@ -233,14 +233,14 @@ describe('FirstTaskActivation', () => {
     )
     expect(screen.getByRole('region', { name: 'Not installed' })).toBeTruthy()
     expect(
-      (screen.getByRole('checkbox', { name: 'Install Claude Code' }) as HTMLInputElement).checked,
-    ).toBe(true)
+      screen.getByRole('checkbox', { name: 'Install Claude Code' }).getAttribute('aria-checked'),
+    ).toBe('true')
     expect(
-      (screen.getByRole('checkbox', { name: 'Install Codex' }) as HTMLInputElement).checked,
-    ).toBe(true)
+      screen.getByRole('checkbox', { name: 'Install Codex' }).getAttribute('aria-checked'),
+    ).toBe('true')
     expect(
-      (screen.getByRole('checkbox', { name: 'Install OpenCode' }) as HTMLInputElement).checked,
-    ).toBe(true)
+      screen.getByRole('checkbox', { name: 'Install OpenCode' }).getAttribute('aria-checked'),
+    ).toBe('true')
     expect(harnessAsk).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Install' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Install 3 agents' })).toBeNull()
@@ -312,7 +312,7 @@ describe('FirstTaskActivation', () => {
     const failed = screen.getByRole('region', { name: 'Didn’t install' })
     expect(within(failed).getByRole('alert').textContent).toBe('Download failed')
     for (const checkbox of screen.getAllByRole('checkbox')) {
-      if ((checkbox as HTMLInputElement).checked) fireEvent.click(checkbox)
+      if (checkbox.getAttribute('aria-checked') === 'true') fireEvent.click(checkbox)
     }
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(
       true,
