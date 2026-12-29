@@ -77,6 +77,19 @@ export class MonitorEngine {
     )
   }
 
+  /**
+   * The monitor, while it is on: there, enabled, not over, and its session not exited. A source's due
+   * job asks this first and schedules no further run when it gets nothing. A parked session's
+   * monitors are on: `--wake` is for it.
+   */
+  async active(monitorId: string): Promise<Subscription | undefined> {
+    const monitor = await this.deps.store.events.getSubscription(monitorId)
+    if (!monitor?.enabled || isExpired(monitor, this.deps.now())) return undefined
+    if (monitor.subscriberKind === 'issue') return monitor
+    const [session] = await this.deps.sessionsByIds([asSessionId(monitor.subscriberId)])
+    return session && canBeTold(session) ? monitor : undefined
+  }
+
   /** Send a sample notice of `monitor` now, the way a real one comes. In the caller's transaction. */
   async test(monitor: Subscription): Promise<void> {
     const { store } = this.deps

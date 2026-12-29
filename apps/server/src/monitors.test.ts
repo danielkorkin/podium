@@ -18,9 +18,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Capability } from './issue-authz'
 import { SessionRegistry } from './live/relay'
 import { jobKinds } from './modules/jobs/kinds'
-import { type DeliveryResult, deliverDue, NOTICE_KEEP_MS } from './modules/monitors/delivery'
+import './modules/monitors/delivery-job'
+import {
+  type DeliveryResult,
+  deliverDue,
+  endMonitorsOf,
+  NOTICE_KEEP_MS,
+} from './modules/monitors/delivery'
 import { MONITOR_DELIVERY_JOB } from './modules/monitors/delivery-job-ref'
 import { MonitorEngine } from './modules/monitors/engine'
+import { sessionSource } from './modules/monitors/sources/session'
 import { appRouter } from './router'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import type { Subscription } from './store'
@@ -362,6 +369,112 @@ describe('monitors: what is told', () => {
   })
 })
 
+describe('monitors: who is told, as the steward told them before', () => {
+  /** Session events as the log has them. */
+  const exit = async (f: Awaited<ReturnType<typeof fixture>>, subject: string) =>
+    await f.store.events.appendEvent({
+      ts: new Date().toISOString(),
+      kind: 'session.exited',
+      subject,
+      payload: { code: 0, terminalFenceReported: true },
+    })
+
+  it('tells of an exit that was reported with the end of the turn', async () => {
+    const f = await fixture()
+    const [watcher, worker] = [await f.session(), await f.session()]
+    await f.monitor(watcher, {
+      event: 'session.exited',
+      sourceKind: 'session',
+      sourceRef: worker,
+    })
+    await exit(f, worker)
+    await f.poll()
+    f.pass(MINUTE)
+    await f.deliver(watcher)
+    expect((await f.mail(watcher)).map((m) => m.body).join()).toContain('ended (code 0)')
+  })
+
+  it('passes over a coordinator that caused the event, for a peer', async () => {
+    const f = await fixture()
+    const [home, target] = [await f.task('Home'), await f.task('Target')]
+    const [causer, peer] = [await f.session(home.id), await f.session(home.id)]
+    await f.services.issues.crud.setCoordinator(f.writer, home.id, causer)
+    await f.monitor(home.id, {
+      event: 'issue.closed',
+      sourceKind: 'issue',
+      sourceRef: target.id,
+    })
+    await f.services.issues.crud.close(f.writer, target.id, 'done', { actorSessionId: causer })
+    await f.poll()
+    f.pass(MINUTE)
+    await f.deliver(home.id)
+    expect(await f.mail(causer)).toEqual([])
+    expect(await f.mail(peer)).toHaveLength(1)
+  })
+
+  it('finds a task’s and a session’s children and subtree from the session that finished', async () => {
+    const f = await fixture()
+    const epic = await f.task('Epic')
+    const mid = await f.task('Mid', epic.id)
+    const leaf = await f.task('Leaf', mid.id)
+    const [lead, second] = [await f.session(epic.id), await f.session(mid.id)]
+    const worker = await f.session(leaf.id)
+    const stranger = await f.session((await f.task('Elsewhere')).id)
+    const watch = (subscriberId: string, sourceRef: string) =>
+      f.monitor(subscriberId, { sourceKind: 'relationship', sourceRef })
+    await watch(mid.id, 'my-children')
+    await watch(lead, 'my-subtree')
+    const notChild = await watch(epic.id, 'my-children')
+    await f.finish(stranger)
+    await f.finish(worker)
+    await f.poll()
+    f.pass(MINUTE)
+    for (const subscriber of [mid.id, lead, epic.id]) await f.deliver(subscriber)
+    for (const told of [lead, second]) {
+      const [message, ...rest] = await f.mail(told)
+      expect(rest).toEqual([])
+      expect(message?.body).toContain(worker)
+      expect(message?.body).not.toContain(stranger)
+    }
+    expect(await f.store.monitorNotices.recent(notChild.id, 10)).toEqual([])
+  })
+
+  it('pushes only when asked, and a push that fails costs neither the record nor the poll', async () => {
+    const f = await fixture()
+    const [quiet, loud, target] = [await f.task('Q'), await f.task('L'), await f.task('T')]
+    const on = { event: 'issue.closed', sourceKind: 'issue', sourceRef: target.id } as const
+    await f.monitor(quiet.id, on)
+    const sub = await f.monitor(loud.id, { ...on, deliverNudge: false, deliverNotify: true })
+    await f.services.issues.crud.close(f.writer, target.id)
+    const cursor = await f.store.events.maxEventId()
+    await f.poll()
+    expect(Number(await f.store.events.getStewardState('cursor'))).toBeGreaterThanOrEqual(cursor)
+    // The job itself, with a phone service that is down.
+    let tried = 0
+    for (const { id } of [quiet, loud]) {
+      const delivery = {
+        ...f.services.monitors.delivery,
+        push: async () => {
+          tried += 1
+          throw new Error('push service down')
+        },
+      }
+      await runJobNow(f.store.database, jobKinds, {
+        kind: MONITOR_DELIVERY_JOB.kind,
+        workspace: f.store.workspaceId,
+        key: `issue:${id}`,
+        services: async () => ({ ...f.services, monitors: { ...f.services.monitors, delivery } }),
+      })
+    }
+    expect(tried).toBe(1)
+    const crumbs = await f.store.events.listEventsSince(0, { kinds: ['steward.notify'] })
+    expect(crumbs).toMatchObject([
+      { subject: loud.id, payload: { subscriptionId: sub.id, event: 'issue.closed' } },
+    ])
+    expect((await f.store.monitorNotices.recent(sub.id, 10)).map((n) => n.state)).toEqual(['sent'])
+  })
+})
+
 describe('monitors: when they end', () => {
   it('ends a `once` monitor with its first notice, and not with a sample', async () => {
     const f = await fixture()
@@ -514,6 +627,86 @@ describe('monitors: rights', () => {
     expect(await f.mail(watcher)).toEqual([])
     for (const { id } of [lost, other])
       expect((await f.store.monitorNotices.recent(id, 10)).map((n) => n.state)).toEqual(['dropped'])
+  })
+
+  it('stays on for a parked session, and is silent for an exited one until it runs again', async () => {
+    const f = await fixture()
+    const [watcher, worker] = [await f.session(), await f.session()]
+    const sub = await f.monitor(watcher, { wake: true })
+    const setStatus = async (status: 'hibernated' | 'exited' | 'live') => {
+      await f.writer.commit({
+        write: async (scope) =>
+          await f.store.sessions.updateColumns(scope, watcher, { status }, {}),
+      })
+      await f.react()
+    }
+    const happens = async () => {
+      await f.finish(worker)
+      await f.poll()
+      f.pass(MINUTE)
+      await f.deliver(watcher)
+    }
+    const started: string[] = []
+    Object.assign(sessionSource, {
+      started: async (_: unknown, monitor: Subscription) => void started.push(monitor.id),
+    })
+    try {
+      await setStatus('hibernated')
+      expect(await f.engineAt().active(sub.id)).toMatchObject({ id: sub.id })
+      await happens()
+      expect((await f.mail(watcher)).map((m) => m.lifecycle)).toEqual(['wake'])
+
+      started.length = 0
+      await setStatus('exited')
+      expect(await f.engineAt().active(sub.id)).toBeUndefined()
+      await happens()
+      // Nothing is saved, so nothing is due and nothing can be told later.
+      expect(await f.store.monitorNotices.nextDue(watcher)).toBeUndefined()
+      expect(await f.store.monitorNotices.recent(sub.id, 10)).toHaveLength(1)
+      expect(started).toEqual([])
+
+      await setStatus('live')
+      expect(started).toEqual([sub.id])
+      await f.poll()
+      f.pass(MINUTE)
+      await f.deliver(watcher)
+      expect(await f.mail(watcher)).toHaveLength(1)
+      await happens()
+      expect(await f.mail(watcher)).toHaveLength(2)
+    } finally {
+      Reflect.deleteProperty(sessionSource, 'started')
+    }
+  })
+
+  it('ends at its end time also while its session is exited', async () => {
+    const f = await fixture()
+    const watcher = await f.session()
+    const sub = await f.monitor(watcher, {
+      expiresAt: new Date(f.now() + MINUTE).toISOString(),
+    })
+    const setStatus = async (status: 'exited' | 'live') =>
+      await f.writer.commit({
+        write: async (scope) =>
+          await f.store.sessions.updateColumns(scope, watcher, { status }, {}),
+      })
+    expect(await f.engineAt().active(sub.id)).toBeDefined()
+    await setStatus('exited')
+    f.pass(2 * MINUTE)
+    await setStatus('live')
+    expect(await f.engineAt().active(sub.id)).toBeUndefined()
+  })
+
+  it('ends for good when its subscriber’s run is over', async () => {
+    const f = await fixture()
+    const [overseer, other] = [await f.session(), await f.session()]
+    await f.monitor(overseer)
+    await f.monitor(overseer, { event: 'issue.closed' })
+    const kept = await f.monitor(other)
+    await f.writer.commit({
+      write: async () => await endMonitorsOf(f.services.monitors.delivery, overseer),
+    })
+    expect(await f.store.events.listSubscriptions({ subscriberId: overseer })).toEqual([])
+    expect(await f.store.events.getSubscription(kept.id)).toBeDefined()
   })
 
   it('goes with a deleted session', async () => {

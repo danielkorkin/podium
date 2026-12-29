@@ -36,9 +36,10 @@ export interface MonitorSource {
   /** The occurrences in one row of the durable event log, which the steward reads in order. */
   readonly fromLog?: (event: StewardEvent) => readonly MonitorOccurrence[]
   /**
-   * A monitor of this family was added or turned on again, in the transaction that did it: where a
-   * source that works by due jobs schedules its first one. The job reads the monitor again and
-   * stops when it is gone or off, so there is no matching "stopped" call.
+   * A monitor of this family was added or turned on again, or its session runs again after it had
+   * exited: where a source that works by due jobs schedules its first one. The job asks
+   * `MonitorEngine.active` and stops when it gets nothing, so there is no matching "stopped" call.
+   * It may be called for a monitor whose job is already scheduled, and must then change nothing.
    */
   readonly started?: (store: SessionStore, monitor: Subscription) => Promise<void>
 }

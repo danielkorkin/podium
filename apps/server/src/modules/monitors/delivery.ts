@@ -116,6 +116,18 @@ export async function deliverDue(
   return { outcome: await nextRun(deps, who.subscriberId, rows.length === limit), pushes }
 }
 
+/**
+ * End every monitor of a subscriber for good, in the caller's transaction: for a deleted session,
+ * and for an overseer when its run ends. An exited session keeps its monitors for a restart.
+ */
+export async function endMonitorsOf(
+  deps: Pick<MonitorDeliveryDeps, 'store' | 'removeMonitor'>,
+  subscriberId: string,
+): Promise<void> {
+  for (const monitor of await deps.store.events.listSubscriptions({ subscriberId }))
+    await deps.removeMonitor(monitor.id)
+}
+
 /** One message to each session that hears of something; the notices that reached somebody. */
 async function sendTo(
   deps: MonitorDeliveryDeps,

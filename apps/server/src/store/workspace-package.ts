@@ -735,6 +735,21 @@ export const IMPLIED_JOB_CASES = {
     where: `key = 'away.enabled' AND value = 'true'`,
     key: 'user_id',
   },
+  // Monitor notices (POD-155): the waiting ones are sent, and the settled ones pruned in time.
+  'monitors.deliver': {
+    from: 'monitor_notices',
+    where: 'true',
+    key: `(subscriber_kind || ':' || subscriber_id){C}`,
+  },
+  // The monitors of a session deleted just before the export.
+  'reaction.monitors.end-with-session': {
+    from: 'subscriptions',
+    where: `subscriber_kind = 'session' AND EXISTS (SELECT 1 FROM sessions AS s
+      WHERE s.workspace_id = subscriptions.workspace_id AND s.id = subscriptions.subscriber_id
+        AND s.deleted_at IS NOT NULL)`,
+    key: 'subscriber_id',
+    payload: reactionPayload('session', 'subscriber_id'),
+  },
   // REACTIONS (`reaction.<id>`, modules/reactions): written in the commit that owed them, and not
   // run while the workspace is suspended, so one the export fenced is owed again here. Keyed by
   // the record as the reaction keys it; each handler re-reads its rows and is safe to run twice.
@@ -891,14 +906,14 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     'schedules housekeeping.session-auto-archive, implied from the sessions',
   'reaction.housekeeping.policy-changed':
     'schedules housekeeping.steward-poll and worktree-gc, implied from the rows',
-  'reaction.notify.after-turn': 'schedules notify.needs-you, a notice at the moment of an event',
-  'reaction.notify.after-task-change':
-    'schedules notify.needs-you, a notice at the moment of an event',
-  'reaction.notify.after-snooze': 'schedules notify.needs-you, a notice at the moment of an event',
-  'reaction.notify.after-coordinator-end':
-    'schedules notify.needs-you, a notice at the moment of an event',
-  'reaction.notify.after-coordinator-change':
-    'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.monitors.session-started':
+    'a notice at the moment of an event; old events are not told again',
+  'reaction.monitors.prompt-opened':
+    'a notice at the moment of an event; old events are not told again',
+  'reaction.monitors.offer-posted':
+    'a notice at the moment of an event; old events are not told again',
+  'reaction.monitors.start-with-session':
+    "starts the timers of a session's monitors; a timer's own job is implied from the subscriptions",
   'reaction.away.watch': 'schedules away.watch, implied from the same rows',
   'reaction.messages.recheck-after-move':
     'schedules messages.deliver for every waiting target, implied from the messages',

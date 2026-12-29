@@ -48,6 +48,7 @@ A reaction is admitted only for a semantically asynchronous effect. Atomic calle
 | `monitors.prompt-opened` | pendingInteraction | pendingInteraction: pending_interactions (i) | record | worker | Tell the monitors that watch a session ask something. |
 | `monitors.offer-posted` | session | session: offers (i,u; u of created_at) | record | worker | Tell the monitors that watch a session offer next steps. |
 | `monitors.end-with-session` | session | session: sessions (u,d; u of deleted_at) | record | worker | Remove the monitors of a session that was deleted. |
+| `monitors.start-with-session` | session | session: sessions (u; u of status) | record | worker | Start the timers of a session’s monitors again when it runs again. |
 
 ## Startup reconciliation
 

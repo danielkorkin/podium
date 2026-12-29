@@ -37,10 +37,14 @@ A source learns that something happened in one of three ways:
   `services.monitors.engine.raise([occurrence])` in its commit. See `sources/session.ts`. Run
   `bun --conditions=@podium/source scripts/reactions-ledger.ts --write` afterwards.
 - **From a clock or a machine.** `started(store, monitor)` runs in the transaction that adds or
-  resumes a monitor: schedule your job there, keyed by the monitor's id. When the job runs it reads
-  the monitor again (`store.events.getSubscription`), stops when it is gone, off or over
-  (`isExpired`), raises, and schedules its next run. There is no "stopped" call for that reason. A
-  new job kind is loaded in `modules/jobs/server-kinds.ts`.
+  resumes a monitor, and when its exited session runs again: schedule your job there, keyed by the
+  monitor's id. It can be called while the job is already scheduled. When the job runs it first asks
+  `services.monitors.engine.active(monitorId)`. With no answer the monitor is gone, off or over, or
+  its session exited: the job ends, and does not raise what it missed later. With one, it raises and
+  schedules its next run. There is no "stopped" call for that reason. A new job kind is loaded in
+  `modules/jobs/server-kinds.ts`, and needs a case in `IMPLIED_JOB_CASES`
+  (`store/workspace-package.ts`) that schedules it from `subscriptions`, or a workspace that moves to
+  another server loses its timers.
 
 What an occurrence must say:
 
@@ -53,6 +57,16 @@ What an occurrence must say:
 - `causedBySessionId` when a session did it; that session is not told.
 
 Grouping, waking, the brakes, expiry, `once` and the message are the engine's. A source never sends.
+
+## Parked, exited and deleted subscribers
+
+| The subscribing session | Its monitors |
+| --- | --- |
+| is parked (`hibernated`) | stay on; `--wake` starts it, and other notices wait for its next turn |
+| exited | save nothing and run no timer; the rows stay, and an end time still ends them |
+| runs again | are on again, from now: what happened meanwhile is not told |
+| is deleted | are removed |
+| was an overseer whose run ended | must be removed by whoever ends the run: `endMonitorsOf` in `delivery.ts` (POD-154) |
 
 ## Rights
 
