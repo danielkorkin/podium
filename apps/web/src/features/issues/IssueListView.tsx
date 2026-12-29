@@ -14,6 +14,7 @@ import {
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { NotSavedMark } from '@/components/NotSavedMark'
 import { Badge } from '@/components/ui/badge'
+import { IconButton } from '@/components/ui/icon-button'
 import { memberDisplayName, useMemberRoster } from '@/lib/member-roster'
 import { cn } from '@/lib/utils'
 import { BoardPoolRow } from './board-pool-row'
@@ -114,21 +115,21 @@ export function IssueListView({
                 for a resting surface. */}
             <div className="group sticky top-0 z-10 flex h-(--section-bar-h) select-none items-center gap-2 border-hairline-bar border-b bg-bar px-4">
               <StageGlyph stage={stage} size={13} />
-              <h3 className="font-semibold text-[12px] text-foreground">{STAGE_LABELS[stage]}</h3>
+              <h3 className="font-semibold type-secondary text-foreground">
+                {STAGE_LABELS[stage]}
+              </h3>
               {/* Count only issues that actually LIVE in this stage — an expanded
                   parent's foreign-stage children ride under it visually but must
                   not inflate the header ("Backlog · 5" with 2 in-progress kids). */}
               <span className="font-mono text-[11px] text-text-dim tabular-nums">{count}</span>
-              <button
-                data-pressable
-                type="button"
-                className="ml-auto grid size-[24px] place-items-center rounded-[6px] text-text-dim opacity-55 transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
-                title={`New task in ${STAGE_LABELS[stage]}`}
-                aria-label={`New task in ${STAGE_LABELS[stage]}`}
+              <IconButton
+                label={`New task in ${STAGE_LABELS[stage]}`}
+                size="xs"
+                className="ml-auto"
                 onClick={() => onCreateIn(stage)}
               >
-                <Plus size={13} aria-hidden="true" />
-              </button>
+                <Plus aria-hidden="true" />
+              </IconButton>
             </div>
             <VirtualStageRows
               stage={stage}
@@ -283,7 +284,7 @@ function VirtualStageRows({
                     <span className="w-[54px] shrink-0 whitespace-nowrap font-mono text-[11px] text-text-dim tabular-nums">
                       {m.seqLabel}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[13px]">{m.title}</span>
+                    <span className="min-w-0 flex-1 truncate type-primary">{m.title}</span>
                     <NotSavedMark kind="issue" id={issue.id} />
                     {/* `deleted` and `epic` are the board's own tokens: mono,
                       lowercase-set-uppercase, no pill. A violet outline badge

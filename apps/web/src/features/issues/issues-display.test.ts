@@ -69,6 +69,7 @@ describe('readIssuesDisplay', () => {
       ordering: 'created' as const,
       showAgentTasks: false,
       badges: { labels: false, type: true, estimate: false, due: true, sessions: false },
+      columns: { backlog: 'open' as const },
     }
     const mobile = readSharedIssuesDisplay(writeIssuesDisplay(desktop))
     const persisted = writeSharedIssuesDisplay({

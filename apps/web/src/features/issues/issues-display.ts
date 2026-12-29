@@ -3,14 +3,16 @@ import {
   confirmedWorkingAgentCount as coreConfirmedWorkingAgentCount,
   confirmedWorkingAgentCountsByIssue as coreConfirmedWorkingAgentCountsByIssue,
   orderIssues as coreOrderIssues,
+  type IssuesOrdering,
   readSharedIssuesDisplay,
   type TaskProgress,
   taskProgressMap,
-  type IssuesOrdering,
   writeSharedIssuesDisplay,
 } from '@podium/client-core/values'
 
+import { ISSUE_BOARD_STAGES } from '@podium/model/browser'
 import type { IssueViewModel } from '@/app/store'
+import type { ColumnChoices } from './board-columns'
 
 export type IssuesLayout = 'board' | 'list'
 /** Ordering is the SHARED vocabulary now (POD-724) — the phone's Tasks tab reads
@@ -25,6 +27,8 @@ export interface IssuesDisplay {
    *  human-audience) parent. */
   showAgentTasks: boolean
   badges: { labels: boolean; type: boolean; estimate: boolean; due: boolean; sessions: boolean }
+  /** Board columns this person opened or folded; the board decides the rest. */
+  columns: ColumnChoices
 }
 
 export { ISSUES_DISPLAY_KEY as DISPLAY_KEY } from '@podium/client-core/ui-state'
@@ -37,6 +41,7 @@ export const DEFAULT_DISPLAY: IssuesDisplay = {
   ordering: 'priority',
   showAgentTasks: false,
   badges: { labels: true, type: true, estimate: true, due: true, sessions: true },
+  columns: {},
 }
 
 const LAYOUTS = new Set<string>(['board', 'list'])
@@ -51,6 +56,15 @@ export function readIssuesDisplay(raw: string | null): IssuesDisplay {
   >
   const badge = (k: keyof IssuesDisplay['badges']): boolean =>
     typeof badges[k] === 'boolean' ? (badges[k] as boolean) : DEFAULT_DISPLAY.badges[k]
+  const chosen = (typeof o.columns === 'object' && o.columns != null ? o.columns : {}) as Record<
+    string,
+    unknown
+  >
+  const columns: ColumnChoices = {}
+  for (const stage of ISSUE_BOARD_STAGES) {
+    const choice = chosen[stage]
+    if (choice === 'open' || choice === 'folded') columns[stage] = choice
+  }
   return {
     layout: LAYOUTS.has(String(o.layout)) ? (o.layout as IssuesLayout) : DEFAULT_DISPLAY.layout,
     ordering: shared.ordering,
@@ -62,6 +76,7 @@ export function readIssuesDisplay(raw: string | null): IssuesDisplay {
       due: badge('due'),
       sessions: badge('sessions'),
     },
+    columns,
   }
 }
 

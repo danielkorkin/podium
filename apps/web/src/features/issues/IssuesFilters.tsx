@@ -11,7 +11,7 @@ import {
   issueStatusMenuEntries,
   machinePathBasename,
 } from '@podium/model/browser'
-import { Check, FolderGit2, ListFilter, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Check, ListFilter, SlidersHorizontal, Trash2 } from 'lucide-react'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { Button } from '@/components/ui/button'
@@ -34,7 +34,7 @@ import { PropertyMenu } from '@/lib/PropertyMenu'
 import { cn } from '@/lib/utils'
 import { BOARD_STATE_FILTERS, type BoardFilter } from './issue-board-filter'
 import { PriorityGlyph, StatusGlyph } from './issue-glyphs'
-import type { IssuesDisplay, IssuesLayout, IssuesOrdering } from './issues-display'
+import type { IssuesDisplay, IssuesOrdering } from './issues-display'
 import type { IssuesDisplayPatch } from './issues-view-model'
 
 export type PropMenuKind = 's' | 'p' | 'a' | 'l'
@@ -146,8 +146,8 @@ export function BulkBar({
   onClear: () => void
 }): JSX.Element {
   return (
-    <div className="-translate-x-1/2 fixed bottom-4 left-1/2 z-40 flex items-center gap-2 rounded-lg border border-border bg-popover px-3 py-2 shadow-lg">
-      <span className="text-[13px] text-foreground tabular-nums">{count} selected</span>
+    <div className="-translate-x-1/2 fixed bottom-4 left-1/2 z-(--layer-sheet) flex items-center gap-2 rounded-lg border border-border bg-popover px-3 py-2 shadow-lg">
+      <span className="type-primary text-foreground tabular-nums">{count} selected</span>
       <div className="mx-1 h-4 w-px bg-border" />
       {/* Bulk STATUS — the same list every other picker shows (POD-1074),
           endings included. Marking a batch Done needs no extra justification;
@@ -218,6 +218,8 @@ export const FilterMenu = observer(function FilterMenu({
   onShowAgentTasks,
   roster,
   count,
+  projectPaths = [],
+  onOpenChange,
   onReset,
 }: {
   filter: BoardFilter
@@ -228,15 +230,19 @@ export const FilterMenu = observer(function FilterMenu({
   onShowAgentTasks: (show: boolean) => void
   roster: Pick<MemberRoster, 'shared' | 'members' | 'currentMemberId'> | undefined
   count: number
+  /** Read only while the menu is open, so they can arrive after it. */
+  projectPaths?: string[]
+  onOpenChange?: (open: boolean) => void
   onReset: () => void
 }): JSX.Element {
+  const projects = filter.projectPaths ?? []
   const set = (patch: Partial<BoardFilter>): void => onChange({ ...filter, ...patch })
   const shared = roster?.shared === true
   const others = shared
     ? (roster?.members ?? []).filter((member) => member.id !== roster?.currentMemberId)
     : []
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       {/* The command bar's grammar, not the generic outline button's: a ringed
           chip there means ENGAGED, and an always-ringed menu trigger made a
           dropdown look identical to the active mode tab. Bare at rest, ringed
@@ -259,7 +265,6 @@ export const FilterMenu = observer(function FilterMenu({
             {count > 0 && (
               <span
                 data-testid="tasks-filter-count"
-                aria-label={`${count} active`}
                 className="ml-0.5 min-w-4 rounded-full bg-secondary px-1 text-center font-medium type-badge text-secondary-foreground tabular-nums"
               >
                 {count}
@@ -296,6 +301,38 @@ export const FilterMenu = observer(function FilterMenu({
           Show agent tasks
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>Project</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-60">
+            {projectPaths.length === 0 ? (
+              <DropdownMenuItem disabled>No projects</DropdownMenuItem>
+            ) : (
+              projectPaths.map((path) => (
+                <DropdownMenuCheckboxItem
+                  key={path}
+                  checked={projects.includes(path)}
+                  title={path}
+                  onCheckedChange={(checked) => {
+                    const next = checked
+                      ? [...projects, path]
+                      : projects.filter((value) => value !== path)
+                    set({ projectPaths: next.length ? next : undefined })
+                  }}
+                >
+                  {machinePathBasename(path) || path}
+                </DropdownMenuCheckboxItem>
+              ))
+            )}
+            {projects.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => set({ projectPaths: undefined })}>
+                  All projects
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>Priority</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
@@ -355,67 +392,6 @@ export const FilterMenu = observer(function FilterMenu({
   )
 })
 
-export function ProjectMenu({
-  paths,
-  selected,
-  onChange,
-  onOpenChange,
-}: {
-  paths: string[]
-  selected: string[]
-  onChange: (paths: string[]) => void
-  onOpenChange?: (open: boolean) => void
-}): JSX.Element {
-  return (
-    <DropdownMenu onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger
-        render={
-          <button
-            data-pressable
-            type="button"
-            className={cn('topbar-tool-toggle', selected.length > 0 && 'topbar-tool-toggle-on')}
-            aria-label="Filter by project"
-            title={selected.length ? `${selected.length} projects selected` : 'Filter by project'}
-          >
-            <FolderGit2 size={13} aria-hidden="true" />
-            <span className="topbar-tool-label">Project</span>
-          </button>
-        }
-      />
-      <DropdownMenuContent align="end" className="w-60">
-        {/* The heading is a Base UI GroupLabel, which throws outside a Group. */}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Projects</DropdownMenuLabel>
-          {paths.length === 0 ? (
-            <DropdownMenuItem disabled>No projects</DropdownMenuItem>
-          ) : (
-            paths.map((path) => (
-              <DropdownMenuCheckboxItem
-                key={path}
-                checked={selected.includes(path)}
-                title={path}
-                onCheckedChange={(checked) =>
-                  onChange(
-                    checked ? [...selected, path] : selected.filter((value) => value !== path),
-                  )
-                }
-              >
-                {machinePathBasename(path) || path}
-              </DropdownMenuCheckboxItem>
-            ))
-          )}
-        </DropdownMenuGroup>
-        {selected.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onChange([])}>All projects</DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 const BADGE_LABELS: { key: keyof IssuesDisplay['badges']; label: string }[] = [
   { key: 'labels', label: 'Labels' },
   { key: 'type', label: 'Type' },
@@ -427,36 +403,26 @@ const BADGE_LABELS: { key: keyof IssuesDisplay['badges']; label: string }[] = [
 export function DisplayMenu({
   display,
   onChange,
-  showLayout,
 }: {
   display: IssuesDisplay
   onChange: (patch: IssuesDisplayPatch) => void
-  showLayout: boolean
 }): JSX.Element {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button data-pressable type="button" className="topbar-tool-toggle" title="Display">
+          <button
+            data-pressable
+            type="button"
+            className="topbar-tool-toggle"
+            title="Order and badges"
+          >
             <SlidersHorizontal size={13} aria-hidden="true" />
             <span className="topbar-tool-label">Display</span>
           </button>
         }
       />
       <DropdownMenuContent align="end" className="w-48">
-        {showLayout && (
-          <>
-            <DropdownMenuRadioGroup
-              value={display.layout}
-              onValueChange={(value) => onChange({ layout: value as IssuesLayout })}
-            >
-              <DropdownMenuLabel>Layout</DropdownMenuLabel>
-              <DropdownMenuRadioItem value="board">Board</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="list">List</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-          </>
-        )}
         <DropdownMenuRadioGroup
           value={display.ordering}
           onValueChange={(value) => onChange({ ordering: value as IssuesOrdering })}

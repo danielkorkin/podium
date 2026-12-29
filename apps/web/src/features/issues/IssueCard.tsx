@@ -25,7 +25,7 @@ export function BoardIssueCard({
 import type { IssueViewModel } from '@/app/store'
 import { IssueFleetSummary } from '@/components/IssueFleetSummary'
 import { NotSavedMark } from '@/components/NotSavedMark'
-import { UnreadDot } from '@/components/UnreadMark'
+import { Button } from '@/components/ui/button'
 import { WorkingMark } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
@@ -68,7 +68,7 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
     case 'blocking':
       return (
         <span
-          className="flex items-center gap-1 text-[11px] text-orange-500"
+          className="flex items-center gap-1 type-micro text-muted-foreground"
           title="Blocking other tasks"
         >
           <ShieldAlert size={10} aria-hidden="true" />
@@ -89,7 +89,7 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
     case 'merge':
       return (
         <span
-          className="font-mono shell-type-micro text-attention tabular-nums"
+          className="font-mono shell-type-micro text-muted-foreground tabular-nums"
           title={`${slot.ahead} commit${slot.ahead === 1 ? '' : 's'} ahead of the parent branch`}
         >
           ↑{slot.ahead}
@@ -127,22 +127,12 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
         </>
       )
     case 'labels':
-      // Colour dots, not word pills. Three named labels used a third of the
-      // card; the dots say "this one is tagged like that one" at a glance, and
-      // the names are one hover away.
+      // Names, not colour dots: a hue nobody chose says nothing without its
+      // legend. They come after every state fact, and give way first.
       return (
-        <span className="flex items-center gap-[3px]" title={slot.labels.join(' · ')}>
-          {slot.labels.map((label) => (
-            <span
-              key={label}
-              className="size-[5px] rounded-[1.5px] bg-neutral"
-              style={{ backgroundColor: labelDotColor(label) }}
-              aria-hidden="true"
-            />
-          ))}
-          {slot.overflow > 0 && (
-            <span className="font-mono shell-type-micro text-text-dim">+{slot.overflow}</span>
-          )}
+        <span className="min-w-0 truncate type-micro text-text-dim" title={slot.labels.join(' · ')}>
+          {slot.labels.join(' · ')}
+          {slot.overflow > 0 && ` +${slot.overflow}`}
         </span>
       )
     case 'due':
@@ -154,22 +144,6 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
         </span>
       )
   }
-}
-
-/**
- * A stable hue per label name.
- *
- * Labels are free text with no stored colour, so the dot has to derive one. A
- * hash into the issue palette's own hues keeps the board inside the product's
- * colour world and — because it is a pure function of the name — makes the same
- * label the same colour on every card, which is the only property that makes a
- * dot readable at all.
- */
-const LABEL_DOT_HUES = ['#f43f5e', '#d946ef', '#8b5cf6', '#3b82f6', '#06b6d4', '#14b8a6', '#84cc16']
-function labelDotColor(label: string): string {
-  let hash = 0
-  for (let i = 0; i < label.length; i++) hash = (hash * 31 + label.charCodeAt(i)) % 100_003
-  return LABEL_DOT_HUES[hash % LABEL_DOT_HUES.length] as string
 }
 
 type IssueCardProps = {
@@ -220,7 +194,9 @@ const CardStateLine = observer(function CardStateLine({
   })
   if (slots.length === 0) return null
   return (
-    <div className="flex h-[15px] items-center gap-2.5 overflow-hidden whitespace-nowrap">
+    // One line high and wrapping: a fact that does not fit moves to the hidden
+    // second line whole, so a narrow column never cuts a word in half.
+    <div className="flex h-4 flex-wrap items-center gap-x-2.5 overflow-hidden whitespace-nowrap *:h-4">
       {slots.map((slot) => (
         <StateSlot key={slot.kind} slot={slot} />
       ))}
@@ -365,14 +341,13 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
         </div>
 
         <div
-          className={cn(
-            'flex min-w-0 items-start gap-1.5 text-[13.5px] text-[var(--foreground)] leading-[1.35]',
-            issue.unread ? 'font-semibold' : 'font-medium',
-          )}
+          // No unread mark here. A task never opened counts as unread, so on a
+          // board every new card wore the dot and it told no two apart; the
+          // sidebar and the inbox are where new activity is read.
+          className="flex min-w-0 items-start gap-1.5 font-medium type-primary text-foreground"
         >
           <span className="line-clamp-2 min-w-0 flex-1 break-words">{issue.title}</span>
           <NotSavedMark kind="issue" id={issue.id} />
-          {issue.unread ? <UnreadDot className="mt-1.5" /> : null}
         </div>
 
         <CardStateLine
@@ -399,6 +374,8 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
           // inside the border, so 12/14 left the checkbox a pixel high and a
           // pixel left of the text it stands in for.
           'absolute top-[15px] left-[13px] size-3 rounded-[3px] border transition-opacity',
+          // The box is 12px; what can be pressed is 24.
+          "before:-inset-1.5 before:absolute before:content-['']",
           'opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100',
           selected
             ? 'border-transparent bg-[var(--neutral)] opacity-100'
@@ -443,10 +420,10 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
           }}
           data-testid="proposal-actions"
         >
-          <button
-            data-pressable
+          <Button
             type="button"
-            className="h-[24px] rounded-[5px] bg-primary px-2.5 font-medium text-[11px] text-primary-foreground transition-opacity hover:opacity-80"
+            variant="outline"
+            size="xs"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation()
@@ -454,7 +431,7 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
             }}
           >
             Approve
-          </button>
+          </Button>
         </div>
       )}
     </div>

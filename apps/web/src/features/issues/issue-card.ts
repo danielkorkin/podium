@@ -102,7 +102,7 @@ export type CardStateSlot =
   | { kind: 'due'; label: string }
   | { kind: 'estimate'; label: string }
 
-/** Labels shown as colour dots before the count collapses into `+N`. */
+/** Labels named before the count collapses into `+N`. */
 export const CARD_LABEL_DOTS = 3
 
 /**

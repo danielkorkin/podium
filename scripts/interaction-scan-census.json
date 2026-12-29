@@ -21819,24 +21819,6 @@
     },
     {
       "file": "packages/client-core/src/values/tray.ts",
-      "holder": "deriveTrayItems",
-      "rule": "loop:for-of",
-      "tokens": "acad7b7da6e6a0045cc3c1109fb06b1bb744a6679df8596059460c8ff2595b33",
-      "gate": [],
-      "origin": [
-        "e5a08d9d406afa47f4d4531b36c709a0a2b572a55438401eec9887b39fb0bc00"
-      ],
-      "fingerprint": "eab594f9def630e4bbd8c851e28d67b5c20111521c5319093d0f0ace56584afe",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of deriveTrayItems",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "loop:for-of carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 1b0d4c9a7cea030f99cc8d632cdfe5087363d1932295a8f83c3272e7e905fa74. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/tray.ts",
       "holder": "deriveTrayItems/sessionById",
       "rule": "consume:map",
       "tokens": "82270179c9303c32fba831ca0dcadc62648db719a68465338edb88e0a6c6cf5c",
@@ -21869,25 +21851,6 @@
       "trigger": "Invocation of deriveTrayItems/sessionById",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "materialize:Map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/tray.ts",
-      "holder": "trayCount",
-      "rule": "helper-consumer",
-      "tokens": "6f89c8125c59dfd039b2af65726cef6dd3358fdfd26988ea4820e966c096d29c",
-      "gate": [],
-      "origin": [
-        "6d7a566903dfcfda6d6a8d64f47c50378ffaf6439daf2bac1deb2c2c83984cda",
-        "d10f985ed17efec5de19d49acf2ac63c2c9c8d19025f11eaa61e9f65d49ccb1b"
-      ],
-      "fingerprint": "0611a9cfe9f417344b3d1c0991eae0f28e85af01dfe224d37076d836bd999bec",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of trayCount",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: bcb8bebe0c67480a375bc39c4f4e283872449df36c74ad9ddfc6b556624b591f. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -45538,6 +45501,103 @@
       "bound": "The unarchived sessions of the one task, read from its keyed relation; read only for a task in backlog that asks, and for the deck's rows.",
       "reason": "Whether an agent sits on the task, stopping at the first.",
       "guard": "Exact fingerprint and multiplicity only. mission-full-deck.test.ts checks the answer; mobile-tasks.test.ts checks that no archived session is read."
+    },
+    {
+      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
+      "holder": "IssueDecisionBand/IssueDecisionBand",
+      "rule": "helper-consumer",
+      "tokens": "f569d374b57d132e9e2b44ddaefdd73c03153318b87e22107317fe905821d33e",
+      "gate": [
+        "exit:then:d88ec058c08d5f8177a298625ce3cc34f327cbcb9371f59aa1166f0d47c54ec9",
+        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
+      ],
+      "origin": [
+        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
+      ],
+      "fingerprint": "3cb864677d959aeee7d4742126bf5747ef5496567b1c6a41a7e9d08e06966d00",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of IssueDecisionBand",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/tray.ts",
+      "holder": "deriveTrayItems",
+      "rule": "loop:for-of",
+      "tokens": "3686b370702462715b6ccbce6b0bb31243cf00730dfeb0bb8b9f52625fc74ad5",
+      "gate": [],
+      "origin": [
+        "e5a08d9d406afa47f4d4531b36c709a0a2b572a55438401eec9887b39fb0bc00"
+      ],
+      "fingerprint": "7c021164fd61a568d290db657bf4d8bbcfcdc4d669680576219b1c8d0ac29e9f",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of deriveTrayItems",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "loop:for-of carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 1b0d4c9a7cea030f99cc8d632cdfe5087363d1932295a8f83c3272e7e905fa74. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/tray.ts",
+      "holder": "trayCount",
+      "rule": "helper-consumer",
+      "tokens": "8f0652ce9efe3467411323316470851c0714bbca76c01fc213a43226ff32879b",
+      "gate": [],
+      "origin": [
+        "6d7a566903dfcfda6d6a8d64f47c50378ffaf6439daf2bac1deb2c2c83984cda",
+        "d10f985ed17efec5de19d49acf2ac63c2c9c8d19025f11eaa61e9f65d49ccb1b"
+      ],
+      "fingerprint": "483d814d53717cc98fdbb9fade8f82de825b0249a0473d1465ae3e96bbc2e3e7",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of trayCount",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: bcb8bebe0c67480a375bc39c4f4e283872449df36c74ad9ddfc6b556624b591f. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/issues/board-columns.ts",
+      "holder": "openColumnIds",
+      "rule": "consume:map",
+      "tokens": "1fcbe668cb8335d52cc308978f850309634ebdcdaac9af129fa43247f41080f6",
+      "gate": [],
+      "origin": [
+        "b6bc8081a267b2f71aba1642581219440ed2789e15645f6a1ddac07d8c809c0f"
+      ],
+      "fingerprint": "e75d36bfa839fdd2153cf9a8070e0908304201b07d1a9597d92df552663403ad",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-214",
+      "trigger": "Rendering the Tasks board, once per change of its columns or their fold state.",
+      "bound": "The six declared board stages. Each step passes a column's id list through by reference; no task is read.",
+      "reason": "Folded columns leave the keyboard order, so the six column lists are chosen from, never walked.",
+      "guard": "board-columns.test.ts covers the fold rules and the keyboard columns."
+    },
+    {
+      "file": "apps/web/src/features/issues/board-pool-data.ts",
+      "holder": "useBoardCounts/useMemo:callback/map:callback",
+      "rule": "consume:find",
+      "tokens": "b87d91b5322097b03212f9847dab2806de99a4fcad99dd68dc831051faee959e",
+      "gate": [
+        "exit:then:0a14b585a5a688fe026d89c5ec1e36d04231c7b39ebc719ee6e253f0d6d0f14e",
+        "exit:then:3d48f4f20954a9220bd25ef761fefa1108f1a5c7528760823274c8060caed1b7"
+      ],
+      "origin": [
+        "ae00a2dd08661ff8af15d83ebe481300b8b48b5ccb0b9bfc004e6f1d54e2ab59"
+      ],
+      "fingerprint": "c2f9dd0f514ae97f12078f2c4cc63cf5e13595bc3c749fe5b114893a810d1f5e",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-214",
+      "trigger": "Rendering the Tasks board when one of its column counts changes.",
+      "bound": "The six declared board stages, each looked up among the same six columns; only list lengths are read.",
+      "reason": "One joined read answers which columns are empty, so the board can fold them.",
+      "guard": "board-columns.test.ts covers loading, unavailable and empty counts."
     }
   ]
 }

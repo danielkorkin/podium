@@ -89,8 +89,8 @@ it('offers no Assigned to on a one-member instance', async () => {
 })
 
 it('no longer lists Show agent tasks under Display', async () => {
-  render(<DisplayMenu display={DEFAULT_DISPLAY} onChange={() => {}} showLayout />)
-  fireEvent.click(screen.getByTitle('Display'))
+  render(<DisplayMenu display={DEFAULT_DISPLAY} onChange={() => {}} />)
+  fireEvent.click(screen.getByTitle('Order and badges'))
   await screen.findByRole('menuitemradio', { name: /priority/i })
   expect(screen.queryByRole('menuitemcheckbox', { name: 'Show agent tasks' })).toBeNull()
 })

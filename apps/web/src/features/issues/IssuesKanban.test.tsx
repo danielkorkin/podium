@@ -1,18 +1,25 @@
 // @vitest-environment happy-dom
 
-import { type IssueBoardStage, type IssueStage } from '@podium/model'
+import type { IssueBoardStage, IssueStage } from '@podium/model'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { act, type JSX, Profiler, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeIssue } from '@/lib/test-issue'
 import { IssuesKanban, type IssuesKanbanProps } from './IssuesKanban'
-import { plannedDropIndex } from './kanban-dnd'
 import { DEFAULT_DISPLAY } from './issues-display'
+import { plannedDropIndex } from './kanban-dnd'
 import { ISSUE_VIRTUAL_MAX_ITEMS } from './use-bounded-virtual-list'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const STAGES: IssueBoardStage[] = ['proposed', 'backlog', 'planning', 'in_progress', 'review', 'done']
+const STAGES: IssueBoardStage[] = [
+  'proposed',
+  'backlog',
+  'planning',
+  'in_progress',
+  'review',
+  'done',
+]
 
 const issue = (id: string, stage: IssueStage, seq = 1) =>
   makeIssue({
@@ -24,14 +31,22 @@ const issue = (id: string, stage: IssueStage, seq = 1) =>
     updatedAt: '2026-08-01T12:00:00.000Z',
   })
 
-const fixture = vi.hoisted(() => ({ issues: new Map<string, import('@/app/store').IssueViewModel>() }))
+const fixture = vi.hoisted(() => ({
+  issues: new Map<string, import('@/app/store').IssueViewModel>(),
+}))
 vi.mock('@/app/store-worklist-pool', async () => {
   const { fakeBoardPool } = await import('@/test-support/fake-board-pool')
   const row = (entity: string, key: string) => {
     if (entity === 'issueBoardDropIndex') {
       const options = JSON.parse(key)
-      return { index: plannedDropIndex([...fixture.issues.values()].filter(issue => issue.stage === options.stage),
-        fixture.issues.get(options.id)!, options.stage, options.ordering) }
+      return {
+        index: plannedDropIndex(
+          [...fixture.issues.values()].filter((issue) => issue.stage === options.stage),
+          fixture.issues.get(options.id)!,
+          options.stage,
+          options.ordering,
+        ),
+      }
     }
     return undefined
   }
@@ -43,15 +58,24 @@ vi.mock('@/app/store-worklist-pool', async () => {
 })
 function boardProps(over: Partial<IssuesKanbanProps> = {}): IssuesKanbanProps {
   const allIssues = [issue('source', 'backlog'), issue('target', 'review')]
-  fixture.issues = new Map(allIssues.map(issue => [issue.id, issue]))
+  fixture.issues = new Map(allIssues.map((issue) => [issue.id, issue]))
   return {
-    columns: STAGES.map(stage => ({ stage, ids: allIssues.filter(candidate => candidate.stage === stage).map(issue => issue.id) })),
+    columns: STAGES.map((stage) => ({
+      stage,
+      ids: allIssues.filter((candidate) => candidate.stage === stage).map((issue) => issue.id),
+    })),
     filter: {},
     now: Date.parse('2026-08-01T12:00:00.000Z'),
     badges: DEFAULT_DISPLAY.badges,
     ordering: 'priority',
-    onOpen: vi.fn(), onMoveIssue: vi.fn(), onApprove: vi.fn(), onCreateIn: vi.fn(),
-    focusId: null, selected: [], onToggleSelect: vi.fn(), onContextMenu: vi.fn(),
+    onOpen: vi.fn(),
+    onMoveIssue: vi.fn(),
+    onApprove: vi.fn(),
+    onCreateIn: vi.fn(),
+    focusId: null,
+    selected: [],
+    onToggleSelect: vi.fn(),
+    onContextMenu: vi.fn(),
     ...over,
   }
 }
@@ -252,8 +276,13 @@ describe('IssuesKanban large-board render boundary', () => {
     }))
     const allIssues = columns.flatMap((column) => column.issues)
     expect(allIssues).toHaveLength(674)
-    const props = boardProps({ columns: columns.map(column => ({ stage: column.stage, ids: column.issues.map(issue => issue.id) })) })
-    fixture.issues = new Map(allIssues.map(issue => [issue.id, issue]))
+    const props = boardProps({
+      columns: columns.map((column) => ({
+        stage: column.stage,
+        ids: column.issues.map((issue) => issue.id),
+      })),
+    })
+    fixture.issues = new Map(allIssues.map((issue) => [issue.id, issue]))
     let commits = 0
     const tree = (): JSX.Element => (
       <Profiler
@@ -312,4 +341,39 @@ describe('IssuesKanban large-board render boundary', () => {
     expect(commits).toBeLessThanOrEqual(5)
     expect(props.onMoveIssue).toHaveBeenCalledWith(sourceId, 'review')
   }, 15_000)
+})
+
+describe('IssuesKanban folded columns', () => {
+  const strip = (stage: string): HTMLElement =>
+    document.querySelector(`[data-kanban-column="${stage}"]`) as HTMLElement
+
+  it('draws a folded column as a named strip that opens it', () => {
+    const onFold = vi.fn()
+    render(<IssuesKanban {...boardProps({ folded: new Set(['backlog']), onFold })} />)
+    expect(card('source')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Backlog, 1 task' }))
+    expect(onFold).toHaveBeenCalledWith('backlog', 'open')
+    fireEvent.click(screen.getByRole('button', { name: 'Fold Review' }))
+    expect(onFold).toHaveBeenLastCalledWith('review', 'folded')
+  })
+
+  it('cannot be folded or opened while a search decides', () => {
+    render(<IssuesKanban {...boardProps({ folded: new Set(['done']) })} />)
+    expect(screen.queryByRole('button', { name: 'Fold Review' })).toBeNull()
+    expect((screen.getByRole('button', { name: /^Open Done/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+  })
+
+  it('takes a card dropped on the strip', () => {
+    const onMoveIssue = vi.fn()
+    render(<IssuesKanban {...boardProps({ folded: new Set(['done']), onMoveIssue })} />)
+    elementAtPoint.mockReturnValue(strip('done'))
+    fireEvent(dragHandle('source'), pointer('pointerdown', 10, 10))
+    act(() => {
+      window.dispatchEvent(pointer('pointermove', 60, 60))
+      window.dispatchEvent(pointer('pointerup', 60, 60))
+    })
+    expect(onMoveIssue).toHaveBeenCalledWith('source', 'done')
+  })
 })

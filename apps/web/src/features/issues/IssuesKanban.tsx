@@ -27,7 +27,7 @@
  *    grows the component tree for the rest of the board's lifetime.
  */
 import type { IssueBoardStage, IssueId, IssueStage } from '@podium/model/browser'
-import { Plus } from 'lucide-react'
+import { ChevronsRightLeft, Plus } from 'lucide-react'
 import type {
   JSX,
   MouseEvent as ReactMouseEvent,
@@ -38,7 +38,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CardBoundary } from '@/app/CardBoundary'
 import type { IssueViewModel } from '@/app/store'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { EmptyState } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
+import type { ColumnChoice } from './board-columns'
 import { useBoardColumn, useBoardColumnCount, useBoardDropIndex } from './board-pool-data'
 import { BoardIssueCard, IssueCard } from './IssueCard'
 import type { BoardFilter } from './issue-board-filter'
@@ -61,6 +65,10 @@ export interface IssuesKanbanProps {
   onCreateIn: (stage: IssueStage) => void
   focusId: string | null
   selected: string[]
+  /** Columns drawn as strips; see `foldedColumns`. */
+  folded?: ReadonlySet<IssueStage>
+  /** Absent while searching: where the matches are decides, not a choice. */
+  onFold?: ((stage: IssueStage, choice: ColumnChoice) => void) | undefined
   onToggleSelect: (id: IssueId) => void
   onContextMenu: (id: IssueId, event: ReactMouseEvent) => void
   scrollTops?: Partial<Record<IssueStage, number>>
@@ -284,9 +292,23 @@ export function IssuesKanban(props: IssuesKanbanProps): JSX.Element {
   }, [])
 
   const selectedIds = useMemo(() => new Set(props.selected), [props.selected])
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  const onFoldRef = useRef(props.onFold)
+  onFoldRef.current = props.onFold
+  /** The pressed control goes with the column's old shape, so focus moves to the
+   *  one that undoes it. */
+  const toggleFold = useCallback((stage: IssueStage, choice: ColumnChoice): void => {
+    onFoldRef.current?.(stage, choice)
+    window.requestAnimationFrame(() => {
+      const column = boardRef.current?.querySelector(`[data-kanban-column="${stage}"]`)
+      column?.querySelector<HTMLElement>('[data-column-fold]')?.focus()
+      column?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    })
+  }, [])
 
   return (
     <div
+      ref={boardRef}
       className="flex min-h-0 flex-1 overflow-x-auto"
       data-testid="issues-board"
       onClickCapture={(event) => {
@@ -295,30 +317,44 @@ export function IssuesKanban(props: IssuesKanbanProps): JSX.Element {
         event.stopPropagation()
       }}
     >
-      {props.columns.map(({ stage, ids }) => (
-        <IssueColumn
-          key={stage}
-          stage={stage}
-          ids={ids}
-          filter={props.filter}
-          ordering={props.ordering}
-          badges={props.badges}
-          showAgentTasks={props.showAgentTasks ?? false}
-          now={now}
-          drop={drag?.over?.stage === stage ? drag.over : null}
-          draggedIssueId={drag?.issue.id ?? null}
-          onOpen={props.onOpen}
-          onApprove={props.onApprove}
-          onCreateIn={props.onCreateIn}
-          focusId={props.focusId}
-          selectedIds={selectedIds}
-          onToggleSelect={props.onToggleSelect}
-          onContextMenu={props.onContextMenu}
-          onDragStart={onDragStart}
-          initialScrollTop={props.scrollTops?.[stage] ?? 0}
-          onScrollTop={props.onScrollTop}
-        />
-      ))}
+      {props.columns.map(({ stage, ids }) =>
+        props.folded?.has(stage) ? (
+          <FoldedColumn
+            key={stage}
+            stage={stage}
+            ids={ids}
+            filter={props.filter}
+            ordering={props.ordering}
+            showAgentTasks={props.showAgentTasks ?? false}
+            over={drag?.over?.stage === stage}
+            onFold={props.onFold && toggleFold}
+          />
+        ) : (
+          <IssueColumn
+            key={stage}
+            stage={stage}
+            ids={ids}
+            filter={props.filter}
+            ordering={props.ordering}
+            badges={props.badges}
+            showAgentTasks={props.showAgentTasks ?? false}
+            now={now}
+            drop={drag?.over?.stage === stage ? drag.over : null}
+            draggedIssueId={drag?.issue.id ?? null}
+            onOpen={props.onOpen}
+            onApprove={props.onApprove}
+            onCreateIn={props.onCreateIn}
+            focusId={props.focusId}
+            selectedIds={selectedIds}
+            onToggleSelect={props.onToggleSelect}
+            onContextMenu={props.onContextMenu}
+            onDragStart={onDragStart}
+            onFold={props.onFold && toggleFold}
+            initialScrollTop={props.scrollTops?.[stage] ?? 0}
+            onScrollTop={props.onScrollTop}
+          />
+        ),
+      )}
       {drag && (
         <DragProxy
           drag={drag}
@@ -357,7 +393,7 @@ function DragProxy({
   return createPortal(
     <div
       ref={proxyRef}
-      className="pointer-events-none fixed top-0 left-0 z-[90] opacity-95 will-change-transform"
+      className="pointer-events-none fixed top-0 left-0 z-(--layer-toast) opacity-95 will-change-transform"
       style={{
         width: drag.width,
         boxShadow: 'var(--shadow-popover)',
@@ -413,6 +449,7 @@ const IssueColumn = memo(function IssueColumn({
   onToggleSelect,
   onContextMenu,
   onDragStart,
+  onFold,
   initialScrollTop,
   onScrollTop,
 }: {
@@ -433,6 +470,7 @@ const IssueColumn = memo(function IssueColumn({
   onToggleSelect: (id: IssueId) => void
   onContextMenu: (id: IssueId, event: ReactMouseEvent) => void
   onDragStart: (event: ReactPointerEvent, issue: IssueViewModel) => void
+  onFold: ((stage: IssueStage, choice: ColumnChoice) => void) | undefined
   initialScrollTop: number
   onScrollTop?: (stage: IssueStage, top: number) => void
 }): JSX.Element {
@@ -472,7 +510,9 @@ const IssueColumn = memo(function IssueColumn({
       data-kanban-column={stage}
       data-testid="issue-column"
       className={cn(
-        'group/col flex w-[304px] min-w-[304px] flex-col border-border/55 border-r transition-colors duration-150',
+        // Narrow enough that Planning, In Progress and Review sit side by side
+        // in an 1100px window, never so wide that a title becomes a long line.
+        'group/col flex min-w-[216px] max-w-[380px] flex-1 basis-0 flex-col border-border/55 border-r transition-colors duration-150',
         over && 'surface-mix-5',
       )}
     >
@@ -489,20 +529,26 @@ const IssueColumn = memo(function IssueColumn({
         )}
       >
         <StageGlyph stage={stage} size={13} />
-        <h3 className="font-semibold text-[12px] text-foreground">{label}</h3>
+        <h3 className="truncate font-semibold type-secondary text-foreground">{label}</h3>
         <span className="font-mono text-[11px] text-text-dim tabular-nums">
           {count === 'loading' ? (unavailable ? '–' : '…') : count}
         </span>
-        <button
-          data-pressable
-          type="button"
-          className="ml-auto grid size-[24px] place-items-center rounded-[6px] text-text-dim opacity-55 transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover/col:opacity-100"
-          title={`New task in ${label}`}
-          aria-label={`New task in ${label}`}
-          onClick={createInStage}
-        >
-          <Plus size={13} aria-hidden="true" />
-        </button>
+        <span className="ml-auto flex items-center">
+          {onFold && (
+            <IconButton
+              label={`Fold ${label}`}
+              size="xs"
+              data-column-fold
+              className="opacity-0 focus-visible:opacity-100 group-hover/col:opacity-100"
+              onClick={() => onFold(stage, 'folded')}
+            >
+              <ChevronsRightLeft aria-hidden="true" />
+            </IconButton>
+          )}
+          <IconButton label={`New task in ${label}`} size="xs" onClick={createInStage}>
+            <Plus aria-hidden="true" />
+          </IconButton>
+        </span>
       </div>
 
       {/* `scroll-none`, not a stable scrollbar gutter: the gutter is reserved
@@ -520,7 +566,7 @@ const IssueColumn = memo(function IssueColumn({
         onScroll={(event) => onScrollTop?.(stage, event.currentTarget.scrollTop)}
       >
         {unavailable && !over ? (
-          <p className="pt-1 pb-4 text-[12px] text-text-dim" data-testid="column-unavailable">
+          <p className="pt-1 pb-4 type-secondary text-text-dim" data-testid="column-unavailable">
             Not available
           </p>
         ) : issueIds.length === 0 && !over ? (
@@ -578,23 +624,72 @@ const IssueColumn = memo(function IssueColumn({
   )
 })
 
-/** An empty column teaches instead of reporting. */
-function EmptyColumn({ label, onCreate }: { label: string; onCreate: () => void }): JSX.Element {
+/** A column waiting as a strip: its name and count, one press from open. It is
+ *  still where a dragged card can land. */
+const FoldedColumn = memo(function FoldedColumn({
+  stage,
+  ids,
+  filter,
+  ordering,
+  showAgentTasks,
+  over,
+  onFold,
+}: {
+  stage: IssueBoardStage
+  ids: IssueId[]
+  filter: BoardFilter
+  ordering: IssuesOrdering
+  showAgentTasks: boolean
+  over: boolean
+  onFold: ((stage: IssueStage, choice: ColumnChoice) => void) | undefined
+}): JSX.Element {
+  const pooled = useBoardColumnCount({ stage, filter, ordering, showAgentTasks })
+  const count = pooled.count === undefined ? ids.length : pooled.count
+  const label = STAGE_LABELS[stage]
+  const shown = count === 'loading' ? (pooled.unavailable ? '–' : '…') : count
   return (
-    // No inset of its own: the sentence and the button start on the same left
-    // edge the cards would have used, so an empty column reads as the same
-    // column with nothing in it rather than as a different layout.
-    <div className="flex flex-col items-start gap-2.5 pt-1 pb-4">
-      <p className="text-[12px] text-text-dim">Nothing in {label}.</p>
+    <div
+      data-kanban-column={stage}
+      data-testid="issue-column-folded"
+      className={cn(
+        'flex w-10 flex-none flex-col border-border/55 border-r transition-colors duration-150',
+        over && 'surface-mix-9',
+      )}
+    >
       <button
-        data-pressable
         type="button"
-        className="rounded-[6px] border border-border border-dashed px-2.5 py-1.5 text-[11.5px] text-text-dim transition-colors hover:border-border-strong hover:text-foreground"
-        onClick={onCreate}
+        data-pressable
+        data-column-fold
+        disabled={!onFold}
+        aria-expanded={false}
+        aria-label={`Open ${label}${typeof count === 'number' ? `, ${count} ${count === 1 ? 'task' : 'tasks'}` : ''}`}
+        className="flex min-h-0 flex-1 cursor-pointer select-none flex-col items-center text-muted-foreground transition-colors duration-150 enabled:hover:bg-wash enabled:hover:text-foreground disabled:cursor-default"
+        onClick={() => onFold?.(stage, 'open')}
       >
-        <Plus size={11} aria-hidden="true" className="mr-1 inline" />
-        New task
+        <span className="flex h-(--section-bar-h) w-full flex-none items-center justify-center border-hairline-bar border-b bg-bar">
+          <StageGlyph stage={stage} size={13} />
+        </span>
+        <span className="flex items-center gap-2 pt-3 [writing-mode:vertical-rl]">
+          <span className="font-medium type-secondary">{label}</span>
+          <span className="font-mono type-micro text-text-dim tabular-nums">{shown}</span>
+        </span>
       </button>
     </div>
+  )
+})
+
+/** Opened by hand with nothing in it: say so, and offer the way to fill it. */
+function EmptyColumn({ label, onCreate }: { label: string; onCreate: () => void }): JSX.Element {
+  return (
+    <EmptyState
+      size="sm"
+      title={`Nothing in ${label}`}
+      action={
+        <Button type="button" variant="outline" size="xs" onClick={onCreate}>
+          <Plus aria-hidden="true" />
+          New task
+        </Button>
+      }
+    />
   )
 }

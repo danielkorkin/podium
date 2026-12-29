@@ -1,83 +1,66 @@
 // @vitest-environment happy-dom
 
-/**
- * The tasks view's Project filter (POD-6129). Its "Projects" heading is a
- * Base UI GroupLabel, which throws (production error #31) when it is not
- * inside a Group: opening the menu took down the whole interface.
- */
+/** The Tasks view's Project filter: part of the Filter menu, several at once. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ProjectMenu } from './IssuesFilters'
+import { FilterMenu } from './IssuesFilters'
+import type { BoardFilter } from './issue-board-filter'
 
 afterEach(cleanup)
 
-it('opens with its Projects heading and toggles a project', async () => {
-  const onChange = vi.fn()
-  render(<ProjectMenu paths={['/src/alpha', '/src/beta']} selected={[]} onChange={onChange} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Filter by project' }))
-  await screen.findByRole('menuitemcheckbox', { name: 'alpha' })
-  expect(screen.getByText('Projects')).toBeTruthy()
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'beta' }))
-  expect(onChange).toHaveBeenCalledWith(['/src/beta'])
-})
-
-it('opens with its Projects heading when there are no projects', async () => {
-  render(<ProjectMenu paths={[]} selected={[]} onChange={() => {}} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Filter by project' }))
-  await screen.findByRole('menuitem', { name: 'No projects' })
-  expect(screen.getByText('Projects')).toBeTruthy()
-})
-
-it('handles projects arriving after opening, multiple selections, and clearing the filter', async () => {
-  function Filter() {
-    const [paths, setPaths] = useState<string[]>([])
-    const [selected, setSelected] = useState<string[]>([])
-    return (
-      <ProjectMenu
-        paths={paths}
-        selected={selected}
-        onChange={setSelected}
-        onOpenChange={(open) => {
-          if (open) setPaths(['/src/alpha', '/src/beta'])
-        }}
-      />
-    )
-  }
-
-  render(<Filter />)
-  const trigger = screen.getByRole('button', { name: 'Filter by project' })
-  const open = () => {
-    if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
-  }
-  open()
-  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'alpha' }))
-  expect(trigger.getAttribute('title')).toBe('1 projects selected')
-
-  open()
-  expect(
-    (await screen.findByRole('menuitemcheckbox', { name: 'alpha' })).getAttribute('aria-checked'),
-  ).toBe('true')
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'beta' }))
-  expect(trigger.getAttribute('title')).toBe('2 projects selected')
-
-  open()
-  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'alpha' }))
-  expect(trigger.getAttribute('title')).toBe('1 projects selected')
-
-  open()
-  expect(
-    (await screen.findByRole('menuitemcheckbox', { name: 'beta' })).getAttribute('aria-checked'),
-  ).toBe('true')
-  fireEvent.click(screen.getByRole('menuitem', { name: 'All projects' }))
-  expect(trigger.getAttribute('title')).toBe('Filter by project')
-
-  open()
-  expect(
-    (await screen.findByRole('menuitemcheckbox', { name: 'alpha' })).getAttribute('aria-checked'),
-  ).toBe('false')
-  expect(screen.getByRole('menuitemcheckbox', { name: 'beta' }).getAttribute('aria-checked')).toBe(
-    'false',
+const NOOP = (): void => {}
+function Filter({
+  paths = [],
+  onFilter = NOOP,
+}: {
+  paths?: string[]
+  onFilter?: (filter: BoardFilter) => void
+}) {
+  const [filter, setFilter] = useState<BoardFilter>({})
+  const [shown, setShown] = useState<string[]>([])
+  return (
+    <FilterMenu
+      filter={filter}
+      onChange={(next) => {
+        setFilter(next)
+        onFilter(next)
+      }}
+      assignedTo="me"
+      onAssignedTo={NOOP}
+      showAgentTasks={false}
+      onShowAgentTasks={NOOP}
+      roster={undefined}
+      count={0}
+      projectPaths={shown}
+      // The view reads the projects only once the menu is open.
+      onOpenChange={(open) => open && setShown(paths)}
+      onReset={NOOP}
+    />
   )
-  expect(screen.queryByRole('menuitem', { name: 'All projects' })).toBeNull()
+}
+
+const openProjects = async () => {
+  fireEvent.click(screen.getByTestId('tasks-filter-trigger'))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Project' }))
+}
+
+it('says so when there are no projects', async () => {
+  render(<Filter />)
+  await openProjects()
+  expect(await screen.findByRole('menuitem', { name: 'No projects' })).toBeTruthy()
+})
+
+it('takes several projects, and all of them again', async () => {
+  const onFilter = vi.fn()
+  render(<Filter paths={['/src/alpha', '/src/beta']} onFilter={onFilter} />)
+  await openProjects()
+  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'alpha' }))
+  expect(onFilter).toHaveBeenLastCalledWith({ projectPaths: ['/src/alpha'] })
+  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'beta' }))
+  expect(onFilter).toHaveBeenLastCalledWith({ projectPaths: ['/src/alpha', '/src/beta'] })
+  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'alpha' }))
+  expect(onFilter).toHaveBeenLastCalledWith({ projectPaths: ['/src/beta'] })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'All projects' }))
+  expect(onFilter).toHaveBeenLastCalledWith({ projectPaths: undefined })
 })

@@ -11,7 +11,7 @@ import {
   type IssueStage,
   parseIssueStatusValue,
 } from '@podium/model/browser'
-import { Plus } from 'lucide-react'
+import { Plus, Rows3, SquareKanban, X } from 'lucide-react'
 import type { JSX, MouseEvent as ReactMouseEvent } from 'react'
 import {
   memo,
@@ -29,6 +29,8 @@ import type { Trpc } from '@/app/trpc'
 import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { type Segment, SegmentedControl } from '@/components/ui/segmented'
+import { EmptyState } from '@/components/ui/states'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
@@ -37,8 +39,17 @@ import { useMemberRoster } from '@/lib/member-roster'
 import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
 import { BoardShortcutSheet } from './BoardShortcutSheet'
 import {
+  boardIsEmpty,
+  type ColumnChoice,
+  foldedColumns,
+  isSearchingBoard,
+  openColumnIds,
+} from './board-columns'
+import {
+  EMPTY_BOARD,
   useBoardBase,
   useBoardCatalog,
+  useBoardCounts,
   useBoardData,
   useBoardMenu,
   useBoardOpenIds,
@@ -52,7 +63,6 @@ import {
   BulkBar,
   DisplayMenu,
   FilterMenu,
-  ProjectMenu,
   type PropMenuKind,
 } from './IssuesFilters'
 import { IssuesKanban } from './IssuesKanban'
@@ -62,11 +72,17 @@ import { IssueBulkCloseDialog, type IssueCloseReason } from './issue-lifecycle'
 import {
   DISPLAY_KEY,
   type IssuesDisplay,
+  type IssuesLayout,
   readIssuesDisplay,
   writeIssuesDisplay,
 } from './issues-display'
 import { useIssuesFilters, useMemberScope } from './issues-filters-state'
-import { type IssuesKeyAction, type IssuesKeyState, issuesKeyReduce } from './issues-keys'
+import {
+  type IssuesKeyAction,
+  type IssuesKeyState,
+  type IssuesNav,
+  issuesKeyReduce,
+} from './issues-keys'
 import type { IssuesDisplayPatch } from './issues-view-model'
 import { NewIssueDialog } from './NewIssueDialog'
 import { PoolIssuePage } from './pool-issue-page'
@@ -78,6 +94,11 @@ const IssueContextMenu = lazy(() =>
     default: module.IssueContextMenu,
   })),
 )
+
+const LAYOUT_OPTIONS: Segment<IssuesLayout>[] = [
+  { value: 'board', label: 'Board', icon: <SquareKanban size={14} aria-hidden="true" /> },
+  { value: 'list', label: 'List', icon: <Rows3 size={14} aria-hidden="true" /> },
+]
 
 const ResponsiveIssueList = memo(IssueListView)
 const ResponsiveIssuesKanban = memo(IssuesKanban)
@@ -135,7 +156,7 @@ export function IssuesView(): JSX.Element {
   const [bulkClosing, setBulkClosing] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [showShortcuts, setShowShortcuts] = useState(false)
-  const [projectMenuOpen, setProjectMenuOpen] = useState(false)
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false)
   const issueScrollPositions = useRef<{
     list: number
     columns: Partial<Record<IssueStage, number>>
@@ -191,7 +212,7 @@ export function IssuesView(): JSX.Element {
   )
   const { view } = useBoardData(options)
   const refreshing = useBoardRefreshing(options)
-  const catalog = useBoardCatalog(projectMenuOpen, showAgentTasks)
+  const catalog = useBoardCatalog(filterMenuOpen, showAgentTasks)
   const labelPool = useLabelPool(propMenu?.kind === 'l', () => trpc.issues.labelList.query({}))
   const menuInputs = useBoardMenu(ctxMenu?.ids, showAgentTasks)
   const addressedIds = useMemo(
@@ -246,8 +267,39 @@ export function IssuesView(): JSX.Element {
     [keyState.selected, view.presentIds],
   )
   const focusId = keyState.focusId
-  const navRef = useRef(view.nav)
-  navRef.current = view.nav
+  const boardCounts = useBoardCounts(
+    { filter: deferredFilter, ordering: display.ordering, showAgentTasks },
+    view.orderedByStage,
+  )
+  const searching = isSearchingBoard(deferredFilter)
+  const folded = useMemo(
+    () => foldedColumns(boardCounts, display.columns, searching),
+    [boardCounts, display.columns, searching],
+  )
+  const displayRef = useRef(display)
+  displayRef.current = display
+  const foldColumn = useCallback(
+    (stage: IssueStage, choice: ColumnChoice): void => {
+      const current = displayRef.current
+      setDisplay({ ...current, columns: { ...current.columns, [stage]: choice } })
+    },
+    [setDisplay],
+  )
+  const nav = useMemo<IssuesNav>(
+    () =>
+      view.nav.kind === 'columns'
+        ? { kind: 'columns', columns: openColumnIds(view.orderedByStage, folded) }
+        : view.nav,
+    [view.nav, view.orderedByStage, folded],
+  )
+  const navRef = useRef(nav)
+  navRef.current = nav
+  // Said only when it is known: a board still loading is not an empty one.
+  const empty =
+    view !== EMPTY_BOARD.view &&
+    (view.layout === 'list'
+      ? view.rowGroups.every((group) => group.rows.length === 0)
+      : boardIsEmpty(boardCounts))
   const focusRef = useRef(focusId)
   focusRef.current = focusId
   const dispatchKey = useCallback((action: IssuesKeyAction): void => {
@@ -453,9 +505,10 @@ export function IssuesView(): JSX.Element {
           <Input
             value={filter.text ?? ''}
             onChange={(event) => setFilter({ ...filter, text: event.target.value || undefined })}
-            placeholder="Search tasks or ID…"
+            placeholder="Search title or ID"
             aria-label="Search tasks"
-            className="topbar-tools-search"
+            // Wide enough to read its own placeholder at every desktop width.
+            className="h-7 min-w-[180px] flex-[0_1_240px] type-secondary"
           />
           <FilterMenu
             filter={filter}
@@ -468,54 +521,75 @@ export function IssuesView(): JSX.Element {
             }
             roster={roster}
             count={filterCount}
+            projectPaths={catalog.projectPaths}
+            onOpenChange={setFilterMenuOpen}
             onReset={() => {
               setFilter(filter.text !== undefined ? { text: filter.text } : {})
               setSavedFilters({ ...DEFAULT_ISSUES_FILTERS })
             }}
           />
-          <ProjectMenu
-            paths={catalog.projectPaths}
-            onOpenChange={setProjectMenuOpen}
-            selected={filter.projectPaths ?? []}
-            onChange={(paths) =>
-              setFilter({ ...filter, projectPaths: paths.length ? paths : undefined })
-            }
-          />
-          <DisplayMenu display={display} onChange={updateDisplay} showLayout={!isMobile} />
-          <Button
-            type="button"
-            size="sm"
-            data-testid="issues-new-task"
-            // The label collapses under the narrow breakpoint; the name must not.
-            aria-label="New Task"
-            title="New Task"
-            onClick={() => setCreating({})}
-          >
-            <Plus size={13} aria-hidden="true" />
-            <span className="topbar-tool-label">New Task</span>
-          </Button>
+          <DisplayMenu display={display} onChange={updateDisplay} />
+          {!isMobile && (
+            <SegmentedControl
+              label="Layout"
+              size="sm"
+              iconOnly
+              value={display.layout}
+              onValueChange={(layout) => updateDisplay({ layout })}
+              options={LAYOUT_OPTIONS}
+              className="flex-none flex-nowrap"
+            />
+          )}
         </div>
       </ToolbarSlot>
       {/* Active filters, and ONLY when some are set — a strip that appears with
           the state it describes is not permanent chrome. */}
       {view.chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-border border-b px-4 py-2 md:px-[22px]">
-          <span className="text-[11px] uppercase tracking-[0.12em] text-text-dim">Filtered</span>
+        <div className="flex flex-wrap items-center gap-1.5 border-hairline-bar border-b px-3 py-1.5">
+          <span className="type-secondary text-muted-foreground">Showing</span>
           {view.chips.map((chip) => (
             <button
               data-pressable
               key={chip.key}
               type="button"
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[12px]"
+              className="inline-flex h-6 max-w-64 items-center gap-1 rounded-md border border-border bg-muted/50 px-2 type-secondary text-foreground hover:bg-wash"
               onClick={() => setFilter(clearChip(filter, chip.key))}
-              title="Remove filter"
+              aria-label={`Remove filter ${chip.label}`}
             >
-              {chip.label} ×
+              <span className="truncate">{chip.label}</span>
+              <X size={12} aria-hidden="true" className="flex-none text-text-dim" />
             </button>
           ))}
         </div>
       )}
-      {view.layout === 'list' ? (
+      {empty ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          {searching || filter.projectPaths ? (
+            <EmptyState
+              title="No tasks match"
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={() => setFilter({})}>
+                  Clear search and filters
+                </Button>
+              }
+            >
+              Try another word, or look at every task again.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              title={assignee === undefined ? 'No tasks yet' : 'No tasks assigned here'}
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={() => setCreating({})}>
+                  <Plus aria-hidden="true" />
+                  New task
+                </Button>
+              }
+            >
+              Tasks you and your agents create show up here, from proposed to done.
+            </EmptyState>
+          )}
+        </div>
+      ) : view.layout === 'list' ? (
         <ResponsiveIssueList
           groups={view.rowGroups}
           display={display}
@@ -544,6 +618,8 @@ export function IssuesView(): JSX.Element {
           focusId={focusId}
           selected={selectedIds}
           onToggleSelect={toggleSelectId}
+          folded={folded}
+          onFold={searching ? undefined : foldColumn}
           onContextMenu={onIssueContextMenu}
           scrollTops={issueScrollPositions.current.columns}
           onScrollTop={rememberColumnScroll}

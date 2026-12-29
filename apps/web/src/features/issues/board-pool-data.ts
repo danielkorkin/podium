@@ -8,9 +8,10 @@ import type {
   PoolBoardData,
 } from '@podium/client-graph/issue-board-schema'
 import { omitGone } from '@podium/client-graph/lookup'
-import { ISSUE_BOARD_STAGES, type IssueId } from '@podium/model/browser'
-import { useCallback } from 'react'
+import { ISSUE_BOARD_STAGES, type IssueBoardStage, type IssueId } from '@podium/model/browser'
+import { useCallback, useMemo } from 'react'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
+import type { ColumnCounts } from './board-columns'
 import { useBoardPoolProjection } from './board-pool-projection'
 
 export { readBoardCatalog } from '@podium/client-graph/issue-board-readers'
@@ -83,6 +84,37 @@ export function useBoardColumnCount(options: BoardColumnOptions): {
   if (typeof value === 'symbol') return { count: 'loading', unavailable: false }
   if (!value) return { count: undefined, unavailable: false }
   return { count: value.count ?? 'loading', unavailable: value.unavailable === true }
+}
+/** Every column's count in one read, for deciding which columns to open. */
+export function useBoardCounts(
+  options: Omit<BoardColumnOptions, 'stage'>,
+  fallback: readonly { stage: IssueBoardStage; ids: IssueId[] }[],
+): ColumnCounts {
+  const key = JSON.stringify(options)
+  const read = useCallback(
+    (pool: MobxPool) =>
+      ISSUE_BOARD_STAGES.map((stage) => {
+        const column = JSON.stringify({ stage, ...(JSON.parse(key) as object) })
+        const value = omitGone(pool.row('issueBoardColumnCount', column))
+        if (typeof value === 'symbol') return 'loading'
+        if (!value) return ''
+        return value.count ?? (value.unavailable ? 'unavailable' : 'loading')
+      }).join(),
+    [key],
+  )
+  // Joined text, so an unchanged board compares equal.
+  const joined = useWorklistPoolProjection(read, undefined)
+  return useMemo(() => {
+    const parts = typeof joined === 'string' ? joined.split(',') : []
+    return Object.fromEntries(
+      ISSUE_BOARD_STAGES.map((stage, at) => {
+        const part = parts[at]
+        if (part === 'loading' || part === 'unavailable') return [stage, part]
+        if (part) return [stage, Number(part)]
+        return [stage, fallback.find((column) => column.stage === stage)?.ids.length ?? 0]
+      }),
+    ) as ColumnCounts
+  }, [joined, fallback])
 }
 export function useBoardCatalog(open: boolean, agents: boolean) {
   const read = useCallback((pool: MobxPool) => readBoardCatalog(pool, open, agents), [open, agents])
