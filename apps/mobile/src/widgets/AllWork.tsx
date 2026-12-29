@@ -105,6 +105,8 @@ function AllWork(props: AllWorkProps, environment: LiveActivityEnvironment) {
     <Text
       date={new Date(began)}
       dateStyle="timer"
+      // Read by our patch of expo-widgets: from iOS 18 on, whole minutes, hours or days.
+      {...{ elapsed: true }}
       modifiers={[
         smallBold,
         monospacedDigit(),
@@ -112,9 +114,9 @@ function AllWork(props: AllWorkProps, environment: LiveActivityEnvironment) {
         foregroundStyle(stale ? quiet : goldText),
         multilineTextAlignment('trailing'),
         lineLimit(1),
-        minimumScaleFactor(0.8),
-        // A running timer takes all the width it is offered.
-        frame({ maxWidth: 92, alignment: 'trailing' }),
+        minimumScaleFactor(0.75),
+        // The width chooses the short wording ("49 min"). A timer takes all it is offered.
+        frame({ maxWidth: 64, alignment: 'trailing' }),
         layoutPriority(1),
       ]}
     />

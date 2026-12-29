@@ -96,3 +96,41 @@ index 24d4571..1e4eec0 100644
          return island.widgetURL(url)
        }
        return island
+diff --git a/ios/Widgets/DynamicView.swift b/ios/Widgets/DynamicView.swift
+index 17f6609..94484d0 100644
+--- a/ios/Widgets/DynamicView.swift
++++ b/ios/Widgets/DynamicView.swift
+@@ -47,6 +47,9 @@ public struct WidgetsDynamicView: View, ExpoSwiftUI.AnyChild {
+   @ViewBuilder
+   public var body: some View {
+     switch node["type"] as? String {
++    // Podium: <Text date={…} elapsed> counts minutes, hours and days without seconds.
++    case "TextView" where (node["props"] as? [String: Any])?["elapsed"] as? Bool == true:
++      render(ElapsedTextView.self, TextViewProps.self)
+     case "TextView":
+       render(TextView.self, TextViewProps.self, updateProps: updateChildren)
+     case "HStackView":
+@@ -171,3 +174,23 @@ public struct WidgetsDynamicView: View, ExpoSwiftUI.AnyChild {
+     }
+   }
+ }
++
++// Podium: the time since `date` in its largest unit, counted by the system. The text gets shorter
++// ("49 minutes", "49 min") to fit its frame. Before iOS 18 it is a running timer.
++struct ElapsedTextView: ExpoSwiftUI.View {
++  @ObservedObject var props: TextViewProps
++
++  var body: some View {
++    if let date = props.date {
++      if #available(iOS 18.0, *) {
++        Text(
++          .currentDate,
++          format: .offset(to: date, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, sign: .never)
++        )
++        .textVariant(.sizeDependent)
++      } else {
++        Text(date, style: .timer)
++      }
++    }
++  }
++}
