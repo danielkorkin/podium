@@ -187,7 +187,8 @@ describe('TranscriptTail', () => {
     mount({ label: 'rate limited', tone: 'error' }, ago(30_000))
     expect(tail()?.dataset.tail).toBe('error')
     expect(host.textContent).toContain('Agent stopped with an error')
-    expect(host.textContent).toContain('rate limited')
+    // The whole reason, on a line of its own (POD-216).
+    expect(host.querySelector('.feed-tail-reason')?.textContent).toBe('Rate limited')
   })
 
   // NOTHING IS THE RIGHT ENDING (POD-993 round 3). There was an `idle` row here

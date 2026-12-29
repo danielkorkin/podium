@@ -124,7 +124,7 @@ describe('normalized context measurements', () => {
       String(determinate),
     )
     expect(screen.getByTestId('context-usage').textContent).toBe(
-      percent === 'Unknown' ? '—' : percent.split(' ')[0],
+      percent === 'Unknown' ? 'Context' : `Context${percent.split(' ')[0]}`,
     )
     if (state === 'zero')
       expect(screen.getByTestId('context-usage').querySelector('[pathLength]')).toBeNull()
@@ -148,7 +148,7 @@ describe('normalized context measurements', () => {
     const panel = await open()
     await waitFor(() => expect(panel.textContent).toContain('Last request'))
     const trigger = screen.getByTestId('context-usage')
-    expect(trigger.textContent).toBe('55%')
+    expect(trigger.textContent).toBe('Context55%')
     expect(trigger.getAttribute('aria-label')).toContain('55% (estimated)')
     expect(trigger.getAttribute('aria-label')).not.toContain('55.223')
     expect(rowText(panel, 'Usage')).toContain('55% (estimated)')

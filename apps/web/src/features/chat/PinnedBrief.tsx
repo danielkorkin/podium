@@ -52,12 +52,15 @@ function measureBrief(el: HTMLElement): { content: number; clamp: number } {
 
 export function PinnedBrief({
   brief,
+  oneLine = false,
   scrollerRef,
   scrollBy,
   onBodyClick,
   onJump,
 }: {
   brief: PinnedBriefState | null
+  /** Shut to a single line, so what is under it stays readable. */
+  oneLine?: boolean
   /** The feed under the shelf — see `onWheel` below for why it is needed. */
   scrollerRef: RefObject<HTMLDivElement | null>
   scrollBy: (delta: number) => void
@@ -112,7 +115,7 @@ export function PinnedBrief({
     // with no "Show full" anywhere, because `clipped` still described the prompt
     // before it. The observer does not cover this — the box never resizes, only
     // its contents do.
-  }, [brief?.key, brief?.html])
+  }, [brief?.key, brief?.html, oneLine])
   // A line box is not a whole number of pixels at every zoom and every density,
   // so three lines of content can measure a hair over three lines of clamp. One
   // pixel of slack is the difference between "the brief has a fourth line" and
@@ -173,6 +176,7 @@ export function PinnedBrief({
       <div
         className="brief-shelf"
         data-open={open ? 'true' : undefined}
+        data-one-line={oneLine && !open ? 'true' : undefined}
         data-clipped={clipped && !open ? 'true' : undefined}
         onWheel={onWheel}
         onClick={onClick}

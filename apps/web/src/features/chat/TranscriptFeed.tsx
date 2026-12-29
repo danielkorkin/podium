@@ -1181,10 +1181,14 @@ export const TranscriptFeed = observer(function TranscriptFeed(
           <Observer>
             {() => {
               const { activity: tailActivity, session, lastRow, since } = turnTail(props)
-              const inline = lineOwnsTail(
-                folds.trailing ? foldShape.lines.get(folds.trailing.start) : undefined,
-                props,
-              )
+              // An open question card already says "Needs you · answer" (POD-216).
+              const inline =
+                ((livePendingAskIndex >= 0 || pendingAskBlock) &&
+                  tailActivity?.tone === 'attention') ||
+                lineOwnsTail(
+                  folds.trailing ? foldShape.lines.get(folds.trailing.start) : undefined,
+                  props,
+                )
               // The issue outcome is the ending (POD-2151): a stop keeps the agent's
               // last state (a retryable error, an interrupt), which must not trail it.
               // Only a wake the operator just asked for speaks after it.

@@ -22,7 +22,7 @@ describe('SessionModeChip', () => {
       />,
     )
     const chip = screen.getByTestId('session-mode')
-    expect(chip.textContent).toBe('default')
+    expect(chip.textContent).toBe('Permissionsdefault')
     expect(chip.dataset.provenance).toBe('observed')
     expect(chip.getAttribute('aria-label')).toContain('Asks before file edits and commands')
   })
@@ -34,7 +34,7 @@ describe('SessionModeChip', () => {
       />,
     )
     const chip = screen.getByTestId('session-mode')
-    expect(chip.textContent).toBe('auto')
+    expect(chip.textContent).toBe('Permissionsauto')
     expect(chip.dataset.provenance).toBe('requested')
     expect(chip.getAttribute('aria-label')).toContain('Requested, not yet confirmed')
   })

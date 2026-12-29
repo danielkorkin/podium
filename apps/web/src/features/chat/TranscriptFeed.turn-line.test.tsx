@@ -273,7 +273,9 @@ it('pauses at an interactive card, settles that seam on answer, and starts a new
     'Checking the branch.',
   )
   expect(line().querySelector('.asked-you')).toBeNull()
-  expect(host.querySelector('[data-testid="feed-tail"]')?.textContent).toContain(
+  // The card says it needs an answer; the end of the feed says it to a screen reader only.
+  expect(host.querySelector('[data-testid="feed-tail"]')).toBeNull()
+  expect(host.querySelector('[data-testid="feed-tail-inline"]')?.textContent).toContain(
     'Needs you · answer',
   )
   const first = line()

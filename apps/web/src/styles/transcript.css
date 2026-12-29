@@ -374,6 +374,26 @@ html[data-density="compact"] .brief-shelf {
   -webkit-mask-image: none;
   mask-image: none;
 }
+/* A question is open: one line, cut at its end rather than faded from below. */
+.brief-shelf[data-one-line="true"] {
+  align-items: center;
+  padding-block: 6px;
+}
+.brief-shelf[data-one-line="true"] .brief-shelf-text {
+  --brief-lines: 1;
+}
+.brief-shelf[data-one-line="true"][data-clipped="true"] .brief-shelf-text {
+  -webkit-mask-image: linear-gradient(to right, #000 80%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 80%, transparent 100%);
+}
+.brief-shelf[data-one-line="true"] .brief-shelf-side {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.brief-shelf[data-one-line="true"] .brief-shelf-toggle {
+  margin-top: 0;
+}
 .brief-shelf-text > :first-child {
   margin-top: 0;
 }
@@ -1068,8 +1088,8 @@ button.pane-branch:hover {
    keyline rather than receding like the rest of the machine voice. */
 .asked-you {
   position: relative;
-  border-left: 2px solid color-mix(in oklab, var(--warning) 70%, transparent);
-  border-radius: 0 6px 6px 0;
+  border: 1px solid color-mix(in oklab, var(--warning) 35%, transparent);
+  border-radius: var(--radius-md);
   background: color-mix(in oklab, var(--warning) 5%, transparent);
   padding: 8px 12px 6px;
 }
@@ -3425,8 +3445,7 @@ button.pane-branch:hover {
 }
 .feed-tail[data-tail="waiting"] .feed-tail-body {
   padding: 5px 11px 5px 8px;
-  border-left: 2px solid currentColor;
-  border-radius: 0 6px 6px 0;
+  border-radius: var(--radius-md);
   background: color-mix(in oklab, currentColor 10%, transparent);
 }
 .feed-tail[data-tail="waiting"] .feed-tail-label {
@@ -3442,14 +3461,28 @@ button.pane-branch:hover {
   font-family: var(--font-mono, ui-monospace, monospace);
 }
 .feed-tail[data-tail="error"] {
+  flex-wrap: wrap;
+  row-gap: 4px;
   color: var(--destructive-ink);
   padding-bottom: 8px;
 }
-.feed-tail[data-tail="error"] .feed-tail-body {
-  padding: 6px 10px 6px 8px;
-  border-left: 2px solid currentColor;
-  border-radius: 0 6px 6px 0;
-  background: color-mix(in oklab, currentColor 5%, transparent);
+/* The rule closes the first line; the reason and the actions sit under the words. */
+.feed-tail-error {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 24px;
+}
+.feed-tail-reason {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--shell-type-primary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .feed-tail[data-tail="error"] .feed-tail-label {
   font-weight: 600;
@@ -3779,28 +3812,6 @@ button.pane-branch:hover {
   align-items: center;
   gap: 2px;
 }
-.offer-fold-icon {
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  transition:
-    color 120ms ease,
-    background-color 120ms ease;
-}
-.offer-fold-icon:hover {
-  background: var(--secondary);
-  color: var(--text-strong);
-}
-.offer-fold-icon:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
 .offer-fold-chevron svg {
   transition: transform 180ms ease;
 }
@@ -3905,6 +3916,14 @@ button.pane-branch:hover {
   font-weight: 600;
   line-height: 16px;
 }
+/* Pending, but not on you: the gold stays for what is. */
+.offer-card-eyebrow[data-with-coordinator="true"] {
+  color: var(--muted-foreground);
+}
+.offer-card-eyebrow[data-with-coordinator="true"] .offer-card-dot {
+  background: currentColor;
+  box-shadow: none;
+}
 .offer-card-age {
   margin-left: -4px;
   font-variant-numeric: tabular-nums;
@@ -3923,14 +3942,17 @@ button.pane-branch:hover {
 /* Dismiss is a way out, not a peer of the chevron: it waits for the pointer. */
 .offer-card-dismiss {
   opacity: 0;
-  transition:
-    opacity 140ms ease,
-    color 120ms ease,
-    background-color 120ms ease;
+  transition: opacity 140ms ease;
 }
 .offer-card:hover .offer-card-dismiss,
 .offer-card-dismiss:focus-visible {
   opacity: 1;
+}
+/* No pointer to wait for on a touch screen. */
+@media (hover: none) {
+  .offer-card-dismiss {
+    opacity: 1;
+  }
 }
 .offer-card[data-collapsed="true"] .offer-fold-chevron svg {
   transform: rotate(-90deg);
@@ -3966,8 +3988,25 @@ button.pane-branch:hover {
   overflow: hidden;
 }
 /* The card is the container (`.offer-fold-root`): a narrow dock gets smaller
-   tiles so it can still show more than one before the "+N". */
+   tiles so it can still show more than one before the "+N", and every action a
+   full label: they share the row, then take one each. */
 @container (max-width: 520px) {
+  .offer-card-head {
+    gap: 4px;
+  }
+  .offer-fold-title {
+    -webkit-line-clamp: 4;
+  }
+  .offer-card-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 32px;
+    max-width: 100%;
+    height: auto;
+    padding-block: 6px;
+    line-height: 1.3;
+    white-space: normal;
+  }
   .offer-evidence {
     --offer-tile-w: 112px;
     --offer-tile-h: 70px;

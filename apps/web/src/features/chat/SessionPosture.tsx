@@ -29,7 +29,7 @@ export const SessionModeChip = observer(function SessionModeChip({
             <button
               data-pressable
               type="button"
-              className="model-token inline-flex h-7 min-w-0 max-w-full cursor-default items-center gap-1 rounded-[7px] px-2 text-[12px] leading-none text-text-dim focus-visible:outline-2 focus-visible:outline-ring"
+              className="model-token inline-flex h-7 min-w-0 max-w-full cursor-default items-center gap-1 rounded-md px-2 type-secondary leading-none text-text-dim focus-visible:outline-2 focus-visible:outline-ring"
               data-testid="session-mode"
               data-provenance={readout.source}
               aria-label={`Permissions: ${readout.mode}. ${why}`}
@@ -37,6 +37,9 @@ export const SessionModeChip = observer(function SessionModeChip({
           }
         >
           <ShieldCheck size={12} aria-hidden="true" className="flex-none" />
+          <span className="composer-foot-label" aria-hidden="true">
+            Permissions
+          </span>
           <span className="model-token-text min-w-0 truncate">{readout.mode}</span>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-[18rem] text-left">

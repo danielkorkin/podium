@@ -207,9 +207,21 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
           )}
           {ratio === undefined && <path d="M9 12h6" stroke="currentColor" strokeWidth="1.5" />}
         </svg>
-        <span aria-hidden="true" className="font-mono type-micro leading-none tabular-nums">
-          {percent === undefined ? '—' : `${percentages.format(percent)}%`}
+        {/* The ring names itself: a bare dash said nothing about what is unknown. */}
+        <span
+          aria-hidden="true"
+          className={cn(
+            'type-secondary leading-none',
+            percent === undefined ? 'composer-foot-name' : 'composer-foot-label',
+          )}
+        >
+          Context
         </span>
+        {percent !== undefined && (
+          <span aria-hidden="true" className="font-mono type-micro leading-none tabular-nums">
+            {percentages.format(percent)}%
+          </span>
+        )}
         {session.contextState === 'stale' && (
           <span
             aria-hidden="true"

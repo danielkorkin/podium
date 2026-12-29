@@ -26,6 +26,7 @@ import {
 } from '@/lib/quote/quote-sinks'
 import { findTokens, placeToken, serializeDraft, tokenAround } from '@/lib/quote/quote-tokens'
 import { cn } from '@/lib/utils'
+import { LimitOfferShownContext } from './agent-error-actions'
 import { AskAnythingTip, appendExample, askAnythingAnchor } from './ask-anything-tip'
 import { ChatComposer } from './ChatComposer'
 import { ChatRail } from './ChatRail'
@@ -479,30 +480,22 @@ const ConversationChatView = observer(function ConversationChatView({
             any DOM-order reader (text scrape, screen reader, tab order) met the
             scrolled-off prompt AGAIN at the bottom, just before the composer's
             live region — the desktop-only repeat the phone never showed. */}
-        {!compact && !curated && (
-          <PinnedBrief
-            brief={chat.scroll.pinnedBrief}
-            scrollerRef={chat.scrollerRef}
-            scrollBy={chat.scroll.scrollBy}
-            onJump={chat.scroll.scrollToPinned}
-            onBodyClick={(e) => {
-              handleChatMdClick(e, sessionId, chat.view.cwd, chat.openFile)
-            }}
-          />
-        )}
+        {!compact && !curated && <ChatPinnedBrief chat={chat} sessionId={sessionId} />}
         <Suspense fallback={null}>
           {curated ? (
             // A Concertmaster (POD-7211): its curated conversation takes the
             // transcript's place, with no reading rail, find or pinned brief.
             <ConcertmasterFeed chat={chat} sessionId={sessionId} compact={compact} />
           ) : (
-            <ConversationTranscript
-              chat={chat}
-              sessionId={sessionId}
-              onQuote={quoteIntoDraft}
-              outcome={outcome}
-              resumeTimedOut={resumeTimedOut}
-            />
+            <LimitOfferShownContext value={limitOfferShown}>
+              <ConversationTranscript
+                chat={chat}
+                sessionId={sessionId}
+                onQuote={quoteIntoDraft}
+                outcome={outcome}
+                resumeTimedOut={resumeTimedOut}
+              />
+            </LimitOfferShownContext>
           )}
         </Suspense>
         {/* The reading rail. Its map covers the RENDERED window (visibleRows), so
@@ -560,6 +553,28 @@ const ConversationChatView = observer(function ConversationChatView({
       />
       <ImageLightbox src={chat.lightbox} onClose={() => chat.setLightbox(null)} />
     </div>
+  )
+})
+
+/** One line while a question is open: the prompt must not cover what is asked (POD-216). */
+const ChatPinnedBrief = observer(function ChatPinnedBrief({
+  chat,
+  sessionId,
+}: {
+  chat: ChatSurface
+  sessionId: SessionId
+}): JSX.Element {
+  return (
+    <PinnedBrief
+      brief={chat.scroll.pinnedBrief}
+      oneLine={chat.view.livePendingAskIndex >= 0 || chat.view.blocked}
+      scrollerRef={chat.scrollerRef}
+      scrollBy={chat.scroll.scrollBy}
+      onJump={chat.scroll.scrollToPinned}
+      onBodyClick={(e) => {
+        handleChatMdClick(e, sessionId, chat.view.cwd, chat.openFile)
+      }}
+    />
   )
 })
 

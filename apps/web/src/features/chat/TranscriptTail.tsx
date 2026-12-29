@@ -16,6 +16,7 @@ import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import { useAgeNow } from '@/lib/clock-hooks'
 import { WorkingMark } from '@/lib/motion/WorkingMark'
+import { AgentErrorActions } from './agent-error-actions'
 
 /**
  * THE TAIL (POD-376) — the end of the feed, as ONE object in three states.
@@ -220,6 +221,9 @@ function coarseElapsed(ms: number): string {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`
 }
 
+/** A status phrase is lower case for the rows; here it opens a line. */
+const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
 export const TranscriptTail = observer(function TranscriptTail({
   activity,
   since,
@@ -311,7 +315,9 @@ export const TranscriptTail = observer(function TranscriptTail({
           )}
         </span>
         <span className="feed-tail-label">{label}</span>
-        {state.detail && <span className="feed-tail-detail">{state.detail}</span>}
+        {state.detail && kind !== 'error' && (
+          <span className="feed-tail-detail">{state.detail}</span>
+        )}
         {/* The working timer lives inside the live region, so it is hidden from
             it: a counter that announces once a second says nothing and blocks
             everything else. The still figures stay readable. */}
@@ -322,6 +328,15 @@ export const TranscriptTail = observer(function TranscriptTail({
         )}
       </span>
       <span className="feed-tail-rule" aria-hidden="true" />
+      {/* WHY, IN FULL, AND WHAT TO DO (POD-216). The reason is the provider's own
+          sentence and often holds the only useful fact, such as when a limit
+          resets, so it wraps instead of ending in an ellipsis. */}
+      {kind === 'error' && (
+        <div className="feed-tail-error">
+          {state.detail && <p className="feed-tail-reason">{sentence(state.detail)}</p>}
+          {session && 'sessionId' in session && <AgentErrorActions session={session} />}
+        </div>
+      )}
     </div>
   )
 })

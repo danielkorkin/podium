@@ -294,7 +294,7 @@ describe("the composer's model and mode chips (POD-7002)", () => {
     const model = container.querySelector('[data-testid="session-model"]')
     const mode = container.querySelector('[data-testid="session-mode"]')
     expect(model?.getAttribute('data-provenance')).toBe('observed')
-    expect(mode?.textContent).toBe('auto')
+    expect(mode?.textContent).toBe('Permissionsauto')
     expect(mode?.getAttribute('data-provenance')).toBe('observed')
   })
 })

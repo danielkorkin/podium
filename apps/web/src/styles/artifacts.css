@@ -110,27 +110,6 @@
 .artifacts-search input::placeholder {
   color: var(--text-dim);
 }
-.artifacts-view-toggle {
-  display: inline-flex;
-  gap: 2px;
-  border-radius: 7px;
-  padding: 2px;
-  background: color-mix(in srgb, var(--text-strong) 4.5%, transparent);
-}
-.artifacts-view-toggle button {
-  display: flex;
-  width: 26px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  color: var(--text-dim);
-}
-.artifacts-view-toggle button[data-active] {
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--carve-drop) 80%, transparent);
-}
 .artifacts-section {
   display: flex;
   flex-direction: column;

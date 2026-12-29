@@ -16,6 +16,7 @@ import { needsYouLabel } from '@podium/model/browser'
 import { CircleHelp, SquareTerminal } from 'lucide-react'
 import type { JSX, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { ChatBlock } from './chat'
 import { useOpenTerminal } from './open-terminal'
@@ -644,7 +645,7 @@ export function AskUserQuestionCard({
                                     ? 'text-foreground'
                                     : 'text-text-dim'
                                   : chosen
-                                    ? 'bg-primary text-primary-foreground'
+                                    ? 'bg-foreground text-background'
                                     : primaryAction
                                       ? 'bg-primary text-primary-foreground'
                                       : 'bg-foreground/[0.06] text-muted-foreground',
@@ -707,7 +708,7 @@ export function AskUserQuestionCard({
                             className={cn(
                               baseCls,
                               'w-full border border-transparent px-2 pt-1.5 pb-[7px] transition-colors',
-                              chosen && 'border-primary/35 bg-primary/[0.08]',
+                              chosen && 'border-border-strong bg-wash-strong',
                               !chosen && primaryAction && 'border-primary/30 bg-primary/[0.035]',
                               locked
                                 ? cn('cursor-default', !chosen && 'opacity-40')
@@ -776,27 +777,26 @@ export function AskUserQuestionCard({
         {/* Several questions, or a multi-select: the set is sent on one press. */}
         {pending && questions.length > 0 && !commitsOnClick && (
           <div className="mt-2.5 flex items-center gap-2.5">
-            <button
-              data-pressable
+            <Button
               type="button"
+              size="sm"
               disabled={locked || !allAnswered}
               aria-busy={submitState === 'sending' || undefined}
               onClick={() => void submit(picks, custom)}
-              className="h-[26px] rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-85 disabled:cursor-default disabled:opacity-40"
             >
               {questions.length > 1 ? 'Send answers' : 'Send answer'}
-            </button>
+            </Button>
             {canSkip && (
-              <button
-                data-pressable
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 data-testid="ask-skip"
                 disabled={locked}
                 onClick={() => void skip()}
-                className="h-[26px] rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-default disabled:opacity-40"
               >
                 Skip
-              </button>
+              </Button>
             )}
             <span className="font-mono shell-type-micro tracking-[0.05em] text-text-dim">
               {questions.length > 1 && remaining > 0 ? `${remaining} left · ` : ''}
@@ -809,16 +809,16 @@ export function AskUserQuestionCard({
         {pending && commitsOnClick && (
           <div className="mt-2 flex items-center gap-2.5">
             {canSkip && (
-              <button
-                data-pressable
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 data-testid="ask-skip"
                 disabled={locked}
                 onClick={() => void skip()}
-                className="h-[26px] rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-default disabled:opacity-40"
               >
                 Skip
-              </button>
+              </Button>
             )}
             <span className="font-mono shell-type-micro tracking-[0.05em] text-text-dim">
               digits choose · ↑↓ move · ↵ free text{canSkip && ' · esc skip'}
@@ -833,16 +833,16 @@ export function AskUserQuestionCard({
             {openTerminal ? (
               <>
                 <span>This menu can be answered in the terminal.</span>
-                <button
-                  data-pressable
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   data-testid="ask-open-terminal"
                   onClick={openTerminal}
-                  className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-foreground/[0.04]"
                 >
-                  <SquareTerminal size={12} aria-hidden="true" />
+                  <SquareTerminal aria-hidden="true" />
                   Answer in terminal
-                </button>
+                </Button>
               </>
             ) : (
               <span>This menu can be answered in the session's terminal.</span>

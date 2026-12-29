@@ -21,6 +21,7 @@ import type { JSX, ReactNode, RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePanelVisible } from '@/app/panel-visible'
 import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 import { AtMentionMenu } from '@/lib/at-mention/AtMentionMenu'
 import { useAtMenu, useAtTrigger } from '@/lib/at-mention/useAtMention'
@@ -440,9 +441,9 @@ export const ChatComposer = observer(function ChatComposer({
       {/* ⌘ is drawn, not typed: Geist has no glyph for it, and the
           fallback face sets it heavier and lower than the letter. */}
       {chordKeys().map((key) => (
-        <kbd key={key}>
+        <Kbd key={key}>
           {key === '⌘' ? <Command size={10} strokeWidth={2.25} aria-hidden="true" /> : key}
-        </kbd>
+        </Kbd>
       ))}
     </span>
   )
@@ -924,7 +925,8 @@ export const ChatComposer = observer(function ChatComposer({
             {/* ONE CALM LINE (POD-2076): without a model chip the field and its
                 attach · mic · send cluster share a row; the cluster rides the
                 last line as the field grows. */}
-            {!footRow && chord}
+            {/* Shown only over an empty field, so it takes no room from words. */}
+            {chord}
             {!footRow && actionCluster}
           </div>
           {!replying && (
@@ -937,15 +939,11 @@ export const ChatComposer = observer(function ChatComposer({
           {footRow && (
             // Give model/effort and their context circle a readable line when
             // a narrow pane needs the send actions on a second line.
-            <div
-              className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2"
-              data-testid="composer-foot"
-            >
-              <div className="-ml-2 flex min-w-0 flex-[1_1_16rem] items-center">
-                {!replying && modelControl}
+            <div className="composer-foot" data-testid="composer-foot">
+              <div className="composer-foot-row">
+                <div className="composer-foot-controls">{!replying && modelControl}</div>
+                {actionCluster}
               </div>
-              {chord}
-              {actionCluster}
             </div>
           )}
         </div>
