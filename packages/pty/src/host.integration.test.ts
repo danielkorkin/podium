@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
-import { tmpdir } from 'node:os'
+import { constants, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -103,7 +103,7 @@ function rawCreate(args: string[]): { status: number | null; stderr: string } {
 
 beforeAll(() => {
   if (!hostAvailable) return
-  root = mkdtempSync(join(tmpdir(), 'podium-host-it-'))
+  root = mkdtempSync(join(tmpdir(), 'phi-'))
   for (const k of [
     'PODIUM_STATE_DIR',
     'PODIUM_HOST_SOCKET_DIR',
@@ -369,7 +369,7 @@ describe.skipIf(!hostAvailable)('podium-host: SPEC-6 acceptance', () => {
     // SIGWINCH). SIGNAL has no ack and the pty buffer keeps draining after the
     // stop, so PROVE the stop landed: poll STATUS until seqHigh is identical
     // across two reads 150 ms apart, and compute the expectation from that.
-    c.signal(19)
+    c.signal(constants.signals.SIGSTOP) // its number differs between Linux and macOS
     try {
       let st = await c.status()
       const deadline = Date.now() + 5000
@@ -407,7 +407,7 @@ describe.skipIf(!hostAvailable)('podium-host: SPEC-6 acceptance', () => {
       // Always resume and tear down, or a retry attaches to a stopped child. The
       // STATUS round trip proves the SIGCONT frame was processed before the
       // socket is destroyed (destroy drops unflushed writes).
-      c.signal(18)
+      c.signal(constants.signals.SIGCONT)
       await c.status().catch(() => {})
       c.destroy()
     }
@@ -952,7 +952,7 @@ describe.skipIf(!hostAvailable)('podium-host hands a credential over on a pipe (
     '-e',
     `const fs = require('node:fs')
      const fd = Number(process.env.CRED_FD)
-     const held = fs.readFileSync('/proc/self/fd/' + fd, 'utf8')
+     const held = fs.readFileSync('/dev/fd/' + fd, 'utf8')
      const inEnv = Object.values(process.env).some((v) => v && v.includes(held))
      process.stdout.write('held=' + held + ' env=' + inEnv + ' fd=' + fd + '\\n')`,
   ]

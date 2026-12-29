@@ -16,7 +16,7 @@
  * real processes, real ptys); never the unit lane.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readlinkSync, rmSync } from 'node:fs'
+import { closeSync, constants, mkdtempSync, openSync, readlinkSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,12 +46,24 @@ const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)
 
 /** What the CHILD's tty says: `stty size` on the pts its stdin is. */
 function childTty(pid: number): { cols: number; rows: number } {
-  const pts = readlinkSync(`/proc/${pid}/fd/0`)
-  const [rows, cols] = execFileSync('stty', ['-F', pts, 'size'], { encoding: 'utf8' })
-    .trim()
-    .split(/\s+/)
-    .map(Number)
-  return { cols: cols as number, rows: rows as number }
+  // macOS has no /proc: `ps` names the terminal there (`ttys004`).
+  const tty =
+    process.platform === 'linux'
+      ? readlinkSync(`/proc/${pid}/fd/0`)
+      : `/dev/${execFileSync('ps', ['-o', 'tty=', '-p', String(pid)], { encoding: 'utf8' }).trim()}`
+  const fd = openSync(tty, constants.O_RDONLY | constants.O_NOCTTY)
+  try {
+    const [rows, cols] = execFileSync('stty', ['size'], {
+      encoding: 'utf8',
+      stdio: [fd, 'pipe', 'pipe'],
+    })
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+    return { cols: cols as number, rows: rows as number }
+  } finally {
+    closeSync(fd)
+  }
 }
 
 function label(tag: string): string {
