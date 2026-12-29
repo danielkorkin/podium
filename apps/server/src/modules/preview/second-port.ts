@@ -7,7 +7,9 @@
  *   log and no `Referer` gets it. The page at `/__podium/open` trades it for the grant.
  * - THE GRANT is 128 random bits in an `HttpOnly` cookie. It ends with its preview.
  * - ONE APP AT A TIME PER BROWSER: another app ends the last one, and `Clear-Site-Data` takes what
- *   that stored. Never the cookies: they are the host's, Podium's sign-in among them.
+ *   that stored. Never the cookies: they are the host's, Podium's sign-in among them. A PAGE OF THE
+ *   LAST APP THAT STAYS OPEN has the origin and the grant of the next one, so it can read and use
+ *   that. Nothing the server sees tells the two apart; the person is told to close it.
  * - NO SERVICE WORKERS: one would answer for the next app too, and for the pages here.
  *
  * WHAT THE APP MAY NOT TOUCH is Podium's sign-in on the same host. The guard on Podium's port
@@ -61,6 +63,8 @@ const say = (status: number, text: string): Response =>
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
   })
 
+const LAST_APP =
+  'Another preview was opened in this browser. It shows one at a time here. If a page of this app is still open in another tab or window, close it: it can read and use the other app.'
 const ENDED = 'This preview has ended. Open it again from Podium.'
 
 function cookiesNamed(request: Request, name: string): string[] {
@@ -187,7 +191,7 @@ export class SecondPort {
 
     const headers = new Headers({ 'cache-control': 'no-store' })
     if (last !== code.preview) {
-      last?.end('Another preview was opened in this browser. It shows one at a time here.')
+      last?.end(LAST_APP)
       headers.set('clear-site-data', '"cache", "storage"')
     }
     const grant = secret()

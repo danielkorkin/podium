@@ -113,7 +113,8 @@ sign-in. Podium keeps it from reading, using or replacing that sign-in, and refu
 asks of it. This remains:
 
 - **Everybody is signed out once** when the port is turned on, because the sign-in gets another
-  cookie name. The name stays when the port is turned off, so nobody is signed out then.
+  cookie name. The name stays when the port is turned off, so nobody is signed out then. Podium also
+  goes on refusing requests from other ports of its host name.
 - **An app can sign you out**, also through a package it uses: it can fill the browser's cookies.
   While its page is open it can do that again. Close the page, then sign in.
 - **Other programs on the host name.** To end such a flood Podium clears every cookie of the host
@@ -126,8 +127,10 @@ asks of it. This remains:
   an app could sign a signed-out browser in as somebody else. Podium tries this before it shows an
   app, whatever the browser calls itself. Inviting a second person ends these previews, and the
   invite form says so.
+- **Close the last app before you open the next.** A page of it that is still open, in a tab or in a
+  window it opened, can read and use the next app you preview: both have the same address.
 - **A page that is still open** after its preview ended keeps running its scripts until you close it,
-  so it can still do what this list says.
+  so it can still do what this list says, also after the port was turned off.
 
 **Tested with** Chromium and Playwright's WebKit, which is not Safari itself. Safari and Firefox are
 untested. A browser too old to send `Sec-Fetch-*` headers cannot sign in while the port is on.

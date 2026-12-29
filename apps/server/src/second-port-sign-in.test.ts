@@ -1,6 +1,7 @@
 /**
  * POD-24: a server whose previews have a second port gives a Safari user a sign-in cookie that is
- * no weaker than the one every other server gives. Real servers, the real sign-in route.
+ * no weaker than the one every other server gives, and guards it after the port was turned off.
+ * Real servers, the real sign-in route.
  */
 import { afterEach, expect, it } from 'vitest'
 import {
@@ -24,14 +25,20 @@ afterEach(async () => {
 async function server(config: Record<string, unknown>) {
   const instance = await startTwoMemberInstance({ config: { ...HOST, ...config } })
   instances.push(instance)
-  const ask = async (path: string, userAgent: string, cookie?: string, body?: unknown) =>
+  const ask = async (
+    path: string,
+    userAgent: string,
+    cookie?: string,
+    body?: unknown,
+    site = 'same-origin',
+  ) =>
     await fetch(new URL(path, instance.origin), {
       method: body ? 'POST' : 'GET',
       headers: {
         host: 'podium.example',
-        origin: HOST.publicUrl,
+        ...(site === 'same-origin' ? { origin: HOST.publicUrl } : {}),
         'x-forwarded-proto': 'https',
-        'sec-fetch-site': 'same-origin',
+        'sec-fetch-site': site,
         'user-agent': userAgent,
         ...(cookie ? { cookie } : {}),
         ...(body ? { 'content-type': 'application/json' } : {}),
@@ -51,7 +58,10 @@ async function server(config: Record<string, unknown>) {
   }
   const signedIn = async (userAgent: string, cookie: string) =>
     (await ask('/auth/members/list', userAgent, cookie)).status === 200
-  return { signIn, signedIn }
+  /** What a page on another port of the host gets, with the person's cookie. */
+  const fromAnApp = async (cookie: string) =>
+    (await ask('/auth/members/list', SAFARI.mac, cookie, undefined, 'same-site')).status
+  return { signIn, signedIn, fromAnApp }
 }
 
 it('gives Safari a cookie at least as strict as any other server does, and reads no other', async () => {
@@ -73,4 +83,12 @@ it('gives Safari a cookie at least as strict as any other server does, and reads
     expect(await withPort.signedIn(agent, `${cookie.name}=${cookie.value}`)).toBe(true)
     expect(await withPort.signedIn(agent, `${usual.name}=${cookie.value}`)).toBe(false)
   }
+}, 60_000)
+
+it('still refuses an app that was left open when the port was turned off', async () => {
+  const off = await server({ signInCookies: 'http-only' })
+  const cookie = await off.signIn(SAFARI.mac)
+  const pair = `${cookie.name}=${cookie.value}`
+  expect(await off.signedIn(SAFARI.mac, pair)).toBe(true)
+  expect(await off.fromAnApp(pair)).toBe(403)
 }, 60_000)

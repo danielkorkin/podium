@@ -299,6 +299,31 @@ test('an app’s headers reach no cookie of Podium’s and nothing it stored', a
   await context.close()
 })
 
+test('a page of the last app that stays open can use the next app, and is named', async ({
+  browser,
+}) => {
+  // Accepted and said to the person: both have one origin and one grant (docs/live-previews.md).
+  const context = await newContext(browser)
+  const podium = await podiumPage(context)
+  await signIn(podium)
+  const last = await openApp(podium)
+  await expect(last.locator('#folder')).toContainText('/orders')
+  await openApp(podium, 1)
+  const read = await last.evaluate(async () => await (await fetch('/')).text())
+  expect(read).toContain('/other')
+  // Podium itself stays out of its reach.
+  const podiums = await last.evaluate(
+    async (url) =>
+      await fetch(url, { credentials: 'include' }).then(
+        () => 'read',
+        () => 'refused',
+      ),
+    `${PODIUM}/auth/members/list`,
+  )
+  expect(podiums).toBe('refused')
+  await context.close()
+})
+
 test('an app cannot sign anybody in or keep a person out', async ({ browser, browserName }) => {
   const context = await newContext(browser)
   const podium = await podiumPage(context)

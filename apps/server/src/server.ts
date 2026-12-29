@@ -43,6 +43,7 @@ import {
   resolvePublicUrl,
   resolveServerProcessRoles,
   resolveSetting,
+  resolveSignInCookies,
   resolveTranscriptLake,
   resolveUpdateScope,
   type ServerProcessRole,
@@ -1169,10 +1170,11 @@ async function bootServer(
         trustedProxyHops,
         publicUrl: claimedPublicUrl,
       })
-  // PREVIEWS ON A SECOND PORT OF THIS HOST (POD-24): what their apps may ask of this one. A
-  // machine child has its parent in front.
+  // PREVIEWS ON A SECOND PORT OF THIS HOST (POD-24): what their apps may ask of this one. Also
+  // after the port was turned off: a page left open goes on in its browser. A machine child has
+  // its parent in front.
   const guardsSecondPort =
-    !hosted && !asMachineChild && loadConfig().preview?.secondPort !== undefined
+    !hosted && !asMachineChild && resolveSignInCookies(loadConfig()) !== undefined
   const secondPortRefusal = guardsSecondPort
     ? createSecondPortGuard({ originPolicy, trustedProxyHops })
     : undefined

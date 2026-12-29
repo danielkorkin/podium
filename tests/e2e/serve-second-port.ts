@@ -92,7 +92,7 @@ const APP = `
 const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch(request) {
   const headers = new Headers({ 'content-type': 'text/html', 'x-app': 'yes' })
   for (const [name, value] of JSON.parse(new URL(request.url).searchParams.get('headers') ?? '[]')) headers.append(name, value)
-  return new Response('<!doctype html><title>app</title><p id=cookies>' + (request.headers.get('cookie') ?? 'none') + '</p>', { headers })
+  return new Response('<!doctype html><title>app</title><p id=cookies>' + (request.headers.get('cookie') ?? 'none') + '</p><p id=folder>' + process.cwd() + '</p>', { headers })
 } })
 process.stdout.write(String(server.port))`
 const store = instance.handle.registry.sessionStore

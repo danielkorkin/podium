@@ -1,5 +1,6 @@
 /**
- * PODIUM'S OWN PORT WHILE PREVIEWS HAVE A SECOND ONE ON THE SAME HOST (POD-24).
+ * PODIUM'S OWN PORT ONCE PREVIEWS HAD A SECOND ONE ON THE SAME HOST (POD-24), also after it was
+ * turned off: a page of an app left open goes on in its browser.
  *
  * A previewed app is then SAME-SITE with Podium: the browser sends Podium's sign-in with the app's
  * requests to Podium, and lets the app's scripts add cookies for the host. So every HTTPS request
