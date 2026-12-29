@@ -30,16 +30,10 @@ test('workflow library: creates, revises, publishes, and persists a workflow', a
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Description').fill('Created through the real workflow UI')
   await page.getByLabel('Instructions (Markdown)').fill('Research first, then implement.')
-  await page.getByLabel('Ordered steps (JSON)').fill(
-    JSON.stringify([
-      {
-        id: 'research',
-        title: 'Research',
-        instructions: 'Inspect the system.',
-        completionGuidance: 'Unknowns resolved.',
-      },
-    ]),
-  )
+  await page.getByRole('button', { name: 'Add step' }).click()
+  await page.getByLabel('Title').fill('Research')
+  await page.getByLabel('What to do').fill('Inspect the system.')
+  await page.getByLabel('Done when').fill('Unknowns resolved.')
   await page.getByRole('button', { name: 'Create workflow' }).click()
 
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 15_000 })

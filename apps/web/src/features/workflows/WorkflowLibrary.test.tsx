@@ -94,7 +94,9 @@ function editor(
       return screen.getByRole('textbox', { name: 'Instructions (Markdown)' }) as HTMLTextAreaElement
     },
     get steps() {
-      return screen.getByRole('textbox', { name: 'Ordered steps (JSON)' }) as HTMLTextAreaElement
+      const toggle = screen.queryByRole('button', { name: 'Edit as JSON' })
+      if (toggle) fireEvent.click(toggle)
+      return screen.getByRole('textbox', { name: 'Steps as JSON' }) as HTMLTextAreaElement
     },
   }
 }

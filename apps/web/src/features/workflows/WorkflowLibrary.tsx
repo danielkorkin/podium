@@ -16,8 +16,12 @@
 import { workflowRevisionDetail } from '@podium/client-core/values'
 import { type WorkflowRights, workflowCommands } from '@podium/client-core/workflow-commands'
 import { formatTime } from '@podium/client-graph/cron-format'
-import type { WorkflowBindingRow, WorkflowsSource } from '@podium/client-graph/use-workflows'
-import { type WorkflowBindingTarget, type WorkflowScope, WorkflowStep } from '@podium/protocol'
+import type {
+  AgentProfileRow,
+  WorkflowBindingRow,
+  WorkflowsSource,
+} from '@podium/client-graph/use-workflows'
+import type { WorkflowBindingTarget, WorkflowScope } from '@podium/protocol'
 import { FolderGit2, Globe, ListChecks, MessageSquare, Plus, Workflow } from 'lucide-react'
 import type { FormEvent, JSX } from 'react'
 import { useId, useState } from 'react'
@@ -34,9 +38,11 @@ import {
 } from '@/components/ui/select'
 import { EmptyState, InlineError, Notice } from '@/components/ui/states'
 import { Textarea } from '@/components/ui/textarea'
+import { StepsEditor } from './StepsEditor'
 import { TargetName, TargetPicker } from './target-picker'
 import { TARGET_WORD } from './targets'
 import { useWorkflowEditDraft } from './use-workflow-edit-draft'
+import { parseSteps, readSteps } from './workflow-steps'
 import { CommandButton, type Dispatch, Field } from './workflow-ui'
 
 /** The one worked example: what a person sees before they have written any. */
@@ -54,38 +60,6 @@ const EXAMPLE = {
     null,
     2,
   ),
-}
-
-function parseSteps(raw: string): unknown[] {
-  const parsed = JSON.parse(raw) as unknown
-  if (!Array.isArray(parsed)) throw new Error('Steps must be a JSON array.')
-  return parsed
-}
-
-/** The steps as written, read back: their titles, or what to fix. */
-function readSteps(raw: string): { titles: string[]; problem: string | null } {
-  let parsed: unknown[]
-  try {
-    parsed = parseSteps(raw)
-  } catch {
-    return {
-      titles: [],
-      problem: 'This isn’t a valid list yet. Check the brackets, quotes and commas.',
-    }
-  }
-  const titles: string[] = []
-  for (const [index, step] of parsed.entries()) {
-    const read = WorkflowStep.safeParse(step)
-    if (!read.success) {
-      const field = read.error.issues[0]?.path[0]
-      return {
-        titles: [],
-        problem: `Step ${index + 1} needs ${field ? `a valid “${String(field)}”` : 'an “id” and a “title”'}.`,
-      }
-    }
-    titles.push(read.data.title)
-  }
-  return { titles, problem: null }
 }
 
 /** Where a workflow is offered, by name. */
@@ -195,15 +169,16 @@ export function WorkflowLibrary({
 function WorkflowText({
   instructions,
   steps,
+  profiles,
   onInstructions,
   onSteps,
 }: {
   instructions: string
   steps: string
+  profiles: readonly AgentProfileRow[]
   onInstructions: (value: string) => void
   onSteps: (value: string) => void
 }): JSX.Element {
-  const { titles, problem } = readSteps(steps)
   return (
     <>
       <Field
@@ -216,32 +191,7 @@ function WorkflowText({
           className="max-h-96 min-h-36 font-mono"
         />
       </Field>
-      <Field
-        label="Ordered steps (JSON)"
-        error={problem}
-        help={
-          titles.length === 0 ? (
-            <>
-              Optional. One step looks like{' '}
-              <code>
-                {'{ "id": "fix", "title": "Fix it", "instructions": "Make the test pass." }'}
-              </code>
-            </>
-          ) : (
-            <>
-              {titles.length === 1 ? '1 step' : `${titles.length} steps, in this order`}:{' '}
-              {titles.join(' → ')}
-            </>
-          )
-        }
-      >
-        <Textarea
-          value={steps}
-          onChange={(event) => onSteps(event.target.value)}
-          spellCheck={false}
-          className="max-h-80 min-h-24 font-mono"
-        />
-      </Field>
+      <StepsEditor value={steps} onChange={onSteps} profiles={profiles} />
     </>
   )
 }
@@ -354,6 +304,7 @@ function CreateWorkflow({
       <WorkflowText
         instructions={instructions}
         steps={steps}
+        profiles={source.profiles}
         onInstructions={setInstructions}
         onSteps={setSteps}
       />
@@ -504,6 +455,7 @@ function WorkflowEditor({
       <WorkflowText
         instructions={draft.instructions}
         steps={draft.steps}
+        profiles={source.profiles}
         onInstructions={draft.setInstructions}
         onSteps={draft.setSteps}
       />

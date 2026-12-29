@@ -100,7 +100,6 @@ test.describe('interaction feedback contract', () => {
 
     const name = `Feedback workflow ${Date.now()}`
     await page.getByLabel('Name').fill(name)
-    await page.getByLabel('Ordered steps (JSON)').fill('[]')
     const create = page.getByRole('button', { name: 'Create workflow' })
     const widthBefore = await create.evaluate((element) => element.getBoundingClientRect().width)
     await create.click()
@@ -116,11 +115,12 @@ test.describe('interaction feedback contract', () => {
 
     await page.getByRole('button', { name: 'New workflow' }).click()
     await page.getByLabel('Name').fill('Invalid workflow')
-    await page.getByLabel('Ordered steps (JSON)').fill('{ not-json')
+    await page.getByRole('button', { name: 'Edit as JSON' }).click()
+    await page.getByLabel('Steps as JSON').fill('{ not-json')
     await expect(page.getByText('This isn’t a valid list yet.', { exact: false })).toBeVisible()
-    await expect(page.getByLabel('Ordered steps (JSON)')).toHaveValue('{ not-json')
+    await expect(page.getByLabel('Steps as JSON')).toHaveValue('{ not-json')
     await expect(page.getByRole('button', { name: 'Create workflow' })).toBeDisabled()
-    await page.getByLabel('Ordered steps (JSON)').fill('[]')
+    await page.getByLabel('Steps as JSON').fill('[]')
     await expect(page.getByRole('button', { name: 'Create workflow' })).toBeEnabled()
   })
 })

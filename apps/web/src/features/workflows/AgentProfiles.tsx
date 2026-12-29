@@ -53,9 +53,8 @@ export function AgentProfiles({ source }: { source: WorkflowsSource }): JSX.Elem
       <div className="mx-auto max-w-3xl">
         <h2 className="type-title font-semibold text-text-strong">Agent profiles</h2>
         <p className="mt-0.5 mb-4 type-secondary text-pretty text-muted-foreground">
-          The agent, model and effort a step can run with. A step picks one with{' '}
-          <code>"agentProfile": "build"</code>. Change profiles with <code>podium profile</code> in
-          a terminal.
+          The agent, model and effort a step can run with. Pick one on a step in the library. Change
+          profiles with <code>podium profile</code> in a terminal.
         </p>
         {source.profiles.length === 0 ? (
           <EmptyState icon={<Bot />} title="No agent profiles">
