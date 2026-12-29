@@ -30,6 +30,7 @@ import {
   type RepoId,
 } from '@podium/model'
 import { formatIssueRef, parseIssueRef } from '@podium/protocol'
+import { endedOnConflict } from '@podium/protocol/command-status'
 import type { ConflictCommit, IssueConflictFacts, RebaseInProgress } from '@podium/protocol/daemon'
 import type { IssueRow, SessionStore } from '../../store'
 import type { EffectRow } from '../../store/effects'
@@ -213,12 +214,6 @@ type Reads = Pick<SessionStore, 'issues' | 'effects' | 'repos'>
 type MayRead = (id: string) => boolean | Promise<boolean>
 
 const textOf = (row: IssueRow): string => row.brief?.trim() || row.description
-
-/** A rebase, or a merge's rebase, whose record ended on a conflict. */
-export const endedOnConflict = (record: EffectRow): boolean =>
-  (record.kind === ISSUE_GIT_KIND.rebase || record.kind === ISSUE_GIT_KIND.merge) &&
-  record.status === 'failed' &&
-  record.error?.code === 'conflict'
 
 /** The task and the record, when there is still a conflict to resolve; refused with why not. */
 export async function conflictedTask(

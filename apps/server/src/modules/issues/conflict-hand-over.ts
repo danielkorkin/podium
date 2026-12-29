@@ -19,18 +19,17 @@
  * conflict can be handed over again.
  */
 import type { IssueId, SessionId, SessionMeta, UserId } from '@podium/model'
-import { type ConflictHandedOver, conflictHandedOver } from '@podium/protocol/command-status'
+import {
+  type ConflictHandedOver,
+  conflictHandedOver,
+  endedOnConflict,
+} from '@podium/protocol/command-status'
 import type { GitConflictAnswer } from '@podium/protocol/daemon'
 import { derivedMessageId, derivedSessionId } from '../../message-ids'
 import type { SessionStore } from '../../store'
 import type { RoutedAgent } from '../agent-profiles/routing'
 import { sessionLaunchOf } from '../sessions/launch-submit'
-import {
-  conflictedTask,
-  conflictPrompt,
-  endedOnConflict,
-  readConflict,
-} from './conflict-resolution'
+import { conflictedTask, conflictPrompt, readConflict } from './conflict-resolution'
 import { IssueRefusal } from './service/refusal'
 import type { IssueWriter } from './service/types'
 
