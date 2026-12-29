@@ -197,8 +197,8 @@ Grok, then in `--join` mode it:
 - writes a `daemon`-mode config (`serverUrl` + one-shot pairing code) to
   `~/.podium/config.json`,
 - securely receives allowlisted native-agent credential files from an online machine,
-- installs a **systemd `--user`** unit at `~/.config/systemd/user/podium-daemon.service`,
-- enables lingering and starts it (`systemctl --user enable --now podium-daemon`), or starts
+- installs a **systemd `--user`** unit at `~/.config/systemd/user/podium.service`,
+- enables lingering and starts it (`systemctl --user enable --now podium`), or starts
   a detached daemon automatically when user systemd is unavailable.
 
 The new machine then shows up under **Settings → Machines**. The pairing code is single-use
@@ -283,21 +283,56 @@ updates on their own. Debug/`tauri dev` builds do not use the production updater
 artifacts are promoted explicitly rather than built on every push; see
 [Desktop releases](desktop-releases.md).
 
-## Running the daemon as a system service (`--system`)
+## Running the daemon under a dedicated account
 
-The installer's `--join` flow uses a per-user systemd unit, which is the right default. If
-you instead want a **system-wide** daemon (running as a dedicated `podium` user, started at
-boot regardless of login), use the template at
-[`../scripts/systemd/podium-daemon-system.service`](../scripts/systemd/podium-daemon-system.service):
+The service that `--join` installs already starts at boot and keeps running with nobody logged
+in, because the installer turns on lingering for the account. To keep agents out of your own
+account as well, give Podium an account of its own and join from there.
+
+There is no system-wide unit in `/etc/systemd/system`. `podium status`, `podium restart`,
+`podium logs` and updates all manage the account's own `podium.service`, and would not see one.
+
+1. As an administrator, install the prerequisites, because the new account has no `sudo`. On
+   Debian or Ubuntu:
+
+   ```bash
+   sudo apt-get install -y ca-certificates curl openssl tar gzip coreutils git dbus-user-session
+   ```
+
+2. Create the account and let its services run without a login:
+
+   ```bash
+   sudo useradd --create-home --shell /bin/bash podium
+   sudo loginctl enable-linger podium
+   ```
+
+3. Open a shell as that account, and tell it where its service manager is (`sudo` does not):
+
+   ```bash
+   sudo -iu podium
+   export XDG_RUNTIME_DIR=/run/user/$(id -u)
+   ```
+
+4. In that shell, paste the command from **Settings → Machines → Add machine**. It should
+   report that the daemon was started as a systemd service.
+
+To check on it later, repeat step 3 and run `podium status`, `podium logs` or `podium restart`.
+
+Agents on this machine run as `podium`: their sign-ins and repositories live in `/home/podium`,
+and they can reach only what that account can.
+
+**If you installed the old system-wide unit** (`/etc/systemd/system/podium-daemon.service`),
+remove it before joining:
 
 ```bash
-sudo cp scripts/systemd/podium-daemon-system.service /etc/systemd/system/podium-daemon.service
-sudo systemctl enable --now podium-daemon
+sudo systemctl disable --now podium-daemon
+sudo rm /etc/systemd/system/podium-daemon.service
+sudo systemctl daemon-reload
 ```
 
-It expects a `podium` binary on `PATH` (the unit's `ExecStart` is `/usr/local/bin/podium daemon`)
-and a writable `PODIUM_STATE_DIR` (the template sets `/var/lib/podium`, owned by the `User=podium`).
-Run `podium join-config <TOKEN>` as that user first so the daemon has its config.
+Skip `useradd` if the `podium` account already exists, but make sure it has a home directory it
+can write to. The old daemon kept its identity in `/var/lib/podium`, so the machine joins as a
+new one; remove the old entry under **Settings → Machines**.
 
 ## Troubleshooting
 
