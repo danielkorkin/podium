@@ -44,6 +44,15 @@ const done = session({
 })
 
 describe('AgentStatusGlyph — tab variant', () => {
+  it('marks a failed agent red on its tab, and any other need gold (POD-216)', () => {
+    const mark = (reason: 'failed' | 'answer') =>
+      render(<AgentStatusGlyph session={waiting} reason={reason} />).container
+        .firstElementChild as HTMLElement
+    expect(mark('failed').style.background).toBe('var(--destructive)')
+    expect(mark('failed').getAttribute('aria-label')).toBe('Needs you · failed')
+    expect(mark('answer').style.background).toBe('var(--motion-waiting)')
+  })
+
   it('working wears the mark — the same one the chat it opens ends on', () => {
     const { container } = render(<AgentStatusGlyph session={working} variant="tab" />)
     const mark = container.querySelector('.pod-mark') as HTMLElement

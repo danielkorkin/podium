@@ -12,6 +12,8 @@ import {
   type SplitAxis,
   type WorktreeView,
 } from '@podium/client-core/values'
+import type { MobxPool } from '@podium/client-graph'
+import { agentNeedsYou } from '@podium/client-graph/worklist/needs-you'
 import { machinePathBasename } from '@podium/model'
 import { asSessionId, type IssueId, type SessionId } from '@podium/model/browser'
 import {
@@ -37,6 +39,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { lazyScreen } from '@/components/LazyScreen'
 import { Button } from '@/components/ui/button'
@@ -1593,6 +1596,29 @@ function TabGhost({ tab }: { tab: WTab }): JSX.Element {
   )
 }
 
+/** The tab's status mark: red when the agent failed, by the rule every screen shares. */
+function TabStatusMark({
+  session,
+  waiting,
+}: {
+  session: SessionView
+  waiting: boolean
+}): JSX.Element {
+  const id = session.sessionId
+  const reason = useWorklistPoolProjection(
+    useCallback((pool: MobxPool) => agentNeedsYou(pool, id), [id]),
+    null,
+  )
+  return (
+    <AgentStatusGlyph
+      session={session}
+      variant="tab"
+      reason={reason}
+      className={waiting ? 'size-[7px] rounded-[2.5px]' : undefined}
+    />
+  )
+}
+
 function SortableTab({
   tab,
   active,
@@ -1752,11 +1778,7 @@ function SortableTab({
           {tab.kind === 'session' ? (
             <>
               {phase === 'working' || phase === 'waiting' ? (
-                <AgentStatusGlyph
-                  session={tab.session}
-                  variant="tab"
-                  className={phase === 'waiting' ? 'size-[7px] rounded-[2.5px]' : undefined}
-                />
+                <TabStatusMark session={tab.session} waiting={phase === 'waiting'} />
               ) : (
                 issueDot
               )}{' '}
