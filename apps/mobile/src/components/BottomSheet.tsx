@@ -471,9 +471,10 @@ const styles = {
       position: 'absolute',
       left: 0,
       right: 0,
-      backgroundColor: color.bg,
-      borderTopLeftRadius: radius.xl + 4,
-      borderTopRightRadius: radius.xl + 4,
+      backgroundColor: color.sheet,
+      borderTopLeftRadius: radius.sheet,
+      borderTopRightRadius: radius.sheet,
+      borderCurve: 'continuous',
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: color.borderStrong,
       overflow: 'hidden',
@@ -482,7 +483,13 @@ const styles = {
     // A drag must never leave a trail of selected text behind it.
     dragRegion: Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : {},
     grabberBox: { height: 24, alignItems: 'center', justifyContent: 'center' },
-    grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },
+    grabber: {
+      width: 36,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: color.textDim,
+      opacity: 0.6,
+    },
     flex: { flex: 1 },
     footer: {
       borderTopWidth: StyleSheet.hairlineWidth,

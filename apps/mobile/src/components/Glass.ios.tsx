@@ -1,16 +1,15 @@
-import { BlurView } from 'expo-blur'
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import { StyleSheet } from 'react-native'
+import { GlassView } from 'expo-glass-effect'
+import { StyleSheet, View } from 'react-native'
+import { liquidGlass } from '../theme/glass'
 import { color } from '../theme/theme'
 import { type GlassProps, glassRadius } from './glass-shape'
 
 export type { GlassProps, GlassShape } from './glass-shape'
 
-const liquidGlass = isLiquidGlassAvailable()
-
 /**
  * Our own glass pieces (composer, chips). iOS 26 draws real Liquid Glass;
- * earlier systems get the system material blur in the same shape.
+ * earlier systems get a solid surface in the same shape,
+ * so what is on it never depends on what scrolls behind it.
  */
 export function Glass({ shape = 'control', interactive, tintColor, style, children }: GlassProps) {
   const corner = { borderRadius: glassRadius(shape) }
@@ -27,20 +26,17 @@ export function Glass({ shape = 'control', interactive, tintColor, style, childr
     )
   }
   return (
-    <BlurView
-      tint="systemChromeMaterial"
-      intensity={80}
-      style={[styles.blur, corner, tintColor && { backgroundColor: tintColor }, style]}
-    >
+    <View style={[styles.solid, corner, tintColor && { backgroundColor: tintColor }, style]}>
       {children}
-    </BlurView>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  blur: {
+  solid: {
     overflow: 'hidden',
+    backgroundColor: color.glass,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.hairlineBar,
+    borderColor: color.glassEdge,
   },
 })

@@ -15,16 +15,16 @@ vi.mock('./platform-colors', () => import('./platform-colors.native'))
 import { alpha } from './mix'
 import { color } from './theme'
 
-it('keeps semantic inks and surfaces dynamic even in module-level styles', () => {
-  for (const [token, name] of [
-    [color.text, 'label'],
-    [color.textDim, 'secondaryLabel'],
-    [color.bg, 'systemBackground'],
-    [color.surface, 'secondarySystemBackground'],
-    [color.border, 'separator'],
-  ] as const) {
-    expect(token).toEqual({ semantic: [name] })
-    expect(alpha(token, 0.5)).toBe(token)
+it('makes every color follow the appearance, even in module-level styles', () => {
+  for (const [name, token] of Object.entries(color)) {
+    // Text on the gold fill is dark in both appearances, because the fill does not change.
+    if (typeof token !== 'object' || Array.isArray(token)) {
+      expect(name).toMatch(/^on[A-Z]|^scrim|^shadow|^transparent/)
+      continue
+    }
+    expect((token as unknown as { dynamic: Record<string, string> }).dynamic, name).toHaveProperty(
+      'light',
+    )
   }
   expect(native.Appearance.getColorScheme).not.toHaveBeenCalled()
 })

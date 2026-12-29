@@ -7,11 +7,10 @@ function luma(hex: string): number {
   return 0.2126 * ((n >> 16) & 0xff) + 0.7152 * ((n >> 8) & 0xff) + 0.0722 * (n & 0xff)
 }
 
-describe('Dark Ink surface ramp', () => {
-  it('steps up from the ground — nothing is darker than the app background', () => {
-    const ground = luma(color.bg)
-    for (const tier of [color.bar, color.rail, color.surface, color.elevated]) {
-      expect(luma(tier)).toBeGreaterThan(ground)
+describe('surfaces', () => {
+  it('steps up from the ground: a card and a bar are lighter than the screen', () => {
+    for (const tier of [color.card, color.sheet, color.raised, color.bar, color.surface]) {
+      expect(luma(tier)).toBeGreaterThan(luma(color.bg))
     }
   })
 
@@ -36,11 +35,10 @@ describe('the accent', () => {
     return `${(n >> 16) & 0xff}, ${(n >> 8) & 0xff}, ${n & 0xff}`
   }
 
-  it('fills and writes with one value — the split the yellow needed is gone', () => {
+  it('fills with the brand gold, and writes with one gold that can be read', () => {
     expect(color.accent).toBe(BISQUE)
-    expect(color.accentTint).toBe(BISQUE)
     expect(color.needsYou).toBe(BISQUE)
-    expect(color.needsYouText).toBe(BISQUE)
+    expect(color.accentTint).toBe(color.needsYouText)
   })
 
   it('keeps every alpha derivation on the fill, so none can be left behind', () => {
@@ -49,7 +47,6 @@ describe('the accent', () => {
       color.accentBorder,
       color.needsYouSoft,
       color.needsYouBorder,
-      color.needsYouBg,
     ]) {
       expect(derived).toContain(channels(color.accent))
     }
@@ -64,7 +61,6 @@ describe('the accent', () => {
   })
 
   it('carries dark ink on the fill, never white', () => {
-    expect(color.onAccent).toBe(color.bg)
     expect(luma(color.accent)).toBeGreaterThan(luma(color.onAccent))
   })
 })
