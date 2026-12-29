@@ -170,7 +170,7 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
         aria-label={label}
         className={cn(
           'relative inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5',
-          'text-muted-foreground hover:bg-wash hover:text-text-strong aria-expanded:bg-wash',
+          'text-muted-foreground hover:bg-wash active:bg-wash-strong hover:text-text-strong aria-expanded:bg-wash',
           // An old reading keeps readable text; the dot and the panel say it is old.
           session.contextState === 'stale' && 'text-text-dim',
           high && 'text-warning hover:text-warning',
