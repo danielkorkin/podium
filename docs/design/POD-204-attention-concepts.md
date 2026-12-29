@@ -10,7 +10,7 @@ Open `POD-204-attention-concepts.html` to try them. The bar on top switches conc
 |---|---|---|---|
 | Where the list lives | Top of the sidebar | Top bar; the arrow opens the full list | Its own place in the sidebar; the list takes the middle column |
 | Seen without a click | All of them, with reasons | The longest-waiting one, plus the count | The count; all of them once you are in the queue |
-| Clicks to reach the longest-waiting agent | 1 | 1 | 1 in the queue, or 1 on "Needs you" |
+| Clicks to reach the longest-waiting agent | 1 | 1; 2 on the Tasks page | 1 in the queue, or 1 on "Needs you" |
 | Answer without leaving your work | No | Yes, for questions and failures | No |
 | After you answer | Stay, with "Next" above the message box | Same as A | The next one opens by itself |
 | What Work opens on | The longest-waiting one, above the new-task box | The new-task box; the bar carries the signal | The queue, first one open |
