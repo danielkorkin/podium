@@ -115,7 +115,7 @@ function AllWork(props: AllWorkProps, environment: LiveActivityEnvironment) {
         multilineTextAlignment('trailing'),
         lineLimit(1),
         // The width chooses the short wording ("49 min"). A timer takes all it is offered.
-        frame({ maxWidth: 64, alignment: 'trailing' }),
+        frame({ maxWidth: 56, alignment: 'trailing' }),
         layoutPriority(1),
       ]}
     />
