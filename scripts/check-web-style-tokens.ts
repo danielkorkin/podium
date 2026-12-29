@@ -1,8 +1,10 @@
 /**
  * Keeps new values outside the web app's scales from joining the old ones.
  *
- * Tokens live in apps/web/src/index.css; DESIGN.md says what each step is for. A `var()` that names nothing is always an error, because the
- * browser drops the whole declaration in silence. Everything else is a ratchet:
+ * Tokens live in apps/web/src/index.css; DESIGN.md says what each step is for and
+ * which one replaces an old value (§7). A `var()` that names nothing is always an
+ * error, because the browser drops the whole declaration in silence. Everything
+ * else is a ratchet:
  * the baseline records how many off-scale values each file still has, and a file
  * may only go down. Lower counts pass without touching the baseline, so parallel
  * branches do not meet in it; `--update` writes the new, lower numbers.
