@@ -389,6 +389,34 @@ it('pins the chat page to the session the route names over a remembered pane', a
   await waitFor(() => expect(screen.getByTestId('chat').textContent).toBe('root-lead'))
 })
 
+it('stays with a conversation that goes on in a new session under another agent', async () => {
+  navigation.params = { missionId: 'child', sessionId: 'child-helper' }
+  const crew = [agent('child-lead', 'child'), agent('child-helper', 'child')]
+  const mounted = await renderFullDevice(<MissionScreen />, {
+    issues: [
+      issue('root'),
+      issue('child', {
+        parentId: asIssueId('root'),
+        coordinatorSessionId: asSessionId('child-lead'),
+      }),
+    ],
+    sessions: crew,
+  })
+  await waitFor(() => expect(screen.getByTestId('chat').textContent).toBe('child-helper'))
+  // One commit archives the old session and brings the new one.
+  const next = [
+    { ...agent('child-helper', 'child'), archived: true },
+    { ...agent('child-next', 'child'), continuesSessionId: asSessionId('child-helper') },
+  ]
+  act(() => {
+    mounted.pool?.apply({
+      type: 'update',
+      rows: next.map((value) => ({ kind: 'session', id: value.sessionId, value: value as never })),
+    })
+  })
+  await waitFor(() => expect(screen.getByTestId('chat').textContent).toBe('child-next'))
+})
+
 const deckPage = () => screen.getByTestId('pager-deck-page')
 const onDeckPage = () => deckPage().getAttribute('aria-hidden') !== 'true'
 

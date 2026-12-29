@@ -19,7 +19,7 @@ import {
 } from '@podium/model'
 import { observer } from 'mobx-react-lite'
 import { useLayoutEffect, useMemo, useState } from 'react'
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Text } from 'react-native'
 import type { MobileTrpc } from '../client/trpc'
 import { useAgentSetupPicker } from '../client/use-agent-setup-picker'
 import { useLaunchInputs } from '../client/use-launch-inputs'
@@ -35,9 +35,7 @@ import {
   selectLaunchMachine,
   selectLaunchModel,
 } from '../lib/launch-configuration'
-import { color } from '../theme/theme'
 import { ActionSheet } from './ActionSheet'
-import { AgentMark } from './AgentMark'
 import {
   installingAgentsHint,
   pickerHarnessStartable,
@@ -45,11 +43,8 @@ import {
 } from './AgentSetupPickerEntry'
 import { PhoneAgentSetupSheet } from './AgentSetupSheet'
 import type { NativePickerOption } from './action-sheet-spec'
-import { ComposeMenu } from './compose/ComposeMenu'
-import { Icon } from './Icon'
 import { InsetGroup, insetRow } from './InsetGroup'
-import { ChevronsPicker } from './icons'
-import { PressableScale } from './PressableScale'
+import { PickerRow } from './PickerRow'
 
 type Picker = 'agent' | 'model' | 'effort' | 'machine'
 /** A picker value with the caption its native menu row shows beneath it. */
@@ -73,11 +68,6 @@ export const LaunchConfigurationFields = observer(function LaunchConfigurationFi
   /** Section header above the rows: the task being launched. */
   header?: string
 }) {
-  const { fontScale } = useWindowDimensions()
-  // Switch before the accessibility categories, as in the other native lists.
-  // Give long machine/model names the full row width and let every line grow.
-  const stacked = fontScale > 1.35
-  const rowStyle = [insetRow.row, stacked && styles.stackedRow]
   const store = useLaunchInputs(repoPath)
   const [setupMachineId, setSetupMachineId] = useState<string | null>(null)
   const [chooseSetupMachine, setChooseSetupMachine] = useState(false)
@@ -276,84 +266,22 @@ export const LaunchConfigurationFields = observer(function LaunchConfigurationFi
           ) : undefined
         }
       >
-        {rows.map((row) => {
-          // Inert values reserve the same scaled indicator as the menu rows, so
-          // Effort stays aligned even while its model's choices are unavailable.
-          // An inert row reads like a disabled SwiftUI menu picker: same chevron,
-          // value and chevron dimmed to tertiary, so it never looks tappable.
-          const inert = row.options.length === 0
-          const content = (
-            <>
-              <Text style={insetRow.label}>{row.label}</Text>
-              <View style={[insetRow.trail, stacked && styles.stackedTrail]}>
-                {row.agent ? (
-                  <AgentMark kind={row.agent} size={16 * fontScale} ink={color.textDim} />
-                ) : null}
-                <Text
-                  style={[insetRow.value, stacked && styles.stackedValue, inert && styles.inert]}
-                  numberOfLines={stacked ? undefined : 2}
-                >
-                  {row.valueLabel}
-                </Text>
-                <View style={inert ? styles.inertIndicator : undefined}>
-                  <Icon as={ChevronsPicker} size={11 * fontScale} color={color.textFaint} />
-                </View>
-              </View>
-            </>
-          )
-          return inert ? (
-            <View
-              key={row.key}
-              accessible
-              accessibilityLabel={`${row.label}, ${row.valueLabel}`}
-              accessibilityState={{ disabled: true }}
-              aria-disabled={true}
-              style={rowStyle}
-            >
-              {content}
-            </View>
-          ) : (
-            <ComposeMenu
-              key={row.key}
-              label={row.label}
-              style={styles.menu}
-              items={row.options.map((option) => ({
-                id: option.value,
-                label: option.group ? `${option.group} · ${option.label}` : option.label,
-                ...(option.caption ? { subtitle: option.caption } : {}),
-                selected: option.value === SET_UP_AGENTS ? false : option.value === row.selected,
-                disabled: option.disabled,
-                onPress: () => row.select(option.value),
-              }))}
-            >
-              {(onPress) => {
-                // The SwiftUI Menu owns iOS touches. An RN Pressable inside its
-                // label would compete for the responder, as in ComposeFieldRow.
-                return onPress ? (
-                  <PressableScale
-                    accessibilityRole="button"
-                    accessibilityLabel={`${row.label}, ${row.valueLabel}`}
-                    accessibilityHint="Opens a menu"
-                    onPress={onPress}
-                    style={({ pressed }) => [rowStyle, pressed && insetRow.pressed]}
-                  >
-                    {content}
-                  </PressableScale>
-                ) : (
-                  <View
-                    accessible
-                    accessibilityRole="button"
-                    accessibilityLabel={`${row.label}, ${row.valueLabel}`}
-                    accessibilityHint="Opens a menu"
-                    style={rowStyle}
-                  >
-                    {content}
-                  </View>
-                )
-              }}
-            </ComposeMenu>
-          )
-        })}
+        {rows.map((row) => (
+          <PickerRow
+            key={row.key}
+            label={row.label}
+            value={row.valueLabel}
+            agent={row.agent}
+            items={row.options.map((option) => ({
+              id: option.value,
+              label: option.group ? `${option.group} · ${option.label}` : option.label,
+              ...(option.caption ? { subtitle: option.caption } : {}),
+              selected: option.value === SET_UP_AGENTS ? false : option.value === row.selected,
+              disabled: option.disabled,
+              onPress: () => row.select(option.value),
+            }))}
+          />
+        ))}
       </InsetGroup>
       {setupMachineId ? (
         <PhoneAgentSetupSheet
@@ -379,13 +307,4 @@ export const LaunchConfigurationFields = observer(function LaunchConfigurationFi
       ) : null}
     </>
   )
-})
-
-const styles = StyleSheet.create({
-  menu: { alignSelf: 'stretch', minHeight: 44 },
-  stackedRow: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
-  stackedTrail: { marginLeft: 0, alignSelf: 'stretch' },
-  stackedValue: { flex: 1, textAlign: 'left' },
-  inert: { color: color.textFaint },
-  inertIndicator: { opacity: 0.5 },
 })

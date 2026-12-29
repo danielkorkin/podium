@@ -5,6 +5,7 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
+  ChevronsUpDown,
   Circle,
   ClipboardPaste,
   Cpu,
@@ -40,6 +41,7 @@ const GLYPHS: Record<string, LucideIcon> = {
   search: Search,
   speed: Gauge,
   stop: Square,
+  unfold_more: ChevronsUpDown,
 }
 
 /**

@@ -51,7 +51,7 @@ describe('composer model info', () => {
     { status: 'live', configureFields: [] },
     { status: 'live', configureFields: ['model', 'effort'] },
     { status: 'hibernated', configureFields: ['model', 'effort'] },
-  ])('has no change action for $status with $configureFields', (patch) => {
+  ])('only informs without a sheet to open, for $status with $configureFields', (patch) => {
     const alert = vi.spyOn(Alert, 'alert').mockImplementation(() => {})
     render(<ComposerModelLabel session={session(patch)} />)
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Phone agent switch — mobile harness (POD-137)</title>
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        height: 100%;
+        background: light-dark(#fff, #16171a);
+      }
+      /* The app's own Geist faces (web/Android use these; iOS uses SF Pro). */
+      @font-face { font-family: Geist_400Regular; src: url(/node_modules/@expo-google-fonts/geist/400Regular/Geist_400Regular.ttf); }
+      @font-face { font-family: Geist_600SemiBold; src: url(/node_modules/@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf); }
+      @font-face { font-family: Geist_500Medium; src: url(/node_modules/@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf); }
+      @font-face { font-family: GeistMono_400Regular; src: url(/node_modules/@expo-google-fonts/geist-mono/400Regular/GeistMono_400Regular.ttf); }
+      @font-face { font-family: GeistMono_600SemiBold; src: url(/node_modules/@expo-google-fonts/geist-mono/600SemiBold/GeistMono_600SemiBold.ttf); }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Metro defines `global`; a browser does not, and react-native-web's
+         reduced-motion listener reaches for it. -->
+    <script>
+      window.global = window
+    </script>
+    <script type="module" src="/harness/agent-switch-entry.tsx"></script>
+  </body>
+</html>

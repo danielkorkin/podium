@@ -103,6 +103,7 @@ export function composerVoiceStatus(
 export function Composer({
   placeholder,
   onSend,
+  keepOnSend = false,
   value: controlledValue,
   onChangeText: onDraftChange,
   disabled,
@@ -130,6 +131,9 @@ export function Composer({
    * composed prompt to recover the paths is how the two copies drift.
    */
   onSend: (text: string, files?: readonly SentAttachment[]) => void
+  /** The words and files stay after a send: the host takes them away once they have gone
+   *  (POD-137). The host also refuses a second press meanwhile. */
+  keepOnSend?: boolean
   /** Shared conversation draft. Omit both fields for a component-local draft. */
   value?: string
   onChangeText?: (text: string) => void
@@ -340,6 +344,13 @@ export function Composer({
     if (!trimmed && files.length === 0) return
     if (secret.ask()) {
       voice.clear()
+      return
+    }
+    if (keepOnSend) {
+      // Dictated words are kept as typed ones.
+      if (committedText !== text) writeText(committedText)
+      voice.clear()
+      onSend(trimmed, files.length > 0 ? files : undefined)
       return
     }
     if (

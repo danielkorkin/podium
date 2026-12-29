@@ -46,6 +46,7 @@ import { observer } from 'mobx-react-lite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useMobilePool } from '../client/mobile-pool'
+import { useProjectionFocus } from '../client/projection-focus'
 import type { MobileTrpc } from '../client/trpc'
 import {
   mobileConversationPorts,
@@ -64,7 +65,9 @@ import { chatSendTransport } from '../lib/chat-send-transport'
 import { MobileChatViewModel } from '../lib/chat-view-model'
 import { interruptSession } from '../lib/interrupt-session'
 import { MobileConversation } from '../lib/mobile-conversation'
+import { type AgentSwitch, useAgentSwitch } from '../lib/use-agent-switch'
 import { color, font, leading, sans, space } from '../theme/theme'
+import { AgentSwitchNoticeLine } from './AgentSwitchNoticeLine'
 import { type AskQuestionAnswer, AskQuestionCard } from './AskQuestionCard'
 import { ChoosingAgentNote, SETUP_NOTE } from './ChoosingAgentNote'
 import { SessionCommandStatus } from './CommandStatusStrip'
@@ -88,6 +91,7 @@ import { SavedPromptsSheet } from './SavedPromptsSheet'
 import type { TakeSecret } from './SecretSheet'
 import { SessionActionCard } from './SessionActionCard'
 import { MobileSessionLifecycle } from './SessionLifecycle'
+import { SessionSwitchSheet } from './SessionSwitchSheet'
 import { TaskSheet } from './TaskSheet'
 import { TouchSlop } from './TouchSlop'
 import { type PendingTurn, TranscriptList } from './TranscriptList'
@@ -116,6 +120,7 @@ const SessionComposer = observer(function SessionComposer({
   turnActive,
   canInterrupt,
   maxLines,
+  change,
 }: {
   conversation: MobileChatViewModel
   placeholder: string
@@ -129,6 +134,8 @@ const SessionComposer = observer(function SessionComposer({
   turnActive: boolean
   canInterrupt: boolean
   maxLines?: number
+  /** Going on with another agent or model (POD-137). */
+  change: AgentSwitch
 }) {
   const draft = conversation.draft
   const setDraft = useCallback(
@@ -186,16 +193,22 @@ const SessionComposer = observer(function SessionComposer({
       ? undefined
       : (name, source) =>
           giveSecret((input) => trpc.sessions.giveSecret.mutate(input), { sessionId, name, source })
+  // Not in a mail reply either, which no model answers.
+  const session = conversation.session
+  const [switching, setSwitching] = useState(false)
+  const openSwitch = useCallback(() => setSwitching(true), [])
+  const closeSwitch = useCallback(() => setSwitching(false), [])
   return (
     <>
       <Composer
         placeholder={replying ? `Reply to ${asker}` : placeholder}
         onSend={replying ? sendReply : onSend}
+        keepOnSend={!replying && change.armed !== null}
         value={draft}
         onChangeText={setDraft}
         caption={replying ? reply.error : interrupting ? interruptLine : caption}
         captionTone={replying ? 'attention' : interrupting ? 'working' : captionTone}
-        sendDisabled={replying ? reply.sending : sendDisabled}
+        sendDisabled={replying ? reply.sending : sendDisabled || change.busy}
         draftInsertion={draftInsertion}
         prompts={prompts}
         attachments={replying ? undefined : attachments}
@@ -203,9 +216,19 @@ const SessionComposer = observer(function SessionComposer({
         onRestingHeight={onRestingHeight}
         onStop={replying ? undefined : onStop}
         header={
-          replying ? <ComposerReplyHeader asker={asker} onCancel={reply.cancel} /> : undefined
+          replying ? (
+            <ComposerReplyHeader asker={asker} onCancel={reply.cancel} />
+          ) : (
+            <AgentSwitchNoticeLine change={change} />
+          )
         }
-        leading={<ComposerModelLabel session={conversation.session} />}
+        leading={
+          replying ? (
+            <ComposerModelLabel session={session} />
+          ) : (
+            <ComposerModelLabel session={session} change={change} onPress={openSwitch} />
+          )
+        }
         stackLeadingAtLargeText
         maxLines={maxLines}
       />
@@ -216,6 +239,9 @@ const SessionComposer = observer(function SessionComposer({
           onPick={pickPrompt}
           onClosed={closePrompts}
         />
+      ) : null}
+      {session && switching ? (
+        <SessionSwitchSheet session={session} change={change} onClosed={closeSwitch} />
       ) : null}
     </>
   )
@@ -468,8 +494,8 @@ const SessionConversationBody = observer(function SessionConversationBody({
   /** Where a tapped `POD-…` ref in the transcript should go when it is NOT this
    *  task — absent keeps the peek sheet, which is the default everywhere. */
   onOpenTerminalRef?: (issue: IssueViewModel) => void
-  /** Show another session: where the work went on after a used-up plan (POD-52).
-   *  Without it the card says so and offers no button. */
+  /** Show another session: where the work went on after a used-up plan (POD-52) or with another
+   *  agent (POD-137). Without it the card or line says so and offers no button. */
   onOpenSession?: (sessionId: SessionId) => void
   /** Incremented by screen chrome to open transcript search. */
   findRequest?: number
@@ -617,6 +643,15 @@ const SessionConversationBody = observer(function SessionConversationBody({
    * the turn so a retry re-sends the exact bytes-and-words that were refused,
    * rather than re-deriving them from a bubble that was never the message.
    */
+  const change = useAgentSwitch({
+    session: conversation.session,
+    sessionId,
+    active: useProjectionFocus(),
+    turnActive: conversation.turnActive,
+    onOpenSession,
+  })
+  const { armed, send: sendToArmed } = change
+  const { attachments: chips, remove: removeChip } = attachments
   const send = useCallback(
     (text: string, files?: readonly SentAttachment[]) => {
       const trimmed = text.trim()
@@ -629,6 +664,19 @@ const SessionConversationBody = observer(function SessionConversationBody({
       const paths = attached.flatMap((file) => (file.path ? [file.path] : []))
       const refs = attached.flatMap((file) => (!file.path && file.ref ? [file.ref] : []))
       const wire = paths.length > 0 ? `${paths.join('\n')}\n${trimmed}` : trimmed
+      if (armed) {
+        const sent = chips.filter((chip) => chip.state === 'ready').map((chip) => chip.id)
+        void sendToArmed({ text: wire, ...(refs.length > 0 ? { attachments: refs } : {}) }).then(
+          (made) => {
+            // Kept until the switch was made; what was written or attached since stays.
+            if (!made) return
+            const from = pool?.sessionObject(sessionId)
+            if (from?.messageDraft.trim() === trimmed) from.setMessageDraft('')
+            for (const id of sent) removeChip(id)
+          },
+        )
+        return
+      }
       setPinRequest((count) => count + 1)
       void conversation.submit({
         text: trimmed,
@@ -648,7 +696,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
         ...(refs.length > 0 ? { attachments: refs } : {}),
       })
     },
-    [conversation],
+    [conversation, armed, sendToArmed, chips, removeChip, pool, sessionId],
   )
 
   const retry = useCallback(
@@ -1160,6 +1208,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                   turnActive={turnActive}
                   canInterrupt={conversation.canInterrupt}
                   maxLines={pendingQuestion && keyboardUp ? 3 : undefined}
+                  change={change}
                 />
               </View>
             )}

@@ -122,7 +122,13 @@ export const MissionScreen = observer(function MissionScreen() {
   const openingIssue = useSessionContextChromeIssue(openingSession?.issueId ?? selectedId)
   const selectedValue = ready ? screen.reader.issue(selectedId) : undefined
   const selected = selectedValue && selectedValue !== LOADING ? selectedValue : undefined
-  const pinned = missionSessions.find((s) => s.sessionId === pinnedSessionId)
+  // The shown chat can go on in a new session, under another agent (POD-127): the old session
+  // leaves the crew as the new one joins it, and this page stays with the conversation.
+  const pinned =
+    missionSessions.find((s) => s.sessionId === pinnedSessionId) ??
+    (pinnedSessionId
+      ? missionSessions.find((s) => s.continuesSessionId === pinnedSessionId)
+      : undefined)
   // An explicit session in the route (Work, Tasks, search and notifications
   // name the seat they picked) stands in for the remembered pane, so the
   // shared pick lands on it whenever it is a member, and a remembered helper
@@ -138,13 +144,12 @@ export const MissionScreen = observer(function MissionScreen() {
         })
   const auto = autoSeat ? missionSessions.find((s) => s.sessionId === autoSeat) : undefined
   const current = pinned ?? auto
-  const autoId = auto?.sessionId
+  const currentId = current?.sessionId
   useEffect(() => {
     // Wait for the root: its coordinator decides the pick.
-    if (root && autoId) setPinnedSessionId(autoId as SessionId)
-  }, [root, autoId])
+    if (root && currentId) setPinnedSessionId(currentId as SessionId)
+  }, [root, currentId])
   // Whatever the screen shows is what reopening this task lands on next time.
-  const currentId = current?.sessionId
   useEffect(() => {
     if (rootId && currentId) seatMemory.remember(rootId, currentId as SessionId)
   }, [rootId, currentId, seatMemory])

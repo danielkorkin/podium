@@ -392,6 +392,115 @@
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
+      "file": "apps/mobile/src/lib/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback",
+      "rule": "reader-summary",
+      "tokens": "59699e661bcd88ab3ed0ddb1b406e4a35bec1c9a396023d7d869a8892cc70791",
+      "gate": [
+        "exit:then:327f468c9326bb1774ed606a5d1406b1b5c2551638ab2231e437844c9225cc04",
+        "exit:then:3897776c72fcd22131898b34dd9b1a71e1d9d57cd0183aaa0072afd75db56ff3",
+        "then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e"
+      ],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "262141e6a5ad311803537b9cf2fda29bae6753f4ad1e60d162cfe70532a700c2",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/mobile/src/lib/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback",
+      "rule": "helper-consumer",
+      "tokens": "1740b48ebff4eb7013a3a9456a4a5f86bcae7125cbb8cc5a8044aa4774100ef0",
+      "gate": [
+        "exit:then:327f468c9326bb1774ed606a5d1406b1b5c2551638ab2231e437844c9225cc04",
+        "exit:then:3897776c72fcd22131898b34dd9b1a71e1d9d57cd0183aaa0072afd75db56ff3",
+        "then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e"
+      ],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "64381dff488a6c8b60b213e9d475d83098ec25dde175695eeada6dacfd215af4",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/mobile/src/lib/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback/ended",
+      "rule": "reader-summary",
+      "tokens": "25606715299db83c7f7f9629e8e3829039ddc70a75dc8173c765423fd995632c",
+      "gate": [
+        "exit:then:327f468c9326bb1774ed606a5d1406b1b5c2551638ab2231e437844c9225cc04",
+        "exit:then:3897776c72fcd22131898b34dd9b1a71e1d9d57cd0183aaa0072afd75db56ff3"
+      ],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "0265f825e70b86ef094ea24b855e852bde19c51e1d9306609c392da7692e2d4c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/mobile/src/lib/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback/problem",
+      "rule": "reader-summary",
+      "tokens": "015bc6104b28b8f6e6fc6fe375ac9bc9a5fc037b56cb4ee79616b71be8654163",
+      "gate": [
+        "exit:then:327f468c9326bb1774ed606a5d1406b1b5c2551638ab2231e437844c9225cc04",
+        "exit:then:3897776c72fcd22131898b34dd9b1a71e1d9d57cd0183aaa0072afd75db56ff3",
+        "then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e"
+      ],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "dafc22c5a19653718043d4ebde36c060fbf20b6dc7dfa2afa1e4e9854baef309",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/mobile/src/lib/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback/to",
+      "rule": "reader-summary",
+      "tokens": "d16e1ce809e9f0181b422fa893f0ae02e7961a5bd41cb0aba87df1c25ce89e12",
+      "gate": [
+        "exit:then:327f468c9326bb1774ed606a5d1406b1b5c2551638ab2231e437844c9225cc04",
+        "exit:then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e",
+        "exit:then:3897776c72fcd22131898b34dd9b1a71e1d9d57cd0183aaa0072afd75db56ff3"
+      ],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "23abb50c61e04d2f59f5a94feca11b894cf5787a006ed02e22d12356f34aae58",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
+    },
+    {
       "file": "apps/mobile/src/lib/use-issue-detail.ts",
       "holder": "useIssueActivity/view/useMemo:callback/comments/callback",
       "rule": "reader-summary",
@@ -43412,6 +43521,24 @@
       "guard": "session-secret.test.ts, ChatComposer.test.tsx \"/secret\" and NewIssueScreen.selectors.test.tsx \"/secret in New Task\" each pin one request per secret."
     },
     {
+      "file": "apps/mobile/src/components/SessionConversation.tsx",
+      "holder": "SessionConversationBody/SessionConversationBody/change",
+      "rule": "reader-summary",
+      "tokens": "c84a3a3fb394b00eba56ad581f3baf852f2c8bde482a938f6e16419e8af5db5e",
+      "gate": [],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "ab05e320af8c5b88e55a9651b09b38ecae862c16373a246b6ef35397a779058b",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone chat drawing its composer for the session it shows.",
+      "bound": "One session and its latest switch record.",
+      "reason": "The hook gets the one session the conversation already holds and reads its fields; no collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx mounts the chat on one session and follows its one record."
+    },
+    {
       "file": "apps/web/src/features/chat/SecretForm.tsx",
       "holder": "SessionSecretForm/callback",
       "rule": "reader-summary",
@@ -43689,6 +43816,44 @@
       "bound": "One effect record, addressed by the id this device minted.",
       "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
       "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "awaitEffect/when:callback/effect",
+      "rule": "reader-summary",
+      "tokens": "227af138796867a7de6462d3fb71844a9caef8ab36efb2b2faef26b4218aa02f",
+      "gate": [],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "b050192913f17e937319cba38e5ed48b1ca185598cab5dde2400e45cc72a8df9",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "heldEffect",
+      "rule": "reader-summary",
+      "tokens": "a03780564567b97a2131ffa5b0cc5f89746d144f33889f7a9d43d10ba849af89",
+      "gate": [
+        "exit:then:72d1db97ab0f740ecb47a2ad3ceafb2ef7b121a66953a2d7278496217549fc03"
+      ],
+      "origin": [
+        "9b6271441a7688ac4aa742b88831210aaed90f2dd877c8d07bd5df0518b8006f"
+      ],
+      "fingerprint": "627f9054df1128cf61ea81524dbaa5e5318455fdf4cee16b73ff03f1821d9e22",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-137",
+      "trigger": "The phone composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
+      "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
     }
   ]
 }
