@@ -953,7 +953,7 @@ export const SUBSCRIPTION_RECORD = defineSyncedKind({
     origin: status(SubscriptionOrigin, ROW.eventSubscriptions),
     enabled: spec(z.boolean(), ROW.eventSubscriptions),
     createdAt: status(z.string().max(4096), ROW.eventSubscriptions),
-    filter: key(z.record(z.string(), z.string()), ROW.eventSubscriptions),
+    filter: key(z.record(z.string().max(64), z.string().max(4096)), ROW.eventSubscriptions),
     once: key(z.boolean(), ROW.eventSubscriptions),
     expiresAt: key(z.string().max(4096), ROW.eventSubscriptions),
     groupMs: key(z.number(), ROW.eventSubscriptions),
