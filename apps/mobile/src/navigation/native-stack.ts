@@ -1,6 +1,6 @@
 import type { NativeStackNavigationOptions } from 'expo-router'
 import { Platform } from 'react-native'
-import { color } from '../theme/theme'
+import { color, radius } from '../theme/theme'
 
 /**
  * Titles read in the system label colour. `headerTintColor` (the accent) tints
@@ -87,3 +87,11 @@ export function headerSubtitleOptions(
 
 export const nativeSubtitleAvailable =
   Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26
+
+/** A native sheet: a short task over the screen it came from, with the sheet color and corners. */
+export const sheetOptions: NativeStackNavigationOptions = {
+  presentation: 'formSheet',
+  sheetCornerRadius: radius.sheet,
+  sheetGrabberVisible: true,
+  contentStyle: { backgroundColor: color.sheet },
+}

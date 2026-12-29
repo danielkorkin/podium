@@ -16,7 +16,7 @@ The same solo operator as `apps/web` — a developer running multiple coding age
 
 ## Product Purpose
 
-The phone is where parallel agent work keeps moving while the operator is away from the desktop. It opens on Work: the same issue-first operating picture as the desktop sidebar, with needs-human state visible on task and session rows. Decisions stay attached to their source — task questions on the task, transcript questions and offers in the session — while the app still makes it fast to start work and review evidence. Success: nothing sits waiting on the operator just because they left the desk, and navigation never becomes a second inbox to reconcile.
+The phone is where parallel agent work keeps moving while the operator is away from the desktop. It opens on Work, on the data it has saved: what needs the operator first, longest wait on top, then the same tasks as the desktop sidebar. Decisions stay attached to their source — task questions on the task, transcript questions and offers in the session — while the app still makes it fast to start work and review evidence. Success: nothing sits waiting on the operator just because they left the desk, and navigation never becomes a second inbox to reconcile.
 
 ## Positioning
 
@@ -24,7 +24,7 @@ The same board, pocket-sized: see the work, follow its attention signal to the s
 
 ## Brand Personality
 
-Identical to the desktop: fast, calm, precise, technical — a quiet cockpit. On the phone it leans even harder into glanceability: the answer to "does anything need me?" must be readable from the Work rows the moment the app opens.
+Identical to the desktop: fast, calm, precise, technical — a quiet cockpit. On the phone it leans even harder into glanceability: the answer to "does anything need me?" must be readable at the top of Work the moment the app opens.
 
 ## Anti-references
 
@@ -35,11 +35,17 @@ Identical to the desktop: fast, calm, precise, technical — a quiet cockpit. On
 
 ## Design Principles
 
-1. **Work first, at phone scale.** The app opens on the issue-first Work list. Amber task and session signals answer "what needs me?" without inventing a separate mobile destination or count to reconcile.
+1. **Work first, at phone scale.** The app opens on Work. Its first panel lists what needs the operator, and each row leads to the source. It is the shared "needs you" list every Podium client shows, not a separate phone inbox or count to reconcile.
 2. **Decisions live at their source.** A task-level question is answerable on the task; an agent question or offer is answerable in its session transcript. Compact actions carry enough headline and evidence context to act on cold without turning navigation into a queue.
-3. **Same state, same language.** Stages, ID squares, agent-state grammar, and vocabulary mirror the desktop exactly; the phone is a different viewport, never a different product.
+3. **Same state, same language.** Stages, ID squares, agent-state grammar, and vocabulary mirror the desktop exactly: gold needs you, blue is working, red failed or stopped; the phone is a different viewport, never a different product.
 4. **Thumb and voice.** Primary actions live in thumb reach; composing a prompt favors dictation — big target, forgiving input, short required text.
-5. **Calm speed.** Instant paint from the local replica, offline-safe writes, motion only as state.
+5. **Calm speed.** Instant paint from the local replica, offline-safe writes, motion only as state. A slow server never holds the app at a logo.
+6. **Room to change your mind.** Answers and merges wait about six seconds with Undo. An answer is never lost and never sent twice; a merge is never sent late by itself.
+7. **Plain surfaces.** System text, solid surfaces and restraint. Gold is for what needs the operator and the one main action, never decoration. Liquid Glass belongs to bars and floating buttons on iOS 26.
+
+## Navigation
+
+Work, Tasks, Projects and Usage are tabs, with search beside them. New task is one tap from every tab. Settings opens from the gear. The components, colors and rules are in `src/theme/README.md`.
 
 ## Accessibility & Inclusion
 

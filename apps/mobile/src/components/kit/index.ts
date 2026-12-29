@@ -1,4 +1,4 @@
-/** The phone's shared parts. When to use which: `src/theme/README.md`. See them all: `/gallery`. */
+/** The phone's shared parts. When to use which: `src/theme/README.md`. See them all: Settings, then Gallery. */
 export { ComposeMenu as Menu, type ComposeMenuItem as MenuItem } from '../compose/ComposeMenu'
 export { AppText, type TextTone } from './AppText'
 export { Button, type ButtonKind, RoundButton } from './Button'

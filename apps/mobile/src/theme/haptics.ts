@@ -1,7 +1,7 @@
 /**
  * HAPTICS BY MEANING. A tap on a row, a tab or a plain button is silent, as in iOS; the phone
  * moves only when something was decided or its outcome is known. Pick the meaning, not the
- * strength.
+ * strength. An agent changing state on its own is silent: a vibration answers a touch.
  */
 import * as Haptics from 'expo-haptics'
 
@@ -19,8 +19,6 @@ export const haptic = {
   selected: () => quiet(Haptics.selectionAsync()),
   /** Work the person waited for finished. */
   succeeded: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
-  /** It needs the person. */
-  needsYou: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
   /** It failed, or was refused. */
   failed: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
 } as const
