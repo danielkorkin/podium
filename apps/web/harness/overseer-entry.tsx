@@ -226,6 +226,7 @@ function Scene(): JSX.Element {
         <OverseerRowView current={false} status={null} onOpen={nothing} />
         <OverseerRowView current={false} status="Away" onOpen={nothing} />
         <OverseerRowView current status="Away until 18:00" onOpen={nothing} />
+        <OverseerRowView current={false} needsYou status="Away" onOpen={nothing} />
       </main>
     )
   return (

@@ -13,7 +13,7 @@ const SHOTS: readonly (readonly [name: string, path: string, width: number, heig
   ['blocked-narrow', 'overseer.html?scene=blocked', 700, 860],
   ['blocked-narrow-scrolled', 'overseer.html?scene=blocked', 700, 860],
   ['back-narrow-scrolled', 'overseer.html?scene=back', 700, 860],
-  ['row', 'overseer.html?scene=row', 300, 140],
+  ['row', 'overseer.html?scene=row', 300, 180],
   ['approval', 'overseer.html?scene=approval', 480, 420],
   ['settings', 'settings-frame.html?page=overseer', 1140, 1500],
 ]

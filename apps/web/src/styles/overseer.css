@@ -434,6 +434,9 @@ button.overseer-row:hover {
   font-size: 12px;
   color: var(--muted-foreground);
 }
+.overseer-side-status[data-needs-you] {
+  color: var(--attention);
+}
 
 .overseer-approved {
   display: flex;
