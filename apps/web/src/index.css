@@ -86,6 +86,11 @@
      opacity (`text-muted-foreground/70`); step down to dim. --label is the mono
      section-label grey. */
   --color-text-strong: var(--text-strong);
+  /* Washes: what a row, a menu item or a quiet button wears under the pointer,
+     and while it is the live one. Ink at a whisper, so they show on any surface,
+     white included. */
+  --color-wash: var(--wash);
+  --color-wash-strong: var(--wash-strong);
   --color-text-dim: var(--text-dim);
   --color-text-faint: var(--text-faint);
   --color-label: var(--label);
@@ -238,6 +243,10 @@
   --layer-lightbox: 80;
   --layer-toast: 90;
   --layer-system: 100;
+
+  /* Ink at a whisper: hovered, then selected or pressed. */
+  --wash: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --wash-strong: color-mix(in srgb, var(--foreground) 12%, transparent);
 
   /* The one focus indicator. */
   --focus-ring: 2px solid var(--ring);
@@ -436,6 +445,10 @@ html[data-density="compact"] {
   /* Rows use the same neutral contrast dose in both appearances (POD-1456).
      Wide surfaces keep a lighter dose on paper. */
   --surface-row-tint-scale: 1%;
+  /* How [data-pressable] answers the pointer. White cannot get brighter, so
+     paper darkens where ink lightens. */
+  --pressable-hover: brightness(0.96);
+  --pressable-selected: none;
 }
 
 /* ── Podium theme — dark ("Dark Ink") [POD-737] ───────────────────────────────────
@@ -572,6 +585,8 @@ html[data-density="compact"] {
      Spelled out rather than left to the fallback so the row's dose in both
      appearances is one grep away. */
   --surface-row-tint-scale: 1%;
+  --pressable-hover: brightness(1.08);
+  --pressable-selected: brightness(1.08);
   --ghost-1: color-mix(in srgb, var(--foreground) 12%, transparent);
   --ghost-2: color-mix(in srgb, var(--foreground) 9%, transparent);
   --ghost-3: color-mix(in srgb, var(--foreground) 5.5%, transparent);
@@ -836,12 +851,11 @@ html[data-density="compact"] {
       [data-checked],
       [data-active]
     ) {
-    filter: brightness(1.08);
+    filter: var(--pressable-selected);
   }
   [data-pressable]:where(
       :not(:disabled):not([aria-disabled='true']):not([data-disabled])
     ):active {
-    filter: brightness(0.92);
     transform: translateY(1px) scale(0.99);
   }
 
@@ -863,8 +877,14 @@ html[data-density="compact"] {
   [data-pressable]:where(
       :not(:disabled):not([aria-disabled='true']):not([data-disabled])
     ):hover {
-    filter: brightness(1.08);
+    filter: var(--pressable-hover);
   }
+}
+/* After the hover rule, because a pressed control is hovered too. */
+[data-pressable]:where(
+    :not(:disabled):not([aria-disabled='true']):not([data-disabled])
+  ):active {
+  filter: brightness(0.9);
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -876,8 +896,26 @@ html[data-density="compact"] {
   }
 }
 
+/* Reduced motion: every state still shows, nothing travels. The overlays are
+   named here once because their enter and leave animations come from utilities. */
 @media (prefers-reduced-motion: reduce) {
   [data-pressable] {
+    transition: none;
+  }
+  [data-pressable]:active {
+    transform: none;
+  }
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-slot="switch-thumb"],
+  [data-slot="loading-state"],
+  [data-slot="spinner"] {
+    animation: none;
     transition: none;
   }
 }

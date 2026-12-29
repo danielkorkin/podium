@@ -41,7 +41,7 @@ function TooltipContent({
           // ease-out. A neighbour opened during the skip-delay window (data-instant)
           // appears without motion; reduced motion keeps only the fade.
           className={cn(
-            'z-(--layer-tip) inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 type-secondary text-background has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm transition-[opacity,scale] duration-(--motion-state) ease-out data-starting-style:scale-97 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0 data-instant:duration-0 motion-reduce:data-starting-style:scale-100 motion-reduce:data-ending-style:scale-100',
+            'z-(--layer-tip) inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-2 py-1 type-secondary text-pretty text-background shadow-popover has-data-[slot=kbd]:pr-1.5 transition-[opacity,scale] duration-(--motion-state) ease-out data-starting-style:scale-97 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0 data-instant:duration-0 motion-reduce:data-starting-style:scale-100 motion-reduce:data-ending-style:scale-100',
             className,
           )}
           {...props}

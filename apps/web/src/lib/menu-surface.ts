@@ -23,18 +23,18 @@ export const MENU_SECTION_LABEL = 'px-[5px] font-mono shell-type-micro tracking-
 
 /** A section rule that names itself. The menu's regions were anonymous <hr>s;
  *  named headings distinguish their regions. */
-export const MENU_SECTION = `mt-[6px] mb-[3px] border-t border-hairline-soft pt-[7px] ${MENU_SECTION_LABEL}`
+export const MENU_SECTION = `mt-[6px] mb-[3px] border-t border-border-strong pt-[7px] ${MENU_SECTION_LABEL}`
 
 /** An unlabelled divider, for groups whose heading would be noise. */
-export const MENU_RULE = 'my-[5px] h-px border-0 bg-hairline-soft'
+export const MENU_RULE = 'my-[5px] h-px border-0 bg-border-strong'
 
-/** A menu row. Hover lifts ink to `--text-strong` over the same
- *  `--hairline-soft` wash used by the dividers. */
+/** A menu row. Hover lifts ink to `--text-strong` over the
+ *  shared wash, which shows on the panel in both themes. */
 export const MENU_ITEM =
-  'flex w-full cursor-pointer items-center gap-2 rounded-md px-[5px] py-[4.5px] text-left text-[11.5px] outline-none hover:bg-hairline-soft hover:text-text-strong focus-visible:bg-hairline-soft focus-visible:text-text-strong'
+  'flex w-full cursor-pointer items-center gap-2 rounded-md min-h-6.5 px-[5px] py-[4.5px] text-left type-secondary outline-none hover:bg-wash hover:text-text-strong focus-visible:bg-wash focus-visible:text-text-strong'
 
 export const MENU_ITEM_DISABLED =
-  'flex w-full items-center gap-2 rounded-md px-[5px] py-[4.5px] text-left text-[11.5px] text-text-dim'
+  'flex w-full items-center gap-2 rounded-md min-h-6.5 px-[5px] py-[4.5px] text-left type-secondary text-text-dim'
 
 /** Destructive stays a tint plus red ink — never a solid red slab (DESIGN.md). */
 export const MENU_ITEM_DESTRUCTIVE = `${MENU_ITEM} text-destructive hover:bg-destructive/10 hover:text-destructive`
@@ -43,10 +43,10 @@ export const MENU_ITEM_DESTRUCTIVE = `${MENU_ITEM} text-destructive hover:bg-des
 export const MENU_HINT = 'ml-auto pl-2 font-mono shell-type-micro text-text-dim'
 
 /** A row's second line — the disabled-with-a-reason shape. */
-export const MENU_SUBTEXT = 'pl-[22px] text-[11px] text-text-dim'
+export const MENU_SUBTEXT = 'pl-[22px] type-micro text-text-dim'
 
 /** Non-interactive filler inside a submenu ("No sibling issues"). */
-export const MENU_EMPTY = 'block px-[5px] py-[4.5px] text-[11.5px] text-text-dim'
+export const MENU_EMPTY = 'block px-[5px] py-[4.5px] type-secondary text-text-dim'
 
 /* ---------------------------------------------------------------------------
  * Base UI menus (POD-1084 bridged, POD-1099 rebased)

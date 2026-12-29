@@ -1,3 +1,5 @@
+export type { ContextMenuAnchor } from '@/components/ui/context-menu'
+
 import type { SessionView } from '@podium/client-core/session-values'
 import { panelLabel } from '@podium/client-core/values'
 import {
@@ -15,11 +17,6 @@ import {
  * exists after a right-click, so it loads lazily and must not be the price of
  * asking "which items would apply?".
  */
-
-export interface ContextMenuAnchor {
-  x: number
-  y: number
-}
 
 /**
  * Which lifecycle actions apply to a session right now. Pure so the eligibility
