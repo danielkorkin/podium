@@ -7,6 +7,7 @@ export * from './hosted-origins'
 export * from './hosted-sign-in-record'
 export * from './lifecycle'
 export * from './pairing'
+export * from './phone-stand-in'
 export * from './replica-erasure'
 export * from './server-profiles'
 // Without `browserMetadataStorage`: raw browser storage stays inside this layer.

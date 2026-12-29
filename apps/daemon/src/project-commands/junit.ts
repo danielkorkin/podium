@@ -16,7 +16,7 @@
  * half of a hidden value is left.
  */
 import { type IssueTestFailure, TEST_FAILURE_TEXT_MAX } from '@podium/model'
-import { visibleText } from '@podium/protocol/command-status'
+import { spellOutUnseen } from '@podium/protocol/command-status'
 import { plainOutput } from './run-lines'
 
 const CASES_MAX = 200_000
@@ -93,7 +93,7 @@ export function readJunit(
   clean: (text: string) => string = (text) => text,
 ): JunitReport | undefined {
   const short = (text: string): string => {
-    const shown = visibleText(clean(plainOutput(text)).replace(/\s+/gu, ' ').trim())
+    const shown = spellOutUnseen(clean(plainOutput(text)).replace(/\s+/gu, ' ').trim())
     return shown.length <= TEST_FAILURE_TEXT_MAX
       ? shown
       : `${shown.slice(0, TEST_FAILURE_TEXT_MAX - 1)}…`

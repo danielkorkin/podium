@@ -48,7 +48,7 @@ const UNSEEN: readonly (readonly [number, number])[] = [
 ]
 
 /** `text` with every character a person would not see, or would misread as a space, spelled out. */
-export function visibleText(text: string): string {
+export function spellOutUnseen(text: string): string {
   let out = ''
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0
@@ -67,7 +67,7 @@ function commandSections(title: string, command: ProjectCommand, note?: string):
   const section = (name: string, lines: readonly string[]): ReviewSection => ({
     title: name,
     ...(note ? { note } : {}),
-    lines: lines.map(visibleText),
+    lines: lines.map(spellOutUnseen),
   })
   if (same(command.posix, command.windows)) return [section(title, command.posix)]
   return [
@@ -87,7 +87,7 @@ function definitionSections(commands: ProjectCommands): ReviewSection[] {
           {
             title: 'Files copied from the main checkout',
             note: 'Into each new worktree. A file already there is kept.',
-            lines: copy.map(visibleText),
+            lines: copy.map(spellOutUnseen),
           },
         ]
       : []),
@@ -104,7 +104,7 @@ function definitionSections(commands: ProjectCommands): ReviewSection[] {
           'Test',
           test,
           test.results.length > 0
-            ? `When someone runs the tests. Results are read from ${test.results.map(visibleText).join(', ')}.`
+            ? `When someone runs the tests. Results are read from ${test.results.map(spellOutUnseen).join(', ')}.`
             : 'When someone runs the tests.',
         )
       : []),
@@ -119,11 +119,11 @@ function definitionSections(commands: ProjectCommands): ReviewSection[] {
 }
 
 const scriptLine = (script: ProjectScript): string =>
-  `${visibleText(script.path)}  sha256 ${script.sha256}`
+  `${spellOutUnseen(script.path)}  sha256 ${script.sha256}`
 
 /** The files that took back an approval of the same commands, for a person; none is empty. */
 export const changedScriptLines = (review: Pick<ProjectCommandsReview, 'changed'>): string[] =>
-  (review.changed ?? []).map(({ path, change }) => `${visibleText(path)}  ${change}`)
+  (review.changed ?? []).map(({ path, change }) => `${spellOutUnseen(path)}  ${change}`)
 
 /** Everything an approval of `review` covers, section by section, and the keys that do nothing. */
 export function reviewSections(review: ProjectCommandsReview): ReviewSection[] {
@@ -153,7 +153,7 @@ export function reviewSections(review: ProjectCommandsReview): ReviewSection[] {
           {
             title: 'Settings this version does not know',
             note: 'They do nothing.',
-            lines: review.ignored.map(visibleText),
+            lines: review.ignored.map(spellOutUnseen),
           },
         ]
       : []),

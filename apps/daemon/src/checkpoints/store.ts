@@ -119,7 +119,7 @@ export interface StoredCheckpoint extends CheckpointWire {
   readonly skippedMore: boolean
 }
 
-export const toWire = ({
+export const checkpointToWire = ({
   id,
   at,
   reason,

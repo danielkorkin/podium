@@ -1,3 +1,9 @@
+import {
+  clearPhoneStandInMark,
+  markPhoneStandIn,
+  PHONE_STAND_IN_STORE_KEY,
+  phoneStandInMarked,
+} from '@podium/client-core/accounts'
 import { retainReplicaEntity } from '@podium/client-core/replica'
 import { createLogger } from '@podium/logger'
 import {
@@ -15,8 +21,6 @@ const log = createLogger('mobile:entity-store')
 
 /** One tiny request answers in milliseconds however much is stored. */
 const LOCK_TIMEOUT_MS = 4_000
-/** Set while a stand-in database may hold writes the main one has not taken over. */
-const STAND_IN_KEY = 'podium.phone.stand-in-store.v1'
 
 /** What `openMobileReplicaStore` reports when it opened the stand-in database. */
 export const STORAGE_LOCKED = 'locked'
@@ -39,14 +43,6 @@ async function open(
   })
 }
 
-function standInUsed(): boolean {
-  try {
-    return globalThis.localStorage?.getItem(STAND_IN_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 /** `blocked` is not a refusal: the delete still runs once the last connection has closed. */
 const deleteDatabase = (name: string) =>
   new Promise<void>((resolve, reject) => {
@@ -60,7 +56,7 @@ const locks = () => (globalThis.navigator as Navigator | undefined)?.locks
 /** Held for as long as this page lives, so no other tab deletes the stand-in under it. */
 function holdStandIn(): void {
   locks()
-    ?.request(STAND_IN_KEY, { mode: 'shared' }, () => new Promise(() => {}))
+    ?.request(PHONE_STAND_IN_STORE_KEY, { mode: 'shared' }, () => new Promise(() => {}))
     .catch((error: unknown) => log.warn('stand-in lock refused', { err: error }))
 }
 
@@ -70,7 +66,7 @@ function holdStandIn(): void {
  * While another tab still uses the stand-in, it is left for a later start.
  */
 async function takeOverStandIn(store: IndexedDbSyncStore, databaseName: string): Promise<void> {
-  if (!standInUsed() || store.durability() !== 'durable') return
+  if (!phoneStandInMarked() || store.durability() !== 'durable') return
   await new Promise<void>((moved) => {
     const takeOver = async () => {
       const standIn = await open(standInOf(databaseName), () => {})
@@ -84,11 +80,12 @@ async function takeOverStandIn(store: IndexedDbSyncStore, databaseName: string):
       }
       moved()
       await deleteDatabase(standInOf(databaseName))
-      globalThis.localStorage.removeItem(STAND_IN_KEY)
+      clearPhoneStandInMark()
     }
     const run =
-      locks()?.request(STAND_IN_KEY, { ifAvailable: true }, (lock) => (lock ? takeOver() : null)) ??
-      takeOver()
+      locks()?.request(PHONE_STAND_IN_STORE_KEY, { ifAvailable: true }, (lock) =>
+        lock ? takeOver() : null,
+      ) ?? takeOver()
     run
       .catch((error: unknown) =>
         log.warn('queued writes are still in the stand-in database', { err: error }),
@@ -144,7 +141,7 @@ export async function openMobileReplicaStore(
   if (await startStorageRecovery()) return new Promise(() => {})
   log.error('saved storage stays locked; running from the network', { err: locked })
   try {
-    globalThis.localStorage.setItem(STAND_IN_KEY, '1')
+    markPhoneStandIn()
   } catch {
     // Without the mark its queued writes could never be found again.
     throw locked

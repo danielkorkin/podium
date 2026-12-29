@@ -80,6 +80,8 @@ it('opens on live data when the lock stays, and loses no queued send either side
   expect(recovery.start).toHaveBeenCalledOnce()
   expect(notices).toEqual([STORAGE_LOCKED])
   expect(during.durability()).toBe('durable')
+  // The stored key itself: phones already hold it, so it may not change.
+  expect(localStorage.getItem('podium.phone.stand-in-store.v1')).toBe('1')
   await send(during, 'queued-during')
   during.close()
   release()
@@ -116,6 +118,20 @@ it('leaves the stand-in alone while another tab still queues writes in it', asyn
   const after = await openMobileReplicaStore(DB, () => {})
   expect(await queued(after)).toEqual(['queued-later'])
   after.close()
+})
+
+it('opens no stand-in when the browser refuses to remember it', async () => {
+  ;(await openMobileReplicaStore(DB, () => {})).close()
+  const release = await lock()
+  vi.stubGlobal('localStorage', {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error('refused')
+    },
+  })
+  await expect(openMobileReplicaStore(DB, () => {})).rejects.toThrow(/did not answer/)
+  expect((await indexedDB.databases()).map((db) => db.name)).toEqual([DB])
+  release()
 })
 
 it('waits for the page to leave when the stuck page can be pushed out', async () => {

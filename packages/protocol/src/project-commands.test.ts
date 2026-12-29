@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   commandStatusText,
   reviewSections,
-  visibleText,
+  spellOutUnseen,
   worktreeSetupStatus,
 } from './command-status'
 import {
@@ -77,7 +77,9 @@ describe('a person’s overrides', () => {
 
 describe('the review', () => {
   it('writes out characters that do not show or reorder the text, and keeps the rest', () => {
-    expect(visibleText('rm\u202e -rf\u200b é\t日本')).toBe('rm⟨U+202E⟩ -rf⟨U+200B⟩ é⟨U+0009⟩日本')
+    expect(spellOutUnseen('rm\u202e -rf\u200b é\t日本')).toBe(
+      'rm⟨U+202E⟩ -rf⟨U+200B⟩ é⟨U+0009⟩日本',
+    )
   })
 
   it('shows every command, path and script in full', () => {

@@ -51,13 +51,13 @@ import {
   type Checkout,
   type CheckpointLimits,
   checkoutOf,
+  checkpointToWire,
   diffToCheckpoint,
   dropCheckpointsOf,
   gitOperationOpen,
   lastCommitTree,
   listCheckpoints,
   takeCheckpoint,
-  toWire,
   unstage,
 } from './store'
 
@@ -258,7 +258,7 @@ export async function answerCheckpointList(
   const [checkpoints, use] = await Promise.all([listCheckpoints(checkout), useOf(checkout, deps)])
   return {
     // More are there when the oldest could not be dropped.
-    checkpoints: checkpoints.slice(0, CHECKPOINTS_LISTED_MAX).map(toWire),
+    checkpoints: checkpoints.slice(0, CHECKPOINTS_LISTED_MAX).map(checkpointToWire),
     ...(checkpoints.length > CHECKPOINTS_LISTED_MAX ? { truncated: true as const } : {}),
     ...use,
   }

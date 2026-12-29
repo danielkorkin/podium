@@ -52,14 +52,13 @@ vi.mock('./MobileSyncBoundary', () => ({
 vi.mock('./mobile-entity-store', async () => {
   const { SqliteSyncStore } = await import('@podium/sync/adapters/mobile-sqlite')
   const open = await realSqlite()
-  return {
-    openMobileEntityStore: () =>
-      SqliteSyncStore.open({
-        openDatabase: () => open(state.sqliteFile),
-        deleteDatabase: () => {},
-        onDegraded: () => {},
-      }),
-  }
+  const openStore = () =>
+    SqliteSyncStore.open({
+      openDatabase: () => open(state.sqliteFile),
+      deleteDatabase: () => {},
+      onDegraded: () => {},
+    })
+  return { openMobileEntityStore: openStore, openMobileReplicaStore: openStore }
 })
 async function realSqlite(): Promise<(file: string) => SqlDatabaseLike> {
   for (const [specifier, exportName] of [
