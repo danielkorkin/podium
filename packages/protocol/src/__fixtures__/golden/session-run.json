@@ -3321,7 +3321,8 @@
             "args": ["sharedMcpServers[0].args[0]"],
             "env": {
               "sharedMcpServers[0].env.key": "sharedMcpServers[0].env.sharedMcpServers[0].env.key"
-            }
+            },
+            "startWithSession": false
           }
         ],
         "toolsOff": [
@@ -3340,7 +3341,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"type\":\"sessionStartMaterial\",\"requestId\":\"requestId\",\"ok\":false,\"reason\":\"reason\",\"access\":{\"credentialId\":\"access.credentialId\",\"delivery\":{\"kind\":\"home\",\"homeId\":\"access.delivery.homeId\"}},\"instructions\":[{\"source\":\"instructions[0].source\",\"content\":\"instructions[0].content\"}],\"toolMounts\":[{\"name\":\"podium\",\"url\":\"https://example.test/toolMounts%5B0%5D.url\",\"headers\":{\"toolMounts[0].headers.key\":\"toolMounts[0].headers.toolMounts[0].headers.key\"}}],\"posture\":{\"mode\":{\"native\":\"posture.mode.native\"},\"skillsOff\":[\"posture.skillsOff[0]\"],\"skillsOnly\":[\"posture.skillsOnly[0]\"]},\"sharedMcpServers\":[{\"type\":\"stdio\",\"name\":\"podium\",\"command\":\"sharedMcpServers[0].command\",\"args\":[\"sharedMcpServers[0].args[0]\"],\"env\":{\"sharedMcpServers[0].env.key\":\"sharedMcpServers[0].env.sharedMcpServers[0].env.key\"}}],\"toolsOff\":[{\"kind\":\"plugin\",\"name\":\"toolsOff[0].name\"}],\"toolsOnly\":[{\"kind\":\"plugin\",\"name\":\"toolsOnly[0].name\"}]}"
+      "encoded": "{\"type\":\"sessionStartMaterial\",\"requestId\":\"requestId\",\"ok\":false,\"reason\":\"reason\",\"access\":{\"credentialId\":\"access.credentialId\",\"delivery\":{\"kind\":\"home\",\"homeId\":\"access.delivery.homeId\"}},\"instructions\":[{\"source\":\"instructions[0].source\",\"content\":\"instructions[0].content\"}],\"toolMounts\":[{\"name\":\"podium\",\"url\":\"https://example.test/toolMounts%5B0%5D.url\",\"headers\":{\"toolMounts[0].headers.key\":\"toolMounts[0].headers.toolMounts[0].headers.key\"}}],\"posture\":{\"mode\":{\"native\":\"posture.mode.native\"},\"skillsOff\":[\"posture.skillsOff[0]\"],\"skillsOnly\":[\"posture.skillsOnly[0]\"]},\"sharedMcpServers\":[{\"type\":\"stdio\",\"name\":\"podium\",\"command\":\"sharedMcpServers[0].command\",\"args\":[\"sharedMcpServers[0].args[0]\"],\"env\":{\"sharedMcpServers[0].env.key\":\"sharedMcpServers[0].env.sharedMcpServers[0].env.key\"},\"startWithSession\":false}],\"toolsOff\":[{\"kind\":\"plugin\",\"name\":\"toolsOff[0].name\"}],\"toolsOnly\":[{\"kind\":\"plugin\",\"name\":\"toolsOnly[0].name\"}]}"
     },
     {
       "schema": "SessionStartMaterialRequestMessage",

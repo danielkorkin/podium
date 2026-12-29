@@ -2045,12 +2045,13 @@
         "args": ["args[0]"],
         "env": {
           "env.key": "env.env.key"
-        }
+        },
+        "startWithSession": false
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"type\":\"stdio\",\"name\":\"podium\",\"command\":\"command\",\"args\":[\"args[0]\"],\"env\":{\"env.key\":\"env.env.key\"}}"
+      "encoded": "{\"type\":\"stdio\",\"name\":\"podium\",\"command\":\"command\",\"args\":[\"args[0]\"],\"env\":{\"env.key\":\"env.env.key\"},\"startWithSession\":false}"
     },
     {
       "schema": "SpawnErrorMessage",
