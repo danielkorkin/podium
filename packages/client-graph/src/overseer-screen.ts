@@ -144,8 +144,7 @@ export function nextTimeAt(time: string, nowMs: number): string | undefined {
 /** `away.thisTime.until` (POD-164): when away mode ends by itself, or undefined. */
 export function awayUntilOf(pool: Pick<MobxPool, 'tables' | 'model'>): string | undefined {
   const away = myPreferences(pool)?.away
-  const until = (away?.thisTime as { readonly until?: string } | undefined)?.until
-  return away?.enabled === true && until ? until : undefined
+  return (away?.enabled && away.thisTime.until) || undefined
 }
 
 export interface OverseerScreenDeps {
