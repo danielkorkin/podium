@@ -335,6 +335,7 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/issue-tests.ts:ofIssues', SIZES],
   ['apps/server/src/store/saved-prompts.ts:promptsOfIds', SIZES],
   ['apps/server/src/store/work-summary.ts:progressOfIssues', SIZES],
+  ['apps/server/src/store/work-summary.ts:seatsOfCoordinators', SIZES],
   [
     'apps/server/src/store/push-devices.ts:takeToken',
     ['deviceToken', 'startToken', 'activityToken'],

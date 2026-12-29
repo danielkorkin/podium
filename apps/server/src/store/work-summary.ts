@@ -23,6 +23,7 @@ const columns = (t: StoreTables) => ({
   name: t.sessions.name,
   title: t.sessions.title,
   issueId: t.sessions.issueId,
+  status: t.sessions.status,
   machineId: t.sessions.machineId,
   lastActiveAt: t.sessions.lastActiveAt,
   agentStateJson: t.sessions.agentStateJson,
@@ -61,6 +62,16 @@ const askingSessionsOfOwner = prepared((db, t) =>
     .prepare(),
 )
 
+const seatsOfCoordinators = preparedFamily((db, t, size: number) =>
+  db
+    .select({ id: t.sessions.id, status: t.sessions.status, archived: t.sessions.archived })
+    .from(t.sessions)
+    .where(
+      inWorkspace(t.sessions, inListOf(t.sessions.id, size, 'ids'), isNull(t.sessions.deletedAt)),
+    )
+    .prepare(),
+)
+
 const progressOfIssues = preparedFamily((db, t, size: number) =>
   db
     .select({
@@ -69,6 +80,7 @@ const progressOfIssues = preparedFamily((db, t, size: number) =>
       stage: t.issues.stage,
       closedReason: t.issues.closedReason,
       type: t.issues.type,
+      coordinatorSessionId: t.issues.coordinatorSessionId,
     })
     .from(t.issues)
     .where(inWorkspace(t.issues, inListOf(t.issues.id, size, 'ids'), isNull(t.issues.deletedAt)))
@@ -80,6 +92,7 @@ export interface WorkSessionRow {
   readonly name: string | null
   readonly title: string
   readonly issueId: IssueId | null
+  readonly status: string
   readonly machineId: string
   readonly lastActiveAt: string
   readonly agentState: AgentRuntimeState | undefined
@@ -91,6 +104,7 @@ export interface IssueProgressRow {
   readonly stage: string
   readonly closedReason: string | null
   readonly type: string
+  readonly coordinatorSessionId: SessionId | null
 }
 
 function stateOf(json: string | null): AgentRuntimeState | undefined {
@@ -121,6 +135,19 @@ export class WorkSummaryReads {
 
   async askingOf(owner: UserId): Promise<WorkSessionRow[]> {
     return (await askingSessionsOfOwner(this.db).all({ owner })).map(withState)
+  }
+
+  /** Whether each of these sessions could still coordinate; a deleted one is left out. */
+  async coordinatorsOf(
+    ids: readonly SessionId[],
+  ): Promise<{ id: SessionId; status: string; archived: boolean }[]> {
+    const out: { id: SessionId; status: string; archived: boolean }[] = []
+    for (let at = 0; at < ids.length; at += 500) {
+      const chunk = ids.slice(at, at + 500)
+      const size = inListSize(chunk.length)
+      out.push(...(await seatsOfCoordinators(this.db, size).all(inListValues(chunk, size, 'ids'))))
+    }
+    return out
   }
 
   async progressOf(ids: readonly IssueId[]): Promise<IssueProgressRow[]> {

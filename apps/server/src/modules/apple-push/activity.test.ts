@@ -31,6 +31,7 @@ const waiting = (since: number, count = 1): WorkSummary => ({
   newestWaitAt: since,
   needs: {
     sessionId: 'session-1',
+    issueId: null,
     title: 'Fix the login',
     kind: 'question',
     text: 'Keep the old cookie?',
@@ -231,6 +232,7 @@ describe('the content', () => {
         ...summary,
         needs: {
           sessionId: 's'.repeat(64),
+          issueId: null,
           title: shortLine(character.repeat(500), MAX_CARD_TEXT),
           kind: 'permission',
           text: shortLine(character.repeat(500), MAX_NEED_TEXT),

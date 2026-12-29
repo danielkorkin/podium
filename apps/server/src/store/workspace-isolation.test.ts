@@ -386,6 +386,7 @@ const sessionsGroup: Group = {
         live: await store.workSummary.liveOf(sessions.owner(tag)),
         asking: await store.workSummary.askingOf(sessions.owner(tag)),
         progress: await store.workSummary.progressOf([sessions.iss(1), sessions.iss(2)]),
+        coordinators: await store.workSummary.coordinatorsOf([sessions.sid(1), sessions.sid(2)]),
       }),
     },
     layout: {

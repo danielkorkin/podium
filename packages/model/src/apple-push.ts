@@ -11,8 +11,16 @@ export const ALL_WORK_WIDGET = 'AllWork'
 
 export const ALL_WORK_VERSION = 1
 
-/** What the item that needs the person asks for. */
-export const AllWorkNeedKind = z.enum(['question', 'approval', 'permission', 'error', 'offer'])
+/** What the item that needs the person asks for. More will come, for tasks too: a reader takes one
+ *  it does not know as `other`, which a server never sends. */
+export const AllWorkNeedKind = z.enum([
+  'question',
+  'approval',
+  'permission',
+  'error',
+  'offer',
+  'other',
+])
 export type AllWorkNeedKind = z.infer<typeof AllWorkNeedKind>
 
 /**
@@ -32,9 +40,11 @@ export const AllWorkProps = z.object({
   /** The one that has waited longest. */
   needs: z
     .object({
-      sessionId: z.string(),
+      /** What to open: exactly one of the two is set, an agent or a task. Only agents so far. */
+      sessionId: z.string().nullable(),
+      issueId: z.string().nullable(),
       title: z.string().nullable(),
-      kind: AllWorkNeedKind,
+      kind: AllWorkNeedKind.catch('other'),
       /** What it asks, in one line: the alert's own words, or an offer's first line. */
       text: z.string().nullable(),
       /** When the wait began (ISO), for the system's timer; null when that is not known. */

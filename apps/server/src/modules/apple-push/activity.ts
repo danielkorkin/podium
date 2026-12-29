@@ -71,6 +71,7 @@ const attentionOf = (props: AllWorkProps): string =>
   digest([
     props.waiting,
     props.needs?.sessionId ?? null,
+    props.needs?.issueId ?? null,
     props.needs?.kind ?? null,
     // The same agent with its next question.
     props.needs?.since ?? null,

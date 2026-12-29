@@ -5,6 +5,8 @@
 import {
   type AgentRuntimeState,
   type AllWorkNeedKind,
+  coordinatedSeat,
+  coordinatorLive,
   type IssueId,
   isAgentConfirmedComputing,
   isIssueClosed,
@@ -12,6 +14,8 @@ import {
   isSessionReconnecting,
   isSnoozed,
   issueAbandoned,
+  type SessionId,
+  seatRoleUnder,
   type UserId,
 } from '@podium/model'
 import { formatIssueRef } from '@podium/protocol'
@@ -26,7 +30,8 @@ export interface WorkSummary {
   /** When the newest of the waits began, epoch milliseconds; 0 without one. */
   readonly newestWaitAt: number
   readonly needs: {
-    readonly sessionId: string
+    readonly sessionId: string | null
+    readonly issueId: string | null
     readonly title: string
     readonly kind: AllWorkNeedKind
     readonly text: string
@@ -102,6 +107,34 @@ async function topTask(
   }
 }
 
+/** These tasks and every task above them, with the live coordinators of a task's whole line. */
+async function tasksAbove(store: SessionStore, ids: readonly IssueId[]) {
+  const edges = await store.issues.listIssueAncestorEdges(ids)
+  const tasks = new Map(
+    (await store.workSummary.progressOf(edges.map((edge) => edge.id))).map((row) => [row.id, row]),
+  )
+  const claimed = new Set([...tasks.values()].flatMap((row) => row.coordinatorSessionId ?? []))
+  const live = new Set(
+    (await store.workSummary.coordinatorsOf([...claimed]))
+      .filter(coordinatorLive)
+      .map((row) => row.id),
+  )
+  return {
+    tasks,
+    coordinatorsOver(id: IssueId | null): Set<SessionId> {
+      const found = new Set<SessionId>()
+      const seen = new Set<IssueId>()
+      for (let task = id ? tasks.get(id) : undefined; task && !seen.has(task.id); ) {
+        seen.add(task.id)
+        const holder = task.coordinatorSessionId
+        if (holder && live.has(holder)) found.add(holder)
+        task = task.parentId ? tasks.get(task.parentId) : undefined
+      }
+      return found
+    },
+  }
+}
+
 /** A fixed number of reads, whatever the number of sessions. */
 export async function workSummaryOf(
   store: SessionStore,
@@ -114,21 +147,31 @@ export async function workSummaryOf(
     store.machineLinks.machineIds(),
   ])
   const askingIds = askingRows.map((row) => row.id)
-  const [activity, overlay, offers, tasks] = await Promise.all([
+  const [activity, overlay, offers, tree] = await Promise.all([
     store.savedReadings.sessionActivities(live.map((row) => row.id)),
     store.sessions.userStateOf(userId, askingIds, now),
     store.sessions.offersOf(askingIds),
-    store.workSummary.progressOf([
+    tasksAbove(store, [
       ...new Set(askingRows.flatMap((row) => (row.issueId ? [row.issueId] : []))),
     ]),
   ])
 
-  const closedTasks = new Set(tasks.filter(isIssueClosed).map((row) => row.id))
   let nextSnoozeEnd: number | null = null
   const waits: { row: WorkSessionRow; kind: AllWorkNeedKind; text: string; since: number }[] = []
   for (const row of askingRows) {
-    // A finished task asks for nothing any more, as in the app.
-    if (row.issueId && closedTasks.has(row.issueId)) continue
+    const task = row.issueId ? tree.tasks.get(row.issueId) : undefined
+    const offer = offers[row.id]
+    // The app's own rule (`seat-attention.ts`): a finished task asks for nothing any more, and an
+    // agent under a live coordinator asks only with an error or a prompt only a person can answer.
+    const role = seatRoleUnder(row.id, tree.coordinatorsOver(row.issueId))
+    const seat = coordinatedSeat(
+      { status: row.status, offer, agentState: row.agentState },
+      role,
+      undefined,
+      !task || !isIssueClosed(task),
+      false,
+    )
+    if (!seat.asks) continue
     const state: { snoozedUntil?: string | null } = overlay.get(row.id) ?? {}
     if (isSnoozed(state, now)) {
       const end = timeOf(state.snoozedUntil ?? undefined)
@@ -141,8 +184,8 @@ export async function workSummaryOf(
       kind: own ?? 'offer',
       text: own
         ? ((row.agentState && attentionNotice('', undefined, row.agentState)?.body) ?? '')
-        : (offers[row.id]?.message.trimStart().split('\n', 1)[0] ?? ''),
-      since: timeOf(own ? row.agentState?.since : offers[row.id]?.createdAt),
+        : (offer?.message.trimStart().split('\n', 1)[0] ?? ''),
+      since: timeOf(own ? row.agentState?.since : offer?.createdAt),
     })
   }
   waits.sort((a, b) => a.since - b.since || (a.row.id < b.row.id ? -1 : 1))
@@ -175,6 +218,7 @@ export async function workSummaryOf(
     needs: first
       ? {
           sessionId: first.row.id,
+          issueId: null,
           title: sessionLabel(first.row),
           kind: first.kind,
           text: shortLine(first.text, MAX_NEED_TEXT),

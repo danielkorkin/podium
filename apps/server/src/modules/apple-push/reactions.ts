@@ -35,6 +35,8 @@ export const appleActivityLook = defineReaction({
             issues.closedReason,
             issues.title,
             issues.parentId,
+            // Who coordinates decides whose asks reach the person.
+            issues.coordinatorSessionId,
             issues.deletedAt,
           ],
         },

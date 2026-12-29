@@ -616,6 +616,72 @@ describe('the summary', () => {
     expect(await workSummaryOf(store, bob, clock)).toMatchObject({ working: 1, waiting: 0 })
   })
 
+  it('leaves to a live coordinator what is not for a person to answer', async () => {
+    const question = agent('idle', clock, { idle: { kind: 'question' } })
+    const interrupted = agent('idle', clock, { idle: { kind: 'interrupted' } })
+    const task = (id: string, seq: number, parentId: string | null, lead: string | null) =>
+      issueRowFixture({
+        id,
+        seq,
+        parentId,
+        coordinatorSessionId: lead,
+        branch: null,
+        worktreePath: null,
+        linearId: null,
+        ownerUserId: alice,
+        createdByActor: alice,
+        createdByOnBehalfOf: alice,
+      } as never) as never
+    // The seat is claimed on the epic; the agents sit on a task two levels down.
+    await store.transact(async () => {
+      for (const row of [
+        task('epic', 1, null, 'lead'),
+        task('phase', 2, 'epic', null),
+        task('leaf', 3, 'phase', null),
+        task('other', 4, null, null),
+      ])
+        await store.issues.upsertIssue(fixtureWriteScope(), row)
+    })
+    const on = (id: string) => ({ issueId: asIssueId(id) })
+    await session('lead', alice, agent('working'), on('epic'))
+    await session('asks', alice, question, on('leaf'))
+    await session('offers', alice, agent('idle'), on('leaf'))
+    await store.transact(
+      async () =>
+        await store.sessions.setOffer(fixtureWriteScope(), asSessionId('offers'), {
+          message: 'Ready',
+          actions: [],
+          createdAt: new Date(clock).toISOString(),
+        }),
+    )
+    // Interrupted by the person: nobody's to answer, with a coordinator or without.
+    await session('stopped', alice, interrupted, on('other'))
+    const seen = async () => {
+      const { waiting, needs } = await workSummaryOf(store, alice, clock)
+      return { waiting, first: needs?.sessionId ?? null }
+    }
+    expect(await seen()).toEqual({ waiting: 0, first: null })
+
+    // Only a person can answer these two.
+    const older = clock - 60_000
+    await session(
+      'permission',
+      alice,
+      agent('needs_user', older, { need: { kind: 'permission' } }),
+      on('leaf'),
+    )
+    await session('failed', alice, agent('errored'), on('leaf'))
+    expect(await seen()).toEqual({ waiting: 2, first: 'permission' })
+    // The coordinator's own question is the person's, whichever task it sits on.
+    await session('lead', alice, question, on('leaf'))
+    expect(await seen()).toEqual({ waiting: 3, first: 'permission' })
+    // Asleep it still answers; gone, its agents are the person's again.
+    await session('lead', alice, agent('idle'), { ...on('epic'), status: 'hibernated' })
+    expect(await seen()).toEqual({ waiting: 2, first: 'permission' })
+    await session('lead', alice, agent('idle'), { ...on('epic'), status: 'exited' })
+    expect(await seen()).toEqual({ waiting: 4, first: 'permission' })
+  })
+
   it("says what an agent asks in the alert's words, and an offer by its first line", async () => {
     const long = `Which\nway? ${'x'.repeat(300)}`
     await session(
@@ -670,8 +736,34 @@ describe('the summary', () => {
         setup: async (size) => {
           await store.close()
           await open()
+          // Every agent on a task of its own, under an epic of its own with its own coordinator.
+          const task = (id: string, seq: number, more: Record<string, unknown>) =>
+            issueRowFixture({
+              id,
+              seq,
+              parentId: null,
+              branch: null,
+              worktreePath: null,
+              linearId: null,
+              ownerUserId: alice,
+              createdByActor: alice,
+              createdByOnBehalfOf: alice,
+              ...more,
+            } as never) as never
+          await store.transact(async () => {
+            for (let i = 0; i < size; i++) {
+              const lead = { coordinatorSessionId: `s${(i + 1) % size}` }
+              await store.issues.upsertIssue(fixtureWriteScope(), task(`epic${i}`, i * 2 + 1, lead))
+              await store.issues.upsertIssue(
+                fixtureWriteScope(),
+                task(`task${i}`, i * 2 + 2, { parentId: `epic${i}` }),
+              )
+            }
+          })
           for (let i = 0; i < size; i++)
-            await session(`s${i}`, alice, agent(i % 2 ? 'working' : 'needs_user'))
+            await session(`s${i}`, alice, agent(i % 2 ? 'working' : 'needs_user'), {
+              issueId: asIssueId(`task${i}`),
+            })
           return store
         },
         target: (from) => from,
@@ -682,7 +774,7 @@ describe('the summary', () => {
             waiting: Math.ceil(size / 2),
           }),
       },
-      7,
+      16,
     )
   }, 60_000)
 })

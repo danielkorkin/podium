@@ -279,3 +279,14 @@ export interface CoordinatorFacts {
 export function coordinatorLive(session: CoordinatorFacts | null | undefined): boolean {
   return session != null && session.archived !== true && session.status !== 'exited'
 }
+
+/**
+ * The role of a session in the tree of tasks it sits in. `coordinators` are the
+ * LIVE coordinators ({@link coordinatorLive}) of its own task and of every task
+ * above it. Another one makes it a delegate; its own seat does not, wherever in
+ * that tree the task it coordinates is.
+ */
+export function seatRoleUnder(sessionId: string, coordinators: Iterable<string>): SeatRole {
+  for (const id of coordinators) if (id !== sessionId) return 'delegate'
+  return 'coordinator'
+}
