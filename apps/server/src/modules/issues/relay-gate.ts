@@ -136,12 +136,16 @@ export const RELAY_ALLOWED: Readonly<Record<string, ReadonlySet<string> | null>>
   // and `show` read the caller's own memory.
   memory: new Set(['write', 'forget', 'correction', 'recall', 'show']),
   // `podium overseer` (POD-154, POD-156, POD-163). It names no run: the run is ALWAYS the calling
-  // session's. The writes are reached only inside a `sync.submit` envelope; `log` reads its log.
+  // session's. The writes are reached only inside a `sync.submit` envelope; `status`, `agents`,
+  // `prompts` and `log` read what the overseer sees (POD-164).
   overseer: new Set([
     'handover',
     'answer',
     'hold',
     'log',
+    'status',
+    'agents',
+    'prompts',
     'block',
     'clear',
     'decided',
@@ -150,6 +154,9 @@ export const RELAY_ALLOWED: Readonly<Record<string, ReadonlySet<string> | null>>
     'say',
     'tell',
   ]),
+  // `podium away status` (POD-164): whether the calling session's person is away. Everything else
+  // of `podium away` is that person's own, over tRPC.
+  away: new Set(['status']),
   // An issue pin is the human's own pin record (POD-6692): `podium issue update
   // --pinned` creates or removes it through the entry point. Only pins, and the
   // pin adapter refuses any row that is not the caller's human's.

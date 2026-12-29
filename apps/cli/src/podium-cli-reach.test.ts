@@ -30,4 +30,8 @@ it('takes what it does not know, or an option that changes the machine, for the 
   expect(reach('logs export-crash')).toBe('machine')
   expect(reach('auth mint-session')).toBe('person')
   expect(reach('update-key trust x')).toBe('person')
+  expect(['away on', 'away off', 'away policy plans=hold', 'away'].map(reach)).toEqual(
+    Array(4).fill('person'),
+  )
+  expect(reach('away status')).toBe('read')
 })

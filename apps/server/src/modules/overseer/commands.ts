@@ -4,7 +4,7 @@
  *
  * TWO CALLERS, AND NO COMMAND TAKES BOTH. An overseer writes to the CALLING session's run, found
  * from the capability and never named in the input, over the relay. Its person writes to it and
- * answers what it left for them, over tRPC. `overseer.log` is the overseer's read of its own run.
+ * answers what it left for them, over tRPC. The reads are `reads.ts`.
  *
  * WHAT PUSHES is not decided here: the reaction on a blocked entry does (`push.ts`).
  */
@@ -12,7 +12,6 @@ import { type CommandDef, defineCommands } from '@podium/commands'
 import {
   type IssueId,
   type OverseerEntryKind,
-  type OverseerEntryWire,
   type SessionId,
   SessionIdField,
   type UserId,
@@ -22,7 +21,6 @@ import type { ApiServices } from '../../api-services'
 import type { CommandPrincipal } from '../../command-principal'
 import type { SessionStore } from '../../store'
 import type { OverseerRunRow } from '../../store/overseer'
-import { overseerEntryWireOf } from '../away/records'
 import { SyncWriteRefused } from '../sync-write/entry'
 import { NO_TARGET, refuseTarget, type SyncWriteRegistry } from '../sync-write/registry'
 import { answerItem, promptWaits, writeToOverseer } from './person'
@@ -55,13 +53,6 @@ const TellInput = z
     to: z.array(z.string().trim().min(1).max(200)).min(1).max(20),
     text: Text,
     expectReply: z.boolean().optional(),
-  })
-  .strict()
-export const OverseerLogInput = z
-  .object({
-    /** Only entries after this one. */
-    since: ItemId.optional(),
-    limit: z.number().int().min(1).max(500).optional(),
   })
   .strict()
 const WriteInput = z.object({ text: Text }).strict()
@@ -264,26 +255,3 @@ export function registerOverseerCommands(
 }
 
 const nowIso = (): string => new Date().toISOString()
-
-export interface OverseerLogAnswer {
-  readonly runId: string
-  readonly entries: readonly OverseerEntryWire[]
-}
-
-/** The calling overseer's own log, oldest first; also while it writes its handover. */
-export async function overseerLog(
-  store: Pick<SessionStore, 'overseer'>,
-  caller: { readonly sessionId: SessionId; readonly person: UserId },
-  input: z.infer<typeof OverseerLogInput>,
-): Promise<OverseerLogAnswer | undefined> {
-  const run = await store.overseer.openRun(caller.person)
-  if (run?.sessionId !== caller.sessionId) return undefined
-  const entries = await store.overseer.entries(run)
-  const { since, limit = 100 } = input
-  // Reading on from an entry goes forward; without one it is the newest.
-  const page =
-    since === undefined
-      ? entries.slice(-limit)
-      : entries.filter((entry) => entry.id > since).slice(0, limit)
-  return { runId: run.id, entries: page.map(overseerEntryWireOf) }
-}

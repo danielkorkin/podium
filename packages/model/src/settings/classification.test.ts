@@ -124,9 +124,10 @@ describe('the classification is TOTAL over the split shapes', () => {
     // Rule suggestions (`memory.ruleProposals`, POD-8) add one personal leaf.
     // Away mode (`away.enabled`, POD-121) adds one personal leaf; its policy per kind of prompt
     // (five), standing instructions and the two choices for one time away (POD-156) eight more;
-    // its overseer's push switch and the note for the next one (`away.note`, POD-163) two more.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(86)
-    expect(settingsPathsInTier('personal-preference').length).toBe(49)
+    // its overseer's push switch and the note for the next one (`away.note`, POD-163) two more;
+    // the end of one time away (`away.thisTime.until`, POD-164) one more.
+    expect(SETTINGS_CLASSIFICATION.length).toBe(87)
+    expect(settingsPathsInTier('personal-preference').length).toBe(50)
     expect(settingsPathsInTier('instance-preference').length).toBe(36)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()

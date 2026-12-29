@@ -2116,17 +2116,18 @@
         "instructions": "",
         "thisTime": {
           "policy": {},
-          "instructions": ""
+          "instructions": "",
+          "until": ""
         },
         "note": ""
       },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"enabled\":false,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"overseer\"},\"instructions\":\"\",\"thisTime\":{\"policy\":{},\"instructions\":\"\"},\"note\":\"\"}"
+      "encoded": "{\"enabled\":false,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"overseer\"},\"instructions\":\"\",\"thisTime\":{\"policy\":{},\"instructions\":\"\",\"until\":\"\"},\"note\":\"\"}"
     },
     {
       "schema": "AwayPreferences",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "enabled": true,
         "policy": {
@@ -2141,14 +2142,42 @@
           "policy": {
             "questions": "accept"
           },
-          "instructions": "thisTime.instructions"
+          "instructions": "thisTime.instructions",
+          "until": ""
         },
         "note": "note"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"enabled\":true,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"accept\"},\"instructions\":\"instructions\",\"thisTime\":{\"policy\":{\"questions\":\"accept\"},\"instructions\":\"thisTime.instructions\"},\"note\":\"note\"}"
+      "encoded": "{\"enabled\":true,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"accept\"},\"instructions\":\"instructions\",\"thisTime\":{\"policy\":{\"questions\":\"accept\"},\"instructions\":\"thisTime.instructions\",\"until\":\"\"},\"note\":\"note\"}"
+    },
+    {
+      "schema": "AwayPreferences",
+      "variant": "full/arm1",
+      "wire": {
+        "enabled": false,
+        "policy": {
+          "questions": "overseer",
+          "plans": "overseer",
+          "permissions": "overseer",
+          "offers": "overseer",
+          "hardToUndo": "overseer"
+        },
+        "instructions": "instructions",
+        "thisTime": {
+          "policy": {
+            "plans": "overseer"
+          },
+          "instructions": "thisTime.instructions",
+          "until": "2026-01-02T03:04:05.000Z"
+        },
+        "note": "note"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"enabled\":false,\"policy\":{\"questions\":\"overseer\",\"plans\":\"overseer\",\"permissions\":\"overseer\",\"offers\":\"overseer\",\"hardToUndo\":\"overseer\"},\"instructions\":\"instructions\",\"thisTime\":{\"policy\":{\"plans\":\"overseer\"},\"instructions\":\"thisTime.instructions\",\"until\":\"2026-01-02T03:04:05.000Z\"},\"note\":\"note\"}"
     },
     {
       "schema": "AwayThisTime",
@@ -2156,25 +2185,42 @@
       "wire": {},
       "parseAdded": {
         "policy": {},
-        "instructions": ""
+        "instructions": "",
+        "until": ""
       },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"policy\":{},\"instructions\":\"\"}"
+      "encoded": "{\"policy\":{},\"instructions\":\"\",\"until\":\"\"}"
     },
     {
       "schema": "AwayThisTime",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "policy": {
           "questions": "accept"
         },
-        "instructions": "instructions"
+        "instructions": "instructions",
+        "until": ""
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"policy\":{\"questions\":\"accept\"},\"instructions\":\"instructions\"}"
+      "encoded": "{\"policy\":{\"questions\":\"accept\"},\"instructions\":\"instructions\",\"until\":\"\"}"
+    },
+    {
+      "schema": "AwayThisTime",
+      "variant": "full/arm1",
+      "wire": {
+        "policy": {
+          "plans": "overseer"
+        },
+        "instructions": "instructions",
+        "until": "2026-01-02T03:04:05.000Z"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"policy\":{\"plans\":\"overseer\"},\"instructions\":\"instructions\",\"until\":\"2026-01-02T03:04:05.000Z\"}"
     },
     {
       "schema": "ChangeCursorSeqField",
@@ -14438,18 +14484,19 @@
           "instructions": "",
           "thisTime": {
             "policy": {},
-            "instructions": ""
+            "instructions": "",
+            "until": ""
           },
           "note": ""
         }
       },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"userId\":\"userId\",\"roles\":{\"coding\":{\"accountId\":\"\",\"model\":\"auto\",\"effort\":\"auto\",\"subagentModel\":\"auto\",\"startScreen\":\"native\",\"seedCliTheme\":true},\"background\":{\"accountId\":\"\",\"model\":\"anthropic/claude-haiku-5.5\",\"effort\":\"auto\"}},\"sidebar\":{\"repoSort\":\"lastUsed\",\"repoOrder\":[]},\"autoContinue\":{\"enabled\":false,\"promptDismissed\":false},\"notifications\":{\"web\":true,\"ntfyTopic\":\"\",\"notices\":{\"mention\":true,\"credentialAttention\":true,\"credentialShared\":false,\"harnessInstalls\":true,\"serverHealth\":true,\"concertmasterAsk\":true,\"overseerBlocked\":true}},\"credentialDefaults\":{},\"concertmaster\":{\"activityLabels\":true},\"timeZone\":\"\",\"memory\":{\"enabled\":true,\"ruleProposals\":false,\"budgetTokens\":800},\"skills\":{\"projects\":[],\"profiles\":[],\"defaultProfileId\":\"\"},\"agentRules\":{\"fixed\":[],\"described\":[]},\"away\":{\"enabled\":false,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"overseer\"},\"instructions\":\"\",\"thisTime\":{\"policy\":{},\"instructions\":\"\"},\"note\":\"\"}}"
+      "encoded": "{\"userId\":\"userId\",\"roles\":{\"coding\":{\"accountId\":\"\",\"model\":\"auto\",\"effort\":\"auto\",\"subagentModel\":\"auto\",\"startScreen\":\"native\",\"seedCliTheme\":true},\"background\":{\"accountId\":\"\",\"model\":\"anthropic/claude-haiku-5.5\",\"effort\":\"auto\"}},\"sidebar\":{\"repoSort\":\"lastUsed\",\"repoOrder\":[]},\"autoContinue\":{\"enabled\":false,\"promptDismissed\":false},\"notifications\":{\"web\":true,\"ntfyTopic\":\"\",\"notices\":{\"mention\":true,\"credentialAttention\":true,\"credentialShared\":false,\"harnessInstalls\":true,\"serverHealth\":true,\"concertmasterAsk\":true,\"overseerBlocked\":true}},\"credentialDefaults\":{},\"concertmaster\":{\"activityLabels\":true},\"timeZone\":\"\",\"memory\":{\"enabled\":true,\"ruleProposals\":false,\"budgetTokens\":800},\"skills\":{\"projects\":[],\"profiles\":[],\"defaultProfileId\":\"\"},\"agentRules\":{\"fixed\":[],\"described\":[]},\"away\":{\"enabled\":false,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"overseer\"},\"instructions\":\"\",\"thisTime\":{\"policy\":{},\"instructions\":\"\",\"until\":\"\"},\"note\":\"\"}}"
     },
     {
       "schema": "PersonalPreferences",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "userId": "userId",
         "roles": {
@@ -14567,7 +14614,8 @@
             "policy": {
               "questions": "accept"
             },
-            "instructions": "away.thisTime.instructions"
+            "instructions": "away.thisTime.instructions",
+            "until": ""
           },
           "note": "away.note"
         }
@@ -14575,7 +14623,138 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"userId\":\"userId\",\"roles\":{\"coding\":{\"accountId\":\"roles.coding.accountId\",\"credentialId\":\"roles.coding.credentialId\",\"model\":\"roles.coding.model\",\"effort\":\"roles.coding.effort\",\"harness\":\"claude-code\",\"subagentModel\":\"roles.coding.subagentModel\",\"startScreen\":\"native\",\"seedCliTheme\":true},\"background\":{\"accountId\":\"roles.background.accountId\",\"credentialId\":\"roles.background.credentialId\",\"model\":\"roles.background.model\",\"effort\":\"roles.background.effort\",\"harness\":\"claude-code\"}},\"sidebar\":{\"repoSort\":\"alphabetical\",\"repoOrder\":[\"sidebar.repoOrder[0]\"]},\"autoContinue\":{\"enabled\":true,\"promptDismissed\":true},\"notifications\":{\"web\":true,\"email\":true,\"emailMuted\":[\"mention\"],\"ntfyTopic\":\"notifications.ntfyTopic\",\"notices\":{\"mention\":true,\"credentialAttention\":true,\"credentialShared\":true,\"harnessInstalls\":true,\"serverHealth\":true,\"concertmasterAsk\":true,\"overseerBlocked\":true}},\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster\":{\"activityLabels\":true},\"timeZone\":\"timeZone\",\"memory\":{\"enabled\":true,\"ruleProposals\":true,\"budgetTokens\":300},\"skills\":{\"projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"defaultProfileId\":\"skills.defaultProfileId\"},\"agentRules\":{\"fixed\":[{\"id\":\"agentRules.fixed[0].id\",\"profileId\":\"agentRules.fixed[0].profileId\",\"labels\":[\"agentRules.fixed[0].labels[0]\"],\"types\":[\"task\"],\"repoIds\":[\"agentRules.fixed[0].repoIds[0]\"],\"titleWords\":[\"agentRules.fixed[0].titleWords[0]\"]}],\"described\":[{\"id\":\"agentRules.described[0].id\",\"profileId\":\"agentRules.described[0].profileId\",\"text\":\"agentRules.described[0].text\"}]},\"away\":{\"enabled\":true,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"accept\"},\"instructions\":\"away.instructions\",\"thisTime\":{\"policy\":{\"questions\":\"accept\"},\"instructions\":\"away.thisTime.instructions\"},\"note\":\"away.note\"}}"
+      "encoded": "{\"userId\":\"userId\",\"roles\":{\"coding\":{\"accountId\":\"roles.coding.accountId\",\"credentialId\":\"roles.coding.credentialId\",\"model\":\"roles.coding.model\",\"effort\":\"roles.coding.effort\",\"harness\":\"claude-code\",\"subagentModel\":\"roles.coding.subagentModel\",\"startScreen\":\"native\",\"seedCliTheme\":true},\"background\":{\"accountId\":\"roles.background.accountId\",\"credentialId\":\"roles.background.credentialId\",\"model\":\"roles.background.model\",\"effort\":\"roles.background.effort\",\"harness\":\"claude-code\"}},\"sidebar\":{\"repoSort\":\"alphabetical\",\"repoOrder\":[\"sidebar.repoOrder[0]\"]},\"autoContinue\":{\"enabled\":true,\"promptDismissed\":true},\"notifications\":{\"web\":true,\"email\":true,\"emailMuted\":[\"mention\"],\"ntfyTopic\":\"notifications.ntfyTopic\",\"notices\":{\"mention\":true,\"credentialAttention\":true,\"credentialShared\":true,\"harnessInstalls\":true,\"serverHealth\":true,\"concertmasterAsk\":true,\"overseerBlocked\":true}},\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster\":{\"activityLabels\":true},\"timeZone\":\"timeZone\",\"memory\":{\"enabled\":true,\"ruleProposals\":true,\"budgetTokens\":300},\"skills\":{\"projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"defaultProfileId\":\"skills.defaultProfileId\"},\"agentRules\":{\"fixed\":[{\"id\":\"agentRules.fixed[0].id\",\"profileId\":\"agentRules.fixed[0].profileId\",\"labels\":[\"agentRules.fixed[0].labels[0]\"],\"types\":[\"task\"],\"repoIds\":[\"agentRules.fixed[0].repoIds[0]\"],\"titleWords\":[\"agentRules.fixed[0].titleWords[0]\"]}],\"described\":[{\"id\":\"agentRules.described[0].id\",\"profileId\":\"agentRules.described[0].profileId\",\"text\":\"agentRules.described[0].text\"}]},\"away\":{\"enabled\":true,\"policy\":{\"questions\":\"accept\",\"plans\":\"accept\",\"permissions\":\"accept\",\"offers\":\"accept\",\"hardToUndo\":\"accept\"},\"instructions\":\"away.instructions\",\"thisTime\":{\"policy\":{\"questions\":\"accept\"},\"instructions\":\"away.thisTime.instructions\",\"until\":\"\"},\"note\":\"away.note\"}}"
+    },
+    {
+      "schema": "PersonalPreferences",
+      "variant": "full/arm1",
+      "wire": {
+        "userId": "userId",
+        "roles": {
+          "coding": {
+            "accountId": "roles.coding.accountId",
+            "credentialId": "roles.coding.credentialId",
+            "model": "roles.coding.model",
+            "effort": "roles.coding.effort",
+            "harness": "codex",
+            "subagentModel": "roles.coding.subagentModel",
+            "startScreen": "chat",
+            "seedCliTheme": false
+          },
+          "background": {
+            "accountId": "roles.background.accountId",
+            "credentialId": "roles.background.credentialId",
+            "model": "roles.background.model",
+            "effort": "roles.background.effort",
+            "harness": "codex"
+          }
+        },
+        "sidebar": {
+          "repoSort": "lastUsed",
+          "repoOrder": ["sidebar.repoOrder[0]"]
+        },
+        "autoContinue": {
+          "enabled": false,
+          "promptDismissed": false
+        },
+        "notifications": {
+          "web": false,
+          "email": false,
+          "emailMuted": ["concertmaster-ask"],
+          "ntfyTopic": "notifications.ntfyTopic",
+          "notices": {
+            "mention": false,
+            "credentialAttention": false,
+            "credentialShared": false,
+            "harnessInstalls": false,
+            "serverHealth": false,
+            "concertmasterAsk": false,
+            "overseerBlocked": false
+          }
+        },
+        "credentialDefaults": {
+          "codex": "credentialDefaults.codex"
+        },
+        "concertmaster": {
+          "activityLabels": false
+        },
+        "timeZone": "timeZone",
+        "memory": {
+          "enabled": false,
+          "ruleProposals": false,
+          "budgetTokens": 301
+        },
+        "skills": {
+          "projects": [
+            {
+              "repoId": "skills.projects[0].repoId",
+              "profileId": "skills.projects[0].profileId",
+              "rules": [
+                {
+                  "skill": "skills.projects[0].rules[0].skill",
+                  "harness": "codex",
+                  "enabled": false
+                }
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "id": "skills.profiles[0].id",
+              "name": "skills.profiles[0].name",
+              "skills": ["skills.profiles[0].skills[0]"],
+              "tools": {
+                "servers": ["server-1"],
+                "mcp": ["skills.profiles[0].tools.mcp[0]"],
+                "plugins": ["skills.profiles[0].tools.plugins[0]"]
+              }
+            }
+          ],
+          "defaultProfileId": "skills.defaultProfileId"
+        },
+        "agentRules": {
+          "fixed": [
+            {
+              "id": "agentRules.fixed[0].id",
+              "profileId": "agentRules.fixed[0].profileId",
+              "labels": ["agentRules.fixed[0].labels[0]"],
+              "types": ["phase"],
+              "repoIds": ["agentRules.fixed[0].repoIds[0]"],
+              "titleWords": ["agentRules.fixed[0].titleWords[0]"]
+            }
+          ],
+          "described": [
+            {
+              "id": "agentRules.described[0].id",
+              "profileId": "agentRules.described[0].profileId",
+              "text": "agentRules.described[0].text"
+            }
+          ]
+        },
+        "away": {
+          "enabled": false,
+          "policy": {
+            "questions": "overseer",
+            "plans": "overseer",
+            "permissions": "overseer",
+            "offers": "overseer",
+            "hardToUndo": "overseer"
+          },
+          "instructions": "away.instructions",
+          "thisTime": {
+            "policy": {
+              "plans": "overseer"
+            },
+            "instructions": "away.thisTime.instructions",
+            "until": "2026-01-02T03:04:05.000Z"
+          },
+          "note": "away.note"
+        }
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"userId\":\"userId\",\"roles\":{\"coding\":{\"accountId\":\"roles.coding.accountId\",\"credentialId\":\"roles.coding.credentialId\",\"model\":\"roles.coding.model\",\"effort\":\"roles.coding.effort\",\"harness\":\"codex\",\"subagentModel\":\"roles.coding.subagentModel\",\"startScreen\":\"chat\",\"seedCliTheme\":false},\"background\":{\"accountId\":\"roles.background.accountId\",\"credentialId\":\"roles.background.credentialId\",\"model\":\"roles.background.model\",\"effort\":\"roles.background.effort\",\"harness\":\"codex\"}},\"sidebar\":{\"repoSort\":\"lastUsed\",\"repoOrder\":[\"sidebar.repoOrder[0]\"]},\"autoContinue\":{\"enabled\":false,\"promptDismissed\":false},\"notifications\":{\"web\":false,\"email\":false,\"emailMuted\":[\"concertmaster-ask\"],\"ntfyTopic\":\"notifications.ntfyTopic\",\"notices\":{\"mention\":false,\"credentialAttention\":false,\"credentialShared\":false,\"harnessInstalls\":false,\"serverHealth\":false,\"concertmasterAsk\":false,\"overseerBlocked\":false}},\"credentialDefaults\":{\"codex\":\"credentialDefaults.codex\"},\"concertmaster\":{\"activityLabels\":false},\"timeZone\":\"timeZone\",\"memory\":{\"enabled\":false,\"ruleProposals\":false,\"budgetTokens\":301},\"skills\":{\"projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"codex\",\"enabled\":false}]}],\"profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"defaultProfileId\":\"skills.defaultProfileId\"},\"agentRules\":{\"fixed\":[{\"id\":\"agentRules.fixed[0].id\",\"profileId\":\"agentRules.fixed[0].profileId\",\"labels\":[\"agentRules.fixed[0].labels[0]\"],\"types\":[\"phase\"],\"repoIds\":[\"agentRules.fixed[0].repoIds[0]\"],\"titleWords\":[\"agentRules.fixed[0].titleWords[0]\"]}],\"described\":[{\"id\":\"agentRules.described[0].id\",\"profileId\":\"agentRules.described[0].profileId\",\"text\":\"agentRules.described[0].text\"}]},\"away\":{\"enabled\":false,\"policy\":{\"questions\":\"overseer\",\"plans\":\"overseer\",\"permissions\":\"overseer\",\"offers\":\"overseer\",\"hardToUndo\":\"overseer\"},\"instructions\":\"away.instructions\",\"thisTime\":{\"policy\":{\"plans\":\"overseer\"},\"instructions\":\"away.thisTime.instructions\",\"until\":\"2026-01-02T03:04:05.000Z\"},\"note\":\"away.note\"}}"
     },
     {
       "schema": "PersonalPreferenceState",
@@ -23871,7 +24050,7 @@
     },
     {
       "schema": "UserPreferencesWire",
-      "variant": "full",
+      "variant": "full/arm0",
       "wire": {
         "userId": "userId",
         "roles.coding.accountId": "roles.coding.accountId",
@@ -23964,12 +24143,116 @@
           "questions": "accept"
         },
         "away.thisTime.instructions": "away.thisTime.instructions",
+        "away.thisTime.until": "",
         "away.note": "away.note"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"userId\":\"userId\",\"roles.coding.accountId\":\"roles.coding.accountId\",\"roles.coding.credentialId\":\"roles.coding.credentialId\",\"roles.coding.model\":\"roles.coding.model\",\"roles.coding.effort\":\"roles.coding.effort\",\"roles.coding.harness\":\"claude-code\",\"roles.coding.subagentModel\":\"roles.coding.subagentModel\",\"roles.coding.startScreen\":\"native\",\"roles.coding.seedCliTheme\":true,\"roles.background.accountId\":\"roles.background.accountId\",\"roles.background.credentialId\":\"roles.background.credentialId\",\"roles.background.model\":\"roles.background.model\",\"roles.background.effort\":\"roles.background.effort\",\"roles.background.harness\":\"claude-code\",\"sidebar.repoSort\":\"alphabetical\",\"sidebar.repoOrder\":[\"sidebar.repoOrder[0]\"],\"autoContinue.enabled\":true,\"autoContinue.promptDismissed\":true,\"notifications.web\":true,\"notifications.email\":true,\"notifications.emailMuted\":[\"mention\"],\"notifications.ntfyTopic\":\"notifications.ntfyTopic\",\"notifications.notices.mention\":true,\"notifications.notices.credentialAttention\":true,\"notifications.notices.credentialShared\":true,\"notifications.notices.harnessInstalls\":true,\"notifications.notices.serverHealth\":true,\"notifications.notices.concertmasterAsk\":true,\"notifications.notices.overseerBlocked\":true,\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster.activityLabels\":true,\"timeZone\":\"timeZone\",\"memory.enabled\":true,\"memory.ruleProposals\":true,\"memory.budgetTokens\":300,\"skills.projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"skills.profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"skills.defaultProfileId\":\"skills.defaultProfileId\",\"agentRules.fixed\":[{\"id\":\"agentRules.fixed[0].id\",\"profileId\":\"agentRules.fixed[0].profileId\",\"labels\":[\"agentRules.fixed[0].labels[0]\"],\"types\":[\"task\"],\"repoIds\":[\"agentRules.fixed[0].repoIds[0]\"],\"titleWords\":[\"agentRules.fixed[0].titleWords[0]\"]}],\"agentRules.described\":[{\"id\":\"agentRules.described[0].id\",\"profileId\":\"agentRules.described[0].profileId\",\"text\":\"agentRules.described[0].text\"}],\"away.enabled\":true,\"away.policy.questions\":\"accept\",\"away.policy.plans\":\"accept\",\"away.policy.permissions\":\"accept\",\"away.policy.offers\":\"accept\",\"away.policy.hardToUndo\":\"accept\",\"away.instructions\":\"away.instructions\",\"away.thisTime.policy\":{\"questions\":\"accept\"},\"away.thisTime.instructions\":\"away.thisTime.instructions\",\"away.note\":\"away.note\"}"
+      "encoded": "{\"userId\":\"userId\",\"roles.coding.accountId\":\"roles.coding.accountId\",\"roles.coding.credentialId\":\"roles.coding.credentialId\",\"roles.coding.model\":\"roles.coding.model\",\"roles.coding.effort\":\"roles.coding.effort\",\"roles.coding.harness\":\"claude-code\",\"roles.coding.subagentModel\":\"roles.coding.subagentModel\",\"roles.coding.startScreen\":\"native\",\"roles.coding.seedCliTheme\":true,\"roles.background.accountId\":\"roles.background.accountId\",\"roles.background.credentialId\":\"roles.background.credentialId\",\"roles.background.model\":\"roles.background.model\",\"roles.background.effort\":\"roles.background.effort\",\"roles.background.harness\":\"claude-code\",\"sidebar.repoSort\":\"alphabetical\",\"sidebar.repoOrder\":[\"sidebar.repoOrder[0]\"],\"autoContinue.enabled\":true,\"autoContinue.promptDismissed\":true,\"notifications.web\":true,\"notifications.email\":true,\"notifications.emailMuted\":[\"mention\"],\"notifications.ntfyTopic\":\"notifications.ntfyTopic\",\"notifications.notices.mention\":true,\"notifications.notices.credentialAttention\":true,\"notifications.notices.credentialShared\":true,\"notifications.notices.harnessInstalls\":true,\"notifications.notices.serverHealth\":true,\"notifications.notices.concertmasterAsk\":true,\"notifications.notices.overseerBlocked\":true,\"credentialDefaults\":{\"claude-code\":\"credentialDefaults.claude-code\"},\"concertmaster.activityLabels\":true,\"timeZone\":\"timeZone\",\"memory.enabled\":true,\"memory.ruleProposals\":true,\"memory.budgetTokens\":300,\"skills.projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"claude-code\",\"enabled\":true}]}],\"skills.profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"skills.defaultProfileId\":\"skills.defaultProfileId\",\"agentRules.fixed\":[{\"id\":\"agentRules.fixed[0].id\",\"profileId\":\"agentRules.fixed[0].profileId\",\"labels\":[\"agentRules.fixed[0].labels[0]\"],\"types\":[\"task\"],\"repoIds\":[\"agentRules.fixed[0].repoIds[0]\"],\"titleWords\":[\"agentRules.fixed[0].titleWords[0]\"]}],\"agentRules.described\":[{\"id\":\"agentRules.described[0].id\",\"profileId\":\"agentRules.described[0].profileId\",\"text\":\"agentRules.described[0].text\"}],\"away.enabled\":true,\"away.policy.questions\":\"accept\",\"away.policy.plans\":\"accept\",\"away.policy.permissions\":\"accept\",\"away.policy.offers\":\"accept\",\"away.policy.hardToUndo\":\"accept\",\"away.instructions\":\"away.instructions\",\"away.thisTime.policy\":{\"questions\":\"accept\"},\"away.thisTime.instructions\":\"away.thisTime.instructions\",\"away.thisTime.until\":\"\",\"away.note\":\"away.note\"}"
+    },
+    {
+      "schema": "UserPreferencesWire",
+      "variant": "full/arm1",
+      "wire": {
+        "userId": "userId",
+        "roles.coding.accountId": "roles.coding.accountId",
+        "roles.coding.credentialId": "roles.coding.credentialId",
+        "roles.coding.model": "roles.coding.model",
+        "roles.coding.effort": "roles.coding.effort",
+        "roles.coding.harness": "codex",
+        "roles.coding.subagentModel": "roles.coding.subagentModel",
+        "roles.coding.startScreen": "chat",
+        "roles.coding.seedCliTheme": false,
+        "roles.background.accountId": "roles.background.accountId",
+        "roles.background.credentialId": "roles.background.credentialId",
+        "roles.background.model": "roles.background.model",
+        "roles.background.effort": "roles.background.effort",
+        "roles.background.harness": "codex",
+        "sidebar.repoSort": "lastUsed",
+        "sidebar.repoOrder": ["sidebar.repoOrder[0]"],
+        "autoContinue.enabled": false,
+        "autoContinue.promptDismissed": false,
+        "notifications.web": false,
+        "notifications.email": false,
+        "notifications.emailMuted": ["concertmaster-ask"],
+        "notifications.ntfyTopic": "notifications.ntfyTopic",
+        "notifications.notices.mention": false,
+        "notifications.notices.credentialAttention": false,
+        "notifications.notices.credentialShared": false,
+        "notifications.notices.harnessInstalls": false,
+        "notifications.notices.serverHealth": false,
+        "notifications.notices.concertmasterAsk": false,
+        "notifications.notices.overseerBlocked": false,
+        "credentialDefaults": {
+          "codex": "credentialDefaults.codex"
+        },
+        "concertmaster.activityLabels": false,
+        "timeZone": "timeZone",
+        "memory.enabled": false,
+        "memory.ruleProposals": false,
+        "memory.budgetTokens": 301,
+        "skills.projects": [
+          {
+            "repoId": "skills.projects[0].repoId",
+            "profileId": "skills.projects[0].profileId",
+            "rules": [
+              {
+                "skill": "skills.projects[0].rules[0].skill",
+                "harness": "codex",
+                "enabled": false
+              }
+            ]
+          }
+        ],
+        "skills.profiles": [
+          {
+            "id": "skills.profiles[0].id",
+            "name": "skills.profiles[0].name",
+            "skills": ["skills.profiles[0].skills[0]"],
+            "tools": {
+              "servers": ["server-1"],
+              "mcp": ["skills.profiles[0].tools.mcp[0]"],
+              "plugins": ["skills.profiles[0].tools.plugins[0]"]
+            }
+          }
+        ],
+        "skills.defaultProfileId": "skills.defaultProfileId",
+        "agentRules.fixed": [
+          {
+            "id": "agentRules.fixed[0].id",
+            "profileId": "agentRules.fixed[0].profileId",
+            "labels": ["agentRules.fixed[0].labels[0]"],
+            "types": ["phase"],
+            "repoIds": ["agentRules.fixed[0].repoIds[0]"],
+            "titleWords": ["agentRules.fixed[0].titleWords[0]"]
+          }
+        ],
+        "agentRules.described": [
+          {
+            "id": "agentRules.described[0].id",
+            "profileId": "agentRules.described[0].profileId",
+            "text": "agentRules.described[0].text"
+          }
+        ],
+        "away.enabled": false,
+        "away.policy.questions": "overseer",
+        "away.policy.plans": "overseer",
+        "away.policy.permissions": "overseer",
+        "away.policy.offers": "overseer",
+        "away.policy.hardToUndo": "overseer",
+        "away.instructions": "away.instructions",
+        "away.thisTime.policy": {
+          "plans": "overseer"
+        },
+        "away.thisTime.instructions": "away.thisTime.instructions",
+        "away.thisTime.until": "2026-01-02T03:04:05.000Z",
+        "away.note": "away.note"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"userId\":\"userId\",\"roles.coding.accountId\":\"roles.coding.accountId\",\"roles.coding.credentialId\":\"roles.coding.credentialId\",\"roles.coding.model\":\"roles.coding.model\",\"roles.coding.effort\":\"roles.coding.effort\",\"roles.coding.harness\":\"codex\",\"roles.coding.subagentModel\":\"roles.coding.subagentModel\",\"roles.coding.startScreen\":\"chat\",\"roles.coding.seedCliTheme\":false,\"roles.background.accountId\":\"roles.background.accountId\",\"roles.background.credentialId\":\"roles.background.credentialId\",\"roles.background.model\":\"roles.background.model\",\"roles.background.effort\":\"roles.background.effort\",\"roles.background.harness\":\"codex\",\"sidebar.repoSort\":\"lastUsed\",\"sidebar.repoOrder\":[\"sidebar.repoOrder[0]\"],\"autoContinue.enabled\":false,\"autoContinue.promptDismissed\":false,\"notifications.web\":false,\"notifications.email\":false,\"notifications.emailMuted\":[\"concertmaster-ask\"],\"notifications.ntfyTopic\":\"notifications.ntfyTopic\",\"notifications.notices.mention\":false,\"notifications.notices.credentialAttention\":false,\"notifications.notices.credentialShared\":false,\"notifications.notices.harnessInstalls\":false,\"notifications.notices.serverHealth\":false,\"notifications.notices.concertmasterAsk\":false,\"notifications.notices.overseerBlocked\":false,\"credentialDefaults\":{\"codex\":\"credentialDefaults.codex\"},\"concertmaster.activityLabels\":false,\"timeZone\":\"timeZone\",\"memory.enabled\":false,\"memory.ruleProposals\":false,\"memory.budgetTokens\":301,\"skills.projects\":[{\"repoId\":\"skills.projects[0].repoId\",\"profileId\":\"skills.projects[0].profileId\",\"rules\":[{\"skill\":\"skills.projects[0].rules[0].skill\",\"harness\":\"codex\",\"enabled\":false}]}],\"skills.profiles\":[{\"id\":\"skills.profiles[0].id\",\"name\":\"skills.profiles[0].name\",\"skills\":[\"skills.profiles[0].skills[0]\"],\"tools\":{\"servers\":[\"server-1\"],\"mcp\":[\"skills.profiles[0].tools.mcp[0]\"],\"plugins\":[\"skills.profiles[0].tools.plugins[0]\"]}}],\"skills.defaultProfileId\":\"skills.defaultProfileId\",\"agentRules.fixed\":[{\"id\":\"agentRules.fixed[0].id\",\"profileId\":\"agentRules.fixed[0].profileId\",\"labels\":[\"agentRules.fixed[0].labels[0]\"],\"types\":[\"phase\"],\"repoIds\":[\"agentRules.fixed[0].repoIds[0]\"],\"titleWords\":[\"agentRules.fixed[0].titleWords[0]\"]}],\"agentRules.described\":[{\"id\":\"agentRules.described[0].id\",\"profileId\":\"agentRules.described[0].profileId\",\"text\":\"agentRules.described[0].text\"}],\"away.enabled\":false,\"away.policy.questions\":\"overseer\",\"away.policy.plans\":\"overseer\",\"away.policy.permissions\":\"overseer\",\"away.policy.offers\":\"overseer\",\"away.policy.hardToUndo\":\"overseer\",\"away.instructions\":\"away.instructions\",\"away.thisTime.policy\":{\"plans\":\"overseer\"},\"away.thisTime.instructions\":\"away.thisTime.instructions\",\"away.thisTime.until\":\"2026-01-02T03:04:05.000Z\",\"away.note\":\"away.note\"}"
     },
     {
       "schema": "UserRole",

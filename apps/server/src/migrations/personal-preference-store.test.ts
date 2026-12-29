@@ -134,6 +134,8 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   'away.instructions',
   'away.thisTime.policy',
   'away.thisTime.instructions',
+  // POD-164: when this time away ends by itself.
+  'away.thisTime.until',
   // POD-163: what a person wrote for their next overseer.
   'away.note',
 ] as const

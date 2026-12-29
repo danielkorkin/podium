@@ -85,6 +85,58 @@ export function waitsForReset(prompt: AwayPrompt): boolean {
   )
 }
 
+export interface OpenPrompts {
+  /** The person's sessions that run or ask something, by id. */
+  readonly rows: ReadonlyMap<SessionId, SessionRow>
+  /** What somebody can decide now, prompts first. An offer waits behind a prompt of its session. */
+  readonly prompts: readonly AwayPrompt[]
+  /** The id of everything open, those that cannot be decided now included. */
+  readonly open: ReadonlySet<string>
+  /** The sessions something is open in. */
+  readonly asking: ReadonlySet<string>
+}
+
+/** Every open prompt and offer of this person's sessions. A parked session's offer waits as well.
+ *  `running`: their sessions that run. The offers of `overseerId` and of an overseer are none. */
+export async function openPrompts(
+  store: SessionStore,
+  userId: UserId,
+  running: readonly SessionRow[],
+  overseerId?: SessionId | null,
+): Promise<OpenPrompts> {
+  const asks = await store.interactions.listOpenOwnedBy(userId)
+  const offers = await store.sessions.listOffers()
+  const rows = new Map(running.map((row) => [row.id, row]))
+  const others = [
+    ...asks.map((ask) => ask.sessionId),
+    ...(Object.keys(offers) as SessionId[]),
+  ].filter((id) => !rows.has(id))
+  for (const row of (await store.sessions.getSessions([...new Set(others)])).values())
+    if (isOwnSession(row, userId)) rows.set(row.id, row)
+
+  const prompts: AwayPrompt[] = []
+  const open = new Set<string>()
+  const asking = new Set<string>()
+  for (const ask of asks) {
+    const row = rows.get(ask.sessionId)
+    if (!row) continue
+    const prompt = { id: ask.id, row, ask }
+    open.add(ask.id)
+    asking.add(row.id)
+    if (!waitsForReset(prompt)) prompts.push(prompt)
+  }
+  for (const [sessionId, offer] of Object.entries(offers)) {
+    const row = rows.get(sessionId as SessionId)
+    if (!row || row.id === overseerId || row.role || offer.actions.length === 0) continue
+    const id = offerPromptId(row.id, offer)
+    open.add(id)
+    if (asking.has(row.id)) continue
+    asking.add(row.id)
+    prompts.push({ id, row, offer })
+  }
+  return { rows, prompts, open, asking }
+}
+
 /** The open prompt or offer with this id in one of the person's own sessions. Another member's
  *  is the same answer as none. */
 export async function findPrompt(
@@ -179,7 +231,11 @@ export function choicesOf(prompt: AwayPrompt): readonly (readonly string[])[] {
         action.input ? `${action.label} (in your own words)` : action.label,
       ),
     ]
-  const spec = specOf(prompt.ask)
+  return choicesOfSpec(specOf(prompt.ask))
+}
+
+/** {@link choicesOf} for a prompt's own content. */
+export function choicesOfSpec(spec: InteractionAskSpec): readonly (readonly string[])[] {
   switch (spec.kind) {
     case 'question':
       return spec.payload.questions.map((question) => question.options.map(({ label }) => label))

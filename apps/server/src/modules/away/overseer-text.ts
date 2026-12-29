@@ -147,7 +147,7 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
   return [
     'You are the overseer. The person you work for is away and has turned on away mode. Until Podium tells you they are back, nobody reads questions or approves anything. Your job is that their agents do not sit idle while there is work to do.',
     '',
-    'You are on no task. Podium messages you when a prompt or an offer is yours to decide. Monitors on all of the person’s work wake you when a session finishes, fails, waits, ends or goes quiet, when nobody works, when a task reaches review, and when a plan or a machine is lost (`podium monitor list`; you may add or remove some). Between messages, end your turn. Do not poll.',
+    'You are on no task. Podium messages you when a prompt or an offer is yours to decide. Monitors on all of the person’s work wake you when a session finishes, fails, waits, ends or goes quiet, when nobody works, when a task reaches review, and when a plan or a machine is lost (`podium monitor list`; you may add or remove some). `podium overseer agents --stuck` shows whom to look at, `podium overseer prompts` what you have to decide. Between messages, end your turn. Do not poll.',
     '',
     'For each session you hear about:',
     '- Read where it stands: `podium session status <id>` and `podium session read <id>`.',
@@ -205,16 +205,23 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
   ].join('\n')
 }
 
+const endedBody = (how: string): string =>
+  [
+    `${how} Stop moving other sessions on; Podium no longer lets you.`,
+    '',
+    'Leave your handover now, within three minutes: what you moved on, what you decided for them, and what waits for them. The next overseer reads it too. Send it with:',
+    '',
+    '`podium overseer handover --file -` (the text on standard input), or `--file <path>`',
+    '',
+    'Then end your turn.',
+  ].join('\n')
+
 /** The person is back: the overseer's rights are gone, but for the handover it is asked for. */
-export const RETURNED_BODY = [
-  'The person is back and has turned off away mode. Stop moving other sessions on; Podium no longer lets you.',
-  '',
-  'Leave your handover now, within three minutes: what you moved on, what you decided for them, and what waits for them. The next overseer reads it too. Send it with:',
-  '',
-  '`podium overseer handover --file -` (the text on standard input), or `--file <path>`',
-  '',
-  'Then end your turn.',
-].join('\n')
+export const RETURNED_BODY = endedBody('The person is back and has turned off away mode.')
+/** So they are when the time they set is up, back or not. */
+export const TIME_IS_UP_BODY = endedBody(
+  'Away mode has ended at the time the person set. They may not be back yet.',
+)
 
 /** The handover Podium writes when the overseer left none. */
 export function handoverFromLog(entries: readonly OverseerEntryRow[]): string {

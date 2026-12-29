@@ -49,6 +49,8 @@ export const PODIUM_COMMAND_REACH: Readonly<Record<string, PodiumReach | BySubco
   machine: { '': 'machine', list: 'read', status: 'read' },
   machines: { '': 'machine', list: 'read' },
 
+  // Whether they are away, and who decides then, is the person's alone; an agent may look.
+  away: { '': 'person', status: 'read' },
   // Signs in, or makes a sign-in that is the person's own.
   auth: 'person',
   // It runs as the person signed in on this machine, not as the calling agent.

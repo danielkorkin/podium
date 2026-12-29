@@ -47,8 +47,13 @@ export const AwayThisTime = z.object({
   /** The kinds that differ from {@link AwayPolicy} this time. */
   policy: z.record(z.enum(AWAY_PROMPT_KINDS), AwayChoice).default({}),
   instructions: Instructions,
+  /** When away mode ends by itself: an absolute time, or empty for until they turn it off. */
+  until: z.union([z.literal(''), z.string().datetime()]).default(''),
 })
 export type AwayThisTime = z.infer<typeof AwayThisTime>
+
+/** How far ahead {@link AwayThisTime} `until` is accepted. */
+export const AWAY_UNTIL_MAX_MS = 30 * 24 * 60 * 60_000
 
 export const AWAY_NOTE_MAX_CHARS = 8_000
 export const AwayPreferences = z.object({

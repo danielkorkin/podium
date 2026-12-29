@@ -66,7 +66,8 @@ import { DesktopRefusal } from '../desktop/service'
 import { EffectsListInput, EffectsWaitInput } from '../effects/queries'
 import type { LockCommandDispatcher } from '../lock/registry'
 import type { MessageGate } from '../messages/gate'
-import { OverseerLogInput, overseerLog } from '../overseer/commands'
+import { awayStatus } from '../overseer/reads'
+import { overseerRead } from '../overseer/relay-reads'
 import { memoryRelayRead } from '../person-memory/relay-reads'
 import type { SessionLifecycle } from '../sessions/lifecycle'
 import { lifecycleEditsFor } from '../sessions/lifecycle-edits'
@@ -452,24 +453,19 @@ export function makeAgentRelayDispatch(
       const service = live().concertmaster
       return await service.list(actor, concertmasterListInput.parse(input ?? {}))
     }
-    // The overseer's own log (POD-163); its writes are sync commands.
-    if (router === 'overseer') {
-      const actor = capability.actorSessionId
-      if (proc !== 'log') return NO_SUCH_PROCEDURE
-      const read =
-        actor && capability.overseer && capability.onBehalfOf
-          ? await overseerLog(
-              store,
-              { sessionId: actor, person: capability.onBehalfOf },
-              OverseerLogInput.parse(input ?? {}),
-            )
-          : undefined
-      if (!read)
+    // Whether the caller's person is away (POD-164), for any agent of theirs.
+    if (router === 'away') {
+      if (proc !== 'status') return NO_SUCH_PROCEDURE
+      if (!capability.actorSessionId || !capability.onBehalfOf)
         throw new TRPCError({
           code: 'FORBIDDEN',
-          message: '`podium overseer log` is only callable by an overseer whose run is open',
+          message: '`podium away status` here is only callable by an agent of a person',
         })
-      return read
+      return await awayStatus(store, capability.onBehalfOf)
+    }
+    // What the overseer sees (POD-163, POD-164); its writes are sync commands.
+    if (router === 'overseer') {
+      return await overseerRead({ store, services: deps.services }, capability, proc, input ?? {})
     }
     // Person memory (POD-7746): `podium memory recall | show` read the CALLING
     // session's person's memory (and a bot's own). Its writes are sync commands.

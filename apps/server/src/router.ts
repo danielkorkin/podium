@@ -38,6 +38,7 @@ import {
 import { MODEL_QUERIES } from './modules/models/queries'
 import { NOTICE_QUERIES } from './modules/notices/queries'
 import { operationProcedures } from './modules/operations/trpc'
+import { AWAY_QUERIES, OVERSEER_QUERIES } from './modules/overseer/queries'
 import { perfFamilyProcedures } from './modules/perf/trpc'
 import { MEMORY_QUERIES } from './modules/person-memory/queries'
 import { previewFamilyProcedures } from './modules/preview/trpc'
@@ -279,6 +280,10 @@ export const appRouter = t.router({
   // A person's notice inbox (POD-6881): their own open notices. The read marks
   // are `notices.markRead` / `notices.markAllRead` on `sync.submit`.
   notices: t.router(queryProcedures('notices', NOTICE_QUERIES)),
+  // Away mode and its overseer (POD-164): what the person's own command line shows. The switch and
+  // the policy are preferences, the rest is `overseer.*` on `sync.submit`.
+  away: t.router(queryProcedures('away', AWAY_QUERIES)),
+  overseer: t.router(queryProcedures('overseer', OVERSEER_QUERIES)),
   // A person's own memory (POD-7748): the Memory screen's preview, search and
   // export. Its writes are `memory.*` on `sync.submit`; an agent's reads go
   // through the relay (`podium memory recall | show`).

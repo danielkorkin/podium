@@ -1,6 +1,6 @@
 // Generated from apps/server/src/router.ts. Run bun run api:types. Do not edit.
 import * as _podium_model from '@podium/model';
-import { MachineId, IssueId, UserRole, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, UsageBucketWire, HarnessAgent } from '@podium/model';
+import { MachineId, IssueId, UserRole, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, UsageBucketWire, HarnessAgent, AwayPolicy, AwayPromptKind, AwayChoice, OverseerEntryWire } from '@podium/model';
 import { z } from 'zod';
 import * as TRPC from '@trpc/server';
 import * as Protocol from '@podium/protocol';
@@ -1379,22 +1379,86 @@ interface CodexServerAiMarker {
 }
 
 /**
- * WHAT A PERSON WOULD LOSE, before they delete a sandbox (POD-9333; docs/design/
- * cloud-sandboxes.md 3.10): who uses it, and what in it is on no origin. A sandbox that runs is
- * asked; one that sleeps, or does not answer, is answered from its last save, which says from when
- * it is.
+ * WHAT AWAY MODE AND ITS OVERSEER KNOW NOW (POD-164; docs/design/POD-149-overseer.md §5): the reads
+ * behind `podium away` and `podium overseer status | agents | prompts | log`.
+ *
+ * WHOSE. Each takes the person: the calling overseer's, taken from its capability, or the person
+ * signed in. Everything returned is that person's own, so nobody reads another member's run.
+ *
+ * NOTHING IS DECIDED HERE. Who decides a prompt is `decisionOn`, and why a session counts as stopped
+ * is the look's own rule, so these show what the look will do.
  */
 
-interface DeletePreview {
-    /** The open tasks and the agents that would lose it, by name. */
-    readonly tasks: string[];
-    readonly agents: string[];
-    /** One line per branch, worktree or stash with something no origin has. */
-    readonly work: string[];
-    /** False when the sandbox did not answer and these lines are from an older save. */
-    readonly current: boolean;
-    /** Podium already holds this work, or the sandbox reported a clean checkout. */
-    readonly saved: boolean;
+/** `none`: the person is present. `gone`: each start ended, and there will be no other. */
+type OverseerPresence = 'none' | 'starting' | 'working' | 'handing over' | 'gone';
+interface AwayStatus {
+    readonly person: UserId;
+    readonly away: boolean;
+    /** When the open run began. */
+    readonly since?: string;
+    /** When away mode ends by itself. */
+    readonly until?: string;
+    /** Who decides what now, the choices for this time away included. */
+    readonly policy: AwayPolicy;
+    /** The kinds that differ from the lasting choices this time. */
+    readonly thisTimePolicy: Readonly<Partial<Record<AwayPromptKind, AwayChoice>>>;
+    readonly overseer: OverseerPresence;
+    /** How much waits for the person in the open run. */
+    readonly waiting: number;
+}
+/** `stuck`: it does nothing though something is left, and somebody has to look. */
+declare const AGENT_STATES: readonly ["stuck", "idle", "working"];
+type OverseenState = (typeof AGENT_STATES)[number];
+interface OverseenAgent {
+    readonly sessionId: SessionId;
+    readonly title?: string;
+    readonly issueId?: string;
+    readonly issueRef?: string;
+    readonly issueTitle?: string;
+    readonly issueStage?: string;
+    readonly state: OverseenState;
+    /** Why it counts as that. */
+    readonly why?: string;
+    /** Since when: its last activity while it works, else when it stopped. */
+    readonly since?: string;
+}
+interface PromptForOverseer {
+    readonly id: string;
+    readonly sessionId: SessionId;
+    /** The prompt with its options, as the overseer is told of it. */
+    readonly lines: readonly string[];
+    /** Podium holds it for the person from then on, unless it is decided. */
+    readonly heldAt?: string;
+    /** The overseer's answer is on its way to the session. */
+    readonly answered?: true;
+}
+interface OverseerPrompts {
+    /** The overseer decides these. */
+    readonly yours: readonly PromptForOverseer[];
+    /** These wait for the person. */
+    readonly held: readonly OverseerEntryWire[];
+}
+interface OverseerStatus extends AwayStatus {
+    readonly runId?: string;
+    readonly sessionId?: SessionId;
+    readonly starts?: number;
+    /** The person's words to every overseer and to this one. */
+    readonly instructions?: string;
+    readonly items: readonly OverseerEntryWire[];
+    readonly agents: Readonly<Record<OverseenState, number>>;
+    /** How many prompts and offers the overseer has to decide. */
+    readonly prompts: number;
+}
+interface OverseerLogAnswer {
+    readonly runId: string;
+    readonly entries: readonly OverseerEntryWire[];
+}
+interface PersonLogAnswer extends OverseerLogAnswer {
+    readonly startedAt: string;
+    readonly endedAt?: string;
+    readonly handover?: string;
+    /** Everything that waits for the person, however long ago it was left. */
+    readonly items: readonly OverseerEntryWire[];
 }
 
 interface UpdateFleetMachine {
@@ -7444,6 +7508,13 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             meta: unknown;
         }>;
     };
+    "away": {
+        "status": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({});
+            output: AwayStatus;
+            meta: unknown;
+        }>;
+    };
     "cloud": {
         "agentSetup": TRPC.TRPCQueryProcedure<{
             input: (undefined) | ({
@@ -8898,6 +8969,33 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 id: string;
             };
             output: Output_operations_action;
+            meta: unknown;
+        }>;
+    };
+    "overseer": {
+        "agents": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                state?: "idle" | "stuck" | "working" | undefined;
+            });
+            output: Array<OverseenAgent>;
+            meta: unknown;
+        }>;
+        "log": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                limit?: number | undefined;
+                since?: string | undefined;
+            });
+            output: (PersonLogAnswer) | (null);
+            meta: unknown;
+        }>;
+        "prompts": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({});
+            output: OverseerPrompts;
+            meta: unknown;
+        }>;
+        "status": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({});
+            output: OverseerStatus;
             meta: unknown;
         }>;
     };

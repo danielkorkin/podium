@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runAgentCli } from './agent-cli'
 import { authCliMain } from './auth-cli'
+import { runAwayCli } from './away-cli'
 import { resolvePlan, unknownLaunchToken } from './cli'
 import { parseExportCrashArgs, parseLogsArgs } from './cli-lifecycle'
 import { runCommandCli } from './command-cli'
@@ -16,6 +17,7 @@ import { parseLogsLevelArgs } from './logs-level-cli'
 import { runMachineCli } from './machine-cli'
 import { runMailCli } from './mail-cli'
 import { runMemoryCli } from './memory-cli'
+import { runMonitorCli } from './monitor-cli'
 import { runOfferCli } from './offer-cli'
 import { runOverseerCli } from './overseer-cli'
 import { runPerfCli } from './perf-cli'
@@ -268,6 +270,8 @@ const EVERY_SUBCOMMAND: ReadonlyArray<readonly [string, () => Promise<string>]> 
     },
   ],
   ['memory', () => failureOf(() => runMemoryCli(['recall', 'query', BOGUS], noopClient))],
+  ['away', () => failureOf(() => runAwayCli(['off', BOGUS], noopClient))],
+  ['monitor', () => failureOf(() => runMonitorCli(['list', BOGUS], noopClient))],
   ['overseer', () => failureOf(() => runOverseerCli(['handover', BOGUS], noopClient))],
   [
     'uninstall',

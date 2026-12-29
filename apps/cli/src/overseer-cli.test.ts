@@ -10,12 +10,13 @@ function client(result: unknown = { ok: true }) {
     replayed: false,
   }))
   const log = vi.fn(async (_input: unknown) => result)
+  const read = { query: log }
   return {
     submit,
     log,
     value: {
       sync: { submit: { mutate: submit } },
-      overseer: { log: { query: log } },
+      overseer: { log: read, status: read, agents: read, prompts: read },
     } as unknown as OverseerClient,
   }
 }
@@ -102,6 +103,30 @@ describe('podium overseer', () => {
       'e1  blocked [open]: A key',
     )
     expect(c.log).toHaveBeenCalledWith({ since: 'e0' })
+  })
+
+  it('shows the agents, and what waits for a decision with its ids', async () => {
+    const agent = { sessionId: 's1', state: 'stuck', why: 'it is idle', issueRef: 'POD-1' }
+    const agents = client([agent, { sessionId: 's2', state: 'working' }])
+    expect(await runOverseerCli(['agents', '--stuck'], agents.value)).toContain(
+      'stuck    s1  POD-1',
+    )
+    expect(agents.log).toHaveBeenCalledWith({ state: 'stuck' })
+    expect(await runOverseerCli(['agents', '--stuck', '--idle'], agents.value)).not.toContain('s2')
+    const held = {
+      entryId: 'e1',
+      kind: 'held',
+      body: 'Buy it?',
+      why: 'A payment',
+      options: ['Yes'],
+    }
+    const prompts = client({
+      yours: [{ lines: ['- ixn_1: Tool permission: git push'] }],
+      held: [held],
+    })
+    const text = await runOverseerCli(['prompts'], prompts.value)
+    expect(text).toContain('- ixn_1: Tool permission: git push')
+    expect(text).toContain('e1  held: Buy it?\n  why: A payment\n  1) Yes')
   })
 
   it('is a command of podium, with help of its own', async () => {

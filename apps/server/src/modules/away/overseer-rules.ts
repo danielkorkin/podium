@@ -29,7 +29,7 @@ import type { Capability } from '../../issue-authz'
 type Rule = 'read' | 'handover' | 'run' | 'never' | ((input: unknown) => string | undefined)
 
 export const OVERSEER_RUN_OVER =
-  'the person is back and this overseer run is over; only `podium overseer handover` still works'
+  'away mode is off and this overseer run is over; only `podium overseer handover` still works'
 
 const fieldsOf = (value: unknown): Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
@@ -77,6 +77,9 @@ export const OVERSEER_RULES: ReadonlyMap<string, Rule> = new Map<string, Rule>([
   // Only what the policy leaves to it, of its own person's sessions (`prompt-sync-write.ts`).
   ...rows('run', 'overseer', ['answer', 'hold']),
   ['overseer.log', 'read'],
+  ...rows('run', 'overseer', ['status', 'agents', 'prompts']),
+  // Everything else of `podium away` is the person's own and not on the relay.
+  ['away.status', 'read'],
   ...rows('run', 'overseer', ['block', 'clear', 'decided', 'moved', 'note', 'say', 'tell']),
   ['sessions.title', 'run'],
 

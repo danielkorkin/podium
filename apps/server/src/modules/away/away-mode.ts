@@ -52,20 +52,21 @@ import { derivedMessageId, derivedSessionId } from '../../message-ids'
 import type { SessionRow, SessionStore } from '../../store'
 import type { InteractionRow } from '../../store/interactions'
 import type { OverseerEntryRow, OverseerRunRow } from '../../store/overseer'
-import type { OfferRecord } from '../../store/types'
+import type { IssueRow, OfferRecord } from '../../store/types'
 import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
 import type { JobKindRef, JobRunContext } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
 import { endMonitorsOf } from '../monitors/delivery'
 import { returnKeptWords, sendKeptWords, takeNote } from '../overseer/person'
 import { spawnThroughLaunchRecord } from '../sessions/launch-submit'
-import { AWAY_ACTOR, AWAY_PREFERENCE } from './actor'
+import { AWAY_ACTOR, AWAY_PREFERENCE, AWAY_UNTIL_PREFERENCE, isAwayNow } from './actor'
 import {
   handoverFromLog,
   overseerPrompt,
   promptsBody,
   RETURNED_BODY,
   reportBody,
+  TIME_IS_UP_BODY,
   type Waiting,
 } from './overseer-text'
 import {
@@ -79,11 +80,10 @@ import {
   holdPrompt,
   isOwnSession,
   offerMessageId,
-  offerPromptId,
+  openPrompts,
   ownDecisionOn,
   promptLines,
   specOf,
-  waitsForReset,
 } from './prompts'
 import { recommendedAction, recommendedAnswer } from './recommended'
 
@@ -129,7 +129,11 @@ export const HANDOVER_TAKES_MS = 3 * 60_000
 /** What the person says to every overseer, and to the one of this time away. */
 const INSTRUCTIONS_PREFERENCES = ['away.thisTime.instructions', 'away.instructions'] as const
 /** The choices of one time away (`AwayThisTime`): gone when it is over. */
-export const THIS_TIME_PREFERENCES = ['away.thisTime.policy', 'away.thisTime.instructions'] as const
+export const THIS_TIME_PREFERENCES = [
+  'away.thisTime.policy',
+  'away.thisTime.instructions',
+  AWAY_UNTIL_PREFERENCE,
+] as const
 
 const Report = z.object({
   /** The stop it was told about. */
@@ -174,9 +178,6 @@ export interface AwayPorts {
   readonly writer: Pick<LedgerWriter, 'commit'>
 }
 
-export const isAway = async (store: SessionStore, userId: UserId): Promise<boolean> =>
-  (await store.settings.preferenceFor(userId, AWAY_PREFERENCE)) === true
-
 /** What this person chose for one time away and is still stored. */
 async function choicesForThisTime(store: SessionStore, userId: UserId): Promise<string[]> {
   const chosen = await store.settings.userPreferences.getFor(userId)
@@ -187,7 +188,7 @@ async function choicesForThisTime(store: SessionStore, userId: UserId): Promise<
  *  forgets what they chose for one time away. A job already there keeps what it knows: it reads
  *  the preferences itself. */
 export async function watchWhileAway(store: SessionStore, userId: UserId): Promise<void> {
-  if (!(await isAway(store, userId)) && (await choicesForThisTime(store, userId)).length === 0)
+  if (!(await isAwayNow(store, userId)) && (await choicesForThisTime(store, userId)).length === 0)
     return
   const job = await store.database.jobs.get(store.workspaceId, AWAY_WATCH_JOB.kind, userId)
   if (job && job.parkedAt === null) return
@@ -236,6 +237,10 @@ interface Stopped extends Waiting {
 }
 
 const OPEN_STAGES: ReadonlySet<string> = new Set(['planning', 'in_progress'])
+
+/** Whether a task is under way: a session that stops on it stops with work left. */
+export const isOpenWork = (issue: Pick<IssueRow, 'stage' | 'archived' | 'deletedAt'>): boolean =>
+  !issue.archived && !issue.deletedAt && OPEN_STAGES.has(issue.stage)
 
 /** Why a session does nothing though its work is not finished, or undefined. */
 export function stoppedWithWorkLeft(
@@ -355,7 +360,7 @@ export class AwayLook {
   }
 
   async run(): Promise<undefined> {
-    if (!(await isAway(this.store, this.userId))) return await this.finish(this.state)
+    if (!(await isAwayNow(this.store, this.userId))) return await this.finish(this.state)
     const now = Date.now()
     const former = await this.formerOverseer(now)
     const run = former ? undefined : await this.openRun(now)
@@ -363,59 +368,45 @@ export class AwayLook {
     const running = (await this.store.sessions.sessionsWithStatuses(['starting', 'live'])).filter(
       (row) => this.isMine(row),
     )
-    const asks = await this.store.interactions.listOpenOwnedBy(this.userId)
-    const offers = await this.store.sessions.listOffers()
-    const rows = new Map(running.map((row) => [row.id, row]))
-    const others = [
-      ...asks.map((ask) => ask.sessionId),
-      ...(Object.keys(offers) as SessionId[]),
-    ].filter((id) => !rows.has(id))
-    // A parked session's offer waits for the person as well.
-    for (const row of (await this.store.sessions.getSessions([...new Set(others)])).values())
-      if (this.isMine(row)) rows.set(row.id, row)
+    const { rows, prompts, open, asking } = await openPrompts(
+      this.store,
+      this.userId,
+      running,
+      overseerId,
+    )
 
     const policy = await awayPolicyOf(this.store, this.userId)
     const kept = run ? await this.store.overseer.openItems(run) : []
     const held = new Set(kept.map((item) => item.promptId))
-    const open = new Set<string>()
     let accepted = 0
     /** What the overseer decides, what waits for the person, and why. */
     const forOverseer: AwayPrompt[] = []
     const toHold: { prompt: AwayPrompt; why: string }[] = []
-    const asking = new Set<string>()
-    for (const ask of asks) {
-      const row = rows.get(ask.sessionId)
-      if (!row) continue
-      const prompt = { id: ask.id, row, ask }
-      const own = row.id === overseerId
-      asking.add(row.id)
-      open.add(ask.id)
-      if (held.has(ask.id) || waitsForReset(prompt)) continue
-      const { by, why } = own ? ownDecisionOn(row, ask, policy) : decisionOn(prompt, policy)
-      if (by === 'hold') toHold.push({ prompt, why: why ?? '' })
-      else if (by === 'overseer') forOverseer.push(prompt)
-      else {
-        const step = await acceptStep(this.store, ask.id, now)
-        if (step.do === 'give-up') {
-          if (own) toHold.push({ prompt, why: NOT_DELIVERED })
-          else forOverseer.push(prompt)
-        } else if (step.do === 'answer' && accepted < ACCEPTED_PER_LOOK) {
-          accepted++
-          await this.guarded('answer a prompt', row.id, async () => {
-            const answer = by === 'refuse' ? REFUSED : recommendedAnswer(specOf(ask))
-            if (answer) await this.answer(ask, answer, step, row, run, now)
-          })
-        }
-      }
-    }
-    for (const [sessionId, offer] of Object.entries(offers)) {
-      const row = rows.get(sessionId as SessionId)
-      if (!row || row.id === overseerId || row.role || offer.actions.length === 0) continue
-      const prompt = { id: offerPromptId(row.id, offer), row, offer }
-      open.add(prompt.id)
-      if (asking.has(row.id)) continue
-      asking.add(row.id)
+    for (const prompt of prompts) {
       if (held.has(prompt.id)) continue
+      const { row } = prompt
+      if ('ask' in prompt) {
+        const { ask } = prompt
+        const own = row.id === overseerId
+        const { by, why } = own ? ownDecisionOn(row, ask, policy) : decisionOn(prompt, policy)
+        if (by === 'hold') toHold.push({ prompt, why: why ?? '' })
+        else if (by === 'overseer') forOverseer.push(prompt)
+        else {
+          const step = await acceptStep(this.store, ask.id, now)
+          if (step.do === 'give-up') {
+            if (own) toHold.push({ prompt, why: NOT_DELIVERED })
+            else forOverseer.push(prompt)
+          } else if (step.do === 'answer' && accepted < ACCEPTED_PER_LOOK) {
+            accepted++
+            await this.guarded('answer a prompt', row.id, async () => {
+              const answer = by === 'refuse' ? REFUSED : recommendedAnswer(specOf(ask))
+              if (answer) await this.answer(ask, answer, step, row, run, now)
+            })
+          }
+        }
+        continue
+      }
+      const { offer } = prompt
       const { by, why } = decisionOn(prompt, policy)
       if (by === 'hold') toHold.push({ prompt, why: why ?? '' })
       // Taken before, and still offered: it could not be delivered.
@@ -457,7 +448,7 @@ export class AwayLook {
         })),
       ...idle.filter(({ row }) => {
         const issue = issues.get(row.issueId as string)
-        return !!issue && !issue.archived && !issue.deletedAt && OPEN_STAGES.has(issue.stage)
+        return issue !== undefined && isOpenWork(issue)
       }),
     ]
     const overseer = former ?? (run ? await this.overseer(run, running, now) : {})
@@ -777,11 +768,12 @@ export class AwayLook {
     const now = Date.now()
     return await this.ctx.commit(async () => {
       let next = state
-      if (await isAway(this.store, this.userId)) {
+      if (await isAwayNow(this.store, this.userId)) {
         if (write) next = await write()
       } else {
+        const byTime = await this.endByTime(now)
         await this.forgetThisTime()
-        const ended = (await this.endFormer(state, now)) && (await this.endRun(now))
+        const ended = (await this.endFormer(state, now)) && (await this.endRun(now, byTime))
         if (ended) return
       }
       await scheduleJob(this.store.database, AWAY_WATCH_JOB, {
@@ -791,6 +783,26 @@ export class AwayLook {
         due: { delayMs: LOOK_EVERY_MS },
       })
     }, 'done')
+  }
+
+  /** The switch is still on: this time away reached its own end. It is turned off as the person
+   *  asked when they left, and the run's log says so. */
+  private async endByTime(now: number): Promise<boolean> {
+    if ((await this.store.settings.preferenceFor(this.userId, AWAY_PREFERENCE)) !== true)
+      return false
+    const at = new Date(now).toISOString()
+    await this.services.away.writer.commit({
+      write: async () =>
+        await this.store.settings.userPreferences.set(this.userId, AWAY_PREFERENCE, false, at),
+    })
+    const run = await this.store.overseer.openRun(this.userId)
+    if (run)
+      await this.store.overseer.append(
+        run,
+        { kind: 'noted', body: 'Away mode ended by itself, at the time you set.' },
+        at,
+      )
+    return true
   }
 
   /** The choices of one time away end with it, the handover still to come or not. */
@@ -816,8 +828,8 @@ export class AwayLook {
     return now - former.startedAt >= START_TAKES_MS
   }
 
-  /** The person is back. True once the run is closed: its handover is written, or will not come. */
-  private async endRun(now: number): Promise<boolean> {
+  /** Away mode is off, `byTime` or by the person. True once the run is closed: its handover is written, or will not come. */
+  private async endRun(now: number, byTime: boolean): Promise<boolean> {
     const run = await this.store.overseer.openRun(this.userId)
     if (run === undefined) return true
     const session = run.sessionId ? await this.store.sessions.getSession(run.sessionId) : undefined
@@ -828,7 +840,11 @@ export class AwayLook {
     const canAnswer = session !== undefined && session.status !== 'exited' && this.isMine(session)
     if (canAnswer && run.handover === null) {
       if (asked === null) {
-        await this.tellOverseer(session.id, `returned\u0000${run.id}`, RETURNED_BODY)
+        await this.tellOverseer(
+          session.id,
+          `returned\u0000${run.id}`,
+          byTime ? TIME_IS_UP_BODY : RETURNED_BODY,
+        )
         return false
       }
       // Asked before its session was there, it was never told.

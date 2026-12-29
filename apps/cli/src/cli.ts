@@ -143,6 +143,7 @@ const HELP_DELEGATED = new Set([
   'desktop',
   'memory',
   'overseer',
+  'away',
   'agent',
   'workflow',
   'telemetry',
@@ -285,6 +286,7 @@ export type LaunchPlan =
   | { kind: 'desktop'; args: string[] }
   | { kind: 'memory'; args: string[] }
   | { kind: 'overseer'; args: string[] }
+  | { kind: 'away'; args: string[] }
   | { kind: 'agent'; args: string[] }
   | { kind: 'auth'; args: string[] }
   | { kind: 'worktree'; args: string[] }
@@ -903,6 +905,7 @@ export function resolvePlan(
   if (argv[0] === 'desktop') return { kind: 'desktop', args: argv.slice(1) }
   if (argv[0] === 'memory') return { kind: 'memory', args: argv.slice(1) }
   if (argv[0] === 'overseer') return { kind: 'overseer', args: argv.slice(1) }
+  if (argv[0] === 'away') return { kind: 'away', args: argv.slice(1) }
   if (argv[0] === 'agent') return { kind: 'agent', args: argv.slice(1) }
   if (argv[0] === 'auth') return { kind: 'auth', args: argv.slice(1) }
   if (argv[0] === 'worktree') return { kind: 'worktree', args: argv.slice(1) }
@@ -1144,7 +1147,8 @@ export function helpText(enabledFeatures: ReadonlySet<FeatureId> = new Set()): s
         ]
       : []),
     '  memory <command>      What you know about your person: write, forget, recall, show',
-    '  overseer <command>    Away mode’s overseer: leave the handover of its run',
+    '  away <command>        Your away mode: on, off, who decides, the log, answers',
+    '  overseer <command>    Away mode’s overseer: agents, prompts, its log and messages',
     '  agent <command>       Spawn cross-harness subagents; bounded await on a child',
     '  profile <command>     Named agent setups (harness, model, effort, instructions)',
     '  machine <command>     List machines and see which can take work',
@@ -2600,6 +2604,12 @@ export async function main(
     case 'memory': {
       const { memoryCliMain } = await import('./memory-cli')
       await memoryCliMain(plan.args)
+      return
+    }
+    // `podium away <command>`: the person's own away mode (POD-164).
+    case 'away': {
+      const { awayCliMain } = await import('./away-cli')
+      await awayCliMain(plan.args)
       return
     }
     // `podium overseer <command>`: the calling overseer session's run (POD-154).

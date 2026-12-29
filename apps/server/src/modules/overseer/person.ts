@@ -23,7 +23,9 @@ import type { ApiServices } from '../../api-services'
 import { derivedEffectId, derivedMessageId } from '../../message-ids'
 import type { SessionStore } from '../../store'
 import type { OverseerEntryRow, OverseerRunRow } from '../../store/overseer'
-import { AWAY_PREFERENCE } from '../away/actor'
+import { isAwayNow } from '../away/actor'
+import { answerFrom, choicesOfSpec } from '../away/prompts'
+import { overseerEntryWireOf } from '../away/records'
 import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
 import { resolveAnswerText } from '../interactions/answers'
 import { unsupportedAnswerReason } from '../interactions/service'
@@ -94,8 +96,7 @@ export async function writeToOverseer(
   const { store } = ports
   const at = new Date().toISOString()
   const run = await store.overseer.openRun(user)
-  const away = (await store.settings.preferenceFor(user, AWAY_PREFERENCE)) === true
-  if (run === undefined || run.handoverAskedAt !== null || !away) {
+  if (run === undefined || run.handoverAskedAt !== null || !(await isAwayNow(store, user))) {
     const note = [await noteOf(store, user), text].filter(Boolean).join('\n\n')
     if (note.length > AWAY_NOTE_MAX_CHARS)
       throw new SyncWriteRefused({
@@ -184,13 +185,19 @@ export async function promptWaits(store: SessionStore, promptId: string): Promis
 
 const GONE = 'it does not wait for an answer any more'
 
+/** Which of these a person's words name, by its label or its number: from 1, or 0 for none. */
+function numberNamed(options: readonly string[], text: string): number {
+  const wanted = text.trim().toLowerCase()
+  return options.findIndex((one, at) => one.toLowerCase() === wanted || `${at + 1}` === wanted) + 1
+}
+
 /** Answer an open item. `prompt`: the prompt or offer it stands for has the answer. */
 export async function answerItem(
   ports: PersonPorts,
   writer: Writer,
   user: UserId,
   id: string,
-  text: string,
+  given: string,
 ): Promise<{ to: 'prompt' | 'overseer' | 'session'; effectId?: string }> {
   const { store } = ports
   const [entry] = await store.overseer.entriesByIds([id])
@@ -198,6 +205,9 @@ export async function answerItem(
     throw new SyncWriteRefused({ kind: 'target-not-found' })
   if (entry.state !== 'open' || (entry.kind !== 'blocked' && entry.kind !== 'held'))
     throw conflict(GONE)
+  // Whoever hears of it has not seen the numbers. A prompt knows its own options.
+  const { options = [] } = overseerEntryWireOf(entry)
+  const text = entry.promptId === null ? (options[numberNamed(options, given) - 1] ?? given) : given
   const at = new Date().toISOString()
   const settled = await store.overseer.settle(id, { state: 'answered', answer: text, at })
   if (settled === undefined) throw conflict(GONE)
@@ -242,7 +252,10 @@ async function answerPrompt(
   const cannot = unsupportedAnswerReason(ask, { structuredDelivery: true })
   if (cannot) throw conflict(cannot)
   const spec = { kind: ask.kind, payload: ask.payload } as InteractionAskSpec
-  const read = resolveAnswerText(spec, text)
+  // An option of the item, as `holdPrompt` wrote it, or the words every client may use.
+  const lists = choicesOfSpec(spec)
+  const option = lists.length === 1 ? numberNamed(lists[0] ?? [], text) : 0
+  const read = option > 0 ? answerFrom(spec, { options: [option] }) : resolveAnswerText(spec, text)
   if (!read.ok) throw new SyncWriteRefused({ kind: 'invalid', message: read.message })
   const effectId = derivedEffectId(`overseer-item-answer\u0000${promptId}\u0000${text}`)
   await services.effects.createInUnit(writer, {

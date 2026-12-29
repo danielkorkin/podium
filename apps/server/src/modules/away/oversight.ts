@@ -4,11 +4,12 @@
  * it, and a monitor of all of a person's work (`modules/monitors/rights.ts`) is told by it.
  *
  * True while the session has the role, its person's open run names it, no handover was asked and
- * away mode is on. Turned off, the run ends at the watch's next look; the rights end now.
+ * away mode is on. Turned off, or past its own end, the run ends at the watch's next look; the
+ * rights end now.
  */
 import { OVERSEER_ROLE, type SessionId, type UserId, usageLimitStop } from '@podium/model'
 import type { SessionStore } from '../../store'
-import { AWAY_PREFERENCE } from './actor'
+import { isAwayNow } from './actor'
 
 interface OversightReads {
   readonly users: Pick<SessionStore['users'], 'get'>
@@ -30,7 +31,7 @@ export async function overseesNow(
   if (run?.sessionId !== session.sessionId || run.handoverAskedAt !== null) return false
   // A disabled or removed person's overseer has none.
   if (!(await store.users.get(owner))) return false
-  return (await store.settings.preferenceFor(owner, AWAY_PREFERENCE)) === true
+  return await isAwayNow(store, owner)
 }
 
 /**

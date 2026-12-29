@@ -164,7 +164,8 @@ A reply wakes the overseer. A message that could not be delivered is reported to
 ## 5. Commands
 
 ```
-podium away status | on [--until <time>] [--instructions "…"] | off      on and off: a person only
+podium away on [--until <time>] [--instructions "…"] [--policy <kind>=<choice>]… | off
+podium away status | policy [<kind>=<choice>…] | log | tell "…" | answer <item> "…"
 podium overseer status                      the run, policy, open items, agents at a glance
 podium overseer agents [--idle|--stuck|--working]
 podium overseer tell <session|task>… "…" [--expect-reply]
@@ -182,6 +183,9 @@ podium monitor list | show <id> | pause <id> | resume <id> | remove <id> | test 
 
 Every command has `--json`. `overseer` commands act on the calling session's run, taken from the
 relay and never from a flag. A person signed in to the CLI can use the ones that only read.
+`podium away` is the person's; an agent may only read its status. `--until` ends the time away by
+itself (`away.thisTime.until`): the overseer's rights end at that moment, and the normal end with its
+handover follows.
 
 ## 6. The place in the app
 

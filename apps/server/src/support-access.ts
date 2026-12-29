@@ -59,6 +59,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
   ...reads('agentProfiles', ['export', 'list', 'show']),
   ...reads('auth', ['profile', 'status']),
   ...reads('automations', ['list', 'runs']),
+  ...reads('away', ['status']), // the caller's own
   ...reads('cloud', ['capabilities']),
   ...reads('conversations', ['search']),
   ...reads('cost', ['task', 'taskComparison', 'tasks']),
@@ -109,6 +110,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
   ...reads('models', ['catalog']),
   ...reads('notices', ['list', 'unreadCount']),
   ...reads('operations', ['active', 'history']),
+  ...reads('overseer', ['agents', 'log', 'prompts', 'status']), // each reads the caller's own
   ...reads('perf', ['snapshot']),
   ...reads('quota', ['history', 'summary']),
   ...reads('repos', ['inferFromPath', 'list', 'listDetailed']),
@@ -447,7 +449,20 @@ export const SUPPORT_COMMAND_RULES: ReadonlyMap<string, SupportRule> = new Map<s
     ...writes('projectCommands', ['forgetApprovals', 'setOverrides']),
     ...writes('notices', ['markAllRead', 'markRead']),
     ...writes('offer', ['clear', 'set']),
-    ...writes('overseer', ['handover']),
+    ...writes('overseer', [
+      'answer',
+      'answerItem',
+      'block',
+      'clear',
+      'decided',
+      'handover',
+      'hold',
+      'moved',
+      'note',
+      'say',
+      'tell',
+      'write',
+    ]),
     ...writes('records', [
       'agentProfile.create',
       'agentProfile.edit',

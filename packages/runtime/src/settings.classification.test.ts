@@ -236,7 +236,7 @@ describe('the composed blob still parses exactly as before', () => {
           hardToUndo: 'overseer',
         },
         instructions: '',
-        thisTime: { policy: {}, instructions: '' },
+        thisTime: { policy: {}, instructions: '', until: '' },
         note: '',
       },
     })
