@@ -51,7 +51,7 @@ const Visit = observer(function Visit({
   }
   const next = answered ? needs.next({ sessionId }) : undefined
   if (!next) return null
-  return (
+  const line = (
     <div
       data-testid="next-need"
       role="status"
@@ -59,7 +59,7 @@ const Visit = observer(function Visit({
         'flex h-9 min-w-0 items-center gap-2 rounded-lg border border-border-strong bg-popover pr-1 pl-3 type-secondary text-muted-foreground',
         floating
           ? 'absolute top-2 right-3 z-[4] max-w-[min(520px,calc(100%-24px))] shadow-popover'
-          : 'mx-auto mb-2 w-[calc(100%-24px)] max-w-[760px] flex-none',
+          : 'relative z-[1] w-full',
       )}
     >
       <span className="flex-none font-medium text-foreground">Next</span>
@@ -80,4 +80,6 @@ const Visit = observer(function Visit({
       </IconButton>
     </div>
   )
+  // In chat it takes the message box's own column, clear of the card above it.
+  return floating ? line : <div className="chat-composer-dock flex-none pt-2">{line}</div>
 })

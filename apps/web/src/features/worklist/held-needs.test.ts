@@ -1,6 +1,6 @@
 import type { NeedsYouEntry } from '@podium/client-graph/worklist/needs-you'
 import { describe, expect, it } from 'vitest'
-import { heldSlots, liveSlots, newSince } from './held-needs'
+import { heldSlots, liveSlots, newSince, orderWithNew } from './held-needs'
 
 const need = (key: string, reason: NeedsYouEntry['reason'] = 'answer'): NeedsYouEntry => ({
   key,
@@ -29,5 +29,11 @@ describe('the needs-you places while the pointer is near', () => {
     const held = heldSlots(heldSlots(start, [need('a')]), [need('a'), need('b', 'failed')])
     expect(shown(held)).toEqual(['a', 'b', '(c)'])
     expect(held[1]?.need.reason).toBe('failed')
+  })
+})
+
+describe('the project order while the pointer is near', () => {
+  it('stays as it was found, without what left and with what is new last', () => {
+    expect(orderWithNew(['a', 'b', 'c'], ['c', 'new', 'a'])).toEqual(['a', 'c', 'new'])
   })
 })

@@ -30,3 +30,9 @@ export function newSince(slots: readonly NeedSlot[], needs: readonly NeedsYouEnt
   const known = new Set(slots.map((slot) => slot.need.key))
   return needs.filter((need) => !known.has(need.key)).length
 }
+
+/** A held order as the list stands now: what left is dropped, what is new goes last. */
+export function orderWithNew(held: readonly string[], now: readonly string[]): readonly string[] {
+  const left = held.filter((key) => now.includes(key))
+  return [...left, ...now.filter((key) => !held.includes(key))]
+}

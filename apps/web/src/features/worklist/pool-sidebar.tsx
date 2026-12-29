@@ -52,6 +52,7 @@ import { FinishedFold } from './FinishedFold'
 import { FoldedRowMenu } from './FoldedRowMenu'
 import { FirstSendTip } from './first-send-tip'
 import { PINNED_FOLD_KEY, projectFoldKey } from './fold-keys'
+import { orderWithNew } from './held-needs'
 import { NeedsYouGroup } from './NeedsYouGroup'
 import { useNewTask } from './new-task'
 import {
@@ -294,6 +295,7 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
             scrollRef={scrollRef}
             lane={lane}
             onLaneChange={setLane}
+            held={pointerNear}
           />
         </div>
       </div>
@@ -312,6 +314,7 @@ export function PoolWorkSections({
   scrollRef,
   lane = 'open',
   onLaneChange,
+  held = false,
 }: {
   query?: string
   scrollRef?: RefObject<HTMLElement | null>
@@ -319,6 +322,8 @@ export function PoolWorkSections({
   lane?: WorkLane
   /** Reveal a selection that lives in another lane. */
   onLaneChange?: (lane: WorkLane) => void
+  /** The pointer is over the sidebar: no project changes places by itself. */
+  held?: boolean
 }): JSX.Element | null {
   const pool = useWorklistPool()
   const fallbackScroll = useRef<HTMLElement | null>(null)
@@ -329,6 +334,7 @@ export function PoolWorkSections({
       scrollRef={scrollRef ?? fallbackScroll}
       lane={lane}
       onLaneChange={onLaneChange}
+      held={held}
     />
   ) : null
 }
@@ -343,12 +349,14 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
   scrollRef,
   lane,
   onLaneChange,
+  held,
 }: {
   pool: MobxPool
   query: string
   scrollRef: RefObject<HTMLElement | null>
   lane: WorkLane
   onLaneChange?: (lane: WorkLane) => void
+  held: boolean
 }): JSX.Element {
   const state = usePoolLayoutState()
   const actions = usePoolUnifiedWork(pool)
@@ -568,11 +576,21 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
     return () => window.clearTimeout(expire)
   }, [pendingOrder, naturalSignature])
 
+  // "Last used" moves a project whenever an agent in it does something. Not while
+  // the pointer is over the sidebar: the order it found stays until it leaves, or
+  // until the person moves a project or picks another sort.
+  const heldOrder = useRef<{ sort: typeof state.projectSort; order: readonly string[] } | null>(
+    null,
+  )
+  if (!held || pendingOrder || heldOrder.current?.sort !== state.projectSort)
+    heldOrder.current = { sort: state.projectSort, order: pendingOrder ?? naturalOrder }
+  const settledOrder = orderWithNew(heldOrder.current?.order ?? naturalOrder, naturalOrder)
+
   // Keyed on the RENDERED rows, not the targets: a removed row is retained
   // through its exit, and the neighbours only slide into its place when it is
   // finally dropped. Keyed on targets, that drop changed no layoutDependency
   // and the rows below jumped into the hole (POD-2080).
-  const signature = `${items.map((item) => `${item.key}:${item.placement}:${finished.has(item.key) ? 'finished' : ''}`).join('|')}#${(folderDrag?.order ?? pendingOrder ?? naturalOrder).join('|')}`
+  const signature = `${items.map((item) => `${item.key}:${item.placement}:${finished.has(item.key) ? 'finished' : ''}`).join('|')}#${(folderDrag?.order ?? settledOrder).join('|')}`
   const revision = useRef({ signature: '', value: 0 })
   if (!dragging && revision.current.signature !== signature)
     revision.current = { signature, value: revision.current.value + 1 }
@@ -679,10 +697,10 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
   }, [items, sections.bands, lane, filtering, search, finished])
   // Open keeps every project in its place (an empty one greyed and shut);
   // Snoozed, Closed and a filter show only the folders with something in them.
-  const order = folderDrag?.order ?? pendingOrder
+  const order = folderDrag?.order ?? settledOrder
   const bands = bandList
     .filter((band) => (lane === 'open' && !filtering) || size(band) > 0)
-    .sort((a, b) => (order ? rank(order, a.key) - rank(order, b.key) : 0))
+    .sort((a, b) => rank(order, a.key) - rank(order, b.key))
   useEffect(() => {
     if (!pool.ui || lane !== 'open' || filtering || quickFold || folderDrag) return
     saveWorklistViewport(pool.ui, [
@@ -700,8 +718,8 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
   }, [pool, lane, filtering, quickFold, folderDrag, collapsed, pinned, bands])
   const visibleKeys = bands.map((band) => band.key)
   const commitOrder = (visible: readonly string[], moved: string) => {
-    const full = placeInFullOrder(pendingOrder ?? naturalOrder, visible, moved)
-    if (full.join('\u0000') === (pendingOrder ?? naturalOrder).join('\u0000')) return
+    const full = placeInFullOrder(settledOrder, visible, moved)
+    if (full.join('\u0000') === settledOrder.join('\u0000')) return
     setPendingOrder(full)
     const byKey = new Map(sections.bands.map((band) => [band.key, band] as const))
     void writeOrder(
@@ -709,7 +727,10 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
         const band = byKey.get(key)
         return band ? [{ key, name: band.label, aliases: band.aliases }] : []
       }),
-    ).catch(() => setPendingOrder(null))
+    ).catch(() => {
+      heldOrder.current = null
+      setPendingOrder(null)
+    })
   }
   const moveBy = (key: string, delta: -1 | 1) => {
     const at = visibleKeys.indexOf(key)
