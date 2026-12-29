@@ -12,7 +12,8 @@ import type { SessionView } from '@podium/client-core/session-values'
  * the same dirty count side by side.
  */
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeIssue } from '@/lib/test-issue'
 import { IssueDetailHeader } from './IssueDetailHeader'
@@ -31,7 +32,10 @@ const working = (id: string): SessionView =>
     agentState: { phase: 'working', since: '2026-08-10T12:00:00.000Z', nativeSubagentCount: 0 },
   }) as unknown as SessionView
 
-const renderHeader = (sessions: SessionView[] = []): ReturnType<typeof render> =>
+const renderHeader = (
+  sessions: SessionView[] = [],
+  commands: Record<string, unknown> = {},
+): ReturnType<typeof render> =>
   render(
     <IssueDetailHeader
       issue={makeIssue({
@@ -47,7 +51,7 @@ const renderHeader = (sessions: SessionView[] = []): ReturnType<typeof render> =
       })}
       repoName="podium"
       busy={false}
-      commands={{} as never}
+      commands={commands as never}
       targets={[]}
       sessions={sessions}
       onBack={vi.fn()}
@@ -70,5 +74,20 @@ describe('IssueDetailHeader', () => {
     renderHeader([working('one')])
 
     expect(screen.getByText('1 working')).toBeTruthy()
+  })
+
+  it.each([
+    ['Cancel', 0],
+    ['Delete', 1],
+  ])('asks in a dialog before deleting: %s', async (answer, calls) => {
+    const deleteIssue = vi.fn()
+    renderHeader([], { deleteIssue })
+    await userEvent.click(screen.getByRole('button', { name: /more|actions/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^delete/i }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete this task?' })
+    expect(deleteIssue).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: answer }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(deleteIssue).toHaveBeenCalledTimes(calls)
   })
 })
