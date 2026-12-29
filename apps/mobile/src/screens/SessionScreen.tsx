@@ -58,8 +58,6 @@ import {
   XOctagon,
 } from '../components/icons'
 import { BootstrapCrossfade, DetailSkeleton } from '../components/LaunchPlaceholders'
-import { OpenNewTaskContext } from '../components/open-new-task'
-import { OpenTerminalContext } from '../components/open-terminal'
 import { Screen, type ScreenAction, type ScreenMenuEntry } from '../components/Screen'
 import { SessionConversation } from '../components/SessionConversation'
 import { EmptyState } from '../components/ui'
@@ -138,7 +136,6 @@ export function SessionScreen() {
   const openPreview = useCallback(() => {
     if (sessionId) router.push(`/session/${encodeURIComponent(sessionId)}/preview`)
   }, [router, sessionId])
-  const openNewTask = useCallback(() => router.push('/new-issue'), [router])
   // Replica confirmation retires the engine-owned prompt in the same update
   // that replaces the provisional session. Keep the text until the transcript
   // itself proves the first turn landed.
@@ -239,23 +236,15 @@ export function SessionScreen() {
       // takes the bottom edge [POD-502].
       menu={menuHandlers}
     >
-      {/* A question card whose menu the driver never reports offers this
-          session's terminal (POD-9065); a headless session has none to offer. */}
-      <OpenTerminalContext.Provider
-        value={sessionTerminalOutlook(session) !== 'none' ? openTerminal : undefined}
-      >
-        <OpenNewTaskContext.Provider value={openNewTask}>
-          <HeaderInsetConversation
-            session={session}
-            issue={issue}
-            findRequest={findRequest}
-            onOpenSession={openSession}
-            initialPendingText={optimisticFirstPrompt}
-            onInitialPendingSettled={settleOptimisticFirstPrompt}
-            deferInitialTranscript={spawnPending}
-          />
-        </OpenNewTaskContext.Provider>
-      </OpenTerminalContext.Provider>
+      <HeaderInsetConversation
+        session={session}
+        issue={issue}
+        findRequest={findRequest}
+        onOpenSession={openSession}
+        initialPendingText={optimisticFirstPrompt}
+        onInitialPendingSettled={settleOptimisticFirstPrompt}
+        deferInitialTranscript={spawnPending}
+      />
       <SessionMenus ref={menus} issue={issue} onDeleted={goBack} />
     </SessionChrome>
   )

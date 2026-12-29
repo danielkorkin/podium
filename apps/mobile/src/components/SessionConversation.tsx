@@ -25,6 +25,7 @@ import {
   olderMessagesNote,
   pendingAskFromState,
   principalShortName,
+  sessionTerminalOutlook,
 } from '@podium/client-core/values'
 import { here } from '@podium/client-graph/lookup'
 import { currentMessageRecord, ingestMessageRecords } from '@podium/client-graph/message-models'
@@ -39,6 +40,7 @@ import {
 } from '@podium/model'
 import { sessionInterruptStatus } from '@podium/protocol/command-status'
 import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
 import { observer } from 'mobx-react-lite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -76,6 +78,8 @@ import { LimitOfferCard } from './LimitOfferCard'
 import { LongOutputSession } from './LongOutputView'
 import { lifecycleBarStyles, MobileLifecycleTransition } from './MobileLifecycleTransition'
 import { MarkupProvider } from './markup/MarkupProvider'
+import { OpenNewTaskContext } from './open-new-task'
+import { OpenTerminalContext } from './open-terminal'
 import { PendingInteractionBand } from './PendingInteractionBand'
 import { PullToRefreshBoundary } from './PullToRefreshBoundary'
 import { type LocalPendingTurn, pendingTurnOf } from './pending-delivery'
@@ -431,6 +435,8 @@ export function useSessionConversation(props: {
   useEffect(() => view?.open(), [view])
   return view
 }
+
+const openNewTask = () => router.push('/new-issue')
 
 const SessionConversationBody = observer(function SessionConversationBody({
   pool,
@@ -903,240 +909,251 @@ const SessionConversationBody = observer(function SessionConversationBody({
     [planUsedUp, sessionId, session.agentKind, onOpenSession, offerNode],
   )
   const captionTone = conversation.interruptError ? 'attention' : 'working'
+  // A question card whose menu the driver never reports offers this session's terminal (POD-9065);
+  // a headless session has none to offer.
+  const hasTerminal = sessionTerminalOutlook(session) !== 'none'
+  const openTerminal = useCallback(
+    () => router.push(`/session/${encodeURIComponent(sessionId)}/terminal`),
+    [sessionId],
+  )
 
   return (
-    <View
-      testID="conversation-viewport"
-      collapsable={false}
-      style={styles.flex}
-      onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
-    >
-      {!hasTranscript && !resumeFailed ? (
-        <MobileSessionLifecycle
-          startRecovery={startRecovery}
-          session={session}
-          hasTranscript={hasTranscript}
-          onResume={store.resurrectSession}
-          onRemove={store.killSession}
-        />
-      ) : null}
-      {conversation.session ? (
-        <MobileInterruptStuck
-          session={conversation.session}
-          onKill={(id) => void store.endSession(id, { force: true })}
-          onDismiss={(id) => void store.dismissEffect(id)}
-        />
-      ) : null}
-      {transition && (
-        <MobileLifecycleTransition
-          sessionId={sessionId}
-          transition={transition}
-          onEndAnyway={(id) => void store.endSession(id, { force: true })}
-          onResume={(id) => void store.resurrectSession(id)}
-          onHibernate={(id) => void store.hibernateSession(id)}
-        />
-      )}
-      <MarkupProvider
-        target={sessionId}
-        attach={composerHidden || conversation.reply.active ? undefined : attachments.accept}
-      >
-        {readOnly && !hasTranscript ? null : (
-          <BootstrapCrossfade
-            // Cached history is ready before the composer reports its height.
-            // Keep that layout gate on the list alone, never on the skeleton.
-            resolved={loaded || itemCount > 0 || pendingTurns.length > 0}
-            placeholder={
-              // While stored history is still being read, hold a blank frame:
-              // a cached chat never shows the opening skeleton.
-              transcript.storedSettled ? (
-                <TranscriptSkeleton
-                  topInset={transcriptTopInset}
-                  bottomInset={
-                    composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
-                  }
-                />
-              ) : (
-                <View style={styles.storedPending} />
-              )
-            }
-          >
-            {transcriptLayoutReady ? (
-              <PullToRefreshBoundary
-                connected={connected}
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-              >
-                <LongOutputSession.Provider value={sessionId}>
-                  <TranscriptList
-                    transcript={transcript}
-                    presentation={model.presentation}
-                    preview={model}
-                    thoughts={model.thoughts}
-                    agentKind={session.agentKind}
-                    transcriptQuestion={transcriptQuestion}
-                    live={session.status === 'live'}
-                    assetContext={assetContext}
-                    pendingTurns={pendingTurns}
-                    pinRequest={pinRequest}
-                    hidePendingQuestion={!composerHidden}
-                    findRequest={findRequest}
-                    onRetryPending={retry}
-                    onDiscardPending={discard}
-                    onSendAgainPending={sendAgain}
-                    onRetractPending={retractPending}
-                    onQuote={composerHidden ? undefined : quoteIntoDraft}
-                    mailReply={model.reply}
-                    bottomInset={
-                      composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
-                    }
-                    overlayInset={
-                      composerHidden
-                        ? 0
-                        : floatingHeight > 0
-                          ? floatingHeight + keyboardLift
-                          : undefined
-                    }
-                    topInset={transcriptTopInset}
-                    tail={tailState}
-                    refreshControl={refreshControl}
-                    refreshAccessibilityProps={refreshAccessibilityProps}
-                    emptyComponent={emptyState}
-                    onAnswer={answerAsk}
-                    answerInteractionId={currentQuestion?.id}
-                    onLoadOlder={loadOlder}
-                    moreAbove={transcript.hasMoreOlder}
-                    loadingOlder={transcript.loadingOlder}
-                    olderMessages={olderMessages}
-                    onFollowChange={followTranscript}
-                    find={model.find}
-                    onSearchChange={searchTranscript}
-                    onRefPress={setRequestedRef}
-                    footer={
-                      readOnly && !resumeFailed ? (
-                        <>
-                          {footerNode}
-                          <MobileSessionLifecycle
-                            startRecovery={startRecovery}
-                            session={session}
-                            hasTranscript={hasTranscript}
-                            onResume={store.resurrectSession}
-                            onRemove={store.killSession}
-                          />
-                        </>
-                      ) : (
-                        footerNode
-                      )
-                    }
-                  />
-                </LongOutputSession.Provider>
-              </PullToRefreshBoundary>
-            ) : null}
-          </BootstrapCrossfade>
-        )}
-        {/* The transcript must be the first native descendant. An in-flow banner
-          before it makes the stack's scroll-view finder stop at the banner. */}
-        {/* What is true of this session on every screen that hosts it: its start, its commands and
-          project setup, its machine. Empty, the layer has no height. */}
+    <OpenTerminalContext.Provider value={hasTerminal ? openTerminal : undefined}>
+      <OpenNewTaskContext.Provider value={openNewTask}>
         <View
-          testID="conversation-notices"
-          style={[styles.noticesLayer, { top: topInset }]}
-          onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
+          testID="conversation-viewport"
+          collapsable={false}
+          style={styles.flex}
+          onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
         >
-          {startWait ? (
-            <View style={styles.notice}>
-              <ChoosingAgentNote
-                key={startWait.id}
-                start={startWait}
-                words={choosingAgent ? undefined : SETUP_NOTE}
-                onCancel={commandModules.sessions.cancelEffect}
-              />
-            </View>
+          {!hasTranscript && !resumeFailed ? (
+            <MobileSessionLifecycle
+              startRecovery={startRecovery}
+              session={session}
+              hasTranscript={hasTranscript}
+              onResume={store.resurrectSession}
+              onRemove={store.killSession}
+            />
           ) : null}
-          <View style={styles.commands}>
-            <SessionCommandStatus key={sessionId} sessionId={sessionId} />
-          </View>
-          {offlineMachineName ? (
-            <View
-              style={lifecycleBarStyles.offlineBanner}
-              testID="machine-offline-banner"
-              accessibilityRole="alert"
-            >
-              <Text style={lifecycleBarStyles.offlineText}>
-                {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
-              </Text>
-            </View>
+          {conversation.session ? (
+            <MobileInterruptStuck
+              session={conversation.session}
+              onKill={(id) => void store.endSession(id, { force: true })}
+              onDismiss={(id) => void store.dismissEffect(id)}
+            />
           ) : null}
-        </View>
-        {/* The composer floats OVER the feed rather than ending it [POD-502]. The
-          feed pays for it with the composer's own resting height. */}
-        {composerHidden ? null : (
-          <View
-            testID="conversation-composer-layer"
-            style={[
-              styles.composerLayer,
-              {
-                bottom: keyboardLift,
-                maxHeight: viewportHeight
-                  ? Math.max(0, viewportHeight - transcriptTopInset - keyboardLift)
-                  : undefined,
-              },
-            ]}
-            pointerEvents="box-none"
-            onLayout={(event) => setFloatingHeight(event.nativeEvent.layout.height)}
+          {transition && (
+            <MobileLifecycleTransition
+              sessionId={sessionId}
+              transition={transition}
+              onEndAnyway={(id) => void store.endSession(id, { force: true })}
+              onResume={(id) => void store.resurrectSession(id)}
+              onHibernate={(id) => void store.hibernateSession(id)}
+            />
+          )}
+          <MarkupProvider
+            target={sessionId}
+            attach={composerHidden || conversation.reply.active ? undefined : attachments.accept}
           >
-            {/* THE BLOCKED-SESSION BAND (POD-2414) — above the ask card, because
+            {readOnly && !hasTranscript ? null : (
+              <BootstrapCrossfade
+                // Cached history is ready before the composer reports its height.
+                // Keep that layout gate on the list alone, never on the skeleton.
+                resolved={loaded || itemCount > 0 || pendingTurns.length > 0}
+                placeholder={
+                  // While stored history is still being read, hold a blank frame:
+                  // a cached chat never shows the opening skeleton.
+                  transcript.storedSettled ? (
+                    <TranscriptSkeleton
+                      topInset={transcriptTopInset}
+                      bottomInset={
+                        composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
+                      }
+                    />
+                  ) : (
+                    <View style={styles.storedPending} />
+                  )
+                }
+              >
+                {transcriptLayoutReady ? (
+                  <PullToRefreshBoundary
+                    connected={connected}
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                  >
+                    <LongOutputSession.Provider value={sessionId}>
+                      <TranscriptList
+                        transcript={transcript}
+                        presentation={model.presentation}
+                        preview={model}
+                        thoughts={model.thoughts}
+                        agentKind={session.agentKind}
+                        transcriptQuestion={transcriptQuestion}
+                        live={session.status === 'live'}
+                        assetContext={assetContext}
+                        pendingTurns={pendingTurns}
+                        pinRequest={pinRequest}
+                        hidePendingQuestion={!composerHidden}
+                        findRequest={findRequest}
+                        onRetryPending={retry}
+                        onDiscardPending={discard}
+                        onSendAgainPending={sendAgain}
+                        onRetractPending={retractPending}
+                        onQuote={composerHidden ? undefined : quoteIntoDraft}
+                        mailReply={model.reply}
+                        bottomInset={
+                          composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
+                        }
+                        overlayInset={
+                          composerHidden
+                            ? 0
+                            : floatingHeight > 0
+                              ? floatingHeight + keyboardLift
+                              : undefined
+                        }
+                        topInset={transcriptTopInset}
+                        tail={tailState}
+                        refreshControl={refreshControl}
+                        refreshAccessibilityProps={refreshAccessibilityProps}
+                        emptyComponent={emptyState}
+                        onAnswer={answerAsk}
+                        answerInteractionId={currentQuestion?.id}
+                        onLoadOlder={loadOlder}
+                        moreAbove={transcript.hasMoreOlder}
+                        loadingOlder={transcript.loadingOlder}
+                        olderMessages={olderMessages}
+                        onFollowChange={followTranscript}
+                        find={model.find}
+                        onSearchChange={searchTranscript}
+                        onRefPress={setRequestedRef}
+                        footer={
+                          readOnly && !resumeFailed ? (
+                            <>
+                              {footerNode}
+                              <MobileSessionLifecycle
+                                startRecovery={startRecovery}
+                                session={session}
+                                hasTranscript={hasTranscript}
+                                onResume={store.resurrectSession}
+                                onRemove={store.killSession}
+                              />
+                            </>
+                          ) : (
+                            footerNode
+                          )
+                        }
+                      />
+                    </LongOutputSession.Provider>
+                  </PullToRefreshBoundary>
+                ) : null}
+              </BootstrapCrossfade>
+            )}
+            {/* The transcript must be the first native descendant. An in-flow banner
+          before it makes the stack's scroll-view finder stop at the banner. */}
+            {/* What is true of this session on every screen that hosts it: its start, its commands and
+          project setup, its machine. Empty, the layer has no height. */}
+            <View
+              testID="conversation-notices"
+              style={[styles.noticesLayer, { top: topInset }]}
+              onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
+            >
+              {startWait ? (
+                <View style={styles.notice}>
+                  <ChoosingAgentNote
+                    key={startWait.id}
+                    start={startWait}
+                    words={choosingAgent ? undefined : SETUP_NOTE}
+                    onCancel={commandModules.sessions.cancelEffect}
+                  />
+                </View>
+              ) : null}
+              <View style={styles.commands}>
+                <SessionCommandStatus key={sessionId} sessionId={sessionId} />
+              </View>
+              {offlineMachineName ? (
+                <View
+                  style={lifecycleBarStyles.offlineBanner}
+                  testID="machine-offline-banner"
+                  accessibilityRole="alert"
+                >
+                  <Text style={lifecycleBarStyles.offlineText}>
+                    {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            {/* The composer floats OVER the feed rather than ending it [POD-502]. The
+          feed pays for it with the composer's own resting height. */}
+            {composerHidden ? null : (
+              <View
+                testID="conversation-composer-layer"
+                style={[
+                  styles.composerLayer,
+                  {
+                    bottom: keyboardLift,
+                    maxHeight: viewportHeight
+                      ? Math.max(0, viewportHeight - transcriptTopInset - keyboardLift)
+                      : undefined,
+                  },
+                ]}
+                pointerEvents="box-none"
+                onLayout={(event) => setFloatingHeight(event.nativeEvent.layout.height)}
+              >
+                {/* THE BLOCKED-SESSION BAND (POD-2414) — above the ask card, because
               the kinds it renders are the ones nothing else on this screen can
               show, and a session blocked on one of them has nothing else to
               read. It draws only while an ask is open. */}
-            <PendingInteractionBand sessionId={sessionId} limitOfferShown={limitOfferShown} />
-            {pendingQuestion ? (
-              <View
-                onLayout={(event) => setAskHeight(event.nativeEvent.layout.height)}
-                style={styles.askLayer}
-              >
-                <AskQuestionCard
-                  key={currentQuestion?.id}
-                  interactionId={currentQuestion?.id}
-                  awaitingMenu={currentQuestion === undefined}
-                  item={pendingQuestion}
-                  live={askAnswerable}
-                  onAnswer={answerAsk}
-                  presentation="band"
-                  compact={keyboardUp}
-                  {...(pendingAskedAt ? { askedAt: pendingAskedAt } : {})}
+                <PendingInteractionBand sessionId={sessionId} limitOfferShown={limitOfferShown} />
+                {pendingQuestion ? (
+                  <View
+                    onLayout={(event) => setAskHeight(event.nativeEvent.layout.height)}
+                    style={styles.askLayer}
+                  >
+                    <AskQuestionCard
+                      key={currentQuestion?.id}
+                      interactionId={currentQuestion?.id}
+                      awaitingMenu={currentQuestion === undefined}
+                      item={pendingQuestion}
+                      live={askAnswerable}
+                      onAnswer={answerAsk}
+                      presentation="band"
+                      compact={keyboardUp}
+                      {...(pendingAskedAt ? { askedAt: pendingAskedAt } : {})}
+                    />
+                  </View>
+                ) : null}
+                <SessionComposer
+                  conversation={model}
+                  placeholder={
+                    resumeTimedOut
+                      ? 'Message the agent…'
+                      : session.status === 'hibernated'
+                        ? 'Message to wake it'
+                        : composer.placeholder
+                  }
+                  onSend={send}
+                  caption={composerCaption}
+                  captionTone={captionTone}
+                  sendDisabled={!composer.deliverable}
+                  draftInsertion={draftInsertion}
+                  attachments={attachments}
+                  onRestingHeight={setComposerHeight}
+                  turnActive={turnActive}
+                  canInterrupt={conversation.canInterrupt}
+                  maxLines={pendingQuestion && keyboardUp ? 3 : undefined}
                 />
               </View>
-            ) : null}
-            <SessionComposer
-              conversation={model}
-              placeholder={
-                resumeTimedOut
-                  ? 'Message the agent…'
-                  : session.status === 'hibernated'
-                    ? 'Message to wake it'
-                    : composer.placeholder
-              }
-              onSend={send}
-              caption={composerCaption}
-              captionTone={captionTone}
-              sendDisabled={!composer.deliverable}
-              draftInsertion={draftInsertion}
-              attachments={attachments}
-              onRestingHeight={setComposerHeight}
-              turnActive={turnActive}
-              canInterrupt={conversation.canInterrupt}
-              maxLines={pendingQuestion && keyboardUp ? 3 : undefined}
-            />
-          </View>
-        )}
-      </MarkupProvider>
-      <TaskSheet
-        pool={pool}
-        issue={livePeekIssue}
-        onClose={() => setPeekIssue(null)}
-        currentSessionId={sessionId}
-      />
-    </View>
+            )}
+          </MarkupProvider>
+          <TaskSheet
+            pool={pool}
+            issue={livePeekIssue}
+            onClose={() => setPeekIssue(null)}
+            currentSessionId={sessionId}
+          />
+        </View>
+      </OpenNewTaskContext.Provider>
+    </OpenTerminalContext.Provider>
   )
 })
 

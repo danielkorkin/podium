@@ -2,6 +2,8 @@
  * WHAT A SESSION SAYS ABOUT ITSELF IS SAID ON EVERY SCREEN THAT HOSTS IT (POD-131). A task tapped in
  * the list opens the mission screen, a new task its session screen; both show one conversation.
  */
+import { EMPTY_FIRST_TASK_DRAFT } from '@podium/client-core/first-task-draft'
+import { FIRST_TASK_ACTIVATION_DRAFT_KEY } from '@podium/client-core/ui-state'
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
 import { asUserId } from '@podium/model'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -55,7 +57,25 @@ vi.mock('../components/TaskSheet', () => ({ TaskSheet: () => null }))
 vi.mock('../components/ArtifactViewer', () => ({ ArtifactViewer: () => null }))
 vi.mock('../components/WorkIssueMenu', () => ({ WorkIssueMenu: () => null }))
 vi.mock('../components/Composer', () => ({ Composer: () => null }))
-vi.mock('../components/TranscriptList', () => ({ TranscriptList: () => null }))
+// Its footer holds a stopped session's recovery; the button stands for a question card's.
+vi.mock('../components/TranscriptList', async () => {
+  const { useOpenTerminal } = await import('../components/open-terminal')
+  return {
+    TranscriptList: ({ footer }: { footer?: ReactNode }) => {
+      const openTerminal = useOpenTerminal()
+      return (
+        <>
+          {openTerminal ? (
+            <button type="button" onClick={openTerminal}>
+              Answer in terminal
+            </button>
+          ) : null}
+          {footer}
+        </>
+      )
+    },
+  }
+})
 const { MissionScreen } = await import('./MissionScreen')
 const { SessionScreen } = await import('./SessionScreen')
 
@@ -82,9 +102,9 @@ describe.each([
   ['mission', MissionScreen],
   ['session', SessionScreen],
 ] as const)('on the %s screen', (_name, Host) => {
-  async function mount(effects: readonly object[]) {
+  async function mount(effects: readonly object[], session: object = {}) {
     const replica = createMobileTestReplica()
-    replica.applySnapshot('sessions', [sessionRow] as never)
+    replica.applySnapshot('sessions', [{ ...sessionRow, ...session }] as never)
     seedIssueFixtures(
       replica,
       [{ ...issueRow, stage: 'in_progress', closedReason: null }] as never,
@@ -130,5 +150,22 @@ describe.each([
   it("shows the session's own commands", async () => {
     await mount([{ ...commandEffect('failed', 'session'), sessionId: 'seat' }])
     expect(await screen.findAllByTestId('command-status-eff_free')).toHaveLength(1)
+  })
+  it("opens the session's terminal from a question card", async () => {
+    await mount([])
+    fireEvent.click(await screen.findByRole('button', { name: 'Answer in terminal' }))
+    expect(nav.push).toHaveBeenLastCalledWith('/session/seat/terminal')
+  })
+
+  it('takes the text of a failed start back to New Task', async () => {
+    const { runtime } = await mount([], { status: 'exited', exitCode: 1 })
+    await act(async () =>
+      runtime.deviceState.set(
+        FIRST_TASK_ACTIVATION_DRAFT_KEY,
+        JSON.stringify({ ...EMPTY_FIRST_TASK_DRAFT, title: 'A long prompt', returnedFrom: 'seat' }),
+      ),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit and try again' }))
+    expect(nav.push).toHaveBeenLastCalledWith('/new-issue')
   })
 })
