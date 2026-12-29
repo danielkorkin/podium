@@ -10,6 +10,7 @@
  */
 import { randomUUID } from '@podium/client-core/id'
 import { useRequestClient } from '@podium/client-core/react'
+import { issueCheckout, type ProjectCheckout } from '@podium/client-graph/project-github'
 import {
   type GitHubRepositoryRef,
   githubRepositoryFromOrigin,
@@ -38,7 +39,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { issueCheckout, type ProjectCheckout } from '@/lib/project-github'
 import { cn } from '@/lib/utils'
 import { issueObserver as observer } from './issue-observer'
 import { useIssuePull } from './issue-pull'

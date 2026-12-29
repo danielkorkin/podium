@@ -1,6 +1,6 @@
+import type { ProjectCheckout } from '@podium/client-graph/project-github'
 import { githubRepositoryFromOrigin, parseGitHubItemUrl } from '@podium/model/browser'
 import { openProjectGitHub } from '@/features/github/open-project-github'
-import type { ProjectCheckout } from '@/lib/project-github'
 
 export const isWebLink = (url: string): boolean => /^https?:\/\//i.test(url)
 

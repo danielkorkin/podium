@@ -6,10 +6,10 @@
  */
 
 import type { IssueViewModel } from '@podium/client-core/replica'
-import { here } from '@podium/client-graph/lookup'
-import type { MobxPool } from '@podium/client-graph/pool'
-import { repositoryScanOf } from '@podium/client-graph/repo-base-branch'
 import { checkoutRepositoryId, githubRepositoryFromOrigin } from '@podium/model/browser'
+import { here } from './lookup'
+import type { MobxPool } from './pool'
+import { repositoryScanOf } from './repo-base-branch'
 
 export interface ProjectAddress {
   readonly path: string

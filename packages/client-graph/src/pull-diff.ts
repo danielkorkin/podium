@@ -1,4 +1,4 @@
-import type { StatusEntry } from '@/features/git/git-panel'
+import type { StatusEntry } from './git-panel'
 
 /** Git quotes a path with special characters: C escapes, and bytes of UTF-8 as octal. */
 function unquote(path: string): string {

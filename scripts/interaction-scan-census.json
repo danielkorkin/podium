@@ -43295,7 +43295,7 @@
       "guard": "Exact fingerprint and multiplicity only. Behaviour is covered by sent-task.test.ts and the web InstallCurrentHarness.test.tsx; these are correctness guards."
     },
     {
-      "file": "apps/web/src/lib/project-github.ts",
+      "file": "packages/client-graph/src/project-github.ts",
       "holder": "issueCheckout",
       "rule": "reader-summary",
       "tokens": "301aad267bb552f332b1f98c680d04ca9b74a42f3ecd2ef8f1bf4172d4813b54",
@@ -43304,7 +43304,7 @@
         "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
         "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
       ],
-      "fingerprint": "b7d90b1c4fe93d628de1f0133c92952bea9b5be81678749562c3fb14bd0a0486",
+      "fingerprint": "b79d270230ac5a959a0617110a6887ae657b72744b6ff52920ce4ebaedd8010c",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5530",
@@ -43314,7 +43314,7 @@
       "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
     },
     {
-      "file": "apps/web/src/lib/project-github.ts",
+      "file": "packages/client-graph/src/project-github.ts",
       "holder": "projectCheckout/scan",
       "rule": "reader-summary",
       "tokens": "7b44c068ac5cb3dd0b3e6bd2e28d5208fc5c10052b65dca30f8086a40c0e5996",
@@ -43326,7 +43326,7 @@
         "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
         "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
       ],
-      "fingerprint": "d597192c90e5fed26d3921299ca4bb4f8532408899a371288170540c57a93ff3",
+      "fingerprint": "7ee9b571b5b51004ae510561cb7ba3bffeec157b5595e594ebb715fa22c5f3a7",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5530",
@@ -43854,6 +43854,175 @@
       "bound": "One effect record, addressed by the id this device minted.",
       "reason": "awaitEffect asks the pool for one id (has, then model); the phone pool comes from the provider, which is what marks the read. No collection is walked.",
       "guard": "SessionConversation.agent-switch.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/web/src/app/CommandPalette.tsx",
+      "holder": "PaletteDialogBody/PaletteDialogBody/commands/callback/checkout",
+      "rule": "reader-summary",
+      "tokens": "9370f7348e8d3e4e33f2f34a0367a4b0f9a199df0f9085dc06421dff7f076af0",
+      "gate": [
+        "then:881fc95b547ab81a7c459d36e86de739198f7b9aec8eb2f73ed6119f08b4c8d9"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "68cc1fc6fa19da639af1fb66185869da72f7eca94398111a26c438169c1d0e4a",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "The command palette opens.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds the one checkout the palette names its GitHub actions after. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/app/CommandPalette.tsx",
+      "holder": "PaletteDialogBody/PaletteDialogBody/commands/callback/run/callback",
+      "rule": "spread",
+      "tokens": "5856ee807f33c5fcfbbe9c584efedc32a374f40ecca6f20b9a327697fc6a1eff",
+      "gate": [
+        "then:098a1ad8efba26ac1b267989384aa8938d34fdaee3f006d67b60291565072071"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "2b6f69a46eda2d675409dfa35463a323fe45eaaeae5623c82f35cfa6f04b2816",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "The person picks a GitHub action in the palette.",
+      "bound": "One checkout of four scalar fields.",
+      "reason": "Copies the four fields of that one checkout into the sheet it opens. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/features/issues/issue-page/issue-pull.tsx",
+      "holder": "IssuePullProvider/IssuePullProvider/checkout",
+      "rule": "reader-summary",
+      "tokens": "962be1e370bb91cf8dd93322ca071872c011ced83ce041d15f9470c47acc7e62",
+      "gate": [
+        "then:d20289fcfd6f49f474f5a9093099f91ef43a6b05cd22ad1da3c3654cde34792b"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "c7bf532e088b427f2f114fb6f593389df8759445ac369f6e45b2378626eb68ad",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "A task page with a pull request is shown.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds the one checkout the pull request is read from. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/features/issues/issue-page/IssueDetailHeader.tsx",
+      "holder": "IssueOverflowMenu/IssueOverflowMenu/openLinked/callback",
+      "rule": "reader-summary",
+      "tokens": "962be1e370bb91cf8dd93322ca071872c011ced83ce041d15f9470c47acc7e62",
+      "gate": [
+        "then:b7233618f3ee9eaca2f80b3f3b1406ce3ce01969392f6b0cd9c16521ab2a1ae1",
+        "then:986f690ce3c4f8741f4341d67936aa814b16cd92511eb5fce83f5e04a025a80b"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "216ba117208b6db1ccd11c98ac65d61ee0c48bbf6550afe1838254a1655a2a1c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "The person opens a linked GitHub item from the task menu.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds the one checkout the item opens in. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/features/issues/issue-page/IssueDetailHeader.tsx",
+      "holder": "IssueOverflowMenu/IssueOverflowMenu/openLinked/callback",
+      "rule": "helper-consumer",
+      "tokens": "21f15957efdea4c9833171ed296a23995d70f05bc4783d96bf0e2e71a6a59b3a",
+      "gate": [
+        "then:b7233618f3ee9eaca2f80b3f3b1406ce3ce01969392f6b0cd9c16521ab2a1ae1"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "4c4e0f15f93c40fa7af5a3c7a0371add898b9b983e3e98a0d8c3565c896849d6",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "The person opens a linked GitHub item from the task menu.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds the one checkout the item opens in. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/features/issues/issue-page/IssueGitHub.tsx",
+      "holder": "IssueGitHub/IssueGitHub/checkout",
+      "rule": "reader-summary",
+      "tokens": "962be1e370bb91cf8dd93322ca071872c011ced83ce041d15f9470c47acc7e62",
+      "gate": [
+        "then:986f690ce3c4f8741f4341d67936aa814b16cd92511eb5fce83f5e04a025a80b"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "217eb2766dc73a691fcf025056900c0b1f970274c85701686e426ea8644ad504",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "The GitHub section of a task page is shown.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds the one checkout of the task. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/features/worklist/work-folders.tsx",
+      "holder": "ProjectGitHubItems/ProjectGitHubItems/checkout",
+      "rule": "reader-summary",
+      "tokens": "7a9517a1780d3b9e5c009d8c0f631c71c77c237ffeff5dac00fec727a3ef00b1",
+      "gate": [
+        "then:986f690ce3c4f8741f4341d67936aa814b16cd92511eb5fce83f5e04a025a80b"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "a7b641b94c81eaf46c299afb9909a7b9b38df7b9f2069431549620395c72c27c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "A project menu opens.",
+      "bound": "One row per per-machine repository scan; the repository table is always resident and holds tens of rows (schema: cold never).",
+      "reason": "Finds the one checkout the menu acts on. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
+    },
+    {
+      "file": "apps/web/src/features/worklist/work-folders.tsx",
+      "holder": "ProjectGitHubItems/ProjectGitHubItems/map:callback/callback",
+      "rule": "spread",
+      "tokens": "5856ee807f33c5fcfbbe9c584efedc32a374f40ecca6f20b9a327697fc6a1eff",
+      "gate": [
+        "exit:then:db12729f3e20c03afd8bbd18a68593041be1b8294b5d950cb1e1be857865e89b"
+      ],
+      "origin": [
+        "07fa37a49e76f28b0355824b49031c8f187f6d26d0bf571481c1b3dd44402138",
+        "d6d08c10f6c9fda6ca08c6338ed4fe868f0da1039cf90da973a5964db39a4795"
+      ],
+      "fingerprint": "131e9e62d2c24a9fd6a8bcbaa511b0d795fc072bee7329a2df4c3f0a1d95303b",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-196",
+      "trigger": "The person picks a GitHub entry in a project menu.",
+      "bound": "One checkout of four scalar fields.",
+      "reason": "Copies the four fields of that one checkout into the sheet it opens. Seen by the census since projectCheckout moved to client-graph; the caller is unchanged.",
+      "guard": "Exact fingerprint and multiplicity; the web tests of the menus and the prefilled dialog cover the answer."
     }
   ]
 }

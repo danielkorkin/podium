@@ -1,3 +1,4 @@
+import { splitPullDiff } from '@podium/client-graph/pull-diff'
 import { observer } from '@podium/client-graph/react'
 import { ArrowLeft } from 'lucide-react'
 import type { JSX } from 'react'
@@ -6,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { DiffReading, DiffTools, useDiffReader } from '@/features/git/DiffSheet'
 import { AnswerProblem, ItemSkeleton } from './GitHubStates'
 import { useProjectGitHub } from './github-access'
-import { splitPullDiff } from './pull-diff'
 
 function Reading({ diff, path }: { diff: string; path: string | null }): JSX.Element {
   const { target } = useProjectGitHub()

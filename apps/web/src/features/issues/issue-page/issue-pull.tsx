@@ -7,6 +7,7 @@ import { randomUUID } from '@podium/client-core/id'
 import { askMachine } from '@podium/client-core/machine-queries'
 import { useRequestClient } from '@podium/client-core/react'
 import { IssuePullView } from '@podium/client-graph/issue-pull-view'
+import { issueCheckout } from '@podium/client-graph/project-github'
 import { asMessageId, githubRepositoryFromOrigin } from '@podium/model/browser'
 import { submitNow } from '@podium/protocol'
 import {
@@ -23,7 +24,6 @@ import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
-import { issueCheckout } from '@/lib/project-github'
 import { issueObserver as observer } from './issue-observer'
 
 const PullContext = createContext<IssuePullView | null>(null)
