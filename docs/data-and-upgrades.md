@@ -286,8 +286,8 @@ updater):
    place — with rollback if the swap fails partway. A crash never leaves you without a
    working install.
 5. **Asks you to restart.** The update replaces files on disk; the running server keeps
-   running until restarted (`podium stop` then `podium`, or `systemctl --user restart
-   podium-server podium-daemon` for systemd-supervised installs).
+   running until restarted. Run `podium restart`; it works for every install, whether or
+   not systemd supervises it.
 
 The package swap does not change the live database. A managed server update does create
 a recovery snapshot beside it immediately before requesting the restart; the database
@@ -556,7 +556,8 @@ and you can delete it by hand.
 A snapshot holds the database as the older daemon left it, so it opens with that older program.
 Writes the newer daemon made after the snapshot are lost.
 
-1. Stop Podium on that machine (`podium stop`, or stop its service).
+1. Stop Podium on that machine (`podium stop`, or stop its service with
+   `systemctl --user stop podium.service`).
 2. Install the older version you are going back to.
 3. In `<state>/runtime/`, move `daemon.db`, `daemon.db-wal` and `daemon.db-shm` aside (keep them
    until the older version runs).
@@ -623,8 +624,8 @@ commands are for a Linux headless install using the default instance; for a name
 instance, use its command and state directory, and pass the same `--instance <id>`
 to the installer.
 
-1. Stop Podium: `podium stop`. If systemd supervises the install, stop its services
-   with `systemctl --user stop podium-server podium-daemon`.
+1. Stop Podium: `podium stop`. If systemd supervises the install, you can also stop
+   its service with `systemctl --user stop podium.service`.
 2. Select the completed `podium.db.backup-v*` snapshot taken just before the
    0.3.1 → 0.4.0 update. Do not use a `.partial-…` file or `podium.db.backup-seed`.
    If `sqlite3` is installed, check the selected file:
