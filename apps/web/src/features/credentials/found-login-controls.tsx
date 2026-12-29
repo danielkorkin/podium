@@ -5,6 +5,13 @@ import { observer } from 'mobx-react-lite'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useSettingsSessionPresent } from '@/features/settings/readers'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
@@ -171,19 +178,23 @@ export const FoundLoginActions = observer(function FoundLoginActions({
       {(native.required || active) && (
         <>
           {native.machines.length > 1 && (
-            <select
-              aria-label={`${view.label} login machine`}
-              className="h-8 max-w-40 rounded-md border border-border bg-background px-2 settings-prose"
-              value={selectedMachineId ?? ''}
+            <Select
+              items={Object.fromEntries(native.machines.map(({ id, name }) => [id, name]))}
+              value={selectedMachineId ?? null}
               disabled={busy || active}
-              onChange={(event) => setMachineId(event.target.value)}
+              onValueChange={(next) => next && setMachineId(next)}
             >
-              {native.machines.map((machine) => (
-                <option key={machine.id} value={machine.id}>
-                  {machine.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label={`${view.label} login machine`} className="max-w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {native.machines.map((machine) => (
+                  <SelectItem key={machine.id} value={machine.id}>
+                    {machine.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
           <Button
             type="button"

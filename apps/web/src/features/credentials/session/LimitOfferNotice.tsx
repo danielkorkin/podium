@@ -71,7 +71,7 @@ export function LimitOfferNoticeView({
   return (
     <section
       aria-label="Plan used up"
-      className="flex flex-none flex-col gap-2 border-b border-hairline-soft bg-secondary/50 px-3 py-2.5 text-xs text-text-dim"
+      className="flex flex-none flex-col gap-2 border-b border-hairline-soft bg-secondary/50 px-3 py-2.5 type-secondary text-text-dim"
     >
       <div role="status" className="flex items-center gap-2">
         <Hourglass size={13} className="flex-none text-warning" aria-hidden="true" />

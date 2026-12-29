@@ -90,7 +90,10 @@ describe('Add a subscription', () => {
     const commands = fakeServer()
     const { openTerminal } = show(commands)
     fireEvent.click(screen.getByRole('radio', { name: /ChatGPT subscription/ }))
-    fireEvent.change(screen.getByLabelText('Machine'), { target: { value: 'machine:laptop' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Machine' }))
+    const laptop = screen.getByRole('option', { name: /Laptop/ })
+    fireEvent.pointerDown(laptop)
+    fireEvent.click(laptop)
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Work ChatGPT' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in on Laptop' }))
     expect(

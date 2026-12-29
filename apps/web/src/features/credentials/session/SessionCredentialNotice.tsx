@@ -75,7 +75,7 @@ export function SessionCredentialNoticeView({
   return (
     <div
       role="status"
-      className="flex flex-none flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
+      className="flex flex-none flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-3 py-2 type-secondary text-warning"
     >
       <TriangleAlert size={13} className="flex-none" aria-hidden="true" />
       <span className="min-w-0 flex-1">{text}</span>

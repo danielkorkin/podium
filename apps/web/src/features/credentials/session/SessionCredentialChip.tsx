@@ -142,7 +142,7 @@ export function SwitchCredentialMenu({
 }
 
 const CHIP_CLASS =
-  'inline-flex h-7 min-w-0 max-w-full items-center gap-1 rounded-[7px] px-1.5 text-[12px] leading-none text-text-dim'
+  'inline-flex h-7 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 type-secondary text-text-dim'
 
 /**
  * The chip, with its data passed in. A start refused for its credential never

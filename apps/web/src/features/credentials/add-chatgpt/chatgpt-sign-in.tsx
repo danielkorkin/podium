@@ -14,6 +14,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
 import { type CredentialDeps, errorText } from '../credentials-deps'
 
@@ -326,31 +327,25 @@ export function ChatgptSignIn({
           />
         </label>
       )}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="settings-label mb-1">Where is the browser you sign in with?</legend>
-        {machines.map((machine) => (
-          <label key={machine.id} className="settings-prose flex items-center gap-2">
-            <input
-              type="radio"
-              name={`${id}-where`}
-              value={machine.id}
-              checked={where === machine.id}
-              onChange={() => setWhere(machine.id)}
-            />
-            On {machine.name}: Podium there receives the sign-in
+      <div className="flex flex-col gap-2">
+        <span id={`${id}-where`} className="settings-label">
+          Where is the browser you sign in with?
+        </span>
+        <RadioGroup aria-labelledby={`${id}-where`} value={where} onValueChange={setWhere}>
+          {machines.map((machine) => (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the shared Radio is the control
+            <label key={machine.id} className="settings-prose flex items-center gap-2">
+              <Radio value={machine.id} />
+              On {machine.name}: Podium there receives the sign-in
+            </label>
+          ))}
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the shared Radio is the control */}
+          <label className="settings-prose flex items-center gap-2">
+            <Radio value={PASTE} />
+            Elsewhere: I will paste the address my browser ends on
           </label>
-        ))}
-        <label className="settings-prose flex items-center gap-2">
-          <input
-            type="radio"
-            name={`${id}-where`}
-            value={PASTE}
-            checked={where === PASTE}
-            onChange={() => setWhere(PASTE)}
-          />
-          Elsewhere: I will paste the address my browser ends on
-        </label>
-      </fieldset>
+        </RadioGroup>
+      </div>
       {error && (
         <p className="settings-prose text-destructive" role="alert">
           {error}
