@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, it, spyOn } from 'bun:test'
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -480,15 +479,11 @@ it('retains worker completion metrics after client cancellation releases the bod
   }
 }, 30_000)
 
-// Linux main-thread CPU, not aggregate process CPU (which includes the producer)
-// and not Bun's loop-delay histogram. stat fields 14 + 15 are utime + stime.
-function mainTicks() {
-  const stat = readFileSync(`/proc/self/task/${process.pid}/stat`, 'utf8')
-  const fields = stat
-    .slice(stat.lastIndexOf(')') + 2)
-    .trim()
-    .split(/\s+/)
-  return Number(fields[11]) + Number(fields[12])
+// This thread's CPU alone, not aggregate process CPU (which includes the producer)
+// and not Bun's loop-delay histogram. Works on Linux and macOS.
+function mainCpuMs() {
+  const { user, system } = process.threadCpuUsage()
+  return (user + system) / 1000
 }
 function p95(values: number[]) {
   return [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1]!
@@ -542,11 +537,7 @@ it(
         socket!.once('open', resolve)
         socket!.once('error', reject)
       })
-      const ticksPerSecond = Number(
-        execFileSync('getconf', ['CLK_TCK'], { encoding: 'utf8' }).trim(),
-      )
-      expect(ticksPerSecond).toBeGreaterThan(0)
-      const before = mainTicks(),
+      const before = mainCpuMs(),
         start = performance.now()
       const healthLoop = async () => {
         while (running) {
@@ -590,7 +581,7 @@ it(
       running = false
       await probes
       const wallMs = performance.now() - start
-      const mainBusyMs = ((mainTicks() - before) / ticksPerSecond) * 1000
+      const mainBusyMs = mainCpuMs() - before
       const result = {
         fixturePayloadBytes: stateBytes * issues,
         bytes,
