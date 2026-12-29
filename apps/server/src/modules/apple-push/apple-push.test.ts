@@ -604,10 +604,44 @@ describe('the summary', () => {
       working: 1,
       waiting: 2,
       newestWaitAt: clock - 1_000,
-      needs: { sessionId: 'older', title: 'older', kind: 'error' },
+      needs: {
+        sessionId: 'older',
+        title: 'older',
+        kind: 'error',
+        text: 'unknown — needs a look.',
+        since: new Date(clock - 60_000).toISOString(),
+      },
       top: { issueId: 'root', title: 'Task root', done: 1, total: 2 },
     })
     expect(await workSummaryOf(store, bob, clock)).toMatchObject({ working: 1, waiting: 0 })
+  })
+
+  it("says what an agent asks in the alert's words, and an offer by its first line", async () => {
+    const long = `Which\nway? ${'x'.repeat(300)}`
+    await session(
+      'asks',
+      alice,
+      agent('needs_user', clock, { need: { kind: 'question', summary: long } }),
+    )
+    const asks = (await workSummaryOf(store, alice, clock)).needs
+    expect(asks?.text.startsWith('Which way? xxx')).toBe(true)
+    expect(asks?.text).toHaveLength(120)
+    const createdAt = new Date(clock - 5_000).toISOString()
+    await session('offers', alice, agent('idle'))
+    await store.transact(
+      async () =>
+        await store.sessions.setOffer(fixtureWriteScope(), asSessionId('offers'), {
+          message: 'Ready to merge\nThe rest stays out',
+          actions: [],
+          createdAt,
+        }),
+    )
+    expect((await workSummaryOf(store, alice, clock)).needs).toMatchObject({
+      sessionId: 'offers',
+      kind: 'offer',
+      text: 'Ready to merge',
+      since: createdAt,
+    })
   })
 
   it('leaves out a snoozed wait until the snooze ends', async () => {

@@ -51,7 +51,12 @@ export function allWorkProps(
     serverId: options.serverId,
     working: summary.working,
     waiting: summary.waiting,
-    needs: needs && { ...needs, title: hide ? null : needs.title },
+    needs: needs && {
+      ...needs,
+      title: hide ? null : needs.title,
+      // An empty line says nothing.
+      text: hide ? null : needs.text || null,
+    },
     top: top && { ...top, ref: hide ? null : top.ref, title: hide ? null : top.title },
     updatedAt: new Date(options.now).toISOString(),
   }
@@ -63,7 +68,13 @@ const digest = (value: unknown): string =>
 const hashOf = ({ updatedAt: _time, ...content }: AllWorkProps): string => digest(content)
 /** The part worth an immediate update: what asks for the person. */
 const attentionOf = (props: AllWorkProps): string =>
-  digest([props.waiting, props.needs?.sessionId ?? null, props.needs?.kind ?? null])
+  digest([
+    props.waiting,
+    props.needs?.sessionId ?? null,
+    props.needs?.kind ?? null,
+    // The same agent with its next question.
+    props.needs?.since ?? null,
+  ])
 
 const NO_ACTIVITY = {
   activityId: null,

@@ -15,9 +15,10 @@ import {
   type UserId,
 } from '@podium/model'
 import { formatIssueRef } from '@podium/protocol'
+import { attentionNotice } from '../../notify'
 import type { SessionStore } from '../../store'
 import type { IssueProgressRow, WorkSessionRow } from '../../store/work-summary'
-import { MAX_CARD_TEXT, sessionLabel, shortLine } from './text'
+import { MAX_CARD_TEXT, MAX_NEED_TEXT, sessionLabel, shortLine } from './text'
 
 export interface WorkSummary {
   readonly working: number
@@ -28,6 +29,9 @@ export interface WorkSummary {
     readonly sessionId: string
     readonly title: string
     readonly kind: AllWorkNeedKind
+    readonly text: string
+    /** ISO; null when no record says when the wait began. */
+    readonly since: string | null
   } | null
   readonly top: {
     readonly issueId: string
@@ -121,7 +125,7 @@ export async function workSummaryOf(
 
   const closedTasks = new Set(tasks.filter(isIssueClosed).map((row) => row.id))
   let nextSnoozeEnd: number | null = null
-  const waits: { row: WorkSessionRow; kind: AllWorkNeedKind; since: number }[] = []
+  const waits: { row: WorkSessionRow; kind: AllWorkNeedKind; text: string; since: number }[] = []
   for (const row of askingRows) {
     // A finished task asks for nothing any more, as in the app.
     if (row.issueId && closedTasks.has(row.issueId)) continue
@@ -135,6 +139,9 @@ export async function workSummaryOf(
     waits.push({
       row,
       kind: own ?? 'offer',
+      text: own
+        ? ((row.agentState && attentionNotice('', undefined, row.agentState)?.body) ?? '')
+        : (offers[row.id]?.message.trimStart().split('\n', 1)[0] ?? ''),
       since: timeOf(own ? row.agentState?.since : offers[row.id]?.createdAt),
     })
   }
@@ -166,7 +173,13 @@ export async function workSummaryOf(
     waiting: waits.length,
     newestWaitAt: Math.max(0, ...waits.map((wait) => wait.since)),
     needs: first
-      ? { sessionId: first.row.id, title: sessionLabel(first.row), kind: first.kind }
+      ? {
+          sessionId: first.row.id,
+          title: sessionLabel(first.row),
+          kind: first.kind,
+          text: shortLine(first.text, MAX_NEED_TEXT),
+          since: first.since > 0 ? new Date(first.since).toISOString() : null,
+        }
       : null,
     top: latest?.issueId ? await topTask(store, userId, latest.issueId) : null,
     nextSnoozeEnd,

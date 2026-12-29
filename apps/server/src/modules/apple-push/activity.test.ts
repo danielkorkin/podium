@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { NEW_ACTIVITY_STATE, type PushActivityState } from '../../store/push-devices'
 import { type ActivityEvent, activityPush, allWorkProps, decideActivity } from './activity'
+import { APNS_MAX_PAYLOAD_BYTES } from './apns-client'
 import { leafProgress, type WorkSummary } from './summary'
+import { MAX_CARD_TEXT, MAX_NEED_TEXT, shortLine } from './text'
 import {
   ACTIVITY_ATTENTION_GAP_MS,
   ACTIVITY_MAX_MS,
@@ -27,7 +29,13 @@ const waiting = (since: number, count = 1): WorkSummary => ({
   ...QUIET,
   waiting: count,
   newestWaitAt: since,
-  needs: { sessionId: 'session-1', title: 'Fix the login', kind: 'question' },
+  needs: {
+    sessionId: 'session-1',
+    title: 'Fix the login',
+    kind: 'question',
+    text: 'Keep the old cookie?',
+    since: new Date(since).toISOString(),
+  },
 })
 
 /** One phone over time: every look sends successfully, and the phone reports a started card. */
@@ -192,7 +200,13 @@ describe('the content', () => {
     const props = allWorkProps(summary, { serverId: 'server-1', private: true, now: T0 })
     expect(props).toMatchObject({
       waiting: 1,
-      needs: { sessionId: 'session-1', title: null, kind: 'question' },
+      needs: {
+        sessionId: 'session-1',
+        title: null,
+        text: null,
+        kind: 'question',
+        since: new Date(T0).toISOString(),
+      },
       top: { ref: null, title: null, done: 2, total: 5 },
     })
     const push = activityPush(
@@ -203,7 +217,46 @@ describe('the content', () => {
       props,
       T0,
     )
-    expect(JSON.stringify(push)).not.toMatch(/Secret plan|Fix the login|ABC-7/)
+    expect(JSON.stringify(push)).not.toMatch(/Secret plan|Fix the login|Keep the old|ABC-7/)
+  })
+
+  it.each([
+    '😀',
+    '\\',
+    '"',
+    '\ud800',
+  ])('stays under 4 KB with every text full of %j', (character) => {
+    const props = allWorkProps(
+      {
+        ...summary,
+        needs: {
+          sessionId: 's'.repeat(64),
+          title: shortLine(character.repeat(500), MAX_CARD_TEXT),
+          kind: 'permission',
+          text: shortLine(character.repeat(500), MAX_NEED_TEXT),
+          since: new Date(T0).toISOString(),
+        },
+        top: {
+          issueId: 'i'.repeat(64),
+          ref: 'ABCDEFGH-123456',
+          title: shortLine(character.repeat(500), MAX_CARD_TEXT),
+          done: 1_000,
+          total: 1_000,
+        },
+      },
+      { serverId: 'x'.repeat(64), private: false, now: T0 },
+    )
+    const at = { environment: 'production', bundleId: 'com.example.podium' } as const
+    const { payload } = activityPush(at, 'token', 'start', 10, props, T0)
+    // A good part is left for fields to come.
+    expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThan(APNS_MAX_PAYLOAD_BYTES - 1_000)
+  })
+
+  it('sends the next question of the same agent at once', () => {
+    const phone = new Phone()
+    phone.look(waiting(T0), T0)
+    phone.look(waiting(T0 + MINUTE), T0 + MINUTE)
+    expect(phone.sent.at(-1)).toMatchObject({ event: 'update', priority: 10 })
   })
 
   it('has the shape expo-widgets reads', () => {

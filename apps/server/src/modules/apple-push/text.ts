@@ -2,6 +2,8 @@
 
 export const MAX_ALERT_TEXT = 180
 export const MAX_CARD_TEXT = 80
+/** What the waiting item asks, on the card. */
+export const MAX_NEED_TEXT = 120
 
 /** One line of at most `max` characters, never half of one. */
 export function shortLine(text: string, max: number): string {

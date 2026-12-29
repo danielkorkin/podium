@@ -17,7 +17,11 @@ export type AllWorkNeedKind = z.infer<typeof AllWorkNeedKind>
 
 /**
  * The content of the "all work" Live Activity: every session the member owns, in one card.
- * `title` and `ref` are null on a phone whose registration is private.
+ * `title`, `text` and `ref` are null on a phone whose registration is private.
+ *
+ * A new field is added without a new version: a widget ignores what it does not know, and an app
+ * reads a field that an older server may leave out as optional. `v` changes only when a field
+ * that is here changes its meaning or goes.
  */
 export const AllWorkProps = z.object({
   v: z.literal(ALL_WORK_VERSION),
@@ -27,7 +31,15 @@ export const AllWorkProps = z.object({
   waiting: z.number().int().nonnegative(),
   /** The one that has waited longest. */
   needs: z
-    .object({ sessionId: z.string(), title: z.string().nullable(), kind: AllWorkNeedKind })
+    .object({
+      sessionId: z.string(),
+      title: z.string().nullable(),
+      kind: AllWorkNeedKind,
+      /** What it asks, in one line: the alert's own words, or an offer's first line. */
+      text: z.string().nullable(),
+      /** When the wait began (ISO), for the system's timer; null when that is not known. */
+      since: z.string().nullable(),
+    })
     .nullable(),
   /** The top-level task of the most recently active working session, with its finished leaf tasks. */
   top: z
