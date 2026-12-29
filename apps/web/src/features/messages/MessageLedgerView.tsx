@@ -16,7 +16,7 @@ import { useWorklistPool } from '@/app/store-worklist-pool'
  */
 
 import type { IssueId, SessionId } from '@podium/model'
-import { Mail as MailIcon, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
@@ -139,9 +139,7 @@ export const MessageLedgerView = observer(function MessageLedgerView({
       className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2.5"
       data-testid="message-ledger"
     >
-      <div className="flex items-center gap-1.5 pb-1.5 type-secondary font-medium text-muted-foreground">
-        <MailIcon size={12} className="flex-none" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">Messages</span>
+      <div className="flex justify-end pb-1.5">
         <IconButton
           label="Refresh messages"
           size="xs"

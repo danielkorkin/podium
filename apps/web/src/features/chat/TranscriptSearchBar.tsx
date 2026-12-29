@@ -91,6 +91,7 @@ export function TranscriptSearchBar({
         variant="ghost"
         size="icon-xs"
         title="Previous match (Shift+Enter)"
+        aria-label="Previous match"
         className="chat-find-step"
         disabled={search.total === 0}
         onClick={() => onCursorMove(-1)}
@@ -102,6 +103,7 @@ export function TranscriptSearchBar({
         variant="ghost"
         size="icon-xs"
         title="Next match (Enter)"
+        aria-label="Next match"
         className="chat-find-step"
         disabled={search.total === 0}
         onClick={() => onCursorMove(1)}
@@ -113,6 +115,7 @@ export function TranscriptSearchBar({
         variant="ghost"
         size="icon-xs"
         title="Close find (Esc)"
+        aria-label="Close find"
         className="chat-find-step"
         onClick={onClose}
       >

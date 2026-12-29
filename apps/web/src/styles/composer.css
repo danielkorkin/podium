@@ -253,6 +253,9 @@
 .composer-foot [data-testid="session-composer-controls"] {
   flex-wrap: nowrap;
 }
+.composer-foot [data-testid="session-mode"] {
+  flex-shrink: 0;
+}
 .composer-foot-label {
   display: none;
 }

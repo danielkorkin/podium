@@ -495,6 +495,7 @@ export const ChatComposer = observer(function ChatComposer({
               : "size-7 rounded-[8px] [&_svg:not([class*='size-'])]:size-4",
           )}
           title="Attach a file"
+          aria-label="Attach a file"
           onClick={attachments.openFilePicker}
         >
           <Paperclip size={16} aria-hidden="true" />
@@ -737,14 +738,14 @@ export const ChatComposer = observer(function ChatComposer({
         {!replying && attachments.dragOver && (
           <div
             className={cn(
-              'pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 border-2 border-dashed border-primary bg-primary/5',
+              'pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 border-2 border-dashed border-border-strong bg-wash-strong',
               compact ? 'rounded-[9px]' : 'rounded-[12px]',
             )}
             data-testid="composer-drop-target"
             aria-hidden="true"
           >
-            <Paperclip size={14} aria-hidden="true" className="text-primary" />
-            <span className="text-sm font-medium text-primary">Drop to attach</span>
+            <Paperclip size={14} aria-hidden="true" className="text-text-dim" />
+            <span className="type-primary font-medium text-text-strong">Drop to attach</span>
           </div>
         )}
         <AtMentionMenu mention={mention} hint="↑↓ to move · ↵ to insert · esc to dismiss" />
