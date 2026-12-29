@@ -1834,6 +1834,11 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
         'Prepares the working directory and scratch files a session needs at spawn. The durable session state is the `sessions` row and the spool, both classified above.',
     },
     {
+      file: 'apps/daemon/src/session-secrets.ts',
+      reason:
+        "Writes a secret a person gave one session with `/secret` to an owner-only file in that session's runtime folder. It is scratch input for that one process: removed with the folder when the session ends, and by the hourly sweep after a day. Podium stores no record of it, and it is never replicated.",
+    },
+    {
       file: 'apps/server/src/modules/files/registry.ts',
       reason:
         'Serves and stages files the operator explicitly points at inside their own repos. The bytes are the repo’s, not the instance’s; what Podium stores about them is the artifact row.',

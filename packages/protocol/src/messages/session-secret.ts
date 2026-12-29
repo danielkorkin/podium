@@ -4,7 +4,10 @@ import { z } from 'zod'
 export const SESSION_SECRET_MAX = 64 * 1024
 
 /** A secret's name is also its file's name and a usable environment variable. */
-export const SessionSecretName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/)
+export const SessionSecretName = z
+  .string()
+  .max(64)
+  .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/)
 
 /**
  * A 1Password secret reference, `op://vault/item/[section/]field`, with its optional query.
