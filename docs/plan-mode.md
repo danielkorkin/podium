@@ -14,6 +14,10 @@ The menu is in the message box of a chat and in the New task box:
 | **Plan first** | The agent plans, then waits for you to approve. |
 | **Plan, then build** | The agent plans, then builds without asking you. |
 
+From the command line, `podium issue create --title "…" --start --plan-mode review` starts a task
+with **Plan first**, and `--plan-mode auto` with **Plan, then build**. It works only together with
+`--start`.
+
 In a running chat the choice applies from your next message. Once a plan is approved, plan mode
 turns itself off.
 

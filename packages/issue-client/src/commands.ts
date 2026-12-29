@@ -21,6 +21,7 @@ import {
   machineRejectionMessage,
   machinesFor,
   type NameableMachine,
+  PlanMode,
   pinRowId,
   RETIRED_ISSUE_TYPES,
   type SelectableMachine,
@@ -933,7 +934,7 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
   },
   {
     name: 'create',
-    summary: `Create an issue: create --title "…". Agent top-level discoveries land in Proposed; sub-issues are internal decomposition. Description is human-facing; use --brief for technical detail. --type task (default): a unit of work. --type phase: one of two or more sequential stages of its parent, shown as a section on the deck. It only groups: put its tasks under it with --parent-id <phase>, it reads done when they are, and it takes no blocked-by edge (link the tasks instead). Whoever coordinates it is the phase lead. A new sibling lands at the top of the deck: order phases with move <id> --after <ref>. Without --start a task is only filed (Not started); start it later with start <id>. --github-issue <url>: the GitHub issue the task is made from. --type decision: a question only the user closes; it blocks what waits on it. Creating a sub-issue under your own issue claims its coordinator seat if the seat is empty. ${TITLE_RULE_TERSE}`,
+    summary: `Create an issue: create --title "…". Agent top-level discoveries land in Proposed; sub-issues are internal decomposition. Description is human-facing; use --brief for technical detail. --type task (default): a unit of work. --type phase: one of two or more sequential stages of its parent, shown as a section on the deck. It only groups: put its tasks under it with --parent-id <phase>, it reads done when they are, and it takes no blocked-by edge (link the tasks instead). Whoever coordinates it is the phase lead. A new sibling lands at the top of the deck: order phases with move <id> --after <ref>. Without --start a task is only filed (Not started); start it later with start <id>. --plan-mode review|auto (only with --start): its agent plans before it builds; review waits for the user to approve the plan, auto starts building without asking. An agent program without a plan mode ignores it. --github-issue <url>: the GitHub issue the task is made from. --type decision: a question only the user closes; it blocks what waits on it. Creating a sub-issue under your own issue claims its coordinator seat if the seat is empty. ${TITLE_RULE_TERSE}`,
     args: z.strictObject({
       ...repoArg,
       title: z.string().min(1),
@@ -955,8 +956,14 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
       parentBranch: z.string().optional(),
       githubIssue: z.string().min(1).optional(),
       start: z.boolean().optional(),
+      planMode: PlanMode.optional(),
     }),
     async run(c, a) {
+      // Plan mode belongs to the session this starts and is not kept on the task
+      // (POD-120), so without a start the server would drop it unseen.
+      if (a.planMode && a.start !== true) {
+        throw new Error('create: --plan-mode needs --start (it is not kept for a later start)')
+      }
       // `--machine` takes a NAME as well as an id (POD-1386). It used to pass the
       // raw string through as `machineId`, which meant a caller had to know a uuid
       // that nothing printed; `podium machine list` prints the names.
@@ -966,6 +973,7 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
         repoPath: a.repoPath as string,
         title: a.title as string,
         startNow: a.start === true,
+        ...(a.planMode ? { planMode: a.planMode as PlanMode } : {}),
         ...(a.description ? { description: a.description as string } : {}),
         ...(a.brief ? { brief: a.brief as string } : {}),
         ...(a.priority != null ? { priority: a.priority as number } : {}),

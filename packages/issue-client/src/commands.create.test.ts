@@ -61,4 +61,25 @@ describe('issue create printed id', () => {
       expect.objectContaining({ githubIssueUrl: 'https://github.com/example/project/issues/7' }),
     )
   })
+
+  it('--plan-mode with --start makes the first session plan first', async () => {
+    const trpc = createClient({ seq: 8, title: 'T' })
+    await command('create').run(trpc, {
+      repoPath: '/r',
+      title: 'T',
+      start: true,
+      planMode: 'review',
+    })
+    expect(trpc.issues.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ startNow: true, planMode: 'review' }),
+    )
+  })
+
+  it('--plan-mode without --start is refused before anything is created', async () => {
+    const trpc = createClient({ seq: 8, title: 'T' })
+    await expect(
+      command('create').run(trpc, { repoPath: '/r', title: 'T', planMode: 'review' }),
+    ).rejects.toThrow('--plan-mode needs --start')
+    expect(trpc.issues.create.mutate).not.toHaveBeenCalled()
+  })
 })
