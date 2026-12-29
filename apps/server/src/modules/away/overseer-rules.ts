@@ -124,7 +124,8 @@ export const OVERSEER_RULES: ReadonlyMap<string, Rule> = new Map<string, Rule>([
   ['issues.update', stageOnly],
   ['issues.start', 'run'],
   ['effects.create', startOnly],
-  ['issues.subscriptionAdd', 'run'],
+  // Its own monitors only (`ownMonitorOrRefuse`).
+  ...rows('run', 'issues', ['subscriptionAdd', 'monitorShow', 'monitorTest']),
   ...rows('run', 'records', ['subscription.edit', 'subscription.remove']),
 
   // ---- other reads ----
