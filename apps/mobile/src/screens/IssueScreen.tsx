@@ -75,6 +75,7 @@ import {
   PhoneProperties,
   PhoneTimeline,
 } from '../components/task-detail/IssueModelSections'
+import { IssueOverlaps } from '../components/task-detail/IssueOverlaps'
 import { PropertyBar } from '../components/task-detail/IssueProperties'
 import { IssueSharedSection } from '../components/task-detail/IssueSharedSection'
 import { IssueStartAction } from '../components/task-detail/IssueStartAction'
@@ -421,6 +422,7 @@ const IssueContent = observer(function IssueContent({
               />
               <IssueChoosingAgentNote issueId={issue.id} />
               <IssueCommandStatus issueId={issue.id} />
+              <IssueOverlaps issueId={issue.id} onOpenIssue={openIssue} />
               <IssueTests key={issue.id} issueId={issue.id} />
             </View>
           </DetailContent>

@@ -37,3 +37,18 @@ export function issueOverlapIds(
     )
     .get()
 }
+
+/** What git could tell of one overlap, in the words of every app. */
+export function overlapVerdict(overlap: Pick<OverlapRow, 'merge' | 'fileCount'>): string {
+  if (overlap.merge === 'conflict') return 'Would conflict'
+  if (overlap.fileCount === 0) return 'Not compared'
+  return overlap.merge === 'clean' ? 'No conflict so far' : 'Conflicts not checked'
+}
+
+/** Why the files of an overlap are not all there, when they were not all compared. */
+export function overlapCutNote(overlap: Pick<OverlapRow, 'cut' | 'fileCount'>): string | null {
+  if (!overlap.cut) return null
+  return overlap.fileCount === 0
+    ? 'One of the two tasks changes too many files to compare them all.'
+    : 'Only part of the files were compared: one of the two tasks changes too many.'
+}

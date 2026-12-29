@@ -4,7 +4,11 @@
  * A fact beside the work, not an alarm: nothing to dismiss, no badge elsewhere. Only a conflict git
  * itself found takes the warning tone. It goes when the overlap does.
  */
-import { issueOverlapIds } from '@podium/client-graph/issue-overlaps'
+import {
+  issueOverlapIds,
+  overlapCutNote,
+  overlapVerdict,
+} from '@podium/client-graph/issue-overlaps'
 import { here } from '@podium/client-graph/lookup'
 import { type IssueId, issueStatusOf } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
@@ -65,6 +69,7 @@ const Overlap = observer(function Overlap({
   const other = edgeIssue(edge)
   if (!other) return null
   const conflicts = overlap.merge === 'conflict'
+  const cutNote = overlapCutNote(overlap)
   const files = all ? overlap.files : overlap.files.slice(0, FILES_SHOWN)
   const unlisted = overlap.fileCount - overlap.files.length
   return (
@@ -75,13 +80,7 @@ const Overlap = observer(function Overlap({
           <IssueEdgeLink edge={edge} onNavigate={onNavigate} />
         </span>
         <span className={cn('text-[12px]', conflicts ? 'text-warning' : 'text-text-dim')}>
-          {conflicts
-            ? 'Would conflict'
-            : overlap.fileCount === 0
-              ? 'Not compared'
-              : overlap.merge === 'clean'
-                ? 'No conflict so far'
-                : 'Conflicts not checked'}
+          {overlapVerdict(overlap)}
         </span>
       </div>
       <ul className="mt-1 flex flex-col gap-0.5 pl-5 text-[12px] text-text-dim">
@@ -109,13 +108,7 @@ const Overlap = observer(function Overlap({
         {overlap.generatedCount > 0 && (
           <li>and {plural(overlap.generatedCount, 'lock or generated file')}</li>
         )}
-        {overlap.cut && (
-          <li data-testid="issue-overlap-cut">
-            {overlap.fileCount === 0
-              ? 'One of the two tasks changes too many files to compare them all.'
-              : 'Only part of the files were compared: one of the two tasks changes too many.'}
-          </li>
-        )}
+        {cutNote && <li data-testid="issue-overlap-cut">{cutNote}</li>}
       </ul>
     </li>
   )
