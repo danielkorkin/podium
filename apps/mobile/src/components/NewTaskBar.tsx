@@ -39,7 +39,15 @@ export function NewTaskBar({ inline = false }: { inline?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg },
+  bar: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    // Solid on purpose: list text read through the glass as ghosts behind the label.
+    borderRadius: 999,
+    borderCurve: 'continuous',
+    backgroundColor: color.card,
+  },
   pressed: { opacity: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 })

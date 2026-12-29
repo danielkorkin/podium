@@ -96,11 +96,11 @@ function visibleText(text: string | RegExp): HTMLElement {
 }
 
 it.each([
-  { part: 'fraction', text: '41/64', light: '#000000', contrast: '#000000' },
-  { part: 'inspector', text: null, light: '#3c3c43', contrast: '#000000' },
-  { part: 'up next', text: /11 up next/, light: '#3c3c43', contrast: '#000000' },
-  { part: 'needs you', text: /1 needs you/, light: '#765114', contrast: '#5e4110' },
-  { part: 'working', text: /2 working/, light: '#0057b8', contrast: '#004693' },
+  { part: 'fraction', text: '41/64', light: '#0d0e10', contrast: '#0d0e10' },
+  { part: 'inspector', text: null, light: '#50535b', contrast: '#0d0e10' },
+  { part: 'up next', text: /11 up next/, light: '#50535b', contrast: '#0d0e10' },
+  { part: 'needs you', text: /1 needs you/, light: '#6b490f', contrast: '#4f350a' },
+  { part: 'working', text: /2 working/, light: '#1d4ed8', contrast: '#1a3fa8' },
 ])('changes the rendered $part ink under an unchanged memoized chat page', ({
   text,
   light,
@@ -138,7 +138,7 @@ it('updates the loading strip ink without replacing its text', () => {
   const dark = token(node)
   changeAppearance('light')
   expect(token(node)).not.toEqual(dark)
-  expect(token(node).dynamic.light).toBe('#3c3c43')
+  expect(token(node).dynamic.light).toBe('#50535b')
   changeAppearance('dark')
   expect(token(node)).toEqual(dark)
   expect(screen.getByText('Loading tasks…')).toBe(node)
@@ -168,7 +168,7 @@ it('leaves nested native color variants with UIKit', () => {
 it('uses the light foreground when iOS reports an unspecified appearance', () => {
   appearance.scheme = 'unspecified'
   render(<MissionBar full={full} onOpen={() => {}} />)
-  expect(token(visibleText('41/64')).dynamic.light).toBe('#000000')
+  expect(token(visibleText('41/64')).dynamic.light).toBe('#0d0e10')
 })
 
 const long = {

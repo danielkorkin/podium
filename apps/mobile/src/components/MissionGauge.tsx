@@ -1,5 +1,5 @@
 import type { FullDeck } from '@podium/client-graph/mission-full-deck'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { color, font, leading, sans } from '../theme/theme'
 import { useLiveInk } from '../theme/use-live-ink'
 import { deckColor } from './deck-colors'
@@ -124,6 +124,7 @@ export function DeckVitalsLine({
 
 /** Disjoint done, working and waiting segments over a track; the rest is to do. */
 export function DeckGauge({ vitals, height = 8 }: { vitals: DeckVitals; height?: number }) {
+  const scheme = useColorScheme()
   const total = Math.max(1, vitals.total)
   const parts = [
     ['done', vitals.done, deckColor.gaugeDone],
@@ -133,6 +134,8 @@ export function DeckGauge({ vitals, height = 8 }: { vitals: DeckVitals; height?:
   ] as const
   return (
     <View
+      // Made again on a light/dark switch: kept mounted, it showed the colors of the mode before.
+      key={scheme ?? 'light'}
       // Desktop keeps a neutral track when nothing is counted yet.
       style={[
         styles.gauge,
