@@ -20,6 +20,7 @@ describe('StorageNoticeAlert', () => {
           error: null,
           notice: { message: 'Offline changes may not survive a restart.', dismiss },
           eraseLocalData: async () => {},
+          flushLocalData: async () => {},
         }}
       >
         <StorageNoticeAlert />
@@ -42,6 +43,7 @@ describe('StorageNoticeAlert', () => {
             dismiss: () => {},
           },
           eraseLocalData: async () => {},
+          flushLocalData: async () => {},
         }}
       >
         <StorageNoticeAlert />
@@ -57,7 +59,14 @@ describe('StorageNoticeAlert', () => {
 
   it('renders nothing when storage has not degraded', () => {
     render(
-      <MobileShellProvider value={{ error: null, notice: null, eraseLocalData: async () => {} }}>
+      <MobileShellProvider
+        value={{
+          error: null,
+          notice: null,
+          eraseLocalData: async () => {},
+          flushLocalData: async () => {},
+        }}
+      >
         <StorageNoticeAlert />
       </MobileShellProvider>,
     )
@@ -77,6 +86,7 @@ describe('StorageNoticeAlert', () => {
             dismiss,
           },
           eraseLocalData: async () => {},
+          flushLocalData: async () => {},
         }}
       >
         <StorageNoticeAlert />

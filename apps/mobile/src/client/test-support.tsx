@@ -300,7 +300,12 @@ export async function renderWithMobileStore(children: ReactNode, fixture: Mobile
     return (
       <Store notices={channel.notices}>
         <MobileShellSurface
-          value={{ error: channel.error, notice, eraseLocalData: async () => {} }}
+          value={{
+            error: channel.error,
+            notice,
+            eraseLocalData: async () => {},
+            flushLocalData: async () => {},
+          }}
         >
           <Capture inner={inner} />
         </MobileShellSurface>
@@ -319,6 +324,7 @@ export async function renderWithMobileStore(children: ReactNode, fixture: Mobile
               fixture.error == null ? null : { message: fixture.error, dismiss: () => undefined },
             notice,
             eraseLocalData: async () => {},
+            flushLocalData: async () => {},
           }}
         >
           <Capture inner={children} />

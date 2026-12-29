@@ -27,7 +27,7 @@
  * It is deliberately not a place to put anything else. A field that CAN be read
  * off the store or a slice belongs there — that is the whole point of the
  * deletion this module survived, and the test in `mobile-shell.test.tsx` pins
- * the membership so a fourth field is an argued change rather than a drift.
+ * the membership so another field is an argued change rather than a drift.
  */
 import { createContext, type ReactNode, useContext } from 'react'
 
@@ -51,6 +51,9 @@ export interface MobileShell {
   } | null
   /** Default sign-out policy: erase this principal's complete local namespace. */
   eraseLocalData(): Promise<void>
+  /** Resolves once everything written so far is on this phone's disk. The undo hold waits for it
+   *  before a send leaves, so a killed app knows the send may have arrived. */
+  flushLocalData(): Promise<void>
 }
 
 const ShellContext = createContext<MobileShell | null>(null)
@@ -65,7 +68,7 @@ export function MobileShellProvider({
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
 }
 
-/** The composition root's own three facts. Throws outside the provider, the
+/** The composition root's own facts. Throws outside the provider, the
  *  same fail-loud posture `useStore` takes. */
 export function useMobileShell(): MobileShell {
   const value = useContext(ShellContext)
