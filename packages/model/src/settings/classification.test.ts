@@ -100,7 +100,7 @@ describe('settingsLeafPaths — the instrument, probed first', () => {
 
 describe('the classification is TOTAL over the split shapes', () => {
   it('classifies every leaf of every tier, and the count is non-trivial', () => {
-    // A cardinality a broken walk cannot reach: 38 personal + 35 instance + 1 secret.
+    // A cardinality a broken walk cannot reach: 39 personal + 36 instance + 1 secret.
     // The redesign removed sidebar.groupByRepo and gitWorkflow.mergeStyle;
     // daemonLink.trustedNetworks (credential management §8) added one instance leaf,
     // credentialDefaults (§9) one personal leaf, and RoleBackend.credentialId one per
@@ -115,13 +115,15 @@ describe('the classification is TOTAL over the split shapes', () => {
     // removing the repair role drops five personal leaves. Skill choices
     // (`skills.projects`, `.profiles`, `.defaultProfileId`) add three personal leaves, and the
     // agent tools (shared MCP servers, project choices, switches) three instance leaves.
+    // The agents' own command servers that start with every session
+    // (`agentTools.startWithSession`, POD-133) add one instance leaf.
     // Keep awake (POD-29) adds nine instance leaves.
     // The agent rules (`agentRules.fixed`, `.described`, POD-12) add two personal leaves.
     // Rule suggestions (`memory.ruleProposals`, POD-8) add one personal leaf.
     // Away mode (`away.enabled`, POD-121) adds one personal leaf.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(75)
+    expect(SETTINGS_CLASSIFICATION.length).toBe(76)
     expect(settingsPathsInTier('personal-preference').length).toBe(39)
-    expect(settingsPathsInTier('instance-preference').length).toBe(35)
+    expect(settingsPathsInTier('instance-preference').length).toBe(36)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()
     expect(classifySettingsPath('gitWorkflow.mergeStyle')).toBeUndefined()
@@ -143,6 +145,7 @@ describe('the classification is TOTAL over the split shapes', () => {
       'instance-preference',
     )
     expect(classifySettingsPath('experimental')?.tier).toBe('instance-preference')
+    expect(classifySettingsPath('agentTools.startWithSession')?.tier).toBe('instance-preference')
     expect(classifySettingsPath('hibernation.memoryPct')?.tier).toBe('instance-preference')
     expect(classifySettingsPath('integrations.linearApiKey')?.tier).toBe('server-secret')
     expect(classifySettingsPath('apiKeys.anthropic')).toBeUndefined()
