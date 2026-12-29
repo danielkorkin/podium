@@ -567,7 +567,9 @@ describe('monitors: brakes', () => {
     await raise('over')
     await f.deliver(watcher)
     expect(await f.mail(watcher)).toHaveLength(MONITOR_HOURLY_NOTICES)
-    const [held] = await f.store.monitorNotices.recent(sub.id, 1)
+    // By its name: all of these were saved in the same millisecond.
+    const saved = await f.store.monitorNotices.recent(sub.id, 100)
+    const held = saved.find((notice) => notice.occurrence === 'over')
     expect(Date.parse(held!.dueAt) % (60 * MINUTE)).toBe(0)
     f.pass(60 * MINUTE)
     await f.deliver(watcher)
