@@ -1,11 +1,22 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { asSessionId } from '@podium/model'
-import { durableInstanceComponent, durableSessionLabel } from '@podium/runtime/instance'
-import { unixSocketPathFits } from '@podium/runtime/unix-socket'
-import { afterEach, describe, expect, it } from 'vitest'
-import { hostEndpointForMarker, hostSocketDir, hostSocketPath, liveHostSocket } from './host.js'
+import {
+  durableInstanceComponent,
+  durableSessionLabel,
+  instanceSocketRuntimeDir,
+} from '@podium/runtime/instance'
+import { longestDurableLabelFor, unixSocketPathFits } from '@podium/runtime/unix-socket'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  hostEndpointForMarker,
+  hostSocketDir,
+  hostSocketPath,
+  listLiveHostLabels,
+  liveHostSocket,
+  spawnHostAgent,
+} from './host.js'
 
 /**
  * POD-4986: with abduco gone, podium-host is the only durable host, so a named
@@ -44,7 +55,9 @@ describe('the host socket directory of a named instance', () => {
     const id = `update-e2e-${'x'.repeat(21)}`
     expect(id).toHaveLength(32)
     const label = durableSessionLabel(asSessionId('00000000-0000-4000-8000-000000000000'), id)
-    const path = hostSocketPath(label, env(id))
+    const path = join(hostSocketDir(env(id)), `${label}.sock`)
+    // On macOS 105 bytes is over the limit, so there the label takes the short folder.
+    if (process.platform === 'linux') expect(hostSocketPath(label, env(id))).toBe(path)
     expect(path).toBe(`${RUNTIME}/hosts/${durableInstanceComponent(id)}/${label}.sock`)
     expect(Buffer.byteLength(path)).toBe(105)
     expect(unixSocketPathFits(path, 'linux')).toBe(true)
@@ -60,6 +73,101 @@ describe('the host socket directory of a named instance', () => {
     server = createServer((c) => c.destroy())
     await new Promise<void>((resolve) => server?.listen(legacy, resolve))
     expect(await liveHostSocket('podium-x', e)).toBe(legacy)
+  })
+})
+
+/**
+ * POD-115: a Mac has no user runtime dir, so the root is the state dir, and a
+ * named instance's path under it is over macOS's 103 bytes. The deep roots here
+ * overflow on Linux too, so the fallback is proved on both.
+ */
+describe.skipIf(process.platform === 'win32')('a socket path too long for its root', () => {
+  const saved: Record<string, string | undefined> = {}
+  const KEYS = ['XDG_RUNTIME_DIR', 'PODIUM_STATE_DIR', 'PODIUM_HOST_SOCKET_DIR']
+  let root = ''
+  let state = ''
+  let server: Server | undefined
+  const e: NodeJS.ProcessEnv = { PODIUM_INSTANCE: 'staging' }
+  const shortRoot = () => instanceSocketRuntimeDir('staging', state)
+  const listen = async (path: string) => {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+    server = createServer((c) => c.destroy())
+    await new Promise<void>((resolve) => server?.listen(path, resolve))
+  }
+
+  beforeEach(() => {
+    for (const key of KEYS) saved[key] = process.env[key]
+    root = mkdtempSync('/tmp/phl-')
+    // `<state>/hosts/staging/x.sock` fits; the same with a full label does not.
+    state = join(root, 'd'.repeat(40))
+    process.env.PODIUM_STATE_DIR = state
+    process.env.XDG_RUNTIME_DIR = state
+    delete process.env.PODIUM_HOST_SOCKET_DIR
+  })
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()))
+    server = undefined
+    rmSync(shortRoot(), { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
+    for (const key of KEYS) {
+      if (saved[key] === undefined) delete process.env[key]
+      else process.env[key] = saved[key]
+    }
+  })
+
+  it('moves to the short per-instance folder, and only that label moves', () => {
+    const label = longestDurableLabelFor('staging')
+    expect(hostSocketPath(label, e)).toBe(join(shortRoot(), 'hosts', `${label}.sock`))
+    expect(hostSocketPath('x', e)).toBe(join(hostSocketDir(e), 'x.sock'))
+  })
+
+  it('fits macOS for the longest label of the longest instance id', () => {
+    const id = 'i'.repeat(32)
+    const label = longestDurableLabelFor(durableInstanceComponent(id))
+    const path = hostSocketPath(label, { PODIUM_INSTANCE: id })
+    expect(path.startsWith('/tmp/pd-')).toBe(true)
+    expect(unixSocketPathFits(path, 'darwin')).toBe(true)
+  })
+
+  it('finds a live host in either folder', async () => {
+    const label = longestDurableLabelFor('staging')
+    await listen(hostSocketPath(label, e))
+    expect(await liveHostSocket(label, e)).toBe(hostSocketPath(label, e))
+    await new Promise<void>((resolve) => server?.close(() => resolve()))
+    await listen(hostSocketPath('x', e))
+    expect(await liveHostSocket('x', e)).toBe(join(hostSocketDir(e), 'x.sock'))
+  })
+
+  it('leaves the other sockets in the short folder alone', async () => {
+    const control = join(shortRoot(), 'control.sock')
+    await listen(control)
+    expect(await listLiveHostLabels(e)).toEqual([])
+    expect(await liveHostSocket('control', e)).toBeUndefined()
+  })
+
+  it('neither searches nor uses a short folder others can enter', async () => {
+    const label = longestDurableLabelFor('staging')
+    await listen(hostSocketPath(label, e))
+    chmodSync(shortRoot(), 0o755)
+    expect(await liveHostSocket(label, e)).toBeUndefined()
+    await expect(
+      spawnHostAgent({
+        label,
+        cmd: '/bin/true',
+        cols: 80,
+        rows: 24,
+        env: { PODIUM_INSTANCE: 'staging' },
+      }),
+    ).rejects.toThrow(/refusing to put a session socket/)
+  })
+
+  it('does not move an explicit PODIUM_HOST_SOCKET_DIR', () => {
+    const label = longestDurableLabelFor('staging')
+    const dir = join(root, 'e'.repeat(60))
+    expect(hostSocketPath(label, { ...e, PODIUM_HOST_SOCKET_DIR: dir })).toBe(
+      join(dir, 'staging', `${label}.sock`),
+    )
   })
 })
 
