@@ -65,6 +65,7 @@ import { asAccountId } from '../ids/brands'
 import { CidrRange } from '../net/cidr'
 import { AgentRules } from './agent-rules'
 import { AgentToolsPolicy } from './agent-tools'
+import { AwayPreferences } from './away'
 import { RULE_PROPOSALS } from './project-rules'
 import { SkillPreferences } from './skills'
 
@@ -148,17 +149,6 @@ export const AutoContinuePreferences = z.object({
   promptDismissed: z.boolean().default(false),
 })
 export type AutoContinuePreferences = z.infer<typeof AutoContinuePreferences>
-
-/**
- * AWAY MODE (POD-121): the person is not there, and nothing may wait for them. While `enabled`,
- * the server accepts the recommended option of every prompt of their sessions, and one overseer
- * agent keeps their idle sessions going. Personal, like auto-continue: it governs the person's
- * OWN sessions. On until they turn it off.
- */
-export const AwayPreferences = z.object({
-  enabled: z.boolean().default(false),
-})
-export type AwayPreferences = z.infer<typeof AwayPreferences>
 
 /**
  * A PERSON'S TIME ZONE (POD-7719): an IANA name ("Europe/Berlin"), recorded by
@@ -294,7 +284,7 @@ export const PersonalPreferences = PerUserSingletonKey.extend({
   skills: SkillPreferences.default({}),
   /** Which agent profile a task starts with when it names none (`./agent-rules.ts`). */
   agentRules: AgentRules.default({}),
-  /** Whether the person is away and their sessions go on without them (POD-121). */
+  /** Whether the person is away, and who answers prompts then (`./away.ts`). */
   away: AwayPreferences.default({}),
   /** The person's cloud sandboxes: their machines' git logins there (POD-9341), and who shares one
    *  by default (POD-9345). */

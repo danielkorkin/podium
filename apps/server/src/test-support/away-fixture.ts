@@ -10,7 +10,11 @@ import {
   type SessionId,
   type UserId,
 } from '@podium/model'
-import { CAP_MACHINE_QUERIES_V1, CAP_SESSION_ACCESS } from '@podium/protocol'
+import {
+  CAP_MACHINE_QUERIES_V1,
+  CAP_SESSION_ACCESS,
+  type InteractionAskSpec,
+} from '@podium/protocol'
 import { CAP_MACHINE_COMMANDS_V1, type ControlMessage } from '@podium/protocol/daemon'
 import type { WriteScope } from '@podium/sync'
 import { vi } from 'vitest'
@@ -42,6 +46,26 @@ export const state = (phase: AgentRuntimeState['phase'], since = LONG_AGO): Agen
   since,
   workingMsTotal: 0,
   nativeSubagentCount: 0,
+})
+
+const QUESTION = {
+  kind: 'question',
+  payload: {
+    v: 1,
+    questions: [
+      {
+        question: 'Which store?',
+        multiSelect: false,
+        previewLayout: false,
+        options: [{ label: 'Redis' }, { label: 'Postgres (Recommended)' }],
+      },
+    ],
+  },
+}
+/** A tool permission for one shell command. */
+export const permission = (inputSummary: string) => ({
+  kind: 'permission',
+  payload: { v: 1, toolName: 'Bash', inputSummary, canAlwaysAllow: true },
 })
 
 export async function awayFixture() {
@@ -204,6 +228,7 @@ export async function awayFixture() {
       }
     },
     save,
+    prefer,
     away,
     job,
     knows: async (payload: AwayWatch) =>
@@ -259,24 +284,18 @@ export async function awayFixture() {
       await reportToServer(reg, machineId, 'sessionAgentState', { sessionId, state: state(phase) })
       return sessionId
     },
-    ask: async (sessionId: SessionId, id = 'ixn_1') => {
+    /** An open prompt; a question with a recommended option unless another is given. */
+    ask: async (
+      sessionId: SessionId,
+      id = 'ixn_1',
+      spec: { kind: string; payload: Record<string, unknown> } = QUESTION,
+    ) => {
       await commit(
         async () =>
           await store.interactions.insert({
             id,
             sessionId,
-            kind: 'question',
-            payload: {
-              v: 1,
-              questions: [
-                {
-                  question: 'Which store?',
-                  multiSelect: false,
-                  previewLayout: false,
-                  options: [{ label: 'Redis' }, { label: 'Postgres (Recommended)' }],
-                },
-              ],
-            },
+            ...(spec as Pick<InteractionAskSpec, 'kind' | 'payload'>),
             source: 'protocol',
             answerable: 'structured',
             fingerprint: `runtime:${id}`,
@@ -284,15 +303,19 @@ export async function awayFixture() {
           }),
       )
     },
-    offer: async (sessionId: SessionId) =>
+    /** An offer to merge, or another. */
+    offer: async (
+      sessionId: SessionId,
+      actions: { label: string; prompt: string; input?: true }[] = [
+        { label: 'Send back', prompt: 'Change:', input: true },
+        { label: 'Merge', prompt: 'Merge it now' },
+      ],
+    ) =>
       await commit(
         async (scope) =>
           await store.sessions.setOffer(scope, sessionId, {
             message: 'Login screen ready to merge',
-            actions: [
-              { label: 'Send back', prompt: 'Change:', input: true },
-              { label: 'Merge', prompt: 'Merge it now' },
-            ],
+            actions,
             createdAt: LONG_AGO,
           }),
       ),

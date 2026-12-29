@@ -1,0 +1,377 @@
+/**
+ * ONE PROMPT OR OFFER THAT WAITS WHILE ITS PERSON IS AWAY (POD-156): its id, who decides on it,
+ * how the overseer is told of it, what an answer means, and the entry that keeps it for the
+ * person. The look (`away-mode.ts`) and the overseer's commands (`prompt-sync-write.ts`) share it,
+ * so a prompt the look would hold is one the overseer cannot answer.
+ */
+import {
+  type AwayPolicy,
+  isUsageLimitText,
+  type SessionId,
+  type UserId,
+  usageLimitStop,
+} from '@podium/model'
+import type { InteractionAnswer, InteractionAskSpec } from '@podium/protocol'
+import { derivedEffectId, derivedMessageId } from '../../message-ids'
+import type { SessionStore } from '../../store'
+import type { EffectRow } from '../../store/effects'
+import type { InteractionRow } from '../../store/interactions'
+import type { OverseerRunRow } from '../../store/overseer'
+import type { OfferRecord, SessionRow } from '../../store/types'
+import { describeAsk, resolveAnswerText } from '../interactions/answers'
+import { unsupportedAnswerReason } from '../interactions/service'
+import {
+  type AwayDecision,
+  awayPolicyFrom,
+  decideOffer,
+  decideOwnPrompt,
+  decidePrompt,
+} from './policy'
+import { recommendedAction } from './recommended'
+
+export type AwayPrompt =
+  | { readonly id: string; readonly row: SessionRow; readonly ask: InteractionRow }
+  | { readonly id: string; readonly row: SessionRow; readonly offer: OfferRecord }
+
+export const specOf = (ask: InteractionRow): InteractionAskSpec =>
+  ({ kind: ask.kind, payload: ask.payload }) as InteractionAskSpec
+
+const OFFER_ID = /^offer:([^:]+):(.+)$/
+
+/** An offer has no id of its own: its session, and when it was made. */
+export const offerPromptId = (sessionId: string, offer: Pick<OfferRecord, 'createdAt'>): string =>
+  `offer:${sessionId}:${offer.createdAt}`
+
+/** The session of an offer's id, and undefined for any other prompt's. */
+export const sessionOfOfferId = (id: string): SessionId | undefined =>
+  OFFER_ID.exec(id)?.[1] as SessionId | undefined
+
+/** The message that takes an action of an offer: whoever sends it, it is sent once. */
+export const offerMessageId = (sessionId: string, offer: Pick<OfferRecord, 'createdAt'>): string =>
+  derivedMessageId(`away-offer\u0000${sessionId}\u0000${offer.createdAt}`)
+
+/** What this person's choices are now, those for this time away included. */
+export const awayPolicyOf = async (store: SessionStore, userId: UserId): Promise<AwayPolicy> =>
+  awayPolicyFrom(await store.settings.userPreferences.getFor(userId))
+
+/** A session whose prompts away mode may touch for this person. */
+export const isOwnSession = (row: SessionRow, userId: UserId): boolean =>
+  row.ownerUserId === userId && !row.archived && !row.deletedAt
+
+/** Who decides on it. What nothing but the terminal can answer waits for the person. */
+export function decisionOn(prompt: AwayPrompt, policy: AwayPolicy): AwayDecision {
+  if ('offer' in prompt) return decideOffer(recommendedAction(prompt.offer), policy)
+  return onlyInTerminal(prompt.ask) ?? decidePrompt(specOf(prompt.ask), policy)
+}
+
+/** What Podium does with a prompt of the overseer's own. */
+export const ownDecisionOn = (ask: InteractionRow, policy: AwayPolicy) =>
+  onlyInTerminal(ask) ?? decideOwnPrompt(specOf(ask), policy)
+
+const onlyInTerminal = (ask: InteractionRow): AwayDecision | undefined =>
+  unsupportedAnswerReason(ask, { structuredDelivery: true }) === null
+    ? undefined
+    : { by: 'hold', why: 'It can only be answered in the session’s terminal.' }
+
+/** The menu of a used-up plan: its rows can buy credits, and the session goes on at the reset
+ *  (`sessions/after-limit.ts`). Nobody answers it for the person. */
+export function waitsForReset(prompt: AwayPrompt): boolean {
+  if ('offer' in prompt) return false
+  if (usageLimitStop(prompt.row.agentState)?.menu) return true
+  const spec = specOf(prompt.ask)
+  return (
+    spec.kind === 'question' &&
+    spec.payload.questions.some((question) => isUsageLimitText(question.question))
+  )
+}
+
+/** The open prompt or offer with this id in one of the person's own sessions. Another member's
+ *  is the same answer as none. */
+export async function findPrompt(
+  store: SessionStore,
+  userId: UserId,
+  id: string,
+): Promise<AwayPrompt | undefined> {
+  const ofOffer = sessionOfOfferId(id)
+  const ask = ofOffer ? null : await store.interactions.get(id)
+  if (!ofOffer && ask?.status !== 'asked') return undefined
+  const sessionId = ofOffer ?? (ask?.sessionId as SessionId)
+  const row = await store.sessions.getSession(sessionId)
+  if (!row || !isOwnSession(row, userId)) return undefined
+  if (ask) return { id, row, ask }
+  const offer = (await store.sessions.offersOf([sessionId]))[sessionId]
+  return offer && offerPromptId(sessionId, offer) === id ? { id, row, offer } : undefined
+}
+
+// ---------------------------------------------------------------------------
+// Answers on their way
+// ---------------------------------------------------------------------------
+
+/** An answer that was not delivered is sent again at most this often, by either. */
+export const ANSWER_ATTEMPTS = 3
+
+/** Podium's own answer, and the overseer's: each attempt has an id of its own. */
+export const answerEffectId = (
+  by: 'away-answer' | 'overseer-answer',
+  askId: string,
+  attempt: number,
+): string => derivedEffectId(`${by}\u0000${askId}\u0000${attempt}`)
+
+export interface AnswersSent {
+  /** The id of the next attempt, or undefined when there is none left. */
+  readonly next: { readonly effectId: string; readonly attempt: number } | undefined
+  /** One is on its way. */
+  readonly pending: boolean
+  /** The newest attempt, when it ended and the prompt is open all the same. */
+  readonly failed: EffectRow | undefined
+}
+
+export async function answersSent(
+  store: Pick<SessionStore, 'effects'>,
+  by: 'away-answer' | 'overseer-answer',
+  askId: string,
+): Promise<AnswersSent> {
+  const ids = Array.from({ length: ANSWER_ATTEMPTS }, (_, n) => answerEffectId(by, askId, n))
+  const sent = new Map((await store.effects.getMany(ids)).map((effect) => [effect.id, effect]))
+  const attempt = ids.findIndex((id) => !sent.has(id))
+  const newest = sent.get(ids[(attempt === -1 ? ids.length : attempt) - 1] ?? '')
+  const pending = newest !== undefined && newest.finishedAt === undefined
+  return {
+    next: attempt === -1 ? undefined : { effectId: ids[attempt] as string, attempt },
+    pending,
+    failed: pending ? undefined : newest,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// In words
+// ---------------------------------------------------------------------------
+
+export const firstLine = (text: string, max = 200): string => {
+  const line = (text.trim().split('\n')[0] ?? '').trim()
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line
+}
+
+/** All of it on one line, cut with a mark: a command's second line may be the one that matters. */
+const onOneLine = (text: string, max: number): string => firstLine(text.replace(/\s+/g, ' '), max)
+
+const KINDS: Readonly<Record<InteractionAskSpec['kind'], string>> = {
+  question: 'Question',
+  'plan-approval': 'Plan to approve',
+  permission: 'Tool permission',
+  recovery: 'How to go on after a failure',
+  elicitation: 'Form',
+  login: 'Sign-in',
+}
+
+/** What waits, in one line. */
+export function promptText(prompt: AwayPrompt): string {
+  if ('offer' in prompt) return `Offer “${firstLine(prompt.offer.message)}”`
+  const spec = specOf(prompt.ask)
+  return `${KINDS[spec.kind]}: ${onOneLine(describeAsk(spec), 600)}`
+}
+
+/** The answers there are, numbered from 1 as `--option` takes them; one list per question. */
+export function choicesOf(prompt: AwayPrompt): readonly (readonly string[])[] {
+  if ('offer' in prompt)
+    return [
+      prompt.offer.actions.map((action) =>
+        action.input ? `${action.label} (in your own words)` : action.label,
+      ),
+    ]
+  const spec = specOf(prompt.ask)
+  switch (spec.kind) {
+    case 'question':
+      return spec.payload.questions.map((question) => question.options.map(({ label }) => label))
+    case 'permission':
+      return [['Allow once', 'Refuse']]
+    case 'plan-approval':
+      return [['Approve', 'Reject']]
+    case 'recovery':
+      return [spec.payload.offered]
+    case 'elicitation':
+      return [['Decline']]
+    case 'login':
+      return []
+  }
+}
+
+/** The prompt as the overseer is told of it. Everything an agent wrote in it is cut to size. */
+export function promptLines(prompt: AwayPrompt): string[] {
+  const { row } = prompt
+  const title = row.title ? ` ("${firstLine(row.title, 80)}")` : ''
+  const task = row.issueId ? `, task ${row.issueId}` : ''
+  if ('offer' in prompt)
+    return [
+      `- ${prompt.id}: ${promptText(prompt)}`,
+      `  session ${row.id}${title}${task}`,
+      ...prompt.offer.actions.map(
+        (action, n) =>
+          `  ${n + 1}) ${action.label}${action.input ? ' (needs --text)' : ''}: ${onOneLine(action.prompt, 300)}`,
+      ),
+    ]
+  const questions =
+    prompt.ask.kind === 'question'
+      ? (specOf(prompt.ask) as Extract<InteractionAskSpec, { kind: 'question' }>).payload.questions
+      : []
+  return [
+    `- ${prompt.id}: ${promptText(prompt)}`,
+    `  session ${row.id}${title}${task}`,
+    ...choicesOf(prompt).flatMap((options, at) => [
+      ...(questions.length > 1 ? [`  ${firstLine(questions[at]?.question ?? '', 300)}`] : []),
+      ...(options.length > 0
+        ? [`  ${options.map((option, n) => `${n + 1}) ${firstLine(option, 120)}`).join('  ')}`]
+        : ['  (no options: answer with --text)']),
+    ]),
+  ]
+}
+
+/** What an answer did, as the log says it. */
+export function answeredText(spec: InteractionAskSpec, answer: InteractionAnswer): string {
+  if (spec.kind === 'question' && answer.kind === 'question') {
+    return spec.payload.questions
+      .map((question, at) => {
+        const selection = answer.selections[at]
+        const chosen = (selection?.optionIndices ?? []).flatMap(
+          (index) => question.options[index - 1]?.label ?? [],
+        )
+        return `“${firstLine(question.question)}”: ${firstLine(selection?.text ?? chosen.join(', '))}`
+      })
+      .join('\n')
+  }
+  if (spec.kind === 'permission' && answer.kind === 'permission')
+    return `${answer.decision === 'deny' ? 'Refused' : 'Allowed once'}: ${onOneLine(describeAsk(spec), 600)}`
+  if (answer.kind === 'plan-approval')
+    return answer.decision === 'approve'
+      ? 'Approved its plan'
+      : `Rejected its plan${answer.feedback ? `: ${firstLine(answer.feedback)}` : ''}`
+  if (answer.kind === 'recovery') return `How to go on: ${answer.choice}`
+  return `Answered a ${spec.kind} prompt`
+}
+
+// ---------------------------------------------------------------------------
+// The overseer's answer
+// ---------------------------------------------------------------------------
+
+export interface GivenAnswer {
+  /** One number for each question, from 1. */
+  readonly options?: readonly number[] | undefined
+  readonly text?: string | undefined
+}
+
+type Read = { ok: true; answer: InteractionAnswer } | { ok: false; message: string }
+
+/** The answer the overseer's words mean. Never a lasting grant. */
+export function answerFrom(spec: InteractionAskSpec, given: GivenAnswer): Read {
+  const { text } = given
+  const refuse = (message: string): Read => ({ ok: false, message })
+  if (given.options === undefined) {
+    if (text === undefined) return refuse('give an answer: --option <n> or --text "…"')
+    if (spec.kind === 'question' && spec.payload.questions.every((q) => q.options.length === 0)) {
+      // Only the row for the person's own words: `resolveAnswerText` reads labels.
+      const selections = spec.payload.questions.flatMap((q) =>
+        q.otherIndex === undefined || q.previewLayout
+          ? []
+          : [{ optionIndices: [q.otherIndex], text }],
+      )
+      return selections.length === spec.payload.questions.length
+        ? { ok: true, answer: { kind: 'question', selections } }
+        : refuse('this question takes no text from here; hold it for the person')
+    }
+    const read = resolveAnswerText(spec, text)
+    if (!read.ok) return read
+    if (read.answer.kind === 'permission' && read.answer.decision === 'allow-always')
+      return refuse('allow it once, or refuse it')
+    if (read.answer.kind === 'plan-approval' && read.answer.decision === 'approve')
+      return { ok: true, answer: { kind: 'plan-approval', decision: 'approve' } }
+    return read
+  }
+  const lists = optionCounts(spec)
+  if (given.options.length !== lists.length)
+    return refuse(`give one --option for each of its ${lists.length} question(s), in order`)
+  for (const [at, option] of given.options.entries())
+    if (option < 1 || option > (lists[at] ?? 0)) return refuse(`there is no option ${option}`)
+  const [option] = given.options
+  const feedback = text ? { feedback: text } : {}
+  switch (spec.kind) {
+    case 'question':
+      if (text !== undefined) return refuse('give an option or your own text, not both')
+      return {
+        ok: true,
+        answer: {
+          kind: 'question',
+          selections: given.options.map((n) => ({ optionIndices: [n] })),
+        },
+      }
+    case 'permission':
+      return {
+        ok: true,
+        answer:
+          option === 1
+            ? { kind: 'permission', decision: 'allow-once' }
+            : { kind: 'permission', decision: 'deny', ...feedback },
+      }
+    case 'plan-approval':
+      return {
+        ok: true,
+        answer:
+          option === 1
+            ? { kind: 'plan-approval', decision: 'approve' }
+            : { kind: 'plan-approval', decision: 'reject', ...feedback },
+      }
+    case 'recovery': {
+      const choice = spec.payload.offered[(option ?? 1) - 1]
+      return choice ? { ok: true, answer: { kind: 'recovery', choice } } : refuse('no such option')
+    }
+    case 'elicitation':
+      return { ok: true, answer: { kind: 'elicitation', action: 'decline' } }
+    case 'login':
+      return refuse('a sign-in waits for the person')
+  }
+}
+
+/** How many options each question of a prompt has. */
+function optionCounts(spec: InteractionAskSpec): number[] {
+  switch (spec.kind) {
+    case 'question':
+      return spec.payload.questions.map((question) => question.options.length)
+    case 'recovery':
+      return [spec.payload.offered.length]
+    case 'elicitation':
+      return [1]
+    default:
+      return [2]
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kept for the person
+// ---------------------------------------------------------------------------
+
+/** Keep a prompt for the person: one open entry of the run, once. In the caller's transaction. */
+export async function holdPrompt(
+  store: Pick<SessionStore, 'overseer'>,
+  run: OverseerRunRow,
+  prompt: AwayPrompt,
+  why: string,
+  now: number,
+): Promise<void> {
+  if ((await store.overseer.openItems(run)).some((item) => item.promptId === prompt.id)) return
+  const options = choicesOf(prompt)
+  await store.overseer.append(
+    run,
+    {
+      kind: 'held',
+      state: 'open',
+      body: promptText(prompt),
+      why,
+      needs: 'Your answer.',
+      // Several questions have no one list of answers.
+      options: options.length === 1 ? (options[0] ?? null) : null,
+      sessionId: prompt.row.id,
+      issueId: prompt.row.issueId ?? null,
+      promptId: prompt.id,
+    },
+    new Date(now).toISOString(),
+  )
+}

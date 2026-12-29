@@ -100,7 +100,7 @@ describe('settingsLeafPaths — the instrument, probed first', () => {
 
 describe('the classification is TOTAL over the split shapes', () => {
   it('classifies every leaf of every tier, and the count is non-trivial', () => {
-    // A cardinality a broken walk cannot reach: 42 personal + 36 instance + 1 secret.
+    // A cardinality a broken walk cannot reach: 47 personal + 36 instance + 1 secret.
     // The redesign removed sidebar.groupByRepo and gitWorkflow.mergeStyle;
     // daemonLink.trustedNetworks (credential management §8) added one instance leaf,
     // credentialDefaults (§9) one personal leaf, and RoleBackend.credentialId one per
@@ -122,9 +122,10 @@ describe('the classification is TOTAL over the split shapes', () => {
     // Keep awake (POD-29) adds nine instance leaves.
     // The agent rules (`agentRules.fixed`, `.described`, POD-12) add two personal leaves.
     // Rule suggestions (`memory.ruleProposals`, POD-8) add one personal leaf.
-    // Away mode (`away.enabled`, POD-121) adds one personal leaf.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(79)
-    expect(settingsPathsInTier('personal-preference').length).toBe(42)
+    // Away mode (`away.enabled`, POD-121) adds one personal leaf; its policy per kind of prompt
+    // (five), standing instructions and the two choices for one time away (POD-156) eight more.
+    expect(SETTINGS_CLASSIFICATION.length).toBe(84)
+    expect(settingsPathsInTier('personal-preference').length).toBe(47)
     expect(settingsPathsInTier('instance-preference').length).toBe(36)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()

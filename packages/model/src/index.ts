@@ -248,6 +248,7 @@ export * from './representations/registry'
 // COMPOSES the blob from these bindings and redeclares none of them.
 export * from './settings/agent-rules'
 export * from './settings/agent-tools'
+export * from './settings/away'
 export * from './settings/classification'
 export * from './settings/instance-record'
 export * from './settings/path-tiers'

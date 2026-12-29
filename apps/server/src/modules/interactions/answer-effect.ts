@@ -386,8 +386,14 @@ export function registerSessionAnswerEffect(deps: SessionAnswerEffectDeps): void
             ...(input.answer !== undefined
               ? { answer: input.answer as unknown as InteractionAnswer }
               : {}),
-            // Away mode's answer is not the person's, though it acts for them (POD-121).
-            answeredBy: record.actor === AWAY_ACTOR ? 'policy' : 'human',
+            // Away mode's answer is not the person's, though it acts for them (POD-121), and
+            // neither is an agent's: only an overseer writes one (POD-156).
+            answeredBy:
+              record.actor === AWAY_ACTOR
+                ? 'policy'
+                : writingAgentOf(record) !== undefined
+                  ? 'agent'
+                  : 'human',
             // The delivery's own principal, as the route always passed it; WHO
             // answered is the record's writer.
             principal: {

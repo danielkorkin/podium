@@ -185,6 +185,9 @@ export const RELAY_ARMS: Readonly<Record<string, RelayArm>> = {
   'memory.show': READ,
   // The overseer's handover (POD-154), only inside a `sync.submit` envelope.
   'overseer.handover': entry('overseer.handover'),
+  // Its decision on a prompt (POD-156), the same way.
+  'overseer.answer': entry('overseer.answer'),
+  'overseer.hold': entry('overseer.hold'),
   // A Concertmaster's desktop (POD-7526): the calling session's own desktop on
   // its machine. Nothing synced: each call is a request to that daemon.
   'desktop.act': {

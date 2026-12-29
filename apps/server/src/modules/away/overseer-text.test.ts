@@ -1,9 +1,11 @@
 /** What an overseer is told, and the handover Podium writes for it (POD-154). */
-import { asSessionId } from '@podium/model'
+import { AwayPolicy, asSessionId } from '@podium/model'
 import { FIRST_START_PROMPT_MAX_BYTES } from '@podium/protocol/daemon'
 import { describe, expect, it } from 'vitest'
 import type { OverseerEntryRow } from '../../store/overseer'
-import { HANDOVER_MAX_CHARS, handoverFromLog, overseerPrompt } from './overseer-text'
+import { HANDOVER_MAX_CHARS, handoverFromLog, overseerPrompt, promptsBody } from './overseer-text'
+
+const policy = AwayPolicy.parse({})
 
 const entry = (body: string, over: Partial<OverseerEntryRow> = {}): OverseerEntryRow =>
   ({
@@ -21,6 +23,7 @@ describe('an overseer’s first message', () => {
     // Text that grows when it is encoded, as a prompt is counted.
     const long = '“\n"ü'.repeat(10_000)
     const prompt = overseerPrompt({
+      policy,
       waiting: Array.from({ length: 20 }, (_, n) => ({
         row: { id: asSessionId(`s${n}`), title: long, issueId: null },
         stop: 'x',
@@ -40,10 +43,21 @@ describe('an overseer’s first message', () => {
   })
 
   it('leaves out what there is none of', () => {
-    const prompt = overseerPrompt({ waiting: [], instructions: ' ', log: [], start: 1 })
-    expect(prompt).not.toContain('standing instructions to you')
+    const prompt = overseerPrompt({ policy, waiting: [], instructions: ' ', log: [], start: 1 })
+    expect(prompt).not.toContain('instructions to you:')
     expect(prompt).not.toContain('the last time the person was away')
     expect(prompt).not.toContain('The log so far')
+  })
+})
+
+describe('the prompts it decides', () => {
+  it('are told apart from a reminder, each cut to a size', () => {
+    const fresh = promptsBody([['- ixn_1: Question: Which?', '  1) A  2) B']], [])
+    expect(fresh).toContain('1) A  2) B')
+    expect(fresh).not.toContain('Reminder')
+    const again = promptsBody([], [[`- ixn_1: ${'x'.repeat(50_000)}`]])
+    expect(again).toContain('Reminder')
+    expect(again.length).toBeLessThan(4_000)
   })
 })
 

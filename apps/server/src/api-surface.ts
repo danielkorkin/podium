@@ -64,6 +64,9 @@ export const API_DRIVEN: ReadonlySet<string> = new Set<string>([
   'sync:sessions.title',
   // The overseer's handover (POD-154).
   'sync:overseer.handover',
+  // What it decides of its person's prompts (POD-156).
+  'sync:overseer.answer',
+  'sync:overseer.hold',
   // A person's read mark and snooze, by row (POD-8157).
   'trpc:sessions.markRead',
   'trpc:sessions.markUnread',
@@ -805,6 +808,9 @@ export const REGISTRATION_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, 
   ['sessions.title', A],
   // On its run's row, in every process (POD-154).
   ['overseer.handover', A],
+  // By row, with a saved `session.answer` or a stored message, in every process (POD-156).
+  ['overseer.answer', A],
+  ['overseer.hold', A],
 ])
 
 /** The registrations of `sync.submit` (the composed registry's names; the census holds it equal). */
@@ -911,7 +917,9 @@ export const SYNC_REGISTRATIONS: readonly string[] = [
   'notices.markRead',
   'offer.clear',
   'offer.set',
+  'overseer.answer',
   'overseer.handover',
+  'overseer.hold',
   'projectCommands.forgetApprovals',
   'projectCommands.setOverrides',
   'records.agentProfile.create',

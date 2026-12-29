@@ -78,8 +78,11 @@ describe('overseer runs', () => {
     expect(await runs.settle(held.id, yes)).toMatchObject({ state: 'answered', answer: 'Yes' })
     expect(await runs.settle(held.id, yes)).toBeUndefined()
     const other = await runs.append(run, { kind: 'held', body: 'Buy?', state: 'open' }, at(3))
+    // What waits for the person, raised or not, and nothing that is settled.
+    expect((await runs.openItems(run)).map((entry) => entry.id)).toEqual([other.id])
     await runs.settle(other.id, { state: 'cleared', at: at(4) })
     expect(await runs.raise(other.id)).toBeUndefined()
+    expect(await runs.openItems(run)).toEqual([])
   })
 
   it(`keeps a person's last${OVERSEER_RUNS_KEPT} runs, with their entries`, async () => {

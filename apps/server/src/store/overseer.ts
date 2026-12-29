@@ -204,6 +204,24 @@ const newestEntriesOfRun = prepared((db, t) =>
     .prepare(),
 )
 
+/** What waits for the person in one run, oldest first: through the run's own entries. */
+const openItemsOfRun = prepared((db, t) =>
+  db
+    .select(ENTRY_COLUMNS(t))
+    .from(t.overseerEntries)
+    .where(
+      inWorkspace(
+        t.overseerEntries,
+        entryOfRun(t),
+        eq(t.overseerEntries.ownerUserId, param(t.overseerEntries.ownerUserId, 'owner')),
+        eq(t.overseerEntries.state, 'open'),
+      ),
+    )
+    .orderBy(asc(t.overseerEntries.id))
+    .limit(OVERSEER_ENTRIES_CEILING)
+    .prepare(),
+)
+
 const insertRun = prepared((db, t) =>
   captureWrite(
     db
@@ -474,6 +492,11 @@ export class OverseerRepository {
       limit: Math.min(OVERSEER_ENTRIES_CEILING, Math.max(1, Math.trunc(limit))),
     })
     return newest.reverse()
+  }
+
+  /** The run's entries that wait for the person, oldest first. */
+  async openItems(run: Pick<OverseerRunRow, 'id' | 'ownerUserId'>): Promise<OverseerEntryRow[]> {
+    return await openItemsOfRun(this.db).all({ runId: run.id, owner: run.ownerUserId })
   }
 
   /** The person's open run, opened now if they have none. Drops the runs past the number kept. */

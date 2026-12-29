@@ -9,11 +9,12 @@ import {
   dueReports,
   FORMER_RETURNED_BODY,
   HANDOVER_TAKES_MS,
+  HOLD_AFTER_MS,
   IDLE_AFTER_MS,
+  REMIND_AFTER_MS,
   REPEAT_AFTER_MS,
   REPORT_GAP_MS,
   RETURNED_BODY,
-  STANDING_INSTRUCTIONS_PREFERENCE,
   START_TAKES_MS,
   stoppedWithWorkLeft,
 } from './modules/away/away-mode'
@@ -22,14 +23,18 @@ import {
   disposeAwayFixtures,
   awayFixture as fixture,
   LONG_AGO,
+  permission,
   state,
 } from './test-support/away-fixture'
 import { expectReactionsSettle, scheduledReactions } from './test-support/reactions'
+import { runStarted } from './test-support/session-run'
 
 afterEach(async () => {
   vi.restoreAllMocks()
   await disposeAwayFixtures()
 })
+
+const ORDINARY = [{ label: 'Add tests', prompt: 'Add the missing tests' }]
 
 describe('away mode', () => {
   it('starts one overseer, a session of its own kind on no task, and keeps it', async () => {
@@ -91,7 +96,7 @@ describe('away mode', () => {
   it('writes the handover from the log when none comes in three minutes', async () => {
     const f = await fixture()
     const sessionId = await f.session('idle')
-    await f.offer(sessionId)
+    await f.offer(sessionId, ORDINARY)
     await f.away(true)
     await f.look()
     await f.overseer()
@@ -169,7 +174,7 @@ describe('away mode', () => {
   it('replaces an overseer that ends, three starts in all, and gives it the log', async () => {
     const f = await fixture()
     const sessionId = await f.session('idle')
-    await f.offer(sessionId)
+    await f.offer(sessionId, ORDINARY)
     await f.away(true)
     await f.look()
     const seen = [await f.overseer()]
@@ -190,17 +195,13 @@ describe('away mode', () => {
   it('gives the overseer the standing instructions', async () => {
     const f = await fixture()
     await f.session()
-    // The setting itself comes with POD-156; until then nothing can be saved under its name.
-    const read = f.store.settings.preferenceFor.bind(f.store.settings)
-    vi.spyOn(f.store.settings, 'preferenceFor').mockImplementation(async (userId, key) =>
-      key === STANDING_INSTRUCTIONS_PREFERENCE
-        ? 'Never touch the billing project.'
-        : await read(userId, key),
-    )
+    await f.prefer('away.instructions', 'Never touch the billing project.')
+    await f.prefer('away.thisTime.instructions', 'The release waits for me.')
     await f.away(true)
     await f.look()
     const { initialPrompt } = await f.launchInput((await f.run())!.sessionId!)
     expect(initialPrompt).toContain('Never touch the billing project.')
+    expect(initialPrompt).toContain('The release waits for me.')
   })
 
   it('lets an overseer from before runs finish as it began', async () => {
@@ -211,6 +212,7 @@ describe('away mode', () => {
     const known = {
       overseer: { sessionId: former, issueId, starts: 1, startedAt: Date.now() },
       reports: {},
+      prompts: {},
     }
     await f.knows(known)
     await f.look()
@@ -252,20 +254,20 @@ describe('away mode', () => {
   it('takes the recommended action of an offer once, in its own name', async () => {
     const f = await fixture()
     const sessionId = await f.session('idle')
-    await f.offer(sessionId)
+    await f.offer(sessionId, ORDINARY)
     await f.away(true)
     await f.look()
     await f.look()
     const sent = await f.mail(sessionId)
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({ fromKind: 'system' })
-    expect(sent[0]!.body).toContain('Merge it now')
+    expect(sent[0]!.body).toContain('Add the missing tests')
     expect(await f.store.sessions.offersOf([sessionId])).toEqual({})
     expect(await f.log()).toEqual([
       expect.objectContaining({
         kind: 'accepted',
         sessionId,
-        body: 'Offer “Login screen ready to merge”: Merge',
+        body: 'Offer “Login screen ready to merge”: Add tests',
       }),
     ])
   })
@@ -315,6 +317,193 @@ it('starts watching when the preference is saved', async () => {
   expect(owed.map((job) => [job.kind, job.key])).toEqual([['reaction.away.watch', f.me]])
   await expectReactionsSettle(f.store)
   expect(await f.job()).toBeDefined()
+})
+
+it('forgets the choices for one time away when the person is back', async () => {
+  const f = await fixture()
+  await f.prefer('away.policy.plans', 'hold')
+  await f.prefer('away.thisTime.policy', { questions: 'hold' })
+  await f.save(true)
+  await expectReactionsSettle(f.store)
+  const chosen = async () => [...(await f.store.settings.userPreferences.getFor(f.me)).keys()]
+  expect(await chosen()).toContain('away.thisTime.policy')
+  await f.save(false)
+  await expectReactionsSettle(f.store)
+  await f.look()
+  expect((await chosen()).sort()).toEqual(['away.enabled', 'away.policy.plans'])
+  expect(await f.job()).toBeUndefined()
+
+  // Chosen while they are there, they are for no time away.
+  await f.prefer('away.thisTime.instructions', 'Hurry')
+  await expectReactionsSettle(f.store)
+  await f.look()
+  expect((await chosen()).sort()).toEqual(['away.enabled', 'away.policy.plans'])
+})
+
+describe('who decides a prompt', () => {
+  /** Away with an overseer that runs; time moves by hand. */
+  async function decided() {
+    const f = await fixture()
+    const sessionId = await f.session()
+    await f.away(true)
+    await f.look()
+    const overseer = await f.overseer()
+    const start = Date.now()
+    const at = async (ms: number) => {
+      vi.spyOn(Date, 'now').mockReturnValue(start + ms)
+      await f.look()
+      vi.restoreAllMocks()
+    }
+    const told = async () =>
+      (await f.mail(overseer)).map((m) => m.body).filter((body) => body.includes('overseer answer'))
+    const held = async () => (await f.log()).filter((entry) => entry.kind === 'held')
+    return { ...f, sessionId, overseer, at, told, held }
+  }
+
+  it('is the overseer for a step that is hard to undo: reminded once, then held, never accepted', async () => {
+    const f = await decided()
+    await f.ask(f.sessionId, 'ixn_push', permission('git push origin main'))
+    await f.at(0)
+    await f.at(REMIND_AFTER_MS - 1_000)
+    const first = await f.told()
+    expect(first).toHaveLength(1)
+    expect(first[0]).toContain('ixn_push: Tool permission: Bash: git push origin main')
+    expect(first[0]).toContain('1) Allow once  2) Refuse')
+
+    await f.at(REMIND_AFTER_MS)
+    await f.at(HOLD_AFTER_MS - 1_000)
+    expect(await f.told()).toHaveLength(2)
+    expect((await f.told()).filter((body) => body.includes('Reminder'))).toHaveLength(1)
+    expect(await f.held()).toEqual([])
+
+    await f.at(HOLD_AFTER_MS)
+    await f.at(3 * HOLD_AFTER_MS)
+    expect(await f.held()).toEqual([
+      expect.objectContaining({
+        state: 'open',
+        sessionId: f.sessionId,
+        promptId: 'ixn_push',
+        body: 'Tool permission: Bash: git push origin main',
+        optionsJson: JSON.stringify(['Allow once', 'Refuse']),
+      }),
+    ])
+    expect(await f.told()).toHaveLength(2)
+    expect(await f.answers(f.sessionId)).toEqual([])
+  })
+
+  it('is the overseer for an offer to merge, and nobody else takes it', async () => {
+    const f = await decided()
+    await f.offer(f.sessionId)
+    await f.at(0)
+    expect((await f.told())[0]).toContain(`offer:${f.sessionId}:${LONG_AGO}`)
+    await f.at(REMIND_AFTER_MS)
+    await f.at(HOLD_AFTER_MS)
+    expect(await f.held()).toHaveLength(1)
+    expect(await f.mail(f.sessionId)).toEqual([])
+    expect(Object.keys(await f.store.sessions.offersOf([f.sessionId]))).toEqual([f.sessionId])
+  })
+
+  it('is the overseer for a question with nothing to accept', async () => {
+    const f = await decided()
+    const payload = {
+      v: 1,
+      questions: [
+        { question: 'What is it called?', multiSelect: false, previewLayout: false, options: [] },
+      ],
+    }
+    await f.ask(f.sessionId, 'ixn_open', { kind: 'question', payload })
+    await f.at(0)
+    expect((await f.told())[0]).toContain('What is it called?')
+  })
+
+  it('is Podium for the overseer’s own: it may run podium, and is refused what is hard to undo', async () => {
+    const f = await decided()
+    await f.ask(f.overseer, 'ixn_read', permission('podium session read s1'))
+    await f.ask(f.overseer, 'ixn_push', permission('git push'))
+    await f.at(0)
+    const answers = (await f.answers(f.overseer)).map(
+      (effect) => effect.input as { interactionId: string; answer: { decision: string } },
+    )
+    expect(answers.map((a) => [a.interactionId, a.answer.decision]).sort()).toEqual([
+      ['ixn_push', 'deny'],
+      ['ixn_read', 'allow-once'],
+    ])
+    expect(await f.told()).toEqual([])
+  })
+
+  it('is the person for payments and sign-ins, whatever the policy', async () => {
+    const f = await decided()
+    for (const kind of ['questions', 'plans', 'permissions', 'offers', 'hardToUndo'])
+      await f.prefer(`away.policy.${kind}`, 'accept')
+    await f.ask(f.sessionId, 'ixn_login', permission('gh auth login'))
+    await f.ask(f.sessionId, 'ixn_pay', {
+      kind: 'question',
+      payload: {
+        v: 1,
+        questions: [
+          {
+            question: 'Buy more credits to go on?',
+            multiSelect: false,
+            previewLayout: false,
+            options: [{ label: 'Yes' }, { label: 'No' }],
+          },
+        ],
+      },
+    })
+    await f.at(0)
+    expect((await f.held()).map((entry) => entry.promptId).sort()).toEqual(['ixn_login', 'ixn_pay'])
+    expect(await f.told()).toEqual([])
+    expect(await f.answers(f.sessionId)).toEqual([])
+  })
+
+  it('is whom the person chose for this time, over what they chose for every time', async () => {
+    const f = await decided()
+    await f.prefer('away.policy.questions', 'overseer')
+    await f.prefer('away.thisTime.policy', { questions: 'hold' })
+    await f.ask(f.sessionId)
+    await f.at(0)
+    expect(await f.held()).toEqual([
+      expect.objectContaining({ promptId: 'ixn_1', why: 'You keep questions for yourself.' }),
+    ])
+    expect(await f.told()).toEqual([])
+  })
+
+  it('is the person when no overseer is left', async () => {
+    const f = await decided()
+    for (const _ of [2, 3]) {
+      const { sessionId } = (await f.run())!
+      await runStarted(f.reg, sessionId!)
+      await f.exits(sessionId!)
+      await f.look()
+    }
+    await runStarted(f.reg, (await f.run())!.sessionId!)
+    await f.exits((await f.run())!.sessionId!)
+    await f.ask(f.sessionId, 'ixn_push', permission('git push'))
+    await f.at(0)
+    expect((await f.held()).map((entry) => entry.promptId)).toEqual(['ixn_push'])
+  })
+
+  it('no longer waits for the person once it is closed', async () => {
+    const f = await decided()
+    await f.prefer('away.policy.questions', 'hold')
+    await f.ask(f.sessionId, 'ixn_a')
+    await f.ask(f.sessionId, 'ixn_b')
+    await f.at(0)
+    expect((await f.held()).map((entry) => entry.state)).toEqual(['open', 'open'])
+    await f.commit(
+      async () =>
+        await f.store.interactions.answer({
+          id: 'ixn_a',
+          answer: { kind: 'question', selections: [{ optionIndices: [1] }] },
+          answeredBy: 'human',
+          deliveredVia: 'menu',
+          at: new Date().toISOString(),
+        }),
+    )
+    await f.at(1_000)
+    const states = Object.fromEntries((await f.held()).map((e) => [e.promptId, e.state]))
+    expect(states).toEqual({ ixn_a: 'answered', ixn_b: 'open' })
+  })
 })
 
 describe('what the overseer hears about', () => {

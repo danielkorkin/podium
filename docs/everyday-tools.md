@@ -150,6 +150,7 @@ circles or text, and add the result to the chat. The original image is not chang
 
 ## While you are away
 
-Away mode accepts the recommended option of every prompt and offer in your sessions, **merges
-included**, and starts an overseer agent that keeps idle sessions working. It is off until you turn it
-on, and uses tokens while it is on: [Away mode](away-mode.md).
+Away mode accepts the recommended option of prompts and offers in your sessions, and starts an
+overseer agent that keeps idle sessions working and decides on merges and other steps that are hard to
+undo. Payments and sign-ins wait for you. It is off until you turn it on, and uses tokens while it is
+on: [Away mode](away-mode.md).

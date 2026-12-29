@@ -1875,6 +1875,12 @@ export const API_ALONE_INPUTS: Readonly<Record<string, readonly ApiAloneCase[]>>
   'sync:overseer.handover': [
     { name: 'a person submits it', input: () => ({ handover: 'Two tasks moved on.' }) },
   ],
+  'sync:overseer.answer': [
+    { name: 'a person submits it', input: () => ({ id: 'ixn_1', options: [1] }) },
+  ],
+  'sync:overseer.hold': [
+    { name: 'a person submits it', input: () => ({ id: 'ixn_1', why: 'Only you know.' }) },
+  ],
   // A person's read mark and snooze, by row (POD-8157).
   'trpc:sessions.markRead': throughRoute(MARK_READS, 'mark_read'),
   'sync:sessions.markRead': MARK_READS,

@@ -74,6 +74,8 @@ export const OVERSEER_RULES: ReadonlyMap<string, Rule> = new Map<string, Rule>([
 
   // ---- its own run ----
   ['overseer.handover', 'handover'],
+  // Only what the policy leaves to it, of its own person's sessions (`prompt-sync-write.ts`).
+  ...rows('run', 'overseer', ['answer', 'hold']),
   ['sessions.title', 'run'],
 
   // ---- the person's sessions ----

@@ -3,11 +3,11 @@
  * tasks while its run is open, and nothing after. The list of commands is `overseer-rules.test.ts`.
  */
 import { asUserId, type IssueId, type SessionId } from '@podium/model'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OVERSEER_RUN_OVER } from './modules/away/overseer-rules'
 import { deliverDue } from './modules/monitors/delivery'
 import { memberFacts } from './store/fixtures/test-support'
-import { awayFixture, disposeAwayFixtures } from './test-support/away-fixture'
+import { awayFixture, disposeAwayFixtures, permission } from './test-support/away-fixture'
 import { addMember } from './test-support/member-machine-fixture'
 import { endOfStart, machineRunsStarted, runStarted } from './test-support/session-run'
 import { runStewardPoll } from './test-support/steward-poll'
@@ -295,6 +295,130 @@ describe('while the run is open', () => {
     expect(await f.scope(sessionId)).toEqual({ kind: 'subtree', rootId: f.task as IssueId })
     const capability = await f.reg.live.sessions.capabilityForSession(sessionId)
     expect(capability.overseer).toBeUndefined()
+  })
+})
+
+describe('a prompt it decides', () => {
+  const PUSH = permission('git push origin main')
+  const answer = async (f: Overseen, id: string, input: object, as = f.overseer) =>
+    await f.submit(as, 'overseer.answer', { id, ...input }, true)
+  const hold = async (f: Overseen, id: string, as = f.overseer) =>
+    await f.submit(as, 'overseer.hold', { id, why: 'Only you know.' }, true)
+  const expectRefused = async (reply: ReturnType<typeof answer>, words = '') => {
+    const got = await reply
+    expect(refused(got), said(got)).toBe(true)
+    expect(said(got)).toContain(words)
+  }
+  const expectApplied = async (reply: ReturnType<typeof answer>) => {
+    const got = await reply
+    expect(refused(got), said(got)).toBe(false)
+  }
+
+  it('is answered as the overseer’s, never as the person’s', async () => {
+    const f = await overseen()
+    await f.ask(f.mine, 'ixn_push', PUSH)
+    await expectApplied(answer(f, 'ixn_push', { options: [2] }))
+    const [effect] = await f.answers(f.mine)
+    expect(effect).toMatchObject({
+      actor: `session:${f.overseer}`,
+      input: { interactionId: 'ixn_push', answer: { kind: 'permission', decision: 'deny' } },
+    })
+    await vi.waitFor(async () =>
+      expect(await f.store.interactions.get('ixn_push')).toMatchObject({ answeredBy: 'agent' }),
+    )
+    expect((await f.log()).at(-1)).toMatchObject({
+      kind: 'decided',
+      promptId: 'ixn_push',
+      body: 'Refused: Bash: git push origin main',
+    })
+  })
+
+  it('is not another member’s, nor its own, and looks like one that is not there', async () => {
+    const f = await overseen()
+    await f.ask(f.theirs, 'ixn_theirs', PUSH)
+    await f.offer(f.theirs)
+    const offer = Object.values(await f.store.sessions.offersOf([f.theirs]))[0]!
+    for (const id of ['ixn_theirs', `offer:${f.theirs}:${offer.createdAt}`, 'ixn_none']) {
+      await expectRefused(answer(f, id, { options: [1] }), 'no open prompt or offer')
+      await expectRefused(hold(f, id), 'no open prompt or offer')
+    }
+    expect(await f.answers(f.theirs)).toEqual([])
+    expect(Object.keys(await f.store.sessions.offersOf([f.theirs]))).toEqual([f.theirs])
+    await f.ask(f.overseer, 'ixn_own', PUSH)
+    await expectRefused(answer(f, 'ixn_own', { options: [1] }), 'its own prompts')
+  })
+
+  it('is only one the policy leaves to it', async () => {
+    const f = await overseen()
+    await f.ask(f.mine, 'ixn_question')
+    await expectRefused(answer(f, 'ixn_question', { options: [1] }), 'Podium accepts')
+    await f.prefer('away.policy.questions', 'hold')
+    await expectRefused(answer(f, 'ixn_question', { options: [1] }), 'waits for the person')
+    await f.prefer('away.policy.questions', 'overseer')
+    await expectRefused(answer(f, 'ixn_question', { options: [7] }), 'no option 7')
+    await expectApplied(hold(f, 'ixn_question'))
+    await expectRefused(answer(f, 'ixn_question', { options: [1] }), 'it is held')
+
+    await f.ask(f.mine, 'ixn_login', permission('gh auth login'))
+    await expectRefused(answer(f, 'ixn_login', { options: [1] }), 'waits for the person')
+    // A lasting grant is nobody's to give for them.
+    await f.ask(f.mine, 'ixn_push', PUSH)
+    await expectRefused(answer(f, 'ixn_push', { text: 'always' }), 'allow it once')
+    expect(await f.answers(f.mine)).toEqual([])
+  })
+
+  it('is an offer, whose action it takes in its own name, once', async () => {
+    const f = await overseen()
+    await f.offer(f.mine)
+    const offer = Object.values(await f.store.sessions.offersOf([f.mine]))[0]!
+    const id = `offer:${f.mine}:${offer.createdAt}`
+    await expectRefused(answer(f, id, { options: [1] }), 'needs your words')
+    await expectApplied(answer(f, id, { options: [2] }))
+    await expectRefused(answer(f, id, { options: [2] }), 'no open prompt or offer')
+    const mail = await f.store.messages.listMessagesFor({ kind: 'session', id: f.mine })
+    expect(mail).toHaveLength(1)
+    expect(mail[0]).toMatchObject({ fromKind: 'agent', fromSession: f.overseer })
+    expect(mail[0]!.body).toContain('Merge it now')
+    expect(mail[0]!.body).toContain('not the person')
+  })
+
+  it('is no other agent’s to answer', async () => {
+    const f = await overseen()
+    await f.ask(f.mine, 'ixn_push', PUSH)
+    await expectRefused(answer(f, 'ixn_push', { options: [1] }, f.mine), 'overseer session')
+    await expectRefused(hold(f, 'ixn_push', f.mine), 'overseer session')
+  })
+
+  it('is the person’s again when they are back, an answer on its way included', async () => {
+    const f = await overseen()
+    await f.ask(f.mine, 'ixn_push', PUSH)
+    await f.ask(f.mine, 'ixn_late', PUSH)
+    await f.away(false)
+    // As the command writes it: its run comes after the person did.
+    const { id } = await f.reg.services.effects.createInUnit(f.reg.services.away.writer, {
+      id: 'eff_overseer_late',
+      kind: 'session.answer',
+      target: { kind: 'session', id: f.mine },
+      input: {
+        via: 'interaction',
+        interactionId: 'ixn_push',
+        answer: { kind: 'permission', decision: 'allow-once' },
+      },
+      createdBy: f.me,
+      actor: `session:${f.overseer}`,
+    })
+    expect(await endOfStart(f.reg, id)).toMatchObject({
+      status: 'failed',
+      error: { code: 'unauthorized' },
+    })
+    expect(await f.store.interactions.get('ixn_push')).toMatchObject({ status: 'asked' })
+    await expectRefused(answer(f, 'ixn_late', { options: [1] }), OVERSEER_RUN_OVER)
+    await expectRefused(hold(f, 'ixn_late'), OVERSEER_RUN_OVER)
+    await f.look()
+    await f.submit(f.overseer, 'overseer.handover', { handover: 'Done.' })
+    await f.look()
+    expect(await f.run()).toBeUndefined()
+    await expectRefused(answer(f, 'ixn_late', { options: [1] }), OVERSEER_RUN_OVER)
   })
 })
 

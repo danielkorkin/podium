@@ -1,0 +1,351 @@
+/**
+ * WHO DECIDES A PROMPT WHILE ITS PERSON IS AWAY (POD-156; docs/design/POD-149-overseer.md §2):
+ * Podium accepts it, the overseer decides, or it waits for the person. Pure; the look
+ * (`away-mode.ts`) acts on it and the overseer's commands (`prompts.ts`) are checked with it.
+ *
+ * A WORD MATCH, so it is sometimes wrong. What it cannot read (a cut command, a tool it does not
+ * know, an offer that says only "Go ahead") counts as hard to undo: the cost of that error is one
+ * more look by the overseer.
+ *
+ * - The more careful choice counts when a prompt is of two kinds (`settings/away.ts`).
+ * - PAYMENTS and SIGN-INS wait for the person, whatever the policy.
+ * - With nothing to accept (a question without options, a form, a turn that failed) it goes to the
+ *   overseer, unless the policy holds questions.
+ */
+import { AWAY_CHOICES, type AwayChoice, AwayPolicy, type AwayPromptKind } from '@podium/model'
+import type { InteractionAnswer, InteractionAskSpec } from '@podium/protocol'
+import { recommendedAnswer } from './recommended'
+
+export interface AwayDecision {
+  readonly by: AwayChoice
+  /** For `hold`: why it waits, as the person reads it. */
+  readonly why?: string
+}
+
+const PAYMENT: AwayDecision = { by: 'hold', why: 'It is about a payment. Only you make payments.' }
+const SIGN_IN: AwayDecision = { by: 'hold', why: 'It needs a sign-in that only you have.' }
+
+const KIND_WORDS: Readonly<Record<AwayPromptKind, string>> = {
+  questions: 'questions',
+  plans: 'plans',
+  permissions: 'tool permissions',
+  offers: 'offers',
+  hardToUndo: 'steps that are hard to undo',
+}
+
+/** The most careful choice among these kinds. */
+function byPolicy(policy: AwayPolicy, ...kinds: readonly AwayPromptKind[]): AwayDecision {
+  const [strictest] = [...kinds].sort(
+    (a, b) => AWAY_CHOICES.indexOf(policy[b]) - AWAY_CHOICES.indexOf(policy[a]),
+  )
+  const kind = strictest as AwayPromptKind
+  return policy[kind] === 'hold'
+    ? { by: 'hold', why: `You keep ${KIND_WORDS[kind]} for yourself.` }
+    : { by: policy[kind] }
+}
+
+// ---------------------------------------------------------------------------
+// The policy of one time away
+// ---------------------------------------------------------------------------
+
+/** The person's lasting choices with those for this time away on top, from their stored
+ *  preferences by path. A stored value that is no choice counts as `hold`. */
+export function awayPolicyFrom(stored: ReadonlyMap<string, unknown>): AwayPolicy {
+  const thisTime = stored.get('away.thisTime.policy')
+  const over = typeof thisTime === 'object' && thisTime !== null ? thisTime : {}
+  const chosen = Object.fromEntries(
+    Object.keys(AwayPolicy.shape).flatMap((kind) => {
+      const value: unknown =
+        (over as Readonly<Record<string, unknown>>)[kind] ?? stored.get(`away.policy.${kind}`)
+      if (value === undefined) return []
+      return [[kind, AWAY_CHOICES.includes(value as AwayChoice) ? value : 'hold']]
+    }),
+  )
+  return AwayPolicy.parse(chosen)
+}
+
+// ---------------------------------------------------------------------------
+// Words
+// ---------------------------------------------------------------------------
+
+/** `git_push`, `deletePage` and `release.sh` as separate lower-case words. */
+const wordsOf = (text: string): string =>
+  text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_\-./:]+/g, ' ')
+    .toLowerCase()
+
+const HARD_WORDS = new RegExp(
+  `\\b(?:${[
+    'merg(?:e|es|ed|ing)',
+    'rebas(?:e|es|ed|ing)',
+    '(?:force)?push(?:es|ed|ing)?',
+    '(?:un)?publish(?:es|ed|ing)?',
+    '(?:re)?deploy(?:s|ed|ing|ment)?',
+    'releas(?:e|es|ed|ing)',
+    'ship(?:s|ped|ping)?',
+    'land(?:s|ed)?',
+    'go live',
+    'roll(?:ing)? ?out',
+    'delet(?:e|es|ed|ing|ion)',
+    'remov(?:e|es|ed|ing|al)',
+    'drop(?:s|ped|ping)?',
+    'eras(?:e|es|ed|ing)',
+    'wip(?:e|es|ed|ing)',
+    'purg(?:e|es|ed|ing)',
+    'prun(?:e|es|ed|ing)',
+    'destroy(?:s|ed|ing)?',
+    'discard(?:s|ed|ing)?',
+    'overwrit(?:e|es|ing|ten)',
+    'truncat(?:e|es|ed|ing)',
+    'reset(?:s|ting)?',
+    'revert(?:s|ed|ing)?',
+    'roll(?:ing)? ?back',
+    'force',
+    'archiv(?:e|es|ed|ing)',
+    'clos(?:e|es|ed|ing)',
+    'production',
+    'prod',
+    'irreversibl[ey]',
+  ].join('|')})\\b`,
+)
+
+/** What a shell command does beyond those words. */
+const HARD_COMMANDS: readonly RegExp[] = [
+  /\b(?:rm|rmdir|unlink|shred|rimraf|rmtree|mkfs|dd|sudo|kill|pkill|killall)\b/,
+  /\bgit\s+(?:\S+\s+)*?(?:clean|restore|tag|checkout\s+--|branch\s+-\w*[dD]|stash\s+clear)/,
+  // Sends something out, or changes something that is not on this machine.
+  /\bcurl\b.*\s(?:-X|--request|-d|--data\S*|-F|--form|-T|--upload-file|--json)/,
+  /\bgh\s+(?!(?:auth\s+status|search|status)\b)(?!\w+\s+(?:view|list|status|checks|diff)\b)/,
+  /\b(?:ssh|scp|sftp|rsync|kubectl|helm|terraform|pulumi|ansible\S*|aws|gcloud|az|doctl|fly|flyctl|vercel|netlify|wrangler|railway|heroku|firebase|supabase)\s/,
+  // Runs what it does not show.
+  /\beval\b/,
+  /\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b/,
+  /\bbase64\s+(?:-d|-D|--decode)/,
+]
+
+const PAYMENT_WORDS: readonly RegExp[] = [
+  /^\W*(?:buy|purchase|pay)\b/im,
+  /\b(?:buy|buying|purchase|purchasing)\s+(?:a|an|the|this|it|more|extra|another|credits?|domains?)\b/i,
+  /\b(?:pay|pays|paying)\s+(?:for|the|now|with|it|this|by)\b/i,
+  /\b(?:make|approve|authori[sz]e|confirm|send|submit|complete)\s+(?:(?:the|a|this|your)\s+)?(?:payment|purchase|transaction|transfer|order)\b/i,
+  /\bplace\s+(?:the|an|my|your)\s+order\b/i,
+  /\b(?:add|top\s?up|get)\s+(?:more\s+|extra\s+)?credits\b/i,
+  /\btop\s?up\b/i,
+  /\bsubscribe\s+to\b/i,
+  /\bupgrade\s+(?:\w+\s+){0,3}(?:plan|subscription)\b/i,
+  /\b(?:credit|debit)\s+card\b/i,
+  // An amount; `$1` alone is a shell's.
+  /[€£]\s?\d|\$\s?\d(?:\d|[.,]\d|\s?\/|\s+(?:a|per)\b)/,
+]
+
+const PAYMENT_COMMANDS: readonly RegExp[] = [
+  /\bstripe\b.*\b(?:create|confirm|capture|pay|charge|transfer)\b/i,
+  /\/v\d+\/(?:charges|payment_intents|transfers|payouts|subscriptions)\b/i,
+  /\b(?:domains?|credits?|numbers?|plans?|licen[cs]es?)[\s:]+(?:buy|purchase|order|register)\b/i,
+  /\b(?:buy|purchase)[\s:-]+(?:domains?|credits?|numbers?|plans?|licen[cs]es?)\b/i,
+  /\bregister-domain\b/i,
+]
+
+const PAYMENT_TOOL = /\b(?:buy|purchase|pay|payment|payout|charge|transfer|top ?up|place order)\b/
+
+const SIGN_IN_COMMANDS: readonly RegExp[] = [
+  /\b(?:auth|sso|account|registry)\s+(?:log-?in|sign-?in)\b/i,
+  /\b(?:npm|yarn|pnpm|bun|docker|podman|gh|az|aws|doctl|fly|flyctl|vercel|netlify|railway|heroku|wrangler|firebase|supabase|stripe|op|tailscale|claude|codex)\s+log-?in\b/i,
+]
+
+const SIGN_IN_TOOL = /\b(?:log ?in|sign ?in|authenticat(?:e|ion))\b/
+
+/** The person signs in, or has: not every sentence with a login screen in it. */
+const SIGN_IN_WORDS =
+  /\b(?:please|have you|i(?:'ve| have)|(?:once|after|when) you(?:'ve| have)|you (?:need|have) to|need you to)\s+(?:\w+\s+){0,2}(?:sign(?:ed)?|log(?:ged)?)[\s-]?in\b/i
+
+const SECRET_WORDS =
+  /\b(?:password|passcode|passphrase|passkey|api[\s_-]?key|access[\s_-]?token|secret|(?:one-time|verification|security)\s+code|2fa|two-factor)\b/i
+
+const matches = (patterns: readonly RegExp[], text: string): boolean =>
+  patterns.some((pattern) => pattern.test(text))
+
+/** What only the person can do, in words meant for a person. */
+function onlyThePerson(text: string): AwayDecision | undefined {
+  if (matches(PAYMENT_WORDS, text)) return PAYMENT
+  return SIGN_IN_WORDS.test(text) ? SIGN_IN : undefined
+}
+
+// ---------------------------------------------------------------------------
+// Offers
+// ---------------------------------------------------------------------------
+
+/** Words that agree and say nothing about what to. */
+const ASSENT = new Set(
+  'yes yep ok okay sure go ahead do it this that proceed approve approved accept accepted confirm confirmed agree agreed please now as proposed suggested recommended the option your lgtm sounds looks good fine'.split(
+    ' ',
+  ),
+)
+
+const saysNothing = (text: string): boolean =>
+  (wordsOf(text).match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => ASSENT.has(word))
+
+/** Who decides on taking this action of an offer. */
+export function decideAction(
+  action: { readonly label: string; readonly prompt: string },
+  policy: AwayPolicy,
+): AwayDecision {
+  const text = `${action.label}\n${action.prompt}`
+  const person = onlyThePerson(text)
+  if (person) return person
+  return HARD_WORDS.test(wordsOf(text)) || saysNothing(text)
+    ? byPolicy(policy, 'offers', 'hardToUndo')
+    : byPolicy(policy, 'offers')
+}
+
+/** An offer whose every action needs words: nobody but the overseer can take one. */
+export function decideOffer(
+  recommended: { readonly label: string; readonly prompt: string } | undefined,
+  policy: AwayPolicy,
+): AwayDecision {
+  return recommended ? decideAction(recommended, policy) : withNothingToAccept(policy, 'offers')
+}
+
+const withNothingToAccept = (policy: AwayPolicy, kind: AwayPromptKind): AwayDecision => {
+  const decision = byPolicy(policy, kind)
+  return decision.by === 'accept' ? { by: 'overseer' } : decision
+}
+
+// ---------------------------------------------------------------------------
+// Permissions
+// ---------------------------------------------------------------------------
+
+const names = (list: string): ReadonlySet<string> => new Set(list.split(' '))
+const SHELLS = names('bash shell sh exec execute execcommand runcommand runterminalcmd terminal')
+/** Tools that only read, or whose change the project's git and Podium's checkpoints undo. */
+const ORDINARY = names(
+  'read edit write multiedit notebookedit notebookread applypatch patch strreplace searchreplace glob grep ls list search codesearch websearch webfetch fetch think lsp skill task agent todowrite todoread bashoutput',
+)
+const READS = /^(?:get|list|read|search|find|view|show|describe|fetch|query|lookup|check|count)\b/
+
+/** A shell's command out of a summary: harnesses give the bare command or the call's input as JSON. */
+function commandOf(summary: string): string | undefined {
+  if (!summary.trimStart().startsWith('{')) return summary
+  try {
+    const input = JSON.parse(summary) as Readonly<Record<string, unknown>>
+    const command = input.command ?? input.cmd
+    if (typeof command === 'string') return command
+    return Array.isArray(command) ? command.join(' ') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const isCut = (text: string): boolean => /(?:…|\.\.\.)\s*$/.test(text)
+
+type Permission = Extract<InteractionAskSpec, { kind: 'permission' }>['payload']
+
+function decidePermission(ask: Permission, policy: AwayPolicy): AwayDecision {
+  const hard = byPolicy(policy, 'permissions', 'hardToUndo')
+  const ordinary = byPolicy(policy, 'permissions')
+  const tool = (ask.toolName.split('__').at(-1) ?? '').replace(/[^A-Za-z]/g, '').toLowerCase()
+  if (!SHELLS.has(tool)) {
+    if (!ask.toolName.includes('__') && ORDINARY.has(tool)) return ordinary
+    const words = wordsOf(ask.toolName.split('__').at(-1) ?? '')
+    const reads = READS.test(words)
+    if (SIGN_IN_TOOL.test(words)) return SIGN_IN
+    if (!reads && PAYMENT_TOOL.test(words)) return PAYMENT
+    return reads && !HARD_WORDS.test(wordsOf(`${words} ${ask.inputSummary ?? ''}`))
+      ? ordinary
+      : hard
+  }
+  const command = commandOf(ask.inputSummary ?? '{}')
+  if (command === undefined) return hard
+  if (matches(PAYMENT_COMMANDS, command)) return PAYMENT
+  if (matches(SIGN_IN_COMMANDS, command)) return SIGN_IN
+  // `docker run --rm` removes its own container, and a commit message runs nothing.
+  const text = command
+    .replace(/\s--rm\b/g, '')
+    .replace(/(\bgit\s+commit\b[^;&|\n"'`$]*?\s-[a-z]*m\s+)(?:'[^']*'|"[^"$`]*")/g, '$1')
+  return isCut(text) || HARD_WORDS.test(wordsOf(text)) || matches(HARD_COMMANDS, text)
+    ? hard
+    : ordinary
+}
+
+/** One `podium` command and nothing beside it. */
+function isPodiumCommand(ask: Permission): boolean {
+  const command = commandOf(ask.inputSummary ?? '{}')
+  if (command === undefined || isCut(command)) return false
+  const bare = command.replace(/'[^']*'/g, 'x').replace(/"(?:[^"\\$`]|\\[^\n])*"/g, 'x')
+  return /^\s*podium\s[^;&|`$<>\n"']*$/.test(bare)
+}
+
+// ---------------------------------------------------------------------------
+// Prompts
+// ---------------------------------------------------------------------------
+
+/** A question with the options that would be taken: the others spend nothing. */
+function questionText(spec: InteractionAskSpec, answer: InteractionAnswer | null): string {
+  if (spec.kind !== 'question') return ''
+  return spec.payload.questions
+    .flatMap((question, at) => {
+      const selection = answer?.kind === 'question' ? answer.selections[at] : undefined
+      return [
+        question.question,
+        ...(selection?.optionIndices ?? []).flatMap((index) => {
+          const option = question.options[index - 1]
+          return option ? [option.label, option.description ?? ''] : []
+        }),
+        selection?.text ?? '',
+      ]
+    })
+    .join('\n')
+}
+
+/** Who decides on this prompt. */
+export function decidePrompt(spec: InteractionAskSpec, policy: AwayPolicy): AwayDecision {
+  const recommended = recommendedAnswer(spec)
+  switch (spec.kind) {
+    case 'login':
+      return SIGN_IN
+    case 'question': {
+      const person = onlyThePerson(questionText(spec, recommended))
+      if (person) return person
+      return recommended ? byPolicy(policy, 'questions') : withNothingToAccept(policy, 'questions')
+    }
+    case 'plan-approval':
+      return matches(PAYMENT_WORDS, spec.payload.plan) ? PAYMENT : byPolicy(policy, 'plans')
+    case 'permission':
+      return decidePermission(spec.payload, policy)
+    case 'recovery':
+      // How a session resumes is no decision of the person's; a turn that failed is a question.
+      return recommended ? { by: 'accept' } : withNothingToAccept(policy, 'questions')
+    case 'elicitation':
+      if (SECRET_WORDS.test(spec.payload.message)) return SIGN_IN
+      return onlyThePerson(spec.payload.message) ?? withNothingToAccept(policy, 'questions')
+  }
+}
+
+/**
+ * What Podium does with a prompt of the OVERSEER'S OWN, which nobody else can decide. One `podium`
+ * command is accepted: the server checks each, and without them it could do nothing. Any other
+ * tool is accepted when it is ordinary and REFUSED otherwise: an overseer merges, pushes and
+ * deletes nothing itself, and held, the prompt would stop it for as long as the person is away.
+ */
+export function decideOwnPrompt(
+  spec: InteractionAskSpec,
+  policy: AwayPolicy,
+): AwayDecision | { readonly by: 'refuse'; readonly why?: undefined } {
+  if (spec.kind === 'permission') {
+    if (isPodiumCommand(spec.payload)) return { by: 'accept' }
+    // Permissions left to the overseer: these are its own to take.
+    const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
+    const { by } = decidePermission(spec.payload, { ...policy, permissions })
+    return { by: by === 'accept' ? 'accept' : 'refuse' }
+  }
+  const decision = decidePrompt(spec, policy)
+  return decision.by === 'overseer'
+    ? { by: 'hold', why: 'The overseer asks you this itself.' }
+    : decision
+}
+
+/** Whether the overseer may give THIS answer to a prompt it decides: the option it takes can be a
+ *  payment though the recommended one is not. */
+export const mayAnswerWith = (spec: InteractionAskSpec, answer: InteractionAnswer): boolean =>
+  onlyThePerson(questionText(spec, answer)) === undefined

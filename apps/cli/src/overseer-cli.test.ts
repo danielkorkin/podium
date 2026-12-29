@@ -36,9 +36,26 @@ describe('podium overseer', () => {
       ['handover', 'The text itself'],
       ['handover', '--text', 'x'],
       ['say', 'hello'],
+      ['answer'],
+      ['answer', 'ixn_1'],
+      ['answer', 'ixn_1', '--option', 'first'],
+      ['answer', 'ixn_1', 'yes', '--option', '1'],
+      ['hold', 'ixn_1'],
     ])
       await expect(runOverseerCli(argv, c.value, () => ' \n')).rejects.toThrow(OverseerCliError)
     expect(c.submit).not.toHaveBeenCalled()
+  })
+
+  it('answers a prompt by number or in words, and holds one with its reason', async () => {
+    const c = client()
+    await runOverseerCli(['answer', 'ixn_1', '--option', '2', '--option', '1'], c.value)
+    await runOverseerCli(['answer', 'ixn_1', '--text', 'Use Postgres'], c.value)
+    await runOverseerCli(['hold', 'offer:s1:t', '--why', 'Only you know'], c.value)
+    expect(c.submit.mock.calls.map(([sent]) => [sent.command, sent.input])).toEqual([
+      ['overseer.answer', { id: 'ixn_1', options: [2, 1] }],
+      ['overseer.answer', { id: 'ixn_1', text: 'Use Postgres' }],
+      ['overseer.hold', { id: 'offer:s1:t', why: 'Only you know' }],
+    ])
   })
 
   it('is a command of podium, with help of its own', async () => {

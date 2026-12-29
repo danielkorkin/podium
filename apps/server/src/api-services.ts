@@ -87,6 +87,7 @@ import { automationPromptSender, recordAutomationLaunchPrompt } from './modules/
 import { AutomationsService } from './modules/automations/service'
 import type { AwayPorts } from './modules/away/away-mode'
 import { registerOverseerHandover } from './modules/away/handover-sync-write'
+import { registerOverseerPrompts } from './modules/away/prompt-sync-write'
 import { scanCheckouts } from './modules/checkouts/query'
 import { CloudMachineService } from './modules/cloud/machines'
 import { SandboxPlacement } from './modules/cloud/placement'
@@ -629,6 +630,9 @@ export const API_SYNC_REGISTRATIONS = [
   'sessions.title',
   // The overseer's handover, on its run's row (POD-154).
   'overseer.handover',
+  // What the overseer decides of a person's prompts (POD-156).
+  'overseer.answer',
+  'overseer.hold',
   // A person's read mark and snooze, by row (POD-8157).
   'sessions.markRead',
   'sessions.markUnread',
@@ -2575,6 +2579,12 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
   registerRename(syncWrite.registry, services)
   registerSessionTitle(syncWrite.registry, services)
   registerOverseerHandover(syncWrite.registry, store)
+  registerOverseerPrompts(syncWrite.registry, {
+    store,
+    effects: services.effects,
+    messages: services.messages,
+    sessionColumns: services.sessionColumns,
+  })
   registerSessionUserStateCommands(syncWrite.registry, services)
   registerSessionUserStateRecord(syncWrite.registry, services)
   registerSessionLifecycleRecord(syncWrite.registry, {

@@ -10,7 +10,7 @@ export const TAB_PATHS = {
   agents: [
     'roles.coding',
     'autoContinue.enabled',
-    'away.enabled',
+    'away',
     'roles.background',
     'concertmaster.activityLabels',
     'agentRules',
