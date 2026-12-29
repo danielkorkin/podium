@@ -626,7 +626,7 @@ describe('record sources (POD-6920)', () => {
         ? recordBytes
             .replaceAll(',"daemonLink.trustedNetworks":[]', '')
             .replaceAll(
-              ',"agentTools.servers":[],"agentTools.projects":[],"agentTools.switches":[]',
+              ',"agentTools.servers":[],"agentTools.projects":[],"agentTools.switches":[],"agentTools.startWithSession":[]',
               '',
             )
             .replaceAll(

@@ -487,6 +487,9 @@ export async function runSessionRun(
     ...(material.sharedMcpServers?.length ? { sharedMcpServers: material.sharedMcpServers } : {}),
     ...(material.toolsOff?.length ? { toolsOff: material.toolsOff } : {}),
     ...(material.toolsOnly ? { toolsOnly: material.toolsOnly } : {}),
+    ...(material.ownServersWithSession?.length
+      ? { ownServersWithSession: material.ownServersWithSession }
+      : {}),
   })
   // e. BOUND OR FAILED
   return outcomeOf((await outcome) ?? { kind: 'released' }, result)

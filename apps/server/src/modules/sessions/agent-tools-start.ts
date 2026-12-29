@@ -27,6 +27,8 @@ export interface StartTools {
   sharedMcpServers: SharedMcpServer[]
   toolsOff: AgentToolOffWire[]
   toolsOnly?: AgentToolOffWire[]
+  /** The agent's own command servers that do not wait for their first use. */
+  ownServersWithSession?: string[]
 }
 
 export async function startToolsFor(
@@ -47,7 +49,12 @@ export async function startToolsFor(
     : { ...(await store.settings.getSettings()), skills: undefined }
   // Most workspaces set nothing: nothing else is read for them.
   const mayHaveProfile = skills?.profiles.some((profile) => profile.tools) === true
-  if (policy.servers.length === 0 && policy.switches.length === 0 && !mayHaveProfile) return none
+  const ownServersWithSession = policy.startWithSession
+    .filter((server) => server.harness === start.agentKind)
+    .map((server) => server.name)
+  const always = ownServersWithSession.length > 0 ? { ownServersWithSession } : {}
+  if (policy.servers.length === 0 && policy.switches.length === 0 && !mayHaveProfile)
+    return { ...none, ...always }
   const repoId = await repoOf(store, start)
   const profile =
     skills && projectSkills(skills, repoId === undefined ? undefined : asRepoId(repoId)).profile
@@ -61,7 +68,7 @@ export async function startToolsFor(
     const filled = await withSecrets(store, server)
     if (filled) sharedMcpServers.push(filled)
   }
-  return { sharedMcpServers, toolsOff: off, ...(only ? { toolsOnly: only } : {}) }
+  return { sharedMcpServers, toolsOff: off, ...(only ? { toolsOnly: only } : {}), ...always }
 }
 
 /** The project a start belongs to: its task's, else the repository its folder is in. */

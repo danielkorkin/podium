@@ -62,6 +62,7 @@ const sharedTools = {
     { harness: 'claude-code', kind: 'mcp', name: 'tracker', enabled: false },
     { harness: 'claude-code', kind: 'mcp', name: 'tracker', repoId: 'repo-podium', enabled: true },
   ],
+  startWithSession: [],
 }
 /** With `?tools`: the demo project uses a profile that keeps some of them. */
 const profiled = {
@@ -268,7 +269,14 @@ const agentConfigs = (project: boolean) => [
     pluginSwitch: 'off',
     note: "Connectors you added on claude.ai are not in Claude Code's files, so they are not listed here.",
     tools: [
-      { kind: 'mcp', name: 'browser', scope: 'global', transport: 'stdio', enabled: true },
+      {
+        kind: 'mcp',
+        name: 'browser',
+        scope: 'global',
+        transport: 'stdio',
+        enabled: true,
+        onFirstUse: true,
+      },
       { kind: 'mcp', name: 'tracker', scope: 'global', transport: 'http', enabled: true },
       ...(project
         ? [{ kind: 'mcp', name: 'database', scope: 'project', transport: 'stdio', enabled: true }]

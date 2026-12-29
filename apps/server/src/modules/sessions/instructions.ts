@@ -46,6 +46,8 @@ export interface PreparedSessionInstructions {
   toolsOff?: AgentToolOffWire[]
   /** With a profile that chooses tools: the only ones of its own this start keeps. */
   toolsOnly?: AgentToolOffWire[]
+  /** The agent's own command servers that start with the session, not on first use. */
+  ownServersWithSession?: string[]
   commit(): Promise<void>
 }
 

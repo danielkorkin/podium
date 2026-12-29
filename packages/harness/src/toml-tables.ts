@@ -1,7 +1,7 @@
 /**
  * THE TABLES OF A TOML FILE AND THEIR SIMPLE VALUES, for reading which servers and plugins a
  * config names. Not a TOML parser: it knows headers, and `key = value` where the value is a
- * boolean, a string or a one-line array of strings. A value of another shape reads as `null`,
+ * boolean, a string or an array of strings alone. A value of another shape reads as `null`,
  * so a caller can tell "there" from "absent" without being handed something half-read.
  */
 export type TomlValue = string | boolean | string[] | null
@@ -32,17 +32,31 @@ function unescaped(text: string): string {
   }
 }
 
+/** A string as it reads, or null for an escape JSON does not have. */
+function exact(text: string): string | null {
+  try {
+    return JSON.parse(`"${text}"`) as string
+  } catch {
+    return null
+  }
+}
+
 function readValue(text: string): TomlValue {
   const value = text.trim()
   if (/^true\b/.test(value)) return true
   if (/^false\b/.test(value)) return false
   const basic = /^"((?:[^"\\]|\\.)*)"/.exec(value)
-  if (basic && !value.startsWith('"""')) return unescaped(basic[1] ?? '')
+  if (basic && !value.startsWith('"""')) return exact(basic[1] ?? '')
   const literal = /^'([^']*)'/.exec(value)
   if (literal && !value.startsWith("'''")) return literal[1] ?? ''
   if (value.startsWith('[')) {
-    const items = value.match(/"(?:[^"\\]|\\.)*"|'[^']*'/g) ?? []
-    return items.map((item) => (item[0] === '"' ? unescaped(item.slice(1, -1)) : item.slice(1, -1)))
+    const string = /"(?:[^"\\]|\\.)*"|'[^']*'/g
+    const items = (value.match(string) ?? []).map((item) =>
+      item[0] === '"' ? exact(item.slice(1, -1)) : item.slice(1, -1),
+    )
+    // Anything else in it, a comment included, and what was read is not the array.
+    const alone = /^\[[\s,]*\]\s*(?:#.*)?$/.test(value.replace(string, ''))
+    return alone && items.every((item) => item !== null) ? items : null
   }
   return null
 }

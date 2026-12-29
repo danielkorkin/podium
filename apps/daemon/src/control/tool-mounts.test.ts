@@ -3,6 +3,7 @@
  * configuration every adapter and server driver reads, and the grants that name each mounted
  * server so the posture section allows its tools. Nothing of it is stored.
  */
+import { codexMcpArgs } from '@podium/harness'
 import { testHarnessContext } from '@podium/harness/driver/testing'
 import { asSessionId } from '@podium/model'
 import type { ToolMount } from '@podium/protocol'
@@ -78,6 +79,52 @@ describe('tool mounts on the daemon', () => {
     expect(
       JSON.parse(toolMountsMcpConfig([], [files], () => undefined) ?? '').mcpServers.files,
     ).toEqual({ ...direct, shared: true })
+  })
+
+  it('an agent’s own command server gets the stand-in under its name, with all it had', () => {
+    const start = { hostBin: '/podium-host', catalogDir: '/c' }
+    const own = {
+      name: 'files',
+      command: 'npx',
+      args: ['x'],
+      env: { A: '1' },
+      fields: { timeout: 9 },
+      identity: 'i',
+    }
+    const config = toolMountsMcpConfig([], [], () => start, [own]) ?? ''
+    const { args } = JSON.parse(config).mcpServers.files
+    expect(args.slice(-3)).toEqual(['--', 'npx', 'x'])
+    expect(JSON.parse(config).mcpServers).toEqual({
+      files: {
+        command: '/podium-host',
+        args,
+        env: { A: '1' },
+        fields: { timeout: 9 },
+        shared: true,
+      },
+    })
+    const { env: _env, fields: _fields, ...bare } = own
+    expect(
+      codexMcpArgs(
+        toolMountsMcpConfig([], [], () => start, [bare]),
+        'harness',
+        'darwin',
+      ),
+    ).toEqual({
+      args: [
+        '-c',
+        'mcp_servers.files.command="/podium-host"',
+        '-c',
+        `mcp_servers.files.args=${JSON.stringify(args)}`,
+      ],
+      env: {},
+    })
+    // A shared server of the same name wins, and with no stand-in the agent keeps its own.
+    const shared = { type: 'http' as const, name: 'files', url: 'http://x.test/', headers: {} }
+    expect(
+      JSON.parse(toolMountsMcpConfig([], [shared], () => start, [own]) ?? '').mcpServers.files.url,
+    ).toBe('http://x.test/')
+    expect(toolMountsMcpConfig([], [], () => undefined, [own])).toBeUndefined()
   })
 
   it('a spawn with mounts gives the spec an inline declaration and grants naming the server', () => {

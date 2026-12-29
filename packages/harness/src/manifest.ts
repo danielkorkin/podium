@@ -26,6 +26,7 @@ import type { ReadConfiguredTools } from './configured-tools.js'
 import type { HarnessContextSection } from './context-types.js'
 import { canonicalDriverIdOf, RETIRED_DRIVER_IDS } from './driver-alias.js'
 import type { HarnessContext } from './harness-context-types.js'
+import type { ReadOwnCommandServers } from './own-servers.js'
 import type { PostureSection, SwitchedOffTool } from './posture-types.js'
 import type {
   Declared,
@@ -2374,6 +2375,8 @@ export interface AgentManifest {
   projectRules: HarnessProjectRules
   /** The MCP servers and plugins this agent is already set up with (names only). */
   configuredTools: ReadConfiguredTools
+  /** Its own command servers that a session can start on first use. Absent: none can. */
+  ownCommandServers?: ReadOwnCommandServers
   /** Native-conversation discovery provider. */
   discovery: ConversationProvider
 

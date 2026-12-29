@@ -867,6 +867,9 @@ export class SessionRun {
               : {}),
             ...(prepared.toolsOff?.length ? { toolsOff: prepared.toolsOff } : {}),
             ...(prepared.toolsOnly ? { toolsOnly: prepared.toolsOnly } : {}),
+            ...(prepared.ownServersWithSession?.length
+              ? { ownServersWithSession: prepared.ownServersWithSession }
+              : {}),
           })
           committed = prepared
         },

@@ -24,6 +24,7 @@ import {
   initialAgentState,
   locateClaudeSessionFile,
   type ObservedAgentState,
+  type OwnCommandServer,
   observeWithCodexProcessLease,
   parseClaudeTranscriptSegmentId,
   reduceAgentState,
@@ -105,6 +106,10 @@ export type SpawnControl = Extract<ControlMessage, { type: 'spawn' }> & {
   toolsOff?: AgentToolOffWire[]
   /** With a profile: the only ones it keeps. Worked into `toolsOff` before the launch. */
   toolsOnly?: AgentToolOffWire[]
+  /** The agent's own command servers that start with the session, not on first use. */
+  ownServersWithSession?: string[]
+  /** The ones that start on first use, read from this machine's config before the launch. */
+  ownServers?: OwnCommandServer[]
 }
 export type ReattachControl = Extract<ControlMessage, { type: 'reattach' }>
 

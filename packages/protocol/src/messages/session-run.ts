@@ -427,5 +427,8 @@ export const SessionStartMaterialMessage = z.object({
    * set up there; empty keeps none.
    */
   toolsOnly: z.array(AgentToolOffWire).max(8192).optional(),
+  /** The agent's own command servers to start with the session. Any other starts on first use
+   *  where the machine can do that. */
+  ownServersWithSession: z.array(z.string().min(1).max(256)).max(4096).optional(),
 })
 export type SessionStartMaterialMessage = z.infer<typeof SessionStartMaterialMessage>

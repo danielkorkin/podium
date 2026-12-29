@@ -241,3 +241,19 @@ it('an unreachable machine shows the reason and can be asked again', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('browser')).toBeTruthy()
 })
+
+it('a command server that starts on first use can be set to start with every session', async () => {
+  const claude = answer()
+  Object.assign(claude.answer.harnesses[0]?.tools[0] ?? {}, { onFirstUse: true })
+  h.ask.mockResolvedValue(claude)
+  mount({ startWithSession: [{ harness: 'codex', name: 'browser' }] })
+  const row = await screen.findByRole('switch', { name: 'Start browser with every session' })
+  expect(row.getAttribute('aria-checked')).toBe('false')
+  fireEvent.click(row)
+  await waitFor(() => expect(patch).toHaveBeenCalled())
+  expect(patch.mock.calls[0]?.[0].agentTools.startWithSession).toEqual([
+    { harness: 'codex', name: 'browser' },
+    { harness: 'claude-code', name: 'browser' },
+  ])
+  expect(screen.queryByRole('switch', { name: /Start maps/ })).toBeNull()
+})

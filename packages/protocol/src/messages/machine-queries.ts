@@ -427,6 +427,8 @@ export const HarnessToolWire = z.object({
   transport: z.enum(['http', 'stdio']).optional(),
   /** Off in the agent's own config, whatever Podium says. */
   enabled: z.boolean(),
+  /** This machine can start it on first use, unless the settings name it. */
+  onFirstUse: z.boolean().optional(),
 })
 export type HarnessToolWire = z.infer<typeof HarnessToolWire>
 

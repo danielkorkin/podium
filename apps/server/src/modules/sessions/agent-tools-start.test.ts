@@ -75,6 +75,13 @@ describe('agent tools at a session start', () => {
     expect(cursor.material.toolsOff ?? []).toEqual([])
   })
 
+  it('names the agent’s own servers that start with every session, and only that agent’s', async () => {
+    const o = await makeOracle({ runSessionRuns: false })
+    await setPolicy(o, { startWithSession: [{ harness: 'claude-code', name: 'files' }] })
+    expect((await start(o)).material.ownServersWithSession).toEqual(['files'])
+    expect((await start(o, 'cursor')).material.ownServersWithSession).toBeUndefined()
+  })
+
   it('a server whose secret is not saved is left out; the start goes on', async () => {
     const o = await makeOracle({ runSessionRuns: false })
     await setPolicy(o, POLICY)

@@ -9,6 +9,8 @@
  * below, never the raw text.
  */
 
+import { isObject } from './configured-tools.js'
+
 export type McpServerEntry = { readonly name: string; readonly shared: boolean } & (
   | { readonly type: 'http'; readonly url: string; readonly headers: Record<string, string> }
   | {
@@ -16,6 +18,8 @@ export type McpServerEntry = { readonly name: string; readonly shared: boolean }
       readonly command: string
       readonly args: readonly string[]
       readonly env: Record<string, string>
+      /** Other fields of the definition, for the agent whose own config it repeats. */
+      readonly fields?: Record<string, unknown>
     }
 )
 
@@ -26,6 +30,7 @@ type RawServer = {
   command?: unknown
   args?: unknown
   env?: unknown
+  fields?: unknown
 }
 
 const strings = (value: unknown): Record<string, string> =>
@@ -55,7 +60,16 @@ export function mcpServerEntries(mcpConfig: string | undefined, refusal: string)
     } else if (typeof server.command === 'string' && server.command) {
       const args = Array.isArray(server.args) ? server.args.map(String) : []
       const env = strings(server.env)
-      out.push({ name, shared, type: 'stdio', command: server.command, args, env })
+      const { fields } = server
+      out.push({
+        name,
+        shared,
+        type: 'stdio',
+        command: server.command,
+        args,
+        env,
+        ...(isObject(fields) ? { fields } : {}),
+      })
     }
   }
   return out
@@ -71,6 +85,7 @@ export function commonMcpServer(entry: McpServerEntry): Record<string, unknown> 
     }
   }
   return {
+    ...entry.fields,
     command: entry.command,
     args: [...entry.args],
     ...(Object.keys(entry.env).length > 0 ? { env: { ...entry.env } } : {}),

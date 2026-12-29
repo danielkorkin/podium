@@ -59,7 +59,7 @@ import {
 const EVERY_SKILL = 'every-skill'
 const NOTHING_SET: SkillPreferences = { projects: [], profiles: [], defaultProfileId: '' }
 
-const NO_TOOLS: AgentToolsPolicy = { servers: [], projects: [], switches: [] }
+const NO_TOOLS: AgentToolsPolicy = { servers: [], projects: [], switches: [], startWithSession: [] }
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
 const toolCount = (tools: AgentToolSelection): number =>

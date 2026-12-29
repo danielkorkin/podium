@@ -36,6 +36,7 @@ import { codexDescriptor } from './descriptor.js'
 import { createCodexConversationProvider } from './discovery.js'
 import { codexInstall, codexManagedInstall } from './install.js'
 import { codexInstrumentation } from './instrumentation.js'
+import { codexOwnCommandServers } from './own-servers.js'
 import { createOwnedCodexRolloutResolver, hostProcessInspection } from './owned-rollout.js'
 import {
   CHATGPT_PLAN_TOKEN_VARIABLE,
@@ -479,6 +480,7 @@ export const codexManifest: AgentManifest = {
   skills: codexSkills,
   projectRules: codexProjectRules,
   configuredTools: codexConfiguredTools,
+  ownCommandServers: (input) => codexOwnCommandServers(input),
   launch(opts) {
     // Session identity never enters model-visible instructions.
     // Official hooks bind the stable Podium pane id to Codex's native thread id.

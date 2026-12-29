@@ -58,6 +58,7 @@ import { noDurableBackendRefusal } from '../durable-backend'
 import { managementLoginCommandFor } from '../harness-management.js'
 import { countFrame } from '../loop-attribution'
 import type { Tier } from '../output-scheduler'
+import { ownServersOnFirstUse } from '../own-servers'
 import { decideReopenScreen } from '../reopen-policy'
 import { driverTiming } from '../runtime/driver-timing'
 import { handleFor, runtimeDriverIdFor } from '../runtime/handlers'
@@ -1208,7 +1209,7 @@ async function launchAgentTerminal(ctx: DaemonContext, msg: SpawnControl): Promi
       msg.agentKind as BuiltinHarnessKind,
       msg.sessionId,
     )
-    const settled = await withKnownToolsOff(msg, harnessContext)
+    const settled = await withOwnTools(msg, harnessContext)
     const base = sessionSpecForSpawn(
       settled,
       { driverId: profile.driverId, auth: 'unknown', role: 'interactive' },
@@ -1533,6 +1534,21 @@ async function withKnownToolsOff(
   return { ...rest, toolsOff }
 }
 
+/** The spawn with the agent's own tools settled for this machine: the ones it goes without, and
+ *  the command servers that start on first use. */
+async function withOwnTools(msg: SpawnControl, context: HarnessContext): Promise<SpawnControl> {
+  const settled = await withKnownToolsOff(msg, context)
+  const ownServers = await ownServersOnFirstUse({
+    sessionId: msg.sessionId,
+    harness: msg.agentKind,
+    context,
+    workdir: msg.cwd,
+    off: settled.toolsOff,
+    withSession: msg.ownServersWithSession,
+  })
+  return ownServers.length > 0 ? { ...settled, ownServers } : settled
+}
+
 /** How a spawn frame selects its driver, for {@link sessionSpecForSpawn}. */
 interface SpawnSelection {
   /** Absent for a plain terminal, which no driver runs. */
@@ -1570,7 +1586,7 @@ function plainSpecForSpawn(msg: SpawnControl, selection: SpawnSelection): PlainT
       : { supported: false, reason: 'the server prepared no instructions for this session' },
     // THE SESSION'S TOOL MOUNTS (POD-7776), for this process start only: rendered by the
     // harness adapter (terminal) or handed to the server driver, never stored.
-    mcpServers: toolMountsSpec(msg.toolMounts, msg.sharedMcpServers),
+    mcpServers: toolMountsSpec(msg.toolMounts, msg.sharedMcpServers, msg.ownServers),
     ...(msg.env ? { env: msg.env } : {}),
     // An executor takes its first prompt as a turn, not at creation — the
     // headless driver refuses `initialPrompt`.
@@ -2583,7 +2599,7 @@ export async function launchServerDriverSession(
         resolution.driverId,
         msg.sessionId,
       ))
-    const settled = await withKnownToolsOff(msg, harnessContext)
+    const settled = await withOwnTools(msg, harnessContext)
     const spec = sessionSpecForSpawn(
       settled,
       {

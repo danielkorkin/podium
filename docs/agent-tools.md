@@ -36,8 +36,29 @@ Turn on **Start with every session** for a server that works in the background, 
 watches files. Also turn it on if your organization's agent policy allows or blocks MCP servers by
 command: the policy sees the stand-in's command, not the server's.
 
-On Windows a shared server starts with every session. So do servers in an agent's own config, on
-every system: Podium does not change how those start.
+On Windows a shared server starts with every session.
+
+### Servers in an agent's own config
+
+The command servers you set up in Claude Code or Codex yourself start on first use too, on macOS and
+Linux. Podium does not edit the config: it gives each session the same server under the same name,
+with the stand-in in front, and the agent uses that one instead. Tool names and the rules you set
+for them stay the same. To have a server run from the start, turn on **Start … with every session**
+under its name in **Already set up in your agents**.
+
+These still start with every session, as the agent does it:
+
+- servers from a project's config (such as `.mcp.json`), ones added for a single folder, and any
+  server whose name a project also uses, so the agent still asks whether to trust them;
+- servers that come with a plugin;
+- all of an agent's servers, when a rule on this machine allows or blocks servers by command, or
+  when a device manager set the agent up. The same goes for Codex when its organization sends it
+  settings;
+- all of an agent's servers, when its config cannot be read;
+- an agent process that starts again by itself after the Podium daemon restarted.
+
+Claude Code keeps a copy of the rules its organization's server sends. On a machine where it has
+never run, that copy is not there yet, so Podium cannot see such a rule for the first session.
 
 Podium does not approve a shared server's tools: the agent asks as it does for any other server.
 Agents acting for a person cannot change these settings, because a shared server is a command to run.

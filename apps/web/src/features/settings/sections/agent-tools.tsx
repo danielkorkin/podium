@@ -15,13 +15,14 @@ import {
   asRepoId,
   projectSkills,
   withAgentToolProjectChoice,
+  withAgentToolStart,
   withAgentToolSwitch,
   withProjectSkills,
 } from '@podium/model/browser'
 import type { PodiumSettings } from '@podium/runtime'
 import { Plus } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
@@ -442,7 +443,7 @@ const OwnTools = observer(function OwnTools({
               policy={settings.agentTools}
               project={project}
               profile={profile}
-              write={(switches) => patch({ agentTools: { ...settings.agentTools, switches } })}
+              write={(next) => patch({ agentTools: { ...settings.agentTools, ...next } })}
             />
           </SettingsPageSection>
         ))}
@@ -461,7 +462,7 @@ const HarnessToolList = observer(function HarnessToolList({
   policy: AgentToolsPolicy
   project: SettingsRepository | undefined
   profile: AgentToolSelection | undefined
-  write: (switches: AgentToolsPolicy['switches']) => void
+  write: (next: Partial<AgentToolsPolicy>) => void
 }) {
   // A switch for something this machine does not have still counts on the ones that do.
   const elsewhere = policy.switches.filter(
@@ -485,6 +486,10 @@ const HarnessToolList = observer(function HarnessToolList({
           rows.some((tool) => tool.kind === 'plugin') &&
           'Podium cannot turn off this agent’s plugins.',
       ].filter(Boolean)
+  if (!project && tools.some((tool) => tool.onFirstUse))
+    hints.push(
+      'Its command servers start when a session first uses them, which saves memory. Start one with every session if it works in the background.',
+    )
   return (
     <Section title={kindLabel(harness)} hint={hints.join(' ') || undefined}>
       {error && (
@@ -514,12 +519,25 @@ const HarnessToolList = observer(function HarnessToolList({
           )
         if (!project)
           return (
-            <SwitchRow
-              key={key}
-              {...shared}
-              value={everywhere}
-              onChange={(on) => write(withAgentToolSwitch(policy, id, on ? undefined : false))}
-            />
+            <Fragment key={key}>
+              <SwitchRow
+                {...shared}
+                value={everywhere}
+                onChange={(on) =>
+                  write({ switches: withAgentToolSwitch(policy, id, on ? undefined : false) })
+                }
+              />
+              {everywhere && tool.onFirstUse && (
+                <SwitchRow
+                  label={`Start ${tool.name} with every session`}
+                  setting="agentTools.startWithSession"
+                  value={policy.startWithSession.some(
+                    (s) => s.harness === harness && s.name === tool.name,
+                  )}
+                  onChange={(on) => write({ startWithSession: withAgentToolStart(policy, id, on) })}
+                />
+              )}
+            </Fragment>
           )
         const { repoId } = project
         const own = policy.switches.find(
@@ -542,7 +560,9 @@ const HarnessToolList = observer(function HarnessToolList({
                 : profile?.[tool.kind === 'mcp' ? 'mcp' : 'plugins'].includes(tool.name),
             )}
             onChange={(choice) =>
-              write(withAgentToolSwitch(policy, { ...id, repoId }, enabledOf(choice)))
+              write({
+                switches: withAgentToolSwitch(policy, { ...id, repoId }, enabledOf(choice)),
+              })
             }
           />
         )

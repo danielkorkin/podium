@@ -10,6 +10,7 @@ import { registerQueryKind } from '../machine-queries/kinds'
 import { driverHarnessContextFrom } from '../session-harness-context'
 import { repoRootOf } from '../session-posture'
 import type { DaemonContext } from './context'
+import { firstUseStart } from './tool-mounts'
 
 const MAX_TOOLS = 1024
 
@@ -44,12 +45,22 @@ export async function readHarnessTools(
     const { mcpSwitch, pluginSwitch, note } = adapter.capabilities.agentTools
     const facts = { harness, mcpSwitch, pluginSwitch, ...(note ? { note } : {}) }
     try {
-      const tools = await adapter.configuredTools({
+      const input = {
         context: driverHarnessContextFrom(ctx, installs, harness, undefined),
         ...(cwd ? { workdir: cwd } : {}),
         ...(repoRoot ? { repoRoot } : {}),
-      })
-      const named = tools.filter((tool) => tool.name !== '' && tool.name.length <= 256)
+      }
+      const tools = await adapter.configuredTools(input)
+      // The same read a start makes, so the page offers the choice only where it counts.
+      const own = firstUseStart()
+        ? await adapter.ownCommandServers?.(input).catch(() => [])
+        : undefined
+      const onFirstUse = new Set(own?.map((server) => server.name))
+      const named = tools
+        .filter((tool) => tool.name !== '' && tool.name.length <= 256)
+        .map((tool) =>
+          tool.kind === 'mcp' && onFirstUse.has(tool.name) ? { ...tool, onFirstUse: true } : tool,
+        )
       return { ...facts, tools: named.slice(0, MAX_TOOLS) }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)

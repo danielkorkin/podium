@@ -157,7 +157,7 @@ describe('the composed blob still parses exactly as before', () => {
     // across the whole product.
     expect(DEFAULT_SETTINGS).toEqual({
       // No shared MCP server and nothing switched off: agents start as they are set up.
-      agentTools: { servers: [], projects: [], switches: [] },
+      agentTools: { servers: [], projects: [], switches: [], startWithSession: [] },
       roles: {
         coding: {
           accountId: '',

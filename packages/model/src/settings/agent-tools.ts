@@ -8,7 +8,8 @@
  *    may say otherwise (`projects`).
  *  - THE SWITCHES (`switches`): MCP servers and plugins a person already set up in an agent's
  *    own config. Podium never edits those files: a switch only says what one session starts
- *    without. A switch for a project wins over the one for everywhere.
+ *    without. A switch for a project wins over the one for everywhere. `startWithSession` names
+ *    the command servers among them that start with every session and not on first use.
  *
  * Written by an admin person, never by an agent acting for one: a `stdio` server is a command
  * every machine runs. A header or variable marked `secret` holds no value here. The value is a
@@ -115,6 +116,13 @@ export const AgentToolSwitch = z.object({
 })
 export type AgentToolSwitch = z.infer<typeof AgentToolSwitch>
 
+/** One command server of an agent's own config that starts with every session. */
+export const AgentToolWithSession = z.object({
+  harness: HarnessName,
+  name: z.string().min(1).max(256),
+})
+export type AgentToolWithSession = z.infer<typeof AgentToolWithSession>
+
 export const AgentToolsPolicy = z.object({
   servers: z
     .array(AgentToolServer)
@@ -128,6 +136,7 @@ export const AgentToolsPolicy = z.object({
     .default([]),
   projects: z.array(AgentToolProjectChoice).max(4096).default([]),
   switches: z.array(AgentToolSwitch).max(4096).default([]),
+  startWithSession: z.array(AgentToolWithSession).max(4096).default([]),
 })
 export type AgentToolsPolicy = z.infer<typeof AgentToolsPolicy>
 
@@ -250,6 +259,16 @@ export function withAgentToolSwitch(
   if (enabled === undefined) return rest
   const { harness, kind, name, repoId } = tool
   return [...rest, { harness, kind, name, ...(repoId !== undefined ? { repoId } : {}), enabled }]
+}
+
+/** The policy's `startWithSession` with one server in it, or out of it. */
+export function withAgentToolStart(
+  policy: Pick<AgentToolsPolicy, 'startWithSession'>,
+  { harness, name }: AgentToolWithSession,
+  withSession: boolean,
+): AgentToolWithSession[] {
+  const rest = policy.startWithSession.filter((s) => s.harness !== harness || s.name !== name)
+  return withSession ? [...rest, { harness, name }] : rest
 }
 
 // ---- secrets ----

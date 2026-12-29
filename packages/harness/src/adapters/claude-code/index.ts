@@ -36,6 +36,7 @@ import {
   claudeCodeInstrumentation,
   configureClaudeTranscriptClassifier,
 } from './instrumentation.js'
+import { claudeOwnCommandServers } from './own-servers.js'
 import { claudeCodePosture } from './posture.js'
 import { claudeProjectRules } from './project-rules.js'
 import { claudeStaysAfterReset } from './reset-setting.js'
@@ -263,6 +264,7 @@ export const claudeCodeManifest: AgentManifest = {
   skills: claudeSkills,
   projectRules: claudeProjectRules,
   configuredTools: claudeConfiguredTools,
+  ownCommandServers: (input) => claudeOwnCommandServers(input),
   launch(opts) {
     const instructions = composeAgentInstructions(opts.instructions)
     const mcp = claudeMcpMount(opts.mcpConfig, opts.runtimeDir)
