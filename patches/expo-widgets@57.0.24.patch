@@ -73,3 +73,26 @@ index afaa72c..dff4ed9 100644
 +if (result.error || result.status !== 0) {
    process.exit(1);
  }
+diff --git a/ios/Widgets/WidgetLiveActivity.swift b/ios/Widgets/WidgetLiveActivity.swift
+index 24d4571..1e4eec0 100644
+--- a/ios/Widgets/WidgetLiveActivity.swift
++++ b/ios/Widgets/WidgetLiveActivity.swift
+@@ -37,7 +37,7 @@ public struct WidgetLiveActivity: Widget {
+       // widgetURL modifier is undefined behavior, and layouts can set their own through
+       // the widgetURL modifier from @expo/ui.
+       let banner = LiveActivityBannerView(context: context, nodes: nodes)
+-      if let url = context.attributes.url.flatMap(URL.init(string:)) {
++      if let url = (context.attributes.url ?? nodes["url"] as? String).flatMap(URL.init(string:)) {
+         banner.widgetURL(url)
+       } else {
+         banner
+@@ -68,7 +68,8 @@ public struct WidgetLiveActivity: Widget {
+       } minimal: {
+         LiveActivitySectionView(context: context, nodes: nodes, sectionName: "minimal")
+       }
+-      if let url = context.attributes.url.flatMap(URL.init(string:)) {
++      // Podium: the layout may return `url`, so that a tap follows the current content.
++      if let url = (context.attributes.url ?? nodes["url"] as? String).flatMap(URL.init(string:)) {
+         return island.widgetURL(url)
+       }
+       return island

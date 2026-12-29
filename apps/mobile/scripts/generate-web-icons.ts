@@ -42,6 +42,21 @@ const ICON_PNG = join(ROOT, 'assets', 'icon.png')
 writeFileSync(ICON_PNG, await sharp(SRC, { density: 384 }).resize(1024, 1024).png().toBuffer())
 console.log('assets/icon.png 1024')
 
+/** The rounded mark, at 3x of its largest size, for widgets: they load it from their own source. */
+const WIDGET_MARK = join(ROOT, 'src', 'widgets', 'mark-png.ts')
+const markPng = await sharp(BROWSER_SRC, { density: 384 })
+  .resize(72, 72)
+  .png({ palette: true })
+  .toBuffer()
+writeFileSync(
+  WIDGET_MARK,
+  `/** Written by scripts/generate-web-icons.ts from assets/icon-browser.svg. */
+export const MARK_PNG =
+  'data:image/png;base64,${markPng.toString('base64')}'
+`,
+)
+console.log('src/widgets/mark-png.ts 72')
+
 /**
  * Native launch chrome is the same bare Dark Ink ground as the PWA launch
  * images. The transparent pixel replaces Expo's target-grid template without

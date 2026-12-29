@@ -11,18 +11,26 @@ export interface AllWorkProps {
   serverId: string
   working: number
   waiting: number
-  /** The one that has waited longest. */
+  /** The one that has waited longest. `title` and `text` are null on a private phone. */
   needs: {
-    sessionId: string
+    /** What to open: exactly one of the two is set. */
+    sessionId: string | null
+    issueId: string | null
     title: string | null
-    kind: 'question' | 'approval' | 'permission' | 'error' | 'offer'
+    kind: 'question' | 'approval' | 'permission' | 'error' | 'offer' | 'other'
+    /** What it asks, in one line. */
+    text: string | null
+    /** When the wait began (ISO); null when that is not known. */
+    since: string | null
   } | null
-  /** The task of the most recently active working session, with its finished steps. */
+  /** The task `needs` belongs to, or else that of the most recently active agent. */
   top: {
     issueId: string
     ref: string | null
     title: string | null
     done: number
+    waiting: number
+    working: number
     total: number
   } | null
   updatedAt: string
