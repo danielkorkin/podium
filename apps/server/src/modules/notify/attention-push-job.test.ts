@@ -167,6 +167,67 @@ describe('attention push jobs', () => {
     expect(ntfy).toHaveBeenCalledTimes(1)
   })
 
+  describe('while the person is away', () => {
+    const overseerId = asSessionId('overseer-session')
+    /** An overseer of the person, at work. */
+    async function overseen(owner = firstAdminMemberId()) {
+      await seedAgentSessions(store, [overseerId])
+      const row = (await store.sessions.getSession(overseerId))!
+      await seedSessionRow(store, fixtureWriteScope(), {
+        ...row,
+        role: 'overseer',
+        ownerUserId: owner,
+        status: 'live',
+        agentState: state('working'),
+        agentStateLive: true,
+      })
+      await store.settings.userPreferences.set(owner, 'away.enabled', true, at)
+      const run = await store.overseer.openOrGetRun(owner, at)
+      expect(await store.overseer.startSession(run.id, overseerId, at)).toBeTruthy()
+      return run
+    }
+
+    it('sends nothing while an overseer works, and nothing of it later', async () => {
+      const run = await overseen()
+      await change(state('needs_user'))
+      await runJobNow(store.database, kinds, target())
+      expect(ntfy).not.toHaveBeenCalled()
+      await store.overseer.askHandover(run.id, at)
+      expect(await store.database.jobs.ofKind(store.workspaceId, ATTENTION_PUSH.kind)).toEqual([])
+      // With the handover asked, the next one goes out as the person set it.
+      await change(state('errored'))
+      await runJobNow(store.database, kinds, target())
+      expect(ntfy).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves another member’s pushes alone', async () => {
+      const other = asUserId('away-member')
+      await memberFacts(store).create(
+        {
+          id: other,
+          displayName: 'Away member',
+          email: 'person@example.com',
+          role: 'member',
+          createdAt: at,
+          disabledAt: null,
+        },
+        'unused',
+      )
+      await overseen(other)
+      await change(state('needs_user'))
+      await runJobNow(store.database, kinds, target())
+      expect(ntfy).toHaveBeenCalledTimes(1)
+    })
+
+    it('never pushes the overseer’s own turns', async () => {
+      const row = (await store.sessions.getSession(id))!
+      await seedSessionRow(store, fixtureWriteScope(), { ...row, role: 'overseer' })
+      await change(state('needs_user'))
+      await runJobNow(store.database, kinds, target())
+      expect(ntfy).not.toHaveBeenCalled()
+    })
+  })
+
   it('rolls scheduling back with the state change', async () => {
     await expect(
       store.transact(async () => {

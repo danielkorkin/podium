@@ -1881,6 +1881,30 @@ export const API_ALONE_INPUTS: Readonly<Record<string, readonly ApiAloneCase[]>>
   'sync:overseer.hold': [
     { name: 'a person submits it', input: () => ({ id: 'ixn_1', why: 'Only you know.' }) },
   ],
+  'sync:overseer.note': [
+    { name: 'a person submits it', input: () => ({ text: 'The build is green.' }) },
+  ],
+  'sync:overseer.decided': [
+    { name: 'a person submits it', input: () => ({ text: 'Took Postgres.' }) },
+  ],
+  'sync:overseer.moved': [
+    { name: 'a person submits it', input: () => ({ text: 'Started a task.' }) },
+  ],
+  'sync:overseer.say': [{ name: 'a person submits it', input: () => ({ text: 'Will do.' }) }],
+  'sync:overseer.block': [
+    { name: 'a person submits it', input: () => ({ text: 'Sign in', why: 'A secret' }) },
+  ],
+  'sync:overseer.clear': [{ name: 'a person submits it', input: () => ({ item: 'none' }) }],
+  'sync:overseer.tell': [
+    { name: 'a person submits it', input: () => ({ to: ['none'], text: 'Go on.' }) },
+  ],
+  // Its person's (POD-163): nobody is away, so what they write waits for the next overseer.
+  'sync:overseer.write': [
+    { name: 'a note for the next overseer', input: () => ({ text: 'Leave billing alone.' }) },
+  ],
+  'sync:overseer.answerItem': [
+    { name: 'an item that is not there', input: () => ({ item: 'none', answer: 'Yes' }) },
+  ],
   // A person's read mark and snooze, by row (POD-8157).
   'trpc:sessions.markRead': throughRoute(MARK_READS, 'mark_read'),
   'sync:sessions.markRead': MARK_READS,

@@ -9,7 +9,10 @@ import { ServiceLifetime } from './lifetime'
  * client is off screen, as an agent's attention does (POD-8422). Every other kind waits in the
  * tray.
  */
-const ALERTING_NOTICE_KINDS: ReadonlySet<string> = new Set(['concertmaster-ask'])
+const ALERTING_NOTICE_KINDS: ReadonlySet<string> = new Set([
+  'concertmaster-ask',
+  'overseer-blocked',
+])
 
 /** How many alerted notice ids are remembered, so a later change of one never alerts again. */
 const ALERTED_KEPT = 500

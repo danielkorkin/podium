@@ -67,6 +67,16 @@ export const API_DRIVEN: ReadonlySet<string> = new Set<string>([
   // What it decides of its person's prompts (POD-156).
   'sync:overseer.answer',
   'sync:overseer.hold',
+  // Its log, items and messages, and what its person says to it (POD-163).
+  'sync:overseer.answerItem',
+  'sync:overseer.block',
+  'sync:overseer.clear',
+  'sync:overseer.decided',
+  'sync:overseer.moved',
+  'sync:overseer.note',
+  'sync:overseer.say',
+  'sync:overseer.tell',
+  'sync:overseer.write',
   // A person's read mark and snooze, by row (POD-8157).
   'trpc:sessions.markRead',
   'trpc:sessions.markUnread',
@@ -811,6 +821,16 @@ export const REGISTRATION_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, 
   // By row, with a saved `session.answer` or a stored message, in every process (POD-156).
   ['overseer.answer', A],
   ['overseer.hold', A],
+  // On its run's entries and messages, in every process (POD-163).
+  ['overseer.answerItem', A],
+  ['overseer.block', A],
+  ['overseer.clear', A],
+  ['overseer.decided', A],
+  ['overseer.moved', A],
+  ['overseer.note', A],
+  ['overseer.say', A],
+  ['overseer.tell', A],
+  ['overseer.write', A],
 ])
 
 /** The registrations of `sync.submit` (the composed registry's names; the census holds it equal). */
@@ -918,8 +938,17 @@ export const SYNC_REGISTRATIONS: readonly string[] = [
   'offer.clear',
   'offer.set',
   'overseer.answer',
+  'overseer.answerItem',
+  'overseer.block',
+  'overseer.clear',
+  'overseer.decided',
   'overseer.handover',
   'overseer.hold',
+  'overseer.moved',
+  'overseer.note',
+  'overseer.say',
+  'overseer.tell',
+  'overseer.write',
   'projectCommands.forgetApprovals',
   'projectCommands.setOverrides',
   'records.agentProfile.create',

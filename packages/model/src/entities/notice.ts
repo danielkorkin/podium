@@ -31,6 +31,8 @@ export const NOTICE_KINDS = [
   'runtime-event-set-aside',
   /** A Concertmaster asks its person something; open while the ask is (POD-8422). */
   'concertmaster-ask',
+  /** An agent cannot go on without its person, who is away; open while anything is (POD-163). */
+  'overseer-blocked',
 ] as const
 export type NoticeKind = (typeof NOTICE_KINDS)[number]
 

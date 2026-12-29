@@ -105,6 +105,8 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   'notifications.notices.serverHealth',
   // POD-8422: push for a Concertmaster's ask.
   'notifications.notices.concertmasterAsk',
+  // POD-163: push for what away mode's overseer is blocked on.
+  'notifications.notices.overseerBlocked',
   // POD-7528: a Concertmaster's activity labels.
   'concertmaster.activityLabels',
   // POD-7719: the person's time zone, as their browser reported it.
@@ -132,6 +134,8 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   'away.instructions',
   'away.thisTime.policy',
   'away.thisTime.instructions',
+  // POD-163: what a person wrote for their next overseer.
+  'away.note',
 ] as const
 
 /** Lifted by the frozen SQL but since removed from the live shape. A stored row

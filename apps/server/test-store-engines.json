@@ -422,6 +422,7 @@
     "apps/server/src/monitors.test.ts": "Monitors match, group and send by their own SQL (POD-155 to POD-160), which must hold on Postgres too.",
     "apps/server/src/monitors.time.test.ts": "Monitors match, group and send by their own SQL (POD-155 to POD-160), which must hold on Postgres too.",
     "apps/server/src/operator-routes.test.ts": "Previously in the store shard; its store behavior still runs on Postgres after an import-graph change moved it to another cache shard.",
+    "apps/server/src/overseer-messages.test.ts": "What an overseer logs, leaves for its person and sends (POD-163): the open items, the brake and the one push must hold on both store engines.",
     "apps/server/src/relay.archive-cascade.test.ts": "Issue archive cascades assert durable session rows, follower catch-up and machine park/free ordering on both engines.",
     "apps/server/src/relay.model-catalog.test.ts": "Saved model reports publish USE-level machine access records and survive server restart on both engines (POD-8008).",
     "apps/server/src/repo-registry.test.ts": "Registration writes and their machine setting revisions run on both engines.",

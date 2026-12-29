@@ -19,6 +19,8 @@ const PUSH_SWITCH: Readonly<Record<NoticeKind, keyof NoticePushPreferences | nul
   'projector-lagging': 'serverHealth',
   'runtime-event-set-aside': null,
   'concertmaster-ask': 'concertmasterAsk',
+  // Pushed though a window is visible: away mode is on, so nobody sits at it (POD-163).
+  'overseer-blocked': 'overseerBlocked',
 }
 
 /**

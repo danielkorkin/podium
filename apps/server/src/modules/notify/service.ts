@@ -1,5 +1,5 @@
-import type { AgentRuntimeState, IssueId, SessionId, SessionMeta, UserId } from '@podium/model'
-import { machinePathBasename } from '@podium/model'
+import type { AgentRuntimeState, SessionId, SessionMeta, UserId } from '@podium/model'
+import { machinePathBasename, OVERSEER_ROLE } from '@podium/model'
 import type { AgentObservation, LiveServerMessage, ServerMessage } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
 import { type AttentionNotice, attentionNotice, pushNtfy } from '../../notify'
@@ -29,9 +29,13 @@ export interface SessionNoticeInfo {
   title?: string
   cwd: string
   agentKind: string
+  role?: string
 }
 
 export interface NotifyDeps {
+  /** An overseer hears of this person's agents instead of their phone (`away/oversight.ts`). */
+  pushesHeld?(ownerUserId: UserId): Promise<boolean>
+
   getSettings(ownerUserId?: UserId): PodiumSettings | Promise<PodiumSettings>
   /** The durable podium_events log; awaited in the state report's transaction. */
   appendEvent(e: {
@@ -91,13 +95,15 @@ export class NotifyService {
       // Bus delivery is deferred past commit. A stop that won that interval
       // must not turn an earlier state projection into a fresh terminal notice.
       if (!info || info.status === 'hibernated' || info.status === 'exited') return
+      // The overseer's own turns call for nobody (POD-163).
+      if (info.role === OVERSEER_ROLE) return
       const notice = attentionNotice(this.attentionNoticeName(info), prev, next)
       if (notice && (await this.deps.needs.asksPerson(sessionId, next)))
         await this.notifyBrowsers(ownerUserId, { sessionId: info.sessionId }, notice)
     })
     bus.on('attention.raised', async ({ sessionId, ownerUserId, title, body }) => {
       const info = await this.deps.sessionInfo(sessionId)
-      if (!info) return
+      if (!info || info.role === OVERSEER_ROLE) return
       // The session wiring persists the failure before raising this live-only
       // attention event. Keeping persistence out of this listener means an
       // ownerless or disconnected session still has the same durable record.
@@ -124,8 +130,9 @@ export class NotifyService {
     const nextNtfy = next.ntfyTopic.trim()
     const sendNtfy = nextNtfy !== '' && previousNtfy !== nextNtfy
     if (!sendNtfy) return
+    if (member !== undefined && (await this.deps.pushesHeld?.(member))) return
     for (const { info, state, ownerUserId } of await this.deps.sessionStates()) {
-      if (!ownerUserId) continue
+      if (!ownerUserId || info.role === OVERSEER_ROLE) continue
       // A member's own new target hears only about that member's sessions.
       if (member !== undefined && ownerUserId !== member) continue
       if (!state) continue
@@ -208,24 +215,24 @@ export class NotifyService {
     info: SessionNoticeInfo,
     notice: AttentionNotice,
   ): Promise<void> {
-    await this.notifyBrowsers(ownerUserId, { sessionId: info.sessionId }, notice)
-    await this.delivery.notifyExternal(notice, ownerUserId, async () =>
-      [...this.deps.clients(ownerUserId)].some((c) => c.visible),
-    )
-  }
-
-  /** The person's open browsers and nothing else; each shows it only while it is off screen. */
-  async notifyBrowsers(
-    ownerUserId: UserId,
-    about: { sessionId: SessionId } | { issueId: IssueId },
-    notice: AttentionNotice,
-  ): Promise<void> {
-    if (!(await this.deps.getSettings(ownerUserId)).notifications.web) return
-    const event: LiveServerMessage = {
-      type: 'attentionEvent',
-      ...about,
-      title: notice.title,
-      body: notice.body,
+    const settings = (await this.deps.getSettings(ownerUserId)).notifications
+    if (settings.web) {
+      const event: LiveServerMessage = {
+        type: 'attentionEvent',
+        sessionId: info.sessionId,
+        title: notice.title,
+        body: notice.body,
+      }
+      for (const c of this.deps.clients(ownerUserId)) c.send(event)
+    }
+    if (external) {
+      await this.delivery.notifyExternal(
+        notice,
+        ownerUserId,
+        async () =>
+          [...this.deps.clients(ownerUserId)].some((c) => c.visible) ||
+          (await this.deps.pushesHeld?.(ownerUserId)) === true,
+      )
     }
     for (const c of this.deps.clients(ownerUserId)) c.send(event)
   }

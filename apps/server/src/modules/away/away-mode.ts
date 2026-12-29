@@ -57,6 +57,7 @@ import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
 import type { JobKindRef, JobRunContext } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
 import { endMonitorsOf } from '../monitors/delivery'
+import { returnKeptWords, sendKeptWords, takeNote } from '../overseer/person'
 import { spawnThroughLaunchRecord } from '../sessions/launch-submit'
 import { AWAY_ACTOR, AWAY_PREFERENCE } from './actor'
 import {
@@ -93,6 +94,9 @@ export { AWAY_PREFERENCE, RETURNED_BODY }
 export const LOOK_EVERY_MS = 15_000
 /** A stop this short is an agent between two turns. */
 export const IDLE_AFTER_MS = 90_000
+/** How long before a running overseer is told of an idle session: its monitors told it already
+ *  (`overseer/starting-monitors.ts`), and this is for what they missed. */
+export const BACKSTOP_AFTER_MS = 10 * 60_000
 /** One session is reported at most this often, however often it stops: a nudge that changes
  *  nothing ends in a new stop, and must not become a loop. */
 export const REPORT_GAP_MS = 10 * 60_000
@@ -227,6 +231,8 @@ export const acceptedOfferBody = (offer: OfferRecord, label: string, prompt: str
 /** A session to report, with its whole row. */
 interface Stopped extends Waiting {
   readonly row: SessionRow
+  /** Of an idle session: since when, in epoch milliseconds. */
+  readonly idleSince?: number
 }
 
 const OPEN_STAGES: ReadonlySet<string> = new Set(['planning', 'in_progress'])
@@ -435,7 +441,9 @@ export class AwayLook {
       if (row.id === overseerId || row.role || row.agentKind === 'shell' || asking.has(row.id))
         return []
       const stopped = stoppedWithWorkLeft(row, now)
-      return stopped && row.issueId ? [{ row, ...stopped }] : []
+      return stopped && row.issueId
+        ? [{ row, ...stopped, idleSince: Date.parse(stopped.stop) }]
+        : []
     })
     const issues = await this.store.issues.getIssues(idle.map(({ row }) => row.issueId as string))
     const waiting = [
@@ -456,7 +464,14 @@ export class AwayLook {
     const told = overseer.place
       ? { due: waiting.slice(0, SESSIONS_PER_REPORT), ...remember(waiting, now) }
       : overseer.sessionId
-        ? dueReports(waiting, this.state.reports, new Set(rows.keys()), now)
+        ? dueReports(
+            waiting.filter(
+              (one) => one.idleSince === undefined || now - one.idleSince >= BACKSTOP_AFTER_MS,
+            ),
+            this.state.reports,
+            new Set(rows.keys()),
+            now,
+          )
         : { due: [], reports: this.state.reports }
     const asked = run ? await this.askOverseer(overseer, forOverseer, now) : NOTHING_ASKED
     if (run)
@@ -480,12 +495,18 @@ export class AwayLook {
             promptsBody(asked.fresh.map(promptLines), asked.again.map(promptLines)),
           )
       }
+      if (run && overseer.sessionId)
+        await sendKeptWords(this.ports, this.services.away.writer, run, new Date(now).toISOString())
       return {
         ...(former ? { overseer: this.state.overseer } : {}),
         reports: told.reports,
         prompts: asked.prompts,
       }
     })
+  }
+
+  private get ports() {
+    return { store: this.store, services: this.services }
   }
 
   private isMine(row: SessionRow): boolean {
@@ -651,7 +672,10 @@ export class AwayLook {
     if (open && open.handoverAskedAt === null) return open
     return await this.ctx.checkpoint(async () => {
       if (open) await this.closeRun(open, now)
-      return await this.store.overseer.openOrGetRun(this.userId, new Date(now).toISOString())
+      const at = new Date(now).toISOString()
+      const run = await this.store.overseer.openOrGetRun(this.userId, at)
+      await takeNote(this.store, run, at)
+      return run
     })
   }
 
@@ -817,6 +841,7 @@ export class AwayLook {
 
   /** Close a run, with a handover from its log when it has none, and park its session. */
   private async closeRun(run: OverseerRunRow, now: number): Promise<void> {
+    await returnKeptWords(this.store, run, new Date(now).toISOString())
     if (run.handover === null)
       await this.store.overseer.writeHandover(
         run.id,

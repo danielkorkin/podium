@@ -1,18 +1,22 @@
-import type { SyncSubmitTransport } from '@podium/protocol'
 import { describe, expect, it, vi } from 'vitest'
 import { resolvePlan } from './cli'
-import { helpText, OverseerCliError, runOverseerCli } from './overseer-cli'
+import { helpText, OverseerCliError, type OverseerClient, runOverseerCli } from './overseer-cli'
 
-function client() {
+function client(result: unknown = { ok: true }) {
   const submit = vi.fn(async (_envelope: { command: string; input: unknown }) => ({
     outcome: 'applied',
-    result: { ok: true },
+    result,
     receipt: { feedId: 'f', epoch: 'e', seq: 1 },
     replayed: false,
   }))
+  const log = vi.fn(async (_input: unknown) => result)
   return {
     submit,
-    value: { sync: { submit: { mutate: submit } } } as unknown as SyncSubmitTransport,
+    log,
+    value: {
+      sync: { submit: { mutate: submit } },
+      overseer: { log: { query: log } },
+    } as unknown as OverseerClient,
   }
 }
 
@@ -35,7 +39,13 @@ describe('podium overseer', () => {
       ['handover'],
       ['handover', 'The text itself'],
       ['handover', '--text', 'x'],
-      ['say', 'hello'],
+      ['shout', 'hello'],
+      ['note'],
+      ['note', 'two', 'texts'],
+      ['tell', 'only-a-target'],
+      ['block', 'A key'],
+      ['block', '--item', 'x', '--why', 'y'],
+      ['clear'],
       ['answer'],
       ['answer', 'ixn_1'],
       ['answer', 'ixn_1', '--option', 'first'],
@@ -56,6 +66,42 @@ describe('podium overseer', () => {
       ['overseer.answer', { id: 'ixn_1', text: 'Use Postgres' }],
       ['overseer.hold', { id: 'offer:s1:t', why: 'Only you know' }],
     ])
+  })
+
+  it('sends a message, a log line and an item as the server takes them', async () => {
+    const c = client({
+      item: 'e1',
+      told: [
+        { to: 'POD-1', ok: true, sessionId: 's1' },
+        { to: 'x', ok: false, reason: 'there is no such session or task' },
+      ],
+    })
+    const run = async (...argv: string[]) => await runOverseerCli(argv, c.value)
+    expect(await run('tell', 'POD-1', 'x', 'Go on.', '--expect-reply')).toBe(
+      'sent to POD-1 (session s1)\nnot sent to x: there is no such session or task',
+    )
+    expect(await run('moved', 'Started it.', '--session', 's1', '--issue', 'POD-1')).toBe(
+      'logged: e1',
+    )
+    await run('block', 'A key', '--why', 'It is secret', '--option', 'Yes', '--option', 'No')
+    await run('block', '--item', 'e0')
+    await run('clear', 'e0')
+    expect(c.submit.mock.calls.map(([sent]) => [sent.command, sent.input])).toEqual([
+      ['overseer.tell', { to: ['POD-1', 'x'], text: 'Go on.', expectReply: true }],
+      ['overseer.moved', { text: 'Started it.', sessionId: 's1', issue: 'POD-1' }],
+      ['overseer.block', { text: 'A key', why: 'It is secret', options: ['Yes', 'No'] }],
+      ['overseer.block', { item: 'e0' }],
+      ['overseer.clear', { item: 'e0' }],
+    ])
+  })
+
+  it('shows the log with the id of every item', async () => {
+    const entry = { entryId: 'e1', kind: 'blocked', body: 'A key', createdAt: '', state: 'open' }
+    const c = client({ entries: [entry] })
+    expect(await runOverseerCli(['log', '--since', 'e0'], c.value)).toBe(
+      'e1  blocked [open]: A key',
+    )
+    expect(c.log).toHaveBeenCalledWith({ since: 'e0' })
   })
 
   it('is a command of podium, with help of its own', async () => {

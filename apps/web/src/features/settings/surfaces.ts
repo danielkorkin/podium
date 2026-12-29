@@ -107,6 +107,8 @@ export const PAGE_SETTINGS_TIER = {
 
 export const NOT_ON_THIS_SCREEN: Readonly<Record<string, string>> = {
   'sidebar.repoOrder': 'Set by dragging project headers in the sidebar.',
+  'away.note':
+    'What a person wrote to their next overseer (POD-163); the overseer view writes it, and the next run takes it.',
   'autoContinue.promptDismissed':
     'Written by dismissing the auto-continue prompt. A readAt/snooze-shaped fact (POD-351, POD-731): it records that THIS user dismissed something, and a settings row for it would invite an admin to un-dismiss it for everyone.',
   'deployment.authOpenMode':

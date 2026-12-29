@@ -20,12 +20,19 @@ import {
   AUTO_CONTINUE_SENDER,
   AWAY_SENDER,
   deliversUnwrapped,
+  isOverseerSender,
   type MailSenderPrincipal,
   MONITOR_SENDER,
+  overseerLabel,
 } from '@podium/commands'
 import { renderMailPointer } from '@podium/commands/mail-pointer-nudge'
 import { TURN_CLOSE_RULE } from '@podium/commands/mail-turn-close-rule'
-import { type SessionId, type SessionMeta, wrapWithMessageContext } from '@podium/model'
+import {
+  type SessionId,
+  type SessionMeta,
+  type UserId,
+  wrapWithMessageContext,
+} from '@podium/model'
 import type { MessageRow } from '../../store'
 import { INLINE_BODY_MAX, isPointerMessage } from '../../store/messages'
 import type { IssueService } from '../issues/service'
@@ -184,6 +191,8 @@ export interface MessageRenderDeps {
   /** Human-readable machine name for cross-machine provenance [POD-658];
    *  absent (tests) = raw machine id. */
   machineName?(id: string): string | Promise<string>
+  /** A person's name, for what the overseer sends on their behalf; absent (tests): unnamed. */
+  personName?(id: UserId): Promise<string | undefined>
 }
 
 export class MessageRenderer {
@@ -319,6 +328,9 @@ export class MessageRenderer {
     // not the person: the frame says who typed it.
     const actor = message.attribution?.actor
     if (deliveredByAJob(message) && actor?.kind === 'system') return actor.job
+    const sender = principalOfRow(message)
+    if (isOverseerSender(sender))
+      return overseerLabel(sender.user ? await this.deps.personName?.(sender.user) : undefined)
     if (message.fromKind === 'agent') {
       if (message.fromIssue) {
         // Nice-id form (#474): `issue:POD-13` — clickable in the web transcript

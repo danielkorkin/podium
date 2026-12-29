@@ -170,6 +170,11 @@ const NOTICE_PUSH_ROWS = [
     label: 'Concertmaster questions',
     description: 'A Concertmaster of yours asks you something while Podium is not on screen.',
   },
+  {
+    key: 'overseerBlocked',
+    label: 'Away mode needs you',
+    description: 'While you are away, an agent cannot go on without you. At most every 15 minutes.',
+  },
 ] as const
 
 const NoticePushSection = observer(function NoticePushSection({

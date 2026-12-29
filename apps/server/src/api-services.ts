@@ -202,6 +202,7 @@ import { NoticeService } from './modules/notices/emit'
 import { CommentMentions } from './modules/notices/mentions'
 import { NotificationDelivery, type NotificationPushers } from './modules/notify/delivery'
 import { DEFAULT_NOTIFICATION_PUSHERS } from './modules/notify/service'
+import { registerOverseerCommands } from './modules/overseer/commands'
 import { ownerWroteIn, RuleCorrectionsService } from './modules/person-memory/corrections'
 import { MemoryPrompt } from './modules/person-memory/prompt'
 import { PersonMemoryService } from './modules/person-memory/service'
@@ -633,6 +634,16 @@ export const API_SYNC_REGISTRATIONS = [
   // What the overseer decides of a person's prompts (POD-156).
   'overseer.answer',
   'overseer.hold',
+  // Its log, items and messages, and what its person says to it, on rows (POD-163).
+  'overseer.answerItem',
+  'overseer.block',
+  'overseer.clear',
+  'overseer.decided',
+  'overseer.moved',
+  'overseer.note',
+  'overseer.say',
+  'overseer.tell',
+  'overseer.write',
   // A person's read mark and snooze, by row (POD-8157).
   'sessions.markRead',
   'sessions.markUnread',
@@ -1537,6 +1548,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     }),
     // Cross-machine provenance [POD-658]: the sender's machine, from its row.
     machineName: async (id) => (await store.machines.getMachine(id))?.name ?? id,
+    personName: async (id) => (await store.users.get(id))?.displayName,
     programVersion: async (sessionId, program) => {
       const session = await sessionRecords.factsById(sessionId)
       if (!session) return undefined
@@ -2585,6 +2597,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     messages: services.messages,
     sessionColumns: services.sessionColumns,
   })
+  registerOverseerCommands(syncWrite.registry, store, services)
   registerSessionUserStateCommands(syncWrite.registry, services)
   registerSessionUserStateRecord(syncWrite.registry, services)
   registerSessionLifecycleRecord(syncWrite.registry, {

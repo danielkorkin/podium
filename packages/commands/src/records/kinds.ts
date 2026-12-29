@@ -1280,8 +1280,8 @@ export const NOT_YET_GENERIC: Readonly<
     by: 'never (overseer.*)',
   },
   overseerEntry: {
-    reason: 'A log only the server appends to: no client and no agent writes an entry (POD-154).',
-    by: 'never (status)',
+    reason: 'A log written through the commands of its run, never as a record (POD-154, POD-163).',
+    by: 'never (overseer.*)',
   },
   issueOverlap: {
     reason: 'All status: found by the server from what worktrees report, never client-written.',

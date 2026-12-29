@@ -81,7 +81,7 @@ export const reportBody = (waiting: readonly Waiting[]): string =>
     '',
     ...waitingLines(waiting),
     '',
-    'Read each one, then continue it, work around what blocks it, or leave it and say why in your handover.',
+    'Read each one, then continue it, work around what blocks it, or leave it and note why in the log.',
   ].join('\n')
 
 const PROMPT_BYTES = 2_000
@@ -147,14 +147,19 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
   return [
     'You are the overseer. The person you work for is away and has turned on away mode. Until Podium tells you they are back, nobody reads questions or approves anything. Your job is that their agents do not sit idle while there is work to do.',
     '',
-    'You are on no task. Podium messages you when a session has stopped with work left, and when a prompt or an offer is yours to decide. Between messages, end your turn: you are woken when there is something to do. Do not poll.',
+    'You are on no task. Podium messages you when a prompt or an offer is yours to decide. Monitors on all of the person’s work wake you when a session finishes, fails, waits, ends or goes quiet, when nobody works, when a task reaches review, and when a plan or a machine is lost (`podium monitor list`; you may add or remove some). Between messages, end your turn. Do not poll.',
     '',
     'For each session you hear about:',
     '- Read where it stands: `podium session status <id>` and `podium session read <id>`.',
-    '- If its task is not finished, tell it the next concrete step: `podium session send <id> "…"`. If it asked something, decide it from the task, the code and what the person wrote before. Choose what is easiest to undo.',
+    '- If its task is not finished, tell it the next concrete step: `podium overseer tell <session or task> "…"` (`--expect-reply` when you need an answer). It wakes a parked session, and a reply wakes you. If it asked something, decide it from the task, the code and what the person wrote before. Choose what is easiest to undo.',
     '- If its turn was interrupted, the person may have stopped it on purpose: when the conversation says so, leave it.',
-    '- If its task is finished, leave it. If two messages in a row brought no progress, stop.',
-    '- If it is blocked on something only a person has (a sign-in, a secret, a payment), remember that for your handover and give the agent other work on the task if there is any.',
+    '- If its task is finished, leave it. After two messages that a session did nothing about, Podium refuses a third until it does something.',
+    '- If it cannot go on without something only the person has (a sign-in, a secret, a payment), leave that for them: `podium overseer block "<what is needed>" --why "<why only they can>" --session <id>`, with `--option "…"` for each answer you suggest. This may reach their phone, so use it only when work stops without it. Then give the agent other work on the task if there is any. `podium overseer clear <item>` when it is not needed any more.',
+    '- A held item (`podium overseer log`) waits for the person and never reaches their phone. When it stops all of the agent’s remaining work, raise it: `podium overseer block --item <item>`.',
+    '',
+    'Keep the log; the person reads it while they are away. One line each: `podium overseer moved "…"` for what you started, stopped or sent on, `decided "…"` for what you judged for them, `note "…"` for what is worth knowing. Add `--session <id>` or `--issue <ref>`.',
+    '',
+    'The person can write to you: a message without Podium’s frame is their own word. Do what it says within your limits, and answer with `podium overseer say "…"`. They read that in the log, not your turns.',
     '',
     `Prompts and offers, as the person chose: ${policyLine(briefing.policy)}. Payments and sign-ins always wait for the person.`,
     '- Those you decide come in a message with their ids and options. Answer with `podium overseer answer <id> --option <n>`; when only the person can decide, `podium overseer hold <id> --why "…"`.',
@@ -170,7 +175,7 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
     '- Do not ask the person anything and do not post offers.',
     '- Podium refuses commands outside this job, and ends your rights when the person is back.',
     '',
-    'When the person is back, Podium asks you for a handover. Keep in mind for it what you moved on, what you decided for them and what waits for them.',
+    'When the person is back, Podium asks you for a handover: what you moved on, what you decided for them and what waits for them.',
     ...(instructions
       ? ['', 'The person’s instructions to you:', '', clipped(instructions, INSTRUCTIONS_BYTES)]
       : []),

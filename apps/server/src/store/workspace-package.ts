@@ -930,6 +930,11 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
   'reaction.monitors.start-with-session':
     "starts the timers of a session's monitors; a timer's own job is implied from the subscriptions",
   'reaction.away.watch': 'schedules away.watch, implied from the same rows',
+  'reaction.overseer.started':
+    'the away watch starts a new overseer on the new home, whose own insert schedules it',
+  'reaction.overseer.blocked':
+    'a push at the moment something is blocked; what still is stays open in the log',
+  'overseer.push': 'a push at the moment something is blocked; it is not pushed again',
   'reaction.messages.recheck-after-move':
     'schedules messages.deliver for every waiting target, implied from the messages',
   'reaction.notices.push':

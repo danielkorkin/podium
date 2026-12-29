@@ -424,9 +424,12 @@ export {
   deliversUnwrapped,
   exemptFromWakeCooldown,
   isHumanPrincipal,
+  isOverseerSender,
   type MailSenderPrincipal,
   MONITOR_SENDER,
+  OVERSEER_SENDER,
   operatorAddressee,
+  overseerLabel,
   senderBrakeKey,
   senderLabel,
 } from './mail/principal'

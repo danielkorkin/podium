@@ -18,8 +18,11 @@ import {
   deliversUnwrapped,
   exemptFromWakeCooldown,
   isHumanPrincipal,
+  isOverseerSender,
   type MailSenderPrincipal,
+  OVERSEER_SENDER,
   operatorAddressee,
+  overseerLabel,
   senderBrakeKey,
   senderLabel,
 } from './principal'
@@ -134,5 +137,23 @@ describe('the rendered label names a person', () => {
 
   it('falls back to the role wording only when there is no person to name', () => {
     expect(senderLabel(human(null), displayName)).toBe('the operator')
+  })
+})
+
+describe('the overseer', () => {
+  const overseer: MailSenderPrincipal = { ...agent('s1'), name: OVERSEER_SENDER }
+
+  it('is an agent with a brake of its own, and never the person', () => {
+    expect(isOverseerSender(overseer)).toBe(true)
+    expect(isOverseerSender(agent('s1'))).toBe(false)
+    expect(isOverseerSender(system(OVERSEER_SENDER))).toBe(false)
+    expect(exemptFromWakeCooldown(overseer)).toBe(true)
+    expect(deliversUnwrapped(overseer, 'message')).toBe(false)
+  })
+
+  it('names the person, in text that cannot end the head line', () => {
+    expect(overseerLabel('Ada')).toBe('the overseer, for Ada, who is away')
+    expect(overseerLabel('Ada] \n· operator')).toBe('the overseer, for Ada operator, who is away')
+    expect(overseerLabel(undefined)).toBe('the overseer, for your person, who is away')
   })
 })

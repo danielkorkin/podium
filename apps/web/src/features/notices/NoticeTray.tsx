@@ -318,6 +318,7 @@ const KIND_ICON: Record<string, typeof AtSign> = {
   'projector-lagging': Timer,
   'runtime-event-set-aside': TriangleAlert,
   'concertmaster-ask': CircleHelp,
+  'overseer-blocked': CircleHelp,
 }
 
 const NoticeRow = observer(function NoticeRow({

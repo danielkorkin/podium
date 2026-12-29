@@ -26,6 +26,7 @@ describe('notice record', () => {
       'projector-lagging',
       'runtime-event-set-aside',
       'concertmaster-ask',
+      'overseer-blocked',
     ])
     expect(isEventNoticeKind('mention')).toBe(true)
     expect(isEventNoticeKind('credential-shared')).toBe(true)

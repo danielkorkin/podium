@@ -50,6 +50,7 @@ export const AwayThisTime = z.object({
 })
 export type AwayThisTime = z.infer<typeof AwayThisTime>
 
+export const AWAY_NOTE_MAX_CHARS = 8_000
 export const AwayPreferences = z.object({
   /** The server answers prompts by the policy, and an overseer keeps idle sessions going. */
   enabled: z.boolean().default(false),
@@ -57,5 +58,8 @@ export const AwayPreferences = z.object({
   /** The person's standing words to every overseer. */
   instructions: Instructions,
   thisTime: AwayThisTime.default({}),
+  /** What the person wrote for their next overseer while none could hear it; its run takes it
+   *  (POD-163). Written by `overseer.write`, never edited in the settings. */
+  note: z.string().max(AWAY_NOTE_MAX_CHARS).default(''),
 })
 export type AwayPreferences = z.infer<typeof AwayPreferences>

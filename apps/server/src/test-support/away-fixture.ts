@@ -21,8 +21,10 @@ import { vi } from 'vitest'
 import { SessionRegistry } from '../live/relay'
 import { AWAY_WATCH_JOB, type AwayWatch, watchWhileAway } from '../modules/away/away-mode'
 import { defineAwayWatchJob } from '../modules/away/job'
-import { createJobKinds } from '../modules/jobs/kinds'
+import { createJobKinds, jobKinds } from '../modules/jobs/kinds'
 import { scheduleJob } from '../modules/jobs/schedule'
+import '../modules/overseer/reactions'
+import { userCommandPrincipal } from '../command-principal'
 import { envelope } from '../modules/sync-write/outbox-test-support'
 import { reportInventoryToServer } from './daemon-inventory'
 import { attachHostDaemon } from './host-daemon'
@@ -173,6 +175,26 @@ export async function awayFixture() {
         envelope(command, input, `mut_${randomUUID()}`),
         outsideScope,
       ),
+    /** A command as the person's own app submits it. */
+    submitAsPerson: async (command: string, input: unknown, user: UserId = me) =>
+      await reg.services.syncWrite.submit(
+        envelope(command, input, `mut_${randomUUID()}`),
+        userCommandPrincipal(store.workspaceId, user, 'admin'),
+        'trpc',
+      ),
+    /** Run the overseer's own reactions that are due (`modules/overseer/reactions.ts`). */
+    react: async () => {
+      for (const kind of ['reaction.overseer.started', 'reaction.overseer.blocked'])
+        for (const row of await store.database.jobs.ofKind(store.workspaceId, kind)) {
+          const ran = await runJobNow(store.database, jobKinds, {
+            kind,
+            workspace: store.workspaceId,
+            key: row.key,
+            services: async () => reg.services,
+          })
+          if (ran?.error) throw ran.error
+        }
+    },
     run,
     /** The open run's overseer, once its session runs. */
     overseer: async (): Promise<SessionId> => {

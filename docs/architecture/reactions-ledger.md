@@ -52,6 +52,8 @@ A reaction is admitted only for a semantically asynchronous effect. Atomic calle
 | `monitors.issue-tested` | issueTestState | issueTestState: issue_test_states (i,u; u of run_json) | record | worker | Tell the monitors that watch the tests of a task. |
 | `monitors.end-with-session` | session | session: sessions (u,d; u of deleted_at) | record | worker | Remove the monitors of a session that was deleted. |
 | `monitors.start-with-session` | session | session: sessions (u; u of status) | record | worker | Start the timers of a session’s monitors again when it runs again. |
+| `overseer.started` | session | session: sessions (i) | record | worker | Give a new overseer the monitors it starts with. |
+| `overseer.blocked` | overseerEntry, overseerRun | overseerEntry: overseer_entries (i,u; u of kind, state); overseerRun: overseer_runs (u; u of handover_asked_at, ended_at) | record (kind:id) | worker | Tell a person who is away what is blocked on them, and stop when nothing is. |
 
 ## Startup reconciliation
 

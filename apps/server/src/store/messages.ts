@@ -524,6 +524,25 @@ const messagesAddressedTo = preparedFamily((db, t, shape: AddressShape) =>
     .prepare(),
 )
 
+const namedAgentMessagesAfter = prepared((db, t) =>
+  db
+    .select({ id: t.messages.id })
+    .from(t.messages)
+    .where(
+      inWorkspace(
+        t.messages,
+        eq(t.messages.toKind, 'session'),
+        eq(t.messages.toId, param(t.messages.toId, 'sessionId')),
+        gt(t.messages.createdAt, param(t.messages.createdAt, 'since')),
+        eq(t.messages.fromKind, 'agent'),
+        eq(t.messages.fromName, param(t.messages.fromName, 'fromName')),
+        isNull(t.messages.inReplyTo),
+      ),
+    )
+    .limit(2)
+    .prepare(),
+)
+
 /** Which principals a ledger read names: an issue, a session, or both. */
 type LedgerShape = 'issue' | 'session' | 'both'
 
@@ -2034,6 +2053,19 @@ export class MessagesRepository {
         ...inListValues(unique, size, 'items'),
       })
     ).map(mapMessage)
+  }
+
+  /**
+   * How many messages that answer nothing agents of this name sent to a session after `since`,
+   * counted up to two: what the overseer's brake asks (`modules/messages/overseer-brake.ts`). A seek on
+   * `idx_messages_recipient_time`, over what the session was sent since it last did something.
+   */
+  async namedAgentMessagesSince(
+    sessionId: SessionId,
+    fromName: string,
+    since: string,
+  ): Promise<number> {
+    return (await namedAgentMessagesAfter(this.db).all({ sessionId, fromName, since })).length
   }
 
   /** All messages addressed to a principal, oldest first. */

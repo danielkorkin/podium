@@ -756,9 +756,9 @@ describe('characterization: reply threading and thread termination (D8)', () => 
       threadId: original.message.threadId,
       inReplyTo: oid,
       kind: 'ack',
-      // A response is PULL-delivered: an ack never burns a recipient turn.
-      urgency: 'fyi',
-      lifecycle: 'wait',
+      // The sender asked for it, so it wakes them (POD-163); any other reply stays fyi.
+      urgency: 'next-turn',
+      lifecycle: 'wake',
     })
     // The ack routes back to the ORIGINAL's sender — never caller-supplied.
     expect(reply).toMatchObject({ toKind: 'session', toId: 'sFrom' })
@@ -934,6 +934,36 @@ describe('characterization: who owes a reply, and the single redelivery (D9)', (
       },
     )
     expect(await h.svc.settleNotifiable(asSessionId('s1'))).toEqual([])
+  })
+
+  it('wakes an agent that asked for a reply, once, and no other (POD-163)', async () => {
+    const h = await mailHarness()
+    const from = await h.createIssue({ title: 'asker' })
+    const to = await h.createIssue({ title: 'answerer' })
+    h.put({ sessionId: asSessionId('sFrom'), issueId: from.id, phase: 'idle' })
+    h.put({ sessionId: asSessionId('sTo'), issueId: to.id, phase: 'idle' })
+    const asker = { kind: 'agent' as const, issueId: from.id, sessionId: asSessionId('sFrom') }
+    const answerer = { kind: 'agent' as const, issueId: to.id, sessionId: asSessionId('sTo') }
+    const send = async (body: string, expectsResponse: boolean) =>
+      (
+        await h.svc.send(messageTestWriter(), asker, {
+          to: { kind: 'session', id: 'sTo' },
+          body,
+          expectsResponse,
+        })
+      ).message.id
+    const reply = async (inReplyTo: string, body: string) =>
+      (await h.svc.sendReply(messageTestWriter(), answerer, { inReplyTo, body })).message
+    const asked = await send('which one?', true)
+    expect(await reply(asked, 'the first')).toMatchObject({
+      urgency: 'next-turn',
+      lifecycle: 'wake',
+    })
+    expect(await reply(asked, 'and thanks')).toMatchObject({ urgency: 'fyi', lifecycle: 'wait' })
+    expect(await reply(await send('for your information', false), 'ok')).toMatchObject({
+      urgency: 'fyi',
+      lifecycle: 'wait',
+    })
   })
 
   it('emits one steward settle notice per unanswered message, routed like a reply', async () => {

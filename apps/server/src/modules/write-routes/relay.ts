@@ -188,6 +188,15 @@ export const RELAY_ARMS: Readonly<Record<string, RelayArm>> = {
   // Its decision on a prompt (POD-156), the same way.
   'overseer.answer': entry('overseer.answer'),
   'overseer.hold': entry('overseer.hold'),
+  // Its log, items and messages (POD-163).
+  'overseer.block': entry('overseer.block'),
+  'overseer.clear': entry('overseer.clear'),
+  'overseer.decided': entry('overseer.decided'),
+  'overseer.moved': entry('overseer.moved'),
+  'overseer.note': entry('overseer.note'),
+  'overseer.say': entry('overseer.say'),
+  'overseer.tell': entry('overseer.tell'),
+  'overseer.log': READ,
   // A Concertmaster's desktop (POD-7526): the calling session's own desktop on
   // its machine. Nothing synced: each call is a request to that daemon.
   'desktop.act': {

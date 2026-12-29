@@ -6,7 +6,7 @@
  * True while the session has the role, its person's open run names it, no handover was asked and
  * away mode is on. Turned off, the run ends at the watch's next look; the rights end now.
  */
-import { OVERSEER_ROLE, type SessionId, type UserId } from '@podium/model'
+import { OVERSEER_ROLE, type SessionId, type UserId, usageLimitStop } from '@podium/model'
 import type { SessionStore } from '../../store'
 import { AWAY_PREFERENCE } from './actor'
 
@@ -31,4 +31,30 @@ export async function overseesNow(
   // A disabled or removed person's overseer has none.
   if (!(await store.users.get(owner))) return false
   return (await store.settings.preferenceFor(owner, AWAY_PREFERENCE)) === true
+}
+
+/**
+ * DOES AN OVERSEER LOOK AFTER THIS PERSON'S AGENTS NOW (POD-163)? Then the pushes about an agent's
+ * turn (it finished, it waits for you) are held: the overseer hears of it, and only what is blocked
+ * on the person is pushed. False whenever nobody would hear of it: the overseer has not started, has
+ * ended, stands on an error or a used-up plan, or it was asked for its handover.
+ */
+export async function overseerHoldsPushes(store: SessionStore, person: UserId): Promise<boolean> {
+  const run = await store.overseer.openRun(person)
+  if (!run?.sessionId) return false
+  const session = await store.sessions.getSession(run.sessionId)
+  return (
+    session !== undefined &&
+    session.status !== 'exited' &&
+    !session.archived &&
+    !session.deletedAt &&
+    session.agentState?.phase !== 'errored' &&
+    // A used-up plan can also stand as a menu, in phase `needs_user`.
+    usageLimitStop(session.agentState) === undefined &&
+    (await overseesNow(store, {
+      sessionId: session.id,
+      role: session.role,
+      ownerUserId: session.ownerUserId,
+    }))
+  )
 }

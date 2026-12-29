@@ -2819,7 +2819,7 @@ describe('opt-in response [POD-835 §04b]', () => {
     expect(note.message.expectsResponse).toBe(false)
   })
 
-  it("a reply is fyi and goes to a running requester's daemon, which holds it for the turn boundary", async () => {
+  it('a reply the requester asked for goes to its running daemon, which holds it for the turn boundary', async () => {
     // The requester sX is mid-turn (running) when the reply comes back.
     const sessions = [
       session({ sessionId: asSessionId('s1') }),
@@ -2841,9 +2841,9 @@ describe('opt-in response [POD-835 §04b]', () => {
       { kind: 'agent', issueId: ISSUE.id, sessionId: asSessionId('s1') },
       { inReplyTo: orig.message.id, body: 'checked, all good' },
     )
-    // fyi by default, and never an interrupt: the requester's daemon holds it for
+    // Its next turn (POD-163), and never an interrupt: the requester's daemon holds it for
     // the turn boundary; the server does not [POD-4661].
-    expect(reply.message.urgency).toBe('fyi')
+    expect(reply.message).toMatchObject({ urgency: 'next-turn', lifecycle: 'wake' })
     expect(reply.disposition).toBe('queued')
     const toSx = (rows: { sessionId: SessionId }[]) => rows.filter((r) => r.sessionId === 'sX')
     expect(toSx(queued)).toHaveLength(1)

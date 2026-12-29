@@ -1,4 +1,6 @@
-import { asSessionId, asUserId, machinePathBasename } from '@podium/model'
+import { asSessionId, asUserId, machinePathBasename, OVERSEER_ROLE } from '@podium/model'
+import { attentionNotice } from '../../notify'
+import { overseerHoldsPushes } from '../away/oversight'
 import { type JobKinds, jobKinds } from '../jobs/kinds'
 import { ATTENTION_PUSH } from './attention-push'
 import { NotificationDelivery, type NotificationPushers } from './delivery'
@@ -29,7 +31,9 @@ export function defineAttentionPushJob(
         session.ownerUserId !== ownerUserId ||
         (session.status !== 'starting' && session.status !== 'live') ||
         !session.agentState ||
-        !session.agentStateLive
+        !session.agentStateLive ||
+        // The overseer's own turns are nothing to a person who is away (POD-163).
+        session.role === OVERSEER_ROLE
       )
         return 'done'
       const name = session.name || session.title || machinePathBasename(session.cwd) || 'agent'
@@ -41,6 +45,8 @@ export function defineAttentionPushJob(
       if (await offerAlreadyTold(store, need)) return 'done'
       // A repeated crash cannot produce an unbounded sequence of irreversible sends.
       if (ctx.attempt > 2) return 'done'
+      // Its overseer hears of it instead (POD-163). It is not sent later.
+      if (await overseerHoldsPushes(store, ownerUserId)) return 'done'
       // Resolve the route before sending. Only the job's finish remains in the crash window.
       const settings = await store.settings.getSettingsFor(ownerUserId)
       const delivery = new NotificationDelivery(

@@ -136,7 +136,7 @@ function helpText(): string {
     '      Clear a message without opening the inbox; a new transition may notify again.',
     '  reply <id> --body "…" [--kind ack|message]',
     '      Reply to a message that asked for a response — routed to its sender and',
-    '      pull-delivered (surfaces at their next stop, never a fresh turn). Any',
+    '      wakes a sender who waits for it; other replies surface at their next stop. Any',
     '      reply within the thread clears the request; you need not send a bare ack.',
   ].join('\n')
 }
@@ -331,11 +331,11 @@ export async function runMailCli(argv: string[], client: MailClient): Promise<st
       // The honest, sender-facing outcome (#834): held / spawning are named
       // explicitly so a message with no live target is never a bare "sent".
       // With --expect-response [POD-835] a reply is owed (else receipt is mechanical
-      // and no ack traffic is generated); the reply arrives pull-delivered.
+      // and no ack traffic is generated); the reply wakes this session (POD-163).
       const note = [
         dispositionLabel(r.disposition, r.queued),
         r.clamped ? 'downgraded to your authority cap' : null,
-        r.expectsResponse ? 'response expected (pull-delivered)' : null,
+        r.expectsResponse ? 'response expected (it wakes you)' : null,
       ]
         .filter(Boolean)
         .join(', ')

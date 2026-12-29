@@ -26,6 +26,7 @@ import { commandAccess } from '../../issues/command-ctx'
 import {
   type AddressResolution,
   type HumanCeiling,
+  isOverseerSender,
   type PlacementDecision,
   placementDecision,
   resolveAddress,
@@ -50,6 +51,7 @@ import type { MessageRow } from '../../../store'
 import { withReadScope } from '../../../store/executor/read-scope'
 import type { MessageGateDeps, MessageWire } from '../gate'
 import { MailRefusal } from '../refusal'
+import { principalOfRow } from '../render'
 import type { MessageDeliveryDeps } from '../service'
 
 /** Wake-path placement port — see {@link MessageDeliveryDeps.placementAtWake}. */
@@ -534,7 +536,9 @@ export class MailAccess {
       from:
         m.fromKind === 'system' && m.fromName
           ? `system:${m.fromName}`
-          : await label(m.fromKind, m.fromIssue, m.fromSession),
+          : isOverseerSender(principalOfRow(m))
+            ? await this.deps.messages.fromLabel(m)
+            : await label(m.fromKind, m.fromIssue, m.fromSession),
       // `toId` is polymorphic by `toKind` (see the MessageRow field's note), so the
       // brand is recovered inside each discriminated branch — never once, up front.
       to: await label(

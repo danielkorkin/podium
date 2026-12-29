@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import {
   AUTO_CONTINUE_SENDER,
   exemptFromWakeCooldown,
+  isOverseerSender,
   type MailSenderPrincipal,
+  OVERSEER_SENDER,
   type PlacementDecision,
   type SenderFocus,
   senderBrakeKey,
@@ -36,6 +38,7 @@ import {
   type SessionId,
   type SessionMeta,
   type TranscriptItemRef,
+  type UserId,
 } from '@podium/model'
 import { asDelegationRef } from '@podium/protocol'
 import type {
@@ -72,6 +75,7 @@ import { DeliveryBrakes, SPAWN_BUDGET_PER_DAY, WAKE_COOLDOWN_MS } from './brakes
 import type { MessageContextRegistry } from './context-providers'
 import { DELIVERY_RECHECK_MS, requestMessageDelivery } from './delivery-job-schedule'
 import { MessageMailbox } from './mailbox'
+import { lastActivityAt, OVERSEER_UNANSWERED_MAX } from './overseer-brake'
 import { MailRefusal } from './refusal'
 import { deliveredByAJob, MessageRenderer, principalOfRow } from './render'
 import type { MessageSender, MessageSendInput, MessageSendResult, SendDisposition } from './types'
@@ -403,6 +407,8 @@ export interface MessageDeliveryDeps {
   /** Human-readable machine name for cross-machine provenance [POD-658];
    *  absent (tests) = raw machine id. */
   machineName?(id: string): string | Promise<string>
+  /** A person's name, for what the overseer sends on their behalf; absent (tests): unnamed. */
+  personName?(id: UserId): Promise<string | undefined>
   /** Last version reported by the session's machine; absent means unobserved. */
   programVersion?(sessionId: SessionId, program: string): Promise<string | undefined>
   /**
@@ -493,6 +499,7 @@ export function senderFromCapability(capability: {
   actorSessionId?: SessionId
   actorUser?: string
   onBehalfOf?: import('@podium/model').UserId
+  overseer?: true
 }): MessageSender {
   if (isPersonCapability(capability)) return { kind: 'operator' }
   if (capability.scope.kind === 'subtree' && capability.scope.rootId) {
@@ -505,6 +512,7 @@ export function senderFromCapability(capability: {
   return {
     kind: 'agent',
     ...(capability.actorSessionId ? { sessionId: capability.actorSessionId } : {}),
+    ...(capability.overseer ? { name: OVERSEER_SENDER } : {}),
   }
 }
 /** Stamp both attribution halves from the resolved transport principal. */
@@ -631,10 +639,14 @@ const MAY_HAVE_ARRIVED: ReadonlySet<MessageDeliveryStatus> = new Set([
 ])
 const NOBODY_HOLDS_IT = 'Nobody else holds that conversation; do not wait for a reply.'
 
+/** A wake no cooldown brakes: by its sender, or because it is a reply its sender waits for (only
+ *  such a reply wakes, {@link MessageMailbox.sendReply}). */
+const wakesFreely = (m: MessageRow): boolean =>
+  m.inReplyTo !== null || exemptFromWakeCooldown(principalOfRow(m))
+
 /** A wake whose sender the wake cooldown brakes: the rows a retry checks the
  *  cooldown of before attempting, and arms a retry for after. */
-const checksWakeCooldown = (m: MessageRow): boolean =>
-  m.lifecycle === 'wake' && !exemptFromWakeCooldown(principalOfRow(m))
+const checksWakeCooldown = (m: MessageRow): boolean => m.lifecycle === 'wake' && !wakesFreely(m)
 
 /** A row a delivery pass attempts AND checks the cooldown of: one the server
  *  still holds ({@link MessageDeliveryService.prepareQueuedAttempt}). */
@@ -742,7 +754,13 @@ export class MessageDeliveryService {
       issues: deps.issues,
       sessionById: async (id) => await deps.sessions.sessionById(id),
       ...(deps.machineName ? { machineName: (id: string) => deps.machineName!(id) } : {}),
+      ...(deps.personName ? { personName: (id: UserId) => deps.personName!(id) } : {}),
     })
+  }
+
+  /** How a message names its sender, as its receiver sees it. */
+  async fromLabel(message: MessageRow): Promise<string> {
+    return await this.render.fromLabel(message)
   }
 
   /** The exact text a receiver would see — the delivery service's own view of
@@ -1125,6 +1143,9 @@ export class MessageDeliveryService {
         ? await this.deps.sessions.sessionById(asSessionId(toId!))
         : undefined
 
+    if (targetSession && !input.inReplyTo && isOverseerSender(principalOf(from)))
+      await this.refuseWithoutActivity(targetSession)
+
     // v1 defaults: mail stays fyi+wait; session sends declare next-turn.
     const requested = {
       urgency: input.urgency ?? 'fyi',
@@ -1164,7 +1185,8 @@ export class MessageDeliveryService {
 
     // Brake 1 — wake cooldown per (sender, target issue). Operator intent is
     // never braked. Checked at send; the sweep also honours it on retries.
-    if (lifecycle === 'wake' && !exemptFromWakeCooldown(principalOf(from))) {
+    // A reply that wakes is one its sender waits for ({@link MessageMailbox.sendReply}).
+    if (lifecycle === 'wake' && !input.inReplyTo && !exemptFromWakeCooldown(principalOf(from))) {
       const issueKey =
         input.to.kind === 'issue' ? (toId ?? '') : await this.issueForSession(targetSession)
       const key = `${await this.senderKey(from)}|${issueKey ?? toId ?? ''}`
@@ -1224,7 +1246,7 @@ export class MessageDeliveryService {
       inReplyTo: input.inReplyTo ?? null,
       fromKind: from.kind,
       fromSession: from.kind === 'agent' ? (from.sessionId ?? null) : null,
-      fromName: from.kind === 'system' ? (from.name ?? null) : null,
+      fromName: from.kind === 'operator' ? null : (from.name ?? null),
       fromIssue: from.kind === 'agent' ? (from.issueId ?? null) : null,
       attribution: authority.attribution,
       delegationRef: authority.delegationRef,
@@ -1299,6 +1321,25 @@ export class MessageDeliveryService {
     const legacy = await this.mirrorToIssueMailbox(message, from)
 
     return { message, legacy, repeated: false, cooldowns }
+  }
+
+  /**
+   * THE OVERSEER'S OWN BRAKE (POD-163), instead of the wake cooldown: after two messages that a
+   * session did nothing about, a third is refused until it does something. A reply is not counted
+   * or refused: what it answers is the activity.
+   */
+  private async refuseWithoutActivity(target: SessionMeta): Promise<void> {
+    const since = new Date(lastActivityAt(target)).toISOString()
+    const sent = await this.deps.messages.namedAgentMessagesSince(
+      target.sessionId,
+      OVERSEER_SENDER,
+      since,
+    )
+    if (sent < OVERSEER_UNANSWERED_MAX) return
+    throw new MailRefusal(
+      'conflict',
+      `session ${target.sessionId} has done nothing since your last ${OVERSEER_UNANSWERED_MAX} messages, so a third is refused until it does. Look at why it is stuck, or leave it and note what it waits for.`,
+    )
   }
 
   private async sendUnder(
@@ -2878,7 +2919,7 @@ export class MessageDeliveryService {
     // spawn claim, while the already committed budget unit stays spent.
     if (
       !wakeClaimed &&
-      !exemptFromWakeCooldown(principalOfRow(message)) &&
+      !wakesFreely(message) &&
       !(await this.brakes.claimWake(
         `${this.senderKeyOfRow(message)}|${issueId ?? message.toId ?? ''}`,
         cooldowns,
@@ -3304,7 +3345,7 @@ export class MessageDeliveryService {
     target: SessionMeta | undefined,
     cooldowns?: Map<string, number>,
   ): Promise<boolean> {
-    if (exemptFromWakeCooldown(principalOfRow(message))) return true
+    if (wakesFreely(message)) return true
     const issueKey = message.toKind === 'issue' ? message.toId : await this.issueForSession(target)
     return await this.brakes.claimWake(
       `${this.senderKeyOfRow(message)}|${issueKey ?? message.toId ?? ''}`,
@@ -3733,7 +3774,9 @@ export class MessageDeliveryService {
       toId: to.kind === 'operator' ? null : (to.id ?? null),
       kind: 'notification',
       urgency: 'next-turn',
-      lifecycle: 'wait',
+      // Who waits for an answer, and the overseer, are woken to hear that none will come.
+      lifecycle:
+        message.expectsResponse || isOverseerSender(principalOfRow(message)) ? 'wake' : 'wait',
       body: `Your message ${message.id} to ${await this.targetLabel(message)} ${outcome ?? 'was not delivered'}: ${reason}. ${action}`,
       expiresAt: null,
       createdAt: this.deps.now(),
@@ -4103,6 +4146,7 @@ export class MessageDeliveryService {
               kind: 'agent',
               ...(message.fromIssue ? { issueId: message.fromIssue } : {}),
               ...(message.fromSession ? { sessionId: message.fromSession } : {}),
+              ...(message.fromName ? { name: message.fromName } : {}),
             }
     const attribution =
       message.attribution ?? (await this.authorityOf(legacySender, 'legacy-row')).attribution

@@ -193,6 +193,8 @@ describe('the composed blob still parses exactly as before', () => {
           serverHealth: true,
           // POD-8422: a Concertmaster's question.
           concertmasterAsk: true,
+          // POD-163: away mode is blocked on the person.
+          overseerBlocked: true,
         },
       },
       sidebar: { repoSort: 'lastUsed', repoOrder: [] },
@@ -224,8 +226,7 @@ describe('the composed blob still parses exactly as before', () => {
         lidMinBatteryPct: 50,
       },
       agentRules: { fixed: [], described: [] },
-      away: { enabled: false },
-      sandboxes: { useMachineGitLogins: false, bringAgentSetup: false, sandbox: 'task' },
+      away: { enabled: false, note: '' },
     })
   })
 

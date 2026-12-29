@@ -51,6 +51,7 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
 
   // The sessions of a person who is away (POD-121).
   await import('../away/job')
+  await import('../overseer/job')
 
   // Monitors: their notices, and the jobs of each family of events (POD-155).
   await import('../monitors/job-kinds')

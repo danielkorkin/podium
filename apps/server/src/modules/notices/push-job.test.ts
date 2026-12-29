@@ -212,6 +212,7 @@ describe('durable inbox notice pushes', () => {
     'projector-lagging',
     'runtime-event-set-aside',
     'concertmaster-ask',
+    'overseer-blocked',
   ])('checks current per-kind preferences for %s and sends only bounded notice text', async (noticeKind) => {
     await service.emitNotice(mention({ kind: noticeKind, body: 'x'.repeat(NOTICE_BODY_MAX + 1) }))
     // Flip every kind off after emit; the worker, not the emitting process, owns this decision.
@@ -229,6 +230,7 @@ describe('durable inbox notice pushes', () => {
             harnessInstalls: false,
             serverHealth: false,
             concertmasterAsk: false,
+            overseerBlocked: false,
           },
         },
       },
@@ -251,6 +253,7 @@ describe('durable inbox notice pushes', () => {
             harnessInstalls: true,
             serverHealth: true,
             concertmasterAsk: true,
+            overseerBlocked: true,
           },
         },
       },

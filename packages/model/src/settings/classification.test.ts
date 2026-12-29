@@ -123,9 +123,10 @@ describe('the classification is TOTAL over the split shapes', () => {
     // The agent rules (`agentRules.fixed`, `.described`, POD-12) add two personal leaves.
     // Rule suggestions (`memory.ruleProposals`, POD-8) add one personal leaf.
     // Away mode (`away.enabled`, POD-121) adds one personal leaf; its policy per kind of prompt
-    // (five), standing instructions and the two choices for one time away (POD-156) eight more.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(84)
-    expect(settingsPathsInTier('personal-preference').length).toBe(47)
+    // (five), standing instructions and the two choices for one time away (POD-156) eight more;
+    // its overseer's push switch and the note for the next one (`away.note`, POD-163) two more.
+    expect(SETTINGS_CLASSIFICATION.length).toBe(86)
+    expect(settingsPathsInTier('personal-preference').length).toBe(49)
     expect(settingsPathsInTier('instance-preference').length).toBe(36)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()
@@ -137,7 +138,7 @@ describe('the classification is TOTAL over the split shapes', () => {
   })
 
   it('names known members of each tier explicitly', () => {
-    // Named members, not just a count: a walk that produced 39 wrong paths would
+    // Named members, not just a count: a walk that produced 49 wrong paths would
     // satisfy the cardinality pin perfectly.
     expect(classifySettingsPath('sidebar.repoSort')?.tier).toBe('personal-preference')
     expect(classifySettingsPath('notifications.ntfyTopic')?.tier).toBe('personal-preference')

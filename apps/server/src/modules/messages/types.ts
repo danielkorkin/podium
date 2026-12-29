@@ -41,7 +41,8 @@ export type SendDisposition = 'delivered' | 'queued' | 'held' | 'spawning' | 'de
 export type MessageSenderIdentity =
   | { kind: 'operator' }
   | { kind: 'system'; name?: string }
-  | { kind: 'agent'; issueId?: IssueId; sessionId?: SessionId }
+  /** `name`: only {@link OVERSEER_SENDER}, stamped from the capability (POD-163). */
+  | { kind: 'agent'; issueId?: IssueId; sessionId?: SessionId; name?: string }
 
 export type MessageSender = MessageSenderIdentity & {
   readonly attribution?: Attribution
@@ -94,4 +95,3 @@ export interface MessageSendResult {
    *  mail inbox/claim/pending working until those readers migrate. */
   legacy?: IssueMessageRow
 }
-

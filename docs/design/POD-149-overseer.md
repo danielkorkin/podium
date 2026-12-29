@@ -144,7 +144,12 @@ keeps for the person, and never pushes. The overseer may raise a held prompt to 
 the agent's remaining work. An item carries what is needed,
 why only the person can do it, suggested answers, and the prompt it stands for if there is one.
 - *Push:* a new notice kind `overseer-blocked`, through the existing notices path. At most one push
-  every 15 minutes; items in between are combined. Can be turned off.
+  every 15 minutes; items in between are combined. Can be turned off. While an overseer works for the
+  person, the ordinary phone pushes about their agents (one finished, one waits for them) are not
+  sent: the overseer hears of it instead. This is decided when a push would go out, for that person
+  only, and what was held is not sent later. In-app notices and unread marks stay. With no overseer at
+  work (none open, asked for its handover, failed or ended) the pushes go out as the person set them.
+  A monitor they set to push, and notices that are not about an agent's turn, always do.
 - *Answering a prompt's item* answers that prompt as the person. Answering any other goes to the
   overseer as the person's own words. Away mode stays on either way.
 

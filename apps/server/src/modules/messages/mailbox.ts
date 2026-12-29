@@ -31,6 +31,7 @@
  * This is the shape POD-320 established for `issues/service`.
  */
 
+import { isOverseerSender } from '@podium/commands'
 import { createLogger, describeError } from '@podium/logger'
 import type { IssueId, SessionId, SessionMeta } from '@podium/model'
 import { asIssueId, asSessionId, isMessagePending } from '@podium/model'
@@ -40,6 +41,7 @@ import type { NotificationArbiter } from '../../store/notification-facts'
 import type { IssueService } from '../issues/service'
 import type { QueuedRetract } from '../sessions/inbox'
 import { MailRefusal } from './refusal'
+import { principalOfRow } from './render'
 import type { MessageSender, MessageSendInput, MessageSendResult } from './types'
 import { commitMessages, type MessageWriter } from './writer'
 
@@ -107,6 +109,15 @@ export interface MessageMailboxDeps {
   fromLabel(message: MessageRow): string | Promise<string>
 }
 
+/**
+ * Whether the sender of `original` waits for a reply to it (POD-163): an agent that asked for one
+ * and has none yet, or the overseer, which has nothing else to go on.
+ */
+const awaitsReply = (original: MessageRow): boolean =>
+  original.fromKind === 'agent' &&
+  ((original.expectsResponse === true && original.ackedBy === null) ||
+    isOverseerSender(principalOfRow(original)))
+
 export class MessageMailbox {
   constructor(private readonly deps: MessageMailboxDeps) {}
 
@@ -151,8 +162,8 @@ export class MessageMailbox {
    *
    *  A response is PULL-delivered [POD-835 §04b]: the default urgency is `fyi`, so
    *  the reply lands in the requester's mailbox and surfaces at its next natural
-   *  stop — it is NEVER pushed as a next-turn that starts a fresh turn (an ack is
-   *  never itself ackable, and every ack used to burn a recipient turn). */
+   *  stop. ONE THE SENDER WAITS FOR WAKES THEM (POD-163, {@link awaitsReply}): it is
+   *  their next turn, and a parked session is started for it. */
   async sendReply(
     writer: MessageWriter,
     from: MessageSender,
@@ -167,14 +178,15 @@ export class MessageMailbox {
   ): Promise<MessageSendResult> {
     const original = await this.deps.messages.getMessage(input.inReplyTo)
     if (!original) throw new MailRefusal('target-not-found', `unknown message ${input.inReplyTo}`)
+    const waitedFor = awaitsReply(original)
     return await this.deps.send(writer, from, {
       to: await this.replyTarget(original),
       body: input.body,
       kind: input.kind ?? 'ack',
       inReplyTo: original.id,
       threadId: original.threadId,
-      urgency: input.urgency ?? 'fyi',
-      lifecycle: input.lifecycle ?? 'wait',
+      urgency: input.urgency ?? (waitedFor ? 'next-turn' : 'fyi'),
+      lifecycle: input.lifecycle ?? (waitedFor ? 'wake' : 'wait'),
       ...(input.terminalInUnit ? { terminalInUnit: true } : {}),
     })
   }
@@ -271,7 +283,7 @@ export class MessageMailbox {
           // System caps are next-turn/wait; ask for the cap so a settle notice
           // lands as the sender's immediate next turn (clamp matrix enforces).
           urgency: 'next-turn',
-          lifecycle: 'wait',
+          lifecycle: isOverseerSender(principalOfRow(m)) ? 'wake' : 'wait',
           body:
             `Session ${sessionId} ${context.outcome} without responding to your message ${m.id} ` +
             `(you sent it --expect-response).` +

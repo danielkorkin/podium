@@ -88,8 +88,30 @@ export const AWAY_SENDER = 'away-mode'
 /** The system sender of monitor notices (POD-155), in the short frame too: nobody waits for a reply. */
 export const MONITOR_SENDER = 'monitor'
 
+/**
+ * The name on a message from away mode's overseer (POD-163). It stays an agent's message, never the
+ * person's word; the server stamps the name from the capability.
+ */
+export const OVERSEER_SENDER = 'overseer'
+
+export const isOverseerSender = (sender: Pick<MailSenderPrincipal, 'kind' | 'name'>): boolean =>
+  sender.kind === 'agent' && sender.name === OVERSEER_SENDER
+
+/** Text for the envelope's head line, which ends its parts with ` · ` and itself with `]`. */
+const headLineText = (text: string): string =>
+  text
+    .replace(/[\p{Cc}\]·]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
+
+/** How a message from the overseer names its sender. */
+export const overseerLabel = (person: string | undefined): string =>
+  `the overseer, for ${headLineText(person ?? '') || 'your person'}, who is away`
+
+/** The overseer has a brake of its own instead: two messages without activity, then none. */
 export const exemptFromWakeCooldown = (sender: MailSenderPrincipal): boolean =>
-  isHumanPrincipal(sender) || sender.kind === 'system'
+  isHumanPrincipal(sender) || sender.kind === 'system' || isOverseerSender(sender)
 
 export function senderBrakeKey(sender: MailSenderPrincipal): string {
   switch (sender.kind) {

@@ -102,6 +102,7 @@ import { checkMachineUse, checkMachineVerb, ownershipSnapshotFromMachines } from
 import type { AgentProfileService } from '../modules/agent-profiles/service'
 import type { ApprovalService } from '../modules/approvals/service'
 import type { AutomationsService } from '../modules/automations/service'
+import { overseerHoldsPushes } from '../modules/away/oversight'
 import { EventBus, type EventMap } from '../modules/bus'
 import { chatHistoryLinkHandlers } from '../modules/chat-history/link-handlers'
 import { ChatHistoryService } from '../modules/chat-history/service'
@@ -568,7 +569,9 @@ interface SessionRegistryOptions {
 
 /** Projection of a Session to the fields an attention notice needs. */
 function noticeInfo(
-  session: Pick<Session, 'sessionId' | 'status' | 'name' | 'title' | 'cwd' | 'agentKind'>,
+  session: Pick<Session, 'sessionId' | 'status' | 'name' | 'title' | 'cwd' | 'agentKind'> & {
+    readonly role?: string | undefined
+  },
 ): SessionNoticeInfo {
   return {
     sessionId: session.sessionId,
@@ -577,6 +580,7 @@ function noticeInfo(
     ...(session.title ? { title: session.title } : {}),
     cwd: session.cwd,
     agentKind: session.agentKind,
+    ...(session.role ? { role: session.role } : {}),
   }
 }
 
@@ -2376,6 +2380,7 @@ export class SessionRegistry {
             })),
         // A prompt-failed notice can name an exited session (POD-6160): its
         // facts are read from the database when it is not resident.
+        pushesHeld: async (person) => await overseerHoldsPushes(this.store, person),
         sessionInfo: async (sessionId) => {
           const s =
             sessionsSvc.sessions.get(sessionId) ??
