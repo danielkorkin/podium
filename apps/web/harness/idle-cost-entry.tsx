@@ -58,7 +58,6 @@ const N = Number(params.get('n') ?? '24')
 const GAUGE_DECK = {
   progress: { total: 12, done: 3, working: 4, 'needs-you': 1, failed: 1, blocked: 1, 'to-do': 2 },
   needsYouCount: 2,
-  needsYouFailed: true,
   computing: true,
 } as FullDeck
 

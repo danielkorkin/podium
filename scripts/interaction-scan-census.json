@@ -2839,6 +2839,26 @@
     },
     {
       "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
+      "holder": "IssueCompactControls/IssueCompactControls/action",
+      "rule": "helper-consumer",
+      "tokens": "5b1ac306bfcfcc3230ccccfaa2e6bee6ec4de83c449d06d54b1b309edce3bf74",
+      "gate": [
+        "else:348e30f21edef17a1c01cc795e47733774192414ec795479ab274d8499c95bc5"
+      ],
+      "origin": [
+        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
+      ],
+      "fingerprint": "195ccfcf8165272179f8a1336235ca40c990cbf0b81f9b0d449468b9fa7c894c",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of IssueCompactControls/action",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
       "holder": "IssueCompactControls/IssueCompactControls/active",
       "rule": "consume:filter",
       "tokens": "307dc1e3839cec5ae5b72008147e95b7d0f152487ae37d8713a30294b5714115",
@@ -2913,6 +2933,48 @@
       "trigger": "Invocation of IssueCompactControls/sessions",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
+      "holder": "IssueDecisionBand/IssueDecisionBand",
+      "rule": "helper-consumer",
+      "tokens": "83c0104912913d408f754446a51ba02d509653fc7860458b365f14c0ad7f1075",
+      "gate": [
+        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8",
+        "else:986f690ce3c4f8741f4341d67936aa814b16cd92511eb5fce83f5e04a025a80b"
+      ],
+      "origin": [
+        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
+      ],
+      "fingerprint": "2e54b9e5dcafe3522242c1f3fa634313e176c1a1fec37792544a524f45b85fb2",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of IssueDecisionBand",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. Predecessor: 81ea2a57ce989f178b884205ba1cd338aa518b0ee3cac3b1b213a523e2fbe92d (POD-7536: a Concertmaster's open ask joins the session-attention predicates this path reads; collection demand is unchanged). POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
+      "holder": "IssueDecisionBand/IssueDecisionBand",
+      "rule": "helper-consumer",
+      "tokens": "a950e3b1b400c027e8205497f2441d366cf4f642f0a2cfb15963438f2d432a02",
+      "gate": [
+        "exit:then:c28cfff606ad1622db0a083c3e379e460930f4df3fb974d877e2cb6d44a28282",
+        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
+      ],
+      "origin": [
+        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
+      ],
+      "fingerprint": "87c64293be8fbb70539dede05dba9fe373c5d029befe79cf05fd31de1c2066a0",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of IssueDecisionBand",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -3050,6 +3112,24 @@
       "trigger": "Invocation of issueSessions",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "consume:filter carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
+      "holder": "resolveTaskAction",
+      "rule": "helper-consumer",
+      "tokens": "83c0104912913d408f754446a51ba02d509653fc7860458b365f14c0ad7f1075",
+      "gate": [],
+      "origin": [
+        "16f1cb72fe1c06c3b63ec859d3e09b86e41942a6517594c3ec59e47a570bf2e2"
+      ],
+      "fingerprint": "e57241e2653efff78047208af03044604e4dad90eb6fe6c4874698e71040fb37",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of resolveTaskAction",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -18024,6 +18104,60 @@
     },
     {
       "file": "packages/client-core/src/values/mission.ts",
+      "holder": "deckIssueState/words/seats",
+      "rule": "consume:map",
+      "tokens": "b43fa757132eb88ad289db0ac1eb36d308aeeabe8c0266d3ff55bbcca509ec68",
+      "gate": [],
+      "origin": [
+        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
+      ],
+      "fingerprint": "162b1307b766a6ac50bbbef8b7f176b5d38ac3314b3fe01bc19a8311a817b9dd",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of deckIssueState/words/seats",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) puts deckIssueState on the shared task word, so its several crew filters/finds become one sessionWord map over the same sessions input. Still REQUIRED REPAIR. POD-2171: the map now builds each session's seat words (own and delegate) for the coordinated task word over the same sessions input. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "deckIssueState/words/seats",
+      "rule": "consume:map",
+      "tokens": "b43fa757132eb88ad289db0ac1eb36d308aeeabe8c0266d3ff55bbcca509ec68",
+      "gate": [],
+      "origin": [
+        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
+      ],
+      "fingerprint": "449a2017074308027d86898f7e0509d12b0b2aaee550f3263bb43358863e8284",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of deckIssueState/words/seats",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) puts deckIssueState on the shared task word, so its several crew filters/finds become one sessionWord map over the same sessions input. Still REQUIRED REPAIR. POD-2171: the map now builds each session's seat words (own and delegate) for the coordinated task word over the same sessions input. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "deckIssueState/words/seats",
+      "rule": "consume:map",
+      "tokens": "b43fa757132eb88ad289db0ac1eb36d308aeeabe8c0266d3ff55bbcca509ec68",
+      "gate": [],
+      "origin": [
+        "db0f8f72a8af930008135b63c2df22b8ec6b6150ae0270a662a8d04dfedec0df"
+      ],
+      "fingerprint": "e2e54c0e0ca8d0a48bdb319f144c5403dde74c3a9679e5481d72fa60c08bc203",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of deckIssueState/words/seats",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) puts deckIssueState on the shared task word, so its several crew filters/finds become one sessionWord map over the same sessions input. Still REQUIRED REPAIR. POD-2171: the map now builds each session's seat words (own and delegate) for the coordinated task word over the same sessions input. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
       "holder": "deckSessionOrder",
       "rule": "consume:sort",
       "tokens": "e2ee084014feb3a7060e9af1466f8bf63fe57c0a321c7529013049b76faeac25",
@@ -18335,6 +18469,71 @@
       "trigger": "Invocation of issueErroredSession",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "consume:find carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "issueIsActionable",
+      "rule": "helper-consumer",
+      "tokens": "b58c6811fed5348794baf9892e1852183ec7b60c5f33c65a20a3e6b59c4f5196",
+      "gate": [
+        "&&:b00573300c816dafa3097b19bd6017d08f6f1523aba1126b4d7e7c9aafea4d89"
+      ],
+      "origin": [
+        "2a2584ffdfe08c652d5574021781d30286f2254a1b2e96ade172a6cd457d2e11"
+      ],
+      "fingerprint": "ba89b010746032c263852437feff8e29b23c26d61e12696766e706c1214c2d7f",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of issueIsActionable",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "issueNeedsHuman",
+      "rule": "consume:some",
+      "tokens": "2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
+      "gate": [
+        "exit:then:b4f10f3cff505e6ae7de3607dcc8ee138e26050d8eaeeb29c14c17245e885185",
+        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462"
+      ],
+      "origin": [
+        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
+      ],
+      "fingerprint": "6a519a6465e867f008cbd6473e650030acc5bea13144d3379b411361be60a7d5",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of issueNeedsHuman",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "issueNeedsHuman",
+      "rule": "helper-consumer",
+      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
+      "gate": [
+        "exit:then:2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
+        "exit:then:b4f10f3cff505e6ae7de3607dcc8ee138e26050d8eaeeb29c14c17245e885185",
+        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
+        "&&:ba7dba630bfb4ac07e51b76becba5211ed63b8667823aef68ad67d80a3c0ecea"
+      ],
+      "origin": [
+        "8df1deaf984707e6c2397f4d3d814405b13e46a3c14f65a08a12f88f34147f44",
+        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
+      ],
+      "fingerprint": "994c59f1154fdc51e9c9ffd6b88d2c3055f7c843e937d42bd0f461cafa05e16c",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of issueNeedsHuman",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -18793,6 +18992,26 @@
     },
     {
       "file": "packages/client-core/src/values/mission.ts",
+      "holder": "missionDepartures",
+      "rule": "loop:for-of",
+      "tokens": "7fd51a7a33929dbdcb369c1464186349abf1c1abec2e25a435e3f4af6ef8be3a",
+      "gate": [
+        "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
+      ],
+      "origin": [
+        "2ef3389b28e6b82e98f0b3689d29923041d825231eb906f5ba1c44f62560f372"
+      ],
+      "fingerprint": "09ba8a7b45e471ace2a45ceea1d9043e8418ec8778fd1d4426f6ad57d5793041",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of missionDepartures",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "loop:for-of carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
       "holder": "missionDepartures/ids",
       "rule": "helper-consumer",
       "tokens": "48112b0519b17089af3aa77f7a28908a3c1465cda09a89b5b3741be06c63f172",
@@ -18876,6 +19095,26 @@
       "file": "packages/client-core/src/values/mission.ts",
       "holder": "missionDepartures/state",
       "rule": "helper-consumer",
+      "tokens": "cf0d571a4d4a7982b5688f24ca590a5d6c7547f5130d205a8198ed664c5566ef",
+      "gate": [
+        "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
+      ],
+      "origin": [
+        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
+      ],
+      "fingerprint": "caca6b5929c9ee70913040c5fca45564a32a8f1bdc546290c0e0687c6f44a1fb",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of missionDepartures/state",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "missionDepartures/state",
+      "rule": "helper-consumer",
       "tokens": "f6902676cf960f10e4e0d76d17626cd55488d8dea1ad12e7c1d07cb6f74e9ec6",
       "gate": [
         "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
@@ -18890,6 +19129,26 @@
       "trigger": "Invocation of missionDepartures/state",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 2acacfbf910fea19f91eed56edfd24d4fdf1a6bcf6c8eb5fb122077fd6663a98. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "missionDepartures/state",
+      "rule": "reader-summary",
+      "tokens": "ddb3e7e0ebd8c67da86bdfe0686260f8af23302dd11cac33c952733e0ff8600c",
+      "gate": [
+        "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
+      ],
+      "origin": [
+        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
+      ],
+      "fingerprint": "14360ef6d25dc80d46033231fcbf43f5c7cf18da2bf63495a1a075718895454b",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of missionDepartures/state",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) passes the departure tip's crew to deckIssueState through its context argument; same per-tip sessionsForIssue input. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -19402,6 +19661,47 @@
       "trigger": "Invocation of missionSessions/ids",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "operationalState",
+      "rule": "consume:some",
+      "tokens": "de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
+      "gate": [
+        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
+      ],
+      "origin": [
+        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
+      ],
+      "fingerprint": "5ba0293beddc45c28566533e146ec748d25fe384c99e126b1b4151295bb51e5d",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of operationalState",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "operationalState",
+      "rule": "helper-consumer",
+      "tokens": "83c0104912913d408f754446a51ba02d509653fc7860458b365f14c0ad7f1075",
+      "gate": [
+        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
+      ],
+      "origin": [
+        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
+      ],
+      "fingerprint": "ae40796756e1d568532518322d862812ac418e8813fe924792e1111a6df1c8b4",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of operationalState",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -20099,6 +20399,80 @@
       "trigger": "Invocation of waitingNote/refs",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "operationalState",
+      "rule": "consume:some",
+      "tokens": "f1d85e88aa0170d130f8f0a567267ec107a168677d105b95ef6f7696f5288c45",
+      "gate": [
+        "exit:then:6faf9b8d4cad2ca4380075922a4235c2b59cd75d3ad6e96422d3be4e4421c5ff",
+        "exit:then:3d39e638dd2f14c1c9eabb3baea3ecd5ff184d5ded4d5b8b0ee47ba53327d657",
+        "exit:then:c7766931e8c9d05cc56fc29e837e4e91cf92355e0f01ea3703280adb3a349453",
+        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
+        "exit:then:c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
+        "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
+        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
+      ],
+      "origin": [
+        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
+      ],
+      "fingerprint": "d0c0b39410b441d474e3264cb885eb55ba880abcd5c4b8d478e31affa48265ce",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of operationalState",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 11562618ef5608daa9972cc8048c384eaa8033aa8314e2968d232dd7c2d249e2. POD-8250 removes retired branches without changing this retained scan's classification. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "operationalState",
+      "rule": "consume:some",
+      "tokens": "c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
+      "gate": [
+        "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
+        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
+      ],
+      "origin": [
+        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
+      ],
+      "fingerprint": "a0e52a803d2a518b729a32e6c74c47dbe94d2f2a3ea6ea5664a5ad4d6c19ec3b",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of operationalState",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: c08d69ed812e284cad27dc59c33f52e9e99ac021155634cc237cf8cd96fe8a9e. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "operationalState/label",
+      "rule": "helper-consumer",
+      "tokens": "9db2ffbd659ab6bbb13b83aae683ea524df25d4368e7c14d5c88975408955f60",
+      "gate": [
+        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
+        "exit:then:c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
+        "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
+        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579",
+        "then:c7766931e8c9d05cc56fc29e837e4e91cf92355e0f01ea3703280adb3a349453"
+      ],
+      "origin": [
+        "a178bf8b7e7c2e95fcd911302b5b008ac287c52151553d3e23b064482efb49ff"
+      ],
+      "fingerprint": "f3db20c30dc98a24a830f575216ee44e0512b6d2cee905dc147ad38b64fcf95d",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of operationalState/label",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 8f2534e47d2d92f2646b361f21fb0fd9d4105ee68b6234bfbcbb99cbd84c2f28. POD-8250 removes retired branches without changing this retained scan's classification. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -26216,6 +26590,42 @@
       "bound": "The addressed mission root's own roster and explicitly related continuation references; these helper summaries carry that one addressed crew, not a catalogue.",
       "reason": "The root presence computed shares the readiness and header read. It reads only the root roster and named issue/session relations; unchanged scalar rollups retain the pane.",
       "guard": "packages/client-graph/src/mission-pane.work.test.ts (24 mounted rows at 1x/4x, summary bounds and unchanged heartbeat); apps/web/src/app/FlightDeck.pool.test.tsx (cold rendering and parity)."
+    },
+    {
+      "file": "packages/client-graph/src/mission-view.ts",
+      "holder": "MissionViewReader/deckState",
+      "rule": "helper-consumer",
+      "tokens": "3fdf85a1269677b3c7feb0129ffb688b8892ed43f7129d988b6a5f55027c43ac",
+      "gate": [],
+      "origin": [
+        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
+      ],
+      "fingerprint": "1aea92014ec865ee117c486c64c28d5c47362e478ccc00dbf8dfa9911ed78426",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5575",
+      "trigger": "Observed MissionViewReader/presentation/state",
+      "bound": "The explicit waterfall/handoff issue collection; no fixed cardinality cap is claimed.",
+      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint/multiplicity retained; FlightDeck.pool.test.tsx covers waterfall/handoff render parity."
+    },
+    {
+      "file": "packages/client-graph/src/mission-view.ts",
+      "holder": "MissionViewReader/deckState",
+      "rule": "reader-summary",
+      "tokens": "a8c100deb0c4fca907bc67e21a31e6ac6ef945f66dbef4d5bb0096ede6b87bb7",
+      "gate": [],
+      "origin": [
+        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
+      ],
+      "fingerprint": "c8b979b6356b09d2ec9616cec2ca5ed708fde5041dfef19ed034de280f4e94f0",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5575",
+      "trigger": "Observed MissionViewReader/presentation/state",
+      "bound": "The explicit waterfall/handoff issue collection; no fixed cardinality cap is claimed.",
+      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint/multiplicity retained; FlightDeck.pool.test.tsx covers waterfall/handoff render parity."
     },
     {
       "file": "packages/client-graph/src/mission-view.ts",
@@ -43646,86 +44056,6 @@
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
-      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
-      "holder": "IssueCompactControls/IssueCompactControls/action",
-      "rule": "helper-consumer",
-      "tokens": "6ca6a5a4beb9b2269fad22b1f51738f9716ee1ef526bd65d4b352c33c9aa7e6e",
-      "gate": [
-        "else:348e30f21edef17a1c01cc795e47733774192414ec795479ab274d8499c95bc5"
-      ],
-      "origin": [
-        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
-      ],
-      "fingerprint": "5402f1f8383a2b4fea0760a6272a58c03f5d10db6a6cf65b5b7a290ebb2d7c42",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of IssueCompactControls/action",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
-      "holder": "IssueDecisionBand/IssueDecisionBand",
-      "rule": "helper-consumer",
-      "tokens": "effc5bbb8a97a361e0c7e424be820baa69e831d6d3e1015792e3ee5ddb801197",
-      "gate": [
-        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8",
-        "else:986f690ce3c4f8741f4341d67936aa814b16cd92511eb5fce83f5e04a025a80b"
-      ],
-      "origin": [
-        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
-      ],
-      "fingerprint": "738b106af20bfad51cdd91f4e909829103aa82e26606bbd607d3e2a75ae2b14d",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of IssueDecisionBand",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. Predecessor: 81ea2a57ce989f178b884205ba1cd338aa518b0ee3cac3b1b213a523e2fbe92d (POD-7536: a Concertmaster's open ask joins the session-attention predicates this path reads; collection demand is unchanged).",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
-      "holder": "IssueDecisionBand/IssueDecisionBand",
-      "rule": "helper-consumer",
-      "tokens": "a950e3b1b400c027e8205497f2441d366cf4f642f0a2cfb15963438f2d432a02",
-      "gate": [
-        "exit:then:d88ec058c08d5f8177a298625ce3cc34f327cbcb9371f59aa1166f0d47c54ec9",
-        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
-      ],
-      "origin": [
-        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
-      ],
-      "fingerprint": "a52a0353c51f3648ce277e99fe21d71a6e19dfa6ff5e36b0032d326cf8e00c77",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of IssueDecisionBand",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
-      "holder": "resolveTaskAction",
-      "rule": "helper-consumer",
-      "tokens": "effc5bbb8a97a361e0c7e424be820baa69e831d6d3e1015792e3ee5ddb801197",
-      "gate": [],
-      "origin": [
-        "16f1cb72fe1c06c3b63ec859d3e09b86e41942a6517594c3ec59e47a570bf2e2"
-      ],
-      "fingerprint": "6685e174bf8287ac43ce6db555495cdb6d3100ec249e703e0cf5d666cc43efed",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of resolveTaskAction",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
       "holder": "IssueContextMenu/IssueContextMenu/submenuItems/callback",
       "rule": "consume:map",
@@ -44270,300 +44600,6 @@
       "guard": "terminal.test.ts and pool-mission-actions.test.ts pin which agent an open lands on."
     },
     {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "deckIssueState/words/seats",
-      "rule": "consume:map",
-      "tokens": "20fe31121372faa1f5fc470506c88062921e515a38e3cf82837d90a2201c8323",
-      "gate": [],
-      "origin": [
-        "db0f8f72a8af930008135b63c2df22b8ec6b6150ae0270a662a8d04dfedec0df"
-      ],
-      "fingerprint": "1196ea34305808de8fc244c269d98078b66bf6979323dc167f73541f14c1c235",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of deckIssueState/words/seats",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) puts deckIssueState on the shared task word, so its several crew filters/finds become one sessionWord map over the same sessions input. Still REQUIRED REPAIR. POD-2171: the map now builds each session's seat words (own and delegate) for the coordinated task word over the same sessions input.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "deckIssueState/words/seats",
-      "rule": "consume:map",
-      "tokens": "20fe31121372faa1f5fc470506c88062921e515a38e3cf82837d90a2201c8323",
-      "gate": [],
-      "origin": [
-        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
-      ],
-      "fingerprint": "c614751e3c312d6965a313bb1dd88a51bf141d4bbc493244cbb63eabd390cc33",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of deckIssueState/words/seats",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) puts deckIssueState on the shared task word, so its several crew filters/finds become one sessionWord map over the same sessions input. Still REQUIRED REPAIR. POD-2171: the map now builds each session's seat words (own and delegate) for the coordinated task word over the same sessions input.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "deckIssueState/words/seats",
-      "rule": "consume:map",
-      "tokens": "20fe31121372faa1f5fc470506c88062921e515a38e3cf82837d90a2201c8323",
-      "gate": [],
-      "origin": [
-        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
-      ],
-      "fingerprint": "127ddde3eed3cf62eff79d86aa47bc2e307e395d7e0a1dd66719a250688da0b2",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of deckIssueState/words/seats",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) puts deckIssueState on the shared task word, so its several crew filters/finds become one sessionWord map over the same sessions input. Still REQUIRED REPAIR. POD-2171: the map now builds each session's seat words (own and delegate) for the coordinated task word over the same sessions input.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "issueIsActionable",
-      "rule": "helper-consumer",
-      "tokens": "fa1a7522e8f457b1992d95940ee82dc9645363bc97e434fd7eddd9bd4f1509f6",
-      "gate": [
-        "&&:b00573300c816dafa3097b19bd6017d08f6f1523aba1126b4d7e7c9aafea4d89"
-      ],
-      "origin": [
-        "2a2584ffdfe08c652d5574021781d30286f2254a1b2e96ade172a6cd457d2e11"
-      ],
-      "fingerprint": "7ff98f85a574ccfa0e852661c5d223b14f0109dd75ce0f37a0ab2c8357f6165f",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of issueIsActionable",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "issueNeedsHuman",
-      "rule": "consume:some",
-      "tokens": "2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
-      "gate": [
-        "exit:then:1c2f6d2beab20d453112c488703f25d98c955481ff6b92811422ff543e4f4545",
-        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462"
-      ],
-      "origin": [
-        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
-      ],
-      "fingerprint": "64f4cc37af4c21c9478ba94b84f8ff84eb7e6fa5b91deee54d0f0e84d4e2f694",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of issueNeedsHuman",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "issueNeedsHuman",
-      "rule": "helper-consumer",
-      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
-      "gate": [
-        "exit:then:2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
-        "exit:then:1c2f6d2beab20d453112c488703f25d98c955481ff6b92811422ff543e4f4545",
-        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
-        "&&:ba7dba630bfb4ac07e51b76becba5211ed63b8667823aef68ad67d80a3c0ecea"
-      ],
-      "origin": [
-        "8df1deaf984707e6c2397f4d3d814405b13e46a3c14f65a08a12f88f34147f44",
-        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
-      ],
-      "fingerprint": "8ff12892a6739d5516c1b3b0c06040606234e6f7d8127c16df4bf7d828dac9de",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of issueNeedsHuman",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "missionDepartures",
-      "rule": "loop:for-of",
-      "tokens": "dc4d62f8248110a679668db2c49ca64dea433fd3617d4e9b9c919cd6ca0a94ac",
-      "gate": [
-        "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
-      ],
-      "origin": [
-        "2ef3389b28e6b82e98f0b3689d29923041d825231eb906f5ba1c44f62560f372"
-      ],
-      "fingerprint": "e5d43bd51a2afed3b23759f4597f3fe22cfdb1fa4db9e882d5b9cbc79ca2c17f",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of missionDepartures",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "loop:for-of carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "missionDepartures/state",
-      "rule": "helper-consumer",
-      "tokens": "3fde08437cfca310f99fb326f224cd568eaa9240e848a456422be401abf2ec88",
-      "gate": [
-        "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
-      ],
-      "origin": [
-        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
-      ],
-      "fingerprint": "40d91e71339a6afa79d6fe8e7ee8225894142394fda1d7c0315f1202546f58b2",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of missionDepartures/state",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "missionDepartures/state",
-      "rule": "reader-summary",
-      "tokens": "cdb6439355665b6e65ef434dae7fb78949ea2b434dbd3aef1c69d3aa6e6fd893",
-      "gate": [
-        "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
-      ],
-      "origin": [
-        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
-      ],
-      "fingerprint": "7ce12c0d06c475ef63e1eb01c49b3ec035b75afa963f01264288744e28b2e13c",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of missionDepartures/state",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) passes the departure tip's crew to deckIssueState through its context argument; same per-tip sessionsForIssue input. Still REQUIRED REPAIR.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "operationalState",
-      "rule": "consume:some",
-      "tokens": "de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
-      "gate": [
-        "exit:then:1db49a972ea412be4530d19b8ce652d4285a7f28a629420856169f7fc1b13a07",
-        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
-      ],
-      "origin": [
-        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
-      ],
-      "fingerprint": "9a1fcd7fff18d723a9f9ea1b760de8c84d591b5311f9be4a3465ceba1207b487",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of operationalState",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "operationalState",
-      "rule": "helper-consumer",
-      "tokens": "effc5bbb8a97a361e0c7e424be820baa69e831d6d3e1015792e3ee5ddb801197",
-      "gate": [
-        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
-      ],
-      "origin": [
-        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
-      ],
-      "fingerprint": "8caf051db5abb5464477c4bd4a233ab0391d29c6c26ba30628a72eb352798e84",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of operationalState",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "operationalState",
-      "rule": "consume:some",
-      "tokens": "f1d85e88aa0170d130f8f0a567267ec107a168677d105b95ef6f7696f5288c45",
-      "gate": [
-        "exit:then:6faf9b8d4cad2ca4380075922a4235c2b59cd75d3ad6e96422d3be4e4421c5ff",
-        "exit:then:3d39e638dd2f14c1c9eabb3baea3ecd5ff184d5ded4d5b8b0ee47ba53327d657",
-        "exit:then:c7766931e8c9d05cc56fc29e837e4e91cf92355e0f01ea3703280adb3a349453",
-        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
-        "exit:then:c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
-        "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
-        "exit:then:1db49a972ea412be4530d19b8ce652d4285a7f28a629420856169f7fc1b13a07",
-        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
-      ],
-      "origin": [
-        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
-      ],
-      "fingerprint": "3942622bb795080f856f5531b3ca868a12993125abc1fb11827f3ebe7829c776",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of operationalState",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 11562618ef5608daa9972cc8048c384eaa8033aa8314e2968d232dd7c2d249e2. POD-8250 removes retired branches without changing this retained scan's classification.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "operationalState",
-      "rule": "consume:some",
-      "tokens": "c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
-      "gate": [
-        "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
-        "exit:then:1db49a972ea412be4530d19b8ce652d4285a7f28a629420856169f7fc1b13a07",
-        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
-      ],
-      "origin": [
-        "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
-      ],
-      "fingerprint": "82ace903b7a79148fda5e171e76f1257372f3dbc9ada1e4dfbf2b375faded697",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of operationalState",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: c08d69ed812e284cad27dc59c33f52e9e99ac021155634cc237cf8cd96fe8a9e.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/mission.ts",
-      "holder": "operationalState/label",
-      "rule": "helper-consumer",
-      "tokens": "9db2ffbd659ab6bbb13b83aae683ea524df25d4368e7c14d5c88975408955f60",
-      "gate": [
-        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
-        "exit:then:c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
-        "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
-        "exit:then:1db49a972ea412be4530d19b8ce652d4285a7f28a629420856169f7fc1b13a07",
-        "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579",
-        "then:c7766931e8c9d05cc56fc29e837e4e91cf92355e0f01ea3703280adb3a349453"
-      ],
-      "origin": [
-        "a178bf8b7e7c2e95fcd911302b5b008ac287c52151553d3e23b064482efb49ff"
-      ],
-      "fingerprint": "59547d40356da6bd1d88f1bc6a8bc4b73499ac9016a170d0fa06c90fb0a0da48",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of operationalState/label",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 8f2534e47d2d92f2646b361f21fb0fd9d4105ee68b6234bfbcbb99cbd84c2f28. POD-8250 removes retired branches without changing this retained scan's classification.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
       "file": "packages/client-core/src/values/tray.ts",
       "holder": "workingSessionCount",
       "rule": "loop:for-of",
@@ -44580,42 +44616,6 @@
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "loop:for-of carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: cbf1cf29952abb02f317ef47d3f8354e46b7510caa608368a03187df00e53d62 (POD-6646: a session's reconnecting is now derived from its machine's LiveStore condition, so the retired status left these session-status checks; collection demand is unchanged). Predecessor: 317c7fe8f28cf5c96c002ed520e9f8dddaff751becf4f8550e9f47f68be5b8be (POD-7536: a Concertmaster's open ask joins the session-attention predicates this path reads; collection demand is unchanged). Predecessor: 0e8b0affcdb7566052badff7bbfecfad484498cc833b87d7bbfb2aff98ecc4cd. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-graph/src/mission-view.ts",
-      "holder": "MissionViewReader/deckState",
-      "rule": "helper-consumer",
-      "tokens": "bd2b74d0f1bf28f72b24f46d8879c502c83c7d4e2d2c03de61aea0b658eb140d",
-      "gate": [],
-      "origin": [
-        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
-      ],
-      "fingerprint": "7bc5cb3139e2c4a7ffb8ddc16fafc39ecba8b15022c438feff3fb015655b92bb",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5575",
-      "trigger": "Observed MissionViewReader/presentation/state",
-      "bound": "The explicit waterfall/handoff issue collection; no fixed cardinality cap is claimed.",
-      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR.",
-      "guard": "Exact fingerprint/multiplicity retained; FlightDeck.pool.test.tsx covers waterfall/handoff render parity."
-    },
-    {
-      "file": "packages/client-graph/src/mission-view.ts",
-      "holder": "MissionViewReader/deckState",
-      "rule": "reader-summary",
-      "tokens": "108d943009216784a1e82ef86efcaf9382b7cb99e28a614bc5903a83fba20689",
-      "gate": [],
-      "origin": [
-        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
-      ],
-      "fingerprint": "ed072fa4d285f160bece9cd177e140f647cffc6f154ae96cd3dbeedded86ab8a",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5575",
-      "trigger": "Observed MissionViewReader/presentation/state",
-      "bound": "The explicit waterfall/handoff issue collection; no fixed cardinality cap is claimed.",
-      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR.",
-      "guard": "Exact fingerprint/multiplicity retained; FlightDeck.pool.test.tsx covers waterfall/handoff render parity."
     },
     {
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",

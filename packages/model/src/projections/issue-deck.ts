@@ -6,6 +6,8 @@ import type { IssueTreeSession } from './session-read'
 export interface IssueDeckSession extends IssueTreeSession {
   seat: 'coordinator' | 'phase-lead' | 'worker' | 'helper'
   word: SessionWord
+  /** The reader snoozed it, so it asks nothing for now. */
+  snoozed?: true
 }
 
 export interface IssueDeckBlocker {

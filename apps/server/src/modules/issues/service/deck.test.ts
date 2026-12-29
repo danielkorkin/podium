@@ -1,12 +1,13 @@
 import {
   asSessionId,
+  firstAdminMemberId,
   type IssueDeckNode,
   type IssueId,
   type SessionId,
   type SessionMeta,
 } from '@podium/model'
 import { normalizeSettings } from '@podium/runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { IssueRow } from '../../../store'
 import { TEST_MACHINE_ID } from '../../../test-support/machine-id'
 import { openTestStore } from '../../../test-support/open-test-store'
@@ -83,6 +84,7 @@ const agentState = (
 it('orders nested phases, rolls up shared words and counts leaves without phase units', async () => {
   const { svc, create, seat } = await fixture()
   const root = await create('Mission')
+  await svc.crud.update(svc.reports.store.serverWriter, root.id, { stage: 'in_progress' })
   const later = await create('Later', root.id, 'phase')
   const first = await create('Build', root.id, 'phase')
   await svc.crud.move(svc.reports.store.serverWriter, first.id, { before: later.id })
@@ -260,7 +262,8 @@ it('lists formal and provenance proposals with author and placement, excluding d
     expect.objectContaining({
       id: formal.id,
       placement: 'here',
-      word: 'needs-you',
+      // A decision inside a proposal is not accepted work yet.
+      word: 'not-started',
       proposedBy: { sessionId: author.sessionId, displayRef: 'POD-1-A' },
       children: [expect.objectContaining({ id: proposedChild.id })],
     }),
@@ -319,6 +322,44 @@ it('includes pending permission asks in session and task words', async () => {
   const deck = await svc.reports.deck(root.id)
   expect(deck.root.word).toBe('needs-you')
   expect(deck.root.sessions[0]?.word).toBe('needs-you')
+})
+
+it('counts a decision in backlog only inside an epic under way, from wherever the deck is opened', async () => {
+  const { svc, create } = await fixture()
+  const writer = svc.reports.store.serverWriter
+  const root = await create('Mission')
+  const phase = await create('Build', root.id, 'phase')
+  const decision = await create('Choose', phase.id, 'decision')
+  const waits = await create('Choose later', phase.id, 'decision')
+  await svc.hierarchy.addDep(writer, waits.id, decision.id)
+  const read = async (id: IssueId) => {
+    const deck = await svc.reports.deck(id)
+    const word = (of: IssueId) => flatten(deck.root).find((row) => row.id === of)?.word
+    return [word(decision.id), word(waits.id), deck.counts['needs-you']]
+  }
+  expect(await read(root.id)).toEqual(['not-started', 'blocked', 0])
+  await svc.crud.update(writer, root.id, { stage: 'in_progress' })
+  expect(await read(root.id)).toEqual(['needs-you', 'blocked', 1])
+  expect(await read(phase.id)).toEqual(['needs-you', 'blocked', 1])
+  expect((await svc.reports.deck(decision.id)).root.word).toBe('needs-you')
+})
+
+it('says an agent the reader snoozed is snoozed, and counts it for nobody but the others', async () => {
+  const { store, svc, create, seat } = await fixture()
+  const root = await create('Mission')
+  const asking = seat('asking', root.id, { agentState: agentState('needs_user') })
+  const me = await firstAdminMemberId(store)
+  // The seats here are fixtures without a stored row, so the reader's overlay is answered here.
+  vi.spyOn(store.sessions, 'userStateOf').mockImplementation(async (user, ids) => {
+    const state = user === me ? { readAt: null, snoozedUntil: null } : { readAt: null }
+    return new Map(ids.map((id) => [id, state]))
+  })
+  const mine = await svc.reports.deck(root.id, { viewer: () => me, mayRead: () => true })
+  expect(mine.root.word).toBe('idle')
+  expect(mine.root.sessions[0]).toMatchObject({ word: 'idle', snoozed: true })
+  const any = await svc.reports.deck(root.id)
+  expect(any.root.word).toBe('needs-you')
+  expect(any.root.sessions[0]?.snoozed).toBeUndefined()
 })
 
 it('cannot expose a private session through a seat, word, or provenance proposal', async () => {

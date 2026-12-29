@@ -1,5 +1,5 @@
 import { missionTaskBucket, type MissionTaskBucket } from '@podium/client-core/values'
-import { type CoordinatedSeat, coordinatedSeat, coordinatorLive, NO_INTERACTIONS, type SeatInteractions, type SeatRole, type SeatSessionFacts, taskOwnAsks } from '@podium/model/browser'
+import { type CoordinatedSeat, coordinatedSeat, coordinatorLive, epicUnderWayAbove, NO_INTERACTIONS, type SeatInteractions, type SeatRole, type SeatSessionFacts, taskOwnAsks } from '@podium/model/browser'
 import { isFinished } from '../shared/predicates'
 /**
  * The row roll-ups: `phase`, `working`, `asking`,
@@ -858,20 +858,42 @@ const UNKNOWN_FACTS: OwnFacts = {
 }
 const COLD_FACTS: OwnFacts = { ...UNKNOWN_FACTS, state: 'cold' }
 
+/** `taskOwnAsks` of a held row; the walk up runs only for a task it can change. */
+export function rowOwnAsks(issue: SliceIssue, epicUnderWay: () => boolean): boolean {
+  return taskOwnAsks({
+    type: issue.type,
+    stage: issue.stage,
+    closedReason: issue.closedReason,
+    needsHuman: issue.needsHuman,
+    blocked: issue.blocked,
+    get epicUnderWay() {
+      return epicUnderWay()
+    },
+  })
+}
+
 /** The own row's decision facts (`rowPendingDecision`'s row half). */
 export function ownFactsPartOf(input: RollupInputs, id: string): OwnFacts {
-  return ownFactsOf(input.loadedIssue(id))
+  return ownFactsOf(input.loadedIssue(id), (issue) =>
+    epicUnderWayAbove(issue.parentId, (above) => {
+      const row = input.loadedIssue(above)
+      return row === LOADING ? undefined : row
+    }),
+  )
 }
 
 /** The decision facts of an own row as the in-memory read answers it. */
-export function ownFactsOf(issue: Loaded<SliceIssue>): OwnFacts {
+export function ownFactsOf(
+  issue: Loaded<SliceIssue>,
+  epicUnderWay: (issue: SliceIssue) => boolean,
+): OwnFacts {
   if (issue === LOADING) return COLD_FACTS
   if (issue === undefined) return UNKNOWN_FACTS
   return {
     state: 'ready',
     finished: isFinished(issue),
     decision: pendingDecisionOf(issue),
-    requests: taskOwnAsks(issue),
+    requests: rowOwnAsks(issue, () => epicUnderWay(issue)),
     continuedByField: continuedByField(issue),
     updatedAt: issue.updatedAt,
     closedAt: issue.closedAt,

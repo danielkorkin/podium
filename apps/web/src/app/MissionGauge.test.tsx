@@ -6,11 +6,10 @@ import { MissionGauge } from './MissionGauge'
 
 afterEach(cleanup)
 const none = { total: 0, done: 0, working: 0, 'needs-you': 0, failed: 0, blocked: 0, 'to-do': 0 }
-const deck = (progress: Partial<DeckProgress>, needs = 0, failed = false) =>
+const deck = (progress: Partial<DeckProgress>, needs = 0) =>
   ({
     progress: { ...none, ...progress },
     needsYouCount: needs,
-    needsYouFailed: failed,
     computing: false,
   }) as FullDeck
 
@@ -20,7 +19,6 @@ it('draws one bar with a part per kind of task, and the counts under it', () => 
       full={deck(
         { total: 8, done: 2, working: 1, 'needs-you': 1, failed: 1, blocked: 2, 'to-do': 1 },
         2,
-        true,
       )}
     />,
   )
@@ -42,12 +40,13 @@ it('draws one bar with a part per kind of task, and the counts under it', () => 
   )
 })
 
-it('is red only when something failed', () => {
+it('keeps the total gold, and red for the failed part of the bar', () => {
   const view = render(<MissionGauge full={deck({ total: 2, 'needs-you': 1, 'to-do': 1 }, 1)} />)
   const needs = () => screen.getByText('1 needs you').getAttribute('data-s')
   expect(needs()).toBe('needs-you')
-  view.rerender(<MissionGauge full={deck({ total: 2, failed: 1, 'to-do': 1 }, 1, true)} />)
-  expect(needs()).toBe('failed')
+  view.rerender(<MissionGauge full={deck({ total: 2, failed: 1, 'to-do': 1 }, 1)} />)
+  expect(needs()).toBe('needs-you')
+  expect(screen.getAllByTestId('mission-gauge-band')[0]?.getAttribute('data-s')).toBe('failed')
 })
 
 it('leaves empty parts out of the bar and the counts', () => {

@@ -125,6 +125,7 @@ import {
   coordinatedSeat,
   coordinatorLive,
   credentialRefusalOfCode,
+  epicUnderWayAbove,
   inPersonalSet,
   isExcluded,
   isFinished,
@@ -140,6 +141,7 @@ import {
   type SessionWordFacts,
   seatRoleUnder,
   sessionWord,
+  sessionWordLabel,
   sessionWorkingFact,
   wordWantsAttention,
 } from '@podium/model/browser'
@@ -994,8 +996,17 @@ export class IssueModel extends EntityModel {
     return archived === true || deletedAt != null
   }
 
+  /** A task above this one is under way, so its decision counts even in backlog
+   *  (`taskOwnAsks`). Reads rows already in memory; a cold parent ends the walk. */
+  @lazy get epicUnderWay(): boolean {
+    return epicUnderWayAbove<string>(this.parentRef, (id) => {
+      const row = omitGone(this.host.row('issue', id, 'mark'))
+      return row === LOADING ? undefined : (row as SliceIssue | undefined)
+    })
+  }
+
   private readOwnFacts(): OwnFacts {
-    return ownFactsOf(this.host.rollupInputs.loadedIssue(this.id))
+    return ownFactsOf(this.host.rollupInputs.loadedIssue(this.id), () => this.epicUnderWay)
   }
 
   // Presence: archive/deletion is independent of the sidebar's `placed` rule.
@@ -2367,7 +2378,23 @@ export class SessionModel extends EntityModel {
     if (!this.exists) return 'done'
     const issueId = this.issueId
     const issueClosed = issueId ? this.host.issueObject(issueId).finished === true : false
-    return sessionWord(this as unknown as SessionWordFacts, { issueClosed })
+    return sessionWord(this as unknown as SessionWordFacts, {
+      issueClosed,
+      snoozed: this.snoozed,
+    })
+  }
+
+  /** I snoozed it: until its time, or until the next message (null). */
+  @lazy get snoozed(): boolean {
+    const until = this.storedField('snoozedUntil') as string | null | undefined
+    if (until === undefined || until === null) return until === null
+    const at = Date.parse(until)
+    return Number.isFinite(at) && !this.host.inputs.reached(at)
+  }
+
+  /** The word as a row prints it. */
+  get wordLabel(): string {
+    return sessionWordLabel(this.word, this.snoozed)
   }
 
   /** Error or Needs you: the two words that carry the colour and the dot. */

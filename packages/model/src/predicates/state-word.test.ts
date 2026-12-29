@@ -3,6 +3,7 @@ import { coordinatedSeat, type SeatSessionFacts } from './seat-attention'
 import {
   coordinatedWord,
   counterChildren,
+  epicUnderWayAbove,
   leafTasks,
   rollUpTaskWords,
   type SeatWords,
@@ -10,6 +11,7 @@ import {
   type SessionWordFacts,
   seatWords,
   sessionWord,
+  sessionWordLabel,
   TASK_WORD_FILTERS,
   type TaskWord,
   type TaskWordFacts,
@@ -184,7 +186,9 @@ describe('taskWord (D6)', () => {
     expect(taskWord(phase, { sessions: ['needs-you'], children: ['done'] })).toBe('needs-you')
     expect(taskWord(phase, { sessions: ['working'], children: ['done'] })).toBe('working')
     // The phase's own request to a human still asks.
-    expect(taskWord({ ...phase, needsHuman: true }, { children: ['done'] })).toBe('needs-you')
+    expect(
+      taskWord({ ...phase, stage: 'in_progress', needsHuman: true }, { children: ['done'] }),
+    ).toBe('needs-you')
   })
 
   it('cancelled, duplicate and superseded count as done and are hidden', () => {
@@ -210,12 +214,59 @@ describe('taskWord (D6)', () => {
   })
 
   it('an open decision and an explicit needs-human flag read Needs you', () => {
-    expect(taskWord({ ...open, type: 'decision' })).toBe('needs-you')
+    const started = { ...open, stage: 'in_progress' }
+    expect(taskWord({ ...started, type: 'decision' })).toBe('needs-you')
+    expect(taskWord({ ...started, needsHuman: true })).toBe('needs-you')
+    // Nobody starts a decision: in backlog it asks once an epic above is under way.
+    for (const asks of [{ type: 'decision' }, { needsHuman: true }]) {
+      expect(taskWord({ ...open, ...asks })).toBe('not-started')
+      expect(taskWord({ ...open, ...asks, epicUnderWay: true })).toBe('needs-you')
+      expect(taskWord({ ...open, ...asks, epicUnderWay: true, blocked: true })).toBe('blocked')
+      expect(taskWord({ ...open, ...asks, epicUnderWay: true, stage: 'proposed' })).toBe(
+        'not-started',
+      )
+    }
     // Nothing to decide until its blockers are done.
     expect(taskWord({ ...open, type: 'decision', blocked: true })).toBe('blocked')
     expect(taskWord({ ...open, needsHuman: true, blocked: true })).toBe('blocked')
     expect(taskWord({ ...open, type: 'decision', closedReason: 'done' })).toBe('done')
-    expect(taskWord({ ...open, needsHuman: true })).toBe('needs-you')
+  })
+
+  it('finds an epic under way at any height, past parked and unknown parents and cycles', () => {
+    const tree: Record<string, { stage: string; parentId?: string | null }> = {
+      phase: { stage: 'backlog', parentId: 'epic' },
+      epic: { stage: 'in_progress', parentId: null },
+      closed: { stage: 'done', parentId: null },
+      lost: { stage: 'backlog', parentId: 'gone' },
+      idea: { stage: 'proposed', parentId: 'epic' },
+      a: { stage: 'backlog', parentId: 'b' },
+      b: { stage: 'backlog', parentId: 'a' },
+    }
+    const under = (parent: string | null) => epicUnderWayAbove(parent, (id) => tree[id])
+    expect(['phase', 'epic', 'closed', 'lost', 'idea', 'a', null].map(under)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('a snoozed session asks nothing and says so; its work still shows', () => {
+    const offer = { status: 'live', offer: {} }
+    const snoozed = { snoozed: true }
+    expect(sessionWord(offer, snoozed)).toBe('idle')
+    expect(sessionWordLabel(sessionWord(offer, snoozed), true)).toBe('Snoozed')
+    expect(sessionWord(live('errored'), snoozed)).toBe('idle')
+    expect(sessionWord({ ...offer, agentState: { phase: 'working' } }, snoozed)).toBe('working')
+    expect(seatWords(offer, snoozed)).toMatchObject({
+      word: 'idle',
+      coordinator: 'idle',
+      delegate: 'idle',
+    })
+    expect(sessionWord(offer, { ...snoozed, issueClosed: true })).toBe('done')
   })
 
   it('review alone is not Needs you: the offer posted with it is', () => {

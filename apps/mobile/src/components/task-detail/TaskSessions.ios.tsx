@@ -17,7 +17,7 @@ import type { SessionView } from '@podium/client-core/session-values'
 import { readoutModel, sessionTitle } from '@podium/client-core/values'
 import { here } from '@podium/client-graph/lookup'
 import type { SessionId } from '@podium/model'
-import { agentRouteText, SESSION_WORD_LABEL } from '@podium/model/browser'
+import { agentRouteText } from '@podium/model/browser'
 import { useWindowDimensions } from 'react-native'
 import { issueObserver as observer } from '../../client/issue-observer'
 import { useMobilePool } from '../../client/mobile-pool'
@@ -73,7 +73,7 @@ const TaskSessionRow = observer(function TaskSessionRow({
   const choosing = session.choosingAgent !== undefined
   const agent = choosing ? role : `${issueAgentLabel(session.agentKind)} · ${role}`
   const model = choosing ? 'Auto' : modelName(session.agentKind, readoutModel(view))
-  const word = session.word
+  const { word, wordLabel: label } = session
   const route = view.agentRoute ? agentRouteText(view.agentRoute) : undefined
   return (
     <HStack
@@ -83,9 +83,7 @@ const TaskSessionRow = observer(function TaskSessionRow({
         padding({ vertical: 12 }),
         frame({ minHeight: 44, maxWidth: Infinity, alignment: 'leading' }),
         accessibilityElement('ignore'),
-        accessibilityLabel(
-          `${name}, ${agent}, ${model} · ${SESSION_WORD_LABEL[word]}${route ? `. ${route}` : ''}`,
-        ),
+        accessibilityLabel(`${name}, ${agent}, ${model} · ${label}${route ? `. ${route}` : ''}`),
         accessibilityIdentifier('issue-active-session'),
         listRowPress(() => onOpenSession(sessionId)),
         // After the press Button, or the List never sees the row's insets.
@@ -118,14 +116,12 @@ const TaskSessionRow = observer(function TaskSessionRow({
           <Text
             modifiers={[
               ...meta(deckWordColor(word)),
-              ...(word === 'working'
-                ? [workingWordGlint(sessionId, visible, SESSION_WORD_LABEL[word])]
-                : []),
+              ...(word === 'working' ? [workingWordGlint(sessionId, visible, label)] : []),
               fixedSize({ horizontal: true, vertical: false }),
               layoutPriority(1),
             ]}
           >
-            {SESSION_WORD_LABEL[word]}
+            {label}
           </Text>
           <Text modifiers={[...meta(color.textDim), ...intrinsic, layoutPriority(-1)]}>
             {` · ${model === 'Auto' ? '' : `${model} · `}${role}`}

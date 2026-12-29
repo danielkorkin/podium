@@ -3304,7 +3304,7 @@ describe('state words against the deck they replace', () => {
       'next',
       'needs-you',
       'D2/D6: a decision is Needs you',
-      issue('a', { type: 'decision', stage: 'backlog' }),
+      issue('a', { type: 'decision', stage: 'backlog', epicUnderWay: true }),
       [],
     ],
     [

@@ -54,6 +54,8 @@ export type IssueNavigationModel = IssueViewModel & {
   unread?: boolean
   sessionSummary?: { total: number; byPhase: Record<string, number> }
   sessionsUnknown?: true
+  /** A task above it is under way (`epicUnderWayAbove`); the pool's own answer. */
+  epicUnderWay?: boolean
 }
 
 /**

@@ -32,7 +32,7 @@ export const MissionGauge = observer(function MissionGauge({
 }: {
   full: FullDeck
 }): JSX.Element {
-  const { progress, needsYouCount, needsYouFailed, computing } = full
+  const { progress, needsYouCount, computing } = full
   const parts: readonly DeckProgressPart[] = [
     'done',
     'working',
@@ -44,7 +44,7 @@ export const MissionGauge = observer(function MissionGauge({
   const words = [
     ['done', progress.done, 'done'],
     ['working', progress.working, 'working'],
-    [needsYouFailed ? 'failed' : 'needs-you', needsYouCount, null],
+    ['needs-you', needsYouCount, null],
     ['blocked', progress.blocked, 'blocked'],
     ['to-do', progress['to-do'], 'to do'],
   ] as const

@@ -268,13 +268,13 @@ it('draws no filter bar for a mission that is its only issue (POD-2313)', async 
   expect(f.ui.queryByRole('button', { name: 'Search this mission' })).toBeNull()
 })
 
-it('counts tasks from the shared list, red while anything needs you, and says it counts tasks', async () => {
+it('counts tasks from the shared list, gold while anything needs you, and says it counts tasks', async () => {
   const f = await open()
   const needs = () => f.button(/^Needs you \d/)
   const tone = () => needs().querySelector('[data-tone]')?.getAttribute('data-tone')
   const css = readAppStyles().replace(/\s+/g, ' ')
   expect(css).toContain(
-    '.flight-full-filter-count[data-tone="needs-you"] { color: var(--destructive-ink); }',
+    '.flight-full-filter-count[data-tone="needs-you"] { color: var(--attention); }',
   )
   expect(tone()).toBe('needs-you')
   expect(needs().title).toBe('2 tasks need you')

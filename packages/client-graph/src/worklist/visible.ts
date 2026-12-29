@@ -89,6 +89,7 @@ import { isExcluded, isFinished } from '../shared/predicates'
 
 import { matchesWhere, SIDEBAR_STAGES, type Where } from '@podium/model'
 import {
+  epicUnderWayAbove,
   type SeatInteractions,
   type SeatSessionFacts,
   sessionErrorFact,
@@ -121,6 +122,7 @@ import {
   type RollupInputs,
   type RollupParts,
   rollupPartOf,
+  rowOwnAsks,
   type SeatVerdict,
   seatActivityPartOf,
   seatVerdictOf,
@@ -249,6 +251,8 @@ export function standingOf(
   >,
   sessionFact?: IssueSessionFactReader,
   pinnedOf?: (id: string) => boolean,
+  /** A task above is under way (`epicUnderWayAbove`): its decision keeps a row in backlog. */
+  epicUnderWay: () => boolean = () => false,
 ): Standing {
   // These are plain rule answers. A scalar caller reads only its question;
   // the WorklistIssue/IssueModel @lazy getter owns caching and observation.
@@ -273,7 +277,7 @@ export function standingOf(
     // The sessionless keep, before the clock (rows.ts:86-96). An awaiting
     // merge is kept by flatOf before it reaches this question.
     get sessionless() {
-      return this.activeHuman
+      return this.activeHuman || rowOwnAsks(issue, epicUnderWay)
         ? 'keep'
         : !this.finished
           ? 'drop'
@@ -320,16 +324,19 @@ export interface IssueFacts {
 }
 
 /** The facts group of `issue` (the fold verdict and the band are computed once, here). */
-function issueFactsOf(
-  issue: SliceIssue,
-  input: Pick<VisibleInputs, 'passed' | 'reached' | 'issueSessionFact' | 'issuePinned'>,
-): IssueFacts {
+function issueFactsOf(issue: SliceIssue, input: VisibleInputs): IssueFacts {
   const part = ownPartOfRow(issue, input)
   return {
-    standing: standingOf(issue, undefined, input.issueSessionFact, input.issuePinned),
+    standing: directStandingOf(input, issue),
     part,
     placement: placementOfPart(part, issue.repoPath, issue.repoName),
   }
+}
+
+function directStandingOf(input: VisibleInputs, issue: SliceIssue): Standing {
+  return standingOf(issue, undefined, input.issueSessionFact, input.issuePinned, () =>
+    epicUnderWayAbove<string>(issue.parentId, (id) => input.issueRow(id)),
+  )
 }
 
 /** The facts group of issue `id`; undefined when unknown. */
@@ -1274,9 +1281,7 @@ export function directVisibility(
     get standing() {
       return once('standing', () => {
         const issue = input.issueRow(id)
-        return issue === undefined
-          ? undefined
-          : standingOf(issue, undefined, input.issueSessionFact, input.issuePinned)
+        return issue === undefined ? undefined : directStandingOf(input, issue)
       })
     },
     get parentRef() {

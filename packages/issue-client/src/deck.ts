@@ -1,7 +1,7 @@
 import {
   type IssueDeck,
   type IssueDeckNode,
-  SESSION_WORD_LABEL,
+  sessionWordLabel,
   TASK_WORD_LABEL,
 } from '@podium/model'
 
@@ -16,7 +16,7 @@ export function renderIssueDeck(deck: IssueDeck): string {
     for (const session of node.sessions) {
       const setup = [session.agentKind, session.model, session.effort].filter(Boolean).join(' ')
       out.push(
-        `${pad}${session.displayRef ?? session.sessionId} [${session.seat}] ${SESSION_WORD_LABEL[session.word]} · ${setup}${session.label ? ` · ${session.label}` : ''}`,
+        `${pad}${session.displayRef ?? session.sessionId} [${session.seat}] ${sessionWordLabel(session.word, session.snoozed)} · ${setup}${session.label ? ` · ${session.label}` : ''}`,
       )
     }
     for (const blocker of node.blockers) {

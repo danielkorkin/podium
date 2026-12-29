@@ -128,7 +128,7 @@ describe('folded Flight Deck', () => {
     expect(screen.queryByTestId('flight-deck-gauge')).toBeNull()
   })
 
-  it('goes from the red number to the longest wait without opening the deck', async () => {
+  it('goes from the gold number to the longest wait without opening the deck', async () => {
     const onExpand = vi.fn()
     await mount(onExpand, { needs: false, crew: ['working', 'errored'] })
     const jump = await screen.findByTestId('flight-deck-needs-you')

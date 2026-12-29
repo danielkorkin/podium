@@ -251,7 +251,7 @@ export class WorklistIssue implements HeldIssue, RowView {
     if (row === undefined) return undefined
     const issue = this.issue,
       work = this
-    return standingOf(row, {
+    const facts: Parameters<typeof standingOf>[1] = {
       get excluded() {
         return work.issue.excluded || work.outsidePersonalSet
       },
@@ -279,7 +279,8 @@ export class WorklistIssue implements HeldIssue, RowView {
       get pinned() {
         return issue.pinned
       },
-    })
+    }
+    return standingOf(row, facts, undefined, undefined, () => issue.epicUnderWay)
   }
 
   private readOwn(): OwnPart | undefined {

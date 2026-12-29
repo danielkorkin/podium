@@ -69,6 +69,8 @@ export interface SessionWordContext {
   /** Unanswered pending interactions (permission requests, questions) for
    *  this session, from the `pendingInteractions` rows. */
   readonly pendingInteractions?: number
+  /** The reader snoozed it (`isSnoozed`): it errs and asks nothing until it wakes. */
+  readonly snoozed?: boolean
 }
 
 /**
@@ -97,11 +99,24 @@ export function sessionWord(
   context: SessionWordContext = {},
 ): SessionWord {
   if (context.issueClosed || session.archived) return 'done'
-  if (sessionErrorFact(session)) return 'error'
-  if (sessionAsksFact(session, context)) return 'needs-you'
+  const word = sessionErrorFact(session)
+    ? 'error'
+    : sessionAsksFact(session, context)
+      ? 'needs-you'
+      : null
+  if (word !== null && context.snoozed !== true) return word
   if (sessionWorkingFact(session)) return 'working'
+  if (word !== null) return 'idle'
   if (session.status === 'exited' || session.agentState?.phase === 'ended') return 'done'
   return 'idle'
+}
+
+/** What a snoozed agent says instead of the ask it was snoozed on. */
+export const SNOOZED_LABEL = 'Snoozed'
+
+/** A session's word as a row prints it: an idle agent I snoozed says so. */
+export function sessionWordLabel(word: SessionWord, snoozed?: boolean | null): string {
+  return snoozed === true && word === 'idle' ? SNOOZED_LABEL : SESSION_WORD_LABEL[word]
 }
 
 /** Error and Needs you are the two words that carry colour and a dot. */
@@ -143,6 +158,8 @@ export interface TaskWordFacts {
   readonly closedReason?: unknown
   readonly needsHuman?: boolean | null
   readonly blocked?: boolean | null
+  /** A task above it is under way ({@link epicUnderWayAbove}). Read only for a task in backlog. */
+  readonly epicUnderWay?: boolean | null
 }
 
 /** What a task rolls up from: its own sessions' words and its direct
@@ -159,14 +176,43 @@ export interface TaskWordParts {
  * posted with it is (the deck's rule; the sidebar row differs, see
  * `seat-attention.ts`). A closed task asks nothing of its own, and neither does
  * a blocked one: until its blockers are done there is nothing to decide.
+ *
+ * Nobody starts a decision, so one still in backlog asks once an epic above it
+ * is under way. Parked in backlog on its own it waits like any other task, and
+ * a proposal is not accepted work yet.
+ *
+ * Every "Needs you" reads this one answer: the row's word, its filter, the
+ * counts and the list (`needs-you.ts`), on the server and on each client.
  */
 export function taskOwnAsks(task: TaskWordFacts): boolean {
-  if (isFinished(task) || task.blocked === true) return false
-  return task.type === 'decision' || task.needsHuman === true
+  if (isFinished(task) || task.blocked === true || task.stage === 'proposed') return false
+  if (task.type !== 'decision' && task.needsHuman !== true) return false
+  return task.stage !== 'backlog' || task.epicUnderWay === true
 }
 
 /** Stages that mean somebody already took the work up. */
 const STARTED_STAGES: ReadonlySet<unknown> = new Set(['planning', 'in_progress', 'review'])
+
+/** Whether any task above, from `parentId` up the parent links, is under way:
+ *  open, and past backlog. A proposal, or a task the reader does not hold, ends
+ *  the walk. */
+export function epicUnderWayAbove<Id>(
+  parentId: Id | null | undefined,
+  read: (
+    id: Id,
+  ) => (Pick<TaskWordFacts, 'stage' | 'closedReason'> & { parentId?: Id | null }) | undefined,
+): boolean {
+  const seen = new Set<Id>()
+  let id = parentId
+  while (id != null && !seen.has(id)) {
+    seen.add(id)
+    const above = read(id)
+    if (above === undefined || above.stage === 'proposed') return false
+    if (!isFinished(above) && STARTED_STAGES.has(above.stage)) return true
+    id = above.parentId
+  }
+  return false
+}
 
 /**
  * One task's word (D6).
@@ -243,13 +289,14 @@ export interface SeatWords {
 /**
  * The word of a seat on a coordinated task: its {@link coordinatedSeat} verdict
  * in D5's words, with the same precedence as {@link sessionWord}. Only a
- * translation; the verdict decides.
+ * translation; the verdict decides, and a snoozed agent's asks wait.
  */
-export function coordinatedWord(seat: CoordinatedSeat): SessionWord {
+export function coordinatedWord(seat: CoordinatedSeat, snoozed = false): SessionWord {
   if (!seat.counted) return 'done'
-  if (seat.error) return 'error'
-  if (seat.asks) return 'needs-you'
+  if (seat.error && !snoozed) return 'error'
+  if (seat.asks && !snoozed) return 'needs-you'
   if (seat.working) return 'working'
+  if (seat.asks) return 'idle'
   return seat.stopped ? 'done' : 'idle'
 }
 
@@ -269,7 +316,10 @@ export function seatWords(
 ): SeatWords {
   const interactions = { count: roleInteractions ?? 0 }
   const role = (name: SeatRole) =>
-    coordinatedWord(coordinatedSeat(session, name, interactions, context.issueClosed !== true))
+    coordinatedWord(
+      coordinatedSeat(session, name, interactions, context.issueClosed !== true),
+      context.snoozed === true,
+    )
   return {
     word: sessionWord(session, context),
     coordinator: role('coordinator'),

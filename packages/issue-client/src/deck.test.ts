@@ -35,6 +35,15 @@ it('renders phases, seats, state labels, blockers, leaf totals and proposal prov
         seat: 'worker',
         word: 'needs-you',
       },
+      {
+        sessionId: asSessionId('later'),
+        displayRef: 'POD-3-B',
+        agentKind: 'codex',
+        status: 'live',
+        seat: 'helper',
+        word: 'idle',
+        snoozed: true,
+      },
     ],
     blockers: [
       { id: asIssueId('iss_9'), displayRef: 'POD-9', title: 'External work', external: true },
@@ -64,6 +73,7 @@ it('renders phases, seats, state labels, blockers, leaf totals and proposal prov
   expect(text).toContain('1/2 tasks done')
   expect(text).toContain('Phase: POD-2 Build — Needs you · 1/2')
   expect(text).toContain('POD-3-A [worker] Needs you · codex')
+  expect(text).toContain('POD-3-B [helper] Snoozed · codex')
   expect(text).toContain('waits on POD-9 External work (outside deck)')
   expect(text).toContain('Proposed (1)')
   expect(text).toContain('own issue · proposed by POD-3-A')

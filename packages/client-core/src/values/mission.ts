@@ -1,7 +1,7 @@
 import type { IssueProjection } from '@podium/model'
 import { type AgentKind, asIssueId, asSessionId, type IssueId, type SessionId } from '@podium/model'
 import {
-  isDecisionIssue,
+  epicUnderWayAbove,
   isFinished as issueClosed,
   leafTasks,
   needsYouCountLabel,
@@ -12,6 +12,7 @@ import {
   type TaskWord,
   type TaskWords,
   taskHidden,
+  taskOwnAsks,
   taskWords,
   wordWantsAttention,
 } from '@podium/model/browser'
@@ -393,6 +394,22 @@ export function sessionAsksOnIssue(
   return !issueClosed(issue) && !session.archived && sessionNeedsHuman(session)
 }
 
+const ownAskFacts = (issue: IssueNavigationModel) => ({
+  type: issue.type,
+  stage: issue.stage,
+  closedReason: issue.closedReason,
+  needsHuman: issue.needsHuman,
+  blocked: issue.blocked,
+})
+
+/** The issue's own answer when it carries one (a pool model does), else read from the rows given. */
+function inEpicUnderWay(
+  issue: IssueNavigationModel,
+  byId?: ReadonlyMap<string, IssueNavigationModel>,
+): boolean {
+  return issue.epicUnderWay ?? epicUnderWayAbove<string>(issue.parentId, (id) => byId?.get(id))
+}
+
 export function issueNeedsHuman(
   issue: IssueNavigationModel,
   sessions: readonly SessionView[],
@@ -410,7 +427,7 @@ export function issueNeedsHuman(
   // that quiets the offers already sitting in the store from before it.
   if (issueClosed(issue)) return false
   // The task's own request (POD-6106, D2/D6): nothing to decide while it is blocked.
-  if (issue.blocked !== true && (issue.needsHuman === true || isDecisionIssue(issue))) return true
+  if (taskOwnAsks({ ...ownAskFacts(issue), epicUnderWay: inEpicUnderWay(issue, byId) })) return true
   if (sessions.some(sessionAsks)) return true
   // An empty review whose session hopscotched is a signpost, not a review item.
   if (issue.stage === 'review' && isVacatedOrigin(issue, sessions, byId)) return false
@@ -1768,6 +1785,10 @@ export function deckIssueState(
     pendingInteractions?: (sessionId: string) => number
     /** A session's role under the live coordinators above it (`seatRoleUnder`); a delegate when unread. */
     roleAbove?: (sessionId: string) => SeatRole
+    /** The reader snoozed a session: its ask waits. */
+    snoozed?: (sessionId: string) => boolean
+    /** A task above is under way (`epicUnderWayAbove`); read from `byId` when not given. */
+    epicUnderWay?: boolean
   } = {},
 ): DeckIssueState {
   const closed = issueClosed(issue)
@@ -1780,6 +1801,7 @@ export function deckIssueState(
       issue.blocked ||
       context.unmetDependency === true ||
       waitingRefs(issue, context.byId).length > 0,
+    epicUnderWay: context.epicUnderWay ?? inEpicUnderWay(issue, context.byId),
   }
   const words = taskWords(facts, {
     seats: sessions.map((session) =>
@@ -1787,7 +1809,7 @@ export function deckIssueState(
       // count open interactions, as every coordinated surface does.
       seatWords(
         session,
-        { issueClosed: closed },
+        { issueClosed: closed, snoozed: context.snoozed?.(session.sessionId) },
         session.sessionId === issue.coordinatorSessionId,
         context.pendingInteractions?.(session.sessionId) ?? 0,
         context.roleAbove?.(session.sessionId),

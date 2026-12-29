@@ -9,6 +9,7 @@ import { attachMissionTestPreferences } from './mission-screen.test.fixture'
 import { settled } from './mission-view'
 import { MobxPool, type PoolLazyOptions } from './pool'
 import { attachPreferenceSource } from './preference-source'
+import { needsYou } from './worklist/needs-you'
 import { LOADING, unitsBelowPartOf } from './worklist/rollup'
 import { rollupInputsOf } from './worklist/visible'
 
@@ -193,6 +194,99 @@ function tracked<T>(read: () => T): T | typeof LOADING {
 }
 const rows = (full: FullDeck) => tracked(() => full.rowIds)
 
+describe('one rule for the row word, the filter and the counts (POD-212)', () => {
+  const asks = { idle: { kind: 'question' }, phase: 'idle', since: stamp }
+  /** What the task's row, the filter, the deck's number and the shared list each say. */
+  const said = async (fixture: { issues: Row[]; sessions: Row[] }, id: string) => {
+    const { pool, full } = await open(fixture)
+    const { label, count, all } = tracked(() => ({
+      label: full.task(id).label,
+      count: full.needsYouCount,
+      all: needsYou(pool).entries.map((entry) => entry.key),
+    })) as { label: string; count: number; all: string[] }
+    full.setFilter('needs-you')
+    return { label, listed: (rows(full) as readonly string[]).includes(id), count, all }
+  }
+  const epic = (patch: Row, sessions: Row[] = [], stage = 'in_progress') => ({
+    issues: [
+      issue('root', 1, null, { stage }),
+      issue('part', 2, 'root', { type: 'phase', stage: 'backlog' }),
+      issue('it', 3, 'part', patch),
+    ],
+    sessions,
+  })
+
+  it('a decision or needs-a-person task in backlog counts inside an epic under way', async () => {
+    for (const patch of [{ type: 'decision' }, { needsHuman: true }])
+      expect(await said(epic({ stage: 'backlog', ...patch }), 'it')).toEqual({
+        label: 'Needs you',
+        listed: true,
+        count: 1,
+        all: ['it'],
+      })
+  })
+
+  it('a blocked one does not', async () => {
+    expect(await said(epic({ stage: 'backlog', type: 'decision', blocked: true }), 'it')).toEqual({
+      label: 'Blocked',
+      listed: false,
+      count: 0,
+      all: [],
+    })
+  })
+
+  it('one parked in backlog, alone or in a parked epic, does not', async () => {
+    const parked = { label: 'Not started', listed: false, count: 0, all: [] }
+    const alone = {
+      issues: [issue('root', 1, null, { stage: 'backlog', type: 'decision' })],
+      sessions: [],
+    }
+    expect(await said(alone, 'root')).toEqual(parked)
+    expect(await said(epic({ stage: 'backlog', type: 'decision' }, [], 'backlog'), 'it')).toEqual(
+      parked,
+    )
+  })
+
+  it('starts to count when its epic gets under way', async () => {
+    const { pool, full } = await open(epic({ stage: 'backlog', type: 'decision' }, [], 'backlog'))
+    const read = () =>
+      tracked(() => [full.task('it').word, full.needsYouCount, needsYou(pool).count])
+    expect(read()).toEqual(['not-started', 0, 0])
+    pool.apply({
+      type: 'update',
+      rows: [{ kind: 'issue', id: 'root', value: issue('root', 1, null) as never }],
+    })
+    expect(read()).toEqual(['needs-you', 1, 1])
+  })
+
+  it('a snoozed agent does not, and says it is snoozed; awake it does', async () => {
+    const seat = (patch: Row) =>
+      epic({}, [session('hand', 'it', 'idle', { agentState: asks, ...patch })])
+    const agentLabel = async (patch: Row) => {
+      const { full } = await open(seat(patch))
+      return tracked(() => full.task('it').sessionState('hand').label)
+    }
+    for (const snoozedUntil of [null, later]) {
+      expect(await said(seat({ snoozedUntil }), 'it')).toEqual({
+        label: 'Idle',
+        listed: false,
+        count: 0,
+        all: [],
+      })
+      expect(await agentLabel({ snoozedUntil })).toBe('Snoozed')
+    }
+    expect(await said(seat({}), 'it')).toEqual({
+      label: 'Needs you',
+      listed: true,
+      count: 1,
+      all: ['hand'],
+    })
+    expect(await agentLabel({})).toBe('Needs you')
+    const failed = seat({ agentState: { phase: 'errored', since: stamp }, snoozedUntil: null })
+    expect(await said(failed, 'it')).toMatchObject({ label: 'Idle', listed: false, count: 0 })
+  })
+})
+
 describe('under a live coordinator (POD-222)', () => {
   const offered = (lead: Row) => ({
     issues: [
@@ -351,19 +445,17 @@ describe('counting', () => {
     expect(tracked(() => full.root.counter)).toEqual({ done: 3, total: 9 })
   })
 
-  it('reads decision urgency: Error makes Needs you red, a decision alone keeps it amber', async () => {
+  it('reads decision urgency: an Error, then a decision alone', async () => {
     const { pool, full } = await open()
     expect(tracked(() => full.task('decide').word)).toBe('needs-you')
     expect(tracked(() => full.task('gate').word)).toBe('error')
     expect(tracked(() => full.task('build').word)).toBe('error')
-    expect(tracked(() => full.needsYouTone)).toBe('error')
     pool.apply({
       type: 'update',
       rows: [
         { kind: 'session', id: 'w-gate', value: session('w-gate', 'gate', 'working') as never },
       ],
     })
-    expect(tracked(() => full.needsYouTone)).toBe('needs-you')
     expect(tracked(() => full.counts)).toEqual({
       all: 10,
       'needs-you': 1,
@@ -389,32 +481,28 @@ describe('counting', () => {
       return rows(full)
     }
 
-    it("reads red for a parent's own Error over Idle leaves, counting no leaf", async () => {
+    it("lists a parent's own Error over Idle leaves, counting no leaf", async () => {
       const { full } = await open(parented('errored'))
       expect(tracked(() => full.task('p').word)).toBe('error')
       expect(tracked(() => full.counts['needs-you'])).toBe(0)
-      expect(tracked(() => full.needsYouTone)).toBe('error')
       expect(needsYouRows(full)).toEqual(['p'])
     })
 
-    it("reads amber for a parent's own Needs you", async () => {
+    it("lists a parent's own Needs you", async () => {
       const { full } = await open(parented('needs_user'))
       expect(tracked(() => full.counts['needs-you'])).toBe(0)
-      expect(tracked(() => full.needsYouTone)).toBe('needs-you')
       expect(needsYouRows(full)).toEqual(['p'])
     })
 
-    it('reads red for a leaf Error', async () => {
+    it('lists a leaf Error', async () => {
       const { full } = await open(parented('idle', 'errored'))
       expect(tracked(() => full.counts['needs-you'])).toBe(1)
-      expect(tracked(() => full.needsYouTone)).toBe('error')
       expect(needsYouRows(full)).toEqual(['p', 'a'])
     })
 
-    it('reads no tone when nothing is listed', async () => {
+    it('lists nothing when nothing asks', async () => {
       const { full } = await open(parented('idle'))
       expect(tracked(() => full.counts['needs-you'])).toBe(0)
-      expect(tracked(() => full.needsYouTone)).toBe(null)
       expect(needsYouRows(full)).toEqual([])
     })
   })

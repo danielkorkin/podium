@@ -713,12 +713,9 @@ button.flight-v6-fold:hover,
   font-weight: 600;
   color: var(--text-strong);
 }
-.deck-progress-count:is([data-s="needs-you"], [data-s="failed"]) {
+.deck-progress-count[data-s="needs-you"] {
   font-weight: 600;
   color: var(--attention);
-}
-.deck-progress-count[data-s="failed"] {
-  color: var(--destructive-ink);
 }
 .deck-progress-count:is(
   [data-s="done"],
@@ -754,20 +751,20 @@ button.flight-v6-fold:hover,
   --deck-part: color-mix(in srgb, var(--text-strong) 12%, transparent);
 }
 
-/* The folded strip: the red number goes to who waits, the rest opens the deck. */
+/* The folded strip: the gold number goes to who waits, the rest opens the deck. */
 .folded-deck-needs {
   min-width: 24px;
   height: 24px;
   padding: 0 6px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--destructive) 16%, transparent);
-  color: var(--destructive-ink);
+  background: color-mix(in srgb, var(--attention) 16%, transparent);
+  color: var(--attention);
   font-size: var(--shell-type-secondary);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .folded-deck-needs:hover {
-  background: color-mix(in srgb, var(--destructive) 28%, transparent);
+  background: color-mix(in srgb, var(--attention) 28%, transparent);
 }
 .folded-deck-count {
   min-width: 24px;
@@ -816,9 +813,9 @@ button.flight-v6-fold:hover,
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
-/* A count of what needs you is red on every screen. */
+/* A count of what needs you is gold on every screen; red is one failed task. */
 .flight-full-filter-count[data-tone="needs-you"] {
-  color: var(--destructive-ink);
+  color: var(--attention);
 }
 .flight-full-tools {
   display: flex;

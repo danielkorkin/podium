@@ -28,6 +28,9 @@ import { rosterFacts, worklistView } from './view-model'
  *    The coordinator itself is nobody's delegate, on whichever task it sits.
  *  - One need is one entry. A task in review whose agent holds the offer is that
  *    agent's entry, not two.
+ *  - A decision or needs-a-person task counts by `taskOwnAsks`: unblocked, and
+ *    under way itself or inside an epic that is. That keeps its row, so it is
+ *    nested here even in backlog.
  *  - A snoozed agent, a closed task and another member's agent do not count.
  */
 export interface NeedsYouEntry {
@@ -60,14 +63,6 @@ function merged(parts: readonly (readonly NeedsYouEntry[])[]): readonly NeedsYou
   for (const part of filled)
     for (const entry of part) if (!byKey.has(entry.key)) byKey.set(entry.key, entry)
   return [...byKey.values()].sort(longestFirst)
-}
-
-/** Snoozed right now: until its time, or until the next message (null). */
-function snoozed(pool: MobxPool, until: string | null | undefined): boolean {
-  if (until === undefined) return false
-  if (until === null) return true
-  const at = Date.parse(until)
-  return Number.isFinite(at) && !pool.inputs.reached(at)
 }
 
 /** Another member's agent, on an instance with several members. */
@@ -109,7 +104,7 @@ function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEn
       (role !== 'delegate' || session.roleAbove === 'coordinator') &&
       verdict.sidebarOrder?.offerOnly === true
     if (deciding && offerOnly) decisionHeld = true
-    if (snoozed(pool, verdict.sidebarOrder?.snoozedUntil)) return
+    if (session.snoozed) return
     const reason = seatNeedsYouReason(session, seat, session.openInteractions, offerReason)
     if (reason === null) return
     entries.push({

@@ -364,7 +364,10 @@ const ownCount = (name: Count) => (row: MissionDeckIssueModel) => {
   return Number(
     row.coordinated
       ? issueNeedsHuman(row.rulesIssue!, crew, undefined, (session) => row.asks(session))
-      : issueNeedsHuman(row.rulesIssue!, crew),
+      : issueNeedsHuman(
+          row.rulesIssue!,
+          crew.filter((session) => !row.view.pool.sessionObject(session.sessionId).snoozed),
+        ),
   )
 }
 const own = Object.fromEntries(
@@ -841,6 +844,7 @@ export class MissionDeckIssueModel implements FlightDeckRow {
   asks(session: Pick<SessionView, 'sessionId'>, role = this.roleOf(session.sessionId)) {
     const model = this.view.pool.sessionObject(session.sessionId)
     if (role === null) return model.attention && !this.entity.finished
+    if (model.snoozed) return false
     return (role === 'coordinator' ? model.coordinatorSeat : model.delegateSeat).asks
   }
   /** The session works on this row: in a role, its `coordinatedSeat` work (an offer never hides it);
@@ -1920,7 +1924,10 @@ export class MissionViewReader {
           if (dep.id === id) dependents.push({ id: asIssueId(sourceId), type: dep.type })
     }
     if (pending || raw === LOADING) throw LOADING
-    return issueNavigationOverlay(raw, { dependents }) as IssueNavigationModel
+    return issueNavigationOverlay(raw, {
+      dependents,
+      epicUnderWay: this.pool.issueObject(id).epicUnderWay,
+    }) as IssueNavigationModel
   }
   hasSpinOffDependent(id: string) {
     return this.node(id).spinOffDependent
@@ -1939,6 +1946,8 @@ export class MissionViewReader {
       coordinated: this.coordinated(issue),
       pendingInteractions: (id) => this.pool.sessionObject(id).openInteractions.count,
       roleAbove: (id) => this.pool.sessionObject(id).roleAbove,
+      snoozed: (id) => this.pool.sessionObject(id).snoozed,
+      epicUnderWay: this.pool.issueObject(issue.id).epicUnderWay,
     })
   }
   /** POD-2171: the issue's coordinator seat is held by a live session, which may sit on an ancestor. */

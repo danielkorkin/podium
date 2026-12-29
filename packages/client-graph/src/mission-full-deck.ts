@@ -26,7 +26,6 @@ import {
   isFinished,
   leafTasks,
   type NeedsYouReason,
-  SESSION_WORD_LABEL,
   type SessionWord,
   TASK_WORD_FILTERS,
   TASK_WORD_LABEL,
@@ -146,7 +145,7 @@ export class FullDeckTask {
     const role = this.underCoordinator ? 'delegate' : this.row.roleOf(sessionId)
     return word === 'needs-you' && role === 'delegate' && !session.delegateSeat.asks
       ? { word: 'idle', label: WITH_COORDINATOR_LABEL, withCoordinator: true }
-      : { word, label: SESSION_WORD_LABEL[word], withCoordinator: false }
+      : { word, label: session.wordLabel, withCoordinator: false }
   }
   @lazy get attention(): boolean {
     return wordWantsAttention(this.word)
@@ -556,10 +555,6 @@ export class FullDeck {
   @lazy get needsYouCount(): number {
     return this.needing.size
   }
-  /** Whether one of those failed: the only case that is red rather than gold. */
-  @lazy get needsYouFailed(): boolean {
-    return [...this.needing.values()].includes('failed')
-  }
   /** The one progress bar. Done is the shared 2/8; what needs you is the shared list. */
   @lazy({ equals: compareStructural }) get progress(): DeckProgress {
     const out: Record<DeckProgressPart | 'total', number> = {
@@ -584,28 +579,6 @@ export class FullDeck {
       else out['to-do']++
     }
     return out
-  }
-  /** Needs you reads red when anything it lists has errored, else amber. The
-   * tab lists a parent by its own word, whatever its leaves read, so the
-   * tone reads every row the filter would match, not only the leaf tally
-   * (which still covers a mission that is its only issue). Search never
-   * moves it. */
-  @lazy get needsYouTone(): 'error' | 'needs-you' | null {
-    const t = this.tally
-    if (t.error > 0) return 'error'
-    let asks = t['needs-you'] > 0
-    const walk = (id: string): boolean => {
-      for (const child of this.task(id).childIds) {
-        const task = this.task(child)
-        if (task.kind !== 'phase' && !task.abandoned) {
-          if (task.word === 'error') return true
-          asks ||= TASK_WORD_FILTERS['needs-you'](task.word)
-        }
-        if (walk(child)) return true
-      }
-      return false
-    }
-    return walk(this.rootId) ? 'error' : asks ? 'needs-you' : null
   }
   /** Every phase in the accepted tree, at any depth, in tree order. */
   @lazy({ equals: compareShallow }) get phaseIds(): readonly string[] {

@@ -2,6 +2,7 @@ import {
   coordinatorLive,
   counterChildren,
   dedupeSessionsByResume,
+  epicUnderWayAbove,
   type IssueDeck,
   type IssueDeckNode,
   type IssueDeckProposal,
@@ -321,6 +322,15 @@ export async function readDecks(
   )
   const kept = new Map(senders().map((s) => [s.sessionId, s]))
   const seats = new Map<IssueId, IssueDeckSession[]>()
+  // Whose snoozes: the reader's own, so the deck says what their screens say.
+  const readerState =
+    forUser !== undefined && projected.size > 0
+      ? await store.deps.store.sessions.userStateOf(
+          forUser,
+          [...projected.keys()],
+          store.nowInstant(),
+        )
+      : undefined
   const seatWordsOf = new Map<SessionId, SeatWords>()
   const connected = await store.deps.connectedMachines?.()
   // The coordinator may sit on an ancestor or on a sub-task, so its liveness is
@@ -347,9 +357,14 @@ export async function readDecks(
     if (!row) continue
     const coordinator = row.coordinatorSessionId === s.sessionId
     const machineOnline = s.machineId ? connected?.has(s.machineId) : undefined
+    const snoozed = readerState?.get(s.sessionId)?.snoozedUntil !== undefined
     const words = seatWords(
       { ...s, reconnecting: isSessionReconnecting(s.status, machineOnline) },
-      { issueClosed: store.isClosed(row), pendingInteractions: pending.get(s.sessionId) ?? 0 },
+      {
+        issueClosed: store.isClosed(row),
+        pendingInteractions: pending.get(s.sessionId) ?? 0,
+        snoozed,
+      },
       coordinator,
       undefined,
       roleAbove(s.sessionId, s.issueId),
@@ -374,6 +389,7 @@ export async function readDecks(
             ? 'phase-lead'
             : 'worker',
       word: words.word,
+      ...(snoozed ? { snoozed: true as const } : {}),
     }
     const list = seats.get(row.id) ?? []
     list.push(session)
@@ -388,10 +404,26 @@ export async function readDecks(
         ) ||
         a.sessionId.localeCompare(b.sessionId),
     )
+  // The tasks above the deck, for a deck opened on a sub-task: whether a decision
+  // waiting in backlog sits in an epic under way (`taskOwnAsks`).
+  const above = new Map<IssueId, IssueRow>()
+  const rowOf = (id: IssueId) => rows.get(id) ?? above.get(id)
+  for (let next = root.parentId; next && !rowOf(next); ) {
+    const row: IssueRow | undefined = (await store.rowsByIds([next])).get(next)
+    if (!row || row.deletedAt || !(await mayRead(row))) break
+    above.set(row.id, row)
+    next = row.parentId
+  }
   const tree = {
     task: (id: IssueId) => {
       const row = rows.get(id)
-      return row ? { ...row, blocked: (blockers.get(id)?.length ?? 0) > 0 } : undefined
+      return row
+        ? {
+            ...row,
+            blocked: (blockers.get(id)?.length ?? 0) > 0,
+            epicUnderWay: epicUnderWayAbove(row.parentId, rowOf),
+          }
+        : undefined
     },
     children: workChildren,
     sessions: (id: IssueId) =>
