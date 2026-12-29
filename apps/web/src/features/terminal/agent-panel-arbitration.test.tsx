@@ -306,6 +306,27 @@ describe('AgentPanel panel-mode persistence', () => {
     await render({ active: true })
     expect(stableStoreFns.navigateToSession).toHaveBeenCalledWith(asSessionId('login-1'))
   })
+
+  it('stays on the session, and says so, when the sign-in could not start (POD-216)', async () => {
+    storePanelMode = { s1: 'native' }
+    storeSessions = [meta({ condition: 'logged-out', machineId: 'machine-1' })]
+    await render({ active: true })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="session-login-action"]')?.click()
+      await Promise.resolve()
+    })
+    const login = (status: string) => meta({ sessionId: asSessionId('login-1'), status } as never)
+    const own = storeSessions
+    storeSessions = [...own, login('starting')]
+    await render({ active: true })
+    expect(stableStoreFns.navigateToSession).not.toHaveBeenCalled()
+    storeSessions = [...own, login('exited')]
+    await render({ active: true })
+    expect(stableStoreFns.navigateToSession).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="session-login-bar"]')?.textContent).toContain(
+      "The sign-in didn't start.",
+    )
+  })
 })
 
 // The "isn't logged in" bar speaks for the machine's own login (POD-7062).

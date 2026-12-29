@@ -1,4 +1,5 @@
 import { useRequestClient } from '@podium/client-core/react'
+import { sessionCredentialChoices } from '@podium/client-graph/session-credential-facts'
 import type { AgentRuntimeState, SessionId } from '@podium/model/browser'
 import { observer } from 'mobx-react-lite'
 import { createContext, type JSX, useContext, useState } from 'react'
@@ -109,11 +110,25 @@ const SwitchAccount = observer(function SwitchAccount({
   const acceptsOf = useHarnessAccepts(session.machineId)
   const onSwitch = useSwitchCredential(session, credentials.views, credentials.reload)
   if (!session.agentKind || session.agentKind === 'shell') return null
+  const accepts = acceptsOf(session.agentKind)
+  // A menu holding only the account that just failed is not a way on.
+  const current = session.credentialId ?? null
+  const another =
+    current !== null ||
+    (credentials.views !== undefined &&
+      session.machineId !== undefined &&
+      sessionCredentialChoices({
+        views: credentials.views,
+        accepts,
+        machineId: session.machineId,
+        custodianOf: credentials.custodianOf,
+      }).some((choice) => choice.disabled === undefined))
+  if (!another) return null
   return (
     <SwitchCredentialMenu
       session={session}
       views={credentials.views}
-      accepts={acceptsOf(session.agentKind)}
+      accepts={accepts}
       custodianOf={credentials.custodianOf}
       onSwitch={onSwitch}
       trigger={

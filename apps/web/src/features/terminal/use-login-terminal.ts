@@ -17,8 +17,11 @@ export function useLoginTerminal(
   const [pendingLoginSessionId, setPendingLoginSessionId] = useState<SessionId | null>(null)
   const pendingLoginSession = usePaneSession(pendingLoginSessionId ?? undefined)
   useEffect(() => {
-    if (!pendingLoginSession) return
-    navigateToSession(pendingLoginSession.sessionId)
+    // A sign-in still starting may fail to; leaving then would lose this pane for an empty one.
+    if (!pendingLoginSession || pendingLoginSession.status === 'starting') return
+    if (pendingLoginSession.status === 'exited')
+      setLoginTerminalError("The sign-in didn't start. Check that the agent is installed there.")
+    else navigateToSession(pendingLoginSession.sessionId)
     setPendingLoginSessionId(null)
   }, [navigateToSession, pendingLoginSession])
   const openLoginTerminal = useCallback(async (): Promise<void> => {
@@ -38,5 +41,9 @@ export function useLoginTerminal(
       setLoginTerminalBusy(false)
     }
   }, [loginTerminalBusy, session, trpc])
-  return { loginTerminalBusy, loginTerminalError, openLoginTerminal }
+  return {
+    loginTerminalBusy: loginTerminalBusy || pendingLoginSessionId !== null,
+    loginTerminalError,
+    openLoginTerminal,
+  }
 }

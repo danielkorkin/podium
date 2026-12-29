@@ -249,6 +249,7 @@
    because both sides make the same mistake, but the number in the rule would
    stop being the number on screen. */
 .brief-shelf-layer {
+  container: brief / inline-size;
   position: absolute;
   top: 0;
   left: 0;
@@ -261,8 +262,9 @@
     0;
   /* The 11px above the shelf is sheet, not a window onto the feed: without
      this a transcript line scrolled under the header showed half-cut between
-     the header and the card (fidelity review). */
-  background: linear-gradient(to bottom, var(--card) 11px, transparent 11px);
+     the header and the card (fidelity review). It runs on past the card's 13px
+     corners, or the line shows through them. */
+  background: linear-gradient(to bottom, var(--card) 24px, transparent 24px);
   pointer-events: none;
   animation: brief-shelf-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -446,6 +448,44 @@ html[data-density="compact"] .brief-shelf {
   pointer-events: none;
   height: 0;
   margin-top: 0;
+}
+.brief-shelf-toggle-icon {
+  display: none;
+}
+/* Short of width, the words come first: no time, and the control is its arrow. */
+@container brief (max-width: 520px) {
+  .brief-shelf {
+    gap: 8px;
+  }
+  .brief-shelf-time {
+    display: none;
+  }
+  .brief-shelf-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-top: 0;
+    border-radius: var(--radius-sm);
+  }
+  .brief-shelf-toggle:hover {
+    background: var(--wash);
+  }
+  .brief-shelf-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .brief-shelf-toggle-icon {
+    display: block;
+  }
+  .brief-shelf-toggle[aria-expanded="true"] .brief-shelf-toggle-icon {
+    transform: rotate(180deg);
+  }
 }
 @keyframes brief-shelf-in {
   from {

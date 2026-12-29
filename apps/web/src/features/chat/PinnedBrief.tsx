@@ -6,6 +6,7 @@
  * to appear and leave WITHOUT MOVING A ROW. See `.brief-shelf-layer` in
  * styles.css for the full argument and the geometry.
  */
+import { ChevronDown } from 'lucide-react'
 import type { JSX, MouseEvent as ReactMouseEvent, RefObject, WheelEvent } from 'react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PinnedBrief as PinnedBriefState } from './use-transcript-scroll'
@@ -234,7 +235,10 @@ export function PinnedBrief({
               setPin({ key: brief.key, open: !open })
             }}
           >
-            {open ? 'Show less' : 'Show full'}
+            {/* In a narrow pane the words are for a screen reader only and the
+                arrow is what shows, so the brief gets the width. */}
+            <span className="brief-shelf-toggle-label">{open ? 'Show less' : 'Show full'}</span>
+            <ChevronDown size={14} className="brief-shelf-toggle-icon" aria-hidden="true" />
           </button>
         </div>
       </div>
