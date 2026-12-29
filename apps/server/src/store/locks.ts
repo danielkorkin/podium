@@ -8,6 +8,13 @@
 
 import type { IssueId, RepoId, SessionId } from '@podium/model'
 import { asc, eq, lte, sql } from 'drizzle-orm'
+import {
+  type GitJobScope,
+  leaseEnded,
+  scheduleGitHappened,
+  scheduleLockExpiry,
+  watchesLocks,
+} from '../modules/monitors/git-job-refs'
 import type {
   StoreTables,
   TransactionRunner,
@@ -215,7 +222,9 @@ const renewLockOf = prepared((db, t) =>
     .prepare(),
 )
 
-const deleteLockRow = prepared((db, t) => db.delete(t.locks).where(lockIs(t)).prepare())
+const deleteLockRow = prepared((db, t) =>
+  db.delete(t.locks).where(lockIs(t)).returning(lockColumns(t)).prepare(),
+)
 
 const waitersOf = prepared((db, t) =>
   db
@@ -300,7 +309,11 @@ export class LocksRepository {
   private readonly scope: WorkspaceDb
   protected readonly createOrJoinTransaction: TransactionRunner
 
-  constructor(queries: WorkspaceQueries) {
+  constructor(
+    queries: WorkspaceQueries,
+    /** Full stores tell the monitors of a freed lock (POD-159); isolated slices omit the job table. */
+    private readonly jobScope?: GitJobScope,
+  ) {
     this.scope = queries.db
     this.createOrJoinTransaction = queries.createOrJoinTransaction
   }
@@ -349,7 +362,16 @@ export class LocksRepository {
       acquiredAt: row.acquiredAt,
       expiresAt: row.expiresAt,
     }
-    await upsertLockRow(this.db).run(values)
+    await this.createOrJoinTransaction(async () => {
+      await upsertLockRow(this.db).run(values)
+      await this.leaseSaved(row)
+    })
+  }
+
+  /** A monitor hears when a lease runs out; one added later schedules this itself (`sources/git.ts`). */
+  private async leaseSaved(lease: Pick<LockRow, 'repoId' | 'name' | 'expiresAt'>): Promise<void> {
+    if (this.jobScope && (await watchesLocks(this.jobScope, lease.repoId)))
+      await scheduleLockExpiry(this.jobScope, lease)
   }
 
   /** Extend the current lease. Guarded on the holder session (atomic renew —
@@ -361,12 +383,21 @@ export class LocksRepository {
     expiresAt: string,
   ): Promise<boolean> {
     // `IS NOT DISTINCT FROM`, NOT `eq`, and it is load-bearing (see `renewLockOf`).
-    const r = await renewLockOf(this.db).run({ repoId, name, holderSessionId, expiresAt })
-    return r.changes === 1
+    return await this.createOrJoinTransaction(async () => {
+      const r = await renewLockOf(this.db).run({ repoId, name, holderSessionId, expiresAt })
+      // A shorter lease ends before the time that is scheduled; a longer one moves nothing.
+      if (r.changes === 1) await this.leaseSaved({ repoId, name, expiresAt })
+      return r.changes === 1
+    })
   }
 
+  /** The lock is free: nobody holds it and nobody waits for it. */
   async deleteLock(repoId: RepoId, name: string): Promise<void> {
-    await deleteLockRow(this.db).run({ repoId, name })
+    await this.createOrJoinTransaction(async () => {
+      const [lease] = await deleteLockRow(this.db).all({ repoId, name })
+      if (lease && this.jobScope && (await watchesLocks(this.jobScope, repoId)))
+        await scheduleGitHappened(this.jobScope, leaseEnded(lease, Date.now()))
+    })
   }
 
   /** FIFO queue for one lock, in grant order. */

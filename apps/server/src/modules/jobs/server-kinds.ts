@@ -52,10 +52,8 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
   // The sessions of a person who is away (POD-121).
   await import('../away/job')
 
-  // The notices of monitors, one message per subscriber (POD-155).
-  await import('../monitors/delivery-job')
-  // Plans near their limit, and machines offline or low (POD-160).
-  await import('../monitors/sources/limits-job')
+  // Monitors: their notices, and the jobs of each family of events (POD-155).
+  await import('../monitors/job-kinds')
 
   // Queued input retry (POD-7916).
   await import('../sessions/queued-input-job')

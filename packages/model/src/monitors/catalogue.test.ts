@@ -32,6 +32,8 @@ describe('the monitor catalogue', () => {
     expect(problem('session.started', 'mine', { colour: 'red' })).toContain("no filter 'colour'")
     expect(problem('session.started', 'mine', { constructor: 'x' })).toContain('no filter')
     expect(problem('prompt.opened', 'mine', { kind: 'shout' })).toContain("'shout' is not a value")
+    expect(problem('lock.freed', 'repo')).toContain('needs --where lock=')
+    expect(problem('lock.freed', 'repo', { lock: 'merge:main' })).toBeUndefined()
     expect(problem('session.started', 'mine', { agent: ' , ' })).toContain('has no value')
   })
 

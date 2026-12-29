@@ -233,7 +233,8 @@ export class GitRefWatch {
     }
     const seen = await this.store.gitWatch.tip(machineId, body.repoPath, body.ref)
     if (seen === body.tip) return false
-    await this.store.gitWatch.writeTip(machineId, body.repoPath, body.ref, body.tip, this.now())
+    const { repoPath, ref, tip } = body
+    await this.store.gitWatch.writeTip(machineId, repoPath, ref, tip, this.now(), seen)
     return seen !== undefined
   }
 

@@ -32,7 +32,7 @@ change.
 2. Write `sources/<family>.ts`, which exports a `MonitorSource`, and add it to `MONITOR_SOURCES`
    in `sources/index.ts`.
 
-A source learns that something happened in one of three ways:
+A source learns that something happened in one of four ways:
 
 - **From the event log.** `fromLog(event)` maps a `podium_events` row. It is pure; the steward
   reads the log. See `sources/issue.ts`.
@@ -40,13 +40,16 @@ A source learns that something happened in one of three ways:
   record, and `reactions.ts` declares the reaction that calls it: a rule of the repository lets only
   a module's `reactions.ts` name the tables. See `startedOf` in `sources/session.ts`. Run
   `bun --conditions=@podium/source scripts/reactions-ledger.ts --write` afterwards.
+- **From a write to a table no record is built from.** The repository method that changes the row
+  saves a job in its transaction, one row for each occurrence, and the job raises it. See
+  `git-job-refs.ts` and `git-jobs.ts`, for branch tips and locks.
 - **From a clock or a machine.** `started(store, monitor)` runs in the transaction that adds or
   resumes a monitor, and when its exited session runs again: schedule your job there, keyed by the
   monitor's id. It can be called while the job is already scheduled. When the job runs it first asks
   `services.monitors.engine.active(monitorId)`. With no answer the monitor is gone, off or over, or
   its session exited: the job ends, and does not raise what it missed later. With one, it raises and
   schedules its next run. There is no "stopped" call for that reason. A new job kind is loaded in
-  `modules/jobs/server-kinds.ts`, and needs a case in `IMPLIED_JOB_CASES`
+  `job-kinds.ts` here, and needs a case in `IMPLIED_JOB_CASES`
   (`store/workspace-package.ts`) that schedules it from `subscriptions`, or a workspace that moves to
   another server loses its timers.
 
@@ -102,6 +105,22 @@ ends.
   job for each machine, whatever the number of monitors, every five minutes. It tells after two low
   answers in a row. A Mac's memory is left out: its reading always looks full.
 - A cloud machine that sleeps on purpose is neither offline nor low.
+
+## The git family
+
+- `branch.moved` follows the branches that open tasks land on (`git_ref_tips`), and no other. A branch
+  belongs to one machine's checkout: only subscribers in that repository on that machine are told, so
+  the source names the monitors itself. Who moved it is not known, so an agent also hears of its own.
+- `issue.landed` is a merge by Podium (`landedAt`). A merge made with git alone shows as
+  `branch.moved`. A task is stamped once, so a second landing after a reopen is not told.
+- `issue.tests` is a run by Podium (`podium issue test`), not a command an agent ran in its shell. The
+  session that asked for the run is told too. Two runs of a task that end before the first is read
+  are told as the last one.
+- `lock.freed` is told when nobody holds the lock and no running session waits for it: after a
+  release, an ended session or a lease that ran out. The monitor must name the lock (`--where
+  lock=merge:main`), so it teaches nobody the name of another member's lock.
+- A tip or a lock saves a job only while a monitor watches (`watchesBranches`, `watchesLocks`).
+- There are no `pr.changed` and `ci.changed` yet.
 
 ## What it does not do
 

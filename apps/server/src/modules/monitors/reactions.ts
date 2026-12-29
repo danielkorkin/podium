@@ -1,11 +1,18 @@
 /** The monitors' reactions (POD-155): the saved records that sources report, and what a session's own life does to its monitors. */
 import { asSessionId } from '@podium/model'
-import { offers, pendingInteractions, sessions } from '../../migrations/schema'
+import {
+  issues,
+  issueTestStates,
+  offers,
+  pendingInteractions,
+  sessions,
+} from '../../migrations/schema'
 import type { SessionStore } from '../../store'
 import { defineReaction, type ReactionRunContext } from '../reactions/define'
 import { endMonitorsOf } from './delivery'
 import type { MonitorOccurrence } from './occurrence'
 import { monitorStarted } from './sources'
+import { landedOf, testsOf } from './sources/git'
 import { offerOf, promptOf, startedOf } from './sources/session'
 
 /** Raise what `read` finds in the saved record. Repeating it is safe: the occurrence's key is the same. */
@@ -49,6 +56,30 @@ export const offerPosted = defineReaction({
   key: 'record',
   maxItems: 1,
   run: async (ctx) => await raiseSaved(ctx, offerOf),
+})
+
+export const issueLanded = defineReaction({
+  id: 'monitors.issue-landed',
+  description: 'Tell the monitors that watch a task land.',
+  on: {
+    kind: 'issueProjection',
+    sources: [{ table: issues, ops: ['u'], columns: [issues.landedAt] }],
+  },
+  key: 'record',
+  maxItems: 1,
+  run: async (ctx) => await raiseSaved(ctx, landedOf),
+})
+
+export const issueTested = defineReaction({
+  id: 'monitors.issue-tested',
+  description: 'Tell the monitors that watch the tests of a task.',
+  on: {
+    kind: 'issueTestState',
+    sources: [{ table: issueTestStates, ops: ['i', 'u'], columns: [issueTestStates.runJson] }],
+  },
+  key: 'record',
+  maxItems: 1,
+  run: async (ctx) => await raiseSaved(ctx, testsOf),
 })
 
 export const monitorsEndWithSession = defineReaction({

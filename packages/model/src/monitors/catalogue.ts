@@ -11,7 +11,7 @@
 
 import type { SubscriptionSourceKind } from '../entities/subscription'
 
-export type MonitorFamily = 'session' | 'task' | 'limits'
+export type MonitorFamily = 'session' | 'task' | 'time' | 'limits' | 'git'
 
 /** What a source says about one occurrence. `name` is how the subject is called in a sentence. */
 export interface MonitorFacts {
@@ -108,6 +108,12 @@ const lasting = (span: string, minMs: number): MonitorFilter => ({
 
 /** `: <words>` when there are any. */
 const tail = (words: string | undefined): string => (words ? `: ${words}` : '')
+
+const TESTS_ENDED: Readonly<Record<string, string>> = {
+  passed: 'passed',
+  failed: 'failed',
+  incomplete: 'did not finish',
+}
 
 const approval = (name: string, title: string, says: string): MonitorEvent =>
   task(`approval_${name}`, title, (f) => `${says} on ${f.name}${tail(f.op)}`)
@@ -305,6 +311,50 @@ export const MONITOR_EVENTS: readonly MonitorEvent[] = [
       },
     },
   ),
+  {
+    event: 'branch.moved',
+    family: 'git',
+    title:
+      'A branch has another commit in your checkout. Podium follows the branches that open tasks land on.',
+    sources: ['repo'],
+    filters: { branch: { help: 'The branch, such as main.' } },
+    text: (f) => `${f.name} moved${f.commit ? ` to ${f.commit}` : ''}`,
+  },
+  {
+    event: 'issue.landed',
+    family: 'git',
+    title: 'A task was merged into its parent branch by Podium.',
+    sources: [...TASK, 'repo'],
+    filters: { branch: { help: 'The branch it landed on.' } },
+    text: (f) =>
+      `${f.name} landed${f.branch ? ` on ${f.branch}` : ''}${f.commit ? ` (${f.commit})` : ''}`,
+  },
+  {
+    event: 'issue.tests',
+    family: 'git',
+    title: 'The tests of a task ended, run by Podium.',
+    sources: TASK,
+    filters: {
+      outcome: {
+        help: 'How the tests ended.',
+        values: ['passed', 'failed', 'incomplete'],
+      },
+    },
+    variant: 'outcome',
+    text: (f) => {
+      const why = [f.why, f.counts].filter(Boolean).join(', ')
+      return `The tests of ${f.name} ${TESTS_ENDED[f.outcome ?? ''] ?? 'ended'}${why ? ` (${why})` : ''}`
+    },
+  },
+  {
+    event: 'lock.freed',
+    family: 'git',
+    title: 'A lock has no holder and nobody is waiting for it.',
+    sources: ['repo'],
+    // Named by whoever watches: a lock's name can tell of another member's work.
+    filters: { lock: { help: 'The lock, such as merge:main.', required: true } },
+    text: (f) => `${f.name} is free${f.why ? ` (${f.why})` : ''}`,
+  },
 ]
 
 const BY_NAME: ReadonlyMap<string, MonitorEvent> = new Map(MONITOR_EVENTS.map((e) => [e.event, e]))

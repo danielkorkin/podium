@@ -1,9 +1,20 @@
 import type { SessionId } from '@podium/model'
 import { composedLedgerOf } from '../../composed-ledger'
 import type { SessionStore } from '../../store'
-import { isSystemLockSession, OPERATOR_LOCK_SESSION } from '../../store/locks'
+import { isSystemLockSession, type LockWaiterRow, OPERATOR_LOCK_SESSION } from '../../store/locks'
 import { saveSystemIssueNotice } from '../../system-notices'
 import { advanceLockQueue, releaseSessionLocks } from './queue'
+
+/** Can this waiter take a grant? A session that is parked or gone cannot. */
+export async function waiterRuns(
+  store: SessionStore,
+  { sessionId }: Pick<LockWaiterRow, 'sessionId'>,
+): Promise<boolean> {
+  if (sessionId === OPERATOR_LOCK_SESSION || isSystemLockSession(sessionId)) return true
+  if (sessionId === 'unknown-session') return false
+  const session = await store.sessions.getSession(sessionId)
+  return session !== undefined && session.status !== 'exited' && session.status !== 'hibernated'
+}
 
 /** Release and advance using current database liveness, never a relay's session map. */
 export async function releaseLocksOfSession(
@@ -18,15 +29,7 @@ export async function releaseLocksOfSession(
         store.locks,
         repoId,
         name,
-        async (waiter) => {
-          if (waiter.sessionId === OPERATOR_LOCK_SESSION || isSystemLockSession(waiter.sessionId))
-            return true
-          if (waiter.sessionId === 'unknown-session') return false
-          const session = await store.sessions.getSession(waiter.sessionId)
-          return (
-            session !== undefined && session.status !== 'exited' && session.status !== 'hibernated'
-          )
-        },
+        async (waiter) => await waiterRuns(store, waiter),
         async (waiter) => {
           const now = Date.now()
           const lock = {

@@ -8,6 +8,11 @@
 
 import type { MachineId } from '@podium/model'
 import { and, asc, eq, sql } from 'drizzle-orm'
+import {
+  type GitJobScope,
+  scheduleGitHappened,
+  watchesBranches,
+} from '../modules/monitors/git-job-refs'
 import type {
   StoreTables,
   TransactionRunner,
@@ -131,7 +136,11 @@ export class GitWatchRepository {
   protected readonly createOrJoinTransaction: TransactionRunner
 
   /** One workspace's queries (POD-6959 design 2.4): every statement binds its workspace. */
-  constructor(queries: WorkspaceQueries) {
+  constructor(
+    queries: WorkspaceQueries,
+    /** Full stores tell the monitors of a moved branch (POD-159). */
+    private readonly jobScope?: GitJobScope,
+  ) {
     this.scope = queries.db
     this.createOrJoinTransaction = queries.createOrJoinTransaction
   }
@@ -170,14 +179,28 @@ export class GitWatchRepository {
     return await tipsOfMachine(this.db).all({ machineId })
   }
 
+  /** Store a tip. `replaced` is the one it takes the place of: then the branch moved. */
   async writeTip(
     machineId: MachineId,
     repoPath: string,
     ref: string,
     tip: string,
     now: number,
+    replaced?: string,
   ): Promise<void> {
-    await upsertTip(this.db).run({ machineId, repoPath, ref, tip, now })
+    await this.createOrJoinTransaction(async () => {
+      await upsertTip(this.db).run({ machineId, repoPath, ref, tip, now })
+      if (replaced === undefined || replaced === tip || !this.jobScope) return
+      if (await watchesBranches(this.jobScope))
+        await scheduleGitHappened(this.jobScope, {
+          what: 'branch',
+          machineId,
+          repoPath,
+          branch: ref,
+          tip,
+          at: new Date(now).toISOString(),
+        })
+    })
   }
 
   async deleteTip(machineId: MachineId, repoPath: string, ref: string): Promise<void> {

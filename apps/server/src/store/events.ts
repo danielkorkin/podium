@@ -1866,7 +1866,7 @@ export class EventsRepository {
   /** Is any enabled subscription of this source kind waiting for one of these
    *  events? Asked before the reads only that kind needs (POD-6208). */
   async hasSubscriptionOn(
-    sourceKind: 'relationship' | 'mine',
+    sourceKind: 'relationship' | 'mine' | 'repo',
     events: readonly string[],
   ): Promise<boolean> {
     const kinds = [...new Set(events)]

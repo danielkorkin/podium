@@ -1916,7 +1916,11 @@ export class SessionStore {
     this.sandboxSaves = new SandboxSavesRepository(this.queries)
     this.machineReports = new MachineReportsRepository(this.queries)
     this.savedReadings = new SavedReadingsRepository(this.queries)
-    this.gitWatch = new GitWatchRepository(this.queries)
+    this.gitWatch = new GitWatchRepository(this.queries, {
+      database,
+      workspaceId,
+      events: this.events,
+    })
     this.parkingFacts = new ParkingFactsRepository(this.queries)
     this.sessionToolTokens = new SessionToolTokensRepository(this.queries)
     this.machineNudges = new MachineNudgesRepository(this.queries)
@@ -1931,10 +1935,7 @@ export class SessionStore {
     this.workflows = new WorkflowsRepository(this.queries)
     this.agentProfiles = new AgentProfilesRepository(this.queries)
     this.savedPrompts = new SavedPromptsRepository(this.queries)
-    this.assistantConnections = new AssistantConnectionsRepository(this.queries)
-    this.assistantAlerts = new AssistantAlertsRepository(this.queries)
-    this.needsYou = new NeedsYouReads(this.queries)
-    this.locks = new LocksRepository(this.queries)
+    this.locks = new LocksRepository(this.queries, { database, workspaceId, events: this.events })
     this.artifactUploads = new ArtifactUploadsRepository(
       this.queries,
       async (at) =>

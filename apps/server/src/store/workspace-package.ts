@@ -747,6 +747,13 @@ export const IMPLIED_JOB_CASES = {
     where: `enabled AND (event LIKE 'plan.%' OR event LIKE 'machine.%')`,
     key: 'id',
   },
+  // The leases that may end while a monitor watches their lock (POD-159).
+  'monitors.lock-expiry': {
+    from: 'locks',
+    where: `EXISTS (SELECT 1 FROM subscriptions AS s WHERE s.workspace_id = locks.workspace_id
+      AND s.event = 'lock.freed' AND s.source_kind = 'repo' AND s.source_ref = locks.repo_id)`,
+    key: `(repo_id || ':' || name){C}`,
+  },
   // The monitors of a session deleted just before the export.
   'reaction.monitors.end-with-session': {
     from: 'subscriptions',
@@ -919,6 +926,11 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
   'reaction.monitors.offer-posted':
     'a notice at the moment of an event; old events are not told again',
   'monitors.machine-levels': 'asked for again by the next look of a monitor',
+  'monitors.git': 'a notice at the moment of an event; old events are not told again',
+  'reaction.monitors.issue-landed':
+    'a notice at the moment of an event; old events are not told again',
+  'reaction.monitors.issue-tested':
+    'a notice at the moment of an event; old events are not told again',
   'reaction.monitors.start-with-session':
     "starts the timers of a session's monitors; a timer's own job is implied from the subscriptions",
   'reaction.away.watch': 'schedules away.watch, implied from the same rows',
