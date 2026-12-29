@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 import { usePoolIdleCapUnmetCount } from '@/app/header-data'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
+import { LoadingState } from '@/components/ui/states'
 import { WaitingForServer } from '@/components/WaitingForServer'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { useDeadlineNow } from '@/lib/clock-hooks'
@@ -535,20 +536,23 @@ const SettingsViewBody = observer(function SettingsViewBody({
       ) : (
         // The skeleton is the row grammar at rest: same 14px padding,
         // same control column, so nothing shifts when the blob lands.
-        <div className="animate-pulse" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="flex items-center justify-between gap-9 border-hairline-soft/50 border-b py-4 last:border-b-0"
-            >
-              <div className="min-w-0 space-y-2">
-                <div className="h-3.5 w-40 rounded bg-chip" />
-                {i % 2 === 0 && <div className="h-2.5 w-64 max-w-full rounded bg-chip/60" />}
+        <>
+          <LoadingState inline label="Loading settings…" className="sr-only" />
+          <div aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between gap-9 border-hairline-soft/50 border-b py-4 last:border-b-0"
+              >
+                <div className="min-w-0 space-y-2">
+                  <div className="h-3.5 w-40 rounded-sm bg-wash-strong" />
+                  {i % 2 === 0 && <div className="h-2.5 w-64 max-w-full rounded-sm bg-wash" />}
+                </div>
+                <div className="h-8 w-[var(--settings-control-w)] flex-none rounded-md bg-wash" />
               </div>
-              <div className="h-8 w-[var(--settings-control-w)] flex-none rounded-md bg-chip/80" />
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
     </SettingsFrame>
   )

@@ -14,6 +14,7 @@ import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { Section, useSettingsPermitted } from '@/features/settings/sections/shared'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { cn } from '@/lib/utils'
@@ -98,24 +99,16 @@ const Finder = observer(function Finder({ add, machine }: { add: AddSkills; mach
           <Button type="submit" variant="outline" size="sm" disabled={!add.canSubmit}>
             {add.names === undefined ? 'Search' : 'Open'}
           </Button>
-          <fieldset className="flex w-full flex-wrap items-center gap-1">
-            <legend className="sr-only">Catalogue</legend>
-            {CATALOGUES.map(({ id, name }) => (
-              <Button
-                key={id}
-                type="button"
-                size="xs"
-                variant={id === add.catalogue ? 'secondary' : 'ghost'}
-                aria-pressed={id === add.catalogue}
-                onClick={() => {
-                  add.setCatalogue(id)
-                  if (found && add.names === undefined) void add.submit()
-                }}
-              >
-                {name}
-              </Button>
-            ))}
-          </fieldset>
+          <SegmentedControl
+            size="sm"
+            label="Catalogue"
+            value={add.catalogue}
+            options={CATALOGUES.map(({ id, name }) => ({ value: id, label: name }))}
+            onValueChange={(id) => {
+              add.setCatalogue(id)
+              if (found && add.names === undefined) void add.submit()
+            }}
+          />
         </form>
         <Asking add={add} />
         {found?.skills.length === 0 && (
@@ -415,7 +408,7 @@ const Reader = observer(function Reader({
         hint="What the agent reads when it uses the skill. It works with your rights, so look for anything you would not ask of it."
       >
         <pre
-          className="max-h-120 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-3 font-mono text-xs"
+          className="max-h-120 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-3 font-mono type-secondary"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolled text is read by keyboard too
           tabIndex={0}
         >

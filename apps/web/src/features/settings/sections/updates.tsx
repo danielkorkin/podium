@@ -191,7 +191,7 @@ const MachineUpdates = observer(function MachineUpdates({
               machine.state === 'current' ? (
                 <span className="settings-micro">Current</span>
               ) : (
-                <Badge variant="warning">Update waiting</Badge>
+                <Badge variant="outline">Update waiting</Badge>
               )
             }
           />
@@ -892,7 +892,7 @@ const UpdateMachineRow = observer(function UpdateMachineRow({
               (skew.label === 'Failed' ? (
                 <Badge variant="destructive">Failed</Badge>
               ) : waiting || skew.label === 'Update available' ? (
-                <Badge variant="warning">Update waiting</Badge>
+                <Badge variant="outline">Update waiting</Badge>
               ) : target ? (
                 <span className="settings-micro">Current</span>
               ) : (

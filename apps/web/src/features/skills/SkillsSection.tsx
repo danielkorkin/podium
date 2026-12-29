@@ -862,7 +862,7 @@ const UnswitchableAgents = observer(function UnswitchableAgents({
 
 export function Tag({ children }: { children: string }): JSX.Element {
   return (
-    <span className="settings-micro whitespace-nowrap rounded border border-hairline-soft px-1.5 py-0.5">
+    <span className="settings-micro whitespace-nowrap rounded-sm border border-hairline-soft px-1.5 py-0.5">
       {children}
     </span>
   )

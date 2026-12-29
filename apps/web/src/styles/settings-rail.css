@@ -42,16 +42,16 @@
   display: block;
   width: 100%;
   padding: 6px 11px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: var(--shell-type-primary);
   line-height: 1.45;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 150ms ease,
-    color 150ms ease;
+    background-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
 }
 .settings-rail-item + .settings-rail-item {
   margin-top: 2px;
@@ -68,8 +68,8 @@
 /* Keyboard users get the same ring the rest of the shell uses; the rail had
    only a hover state, so tabbing through it was invisible. */
 .settings-rail-item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 40%, transparent);
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 .settings-pane {
   position: relative;
@@ -104,13 +104,13 @@
   max-width: var(--settings-form-w);
 }
 .settings-section-enter {
-  animation: settings-section-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: settings-section-in var(--motion-state) var(--motion-ease-out);
 }
 /* A refused close, said once. One shot, ~260ms, then total stillness — the
    shell's motion grammar has no pulses and no repeats, and a bar that keeps
    shaking is a bar you stop reading. */
 .settings-bar-nudge {
-  animation: settings-bar-nudge 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  animation: settings-bar-nudge var(--motion-structure) cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 @keyframes settings-bar-nudge {
   0%,

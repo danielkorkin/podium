@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import { AppSheet } from '@/app/AppSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Kbd } from '@/components/ui/kbd'
 import { cn } from '@/lib/utils'
 import { currentWorkspaceSlug } from '@/lib/workspace-request'
 import { AdminViewerError } from './AdminViewerError'
@@ -394,7 +395,7 @@ export function SettingsFrame({
                       }
                     }}
                   />
-                  {!query && <kbd>/</kbd>}
+                  {!query && <Kbd>/</Kbd>}
                 </div>
                 {groups.map((group) => (
                   <div className="settings-rail-section" key={group.surface}>

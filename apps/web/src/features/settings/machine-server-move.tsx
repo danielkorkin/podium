@@ -3,7 +3,9 @@ import type { MachineId } from '@podium/model'
 import { type Operation, TranscriptProof } from '@podium/protocol'
 import { useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import {
   HOSTED_MOVE_CONFIRMATION,
   SERVER_MOVE_CONFIRMATION,
@@ -108,10 +110,10 @@ function ServerMoveProgress({
           <li
             key={step.id}
             className={cn(
-              'settings-micro rounded border px-2 py-1',
+              'settings-micro rounded-sm border px-2 py-1',
               step.state === 'done' && 'border-success/30',
-              (step.state === 'running' || step.state === 'stalled') &&
-                'border-warning text-warning',
+              step.state === 'running' && 'border-text-faint text-foreground',
+              step.state === 'stalled' && 'border-warning text-warning',
             )}
             aria-current={step.state === 'running' || step.state === 'stalled' ? 'step' : undefined}
             data-operation-step={step.id}
@@ -199,30 +201,30 @@ export const ActiveServerMove = observer(function ActiveServerMove({
         </p>
       )}
       {canCheck && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true)
-              setError(null)
-              setChecked(undefined)
-              void settleServerMoveRecovery(trpc, operation.id)
-                .then(async (outcome) => {
-                  await status.refresh()
-                  setChecked({ outcome })
-                })
-                .catch((cause: unknown) =>
-                  setError(cause instanceof Error ? cause.message : String(cause)),
-                )
-                .finally(() => setBusy(false))
-            }}
-          >
-            {busy ? 'Checking…' : 'Check the new server'}
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            setError(null)
+            setChecked(undefined)
+            void settleServerMoveRecovery(trpc, operation.id)
+              .then(async (outcome) => {
+                await status.refresh()
+                setChecked({ outcome })
+              })
+              .catch((cause: unknown) =>
+                setError(cause instanceof Error ? cause.message : String(cause)),
+              )
+              .finally(() => setBusy(false))
+          }}
+        >
+          {busy ? 'Checking…' : 'Check the new server'}
+        </Button>
+      )}
       {checked && operation.state !== 'done' && (
         <p className="settings-prose mt-2" role="status">
           {/* A check that went on and has stopped since: the button is back. */}
@@ -306,38 +308,39 @@ export const ServerMoveFlow = observer(function ServerMoveFlow({
 
   return (
     <div className="space-y-4">
-      <fieldset className="space-y-2">
-        <legend className="settings-label">Where to</legend>
-        {candidates.map((machine) => (
-          <label key={machine.id} className="flex items-center gap-2 settings-prose">
-            <input
-              type="radio"
-              name={`${id}-destination`}
-              checked={destination?.kind === 'machine' && destination.machineId === machine.id}
-              disabled={busy}
-              onChange={() => {
-                setDestination({ kind: 'machine', machineId: machine.id })
-                setConfirmation('')
-              }}
-            />
-            {machine.name}
-            {!machine.online && <span className="settings-micro">(offline)</span>}
+      <div className="flex flex-col gap-2">
+        <span id={`${id}-destination`} className="settings-label">
+          Where to
+        </span>
+        <RadioGroup
+          aria-labelledby={`${id}-destination`}
+          value={
+            destination?.kind === 'machine' ? destination.machineId : (destination?.kind ?? '')
+          }
+          disabled={busy}
+          onValueChange={(next) => {
+            const machine = candidates.find((candidate) => candidate.id === next)
+            setDestination(
+              machine ? { kind: 'machine', machineId: machine.id } : { kind: 'hosted' },
+            )
+            setConfirmation('')
+          }}
+        >
+          {candidates.map((machine) => (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the shared Radio is the control
+            <label key={machine.id} className="settings-prose flex items-center gap-2">
+              <Radio value={machine.id} />
+              {machine.name}
+              {!machine.online && <span className="settings-micro">(offline)</span>}
+            </label>
+          ))}
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the shared Radio is the control */}
+          <label className="settings-prose flex items-center gap-2">
+            <Radio value="hosted" />
+            Podium Cloud
           </label>
-        ))}
-        <label className="flex items-center gap-2 settings-prose">
-          <input
-            type="radio"
-            name={`${id}-destination`}
-            checked={hosted}
-            disabled={busy}
-            onChange={() => {
-              setDestination({ kind: 'hosted' })
-              setConfirmation('')
-            }}
-          />
-          Podium Cloud
-        </label>
-      </fieldset>
+        </RadioGroup>
+      </div>
 
       {destination?.kind === 'machine' && (
         <div className="space-y-2">
@@ -352,12 +355,12 @@ export const ServerMoveFlow = observer(function ServerMoveFlow({
             disabled={busy}
             onChange={(event) => setPublicUrl(event.target.value)}
           />
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the shared Checkbox is the control */}
           <label className="flex items-center gap-2 settings-prose">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={bindHost === '127.0.0.1'}
               disabled={busy}
-              onChange={(event) => setBindHost(event.target.checked ? '127.0.0.1' : '0.0.0.0')}
+              onCheckedChange={(checked) => setBindHost(checked ? '127.0.0.1' : '0.0.0.0')}
             />
             Listen only on that machine (a tunnel or proxy there serves the address)
           </label>

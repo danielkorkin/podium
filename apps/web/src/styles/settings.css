@@ -32,20 +32,20 @@
    jobs it can do: single words in chrome, never a sentence. */
 .settings-h {
   color: var(--text-strong);
-  font-size: 15px;
+  font-size: var(--shell-type-reading);
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.006em;
 }
 .settings-h2 {
   color: var(--text-strong);
-  font-size: 13px;
+  font-size: var(--shell-type-primary);
   font-weight: 600;
   line-height: 1.35;
 }
 .settings-label {
   color: var(--foreground);
-  font-size: 13.5px;
+  font-size: var(--shell-type-primary);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -56,12 +56,12 @@
 .settings-prose {
   max-width: 62ch;
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: var(--shell-type-primary);
   line-height: 1.6;
 }
 .settings-micro {
   color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
-  font-size: 12px;
+  font-size: var(--shell-type-secondary);
   line-height: 1.5;
 }
 /* The machine voice naming a GROUP — the rail's three classes, and the account
@@ -69,11 +69,8 @@
    same label two ways is how the ten-size drift started. */
 .settings-eyebrow {
   color: var(--label);
-  font-family: var(--font-mono);
   font-size: var(--shell-type-micro);
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 .settings-prose code,
 .settings-micro code {
@@ -88,7 +85,7 @@
 .settings-value {
   color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--shell-type-primary);
   line-height: 1.4;
 }
 
@@ -120,7 +117,7 @@
 .settings-list {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
   background: var(--card);
 }
 .dark .settings-list {
@@ -163,12 +160,12 @@
   padding: 11px 12px 11px 14px;
 }
 .settings-entity-row:first-child {
-  border-top-left-radius: 9px;
-  border-top-right-radius: 9px;
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
 }
 .settings-entity-row:last-child {
-  border-bottom-left-radius: 9px;
-  border-bottom-right-radius: 9px;
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
 }
 .settings-entity-open {
   position: absolute;
@@ -177,13 +174,13 @@
   height: 100%;
   border-radius: inherit;
   padding: 0;
-  transition: background-color 150ms;
+  transition: background-color var(--motion-state);
 }
 .settings-entity-open:hover {
   background: color-mix(in oklab, var(--accent) 45%, transparent);
 }
 .settings-entity-open:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: var(--focus-ring);
   outline-offset: -2px;
 }
 .settings-entity-row:has(.settings-entity-open:disabled) {
@@ -203,7 +200,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   background: var(--accent);
   color: var(--muted-foreground);
   font: 600 11px / 1 var(--font-sans);
@@ -235,13 +232,13 @@
   gap: 6px;
   margin-top: 2px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: var(--shell-type-secondary);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .settings-entity-subtitle[data-mono] {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--shell-type-secondary);
 }
 .settings-entity-trailing {
   position: relative;
@@ -336,7 +333,7 @@
 .settings-pane :is(input, textarea),
 .settings-pane [data-slot="select-trigger"],
 .settings-pane [data-slot="select-value"] {
-  font-size: 13.5px;
+  font-size: var(--shell-type-primary);
 }
 @media (min-width: 768px) {
   .settings-control {

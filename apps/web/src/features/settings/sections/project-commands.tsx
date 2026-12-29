@@ -115,7 +115,7 @@ export function ProjectCommandsSection({
         <Textarea
           id="project-command-overrides"
           aria-label={`Command overrides for ${name}`}
-          className="font-mono md:text-[12px]"
+          className="font-mono md:type-secondary"
           rows={5}
           spellCheck={false}
           placeholder={EXAMPLE}

@@ -219,7 +219,7 @@ function displayValue(value: unknown): ReactNode {
 
 export function ThisDeviceTag() {
   return (
-    <span className="settings-micro rounded border border-hairline-soft px-1.5 py-0.5 whitespace-nowrap">
+    <span className="settings-micro rounded-sm border border-hairline-soft px-1.5 py-0.5 whitespace-nowrap">
       This device
     </span>
   )
@@ -606,7 +606,7 @@ export function SecretRow({
       {identity}
       {fingerprint && (
         <span
-          className="rounded bg-chip px-1.5 py-0.5 font-mono"
+          className="rounded-sm bg-chip px-1.5 py-0.5 font-mono"
           title="Server fingerprint for telling keys apart; it contains no part of the token."
           data-testid="secret-fingerprint"
         >
@@ -774,7 +774,7 @@ export function ConfirmInline({
   const ready = (!hasPassword || password.length > 0) && (!acknowledgement || acknowledged)
   return (
     <form
-      className="mt-2 mb-4 border-l-2 border-border-strong py-2 pl-4"
+      className="mt-2 mb-4 rounded-lg border border-border bg-wash p-3"
       aria-label={actionLabel}
       onSubmit={(event) => {
         event.preventDefault()

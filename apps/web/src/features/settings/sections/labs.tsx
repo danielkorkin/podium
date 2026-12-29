@@ -61,7 +61,7 @@ export const LabsSection = observer(function LabsSection({
                   <span className="settings-micro mt-1 block">Set by config file</span>
                 )}
                 {showDevBadge && (
-                  <Badge variant="outline" className="ml-2 h-4 px-1.5 text-[11px]">
+                  <Badge variant="outline" size="sm" className="ml-2">
                     Dev
                   </Badge>
                 )}
