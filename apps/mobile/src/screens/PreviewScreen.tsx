@@ -1,5 +1,6 @@
-import { useReplica, useRequestClient, useSocketHub } from '@podium/client-core/react'
+import { useChatSends, useReplica, useRequestClient, useSocketHub } from '@podium/client-core/react'
 import { replicaAnswerMachines } from '@podium/client-graph/answer-refresh'
+import { PreviewComment, previewWriting, redrawPicture } from '@podium/client-graph/preview-comment'
 import {
   appStatus,
   PORTS_UNAVAILABLE,
@@ -7,10 +8,10 @@ import {
   typedPort,
 } from '@podium/client-graph/preview-view'
 import { asSessionId, type MachineId } from '@podium/model'
-import { isWebKitAgent } from '@podium/protocol'
+import { isWebKitAgent, PREVIEW_PICTURE_MAX_SIDE } from '@podium/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { observer } from 'mobx-react-lite'
-import { useEffect, useMemo, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Linking,
   Platform,
@@ -22,13 +23,19 @@ import {
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useMobilePool } from '../client/mobile-pool'
 import type { MobileTrpc } from '../client/trpc'
 import { useSessionContextIssue, useSessionContextSession } from '../client/use-session-context'
 import { resolveDomWebView } from '../components/dom-web-view'
 import { GuardedFrame } from '../components/GuardedFrame'
 import { Icon } from '../components/Icon'
 import { InsetGroup, insetRow } from '../components/InsetGroup'
-import { ChevronRight, ExternalLink, RefreshCw } from '../components/icons'
+import { ChevronRight, ExternalLink, MessageSquare, RefreshCw } from '../components/icons'
+import {
+  PreviewCommentSheet,
+  PreviewPointingLayer,
+  PreviewStill,
+} from '../components/PreviewCommentSheet'
 import { Screen, type ScreenAction } from '../components/Screen'
 import { EmptyState } from '../components/ui'
 import { useRootScreenRouter } from '../navigation/use-root-screen-router'
@@ -53,16 +60,25 @@ export function PreviewScreen() {
         <EmptyState title="No checkout" body="This session has no checkout to preview." />
       </Screen>
     )
-  return <CheckoutPreview root={root} machineId={session?.machineId} onBack={() => router.back()} />
+  return (
+    <CheckoutPreview
+      root={root}
+      machineId={session?.machineId}
+      issueId={session?.issueId}
+      onBack={() => router.back()}
+    />
+  )
 }
 
 const CheckoutPreview = observer(function CheckoutPreview({
   root,
   machineId,
+  issueId,
   onBack,
 }: {
   root: string
   machineId: MachineId | undefined
+  issueId: string | undefined
   onBack: () => void
 }) {
   const hub = useSocketHub()
@@ -84,10 +100,61 @@ const CheckoutPreview = observer(function CheckoutPreview({
     return () => view.close()
   }, [view])
 
+  const pool = useMobilePool()
+  const chat = useChatSends()
+  // The native web view has no way to ask its page anything, so only the web page has comments.
+  const comment = useMemo(
+    () =>
+      Platform.OS === 'web' && pool
+        ? new PreviewComment({
+            pool,
+            root,
+            ...(machineId ? { machineId } : {}),
+            ...(issueId ? { issueId } : {}),
+            redraw: (picture) => redrawPicture(picture, PREVIEW_PICTURE_MAX_SIDE),
+            upload: async (input) => await trpc.sessions.uploadImage.mutate(input),
+            chat,
+          })
+        : undefined,
+    [pool, root, machineId, issueId, trpc, chat],
+  )
+  const frame = useRef<HTMLIFrameElement>(null)
   const { chosen, shown } = view
+  const url = shown?.url
+  const port = chosen?.port
+  useEffect(() => {
+    if (!comment || !url || port === undefined) return
+    const { origin } = new URL(url)
+    comment.attach(
+      {
+        origin,
+        window: () => frame.current?.contentWindow,
+        post: (message) => frame.current?.contentWindow?.postMessage(message, origin),
+      },
+      port,
+    )
+    const heard = (event: MessageEvent) => comment.heard(event)
+    window.addEventListener('message', heard)
+    return () => {
+      window.removeEventListener('message', heard)
+      comment.attach(undefined)
+    }
+  }, [comment, url, port])
+  // A pane that goes away writes no more: the other previews wait for that.
+  useEffect(() => () => comment?.leave(), [comment])
+  const step = comment?.step ?? 'off'
   const webKit = Platform.OS === 'web' && isWebKitAgent(navigator.userAgent)
   const actions: ScreenAction[] = chosen
     ? [
+        ...(comment && shown
+          ? [
+              {
+                label: step === 'off' ? 'Comment' : 'Stop commenting',
+                icon: MessageSquare,
+                onPress: () => (step === 'off' ? comment.start() : comment.leave()),
+              },
+            ]
+          : []),
         { label: 'Reload', icon: RefreshCw, onPress: () => view.reload() },
         // The server refuses a WebKit tab at this computer's own address.
         ...(shown && !(shown.thisComputerOnly && webKit)
@@ -107,21 +174,53 @@ const CheckoutPreview = observer(function CheckoutPreview({
       subtitle={chosen ? `localhost:${chosen.port}` : undefined}
       monoSubtitle
       grouped={!chosen}
-      onBack={chosen ? () => view.leave() : onBack}
+      onBack={
+        chosen
+          ? () => {
+              comment?.leave()
+              view.leave()
+            }
+          : onBack
+      }
       actions={actions}
     >
       {!chosen ? (
         <PortList view={view} />
-      ) : shown ? (
+      ) : shown || step === 'writing' ? (
         <View style={[styles.app, { paddingBottom: insets.bottom }]}>
           {Platform.OS === 'web' ? (
             <Text style={styles.note}>
-              {shown.thisComputerOnly && webKit
-                ? 'An app’s own sign-in does not last here. To stay signed in, use Chrome or Firefox.'
-                : 'An app’s own sign-in does not last here. To stay signed in, open it in the browser.'}
+              {comment?.sentTo !== undefined
+                ? `Sent to ${comment.sentTo}.`
+                : step === 'pointing'
+                  ? comment?.silent
+                    ? 'This page does not answer. Reload it and try again. If that does not help, its content policy blocks comments.'
+                    : 'Tap the part you mean. Drag to scroll.'
+                  : step === 'looking'
+                    ? 'Taking a picture…'
+                    : step === 'writing'
+                      ? 'The app is closed while you write, so it cannot read along. It loads again after that.'
+                      : shown?.thisComputerOnly && webKit
+                        ? 'An app’s own sign-in does not last here. To stay signed in, use Chrome or Firefox.'
+                        : 'An app’s own sign-in does not last here. To stay signed in, open it in the browser.'}
             </Text>
           ) : null}
-          <AppFrame load={`${shown.url} ${view.loads}`} url={shown.url} port={chosen.port} />
+          <View style={styles.frame}>
+            {shown && previewWriting.count === 0 ? (
+              <AppFrame
+                load={`${shown.url} ${view.loads}`}
+                url={comment?.pageAt(shown.url) ?? shown.url}
+                port={chosen.port}
+                frame={frame}
+              />
+            ) : null}
+            {comment && step === 'writing' ? (
+              <PreviewStill comment={comment} />
+            ) : comment ? (
+              <PreviewPointingLayer comment={comment} />
+            ) : null}
+          </View>
+          {comment ? <PreviewCommentSheet comment={comment} /> : null}
         </View>
       ) : (
         <EmptyState
@@ -135,11 +234,22 @@ const CheckoutPreview = observer(function CheckoutPreview({
   )
 })
 
-function AppFrame({ load, url, port }: { load: string; url: string; port: number }) {
+function AppFrame({
+  load,
+  url,
+  port,
+  frame,
+}: {
+  load: string
+  url: string
+  port: number
+  frame: RefObject<HTMLIFrameElement | null>
+}) {
   if (Platform.OS === 'web')
     // The same limits as the desktop pane (apps/web/src/features/preview/PreviewPane.tsx).
     return (
       <GuardedFrame
+        frame={frame}
         load={load}
         src={url}
         title={`App on port ${port}`}
@@ -282,6 +392,7 @@ const PortList = observer(function PortList({ view }: { view: PreviewView }) {
 
 const styles = StyleSheet.create({
   app: { flex: 1 },
+  frame: { flex: 1 },
   web: { flex: 1, backgroundColor: '#fff' },
   note: {
     ...sans(400),

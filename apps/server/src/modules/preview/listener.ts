@@ -12,7 +12,12 @@
  * WebKit gets such a preview in a frame only, and a page load it does not explain counts as a tab.
  */
 import { createLogger } from '@podium/logger'
-import { isWebKitAgent, PREVIEW_MAX_MESSAGE_BYTES, previewClose } from '@podium/protocol'
+import {
+  isWebKitAgent,
+  PREVIEW_MAX_MESSAGE_BYTES,
+  PREVIEW_PAGE_SCRIPT_PATH,
+  previewClose,
+} from '@podium/protocol'
 import {
   type NativeServer,
   type NativeServerWebSocket,
@@ -22,6 +27,7 @@ import {
 import { isLoopbackAddress } from '../../readiness-boundary'
 import { type PreviewBase, previewOfHost } from './address'
 import type { LivePreview, PreviewAddresses } from './live-previews'
+import { askedPlain, isPageLoad, pageScriptAnswer, withPageScript } from './page-script'
 import { PreviewRefusal, type PreviewSocket, PreviewStreamError } from './relay'
 import { previewResponseHeaders } from './response-headers'
 
@@ -250,12 +256,13 @@ async function webSocket(
 
 async function http(request: Request, preview: LivePreview, path: string): Promise<Response> {
   const done = preview.use()
+  const pageLoad = isPageLoad(request)
   try {
     const tunnel = await preview.tunnel()
     const answer = await tunnel.fetch({
       method: request.method,
       path,
-      headers: [...request.headers],
+      headers: pageLoad ? askedPlain([...request.headers]) : [...request.headers],
       body: request.body,
       signal: AbortSignal.any([request.signal, preview.signal]),
     })
@@ -267,7 +274,11 @@ async function http(request: Request, preview: LivePreview, path: string): Promi
     }))
       headers.append(name, value)
     if (!answer.body) done()
-    return new Response(answer.body && untilRead(answer.body, done), {
+    const body =
+      answer.body && pageLoad
+        ? withPageScript(headers, answer.body, preview.frameAncestors)
+        : answer.body
+    return new Response(body && untilRead(body, done), {
       status: answer.status,
       statusText: answer.statusText,
       headers,
@@ -307,6 +318,7 @@ export async function servePreview(
     )
   const url = new URL(request.url)
   const path = url.pathname + url.search
+  if (url.pathname === PREVIEW_PAGE_SCRIPT_PATH) return pageScriptAnswer()
   return request.headers.get('upgrade')?.toLowerCase() === 'websocket'
     ? await webSocket(request, server, preview, path)
     : await http(request, preview, path)

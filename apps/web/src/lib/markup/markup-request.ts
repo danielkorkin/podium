@@ -14,6 +14,8 @@ export interface MarkupRequest {
   target: HTMLElement | null
   /** That chat's name, when the image was opened outside it. */
   targetName?: string
+  /** Takes the result instead of a chat: a comment box that shows it before it is sent. */
+  receive?: (file: File) => void
 }
 
 let current: MarkupRequest | null = null
@@ -26,7 +28,14 @@ function set(next: MarkupRequest | null): void {
 }
 
 /** `from` is where the image was opened: an image inside a chat goes back to that chat. */
-export function openMarkup(image: { src: string; label: string }, from: Node | null): void {
+export function openMarkup(
+  image: { src: string; label: string },
+  from: Node | null | ((file: File) => void),
+): void {
+  if (typeof from === 'function') {
+    set({ id: ++lastId, src: image.src, label: image.label, target: null, receive: from })
+    return
+  }
   const sink = resolveImageSink(from)
   const inside = sink && from && sink.scope.contains(from)
   const name = inside ? undefined : sink?.name?.()

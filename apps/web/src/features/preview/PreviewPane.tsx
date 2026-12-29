@@ -1,5 +1,6 @@
-import { useReplica, useRequestClient, useSocketHub } from '@podium/client-core/react'
+import { useChatSends, useReplica, useRequestClient, useSocketHub } from '@podium/client-core/react'
 import { replicaAnswerMachines } from '@podium/client-graph/answer-refresh'
+import { PreviewComment, previewWriting, redrawPicture } from '@podium/client-graph/preview-comment'
 import {
   appStatus,
   PORTS_UNAVAILABLE,
@@ -8,15 +9,17 @@ import {
 } from '@podium/client-graph/preview-view'
 import { observer } from '@podium/client-graph/react'
 import type { MachineId } from '@podium/model/browser'
-import { isWebKitAgent } from '@podium/protocol'
-import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { isWebKitAgent, PREVIEW_PICTURE_MAX_SIDE } from '@podium/protocol'
+import { ArrowUpRight, ChevronLeft, ChevronRight, MessageSquarePlus, RefreshCw } from 'lucide-react'
 import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { GuardedFrame } from '@/components/GuardedFrame'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ProjectCommandsReviewDialog } from '@/features/issues/issue-page/ProjectCommandsReviewDialog'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
+import { PreviewCommentBox, PreviewPointingLayer, PreviewStill } from './PreviewCommentBox'
 
 /**
  * What an app in the frame may do. It keeps its own origin, which is never Podium's. It opens no
@@ -30,9 +33,11 @@ const FRAME_ALLOWS =
 export const PreviewPane = observer(function PreviewPane({
   root,
   machineId,
+  issueId,
 }: {
   root: string
   machineId?: MachineId
+  issueId?: string
 }): JSX.Element {
   const hub = useSocketHub()
   const replica = useReplica()
@@ -52,10 +57,50 @@ export const PreviewPane = observer(function PreviewPane({
     return () => view.close()
   }, [view])
 
+  const pool = useWorklistPool()
+  const chat = useChatSends()
+  const comment = useMemo(
+    () =>
+      pool &&
+      new PreviewComment({
+        pool,
+        root,
+        ...(machineId ? { machineId } : {}),
+        ...(issueId ? { issueId } : {}),
+        redraw: (picture) => redrawPicture(picture, PREVIEW_PICTURE_MAX_SIDE),
+        upload: async (input) => await trpc.sessions.uploadImage.mutate(input),
+        chat,
+      }),
+    [pool, root, machineId, issueId, trpc, chat],
+  )
   const frame = useRef<HTMLIFrameElement>(null)
   const { chosen, shown } = view
+  const url = shown?.url
+  const port = chosen?.port
+  useEffect(() => {
+    if (!comment || !url || port === undefined) return
+    const { origin } = new URL(url)
+    comment.attach(
+      {
+        origin,
+        window: () => frame.current?.contentWindow,
+        post: (message) => frame.current?.contentWindow?.postMessage(message, origin),
+      },
+      port,
+    )
+    const heard = (event: MessageEvent): void => comment.heard(event)
+    window.addEventListener('message', heard)
+    return () => {
+      window.removeEventListener('message', heard)
+      comment.attach(undefined)
+    }
+  }, [comment, url, port])
+  // A pane that goes away writes no more: the other previews wait for that.
+  useEffect(() => () => comment?.leave(), [comment])
+
   if (!chosen) return <PortList view={view} />
 
+  const step = comment?.step ?? 'off'
   const desktop = nativeDesktopBridge()?.platform
   const webKit = isWebKitAgent(navigator.userAgent)
   // On Linux a frame's native calls cannot be told from the window's, so the app goes outside.
@@ -71,7 +116,10 @@ export const PreviewPane = observer(function PreviewPane({
           size="icon-sm"
           aria-label="All ports"
           title="All ports"
-          onClick={() => view.leave()}
+          onClick={() => {
+            comment?.leave()
+            view.leave()
+          }}
         >
           <ChevronLeft />
         </Button>
@@ -81,6 +129,18 @@ export const PreviewPane = observer(function PreviewPane({
             <span className="ml-2 text-muted-foreground">{source.process}</span>
           ) : null}
         </span>
+        {comment && shown && framed ? (
+          <Button
+            variant={step === 'off' ? 'ghost' : 'secondary'}
+            size="sm"
+            aria-pressed={step !== 'off'}
+            title="Click a part of the app and tell the agent about it"
+            onClick={() => (step === 'off' ? comment.start() : comment.leave())}
+          >
+            <MessageSquarePlus />
+            Comment
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -105,7 +165,34 @@ export const PreviewPane = observer(function PreviewPane({
           </Button>
         ) : null}
       </div>
-      {shown && framed ? (
+      {comment?.sentTo !== undefined ? (
+        <p
+          role="status"
+          className="flex-none border-border border-b px-3 py-1.5 text-text-strong text-xs"
+        >
+          Sent to {comment.sentTo}.
+        </p>
+      ) : step === 'pointing' ? (
+        <p
+          role="status"
+          className="flex-none border-border border-b px-3 py-1.5 text-text-strong text-xs"
+        >
+          {comment?.silent
+            ? 'This page does not answer. Reload it and try again. If that does not help, its content policy blocks comments.'
+            : 'Click the part you mean. Esc cancels.'}
+        </p>
+      ) : step === 'looking' ? (
+        <p
+          role="status"
+          className="flex-none border-border border-b px-3 py-1.5 text-text-strong text-xs"
+        >
+          Taking a picture…
+        </p>
+      ) : step === 'writing' ? (
+        <p className="flex-none border-border border-b px-3 py-1.5 text-muted-foreground text-xs">
+          The app is closed while you write, so it cannot read along. It loads again after that.
+        </p>
+      ) : shown && framed ? (
         <p className="flex-none border-border border-b px-3 py-1.5 text-muted-foreground text-xs">
           Links that open a new window are blocked here.
           {webKit
@@ -115,21 +202,28 @@ export const PreviewPane = observer(function PreviewPane({
             : ' Open it in the browser to use them.'}
         </p>
       ) : null}
-      {shown && framed ? (
-        <GuardedFrame frame={frame} load={`${shown.url} ${view.loads}`}>
-          {(tabIndex) => (
-            <iframe
-              ref={frame}
-              tabIndex={tabIndex}
-              title={`App on port ${chosen.port}`}
-              src={shown.url}
-              sandbox={FRAME_ALLOWS}
-              referrerPolicy="no-referrer"
-              className="min-h-0 w-full flex-1 border-0 bg-white"
-              data-testid="preview-frame"
-            />
-          )}
-        </GuardedFrame>
+      {step === 'writing' && comment ? (
+        <PreviewStill comment={comment} />
+      ) : previewWriting.count > 0 ? (
+        <Message>The app comes back when your comment is done.</Message>
+      ) : shown && framed ? (
+        <div className="relative flex min-h-0 flex-1">
+          <GuardedFrame frame={frame} load={`${shown.url} ${view.loads}`}>
+            {(tabIndex) => (
+              <iframe
+                ref={frame}
+                tabIndex={tabIndex}
+                title={`App on port ${chosen.port}`}
+                src={comment?.pageAt(shown.url) ?? shown.url}
+                sandbox={FRAME_ALLOWS}
+                referrerPolicy="no-referrer"
+                className="min-h-0 w-full flex-1 border-0 bg-white"
+                data-testid="preview-frame"
+              />
+            )}
+          </GuardedFrame>
+          {comment ? <PreviewPointingLayer comment={comment} /> : null}
+        </div>
       ) : shown ? (
         <Message>On Linux, previews open in your browser.</Message>
       ) : view.refused ? (
@@ -149,6 +243,7 @@ export const PreviewPane = observer(function PreviewPane({
           </Button>
         </Message>
       )}
+      {comment ? <PreviewCommentBox comment={comment} /> : null}
     </div>
   )
 })

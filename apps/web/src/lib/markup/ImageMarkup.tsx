@@ -309,6 +309,11 @@ export function ImageMarkup({
     setError(null)
     setBusy(true)
     try {
+      if (request.receive) {
+        request.receive(await flattenToFile(source, all, request.label))
+        onClose()
+        return
+      }
       if (!toChat) {
         if (toClipboard) {
           // The promise goes in unresolved: Safari allows a copy only inside the press.
@@ -562,7 +567,9 @@ export function ImageMarkup({
                   pending={busy}
                   onClick={() => void finish()}
                 >
-                  {!toChat ? (
+                  {request.receive ? (
+                    'Use drawing'
+                  ) : !toChat ? (
                     toClipboard ? (
                       'Copy image'
                     ) : (

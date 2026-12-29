@@ -1,6 +1,6 @@
 import { FRAME_GONE, useGuardedFrame } from '@podium/client-graph/react/guarded-frame'
 import { observer } from 'mobx-react-lite'
-import { createElement, useRef } from 'react'
+import { createElement, type RefObject, useRef } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { color, font, sans, space } from '../theme/theme'
 
@@ -11,9 +11,15 @@ import { color, font, sans, space } from '../theme/theme'
  */
 export const GuardedFrame = observer(function GuardedFrame({
   load,
+  frame: given,
   ...props
-}: { load: string } & Record<string, unknown>) {
-  const frame = useRef<HTMLIFrameElement>(null)
+}: {
+  load: string
+  /** For a caller that talks to the page. */
+  frame?: RefObject<HTMLIFrameElement | null>
+} & Record<string, unknown>) {
+  const own = useRef<HTMLIFrameElement>(null)
+  const frame = given ?? own
   const guard = useGuardedFrame(frame, load)
   if (guard.state === 'taken' || guard.state === 'secret')
     return (

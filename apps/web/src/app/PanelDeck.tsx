@@ -196,6 +196,7 @@ export function PanelDeck({
                       {...(item.file.scope.machineId
                         ? { machineId: item.file.scope.machineId }
                         : {})}
+                      {...(item.file.issueId ? { issueId: item.file.issueId } : {})}
                     />
                   </Suspense>
                 ) : null

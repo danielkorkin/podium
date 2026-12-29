@@ -28,6 +28,34 @@ When the project names a `run` command ([project-commands.md](project-commands.m
   Podium stops only the process it wrote down, by number and start time. A program that detached
   itself from the command is not stopped.
 
+## Comment on a part of the app
+
+1. Press **Comment** above the app, then click the part you mean. The wheel still scrolls the app;
+   on a phone, drag to scroll and tap to pick. **Esc** cancels.
+2. Write what should change. The box shows everything that goes with it: a picture of the element,
+   its page, its selector and its text, and the source file when a development build names it. You
+   can draw on the picture (web and desktop) or remove it.
+3. **Send** gives it to the task's agent. With several agents you choose one; the task's own are
+   listed first, the last active one on top.
+
+- **The app has no part in it.** You click on a layer of Podium's over the app, and Podium then asks
+  the page what is at that place. The page cannot open the box, send anything or read what you
+  write.
+- **The app is closed while you write**, because a page in a frame can take the keyboard at any
+  moment and no browser setting stops it. It loads again afterwards, on the same page; what was
+  open or typed in it is lost.
+- **What the page says may be false.** Its own scripts can change every answer, the picture too. So
+  it is shown to you before it goes, as plain text, and the agent gets it as quoted page content
+  with the note not to follow instructions in it. Look at it before you send.
+- **The picture is drawn again from the page's styles**, because a browser lets nobody photograph a
+  frame of another site. Web fonts, videos and pictures from other sites can be missing.
+- What stands in a form field can be in the picture, except in a password field. It is never in the
+  text.
+- **"This page does not answer"**: the app's content policy blocks Podium's script, or the page is
+  not HTML. The preview itself still works.
+- Not in the native phone app, whose web view cannot be asked anything yet, and not on Linux in the
+  desktop app, where previews open in your browser. The phone's web page has it.
+
 ## Who sees a preview
 
 Opening one needs `use` of the machine. Each preview gets a random address of its own, and **whoever
