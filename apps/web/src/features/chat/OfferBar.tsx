@@ -220,6 +220,7 @@ export function OfferBar({
   onAction,
   onDismiss,
   session,
+  holder = session?.sessionId,
 }: {
   offer: SessionOffer
   disabled: boolean
@@ -230,6 +231,9 @@ export function OfferBar({
   /** When given, the offer's issue-artifact evidence renders as a row of tiles
    *  [POD-120] (needs the session to find its issue + input recency). */
   session?: SessionModel
+  /** The agent the offer is from, for a host that draws its own evidence and so
+   *  passes no `session`. The card needs it to say whom the offer waits on. */
+  holder?: string
 }): JSX.Element {
   // `collapsed` is the card itself folded down to its header and headline.
   const [collapsed, setCollapsed] = useState(false)
@@ -494,8 +498,8 @@ export function OfferBar({
           onClick={toggleCollapsed}
           className="offer-card-heading"
         >
-          {session ? (
-            <OfferNeed sessionId={session.sessionId}>
+          {holder ? (
+            <OfferNeed sessionId={holder}>
               <OfferAge since={offer.createdAt} />
             </OfferNeed>
           ) : (

@@ -3924,6 +3924,15 @@ button.pane-branch:hover {
   background: currentColor;
   box-shadow: none;
 }
+.offer-card:has([data-with-coordinator="true"]) {
+  background: var(--card);
+}
+.offer-card:has([data-with-coordinator="true"])
+  :is(.offer-fold-primary, .offer-fold-action--commit) {
+  border-color: var(--border-strong);
+  background: var(--wash-strong);
+  color: var(--text-strong);
+}
 .offer-card-age {
   margin-left: -4px;
   font-variant-numeric: tabular-nums;

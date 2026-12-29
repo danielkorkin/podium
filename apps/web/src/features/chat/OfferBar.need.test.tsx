@@ -1,6 +1,6 @@
 import type { SessionModel } from '@podium/client-graph'
 import type { SessionOffer } from '@podium/model'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OfferBar } from './OfferBar'
 
@@ -41,6 +41,19 @@ afterEach(cleanup)
 it('says why it needs you, in the shared words (POD-216)', () => {
   rule.reason = 'approve'
   expect(eyebrow()).toMatch(/^Needs you · approve · /)
+})
+
+it('says whose it is from the holder alone, as the change viewer draws it', () => {
+  rule.reason = null
+  rule.coordinator = true
+  const onAction = vi.fn()
+  const { container, getByTestId } = render(
+    <OfferBar offer={offer} disabled={false} onAction={onAction} holder="s1" />,
+  )
+  expect(container.querySelector('.offer-card-eyebrow')?.textContent).toMatch(/^With coordinator/)
+  // Still answerable by the person who opened it.
+  fireEvent.click(getByTestId('offer-primary-action'))
+  expect(onAction).toHaveBeenCalledWith('Merge it', offer.createdAt)
 })
 
 it('says so when the offer is for the coordinator above the agent', () => {

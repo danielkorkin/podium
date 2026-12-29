@@ -37,7 +37,7 @@ export const TaskDecision = observer(function TaskDecision({
         </p>
       )}
       {offer ? (
-        <OfferBar offer={offer} disabled={false} onAction={send} />
+        <OfferBar offer={offer} disabled={false} onAction={send} holder={session?.sessionId} />
       ) : answered !== null ? (
         <p className="diff-decision-line" role="status">
           Sent to the agent.
