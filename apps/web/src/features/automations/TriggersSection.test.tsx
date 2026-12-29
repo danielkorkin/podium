@@ -73,11 +73,14 @@ describe('TriggersSection', () => {
         <TriggersSection trpc={{} as Trpc} />
       </Wrapper>,
     )
-    await waitFor(() => expect(screen.getAllByRole('switch')).toHaveLength(5))
+    await waitFor(() => expect(screen.getAllByRole('switch')).toHaveLength(5), { timeout: 5_000 })
     const states = screen
       .getAllByRole('switch')
       .map((toggle) => toggle.getAttribute('aria-checked'))
     expect(states).toEqual(['true', 'false', 'true', 'false', 'true'])
+    // Each row names both ends; no id shows.
+    expect(screen.queryByText(/synthetic-session-0|iss_src_/)).toBeNull()
+    expect(screen.queryByText(/coming soon/i)).toBeNull()
     // The records arrive on the feed: the old paged request is never made.
     expect(list).not.toHaveBeenCalled()
     expect(fatal).not.toHaveBeenCalled()

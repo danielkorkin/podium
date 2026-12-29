@@ -31,21 +31,20 @@ function AutomationsViewBody(): JSX.Element {
 
   return (
     <section className="flex min-w-0 flex-1 flex-col overflow-hidden" aria-label="Automations">
-      <div className="flex items-center justify-between border-border border-b px-4 py-3 md:px-[22px] md:py-3.5">
+      <div className="flex flex-none items-center justify-between gap-4 border-border border-b px-4 py-3 md:px-[22px] md:py-3.5">
         <div className="min-w-0">
-          <h2 className="font-medium text-base text-foreground">Automations</h2>
-          <p className="truncate text-[12px] text-muted-foreground">
-            Notification triggers and recurring agent tasks for your repos.
+          <h2 className="type-reading font-medium text-text-strong">Automations</h2>
+          <p className="type-secondary text-pretty text-muted-foreground">
+            Agents that start on a schedule, and messages sent when something happens.
           </p>
         </div>
-        <Button type="button" size="sm" onClick={() => setDialogAutomationId(null)}>
+        <Button type="button" className="flex-none" onClick={() => setDialogAutomationId(null)}>
           <Plus size={14} aria-hidden="true" /> New automation
         </Button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 md:p-4">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-          <TriggersSection trpc={trpc} />
           {/* §3.1.6 S5: the steward, expiry jobs and boot reconcile have no human
               behind them. They are not user work and are not listed here. */}
           <ScheduledSection
@@ -54,8 +53,10 @@ function AutomationsViewBody(): JSX.Element {
             loading={pending > 0}
             error={error}
             onEdit={(automation) => setDialogAutomationId(automation.id)}
+            onCreate={() => setDialogAutomationId(null)}
             onError={setError}
           />
+          <TriggersSection trpc={trpc} />
         </div>
       </div>
 

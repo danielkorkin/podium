@@ -60,16 +60,13 @@ test('desktop header links + a scheduled automation that persists', async ({ pag
   await page.getByRole('option', { name: 'Weekly' }).click()
   await expect(dialog.locator('code')).toHaveText('0 9 * * 1') // Monday default
 
-  // Reactive is visibly unbuilt: the shape is there, Create is refused.
-  await dialog.getByRole('tab', { name: 'Reactive loop' }).click()
-  await expect(dialog.getByText('not yet wired to a runner', { exact: false })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Create automation' })).toBeDisabled()
-  await dialog.getByRole('tab', { name: 'Schedule' }).click()
+  // Nothing runs a reactive automation yet, so the dialog does not offer one.
+  await expect(dialog.getByText('Reactive', { exact: false })).toHaveCount(0)
 
   // Target defaults to a repo; make it explicitly global so the spec never depends
   // on which repos the harness registered.
   await dialog.getByLabel('Target').click()
-  await page.getByRole('option', { name: 'Global (home directory)' }).click()
+  await page.getByRole('option', { name: 'Home folder, no project' }).click()
 
   await dialog.getByRole('button', { name: 'Create automation' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
@@ -78,7 +75,7 @@ test('desktop header links + a scheduled automation that persists', async ({ pag
   const card = view.getByText('Nightly test sweep', { exact: true })
   await expect(card).toBeVisible()
   await expect(view.getByText('Weekly on Monday at 09:00', { exact: false })).toBeVisible()
-  await expect(view.getByText('Global (home directory)', { exact: false })).toBeVisible()
+  await expect(view.getByText('Home folder, no project', { exact: false })).toBeVisible()
   const toggle = view.getByRole('switch', { name: /Nightly test sweep/ })
   await expect(toggle).toBeChecked()
 
@@ -122,6 +119,7 @@ test('desktop header links + a scheduled automation that persists', async ({ pag
   // that the server really deleted it, which was never in doubt — a fix that
   // only hid the card would pass the first assertion and fail this one.
   await view.getByRole('button', { name: 'Delete Nightly test sweep' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(view.getByText('Nightly test sweep', { exact: true })).toHaveCount(0)
   await expect(view.getByText('No scheduled automations yet.', { exact: false })).toBeVisible()
 
@@ -156,7 +154,7 @@ test('a one-off automation persists its exact future run', async ({ page }) => {
   await dialog.getByLabel('Run at').fill(runAt)
   await expect(dialog.getByText('will run once', { exact: false })).toBeVisible()
   await dialog.getByLabel('Target').click()
-  await page.getByRole('option', { name: 'Global (home directory)' }).click()
+  await page.getByRole('option', { name: 'Home folder, no project' }).click()
   await dialog.getByRole('button', { name: 'Create automation' }).click()
 
   await expect(dialog).toBeHidden()
@@ -175,6 +173,7 @@ test('a one-off automation persists its exact future run', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 
   await view.getByRole('button', { name: 'Delete Quota wakeup' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(view.getByText('Quota wakeup', { exact: true })).toHaveCount(0)
 
   // Same two-bugs split as above (POD-1509): live removal, then durability.

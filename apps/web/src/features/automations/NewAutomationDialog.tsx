@@ -2,7 +2,6 @@ import { AUTO } from '@podium/client-core/agent-models'
 import { AutomationEditDraft, localDateTimeValue } from '@podium/client-graph/automation-edit-draft'
 import {
   AUTOMATION_HEAD_FIELDS,
-  AUTOMATION_SUBFORMS,
   AUTOMATION_TAIL_FIELDS,
   type AutomationFieldConfig,
   type AutomationFormContext,
@@ -17,7 +16,6 @@ import {
   NEW_AUTOMATION_RIGHTS,
   type ReactiveTrigger,
   runAtInstant,
-  type TriggerKind,
   visibleFields,
 } from '@podium/client-graph/automation-form'
 import { automationWrites } from '@podium/client-graph/automation-writes'
@@ -52,11 +50,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { InlineError, LoadingState, Notice } from '@/components/ui/states'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useAgentFleet } from '@/features/issues/use-agent-fleet-options'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
+import { TargetName } from '@/features/workflows/target-picker'
 import { issueAgentLabel, issueDefaultAgentKind } from '@/lib/issue-agents'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
 import type { Automation } from './AutomationsView'
@@ -89,10 +88,8 @@ function initialState(defaultTarget: string): AutomationFormState {
  * which controls exist for a given trigger kind and frequency is data.
  *
  * Schedule creates a REAL, persisted automation via `automations.create`.
- * Reactive keeps its fields visible — the design intent is real — but its config
- * says `creatable: false`, so Create is disabled and says why: there is no runner
- * behind it yet, and a composer that silently discards its input is exactly what
- * POD-470 removed.
+ * The config also describes a reactive kind, `creatable: false`: nothing runs it
+ * yet, so this dialog does not offer it.
  */
 export function NewAutomationDialog(
   props: Parameters<typeof NewAutomationDialogBody>[0],
@@ -130,7 +127,7 @@ export const NewAutomationDialogBody = observer(function NewAutomationDialogBody
           <DialogHeader>
             <DialogTitle>{automation ? 'Edit automation' : 'New automation'}</DialogTitle>
           </DialogHeader>
-          <p role="status">Loading automation targets…</p>
+          <LoadingState label="Loading projects…" />
         </DialogContent>
       </Dialog>
     )
@@ -211,7 +208,7 @@ const AutomationForm = observer(function AutomationForm({
           <DialogHeader>
             <DialogTitle>System automation</DialogTitle>
           </DialogHeader>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="type-primary text-muted-foreground">
             {automation.name} runs as the system, not as a person. It has no owner and cannot be
             edited or taken over here.
           </p>
@@ -272,42 +269,24 @@ const AutomationForm = observer(function AutomationForm({
         <div className="flex flex-col gap-4">
           {renderFields(AUTOMATION_HEAD_FIELDS)}
 
-          <Tabs value={state.kind} onValueChange={(v) => patch({ kind: v as TriggerKind })}>
-            <TabsList className="w-full">
-              {AUTOMATION_SUBFORMS.map((s) => (
-                <TabsTrigger key={s.id} value={s.id} className="flex-1">
-                  {s.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-
           {renderFields([...subform.fields, ...AUTOMATION_TAIL_FIELDS])}
 
           {automation?.targetSessionId && (
-            <span className="-mt-2 text-[11px] text-muted-foreground">
-              Explicit session target: {automation.targetSessionId}
-            </span>
+            <p className="-mt-2 type-secondary text-muted-foreground">
+              Continues the session “
+              <TargetName kind="session" id={automation.targetSessionId} />”
+            </p>
           )}
 
           {/* §3.1.6 S6: this form authors a DELEGATION. Say whose. */}
-          <p className="rounded-md bg-muted/50 px-3 py-2 text-[11px] text-muted-foreground">
-            This automation is yours and runs as you, with whatever access you have at the time it
-            fires — not the access you have now. If your access to the target changes, it stops
-            working.
+          <p className="type-secondary text-pretty text-muted-foreground">
+            This automation is yours and runs as you, with the access you have when it starts. If
+            you lose access to the project, it stops working.
           </p>
 
-          {blockedReason && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-600 dark:text-amber-400">
-              {blockedReason}
-            </div>
-          )}
+          {blockedReason && <Notice tone="warning" title={blockedReason} />}
 
-          {error && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-[12px] text-red-500">
-              {error}
-            </div>
-          )}
+          {error && <InlineError>{error}</InlineError>}
         </div>
 
         <DialogFooter>
@@ -327,8 +306,14 @@ const AutomationForm = observer(function AutomationForm({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" disabled={!canSave} onClick={save}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Create automation'}
+          <Button
+            type="button"
+            disabled={!canSave}
+            pending={saving}
+            pendingLabel="Saving…"
+            onClick={save}
+          >
+            {editing ? 'Save changes' : 'Create automation'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -360,29 +345,21 @@ const AutomationField = observer(function AutomationField({
   const hint = field.hint?.(state, ctx) ?? ''
 
   if (field.control === 'notice') {
-    return (
-      <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-600 dark:text-amber-400">
-        {hint}
-      </div>
-    )
+    return <Notice tone={field.tone} title={hint} />
   }
 
   if (field.control === 'schedule-summary') {
     const parsed = runAtInstant(state)
     return state.freq === 'once' ? (
-      <div className="flex items-center gap-2 rounded-md bg-muted/50 px-2.5 py-1.5">
-        <span className="text-[11px] text-muted-foreground">one time</span>
-        <span className="text-[12px] text-foreground">
-          {parsed ? new Date(parsed).toLocaleString() : '—'}
-        </span>
+      <div className="flex items-center gap-2 rounded-md bg-wash px-2.5 py-1.5 type-secondary">
+        <span className="text-muted-foreground">one time</span>
+        <span className="text-foreground">{parsed ? new Date(parsed).toLocaleString() : '—'}</span>
       </div>
     ) : (
-      <div className="flex items-center gap-2 rounded-md bg-muted/50 px-2.5 py-1.5">
-        <span className="text-[11px] text-muted-foreground">cron</span>
-        <code className="font-mono text-[12px] text-foreground">
-          {automationCron(state) || '—'}
-        </code>
-        <span className="text-[11px] text-text-dim">server-local time</span>
+      <div className="flex items-center gap-2 rounded-md bg-wash px-2.5 py-1.5 type-secondary">
+        <span className="text-muted-foreground">cron</span>
+        <code className="font-mono text-foreground">{automationCron(state) || '—'}</code>
+        <span className="text-muted-foreground">in the server’s time zone</span>
       </div>
     )
   }
@@ -422,7 +399,7 @@ const AutomationField = observer(function AutomationField({
 
   if (field.control === 'switch') {
     return (
-      <Label className="cursor-pointer gap-2 font-normal text-[13px] text-muted-foreground">
+      <Label className="cursor-pointer gap-2 type-primary font-normal text-foreground">
         <Switch
           checked={state.enabled}
           onCheckedChange={(enabled) => onChange({ enabled })}
@@ -486,7 +463,7 @@ const AutomationField = observer(function AutomationField({
           aria-invalid={field.invalidWhen?.(state) ?? undefined}
         />
       )}
-      {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
+      {hint && <span className="type-secondary text-pretty text-muted-foreground">{hint}</span>}
     </div>
   )
 })

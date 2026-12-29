@@ -1,12 +1,11 @@
 import { useCommands, useCurrentPrincipal } from '@podium/client-core/react'
 import type { SubscriptionModel } from '@podium/client-graph/models'
 import { mySubscriptions } from '@podium/client-graph/workflow-views'
-import { Bell, CircleCheck, Plus, Trash2 } from 'lucide-react'
+import { Bell, Check, Plus, Trash2 } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -24,8 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Spinner } from '@/components/ui/spinner'
+import { EmptyState, InlineError, LoadingState } from '@/components/ui/states'
 import { Switch } from '@/components/ui/switch'
+import { TargetName, TargetPicker } from '@/features/workflows/target-picker'
 import { cn } from '@/lib/utils'
 
 /** A trigger subscription as the pool's shared model (POD-6676): a synced
@@ -37,12 +37,12 @@ const NO_SUBSCRIPTIONS: readonly Subscription[] = Object.freeze([])
 /** The event-subscription kinds a trigger can match. Mirrors the steward's
  *  subscription-event vocabulary (issue lifecycle + session state). */
 const TRIGGER_EVENTS = [
-  { value: 'issue.closed', label: 'Task closed' },
-  { value: 'issue.stage_changed:review', label: 'Task moved to review' },
-  { value: 'issue.needs_human', label: 'Task needs a human' },
-  { value: 'session.finished', label: 'Session finished' },
-  { value: 'session.errored', label: 'Session errored' },
-  { value: 'session.waiting', label: 'Session waiting on input' },
+  { value: 'issue.closed', label: 'Task is closed' },
+  { value: 'issue.stage_changed:review', label: 'Task moves to review' },
+  { value: 'issue.needs_human', label: 'Task needs a person' },
+  { value: 'session.finished', label: 'Session finishes' },
+  { value: 'session.errored', label: 'Session fails' },
+  { value: 'session.waiting', label: 'Session waits for input' },
 ] as const
 
 const EVENT_LABELS: Record<string, string> = Object.fromEntries(
@@ -51,47 +51,65 @@ const EVENT_LABELS: Record<string, string> = Object.fromEntries(
 
 /** Relationship source refs — dynamic sets resolved against the subscriber's own
  *  subtree at match time (no explicit id needed). */
-const RELATIONSHIP_REFS = [
-  { value: 'my-children', label: 'My children' },
-  { value: 'my-subtree', label: 'My subtree' },
-] as const
+const RELATIONSHIP_REFS: Record<string, string> = {
+  'my-children': 'Its direct subtasks',
+  'my-subtree': 'Everything below it',
+}
+
+const SOURCE_KINDS: Record<SourceKind, string> = {
+  relationship: 'Its subtasks',
+  issue: 'A task',
+  session: 'A session',
+}
+
+const SUBSCRIBER_KINDS: Record<SubscriberKind, string> = { issue: 'A task', session: 'A session' }
 
 /** The four code-defined default subscriptions the steward always applies. Shown
- *  read-only so operators know they exist; toggling them is not yet supported (#169). */
+ *  read-only so people know they exist. */
 const BUILTIN_DEFAULTS = [
-  'Child closed → notify parent',
-  'Child moved to review → notify parent',
-  'Child needs a human → notify parent',
-  'Blocker closed → notify dependent (unblock)',
+  'A subtask is closed: its parent task is told',
+  'A subtask moves to review: its parent task is told',
+  'A subtask needs a person: its parent task is told',
+  'A blocking task is closed: the task that waited on it is told',
 ] as const
 
-/** Human summary for a subscription source. */
-function sourceSummary(s: Subscription): string {
-  if (s.sourceKind === 'relationship') {
-    const rel = RELATIONSHIP_REFS.find((r) => r.value === s.sourceRef)
-    return rel ? rel.label.toLowerCase() : s.sourceRef
-  }
-  return `${s.sourceKind} ${s.sourceRef}`
+const EVENT_VERBS: Record<string, string> = {
+  'issue.closed': 'is closed',
+  'issue.stage_changed:review': 'moves to review',
+  'issue.needs_human': 'needs a person',
+  'session.finished': 'finishes',
+  'session.errored': 'fails',
+  'session.waiting': 'waits for input',
 }
 
-/** Human summary for the delivery channels a subscription uses. */
-function deliverySummary(s: Subscription): string {
-  const parts: string[] = []
-  if (s.deliverNudge) parts.push('nudge')
-  if (s.deliverNotify) parts.push('notify')
-  return parts.length ? parts.join(' + ') : 'no delivery'
+/** How a match reaches the subscriber, in words. */
+const DELIVERY: Record<Subscription['delivery'], string> = {
+  nudge: 'Message in the session',
+  notify: 'Notification to your phone',
+  'nudge+notify': 'Message in the session and notification to your phone',
+  none: 'Not delivered anywhere',
 }
 
-/** One-line human sentence for a subscription row. */
-function subscriptionSentence(s: Subscription): string {
-  const event = EVENT_LABELS[s.event] ?? s.event
-  return `When ${event.toLowerCase()} from ${sourceSummary(s)}, notify ${s.subscriberKind} ${s.subscriberId} via ${deliverySummary(s)}.`
+function SourceText({ sub }: { sub: Subscription }): JSX.Element {
+  if (sub.sourceKind !== 'relationship')
+    return (
+      <>
+        “<TargetName kind={sub.sourceKind} id={sub.sourceRef} />”
+      </>
+    )
+  const about = sub.event.startsWith('session.') ? 'a session on ' : ''
+  return (
+    <>
+      {about}
+      {sub.sourceRef === 'my-children' ? 'one of its subtasks' : 'any task below it'}
+    </>
+  )
 }
 
 /**
  * The Notification triggers surface — real, backend-wired event subscriptions.
  * Lists my subscriptions from the pool, toggles/deletes them, shows the
- * code-defined built-in defaults read-only, and composes new custom triggers.
+ * code-defined defaults read-only, and composes new custom triggers.
  */
 export function TriggersSection({ trpc }: { trpc: Trpc }): JSX.Element {
   // My subscriptions are synced records (POD-6676): a toggle or a removal on my
@@ -129,34 +147,40 @@ export function TriggersSection({ trpc }: { trpc: Trpc }): JSX.Element {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 flex-col gap-0.5">
-          <h3 className="flex items-center gap-1.5 font-medium text-[13px] text-foreground">
-            <Bell size={14} aria-hidden="true" /> Notification triggers
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-1.5 type-primary font-medium text-text-strong">
+            <Bell size={14} aria-hidden="true" className="text-muted-foreground" /> Notification
+            triggers
           </h3>
-          <p className="text-[12px] text-muted-foreground">
-            Notify a session or issue when an event fires elsewhere in your tracker.
+          <p className="type-secondary text-pretty text-muted-foreground">
+            Tell a task or a session when something happens to another one.
           </p>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={() => setCreating(true)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="flex-none"
+          onClick={() => setCreating(true)}
+        >
           <Plus size={14} aria-hidden="true" /> New trigger
         </Button>
       </div>
 
-      {error && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-[12px] text-red-500">
-          {error}
-        </div>
-      )}
+      {error && <InlineError>{error}</InlineError>}
 
       {pool === null ? (
-        <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-3 text-[12px] text-muted-foreground">
-          <Spinner /> Loading triggers…
-        </div>
+        <LoadingState size="sm" label="Loading triggers…" />
       ) : subs.length === 0 ? (
-        <div className="rounded-md border border-border border-dashed bg-card px-3 py-4 text-center text-[12px] text-muted-foreground">
-          No custom triggers yet. The built-in defaults below still apply.
-        </div>
+        <EmptyState
+          size="sm"
+          icon={<Bell />}
+          title="No triggers of your own yet."
+          className="rounded-lg border border-border"
+        >
+          For example: when a task is closed, tell the session that was waiting for it.
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-2">
           {subs.map((s) => (
@@ -170,21 +194,16 @@ export function TriggersSection({ trpc }: { trpc: Trpc }): JSX.Element {
         </div>
       )}
 
-      <div className="mt-1 rounded-md border border-border bg-muted/40 px-3 py-2.5">
-        <div className="mb-1.5 font-medium text-[11px] text-muted-foreground uppercase tracking-wide">
-          Built-in defaults (always on)
-        </div>
+      <div className="mt-2">
+        <h4 className="mb-1 type-secondary font-medium text-foreground">Always on</h4>
         <ul className="flex flex-col gap-1">
           {BUILTIN_DEFAULTS.map((d) => (
-            <li key={d} className="flex items-center gap-2 text-[12px] text-foreground">
-              <CircleCheck size={13} aria-hidden="true" className="flex-none text-success" />
-              <span className="min-w-0">{d}</span>
+            <li key={d} className="flex items-start gap-2 type-secondary text-muted-foreground">
+              <Check size={13} aria-hidden="true" className="mt-0.5 flex-none" />
+              <span className="min-w-0 text-pretty">{d}</span>
             </li>
           ))}
         </ul>
-        <p className="mt-1.5 text-[11px] text-text-dim">
-          Toggling built-in defaults is coming soon.
-        </p>
       </div>
 
       {creating && (
@@ -209,40 +228,30 @@ function TriggerRow({
   onRemove: () => void
 }): JSX.Element {
   return (
-    <div
-      className={cn(
-        'flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 transition-colors',
-        !sub.enabled && 'opacity-70',
-      )}
-    >
-      <span className="flex size-8 flex-none items-center justify-center rounded-md bg-muted/60 text-muted-foreground">
-        <Bell size={15} aria-hidden="true" />
-      </span>
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-[13px] text-foreground">{subscriptionSentence(sub)}</span>
-        </div>
-        <div className="mt-0.5 flex items-center gap-1.5">
-          <Badge variant="outline" className="font-normal capitalize">
-            {sub.origin}
-          </Badge>
-          <span className="truncate text-[11px] text-text-dim">{sub.event}</span>
-        </div>
+        <p
+          className={cn(
+            'type-primary text-pretty',
+            sub.enabled ? 'text-foreground' : 'text-muted-foreground',
+          )}
+        >
+          When <SourceText sub={sub} /> {EVENT_VERBS[sub.event] ?? sub.event}, tell “
+          <TargetName kind={sub.subscriberKind} id={sub.subscriberId} />”
+        </p>
+        <p className="type-secondary text-muted-foreground">
+          {DELIVERY[sub.delivery]}
+          {sub.origin === 'default' && ' · set up by Podium'}
+        </p>
       </div>
       <Switch
         checked={sub.enabled}
         onCheckedChange={onToggle}
-        aria-label={`${sub.enabled ? 'Disable' : 'Enable'} this trigger`}
+        aria-label={`${sub.enabled ? 'Turn off' : 'Turn on'} this trigger`}
       />
-      <button
-        data-pressable
-        type="button"
-        className="flex size-7 flex-none items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-red-500 disabled:opacity-50"
-        aria-label="Delete trigger"
-        onClick={onRemove}
-      >
+      <IconButton label="Delete trigger" className="text-muted-foreground" onClick={onRemove}>
         <Trash2 size={14} aria-hidden="true" />
-      </button>
+      </IconButton>
     </div>
   )
 }
@@ -265,7 +274,7 @@ function NewTriggerDialog({
 }): JSX.Element {
   const [event, setEvent] = useState<string>(TRIGGER_EVENTS[0].value)
   const [sourceKind, setSourceKind] = useState<SourceKind>('relationship')
-  const [relRef, setRelRef] = useState<string>(RELATIONSHIP_REFS[0].value)
+  const [relRef, setRelRef] = useState('my-children')
   const [sourceRef, setSourceRef] = useState('')
   const [subscriberKind, setSubscriberKind] = useState<SubscriberKind>('issue')
   const [subscriberId, setSubscriberId] = useState('')
@@ -274,8 +283,8 @@ function NewTriggerDialog({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const ref = sourceKind === 'relationship' ? relRef : sourceRef.trim()
-  const canCreate = ref.length > 0 && subscriberId.trim().length > 0 && !saving
+  const ref = sourceKind === 'relationship' ? relRef : sourceRef
+  const canCreate = ref !== '' && subscriberId !== '' && (nudge || notify) && !saving
 
   const create = (): void => {
     if (!canCreate) return
@@ -285,7 +294,7 @@ function NewTriggerDialog({
       .mutate({
         event,
         source: { kind: sourceKind, ref },
-        subscriber: { kind: subscriberKind, id: subscriberId.trim() },
+        subscriber: { kind: subscriberKind, id: subscriberId },
         deliver: { nudge, notify },
       })
       .then(() => onCreated())
@@ -309,9 +318,9 @@ function NewTriggerDialog({
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label>Event</Label>
-            <Select value={event} onValueChange={(v) => setEvent(v ?? TRIGGER_EVENTS[0].value)}>
-              <SelectTrigger className="w-full">
+            <Label htmlFor="trigger-event">When this happens</Label>
+            <Select items={EVENT_LABELS} value={event} onValueChange={(v) => v && setEvent(v)}>
+              <SelectTrigger id="trigger-event" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -325,118 +334,134 @@ function NewTriggerDialog({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label>Source</Label>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <Label htmlFor="trigger-source-kind">To</Label>
+            <div className="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <Select
+                items={SOURCE_KINDS}
                 value={sourceKind}
-                onValueChange={(v) => setSourceKind((v ?? 'relationship') as SourceKind)}
+                onValueChange={(v) => {
+                  if (!v) return
+                  setSourceKind(v)
+                  setSourceRef('')
+                }}
               >
-                <SelectTrigger className="w-full sm:w-40">
+                <SelectTrigger id="trigger-source-kind" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="relationship">Relationship</SelectItem>
-                  <SelectItem value="issue">Task</SelectItem>
-                  <SelectItem value="session">Session</SelectItem>
+                  {(Object.keys(SOURCE_KINDS) as SourceKind[]).map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {SOURCE_KINDS[kind]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               {sourceKind === 'relationship' ? (
                 <Select
+                  items={RELATIONSHIP_REFS}
                   value={relRef}
-                  onValueChange={(v) => setRelRef(v ?? RELATIONSHIP_REFS[0].value)}
+                  onValueChange={(v) => v && setRelRef(v)}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full" aria-label="Which subtasks">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {RELATIONSHIP_REFS.map((r) => (
-                      <SelectItem key={r.value} value={r.value}>
-                        {r.label}
+                    {Object.entries(RELATIONSHIP_REFS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               ) : (
-                <Input
-                  value={sourceRef}
-                  onChange={(e) => setSourceRef(e.target.value)}
-                  placeholder={sourceKind === 'issue' ? 'task id or #seq' : 'session id'}
-                  className="w-full font-mono"
-                  aria-label="Source reference"
-                />
+                <TargetPicker kind={sourceKind} value={sourceRef} onChange={setSourceRef} />
               )}
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="trigger-subscriber-id">Notify (task/session id)</Label>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <Label htmlFor="trigger-subscriber-kind">Tell</Label>
+            <div className="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <Select
+                items={SUBSCRIBER_KINDS}
                 value={subscriberKind}
-                onValueChange={(v) => setSubscriberKind((v ?? 'issue') as SubscriberKind)}
+                onValueChange={(v) => {
+                  if (!v) return
+                  setSubscriberKind(v)
+                  setSubscriberId('')
+                }}
               >
-                <SelectTrigger className="w-full sm:w-40">
+                <SelectTrigger id="trigger-subscriber-kind" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="issue">Task</SelectItem>
-                  <SelectItem value="session">Session</SelectItem>
+                  {(Object.keys(SUBSCRIBER_KINDS) as SubscriberKind[]).map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {SUBSCRIBER_KINDS[kind]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-              <Input
-                id="trigger-subscriber-id"
-                value={subscriberId}
-                onChange={(e) => setSubscriberId(e.target.value)}
-                placeholder={subscriberKind === 'issue' ? 'task id or #seq' : 'session id'}
-                className="w-full font-mono"
-              />
+              <TargetPicker kind={subscriberKind} value={subscriberId} onChange={setSubscriberId} />
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2.5">
-            <Label className="text-[11px] text-muted-foreground uppercase tracking-wide">
-              Delivery
-            </Label>
-            <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <div className="text-[13px] text-foreground">Nudge</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Wake the notified session with an in-session message.
-                </div>
-              </div>
-              <Switch checked={nudge} onCheckedChange={setNudge} aria-label="Deliver via nudge" />
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <div className="text-[13px] text-foreground">Notify</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Send an external notification (ntfy).
-                </div>
-              </div>
-              <Switch
-                checked={notify}
-                onCheckedChange={setNotify}
-                aria-label="Deliver via notify"
-              />
-            </div>
-          </div>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-1.5 type-primary font-medium">How</legend>
+            <DeliveryRow
+              title="Message in the session"
+              help="Wakes the agent with a message."
+              checked={nudge}
+              onChange={setNudge}
+            />
+            <DeliveryRow
+              title="Notification to your phone"
+              help="Uses the ntfy topic under Settings, Notifications."
+              checked={notify}
+              onChange={setNotify}
+            />
+          </fieldset>
 
-          {error && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-[12px] text-red-500">
-              {error}
-            </div>
-          )}
+          {error && <InlineError>{error}</InlineError>}
         </div>
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" disabled={!canCreate} onClick={create}>
-            {saving ? 'Creating…' : 'Create trigger'}
+          <Button
+            type="button"
+            disabled={!canCreate}
+            pending={saving}
+            pendingLabel="Creating…"
+            onClick={create}
+          >
+            Create trigger
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function DeliveryRow({
+  title,
+  help,
+  checked,
+  onChange,
+}: {
+  title: string
+  help: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}): JSX.Element {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <div className="type-primary text-foreground">{title}</div>
+        <div className="type-secondary text-pretty text-muted-foreground">{help}</div>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={title} />
+    </div>
   )
 }

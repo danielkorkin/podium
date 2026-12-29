@@ -278,8 +278,10 @@ export const AUTOMATION_TAIL_FIELDS: readonly AutomationFieldConfig[] = [
       { value: 'fresh', label: 'Fresh task and session each run' },
       { value: 'resume', label: 'Resume the previous session' },
     ],
-    hint: () =>
-      'Resume falls back to a fresh automation issue if the previous session was deleted or never became resumable.',
+    hint: (state) =>
+      state.sessionMode === 'resume'
+        ? 'If the last session can’t be resumed, a new one starts instead.'
+        : '',
   },
   {
     id: 'automation-prompt',
@@ -292,7 +294,7 @@ export const AUTOMATION_TAIL_FIELDS: readonly AutomationFieldConfig[] = [
   {
     id: 'automation-enabled',
     field: 'enabled',
-    label: 'Enabled — start firing on this schedule',
+    label: 'On: start at the next scheduled time',
     control: 'switch',
   },
 ]
@@ -463,7 +465,7 @@ export function automationTargetChoices(
   // rather than a target that could be withheld.
   choices.push({
     value: GLOBAL_TARGET,
-    label: 'Global (home directory)',
+    label: 'Home folder, no project',
     availability: 'available',
   })
   // The saved target, when this principal cannot use it. Withheld-but-current is
@@ -478,7 +480,7 @@ export function automationTargetChoices(
           : known?.availability === 'reconnecting'
             ? 'reconnecting'
             : known?.availability === 'incapable'
-              ? 'machine runs no daemon'
+              ? 'machine can’t run agents'
               : known?.availability === 'disabled'
                 ? 'agent hosting disabled'
                 : known?.availability === 'degraded'
@@ -514,7 +516,7 @@ export function targetExclusionNote(excluded: AutomationTargetExclusions): strin
     )
   if (excluded.incapable > 0)
     parts.push(
-      `${excluded.incapable} ${plural(excluded.incapable)} on machines that run no Podium daemon`,
+      `${excluded.incapable} ${plural(excluded.incapable)} on machines that can’t run agents`,
     )
   if (excluded.unreachable > 0)
     parts.push(
