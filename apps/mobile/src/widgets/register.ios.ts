@@ -9,8 +9,9 @@ void afterFirstRoute().then(() => {
   try {
     const { workWidget } = require('./WorkWidget') as typeof import('./WorkWidget')
     require('./AllWork')
-    // Redraw widgets placed before this version's layout was written.
-    workWidget.reload()
+    // iOS leaves a placed widget blank until it has an entry to show, even one without data.
+    // This also redraws widgets placed before this version's layout was written.
+    workWidget.updateSnapshot({})
   } catch (error) {
     // A build without the extension still has to run.
     console.warn('Widgets are not available in this build.', error)

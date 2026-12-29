@@ -50,7 +50,8 @@ bundle ID and provisioning profile:
 
 Both carry the same version and build number; Apple rejects an upload where they differ. The widget
 layouts are in [`apps/mobile/src/widgets`](../apps/mobile/src/widgets). The app writes them to the
-app group once its first screen is up, so a widget stays empty until the app has been opened once.
+app group once its first screen is up, so a widget has nothing to show until the app has been opened
+once.
 
 ### What must exist in Apple's developer portal
 
