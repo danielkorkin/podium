@@ -18,6 +18,7 @@
  * | 20   | int8        | `number`; throws beyond 2^53                      | as text                            |
  * | 1184 | timestamptz | `toISOString()` text; `-infinity` → `''`,        | `''` → `-infinity`, `'￿'` →  |
  * |      |             | `infinity` → `'￿'`                           | `infinity`, other text as is       |
+ * | 1114 | timestamp   | a `Date`, the text read as UTC                   | ISO text                           |
  * | 114  | json        | the stored text, never parsed                    | a string as is                     |
  * | 3802 | jsonb       | the stored text, never parsed                    | a string as is                     |
  * | 17   | bytea       | a plain `Uint8Array`, as bun:sqlite returns      | hex                                |
@@ -25,6 +26,11 @@
  * The sentinels: code uses `''` as "before every row" and `'￿'` as "after every
  * row" (design 2.3, rule 4). Postgres refuses `''` as a timestamp; `-infinity` and
  * `infinity` sort exactly where those strings sort among canonical ISO text.
+ *
+ * `timestamp` (no zone) is what the identity tables use, and only they. They hold UTC
+ * and their code works with `Date` on both engines, so it reads as a `Date`. postgres.js's
+ * own parser is `new Date(text)`, which reads the text in the PROCESS's time zone: off UTC,
+ * every sign-in, grant and invitation time came back shifted by the offset (POD-129).
  *
  * STRICT MODE (design 2.3, rule 1). A non-canonical timestamp (an offset, no
  * milliseconds, microseconds) is stored normalised on Postgres and verbatim on
@@ -38,6 +44,7 @@
 export const PG_OID = Object.freeze({
   int8: 20,
   json: 114,
+  timestamp: 1114,
   timestamptz: 1184,
   jsonb: 3802,
   bytea: 17,
@@ -79,8 +86,11 @@ export function parseInt8(text: string): number {
 
 /** A timestamp Postgres printed that this parser does not understand. */
 export class TimestampFormatError extends Error {
-  constructor(readonly text: string) {
-    super(`unrecognised timestamptz output: ${JSON.stringify(text)}`)
+  constructor(
+    readonly text: string,
+    type = 'timestamptz',
+  ) {
+    super(`unrecognised ${type} output: ${JSON.stringify(text)}`)
     this.name = 'TimestampFormatError'
   }
 }
@@ -117,6 +127,31 @@ export function parseTimestamptz(text: string): string {
   const utc = at.getTime() - offsetSeconds * 1000
   if (!Number.isFinite(utc)) throw new TimestampFormatError(text)
   return new Date(utc).toISOString()
+}
+
+/**
+ * A `timestamp` (without time zone) read as the instant it names in UTC, whatever the
+ * process's time zone. It is the `timestamptz` text without its offset.
+ */
+export function parseTimestamp(text: string): Date {
+  const bc = text.endsWith(' BC')
+  const zoned = bc ? `${text.slice(0, -3)}+00 BC` : `${text}+00`
+  if (!PG_TIMESTAMPTZ.test(zoned)) throw new TimestampFormatError(text, 'timestamp')
+  return new Date(parseTimestamptz(zoned))
+}
+
+/**
+ * A `timestamp` parameter as UTC ISO text (Postgres ignores the `Z`). An instant with an
+ * offset is moved to UTC first, because Postgres would drop the offset. Text without a zone
+ * goes as it is: it already is what the column holds, and `new Date` would read it in the
+ * process's time zone. Text that is no time also goes as it is, for the server to refuse.
+ */
+export function serializeTimestamp(value: unknown): string {
+  if (typeof value === 'string' && !/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(value.slice(10))) {
+    return value
+  }
+  const at = value instanceof Date ? value : new Date(value as string | number)
+  return Number.isNaN(at.getTime()) ? String(value) : at.toISOString()
 }
 
 /** A timestamp parameter that is not exact `toISOString()` form, refused in strict mode. */
@@ -238,6 +273,12 @@ export function pgTypeHandlers(options: PgTypeOptions): Record<string, PgTypeHan
       from: [PG_OID.timestamptz],
       serialize: (value) => timestamptzParameter(value, options.strictTimestamps),
       parse: parseTimestamptz,
+    },
+    storeTimestamp: {
+      to: PG_OID.timestamp,
+      from: [PG_OID.timestamp],
+      serialize: serializeTimestamp,
+      parse: parseTimestamp,
     },
     storeBytea: {
       to: PG_OID.bytea,

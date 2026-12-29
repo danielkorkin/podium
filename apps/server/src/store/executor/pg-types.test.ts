@@ -19,7 +19,7 @@ import {
   timestamp,
 } from 'drizzle-orm/pg-core'
 import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { clonePgTestDatabase, testStoreEngine } from '../../test-support/pg-test-database'
 import { createBunStoreExecutor } from './bun-driver'
 import type { QueryClient } from './driver'
@@ -31,8 +31,10 @@ import {
   isCanonicalTimestamp,
   NonCanonicalTimestampError,
   parseInt8,
+  parseTimestamp,
   parseTimestamptz,
   serializeJson,
+  serializeTimestamp,
   serializeTimestamptz,
   strictTimestampsFromEnvironment,
   TIMESTAMP_AFTER_ALL,
@@ -110,6 +112,60 @@ describe('timestamptz parameters', () => {
       }),
     ).toBe(false)
     expect(strictTimestampsFromEnvironment({ PODIUM_PG_STRICT_TIMESTAMPS: '1' })).toBe(true)
+  })
+})
+
+const PROCESS_ZONES = ['UTC', 'America/Chicago', 'Asia/Tokyo'] as const
+
+/** Run the rest of the test in a process time zone; `Date` follows `TZ` as it changes. */
+function inProcessZone(zone: (typeof PROCESS_ZONES)[number]): void {
+  process.env.TZ = zone
+  // 10:00 UTC on 28 December, so a runtime that ignores the change fails here.
+  const hour = { UTC: 10, 'America/Chicago': 4, 'Asia/Tokyo': 19 }[zone]
+  expect(new Date('2026-12-28T10:00:00.000Z').getHours()).toBe(hour)
+}
+
+const ORIGINAL_ZONE = process.env.TZ
+function restoreProcessZone(): void {
+  if (ORIGINAL_ZONE === undefined) delete process.env.TZ
+  else process.env.TZ = ORIGINAL_ZONE
+}
+
+describe.each(PROCESS_ZONES)('timestamp without a zone, in a process on %s (POD-129)', (zone) => {
+  afterEach(restoreProcessZone)
+
+  it.each([
+    ['2026-12-28 10:00:00', '2026-12-28T10:00:00.000Z'],
+    ['2026-12-28 10:00:00.12', '2026-12-28T10:00:00.120Z'],
+    ['2026-12-28 10:00:00.123456', '2026-12-28T10:00:00.123Z'],
+    // An hour the US clock change skips.
+    ['2026-03-08 02:30:00', '2026-03-08T02:30:00.000Z'],
+    ['0044-03-15 12:00:00 BC', '-000043-03-15T12:00:00.000Z'],
+  ])('%s reads as %s', (printed, iso) => {
+    inProcessZone(zone)
+    expect(parseTimestamp(printed).toISOString()).toBe(iso)
+  })
+
+  it('writes an instant as UTC and text without a zone as it is', () => {
+    inProcessZone(zone)
+    const iso = '2026-12-28T10:00:00.000Z'
+    expect(serializeTimestamp(new Date(iso))).toBe(iso)
+    expect(serializeTimestamp(iso)).toBe(iso)
+    expect(serializeTimestamp('2026-12-28T12:00:00+02:00')).toBe(iso)
+    expect(serializeTimestamp('2026-12-28 10:00:00')).toBe('2026-12-28 10:00:00')
+    expect(serializeTimestamp('2026-12-28')).toBe('2026-12-28')
+  })
+})
+
+describe('timestamp values the store does not hold', () => {
+  it('refuses output it does not understand', () => {
+    expect(() => parseTimestamp('infinity')).toThrow(/unrecognised timestamp output/)
+    expect(() => parseTimestamp('2026-12-28 10:00:00+00')).toThrow(/unrecognised/)
+  })
+
+  it('never throws on a parameter: the server refuses what is no time', () => {
+    expect(serializeTimestamp('soon')).toBe('soon')
+    expect(serializeTimestamp(new Date(Number.NaN))).toBe('Invalid Date')
   })
 })
 
@@ -373,6 +429,27 @@ describe.runIf(testStoreEngine() === 'pg')('native types on both engines', () =>
       return await tx.drizzle.all("select at, at::text as printed from type_samples where id = 'b'")
     })
     expect(read).toEqual([{ at: '2026-11-16T10:00:00.120Z', printed: '2026-11-16 11:00:00.12+01' }])
+  })
+
+  it.each(
+    PROCESS_ZONES,
+  )('reads and writes a timestamp without a zone as UTC in a process on %s (POD-129)', async (zone) => {
+    inProcessZone(zone)
+    try {
+      const at = new Date('2026-12-28T10:00:00.120Z')
+      expect(
+        await pg.executor.drizzle.get(
+          "select $1::timestamp as at, $1::timestamp::text as printed, '{2026-12-28 10:00:00}'::timestamp[] as list",
+          at as unknown as string,
+        ),
+      ).toEqual({
+        at,
+        printed: '2026-12-28 10:00:00.12',
+        list: [new Date('2026-12-28T10:00:00.000Z')],
+      })
+    } finally {
+      restoreProcessZone()
+    }
   })
 
   it('reads int8 at 2^53 and refuses a value beyond it', async () => {
