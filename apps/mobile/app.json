@@ -66,6 +66,23 @@
       "./plugins/with-patched-react-native",
       "./plugins/with-scene-lifecycle",
       "./plugins/with-startup-timing",
+      "./plugins/with-push-capability",
+      "expo-notifications",
+      [
+        "expo-widgets",
+        {
+          "enablePushNotifications": true,
+          "frequentUpdates": true,
+          "widgets": [
+            {
+              "name": "WorkWidget",
+              "displayName": "Work",
+              "description": "Your agents and tasks at a glance.",
+              "supportedFamilies": ["systemSmall", "systemMedium"]
+            }
+          ]
+        }
+      ],
       "expo-router",
       [
         "expo-font",

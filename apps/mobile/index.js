@@ -17,4 +17,5 @@ if (
   startupTiming.mark('js.router.start')
   require('expo-router/entry')
   startupTiming.mark('js.router.end')
+  require('./src/widgets/register')
 }

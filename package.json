@@ -263,6 +263,7 @@
     "react-native-screens@4.26.2": "patches/react-native-screens@4.26.2.patch",
     "react-native@0.86.0": "patches/react-native@0.86.0.patch",
     "vitest@5.0.0-beta.6": "patches/vitest@5.0.0-beta.6.patch",
-    "expo-router@57.0.26": "patches/expo-router@57.0.26.patch"
+    "expo-router@57.0.26": "patches/expo-router@57.0.26.patch",
+    "expo-widgets@57.0.24": "patches/expo-widgets@57.0.24.patch"
   }
 }

@@ -2,9 +2,10 @@
 /**
  * App Store Connect side of the iOS TestFlight workflow (.github/workflows/ios-testflight.yml).
  *
- *   bun scripts/ios-release.ts check                     app record, bundle ID, signing profile, Founders group, next build number
+ *   bun scripts/ios-release.ts check                     app record, bundle ID, signing profiles, Founders group, next build number
  *   bun scripts/ios-release.ts stamp <build> [version]   write the build number (and version) into app.json
- *   bun scripts/ios-release.ts profile <file>            download the App Store profile into <file>; prints its UUID
+ *   bun scripts/ios-release.ts targets                   the signed targets: name, bundle ID and profile name, tab-separated
+ *   bun scripts/ios-release.ts profile <target> <file>   download the target's App Store profile into <file>; prints its UUID
  *   bun scripts/ios-release.ts await <build>             wait until Apple has processed <build>, then report its TestFlight groups
  *
  * The API key only reads, except Apple's own processing of an upload. With GITHUB_ENV set, `check`
@@ -15,16 +16,35 @@
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { iosIdentity, WIDGET_TARGET } from '../release/ios-identity.js'
 
 const appJsonPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'app.json')
 const api = 'https://api.appstoreconnect.apple.com'
-/** The App Store provisioning profile CI signs with. It must contain the Apple Distribution certificate in APPLE_CERTIFICATE. */
-export const PROFILE_NAME = 'Podium App Store'
+
+interface SignedTarget {
+  target: string
+  bundleId: string
+  /** The App Store provisioning profile CI signs with. It must contain the Apple Distribution certificate in APPLE_CERTIFICATE. */
+  profile: string
+}
+
+/** The Xcode targets that need a provisioning profile: the app and its widget extension. */
+export function signedTargets(ios: AppJson['expo']['ios'], env = process.env): SignedTarget[] {
+  const { bundleId, widgetBundleId } = iosIdentity(ios, env)
+  return [
+    { target: 'Podium', bundleId, profile: 'Podium App Store' },
+    { target: WIDGET_TARGET, bundleId: widgetBundleId, profile: 'Podium Widgets App Store' },
+  ]
+}
+
 /** The internal TestFlight group that receives every build. */
 export const TESTFLIGHT_GROUP = 'Founders'
 
 interface AppJson {
-  expo: { version: string; ios: { bundleIdentifier: string; buildNumber: string } }
+  expo: {
+    version: string
+    ios: { bundleIdentifier: string; appleTeamId: string; buildNumber: string }
+  }
 }
 
 /** The build number to upload next: one above both app.json's floor and every build Apple has. */
@@ -141,20 +161,34 @@ async function findApp(get: Awaited<ReturnType<typeof client>>, bundleId: string
   return (apps.data as any[]).find((record) => record.attributes.bundleId === bundleId)
 }
 
-async function findProfile(get: Awaited<ReturnType<typeof client>>) {
+/** The target's active profile, or a sentence saying what is wrong with it. */
+async function findProfile(
+  get: Awaited<ReturnType<typeof client>>,
+  { profile: name, bundleId }: SignedTarget,
+) {
   const profiles = await get(
-    `/v1/profiles?filter[name]=${encodeURIComponent(PROFILE_NAME)}&filter[profileType]=IOS_APP_STORE&include=bundleId,certificates`,
+    `/v1/profiles?filter[name]=${encodeURIComponent(name)}&filter[profileType]=IOS_APP_STORE&include=bundleId,certificates`,
   )
   // biome-ignore lint/suspicious/noExplicitAny: JSON:API record
-  return (profiles.data as any[]).find((record) => record.attributes.name === PROFILE_NAME)
+  const record = (profiles.data as any[]).find((item) => item.attributes.name === name)
+  if (!record) return { problem: `The App Store profile "${name}" is missing.` }
+  if (record.attributes.profileState !== 'ACTIVE')
+    return { problem: `The App Store profile "${name}" is ${record.attributes.profileState}.` }
+  const owner = profiles.included?.find(
+    (item) => item.type === 'bundleIds' && item.id === record.relationships?.bundleId?.data?.id,
+  )?.attributes.identifier
+  if (owner && owner !== bundleId)
+    return { problem: `The App Store profile "${name}" is for ${owner}, not ${bundleId}.` }
+  return { record }
 }
 
 async function check(): Promise<void> {
   const config = appConfig()
-  const bundleId = config.expo.ios.bundleIdentifier
+  const targets = signedTargets(config.expo.ios)
+  const bundleId = targets[0]!.bundleId
   const get = await client()
   const app = await findApp(get, bundleId)
-  const profile = await findProfile(get)
+  const profiles = await Promise.all(targets.map((target) => findProfile(get, target)))
   let uploaded: string[] = []
   let group = 'MISSING'
   if (app) {
@@ -181,32 +215,35 @@ async function check(): Promise<void> {
   summary('App Store Connect preflight', [
     `Bundle identifier: ${bundleId}`,
     `App Store Connect app record: ${app ? `${app.attributes.name} (${app.id})` : 'MISSING'}`,
-    `Signing profile "${PROFILE_NAME}": ${profile ? `${profile.attributes.profileState}, expires ${profile.attributes.expirationDate?.slice(0, 10)}` : 'MISSING'}`,
+    ...profiles.map(({ record, problem }, index) =>
+      record
+        ? `Signing profile "${targets[index]!.profile}" for ${targets[index]!.bundleId}: ACTIVE, expires ${record.attributes.expirationDate?.slice(0, 10)}`
+        : `Signing profile: ${problem}`,
+    ),
     `TestFlight group "${TESTFLIGHT_GROUP}": ${group}`,
     `Next build number: ${next}`,
   ])
   if (process.env.GITHUB_ENV)
     appendFileSync(process.env.GITHUB_ENV, `PODIUM_IOS_BUILD_NUMBER=${next}\n`)
   if (!app) throw new Error(`No App Store Connect app record for ${bundleId}.`)
-  if (!profile || profile.attributes.profileState !== 'ACTIVE') {
+  const problems = profiles.flatMap(({ problem }) => problem ?? [])
+  if (problems.length)
     throw new Error(
-      `The App Store profile "${PROFILE_NAME}" is missing or not active; a team admin must (re)create it.`,
+      `${problems.join(' ')} A team admin must create it again; see docs/mobile-ios-release.md.`,
     )
-  }
 }
 
-async function profile(file: string): Promise<void> {
-  const get = await client()
-  const record = await findProfile(get)
-  if (!record || record.attributes.profileState !== 'ACTIVE') {
-    throw new Error(`The App Store profile "${PROFILE_NAME}" is missing or not active.`)
-  }
+async function profile(name: string, file: string): Promise<void> {
+  const target = signedTargets(appConfig().expo.ios).find((item) => item.target === name)
+  if (!target) throw new Error(`No signed target named "${name}".`)
+  const { record, problem } = await findProfile(await client(), target)
+  if (!record) throw new Error(problem)
   writeFileSync(file, Buffer.from(record.attributes.profileContent, 'base64'))
   console.log(record.attributes.uuid)
 }
 
 async function awaitBuild(build: string): Promise<void> {
-  const bundleId = appConfig().expo.ios.bundleIdentifier
+  const { bundleId } = iosIdentity(appConfig().expo.ios)
   const get = await client()
   const app = await findApp(get, bundleId)
   if (!app) throw new Error(`No App Store Connect app record for ${bundleId}.`)
@@ -256,11 +293,14 @@ if (import.meta.main) {
         stampAppJson(readFileSync(appJsonPath, 'utf8'), rest[0], rest[1] || undefined),
       )
       console.log(`app.json stamped: build ${rest[0]}${rest[1] ? `, version ${rest[1]}` : ''}`)
-    } else if (mode === 'profile' && rest[0]) await profile(rest[0])
+    } else if (mode === 'targets') {
+      for (const { target, bundleId, profile: name } of signedTargets(appConfig().expo.ios))
+        console.log([target, bundleId, name].join('\t'))
+    } else if (mode === 'profile' && rest[0] && rest[1]) await profile(rest[0], rest[1])
     else if (mode === 'await' && rest[0]) await awaitBuild(rest[0])
     else {
       console.error(
-        'Usage: bun scripts/ios-release.ts check | stamp <build> [version] | profile <file> | await <build>',
+        'Usage: bun scripts/ios-release.ts check | stamp <build> [version] | targets | profile <target> <file> | await <build>',
       )
       process.exit(2)
     }
