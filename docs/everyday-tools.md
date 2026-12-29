@@ -1,9 +1,11 @@
 # Everyday tools in a task
 
 Short descriptions of tools you meet while agents work: saved prompts, agent choice, a used-up
-plan, tasks that change the same files, conflicts, file undo and drawing on images.
+plan, tasks that change the same files, conflicts, file undo, app previews, test results and
+drawing on images.
 
-Two related pages: [Project commands](project-commands.md) covers setup, run, test and teardown;
+Related pages: [Project commands](project-commands.md) covers setup, run, test and teardown;
+[Live previews](live-previews.md) covers seeing a task's app inside Podium;
 [Agent rules](project-rules.md) covers `AGENTS.md`, `CLAUDE.md` and rules from your corrections.
 
 ## Saved prompts and the `/` menu
@@ -67,18 +69,32 @@ the files, the commits of both sides and the briefs of both tasks. It is told to
 
 These are instructions to the agent, not limits Podium enforces: read its report and the diff.
 
+The task then says how it ended, as git reports it and not as the agent tells it: the conflict was
+resolved, the rebase was aborted, or the agent ended its turn with the rebase still stopped.
+
 ## Undoing file changes
 
-Podium saves a task's files at the start and end of each agent turn. The **Git** panel lists these
-checkpoints. Open one to see what differs from now, then restore one file or all of them.
+Podium saves a task's files at the start and end of each agent turn. To see these checkpoints on the
+web, press **Show checkpoints** on the task's page, or choose **Checkpoints…** in a session's menu.
+Open one to see what differs from now, then restore one file or all of them. The phone does not show
+checkpoints.
 
 - Only files go back, not the conversation. Agents in the folder are told which files changed.
 - The files as they are now are saved first, so **Undo** brings them back.
 - Files ignored by git, and new files over 10 MB, are not saved and stay as they are.
 - Restoring all files is refused while an agent works there, and in the project's main folder.
 
-The Git panel is off until you turn it on in Settings → Labs, and is offered there on the edge
-channel only. How checkpoints are stored: [agents/checkpoints.md](agents/checkpoints.md).
+How checkpoints are stored: [agents/checkpoints.md](agents/checkpoints.md).
+
+## Seeing the app and the test results
+
+- **App preview**, under the **+** of the panel bar or in the phone's menu, runs the project's app and
+  shows it next to the chat: [Live previews](live-previews.md).
+- **Run tests** on the task's page runs the project's test command and shows what Podium saw, not what
+  an agent said. After a later change it says that the code has changed since the run:
+  [Project commands](project-commands.md#tests).
+
+Both need the project's commands in `.podium/project.json`, approved by you.
 
 ## Drawing on an image
 
