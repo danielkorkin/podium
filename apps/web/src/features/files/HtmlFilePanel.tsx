@@ -10,6 +10,7 @@ import { machinePathDirname } from '@podium/model'
 import { Columns2, Eye, Pencil, Save, X } from 'lucide-react'
 import { type JSX, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
+import { GuardedFrame } from '@/components/GuardedFrame'
 import { Button } from '@/components/ui/button'
 import { scopedAssetUrl } from '@/lib/asset-url'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
@@ -124,9 +125,23 @@ export function HtmlFilePanel({
     onClose()
   }
 
+  const frame = useRef<HTMLIFrameElement>(null)
   const showSource = mode === 'source' || mode === 'split'
   const showPreview = mode === 'preview' || mode === 'split'
   const fileKey = `${scopeKey(scope)}:${path}:${doc.reloadNonce}`
+  const preview = (tabIndex?: number): JSX.Element => (
+    <iframe
+      ref={frame}
+      tabIndex={tabIndex}
+      title="Rendered HTML preview"
+      // allow-scripts WITHOUT allow-same-origin ⇒ opaque origin: no app DOM, no
+      // session cookie, no storage. Modals/popups/forms/top-navigation/downloads
+      // stay ungranted; the injected CSP blocks network egress.
+      sandbox={allowScripts ? 'allow-scripts' : ''}
+      srcDoc={srcDoc}
+      className="h-full min-h-0 w-full flex-1 border-0 bg-white"
+    />
+  )
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col bg-background">
@@ -215,15 +230,13 @@ export function HtmlFilePanel({
           )}
           {showPreview && (
             <div className="flex min-w-0 flex-1 bg-white">
-              <iframe
-                title="Rendered HTML preview"
-                // allow-scripts WITHOUT allow-same-origin ⇒ opaque origin: no app DOM, no
-                // session cookie, no storage. Modals/popups/forms/top-navigation/downloads
-                // stay ungranted; the injected CSP blocks network egress.
-                sandbox={allowScripts ? 'allow-scripts' : ''}
-                srcDoc={srcDoc}
-                className="h-full min-h-0 w-full flex-1 border-0 bg-white"
-              />
+              {allowScripts ? (
+                <GuardedFrame frame={frame} load={fileKey}>
+                  {preview}
+                </GuardedFrame>
+              ) : (
+                preview()
+              )}
             </div>
           )}
         </div>

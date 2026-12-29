@@ -56,6 +56,7 @@ import { ActivityModal as Modal } from './ActivityModal'
 import { ArtifactVideo } from './ArtifactVideo'
 import { resolveDomWebView } from './dom-web-view'
 import { Glass } from './Glass'
+import { GuardedFrame } from './GuardedFrame'
 import { Icon } from './Icon'
 import { type AppIcon, X } from './icons'
 import { PressableScale } from './PressableScale'
@@ -471,12 +472,7 @@ const HtmlWebView = observer(function HtmlWebView({
           }}
         />
       ) : (
-        createElement('iframe', {
-          src: doc.uri,
-          title: 'HTML artifact',
-          sandbox: 'allow-scripts',
-          style: { width: '100%', height: '100%', border: 'none', backgroundColor: '#fff' },
-        })
+        <GuardedFrame load={doc.uri} src={doc.uri} title="HTML artifact" sandbox="allow-scripts" />
       )}
     </View>
   )

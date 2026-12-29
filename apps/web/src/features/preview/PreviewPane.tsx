@@ -10,8 +10,9 @@ import { observer } from '@podium/client-graph/react'
 import type { MachineId } from '@podium/model/browser'
 import { isWebKitAgent } from '@podium/protocol'
 import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
-import { type JSX, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
+import { GuardedFrame } from '@/components/GuardedFrame'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ProjectCommandsReviewDialog } from '@/features/issues/issue-page/ProjectCommandsReviewDialog'
@@ -51,6 +52,7 @@ export const PreviewPane = observer(function PreviewPane({
     return () => view.close()
   }, [view])
 
+  const frame = useRef<HTMLIFrameElement>(null)
   const { chosen, shown } = view
   if (!chosen) return <PortList view={view} />
 
@@ -114,15 +116,20 @@ export const PreviewPane = observer(function PreviewPane({
         </p>
       ) : null}
       {shown && framed ? (
-        <iframe
-          key={`${shown.url} ${view.loads}`}
-          title={`App on port ${chosen.port}`}
-          src={shown.url}
-          sandbox={FRAME_ALLOWS}
-          referrerPolicy="no-referrer"
-          className="min-h-0 w-full flex-1 border-0 bg-white"
-          data-testid="preview-frame"
-        />
+        <GuardedFrame frame={frame} load={`${shown.url} ${view.loads}`}>
+          {(tabIndex) => (
+            <iframe
+              ref={frame}
+              tabIndex={tabIndex}
+              title={`App on port ${chosen.port}`}
+              src={shown.url}
+              sandbox={FRAME_ALLOWS}
+              referrerPolicy="no-referrer"
+              className="min-h-0 w-full flex-1 border-0 bg-white"
+              data-testid="preview-frame"
+            />
+          )}
+        </GuardedFrame>
       ) : shown ? (
         <Message>On Linux, previews open in your browser.</Message>
       ) : view.refused ? (

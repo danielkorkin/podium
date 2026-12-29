@@ -68,6 +68,24 @@ An app's own sign-in may not last in the pane:
 Safari gets no tab of its own at `*.localhost`, because Safari lets a page there set a cookie for all
 of `localhost`, Podium included. Use Chrome or Firefox for that, or a preview domain.
 
+## The app and your keyboard
+
+A page in a frame can take the keyboard at any moment, even from a hidden tab, and no browser setting
+stops it. So Podium takes the frame away when that would let the app read what you type:
+
+- **It takes the keyboard while you type in Podium**, in a chat, the terminal or any other field. The
+  app closes at once and your typing goes on where it was. **Show it again** loads it anew; what was
+  open or typed in it is lost. An app that puts the cursor in a field each time it reloads does this
+  too, without meaning harm. A key pressed in the very instant of the grab could still reach the app;
+  none did in the tests.
+- **You are in a password field.** No app is on the page until you leave the field; then it loads anew.
+
+While your cursor is in a field of Podium's, the first click on the app only gives it the keyboard,
+and the wheel does not scroll it. HTML artifacts with scripts are treated the same way.
+
+This covers the web and desktop app and the phone's web page. The native phone app has no such guard;
+it shows an app on a screen of its own.
+
 ## Remaining limits
 
 - **Previews under one domain share some cookies.** A script in one app can set a cookie for the

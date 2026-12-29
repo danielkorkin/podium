@@ -10,7 +10,7 @@ import { asSessionId, type MachineId } from '@podium/model'
 import { isWebKitAgent } from '@podium/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { observer } from 'mobx-react-lite'
-import { createElement, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Linking,
   Platform,
@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { MobileTrpc } from '../client/trpc'
 import { useSessionContextIssue, useSessionContextSession } from '../client/use-session-context'
 import { resolveDomWebView } from '../components/dom-web-view'
+import { GuardedFrame } from '../components/GuardedFrame'
 import { Icon } from '../components/Icon'
 import { InsetGroup, insetRow } from '../components/InsetGroup'
 import { ChevronRight, ExternalLink, RefreshCw } from '../components/icons'
@@ -120,7 +121,7 @@ const CheckoutPreview = observer(function CheckoutPreview({
                 : 'An app’s own sign-in does not last here. To stay signed in, open it in the browser.'}
             </Text>
           ) : null}
-          <AppFrame key={`${shown.url} ${view.loads}`} url={shown.url} port={chosen.port} />
+          <AppFrame load={`${shown.url} ${view.loads}`} url={shown.url} port={chosen.port} />
         </View>
       ) : (
         <EmptyState
@@ -134,23 +135,25 @@ const CheckoutPreview = observer(function CheckoutPreview({
   )
 })
 
-function AppFrame({ url, port }: { url: string; port: number }) {
+function AppFrame({ load, url, port }: { load: string; url: string; port: number }) {
   if (Platform.OS === 'web')
     // The same limits as the desktop pane (apps/web/src/features/preview/PreviewPane.tsx).
-    return createElement('iframe', {
-      src: url,
-      title: `App on port ${port}`,
-      sandbox: 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads',
-      referrerPolicy: 'no-referrer',
-      // This page is cross-origin isolated for its database (POD-541), and Chrome then shows a
-      // frame only when it is one that keeps nothing, or the app sends headers of its own for it.
-      credentialless: '',
-      'data-testid': 'preview-frame',
-      style: { width: '100%', flex: 1, border: 'none', backgroundColor: '#fff' },
-    })
+    return (
+      <GuardedFrame
+        load={load}
+        src={url}
+        title={`App on port ${port}`}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads"
+        referrerPolicy="no-referrer"
+        // This page is cross-origin isolated for its database (POD-541), and Chrome then shows a
+        // frame only when it is one that keeps nothing, or the app sends headers of its own for it.
+        credentialless=""
+        data-testid="preview-frame"
+      />
+    )
   const WebView = resolveDomWebView()
   return WebView ? (
-    <WebView source={{ uri: url }} useExpoModulesBridge={false} style={styles.web} />
+    <WebView key={load} source={{ uri: url }} useExpoModulesBridge={false} style={styles.web} />
   ) : (
     <EmptyState title="Not available" body="This version of the app cannot show web pages." />
   )

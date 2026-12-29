@@ -42,6 +42,7 @@ export default defineConfig({
         '**/pwa-update-handoff.browser.e2e.ts',
         '**/draft-caret.browser.e2e.ts',
         '**/live-preview.browser.e2e.ts',
+        '**/preview-keyboard.browser.e2e.ts',
       ],
       use: {
         ...devices['Desktop Safari'],

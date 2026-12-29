@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A project setup that waits for you shows in the session too.** So does one that runs or failed, on the web and the phone, with a way to review or retry it. The agent works without it.
 - **A resolved conflict no longer reads as failed.** After a rebase stopped on a conflict, the task follows git: resolved and finished, aborted, or still stopped after the agent ended its turn.
 - **`podium issue action` exits 1 when a rebase, pull request or merge failed.** It printed `FAILED` and exited 0. 75 still means the machine has not taken it yet.
+- **A previewed app cannot read what you type in Podium.** An app in a preview, or an HTML artifact with scripts, could take the keyboard at any moment, also from a hidden tab. Podium now closes it when it does that while you type, and shows none while you are in a password field. See [live previews](docs/live-previews.md#the-app-and-your-keyboard).
 - **A start that fails gives your text back.** When a task started from New task cannot start, for example because its agent is not on that machine, its text and attachments return to the box with the reason, on desktop and phone. The failed session offers “Edit and try again”. Newer text in the box is never overwritten.
 
 ## [0.4.0] - 2026-12-04
