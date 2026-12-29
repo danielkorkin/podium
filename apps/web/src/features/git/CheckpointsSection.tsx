@@ -35,9 +35,9 @@ export const CheckpointsSection = observer(function CheckpointsSection({
   const { list, checkpoints } = view
   return (
     <div className="flex-none border-b border-border pb-1.5" data-testid="checkpoints">
-      <div className="px-3 pt-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-text-dim">
+      <h3 className="px-3 pt-2.5 pb-0.5 type-secondary font-semibold text-text-strong">
         Checkpoints
-      </div>
+      </h3>
       <div className="px-3 pb-1.5 text-[11px] leading-snug text-text-dim">
         Your files at each agent turn. Restoring changes files only, not the conversation.
       </div>

@@ -403,7 +403,7 @@ describe('DiffSheet', () => {
   it('persists the wrap toggle as ui-state, so a reopened sheet reads it back', async () => {
     open('src/a.ts')
     await screen.findByText('function shape() {')
-    const toggle = screen.getByTitle(/Wrap long lines/)
+    const toggle = screen.getByRole('button', { name: 'Wrap long lines' })
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
 
     await userEvent.click(toggle)
@@ -417,7 +417,9 @@ describe('DiffSheet', () => {
     cleanup()
     open('src/a.ts')
     await screen.findByText('function shape() {')
-    expect(screen.getByTitle(/Wrap long lines/).getAttribute('aria-pressed')).toBe('true')
+    expect(
+      screen.getByRole('button', { name: 'Wrap long lines' }).getAttribute('aria-pressed'),
+    ).toBe('true')
   })
 
   /**

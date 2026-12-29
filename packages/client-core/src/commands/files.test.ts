@@ -106,6 +106,27 @@ describe('file commands ask the scoped machine', () => {
     ])
   })
 
+  it('asks for a whole task as reads of the checkout, naming only a commit after the first', async () => {
+    const f = fixture()
+    const at = { machineId: asMachineId('m-file'), root: '/repo' }
+    const sha = 'abcdef1234'
+    await f.commands.commitOf({ ...at, ref: 'main' })
+    await f.commands.mergeBase({ ...at, sha })
+    await f.commands.commitCount({ ...at, from: sha, to: 'fedcba4321' })
+    await f.commands.sinceFiles({ ...at, sha })
+    await f.commands.sinceLog({ ...at, sha })
+    await f.commands.sinceDiffFile({ ...at, sha, path: 'b.ts', from: 'a.ts' })
+    const calls = f.ask.mock.calls as unknown as [{ request: { op: string; args: unknown } }][]
+    expect(calls.map(([call]) => [call.request.op, call.request.args])).toEqual([
+      ['revParseVerify', { ref: 'main' }],
+      ['mergeBase', { sha }],
+      ['revListCount', { from: sha, to: 'fedcba4321' }],
+      ['sinceFiles', { sha }],
+      ['sinceLog', { sha }],
+      ['sinceDiffFile', { sha, path: 'b.ts', from: 'a.ts' }],
+    ])
+  })
+
   it('shows machine-offline at once and permits an explicit retry', async () => {
     const f = fixture()
     f.ask.mockResolvedValueOnce({

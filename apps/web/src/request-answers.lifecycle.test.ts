@@ -165,6 +165,7 @@ describe('request answer lifetime', () => {
       ...ports,
       gitDiffFile: () => late.promise,
       gitCommitDiffFile: () => late.promise,
+      gitSinceDiffFile: () => late.promise,
     })
     const selected = sheet.load({ x: ' ', y: 'M', path: 'selected.ts', untracked: false })
     sheet.close()

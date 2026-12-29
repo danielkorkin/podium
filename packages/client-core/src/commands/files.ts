@@ -52,6 +52,9 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
       root: string
       path?: string
       sha?: string
+      from?: string
+      ref?: string
+      to?: string
     },
   ) => {
     const machine = target({
@@ -63,6 +66,9 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
     const args = {
       ...(input.path === undefined ? {} : { path: input.path }),
       ...(input.sha === undefined ? {} : { sha: input.sha }),
+      ...(input.from === undefined ? {} : { from: input.from }),
+      ...(input.ref === undefined ? {} : { ref: input.ref }),
+      ...(input.to === undefined ? {} : { to: input.to }),
     }
     return await askFile(
       machine,
@@ -137,6 +143,12 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
     }) as FilesCommands<TApi>['write'],
     commitFiles: (args) => gitRead('commitFiles', args),
     commitDiffFile: (args) => gitRead('commitDiffFile', args),
+    commitOf: (args) => gitRead('revParseVerify', args),
+    commitCount: (args) => gitRead('revListCount', args),
+    mergeBase: (args) => gitRead('mergeBase', args),
+    sinceFiles: (args) => gitRead('sinceFiles', args),
+    sinceDiffFile: (args) => gitRead('sinceDiffFile', args),
+    sinceLog: (args) => gitRead('sinceLog', args),
     checkpoints: async (args) => {
       const machine = target({ kind: 'worktree', ...args })
       const { MACHINE_QUERY_KINDS } = await import('@podium/protocol')
@@ -184,6 +196,13 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
     write: reportCommandFailure(commands.write, report),
     commitFiles: reportCommandFailure(commands.commitFiles, report),
     commitDiffFile: reportCommandFailure(commands.commitDiffFile, report),
+    // The panel says in place why the comparison failed, so these raise no notice.
+    commitOf: commands.commitOf,
+    commitCount: commands.commitCount,
+    mergeBase: commands.mergeBase,
+    sinceFiles: commands.sinceFiles,
+    sinceDiffFile: commands.sinceDiffFile,
+    sinceLog: commands.sinceLog,
     checkpoints: reportCommandFailure(commands.checkpoints, report),
     checkpointDiff: reportCommandFailure(commands.checkpointDiff, report),
     restore: reportCommandFailure(commands.restore, report),

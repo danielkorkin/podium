@@ -10,6 +10,11 @@ import type {
 import type { PodiumClientApi } from '../api'
 import type { FileScope } from '../values'
 
+export interface GitCheckoutArgs {
+  machineId?: MachineId
+  root: string
+}
+
 export interface FilesCommands<TApi extends PodiumClientApi = PodiumClientApi> {
   read: (scope: FileScope, path: string) => Promise<FileReadAnswer>
   list: (args: {
@@ -42,6 +47,19 @@ export interface FilesCommands<TApi extends PodiumClientApi = PodiumClientApi> {
     sha: string
     path: string
   }) => Promise<GitReadAnswer>
+  /** Everything a task changed (POD-223). `commitOf` turns the parent branch's name into a
+   *  commit id; `mergeBase` finds the commit this checkout shares with it; the `since` reads
+   *  compare the working tree with that commit, so committed and uncommitted work together. */
+  commitOf: (args: GitCheckoutArgs & { ref: string }) => Promise<GitReadAnswer>
+  /** How many commits `to` has that `from` does not. */
+  commitCount: (args: GitCheckoutArgs & { from: string; to: string }) => Promise<GitReadAnswer>
+  mergeBase: (args: GitCheckoutArgs & { sha: string }) => Promise<GitReadAnswer>
+  sinceFiles: (args: GitCheckoutArgs & { sha: string }) => Promise<GitReadAnswer>
+  /** `from`: the file's old name, when it was renamed. */
+  sinceDiffFile: (
+    args: GitCheckoutArgs & { sha: string; path: string; from?: string },
+  ) => Promise<GitReadAnswer>
+  sinceLog: (args: GitCheckoutArgs & { sha: string }) => Promise<GitReadAnswer>
   /** The files saved at every agent turn in a checkout (POD-17), newest first. */
   checkpoints: (args: { machineId?: MachineId; root: string }) => Promise<CheckpointListAnswer>
   /** What restoring a checkpoint would change now; with `path`, that file's patch too. */

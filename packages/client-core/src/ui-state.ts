@@ -129,6 +129,8 @@ export const CLIENT_DEVICE_LOCAL_UI_KEYS = [
   'podium.chat.stickyPrompts',
   /** Whether the diff sheet wraps long lines on this screen. */
   'podium:diff-sheet:wrap',
+  /** Which files of a task's diff were marked viewed on this screen (POD-223). */
+  'podium:diff-sheet:viewed',
   'podium.sounds.enabled',
   'podium.sounds.ownerWindow',
   'podium.terminal.appearance',
@@ -247,6 +249,7 @@ export const writeMissionScreenView = (mode: FlightDeckMode): string | null =>
 
 export const STICKY_PROMPTS_KEY = 'podium.chat.stickyPrompts'
 export const DIFF_SHEET_WRAP_KEY = 'podium:diff-sheet:wrap'
+export const DIFF_SHEET_VIEWED_KEY = 'podium:diff-sheet:viewed'
 export const SOUNDS_ENABLED_KEY = 'podium.sounds.enabled'
 export const SOUND_OWNER_KEY = 'podium.sounds.ownerWindow'
 export const TERMINAL_APPEARANCE_KEY = 'podium.terminal.appearance'

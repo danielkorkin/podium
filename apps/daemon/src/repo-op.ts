@@ -15,6 +15,13 @@ export function assertSafeRef(value: string, label: string): string | null {
   return null
 }
 
+/** Reads of a whole task against the commit it started from. No configured external diff or
+ *  textconv program runs, and no setting may turn rename detection off. */
+const SINCE_DIFF = ['--no-optional-locks', 'diff', '--no-ext-diff', '--no-textconv', '-M'] as const
+
+/** A full or shortened commit id. The reads above take nothing else as a revision. */
+const COMMIT_ID = /^[0-9a-f]{7,64}$/
+
 export function repoOpCommand(op: RepoOp, args: Record<string, string> = {}): RepoOpCommand {
   switch (op) {
     case 'status':
@@ -175,6 +182,47 @@ export function repoOpCommand(op: RepoOp, args: Record<string, string> = {}): Re
           // A renamed file needs both names, or it reads as an added one.
           ...(oldPath ? [oldPath] : []),
           ...(path ? [path] : []),
+        ],
+      }
+    case 'mergeBase': {
+      // The commit HEAD and the parent have in common (POD-223). No common commit is
+      // exit 1 with no output.
+      const { sha } = args
+      if (!sha || !COMMIT_ID.test(sha)) return { error: 'missing or invalid commit id' }
+      return { bin: 'git', argv: ['merge-base', 'HEAD', sha] }
+    }
+    case 'sinceFiles': {
+      // The WORKING TREE against `sha`, so committed and uncommitted work in one list.
+      // --raw names what happened to each file (renames as two plain columns), --numstat
+      // counts its lines; git prints both lists in the same order. Untracked files are in
+      // neither: the status read has them.
+      const { sha } = args
+      if (!sha || !COMMIT_ID.test(sha)) return { error: 'missing or invalid commit id' }
+      return { bin: 'git', argv: [...SINCE_DIFF, '--raw', '--numstat', sha, '--'] }
+    }
+    case 'sinceDiffFile': {
+      // One file of that list. A renamed file needs both of its names, or git shows it as
+      // new. `:(literal)` keeps a name like `a[1].ts` from being read as a pattern.
+      const { sha, path, from } = args
+      if (!path) return { error: 'missing args' }
+      if (!sha || !COMMIT_ID.test(sha)) return { error: 'missing or invalid commit id' }
+      const paths = [...(from ? [from] : []), path].map((name) => `:(literal)${name}`)
+      return { bin: 'git', argv: [...SINCE_DIFF, sha, '--', ...paths] }
+    }
+    case 'sinceLog': {
+      // The task's own commits, newest first, in logPanel's format. One more than the
+      // panel shows, so a longer list is known to be longer.
+      const { sha } = args
+      if (!sha || !COMMIT_ID.test(sha)) return { error: 'missing or invalid commit id' }
+      return {
+        bin: 'git',
+        argv: [
+          '--no-optional-locks',
+          'log',
+          '-201',
+          '--format=%h%x09%H%x09%cI%x09%an%x09%s',
+          `${sha}..HEAD`,
+          '--',
         ],
       }
     }

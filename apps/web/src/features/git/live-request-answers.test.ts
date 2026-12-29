@@ -53,6 +53,7 @@ it('a selected diff refetches on checkout changes; commit diffs are immutable wh
       output: 'diff --git a/file b/file\n--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new\n',
     })),
     gitCommitDiffFile: vi.fn(async () => ({ ok: true, output: '' })),
+    gitSinceDiffFile: vi.fn(async () => ({ ok: true, output: '' })),
     readFileScoped: vi.fn(),
     refreshSignal: (notify: () => void) => {
       changed = notify

@@ -173,6 +173,24 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
       get commitDiffFile() {
         return read(access(), 'gitCommitDiffFile')
       },
+      get commitOf() {
+        return read(access(), 'gitCommitOf')
+      },
+      get commitCount() {
+        return read(access(), 'gitCommitCount')
+      },
+      get mergeBase() {
+        return read(access(), 'gitMergeBase')
+      },
+      get sinceFiles() {
+        return read(access(), 'gitSinceFiles')
+      },
+      get sinceDiffFile() {
+        return read(access(), 'gitSinceDiffFile')
+      },
+      get sinceLog() {
+        return read(access(), 'gitSinceLog')
+      },
       get checkpoints() {
         return (
           read(access(), 'checkpoints') ??

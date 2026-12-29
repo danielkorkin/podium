@@ -36,6 +36,13 @@ export const RepoOp = z.enum([
   // changesDiff: the patch, of one file or of all.
   'changedFiles',
   'changesDiff',
+  // Everything a task changed (POD-223): the commit it shares with its parent
+  // branch, then the working tree against that commit. All take commit ids; the
+  // parent's name is resolved by revParseVerify first.
+  'mergeBase',
+  'sinceFiles',
+  'sinceDiffFile',
+  'sinceLog',
   // Composer @-file autocomplete (POD-412) — the checkout's TRACKED paths, so
   // the picker can rank them without a directory walk. Read-only and
   // --no-optional-locks like the probes above; NUL-separated because a path may
@@ -73,6 +80,10 @@ export const GitReadOp = z.enum([
   'commitDiffFile',
   'changedFiles',
   'changesDiff',
+  'mergeBase',
+  'sinceFiles',
+  'sinceDiffFile',
+  'sinceLog',
   'lsFiles',
   'log',
   'branches',

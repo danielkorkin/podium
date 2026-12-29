@@ -1,5 +1,5 @@
 /** Git read authorization uses stored repository and checkout facts on any API process. */
-import { MACHINE_QUERY_KINDS as K } from '@podium/protocol'
+import { type GitReadOp, MACHINE_QUERY_KINDS as K } from '@podium/protocol'
 import { defineQueryKind, type ForMachineContext, type MayAskInput } from '../machine-queries/kinds'
 import { MachineQueryRefused } from '../machine-queries/refusal'
 import { registeredCheckout } from './registered-checkout'
@@ -27,14 +27,21 @@ async function withRepositoryRoot<R extends { cwd: string }>(request: R, ctx: Fo
   return { ...request, ...(await repositoryRoot(request.cwd, ctx)) }
 }
 
+/** The reads a member may ask only about a commit id, never about a name. */
+const COMMIT_READS: ReadonlySet<string> = new Set<GitReadOp>([
+  'commitFiles',
+  'commitDiffFile',
+  'mergeBase',
+  'sinceFiles',
+  'sinceDiffFile',
+  'sinceLog',
+])
+
 async function mayAskGitRead(
   input: MayAskInput<typeof K.gitRead> | MayAskInput<typeof K.fileSearch>,
 ) {
   await mayReadCheckout(input)
-  if (
-    'op' in input.request &&
-    (input.request.op === 'commitFiles' || input.request.op === 'commitDiffFile')
-  ) {
+  if ('op' in input.request && COMMIT_READS.has(input.request.op)) {
     if (!/^[0-9a-f]{7,40}$/.test(input.request.args?.sha ?? '')) {
       throw new MachineQueryRefused(
         'invalid',

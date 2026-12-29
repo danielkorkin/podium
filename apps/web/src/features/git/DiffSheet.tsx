@@ -1,12 +1,24 @@
 import { useCommands } from '@podium/client-core/react'
 import { DIFF_SHEET_WRAP_KEY } from '@podium/client-core/ui-state'
 import { observer } from '@podium/client-graph/react'
+import { changeTotals, type TaskFile } from '@podium/client-graph/task-changes'
 import type { MachineId } from '@podium/model'
-import { GitBranch, GitCommitHorizontal, RefreshCw, WrapText } from 'lucide-react'
-import type { JSX } from 'react'
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  GitBranch,
+  GitCommitHorizontal,
+  RefreshCw,
+  WrapText,
+} from 'lucide-react'
+import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppSheet } from '@/app/AppSheet'
 import type { Trpc } from '@/app/trpc'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Hint } from '@/components/ui/hint'
+import { IconButton } from '@/components/ui/icon-button'
 import { Spinner } from '@/components/ui/spinner'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
@@ -14,6 +26,7 @@ import { DiffLines } from './DiffLines'
 import { splitPath } from './diff-model'
 import { DiffView } from './diff-view'
 import { entryBadge, entryStatus, entryTone, type StatusEntry } from './git-panel'
+import { stillViewed, useViewedMarks } from './viewed-marks'
 
 const BINARY_FILE = 'A binary file — there are no text lines to diff.'
 
@@ -52,6 +65,9 @@ export function DiffSheet({
   entries,
   branch,
   commit,
+  task,
+  notice,
+  decision,
   initialPath,
   onClose,
   onRefresh,
@@ -61,7 +77,7 @@ export function DiffSheet({
   cwd: string
   machineId?: MachineId
   /** The working-tree inventory, in the dock's own order. */
-  entries: StatusEntry[]
+  entries: TaskFile[]
   branch?: string | null
   /**
    * The COMMIT these entries belong to [POD-1289], when the sheet was opened
@@ -72,6 +88,15 @@ export function DiffSheet({
    * immutable, so the re-probe control stands down with it.
    */
   commit?: { sha: string; shortSha: string; subject: string } | undefined
+  /**
+   * The TASK these entries belong to (POD-223): the working tree against `base`, the commit
+   * the task shares with `parent`. Files can then be marked viewed, under the task's `id`.
+   */
+  task?: { id: string; base: string; parent: string } | undefined
+  /** One thing to know about the whole set, above the files. */
+  notice?: ReactNode
+  /** What can be decided about it, under the diff. */
+  decision?: ReactNode
   /** The file the click was on — the sheet opens reading it. */
   initialPath: string
   onClose: () => void
@@ -88,11 +113,17 @@ export function DiffSheet({
    */
   sources?: Record<string, string> | undefined
 }): JSX.Element {
-  const reader = useDiffReader({ entries, initialPath, cwd, machineId, sources, commit })
+  const reader = useDiffReader({ entries, initialPath, cwd, machineId, sources, commit, task })
 
   return (
     <AppSheet
-      label={commit ? `Commit ${commit.shortSha}` : 'Working tree changes'}
+      label={
+        commit
+          ? `Commit ${commit.shortSha}`
+          : task
+            ? 'All changes in this task'
+            : 'Working tree changes'
+      }
       testId="diff-sheet"
       className="app-sheet-diff"
       title={
@@ -112,11 +143,12 @@ export function DiffSheet({
           </span>
         ) : (
           <span className="diff-sheet-title">
-            Changes
+            {task ? 'All changes in this task' : 'Changes'}
             {branch && (
               <span className="diff-sheet-branch" title={`on ${branch}`}>
                 <GitBranch size={11} aria-hidden="true" />
                 <bdi>{branch}</bdi>
+                {task && <span className="diff-sheet-since">since {task.parent}</span>}
               </span>
             )}
           </span>
@@ -129,28 +161,31 @@ export function DiffSheet({
             totalsTitle={
               commit
                 ? 'Lines added and removed by this commit'
-                : 'Lines added and removed against HEAD'
+                : task
+                  ? `Lines added and removed since ${task.parent}`
+                  : 'Lines added and removed against HEAD'
             }
           />
           {!sources && !commit && (
-            <button
-              data-pressable
-              type="button"
-              className="diff-sheet-tool"
-              title="Re-read the working tree"
-              disabled={refreshing}
-              onClick={onRefresh}
-            >
+            <IconButton label="Read the files again" disabled={refreshing} onClick={onRefresh}>
               {refreshing ? <Spinner size={14} /> : <RefreshCw size={14} aria-hidden="true" />}
-            </button>
+            </IconButton>
           )}
         </span>
       }
       onClose={onClose}
     >
+      {notice && <div className="diff-sheet-notice">{notice}</div>}
       <DiffReading
         reader={reader}
-        empty={commit ? 'This commit touched no files.' : 'Working tree clean.'}
+        empty={
+          commit
+            ? 'This commit touched no files.'
+            : task
+              ? 'Nothing has changed.'
+              : 'Working tree clean.'
+        }
+        below={decision}
       />
     </AppSheet>
   )
@@ -164,13 +199,15 @@ export function useDiffReader({
   machineId,
   sources,
   commit,
+  task,
 }: {
-  entries: StatusEntry[]
+  entries: TaskFile[]
   initialPath: string
   cwd: string
   machineId?: MachineId | undefined
   sources?: Record<string, string> | undefined
   commit?: { sha: string } | undefined
+  task?: { id: string; base: string } | undefined
 }) {
   const [selected, setSelected] = useState(initialPath)
   const [wrap, setWrap] = usePersistedUiState<boolean>(DIFF_SHEET_WRAP_KEY, readWrap, writeWrap)
@@ -181,7 +218,8 @@ export function useDiffReader({
     [entries],
   )
   const current = entries[entryIndex.get(selected) ?? 0]
-  const diffs = useDiffs({ entries, entry: current, cwd, machineId, sources, commit })
+  const diffs = useDiffs({ entries, entry: current, cwd, machineId, sources, commit, task })
+  const viewed = useViewed(task?.id, entries, diffs)
   const railRef = useRef<HTMLElement | null>(null)
   const selectedRef = useRef<HTMLButtonElement | null>(null)
 
@@ -202,16 +240,22 @@ export function useDiffReader({
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return
-      if (event.key !== 'j' && event.key !== 'k') return
+      if (event.key !== 'j' && event.key !== 'k' && event.key !== 'v') return
       const target = event.target as HTMLElement | null
       if (target?.isContentEditable) return
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if (event.key === 'v') {
+        if (!viewed || !current || event.repeat) return
+        event.preventDefault()
+        viewed.toggle(current)
+        return
+      }
       event.preventDefault()
       move(event.key === 'j' ? 1 : -1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [move])
+  }, [move, viewed, current])
 
   // The rail follows the selection, so walking the list with the keyboard never
   // leaves the current row off-screen — and the focus goes with it, unless the
@@ -226,7 +270,74 @@ export function useDiffReader({
     if (railRef.current?.contains(document.activeElement)) row.focus({ preventScroll: true })
   }, [current?.path])
 
-  return { entries, current, diffs, wrap, setWrap, setSelected, move, railRef, selectedRef }
+  const at = current ? (entryIndex.get(current.path) ?? 0) : 0
+  return {
+    entries,
+    current,
+    at,
+    diffs,
+    viewed,
+    wrap,
+    setWrap,
+    setSelected,
+    move,
+    railRef,
+    selectedRef,
+  }
+}
+
+interface Viewed {
+  has: (entry: TaskFile) => boolean
+  /** Whether what is on screen can be remembered: it has been read, or git names it. */
+  can: (entry: TaskFile) => boolean
+  toggle: (entry: TaskFile) => void
+}
+
+/** The viewed marks of one task; undefined when these entries are not a task's. */
+function useViewed(
+  task: string | undefined,
+  entries: readonly TaskFile[],
+  diffs: DiffView,
+): Viewed | undefined {
+  const { files, set } = useViewedMarks(task)
+  // A marked file with no id from git is read again, so its mark can be checked. One at a time:
+  // there can be many, and none of them is what the reader is waiting for.
+  useEffect(() => {
+    if (!files) return
+    let stopped = false
+    const check = async (): Promise<void> => {
+      for (const entry of entries) {
+        if (stopped) return
+        const mark = files[entry.path]
+        if (mark && !stillViewed(mark, entry, undefined)) await diffs.load(entry)
+      }
+    }
+    void check()
+    return () => {
+      stopped = true
+    }
+  }, [files, entries, diffs])
+  return useMemo(() => {
+    if (!files) return undefined
+    const read = (entry: TaskFile): string | undefined => diffs.states.get(entry.path)?.mark
+    const has = (entry: TaskFile): boolean => stillViewed(files[entry.path], entry, read(entry))
+    const can = (entry: TaskFile): boolean =>
+      entry.contents !== undefined || read(entry) !== undefined
+    return {
+      has,
+      can,
+      toggle: (entry) => {
+        if (has(entry)) set(entry.path, null)
+        else if (can(entry)) {
+          const diff = read(entry)
+          set(entry.path, {
+            ...(entry.contents === undefined ? {} : { contents: entry.contents }),
+            ...(diff === undefined ? {} : { diff }),
+          })
+        }
+      },
+    }
+  }, [files, set, diffs])
 }
 type DiffReader = ReturnType<typeof useDiffReader>
 
@@ -243,31 +354,30 @@ export function DiffTools({
       {/* The totals land when every file has been visited: a figure that
           climbs while the reader visits files is a progress bar wearing a
           number's clothes. */}
-      <DiffTotals cache={diffs} count={entries.length} title={totalsTitle} />
-      <button
-        data-pressable
-        type="button"
-        className="diff-sheet-tool"
+      <DiffTotals cache={diffs} entries={entries} title={totalsTitle} />
+      <IconButton
+        label="Wrap long lines"
         aria-pressed={wrap}
-        title={wrap ? 'Wrap long lines — on' : 'Wrap long lines — off'}
-        onClick={() => {
-          setWrap(!wrap)
-        }}
+        className="aria-pressed:bg-chip aria-pressed:text-text-strong"
+        onClick={() => setWrap(!wrap)}
       >
         <WrapText size={14} aria-hidden="true" />
-      </button>
+      </IconButton>
     </>
   )
 }
 
 /** The file rail and the chosen file's diff, for any sheet that shows changes. */
 export function DiffReading({
-  reader: { entries, current, diffs, wrap, setSelected, move, railRef, selectedRef },
+  reader: { entries, current, at, diffs, viewed, wrap, setSelected, move, railRef, selectedRef },
   empty,
+  below,
 }: {
   reader: DiffReader
   /** What the pane says when there are no files. */
   empty: string
+  /** Stays under the diff while it scrolls. */
+  below?: ReactNode
 }): JSX.Element {
   return (
     <div className="diff-sheet">
@@ -296,7 +406,11 @@ export function DiffReading({
         }}
       >
         <div className="diff-rail-head">
-          {entries.length} {entries.length === 1 ? 'file' : 'files'}
+          {viewed ? (
+            <ViewedCount viewed={viewed} entries={entries} />
+          ) : (
+            `${entries.length} ${entries.length === 1 ? 'file' : 'files'}`
+          )}
           <span className="diff-rail-hint">j / k</span>
         </div>
         {entries.map((entry) => (
@@ -304,6 +418,7 @@ export function DiffReading({
             key={entry.path}
             entry={entry}
             cache={diffs}
+            viewed={viewed}
             selected={entry.path === current?.path}
             rowRef={entry.path === current?.path ? selectedRef : undefined}
             onSelect={() => setSelected(entry.path)}
@@ -312,31 +427,67 @@ export function DiffReading({
       </nav>
       <div className="diff-pane">
         {current ? (
-          <FilePane key={current.path} entry={current} cache={diffs} wrap={wrap} />
+          <FilePane
+            key={current.path}
+            entry={current}
+            cache={diffs}
+            wrap={wrap}
+            viewed={viewed}
+            at={at}
+            count={entries.length}
+            move={move}
+          />
         ) : (
           <div className="diff-empty">{empty}</div>
         )}
+        {below}
       </div>
     </div>
   )
 }
 
+const ViewedCount = observer(function ViewedCount({
+  viewed,
+  entries,
+}: {
+  viewed: Viewed
+  entries: readonly TaskFile[]
+}): JSX.Element {
+  const done = entries.filter((entry) => viewed.has(entry)).length
+  return (
+    <span>
+      {done} of {entries.length} viewed
+    </span>
+  )
+})
+
 /** One rail row: axis badge, file name, its counts, and the folder it lives in. */
 const FileRow = observer(function FileRow({
   entry,
   cache,
+  viewed,
   selected,
   rowRef,
   onSelect,
 }: {
-  entry: StatusEntry
+  entry: TaskFile
   cache: DiffCache
+  viewed: Viewed | undefined
   selected: boolean
   rowRef?: React.RefObject<HTMLButtonElement | null>
   onSelect: () => void
 }): JSX.Element {
   const parsed = cache.states.get(entry.path)?.parsed
   const { dir, name } = splitPath(entry.path)
+  const seen = viewed?.has(entry) === true
+  // A read diff is newer than the list it was opened from.
+  const counts = parsed
+    ? parsed.binary
+      ? null
+      : parsed
+    : entry.added === undefined
+      ? null
+      : { added: entry.added, removed: entry.removed ?? 0 }
   return (
     <button
       ref={rowRef}
@@ -344,18 +495,24 @@ const FileRow = observer(function FileRow({
       aria-current={selected}
       data-pressable
       data-path={entry.path}
+      data-viewed={seen || undefined}
       className="diff-file"
       title={`${entryStatus(entry)} — ${entry.path}`}
       onClick={onSelect}
     >
       <span className={`diff-file-badge diff-tone-${entryTone(entry)}`}>{entryBadge(entry)}</span>
       <span className="diff-file-name">{name}</span>
-      {parsed && !parsed.binary && (
-        <span className="diff-file-counts">
-          {parsed.added > 0 && <span className="diff-count-add">+{parsed.added}</span>}
-          {parsed.removed > 0 && <span className="diff-count-del">−{parsed.removed}</span>}
-        </span>
-      )}
+      <span className="diff-file-counts">
+        {counts && counts.added > 0 && <span className="diff-count-add">+{counts.added}</span>}
+        {counts && counts.removed > 0 && <span className="diff-count-del">−{counts.removed}</span>}
+        {(entry.binary || parsed?.binary) && <span className="diff-file-kind">binary</span>}
+        {seen && (
+          <>
+            <Check size={12} aria-hidden="true" className="diff-file-seen" />
+            <span className="sr-only">viewed</span>
+          </>
+        )}
+      </span>
       {dir !== '' && (
         <span className="diff-file-dir" dir="rtl">
           <bdi>{dir}</bdi>
@@ -367,15 +524,17 @@ const FileRow = observer(function FileRow({
 
 const DiffTotals = observer(function DiffTotals({
   cache,
-  count,
+  entries,
   title,
 }: {
   cache: DiffCache
-  count: number
+  entries: readonly TaskFile[]
   title: string
 }): JSX.Element | null {
-  const totals = cache.totals
-  if (count === 0 || totals.settled !== count) return null
+  // A task's list arrives with its counts; the others are counted as they are read.
+  const listed = entries.some((entry) => entry.added !== undefined)
+  const totals = listed ? changeTotals(entries) : cache.totals
+  if (entries.length === 0 || (!listed && cache.totals.settled !== entries.length)) return null
   return (
     <span className="diff-sheet-totals" title={title}>
       <span className="diff-count-add">+{totals.added}</span>
@@ -389,10 +548,19 @@ const FilePane = observer(function FilePane({
   entry,
   cache,
   wrap,
+  viewed,
+  at,
+  count,
+  move,
 }: {
   entry: StatusEntry
   cache: DiffCache
   wrap: boolean
+  viewed: Viewed | undefined
+  /** This file's place among `count` files. */
+  at: number
+  count: number
+  move: (delta: number) => void
 }): JSX.Element {
   const state = cache.states.get(entry.path)
   const { dir, name } = splitPath(entry.path)
@@ -412,6 +580,41 @@ const FilePane = observer(function FilePane({
           <span className="diff-head-counts">
             <span className="diff-count-add">+{parsed.added}</span>
             <span className="diff-count-del">−{parsed.removed}</span>
+          </span>
+        )}
+        {viewed && (
+          <Hint label={viewed.can(entry) ? 'Mark as viewed' : 'Not read yet'} shortcut="v">
+            <label className="diff-head-viewed" htmlFor="diff-viewed">
+              <Checkbox
+                id="diff-viewed"
+                checked={viewed.has(entry)}
+                disabled={!viewed.can(entry) && !viewed.has(entry)}
+                onCheckedChange={() => viewed.toggle(entry)}
+              />
+              Viewed
+            </label>
+          </Hint>
+        )}
+        {count > 1 && (
+          <span className="diff-head-steps">
+            <IconButton
+              label="Previous file"
+              shortcut="k"
+              size="xs"
+              disabled={at === 0}
+              onClick={() => move(-1)}
+            >
+              <ChevronUp aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label="Next file"
+              shortcut="j"
+              size="xs"
+              disabled={at === count - 1}
+              onClick={() => move(1)}
+            >
+              <ChevronDown aria-hidden="true" />
+            </IconButton>
           </span>
         )}
       </header>
@@ -479,6 +682,7 @@ function useDiffs({
   machineId,
   sources,
   commit,
+  task,
 }: {
   entries: StatusEntry[]
   entry: StatusEntry | undefined
@@ -486,23 +690,27 @@ function useDiffs({
   machineId?: MachineId
   sources?: Record<string, string>
   commit?: { sha: string }
+  task?: { base: string } | undefined
 }): DiffView {
   const refreshSignal = useCheckoutSignal(machineId, cwd)
   const {
     diff: gitDiffFile,
     commitDiffFile: gitCommitDiffFile,
+    sinceDiffFile: gitSinceDiffFile,
     read: readFileScoped,
   } = useCommands<Trpc>().files
   const commitSha = commit?.sha
+  const sinceSha = task?.base
   // biome-ignore lint/correctness/useExhaustiveDependencies: the inventory is part of this opening's identity.
   const view = useMemo(
     () =>
       new DiffView(
         cwd,
         machineId,
-        { gitDiffFile, gitCommitDiffFile, readFileScoped, refreshSignal },
+        { gitDiffFile, gitCommitDiffFile, gitSinceDiffFile, readFileScoped, refreshSignal },
         sources,
         commitSha,
+        sinceSha,
       ),
     [
       refreshSignal,
@@ -511,8 +719,10 @@ function useDiffs({
       machineId,
       sources,
       commitSha,
+      sinceSha,
       gitDiffFile,
       gitCommitDiffFile,
+      gitSinceDiffFile,
       readFileScoped,
     ],
   )

@@ -117,6 +117,7 @@ describe('legacy and view-owned answers on identical fixtures', () => {
     const sheet = new DiffView('/repo', undefined, {
       ...ports,
       gitCommitDiffFile: async () => ({ ok: true, output: diff }),
+      gitSinceDiffFile: async () => ({ ok: true, output: diff }),
     })
     await sheet.load(tracked)
     expect(sheet.states.get(tracked.path)?.parsed).toEqual(parseDesktopDiff(diff))

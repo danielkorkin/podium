@@ -92,7 +92,7 @@
   color: var(--live);
 }
 .diff-tone-unstaged {
-  color: var(--warning);
+  color: var(--secondary-foreground);
 }
 .diff-tone-untracked {
   color: var(--text-dim);
@@ -433,6 +433,72 @@
   opacity: 0.5;
   pointer-events: none;
 }
+/* What to know about the whole set, one line above the files. */
+.diff-sheet-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bar);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.diff-sheet-since {
+  flex: none;
+  margin-left: 4px;
+}
+
+/* A viewed file steps back, so the eye goes to what is left. */
+.diff-file[data-viewed] .diff-file-name,
+.diff-file[data-viewed] .diff-count-add,
+.diff-file[data-viewed] .diff-count-del {
+  color: var(--text-dim);
+}
+.diff-file-seen {
+  flex: none;
+  align-self: center;
+  color: var(--muted-foreground);
+}
+.diff-file-kind {
+  color: var(--text-dim);
+}
+.diff-head-viewed {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  gap: 7px;
+  color: var(--secondary-foreground);
+  cursor: pointer;
+  font-size: 12px;
+}
+.diff-head-steps {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  gap: 2px;
+}
+
+/* THE DECISION, under the diff and never scrolled away with it: the change and
+   what to do about it stay in one view. It gives way before the code does. */
+.diff-decision {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45%;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--border);
+  overflow-y: auto;
+}
+.diff-decision-line {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 /* A narrow window takes it out of the rail's second line and its width before
    it takes anything off the code — the pane is the reason the sheet exists. */
 @media (max-width: 760px) {

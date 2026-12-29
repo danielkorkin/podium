@@ -115,6 +115,29 @@ describe('git machine queries', () => {
     expect(f.sent).toEqual([])
   })
 
+  it.each([
+    'mergeBase',
+    'sinceFiles',
+    'sinceDiffFile',
+    'sinceLog',
+  ] as const)('passes %s on only for a commit id', async (op) => {
+    const f = await harness()
+    const ask = (sha: string) =>
+      f.service.ask(
+        K.gitRead,
+        machineId,
+        { op, cwd: '/repo', args: { sha, path: 'a.ts' } },
+        { member },
+      )
+    for (const sha of ['main', 'HEAD', '--output=/tmp/x', ''])
+      await expect(ask(sha)).rejects.toMatchObject({ reason: 'invalid' })
+    expect(f.sent).toEqual([])
+    const promise = ask('abcdef1234')
+    await sent(f, 1)
+    f.answer('')
+    expect(await promise).toEqual({ ok: true, output: '' })
+  })
+
   it('reads the agents’ own tools for everywhere or a known repository, and nowhere else', async () => {
     const f = await harness()
     const ask = (request: { cwd?: string }) =>

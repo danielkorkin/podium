@@ -11,6 +11,8 @@ export interface DiffState {
   parsed?: ParsedDiff
   error?: string | null
   note?: string
+  /** What the reader was shown, in short; a viewed mark holds only while it is the same. */
+  mark?: string
 }
 interface DiffPorts {
   refreshSignal?: AnswerSignal
@@ -25,6 +27,14 @@ interface DiffPorts {
     sha: string
     path: string
   }) => Promise<{ ok: boolean; output: string }>
+  /** One file against the commit a task started from; `from` is a renamed file's old name. */
+  gitSinceDiffFile: (input: {
+    machineId?: MachineId
+    root: string
+    sha: string
+    path: string
+    from?: string
+  }) => Promise<{ ok: boolean; output: string }>
   readFileScoped: (
     scope: { kind: 'worktree'; machineId?: MachineId; root: string },
     path: string,
@@ -35,6 +45,17 @@ interface DiffPorts {
     >
   >
 }
+
+/** A short fingerprint (FNV-1a) of the diff that was read, with its length. */
+export function diffMark(text: string): string {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  return `${text.length}:${(hash >>> 0).toString(36)}`
+}
+const read = (text: string): Pick<DiffState, 'parsed' | 'mark'> => ({
+  parsed: parseDiff(text),
+  mark: diffMark(text),
+})
 
 /** Selected-file answers and incremental totals belong to one open diff sheet. */
 export class DiffView {
@@ -49,6 +70,8 @@ export class DiffView {
     private readonly ports: DiffPorts,
     private readonly sources?: Record<string, string>,
     private readonly commitSha?: string,
+    /** Compare the working tree with this commit instead of the last one. */
+    private readonly sinceSha?: string,
   ) {
     // Commit diffs are immutable, explicitly stored for this opening.
     this.refreshes = new AnswerRefresh(async () => {
@@ -85,9 +108,9 @@ export class DiffView {
           path: entry.path,
         })
         if (!result.ok) throw new Error(result.output || 'git could not diff this file.')
-        return { parsed: parseDiff(result.output) }
+        return read(result.output)
       }
-      if (given !== undefined) return { parsed: parseDiff(given) }
+      if (given !== undefined) return read(given)
       if (entry.untracked && entry.path.endsWith('/'))
         return {
           note: 'A new folder. Git lists it as one entry until something inside it is tracked, so there is no diff to show yet.',
@@ -97,19 +120,23 @@ export class DiffView {
           { kind: 'worktree', machineId: this.machineId, root: this.cwd },
           entry.path,
         )
-        if (result.ok && result.content !== undefined)
-          return { parsed: parseDiff(untrackedDiff(result.content)) }
+        if (result.ok && result.content !== undefined) return read(untrackedDiff(result.content))
         if (result.binary) return { note: 'A binary file — there are no text lines to diff.' }
         if (result.tooLarge) return { note: 'This file is too large to read here.' }
         throw new Error(result.error ?? 'This file could not be read.')
       }
-      const result = await this.ports.gitDiffFile({
-        machineId: this.machineId,
-        root: this.cwd,
-        path: entry.path,
-      })
+      const args = { machineId: this.machineId, root: this.cwd, path: entry.path }
+      const since = this.sinceSha
+      const result =
+        since === undefined
+          ? await this.ports.gitDiffFile(args)
+          : await this.ports.gitSinceDiffFile({
+              ...args,
+              sha: since,
+              ...(entry.renamedFrom === undefined ? {} : { from: entry.renamedFrom }),
+            })
       if (!result.ok) throw new Error(result.output || 'git could not diff this file.')
-      return { parsed: parseDiff(result.output) }
+      return read(result.output)
     })
     runInAction(() => {
       if (generation !== this.generation || this.states.get(entry.path) !== pending) return
