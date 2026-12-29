@@ -56,6 +56,7 @@ import { openAddProject } from '@/app/desktop-menu'
 import { IssueReference } from '@/components/IssueReference'
 import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Kbd } from '@/components/ui/kbd'
 import { openProjectGitHub, type ProjectGitHubTab } from '@/features/github/open-project-github'
 import { STAGE_LABELS } from '@/features/issues/issue-card'
 import {
@@ -71,6 +72,7 @@ import { SETTINGS_TABS } from '@/features/settings/page-definitions'
 import { adminSectionOf } from '@/features/settings/surfaces'
 import { openPodiumRepo } from '@/features/tips/github-star-link'
 import { agentIconFor } from '@/lib/agent-tone'
+import { useConfirm } from '@/lib/hooks/use-confirm'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { AgentStatusGlyph, WorkingMark } from '@/lib/motion'
 import { useMyAwayMode, useMyCodingHarness } from '@/lib/my-preferences'
@@ -266,6 +268,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
   onRequestClose: (issue: IssueNavigationModel, reason: IssueCloseReason) => void
 }): JSX.Element {
   const { repos, machines, paneA, openIssueId, selectedIssueId, issues, spawnTargets } = data
+  const confirm = useConfirm()
   const sessionAtPress = useCommandSessionLookup()
   const {
     trpc,
@@ -508,6 +511,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
           setIssueLabels,
           restoreIssue,
           startIssueSession,
+          confirm,
           setOpenIssueId: (id) => setOpenIssueId(id as IssueId),
           setView: (view) => setView(view),
           // Closing goes to the shared guard, not straight to the store action
@@ -1012,11 +1016,11 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
             footer all day now lives — stated once, while it is useful. */}
           <div className="cmdk-foot">
             <span className="cmdk-keys">
-              <kbd>↑↓</kbd>
+              <Kbd>↑↓</Kbd>
               <span>move</span>
-              <kbd>↵</kbd>
+              <Kbd>↵</Kbd>
               <span>run</span>
-              <kbd>esc</kbd>
+              <Kbd>esc</Kbd>
               <span>{query ? 'clear' : 'close'}</span>
             </span>
             <span className="cmdk-count">

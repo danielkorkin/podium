@@ -9,9 +9,12 @@
  * ✕ all close it — and the keyboard route is on the ✕'s own tooltip rather than
  * as a free-standing keycap, matching the sheet tier's rule.
  */
+
 import { X } from 'lucide-react'
 import type { JSX } from 'react'
 import { useEffect } from 'react'
+import { IconButton } from '@/components/ui/icon-button'
+import { Kbd } from '@/components/ui/kbd'
 import { BOARD_SHORTCUTS, shortcutGlyph } from './board-shortcuts'
 
 export function BoardShortcutSheet({ onClose }: { onClose: () => void }): JSX.Element {
@@ -55,28 +58,22 @@ export function BoardShortcutSheet({ onClose }: { onClose: () => void }): JSX.El
       >
         <div className="flex h-9 items-center gap-2 border-hairline-soft border-b bg-bar px-3">
           <span className="label-mono">Board shortcuts</span>
-          <button
-            data-pressable
-            type="button"
-            className="ml-auto grid size-6 place-items-center rounded-[4.8px] text-text-dim transition-colors hover:bg-accent hover:text-foreground"
-            title="Close (esc)"
-            aria-label="Close shortcuts"
+          <IconButton
+            className="ml-auto"
+            size="xs"
+            label="Close shortcuts"
+            shortcut="esc"
             onClick={onClose}
           >
-            <X size={13} aria-hidden="true" />
-          </button>
+            <X aria-hidden="true" />
+          </IconButton>
         </div>
         <dl className="flex flex-col px-3 py-2">
           {BOARD_SHORTCUTS.map((shortcut) => (
             <div key={shortcut.keys.join('|')} className="flex items-center gap-3 py-[3px]">
               <dt className="flex w-[86px] flex-none items-center gap-1">
                 {shortcut.keys.map((key) => (
-                  <kbd
-                    key={key}
-                    className="min-w-[18px] rounded-[4px] border border-border-strong bg-chip px-1 text-center font-mono shell-type-micro text-muted-foreground leading-[16px]"
-                  >
-                    {shortcutGlyph(key)}
-                  </kbd>
+                  <Kbd key={key}>{shortcutGlyph(key)}</Kbd>
                 ))}
               </dt>
               <dd className="m-0 min-w-0 flex-1 text-[12px] text-foreground">{shortcut.label}</dd>

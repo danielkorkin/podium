@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // POD-3911: exercise the real pool after the provider-free action fixture.
 import '@/test-support/mock-pool-fixture'
@@ -41,7 +42,7 @@ vi.mock('@/app/store', () => {
     ({
       trpc: (api ??= {
         settings: {
-          get: { query: vi.fn(async () => ({ gitWorkflow: { } })) },
+          get: { query: vi.fn(async () => ({ gitWorkflow: {} })) },
         },
         issues: {
           events: { query: vi.fn(async () => []) },
@@ -82,6 +83,7 @@ describe('IssuePage sub-issue list (#133)', () => {
         onBack={vi.fn()}
         onNavigate={vi.fn()}
       />,
+      { wrapper: ConfirmProvider },
     )
     expect(screen.getAllByRole('button', { name: /Epic/ }).length).toBeGreaterThan(0)
     const marks = screen.getAllByTestId('issue-edge-archived')
@@ -95,6 +97,7 @@ describe('IssuePage sub-issue list (#133)', () => {
   it('keeps an archived child visible under the parent, marked archived', () => {
     render(
       <IssuePage issue={PARENT} orderedIds={[PARENT.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
     const list = screen.getByTestId('sub-issues')
     // Both children render — the archived one is NOT dropped.
@@ -120,6 +123,7 @@ describe('IssuePage sub-issue list (#133)', () => {
         onBack={vi.fn()}
         onNavigate={vi.fn()}
       />,
+      { wrapper: ConfirmProvider },
     )
     const list = screen.getByTestId('sub-issues')
     const archivedRow = within(list).getByText('Archived child').closest('button')

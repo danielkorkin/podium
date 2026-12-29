@@ -4125,25 +4125,25 @@
     },
     {
       "file": "apps/web/src/features/issues/issue-menu-commands.ts",
-      "holder": "runIssueMenuCommand",
+      "holder": "runIssueMenuCommand/then:callback",
       "rule": "consume:map",
       "tokens": "205f8c35cd2885b87768befa6a036ef3c24eeb52f09a9ea3594d46301f723fbd",
       "gate": [
         "then:6fc6171510488d8c181edf13147bec2c5d9962f16053968c34b4cc660980c0ae",
         "switch:b228e5a3778a12a509b91e33da28198b1cc643c5725cf87e78afb088f8fdabc2",
         "case:136592a6f9b86c19c2ac3525e7cd9018ea6d62713948c3b4be61365460b71d85",
-        "exit:then:15edfa7cecb68f815ce1ec3e2f93eda59b0ba92f5c16de862919c3ffcea4347a"
+        "then:5caf064b5a5eb4674342524d035c88926d4c4c1c91c022f04bcff6a6f5f7f5d7"
       ],
       "origin": [
-        "6beec9149bb500feb42b52244dfd3075db6dc8aa4377390028e82706496d0131"
+        "3a6bbe480480cd430fd5a03bc929c53fcbaf35d5326717fa331216bc0e6f69fb"
       ],
-      "fingerprint": "99e1225b2fafb858bf3111bd10629575276e477b6cb9673a806fc51e56d55413",
+      "fingerprint": "8fb93df2a207d7b2addf68540090f0089a60008a8b160f4b5778e6389036ac10",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of runIssueMenuCommand",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
+      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-210: the action now asks through the shared confirm dialog; same collection, same press. Predecessor: 99e1225b2fafb858bf3111bd10629575276e477b6cb9673a806fc51e56d55413.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -4603,46 +4603,46 @@
       "file": "apps/web/src/features/issues/issue-menu-palette-commands.ts",
       "holder": "issueMenuPaletteCommands/commands/flatMap:callback/map:callback/run/callback",
       "rule": "reader-summary",
-      "tokens": "d5e34a00a145fa7e82e8639f7cbe1f121200faa26e708b81604efdce31a34c25",
+      "tokens": "cdbaa2e7aca2ada8a90a6e081dde1f956fd53a2873168158461ba8b71fb6a7df",
       "gate": [
         "exit:then:6fc6171510488d8c181edf13147bec2c5d9962f16053968c34b4cc660980c0ae"
       ],
       "origin": [
+        "3a6bbe480480cd430fd5a03bc929c53fcbaf35d5326717fa331216bc0e6f69fb",
         "570003f505ff4f9aac9051384237bcbc90dd0b87c83ac0423040189901d24846",
-        "6beec9149bb500feb42b52244dfd3075db6dc8aa4377390028e82706496d0131",
         "b113e78a03300f7c52a422ad46268d024325c5393b6b00a92a600ef146c075bd",
         "d705a7840084cbf09f265329532882761dd59cd72e922cf59ff51762dd6bad14"
       ],
-      "fingerprint": "075b0cc6decc7e2281fd27c6ccbc3e67b8f7bbdb7fd579b5b6ea36c179668ac9",
+      "fingerprint": "09894a1dad79735222c4cc08ae280ed7b1e9afaee6f058c4c9a5b33358776ad3",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of issueMenuPaletteCommands/flatMap:callback/map:callback/run/callback",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-6526 moves the menu's start and agent entries onto the issue's effect record (startIssueSession) instead of the issues.start/addSession routes; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-7489 carries machine capabilities and the setup target through the existing menu projection; the retained operation keeps its source, trigger, bound and classification. The repository-view helper is now shared by handoff and capability selection.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-6526 moves the menu's start and agent entries onto the issue's effect record (startIssueSession) instead of the issues.start/addSession routes; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-7489 carries machine capabilities and the setup target through the existing menu projection; the retained operation keeps its source, trigger, bound and classification. The repository-view helper is now shared by handoff and capability selection. POD-210: the action now asks through the shared confirm dialog; same collection, same press. Predecessor: 075b0cc6decc7e2281fd27c6ccbc3e67b8f7bbdb7fd579b5b6ea36c179668ac9.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "apps/web/src/features/issues/issue-menu-palette-commands.ts",
       "holder": "issueMenuPaletteCommands/commands/flatMap:callback/run/callback",
       "rule": "reader-summary",
-      "tokens": "6f2d0648767f75175213b2472cc4277ca14328b42d9856b875e4ab93976aea59",
+      "tokens": "17234858130a1e90eec6486ff5b0d19366bc836263cd7e253f0aa41212c136b1",
       "gate": [
         "then:6fc6171510488d8c181edf13147bec2c5d9962f16053968c34b4cc660980c0ae"
       ],
       "origin": [
+        "3a6bbe480480cd430fd5a03bc929c53fcbaf35d5326717fa331216bc0e6f69fb",
         "570003f505ff4f9aac9051384237bcbc90dd0b87c83ac0423040189901d24846",
-        "6beec9149bb500feb42b52244dfd3075db6dc8aa4377390028e82706496d0131",
         "b113e78a03300f7c52a422ad46268d024325c5393b6b00a92a600ef146c075bd",
         "d705a7840084cbf09f265329532882761dd59cd72e922cf59ff51762dd6bad14"
       ],
-      "fingerprint": "f6b8caba120b9d5fa989bfd85a645ea7d08a958eec6d654f6816ceffff0bc02d",
+      "fingerprint": "f765535c6370a553e9e828860fe96e510aa7a51d0d8e9a0fe732b6e183ec508b",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of issueMenuPaletteCommands/flatMap:callback/run/callback",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-6526 moves the menu's start and agent entries onto the issue's effect record (startIssueSession) instead of the issues.start/addSession routes; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-7489 carries machine capabilities and the setup target through the existing menu projection; the retained operation keeps its source, trigger, bound and classification. The repository-view helper is now shared by handoff and capability selection.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-6526 moves the menu's start and agent entries onto the issue's effect record (startIssueSession) instead of the issues.start/addSession routes; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-7489 carries machine capabilities and the setup target through the existing menu projection; the retained operation keeps its source, trigger, bound and classification. The repository-view helper is now shared by handoff and capability selection. POD-210: the action now asks through the shared confirm dialog; same collection, same press. Predecessor: f6b8caba120b9d5fa989bfd85a645ea7d08a958eec6d654f6816ceffff0bc02d.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -36452,7 +36452,7 @@
       "file": "apps/web/src/app/CommandPalette.tsx",
       "holder": "PaletteDialogBody/PaletteDialogBody/commands/callback",
       "rule": "reader-summary",
-      "tokens": "611d630cd128863e1d0d9dc4d9e457b1743c941fc2ffeeaa4e1d24f04ce52a74",
+      "tokens": "389474bc97abe45799c4cc3d3f34792a0359ba1191a7fed89d56cd81fa02748f",
       "gate": [
         "then:710271bf8af538b760c2ab5450504474e69ab1b63ae49387a14e1b8f43cf9a0c"
       ],
@@ -36468,20 +36468,20 @@
         "cbc13240809daab518587fe7f9e53889139cbe5ddc6b25b75a3e504413e97d39",
         "df3b11d4cc11bf0fc89f1ba6d715f683dc213d07e1c4dca1fb26bbed0c9d4b66"
       ],
-      "fingerprint": "090fc7ee5bc310a37c052d90784c3b11b53c260e3b1bc10225e1cb07212091e4",
+      "fingerprint": "8fa629bfb0cc8f9a9caa2c6c3f977b71c25d7b7241cb0cfd5bf96970f893c933",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-6707",
       "trigger": "Invocation of PaletteDialogBody/PaletteDialogBody/commands/callback",
       "bound": "No cardinality bound is newly claimed for this transitive collection path.",
-      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement.",
+      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement. POD-210: the action now asks through the shared confirm dialog; same collection, same press. Predecessor: 090fc7ee5bc310a37c052d90784c3b11b53c260e3b1bc10225e1cb07212091e4.",
       "guard": "Exact fingerprint and multiplicity only. This move is not a scan repair; the whole-data scan sweep remains responsible for proving or replacing this path."
     },
     {
       "file": "apps/web/src/app/CommandPalette.tsx",
       "holder": "PaletteDialogBody/PaletteDialogBody/commands/callback",
       "rule": "spread",
-      "tokens": "e0c2214d0c66668d62d98b33b3e99fbed3b20e68dc18ebac8ab596a241fae53d",
+      "tokens": "26fb9e17f57009e6dcf56873cb9e8dbca5ad42f1ba43c036335257a8829e8cda",
       "gate": [
         "then:710271bf8af538b760c2ab5450504474e69ab1b63ae49387a14e1b8f43cf9a0c"
       ],
@@ -36497,20 +36497,20 @@
         "cbc13240809daab518587fe7f9e53889139cbe5ddc6b25b75a3e504413e97d39",
         "df3b11d4cc11bf0fc89f1ba6d715f683dc213d07e1c4dca1fb26bbed0c9d4b66"
       ],
-      "fingerprint": "d1f2b70ce0d305b9f30f68d7f764bbf05e3defff1bce36ee720d55b1cf9dc72d",
+      "fingerprint": "00f2ba423a90457fc3305632968ed9cc6cbb9da7ce55148221b1850a25d47502",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-6707",
       "trigger": "Invocation of PaletteDialogBody/PaletteDialogBody/commands/callback",
       "bound": "No cardinality bound is newly claimed for this transitive collection path.",
-      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement.",
+      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement. POD-210: the action now asks through the shared confirm dialog; same collection, same press. Predecessor: d1f2b70ce0d305b9f30f68d7f764bbf05e3defff1bce36ee720d55b1cf9dc72d.",
       "guard": "Exact fingerprint and multiplicity only. This move is not a scan repair; the whole-data scan sweep remains responsible for proving or replacing this path."
     },
     {
       "file": "apps/web/src/app/CommandPalette.tsx",
       "holder": "PaletteDialogBody/PaletteDialogBody/commands/callback",
       "rule": "helper-consumer",
-      "tokens": "8905357d06ede4b28ce1fc5fefffb00b69a2f090c0d2e7553ca8cf258dcefceb",
+      "tokens": "c87a784d1c682cd7052ba6d3604d8e2ab103aaf7ce67ba57fb38bc9f46dba51a",
       "gate": [
         "then:710271bf8af538b760c2ab5450504474e69ab1b63ae49387a14e1b8f43cf9a0c"
       ],
@@ -36526,13 +36526,13 @@
         "cbc13240809daab518587fe7f9e53889139cbe5ddc6b25b75a3e504413e97d39",
         "df3b11d4cc11bf0fc89f1ba6d715f683dc213d07e1c4dca1fb26bbed0c9d4b66"
       ],
-      "fingerprint": "e64b1cb10326e918c148ab2313138f1326c449283ebd2b24e188eff1f29927cb",
+      "fingerprint": "d254a8e8a93aa81c83b0461b956b65b090fbe344437e23013b1f00e63670f4f9",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-6707",
       "trigger": "Invocation of PaletteDialogBody/PaletteDialogBody/commands/callback",
       "bound": "No cardinality bound is newly claimed for this transitive collection path.",
-      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement.",
+      "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement. POD-210: the action now asks through the shared confirm dialog; same collection, same press. Predecessor: e64b1cb10326e918c148ab2313138f1326c449283ebd2b24e188eff1f29927cb.",
       "guard": "Exact fingerprint and multiplicity only. This move is not a scan repair; the whole-data scan sweep remains responsible for proving or replacing this path."
     },
     {

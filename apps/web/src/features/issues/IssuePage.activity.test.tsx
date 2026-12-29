@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // POD-3911: exercise the real pool after the provider-free action fixture.
 import '@/test-support/mock-pool-fixture'
@@ -81,7 +82,7 @@ vi.mock('@/app/store', () => {
     ({
       trpc: (api ??= {
         settings: {
-          get: { query: vi.fn(async () => ({ gitWorkflow: { } })) },
+          get: { query: vi.fn(async () => ({ gitWorkflow: {} })) },
         },
         issues: {
           events: { query: eventsQuery },
@@ -121,6 +122,7 @@ describe('IssuePage activity feed', () => {
     const issue = makeIssue({ id: 'i-1', repoPath: '/r' })
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
 
     // Events for a different issue ('other') never arrive — only i-1's single 'created'.
@@ -145,6 +147,7 @@ describe('IssuePage activity feed', () => {
     const issue = makeIssue({ id: 'i-1', repoPath: '/r' })
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
     await screen.findByText('moved to Review')
 

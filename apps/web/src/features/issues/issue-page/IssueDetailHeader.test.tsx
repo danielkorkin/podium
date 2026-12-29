@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // POD-3911: mount the current pool boundary, not an absent StoreProvider.
 import '@/test-support/mock-pool-fixture'
@@ -52,6 +53,7 @@ const renderHeader = (sessions: SessionView[] = []): ReturnType<typeof render> =
       onBack={vi.fn()}
       onNavigate={vi.fn()}
     />,
+    { wrapper: ConfirmProvider },
   )
 
 afterEach(cleanup)

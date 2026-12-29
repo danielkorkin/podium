@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { copyToClipboard } from '@/lib/clipboard'
+import { useConfirm } from '@/lib/hooks/use-confirm'
 import { WorkingMark } from '@/lib/motion'
 import { issueRefLong } from '../issue-card'
 import type { IssuePageCommands } from '../issue-page-commands'
@@ -213,6 +214,7 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const [targetQuery, setTargetQuery] = useState('')
+  const confirm = useConfirm()
   const pool = useWorklistPool()
   const page = useIssuePageContext()
   const catalog = useIssuePageCatalog(
@@ -231,30 +233,32 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
     commands.flagForHuman(question || undefined)
   }
 
-  const handleDelete = (): void => {
+  const handleDelete = async (): Promise<void> => {
     const sessionCount = (issue.memberSessionIds ?? []).length
-    const message = `Delete "${issueRefLong(issue)}" and ${sessionCount} session${sessionCount === 1 ? '' : 's'}? The task and sessions can be restored; running processes will be stopped.`
-    if (!window.confirm(message)) return
+    const ok = await confirm({
+      title: 'Delete this task?',
+      description: `"${issueRefLong(issue)}" and ${sessionCount} session${sessionCount === 1 ? '' : 's'}. The task and sessions can be restored; running processes will be stopped.`,
+      confirmLabel: 'Delete',
+    })
+    if (!ok) return
     commands.deleteIssue(onDeleted)
   }
 
-  const handleArchive = (): void => {
+  const handleArchive = async (): Promise<void> => {
     if (issue.archived) {
       commands.toggleArchived()
       return
     }
     const subtree = issue.childCount > 0
-    if (!isFinished(issue)) {
-      const ok = window.confirm(
-        subtree
-          ? 'Archive this open issue and every sub-task beneath it? They will leave active views.'
-          : 'Archive this open issue? It will leave active views.',
-      )
-      if (!ok) return
-    } else if (subtree) {
-      const ok = window.confirm(
-        'Archive this issue and every sub-task beneath it? They will leave active views.',
-      )
+    const open = !isFinished(issue)
+    if (open || subtree) {
+      const ok = await confirm({
+        title: open ? 'Archive this open task?' : 'Archive this task?',
+        description: subtree
+          ? 'It and every sub-task beneath it will leave active views.'
+          : 'It will leave active views.',
+        confirmLabel: 'Archive',
+      })
       if (!ok) return
     }
     commands.toggleArchived()
@@ -270,7 +274,7 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
     'open-pull-request': () => openLinked(issue.prUrl),
     'open-github-issue': () => openLinked(issue.githubIssueUrl),
     'toggle-pin': commands.togglePinned,
-    'toggle-archive': handleArchive,
+    'toggle-archive': () => void handleArchive(),
     'flag-human': flagForHuman,
     // Submenu entries fire per target, not on the trigger.
     supersede: () => {},

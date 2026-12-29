@@ -135,9 +135,9 @@ const StatusDot = ({ tone }: { tone: 'live' | 'busy' | 'idle' | 'bad' }): JSX.El
     aria-hidden
     className={
       tone === 'live'
-        ? 'size-1.5 rounded-full bg-emerald-500'
+        ? 'size-1.5 rounded-full bg-live'
         : tone === 'busy'
-          ? 'size-1.5 animate-pulse rounded-full bg-amber-500'
+          ? 'size-1.5 rounded-full bg-warning'
           : tone === 'bad'
             ? 'size-1.5 rounded-full bg-destructive'
             : 'size-1.5 rounded-full bg-text-faint'

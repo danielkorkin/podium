@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 import '@/test-support/mock-pool-fixture'
 
@@ -171,7 +172,10 @@ function show(setup: Setup = {}) {
     updateIssue,
   }
   const issue = allIssueViewModels((world.current as { replica: never }).replica)[0]!
-  render(<IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />)
+  render(
+    <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+    { wrapper: ConfirmProvider },
+  )
   return { api, updateIssue }
 }
 

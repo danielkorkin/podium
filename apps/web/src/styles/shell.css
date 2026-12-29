@@ -2691,17 +2691,6 @@ button.sync-item:focus-visible,
 .cmdk-keys span:last-child {
   margin-right: 0;
 }
-.cmdk-keys kbd {
-  display: inline-grid;
-  min-width: 15px;
-  height: 14px;
-  padding: 0 3px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--foreground) 10%, transparent);
-  color: var(--muted-foreground);
-  font: inherit;
-  place-items: center;
-}
 .cmdk-count {
   margin-left: auto;
   flex: none;

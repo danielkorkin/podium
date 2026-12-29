@@ -8,6 +8,8 @@ export interface Segment<T extends string> {
   label: string
   icon?: ReactNode
   disabled?: boolean
+  /** What it does, or why it is unavailable; the label when absent. */
+  hint?: string
 }
 
 /**
@@ -60,7 +62,7 @@ export function SegmentedControl<T extends string>({
           data-slot="segment"
           data-pressable
           aria-label={iconOnly ? option.label : undefined}
-          title={iconOnly ? option.label : undefined}
+          title={option.hint ?? (iconOnly ? option.label : undefined)}
           className={cn(
             'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent whitespace-nowrap text-muted-foreground select-none hover:text-foreground data-pressed:border-border-strong data-pressed:bg-(--well-cell) data-pressed:font-medium data-pressed:text-text-strong [&_svg]:shrink-0',
             size === 'sm' ? 'h-6 px-2 type-secondary' : 'h-7 px-2.5 type-primary',

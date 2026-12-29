@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // POD-3911: exercise the real pool after the provider-free action fixture.
 import '@/test-support/mock-pool-fixture'
@@ -94,6 +95,7 @@ const SECOND = makeIssue({ id: 'i-second', seq: 2, repoPath: '/r', title: 'Secon
 function open() {
   const view = render(
     <IssuePage issue={FIRST} orderedIds={[FIRST.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+    { wrapper: ConfirmProvider },
   )
   return {
     switchIssue: () =>
