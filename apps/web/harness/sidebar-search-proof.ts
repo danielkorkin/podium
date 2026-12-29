@@ -37,8 +37,9 @@ try {
   await expect(page.getByTestId('project-group-label').first()).toHaveAttribute('aria-expanded', 'true')
   await page.getByTestId('work-scroll').evaluate(node => { node.scrollTop = 1200 })
   await page.waitForTimeout(100)
+  await page.getByTestId('work-search-open').click()
   await page.getByTestId('work-search-input').fill('synthetic task 1')
-  await expect(page.getByTestId('work-search-count')).toHaveText(/^11\//)
+  await expect(page.getByTestId('work-search-count')).toHaveText(/^11 of /)
   await expect(page.getByText('Synthetic task 10', { exact: true })).toBeInViewport()
   await expect(page.locator('[data-window-row] .shell-work-row-title')).toHaveText(
     Array.from({ length: 11 }, () => /^Synthetic task 1/),

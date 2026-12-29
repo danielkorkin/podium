@@ -5,6 +5,7 @@ import '@/test-support/mock-pool-fixture'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { publishPoolFixture } from '@/test-support/pool-fixture'
+import { filterField, laneItem, pickLane } from '@/test-support/sidebar-actions'
 import { SidebarUnified, WorkSections } from './SidebarUnified'
 
 const selection = vi.hoisted(() => ({
@@ -187,11 +188,10 @@ vi.mock('@/lib/hooks/use-session-guard', () => ({
 
 /** The Closed lane's tab, asserting the count it shows (POD-2074). */
 function closedTab(count: number): HTMLElement {
-  const tab = screen.getByTestId('work-lane-closed')
+  const tab = laneItem('closed')
   expect(tab.textContent).toBe(`Closed${count}`)
   return tab
 }
-const openTab = (): HTMLElement => screen.getByTestId('work-lane-open')
 
 function rowButton(label: string): HTMLElement {
   const span = screen.getByText(label)
@@ -284,26 +284,22 @@ describe('SidebarUnified PINNED section (POD-166, R3)', () => {
     // finished rows — read or not — land in Closed; only selection stickiness
     // keeps a selected finished row open without an explicit tuck.
     const toggle = closedTab(3)
-    expect(toggle.getAttribute('aria-selected')).toBe('false')
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
     expect(screen.queryByText('Closed alpha')).toBeNull()
     expect(screen.queryByText('Closed beta')).toBeNull()
     expect(screen.queryByText('Closed result unseen')).toBeNull()
     expect(screen.getByText('Closed result selected')).toBeTruthy()
 
-    await act(async () => {
-      fireEvent.click(toggle)
-    })
+    await pickLane('closed')
 
-    expect(toggle.getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('work-lane-line').textContent).toContain('Closed 3')
     expect(screen.getByText('Closed alpha')).toBeTruthy()
     expect(screen.getByText('Closed beta')).toBeTruthy()
     expect(screen.getByText('Closed result unseen')).toBeTruthy()
     // The selected open closure is Open's, not Closed's.
     expect(screen.queryByText('Closed result selected')).toBeNull()
 
-    await act(async () => {
-      fireEvent.click(openTab())
-    })
+    await pickLane('open')
     await waitFor(() => expect(screen.queryByText('Closed alpha')).toBeNull())
   })
 
@@ -335,9 +331,8 @@ describe('SidebarUnified PINNED section (POD-166, R3)', () => {
 
   it('keeps a closure clicked in Closed folded, and forgets that latch after focus moves', async () => {
     const { rerender } = render(<SidebarUnified />)
-    await act(async () => {
-      fireEvent.click(closedTab(3))
-    })
+    closedTab(3)
+    await pickLane('closed')
     // The click lands on a folded row: declare the gesture context the pool
     // would learn from the action, then republish so the memo'd pool
     // components re-read the fixture.
@@ -353,18 +348,13 @@ describe('SidebarUnified PINNED section (POD-166, R3)', () => {
     expect(rowButton('Closed alpha').getAttribute('data-selected')).toBe('true')
     expect(rowButton('Closed alpha').getAttribute('data-lane')).toBe('closed')
 
-    await act(async () => {
-      fireEvent.click(openTab())
-    })
+    await pickLane('open')
     await waitFor(() => expect(screen.queryByText('Closed alpha')).toBeNull())
-    await act(async () => {
-      fireEvent.click(closedTab(4))
-    })
+    closedTab(4)
+    await pickLane('closed')
     expect(rowButton('Closed alpha').getAttribute('data-lane')).toBe('closed')
 
-    await act(async () => {
-      fireEvent.click(openTab())
-    })
+    await pickLane('open')
     await act(async () => {
       fireEvent.click(rowButton('Plain issue'))
     })
@@ -388,17 +378,17 @@ describe('SidebarUnified PINNED section (POD-166, R3)', () => {
     render(<SidebarUnified />)
 
     // Tucked means Closed, selected or not; the selection reveals its lane.
-    await waitFor(() => expect(closedTab(4).getAttribute('aria-selected')).toBe('true'))
+    await waitFor(() => expect(closedTab(4).getAttribute('aria-checked')).toBe('true'))
     expect(rowButton('Closed result selected').getAttribute('data-lane')).toBe('closed')
   })
 
   it('counts the selected open closure in the live filter pool', async () => {
     render(<SidebarUnified />)
-    fireEvent.change(screen.getByTestId('work-search-input'), {
+    fireEvent.change(filterField(), {
       target: { value: 'Closed result selected' },
     })
 
-    await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('1/3'))
+    await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('1 of 3'))
     expect(
       rowButton('Closed result selected').closest('[data-testid="folded-work-row"]'),
     ).toBeNull()

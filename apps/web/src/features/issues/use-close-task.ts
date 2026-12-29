@@ -21,7 +21,10 @@ export function useCloseTask(): (
   ids: string | readonly string[],
   reason?: string,
 ) => Promise<unknown> {
-  const { close, setTucked, update } = useCommands<Trpc>().issues
+  const commands = useCommands<Trpc>()
+  const close = commands.issues.close
+  const setTucked = commands.issues.setTucked
+  const update = commands.issues.update
   const pool = useWorklistPool()
   const ui = useUi()
   return useCallback(

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CommandPalette } from '@/app/CommandPalette'
 import { attachWorklistPool, useWorklistPool } from '@/app/store-worklist-pool'
 import { ConfirmProvider } from '@/lib/hooks/use-confirm'
+import { filterField, pickLane } from '@/test-support/sidebar-actions'
 import { referenceState } from '../../../../../tests/worklist/diagnostics/reference-state'
 import { createSidebarFixture } from '../../../test/sidebar-fixture'
 import { SidebarUnified } from './SidebarUnified'
@@ -197,9 +198,7 @@ describe('real sidebar pool cutover', () => {
         { tuckedAt: stamp },
       )
     })
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('work-lane-closed'))
-    })
+    await pickLane('closed')
     expect(screen.getByTestId('folded-work-row').textContent).toContain('2h')
     mode.commits.clear()
     mode.ageCommits.clear()
@@ -260,11 +259,11 @@ describe('real sidebar pool cutover', () => {
     fireEvent.click(screen.getByText('Only responsive target'))
     expect(referenceState(runtime).selectedIssueId).toBe('synthetic-11')
     expect(referenceState(runtime).paneA).toBe('synthetic-session-11')
-    fireEvent.change(screen.getByTestId('work-search-input'), {
+    fireEvent.change(filterField(), {
       target: { value: 'only responsive target' },
     })
     await waitFor(() => expect(screen.getAllByTestId('unified-issue-row')).toHaveLength(1))
-    expect(screen.getByTestId('work-search-count').textContent).toBe('1/8')
+    expect(screen.getByTestId('work-search-count').textContent).toBe('1 of 8')
     expect(mode.reads).toBe(0)
   })
 

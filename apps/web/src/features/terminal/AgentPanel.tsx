@@ -91,6 +91,7 @@ import { OpenTerminalContext } from '@/features/chat/open-terminal'
 import { SessionModelChip } from '@/features/chat/SessionModelChip'
 import { SessionModeChip } from '@/features/chat/SessionPosture'
 import { LazyCheckpointsDialog } from '@/features/git/lazy-checkpoints-dialog'
+import { NextNeedLine } from '@/features/worklist/NextNeedLine'
 import { useClock, useDeadlineNow } from '@/lib/clock-hooks'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { isKnownRefPrefix } from '@/lib/markdown-references'
@@ -1318,6 +1319,9 @@ export const AgentPanel = observer(function AgentPanel({
                   active={gates.terminalActive && effectiveMode !== 'chat'}
                   termBg={termBg}
                 />
+                {effectiveMode !== 'chat' && (
+                  <NextNeedLine sessionId={sessionId} active={active} floating />
+                )}
                 {ready && !atBottom && (
                   <Button
                     type="button"

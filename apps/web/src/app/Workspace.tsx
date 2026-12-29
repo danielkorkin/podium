@@ -54,6 +54,7 @@ import { readFirstTaskDraft } from '@/features/setup/first-task-draft'
 import { MemberMachineStep, useNeedsMemberMachine } from '@/features/setup/MemberMachineStep'
 import { AgentPanelBoundary } from '@/features/terminal/AgentPanelBoundary'
 import { useWarmSet } from '@/features/terminal/use-warm-set'
+import { NeedsYouHome } from '@/features/worklist/NeedsYouHome'
 import { useNewTaskOverlayOpen } from '@/features/worklist/new-task-overlay'
 import { AgentStatusGlyph } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -80,6 +81,7 @@ import {
 import { clearHoveredSession, setHoveredSession } from './session-hover'
 import { REVEAL_IN_DECK_EVENT } from './shell-state'
 import type { FileTab } from './store'
+import { TaskWithoutAgent } from './TaskWithoutAgent'
 import { closeActiveWorkspaceTab } from './workspace-close'
 import { useOrphanWorkspaceSession, useWorkspaceInputs } from './workspace-inputs'
 import { useWorkspaceMission } from './workspace-mission'
@@ -975,6 +977,7 @@ export function Workspace({
     return (
       <section className="native-agents-pane relative" data-testid="workspace-cold-deck">
         <div className="workspace-sheet relative flex min-h-0 flex-1">
+          <NeedsYouHome />
           {needsMemberMachine ? (
             <MemberMachineStep />
           ) : (
@@ -1408,7 +1411,16 @@ function PaneChrome({
               >
                 <MovedConversationPane
                   issueId={issueId}
-                  fallback={<Empty worktree={panelTarget} issueId={issueId} onOpened={onOpened} />}
+                  fallback={
+                    <TaskWithoutAgent
+                      issueId={issueId}
+                      worktree={panelTarget}
+                      onOpened={onOpened}
+                      fallback={
+                        <Empty worktree={panelTarget} issueId={issueId} onOpened={onOpened} />
+                      }
+                    />
+                  }
                 />
               </Suspense>
             ) : (
@@ -1510,7 +1522,7 @@ function PaneSeam({
           grab area around it is invisible until the pointer is on it. */}
       <div
         className={cn(
-          'absolute bg-border transition-colors group-hover:bg-primary/50 group-active:bg-primary/70 group-focus-visible:bg-primary/50',
+          'absolute bg-border transition-colors group-hover:bg-border-strong group-active:bg-text-dim group-focus-visible:bg-ring',
           row
             ? 'inset-y-0 left-1/2 w-px -translate-x-1/2'
             : 'inset-x-0 top-1/2 h-px -translate-y-1/2',
@@ -1562,7 +1574,10 @@ function DropZone({
           ref={setNodeRef}
           data-dropzone={id}
           data-over={isOver ? 'true' : undefined}
-          className={cn(className, isOver && 'bg-primary/15 outline outline-1 outline-primary/45')}
+          className={cn(
+            className,
+            isOver && 'bg-wash-strong outline outline-1 outline-border-strong',
+          )}
         />
       )}
     </drag.DropZone>
@@ -1890,9 +1905,8 @@ function TabContextMenu({
  *
  * THE BUTTON IS THE ＋ MENU, not a hidden tab factory. It is labelled "New
  * panel" because that is the menu's own title and because it OPENS a menu
- * rather than silently creating something; the footnote lists what the menu
- * offers, which is the honest version of a promise this button cannot keep on
- * its own. No shortcut is claimed — nothing in the code registers one for it,
+ * rather than silently creating something; the sentence above it lists what the
+ * menu offers. No shortcut is claimed — nothing in the code registers one for it,
  * and a made-up chord on an empty state is worse than none.
  */
 function Empty({
@@ -1906,30 +1920,26 @@ function Empty({
 }): JSX.Element {
   return (
     <div className="m-auto flex max-w-[430px] flex-col items-center px-12 text-center">
-      <p className="text-[21px] leading-[1.3] font-semibold tracking-[-.02em] text-text-strong">
-        Nothing open in this pane
-      </p>
-      <p className="mt-2.5 text-[13.5px] leading-[1.6] text-muted-foreground text-pretty">
-        A tab is a view — one agent at work, or one file. Pick an agent in the flight deck to watch
-        it here, or open a new panel.
+      <p className="type-title font-semibold text-text-strong">Nothing open in this pane</p>
+      <p className="mt-2 type-primary text-muted-foreground text-pretty">
+        Pick an agent in the flight deck to watch it here, or open an agent, a shell or a file.
       </p>
       <NewPanelMenu
         worktree={worktree}
         issueId={issueId}
         onOpened={onOpened}
         trigger={
-          <button
-            data-pressable
+          <Button
             type="button"
+            variant="outline"
+            className="mt-4"
             data-testid="pane-empty-new-panel"
-            className="mt-5 flex h-[34px] cursor-pointer items-center justify-center gap-2 rounded-[9px] bg-attention/12 px-[15px] text-[12.5px] font-semibold text-attention ring-1 ring-attention/30 ring-inset hover:bg-attention/20"
           >
-            <Plus size={16} aria-hidden="true" />
+            <Plus aria-hidden="true" />
             New panel
-          </button>
+          </Button>
         }
       />
-      <p className="mt-3 font-mono text-[11px] text-text-dim">agent · shell · file</p>
     </div>
   )
 }

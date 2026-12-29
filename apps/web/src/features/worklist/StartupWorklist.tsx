@@ -10,7 +10,7 @@ import { WorkRowShell } from './WorkRowShell'
 export const StartupWorklist = observer(function StartupWorklist({ pool, viewport }: StartupPool) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="worklist-startup">
-      <div className="flex h-12 shrink-0 items-center px-4 shell-type-label text-muted-foreground">
+      <div className="flex h-13 shrink-0 items-center px-4 shell-type-label text-muted-foreground">
         Tasks
       </div>
       <div

@@ -242,7 +242,7 @@ export function ResizableColumn({
           aria-valuenow={width}
           tabIndex={0}
           className={cn(
-            'absolute inset-y-0 z-10 w-1.5 cursor-col-resize hover:bg-primary/40 active:bg-primary/60',
+            'absolute inset-y-0 z-10 w-1.5 cursor-col-resize hover:bg-border-strong active:bg-text-dim',
             handleSide === 'right' ? '-right-0.5' : '-left-0.5',
           )}
           onPointerDown={onHandlePointerDown}

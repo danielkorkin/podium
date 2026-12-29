@@ -4,6 +4,7 @@ import '@/test-support/mock-pool-fixture'
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { laneItem, pickLane } from '@/test-support/sidebar-actions'
 import { SidebarUnified } from './SidebarUnified'
 
 // A live ui-state collection (POD-540): the worklist's group folds SUBSCRIBE to
@@ -169,8 +170,8 @@ describe('closed issue fold lifecycle', () => {
   it('moves snoozed rows to the Snoozed lane, where none is a drag target', async () => {
     render(<SidebarUnified />)
 
-    const toggle = screen.getByTestId('work-lane-snoozed')
-    expect(toggle.getAttribute('aria-selected')).toBe('false')
+    const toggle = laneItem('snoozed')
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
     expect(toggle.textContent).toContain('1')
     expect(screen.queryByText('Snoozed issue')).toBeNull()
 
@@ -192,9 +193,7 @@ describe('closed issue fold lifecycle', () => {
 
   it('archives a closed issue from its hover/focus action', async () => {
     render(<SidebarUnified />)
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('work-lane-closed'))
-    })
+    await pickLane('closed')
     const archiveButton = screen.getByRole('button', {
       name: 'Archive POD-42',
     })
@@ -216,9 +215,7 @@ describe('closed issue fold lifecycle', () => {
     // lane offers no way to archive rows nobody can see.
     expect(screen.queryByRole('button', { name: 'Archive all 2 closed tasks' })).toBeNull()
 
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('work-lane-closed'))
-    })
+    await pickLane('closed')
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Archive all 2 closed tasks' }))
     })

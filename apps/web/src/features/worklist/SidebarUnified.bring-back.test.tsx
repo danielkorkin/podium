@@ -14,6 +14,7 @@ import '@/test-support/mock-pool-fixture'
 //    have would move nothing — the item says so instead of lying.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { pickLane } from '@/test-support/sidebar-actions'
 import { SidebarUnified } from './SidebarUnified'
 
 // A live ui-state collection, as in the lifecycle suite: the tail folds are shut
@@ -165,9 +166,7 @@ vi.mock('@/lib/hooks/use-session-guard', () => ({
 
 /** Open the Closed fold and hand back the folded row carrying `title`. */
 async function foldedRow(title: string): Promise<HTMLElement> {
-  await act(async () => {
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
-  })
+  await pickLane('closed')
   const row = screen.getByText(title).closest('[data-testid=folded-work-row]')
   if (!(row instanceof HTMLElement)) throw new Error(`no folded row for "${title}"`)
   return row
@@ -220,9 +219,7 @@ describe('bring a tucked row back out of the fold (POD-1188)', () => {
 
   it('offers Unsnooze on a snoozed row and clears its deferral', async () => {
     render(<SidebarUnified />)
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('work-lane-snoozed'))
-    })
+    await pickLane('snoozed')
     const row = screen.getByText('Suspended work').closest('[data-testid=folded-work-row]')
     expect(row).toBeTruthy()
     expect((row as HTMLElement).getAttribute('data-lane')).toBe('snoozed')

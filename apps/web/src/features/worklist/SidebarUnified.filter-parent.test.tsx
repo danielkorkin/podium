@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 import { attachWorklistPool } from '@/app/store-worklist-pool'
 import { ConfirmProvider } from '@/lib/hooks/use-confirm'
+import { filterField } from '@/test-support/sidebar-actions'
 import { createSidebarFixture } from '../../../test/sidebar-fixture'
 import { SidebarUnified } from './SidebarUnified'
 
@@ -51,10 +52,10 @@ it('reveals a large in-progress parent by title, ref and number inside a collaps
   fireEvent.click(screen.getByTestId('project-group-label'))
   await waitFor(() => expect(screen.queryByText('Only responsive target')).toBeNull())
 
-  const field = screen.getByTestId('work-search-input')
+  const field = filterField()
   for (const query of ['Only responsive target', 'SYN-2000', '2000']) {
     fireEvent.change(field, { target: { value: query } })
-    await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('1/1'))
+    await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('1 of 1'))
     await screen.findByText('Only responsive target')
     expect(screen.getByTestId('project-group').getAttribute('data-collapsed')).toBe('false')
   }
@@ -73,14 +74,14 @@ it('reveals a matching pinned task and restores its saved fold after clearing th
   fireEvent.click(screen.getByTestId('pinned-section-label'))
   await waitFor(() => expect(screen.queryByText('Only responsive target')).toBeNull())
 
-  fireEvent.change(screen.getByTestId('work-search-input'), { target: { value: 'SYN-1001' } })
-  await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('1/2'))
+  fireEvent.change(filterField(), { target: { value: 'SYN-1001' } })
+  await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('1 of 2'))
   await screen.findByText('Only responsive target')
   expect(screen.getByTestId('pinned-section-label').getAttribute('aria-expanded')).toBe('true')
 
   fireEvent.click(screen.getByTestId('pinned-section-label'))
   await waitFor(() => expect(screen.queryByText('Only responsive target')).toBeNull())
-  fireEvent.change(screen.getByTestId('work-search-input'), {
+  fireEvent.change(filterField(), {
     target: { value: 'Only responsive target' },
   })
   await screen.findByText('Only responsive target')

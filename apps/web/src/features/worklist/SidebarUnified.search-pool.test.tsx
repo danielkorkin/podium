@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 import { attachWorklistPool } from '@/app/store-worklist-pool'
 import { ConfirmProvider } from '@/lib/hooks/use-confirm'
+import { filterField } from '@/test-support/sidebar-actions'
 import { createSidebarFixture } from '../../../test/sidebar-fixture'
 import { SidebarUnified } from './SidebarUnified'
 
@@ -32,8 +33,8 @@ it('renders matching issue content when searching an already expanded repository
   expect(group.getAttribute('data-collapsed')).toBe('false')
   await screen.findByText('Only responsive target')
   const panel = screen.getByTestId('project-group-rows')
-  fireEvent.change(screen.getByTestId('work-search-input'), { target: { value: 'task 1' } })
-  await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('11/40'))
+  fireEvent.change(filterField(), { target: { value: 'task 1' } })
+  await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('11 of 40'))
   await waitFor(() => {
     const rows = [...group.querySelectorAll('[data-window-row]')]
     expect(rows).toHaveLength(11)

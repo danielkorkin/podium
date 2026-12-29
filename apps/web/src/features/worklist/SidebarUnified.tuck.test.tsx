@@ -15,6 +15,7 @@ import '@/test-support/mock-pool-fixture'
 //     outbox entry both reaches the server and paints the optimistic fold.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { laneItem, openFinished } from '@/test-support/sidebar-actions'
 import { SidebarUnified } from './SidebarUnified'
 
 const setIssueTucked = vi.hoisted(() => vi.fn(async () => {}))
@@ -163,7 +164,8 @@ describe('tuck-away persistence (POD-333)', () => {
   it('offers Tuck away on an untucked finish and dismisses through the store action', () => {
     render(<SidebarUnified />)
     // Untucked server truth: the finished row is still live and carries the control.
-    expect(screen.getByTestId('work-lane-closed').textContent).toBe('Closed0')
+    expect(laneItem('closed').textContent).toBe('Closed0')
+    openFinished()
     const control = screen.getByTestId('tuck-away')
 
     fireEvent.click(control)
@@ -193,7 +195,7 @@ describe('tuck-away persistence (POD-333)', () => {
 
     render(<SidebarUnified />)
 
-    expect(screen.getByTestId('work-lane-closed').textContent).toBe('Closed1')
+    expect(laneItem('closed').textContent).toBe('Closed1')
     expect(screen.queryByTestId('tuck-away')).toBeNull()
     expect(setIssueTucked).not.toHaveBeenCalled()
   })
@@ -208,7 +210,7 @@ describe('tuck-away persistence (POD-333)', () => {
     // Folded on first paint, and the control is gone — it is already dismissed.
     // (The fold's own open/collapsed preference is still a local ui-state key;
     // what must NOT come from local storage is WHICH rows are in the fold.)
-    expect(screen.getByTestId('work-lane-closed').textContent).toBe('Closed1')
+    expect(laneItem('closed').textContent).toBe('Closed1')
     expect(screen.queryByTestId('tuck-away')).toBeNull()
     expect(tuckKeys(uiState.get.mock.calls)).toEqual([])
   })
@@ -219,7 +221,7 @@ describe('tuck-away persistence (POD-333)', () => {
     state.tuckedAt = new Date(Date.now() - 10_000).toISOString()
 
     render(<SidebarUnified />)
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
 
     const row = (await screen.findByText('Settled issue')).closest(
       '[data-testid="folded-work-row"]',

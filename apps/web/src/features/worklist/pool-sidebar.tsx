@@ -457,6 +457,7 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
     const leaving = items.filter(
       (item) => item.phase === 'exiting' && wasFinished.current.has(item.key),
     )
+    if (leaving.length === 0) return finishedNow
     return new Set([...finishedNow, ...leaving.map((item) => item.key)])
   }, [finishedNow, items])
   useEffect(() => {
@@ -473,9 +474,21 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
     const value = sidebarView(pool).row(id)
     return value === undefined || value === LOADING ? undefined : value
   }
+  // One list per scope until its rows change: a drag whose order is a new array
+  // reads as a list that changed under it, and ends (`useRowDrag`'s `intact`).
+  const dragOrders = useMemo(() => {
+    const orders = new Map<string, readonly string[]>()
+    for (const [scope, ids] of orderByScope)
+      orders.set(
+        scope,
+        ids.some((id) => finished.has(`issue:${id}`))
+          ? ids.filter((id) => !finished.has(`issue:${id}`))
+          : ids,
+      )
+    return orders
+  }, [orderByScope, finished])
   const { startDrag, dragging, draggedId } = useRowDrag({
-    virtualOrder: (scope) =>
-      orderByScope.get(scope)?.filter((id) => !finished.has(`issue:${id}`)) ?? NO_DRAG_ROWS,
+    virtualOrder: (scope) => dragOrders.get(scope) ?? NO_DRAG_ROWS,
     allowedTargets: (scope, id) => {
       const value = issue(id)
       return scope === 'pinned'

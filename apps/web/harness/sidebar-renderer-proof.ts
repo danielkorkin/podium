@@ -173,6 +173,7 @@ try {
     )
     const folded = await page.locator('[data-testid="folded-work-row"]').allTextContents()
     await checkpoint('tail folds')
+    await page.getByTestId('work-search-open').click()
     await page.getByTestId('work-search-input').fill('only responsive target')
     await page.waitForFunction(
       () => document.querySelectorAll('[data-testid="unified-issue-row"]').length === 1,

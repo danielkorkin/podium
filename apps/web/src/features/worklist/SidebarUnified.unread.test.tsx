@@ -4,6 +4,7 @@ import '@/test-support/mock-pool-fixture'
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { pickLane } from '@/test-support/sidebar-actions'
 import { SidebarUnified } from './SidebarUnified'
 
 // A live ui-state collection (POD-540): the worklist's group folds SUBSCRIBE to
@@ -241,9 +242,7 @@ describe('SidebarUnified unread emphasis + mark-read-on-open', () => {
 
   it('shows a suspended row as one dim line with its snooze marker (#133, POD-293)', async () => {
     render(<SidebarUnified />)
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('work-lane-snoozed'))
-    })
+    await pickLane('snoozed')
     // Suspended work is out of triage: one dim line, no chrome — the alarm icon
     // and full row give way to the fold's own "snoozed …" marker (POD-293).
     const row = screen

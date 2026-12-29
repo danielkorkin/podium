@@ -14,6 +14,7 @@ import { useRowTransitions } from '@/lib/motion'
 import { NeedsYouIcon } from '@/lib/needs-you-icon'
 import { cn } from '@/lib/utils'
 import { heldSlots, liveSlots, type NeedSlot, newSince } from './held-needs'
+import { NeedWords } from './NeedWords'
 
 /** Rows shown before "N more". */
 export const NEEDS_SHOWN = 5
@@ -191,15 +192,7 @@ const NeedRow = observer(function NeedRow({
           )}
         </span>
         <span className="truncate type-secondary text-muted-foreground">
-          <span
-            className={cn(
-              'inline-block font-medium first-letter:uppercase',
-              need.reason === 'failed' ? 'text-destructive' : 'text-attention',
-            )}
-          >
-            {need.reason}
-          </span>
-          {question && ` ${question}`}
+          <NeedWords reason={need.reason} question={question} />
         </span>
       </span>
     </button>

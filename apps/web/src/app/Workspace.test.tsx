@@ -172,6 +172,7 @@ vi.mock('./store', () => ({
 // The original strip/layout fixtures now enter through the pool query. The
 // real app-host and feed boundary are covered by legacy-store-idle.test.tsx.
 vi.mock('./store-worklist-pool', () => ({
+  useWorklistPool: () => null,
   useWorklistPoolProjection: <T,>(read: (pool: MobxPool) => T) =>
     read({
       queries: {

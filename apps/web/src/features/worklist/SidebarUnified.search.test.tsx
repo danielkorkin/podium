@@ -9,7 +9,7 @@ import '@/test-support/mock-pool-fixture'
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { modChord } from '@/lib/mod-chord'
+import { filterField } from '@/test-support/sidebar-actions'
 import { SidebarUnified } from './SidebarUnified'
 
 const ui = vi.hoisted(() => {
@@ -142,7 +142,7 @@ vi.mock('@/lib/hooks/use-session-guard', () => ({
 }))
 
 function field(): HTMLInputElement {
-  return screen.getByTestId('work-search-input') as HTMLInputElement
+  return filterField()
 }
 
 function type(value: string): void {
@@ -165,14 +165,15 @@ afterEach(() => {
 })
 
 describe('SidebarUnified inline filter (POD-1078)', () => {
-  it('advertises the chord until there is a query, then counts the hits', async () => {
+  it('is an icon until it is wanted, then counts the hits', async () => {
     render(<SidebarUnified />)
-    // The counter IS the affordance: it names the shortcut that focuses the
-    // field, so nothing else has to carry a hint for it.
-    expect(screen.getByTestId('work-search-count').textContent).toBe(modChord('F'))
+    expect(screen.queryByTestId('work-search-input')).toBeNull()
+    fireEvent.click(screen.getByTestId('work-search-open'))
+    expect(document.activeElement).toBe(field())
+    expect(screen.queryByTestId('work-search-count')).toBeNull()
     type('rocket')
     expect(field().value).toBe('rocket')
-    await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('2/3'))
+    await waitFor(() => expect(screen.getByTestId('work-search-count').textContent).toBe('2 of 3'))
   })
 
   it('narrows the list to matching rows, across the pinned section and the groups', async () => {
@@ -221,21 +222,24 @@ describe('SidebarUnified inline filter (POD-1078)', () => {
     )
   })
 
-  it('clears back to the whole column, and hands focus back to the field', async () => {
+  it('closes back to the whole column, and hands focus back to its icon', async () => {
     render(<SidebarUnified />)
     type('lander')
     await expectTitles(['Alpha lander'])
     await act(async () => {
       fireEvent.click(screen.getByTestId('work-search-clear'))
     })
-    expect(document.activeElement).toBe(field())
-    expect(field().value).toBe('')
+    expect(screen.queryByTestId('work-search-input')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByTestId('work-search-open'))
     await waitFor(() => expect(titles()).toHaveLength(3))
-    // Escape is the keyboard's version of the same button.
+    // Escape empties the field first, then puts it away.
     type('lander')
     await expectTitles(['Alpha lander'])
     fireEvent.keyDown(field(), { key: 'Escape' })
+    expect(field().value).toBe('')
     await waitFor(() => expect(titles()).toHaveLength(3))
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    expect(screen.queryByTestId('work-search-input')).toBeNull()
   })
 
   it('focuses and selects the field on ⌘F, and on Ctrl+F off the Mac', async () => {

@@ -174,6 +174,13 @@ vi.mock('@/lib/hooks/use-session-guard', () => ({
 
 afterEach(cleanup)
 
+/** The task's row in its project; one that waits is also named in the group on top. */
+const rowOf = (title: string): HTMLElement =>
+  screen
+    .getAllByText(title)
+    .map((text) => text.closest<HTMLElement>('[data-testid="unified-issue-row"]'))
+    .find((row) => row !== null) as HTMLElement
+
 describe('SidebarUnified per-row working grammar (#41)', () => {
   it('replaces the WORKING section with project groups carrying per-row state', () => {
     render(<SidebarUnified />)
@@ -187,8 +194,9 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     expect(groups[0]?.querySelector('[data-testid="project-group-count"]')?.textContent).toBe('8')
     // Both issues render exactly once, inside the group.
     expect(screen.getAllByText('Fully working issue')).toHaveLength(1)
-    expect(screen.getAllByText('Partly working issue')).toHaveLength(1)
-    expect(screen.getAllByText('Reviewable issue')).toHaveLength(1)
+    const rows = screen.getAllByTestId('unified-issue-row').map((row) => row.textContent)
+    for (const title of ['Partly working issue', 'Reviewable issue'])
+      expect(rows.filter((text) => text?.includes(title))).toHaveLength(1)
   })
 
   // POD-1057 (3a): the lifecycle stamp lives in line 1's fixed meta column, not
@@ -197,9 +205,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
   // splitting them is what lets every row's title ellipsize at the same x.
   it('puts the working spinner + clock in the meta column, the word on line 2', () => {
     render(<SidebarUnified />)
-    const workingRow = screen
-      .getByText('Fully working issue')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    const workingRow = rowOf('Fully working issue')
     expect(workingRow.querySelector('[data-phase="working"]')).toBeTruthy()
     const meta = workingRow.querySelector('[data-testid="row-meta-column"]') as HTMLElement
     // The clock is in the meta column; the working mark is line 2's status
@@ -210,10 +216,8 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     expect(workingStatus?.querySelector('.pod-mark')).toBeTruthy()
     expect(workingStatus?.textContent).toContain('Working')
     // The partially-working issue has a question waiting → the row reads
-    // waiting (stillness), and says so in line 2's one ochre sentence.
-    const waitingRow = screen
-      .getByText('Partly working issue')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    // waiting (stillness), and says so in line 2's one sentence.
+    const waitingRow = rowOf('Partly working issue')
     expect(waitingRow.querySelector('[data-phase="waiting"]')).toBeTruthy()
     const waitingStatus = waitingRow.querySelector(
       '[data-testid="row-lifecycle-status"]',
@@ -221,7 +225,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     expect(waitingStatus.getAttribute('data-phase')).toBe('waiting')
     expect(
       waitingStatus.querySelector<HTMLElement>('[data-testid="row-status-phrase"]')?.style.color,
-    ).toBe('var(--attention)')
+    ).toBe('var(--muted-foreground)')
     // ONE ask, so no count leads the sentence — the pill's words earn their
     // place only for a branch whose ask is bigger than this row (POD-1057).
     expect(waitingRow.querySelector('[data-testid="need-count"]')).toBeNull()
@@ -234,9 +238,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
   // stopped".
   it('keeps the working spinner on a waiting row that still has an agent computing', () => {
     render(<SidebarUnified />)
-    const waitingRow = screen
-      .getByText('Partly working issue')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    const waitingRow = rowOf('Partly working issue')
     // Amber keeps line 2 (The Signal Rule): the meta column shows how long the
     // ask has been sitting there, not a second running clock …
     const meta = waitingRow.querySelector('[data-testid="row-meta-column"]') as HTMLElement
@@ -249,9 +251,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     expect(status?.textContent).toContain('Needs you · answer')
     expect(status?.textContent).not.toContain('agents')
     // A waiting row with nothing running stays perfectly still.
-    const merge = screen
-      .getByText('Reviewable issue')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    const merge = rowOf('Reviewable issue')
     expect(merge.querySelector('[data-phase="waiting"]')).toBeTruthy()
     expect(merge.querySelector('.pod-mark')).toBeNull()
   })
@@ -260,9 +260,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
   // row (POD-2074) draws no agent stack either — the Flight Deck owns the fleet.
   it('shows no agent roster, stack or disclosure on a row', () => {
     render(<SidebarUnified />)
-    const waitingRow = screen
-      .getByText('Partly working issue')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    const waitingRow = rowOf('Partly working issue')
     expect(waitingRow.querySelector('[data-testid="issue-fleet-summary"]')).toBeNull()
     expect(waitingRow.querySelector('[data-testid="agent-roster-band"]')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Expand Partly working issue' })).toBeNull()
@@ -271,9 +269,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
 
   it('makes completion explicit and keeps clean git silent', () => {
     render(<SidebarUnified />)
-    const doneRow = screen
-      .getByText('Finished issue')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    const doneRow = rowOf('Finished issue')
     const status = doneRow.querySelector('[data-testid="row-lifecycle-status"]') as HTMLElement
     expect(status.getAttribute('data-phase')).toBe('done')
     // Done is a check and a word, muted, and the row stays in Open until it
@@ -290,17 +286,13 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     render(<SidebarUnified />)
     expect(screen.queryByTestId('started-by-children')).toBeNull()
     expect(screen.queryByText('Nested child')).toBeNull()
-    const parentRow = screen
-      .getByText('Nested parent')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    const parentRow = rowOf('Nested parent')
     expect(parentRow.querySelector('[data-testid="agent-roster-band"]')).toBeNull()
   })
 
   it('shows unmerged done work as a tint-only branch attention chip', () => {
     render(<SidebarUnified />)
-    const row = screen
-      .getByText('Reviewable issue')
-      .closest('[data-testid="unified-issue-row"]') as HTMLElement
+    const row = rowOf('Reviewable issue')
     expect(row.querySelector('[data-phase="waiting"]')).toBeTruthy()
     // POD-293 / POD-1057: a decision row states its ask in words, and those
     // words are the row's whole amber voice — there is no pill and no square
@@ -311,11 +303,9 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     expect(chip.textContent).toBe('Needs you · approve')
     const status = row.querySelector('[data-testid="row-lifecycle-status"]') as HTMLElement
     expect(status.textContent).not.toMatch(/commit|·\s*\d/)
-    // POD-293: the ask is the row's one bronze voice as a plain weighted word —
-    // no boxed chip, no icon (the boxed pill made every review row shout).
+    // The row says it plainly and muted: the group on top is where gold asks.
     const phrase = row.querySelector('[data-testid="row-status-phrase"]') as HTMLElement
-    expect(phrase.style.color).toBe('var(--attention)')
-    expect(phrase.className).toContain('font-semibold')
+    expect(phrase.style.color).toBe('var(--muted-foreground)')
     expect(chip.querySelector('svg')).toBeNull()
     // Git counters stay out of the sidebar.
     expect(row.querySelector('[data-testid="git-stamp"]')).toBeNull()
@@ -327,7 +317,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
   it('names the pending decision on review-stage rows, offer or no offer', () => {
     render(<SidebarUnified />)
     const rowFor = (title: string) =>
-      screen.getByText(title).closest('[data-testid="unified-issue-row"]') as HTMLElement
+      rowOf(title)
 
     const merge = rowFor('Review with branch')
     expect(merge.querySelector('[data-phase="waiting"]')).toBeTruthy()

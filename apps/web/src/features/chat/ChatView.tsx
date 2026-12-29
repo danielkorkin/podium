@@ -15,6 +15,7 @@ import { observer } from 'mobx-react-lite'
 import type { JSX, MutableRefObject, RefObject } from 'react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TranscriptFeedBoundary } from '@/features/chat/TranscriptFeedBoundary'
+import { NextNeedLine } from '@/features/worklist/NextNeedLine'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
 import {
@@ -247,6 +248,7 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
         taskChat
         onExample={putExample}
       />
+      <NextNeedLine sessionId={sessionId} active={active} />
       <ChatComposer
         taRef={chat.taRef}
         draft={draft}

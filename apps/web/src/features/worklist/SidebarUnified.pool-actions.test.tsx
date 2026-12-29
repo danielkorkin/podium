@@ -34,6 +34,7 @@ import { OperatorFocusProvider, useOperatorFocus } from '@/app/operator-focus'
 import { attachWorklistPool, useWorklistPool } from '@/app/store-worklist-pool'
 import { IssueContextMenu } from '@/features/issues/IssueContextMenu'
 import { ConfirmProvider } from '@/lib/hooks/use-confirm'
+import { filterField, laneItem, openFinished } from '@/test-support/sidebar-actions'
 import { allIssueViewModels } from '../../../../../tests/worklist/diagnostics/reference/issue-view-models'
 import { referenceState } from '../../../../../tests/worklist/diagnostics/reference-state'
 import { createSidebarActionsFixture } from '../../../test/sidebar-actions-fixture'
@@ -415,7 +416,10 @@ describe('pool navigation uses the existing gesture semantics', () => {
       .bands.find((band) => band.rowIds.includes(TARGET))!
     const scope = `group:${band.key}`
     const order = drag.options!.virtualOrder!(scope)
-    expect(order).toBe(band.rowIds)
+    // Finished rows are behind their own line, so no drop lands between them.
+    expect(order).toEqual(
+      band.rowIds.filter((id) => !worklistView(pool!).knownRow(id)?.canTuck),
+    )
     await act(async () => {
       fixture.patch('session', value().firstSessionId!, {
         lastActiveAt: new Date(NOW + 1000).toISOString(),
@@ -879,6 +883,7 @@ describe('real pool row mutations and receipts', () => {
         closedAt: new Date(NOW - 600000).toISOString(),
       }),
     )
+    openFinished()
     fireEvent.click(within(row()).getByTestId('tuck-away'))
     const tuck = await request('issues.setTucked')
     expect(tuck.input).toMatchObject({ id: TARGET, tucked: true })
@@ -886,10 +891,11 @@ describe('real pool row mutations and receipts', () => {
     await settle()
     await refuse(tuck)
     expect(projectBand().rowIds).toContain(TARGET)
+    openFinished()
     fireEvent.click(within(row()).getByTestId('tuck-away'))
     await accept(await request('issues.setTucked'))
     await act(async () => patchIssue(fixture, TARGET, { tuckedAt: new Date(NOW).toISOString() }))
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     const folded = await screen.findByText('Only responsive target', {
       selector: '[data-testid="folded-work-row"] *',
     })
@@ -910,7 +916,7 @@ describe('real pool row mutations and receipts', () => {
     expect(bringBack.input).toMatchObject({ id: TARGET, tucked: false })
     await waitFor(() => expect(projectBand().rowIds).toContain(TARGET))
     // Brought back to Open: the row is there once that lane shows (POD-2074).
-    fireEvent.click(screen.getByTestId('work-lane-open'))
+    fireEvent.click(laneItem('open'))
     await waitFor(() => expect(row()?.textContent).toContain('Only responsive target'))
     await settle()
     await refuse(bringBack)
@@ -921,7 +927,7 @@ describe('real pool row mutations and receipts', () => {
     await mount((fixture) =>
       patchIssue(fixture, TARGET, { deferUntil: new Date(NOW + 3600000).toISOString() }),
     )
-    fireEvent.click(screen.getByTestId('work-lane-snoozed'))
+    fireEvent.click(laneItem('snoozed'))
     const title = await screen.findByText('Only responsive target', {
       selector: '[data-testid="snoozed-fold-row"] *',
     })
@@ -944,7 +950,7 @@ describe('real pool row mutations and receipts', () => {
         closedAt: new Date(NOW - 2 * 86400000).toISOString(),
       }),
     )
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     const folded = await screen.findByTestId('folded-work-row')
     fireEvent.contextMenu(folded)
     const blocked = await screen.findByTestId('bring-back-blocked')
@@ -957,7 +963,7 @@ describe('real pool row mutations and receipts', () => {
 
   it('archives through the closed-fold dismiss, hides optimistically and returns on refusal', async () => {
     await mount()
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     fireEvent.click(await screen.findByTestId('closed-issue-archive'))
     await settle()
     expect(
@@ -1203,7 +1209,7 @@ describe('real pool row mutations and receipts', () => {
         tuckedAt: new Date(NOW - 500).toISOString(),
       }),
     )
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     expect(screen.getByTestId('closed-lane-header').textContent).toContain('2 closed this week')
     fireEvent.click(await screen.findByRole('button', { name: 'Archive all 2 closed tasks' }))
     expect(screen.getByTestId('closed-lane-header').textContent).toContain('Archiving…')
@@ -1232,7 +1238,7 @@ describe('real pool row mutations and receipts', () => {
         tuckedAt: new Date(NOW - 500).toISOString(),
       }),
     )
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     fireEvent.click(await screen.findByTestId('closed-issues-archive-all'))
     for (const entry of runtime.services.outbox.queue.pending().filter(isArchive)) {
       expect((screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(
@@ -1292,11 +1298,11 @@ describe('real pool row mutations and receipts', () => {
 
   it('drops the archive Undo when leaving the Closed lane', async () => {
     await mount()
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     fireEvent.click(await screen.findByTestId('closed-issues-archive-all'))
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
-    fireEvent.click(screen.getByTestId('work-lane-open'))
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('open'))
+    fireEvent.click(laneItem('closed'))
     await waitFor(() => expect(screen.queryByTestId('closed-lane-header')).toBeNull())
     expect((await screen.findByTestId('work-lane-empty')).textContent).toBe(
       'Nothing closed in the last 7 days.',
@@ -1326,7 +1332,7 @@ describe('real pool row mutations and receipts', () => {
       patchIssue(fixture, 'synthetic-9', { parentId: 'synthetic-7' })
     })
     // Cold payloads still have formal links and declared archive summaries.
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     fireEvent.click(await screen.findByTestId('closed-issues-archive-all'))
     expect(screen.getByTestId('closed-lane-header').textContent).toContain('Archiving…')
     await act(async () => {
@@ -1367,7 +1373,7 @@ describe('real pool row mutations and receipts', () => {
         tuckedAt: new Date(NOW - 500).toISOString(),
       }),
     )
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     fireEvent.click(await screen.findByTestId('closed-issues-archive-all'))
     const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement
     expect(undo.disabled).toBe(true)
@@ -1387,7 +1393,7 @@ describe('real pool row mutations and receipts', () => {
 
   it('does not restore descendants when a pending parent archive is refused', async () => {
     await mount((fixture) => patchIssue(fixture, 'synthetic-6', { parentId: 'synthetic-5' }))
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     fireEvent.click(await screen.findByTestId('closed-issues-archive-all'))
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await refuse(await request('issues.update', 'synthetic-5'))
@@ -1397,7 +1403,7 @@ describe('real pool row mutations and receipts', () => {
 
   it('does not archive a partial batch while a descendant summary is loading', async () => {
     await mount((fixture) => patchIssue(fixture, 'synthetic-6', { parentId: 'synthetic-5' }))
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
+    fireEvent.click(laneItem('closed'))
     const read = pool!.row.bind(pool!)
     const lookup = vi
       .spyOn(pool!, 'row')
@@ -1426,8 +1432,8 @@ describe('real pool row mutations and receipts', () => {
         tuckedAt: new Date(NOW - 500).toISOString(),
       }),
     )
-    fireEvent.click(screen.getByTestId('work-lane-closed'))
-    fireEvent.change(screen.getByTestId('work-search-input'), {
+    fireEvent.click(laneItem('closed'))
+    fireEvent.change(filterField(), {
       target: { value: 'Only responsive' },
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Archive all 1 closed task' }))

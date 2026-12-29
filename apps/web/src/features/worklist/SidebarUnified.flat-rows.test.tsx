@@ -24,6 +24,7 @@ import '@/test-support/mock-pool-fixture'
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { laneItem, pickLane } from '@/test-support/sidebar-actions'
 import { projectFoldKey } from './fold-keys'
 import { SidebarUnified } from './SidebarUnified'
 
@@ -233,7 +234,8 @@ describe('the worklist is one flat row per mission (POD-516 §1.1)', () => {
       .sort()
     expect(titles).toEqual(['Operator workspace', 'Sidebar unread dot'])
     expect(screen.queryByText('Flight deck spine')).toBeNull()
-    expect(screen.queryByText('Task inspector')).toBeNull()
+    // The sub-task whose agent asks is named once, in the group on top.
+    expect(screen.getByText('Task inspector').closest('[data-testid="needs-row"]')).toBeTruthy()
     for (const name of ['lead', 'spine', 'spine-helper', 'tree', 'inspect']) {
       expect(screen.queryByText(name)).toBeNull()
     }
@@ -259,17 +261,15 @@ describe('the worklist is one flat row per mission (POD-516 §1.1)', () => {
 
   it('keeps descendant attention without a redundant single-leaf tally', async () => {
     render(<SidebarUnified />)
-    // A grandchild session is asking, so the row keeps its attention colour.
+    // A grandchild session is asking, so the row says so, muted: gold words belong to the group on top.
     const status = missionRow().querySelector('[data-testid="row-lifecycle-status"]') as HTMLElement
     // POD-2237 counts leaf tasks: root -> child -> grandchild is one unit.
     // The calm row (POD-2074) says the ask once and omits a redundant 0/1.
     expect(status.textContent).toContain('Needs you · answer')
     expect(status.textContent).not.toMatch(/\d+\/\d+/)
-    // The ochre is on the PHRASE, not the whole line: the trailing facts (git,
-    // the spin-off tick) must not inherit an ask they are not part of.
     expect(
       status.querySelector<HTMLElement>('[data-testid="row-status-phrase"]')?.style.color,
-    ).toBe('var(--attention)')
+    ).toBe('var(--muted-foreground)')
     expect(missionRow().querySelector('[data-testid="need-pill"]')).toBeNull()
     // One ask, so no count leads the sentence.
     expect(missionRow().querySelector('[data-testid="need-count"]')).toBeNull()
@@ -296,7 +296,7 @@ describe('the worklist is one flat row per mission (POD-516 §1.1)', () => {
     const phrase = status.querySelector<HTMLElement>('[data-testid="row-status-phrase"]')
     // The intermediate child is a container; only grandchild and sibling count.
     expect(phrase?.textContent).toBe('Needs you · answer')
-    expect(phrase?.style.color).toBe('var(--attention)')
+    expect(phrase?.style.color).toBe('var(--muted-foreground)')
     const fraction = screen.getByText(`· ${tally}`)
     expect(status.contains(fraction)).toBe(true)
     expect(fraction.classList.contains('text-text-dim')).toBe(true)
@@ -310,9 +310,9 @@ describe('the worklist is one flat row per mission (POD-516 §1.1)', () => {
 
   it('moves closures to the Closed lane, and folds only folders', async () => {
     render(<SidebarUnified />)
-    const closed = screen.getByTestId('work-lane-closed')
+    const closed = laneItem('closed')
     expect(closed.textContent).toContain('1')
-    expect(closed.getAttribute('aria-selected')).toBe('false')
+    expect(closed.getAttribute('aria-checked')).toBe('false')
     expect(screen.queryByText('Balanced desktop shell')).toBeNull()
     // WHAT MAY FOLD, EXHAUSTIVELY: the folder headers. No ROW has a disclosure
     // of its own — that is the tree this column refuses to grow.
@@ -325,9 +325,7 @@ describe('the worklist is one flat row per mission (POD-516 §1.1)', () => {
       expect(['project-group-label', 'pinned-section-label']).toContain(
         button.getAttribute('data-testid'),
       )
-    await act(async () => {
-      fireEvent.click(closed)
-    })
+    await pickLane('closed')
     expect(screen.getByText('Balanced desktop shell')).toBeTruthy()
   })
 
@@ -348,13 +346,9 @@ describe('the worklist is one flat row per mission (POD-516 §1.1)', () => {
     expect(screen.queryByTestId('proposed-issue-fold')).toBeNull()
     expect(screen.queryByText('Review captures')).toBeNull()
     // Not hiding in the two folds that remain, either.
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('work-lane-closed'))
-    })
+    await pickLane('closed')
     expect(screen.queryByText('Review captures')).toBeNull()
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('work-lane-snoozed'))
-    })
+    await pickLane('snoozed')
     expect(screen.queryByText('Review captures')).toBeNull()
   })
 
