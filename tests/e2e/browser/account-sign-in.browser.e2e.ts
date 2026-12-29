@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { devices, expect, test } from '@playwright/test'
+import { LOCAL_DEVICE_SIGN_IN_COOKIE } from '@podium/protocol'
 
 const password = process.env.PODIUM_PASSWORD
 test.skip(!password, 'This check needs a password-protected isolated harness (PODIUM_PASSWORD).')
@@ -23,7 +24,9 @@ test('web signs in through the form, reloads with its cookie, and erases on sign
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForFunction(() => (globalThis as any).__podiumReplicaPath === 'kernel')
   await expect(page.getByLabel('Password', { exact: true })).toBeHidden()
-  const cookie = (await page.context().cookies()).find((row) => row.name === 'podium_session')
+  const cookie = (await page.context().cookies()).find(
+    (row) => row.name === LOCAL_DEVICE_SIGN_IN_COOKIE,
+  )
   expect(cookie?.httpOnly).toBe(true)
   expect(
     await page.evaluate(() =>
@@ -47,7 +50,13 @@ test('web signs in through the form, reloads with its cookie, and erases on sign
   })
   await page.screenshot({ path: resolve(evidence, 'web-account-removal.png'), fullPage: true })
   await settings.getByRole('button', { name: 'Sign out', exact: true }).click()
-  await expect(page.getByLabel('Password', { exact: true })).toBeVisible()
+  // The sign-in form opens once this account's data is erased. Wait for the form itself:
+  // Settings, still open until then, has a Password row of its own.
+  const signInForm = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Sign in', exact: true }) })
+  await expect(signInForm.getByLabel('Password', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(settings).toBeHidden()
   expect(
     await page.evaluate(() =>
       Object.keys(localStorage).filter((key) => key.startsWith('podium.kernel-replica.principal.')),
@@ -81,7 +90,9 @@ test.describe('phone Expo web', () => {
     expect(anonymous.ok()).toBe(true)
     expect((await anonymous.json()).authed).toBe(false)
     await page.goto('/mobile/', { waitUntil: 'domcontentloaded' })
-    await page.getByLabel('Email', { exact: true }).fill('user:sole')
+    // One account with a password: the phone, like the web, asks for the password only.
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0)
     await page.getByLabel('Password', { exact: true }).fill(password!)
     await page.getByRole('button', { name: 'Log in', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'Work', exact: true })).toBeVisible({
@@ -89,7 +100,8 @@ test.describe('phone Expo web', () => {
     })
     await expect(page.getByLabel('Password', { exact: true })).toBeHidden()
     expect(
-      (await page.context().cookies()).find((row) => row.name === 'podium_session')?.httpOnly,
+      (await page.context().cookies()).find((row) => row.name === LOCAL_DEVICE_SIGN_IN_COOKIE)
+        ?.httpOnly,
     ).toBe(true)
     const status = await page.request.get('/auth/status')
     expect((await status.json()).authed).toBe(true)

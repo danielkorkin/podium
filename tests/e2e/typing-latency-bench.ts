@@ -18,6 +18,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { firefox, type Page } from '@playwright/test'
+import { deviceSignInCookieName } from '@podium/protocol'
 
 interface SessionSummary {
   sessionId: string
@@ -141,7 +142,9 @@ async function stopShell(page: Page, sessionId: string): Promise<void> {
 const token = await browserToken()
 const browser = await firefox.launch({ headless: true })
 const context = await browser.newContext({ ignoreHTTPSErrors: true })
-await context.addCookies([{ name: 'podium_session', value: token, url: baseUrl }])
+await context.addCookies([
+  { name: deviceSignInCookieName(new URL(baseUrl).protocol), value: token, url: baseUrl },
+])
 const page = await context.newPage()
 let createdSessionId: string | null = null
 
