@@ -1,6 +1,7 @@
 import { storeStats } from '@podium/client-core/perf'
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider, useClientRuntime } from '@podium/client-core/react'
+import { OPERATOR_WORKFLOW_RIGHTS } from '@podium/client-core/workflow-commands'
 import { asUserId } from '@podium/model/browser'
 import { createRoot } from 'react-dom/client'
 import { referenceState } from '../../../tests/worklist/diagnostics/reference-state'
@@ -10,8 +11,7 @@ import { attachWorklistPool, useWorklistPool } from '../src/app/store-worklist-p
 import type { Trpc } from '../src/app/trpc'
 import { AgentProfiles } from '../src/features/workflows/AgentProfiles'
 import { RunProgress } from '../src/features/workflows/RunProgress'
-import { useWorkflows } from '../src/features/workflows/use-workflows'
-import { OPERATOR_WORKFLOW_RIGHTS } from '../src/features/workflows/workflow-commands'
+import { useWorkflows } from '../src/features/workflows/readers'
 import { createWorkflowsFixture } from './workflows-fixture'
 import '../src/index.css'
 

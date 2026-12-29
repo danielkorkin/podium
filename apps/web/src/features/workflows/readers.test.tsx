@@ -3,6 +3,7 @@ import { storeStats } from '@podium/client-core/perf'
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider, useClientRuntime } from '@podium/client-core/react'
 import { placementOptions } from '@podium/client-core/values'
+import { OPERATOR_WORKFLOW_RIGHTS } from '@podium/client-core/workflow-commands'
 import { omitGone } from '@podium/client-graph/lookup'
 import { createPoolProjection } from '@podium/client-graph/runtime-pool'
 import { workflowMachines, workflowSubject } from '@podium/client-graph/workflow-views'
@@ -29,9 +30,7 @@ import {
 import { createWorkflowsFixture } from '../../../test/workflows-fixture'
 import { AgentProfiles } from './AgentProfiles'
 import { RunProgress } from './RunProgress'
-import { useWorkflowMachines, useWorkflowSubject } from './readers'
-import { useWorkflows } from './use-workflows'
-import { OPERATOR_WORKFLOW_RIGHTS } from './workflow-commands'
+import { useWorkflowMachines, useWorkflowSubject, useWorkflows } from './readers'
 
 beforeAll(() => {
   history.replaceState(null, '', '/?mobxWorkflows=1')

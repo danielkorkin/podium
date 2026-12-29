@@ -1,9 +1,9 @@
+import { OPERATOR_WORKFLOW_RIGHTS, workflowCommands } from '@podium/client-core/workflow-commands'
+import type { WorkflowsSource } from '@podium/client-graph/use-workflows'
 import type { WorkflowDetailWire } from '@podium/protocol'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WorkflowLibrary } from './WorkflowLibrary'
-import type { WorkflowsSource } from './use-workflows'
-import { OPERATOR_WORKFLOW_RIGHTS, workflowCommands } from './workflow-commands'
 
 afterEach(cleanup)
 

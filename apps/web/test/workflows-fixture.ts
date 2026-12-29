@@ -1,7 +1,7 @@
+import type { AgentProfileRow } from '@podium/client-graph/use-workflows'
 import { asMachineId, asSessionId, type MachineWire } from '@podium/model/browser'
 import type { WorkflowDetailWire, WorkflowRunWire } from '@podium/protocol'
 import type { Trpc } from '../src/app/trpc'
-import type { AgentProfileRow } from '../src/features/workflows/use-workflows'
 import { createHeaderFixture } from './header-fixture'
 
 /** Synthetic workflow records over the actual provider runtime and replica:

@@ -18,9 +18,9 @@
  * it by the issue's worktree, never on "whatever is available".
  */
 import { profilePlacement } from '@podium/client-core/values'
+import type { WorkflowsSource } from '@podium/client-graph/use-workflows'
 import type { JSX } from 'react'
 import { useWorkflowMachines } from './readers'
-import type { WorkflowsSource } from './use-workflows'
 import { Empty } from './workflow-ui'
 
 const PLACEMENT_WORDS: Record<string, string> = {

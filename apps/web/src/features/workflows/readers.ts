@@ -1,8 +1,21 @@
-import { workflowMachines, workflowSubject } from '@podium/client-graph/workflow-views'
+import { useWorkflowsSource, type WorkflowsSource } from '@podium/client-graph/use-workflows'
+import {
+  type WorkflowRecords,
+  workflowMachines,
+  workflowRecords,
+  workflowSubject,
+} from '@podium/client-graph/workflow-views'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
 import type { WorkflowRunWire } from '@podium/protocol'
 import { useCallback } from 'react'
 import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
+
+/** The workflow records of the web's pool, with their selection and writes. */
+export function useWorkflows(): WorkflowsSource {
+  return useWorkflowsSource(
+    useWorklistPoolProjection<WorkflowRecords | null>(workflowRecords, null),
+  )
+}
 
 const EMPTY_MACHINES: ReturnType<typeof workflowMachines> = { views: [], pending: 1 }
 export function useWorkflowMachines() {

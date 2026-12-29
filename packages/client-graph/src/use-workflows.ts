@@ -1,4 +1,3 @@
-import { useRequestClient } from '@podium/client-core/react'
 /**
  * THE WORKFLOWS SOURCE (POD-647; synced records since POD-6676): the one hook
  * the workflow screen reads, so the components own no fetching, dispatch or
@@ -36,7 +35,9 @@ import { useRequestClient } from '@podium/client-core/react'
  * tombstone, no toast and no re-request of the vanished id.
  */
 
-import { type WorkflowRecords, workflowRecords } from '@podium/client-graph/workflow-views'
+import type { PodiumClientApi } from '@podium/client-core/api'
+import { useRequestClient } from '@podium/client-core/react'
+import type { WorkflowCommand } from '@podium/client-core/workflow-commands'
 import type {
   AgentProfileWire,
   WorkflowBindingWire,
@@ -44,12 +45,9 @@ import type {
   WorkflowRunRecord,
   WorkflowWire,
 } from '@podium/model/browser'
-import type { WorkflowRunEventWire } from '@podium/protocol'
-import { submitNow } from '@podium/protocol'
+import { type SyncSubmitTransport, submitNow, type WorkflowRunEventWire } from '@podium/protocol'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
-import type { Trpc } from '@/app/trpc'
-import type { WorkflowCommand } from './workflow-commands'
+import type { WorkflowRecords } from './workflow-views'
 
 /*
  * What the screen reads of each record: its stored fields and the few derived
@@ -66,6 +64,16 @@ export type AgentProfileRow = Readonly<AgentProfileWire> & { readonly machineNam
 export type WorkflowRunRow = Readonly<WorkflowRunRecord> & {
   readonly revision?: Pick<WorkflowRevisionWire, 'version'> | undefined
 }
+
+/** The slice of the server's router these hooks call. */
+type WorkflowsApi = PodiumClientApi &
+  SyncSubmitTransport & {
+    readonly workflows: {
+      readonly status: {
+        query(input: { runId: string }): Promise<{ history: readonly WorkflowRunEventWire[] }>
+      }
+    }
+  }
 
 /** The open workflow and its revisions, newest first. */
 export interface WorkflowDetail {
@@ -103,11 +111,11 @@ const NO_RECORDS: WorkflowRecords = {
   runs: EMPTY,
 }
 
-export function useWorkflows(): WorkflowsSource {
+/** `held`: this app's own pool projection of {@link workflowRecords}, null while its pool loads. */
+export function useWorkflowsSource(held: WorkflowRecords | null): WorkflowsSource {
   // A service handle for the writes: the records themselves come from the pool.
-  const trpc = useRequestClient<Trpc>()
-  const pool = useWorklistPool()
-  const records = useWorklistPoolProjection(workflowRecords, NO_RECORDS)
+  const trpc = useRequestClient<WorkflowsApi>()
+  const records = held ?? NO_RECORDS
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -165,7 +173,7 @@ export function useWorkflows(): WorkflowsSource {
     runs,
     detail,
     selectedId: open,
-    loading: pool === null,
+    loading: held === null,
     error,
     notice,
     showHistory,
@@ -189,7 +197,7 @@ export interface RunHistory {
  * when the run moves, so a new act shows.
  */
 export function useRunHistory(runId: string, open: boolean, revision: unknown): RunHistory {
-  const trpc = useRequestClient<Trpc>()
+  const trpc = useRequestClient<WorkflowsApi>()
   const [state, setState] = useState<RunHistory>({ events: null, loading: false, error: null })
   // biome-ignore lint/correctness/useExhaustiveDependencies: `revision` re-asks when the run moves; trpc is a stable store singleton.
   useEffect(() => {

@@ -27,14 +27,18 @@
  * human is shown as such rather than attributed to the operator by default.
  */
 import { currentStepOf, runAdvances, runAttribution } from '@podium/client-core/values'
+import { type WorkflowRights, workflowCommands } from '@podium/client-core/workflow-commands'
+import {
+  useRunHistory,
+  type WorkflowRunRow,
+  type WorkflowsSource,
+} from '@podium/client-graph/use-workflows'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
 import { Check } from 'lucide-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useWorkflowSubject } from './readers'
-import { useRunHistory, type WorkflowRunRow, type WorkflowsSource } from './use-workflows'
-import { type WorkflowRights, workflowCommands } from './workflow-commands'
 import { CommandButton, Empty, OpaqueReference, statusClass } from './workflow-ui'
 
 export function RunProgress({

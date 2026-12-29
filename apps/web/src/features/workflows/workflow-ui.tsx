@@ -9,11 +9,12 @@
  * makes "what does this surface write, and what does each write require"
  * answerable by reading the table instead of the JSX.
  */
+
+import type { WorkflowCommand, WorkflowRights } from '@podium/client-core/workflow-commands'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 import { cloneElement, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import type { WorkflowCommand, WorkflowRights } from './workflow-commands'
 
 export function Empty({ children }: { children: string }): JSX.Element {
   return (
@@ -48,10 +49,7 @@ export function Field({
   )
 }
 
-export type Dispatch = <TInput>(
-  command: WorkflowCommand<TInput>,
-  input: TInput,
-) => Promise<boolean>
+export type Dispatch = <TInput>(command: WorkflowCommand<TInput>, input: TInput) => Promise<boolean>
 
 /**
  * Dispatch one command contract on click.

@@ -14,6 +14,8 @@
  */
 
 import { workflowLibraryEntries, workflowRevisionDetail } from '@podium/client-core/values'
+import { type WorkflowRights, workflowCommands } from '@podium/client-core/workflow-commands'
+import type { WorkflowsSource } from '@podium/client-graph/use-workflows'
 import type { WorkflowBindingTarget, WorkflowScope } from '@podium/protocol'
 import { Plus, ShieldCheck } from 'lucide-react'
 import type { FormEvent, JSX } from 'react'
@@ -21,8 +23,6 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useWorkflowEditDraft } from './use-workflow-edit-draft'
-import type { WorkflowsSource } from './use-workflows'
-import { type WorkflowRights, workflowCommands } from './workflow-commands'
 import { CommandButton, type Dispatch, Empty, Field } from './workflow-ui'
 
 function parseSteps(raw: string): unknown[] {

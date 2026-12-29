@@ -380,6 +380,11 @@
       "types": "./test-support/reference-commands.ts",
       "import": "./test-support/reference-commands.ts"
     },
+    "./workflow-commands": {
+      "@podium/source": "./src/workflow-commands.ts",
+      "types": "./src/workflow-commands.ts",
+      "import": "./src/workflow-commands.ts"
+    },
     "./app-error": {
       "@podium/source": "./src/app-error.ts",
       "types": "./src/app-error.ts",
