@@ -95,5 +95,6 @@ Do not use it for anything already reversible (rename, stage, read): apply those
   replace `placeholder('…')` in its route file and remove `soon`; its row then appears for everyone.
 - A screen behind a Labs flag names it in `places.ts` as `feature`. Row and screen both follow it.
 - Headers are solid (`solidHeaderOptions`). Use `Screen`, which does it, and `sheetOptions` for a
-  native sheet.
+  native sheet. With a large title, use `solidLargeHeaderOptions`: iOS 26 draws that title behind the
+  bar, so the bar is clear at rest and solid once the page scrolls.
 - `tabLinkHref` lists the links that open a tab.
