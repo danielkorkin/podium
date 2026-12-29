@@ -28,6 +28,7 @@ import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
 import { PhaseTimer } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { sessionDisplayName } from '@/lib/WorkerLabel'
 import type { IssueCloseReason } from '../issue-lifecycle'
 import type { IssuePageCommands } from '../issue-page-commands'
@@ -78,7 +79,11 @@ export const IssueNext = observer(function IssueNext({
   const asks = all.filter(
     (entry) => !(issue.needsHuman && entry.sessionId === null && entry.issueId === issue.id),
   )
-  const asking = issue.needsHuman || asks.length > 0
+  // A flagged question the rule does not count yet (blocked, or parked in
+  // Backlog) stays readable and answerable here, without the gold.
+  const parked =
+    issue.needsHuman && pool !== null && !all.some((entry) => entry.issueId === issue.id)
+  const asking = (issue.needsHuman && !parked) || asks.length > 0
   const launchable = !workBegun && !over && mayEdit
   const roster = page?.views.row(issue.id).rosterCount
   const empty =
@@ -86,18 +91,28 @@ export const IssueNext = observer(function IssueNext({
 
   return (
     <div className="mb-9 flex flex-col gap-3 empty:hidden" data-testid="issue-next">
-      {asking && (
+      {(asking || parked) && (
         <section
-          aria-label="Needs you"
-          className="divide-y divide-attention/20 rounded-lg border border-attention/40 bg-attention/[0.07]"
+          aria-label={asking ? 'Needs you' : 'Question for later'}
+          className={cn(
+            'divide-y rounded-lg border',
+            asking
+              ? 'divide-attention/20 border-attention/40 bg-attention/[0.07]'
+              : 'border-border',
+          )}
         >
-          <NeedsHumanBanner issue={issue} busy={busy || !mayEdit} commands={commands} />
+          <NeedsHumanBanner
+            issue={issue}
+            busy={busy || !mayEdit}
+            parked={parked}
+            commands={commands}
+          />
           {asks.slice(0, SHOWN).map((entry, index) => (
             <AskRow
               key={entry.key}
               entry={entry}
               issue={issue}
-              first={index === 0 && !issue.needsHuman}
+              first={index === 0 && (!issue.needsHuman || parked)}
               onOpenAgent={navigateToSession}
               onNavigate={onNavigate}
               ownAction={(variant) =>

@@ -24,6 +24,7 @@ import {
   issueStatusValueOf,
   NEEDS_YOU_LABEL,
   needsYouLabel,
+  SNOOZED_LABEL,
   STOPPED_BY_YOU_LABEL,
   sessionStoppedByYou,
   WITH_COORDINATOR_LABEL,
@@ -136,6 +137,7 @@ export function sessionStateLabel(session: SessionViewWithLink): string {
   if (session.handoffTarget) return 'Moving'
   const phase = 'motion' in session ? (session as SessionModel).motion : motionPhase(session)
   if (phase === 'working') return 'Working'
+  if ('wordLabel' in session && session.wordLabel === SNOOZED_LABEL) return SNOOZED_LABEL
   if (phase === 'waiting') return NEEDS_YOU_LABEL
   if (sessionStoppedByYou(session)) return STOPPED_BY_YOU_LABEL
   if (phase === 'done') return 'Done'

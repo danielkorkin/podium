@@ -156,6 +156,28 @@ describe('the block under the title', () => {
     expect(block().getByRole('button', { name: 'Open in Work' })).toBeTruthy()
   })
 
+  it('keeps a question on a parked task, without saying it needs you', () => {
+    const flagged = { id: 'i-1', needsHuman: true, asked: { question: 'Which key?', at: STAMP } }
+    show([{ ...flagged, stage: 'planning' }])
+    expect(block().getByText('Which key?')).toBeTruthy()
+    expect(block().getByText('Needs you · answer')).toBeTruthy()
+    cleanup()
+    show([{ ...flagged, stage: 'backlog' }])
+    expect(block().getByText('Which key?')).toBeTruthy()
+    expect(block().getByText('Not needed yet')).toBeTruthy()
+    expect(block().queryByText('Needs you · answer')).toBeNull()
+    expect(block().getByRole('button', { name: 'Resolve' })).toBeTruthy()
+  })
+
+  it('says an agent is snoozed instead of what it asks', () => {
+    show(
+      [{ id: 'i-1', stage: 'in_progress' }],
+      [agent('Builder', 'i-1', { ...asks('question'), snoozedUntil: null })],
+    )
+    expect(screen.queryByTestId('issue-ask')).toBeNull()
+    expect(screen.getAllByText('Snoozed').length).toBeGreaterThan(0)
+  })
+
   it('says nothing on a finished task', () => {
     show([{ id: 'i-1', stage: 'done' }])
     expect(screen.getByTestId('issue-next').textContent).toBe('')

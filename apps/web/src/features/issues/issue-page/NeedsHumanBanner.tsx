@@ -20,11 +20,12 @@
  * shown when the attribution pair is absent — an older row genuinely knows only the
  * actor half, and showing one honest half beats fabricating the other.
  */
-import { actorDisplayId, needsYouLabel } from '@podium/model/browser'
+import { actorDisplayId, isFinished, needsYouLabel } from '@podium/model/browser'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { Button } from '@/components/ui/button'
 import { useMemberRoster } from '@/lib/member-roster'
+import { cn } from '@/lib/utils'
 import type { IssuePageCommands } from '../issue-page-commands'
 import { AttributionPair } from './AttributionPair'
 import { issueObserver as observer } from './issue-observer'
@@ -33,10 +34,13 @@ import { personName } from './issue-provenance'
 export const NeedsHumanBanner = observer(function NeedsHumanBanner({
   issue,
   busy,
+  parked = false,
   commands,
 }: {
   issue: IssueViewModel
   busy: boolean
+  /** The shared rule does not count it yet: the task is blocked, not begun or over. */
+  parked?: boolean
   commands: IssuePageCommands
 }): JSX.Element | null {
   if (!issue.needsHuman) return null
@@ -47,15 +51,30 @@ export const NeedsHumanBanner = observer(function NeedsHumanBanner({
       data-testid="needs-human"
     >
       <div className="min-w-0 flex-1 basis-60">
-        <p className="font-semibold type-secondary text-attention">
-          {needsYouLabel(issue.asked?.question ? 'answer' : 'decide')}
+        <p
+          className={cn(
+            'font-semibold type-secondary',
+            parked ? 'text-muted-foreground' : 'text-attention',
+          )}
+        >
+          {parked
+            ? isFinished(issue)
+              ? 'Not answered'
+              : 'Not needed yet'
+            : needsYouLabel(issue.asked?.question ? 'answer' : 'decide')}
         </p>
         <p className="mt-0.5 type-primary text-pretty text-foreground [overflow-wrap:anywhere]">
           {asked?.question || 'This task is flagged for you, without a question.'}
         </p>
         <NeedsHumanAsker issue={issue} />
       </div>
-      <Button type="button" size="sm" disabled={busy} onClick={commands.resolveNeedsHuman}>
+      <Button
+        type="button"
+        variant={parked ? 'outline' : 'default'}
+        size="sm"
+        disabled={busy}
+        onClick={commands.resolveNeedsHuman}
+      >
         Resolve
       </Button>
     </div>

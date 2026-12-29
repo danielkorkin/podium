@@ -45503,27 +45503,6 @@
       "guard": "Exact fingerprint and multiplicity only. mission-full-deck.test.ts checks the answer; mobile-tasks.test.ts checks that no archived session is read."
     },
     {
-      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
-      "holder": "IssueDecisionBand/IssueDecisionBand",
-      "rule": "helper-consumer",
-      "tokens": "f569d374b57d132e9e2b44ddaefdd73c03153318b87e22107317fe905821d33e",
-      "gate": [
-        "exit:then:d88ec058c08d5f8177a298625ce3cc34f327cbcb9371f59aa1166f0d47c54ec9",
-        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
-      ],
-      "origin": [
-        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
-      ],
-      "fingerprint": "3cb864677d959aeee7d4742126bf5747ef5496567b1c6a41a7e9d08e06966d00",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of IssueDecisionBand",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
       "file": "packages/client-core/src/values/tray.ts",
       "holder": "deriveTrayItems",
       "rule": "loop:for-of",
@@ -45762,6 +45741,27 @@
       "bound": "One fixed object with at most one optional field.",
       "reason": "Copies a single optional priority into the start request; no collection is read.",
       "guard": "spawn-agent.test.ts covers a start with and without a priority."
+    },
+    {
+      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
+      "holder": "IssueDecisionBand/IssueDecisionBand",
+      "rule": "helper-consumer",
+      "tokens": "f569d374b57d132e9e2b44ddaefdd73c03153318b87e22107317fe905821d33e",
+      "gate": [
+        "exit:then:c28cfff606ad1622db0a083c3e379e460930f4df3fb974d877e2cb6d44a28282",
+        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
+      ],
+      "origin": [
+        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
+      ],
+      "fingerprint": "3649ce65bca6e6397fe7ff5c94ae05ed56cb95010c1bfd2523d28c927ea7a59d",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of IssueDecisionBand",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     }
   ]
 }

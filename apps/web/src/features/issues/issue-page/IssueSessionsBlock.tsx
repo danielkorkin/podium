@@ -23,7 +23,7 @@ import type { SessionModel } from '@podium/client-graph/models'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
 import type { IssueSessionSummaryEntry } from '@podium/model'
 import type { SessionId } from '@podium/model/browser'
-import { isFinished } from '@podium/model/browser'
+import { isFinished, SNOOZED_LABEL } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
@@ -73,6 +73,7 @@ const SessionRosterRow = observer(function SessionRosterRow({
         ? 'done'
         : (session as SessionModel).motion
       : motionPhase(session, issue)
+  const snoozed = 'wordLabel' in session && session.wordLabel === SNOOZED_LABEL
   return (
     <>
       <button
@@ -100,16 +101,19 @@ const SessionRosterRow = observer(function SessionRosterRow({
           {sessionDisplayName(session)}
         </span>
         <SandboxChip sessionId={session.sessionId} compact />
-        {trailing ?? (
-          <PhaseTimer
-            phase={timing.phase}
-            sinceMs={timing.sinceMs}
-            {...(timing.baseMs !== undefined ? { baseMs: timing.baseMs } : {})}
-            {...(timing.totalMs !== undefined ? { totalMs: timing.totalMs } : {})}
-            size={9}
-            mutedWaiting={phase !== 'waiting'}
-          />
-        )}
+        {trailing ??
+          (snoozed ? (
+            <span className="type-micro text-text-dim">{SNOOZED_LABEL}</span>
+          ) : (
+            <PhaseTimer
+              phase={timing.phase}
+              sinceMs={timing.sinceMs}
+              {...(timing.baseMs !== undefined ? { baseMs: timing.baseMs } : {})}
+              {...(timing.totalMs !== undefined ? { totalMs: timing.totalMs } : {})}
+              size={9}
+              mutedWaiting={phase !== 'waiting'}
+            />
+          ))}
       </button>
       <AgentRouteNote session={session} className="mb-1 pl-[25px]" />
     </>
