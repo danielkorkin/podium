@@ -9,6 +9,16 @@ export function antigravityUserText(text: string): string {
   return /<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/u.exec(text)?.[1] ?? text
 }
 
+/** Antigravity CLI records a typed prompt unchanged inside `<USER_REQUEST>`
+ *  (read from its native logs, POD-118); the reader trims the wrapper's outer
+ *  whitespace, so the typed text is trimmed too. Tabs, CRLF and pasted blank
+ *  lines are not measured: any other difference proves nothing. An empty
+ *  prompt cannot prove a send. */
+export function antigravityPromptTextMatches(submitted: string, recorded: string): boolean {
+  const typed = submitted.trim()
+  return typed.length > 0 && typed === recorded.trim()
+}
+
 export function antigravityRecordToItems(raw: unknown, previousRecord?: unknown): TranscriptItem[] {
   if (!isRecord(raw) || !Number.isSafeInteger(raw.step_index)) return []
   const id = `agy:${String(raw.step_index)}`

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { transcriptEchoAcceptCorrelation } from '../../accept-correlation.js'
+import { promptEchoCorrelation } from '../../accept-correlation.js'
 import { declinedContext } from '../../context-types.js'
 import { composeAgentInstructions } from '../../instructions.js'
 import {
@@ -32,7 +32,7 @@ import { antigravityPosture } from './posture.js'
 import { antigravityProjectRules } from './project-rules.js'
 import { antigravitySkills } from './skills.js'
 import { antigravityState, observeAntigravity } from './state.js'
-import { antigravityTranscript } from './transcript.js'
+import { antigravityPromptTextMatches, antigravityTranscript } from './transcript.js'
 import { antigravityUsage } from './usage.js'
 
 export { antigravityHomeSharing, prepareAntigravityHomeLaunch } from './home.js'
@@ -226,7 +226,7 @@ export const antigravityManifest: AgentManifest = {
     terminal: {
       driverId: 'generic-pty',
       sendProof: ['transcript-echo'],
-      acceptCorrelation: { 'transcript-echo': transcriptEchoAcceptCorrelation },
+      acceptCorrelation: { 'transcript-echo': promptEchoCorrelation(antigravityPromptTextMatches) },
       transcriptTimestamps: { resolutionMs: 1000 },
     },
     select: (ctx) => selectRuntimeDriver(ctx, ['generic-pty']),

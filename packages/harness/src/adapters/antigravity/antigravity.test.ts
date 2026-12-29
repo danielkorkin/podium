@@ -26,7 +26,7 @@ import { antigravityHookEvents, antigravityInstrumentation } from './instrumenta
 import { parseAntigravityModels } from './model-probe.js'
 import { ANTIGRAVITY_HOME, antigravityRoots, transcriptPath } from './paths.js'
 import { antigravityState, observeAntigravity } from './state.js'
-import { antigravityRecordToItems } from './transcript.js'
+import { antigravityPromptTextMatches, antigravityRecordToItems } from './transcript.js'
 import { antigravityUsageFromLine } from './usage.js'
 
 const id = '11111111-1111-4111-8111-111111111111'
@@ -77,6 +77,22 @@ const reply = {
   cache_read_tokens: 2,
   content: 'Hello back',
 }
+
+describe('Antigravity prompt matching (POD-118)', () => {
+  it('matches the typed words with the text read from the native record', () => {
+    const [item] = antigravityRecordToItems(user)
+    expect(antigravityPromptTextMatches('Hello', required(item).text)).toBe(true)
+    expect(antigravityPromptTextMatches('  Hello\n', required(item).text)).toBe(true)
+  })
+  it.each([
+    ['Hello there', 'Hello'],
+    ['hello', 'Hello'],
+    ['a\n\nb', 'a\nb'],
+    [' \n', ''],
+  ])('does not take %j for a record of %j', (typed, recorded) => {
+    expect(antigravityPromptTextMatches(typed, recorded)).toBe(false)
+  })
+})
 
 describe('native Antigravity commands', () => {
   it('delivers an option-like first prompt intact and keeps instructions in native rules', () => {

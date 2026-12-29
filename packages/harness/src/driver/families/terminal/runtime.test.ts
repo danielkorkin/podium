@@ -7118,7 +7118,6 @@ describe('terminal receipts from the history (POD-4905)', () => {
   it.each([
     'cursor',
     'pi',
-    'antigravity',
   ] as const)("%s's tolerance is unmeasured: a person's words are never credited, a wrapped message is", async (harness) => {
     const profile = testProfileFor(harness)
     if (!profile) throw new Error(`no profile for ${harness}`)
@@ -7138,6 +7137,51 @@ describe('terminal receipts from the history (POD-4905)', () => {
       { origin: 'mail', delivery: 'when-ready' },
     )
     expect(wrapped).toMatchObject({ outcome: 'accepted', provenBy: 'transcript-echo' })
+    world.runtime.dispose()
+  })
+
+  it("credits a person's own words from Antigravity's native record, and not other words", async () => {
+    const world = makeWorld()
+    const profile = testProfileFor('antigravity')
+    const toItems = transcriptRecordMapperFor('antigravity')
+    if (!profile || !toItems) throw new Error('no antigravity profile or reader')
+    const handle = await world.runtime.driverFor('antigravity', profile).create(SPEC)
+    const sessionId = handle.binding.sessionId
+    world.ready(sessionId)
+    let step = 0
+    // The record agy 1.6.4 writes: the words in a wrapper, metadata after, a
+    // time cut to the whole second (so it reads earlier than the typing).
+    const recordAs = (words: (pasted: string) => string) =>
+      world.onSubmit(sessionId, (pasted) =>
+        post(
+          world,
+          sessionId,
+          toItems({
+            step_index: step++,
+            source: 'USER_EXPLICIT',
+            type: 'USER_INPUT',
+            status: 'DONE',
+            created_at: `${new Date(world.host.now()).toISOString().slice(0, 19)}Z`,
+            content: `<USER_REQUEST>\n${words(pasted)}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: now.\n</ADDITIONAL_METADATA>`,
+          }),
+        ),
+      )
+    recordAs(() => 'sure give me that checklist')
+    const own = await handle.send(
+      { id: 'msg-own-words', text: 'sure give me that checklist' },
+      { origin: 'human', delivery: 'when-ready' },
+    )
+    expect(own).toMatchObject({
+      outcome: 'accepted',
+      provenBy: 'transcript-echo',
+      transcriptItem: { id: 'agy:0' },
+    })
+    recordAs(() => 'something else')
+    const other = await handle.send(
+      { id: 'msg-other-words', text: 'Make it into an artifact' },
+      { origin: 'human', delivery: 'when-ready' },
+    )
+    expect(other.outcome).toBe('unverified')
     world.runtime.dispose()
   })
 

@@ -754,11 +754,11 @@ const SHIPPED_ARMS = [
   'pi',
   'antigravity',
 ] as const
-/** Cursor, Pi and Antigravity have no measured raw-text echo tolerance here.
+/** Cursor and Pi have no measured raw-text echo tolerance here.
  * The generic corpus sends raw text, so give each its own shipped
  * profile with a synthetic exact-text tolerance. Preserve their independent
  * instrumentation and timestamp behavior. */
-function textEchoCorpusProfile(harness: 'cursor' | 'pi' | 'antigravity'): TerminalHarnessProfile {
+function textEchoCorpusProfile(harness: 'cursor' | 'pi'): TerminalHarnessProfile {
   return {
     ...shippedProfile(harness),
     acceptCorrelation: {
@@ -776,10 +776,10 @@ const worlds = [
     makeWorld({
       harness,
       profile:
-        harness === 'cursor' || harness === 'pi' || harness === 'antigravity'
+        harness === 'cursor' || harness === 'pi'
           ? textEchoCorpusProfile(harness)
           : shippedProfile(harness),
-      ...(harness === 'cursor' || harness === 'pi' || harness === 'antigravity'
+      ...(harness === 'cursor' || harness === 'pi'
         ? { name: `${harness} (generic-pty, exact-text tolerance)` }
         : {}),
     }),
