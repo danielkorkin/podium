@@ -35,6 +35,8 @@ pub struct CreateOpts {
 #[derive(Debug)]
 pub enum Command {
     Version,
+    #[cfg(unix)]
+    Mcp(crate::mcp::Opts),
     #[cfg(target_os = "macos")]
     LidHold(crate::lid::Limits, OsString),
     #[cfg(target_os = "macos")]
@@ -130,10 +132,43 @@ fn parse_lid_hold(args: &[Vec<u8>]) -> Result<Command, ArgError> {
     Ok(Command::LidHold(limits, marker))
 }
 
+#[cfg(unix)]
+fn parse_mcp(args: &[Vec<u8>]) -> Result<Command, ArgError> {
+    let (mut catalog, mut key, mut unused) = (None, None, 60);
+    let split = args
+        .iter()
+        .position(|a| a == b"--")
+        .ok_or(ArgError::Usage)?;
+    let (pairs, rest) = args[..split].as_chunks::<2>();
+    let command: Vec<OsString> = args[split + 1..].iter().cloned().map(os_string).collect();
+    if !rest.is_empty() || command.is_empty() {
+        return Err(ArgError::Usage);
+    }
+    for [name, value] in pairs {
+        match name.as_slice() {
+            b"--catalog" => catalog = Some(os_string(value.clone()).into()),
+            b"--key" => key = Some(os_string(value.clone())),
+            b"--unused-secs" => unused = arg_long(name, value, 1, 86_400)? as u64,
+            _ => return Err(ArgError::Usage),
+        }
+    }
+    let (Some(catalog), Some(key)) = (catalog, key) else {
+        return Err(ArgError::Usage);
+    };
+    Ok(Command::Mcp(crate::mcp::Opts {
+        catalog,
+        key,
+        unused: std::time::Duration::from_secs(unused),
+        command,
+    }))
+}
+
 pub fn parse(argv: &[Vec<u8>]) -> Result<Command, ArgError> {
     use ArgError::Usage;
     match argv.get(1).map(Vec::as_slice) {
         Some(b"version") => return Ok(Command::Version),
+        #[cfg(unix)]
+        Some(b"mcp") => return parse_mcp(&argv[2..]),
         #[cfg(target_os = "macos")]
         Some(b"lid-hold") => return parse_lid_hold(&argv[2..]),
         #[cfg(target_os = "macos")]
@@ -243,6 +278,26 @@ mod tests {
     #[test]
     fn version() {
         assert!(matches!(parse(&argv("version")), Ok(Command::Version)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn mcp() {
+        let Ok(Command::Mcp(o)) = parse(&argv("mcp --catalog /c --key k -- npx -y -- x")) else {
+            panic!("refused")
+        };
+        assert_eq!(o.catalog, std::path::Path::new("/c"));
+        assert_eq!((o.key, o.unused.as_secs()), ("k".into(), 60));
+        assert_eq!(o.command, ["npx", "-y", "--", "x"]);
+        for bad in [
+            "mcp",
+            "mcp --catalog /c --key k",
+            "mcp --catalog /c --key k --",
+            "mcp --catalog /c -- x",
+            "mcp --catalog /c --key -- x",
+        ] {
+            assert!(parse(&argv(bad)).is_err(), "{bad}");
+        }
     }
 
     #[cfg(target_os = "macos")]

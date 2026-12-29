@@ -184,7 +184,7 @@ describe.skipIf(!hostAvailable)('podium-host: SPEC-6 acceptance', () => {
   it('builds and answers version', () => {
     expect(bin).toBeDefined()
     expect(spawnSync(bin, ['version'], { encoding: 'utf8' }).stdout).toMatch(
-      /^podium-host \S+ features=3/,
+      /^podium-host \S+ features=4/,
     )
   })
 

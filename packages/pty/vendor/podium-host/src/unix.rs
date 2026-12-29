@@ -330,6 +330,7 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         Ok(Command::LidClear) => process::exit(crate::lid::run_clear()),
+        Ok(Command::Mcp(opts)) => crate::mcp::run(opts),
         Ok(Command::Create(opts)) => {
             // Before the host opens anything of its own: nothing this process
             // inherited may reach the child (POD-4842 C-7).

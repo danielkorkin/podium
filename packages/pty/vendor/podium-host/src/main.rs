@@ -20,6 +20,8 @@ mod cut;
 mod host;
 #[cfg(target_os = "macos")]
 mod lid;
+#[cfg(unix)]
+mod mcp;
 mod proto;
 mod ring;
 #[cfg(feature = "screen")]
@@ -42,8 +44,8 @@ const VERSION: &str = match option_env!("PODIUM_HOST_VERSION") {
 /// and PICTURE (POD-4909). 3 — `create --pipe-env` (POD-7378), which exists
 /// on Unix only: a Windows host at 3 has nothing more than at 2, and nothing
 /// asks it for a pipe. Levels are cumulative, so a build without the screen
-/// stays at 1. The retired C host (host.c) reports 1.
-const HOST_FEATURES: u32 = if cfg!(feature = "screen") { 3 } else { 1 };
+/// stays at 1. 4 — `mcp`, on Unix only (POD-126). The retired C host (host.c) reports 1.
+const HOST_FEATURES: u32 = if cfg!(feature = "screen") { 4 } else { 1 };
 
 pub fn die(msg: fmt::Arguments) -> ! {
     let _ = writeln!(io::stderr(), "podium-host: {msg}");
@@ -64,6 +66,8 @@ fn usage() -> ! {
           \x20                         [--screen-scrollback N] [--pipe-env <VARIABLE>]\n\
           \x20                         -- <cmd> [args...]\n\
           \x20      podium-host version\n\
+          \x20      podium-host mcp --catalog <dir> --key <name> [--unused-secs N]\n\
+          \x20                         -- <cmd> [args...]                  (Unix)\n\
           \x20      podium-host lid-hold [--ignore-block] --marker <path> --lease-secs N --shut-secs N\n\
           \x20                         [--battery-floor N --battery-secs N]   (macOS)\n\
           \x20      podium-host lid-clear                               (macOS)\n",

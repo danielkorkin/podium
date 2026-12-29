@@ -41,6 +41,45 @@ describe('tool mounts on the daemon', () => {
     expect(toolMountsSpec(undefined).supported).toBe(false)
   })
 
+  it('a shared command server starts on first use, unless it is to start with the session', () => {
+    const files = {
+      type: 'stdio' as const,
+      name: 'files',
+      command: 'npx',
+      args: ['-y', 'files-mcp'],
+      env: { FILES_TOKEN: 'secret-1' },
+    }
+    const start = { hostBin: '/podium-host', catalogDir: '/state/mcp-tools' }
+    const given = (server: object) =>
+      JSON.parse(toolMountsMcpConfig([], [{ ...files, ...server }], () => start) ?? '').mcpServers
+        .files
+    const lazy = given({})
+    expect(lazy).toEqual({
+      type: 'stdio',
+      command: '/podium-host',
+      args: [
+        'mcp',
+        '--catalog',
+        '/state/mcp-tools',
+        '--key',
+        expect.stringMatching(/^[0-9a-f]{32}$/),
+        '--',
+        'npx',
+        '-y',
+        'files-mcp',
+      ],
+      env: { FILES_TOKEN: 'secret-1' },
+      shared: true,
+    })
+    expect(given({}).args).toEqual(lazy.args)
+    expect(given({ env: { FILES_TOKEN: 'secret-2' } }).args[4]).not.toBe(lazy.args[4])
+    const { name: _name, ...direct } = files
+    expect(given({ startWithSession: true })).toEqual({ ...direct, shared: true })
+    expect(
+      JSON.parse(toolMountsMcpConfig([], [files], () => undefined) ?? '').mcpServers.files,
+    ).toEqual({ ...direct, shared: true })
+  })
+
   it('a spawn with mounts gives the spec an inline declaration and grants naming the server', () => {
     const context = testHarnessContext({ kind: 'claude-code' })
     const spec = sessionSpecForSpawn(

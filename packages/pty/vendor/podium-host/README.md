@@ -42,6 +42,9 @@ Deliberate, each for a reason; everything else matches host.c byte for byte.
   environment only, and the host closes its own copy once the child has it. This is how
   a daemon hands a credential to an agent without an environment variable, an argument
   or a file. At most 16 KiB.
+- **`mcp` (Unix, `features=4`, POD-126).** Not a session host at all: a stdio stand-in for one
+  MCP command server. It answers the agent's handshake and list requests from what an earlier
+  session was told, and starts the command on the first other request. See `src/mcp.rs`.
 - **ERR 5 "input queue full".** The input queue toward a child that is not reading is
   capped at 16 MiB (plus 64 bytes per queued write, so empty WRITEs are bounded too): up
   to 16 MiB in flight toward a slow reader still lands, and a child that has stopped

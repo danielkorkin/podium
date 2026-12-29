@@ -6,6 +6,7 @@ import { type FormEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmInline, Row, Section } from './shared'
 
@@ -50,6 +51,9 @@ export function AgentToolEditor({
   const [url, setUrl] = useState(initial?.type === 'http' ? initial.url : '')
   const [command, setCommand] = useState(initial?.type === 'stdio' ? initial.command : '')
   const [args, setArgs] = useState(initial?.type === 'stdio' ? initial.args.join('\n') : '')
+  const [startWithSession, setStartWithSession] = useState(
+    initial?.type === 'stdio' && initial.startWithSession === true,
+  )
   const [entries, setEntries] = useState(() => entriesOf(server))
   const [harnesses, setHarnesses] = useState<readonly string[]>(
     server?.harnesses ?? BUILTIN_HARNESS_KINDS,
@@ -86,6 +90,7 @@ export function AgentToolEditor({
               command: command.trim(),
               args: args.split('\n').filter((line) => line !== ''),
               env: values,
+              ...(startWithSession ? { startWithSession } : {}),
             },
     })
     const names = values.map((entry) => entry.name.toLowerCase())
@@ -145,7 +150,7 @@ export function AgentToolEditor({
             description={
               kind === 'http'
                 ? 'Agents connect to an address.'
-                : 'Each session starts this command on its own machine, so it must be installed there.'
+                : 'Each session runs this command on its own machine, so it must be installed there.'
             }
           >
             <fieldset aria-label="How agents reach it" className="settings-segmented">
@@ -198,6 +203,16 @@ export function AgentToolEditor({
                   placeholder={'-y\n@example/docs-mcp'}
                   value={args}
                   onChange={(event) => setArgs(event.target.value)}
+                />
+              </Row>
+              <Row
+                label="Start with every session"
+                description="Off, it starts when an agent first uses it, which saves memory. Turn this on for a server that works in the background."
+              >
+                <Switch
+                  aria-label="Start with every session"
+                  checked={startWithSession}
+                  onCheckedChange={setStartWithSession}
                 />
               </Row>
             </>

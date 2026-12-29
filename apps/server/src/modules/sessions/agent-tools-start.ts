@@ -113,6 +113,7 @@ async function withSecrets(
           command: transport.command,
           args: transport.args,
           env: values,
+          ...(transport.startWithSession ? { startWithSession: true } : {}),
         },
   )
 }

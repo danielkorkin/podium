@@ -10,18 +10,63 @@
  *
  * A shared server is marked `shared`: Podium's grants never approve its tools, and no journal
  * keeps it (`packages/harness/src/mcp-servers.ts`).
+ *
+ * A shared command server starts when the agent first uses it: the agent is given
+ * `podium-host mcp` in its place, which answers what tools it has from an earlier session
+ * (`packages/pty/vendor/podium-host/src/mcp.rs`). It is a command like any other to every
+ * adapter. Windows has no such mode, so there the server starts with the session.
  */
+import { createHash } from 'node:crypto'
+import { join } from 'node:path'
 import type { SessionSpec } from '@podium/harness/driver/host'
+import { resolveHostBin } from '@podium/process/durable'
 import type { SharedMcpServer, ToolMount } from '@podium/protocol'
+import { stateDir } from '@podium/runtime/config'
+
+/** What starts a command server on first use: the program, and where it saves tool lists. */
+export interface FirstUseStart {
+  hostBin: string
+  catalogDir: string
+}
+
+function firstUseStart(): FirstUseStart | undefined {
+  const hostBin = process.platform === 'win32' ? undefined : resolveHostBin()
+  return hostBin ? { hostBin, catalogDir: join(stateDir(), 'mcp-tools') } : undefined
+}
+
+/** The server as the agent is given it. */
+function sharedServer(
+  { name, ...server }: SharedMcpServer,
+  firstUse: () => FirstUseStart | undefined,
+): Record<string, unknown> {
+  if (server.type === 'http') return { ...server, shared: true }
+  const { startWithSession, ...direct } = server
+  const start = startWithSession ? undefined : firstUse()
+  if (!start) return { ...direct, shared: true }
+  const { command, args, env } = direct
+  // Any change to the server, a variable's value included, may change its tools. The digest
+  // names an owner-only file; it is not the values.
+  const key = createHash('sha256')
+    .update(JSON.stringify([name, command, args, Object.entries(env).sort()]))
+    .digest('hex')
+    .slice(0, 32)
+  return {
+    ...direct,
+    command: start.hostBin,
+    args: ['mcp', '--catalog', start.catalogDir, '--key', key, '--', command, ...args],
+    shared: true,
+  }
+}
 
 /** The MCP configuration JSON of these servers, or `undefined` for none. Podium's own mount wins
  *  over a shared server of the same name. */
 export function toolMountsMcpConfig(
   mounts: readonly ToolMount[] | undefined,
   shared?: readonly SharedMcpServer[] | undefined,
+  firstUse: () => FirstUseStart | undefined = firstUseStart,
 ): string | undefined {
   const servers: Record<string, Record<string, unknown>> = {}
-  for (const { name, ...server } of shared ?? []) servers[name] = { ...server, shared: true }
+  for (const server of shared ?? []) servers[server.name] = sharedServer(server, firstUse)
   for (const mount of mounts ?? []) {
     servers[mount.name] = { type: 'http', url: mount.url, headers: { ...mount.headers } }
   }

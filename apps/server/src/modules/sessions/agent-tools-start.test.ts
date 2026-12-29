@@ -26,7 +26,12 @@ const POLICY = {
         ],
       },
     },
-    { id: 'two', name: 'files', transport: { type: 'stdio', command: 'npx' }, enabled: false },
+    {
+      id: 'two',
+      name: 'files',
+      transport: { type: 'stdio', command: 'npx', startWithSession: true },
+      enabled: false,
+    },
   ],
   switches: [{ harness: 'claude-code', kind: 'plugin', name: 'p@m', enabled: false }],
 }
@@ -100,6 +105,10 @@ describe('agent tools at a session start', () => {
         tools.toolsOff.length,
       ])
     expect(await at('/repo/src')).toEqual([['files'], 0])
+    const inRepo = { agentKind: 'claude-code', cwd: '/repo', machineId: o.machineId } as const
+    expect((await startToolsFor(o.store, inRepo)).sharedMcpServers).toMatchObject([
+      { name: 'files', command: 'npx', startWithSession: true },
+    ])
     expect(await at('/elsewhere')).toEqual([['docs'], 1])
     expect(await at('/repo', 'shell')).toEqual([[], 0])
   })

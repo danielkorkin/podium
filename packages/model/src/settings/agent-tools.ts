@@ -74,6 +74,8 @@ export const AgentToolTransport = z.discriminatedUnion('type', [
     command: oneLine.refine((value) => value.trim() !== '', 'Enter a command.'),
     args: z.array(oneLine).max(128).default([]),
     env: z.array(AgentToolVariable).max(64).default([]),
+    /** Started with every session. Absent: when the session's agent first uses it. */
+    startWithSession: z.boolean().optional(),
   }),
 ])
 export type AgentToolTransport = z.infer<typeof AgentToolTransport>

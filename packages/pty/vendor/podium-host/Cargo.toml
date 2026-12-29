@@ -16,6 +16,8 @@ path = "src/main.rs"
 rustix = { version = "1", default-features = false, features = ["std", "event", "fs", "net", "process", "pty", "stdio", "termios"] }
 # Only what rustix cannot offer safely: fork, sigaction, and macOS LOCAL_PEERCRED.
 libc = "0.2"
+# Reads the MCP messages `mcp` answers. Tool definitions keep their order: agents show it to the model.
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [target.'cfg(windows)'.dependencies]
 bitflags = "2"

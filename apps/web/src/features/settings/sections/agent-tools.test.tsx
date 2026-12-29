@@ -184,6 +184,7 @@ it('adds a server: its secret goes to the vault first and never into the setting
   type('Name', 'files')
   type('Command', 'npx')
   type('Arguments', '-y\nfiles-mcp')
+  fireEvent.click(screen.getByRole('switch', { name: 'Start with every session' }))
   fireEvent.click(screen.getByRole('button', { name: 'Add variable' }))
   type('Name of variable 1', 'FILES_TOKEN')
   const add = screen.getAllByRole('button', { name: 'Add server' }).at(-1) as HTMLElement
@@ -205,6 +206,7 @@ it('adds a server: its secret goes to the vault first and never into the setting
       command: 'npx',
       args: ['-y', 'files-mcp'],
       env: [{ name: 'FILES_TOKEN', value: '', secret: true }],
+      startWithSession: true,
     },
   })
   expect(server?.harnesses).toBeUndefined()

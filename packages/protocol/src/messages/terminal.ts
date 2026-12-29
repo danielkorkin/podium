@@ -477,6 +477,8 @@ export const SharedMcpServer = z.discriminatedUnion('type', [
     command: z.string().min(1).max(4096),
     args: z.array(z.string().max(4096)).max(128),
     env: z.record(z.string().min(1).max(256), z.string().max(256 * 1024)),
+    /** Start it with the session. Absent: a daemon that can starts it on first use. */
+    startWithSession: z.boolean().optional(),
   }),
 ])
 export type SharedMcpServer = z.infer<typeof SharedMcpServer>

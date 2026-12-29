@@ -10,7 +10,7 @@ To have different ones on for different kinds of work, use a [profile](#profiles
 ## Shared MCP servers
 
 Set a server up once and every agent you choose starts with it, whichever provider it is from. A
-server is a command each session starts on its own machine, or a web address. Turn it on or off for
+server is a command each session runs on its own machine, or a web address. Turn it on or off for
 every project, and answer differently in one project.
 
 Mark a header or variable **Secret** and its value is stored encrypted on the server. It is sent to
@@ -18,6 +18,26 @@ a machine only when a session starts, never appears in an agent's command line, 
 Podium's database there. For most agents Podium writes it to an owner-only file in the session's
 runtime folder, because that is how the agent reads it. An agent runs as you and can read such files,
 as it can its own config. If a secret's value is missing, agents start without that server.
+
+### When a command server starts
+
+On macOS and Linux, a shared command server starts when a session's agent first uses it, so idle
+sessions do not each keep one in memory. Until then a small stand-in (`podium-host mcp`, about
+2 MB) tells the agent which tools the server has, from what an earlier session was told.
+
+- **The first session** of an agent in a project has nothing saved, so it starts the server to ask.
+  If the agent does not use it within a minute, the server stops again.
+- **Saved tool lists** are used for a day, and are read again each time the server starts. If they
+  changed, the agent is told. A changed command, argument or variable starts over.
+- **Each session has its own process**, which runs until the session ends.
+- **If the server cannot start,** the agent sees the error at its first call instead of at its start.
+
+Turn on **Start with every session** for a server that works in the background, such as one that
+watches files. Also turn it on if your organization's agent policy allows or blocks MCP servers by
+command: the policy sees the stand-in's command, not the server's.
+
+On Windows a shared server starts with every session. So do servers in an agent's own config, on
+every system: Podium does not change how those start.
 
 Podium does not approve a shared server's tools: the agent asks as it does for any other server.
 Agents acting for a person cannot change these settings, because a shared server is a command to run.
