@@ -45,6 +45,9 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
   // What a person chose for a session whose plan is used up (POD-20).
   await import('../sessions/after-limit-job')
 
+  // The sessions of a person who is away (POD-121).
+  await import('../away/job')
+
   // Queued input retry (POD-7916).
   await import('../sessions/queued-input-job')
   // The copy of finished items still only in the event log into `chat_items` (POD-9054).

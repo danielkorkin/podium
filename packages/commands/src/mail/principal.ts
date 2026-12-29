@@ -78,6 +78,13 @@ export const deliversUnwrapped = (sender: MailSenderPrincipal, kind: string): bo
  */
 export const AUTO_CONTINUE_SENDER = 'auto-continue'
 
+/**
+ * The system sender of away mode (POD-121): the action of an offer it accepted for a person who
+ * is away, and its reports to the overseer agent. In the short frame as well: nobody waits for a
+ * reply. It is named, so an agent sees that this is not the person's own word.
+ */
+export const AWAY_SENDER = 'away-mode'
+
 export const exemptFromWakeCooldown = (sender: MailSenderPrincipal): boolean =>
   isHumanPrincipal(sender) || sender.kind === 'system'
 

@@ -409,6 +409,7 @@ export {
 } from './mail/contracts'
 export {
   AUTO_CONTINUE_SENDER,
+  AWAY_SENDER,
   deliversUnwrapped,
   exemptFromWakeCooldown,
   isHumanPrincipal,

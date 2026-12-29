@@ -125,6 +125,12 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'Retry after rate limits and server errors, with a growing pause.',
         'auto continue autocontinue retry rate limit tokens',
       ),
+      row(
+        'session-behaviour',
+        'Away mode',
+        'Accept recommended options and keep idle sessions working while you are away.',
+        'afk away overseer autopilot unattended idle prompts approve accept recommended',
+      ),
       section(
         'workllm',
         'Background model',

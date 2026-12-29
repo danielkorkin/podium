@@ -79,6 +79,10 @@ export const SYSTEM_WRITE_ORIGINS = {
     what: "the automation scheduler: each occurrence's run row and the re-arm, from its timer and the maintenance re-check, and the boot reconcile",
     kind: 'server',
   },
+  'away.watch': {
+    what: "away mode (POD-121): the recommended answers and offers accepted for a person who is away, and their overseer's task, session and messages, from the background worker",
+    kind: 'server',
+  },
   'approvals.execute': {
     what: 'an approved server op (a one-off automation), run by its approval effect record after the decision commits',
     kind: 'server',

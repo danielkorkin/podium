@@ -17,7 +17,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { asUserId, type SessionId } from '@podium/model'
+import { asUserId, firstAdminMemberId, type SessionId } from '@podium/model'
 import { fixtureWriteScope } from '@podium/sync/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userCommandPrincipal } from '../../command-principal'
@@ -26,6 +26,7 @@ import { SELF_HOSTED_WORKSPACE_ID } from '../../self-hosted-workspace'
 import type { EffectRow } from '../../store/effects'
 import { memberFacts } from '../../store/fixtures/test-support'
 import { requestPartsOf } from '../../test-support/request-parts'
+import { AWAY_ACTOR } from '../away/actor'
 import type { EffectRunContext } from '../effects/registry'
 import { disposeOracles, makeOracle, type Oracle } from '../sessions/oracle-support'
 import { scopedMutationId } from '../sync-write/legacy-receipt'
@@ -317,6 +318,31 @@ describe('interactions.answer is a session.answer record', () => {
       text: 'One',
       answeredBy: 'human',
     })
+  })
+
+  it("away mode's answer acts for the person and is recorded as the policy's", async () => {
+    const o = await makeOracle()
+    const sessionId = await liveAgent(o)
+    const askId = await openAsk(o, sessionId)
+    const answer = vi
+      .spyOn(o.reg.services.interactions, 'answer')
+      .mockResolvedValue({ ok: true } as never)
+    await o.store.transact(async () => {
+      await o.reg.services.effects.createInUnit(o.reg.services.away.writer, {
+        id: 'eff_00000000-0000-4000-8000-000000000121',
+        kind: SESSION_ANSWER_KIND,
+        target: { kind: 'session', id: sessionId },
+        input: {
+          via: 'interaction',
+          interactionId: askId,
+          answer: { kind: 'question', selections: [{ optionIndices: [1] }] },
+        },
+        createdBy: await firstAdminMemberId(o.store),
+        actor: AWAY_ACTOR,
+      })
+    })
+    await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(1))
+    expect(answer.mock.calls[0]?.[0]).toMatchObject({ id: askId, answeredBy: 'policy' })
   })
 
   it('an unknown ask answers as before and stores nothing', async () => {

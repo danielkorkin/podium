@@ -722,6 +722,13 @@ export const IMPLIED_JOB_CASES = {
   },
   // The reconcile runs in every workspace with a cloud machine (design cloud-machines.md 5.5).
   'cloud-machine-reconcile': { from: 'cloud_machines', where: 'true', key: `''` },
+  // A person who is away (POD-121). The watch starts without what the source's knew: the overseer
+  // it started there is an ordinary session here, and a new one takes over.
+  'away.watch': {
+    from: 'user_preferences',
+    where: `key = 'away.enabled' AND value = 'true'`,
+    key: 'user_id',
+  },
   // REACTIONS (`reaction.<id>`, modules/reactions): written in the commit that owed them, and not
   // run while the workspace is suspended, so one the export fenced is owed again here. Keyed by
   // the record as the reaction keys it; each handler re-reads its rows and is safe to run twice.
@@ -859,6 +866,7 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     'schedules housekeeping.session-auto-archive, implied from the sessions',
   'reaction.housekeeping.policy-changed':
     'schedules housekeeping.steward-poll and worktree-gc, implied from the rows',
+  'reaction.away.watch': 'schedules away.watch, implied from the same rows',
   'reaction.messages.recheck-after-move':
     'schedules messages.deliver for every waiting target, implied from the messages',
   'reaction.notices.push':

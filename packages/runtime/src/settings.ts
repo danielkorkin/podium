@@ -5,6 +5,7 @@ import {
   AgentRules,
   AgentToolsPolicy,
   AutoContinuePreferences,
+  AwayPreferences,
   asAccountId,
   CodingRole,
   ConcertmasterPreferences,
@@ -313,6 +314,8 @@ export const PodiumSettings = z.object({
   keepAwake: KeepAwakePolicy.default({}),
   /** Which agent profile a task starts with when it names none (POD-12). */
   agentRules: AgentRules.default({}),
+  /** Whether the person is away and their sessions go on without them (POD-121). */
+  away: AwayPreferences.default({}),
 })
 export type PodiumSettings = z.infer<typeof PodiumSettings>
 

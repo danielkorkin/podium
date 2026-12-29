@@ -1734,6 +1734,10 @@ const DECLARED = defineSchema({
         type: 'object',
         note: 'Which agent profile a task starts with when it names none (POD-12).',
       },
+      away: {
+        type: 'object',
+        note: 'Whether I am away and my sessions go on without me (POD-121).',
+      },
     },
   ),
 

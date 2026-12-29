@@ -4,6 +4,7 @@ import type { InteractionAnswer } from '@podium/protocol'
 import { z } from 'zod'
 import type { CommandPrincipal } from '../../command-principal'
 import type { UsersRepository } from '../../store/users'
+import { AWAY_ACTOR } from '../away/actor'
 import { defineEffectKind } from '../effects/kinds'
 import type { EffectExecutor, EffectOutcome, EffectRunContext } from '../effects/registry'
 import type { EffectRun } from '../effects/run-parts'
@@ -275,7 +276,8 @@ export function registerSessionAnswerEffect(deps: SessionAnswerEffectDeps): void
             ...(input.answer !== undefined
               ? { answer: input.answer as unknown as InteractionAnswer }
               : {}),
-            answeredBy: 'human',
+            // Away mode's answer is not the person's, though it acts for them (POD-121).
+            answeredBy: record.actor === AWAY_ACTOR ? 'policy' : 'human',
             // The delivery's own principal, as the route always passed it; WHO
             // answered is the record's writer.
             principal: SYSTEM_INBOX_PRINCIPAL,

@@ -24,6 +24,9 @@ export const DERIVED_ID_VERSION = '5'
 /** A session id derived the same way, for a start that must happen once (POD-14). */
 export const derivedSessionId = (key: string): SessionId => derivedUuid(key) as SessionId
 
+/** An effect's id derived the same way, for a record that must be written once (POD-121). */
+export const derivedEffectId = (key: string): string => `eff_${derivedUuid(key)}`
+
 function derivedUuid(key: string): string {
   const h = createHash('sha256').update(key).digest('hex')
   const variant = ((Number.parseInt(h.charAt(16), 16) & 0x3) | 0x8).toString(16)

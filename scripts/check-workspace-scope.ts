@@ -186,6 +186,7 @@ export const PURE_FACTORIES: readonly { name: string; reason: string }[] = [
     reason: 'a machine setting, registered in `machineSettingsRegistry` (listed)',
   },
   { name: 'defineAfterLimitJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
+  { name: 'defineAwayWatchJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'defineAttentionPushJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'defineBlobDeletionJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'jobKinds', reason: 'a job kind definition registered in `jobKinds` (listed)' },

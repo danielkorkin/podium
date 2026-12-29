@@ -970,6 +970,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: "createEffectInUnit writes one effect row through the supplied writer's commit, inside the caller's transaction, so a rollback takes it back; its dispatcher reads the row after the commit (POD-20).",
   },
+  'apps/server/src/modules/away/away-mode.ts#AwayLook.write': {
+    kind: 'contained',
+    why: "AwayLook.run passes the look's own last writes: the overseer's task and session.launch record, or a message stored with sendInTransaction. All are rows of the finishing transaction, so a rollback takes them back; the launch and the delivery follow the commit (POD-121).",
+  },
   'apps/server/src/modules/sessions/custody-command.ts#SessionMailEnds.messages': {
     kind: 'contained',
     why: "MessageDeliveryService.endQueuedMessages ends the named rows' messages through the supplied write scope, as endMailOfStoppedSessions does; notice delivery waits for commit through afterCommit (POD-9031).",

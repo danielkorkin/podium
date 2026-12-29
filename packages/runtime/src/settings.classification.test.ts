@@ -106,6 +106,7 @@ describe('the blob COMPOSES the model schemas — no restatement', () => {
     ['skills', model.SkillPreferences],
     ['keepAwake', model.KeepAwakePolicy],
     ['agentRules', model.AgentRules],
+    ['away', model.AwayPreferences],
     ['agentTools', model.AgentToolsPolicy],
   ]
 
@@ -222,6 +223,7 @@ describe('the composed blob still parses exactly as before', () => {
         lidMinBatteryPct: 50,
       },
       agentRules: { fixed: [], described: [] },
+      away: { enabled: false },
     })
   })
 
@@ -252,6 +254,7 @@ describe('the composed blob still parses exactly as before', () => {
       'agentTools',
       'keepAwake',
       'agentRules',
+      'away',
     ])
     expect(Object.keys(parsed.notifications)).toEqual(['web', 'ntfyTopic', 'notices'])
   })

@@ -1,4 +1,5 @@
 import type { SpawnTarget } from '@podium/client-core'
+import { useCommands } from '@podium/client-core/react'
 import type { IssueNavigationModel } from '@podium/client-core/values'
 import {
   issueReferenceModel,
@@ -27,6 +28,7 @@ import {
   CalendarClock,
   CircleDot,
   Clipboard,
+  Coffee,
   FolderPlus,
   GitBranch,
   GitPullRequest,
@@ -70,7 +72,7 @@ import { openPodiumRepo } from '@/features/tips/github-star-link'
 import { agentIconFor } from '@/lib/agent-tone'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { AgentStatusGlyph, WorkingMark } from '@/lib/motion'
-import { useMyCodingHarness } from '@/lib/my-preferences'
+import { useMyAwayMode, useMyCodingHarness } from '@/lib/my-preferences'
 import { projectCheckout, projectGitHubEntries } from '@/lib/project-github'
 import { sessionMenuEligibility } from '@/lib/session-context-menu'
 import { useSessionHandoff } from '@/lib/session-handoff'
@@ -108,6 +110,7 @@ import {
 } from './shell-state'
 import type { IssueViewModel, MainView } from './store'
 import { useWorklistPool } from './store-worklist-pool'
+import type { Trpc } from './trpc'
 
 type PaletteIssue = Pick<
   IssueViewModel,
@@ -313,6 +316,8 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
   const agentSetting = useMyCodingHarness()
 
   const pool = useWorklistPool()
+  const away = useMyAwayMode()
+  const setPreferences = useCommands<Trpc>().preferences.setPreferences
   const search = pool ? issueSearch(pool).read(query, pool.queries.localTextIds(query)) : undefined
   const searching = (search?.pending ?? false) && !search?.refreshing
   const serverIssueHits =
@@ -720,6 +725,16 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
       keywords: ['remember', 'facts', 'forget', 'profile', 'switch', 'view', 'go to'],
       icon: Brain,
       run: () => setSettingsTab('memory'),
+    })
+
+    // Away mode (POD-121): on when I leave, off when I am back, without a trip to Settings.
+    add({
+      id: 'action:away-mode',
+      group: 'action',
+      label: away ? 'Turn off away mode' : 'Turn on away mode',
+      keywords: ['afk', 'away', 'overseer', 'unattended', 'idle', 'prompts', 'back'],
+      icon: Coffee,
+      run: async () => void (await setPreferences({ 'away.enabled': !away })),
     })
 
     // ── Actions: the right dock ───────────────────────────────────────────

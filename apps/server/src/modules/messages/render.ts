@@ -16,7 +16,12 @@
  * {@link MessageRenderer.isPointer} is how this module reads it [POD-4845].
  */
 
-import { AUTO_CONTINUE_SENDER, deliversUnwrapped, type MailSenderPrincipal } from '@podium/commands'
+import {
+  AUTO_CONTINUE_SENDER,
+  AWAY_SENDER,
+  deliversUnwrapped,
+  type MailSenderPrincipal,
+} from '@podium/commands'
 import { renderMailPointer } from '@podium/commands/mail-pointer-nudge'
 import { TURN_CLOSE_RULE } from '@podium/commands/mail-turn-close-rule'
 import { type SessionId, type SessionMeta, wrapWithMessageContext } from '@podium/model'
@@ -99,14 +104,15 @@ export const deliveredByAJob = (m: MessageRow): boolean =>
 
 /**
  * THE MESSAGES A SERVER JOB TYPES THAT NO AGENT ANSWERS (POD-4868): an
- * automation's prompt and auto-continue's 'continue'. Neither is a person
+ * automation's prompt, auto-continue's 'continue' and what away mode sends (POD-121). None is a person
  * typing, so both carry their id in the text like all other mail — the agent's
  * history then names them exactly, and only a person's own words have to be
  * found by their text. Neither is mail an agent replies to, so they get the
  * {@link renderShortFrame short frame}, not the envelope.
  */
 export const typedByAJob = (m: MessageRow): boolean =>
-  deliveredByAJob(m) || (m.fromKind === 'system' && m.fromName === AUTO_CONTINUE_SENDER)
+  deliveredByAJob(m) ||
+  (m.fromKind === 'system' && (m.fromName === AUTO_CONTINUE_SENDER || m.fromName === AWAY_SENDER))
 
 /**
  * The short frame (POD-4868): the envelope's id line and end line around the

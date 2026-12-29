@@ -77,6 +77,8 @@ import { ApprovalService } from './modules/approvals/service'
 import { placeAutomation } from './modules/automations/placement'
 import { automationPromptSender, recordAutomationLaunchPrompt } from './modules/automations/prompt'
 import { AutomationsService } from './modules/automations/service'
+import { AWAY_ACTOR } from './modules/away/actor'
+import type { AwayPorts } from './modules/away/away-mode'
 import { scanCheckouts } from './modules/checkouts/query'
 import { CloudMachineService } from './modules/cloud/machines'
 import { ConcertmasterRefusal, ConcertmasterService } from './modules/concertmaster/service'
@@ -523,6 +525,8 @@ export interface ApiServiceMembers {
   readonly credentialSwitch: Pick<CredentialSwitcher, 'switchCredential'>
   /** The offer for a session whose plan is used up, and the person's choice (POD-20), on rows. */
   readonly afterLimit: AfterLimitService
+  /** What away mode's watch writes with (POD-121), on rows. */
+  readonly away: AwayPorts
   /** The request half of the host machine's setup (POD-8187). */
   readonly hostSetup: HostSetup
   /**
@@ -2425,6 +2429,31 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
           input,
           actorUserId,
         ),
+    },
+    away: {
+      writer: writes.system('away.watch'),
+      createOverseerIssue: async ({ ownerUserId, repoPath, machineId }) => {
+        const writer = writes.system('away.watch')
+        const repoId = await store.repos.resolveIssueRepoId(repoPath, machineId)
+        const issue = await issues.crud.create(writer, {
+          repoPath,
+          machineId,
+          // The saved defaults: a transaction is open, so nothing may ask the repository.
+          parentBranch: await defaultParentBranch({ store }, repoId, repoPath, machineId),
+          title: 'Away mode overseer',
+          description:
+            'Keeps your agents working while you are away. Its state says what was moved on, what was decided for you and what waits for you.',
+          type: 'task',
+          ownerUserId,
+          createdByActor: AWAY_ACTOR,
+          createdByOnBehalfOf: ownerUserId,
+          startNow: false,
+          origin: 'agent',
+          audience: 'human',
+        })
+        await issues.crud.update(writer, issue.id, { stage: 'in_progress' })
+        return issue.id
+      },
     },
     afterLimit: new AfterLimitService({
       store,

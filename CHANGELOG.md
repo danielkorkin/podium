@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Away mode.** Turn it on under Settings → Agents or from the command palette when you leave. Podium then accepts the recommended option of every prompt and offer of your sessions, and starts an overseer agent that keeps idle sessions working and records what it decided. The bar at the bottom shows that it is on, and one click there turns it off. See [away mode](docs/away-mode.md).
 - **MCP servers and plugins in one place.** Settings → MCP & plugins sets up an MCP server once for every agent, and turns servers and plugins on or off everywhere or for one project. See [what each agent supports](docs/agent-tools.md).
 - **Profiles choose MCP servers and plugins too.** A profile under Settings → Skills & profiles can hold skills, MCP servers and plugins. Profiles are always per project: each project has its own, and a default covers new ones.
 - **GitHub pull requests and issues.** A project on GitHub shows its pull requests, issues and branches, from its menu or the command palette. Start a task from a GitHub issue, and see or create a task's pull request on its page. Podium reads GitHub through the machine's own `gh` sign-in and stores no token. Projects without GitHub look as before; other git projects get only the branch list.

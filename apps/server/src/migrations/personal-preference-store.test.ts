@@ -121,6 +121,8 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   // Which agent profile a task starts with when it names none.
   'agentRules.fixed',
   'agentRules.described',
+  // POD-121: whether the person is away and their sessions go on without them.
+  'away.enabled',
 ] as const
 
 /** Lifted by the frozen SQL but since removed from the live shape. A stored row

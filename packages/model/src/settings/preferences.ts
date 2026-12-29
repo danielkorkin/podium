@@ -149,6 +149,17 @@ export const AutoContinuePreferences = z.object({
 export type AutoContinuePreferences = z.infer<typeof AutoContinuePreferences>
 
 /**
+ * AWAY MODE (POD-121): the person is not there, and nothing may wait for them. While `enabled`,
+ * the server accepts the recommended option of every prompt of their sessions, and one overseer
+ * agent keeps their idle sessions going. Personal, like auto-continue: it governs the person's
+ * OWN sessions. On until they turn it off.
+ */
+export const AwayPreferences = z.object({
+  enabled: z.boolean().default(false),
+})
+export type AwayPreferences = z.infer<typeof AwayPreferences>
+
+/**
  * A PERSON'S TIME ZONE (POD-7719): an IANA name ("Europe/Berlin"), recorded by
  * the web client from the browser, never typed. Empty: no client has reported
  * one yet. It reaches an agent's instructions, so it admits only the
@@ -264,6 +275,8 @@ export const PersonalPreferences = PerUserSingletonKey.extend({
   skills: SkillPreferences.default({}),
   /** Which agent profile a task starts with when it names none (`./agent-rules.ts`). */
   agentRules: AgentRules.default({}),
+  /** Whether the person is away and their sessions go on without them (POD-121). */
+  away: AwayPreferences.default({}),
 })
 export type PersonalPreferences = z.infer<typeof PersonalPreferences>
 

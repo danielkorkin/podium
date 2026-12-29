@@ -11,6 +11,13 @@ import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
 
 const codingHarnessOf = (pool: MobxPool): string | undefined => myPreferences(pool)?.codingHarness
 
+const awayOf = (pool: MobxPool): boolean => myPreferences(pool)?.away.enabled === true
+
+/** Whether I turned on away mode (POD-121): my sessions go on without me. */
+export function useMyAwayMode(): boolean {
+  return useWorklistPoolProjection(awayOf, false)
+}
+
 /** The harness a coding session starts with when a task leaves its agent on
  *  Auto; undefined until my settings are in the pool. */
 export function useMyCodingHarness(): string | undefined {

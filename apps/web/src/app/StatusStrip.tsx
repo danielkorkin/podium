@@ -10,6 +10,7 @@ import { UpdateIndicator } from '@/features/updates/UpdateIndicator'
 import { useUpdates } from '@/features/updates/updates-panel-context'
 import type { SyncProgressStore } from '@/lib/sync-progress'
 import { AgentConcurrencyHistory } from './AgentConcurrencyHistory'
+import { AwayStatusItem } from './AwayStatusItem'
 import { useHeaderSelectedIssue, useHeaderWorkingCount } from './header-data'
 import { StatusPerformanceStats } from './StatusPerformanceStats'
 
@@ -30,7 +31,8 @@ import { StatusPerformanceStats } from './StatusPerformanceStats'
  *   · the fleet's recent API-equivalent token burn, whose trace makes sudden
  *     changes visible without opening analytics,
  *   · sync, and only while it has something to say: one item for the link,
- *     catch-up, queued and refused changes and undelivered messages (POD-6852).
+ *     catch-up, queued and refused changes and undelivered messages (POD-6852),
+ *   · away mode, and only while it is on: Podium is answering for you (POD-121).
  *
  * The "⌘K commands" hint is gone with it. It failed the same test: a keycap is
  * not a window-scoped FACT, it is instruction, and instruction shown all day to
@@ -74,6 +76,7 @@ export function StatusStrip({
           onToggle={updates.toggle}
         />
       )}
+      <AwayStatusItem />
       {PHONE_APP_IN_STORES && <MobileHandoffChip />}
       <SelectedHeaderIssue />
     </footer>

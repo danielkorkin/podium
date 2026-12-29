@@ -118,8 +118,9 @@ describe('the classification is TOTAL over the split shapes', () => {
     // Keep awake (POD-29) adds nine instance leaves.
     // The agent rules (`agentRules.fixed`, `.described`, POD-12) add two personal leaves.
     // Rule suggestions (`memory.ruleProposals`, POD-8) add one personal leaf.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(74)
-    expect(settingsPathsInTier('personal-preference').length).toBe(38)
+    // Away mode (`away.enabled`, POD-121) adds one personal leaf.
+    expect(SETTINGS_CLASSIFICATION.length).toBe(75)
+    expect(settingsPathsInTier('personal-preference').length).toBe(39)
     expect(settingsPathsInTier('instance-preference').length).toBe(35)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()
