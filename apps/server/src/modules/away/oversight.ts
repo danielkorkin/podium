@@ -7,16 +7,13 @@
  * away mode is on. Turned off, the run ends at the watch's next look; the rights end now.
  */
 import { OVERSEER_ROLE, type SessionId, type UserId } from '@podium/model'
+import type { SessionStore } from '../../store'
 import { AWAY_PREFERENCE } from './actor'
 
 interface OversightReads {
-  readonly users: { get(id: UserId): Promise<unknown> }
-  readonly overseer: {
-    openRun(
-      owner: UserId,
-    ): Promise<{ sessionId: string | null; handoverAskedAt: string | null } | undefined>
-  }
-  readonly settings: { preferenceFor(userId: UserId, key: string): Promise<unknown> }
+  readonly users: Pick<SessionStore['users'], 'get'>
+  readonly overseer: Pick<SessionStore['overseer'], 'openRun'>
+  readonly settings: Pick<SessionStore['settings'], 'preferenceFor'>
 }
 
 export async function overseesNow(
