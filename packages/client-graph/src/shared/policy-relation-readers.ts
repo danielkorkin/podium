@@ -125,6 +125,12 @@ const CHILDREN: Reads = {
   why: 'A row nests the children the policy holds. Each held issue comes with its parent chain, so a walk down from any row reaches every held descendant. A child closed and unchanged for N days is not shown; counts and progress over all history come from the stubs.',
 }
 
+/** The sub-tasks a phone search looks through to name a row's hit. */
+const SEARCHED: Reads = {
+  ...CHILDREN,
+  why: "A row names a matching sub-task the policy holds. The server's search covers all history: a hit no row names is listed as its own result, and a hold per searched row would load every row's children.",
+}
+
 /** The incoming dependency edges of the issues a list shows. */
 const EDGES: Reads = {
   bound: [...ISSUE_BOUNDS, 'issueProjection > issueDep.ofIssue'],
@@ -200,6 +206,18 @@ export const POLICY_RELATION_READERS: readonly PolicyRelationReader[] = [
       CHILDREN,
       'worklist/issue.ts',
       'get childIds(): readonly string[] { return childIdsPartOf(this.host.visibleInputs, this.id) }',
+    ),
+  ),
+  ...['WorklistIssue@*.keeps', 'WorklistIssue.keeps'].flatMap((name) =>
+    reader(
+      name,
+      ['issue.children'],
+      {
+        ...CHILDREN,
+        why: 'Whether a child with a row of its own keeps its parent shown. A child the policy does not hold has no row here, so it keeps nothing.',
+      },
+      'worklist/issue.ts',
+      'get keeps(): boolean { return keepsPartOf(this.host.visibleInputs, this.id, this) }',
     ),
   ),
   ...['WorklistIssue@*.nestBelow', 'WorklistIssue.nestBelow'].flatMap((name) =>
@@ -306,6 +324,22 @@ export const POLICY_RELATION_READERS: readonly PolicyRelationReader[] = [
     },
     'issue-board-source.ts',
     'function issue(id: string): Loaded<IssueViewModel> {',
+  ),
+  // -------------------------------------------------------- phone search
+  // Both walk `firstResidentChildMatch`, which never loads a sub-task.
+  ...reader(
+    'PhoneSearchHit.childId',
+    ['issue.treeChildren'],
+    SEARCHED,
+    'worklist/phone.ts',
+    '@lazy get childId(): string | null {',
+  ),
+  ...reader(
+    'BoardTask.childHit',
+    ['issue.treeChildren'],
+    SEARCHED,
+    'mobile-tasks.ts',
+    '@lazy get childHit(): string | null {',
   ),
   // ------------------------------------------------------- phone and desktop rows
   ...['BoardTask.mark', 'BoardTask@*.mark'].flatMap((name) =>

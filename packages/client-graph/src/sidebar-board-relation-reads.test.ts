@@ -8,6 +8,7 @@
  * policy collections hold, and the test setup fails on any raw read that is
  * neither declared nor held. Where the stubs answer over all history (child
  * stage counts, the archive cascade), the reader reads the stubs instead.
+ * The one exception is progress (POD-8803): a row with sub-tasks loads its tree.
  */
 import { runInAction } from 'mobx'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -33,6 +34,7 @@ afterEach(() => {
 
 const RECENT = '2026-11-17T12:00:00.000Z'
 const OLD = '2020-01-01T00:00:00.000Z'
+const treeKey = (root: string) => `issueProjection.tree{"root":"${root}"}`
 
 /**
  * An open epic E with an open child, a child closed long ago (held by no
@@ -128,7 +130,32 @@ function readEvery(row: object): void {
 }
 
 describe('the sidebar', () => {
-  it('shows its rows from the policy collections and asks for nothing per row', async () => {
+  it('nests its rows from the policy collections and asks for nothing per row', async () => {
+    const opened = await device()
+    const shown = opened.observe(
+      () => sidebarView(opened.pool),
+      (sidebar) => {
+        if (sidebar.loading) return
+        for (const id of sidebar.sections().bands.flatMap((band) => band.rowIds)) {
+          const row = sidebar.row(id)
+          if (row === undefined || row === LOADING) continue
+          void row.keeps
+          void row.childIds
+          void row.visibleDescendantIds
+          void row.spinOffIds
+        }
+      },
+    )
+    await opened.untilIdle()
+    const epic = shown.model.row('E')
+    if (epic === undefined || epic === LOADING) throw new Error('the epic row is not shown')
+    // The children and spin-offs the policy holds; the ones closed long ago are not read.
+    expect(epic.childIds).toEqual(['C1', 'C3'])
+    expect(epic.spinOffIds).toEqual(['S1'])
+    expect(opened.requestedKeys()).toEqual([])
+  })
+
+  it('asks only for the tree of a row with sub-tasks, to count its whole progress', async () => {
     const opened = await device()
     const shown = opened.observe(
       () => sidebarView(opened.pool),
@@ -149,10 +176,13 @@ describe('the sidebar', () => {
     expect(sections.bands.flatMap((band) => band.rowIds)).toContain('E')
     const epic = shown.model.row('E')
     if (epic === undefined || epic === LOADING) throw new Error('the epic row is not shown')
-    // The children and spin-offs the policy holds; the ones closed long ago are not read.
-    expect(epic.childIds).toEqual(['C1', 'C3'])
-    expect(epic.spinOffIds).toEqual(['S1'])
-    expect(opened.requestedKeys()).toEqual([])
+    // Progress counts all history (POD-8803), so E and P, the rows with
+    // sub-tasks, each load their tree once. Leaves and every other field ask for nothing.
+    expect([...opened.requestedKeys()].sort()).toEqual([treeKey('E'), treeKey('P')])
+    expect(epic.progress).toMatchObject({ total: 3, done: 2 })
+    // The tree brings the whole branch and the edges into it, old ones included.
+    expect(epic.childIds).toEqual(['C1', 'C2', 'C3'])
+    expect(epic.spinOffIds).toEqual(['S1', 'S2'])
   })
 })
 
@@ -302,12 +332,12 @@ describe("the review's cases", () => {
 })
 
 describe('the header and navigation', () => {
-  it('summarise the selected mission and its activity from what the policy holds', async () => {
+  it("summarise the selected mission and its activity, asking only for the mission's tree", async () => {
     const opened = await device()
     runInAction(() => {
       worklistView(opened.pool).selectedId = 'E'
     })
-    opened.observe(
+    const shown = opened.observe(
       () => ({ header: headerView(opened.pool), activity: navigationActivity(opened.pool) }),
       ({ header, activity }) => {
         void header.folded()
@@ -315,6 +345,8 @@ describe('the header and navigation', () => {
       },
     )
     await opened.untilIdle()
-    expect(opened.requestedKeys()).toEqual([])
+    // The summary's progress counts all history (POD-8803): C2 closed long ago is in it.
+    expect(opened.requestedKeys()).toEqual([treeKey('E')])
+    expect(shown.model.header.folded().progress).toMatchObject({ total: 3, done: 2 })
   })
 })
