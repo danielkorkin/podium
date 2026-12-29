@@ -5,6 +5,8 @@
  */
 
 import { issueAgentDescriptors } from '@podium/client-core/agent-models'
+import { pasteTypes, typeTitle } from '@podium/client-graph/credential-facts'
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 import {
   CREDENTIAL_MACHINE_DISCLOSURE,
   CREDENTIAL_SHARE_DISCLOSURE,
@@ -15,8 +17,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { type ReactNode, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
-import { pasteTypes, typeTitle } from './credential-facts'
 import type { CredentialDeps } from './credentials-deps'
 
 const frame = vi.hoisted(() => ({ openTakeover: vi.fn(), closeTakeover: vi.fn() }))

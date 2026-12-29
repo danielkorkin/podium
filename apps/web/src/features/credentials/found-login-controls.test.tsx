@@ -1,7 +1,7 @@
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 import type { CredentialView } from '@podium/model'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
 import { CredentialRow } from './credential-row'
 import type { CredentialDeps } from './credentials-deps'
 

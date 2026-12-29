@@ -5,12 +5,12 @@
  * shows the masked identity the server stored.
  */
 
+import { pasteHint, typeTitle } from '@podium/client-graph/credential-facts'
 import type { CredentialTypeId, CredentialView } from '@podium/model'
 import { type FormEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
-import { pasteHint, typeTitle } from './credential-facts'
 import { type CredentialDeps, errorText } from './credentials-deps'
 
 export type PasteMode =

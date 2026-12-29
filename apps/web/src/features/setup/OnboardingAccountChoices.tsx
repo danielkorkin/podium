@@ -1,8 +1,8 @@
+import { identityText } from '@podium/client-graph/credential-facts'
 import type { CredentialView } from '@podium/model'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import { useCallback } from 'react'
-import { identityText } from '@/features/credentials/credential-facts'
 import { FoundLoginSwitch } from '@/features/credentials/found-login-controls'
 import { useSettingsRecords } from '@/features/settings/record-readers'
 

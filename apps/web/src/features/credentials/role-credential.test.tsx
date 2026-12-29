@@ -1,8 +1,8 @@
 import { AUTO } from '@podium/client-core/agent-models'
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 import { normalizeSettings } from '@podium/runtime'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
 import { credentialModelSource, modelFor, RoleCredentialSelect } from './role-credential'
 
 afterEach(cleanup)

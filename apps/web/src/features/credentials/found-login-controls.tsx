@@ -1,3 +1,4 @@
+import { identityText } from '@podium/client-graph/credential-facts'
 import { followVisibleRequest } from '@podium/client-graph/visible-request'
 import type { CredentialView } from '@podium/model'
 import { observer } from 'mobx-react-lite'
@@ -8,7 +9,6 @@ import { Switch } from '@/components/ui/switch'
 import { useSettingsSessionPresent } from '@/features/settings/readers'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
 import { useSettingsClient } from '@/features/settings/stable-access'
-import { identityText } from './credential-facts'
 import { type CredentialDeps, errorText } from './credentials-deps'
 
 export const USE_ON_MY_MACHINES_LABEL = 'Use on all my machines'

@@ -11,6 +11,7 @@
  */
 
 import { AUTO } from '@podium/client-core/agent-models'
+import { identityText, inferenceChoices, typeTitle } from '@podium/client-graph/credential-facts'
 import {
   asCredentialId,
   CREDENTIAL_TYPES,
@@ -30,7 +31,6 @@ import {
 } from '@/features/settings/sections/agent-options'
 import { SelectRow } from '@/features/settings/sections/shared'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
-import { identityText, inferenceChoices, typeTitle } from './credential-facts'
 
 /** Where a role's model list comes from: a fixed list (an API provider's, or Claude Code's
  * aliases for a Claude login), or a harness login's catalog. */

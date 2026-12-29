@@ -1,7 +1,7 @@
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
 import { type CredentialPick, CredentialPicker, shownCredential } from './CredentialPicker'
 
 afterEach(cleanup)

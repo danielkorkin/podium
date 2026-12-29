@@ -1,7 +1,7 @@
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 import { asCredentialId, asMachineId, asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
 import { type ChipSession, SessionCredentialChipView } from './SessionCredentialChip'
 import { switchOutcome } from './switch-outcome'
 

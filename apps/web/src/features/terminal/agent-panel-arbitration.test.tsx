@@ -1,11 +1,11 @@
 import { ConversationService } from '@podium/client-core/conversation'
 import type { SessionView, SessionViewInput } from '@podium/client-core/session-values'
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 // @vitest-environment happy-dom
 import { type AccessRefusal, asSessionId, type CredentialView } from '@podium/model'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
 import { fixtureSnapshot as readFixture } from '@/test-support/fixture-snapshot'
 import { createPanePoolFixture } from './test-support/pane-pool.test.fixture'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

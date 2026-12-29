@@ -6,12 +6,12 @@
  * type it accepts, read from its descriptor's `accepts` lines.
  */
 
+import { harnessChoices, identityText, typeTitle } from '@podium/client-graph/credential-facts'
 import type { CredentialView } from '@podium/model'
 import type { HarnessDescriptorWire } from '@podium/protocol'
 import type { HarnessAgent, PodiumSettings } from '@podium/runtime'
 import { observer } from 'mobx-react-lite'
 import { SelectRow } from '@/features/settings/sections/shared'
-import { harnessChoices, identityText, typeTitle } from './credential-facts'
 
 const OWN_LOGIN = 'own-login'
 

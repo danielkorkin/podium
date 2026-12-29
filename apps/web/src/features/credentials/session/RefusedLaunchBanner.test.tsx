@@ -4,10 +4,10 @@ import {
 } from '@podium/client-core/first-task-draft'
 import { FIRST_TASK_ACTIVATION_DRAFT_KEY, NEW_TASK_SENT_KEY } from '@podium/client-core/ui-state'
 import { LOADING } from '@podium/client-graph'
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 import { ACCESS_REFUSAL_MESSAGES, asIssueId, asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
 
 const state = vi.hoisted(() => ({
   startIssueSession: vi.fn(),

@@ -1,8 +1,13 @@
+import {
+  identityText,
+  isSubscription,
+  statusLines,
+  typeTitle,
+} from '@podium/client-graph/credential-facts'
 import type { CredentialView } from '@podium/model'
 import { BadgeCheck, KeyRound, Users } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { EntityRow } from '@/features/settings/sections/shared'
-import { identityText, isSubscription, statusLines, typeTitle } from './credential-facts'
 import type { CredentialDeps } from './credentials-deps'
 import { FoundLoginActions, FoundLoginStatus } from './found-login-controls'
 

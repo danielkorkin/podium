@@ -6,9 +6,9 @@ import {
   sessionCredentialChoices,
   sessionCredentialLine,
 } from '@podium/client-graph/session-credential-facts'
+import { credentialView } from '@podium/client-graph/test-support/credential-view.test.fixture'
 import { asCredentialId, asMachineId, type CredentialView } from '@podium/model'
 import { describe, expect, it } from 'vitest'
-import { credentialView } from '@/test-support/credential-view'
 
 const CLAUDE_ACCEPTS = [
   { type: 'anthropic.api-key', deliver: { kind: 'env', variable: 'ANTHROPIC_API_KEY' } },

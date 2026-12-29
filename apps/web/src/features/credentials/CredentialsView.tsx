@@ -4,6 +4,7 @@
  * agent program. `CredentialsSection` reads the data and passes it in.
  */
 
+import { listed, pasteTypes, typeTitle } from '@podium/client-graph/credential-facts'
 import type { CredentialView } from '@podium/model'
 import type { HarnessDescriptorWire } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
@@ -15,7 +16,6 @@ import { EntityRow, Section } from '@/features/settings/sections/shared'
 import { useSettingsFrame } from '@/features/settings/settings-frame'
 import { type AddEntry, registeredAddEntries } from './add-menu'
 import { CredentialDetail } from './credential-detail'
-import { listed, pasteTypes, typeTitle } from './credential-facts'
 import { CredentialRow } from './credential-row'
 import type { CredentialDeps } from './credentials-deps'
 import { USE_ON_MY_MACHINES_NOTE } from './found-login-controls'

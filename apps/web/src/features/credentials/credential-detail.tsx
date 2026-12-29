@@ -4,6 +4,14 @@
  * and remove (credential management §6, §7, §8, §12).
  */
 
+import {
+  identityText,
+  providerName,
+  removalSentence,
+  statusLines,
+  typeSpecOf,
+  typeTitle,
+} from '@podium/client-graph/credential-facts'
 import { type CredentialView, isCredentialTypeId } from '@podium/model'
 import { Users } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
@@ -21,14 +29,6 @@ import {
 import { settingsReceipt } from '@/features/settings/settings-receipt'
 import { CHATGPT_USAGE_URL } from './add-chatgpt/chatgpt-sign-in'
 import { ChatgptSignInSection } from './add-chatgpt/section'
-import {
-  identityText,
-  providerName,
-  removalSentence,
-  statusLines,
-  typeSpecOf,
-  typeTitle,
-} from './credential-facts'
 import { type CredentialDeps, errorText } from './credentials-deps'
 import { MachineSend } from './machine-send'
 import { PasteForm } from './paste-form'

@@ -4,6 +4,7 @@
  * needs attention disabled with why), then the harness's own login, always.
  */
 
+import { identityText } from '@podium/client-graph/credential-facts'
 import {
   type CredentialChoice,
   credentialKind,
@@ -13,7 +14,6 @@ import type { CredentialId } from '@podium/model'
 import { Check } from 'lucide-react'
 import type { JSX } from 'react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { identityText } from '../credential-facts'
 
 export const OWN_LOGIN_HINT = 'Whatever it is signed in to on the machine'
 

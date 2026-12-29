@@ -24,8 +24,8 @@ import { issueAgentDescriptors } from '@/lib/issue-agents'
 import { useHarnessDescriptors } from '@/lib/use-harness-descriptors'
 import './add-subscription/register'
 import './add-chatgpt/register'
+import { sendableMachines } from '@podium/client-graph/credential-facts'
 import { CredentialsView } from './CredentialsView'
-import { sendableMachines } from './credential-facts'
 import type { CredentialDeps } from './credentials-deps'
 
 const credentialKey = (row: CredentialView) => row.id as string

@@ -1,6 +1,5 @@
 import type { CredentialView } from '@podium/model'
 import { describe, expect, it } from 'vitest'
-import { credentialView as view } from '@/test-support/credential-view'
 import {
   EXPIRING_SOON_DAYS,
   harnessChoices,
@@ -12,6 +11,7 @@ import {
   statusLines,
   typeTitle,
 } from './credential-facts'
+import { credentialView as view } from './test-support/credential-view.test.fixture'
 
 const NOW = Date.parse('2026-11-13T12:00:00Z')
 const DAY = 86_400_000

@@ -17,13 +17,13 @@ import {
   AgentSetupView,
   type SavedCredentialChoice,
 } from '@podium/client-graph/agent-setup-view'
+import { harnessChoices, identityText, typeTitle } from '@podium/client-graph/credential-facts'
 import { myPreferences } from '@podium/client-graph/per-user-records'
 import type { BuiltinHarnessKind, CredentialView, SessionId } from '@podium/model'
 import { action, observableRef } from 'mobx'
 import { useEffect, useMemo, useState } from 'react'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
-import { harnessChoices, identityText, typeTitle } from '@/features/credentials/credential-facts'
 import {
   useHarnessAccepts,
   useSessionCredentials,
