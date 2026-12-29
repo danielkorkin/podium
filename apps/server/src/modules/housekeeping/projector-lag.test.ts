@@ -5,6 +5,7 @@
  * changed verdict becomes, and the one log line.
  */
 import {
+  PROJECTION_BATCH,
   PROJECTOR_LAG_CHECK_EVERY_MS,
   PROJECTOR_LAG_MAX_MS,
   PROJECTOR_LAG_MAX_ROWS,
@@ -20,7 +21,7 @@ const logSpy = () => ({ info: vi.fn(), warn: vi.fn() })
 
 /**
  * One projector's facts: the cursor, when it last moved, the oldest event above
- * it (`pending`, its id and time) and how many wait.
+ * it (`pending`, its id and time) and how many wait (a full batch by default).
  */
 function facts(
   over: Partial<{
@@ -40,7 +41,7 @@ function facts(
         lastEventId,
         updatedAt: new Date(over.updatedAt ?? T0).toISOString(),
         pending: pending && { id: pending.id, ts: new Date(pending.ts).toISOString() },
-        unprojectedRows: pending === null ? 0 : (over.rows ?? 1),
+        unprojectedRows: pending === null ? 0 : (over.rows ?? PROJECTION_BATCH),
       },
     ],
   }
@@ -64,7 +65,7 @@ describe('ProjectorLagWatch verdicts', () => {
       lastEventId: 100,
       pendingEventId: 101,
       pendingSince: new Date(T0).toISOString(),
-      unprojectedRows: 1,
+      unprojectedRows: PROJECTION_BATCH,
     })
     expect(watch.lagging()).toEqual([BOARD])
     expect(log.warn).toHaveBeenCalledTimes(1)
@@ -79,6 +80,24 @@ describe('ProjectorLagWatch verdicts', () => {
     watch.check(facts({ pending: null }))
     expect(watch.lagging()).toEqual([])
     expect(watch.snapshot()[BOARD]).toEqual({ unprojectedRows: 0, waitedMs: 0, lagging: false })
+  })
+
+  it('the tail a healthy projector leaves unsaved is never lagging, however long it waits', () => {
+    let now = T0 + 10 * 24 * 60 * MIN
+    const log = logSpy()
+    const watch = new ProjectorLagWatch(log, () => now)
+    for (let i = 0; i < 3; i += 1) {
+      watch.check(facts({ rows: PROJECTION_BATCH - 1 }))
+      expect(watch.lagging()).toEqual([])
+      now += PROJECTOR_LAG_CHECK_EVERY_MS
+    }
+    // The tail filling to a batch is one sighting; a batch still waiting at the next is a stall.
+    watch.check(facts({}))
+    expect(watch.lagging()).toEqual([])
+    now += PROJECTOR_LAG_CHECK_EVERY_MS
+    watch.check(facts({}))
+    expect(watch.lagging()).toEqual([BOARD])
+    expect(log.warn).toHaveBeenCalledTimes(1)
   })
 
   it("an idle workspace's first new event waits from its own time, not the cursor's last move", () => {

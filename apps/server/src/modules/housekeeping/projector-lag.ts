@@ -8,15 +8,19 @@
  * cursor against the event log every {@link PROJECTOR_LAG_CHECK_EVERY_MS} and
  * gives a verdict per projector:
  *
- *  - LAGGING when runtime events it has not applied were waiting at this check
- *    and the one before, and either the oldest has waited
- *    {@link PROJECTOR_LAG_MAX_MS} or there are {@link PROJECTOR_LAG_MAX_ROWS}
- *    or more. The wait runs from the later of the event's own time and the
- *    cursor's last move (see `PROJECTOR_LAG_MAX_MS` in the protocol); an idle
- *    workspace has nothing waiting and is never lagging. Two checks, because a
- *    working projector applies an event within milliseconds of its append: a
- *    check that lands between the two is not a stall.
- *  - CAUGHT UP otherwise.
+ *  - LAGGING when a full {@link PROJECTION_BATCH} of runtime events was waiting
+ *    above the cursor at this check and the one before, and either the oldest
+ *    has waited {@link PROJECTOR_LAG_MAX_MS} or there are
+ *    {@link PROJECTOR_LAG_MAX_ROWS} or more. The wait runs from the later of the
+ *    event's own time and the cursor's last move. Two checks, because a working
+ *    projector applies an event within milliseconds of its append: a check that
+ *    lands between the two is not a stall.
+ *  - CAUGHT UP otherwise. Fewer than a batch above the cursor is a healthy
+ *    projector's normal state: it applies records without a board effect at once
+ *    but saves its cursor only once per batch of them (POD-6216), so a workspace
+ *    that goes quiet keeps up to a batch less one unsaved until its next events
+ *    (POD-241). A projector that really stands still on a workspace in use
+ *    passes a batch, and is reported then.
  *
  * A changed verdict opens or resolves an admin inbox notice in the job's final
  * transaction. Its two-sample state lives in that job row, so a process restart
@@ -32,6 +36,7 @@
  * durable reaction, so both jobs run on workers without machine links.
  */
 import {
+  PROJECTION_BATCH,
   PROJECTOR_LAG_CHECK_EVERY_MS,
   PROJECTOR_LAG_MAX_MS,
   PROJECTOR_LAG_MAX_ROWS,
@@ -82,7 +87,7 @@ export interface ProjectorLagGauge {
 }
 
 interface ProjectorState {
-  /** Whether work waited at the previous check. */
+  /** Whether a full batch waited at the previous check. */
   previousWaiting: boolean
   /** The verdict last sent and applied, undefined before the first. */
   reported: ProjectorLagObservation | undefined
@@ -183,11 +188,13 @@ export class ProjectorLagWatch {
       const sinceMs = waiting ? later(Date.parse(pending.ts), Date.parse(cursor.updatedAt)) : NaN
       const waitedMs = Number.isFinite(sinceMs) ? Math.max(0, nowMs - sinceMs) : 0
       const unprojectedRows = waiting ? cursor.unprojectedRows : 0
-      const waitedTwice = waiting && state.previousWaiting
+      // Less than a batch is the tail a healthy projector leaves unsaved.
+      const behind = unprojectedRows >= PROJECTION_BATCH
+      const waitedTwice = behind && state.previousWaiting
       const stuck = waitedTwice && waitedMs >= PROJECTOR_LAG_MAX_MS
       const farBehind = waitedTwice && unprojectedRows >= PROJECTOR_LAG_MAX_ROWS
       const lagging = stuck || farBehind
-      state.previousWaiting = waiting
+      state.previousWaiting = behind
       this.gauges.set(cursor.projector, { unprojectedRows, waitedMs, lagging })
 
       const updatedAtMs = Date.parse(cursor.updatedAt)

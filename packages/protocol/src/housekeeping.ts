@@ -22,7 +22,13 @@ export const APPLIED_MUTATION_PRUNE_BATCH_ROWS = 100
 /** Session input shares the 14-day client outbox horizon. */
 export const QUEUED_MESSAGE_MAX_AGE_MS = 14 * 24 * 60 * 60_000
 
-/** Observe twice, five minutes apart, before warning about an idle projector. */
+/**
+ * Records per read of the runtime projection, and the most it runs ahead of its saved
+ * cursor. Fewer unsaved records than this above a cursor say nothing about a stall:
+ * records without a board effect are projected at once but saved only once per batch.
+ */
+export const PROJECTION_BATCH = 128
+/** Observe twice, five minutes apart, before warning about a projector that stands still. */
 export const PROJECTOR_LAG_CHECK_EVERY_MS = 5 * 60_000
 export const PROJECTOR_LAG_MAX_MS = 15 * 60_000
 export const PROJECTOR_LAG_MAX_ROWS = 10_000

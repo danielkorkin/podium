@@ -5,6 +5,7 @@ import {
   EVENT_PRUNE_BATCH_ROWS,
   type InteractionEvent,
   MACHINE_QUERY_KINDS as K,
+  PROJECTION_BATCH,
 } from '@podium/protocol'
 import type { ControlMessage, RuntimeEvent } from '@podium/protocol/daemon'
 import { TRPCError } from '@trpc/server'
@@ -23,7 +24,6 @@ import { MachineQueryRefused } from '../modules/machine-queries'
 import { SYSTEM_INBOX_PRINCIPAL } from '../modules/sessions/inbox'
 import type { ParkedRuntimeEvent } from '../modules/sessions/projection-failure'
 import {
-  PROJECTION_BATCH,
   RuntimeEventGate,
   type RuntimeEventGatePorts,
   type RuntimeEventGateResult,

@@ -1,5 +1,10 @@
-import { asUserId } from '@podium/model'
-import { PROJECTOR_LAG_CHECK_EVERY_MS, PROJECTOR_LAG_MAX_ROWS } from '@podium/protocol'
+import { asSessionId, asUserId } from '@podium/model'
+import {
+  PROJECTION_BATCH,
+  PROJECTOR_LAG_CHECK_EVERY_MS,
+  PROJECTOR_LAG_MAX_ROWS,
+} from '@podium/protocol'
+import type { RuntimeEvent } from '@podium/protocol/daemon'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectPublication } from '../modules/effects/published-input'
 import { defineHousekeepingJobs } from '../modules/housekeeping/jobs'
@@ -16,6 +21,7 @@ import { seedHousekeepingJobs } from '../modules/housekeeping/schedule'
 import { createJobKinds } from '../modules/jobs/kinds'
 import { NoticeService } from '../modules/notices/emit'
 import { noticePushReaction } from '../modules/notices/reactions'
+import { RuntimeEventGate } from '../modules/sessions/runtime-event-gate'
 import type { SessionStore } from '../store'
 import { seedHousekeepingBacklog } from '../test-support/housekeeping'
 import { runJobNow } from '../test-support/jobs'
@@ -50,7 +56,7 @@ afterEach(async () => {
   store = undefined
 })
 
-async function fixture() {
+async function fixture(cursor = 5_502_587) {
   const s = await openTestStore(':memory:')
   store = s
   // The actual worker composition, with no relay or machine-housekeeping adapter.
@@ -62,7 +68,7 @@ async function fixture() {
     },
   )
   await stores.store(s.workspaceId)
-  await s.events.saveRuntimeEventProjectionCursor(BOARD, 5_502_587, CURSOR_AT)
+  await s.events.saveRuntimeEventProjectionCursor(BOARD, cursor, CURSOR_AT)
   let now = T0
   const kinds = createJobKinds()
   defineHousekeepingJobs(kinds, () => now)
@@ -262,4 +268,75 @@ it('reads each workspace’s projector facts with a capped count and skips count
   )
   expect(idle.statements).toBe(2)
   expect(idle.result.cursors[0]).toMatchObject({ pending: null, unprojectedRows: 0 })
+})
+
+/**
+ * POD-241: a server that went quiet after a few conversation items reported its healthy board
+ * projection as stopped. The real projector and the real check, over the same rows.
+ */
+it('a quiet workspace whose projector left its last items unsaved raises no notice; a stall does', async () => {
+  const f = await fixture(0)
+  f.reads.mockRestore()
+  const sessionId = asSessionId('quiet-session')
+  let seq = 0
+  const append = async (event: Pick<RuntimeEvent, 't'> & Record<string, unknown>) => {
+    seq += 1
+    return await f.s.events.appendEvent({
+      ts: new Date(T0 - 60 * 60_000).toISOString(),
+      kind: RUNTIME_EVENT_LOG_KIND,
+      subject: sessionId,
+      payload: {
+        at: new Date(T0 - 60 * 60_000).toISOString(),
+        provenance: 'live',
+        observerGeneration: 1,
+        turnEpoch: 1,
+        cursor: { segmentId: 'runtime-segment', components: { seq } },
+        ...event,
+      },
+    })
+  }
+  const appendItem = async () =>
+    await append({
+      t: 'item',
+      item: { kind: 'complete', item: { id: `item-${seq}`, role: 'assistant', text: 'x' } },
+    })
+  const unexpected = async (): Promise<void> => {
+    throw new Error('the drain calls only the board')
+  }
+  const boards: number[] = []
+  const gate = new RuntimeEventGate({
+    events: f.s.events,
+    session: () => undefined,
+    persist: unexpected,
+    write: unexpected,
+    append: unexpected,
+    board: async (effect) => {
+      boards.push(effect.eventId)
+    },
+    delivery: unexpected,
+    now: () => T0 - 60 * 60_000,
+  })
+  const closing = await append({
+    t: 'turn',
+    ev: { ev: 'completed', turnEpoch: 1, verdict: 'done' },
+  })
+  await gate.replayBoardProjection()
+  expect(boards).toEqual([closing])
+  for (let i = 0; i < 3; i += 1) await appendItem()
+  await gate.replayBoardProjection()
+  expect(await f.s.events.runtimeEventProjectionCursor(BOARD)).toBe(closing)
+
+  for (let i = 0; i < 4; i += 1) {
+    expect((await f.run())?.error).toBeUndefined()
+    f.advance()
+  }
+  expect(f.emit).not.toHaveBeenCalled()
+
+  // The projector stops: events keep arriving and nothing drains them.
+  while (seq < PROJECTION_BATCH + 1) await appendItem()
+  await f.run()
+  expect(f.emit).not.toHaveBeenCalled()
+  f.advance()
+  await f.run()
+  expect(f.emit).toHaveBeenCalledTimes(1)
 })

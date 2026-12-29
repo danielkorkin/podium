@@ -1,7 +1,7 @@
 import { compareProviderCursor } from '@podium/harness/metadata'
 import { createLogger, describeError } from '@podium/logger'
 import type { SessionId, TranscriptItem } from '@podium/model'
-import type { InteractionEvent } from '@podium/protocol'
+import { type InteractionEvent, PROJECTION_BATCH } from '@podium/protocol'
 import { isRuntimeFineEvent, type RuntimeEvent, type TurnEvent } from '@podium/protocol/daemon'
 import type { ChatItemPosition, ChatItemsRepository } from '../../store/chat-items'
 import {
@@ -16,8 +16,6 @@ import type { SessionDurableState } from './session'
 
 const log = createLogger('server:runtime-event-gate')
 const BOARD_PROJECTOR = 'runtime.board.v1'
-/** Records per list call, and the most the projection runs ahead of its durable cursor. */
-export const PROJECTION_BATCH = 128
 
 /**
  * A BACKLOG MUST NOT HOLD THE SERVER (POD-7763). The SQLite store answers
@@ -819,6 +817,7 @@ export class RuntimeEventGate {
           // ones are not. Records that called no port wait for the batch
           // write, so a restart projects at most PROJECTION_BATCH - 1 of them
           // again (doing nothing) and the retention fence lags by as many rows.
+          // The projector-lag watch reads fewer than a batch as caught up.
           if (progress.effectUnsaved) await this.saveBoardProjection(progress)
         }
         // The write yielded. A delivery that landed meanwhile joined THIS run
