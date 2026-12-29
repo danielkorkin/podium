@@ -136,6 +136,7 @@ describe('ISSUE_COMMANDS registry', () => {
     expect(calls).toContainEqual({ path: 'cleanup', kind: 'mutate', input: { id: 'iss_1' } })
     expect(out.text).toContain('cleanup: OK')
     expect(out.text).toContain('deleted branch issue/1-x')
+    expect(out.exitCode).toBe(0)
 
     const refused = mockClient({
       cleanup: { ok: false, output: 'refusing cleanup: issue #1 is still open (close it first)' },
@@ -143,6 +144,7 @@ describe('ISSUE_COMMANDS registry', () => {
     const out2 = await cmd('cleanup').run(refused.client, { id: 'iss_1' })
     expect(out2.text).toContain('cleanup: REFUSED')
     expect(out2.text).toContain('still open')
+    expect(out2.exitCode).toBe(1)
   })
 
   it('create calls issues.create.mutate with the title and returns the new id/seq', async () => {

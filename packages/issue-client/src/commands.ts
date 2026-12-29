@@ -50,7 +50,9 @@ import {
 import type { IssueTrpc } from './client.js'
 import {
   type CommandStatusClient,
+  EXIT_ENDED_OTHERWISE,
   EXIT_NOT_ENDED,
+  EXIT_SUCCEEDED,
   EXIT_USAGE,
   removeWorktree,
   runTests,
@@ -1334,7 +1336,7 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
   {
     name: 'cleanup',
     summary:
-      "Remove a closed issue's worktree and delete its merged branch: cleanup <id>. Guarded: refuses unless the issue is closed, the branch is fully merged into its parent, and the worktree is clean (never --force / -D).",
+      "Remove a closed issue's worktree and delete its merged branch: cleanup <id>. Guarded: refuses unless the issue is closed, the branch is fully merged into its parent, and the worktree is clean (never --force / -D). Exit 0 removal asked of the machine, 1 refused.",
     args: z.strictObject({ id: idArg }),
     positionals: ['id'],
     async run(c, a) {
@@ -1342,7 +1344,11 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
         ok: boolean
         output: string
       }
-      return { text: `cleanup: ${r.ok ? 'OK' : 'REFUSED'}\n${r.output}`.trim(), data: r }
+      return {
+        text: `cleanup: ${r.ok ? 'OK' : 'REFUSED'}\n${r.output}`.trim(),
+        data: r,
+        exitCode: r.ok ? EXIT_SUCCEEDED : EXIT_ENDED_OTHERWISE,
+      }
     },
   },
   {
