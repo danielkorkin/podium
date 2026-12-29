@@ -16,6 +16,7 @@
  * uses to supply its own label; that label is cleaned and capped here.
  */
 
+import { NEEDS_YOU_LABEL, needsYouLabel } from '@podium/model/browser'
 import type { ChatActivity } from './session-status'
 
 /** What the agent is doing, as the murmur distinguishes it. */
@@ -127,9 +128,9 @@ const PHRASES = {
   thinking: ['Thinking it over', 'think'],
   compacting: ['Tidying up my notes', 'think'],
   'awaiting-helpers': ['Waiting on my helpers', 'delegate'],
-  'needs-answer': ['Waiting for your answer', 'wait'],
-  'needs-approval': ['Waiting for your go-ahead', 'wait'],
-  'needs-you': ['Waiting for you', 'wait'],
+  'needs-answer': [needsYouLabel('answer'), 'wait'],
+  'needs-approval': [needsYouLabel('approve'), 'wait'],
+  'needs-you': [NEEDS_YOU_LABEL, 'wait'],
   hibernated: ['Resting until you write', 'rest'],
   offline: ['Out of reach for now', 'rest'],
   error: ['Stuck on an error', 'stop'],

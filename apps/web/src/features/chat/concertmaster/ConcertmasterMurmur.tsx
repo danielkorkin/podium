@@ -1,7 +1,7 @@
 /**
  * THE END OF A CONCERTMASTER'S CHAT (POD-7527): what the agent is doing right
  * now, as a murmur in its own voice ("Reading the code", "Running the tests",
- * "Waiting for your answer") beside its mark, in place of the transcript's
+ * "Needs you · answer") beside its mark, in place of the transcript's
  * "Working…" line and braille cell.
  *
  * The words come from `murmurOf` (client-core), which reads the runtime state
@@ -180,7 +180,7 @@ export function MurmurLine({ murmur }: { murmur: Murmur }): JSX.Element {
  * The murmur for one Concertmaster's chat, or nothing while it is idle.
  *
  * Assistive tech hears the agent's state, not each phrase: the live region
- * carries the state's own words ("Working on it", "Waiting for your answer"),
+ * carries the state's own words ("Working on it", "Needs you · answer"),
  * so a run of tool calls is not read out one by one.
  */
 export const ConcertmasterMurmur = observer(function ConcertmasterMurmur({

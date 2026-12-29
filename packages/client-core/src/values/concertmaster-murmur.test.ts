@@ -29,9 +29,9 @@ describe('murmurOf: the agent states', () => {
     ['thinking', 'Thinking it over', 'live', 'think'],
     ['compacting', 'Tidying up my notes', 'live', 'think'],
     ['awaiting-helpers', 'Waiting on my helpers', 'live', 'delegate'],
-    ['needs-answer', 'Waiting for your answer', 'waiting', 'wait'],
-    ['needs-approval', 'Waiting for your go-ahead', 'waiting', 'wait'],
-    ['needs-you', 'Waiting for you', 'waiting', 'wait'],
+    ['needs-answer', 'Needs you · answer', 'waiting', 'wait'],
+    ['needs-approval', 'Needs you · approve', 'waiting', 'wait'],
+    ['needs-you', 'Needs you', 'waiting', 'wait'],
     ['hibernated', 'Resting until you write', 'resting', 'rest'],
     ['offline', 'Out of reach for now', 'resting', 'rest'],
     ['error', 'Stuck on an error', 'stopped', 'stop'],
@@ -44,7 +44,7 @@ describe('murmurOf: the agent states', () => {
     const tool = { name: 'Read', paths: ['/repo/src/app.ts'] }
     expect(murmurOf('working', tool)?.phrase).toBe('Reading the code')
     expect(murmurOf('thinking', tool)?.phrase).toBe('Reading the code')
-    expect(murmurOf('needs-answer', tool)?.phrase).toBe('Waiting for your answer')
+    expect(murmurOf('needs-answer', tool)?.phrase).toBe('Needs you · answer')
     expect(murmurOf('compacting', tool)?.phrase).toBe('Tidying up my notes')
     expect(murmurOf('sending', tool)?.phrase).toBe('Getting your message')
   })
@@ -280,7 +280,7 @@ describe('nothing raw reaches the phrase', () => {
   it('has short phrases without machine punctuation', () => {
     for (const phrase of fixed) {
       expect(phrase.length).toBeLessThanOrEqual(32)
-      expect(phrase).toMatch(/^[A-Z][a-z ,'-]+$/i)
+      expect(phrase).toMatch(/^[A-Z][a-z ,'·-]+$/i)
     }
   })
 })
@@ -388,7 +388,7 @@ describe("murmurLabelOverride: a labeller's label (POD-7528)", () => {
   it('never shows a label in a waiting state, where no call is read', () => {
     expect(
       murmurOf('needs-answer', undefined, { override: murmurLabelOverride(label) })?.phrase,
-    ).toBe('Waiting for your answer')
+    ).toBe('Needs you · answer')
   })
 })
 

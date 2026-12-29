@@ -51,11 +51,11 @@ describe('MurmurLine', () => {
     const phrases = [...host.querySelectorAll('.cm-murmur-phrase')]
     expect(phrases.map((p) => [p.textContent, p.classList.contains('is-leaving')])).toEqual([
       ['Running the tests', true],
-      ['Waiting for your answer', false],
+      ['Needs you · answer', false],
     ])
     act(() => vi.advanceTimersByTime(400))
     expect([...host.querySelectorAll('.cm-murmur-phrase')].map((p) => p.textContent)).toEqual([
-      'Waiting for your answer',
+      'Needs you · answer',
     ])
   })
 })
@@ -75,7 +75,7 @@ describe('useSteadyMurmur', () => {
   it('shows a change of tone at once', () => {
     act(() => root.render(<Steady murmur={reading} />))
     act(() => root.render(<Steady murmur={waiting} />))
-    expect(shown()).toBe('Waiting for your answer')
+    expect(shown()).toBe('Needs you · answer')
   })
 
   it('goes quiet at once when the agent goes idle', () => {

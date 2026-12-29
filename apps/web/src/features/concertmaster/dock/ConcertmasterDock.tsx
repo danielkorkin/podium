@@ -20,13 +20,13 @@
  * holds the session's conversation while it is shown.
  */
 
+import { chatActivity } from '@podium/client-core/values'
 import { isConcertmasterSession } from '@podium/client-graph/concertmaster'
 import { here } from '@podium/client-graph/lookup'
 import { missionView } from '@podium/client-graph/mission-view'
 import type { MobxPool } from '@podium/client-graph/pool'
 import { observer } from '@podium/client-graph/react'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
-import { chatActivity } from '@podium/client-core/values'
 import type { SessionId } from '@podium/model/browser'
 import { TASK_WORD_LABEL, type TaskWord } from '@podium/model/browser'
 import type { SyncSubmitTransport } from '@podium/protocol'
@@ -99,7 +99,7 @@ const Now = observer(function Now({
             className={cn(
               'block truncate text-[12px]',
               activity?.tone === 'working' ? 'text-live' : 'text-muted-foreground',
-              activity?.tone === 'attention' && 'text-primary',
+              activity?.tone === 'attention' && 'text-attention',
             )}
             data-testid="concertmaster-dock-doing"
           >
@@ -166,7 +166,11 @@ const TaskRow = observer(function TaskRow({
       <button
         data-pressable
         type="button"
-        className={cn('cm-task', depth > 0 && 'cm-task--nested', word === 'done' && 'cm-task--done')}
+        className={cn(
+          'cm-task',
+          depth > 0 && 'cm-task--nested',
+          word === 'done' && 'cm-task--done',
+        )}
         onClick={() => onOpen(id)}
         title={`Open ${row.displayRef}`}
         data-testid="concertmaster-task"
