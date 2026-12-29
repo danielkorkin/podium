@@ -15,6 +15,7 @@ import { type GlobalQueries, workspaceQueries } from '../store/executor/sync-dri
 import { InteractionsRepository } from '../store/interactions'
 import { LocksRepository } from '../store/locks'
 import { MaintenanceRepository } from '../store/maintenance'
+import { MonitorNoticesRepository } from '../store/monitors'
 import { ObservationCheckpointsRepository } from '../store/observation-checkpoints'
 import { SessionsRepository } from '../store/sessions'
 
@@ -37,6 +38,7 @@ export interface EventStoreSlice {
 
   readonly observationCheckpoints: ObservationCheckpointsRepository
   readonly transcriptCosts: TranscriptCostsRepository
+  readonly monitorNotices: MonitorNoticesRepository
   readonly maintenance: MaintenanceRepository
   readonly locks: LocksRepository
   /** What `countStatements` attaches to: the store's driver, on either engine. */
@@ -65,6 +67,7 @@ function sliceOver(slice: SliceStore): EventStoreSlice {
 
     observationCheckpoints: drained(new ObservationCheckpointsRepository(queries)),
     transcriptCosts: drained(new TranscriptCostsRepository(queries)),
+    monitorNotices: drained(new MonitorNoticesRepository(queries)),
     maintenance: drained(new MaintenanceRepository(queries)),
     locks: drained(new LocksRepository(queries)),
     probeTarget: slice.probeTarget,

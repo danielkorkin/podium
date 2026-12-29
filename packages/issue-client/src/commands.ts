@@ -28,6 +28,7 @@ import {
   RETIRED_ISSUE_TYPES,
   type SelectableMachine,
   type SessionId,
+  type SubscriptionWire,
   structuralEligibility,
   subscriptionRowIdOf,
   type UserId,
@@ -707,34 +708,20 @@ async function setIssuePin(
   return { id: issue.id, seq: issue.seq, pinned }
 }
 
-/** One of the caller's own subscriptions, as `issues.subscriptionList` lists it. */
-type OwnSubscription = {
-  id: string
-  subscriberKind: 'session' | 'issue'
-  subscriberId: string
-  event: string
-  sourceKind: string
-  sourceRef: string
-  enabled: boolean
-  deliverNudge: boolean
-  deliverNotify: boolean
-  createdAt: string
-}
-
 /**
  * Every one of the caller's own subscriptions. The operator's listing comes one
  * page at a time (POD-6209); a caller that lists only its own gets all of it at
  * once, so a page that adds no new row ends the walk too.
  */
-async function ownSubscriptions(c: IssueTrpc): Promise<OwnSubscription[]> {
+export async function ownSubscriptions(c: IssueTrpc): Promise<SubscriptionWire[]> {
   const PAGE = 500
-  const byId = new Map<string, OwnSubscription>()
+  const byId = new Map<string, SubscriptionWire>()
   let after: { createdAt: string; id: string } | undefined
   for (;;) {
     const page = (await c.issues.subscriptionList.query({
       ...(after ? { after } : {}),
       limit: PAGE,
-    })) as OwnSubscription[]
+    })) as SubscriptionWire[]
     const before = byId.size
     for (const row of page) byId.set(row.id, row)
     const last = page.at(-1)

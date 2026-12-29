@@ -1519,6 +1519,7 @@ const ISSUE_ROWS: readonly MatrixRow[] = [
     title: 'Subscription delivery receipts (`subscription_deliveries`)',
     sites: [
       '`subscription_deliveries` — keyed `(subscription_id, event_id)`',
+      '`monitor_notices` — keyed `(monitor_id, occurrence)`, the same receipt for monitors (POD-155)',
       'apps/server/src/store/events.ts',
     ],
     idMinting: 'Key `(subscription_id, event_id)` — the pair IS the receipt',

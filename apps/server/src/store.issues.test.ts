@@ -665,9 +665,9 @@ describe('subscriptions store (Phase B)', () => {
       'r1',
       'r3',
     ])
-    expect(await store.events.hasRelationshipSubscription(['issue.closed'])).toBe(true)
-    expect(await store.events.hasRelationshipSubscription(['session.waiting'])).toBe(false)
-    expect(await store.events.hasRelationshipSubscription([])).toBe(false)
+    expect(await store.events.hasSubscriptionOn('relationship', ['issue.closed'])).toBe(true)
+    expect(await store.events.hasSubscriptionOn('relationship', ['session.waiting'])).toBe(false)
+    expect(await store.events.hasSubscriptionOn('relationship', [])).toBe(false)
   })
 
   it('listSubscriptionsPage pages every subscription oldest first by (created_at, id)', async () => {

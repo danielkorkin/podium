@@ -119,6 +119,10 @@ export const SYSTEM_WRITE_ORIGINS = {
     what: 'an effect record the server itself asks for, with no caller (the connect-scan job)',
     kind: 'server',
   },
+  monitors: {
+    what: 'monitor notices sent to their subscriber, and a monitor that ended: its one notice is sent, its time is over or its session was deleted (POD-155)',
+    kind: 'server',
+  },
   steward: {
     what: "the steward's issue notices: an unblocked dependent, a parent's nudge",
     kind: 'server',

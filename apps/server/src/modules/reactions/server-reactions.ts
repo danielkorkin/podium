@@ -17,7 +17,7 @@ import '../housekeeping/reactions'
 import '../notices/reactions'
 import '../credentials/reactions'
 import '../away/reactions'
-import '../notify/reactions'
+import '../monitors/reactions'
 import { type ReactionRegistry, reactions } from './define'
 
 /** The server's reaction registry, with every reaction declared. */

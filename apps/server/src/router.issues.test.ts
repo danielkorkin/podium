@@ -401,6 +401,8 @@ describe('scope-gate coverage (P1b)', () => {
     // subscriptionSetEnabled targets a subscription id, not an issue; the
     // own-or-operator check runs in the handler itself.
     'subscriptionSetEnabled',
+    // Neither does monitorTest: it sends the caller a sample of its own monitor (POD-155).
+    'monitorTest',
     // answerQuestion is gated on the ASKING SESSION's owner, decided by the
     // handler (design §2.3, POD-6283 17082bb365); a task target would admit the
     // task's assignee, who must not drive someone else's session.

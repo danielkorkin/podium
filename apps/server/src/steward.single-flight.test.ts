@@ -106,7 +106,7 @@ describe('the steward poll job hold', () => {
         await sessionReadPorts(() => sessions).readSessionFactsByIds(ids),
       sessionById: async (sessionId) => sessions.find((x) => x.sessionId === sessionId),
       sendNotice: vi.fn(),
-      notify: vi.fn(),
+      monitors: { raise: async () => {} },
       getSettings: () => settings,
       now,
     }

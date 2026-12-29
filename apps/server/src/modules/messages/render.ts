@@ -21,6 +21,7 @@ import {
   AWAY_SENDER,
   deliversUnwrapped,
   type MailSenderPrincipal,
+  MONITOR_SENDER,
 } from '@podium/commands'
 import { renderMailPointer } from '@podium/commands/mail-pointer-nudge'
 import { TURN_CLOSE_RULE } from '@podium/commands/mail-turn-close-rule'
@@ -112,7 +113,10 @@ export const deliveredByAJob = (m: MessageRow): boolean =>
  */
 export const typedByAJob = (m: MessageRow): boolean =>
   deliveredByAJob(m) ||
-  (m.fromKind === 'system' && (m.fromName === AUTO_CONTINUE_SENDER || m.fromName === AWAY_SENDER))
+  (m.fromKind === 'system' &&
+    (m.fromName === AUTO_CONTINUE_SENDER ||
+      m.fromName === AWAY_SENDER ||
+      m.fromName === MONITOR_SENDER))
 
 /**
  * The short frame (POD-4868): the envelope's id line and end line around the

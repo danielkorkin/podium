@@ -19,7 +19,6 @@ import {
   STEWARD_EVENT_LIMIT,
   type StewardDeps,
   StewardService,
-  subscriptionEventKinds,
   TRIGGER_RULES,
 } from './steward'
 import type { SessionStore } from './store'
@@ -89,9 +88,6 @@ async function harness(
   }
   const issues = await IssueService.create(issueDeps)
   const sendNotice = vi.fn()
-  // The external-notification seam (#470) — injected, so the unit
-  // tests assert the call without ever reaching ntfy.
-  const notify = vi.fn()
   const deps: StewardDeps = {
     principal: systemPrincipal(SELF_HOSTED_WORKSPACE_ID, 'steward'),
     writer: issues.reports.store.serverWriter,
@@ -104,7 +100,8 @@ async function harness(
       await sessionReadPorts(() => sessions).readSessionFactsByIds(ids),
     sessionById: async (sessionId) => sessions.find((s) => s.sessionId === sessionId),
     sendNotice,
-    notify,
+    // Monitors have their own tests (`monitors.test.ts`).
+    monitors: { raise: async () => {} },
     getSettings: async () => settings,
     now,
   }
@@ -112,7 +109,6 @@ async function harness(
     store,
     issues,
     sendNotice,
-    notify,
     deps,
     arbiter: new NotificationArbiter(store.notificationFacts, now),
     advanceTime,
@@ -1382,519 +1378,6 @@ describe('StewardService gating and resilience', () => {
   })
 })
 
-describe('StewardService stored subscriptions (Phase B)', () => {
-  const seedSub = (
-    over: Partial<import('./store').Subscription>,
-  ): import('./store').Subscription => ({
-    id: 'sub_x',
-    subscriberKind: 'issue',
-    subscriberId: 'iss_p',
-    event: 'issue.closed',
-    sourceKind: 'issue',
-    sourceRef: 'iss_x',
-    deliverNudge: true,
-    deliverNotify: false,
-    origin: 'custom',
-    enabled: true,
-    createdAt: T,
-    ...over,
-  })
-
-  it('an issue-event subscription fires once and dedups on cursor-rewind replay', async () => {
-    const sessions = [fakeSession({ sessionId: asSessionId('psess'), cwd: '/r/.worktrees/p' })]
-    const { store, issues, steward, sendNotice } = await harness({ sessions })
-    const p = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, p.id, {
-      worktreePath: '/r/.worktrees/p',
-    })
-    const x = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(seedSub({ id: 'sub_1', subscriberId: p.id, sourceRef: x.id })),
-    )
-    await issues.crud.close(issues.reports.store.serverWriter, x.id)
-    await steward.tick()
-    expect(sendNotice).toHaveBeenCalledTimes(1)
-    const [target, text] = sendNotice.mock.calls[0] as [string, string]
-    expect(target).toBe('psess')
-    expect(text).not.toContain('`')
-    expect(text).not.toContain('\n')
-    // Crash-replay: the same close event is re-read but never re-delivered.
-    await store.events.setStewardState('cursor', '0')
-    await steward.tick()
-    expect(sendNotice).toHaveBeenCalledTimes(1)
-  })
-
-  it('routes an issue subscription only to its coordinator', async () => {
-    const sessions = [
-      fakeSession({ sessionId: asSessionId('worker'), cwd: '/r/.worktrees/p' }),
-      fakeSession({ sessionId: asSessionId('coordinator'), cwd: '/r/.worktrees/p' }),
-    ]
-    const { store, issues, steward, sendNotice } = await harness({ sessions })
-    const subscriber = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, subscriber.id, {
-      worktreePath: '/r/.worktrees/p',
-    })
-    await issues.crud.setCoordinator(
-      issues.reports.store.serverWriter,
-      subscriber.id,
-      asSessionId('coordinator'),
-    )
-    const source = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_coord',
-          subscriberId: subscriber.id,
-          sourceRef: source.id,
-        }),
-      ),
-    )
-
-    await issues.crud.close(issues.reports.store.serverWriter, source.id)
-    await steward.tick()
-
-    expect(sendNotice.mock.calls.map((call) => call[0])).toEqual(['coordinator'])
-  })
-
-  it('already-communicated (§07b, POD-913): suppresses a subscription nudge when the source issue already messaged the subscriber directly', async () => {
-    const sessions = [fakeSession({ sessionId: asSessionId('psess'), cwd: '/r/.worktrees/p' })]
-    const { store, issues, steward, sendNotice } = await harness({ sessions })
-    const p = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, p.id, {
-      worktreePath: '/r/.worktrees/p',
-    })
-    const x = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(seedSub({ id: 'sub_1', subscriberId: p.id, sourceRef: x.id })),
-    )
-    // x already told the watcher's live session directly.
-    await seedTold(store, x.id, { kind: 'session', id: 'psess' })
-    await issues.crud.close(issues.reports.store.serverWriter, x.id)
-    await steward.tick()
-    expect(sendNotice).not.toHaveBeenCalled()
-  })
-
-  it('delivers terminal-fenced exits to session.exited-only subscribers', async () => {
-    const sessions = [
-      fakeSession({ sessionId: asSessionId('watcher'), cwd: '/w' }),
-      fakeSession({ sessionId: asSessionId('worker'), cwd: '/x' }),
-    ]
-    const { store, steward, sendNotice } = await harness({ sessions })
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_exit',
-          subscriberKind: 'session',
-          subscriberId: 'watcher',
-          event: 'session.exited',
-          sourceKind: 'session',
-          sourceRef: 'worker',
-        }),
-      ),
-    )
-    await store.events.appendEvent({
-      ts: T,
-      kind: 'session.exited',
-      subject: 'worker',
-      payload: { code: 0, terminalFenceReported: true },
-    })
-
-    await steward.tick()
-
-    expect(sendNotice).toHaveBeenCalledTimes(1)
-    expect((sendNotice.mock.calls[0] as [string, string])[0]).toBe('watcher')
-  })
-
-  it('a session.finished subscription nudges the subscriber session', async () => {
-    const sessions = [
-      fakeSession({ sessionId: asSessionId('watcher'), cwd: '/w' }),
-      fakeSession({ sessionId: asSessionId('worker'), cwd: '/x' }),
-    ]
-    const { store, steward, sendNotice } = await harness({ sessions })
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_s',
-          subscriberKind: 'session',
-          subscriberId: 'watcher',
-          event: 'session.finished',
-          sourceKind: 'session',
-          sourceRef: 'worker',
-        }),
-      ),
-    )
-    // Non-finished phases are ignored; only idle+done derives session.finished.
-    await store.events.appendEvent({
-      ts: T,
-      kind: 'session.phase',
-      subject: 'worker',
-      payload: { phase: 'active' },
-    })
-    await store.events.appendEvent({
-      ts: T,
-      kind: 'session.phase',
-      subject: 'worker',
-      payload: { phase: 'idle', verdict: 'done' },
-    })
-    await steward.tick()
-    expect(sendNotice).toHaveBeenCalledTimes(1)
-    expect((sendNotice.mock.calls[0] as [string, string])[0]).toBe('watcher')
-    expect(sendNotice.mock.calls[0]?.[3]).toBe('wait')
-  })
-
-  it("resolves a 'my-children' relationship source for a child session.finished", async () => {
-    const sessions: SessionMeta[] = []
-    const { store, issues, steward, sendNotice } = await harness({ sessions })
-    const epic = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Epic',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, epic.id, {
-      worktreePath: '/r/.worktrees/epic',
-    })
-    const child = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Child',
-      parentId: epic.id,
-      startNow: false,
-    })
-    const outsider = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Outsider',
-      startNow: false,
-    })
-    // Sessions bound (issueId) to the child vs an unrelated issue; the parent's own
-    // session receives the nudge. Pushed after creation so ids are known.
-    sessions.push(
-      fakeSession({ sessionId: asSessionId('psess'), cwd: '/r/.worktrees/epic', issueId: epic.id }),
-      fakeSession({ sessionId: asSessionId('kid'), cwd: '/k', issueId: child.id }),
-      fakeSession({ sessionId: asSessionId('stranger'), cwd: '/s', issueId: outsider.id }),
-    )
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_rel',
-          subscriberId: epic.id,
-          event: 'session.finished',
-          sourceKind: 'relationship',
-          sourceRef: 'my-children',
-        }),
-      ),
-    )
-    // A non-child session finishing does NOT deliver.
-    await store.events.appendEvent({
-      ts: T,
-      kind: 'session.phase',
-      subject: 'stranger',
-      payload: { phase: 'idle', verdict: 'done' },
-    })
-    await steward.tick()
-    expect(sendNotice).not.toHaveBeenCalled()
-    // The child session finishing DOES — its bound issue's parent is the subscriber.
-    await store.events.appendEvent({
-      ts: T,
-      kind: 'session.phase',
-      subject: 'kid',
-      payload: { phase: 'idle', verdict: 'done' },
-    })
-    await steward.tick()
-    expect(sendNotice).toHaveBeenCalledTimes(1)
-    expect((sendNotice.mock.calls[0] as [string, string])[0]).toBe('psess')
-  })
-
-  it("POD-6208: reads relationship sources through the event issue's ancestors, issue or session subscriber", async () => {
-    const sessions: SessionMeta[] = []
-    const { store, issues, steward, sendNotice } = await harness({ sessions })
-    const epic = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Epic',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, epic.id, {
-      worktreePath: '/r/.worktrees/epic',
-    })
-    const mid = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Mid',
-      parentId: epic.id,
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, mid.id, {
-      worktreePath: '/r/.worktrees/mid',
-    })
-    const leaf = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Leaf',
-      parentId: mid.id,
-      startNow: false,
-    })
-    // A session subscriber anchors on the issue its STORED row is bound to:
-    // the relationship read finds it through the sessions table.
-    await seedSessionRow(store, fixtureWriteScope(), {
-      id: 'esess',
-      ownerUserId: firstAdminMemberId(),
-      agentKind: 'claude-code',
-      cwd: '/e',
-      title: 'esess',
-      name: null,
-      originKind: 'spawn',
-      conversationId: null,
-      resumeKind: null,
-      resumeValue: null,
-      status: 'live',
-      exitCode: null,
-      durableLabel: 'podium-esess',
-      createdAt: T,
-      lastActiveAt: T,
-      lastResumedAt: null,
-      archived: false,
-      workState: null,
-      machineId: store.hostMachine!.id,
-      issueId: epic.id,
-      stoppedAt: null,
-    } as never)
-    sessions.push(
-      fakeSession({ sessionId: asSessionId('esess'), cwd: '/e', issueId: epic.id }),
-      fakeSession({ sessionId: asSessionId('msess'), cwd: '/r/.worktrees/mid', issueId: mid.id }),
-      // Would be nudged if the epic's 'my-children' matched its grandchild.
-      fakeSession({
-        sessionId: asSessionId('epsess'),
-        cwd: '/r/.worktrees/epic',
-        issueId: epic.id,
-      }),
-    )
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_subtree',
-          subscriberKind: 'session',
-          subscriberId: 'esess',
-          sourceKind: 'relationship',
-          sourceRef: 'my-subtree',
-          createdAt: T1,
-        }),
-      ),
-    )
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_children',
-          subscriberId: mid.id,
-          sourceKind: 'relationship',
-          sourceRef: 'my-children',
-          createdAt: T2,
-        }),
-      ),
-    )
-    // The epic is the leaf's grandparent: its 'my-children' would not match.
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_not_child',
-          subscriberId: epic.id,
-          sourceKind: 'relationship',
-          sourceRef: 'my-children',
-          createdAt: T3,
-        }),
-      ),
-    )
-    await steward.tick()
-    sendNotice.mockClear()
-    await issues.crud.close(issues.reports.store.serverWriter, leaf.id)
-    await steward.tick()
-    const nudged = sendNotice.mock.calls
-      .filter((call) => String(call[1]).startsWith('Subscription:'))
-      .map((call) => call[0])
-    expect(nudged.sort()).toEqual(['esess', 'msess'])
-  })
-
-  it('a disabled subscription is silent', async () => {
-    const sessions = [fakeSession({ sessionId: asSessionId('psess'), cwd: '/r/.worktrees/p' })]
-    const { store, issues, steward, sendNotice } = await harness({ sessions })
-    const p = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, p.id, {
-      worktreePath: '/r/.worktrees/p',
-    })
-    const x = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({ id: 'sub_off', subscriberId: p.id, sourceRef: x.id, enabled: false }),
-      ),
-    )
-    await issues.crud.close(issues.reports.store.serverWriter, x.id)
-    await steward.tick()
-    expect(sendNotice).not.toHaveBeenCalled()
-  })
-
-  it('excludes a coordinator that caused the event and falls back to an eligible peer', async () => {
-    const sessions = [
-      fakeSession({ sessionId: asSessionId('causer'), cwd: '/r/.worktrees/p' }),
-      fakeSession({ sessionId: asSessionId('other'), cwd: '/r/.worktrees/p' }),
-    ]
-    const { store, issues, steward, sendNotice } = await harness({ sessions })
-    const p = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, p.id, {
-      worktreePath: '/r/.worktrees/p',
-    })
-    await issues.crud.setCoordinator(issues.reports.store.serverWriter, p.id, asSessionId('causer'))
-    const x = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(seedSub({ id: 'sub_c', subscriberId: p.id, sourceRef: x.id })),
-    )
-    await issues.crud.close(issues.reports.store.serverWriter, x.id, 'done', {
-      actorSessionId: asSessionId('causer'),
-    })
-    await steward.tick()
-    const targets = sendNotice.mock.calls.map((c) => (c as [string, string])[0])
-    expect(targets).toEqual(['other'])
-  })
-
-  it('deliverNotify appends a steward.notify breadcrumb AND pushes externally (#470)', async () => {
-    const { store, issues, steward, sendNotice, notify } = await harness()
-    const p = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    const x = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_n',
-          subscriberId: p.id,
-          sourceRef: x.id,
-          deliverNudge: false,
-          deliverNotify: true,
-        }),
-      ),
-    )
-    await issues.crud.close(issues.reports.store.serverWriter, x.id)
-    await steward.tick()
-    expect(sendNotice).not.toHaveBeenCalled()
-    // The breadcrumb stays — it is the durable audit record the dedup is keyed on.
-    const crumbs = await store.events.listEventsSince(0, { kinds: ['steward.notify'] })
-    expect(crumbs.length).toBe(1)
-    expect(crumbs[0]).toMatchObject({
-      subject: p.id,
-      payload: { subscriptionId: 'sub_n', event: 'issue.closed' },
-    })
-    // …and the switch now does what its label says.
-    expect(notify).toHaveBeenCalledTimes(1)
-    expect(notify.mock.calls[0]![0]).toBe(firstAdminMemberId())
-    expect(notify.mock.calls[0]![1]).toMatchObject({
-      title: 'Podium: issue.closed',
-      body: expect.stringContaining(x.id),
-    })
-    // Replay-safe with the breadcrumb: a cursor rewind re-matches but never re-pushes.
-    await store.events.setStewardState('cursor', '0')
-    await steward.tick()
-    expect(notify).toHaveBeenCalledTimes(1)
-  })
-
-  it('a notify:false subscription never pushes', async () => {
-    const sessions = [fakeSession({ sessionId: asSessionId('psess'), cwd: '/r/.worktrees/p' })]
-    const { store, issues, steward, notify } = await harness({ sessions })
-    const p = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    await issues.crud.update(issues.reports.store.serverWriter, p.id, {
-      worktreePath: '/r/.worktrees/p',
-    })
-    const x = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(seedSub({ id: 'sub_q', subscriberId: p.id, sourceRef: x.id })),
-    )
-    await issues.crud.close(issues.reports.store.serverWriter, x.id)
-    await steward.tick()
-    expect(notify).not.toHaveBeenCalled()
-  })
-
-  it('a throwing notifier costs neither the breadcrumb nor the cursor advance', async () => {
-    const { store, issues, steward, deps, notify } = await harness()
-    notify.mockImplementation(() => {
-      throw new Error('ntfy exploded')
-    })
-    expect(deps.notify).toBe(notify)
-    const p = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Watcher',
-      startNow: false,
-    })
-    const x = await issues.crud.create(issues.reports.store.serverWriter, {
-      repoPath: '/r',
-      title: 'Target',
-      startNow: false,
-    })
-    await seedRows(store, () =>
-      store.events.addSubscription(
-        seedSub({
-          id: 'sub_boom',
-          subscriberId: p.id,
-          sourceRef: x.id,
-          deliverNudge: false,
-          deliverNotify: true,
-        }),
-      ),
-    )
-    await issues.crud.close(issues.reports.store.serverWriter, x.id)
-    const through = await steward.tick()
-    expect(through).toBeDefined()
-    expect(await store.events.getStewardState('cursor')).toBe(String(through))
-    expect(await store.events.listEventsSince(0, { kinds: ['steward.notify'] })).toHaveLength(1)
-  })
-})
-
 describe('StewardService ack fallback (#237)', () => {
   it('maps settled session.phase events to ackfallback + sessionparentnudge (finished + errored only)', () => {
     const e = { id: 1, ts: T, kind: 'session.phase', subject: 's9', repoPath: null, payload: {} }
@@ -1916,11 +1399,9 @@ describe('StewardService ack fallback (#237)', () => {
     expect(TRIGGER_RULES['session.exited']!(e)).toBe('sessionparentnudge:exited:s9')
     const nonterminal = { ...e, payload: { terminalFenceReported: false } }
     expect(TRIGGER_RULES['session.exited']!(nonterminal)).toBe('sessionparentnudge:exited:s9')
-    expect(subscriptionEventKinds(nonterminal)).toEqual(['session.exited'])
 
     const terminal = { ...e, payload: { terminalFenceReported: true } }
     expect(TRIGGER_RULES['session.exited']!(terminal)).toBeUndefined()
-    expect(subscriptionEventKinds(terminal)).toEqual(['session.exited'])
   })
 
   it('invokes the messaging seam once per settled session with the outcome', async () => {
@@ -2369,7 +1850,6 @@ describe('StewardService session-parent wake (POD-904 / §07b)', () => {
     })
     await steward.tick()
     expect(h.sendNotice).not.toHaveBeenCalled()
-    expect(h.notify).not.toHaveBeenCalled()
     expect(ackFallback).not.toHaveBeenCalled()
     expect(
       await h.arbiter.isClaimed('sessionparentnudge:phase-reported:child', asSessionId('parent')),
@@ -2504,7 +1984,6 @@ describe('StewardService session-parent wake (POD-904 / §07b)', () => {
       logs.restore()
     }
     expect(h.sendNotice).not.toHaveBeenCalled()
-    expect(h.notify).not.toHaveBeenCalled()
     expect(ackFallback).not.toHaveBeenCalled()
     expect(await h.arbiter.isClaimed(`settle:${childId}`, childId)).toBe(false)
     expect(

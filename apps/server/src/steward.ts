@@ -15,11 +15,16 @@ import { preferIssueCoordinator, sessionsForIssue } from './issue-util'
 import { derivedMessageId } from './message-ids'
 import type { IssueService } from './modules/issues/service'
 import type { MessageDeliveryService } from './modules/messages/service'
+import type { MonitorEngine } from './modules/monitors/engine'
+import { occurrencesInLog } from './modules/monitors/sources'
 import type { SessionFacts } from './modules/sessions/facts'
-import type { MessageLifecycle, SessionStore, Subscription } from './store'
+import { isAcceptedLiveTerminalEvent, type StewardEvent } from './steward-events'
+import type { MessageLifecycle, SessionStore } from './store'
 import { withOwnOperation } from './store/executor/operation-scope'
 import { withReadBatch } from './store/executor/read-batch'
 import { NotificationArbiter } from './store/notification-facts'
+
+export { isAcceptedLiveTerminalEvent, type StewardEvent } from './steward-events'
 
 const log = createLogger('server:steward')
 
@@ -77,58 +82,6 @@ export function stewardNoticeSender(
       },
     )
   }
-}
-
-/** One row read back from the durable event log (`podium_events`). */
-export interface StewardEvent {
-  id: number
-  ts: string
-  kind: string
-  subject: string
-  repoPath: string | null
-  payload: unknown
-}
-type CausalPhasePayload = {
-  phase?: string
-  verdict?: string
-  transitionId?: string
-  transitionKind?: string
-  provenance?: string
-  observerGeneration?: number
-  providerCursor?: { segmentId?: string; components?: Record<string, number> }
-  turnEpoch?: number
-  priorPhase?: string
-  nextPhase?: string
-}
-
-/** Fully legacy rows remain routable until a v1 checkpoint exists. Once a row
- * carries any causal field, however, it must prove one accepted live terminal
- * edge; partial/bootstrap/replay/same-phase shapes fail closed. */
-export function isAcceptedLiveTerminalEvent(e: StewardEvent): boolean {
-  if (e.kind !== 'session.phase') return false
-  const p = (e.payload ?? {}) as CausalPhasePayload
-  const causal =
-    p.transitionId !== undefined ||
-    p.provenance !== undefined ||
-    p.observerGeneration !== undefined ||
-    p.providerCursor !== undefined ||
-    p.turnEpoch !== undefined
-  if (!causal) return true
-  const terminal = (p.phase === 'idle' && p.verdict === 'done') || p.phase === 'errored'
-  return (
-    terminal &&
-    p.provenance === 'live' &&
-    (p.transitionKind === 'turn_terminal' || p.transitionKind === 'subagent_bookkeeping') &&
-    typeof p.transitionId === 'string' &&
-    p.transitionId.length > 0 &&
-    Number.isInteger(p.observerGeneration) &&
-    (p.observerGeneration ?? 0) > 0 &&
-    Number.isInteger(p.turnEpoch) &&
-    (p.turnEpoch ?? 0) > 0 &&
-    typeof p.providerCursor?.segmentId === 'string' &&
-    p.priorPhase !== p.nextPhase &&
-    p.nextPhase === p.phase
-  )
 }
 
 /**
@@ -222,29 +175,6 @@ interface ChildParentSub {
 const NUDGE_TAIL = 'See the steward comment, or run: podium issue prime'
 const firstLineCapped = (s: string): string => (s.split('\n')[0] ?? '').slice(0, 200).trim()
 
-/** The single-line nudge a stored subscription delivers. Deliberately generic and
- *  backtick-free (defense in depth, like the fixed handlers) — a per-subscription
- *  message template is Phase C. First-line-capped so a subject can never inject a
- *  newline. */
-function subscriptionNudge(sub: Subscription, e: StewardEvent): string {
-  return firstLineCapped(
-    `Subscription: ${sub.event} fired for ${e.subject}. Run: podium issue prime`,
-  ).replace(/`/g, '')
-}
-
-/** The external notification (ntfy) a stored subscription delivers when its
- *  `notify` switch is on (#470). Phone-shaped, not agent-shaped: it
- *  says what fired, not what to run — the CLI instructions belong in the nudge. */
-export function subscriptionNotice(
-  sub: Subscription,
-  e: StewardEvent,
-): { title: string; body: string } {
-  return {
-    title: `Podium: ${sub.event}`,
-    body: firstLineCapped(`${sub.event} fired for ${e.subject}`),
-  }
-}
-
 export const CHILD_PARENT_SUBS: Record<string, ChildParentSub> = {
   closed: {
     marker: (s) => `Child #${s} closed:`,
@@ -332,42 +262,6 @@ export function causedByOwnHuman(
 // grouping's regex — sitting alongside seven hand-built comparisons. One writer,
 // one reader, one comparison, all in the package that owns the field.
 
-/**
- * The subscription-event kind(s) a raw log event qualifies as, or [] if it is not
- * subscribable (see the event-subscriptions design). Two derivations:
- *  - `session.phase` → a SEMANTIC session kind so subscriptions stay filter-free:
- *    idle+done → 'session.finished', errored → 'session.errored',
- *    needs_user → 'session.waiting'. All other phases (started/stopped/…) are ignored.
- *  - `issue.*` → the raw kind; `issue.stage_changed` ALSO yields the
- *    `issue.stage_changed:<to>` variant so a subscription can target `:review`.
- * Everything else (steward.* breadcrumbs, etc.) is not subscribable.
- */
-export function subscriptionEventKinds(e: StewardEvent): string[] {
-  if (e.kind === 'session.phase') {
-    const p = e.payload as { phase?: string; verdict?: string } | null
-    if ((p?.phase === 'idle' || p?.phase === 'errored') && !isAcceptedLiveTerminalEvent(e))
-      return []
-    if (p?.phase === 'idle' && p.verdict === 'done') return ['session.finished']
-    if (p?.phase === 'errored') return ['session.errored']
-    if (p?.phase === 'needs_user') return ['session.waiting']
-    return []
-  }
-  if (e.kind === 'session.exited') {
-    // The terminal fence suppresses only the seeded parent-wake fallback above.
-    // Explicit session.exited subscriptions asked for lifecycle truth and must
-    // receive every real exit, including one already reported as terminal.
-    return ['session.exited']
-  }
-  if (e.kind.startsWith('issue.')) {
-    if (e.kind === 'issue.stage_changed') {
-      const to = (e.payload as { to?: string } | null)?.to
-      return to ? ['issue.stage_changed', `issue.stage_changed:${to}`] : ['issue.stage_changed']
-    }
-    return [e.kind]
-  }
-  return []
-}
-
 /** Everything the steward needs, injected. `issues` is a narrow seam on purpose:
  *  mutations run in-process as author 'steward' today, and a capability-gated
  *  caller can replace the same surface later without touching the registry. */
@@ -382,9 +276,6 @@ export interface StewardDeps {
     | 'setStewardState'
     | 'appendEvent'
     | 'maxEventId'
-    | 'hasRelationshipSubscription'
-    | 'listMatchingSubscriptions'
-    | 'markDelivered'
     | 'activateBackgroundSteward'
   >
   facts: SessionStore['notificationFacts']
@@ -400,7 +291,6 @@ export interface StewardDeps {
       'get' | 'getMeta' | 'getBySeq' | 'list' | 'comments'
     >
     readonly commentsMail: Pick<IssueService['commentsMail'], 'addComment'>
-    readonly hierarchy: Pick<IssueService['hierarchy'], 'ancestorIds'>
   }
   /** Running sessions only, from rows without a reader-scoped projection. */
   readRunningFacts: () => Promise<SessionFacts[]>
@@ -408,12 +298,6 @@ export interface StewardDeps {
   readSessionFactsByIds: (sessionIds: readonly SessionId[]) => Promise<SessionFacts[]>
   /** ONE session by id, without the full reader-scoped pass [POD-1646]. */
   sessionById: (sessionId: SessionId) => Promise<SessionMeta | undefined>
-  /** Widened to a PROMISE, not to `UserId | undefined | Promise<...>` [POD-3507,
-   *  spec rule 52b]: the union form is what lets an unawaited call read as an
-   *  always-truthy value at the consumer, and this one feeds a notification's
-   *  owner. A fixture supplying it must be async too — a sync double here would
-   *  hide exactly the bypass this widening exists to expose. */
-  sessionOwner?: (sessionId: SessionId) => Promise<UserId | undefined>
   /** Send a notice to a session as a message ({@link stewardNoticeSender}).
    *  `wait` reaches a live session on its next turn and is held for a parked
    *  one; `wake` also resurrects a parked one. The nudges that target
@@ -436,11 +320,8 @@ export interface StewardDeps {
       notificationFact: { factKey: string; target: string },
     ): Promise<void>
   }
-  /** External notification seam (#470): the delivery behind a
-   *  subscription's `notify` switch, wired to NotificationDelivery.notifyExternal in the
-   *  composition root. Structurally typed (not the NotifyService type) so the
-   *  steward's unit tests stay hermetic. Absent = notify is breadcrumb-only. */
-  notify?: (ownerUserId: UserId, notice: { title: string; body: string }) => void | Promise<void>
+  /** Saves a notice for every monitor that asked for one of the polled events (POD-155). */
+  monitors: Pick<MonitorEngine, 'raise'>
   getSettings: () => PodiumSettings | Promise<PodiumSettings>
   intervalMs?: number
   now?: () => string
@@ -703,15 +584,15 @@ export class StewardService {
         log.warn('event handler failed', { err, handler: key })
       }
     }
-    // Second pass: the durable subscription model over the SAME polled events. The
-    // hard-coded rules above are the seeded defaults; stored subscriptions layer on
-    // top without disturbing them. Dedup is per (subscription, event) via the store,
-    // so a cursor-rewind replay re-matches but never re-delivers.
+    // Second pass: the monitors (stored subscriptions) over the SAME polled events. The
+    // hard-coded rules above are the seeded defaults; monitors layer on top without
+    // disturbing them. A notice is saved once per (monitor, event), so a cursor-rewind
+    // replay saves nothing twice; its own job sends it (`modules/monitors/`).
     try {
-      await this.dispatchSubscriptions(events)
+      await this.deps.monitors.raise(occurrencesInLog(events))
     } catch (err) {
       deliveryFailed = true
-      log.warn('subscription dispatch failed', { err })
+      log.warn('monitor matching failed', { err })
     }
     // Retire after dispatch so the close transition itself can be announced, but
     // no recipient-scoped fact for the closed issue survives the tick.
@@ -742,11 +623,8 @@ export class StewardService {
    *   `sessionparentnudge:settle:<sid>:` (legacy per-event prefix, POD-921)
    *   NOT `sessionparentnudge:phase-reported:<sid>` — that sticky is
    *   once-until-parent-ack (POD-917/POD-923); leave-idle must not re-arm it.
-   * - issue leaves review → `parentnudge:review:<parentId>:<seq>`,
-   *   `sub:issue.stage_changed:review:<issueId>`,
-   *   `sub:issue.stage_changed:<issueId>`
-   * - issue needs_human cleared → `parentnudge:needs_human:<parentId>:<seq>`,
-   *   `sub:issue.needs_human:<issueId>`
+   * - issue leaves review → `parentnudge:review:<parentId>:<seq>`
+   * - issue needs_human cleared → `parentnudge:needs_human:<parentId>:<seq>`
    */
   private async retireClearedConditions(events: StewardEvent[]): Promise<void> {
     const lastPhaseBySession = new Map<SessionId, StewardEvent>()
@@ -797,7 +675,7 @@ export class StewardService {
     await this.arbiter.retireFactKeyPrefix(`sessionparentnudge:settle:${sessionId}:`, at)
   }
 
-  /** Issue left review — free review parentnudge + stage_changed sub facts. */
+  /** Issue left review — free the review parentnudge. */
   private async retireIssueReviewFacts(
     issueId: IssueId,
     p: { parentId?: string; seq?: number },
@@ -806,283 +684,15 @@ export class StewardService {
     if (p.parentId != null && p.seq != null) {
       await this.arbiter.retireFactKey(`parentnudge:review:${p.parentId}:${p.seq}`, at)
     }
-    await this.arbiter.retireFactKey(`sub:issue.stage_changed:review:${issueId}`, at)
-    await this.arbiter.retireFactKey(`sub:issue.stage_changed:${issueId}`, at)
   }
 
-  /** needs_human cleared — free needs_human parentnudge + sub facts. */
+  /** needs_human cleared — free the needs_human parentnudge. */
   private async retireNeedsHumanFacts(issueId: IssueId, seq: number | undefined): Promise<void> {
     const at = this.now()
     const parentId = (await this.deps.issues.reports.getMeta(issueId))?.parentId
     if (parentId != null && seq != null) {
       await this.arbiter.retireFactKey(`parentnudge:needs_human:${parentId}:${seq}`, at)
     }
-    await this.arbiter.retireFactKey(`sub:issue.needs_human:${issueId}`, at)
-  }
-
-  /**
-   * Match each polled event against the enabled stored subscriptions and deliver.
-   * Reads only the subscriptions that can match these events (POD-6208): those
-   * for one of their kinds whose explicit source is one of their sessions or
-   * issues, and, when any relationship subscription waits for one of the kinds,
-   * those whose subscriber is an ancestor of an event's issue (or a session
-   * bound to one). So the read follows the poll, not how many subscriptions
-   * have piled up. Per-subscription try/catch keeps the same drop-don't-wedge
-   * guarantee as the fixed handlers — one bad subscription never stalls the
-   * queue or blocks the cursor advance.
-   */
-  private async dispatchSubscriptions(events: StewardEvent[]): Promise<void> {
-    const polled = events.flatMap((e) => {
-      const kinds = subscriptionEventKinds(e)
-      const isSession = e.kind === 'session.phase' || e.kind === 'session.exited'
-      return kinds.length ? [{ e, kinds, isSession }] : []
-    })
-    if (polled.length === 0) return
-    const kinds = [...new Set(polled.flatMap((p) => p.kinds))]
-    // Session events carry a sessionId subject; resolve its bound issue so an
-    // issue/relationship source can match on the work, not the raw session id.
-    let sessions = await this.factsFor(
-      polled.flatMap((p) => (p.isSession ? [asSessionId(p.e.subject)] : [])),
-    )
-    const matches = polled.map((p) => ({
-      ...p,
-      srcIssueId: p.isSession
-        ? (sessions.find((s) => s.sessionId === p.e.subject)?.issueId ?? null)
-        : asIssueId(p.e.subject),
-    }))
-    const srcIssueIds = [
-      ...new Set(matches.flatMap((m) => (m.srcIssueId == null ? [] : [m.srcIssueId]))),
-    ]
-    // Nearest first: a relationship source matches only an ancestor's subscriber.
-    const ancestors = new Map<IssueId, readonly string[]>()
-    if (srcIssueIds.length && (await this.deps.store.hasRelationshipSubscription(kinds))) {
-      for (const id of srcIssueIds) {
-        // An issue whose ancestry cannot be read matches no relationship
-        // source, as the per-subscription check used to drop it: never wedge.
-        try {
-          ancestors.set(id, await this.deps.issues.hierarchy.ancestorIds(id))
-        } catch (err) {
-          log.warn('subscription ancestry failed', { err, issueId: id })
-        }
-      }
-    }
-    const subs = await this.deps.store.listMatchingSubscriptions({
-      events: kinds,
-      sources: [...new Set([...matches.map((m) => m.e.subject), ...srcIssueIds])],
-      anchorIssueIds: [...ancestors.values()].flat(),
-    })
-    if (subs.length === 0) return
-    // A session subscriber's issue anchors its relationship source; its facts
-    // also carry the nudge target. Every lookup here is by id except the nudge
-    // targets of an issue subscriber, which are running members of the issue.
-    const known = new Set(sessions.map((s) => s.sessionId))
-    const subscriberSessions = subs.flatMap((sub) =>
-      sub.subscriberKind === 'session' && !known.has(asSessionId(sub.subscriberId))
-        ? [asSessionId(sub.subscriberId)]
-        : [],
-    )
-    if (subscriberSessions.length) {
-      const read = await this.deps.readSessionFactsByIds([...new Set(subscriberSessions)])
-      sessions = [...sessions, ...read]
-    }
-    for (const m of matches) {
-      const ev = {
-        isSession: m.isSession,
-        subject: m.e.subject,
-        srcIssueId: m.srcIssueId,
-        ancestors: m.srcIssueId == null ? [] : (ancestors.get(m.srcIssueId) ?? []),
-      }
-      for (const sub of subs) {
-        if (!m.kinds.includes(sub.event)) continue
-        try {
-          if (this.sourceMatches(sub, ev, sessions)) {
-            await this.deliverSubscription(sub, m.e, sessions)
-          }
-        } catch (err) {
-          log.warn('subscription failed', { err, subscriptionId: sub.id })
-        }
-      }
-    }
-  }
-
-  /** The running sessions plus these sessions by id, running or parked. */
-  private async factsFor(sessionIds: readonly SessionId[]): Promise<SessionFacts[]> {
-    const running = await this.deps.readRunningFacts()
-    const known = new Set(running.map((s) => s.sessionId))
-    const wanted = [...new Set(sessionIds)].filter((id) => !known.has(id))
-    return [...running, ...(wanted.length ? await this.deps.readSessionFactsByIds(wanted) : [])]
-  }
-
-  /** Does the subscription's `source` resolve to include this event's subject?
-   *  - session source: exact sessionId (session events only).
-   *  - issue source: the event issue itself, or (for session events) the session's
-   *    bound issue.
-   *  - relationship source: resolved against the SUBSCRIBER's issue — 'my-children'
-   *    (event issue's parent is the subscriber) / 'my-subtree' (subscriber is an
-   *    ancestor), over the event issue's ancestors, nearest first, which the
-   *    poll read once. 'my-blockers'/'my-parent' are not yet resolvable here (TODO). */
-  private sourceMatches(
-    sub: Subscription,
-    ev: {
-      isSession: boolean
-      subject: string
-      srcIssueId: IssueId | null
-      ancestors: readonly string[]
-    },
-    sessions: readonly SessionFacts[],
-  ): boolean {
-    if (sub.sourceKind === 'session') {
-      return ev.isSession && sub.sourceRef === ev.subject
-    }
-    if (sub.sourceKind === 'issue') {
-      return ev.srcIssueId != null && sub.sourceRef === ev.srcIssueId
-    }
-    // relationship
-    if (ev.srcIssueId == null) return false
-    const anchor = this.subscriberIssueId(sub, sessions)
-    if (!anchor) return false
-    if (sub.sourceRef === 'my-children') return ev.ancestors[0] === anchor
-    if (sub.sourceRef === 'my-subtree') return ev.ancestors.includes(anchor)
-    // my-blockers / my-parent: not trivially resolvable at this layer yet.
-    return false
-  }
-
-  /** The issue a subscription's relationship source is anchored on: the subscriber
-   *  issue itself, or (for a session subscriber) that session's bound issue. */
-  private subscriberIssueId(
-    sub: Subscription,
-    sessions: readonly SessionFacts[],
-  ): IssueId | undefined {
-    if (sub.subscriberKind === 'issue') return asIssueId(sub.subscriberId)
-    return sessions.find((s) => s.sessionId === sub.subscriberId)?.issueId ?? undefined
-  }
-
-  /** Deliver a matched subscription exactly once (markDelivered dedup). nudge →
-   *  the subscriber's live/starting non-shell sessions (minus the causer, #116);
-   *  notify → a durable `steward.notify` breadcrumb AND an external push (#470)
-   *  — the breadcrumb stays because it is the audit record the
-   *  dedup and the event log are keyed on; the push is what the switch's label
-   *  ("Send an external notification") has always promised.
-   *  The nudge stays single-line with no backticks, mirroring the fixed handlers. */
-  private async deliverSubscription(
-    sub: Subscription,
-    e: StewardEvent,
-    sessions: readonly SessionFacts[],
-  ): Promise<void> {
-    // Idempotent, replay-safe: only a NEWLY-recorded delivery proceeds.
-    if (!(await this.deps.store.markDelivered(sub.id, e.id))) return
-    const factKey = `sub:${sub.event}:${e.subject}`
-    const issueId = this.subscriberIssueId(sub, sessions)
-    // The event's own issue, for the already-communicated check below — the
-    // raw event subject for an issue.* kind, or the source session's bound
-    // issue for a session.* kind.
-    const eventIssueId = e.kind.startsWith('issue.')
-      ? asIssueId(e.subject)
-      : (sessions.find((s) => s.sessionId === e.subject)?.issueId ?? undefined)
-    let subscriberClaimed = false
-    if (sub.deliverNudge) {
-      const causer = (e.payload as { causedBySessionId?: SessionId } | null)?.causedBySessionId
-      const text = subscriptionNudge(sub, e)
-      const candidates = (await this.subscriberNudgeTargets(sub, sessions)).filter(
-        (s) =>
-          (s.status === 'live' || s.status === 'starting') &&
-          s.agentKind !== 'shell' &&
-          s.sessionId !== causer,
-      )
-      const targets =
-        sub.subscriberKind === 'issue'
-          ? preferIssueCoordinator(
-              candidates,
-              (await this.deps.issues.reports.getMeta(sub.subscriberId))?.coordinatorSessionId,
-            )
-          : candidates
-      for (const s of targets) {
-        // Already-communicated (§07b): targets here are already live/starting
-        // (no wake-rights concern — see handleSessionParentNudge's note).
-        // The external `notify` push below is scoped OUT deliberately: its
-        // audience is a human off in the world, not an agent's transcript
-        // context, so "already in context" doesn't apply to it.
-        if (
-          await this.alreadyCommunicated(eventIssueId, { sessionId: s.sessionId, issueId }, e.ts)
-        ) {
-          continue
-        }
-        if (await this.arbiter.isClaimed(factKey, s.sessionId)) continue
-        // Durable delivery before claim [POD-925], awaited (POD-4763): a send
-        // that fails throws out of the pass, the fact stays unclaimed and the
-        // held cursor re-runs it under the same id.
-        await this.deps.sendNotice(
-          s.sessionId,
-          text,
-          noticeMessageId(factKey, s.sessionId, e.id),
-          'wait',
-        )
-        const claimed = await this.arbiter.claim(factKey, s.sessionId, {
-          source: `subscription:${sub.id}`,
-          issueId,
-        })
-        if (!claimed) continue
-        // The claim authorizes deliverNotify below for this same subscriber.
-        if (s.sessionId === sub.subscriberId) subscriberClaimed = true
-      }
-    }
-    // A session subscriber's single claim authorizes both configured delivery
-    // channels from this producer; issue notifications claim the issue target.
-    if (
-      sub.deliverNotify &&
-      (subscriberClaimed ||
-        (await this.arbiter.claim(factKey, sub.subscriberId, {
-          source: `subscription:${sub.id}`,
-          issueId,
-        })))
-    ) {
-      await this.deps.store.appendEvent({
-        ts: this.now(),
-        kind: 'steward.notify',
-        subject: sub.subscriberId,
-        repoPath: e.repoPath,
-        payload: {
-          subscriptionId: sub.id,
-          event: sub.event,
-          of: e.id,
-          sourceKind: e.kind,
-          eventSubject: e.subject,
-        },
-      })
-      // The push itself is fire-and-forget (the pushers log their own failures) —
-      // but a thrown notifier must not cost the caller its delivery record.
-      try {
-        const ownerUserId =
-          sub.subscriberKind === 'session'
-            ? await this.deps.sessionOwner?.(asSessionId(sub.subscriberId))
-            : (await this.deps.issues.reports.getMeta(sub.subscriberId))?.ownerUserId
-        if (ownerUserId) await this.deps.notify?.(ownerUserId, subscriptionNotice(sub, e))
-      } catch (err) {
-        log.warn('subscription notify failed', { err, subscriptionId: sub.id })
-      }
-    }
-  }
-
-  /** The sessions a subscriber's nudge reaches: the one session for a `session`
-   *  subscriber, or the member sessions of an `issue` subscriber's worktree (same
-   *  no-resurrect/no-shell filtering the caller applies). */
-  private async subscriberNudgeTargets(
-    sub: Subscription,
-    sessions: readonly SessionFacts[],
-  ): Promise<SessionFacts[]> {
-    if (sub.subscriberKind === 'session') {
-      return sessions.filter((s) => s.sessionId === sub.subscriberId)
-    }
-    const issue = await this.deps.issues.reports.getMeta(sub.subscriberId)
-    if (!issue) return []
-    // A task's subscription is its assignee's (POD-6288: a person subscribes
-    // only a task assigned to them), so it nudges only that human's sessions
-    // on the task (POD-6368). Another member's session there holds its own
-    // subscription if it wants one.
-    const owner = issue.ownerUserId
-    return sessionsForIssue(issue.worktreePath, sessions, issue.id).filter(
-      (s) => !owner || s.ownerUserId === owner,
-    )
   }
 
   /** For each newly-ready dependent: post an 'Unblocked by #<seq>' comment and

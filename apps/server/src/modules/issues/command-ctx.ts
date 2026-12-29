@@ -29,7 +29,7 @@ import type { MutationLedgerPort } from '@podium/sync'
 import { TRPCError } from '@trpc/server'
 import { type CommandPrincipal, connectionActor, onBehalfOfUser } from '../../command-principal'
 import { authorize, type Capability, type IssueAccessReader } from '../../issue-authz'
-import type { IssueRow } from '../../store/types'
+import type { IssueRow, Subscription } from '../../store/types'
 import type { RouteAsk } from '../agent-profiles/routing'
 import type { CompleteInput, CompleteResult } from '../inference/complete'
 import {
@@ -38,6 +38,8 @@ import {
   type MessageSendResult,
   senderFromPrincipal,
 } from '../messages/service'
+import type { MonitorEngine } from '../monitors/engine'
+import type { SubscriberReads } from '../monitors/subscriber'
 import type { SyncWriteEntry } from '../sync-write/entry'
 import type { IssueArtifactEffectPort } from './artifact-effect-record'
 import type { IssueAuthorityArbitration } from './authority-arbitration'
@@ -138,6 +140,8 @@ export interface IssueCommandDeps {
   artifactEffects?: IssueArtifactEffectPort
   /** Fully constructed tracker; command dispatch is activated after features. */
   issues: IssueTrackerCapabilities
+  /** Monitors (POD-155). Absent only in a dispatcher a test builds by hand. */
+  monitors?: { readonly reads: SubscriberReads; readonly engine: Pick<MonitorEngine, 'test'> }
   /** Request-local bridge that binds exp-rev commands to their issue commit. */
   arbitration: Pick<IssueAuthorityArbitration, 'run'>
   /**
@@ -671,9 +675,11 @@ export class IssueCommandCtx {
    *  shape). Relationship sources are resolved against the caller's own subtree
    *  at match time, so they never reach here. */
   async assertSourceInSubtree(source: {
-    kind: 'relationship' | 'issue' | 'session'
+    kind: Subscription['sourceKind']
     ref: string
   }): Promise<void> {
+    // The rest is checked where the monitor is added (`modules/monitors/add.ts`).
+    if (source.kind !== 'issue' && source.kind !== 'session') return
     if (source.kind === 'issue') {
       const id = await this.reports.resolveRef(source.ref)
       const decision = authorize(

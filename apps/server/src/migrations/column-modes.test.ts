@@ -74,6 +74,8 @@ const BOOLEAN_COLUMNS = [
   'memory_facts.pinned',
   'memory_facts.said_by_person',
   'messages.expects_response',
+  // The monitor's notices come once an hour (POD-155).
+  'monitor_notices.hourly',
   'quota_windows.partial',
   'sandbox_saves.present',
   // The saved terminal activity: active and busy (POD-7679, POD-8050).
@@ -95,6 +97,9 @@ const BOOLEAN_COLUMNS = [
   'subscriptions.deliver_notify',
   'subscriptions.deliver_nudge',
   'subscriptions.enabled',
+  // A monitor ends with its first notice; a monitor wakes its subscriber (POD-155).
+  'subscriptions.once',
+  'subscriptions.wake',
 ].sort()
 
 /** Their migrations wrote `DEFAULT false` or `true`, so a SQL literal here would be the drift. */

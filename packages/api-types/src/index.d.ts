@@ -59,25 +59,6 @@ interface IssueTextRevisionRow {
     onBehalfOf: string | null;
     createdAt: string;
 }
-/** A durable event subscription (event-subscriptions design, Phase B). The steward
- *  matches enabled rows against every polled event; a match resolves `source` to the
- *  event's subject and delivers per `deliverNudge`/`deliverNotify`. */
-interface Subscription {
-    id: string;
-    /** Who is notified: a session (in-session nudge) or an issue (its member sessions). */
-    subscriberKind: 'session' | 'issue';
-    subscriberId: string;
-    /** The subscription-event kind matched (e.g. 'issue.closed', 'session.finished'). */
-    event: string;
-    /** What is watched: a dynamic relationship, or an explicit issue / session id. */
-    sourceKind: 'relationship' | 'issue' | 'session';
-    sourceRef: string;
-    deliverNudge: boolean;
-    deliverNotify: boolean;
-    origin: 'default' | 'custom';
-    enabled: boolean;
-    createdAt: string;
-}
 /** One row of the conversation index (camelCase mirror of `conversations`). */
 interface ConversationIndexRow {
     reportEpoch?: number;
@@ -166,6 +147,14 @@ interface PodiumEventRecord {
     repoPath: string | null;
     payload: unknown;
 }
+
+/**
+ * WHAT MONITORS MATCHED, AT REST (POD-155): `monitor_notices`, one row per monitor and occurrence.
+ * The monitors themselves are the `subscriptions` rows (`store/events.ts`). Not synced, so no write
+ * here is captured. `modules/monitors/` decides what is written and what is sent.
+ */
+
+type MonitorNoticeState = 'pending' | 'sent' | 'dropped';
 
 /**
  * THE D11 CHOICES AND THEIR COPIES (POD-6301; multi-user design §2.5, §4.6).
@@ -1957,14 +1946,20 @@ type Input_issues_subscriptionAdd = {
         nudge?: boolean | undefined;
     };
     event: string;
+    expiresAt?: string | undefined;
+    filter?: Record<string, string> | undefined;
+    groupMs?: number | undefined;
+    note?: string | undefined;
+    once?: boolean | undefined;
     source: {
-        kind: "issue" | "relationship" | "session";
-        ref: string;
+        kind: "issue" | "machine" | "mine" | "none" | "plan" | "relationship" | "repo" | "session";
+        ref?: string | undefined;
     };
     subscriber?: undefined | {
         id: string;
         kind: "issue" | "session";
     };
+    wake?: boolean | undefined;
 };
 type Input_issues_update = {
     confirmInterrupt?: boolean | undefined;
@@ -5253,6 +5248,35 @@ type Output_issues_mailSend = ({
     reason?: string | undefined;
     status: "unread";
 });
+type Output_issues_monitorShow = {
+    monitor: {
+        createdAt: string;
+        createdBySessionId?: string | undefined;
+        deliverNotify: boolean;
+        deliverNudge: boolean;
+        enabled: boolean;
+        event: string;
+        expiresAt?: string | undefined;
+        filter?: Record<string, string> | undefined;
+        groupMs?: number | undefined;
+        id: string;
+        note?: string | undefined;
+        once?: boolean | undefined;
+        origin: "custom" | "default";
+        sourceKind: "issue" | "machine" | "mine" | "none" | "plan" | "relationship" | "repo" | "session";
+        sourceRef: string;
+        subscriberId: string;
+        subscriberKind: "issue" | "session";
+        wake?: boolean | undefined;
+    };
+    notices: {
+        at: string;
+        dueAt: string;
+        event: string;
+        state: MonitorNoticeState;
+        text: string;
+    }[];
+};
 type Output_issues_seat = ({
     askUserRefusal?: string | undefined;
     assistant?: string;
@@ -5631,16 +5655,25 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
 };
 type Output_issues_subscriptionAdd = {
     createdAt: string;
+    createdBySessionId?: string | undefined;
     deliverNotify: boolean;
     deliverNudge: boolean;
     enabled: boolean;
     event: string;
+    expiresAt?: string | undefined;
+    filter?: undefined | {
+        [x: string]: string;
+    };
+    groupMs?: number | undefined;
     id: string;
+    note?: string | undefined;
+    once?: boolean | undefined;
     origin: "custom" | "default";
-    sourceKind: "issue" | "relationship" | "session";
+    sourceKind: "issue" | "machine" | "mine" | "none" | "plan" | "relationship" | "repo" | "session";
     sourceRef: string;
     subscriberId: string;
     subscriberKind: "issue" | "session";
+    wake?: boolean | undefined;
 };
 type Output_machineQueries_ask = ({
     readonly answer: unknown;
@@ -8182,6 +8215,23 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             output: Output_issues_addComment;
             meta: unknown;
         }>;
+        "monitorShow": TRPC.TRPCQueryProcedure<{
+            input: {
+                id: string;
+            };
+            output: Output_issues_monitorShow;
+            meta: unknown;
+        }>;
+        "monitorTest": TRPC.TRPCMutationProcedure<{
+            input: {
+                id: string;
+            };
+            output: {
+                id: string;
+                sent: boolean;
+            };
+            meta: unknown;
+        }>;
         "move": TRPC.TRPCMutationProcedure<{
             input: {
                 after?: string | undefined;
@@ -8411,7 +8461,7 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 };
                 limit?: number | undefined;
             });
-            output: Array<Subscription>;
+            output: Array<_podium_model.SubscriptionWire>;
             meta: unknown;
         }>;
         "supersede": TRPC.TRPCMutationProcedure<{

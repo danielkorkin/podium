@@ -265,6 +265,8 @@ function sampledInput(name: string, fixtures: ApiAloneFixtures, forSync = false)
       name: 'proof-renamed-folder',
     }
   }
+  if ((name === 'issues.monitorShow' || name === 'issues.monitorTest') && extra)
+    return { id: extra.subscriptionId }
   if (name === 'issues.mailInbox') return { id: fixtures.issueId }
   if (name === 'sessions.ask' || name === 'mail.ask') {
     // An ask leaves an outstanding delivery. Do not let it consume the later
@@ -445,7 +447,7 @@ function sampledInput(name: string, fixtures: ApiAloneFixtures, forSync = false)
   }
   if (name === 'issues.subscriptionAdd') {
     return {
-      event: 'issue.updated',
+      event: 'issue.closed',
       source: { kind: 'issue', ref: fixtures.issueId },
       subscriber: { kind: 'session', id: fixtures.sessionId },
       deliver: { notify: true },

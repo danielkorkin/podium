@@ -73,13 +73,16 @@ const BUILTIN_DEFAULTS = [
   'A blocking task is closed: the task that waited on it is told',
 ] as const
 
-const EVENT_VERBS: Record<string, string> = {
-  'issue.closed': 'is closed',
-  'issue.stage_changed:review': 'moves to review',
-  'issue.needs_human': 'needs a person',
-  'session.finished': 'finishes',
-  'session.errored': 'fails',
-  'session.waiting': 'waits for input',
+/** Human summary for a subscription source. */
+function sourceSummary(s: Subscription): string {
+  if (s.sourceKind === 'relationship') {
+    const rel = RELATIONSHIP_REFS.find((r) => r.value === s.sourceRef)
+    return rel ? rel.label.toLowerCase() : s.sourceRef
+  }
+  // A monitor may also watch all of the person's work, or no subject at all (POD-155).
+  if (s.sourceKind === 'mine') return 'all my work'
+  if (s.sourceKind === 'none') return 'nothing'
+  return `${s.sourceKind} ${s.sourceRef}`
 }
 
 /** How a match reaches the subscriber, in words. */

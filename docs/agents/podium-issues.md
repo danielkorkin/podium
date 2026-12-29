@@ -203,6 +203,22 @@ post an offer naming the decision you need (merge, send back, discuss).
 
 <a id="landing-on-main"></a>
 
+## Being told when something happens
+
+Don't poll another task or session; ask to be told with a monitor.
+
+    podium monitor events                                   # what can be watched, with its filters
+    podium monitor add issue.closed --on issue:POD-12 --once --wake
+    podium monitor add session.finished --on children --group 2m
+    podium monitor add issue.stage_changed --on subtree --where to=review --note "check the diff"
+    podium monitor list | show <id> | pause <id> | resume <id> | remove <id> | test <id>
+
+Notices are gathered for 20 seconds (`--group` sets another time) and come as one message. A notice
+waits for your next turn unless the monitor has `--wake`. `--until 18:00` or `--until 2h` ends it. You
+are not told of what you did yourself. At most 50 can be on at once, and one with more than 20
+notices in an hour sends the rest once an hour. Your monitors go when your session is deleted.
+`podium issue subscription` shows and edits the same rows.
+
 ## Same files in two tasks
 
 A task's page names every other active task of the repository whose worktree changes the same files,

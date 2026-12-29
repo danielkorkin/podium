@@ -36,10 +36,11 @@ import { TRPCError } from '@trpc/server'
 import type { z } from 'zod'
 import { attributionOf, connectionAgentIdentity, onBehalfOfUser } from '../../command-principal'
 import { checkIssueAccess } from '../../issue-authz'
-import type { IssueMessageRow } from '../../store'
+import type { IssueMessageRow, Subscription } from '../../store'
 import { withReadScope } from '../../store/executor/read-scope'
 import { guardConnectionCommand } from '../assistant-connections/guard'
 import { CONCERTMASTER_ASK_USER_REFUSAL } from '../concertmaster/briefing'
+import { checkMonitor, ownSourceRef } from '../monitors/add'
 import { artifactEffectCommitOf } from './artifact-effect-record'
 import type { IssueCaller, IssueCommandAccess, IssueCommandCtx } from './command-ctx'
 import { handOverConflict } from './conflict-hand-over'
@@ -294,6 +295,33 @@ async function ownSubscriberOrRefuse(
     code: 'FORBIDDEN',
     message: 'you may subscribe only your own sessions or tasks assigned to you',
   })
+}
+
+function monitorsOf(ctx: IssueCommandCtx): NonNullable<IssueCommandCtx['deps']['monitors']> {
+  const { monitors } = ctx.deps
+  if (!monitors) throw new Error('monitors are not wired in this dispatcher')
+  return monitors
+}
+
+/** One of the caller's own monitors, by its id or an unambiguous start of it. One that is another's
+ *  fails as an unknown one. */
+async function ownMonitorOrRefuse(ctx: IssueCommandCtx, id: string): Promise<Subscription> {
+  const human = personHuman(ctx)
+  const missing = () => new TRPCError({ code: 'NOT_FOUND', message: `no monitor ${id} of yours` })
+  if (human === undefined) {
+    const own = await ctx.attention.subscriptionList({ subscriberId: ctx.deriveSubscriber().id })
+    const found = own.filter((s) => s.id === id || s.id.startsWith(id))
+    if (found.length !== 1) throw missing()
+    return found[0]!
+  }
+  const sub = await ctx.attention.subscriptionGet(id)
+  if (!sub) throw missing()
+  await ownSubscriberOrRefuse(ctx, { kind: sub.subscriberKind, id: sub.subscriberId }, human).catch(
+    () => {
+      throw missing()
+    },
+  )
+  return sub
 }
 
 /** The human starting a session on a task (POD-6283): the person, or the human
@@ -2100,6 +2128,8 @@ const defs = {
       // (design §4.1, POD-6288). Agents always subscribe THEMSELVES, so an
       // agent-supplied subscriber is ignored, not an error.
       const human = personHuman(ctx)
+      const checked = checkMonitor(input, Date.now())
+      if (!checked.ok) throw new TRPCError(checked)
       let subscriber: { kind: 'session' | 'issue'; id: string }
       if (human !== undefined && input.subscriber) {
         subscriber = await ownSubscriberOrRefuse(ctx, input.subscriber, human)
@@ -2119,17 +2149,65 @@ const defs = {
         // Constrained callers may only watch a source WITHIN their subtree.
         // Relationship sources resolve dynamically against the subscriber's own
         // subtree, so they are always in-scope.
-        if (input.source.kind !== 'relationship') await ctx.assertSourceInSubtree(input.source)
+        await ctx.assertSourceInSubtree(input.source)
+      }
+      const agent = human === undefined ? ctx.caller.capability.actorSessionId : undefined
+      let sourceRef = input.source.ref
+      // Events name their task by id.
+      if (input.source.kind === 'issue') sourceRef = await ctx.reports.resolveRef(sourceRef)
+      else if (input.source.kind !== 'session' && input.source.kind !== 'relationship') {
+        const own = await ownSourceRef(
+          monitorsOf(ctx).reads,
+          input.source,
+          subscriber,
+          human === undefined ? { sessionId: agent } : 'person',
+        )
+        if (!own.ok) throw new TRPCError(own)
+        sourceRef = own.value
       }
       return await ctx.attention.subscriptionAdd(ctx.writer, {
         subscriberKind: subscriber.kind,
         subscriberId: subscriber.id,
         event: input.event,
         sourceKind: input.source.kind,
-        sourceRef: input.source.ref,
+        sourceRef,
         ...(input.deliver?.nudge != null ? { deliverNudge: input.deliver.nudge } : {}),
         ...(input.deliver?.notify != null ? { deliverNotify: input.deliver.notify } : {}),
+        ...(input.filter ? { filter: input.filter } : {}),
+        ...(input.once ? { once: true } : {}),
+        ...(input.groupMs === undefined ? {} : { groupMs: input.groupMs }),
+        ...(input.wake ? { wake: true } : {}),
+        ...checked.value,
+        ...(agent ? { createdBySessionId: agent } : {}),
       })
+    },
+  }),
+  monitorShow: def('monitorShow', {
+    kind: 'query',
+    handler: async (ctx, input) => {
+      const monitor = await ownMonitorOrRefuse(ctx, input.id)
+      const { store } = monitorsOf(ctx).reads
+      const recent = await store.monitorNotices.recent(monitor.id, 20)
+      return {
+        monitor,
+        notices: recent.map(({ event, text, at, dueAt, state }) => ({
+          event,
+          text,
+          at,
+          dueAt,
+          state,
+        })),
+      }
+    },
+  }),
+  monitorTest: def('monitorTest', {
+    kind: 'mutation',
+    handler: async (ctx, input) => {
+      const monitor = await ownMonitorOrRefuse(ctx, input.id)
+      if (!monitor.enabled) throw new IssueRefusal('this monitor is paused; resume it first')
+      const { engine } = monitorsOf(ctx)
+      await ctx.writer.commit({ write: async () => await engine.test(monitor) })
+      return { id: monitor.id, sent: true }
     },
   }),
   // `subscriptionRemove` and `subscriptionSetEnabled` are the synced record's

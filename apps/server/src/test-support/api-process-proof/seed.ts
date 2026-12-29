@@ -153,7 +153,7 @@ export async function seedSurfaceFixtures(options: {
     moveIssueIds[role] = target.id
   }
   const subscription = await call<{ id: string }>('issues.subscriptionAdd', {
-    event: 'issue.updated',
+    event: 'issue.closed',
     source: { kind: 'issue', ref: options.issueId },
     subscriber: { kind: 'session', id: options.askingSessionId },
     deliver: { notify: true },

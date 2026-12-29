@@ -30,6 +30,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { z } from 'zod'
+import type { subscriptions } from '../migrations/schema'
 import { captureWrite } from '../sync/capture-pg'
 import { type ChangeLogCommit, inChangeLogTransaction } from './change-log-commit'
 import { runAtRoot } from './executor/context'
@@ -118,19 +119,7 @@ export const SUBSCRIPTION_PAGE_DEFAULT = 200
 export const SUBSCRIPTION_PAGE_MAX = 500
 
 /** One `subscriptions` row as the schema types it. */
-type SubscriptionRow = {
-  id: string
-  subscriberKind: string
-  subscriberId: string
-  event: string
-  sourceKind: string
-  sourceRef: string
-  deliverNudge: boolean
-  deliverNotify: boolean
-  origin: string
-  enabled: boolean
-  createdAt: string
-}
+type SubscriptionRow = Omit<typeof subscriptions.$inferSelect, 'workspaceId'>
 
 function rowToSubscription(r: SubscriptionRow): Subscription {
   return {
@@ -147,6 +136,14 @@ function rowToSubscription(r: SubscriptionRow): Subscription {
     origin: r.origin as Subscription['origin'],
     enabled: r.enabled,
     createdAt: r.createdAt,
+    // Absent when a field has its default, as the wire says it.
+    ...(r.filterJson ? { filter: JSON.parse(r.filterJson) as Record<string, string> } : {}),
+    ...(r.once ? { once: true } : {}),
+    ...(r.expiresAt ? { expiresAt: r.expiresAt } : {}),
+    ...(r.groupMs === null ? {} : { groupMs: r.groupMs }),
+    ...(r.wake ? { wake: true } : {}),
+    ...(r.note ? { note: r.note } : {}),
+    ...(r.createdBySessionId ? { createdBySessionId: r.createdBySessionId } : {}),
   }
 }
 
@@ -882,6 +879,13 @@ const insertSubscription = prepared((db, t) =>
       origin: sql.placeholder('origin'),
       enabled: sql.placeholder('enabled'),
       createdAt: sql.placeholder('createdAt'),
+      filterJson: sql.placeholder('filterJson'),
+      once: sql.placeholder('once'),
+      expiresAt: sql.placeholder('expiresAt'),
+      groupMs: sql.placeholder('groupMs'),
+      wake: sql.placeholder('wake'),
+      note: sql.placeholder('note'),
+      createdBySessionId: sql.placeholder('createdBySessionId'),
     }),
   ).prepare(),
 )
@@ -983,12 +987,12 @@ const subscriptionById = prepared((db, t) =>
 )
 
 /**
- * Is any enabled RELATIONSHIP subscription waiting for one of these event kinds?
- * One seek per kind on `idx_subscriptions_match`; the steward walks the event
- * issues' ancestors only when the answer is yes (POD-6208). Keyed by the
- * bucketed size of the kind list.
+ * Is any enabled subscription of ONE SOURCE KIND waiting for one of these event
+ * kinds? One seek per kind on `idx_subscriptions_match`. The matching walks the
+ * event issues' ancestors (`relationship`, POD-6208) and reads their assignees
+ * (`mine`) only when the answer is yes. Keyed by the bucketed size of the list.
  */
-const relationshipSubscriptionFor = preparedFamily((db, t, size: number) =>
+const subscriptionOnSourceKind = preparedFamily((db, t, size: number) =>
   db
     .select({ id: t.subscriptions.id })
     .from(t.subscriptions)
@@ -996,7 +1000,7 @@ const relationshipSubscriptionFor = preparedFamily((db, t, size: number) =>
       inWorkspace(
         t.subscriptions,
         inListOf(t.subscriptions.event, size, 'kind'),
-        eq(t.subscriptions.sourceKind, 'relationship'),
+        eq(t.subscriptions.sourceKind, sql.placeholder('sourceKind')),
         eq(t.subscriptions.enabled, true),
       ),
     )
@@ -1004,11 +1008,15 @@ const relationshipSubscriptionFor = preparedFamily((db, t, size: number) =>
     .prepare(),
 )
 
+/** The sources whose ref is the watched thing itself. */
+const EXPLICIT_SOURCES = ['session', 'issue', 'mine', 'repo', 'machine', 'plan']
+
 /**
  * THE SUBSCRIPTIONS THAT CAN MATCH ONE POLL (POD-6208), instead of every
  * enabled one. One SELECT per arm, each on its own index:
- *  - explicit sources (`r`): rows watching one of the polled sessions or issues
- *    for one of the polled kinds, through `idx_subscriptions_match`;
+ *  - explicit sources (`r`): rows watching one of the polled sessions or issues (or a
+ *    person, repo, machine or plan, POD-155) for one of the polled kinds, through
+ *    `idx_subscriptions_match`;
  *  - relationship sources (`a`): rows whose subscriber is an ANCHOR, an
  *    ancestor issue of an event's issue, or a session bound to one, through
  *    `idx_subscriptions_subscriber_event`. Only an ancestor's subscriber can
@@ -1048,7 +1056,7 @@ const matchingSubscriptions = preparedFamily((db, t, shape: string) => {
           inWorkspace(
             t.subscriptions,
             kinds(),
-            inArray(t.subscriptions.sourceKind, ['session', 'issue']),
+            inArray(t.subscriptions.sourceKind, EXPLICIT_SOURCES),
             inListOf(t.subscriptions.sourceRef, size, 'ref'),
             eq(t.subscriptions.enabled, true),
           ),
@@ -1091,6 +1099,8 @@ const matchingSubscriptions = preparedFamily((db, t, shape: string) => {
   return union.orderBy(asc(t.subscriptions.createdAt), asc(t.subscriptions.id)).prepare()
 })
 
+// LEGACY(remove-after: 2027-03): `subscription_deliveries`, which builds before POD-155 wrote for each
+// delivery; `monitor_notices` replaced it. Removing this drops the table (a contract step).
 const insertDeliveryIfNew = prepared((db, t) =>
   db
     .insert(t.subscriptionDeliveries)
@@ -1752,6 +1762,13 @@ export class EventsRepository {
       origin: sub.origin,
       enabled: sub.enabled,
       createdAt: sub.createdAt,
+      filterJson: sub.filter ? JSON.stringify(sub.filter) : null,
+      once: sub.once ?? false,
+      expiresAt: sub.expiresAt ?? null,
+      groupMs: sub.groupMs ?? null,
+      wake: sub.wake ?? false,
+      note: sub.note ?? null,
+      createdBySessionId: sub.createdBySessionId ?? null,
     })
   }
 
@@ -1846,15 +1863,19 @@ export class EventsRepository {
     return row ? rowToSubscription(row) : undefined
   }
 
-  /** Is any enabled relationship subscription waiting for one of these event
-   *  kinds? The steward asks before it walks ancestors (POD-6208). */
-  async hasRelationshipSubscription(events: readonly string[]): Promise<boolean> {
+  /** Is any enabled subscription of this source kind waiting for one of these
+   *  events? Asked before the reads only that kind needs (POD-6208). */
+  async hasSubscriptionOn(
+    sourceKind: 'relationship' | 'mine',
+    events: readonly string[],
+  ): Promise<boolean> {
     const kinds = [...new Set(events)]
     if (kinds.length === 0) return false
     const size = inListSize(kinds.length)
-    const row = await relationshipSubscriptionFor(this.db, size).get(
-      inListValues(kinds, size, 'kind'),
-    )
+    const row = await subscriptionOnSourceKind(this.db, size).get({
+      ...inListValues(kinds, size, 'kind'),
+      sourceKind,
+    })
     return row !== undefined
   }
 
@@ -1883,19 +1904,9 @@ export class EventsRepository {
     return rows.map(rowToSubscription)
   }
 
-  /** Record a (subscription, event) delivery. Returns true only when the pair was
-   *  NEWLY inserted — a replay (or a same-poll double-match) returns false so the
-   *  steward delivers exactly once. */
+  /** Record a (subscription, event) delivery: true when it is new. Only builds before POD-155
+   *  deliver by it. */
   async markDelivered(subscriptionId: string, eventId: number): Promise<boolean> {
-    // `INSERT OR IGNORE` before the conversion, and EQUIVALENT here (spec rule
-    // 31), which matters because this RETURN VALUE is the steward's
-    // exactly-once guard. The forms differ only on NOT NULL and CHECK:
-    // `subscription_deliveries` is `(subscription_id TEXT NOT NULL, event_id
-    // INTEGER NOT NULL, PRIMARY KEY (subscription_id, event_id))` with no CHECK
-    // and no foreign key, and its one production caller (`steward.ts`) passes a
-    // subscription id and an event id that are both non-nullable. So the
-    // primary-key conflict is the only thing OR IGNORE could have suppressed,
-    // and `changes > 0` keeps meaning exactly what it meant.
     const r = await insertDeliveryIfNew(this.db).run({ subscriptionId, eventId })
     return Number(r.changes) > 0
   }

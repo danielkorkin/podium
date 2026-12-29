@@ -173,7 +173,8 @@ export * from './ids'
 export * from './machine-path'
 // The block the server types in front of a message, and how a reader finds it (POD-7777).
 export * from './message-context'
-export { addressLimitKey } from './net/address'
+// Every event a monitor may watch (POD-155).
+export * from './monitors/catalogue'
 export * from './net/cidr'
 export * from './predicates/agent-computing'
 export * from './predicates/idle-verdict'

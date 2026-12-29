@@ -132,6 +132,7 @@ const LAUNCH_BOOL_FLAGS = ['--local', '--reconfigure', '--takeover']
 // available even when the selected state root cannot safely be claimed.
 const HELP_DELEGATED = new Set([
   'issue',
+  'monitor',
   'command',
   'session',
   'worktree',
@@ -277,6 +278,7 @@ export type LaunchPlan =
   | { kind: 'session'; args: string[] }
   | { kind: 'command'; args: string[] }
   | { kind: 'mail'; args: string[] }
+  | { kind: 'monitor'; args: string[] }
   | { kind: 'offer'; args: string[] }
   | { kind: 'concertmaster'; args: string[] }
   | { kind: 'desktop'; args: string[] }
@@ -893,6 +895,7 @@ export function resolvePlan(
   if (argv[0] === 'session') return { kind: 'session', args: argv.slice(1) }
   if (argv[0] === 'command') return { kind: 'command', args: argv.slice(1) }
   if (argv[0] === 'mail') return { kind: 'mail', args: argv.slice(1) }
+  if (argv[0] === 'monitor') return { kind: 'monitor', args: argv.slice(1) }
   if (argv[0] === 'offer') return { kind: 'offer', args: argv.slice(1) }
   if (argv[0] === 'concertmaster') return { kind: 'concertmaster', args: argv.slice(1) }
   if (argv[0] === 'desktop') return { kind: 'desktop', args: argv.slice(1) }
@@ -2659,6 +2662,12 @@ export async function main(
     case 'interactions': {
       const { interactionsCliMain } = await import('./interactions-cli')
       await interactionsCliMain(plan.args)
+      return
+    }
+    // `podium monitor <command>`: what this agent or person asked to be told about (POD-155).
+    case 'monitor': {
+      const { monitorCliMain } = await import('./monitor-cli')
+      await monitorCliMain(plan.args)
       return
     }
     // `podium lock <command>`: advisory named lease locks.

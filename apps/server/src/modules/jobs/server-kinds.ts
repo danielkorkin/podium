@@ -52,6 +52,9 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
   // The sessions of a person who is away (POD-121).
   await import('../away/job')
 
+  // The notices of monitors, one message per subscriber (POD-155).
+  await import('../monitors/delivery-job')
+
   // Queued input retry (POD-7916).
   await import('../sessions/queued-input-job')
   // The copy of finished items still only in the event log into `chat_items` (POD-9054).

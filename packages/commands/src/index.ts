@@ -425,6 +425,7 @@ export {
   exemptFromWakeCooldown,
   isHumanPrincipal,
   type MailSenderPrincipal,
+  MONITOR_SENDER,
   operatorAddressee,
   senderBrakeKey,
   senderLabel,

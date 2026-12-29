@@ -1561,11 +1561,18 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
         }),
       },
     ],
+    [key('monitorTest')]: [
+      {
+        name: 'a monitor that is not there',
+        input: () => ({ id: 'sub_none' }),
+      },
+    ],
     [key('subscriptionAdd')]: [
       {
         name: 'a person watches a task from their own session',
         input: (fixtures) => ({
-          event: `issue.updated.${via}`,
+          event: 'issue.closed',
+          note: via,
           source: { kind: 'issue', ref: fixtures.issues.subscription_add },
           subscriber: { kind: 'session', id: fixtures.sessionId },
           deliver: { notify: true },
@@ -1574,7 +1581,8 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
       {
         name: 'a person watches their own session',
         input: (fixtures) => ({
-          event: `session.activity.${via}`,
+          event: 'session.finished',
+          note: via,
           source: { kind: 'session', ref: fixtures.sessionId },
           subscriber: { kind: 'session', id: fixtures.sessionId },
           deliver: { nudge: true },
@@ -1583,7 +1591,8 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
       {
         name: 'a task assigned to the person as subscriber',
         input: (fixtures) => ({
-          event: `issue.comment.${via}`,
+          event: 'issue.closed',
+          note: via,
           source: { kind: 'issue', ref: fixtures.issues.subscription_add },
           subscriber: { kind: 'issue', id: fixtures.issues.subscription_add },
         }),
@@ -1591,7 +1600,8 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
       {
         name: "another member's session as subscriber",
         input: (fixtures) => ({
-          event: `issue.updated.${via}`,
+          event: 'issue.closed',
+          note: via,
           source: { kind: 'issue', ref: fixtures.issues.subscription_add },
           subscriber: { kind: 'session', id: fixtures.granteeSessionId },
         }),
@@ -1599,7 +1609,8 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
       {
         name: 'a subscription source that is not there',
         input: (fixtures) => ({
-          event: `issue.updated.${via}`,
+          event: 'issue.closed',
+          note: via,
           source: { kind: 'issue', ref: ABSENT_ISSUE },
           subscriber: { kind: 'session', id: fixtures.sessionId },
         }),
@@ -1610,7 +1621,8 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
               name: 'an agent watches its own issue',
               ...agent,
               input: (fixtures: ApiAloneFixtures) => ({
-                event: `issue.updated.${via}.agent`,
+                event: 'issue.closed',
+                note: `${via}.agent`,
                 source: { kind: 'issue', ref: fixtures.issueId },
               }),
             },
@@ -1619,7 +1631,8 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
             {
               name: 'a person names no subscriber',
               input: (fixtures: ApiAloneFixtures) => ({
-                event: `issue.updated.${via}`,
+                event: 'issue.closed',
+                note: via,
                 source: { kind: 'issue', ref: fixtures.issues.subscription_add },
               }),
             },

@@ -20,7 +20,11 @@ import { fixtureWriteScope } from '@podium/sync/testing'
 
 import { asIssueId, asThreadId, type IssueId, type SessionId } from '@podium/model'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { jobKinds } from './modules/jobs/kinds'
 import { getMachineCommand } from './modules/machine-commands'
+import { deliveryKey, MONITOR_DELIVERY_JOB } from './modules/monitors/delivery-job-ref'
+import './modules/monitors/delivery-job'
+import { runJobNow } from './test-support/jobs'
 import { runRegistryDeliveryJobs } from './test-support/message-delivery-jobs'
 import { seedMessage } from './test-support/seed-message'
 import { seedRows } from './test-support/seed-rows'
@@ -199,6 +203,7 @@ describe('an issue subscription nudges only its own human’s sessions', { timeo
       subscriber: { kind: 'issue', id: task.id },
       event: 'issue.stage_changed',
       source: { kind: 'issue', ref: watched.id },
+      groupMs: 0,
     } as never)
 
     await (await trpc('bob')).issues.update.mutate({
@@ -206,6 +211,13 @@ describe('an issue subscription nudges only its own human’s sessions', { timeo
       patch: { stage: 'planning' },
     } as never)
     await stewardCatchesUp()
+    const { registry } = f.handle
+    await runJobNow(registry.sessionStore.database, jobKinds, {
+      kind: MONITOR_DELIVERY_JOB.kind,
+      workspace: registry.sessionStore.workspaceId,
+      key: deliveryKey({ subscriberKind: 'issue', subscriberId: task.id }),
+      services: async () => registry.services,
+    })
     expect((await stewardNotices(bobs)).length).toBeGreaterThan(0)
     expect(await stewardNotices(alices)).toEqual([])
   })

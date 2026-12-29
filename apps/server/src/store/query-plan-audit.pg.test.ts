@@ -471,6 +471,10 @@ const ALLOWLIST: ReadonlyMap<string, string> = new Map([
     "Sorts one subscriber's subscriptions, found through idx_subscriptions_subscriber_event.",
   ],
   [
+    'apps/server/src/store/monitors.ts:windowsOf',
+    "Groups the waiting notices of one poll's subscribers by monitor, found through idx_monitor_notices_subscriber (POD-155): a subscriber has at most 50 monitors on, and each sends what waits within its grouping time.",
+  ],
+  [
     'apps/server/src/store/events.ts:matchingSubscriptions',
     "Sorts the steward's candidates for one poll (POD-6208): each arm seeks its index by the polled kinds and sources or by the event issues' ancestor subscribers, so the union holds only rows that can match.",
   ],

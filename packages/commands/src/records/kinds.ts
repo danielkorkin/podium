@@ -953,6 +953,13 @@ export const SUBSCRIPTION_RECORD = defineSyncedKind({
     origin: status(SubscriptionOrigin, ROW.eventSubscriptions),
     enabled: spec(z.boolean(), ROW.eventSubscriptions),
     createdAt: status(z.string().max(4096), ROW.eventSubscriptions),
+    filter: key(z.record(z.string(), z.string()), ROW.eventSubscriptions),
+    once: key(z.boolean(), ROW.eventSubscriptions),
+    expiresAt: key(z.string().max(4096), ROW.eventSubscriptions),
+    groupMs: key(z.number(), ROW.eventSubscriptions),
+    wake: key(z.boolean(), ROW.eventSubscriptions),
+    note: key(z.string().max(4096), ROW.eventSubscriptions),
+    createdBySessionId: status(z.string().max(4096), ROW.eventSubscriptions),
   },
   ops: {
     edit: { policy: SUBSCRIPTION_WRITE, note: 'Turn one of my trigger subscriptions on or off.' },

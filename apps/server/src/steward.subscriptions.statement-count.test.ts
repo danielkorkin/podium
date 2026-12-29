@@ -16,6 +16,7 @@ import { normalizeSettings } from '@podium/runtime'
 import { describe, expect, it, vi } from 'vitest'
 import { type IssueDeps, IssueService } from './modules/issues/service'
 import { issueTestPlumbing } from './modules/issues/service/test-plumbing'
+import { MonitorEngine } from './modules/monitors/engine'
 import { type StewardDeps, StewardService } from './steward'
 import type { SessionStore, Subscription } from './store'
 import { probeStatements } from './store/executor/statement-probe'
@@ -28,7 +29,6 @@ import { expectConstantStatements, type StatementPin } from './test-support/stat
 interface Fixture {
   store: SessionStore
   steward: StewardService
-  sendNotice: ReturnType<typeof vi.fn>
 }
 
 const subscription = (over: Partial<Subscription>): Subscription => ({
@@ -103,7 +103,6 @@ async function setup(size: number): Promise<Fixture> {
     now,
   }
   const issues = await IssueService.create(issueDeps)
-  const sendNotice = vi.fn()
   const deps: StewardDeps = {
     principal: systemPrincipal(SELF_HOSTED_WORKSPACE_ID, 'steward'),
     writer: issues.reports.store.serverWriter,
@@ -115,7 +114,17 @@ async function setup(size: number): Promise<Fixture> {
     readSessionFactsByIds: async (ids) =>
       await sessionReadPorts(() => sessions).readSessionFactsByIds(ids),
     sessionById: async (sessionId) => sessions.find((s) => s.sessionId === sessionId),
-    sendNotice,
+    sendNotice: vi.fn(),
+    monitors: new MonitorEngine({
+      store,
+      sessionsByIds: async (ids) =>
+        await sessionReadPorts(() => sessions).readSessionFactsByIds(ids),
+      sessionsOnIssue: async () => [],
+      issue: async (id) => await issues.reports.getMeta(id).catch(() => null),
+      ancestorIds: async (id) => await issues.hierarchy.ancestorIds(id),
+      issueRef: async (issue) => await issues.reports.niceRef(issue),
+      now: () => Date.parse(now()),
+    }),
     getSettings: async () => settings,
     now,
   }
@@ -151,8 +160,7 @@ async function setup(size: number): Promise<Fixture> {
   // Consume the set-up events, so the measured poll holds only the close.
   await steward.tick()
   await issues.crud.close(issues.reports.store.serverWriter, child.id)
-  sendNotice.mockClear()
-  return { store, steward, sendNotice }
+  return { store, steward }
 }
 
 const pin: StatementPin<Fixture> = {
@@ -160,9 +168,8 @@ const pin: StatementPin<Fixture> = {
   setup,
   target: (f) => f.store,
   run: async (f) => await f.steward.tick(),
-  check: (_result, f) => {
-    const texts = f.sendNotice.mock.calls.map((call) => String(call[1]))
-    expect(texts.filter((text) => text.startsWith('Subscription: issue.closed'))).toHaveLength(1)
+  check: async (_result, f) => {
+    expect(await f.store.monitorNotices.recent('sub_match', 5)).toHaveLength(1)
   },
   teardown: async (f) => await f.store.close(),
 }
@@ -205,7 +212,8 @@ describe('steward subscription matching (POD-6208)', () => {
   it('makes a fixed number of round trips', async () => {
     // POD-7030: independent report joins share batches; all 76 statements remain.
     // POD-8378: the same two statements, one round trip each: 53 -> 51.
-    await expectConstantRoundTrips(pin, 51)
+    // POD-155: the matched notice is saved with the job that sends it, in one commit: 51 -> 53.
+    await expectConstantRoundTrips(pin, 53)
   }, 60_000)
 
   it('reads the same subscription rows, however many cannot match', async () => {

@@ -4043,6 +4043,54 @@ export const stewardState = pgTable(
   (table) => [primaryKey({ name: 'steward_state_pk', columns: [table.workspaceId, table.key] })],
 )
 
+export const monitorNotices = pgTable(
+  'monitor_notices',
+  {
+    monitorId: textC('monitor_id').notNull().$type<SqliteRow<'monitorNotices'>['monitorId']>(),
+    occurrence: textC('occurrence').notNull().$type<SqliteRow<'monitorNotices'>['occurrence']>(),
+    subscriberKind: textC('subscriber_kind')
+      .notNull()
+      .$type<SqliteRow<'monitorNotices'>['subscriberKind']>(),
+    subscriberId: textC('subscriber_id')
+      .notNull()
+      .$type<SqliteRow<'monitorNotices'>['subscriberId']>(),
+    event: textC('event').notNull().$type<SqliteRow<'monitorNotices'>['event']>(),
+    text: textC('text').notNull().$type<SqliteRow<'monitorNotices'>['text']>(),
+    privateToUserId:
+      textC('private_to_user_id').$type<SqliteRow<'monitorNotices'>['privateToUserId']>(),
+    sessionId: textC('session_id').$type<SqliteRow<'monitorNotices'>['sessionId']>(),
+    issueId: textC('issue_id').$type<SqliteRow<'monitorNotices'>['issueId']>(),
+    causedBySessionId:
+      textC('caused_by_session_id').$type<SqliteRow<'monitorNotices'>['causedBySessionId']>(),
+    at: isoTimestamp('at').notNull().$type<SqliteRow<'monitorNotices'>['at']>(),
+    createdAt: isoTimestamp('created_at')
+      .notNull()
+      .$type<SqliteRow<'monitorNotices'>['createdAt']>(),
+    dueAt: isoTimestamp('due_at').notNull().$type<SqliteRow<'monitorNotices'>['dueAt']>(),
+    hourly: boolean('hourly')
+      .notNull()
+      .default(false)
+      .$type<SqliteRow<'monitorNotices'>['hourly']>(),
+    state: textC('state').notNull().$type<SqliteRow<'monitorNotices'>['state']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'monitorNotices'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'monitor_notices_pk',
+      columns: [table.workspaceId, table.monitorId, table.occurrence],
+    }),
+    index('idx_monitor_notices_subscriber').on(
+      table.workspaceId,
+      table.subscriberId,
+      table.state,
+      table.dueAt,
+    ),
+    index('idx_monitor_notices_recent').on(table.workspaceId, table.monitorId, table.createdAt),
+  ],
+)
+
 export const subscriptionDeliveries = pgTable(
   'subscription_deliveries',
   {
@@ -4095,6 +4143,14 @@ export const subscriptions = pgTable(
       .notNull()
       .$type<SqliteRow<'subscriptions'>['createdAt']>(),
     workspaceId: textC('workspace_id').notNull().$type<SqliteRow<'subscriptions'>['workspaceId']>(),
+    filterJson: jsonText('filter_json').$type<SqliteRow<'subscriptions'>['filterJson']>(),
+    once: boolean('once').notNull().default(false).$type<SqliteRow<'subscriptions'>['once']>(),
+    expiresAt: isoTimestamp('expires_at').$type<SqliteRow<'subscriptions'>['expiresAt']>(),
+    groupMs: int8('group_ms').$type<SqliteRow<'subscriptions'>['groupMs']>(),
+    wake: boolean('wake').notNull().default(false).$type<SqliteRow<'subscriptions'>['wake']>(),
+    note: textC('note').$type<SqliteRow<'subscriptions'>['note']>(),
+    createdBySessionId:
+      textC('created_by_session_id').$type<SqliteRow<'subscriptions'>['createdBySessionId']>(),
   },
   (table) => [
     primaryKey({ name: 'subscriptions_pk', columns: [table.workspaceId, table.id] }),

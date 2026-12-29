@@ -2254,6 +2254,20 @@ export const subscriptions = sqliteTable(
     enabled: integer({ mode: 'boolean' }).default(sql`1`).notNull(),
     createdAt: text('created_at').notNull(),
     ...workspaceColumn(),
+    /** What the event must also match, or the source's settings: a JSON object whose keys the
+     *  event declares in the monitor catalogue (POD-155). */
+    filterJson: text('filter_json'),
+    /** Ends with its first notice. */
+    once: integer({ mode: 'boolean' }).default(sql`0`).notNull(),
+    expiresAt: text('expires_at'),
+    /** How long its notices are gathered; NULL is the default (`MONITOR_GROUP_MS`). */
+    groupMs: integer('group_ms'),
+    /** Whether a notice wakes a parked subscriber. */
+    wake: integer({ mode: 'boolean' }).default(sql`0`).notNull(),
+    /** The subscriber's own reminder, sent back with every notice. */
+    note: text(),
+    /** The agent that set it for itself; NULL when a person did (and on rows before POD-155). */
+    createdBySessionId: text('created_by_session_id').$type<SessionId>(),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.id], name: 'subscriptions_pk' }),
@@ -2276,6 +2290,54 @@ export const subscriptions = sqliteTable(
     ),
     // The operator's listing, one keyset page at a time (POD-6208).
     index('idx_subscriptions_created').on(table.workspaceId, table.createdAt, table.id),
+  ],
+)
+
+/**
+ * WHAT A MONITOR MATCHED (POD-155): one row per monitor and occurrence, so a source that raises the
+ * same occurrence twice tells its subscriber once, and a later occurrence is always a new row. The
+ * subscriber's delivery job sends the pending ones together. Not synced. Settled rows are deleted
+ * after `NOTICE_KEEP_MS`, and all of a monitor's with the monitor.
+ */
+export const monitorNotices = sqliteTable(
+  'monitor_notices',
+  {
+    monitorId: text('monitor_id').notNull(),
+    /** Names what happened, unique for its source: `event:<podium_events id>`, `offer:<…>`. */
+    occurrence: text().notNull(),
+    subscriberKind: text('subscriber_kind').notNull(),
+    subscriberId: text('subscriber_id').notNull(),
+    event: text().notNull(),
+    /** One line, written when it happened. */
+    text: text().notNull(),
+    /** Whose private work it tells of; NULL when every member may read it. */
+    privateToUserId: text('private_to_user_id').$type<UserId>(),
+    sessionId: text('session_id').$type<SessionId>(),
+    issueId: text('issue_id').$type<IssueId>(),
+    causedBySessionId: text('caused_by_session_id').$type<SessionId>(),
+    at: text().notNull(),
+    createdAt: text('created_at').notNull(),
+    dueAt: text('due_at').notNull(),
+    /** Held for the hourly group because the monitor is over its limit. */
+    hourly: integer({ mode: 'boolean' }).default(sql`0`).notNull(),
+    /** `pending`, `sent` or `dropped`. */
+    state: text().notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.monitorId, table.occurrence],
+      name: 'monitor_notices_pk',
+    }),
+    // One subscriber's waiting notices, first due first.
+    index('idx_monitor_notices_subscriber').on(
+      table.workspaceId,
+      table.subscriberId,
+      table.state,
+      table.dueAt,
+    ),
+    // One monitor's recent notices: its hourly count, `podium monitor show` and the clean-up.
+    index('idx_monitor_notices_recent').on(table.workspaceId, table.monitorId, table.createdAt),
   ],
 )
 

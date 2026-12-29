@@ -71,6 +71,8 @@ const CREATED_AFTER_M1 = new Set([
   // Created already keyed by workspace: a person's say over a project's commands (POD-18).
   'project_command_approvals',
   'project_command_overrides',
+  // Created already keyed by workspace: what monitors matched (POD-155).
+  'monitor_notices',
   // Created already keyed by workspace: person memory (POD-7745).
   'memory_facts',
   'memory_fact_evidence',

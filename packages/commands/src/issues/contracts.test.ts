@@ -44,9 +44,9 @@ describe('the issue contract table', () => {
     // POD-6767 added `bodies`: 87. POD-6921 removed it again (the bodies are
     // synced records): 86. POD-8250 removed the four delivery commands: 82.
     // POD-8264 removed `integrate`: 81. Then `setPullAutoFix`: 82, and
-    // `resolveConflict`: 83.
-    expect(ISSUE_CONTRACT_LIST).toHaveLength(83)
-    expect(ISSUE_COMMAND_NAMES).toHaveLength(83)
+    // `resolveConflict`: 83. POD-155 added `monitorShow` and `monitorTest`: 85.
+    expect(ISSUE_CONTRACT_LIST).toHaveLength(85)
+    expect(ISSUE_COMMAND_NAMES).toHaveLength(85)
     expect([...ISSUE_COMMAND_NAMES]).toEqual([...ISSUE_COMMAND_NAMES].sort())
     // The name list IS the table's keys: a restated list is a second place a command
     // name can live (moved from the deleted issue audit's
@@ -245,7 +245,10 @@ describe('transport exposure', () => {
     expect(onCli).toEqual(expect.arrayContaining(['action', 'addComment', 'close']))
     // CLI and MCP are the SAME table (issue-mcp.ts derives its tools from
     // ISSUE_COMMANDS), so they must be the same set — not merely the same size.
-    expect(onCli).toEqual(onMcp)
+    // `podium monitor` is a table of its own, which no MCP tool is made from (POD-155).
+    const ofMonitor = ['monitorShow', 'monitorTest']
+    expect(onCli.filter((n) => !ofMonitor.includes(n))).toEqual(onMcp)
+    expect(onCli).toEqual(expect.arrayContaining(ofMonitor))
     for (const key of ISSUE_COMMAND_NAMES) {
       expect(ISSUE_CONTRACTS[key].exposure, key).toContain('trpc')
       expect(ISSUE_CONTRACTS[key].exposure, key).toContain('relay')
@@ -401,11 +404,11 @@ describe('redaction', () => {
     const mutations = ISSUE_COMMAND_NAMES.filter((k) => classOf(k) !== 'n/a')
     const nonMutating = ISSUE_COMMAND_NAMES.filter((k) => classOf(k) === 'n/a')
     // 53 before POD-8250 removed three delivery mutations and POD-8264 `integrate`.
-    // `setPullAutoFix` and `resolveConflict` came after.
-    expect(mutations.length).toBe(51)
+    // `setPullAutoFix`, `resolveConflict` and `monitorTest` came after.
+    expect(mutations.length).toBe(52)
     // 34 less `bodies`, which POD-6921 removed: the bodies are synced records.
-    // POD-8250 removed the delivery receipt read: 32.
-    expect(nonMutating.length).toBe(32)
+    // POD-8250 removed the delivery receipt read: 32. POD-155 added `monitorShow`: 33.
+    expect(nonMutating.length).toBe(33)
     // The named case, kept from the original: write-grade authority, no row.
     expect(classOf('linearSearch')).toBe('n/a')
   })

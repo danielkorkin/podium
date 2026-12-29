@@ -193,6 +193,9 @@ import { MailRefusal } from './modules/messages/refusal'
 import { MessageDeliveryService } from './modules/messages/service'
 import { makeSpawnOnWake } from './modules/messages/spawn'
 import type { MessageWriter } from './modules/messages/writer'
+import type { MonitorDeliveryDeps } from './modules/monitors/delivery'
+import { MonitorEngine } from './modules/monitors/engine'
+import type { SubscriberReads } from './modules/monitors/subscriber'
 import { NoticeService } from './modules/notices/emit'
 import { CommentMentions } from './modules/notices/mentions'
 import { NotificationDelivery, type NotificationPushers } from './modules/notify/delivery'
@@ -541,6 +544,11 @@ export interface ApiServiceMembers {
   readonly credentialSwitch: Pick<CredentialSwitcher, 'switchCredential'>
   /** The offer for a session whose plan is used up, and the person's choice (POD-20), on rows. */
   readonly afterLimit: AfterLimitService
+  /** Monitors (POD-155): what a source tells the engine, and what sends the notices, on rows. */
+  readonly monitors: {
+    readonly engine: MonitorEngine
+    readonly delivery: MonitorDeliveryDeps
+  }
   /** What away mode's watch writes with (POD-121), on rows. */
   readonly away: AwayPorts
   /** The request half of the host machine's setup (POD-8187). */
@@ -1627,6 +1635,35 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
         }
       : undefined
   }
+  // Monitors (POD-155), on rows.
+  const monitorReads: SubscriberReads = {
+    store,
+    sessionsByIds: async (ids) => await sessionRecords.factsByIds(ids),
+    sessionsOnIssue: async (path, id) => await sessionRecords.factsByIssue(path, id),
+    // A task that is gone is no reason to stop the event window it is named in.
+    issue: async (id) => await issues.reports.getMeta(id).catch(() => null),
+  }
+  const monitorWriter = writes.system('monitors')
+  const monitors = {
+    engine: new MonitorEngine({
+      ...monitorReads,
+      ancestorIds: async (id) => await issues.hierarchy.ancestorIds(id),
+      issueRef: async (issue) => await issues.reports.niceRef(issue),
+      now,
+    }),
+    delivery: {
+      ...monitorReads,
+      messages,
+      writer: monitorWriter,
+      removeMonitor: async (id) => await issues.attention.subscriptionRemove(monitorWriter, id),
+      push: async (ownerUserId, notice) =>
+        await new NotificationDelivery(
+          { getSettings: () => store.settings.getSettingsFor(ownerUserId) },
+          parts.notificationPushers ?? DEFAULT_NOTIFICATION_PUSHERS,
+        ).notifyExternal(notice, ownerUserId),
+      now,
+    } satisfies MonitorDeliveryDeps,
+  }
   const workflows = new WorkflowService(
     {
       store: store.workflows,
@@ -2227,6 +2264,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
         issueId,
         forUser ? await sessionReaderFor(forUser) : undefined,
       ),
+    monitors: { reads: monitorReads, engine: monitors.engine },
     executionFacts: {
       rows: async (ids) => await readIssues(store.issues, ids),
       store: { grants: store.grants, sessions: store.sessions },
@@ -2418,15 +2456,8 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
         readRunningFacts: () => (running ??= sessionRecords.factsOfRunning()),
         readSessionFactsByIds: async (ids) => await sessionRecords.factsByIds(ids),
         sessionById: async (id) => await sessionRecords.byId(id),
-        sessionOwner: liveSessionOwner,
         sendNotice: stewardNoticeSender(messages, writer),
-        notify: async (ownerUserId, notice) => {
-          const delivery = new NotificationDelivery(
-            { getSettings: () => store.settings.getSettingsFor(ownerUserId) },
-            parts.notificationPushers ?? DEFAULT_NOTIFICATION_PUSHERS,
-          )
-          await delivery.notifyExternal(notice, ownerUserId)
-        },
+        monitors: monitors.engine,
         getSettings: async () => await store.settings.getSettings(),
         messaging: {
           // Finish the fallback before advancing the cursor and releasing the store.
@@ -2479,6 +2510,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
           actorUserId,
         ),
     },
+    monitors,
     away: {
       writer: writes.system('away.watch'),
       createOverseerIssue: async ({ ownerUserId, repoPath, machineId }) => {

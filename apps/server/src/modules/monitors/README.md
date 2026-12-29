@@ -1,0 +1,72 @@
+# Monitors
+
+A monitor is a row of `subscriptions`: who is told (`subscriber`), of which `event`, about what
+(`source`), with an optional `filter`, end, grouping time, wake and note. `podium monitor` and
+`podium issue subscription` write the same rows.
+
+| File | What it does |
+| --- | --- |
+| `packages/model/src/monitors/catalogue.ts` | Every event, once: its sources, filters and text. The help, the checks, the matching and the app read it. |
+| `occurrence.ts` | What a source reports (`MonitorOccurrence`) and what a source is (`MonitorSource`). |
+| `sources/` | One file for each family of events. |
+| `add.ts`, `rights.ts` | What may be added, and who may watch what. Rights are asked again before a notice is sent. |
+| `engine.ts` | Matches occurrences to monitors and saves one `monitor_notices` row for each pair. |
+| `delivery.ts`, `delivery-job.ts` | `monitors.deliver`, one job for each subscriber: sends what is due as one message, then prunes. |
+
+## Adding a family
+
+A new family is **catalogue entries and one file in `sources/`**. Nothing else in this folder
+changes, and neither do the commands.
+
+1. In the catalogue, add the family's name to `MonitorFamily` and its events to `MONITOR_EVENTS`.
+   - `sources` are the `--on` kinds the event takes; `['none']` for one about no subject.
+   - A filter is a `fact` (the default: compared with the occurrence's fact of that name) or a
+     `setting` (`use: 'setting'`: only your source reads it, such as `every` or `command`).
+     `required`, `format` and `values` are checked when the monitor is added, and `minEveryMs` is
+     the smallest `every`. The CLI's `--every 30m` is `--where every=30m`.
+   - `text(facts)` is the notice's one line. Facts may be other people's words; the engine cleans
+     the finished line.
+2. Write `sources/<family>.ts`, which exports a `MonitorSource`, and add it to `MONITOR_SOURCES`
+   in `sources/index.ts`.
+
+A source learns that something happened in one of three ways:
+
+- **From the event log.** `fromLog(event)` maps a `podium_events` row. It is pure; the steward
+  reads the log. See `sources/issue.ts`.
+- **From a saved record.** Declare a reaction in the source file and call
+  `services.monitors.engine.raise([occurrence])` in its commit. See `sources/session.ts`. Run
+  `bun --conditions=@podium/source scripts/reactions-ledger.ts --write` afterwards.
+- **From a clock or a machine.** `started(store, monitor)` runs in the transaction that adds or
+  resumes a monitor: schedule your job there, keyed by the monitor's id. When the job runs it reads
+  the monitor again (`store.events.getSubscription`), stops when it is gone, off or over
+  (`isExpired`), raises, and schedules its next run. There is no "stopped" call for that reason. A
+  new job kind is loaded in `modules/jobs/server-kinds.ts`.
+
+What an occurrence must say:
+
+- `key` names this occurrence for ever. The same thing reported again has the same key, and is told
+  once; the next one has another. A timer uses its due time, a log row its id.
+- One subject: `sessionId`, `issueId`, or `places` (a repo id, machine id, or the credential or
+  account id of a plan). For events about a place, set `ownerUserId` when they are one person's
+  work, so that `mine` matches.
+- `monitorId` when only one monitor asked for it (a timer, a command). Sources are not matched then.
+- `causedBySessionId` when a session did it; that session is not told.
+
+Grouping, waking, the brakes, expiry, `once` and the message are the engine's. A source never sends.
+
+## Rights
+
+- `mine` is a person's own work. A person may watch it. An agent may only while it is the person's
+  away-mode overseer: `overseerMayWatchAll` in `rights.ts` is the one place that says so, and it says
+  no until the oversight scope exists (POD-154).
+- `repo`, `machine` and `plan` are the ones the subscriber itself uses.
+- An agent's `issue` and `session` sources must be in its subtree when it adds the monitor, unless it
+  confirmed `--outside-scope`.
+- Session events reach only the session's owner.
+
+## What it does not do
+
+- The steward reads the log, so its events stop while `settings.steward.enabled` is off, and it skips
+  the turn events of a session that has already stopped.
+- The steward's built-in notices (a child closed, a blocker closed, …) are not monitors and keep
+  their own once-a-day rule.

@@ -8,7 +8,7 @@ import type {
   SessionId,
   UserId,
 } from '@podium/model'
-import { DRAFT_ISSUE_TITLE } from '@podium/model'
+import { DRAFT_ISSUE_TITLE, MONITOR_ACTIVE_MAX } from '@podium/model'
 import {
   attributionOf,
   type CommandPrincipal,
@@ -20,6 +20,8 @@ import { isMemberCwd } from '../../../issue-util'
 import type { IssueRow, Subscription } from '../../../store'
 import type { SubscriptionPageCursor } from '../../../store/events'
 import { afterCommit } from '../../../store/executor/executor'
+import { isExpired } from '../../monitors/engine'
+import { monitorStarted } from '../../monitors/sources'
 import type { IssueCollaborator, IssueStore } from './core'
 import type { IssueCrudModule } from './crud'
 import type { IssueReportsModule } from './reads'
@@ -586,8 +588,12 @@ export class IssueAttentionModule {
       deliverNudge?: boolean
       deliverNotify?: boolean
       origin?: Subscription['origin']
-    },
+    } & Pick<
+      Partial<Subscription>,
+      'filter' | 'once' | 'expiresAt' | 'groupMs' | 'wake' | 'note' | 'createdBySessionId'
+    >,
   ): Promise<Subscription> {
+    const { filter, once, expiresAt, groupMs, wake, note, createdBySessionId } = input
     const sub: Subscription = {
       id: `sub_${randomUUID()}`,
       subscriberKind: input.subscriberKind,
@@ -603,13 +609,43 @@ export class IssueAttentionModule {
       origin: input.origin ?? 'custom',
       enabled: true,
       createdAt: this.store.now(),
+      ...(filter && Object.keys(filter).length > 0 ? { filter } : {}),
+      ...(once ? { once } : {}),
+      ...(expiresAt ? { expiresAt } : {}),
+      ...(groupMs === undefined ? {} : { groupMs }),
+      ...(wake ? { wake } : {}),
+      ...(note ? { note } : {}),
+      ...(createdBySessionId ? { createdBySessionId } : {}),
     }
+    const { store } = this.store.deps
     // The row and its change entry commit together (POD-6676): the Authority
     // builds the named record before and after the write (POD-6769).
     await writer.commit({
-      write: async () => await this.store.deps.store.events.addSubscription(sub),
+      write: async () => {
+        await this.assertMonitorRoom(sub)
+        await store.events.addSubscription(sub)
+        await monitorStarted(store, sub)
+      },
     })
     return sub
+  }
+
+  /** A subscriber's monitors that are over go, and what is left leaves room for `adding` (POD-155). */
+  private async assertMonitorRoom(adding: Subscription): Promise<void> {
+    const { events, monitorNotices } = this.store.deps.store
+    const now = Date.parse(this.store.now())
+    let active = 0
+    for (const sub of await events.listSubscriptions({ subscriberId: adding.subscriberId })) {
+      if (sub.id === adding.id) continue
+      if (isExpired(sub, now)) {
+        await events.removeSubscription(sub.id)
+        await monitorNotices.removeOfMonitor(sub.id)
+      } else if (sub.enabled) active += 1
+    }
+    if (active >= MONITOR_ACTIVE_MAX)
+      throw new IssueRefusal(
+        `at most ${MONITOR_ACTIVE_MAX} monitors can be on at once; pause or remove one first`,
+      )
   }
 
   /** `records.subscription.remove` (POD-6676): the row and its removal entry. */
@@ -617,7 +653,10 @@ export class IssueAttentionModule {
     const existing = await this.store.deps.store.events.getSubscription(id)
     if (existing === undefined) return { removed: false }
     await writer.commit({
-      write: async () => await this.store.deps.store.events.removeSubscription(id),
+      write: async () => {
+        await this.store.deps.store.events.removeSubscription(id)
+        await this.store.deps.store.monitorNotices.removeOfMonitor(id)
+      },
     })
     return { removed: true }
   }
@@ -654,10 +693,14 @@ export class IssueAttentionModule {
   ): Promise<{ updated: boolean }> {
     const events = this.store.deps.store.events
     const { result } = await writer.commit({
-      write: async () =>
-        (await events.setSubscriptionEnabled(id, enabled))
-          ? await events.getSubscription(id)
-          : undefined,
+      write: async () => {
+        const before = enabled ? await events.getSubscription(id) : undefined
+        if (before && !before.enabled) await this.assertMonitorRoom(before)
+        if (!(await events.setSubscriptionEnabled(id, enabled))) return undefined
+        const sub = await events.getSubscription(id)
+        if (sub && before && !before.enabled) await monitorStarted(this.store.deps.store, sub)
+        return sub
+      },
     })
     return { updated: result !== undefined }
   }

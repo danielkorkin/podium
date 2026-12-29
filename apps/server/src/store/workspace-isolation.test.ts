@@ -814,6 +814,22 @@ const eventsGroup: Group = {
         while ((await e.pruneEventBatch(plan, 500)) > 0) {}
       },
     },
+    monitorNotices: {
+      read: async ({ store: { monitorNotices: m } }) => ({
+        recent: await m.recent(events.sub(1), 10),
+        due: await m.due(events.sid(1), AT, 10),
+        next: await m.nextDue(events.sid(1)),
+        settled: await m.oldestSettled(events.sid(1)),
+        windows: [...(await m.windows([events.sid(1)]))],
+        counts: [...(await m.countsSince([events.sub(1)], '2020-01-01T00:00:00.000Z'))],
+      }),
+      write: async ({ store: { monitorNotices: m }, tag }) => {
+        await m.settle(events.sub(1), ['event:1'], 'sent')
+        await m.prune(events.sid(1), '2099-01-01T00:00:00.000Z')
+        await m.add(events.monitorNotice(tag, events.sub(2), 'event:2'))
+        await m.removeOfMonitor(events.sub(2))
+      },
+    },
     effects: {
       read: async ({ store }) => ({
         live: await store.effects.liveByIds([1, 2, 3, 4, 5, 6].map((n) => events.eff(n))),

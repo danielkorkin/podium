@@ -58,6 +58,9 @@ export const SERVED_EVERYWHERE: readonly TransportTag[] = ['trpc', 'relay', 'cli
  *  commands no CLI verb and no MCP tool reaches. */
 export const SERVED_ON_WIRE: readonly TransportTag[] = ['trpc', 'relay']
 
+/** A `podium` verb outside the `podium issue` table, which the MCP tools are made from. */
+export const SERVED_TO_CLI: readonly TransportTag[] = ['trpc', 'relay', 'cli']
+
 // ---------------------------------------------------------------------------
 // ADR 9 D3/D4 — visibility, read off ADR 1's matrix and not chosen here
 // ---------------------------------------------------------------------------

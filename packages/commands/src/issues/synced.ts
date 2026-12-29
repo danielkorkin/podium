@@ -61,6 +61,7 @@ export const STRUCTURE_ISSUE_COMMANDS = [
   'dismissSuggestion',
   'panelApply',
   'subscriptionAdd',
+  'monitorTest',
 ] as const satisfies readonly IssueContractName[]
 
 /**

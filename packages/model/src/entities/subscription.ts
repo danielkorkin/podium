@@ -20,7 +20,20 @@ import { z } from 'zod'
 export const SubscriberKind = z.enum(['session', 'issue'])
 export type SubscriberKind = z.infer<typeof SubscriberKind>
 
-export const SubscriptionSourceKind = z.enum(['relationship', 'issue', 'session'])
+/**
+ * What may be watched. `mine` is all of one person's work (its ref is the person), `repo`, `machine`
+ * and `plan` one of each, `none` nothing (an event about no subject, such as a timer).
+ */
+export const SubscriptionSourceKind = z.enum([
+  'relationship',
+  'issue',
+  'session',
+  'mine',
+  'repo',
+  'machine',
+  'plan',
+  'none',
+])
 export type SubscriptionSourceKind = z.infer<typeof SubscriptionSourceKind>
 
 export const SubscriptionOrigin = z.enum(['default', 'custom'])
@@ -42,6 +55,20 @@ export const SubscriptionWire = z.object({
   origin: SubscriptionOrigin,
   enabled: z.boolean(),
   createdAt: z.string(),
+  /** What the event must also match, by the filters its catalogue entry declares (POD-155). Every
+   *  field from here on is absent when it has its default. */
+  filter: z.record(z.string(), z.string()).optional(),
+  /** Ends with its first notice. */
+  once: z.boolean().optional(),
+  expiresAt: z.string().optional(),
+  /** How long its notices are gathered before they are sent together. */
+  groupMs: z.number().int().nonnegative().optional(),
+  /** Whether a notice wakes a sleeping subscriber. */
+  wake: z.boolean().optional(),
+  /** The subscriber's own reminder, sent back with every notice. */
+  note: z.string().optional(),
+  /** The agent that set it for itself; absent when a person did. */
+  createdBySessionId: z.string().optional(),
 })
 export type SubscriptionWire = z.infer<typeof SubscriptionWire>
 

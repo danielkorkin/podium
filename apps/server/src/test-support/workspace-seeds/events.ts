@@ -24,6 +24,7 @@ import { fixtureWriteScope } from '@podium/sync/testing'
 import { sql } from 'drizzle-orm'
 import type { AutomationRow, AutomationRunRow } from '../../store/automations'
 import { RUNTIME_EVENT_LOG_KIND } from '../../store/events'
+import type { MonitorNoticesRepository } from '../../store/monitors'
 import type { SessionRow, Subscription } from '../../store/types'
 import type { WorkflowActor, WorkflowRunRow } from '../../store/workflows'
 import type { WorkspaceEventSlice } from '../event-store-slice'
@@ -72,6 +73,7 @@ export const TABLES = [
   'steward_state',
   'subscriptions',
   'subscription_deliveries',
+  'monitor_notices',
   'effects',
   'workflows',
   'workflow_revisions',
@@ -218,6 +220,29 @@ export const runtimeFailure = (tag: Tag, seq: number): RuntimeEvent =>
     observerGeneration: 1,
     turnEpoch: failureEpoch(tag),
   }) as RuntimeEvent
+
+export function monitorNotice(
+  tag: Tag,
+  monitorId: string,
+  occurrence: string,
+): Parameters<MonitorNoticesRepository['add']>[0] {
+  return {
+    monitorId,
+    occurrence,
+    subscriberKind: 'session',
+    subscriberId: sid(1),
+    event: `${tag}.event`,
+    text: `${tag} happened`,
+    privateToUserId: null,
+    sessionId: sid(2),
+    issueId: null,
+    causedBySessionId: null,
+    at: AT,
+    createdAt: AT,
+    dueAt: AT,
+    hourly: false,
+  }
+}
 
 export function subscription(tag: Tag, n: number, patch: Partial<Subscription> = {}): Subscription {
   return {
@@ -438,6 +463,7 @@ export async function seed(store: WorkspaceEventSlice, tag: Tag): Promise<Seeded
   // A subscriber only the OTHER workspace holds: its EXISTS probe must find nothing here.
   await ev.addSubscription(subscription(tag, 3, { subscriberId: only(otherOf(tag)) }))
   await ev.markDelivered(sub(1), events[0]!)
+  await store.monitorNotices.add(monitorNotice(tag, sub(1), 'event:1'))
 
   // --- effects ----------------------------------------------------------------
   await seedEffects(store, tag)

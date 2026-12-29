@@ -653,7 +653,7 @@ describe('admin Alice gets no reach over Bob’s mail or subscriptions', () => {
     const bob = (await trpc('bob')).issues
     const forBob = {
       event: 'issue.closed',
-      source: { kind: 'relationship', ref: 'children' },
+      source: { kind: 'relationship', ref: 'my-children' },
       subscriber: { kind: 'session', id: f.sessions.bob },
     }
     await expect(alice.subscriptionAdd.mutate(forBob as never)).rejects.toThrow(

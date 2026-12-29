@@ -65,6 +65,8 @@ import {
   IssueType,
   isSortKey,
   MessageId,
+  MONITOR_GROUP_MAX_MS,
+  MONITOR_NOTE_MAX,
   MutationIdField,
   NewIssueId,
   NewSessionId,
@@ -75,7 +77,7 @@ import {
   SessionIdField,
   SORT_KEY_MAX_LEN,
   StoredIssueDepType,
-  SubtaskSandbox,
+  SubscriptionSourceKind,
   UserIdField,
 } from '@podium/model'
 import { z } from 'zod'
@@ -97,6 +99,7 @@ import {
   REAUTHORIZATION,
   SERVED_EVERYWHERE,
   SERVED_ON_WIRE,
+  SERVED_TO_CLI,
   TARGETED_ERRORS,
   UNTARGETED_ERRORS,
   WRITE_DELIVERY,
@@ -846,16 +849,27 @@ export const seatInput = z.object({}).optional()
 
 export const subscriptionAddInput = z.object({
   event: z.string().min(1).max(4096),
+  // `mine`, `repo`, `machine`, `plan` and `none` need no ref: the server names the person, or the
+  // place the subscriber itself uses (POD-155).
   source: z.object({
-    kind: z.enum(['relationship', 'issue', 'session']),
-    ref: z.string().min(1).max(4096),
+    kind: SubscriptionSourceKind,
+    ref: z.string().max(4096).default(''),
   }),
   deliver: z.object({ nudge: z.boolean().optional(), notify: z.boolean().optional() }).optional(),
   // Operator-only (#129 Phase C): the Automations UI creates a subscription for an
   // explicit subscriber (which issue/session to notify). Ignored for constrained
   // agents, who always subscribe themselves via deriveSubscriber.
   subscriber: z.object({ kind: z.enum(['session', 'issue']), id: z.string().max(4096) }).optional(),
+  // The monitor's own fields (POD-155), checked against the catalogue on the server.
+  filter: z.record(z.string().max(64), z.string().max(4096)).optional(),
+  once: z.boolean().optional(),
+  expiresAt: z.string().max(64).optional(),
+  groupMs: z.number().int().min(0).max(MONITOR_GROUP_MAX_MS).optional(),
+  wake: z.boolean().optional(),
+  note: z.string().max(MONITOR_NOTE_MAX).optional(),
 })
+
+export const monitorInput = z.object({ id: z.string().min(1).max(4096) })
 
 /** The operator's listing, one keyset page at a time: `after` is the last row
  *  of the previous page and `limit` the page size (POD-6208). Optional: the
@@ -2124,6 +2138,38 @@ export const issueResolveConflictContract = {
   conflict: 'append',
 } as const satisfies MutatingCommandContract
 
+/** One of the caller's own monitors, with its newest notices (POD-155). */
+export const issueMonitorShowContract = {
+  name: 'issues.monitorShow',
+  version: 1,
+  visibility: ISSUE_VISIBILITY,
+  input: monitorInput,
+  policy: READ_POLICY,
+  exposure: SERVED_TO_CLI,
+  delivery: READ_DELIVERY,
+  redaction: ISSUE_REDACTION,
+  ownership: CREATES_NOTHING,
+  attribution: ISSUE_ATTRIBUTION,
+  errorConsistency: UNTARGETED_ERRORS,
+  conflict: 'n/a',
+} as const satisfies CommandContract
+
+/** Send one of the caller's own monitors a sample notice, the way a real one comes (POD-155). */
+export const issueMonitorTestContract = {
+  name: 'issues.monitorTest',
+  version: 1,
+  visibility: ISSUE_VISIBILITY,
+  input: monitorInput,
+  policy: ADDITIVE_POLICY,
+  exposure: SERVED_TO_CLI,
+  delivery: WRITE_DELIVERY,
+  redaction: ISSUE_REDACTION,
+  ownership: CREATES_NOTHING,
+  attribution: ISSUE_ATTRIBUTION,
+  errorConsistency: UNTARGETED_ERRORS,
+  conflict: 'append',
+} as const satisfies MutatingCommandContract
+
 export const issueSubscriptionAddContract = {
   name: 'issues.subscriptionAdd',
   version: 1,
@@ -2347,6 +2393,8 @@ export const ISSUE_CONTRACTS = {
   stop: issueStopContract,
   subscriptionAdd: issueSubscriptionAddContract,
   subscriptionList: issueSubscriptionListContract,
+  monitorShow: issueMonitorShowContract,
+  monitorTest: issueMonitorTestContract,
   supersede: issueSupersedeContract,
   unshare: issueUnshareContract,
   textRevisions: issueTextRevisionsContract,
@@ -2448,6 +2496,7 @@ const NON_MUTATING_NAMES = [
   'labelList',
   'list',
   'mailPending',
+  'monitorShow',
   'orphans',
   'preflight',
   'prime',

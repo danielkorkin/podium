@@ -347,6 +347,9 @@ export const TABLE_RETENTION: Readonly<Record<string, TableRetention>> = {
   ),
   issue_panel_deferred: bounded("One issue's deferred items; removed when cleared."),
   issue_panel_states: bounded('One state paragraph per issue.'),
+  monitor_notices: pruned(
+    "The subscriber's monitors.deliver job: sent and dropped notices older than 7 days (NOTICE_KEEP_MS); a monitor's go with it.",
+  ),
   subscriptions: bounded('Subscriptions people and agents set; deleted when cancelled.'),
   subscription_deliveries: unbounded(
     'One row per notification a subscription delivered: the delivery history.',

@@ -85,6 +85,9 @@ export const AUTO_CONTINUE_SENDER = 'auto-continue'
  */
 export const AWAY_SENDER = 'away-mode'
 
+/** The system sender of monitor notices (POD-155), in the short frame too: nobody waits for a reply. */
+export const MONITOR_SENDER = 'monitor'
+
 export const exemptFromWakeCooldown = (sender: MailSenderPrincipal): boolean =>
   isHumanPrincipal(sender) || sender.kind === 'system'
 

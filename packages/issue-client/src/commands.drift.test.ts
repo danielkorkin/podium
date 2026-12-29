@@ -107,7 +107,10 @@ describe('CLI table ↔ protocol command-name drift', () => {
  * (`exposure-matches-reach`, POD-6595).
  */
 describe("declared CLI/MCP exposure equals the table's reach", () => {
-  const source = readFileSync(new URL('./commands.ts', import.meta.url), 'utf8')
+  // `podium monitor` is a table of its own over the same procs (POD-155).
+  const source = ['./commands.ts', './monitor-commands.ts']
+    .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
+    .join('\n')
   const reached = new Set([...source.matchAll(/\.issues\.(\w+)\b/g)].map((m) => m[1] as string))
   const declared = new Set<string>(
     ISSUE_COMMAND_NAMES.filter((name) => ISSUE_CONTRACTS[name].exposure.includes('cli')),

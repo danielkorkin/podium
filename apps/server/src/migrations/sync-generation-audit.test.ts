@@ -76,10 +76,10 @@ const kindsByTable: Record<string, readonly string[]> = {
  * here with its own reason. A listed migration that does not exist fails the test.
  */
 const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
-  '20261229181233_session-plan-mode':
-    'adds nullable sessions.plan_mode with no backfill (POD-120): no existing session was put in ' +
-    'plan mode, and the records that carry it omit it while unset, so no existing record value ' +
-    'changes',
+  '20261229182436_monitors':
+    'adds subscription columns that are null or false with no backfill, which the subscription ' +
+    'record omits while they are, and creates the empty monitor_notices table, which is in no ' +
+    'record (POD-155)',
   '20261229024509_session-continues':
     'adds nullable sessions.continues_session_id with no backfill (POD-127): no existing session ' +
     'goes on with another, and the records that carry it omit it while unset, so no existing ' +

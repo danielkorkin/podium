@@ -706,6 +706,46 @@ export interface PortRule {
  * share a member name cannot collapse into one answer.
  */
 export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
+  'apps/server/src/modules/monitors/engine.ts#MonitorEngineDeps.now': {
+    kind: 'contained',
+    why: "Reads the clock for a notice's times; nothing outside the process observes the read (POD-155).",
+  },
+  'apps/server/src/modules/monitors/engine.ts#MonitorEngineDeps.ancestorIds': {
+    kind: 'contained',
+    why: "Reads a task's parents from their rows; no write or publication (POD-155).",
+  },
+  'apps/server/src/modules/monitors/engine.ts#MonitorEngineDeps.issueRef': {
+    kind: 'contained',
+    why: "Reads a task's repo prefix to name it in a notice; no write or publication (POD-155).",
+  },
+  'apps/server/src/modules/monitors/subscriber.ts#SubscriberReads.issue': {
+    kind: 'contained',
+    why: 'Reads a task row; no write or publication (POD-155).',
+  },
+  'apps/server/src/modules/monitors/subscriber.ts#SubscriberReads.sessionsByIds': {
+    kind: 'contained',
+    why: 'Reads session rows; no write or publication (POD-155).',
+  },
+  'apps/server/src/modules/monitors/subscriber.ts#SubscriberReads.sessionsOnIssue': {
+    kind: 'contained',
+    why: 'Reads the session rows of a task; no write or publication (POD-155).',
+  },
+  'apps/server/src/modules/monitors/rights.ts#MonitorSubscriber.places': {
+    kind: 'contained',
+    why: "Reads the repo, machine and plan of a subscriber's row; no write or publication (POD-155).",
+  },
+  'apps/server/src/modules/monitors/occurrence.ts#MonitorSource.started': {
+    kind: 'contained',
+    why: 'A source schedules its first job as a row of the transaction that adds the monitor, so a rollback takes it back; the job runs after the commit (POD-155).',
+  },
+  'apps/server/src/modules/monitors/delivery.ts#MonitorDeliveryDeps.now': {
+    kind: 'contained',
+    why: 'Reads the clock to choose the due notices; nothing outside the process observes the read (POD-155).',
+  },
+  'apps/server/src/modules/monitors/delivery.ts#MonitorDeliveryDeps.removeMonitor': {
+    kind: 'contained',
+    why: "Deletes a monitor's row and its notices in the delivery's transaction through the ledger; change delivery follows the outermost commit (POD-155).",
+  },
   'apps/server/src/modules/issues/service/workflow.ts#IssueGitWorkflowModule.crud': {
     kind: 'contained',
     why: 'Returns the already-composed CRUD collaborator; calling the accessor writes and publishes nothing, and its methods are walked separately.',

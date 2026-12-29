@@ -26,7 +26,7 @@ import type {
   RepoId,
   SessionId,
   SessionMeta,
-  SubtaskSandbox,
+  SubscriptionWire,
   ThreadId,
   TranscriptItemRef,
   UpdateChannel,
@@ -745,22 +745,7 @@ export interface MessageRow {
 /** A durable event subscription (event-subscriptions design, Phase B). The steward
  *  matches enabled rows against every polled event; a match resolves `source` to the
  *  event's subject and delivers per `deliverNudge`/`deliverNotify`. */
-export interface Subscription {
-  id: string
-  /** Who is notified: a session (in-session nudge) or an issue (its member sessions). */
-  subscriberKind: 'session' | 'issue'
-  subscriberId: string
-  /** The subscription-event kind matched (e.g. 'issue.closed', 'session.finished'). */
-  event: string
-  /** What is watched: a dynamic relationship, or an explicit issue / session id. */
-  sourceKind: 'relationship' | 'issue' | 'session'
-  sourceRef: string
-  deliverNudge: boolean
-  deliverNotify: boolean
-  origin: 'default' | 'custom'
-  enabled: boolean
-  createdAt: string
-}
+export type Subscription = SubscriptionWire
 
 /** One row of the conversation index (camelCase mirror of `conversations`). */
 export interface ConversationIndexRow {

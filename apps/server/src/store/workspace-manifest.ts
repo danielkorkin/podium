@@ -458,6 +458,7 @@ export const TABLE_MANIFEST = {
     'deliveries of workspace events; event_id is an integer surrogate',
   ),
   subscriptions: workspace('random', 'event subscriptions of workspace subscribers'),
+  monitor_notices: workspace('natural', 'what a workspace monitor matched, per occurrence'),
 
   tab_order: workspace('natural', "a member's tab order"),
   transcript_costs: workspace('derived', 'cost of workspace transcripts'),

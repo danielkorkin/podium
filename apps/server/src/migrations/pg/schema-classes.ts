@@ -518,8 +518,13 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
     text: 'subscription_id workspace_id',
   },
   subscriptions: {
-    timestamp: 'created_at',
-    text: 'id subscriber_kind subscriber_id event source_kind source_ref origin workspace_id',
+    timestamp: 'created_at expires_at',
+    json: 'filter_json',
+    text: 'id subscriber_kind subscriber_id event source_kind source_ref origin workspace_id note created_by_session_id',
+  },
+  monitor_notices: {
+    timestamp: 'at created_at due_at',
+    text: 'monitor_id occurrence subscriber_kind subscriber_id event text private_to_user_id session_id issue_id caused_by_session_id state workspace_id',
   },
 
   tab_order: {
