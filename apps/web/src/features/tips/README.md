@@ -43,6 +43,14 @@ return <div ref={composer} data-tip-anchor="my-moment-composer">…</div>
   time the anchor comes fully into view is a new activation. Pass null once
   `useTipUnseen(id)` is false; keep the registration and anchor for replay. When the
   anchor lives in another component, find it with `useTipAnchorElement(name)`.
+- Tips open in the sidebar's `TipDock`, under the work list, where the card takes its
+  own room and covers no work. A quiet ring marks the anchor. With the sidebar folded
+  the card opens beside the anchor instead.
+- Tips wait while anything on the list needs the person (`needs-you.ts`). A tip that is
+  open when that starts closes unanswered and returns later; the GitHub ask does not
+  return, because showing spent it. The guide still opens any tip on request: an
+  unseen moment that has happened, with its anchor on screen, offers **Show**. This is
+  how `first-offer` is seen, since an offer is itself a need.
 - One moment shows at a time. Keyboard input postpones queued tips for three seconds;
   closing a tip starts a twenty-second gap. Replay uses the same queue, ignores
   seen-state and `active`, and still needs the registration and anchor to exist.

@@ -7,7 +7,7 @@ import { TipEngine } from './tip-engine'
 
 afterEach(cleanup)
 
-it('offers Replay only for a seen moment whose first anchor is on screen', async () => {
+it('offers a moment only when its first anchor is on screen and it has happened', async () => {
   const log = new MemoryTipLog()
   log.record('first-send', 'finished')
   log.record('team-forms', 'finished')
@@ -16,6 +16,8 @@ it('offers Replay only for a seen moment whose first anchor is on screen', async
   engine.register('first-send', () => ({ active: false, cards: [card('on-screen')] }))
   // Registered, but its coordinator card is not on this view.
   engine.register('team-forms', () => ({ active: false, cards: [card('off-screen')] }))
+  engine.register('first-offer', () => ({ active: true, cards: [card('on-screen')] }))
+  engine.register('first-prompt', () => ({ active: false, cards: [card('on-screen')] }))
   render(
     <TipContext.Provider value={engine}>
       <FirstFlightsBadge />
@@ -27,7 +29,9 @@ it('offers Replay only for a seen moment whose first anchor is on screen', async
   const row = (title: string) => screen.getByText(title).parentElement as HTMLElement
   const button = (title: string) => row(title).querySelector('button') as HTMLButtonElement
   expect(button('Your list and flight deck').textContent).toBe('Replay')
-  expect(button('Your list and flight deck').disabled).toBe(false)
-  expect(button('Working with a team').textContent).toBe('Return to this moment to replay')
-  expect(button('Working with a team').disabled).toBe(true)
+  expect(button('Working with a team')).toBeNull()
+  expect(row('Working with a team').textContent).toContain('Return to this moment to replay')
+  // Not seen yet: offered once it has happened, so a held-back tip can still be read.
+  expect(button('Your next move').textContent).toBe('Show')
+  expect(button('Your first prompt')).toBeNull()
 })

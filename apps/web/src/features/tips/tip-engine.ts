@@ -30,6 +30,13 @@ export interface ShowingTip extends Pending {
 export class TipEngine {
   @observableRef accessor registrations: readonly Registration[] = []
   @observableRef accessor current: ShowingTip | null = null
+  /** The sidebar slot tips open in, while one is mounted. */
+  @observableRef accessor dock: HTMLElement | null = null
+  /**
+   * Something waits for the person, so tips wait too. Only a tip they ask for
+   * from the guide opens while this is on. The host sets it.
+   */
+  private held = false
   private pending: Pending[] = []
   private lastInput = -Infinity
   private lastClosed = -Infinity
@@ -51,6 +58,21 @@ export class TipEngine {
       this.registrations.length > 0 &&
       this.progress < TIP_IDS.length
     )
+  }
+  @action setDock(dock: HTMLElement | null): void {
+    this.dock = dock
+  }
+  @action hold(on: boolean): void {
+    if (on === this.held) return
+    this.held = on
+    const current = this.current
+    if (on && current && !current.replay) {
+      this.hideWithoutOutcome()
+      // Not answered, so it comes back. The one GitHub ask was spent on showing.
+      if (!current.card.standalone)
+        this.pending.unshift({ registration: current.registration, replay: false })
+    }
+    this.schedule()
   }
   connect(): () => void {
     this.connected = true
@@ -124,9 +146,13 @@ export class TipEngine {
       return !!card && this.anchorExists(card.anchor)
     })
   }
-  /** Whether a replay would show now. The guide offers Replay only then. */
+  /**
+   * Whether asking for it would show it now: its place is on screen and, for a
+   * moment not seen yet, it has happened. The guide offers Show or Replay then.
+   */
   canReplay(id: TipId): boolean {
-    return this.replayable(id) !== undefined
+    const registration = this.replayable(id)
+    return !!registration && (this.log.isSeen(id) || registration.read().active)
   }
   @action replay(id: TipId): void {
     const registration = this.replayable(id)
@@ -135,11 +161,11 @@ export class TipEngine {
     this.schedule()
   }
   private enqueue(registration: Registration, replay: boolean): void {
-    if (
-      this.current?.registration.id === registration.id ||
-      this.pending.some((p) => p.registration.id === registration.id)
-    )
-      return
+    if (this.current?.registration.id === registration.id) return
+    const queued = this.pending.find((p) => p.registration.id === registration.id)
+    if (queued && (queued.replay || !replay)) return
+    // Asked for by hand: it no longer waits its turn as an automatic tip.
+    if (queued) this.pending = this.pending.filter((p) => p !== queued)
     this.pending.push({ registration, replay })
   }
   @action input(): void {
@@ -156,6 +182,9 @@ export class TipEngine {
       this.refresh()
     } else this.schedule()
   }
+  private mayShow(pending: Pending): boolean {
+    return pending.replay || !this.held
+  }
   private schedule(): void {
     clearTimeout(this.timer)
     if (
@@ -163,7 +192,7 @@ export class TipEngine {
       this.current ||
       !this.log.ready ||
       !this.log.enabled ||
-      !this.pending.length
+      !this.pending.some((p) => this.mayShow(p))
     )
       return
     const wait = Math.max(
@@ -175,9 +204,8 @@ export class TipEngine {
   }
   @action private drain(): void {
     if (!this.log.ready || !this.log.enabled || this.current) return
-    while (this.pending.length) {
-      const pending = this.pending.shift()
-      if (!pending) break
+    for (const pending of this.pending.filter((p) => this.mayShow(p))) {
+      this.pending = this.pending.filter((p) => p !== pending)
       const { registration, replay } = pending
       const moment = registration.read()
       if ((!replay && (!moment.active || this.log.isSeen(registration.id))) || !moment.cards.length)

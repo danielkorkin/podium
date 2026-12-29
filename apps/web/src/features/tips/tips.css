@@ -7,11 +7,9 @@
   color: var(--popover-foreground);
   background: var(--popover);
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  box-shadow:
-    0 8px 28px #0002,
-    0 2px 5px #0001;
-  padding: 15px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  padding: 16px;
   outline: none;
 }
 .tip-card {
@@ -20,58 +18,59 @@
   max-height: min(var(--available-height), calc(100dvh - 24px));
   padding: 0;
 }
+/* In the sidebar it takes its own room, so it needs no shadow and covers nothing. */
+.tip-dock {
+  flex-shrink: 0;
+}
+.tip-card-docked {
+  width: auto;
+  max-width: none;
+  max-height: min(320px, 45dvh);
+  margin: 8px 8px 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: none;
+}
 /* Tips explain; they ask for nothing. Gold stays with what does. */
 .tip-eyebrow {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--label);
-  font-family: var(--font-mono);
-  font-size: var(--shell-type-micro);
-  line-height: 18px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  color: var(--muted-foreground);
+  font-size: var(--shell-type-secondary);
+  line-height: 20px;
 }
 .tip-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  margin: -5px -5px -5px auto;
+  margin: -2px -4px -2px auto;
   color: var(--muted-foreground);
-  border-radius: 5px;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-.tip-close:hover,
-.tip-skip:hover {
-  background: var(--accent);
-  color: var(--foreground);
 }
 .tip-title {
-  margin: 12px 0 6px;
-  font-size: 17px;
-  line-height: 1.25;
+  margin: 8px 0 4px;
+  color: var(--text-strong);
+  font-size: var(--shell-type-reading);
+  line-height: 1.35;
   font-weight: 600;
-  letter-spacing: -0.025em;
 }
 .tip-body {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: var(--shell-type-primary);
+  line-height: 1.5;
   color: var(--muted-foreground);
 }
 .tip-extra {
+  /* Status marks hang outside their row; keep them inside the card. */
+  padding-inline-start: 6px;
   margin-top: 12px;
-  font-size: 11px;
+  font-size: var(--shell-type-secondary);
 }
 .tip-footer {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 12px;
 }
 .tip-pages {
   display: inline-flex;
@@ -87,32 +86,10 @@
 .tip-pages i[data-active="true"] {
   background: var(--text-strong);
 }
-.tip-skip,
-.tip-next {
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-  line-height: 16px;
-  padding: 6px 9px;
-}
 .tip-skip {
-  background: transparent;
   color: var(--muted-foreground);
-  margin-left: auto;
 }
-.tip-next {
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  font-weight: 600;
-}
-.tip-next:hover {
-  background: color-mix(in srgb, var(--secondary), var(--foreground) 8%);
-}
-.tip-card button:focus-visible,
-.first-flights-badge:focus-visible,
-.flights-guide button:focus-visible {
+.first-flights-badge:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
@@ -145,16 +122,10 @@
   pointer-events: none;
   border: 1px solid var(--text-faint);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--foreground) 12%, transparent);
-  animation: tip-beacon-pulse 2.4s ease-in-out infinite;
-}
-@keyframes tip-beacon-pulse {
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--foreground) 5%, transparent);
-  }
 }
 .first-flights-footer {
   flex-shrink: 0;
-  padding: 9px 12px;
+  padding: 8px 12px;
 }
 .first-flights-badge {
   display: flex;
@@ -167,7 +138,7 @@
   padding: 4px;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--shell-type-secondary);
 }
 .first-flights-badge:hover {
   color: var(--foreground);
@@ -199,8 +170,8 @@
 }
 .flights-guide-list li {
   display: flex;
-  gap: 10px;
-  padding: 10px 0;
+  gap: 8px;
+  padding: 8px 0;
   border-top: 1px solid var(--border);
 }
 .flights-guide-check {
@@ -220,29 +191,17 @@
 }
 .flights-guide-name {
   display: block;
-  font-size: 12px;
+  font-size: var(--shell-type-primary);
   font-weight: 500;
 }
 .flights-guide-list p {
-  margin: 3px 0 0;
-  font-size: var(--shell-type-micro);
+  margin: 2px 0 0;
+  font-size: var(--shell-type-secondary);
   line-height: 1.5;
   color: var(--muted-foreground);
 }
 .flights-replay {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  padding: 3px 0 0;
-  border: 0;
-  background: transparent;
-  color: var(--foreground);
-  font-size: var(--shell-type-micro);
-  cursor: pointer;
-}
-.flights-replay:disabled {
-  color: var(--muted-foreground);
-  cursor: default;
+  margin-top: 4px;
 }
 .tip-stamp {
   position: fixed;
@@ -263,9 +222,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tip-beacon {
-    animation: none;
-  }
   .tip-stamp {
     display: none;
     animation: none;
@@ -277,7 +233,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: inherit;
-  padding: 15px;
+  padding: 16px;
 }
 .tip-announcement {
   position: absolute;

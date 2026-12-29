@@ -43,6 +43,7 @@ import { MobilePromoCard } from '@/features/mobile-handoff/MobilePromoCard'
 import { PHONE_APP_IN_STORES } from '@/features/mobile-handoff/mobile-handoff'
 import { FirstFlightsBadge } from '@/features/tips/FirstFlightsBadge'
 import { GitHubStarOnFinishedTask } from '@/features/tips/github-star-tip'
+import { TipDock } from '@/features/tips/TipDock'
 import { useMemberRoster } from '@/lib/member-roster'
 import { type RowTransitionItem, type RowTransitionTarget, useRowTransitions } from '@/lib/motion'
 import type { ContextMenuAnchor } from '@/lib/session-context-menu'
@@ -291,6 +292,7 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
       </div>
       <AddRepositoryFooter />
       {PHONE_APP_IN_STORES && <MobilePromoCard />}
+      <TipDock />
       <FirstFlightsBadge />
       <FirstSendTip />
       <GitHubStarOnFinishedTask />

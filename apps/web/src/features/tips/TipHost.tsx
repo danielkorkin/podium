@@ -11,8 +11,11 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
+import { Button } from '@/components/ui/button'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { findTipAnchor, isTipAnchorVisible } from './anchors'
+import { somethingNeedsYou } from './needs-you'
 import { TipContext } from './tip-context'
 import { type ShowingTip, TipEngine } from './tip-engine'
 import { useTipLogSource } from './tip-log-source'
@@ -24,13 +27,16 @@ export function TipHost({
   children,
   log,
   gapMs,
+  held = false,
 }: {
   children: ReactNode
   log?: TipLog
   gapMs?: number
+  /** With an explicit log: whether something waits for the person. */
+  held?: boolean
 }) {
   return log ? (
-    <HostWithLog log={log} gapMs={gapMs}>
+    <HostWithLog log={log} gapMs={gapMs} held={held}>
       {children}
     </HostWithLog>
   ) : (
@@ -39,21 +45,30 @@ export function TipHost({
 }
 function SourceHost({ children }: { children: ReactNode }) {
   const log = useTipLogSource()
-  return <HostWithLog log={log}>{children}</HostWithLog>
+  // Held until the list is loaded: only then is it known that nothing waits.
+  const held = useWorklistPoolProjection(somethingNeedsYou, true)
+  return (
+    <HostWithLog log={log} held={held}>
+      {children}
+    </HostWithLog>
+  )
 }
 function HostWithLog({
   children,
   log,
   gapMs,
+  held,
 }: {
   children: ReactNode
   log: TipLog
   gapMs?: number
+  held: boolean
 }) {
   const engine = useMemo(
     () => new TipEngine(log, (name) => !!findTipAnchor(name), Date.now, gapMs),
     [log, gapMs],
   )
+  useLayoutEffect(() => engine.hold(held), [engine, held])
   useEffect(() => engine.connect(), [engine])
   return (
     <TipContext.Provider value={engine}>
@@ -129,6 +144,11 @@ const TipLayer = observer(function TipLayer({ engine }: { engine: TipEngine }) {
   )
 })
 
+/** Mounted and wide enough to read: a folded sidebar keeps its slot, at no width. */
+function isDockOpen(dock: HTMLElement): boolean {
+  return dock.isConnected && dock.getBoundingClientRect().width >= 200
+}
+
 const AnchoredTip = observer(function AnchoredTip({
   engine,
   current,
@@ -140,6 +160,12 @@ const AnchoredTip = observer(function AnchoredTip({
 }) {
   const anchor = findTipAnchor(current.card.anchor)
   const popup = useRef<HTMLDivElement>(null)
+  const dock = engine.dock && isDockOpen(engine.dock) ? engine.dock : null
+  // The docked card shortens the list above it: keep the row it points at in view.
+  useLayoutEffect(() => {
+    if (dock && anchor && !isTipAnchorVisible(anchor))
+      anchor.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [dock, anchor])
   const returnFocus = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     returnFocus.current =
@@ -225,6 +251,69 @@ const AnchoredTip = observer(function AnchoredTip({
   if (!anchor) return null
   const count = Math.min(2, current.registration.read().cards.length)
   const last = current.index === count - 1
+  const content = (
+    <>
+      <div className="tip-eyebrow">
+        {current.card.standalone ? (
+          <Star size={14} aria-hidden="true" />
+        ) : (
+          <Send size={14} aria-hidden="true" />
+        )}
+        <span>{current.card.standalone?.eyebrow ?? 'First flights'}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="tip-close"
+          aria-label="Dismiss tip"
+          onClick={(event) => dismiss(event.detail === 0)}
+        >
+          <X aria-hidden="true" />
+        </Button>
+      </div>
+      <h2 id="tip-title" className="tip-title">
+        {current.card.title}
+      </h2>
+      <p id="tip-body" className="tip-body">
+        {current.card.body}
+      </p>
+      {current.card.extra && <div className="tip-extra">{current.card.extra}</div>}
+      <div className="tip-footer">
+        {count === 2 && (
+          <span className="tip-pages" role="img" aria-label={`Card ${current.index + 1} of 2`}>
+            <i data-active={current.index === 0} />
+            <i data-active={current.index === 1} />
+          </span>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="tip-skip"
+          onClick={(event) => {
+            engine.close(current.card.standalone ? 'dismissed' : 'skipped-all')
+            if (event.detail === 0) restoreFocus()
+          }}
+        >
+          {current.card.standalone?.declineLabel ?? 'Skip tips'}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="tip-next"
+          onClick={(event) => {
+            if (last && !current.card.standalone) onFinish(popup.current)
+            engine.next()
+            if (last && event.detail === 0) restoreFocus()
+            current.card.cta?.onClick()
+          }}
+        >
+          {current.card.cta?.label ?? (last ? 'Got it' : 'Next')}
+        </Button>
+      </div>
+    </>
+  )
   return (
     <>
       {beacon &&
@@ -232,98 +321,59 @@ const AnchoredTip = observer(function AnchoredTip({
           <div className="tip-beacon" style={beacon} aria-hidden="true" />,
           document.body,
         )}
-      <Popover.Root
-        open
-        modal={false}
-        onOpenChange={(open) => {
-          if (!open) engine.close('dismissed')
-        }}
-      >
-        <Popover.Portal>
-          <Popover.Positioner
-            anchor={anchor}
-            side="right"
-            align="center"
-            sideOffset={14}
-            positionMethod="fixed"
-            collisionPadding={12}
-            collisionAvoidance={{ side: 'flip', align: 'shift', fallbackAxisSide: 'end' }}
-            className="tip-positioner"
+      {dock ? (
+        createPortal(
+          <div
+            ref={popup}
+            className="tip-card tip-card-docked"
+            role="dialog"
+            aria-labelledby="tip-title"
+            aria-describedby="tip-body"
+            aria-keyshortcuts="F6"
           >
-            <Popover.Popup
-              ref={popup}
-              className="tip-card"
-              aria-keyshortcuts="F6"
-              initialFocus={false}
-              finalFocus={false}
+            {content}
+          </div>,
+          dock,
+        )
+      ) : (
+        <Popover.Root
+          open
+          modal={false}
+          onOpenChange={(open) => {
+            if (!open) engine.close('dismissed')
+          }}
+        >
+          <Popover.Portal>
+            <Popover.Positioner
+              anchor={anchor}
+              side="right"
+              align="center"
+              sideOffset={14}
+              positionMethod="fixed"
+              collisionPadding={12}
+              collisionAvoidance={{ side: 'flip', align: 'shift', fallbackAxisSide: 'end' }}
+              className="tip-positioner"
             >
-              <Popover.Arrow className="tip-arrow">
-                <svg width="16" height="8" viewBox="0 0 16 8" aria-hidden="true">
-                  <path d="M0 8L8 0L16 8" />
-                </svg>
-              </Popover.Arrow>
-              <div className="tip-card-scroll">
-                <div className="tip-eyebrow">
-                  {current.card.standalone ? (
-                    <Star size={13} aria-hidden="true" />
-                  ) : (
-                    <Send size={13} aria-hidden="true" />
-                  )}
-                  <span>{current.card.standalone?.eyebrow ?? 'First flights'}</span>
-                  <button
-                    data-pressable
-                    type="button"
-                    className="tip-close"
-                    aria-label="Dismiss tip"
-                    onClick={(event) => dismiss(event.detail === 0)}
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-                <Popover.Title className="tip-title">{current.card.title}</Popover.Title>
-                <Popover.Description className="tip-body">{current.card.body}</Popover.Description>
-                {current.card.extra && <div className="tip-extra">{current.card.extra}</div>}
-                <div className="tip-footer">
-                  {count === 2 && (
-                    <span
-                      className="tip-pages"
-                      role="img"
-                      aria-label={`Card ${current.index + 1} of 2`}
-                    >
-                      <i data-active={current.index === 0} />
-                      <i data-active={current.index === 1} />
-                    </span>
-                  )}
-                  <button
-                    data-pressable
-                    type="button"
-                    className="tip-skip"
-                    onClick={(event) => {
-                      engine.close(current.card.standalone ? 'dismissed' : 'skipped-all')
-                      if (event.detail === 0) restoreFocus()
-                    }}
-                  >
-                    {current.card.standalone?.declineLabel ?? 'Skip tips'}
-                  </button>
-                  <button
-                    data-pressable
-                    type="button"
-                    className="tip-next"
-                    onClick={(event) => {
-                      if (last && !current.card.standalone) onFinish(popup.current)
-                      engine.next()
-                      if (last && event.detail === 0) restoreFocus()
-                      current.card.cta?.onClick()
-                    }}
-                  >
-                    {current.card.cta?.label ?? (last ? 'Got it' : 'Next')}
-                  </button>
-                </div>
-              </div>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
+              <Popover.Popup
+                ref={popup}
+                className="tip-card"
+                aria-labelledby="tip-title"
+                aria-describedby="tip-body"
+                aria-keyshortcuts="F6"
+                initialFocus={false}
+                finalFocus={false}
+              >
+                <Popover.Arrow className="tip-arrow">
+                  <svg width="16" height="8" viewBox="0 0 16 8" aria-hidden="true">
+                    <path d="M0 8L8 0L16 8" />
+                  </svg>
+                </Popover.Arrow>
+                <div className="tip-card-scroll">{content}</div>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
     </>
   )
 })

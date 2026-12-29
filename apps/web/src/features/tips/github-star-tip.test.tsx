@@ -101,11 +101,12 @@ async function mount(
     log?: MemoryTipLog
     finished?: boolean
     rect?: DOMRect
+    held?: boolean
   } = {},
 ) {
   const log = options.log ?? new MemoryTipLog()
   const view = render(
-    <TipHost log={log} gapMs={0}>
+    <TipHost log={log} gapMs={0} held={options.held}>
       <PanelVisible visible={options.panelVisible ?? true}>
         {options.finished ? (
           <>
@@ -194,6 +195,13 @@ describe('the one-time GitHub ask', () => {
     unmount()
     await mount({ log })
     expect(card()).toBeNull()
+  })
+
+  it('never asks while something waits for the person', async () => {
+    const { log } = await mount({ held: true })
+    expect(card()).toBeNull()
+    expect(log.isSeen('github-star')).toBe(false)
+    expect(mutate).not.toHaveBeenCalled()
   })
 
   it('uses the open, just-finished task when its row is visible', async () => {

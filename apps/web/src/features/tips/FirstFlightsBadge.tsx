@@ -1,7 +1,8 @@
 import { Popover } from '@base-ui/react/popover'
 import { observer } from '@podium/client-graph/react'
-import { Check, RotateCcw, Send, X } from 'lucide-react'
+import { Check, Send, X } from 'lucide-react'
 import { useContext, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { TipContext } from './tip-context'
 import { type FirstFlightId, TIP_IDS } from './types'
 
@@ -60,10 +61,14 @@ export const FirstFlightsBadge = observer(function FirstFlightsBadge() {
               initialFocus={(type) => (type === 'keyboard' ? undefined : false)}
             >
               <div className="tip-eyebrow">
-                <Send size={13} aria-hidden="true" />
+                <Send size={14} aria-hidden="true" />
                 <span>Your field guide</span>
-                <Popover.Close className="tip-close" aria-label="Close guide">
-                  <X size={14} />
+                <Popover.Close
+                  className="tip-close"
+                  aria-label="Close guide"
+                  render={<Button type="button" variant="ghost" size="icon-xs" />}
+                >
+                  <X aria-hidden="true" />
                 </Popover.Close>
               </div>
               <Popover.Title className="tip-title">First flights</Popover.Title>
@@ -73,8 +78,10 @@ export const FirstFlightsBadge = observer(function FirstFlightsBadge() {
               <ol className="flights-guide-list">
                 {TIP_IDS.map((id) => {
                   const seen = engine.log.isSeen(id)
-                  // Read when the guide opens: Replay needs the moment's first
-                  // anchor on screen now, else it would do nothing.
+                  // Read when the guide opens: the moment's first anchor must be
+                  // on screen now, else the button would do nothing. An unseen
+                  // moment is offered too: tips hold back while something needs
+                  // the person, and this is how to see one anyway.
                   const available = engine.canReplay(id)
                   return (
                     <li key={id}>
@@ -87,22 +94,25 @@ export const FirstFlightsBadge = observer(function FirstFlightsBadge() {
                       </span>
                       <div>
                         <span className="flights-guide-name">{GUIDE[id].title}</span>
-                        {seen ? (
-                          <button
-                            data-pressable
-                            className="flights-replay"
+                        {available ? (
+                          <Button
                             type="button"
-                            disabled={!available}
+                            variant="outline"
+                            size="xs"
+                            className="flights-replay"
                             onClick={() => {
                               setOpen(false)
                               engine.replay(id)
                             }}
                           >
-                            <RotateCcw size={11} aria-hidden="true" />
-                            {available ? 'Replay' : 'Return to this moment to replay'}
-                          </button>
+                            {seen ? 'Replay' : 'Show'}
+                          </Button>
                         ) : (
-                          <p>Shows up when {GUIDE[id].when}</p>
+                          <p>
+                            {seen
+                              ? 'Return to this moment to replay'
+                              : `Shows up when ${GUIDE[id].when}`}
+                          </p>
                         )}
                       </div>
                     </li>

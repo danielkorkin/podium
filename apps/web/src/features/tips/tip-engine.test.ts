@@ -271,3 +271,56 @@ describe('First Flights queue', () => {
     expect(engine.current?.card.anchor).toBe('present')
   })
 })
+
+describe('while something needs the person', () => {
+  it('shows no tip, then shows the waiting one when nothing does', () => {
+    const { engine, record } = fixture()
+    engine.hold(true)
+    engine.register('first-send', () => ({ active: true, cards: [card()] }))
+    vi.advanceTimersByTime(TIP_GAP_MS)
+    expect(engine.current).toBeNull()
+    expect(record).not.toHaveBeenCalled()
+    engine.hold(false)
+    vi.advanceTimersByTime(0)
+    expect(engine.current?.registration.id).toBe('first-send')
+  })
+
+  it('puts an open tip away unanswered and brings it back', () => {
+    const { engine, log } = fixture()
+    const hide = vi.fn()
+    engine.register('first-send', () => ({ active: true, cards: [{ ...card(), onHide: hide }] }))
+    vi.advanceTimersByTime(0)
+    engine.hold(true)
+    expect(engine.current).toBeNull()
+    expect(hide).toHaveBeenCalledOnce()
+    expect(log.isSeen('first-send')).toBe(false)
+    engine.hold(false)
+    vi.advanceTimersByTime(TIP_GAP_MS)
+    expect(engine.current?.registration.id).toBe('first-send')
+  })
+
+  it('closes the GitHub ask at once and never brings it back', () => {
+    const { engine } = fixture()
+    const standalone = { eyebrow: 'Now that you’re shipping', declineLabel: 'Not now' }
+    engine.register('github-star', () => ({ active: true, cards: [{ ...card(), standalone }] }))
+    vi.advanceTimersByTime(0)
+    expect(engine.current).not.toBeNull()
+    engine.hold(true)
+    expect(engine.current).toBeNull()
+    engine.hold(false)
+    vi.advanceTimersByTime(TIP_GAP_MS)
+    expect(engine.current).toBeNull()
+  })
+
+  it('still opens the one asked for from the guide', () => {
+    const { engine } = fixture()
+    engine.hold(true)
+    engine.register('first-offer', () => ({ active: true, cards: [card()] }))
+    expect(engine.canReplay('first-offer')).toBe(true)
+    engine.replay('first-offer')
+    vi.advanceTimersByTime(0)
+    expect(engine.current?.registration.id).toBe('first-offer')
+    engine.close('finished')
+    expect(engine.log.isSeen('first-offer')).toBe(true)
+  })
+})

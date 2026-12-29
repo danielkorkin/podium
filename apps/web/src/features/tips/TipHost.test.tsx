@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryTipLog } from './memory-tip-log'
+import { TipDock } from './TipDock'
 import { TipHost } from './TipHost'
 import { useTipMoment } from './tip-context'
 import { TIP_QUIET_MS } from './tip-engine'
@@ -73,6 +74,34 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 describe('tip host boundaries', () => {
+  it('opens in the sidebar slot, in the flow of the page, when there is one', async () => {
+    const log = new MemoryTipLog()
+    await act(async () => {
+      root.render(
+        <TipHost log={log}>
+          <Moment />
+          <div data-tip-anchor="wide-sidebar">
+            <TipDock />
+          </div>
+        </TipHost>,
+      )
+    })
+    const dock = container.querySelector<HTMLElement>('[data-tip-dock]')
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === dock) return new DOMRect(0, 0, 260, 0)
+      return this.hasAttribute('data-tip-anchor') ? new DOMRect(30, 30, 100, 30) : box
+    })
+    await advance(0)
+    const tip = document.querySelector('.tip-card')
+    expect(dock?.contains(tip)).toBe(true)
+    expect(document.querySelector('.tip-positioner')).toBeNull()
+    await act(async () => document.querySelector<HTMLButtonElement>('.tip-close')?.click())
+    expect(document.querySelector('.tip-card')).toBeNull()
+    expect(log.isSeen('first-prompt')).toBe(true)
+  })
+
   it('remembers typing before the first registration mounts', async () => {
     const log = new MemoryTipLog()
     const record = vi.spyOn(log, 'record')
