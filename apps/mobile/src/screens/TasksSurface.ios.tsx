@@ -278,10 +278,7 @@ export const TasksSurface = observer(function TasksSurface(props: TasksSurfacePr
                       <Spacer />
                       <Image
                         systemName="xmark.circle.fill"
-                        modifiers={[
-                          foregroundStyle({ type: 'hierarchical', style: 'tertiary' }),
-                          accessibilityHidden(),
-                        ]}
+                        modifiers={[foregroundStyle(paper.tertiary), accessibilityHidden()]}
                       />
                     </HStack>
                   </Button>
@@ -372,10 +369,7 @@ export const TasksSurface = observer(function TasksSurface(props: TasksSurfacePr
                   {board?.query.trim() || filtered ? 'No matching tasks' : 'No tasks'}
                 </Text>
                 <Text
-                  modifiers={[
-                    font({ textStyle: 'subheadline' }),
-                    foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-                  ]}
+                  modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(paper.secondary)]}
                 >
                   {board?.query.trim() || filtered
                     ? 'Try another title or ID, or clear a filter.'
@@ -501,10 +495,7 @@ const TaskRow = taskObserver(function TaskRow({
     <Text
       modifiers={[
         font({ textStyle: 'body', weight: unread ? 'semibold' : 'regular' }),
-        foregroundStyle({
-          type: 'hierarchical',
-          style: finished ? 'secondary' : 'primary',
-        }),
+        foregroundStyle(finished ? paper.secondary : paper.ink),
         lineLimit(lines),
         frame({ maxWidth: Infinity, alignment: 'leading' }),
       ]}
@@ -518,7 +509,7 @@ const TaskRow = taskObserver(function TaskRow({
         // Expo ignores size for a system textStyle font. RN's content-size
         // multiplier retains the 11pt base and system mono face.
         font({ size: 11 * fontScale, design: 'monospaced' }),
-        foregroundStyle({ type: 'hierarchical', style: 'tertiary' }),
+        foregroundStyle(paper.tertiary),
         lineLimit(1),
       ]}
     >
@@ -713,11 +704,7 @@ const TaskSearchHit = observer(function TaskSearchHit({
   )
 })
 
-const figureModifiers = [
-  foregroundStyle({ type: 'hierarchical', style: 'tertiary' }),
-  monospacedDigit(),
-  lineLimit(1),
-]
+const figureModifiers = [foregroundStyle(paper.tertiary), monospacedDigit(), lineLimit(1)]
 
 const TaskFigure = observer(function TaskFigure({
   issue,

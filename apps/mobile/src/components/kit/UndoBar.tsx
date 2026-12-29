@@ -47,21 +47,23 @@ export function UndoBar({
         >
           {message}
         </AppText>
-        <View style={styles.actions}>
-          {actions.map((action) => (
-            <PressableScale
-              key={action.label}
-              accessibilityRole="button"
-              accessibilityLabel={action.label}
-              onPress={action.onPress}
-              style={styles.action}
-            >
-              <AppText variant="callout" strong style={styles.ink}>
-                {action.label}
-              </AppText>
-            </PressableScale>
-          ))}
-        </View>
+        {actions.length > 0 ? (
+          <View style={styles.actions}>
+            {actions.map((action) => (
+              <PressableScale
+                key={action.label}
+                accessibilityRole="button"
+                accessibilityLabel={action.label}
+                onPress={action.onPress}
+                style={styles.action}
+              >
+                <AppText variant="callout" strong style={styles.ink}>
+                  {action.label}
+                </AppText>
+              </PressableScale>
+            ))}
+          </View>
+        ) : null}
       </Surface>
     </Animated.View>
   )

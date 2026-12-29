@@ -10,6 +10,7 @@ import {
   headerSubtitleOptions,
   nativeSubtitleAvailable,
   solidHeaderOptions,
+  solidLargeHeaderOptions,
   transparentDetailHeader,
 } from '../navigation/native-stack'
 import { color, font, mono, sans, space } from '../theme/theme'
@@ -166,7 +167,7 @@ export function Screen({
           headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           headerTransparent: transparentBar,
-          ...solidHeaderOptions,
+          ...(large ? solidLargeHeaderOptions : solidHeaderOptions),
           headerBackButtonDisplayMode: backButtonDisplayMode,
           // Always set: stack options merge, so an omitted key would keep a
           // title set while the screen showed another page.

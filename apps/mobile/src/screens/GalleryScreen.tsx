@@ -1,6 +1,9 @@
+import { asSessionId } from '@podium/model'
 import { useLocalSearchParams } from 'expo-router'
 import { type ReactNode, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { useMobilePool } from '../client/mobile-pool'
+import { useHeld } from '../client/undo-hold'
 import { Bell, GitMerge, Key, Mic, Plus, Search, SquareTerminal, X } from '../components/icons'
 import {
   AppText,
@@ -130,6 +133,7 @@ const PARTS: Readonly<Record<string, readonly [string, () => ReactNode]>> = {
   progress: ['Progress', ProgressPartView],
   menus: ['Menu and sheet', MenusPart],
   undo: ['Undo bar', UndoPart],
+  hold: ['Undo hold, live', HoldPart],
   states: ['Offline, empty, failed, loading', StatesPart],
   haptics: ['Haptics', HapticsPart],
 }
@@ -317,6 +321,34 @@ function ListsPart() {
       <ListRow icon={Search} title="Only shows something" value="12.40" />
       <SwitchRow title="Keep awake" detail="While agents work" value={on} onChange={setOn} />
       <ListRow title="Remove this server" acts destructive onPress={nothing} />
+    </ListGroup>
+  )
+}
+
+/** The real hold, on the real server: for trying Undo, leaving the app, or losing the connection. */
+function HoldPart() {
+  const held = useHeld()
+  const pool = useMobilePool()
+  const [session] = pool ? pool.tables.session.keys() : []
+  return (
+    <ListGroup
+      title="Try the undo hold"
+      footer="Sends the words “Test message from the gallery” to one of your agents after 6 seconds."
+    >
+      <ListRow
+        title="Send a test message"
+        acts
+        disabled={!session}
+        onPress={() => {
+          if (session)
+            held.reply({
+              sessionId: asSessionId(String(session)),
+              text: 'Test message from the gallery',
+              wake: false,
+              message: 'Test message',
+            })
+        }}
+      />
     </ListGroup>
   )
 }

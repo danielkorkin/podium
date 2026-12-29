@@ -29,6 +29,15 @@ export const solidHeaderOptions: NativeStackNavigationOptions = {
 }
 
 /**
+ * The solid header with a large title. iOS 26 draws the large title in the content, behind the
+ * bar, so at rest the bar must be clear or it hides the title. Scrolled, it is solid as well.
+ */
+export const solidLargeHeaderOptions: NativeStackNavigationOptions = {
+  ...solidHeaderOptions,
+  headerLargeStyle: { backgroundColor: 'transparent' },
+}
+
+/**
  * Root tab stacks: a large title that collapses into the inline bar.
  */
 export const tabStackOptions: NativeStackNavigationOptions = {
@@ -40,7 +49,7 @@ export const tabStackOptions: NativeStackNavigationOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerTitleStyle: titleColor,
   headerLargeTitleStyle: titleColor,
-  ...solidHeaderOptions,
+  ...solidLargeHeaderOptions,
   contentStyle: { backgroundColor: color.bg },
 }
 

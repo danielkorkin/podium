@@ -101,7 +101,7 @@ diff --git a/React/Fabric/Mounting/ComponentViews/Text/RCTParagraphComponentView
 diff --git a/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm b/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
 --- a/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
 +++ b/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
-@@ -71,10 +71,31 @@
+@@ -71,10 +71,35 @@
                         frame:(CGRect)frame
             drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block
  {
@@ -131,9 +131,13 @@ diff --git a/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/ren
 +                         }
 +                       }];
 +  }
++  // Snapping a paragraph to the pixel grid can leave its frame a fraction shorter than its text.
++  // TextKit then drops the last line and clips the one before it, so allow half a point more.
++  const CGSize drawSize = CGSizeMake(frame.size.width, frame.size.height + 0.5);
++
 +  NSTextStorage *textStorage = [self _textStorageAndLayoutManagerWithAttributesString:drawString
 +                                                               paragraphAttributes:paragraphAttributes
-+                                                                              size:frame.size];
++                                                                              size:drawSize];
    NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
    NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
 

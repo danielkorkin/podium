@@ -389,10 +389,14 @@ it.each([
     await act(() => device.untilIdle())
     expect(screen.getAllByText('Attachments on the server').length).toBeGreaterThan(0)
     if (initial === 'offline') {
-      expect(screen.getByLabelText('Artifacts and deferred items: Not available offline')).toBeTruthy()
+      expect(
+        screen.getByLabelText('Artifacts and deferred items: Not available offline'),
+      ).toBeTruthy()
       act(() => device.online())
       await act(() => device.untilIdle())
-      expect(screen.queryByLabelText('Artifacts and deferred items: Not available offline')).toBeNull()
+      expect(
+        screen.queryByLabelText('Artifacts and deferred items: Not available offline'),
+      ).toBeNull()
     }
     if (initial === 'empty') {
       expect(screen.queryByRole('button', { name: 'Artifacts' })).toBeNull()

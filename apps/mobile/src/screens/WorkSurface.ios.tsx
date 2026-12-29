@@ -97,7 +97,7 @@ import { mobileRowStamp } from '../lib/work-sections'
 import {
   headerSubtitleOptions,
   nativeSubtitleAvailable,
-  solidHeaderOptions,
+  solidLargeHeaderOptions,
 } from '../navigation/native-stack'
 import { liquidGlass } from '../theme/glass'
 import { color } from '../theme/theme'
@@ -191,7 +191,7 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
           // Match Tasks: UIKit must not resize the hosting view as the large
           // title stretches/collapses. SwiftUI owns the list's safe-area inset.
           headerTransparent: true,
-          ...solidHeaderOptions,
+          ...solidLargeHeaderOptions,
           headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: paper.ground },
