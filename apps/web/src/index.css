@@ -201,6 +201,8 @@
    bisque, at half the chroma, does not. Ochre #8a6200 stays on as --warning
    only — bisque is the material, the saturated warm is the alarm. */
 [data-theme="podium"] {
+  /* Native selects, date fields, radios and scrollbars follow the theme. */
+  color-scheme: light;
   /* 8px — the design's chip/pill radius. The named radii (--radius-row 7,
      --radius-composer 9, --radius-tray 10) already match and are unchanged. */
   --radius: 0.5rem;
@@ -369,6 +371,7 @@
    live rings, meters) and #2a62f0 the settled fill behind them. Still no green;
    red stays reserved for alerts and destructive. */
 [data-theme="podium"].dark {
+  color-scheme: dark;
   --radius: 0.375rem;
   --background: #16171a;
   --foreground: #d7dae0;
@@ -719,14 +722,18 @@
     transform: translateY(1px) scale(0.99);
   }
 
-  /* Row actions revealed on pointer hover are equally available when keyboard
-     focus enters the row. `data-hover-reveal` is also forced visible on touch. */
-  :where(.group, [class*='group/'], [data-hover-group]):focus-within [data-hover-reveal] {
-    display: flex;
-    visibility: visible;
-    pointer-events: auto;
-    opacity: 1;
-  }
+}
+
+/* A row action hidden until hover must show itself once the keyboard reaches it.
+   Unlayered on purpose: the control hides with an `opacity-0` utility, and a
+   utility beats anything in @layer components. Only the focused control is
+   revealed here; a row that wants its actions visible as soon as focus enters it
+   says so with `group-focus-within:` on the control, so a focused row never
+   reveals the actions of every other row in an outer group. */
+[data-hover-reveal]:focus-visible {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -779,6 +786,11 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Embedded pages keep their own scheme. Inheriting ours would give a page that
+     declares none an opaque white canvas, and could flip its dark-mode queries. */
+  iframe {
+    color-scheme: normal;
   }
   /* Tailwind v4's Preflight drops the native pointer cursor on buttons. Restore it
      app-wide for anything that reads as clickable, so we never have to repeat

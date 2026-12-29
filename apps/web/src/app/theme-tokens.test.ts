@@ -69,6 +69,11 @@ describe('Podium token blocks', () => {
     expect(dark).toContain('--carve-engraved: rgb(0 0 0 / 0.85)')
   })
 
+  it('tells the browser which scheme its native controls belong to', () => {
+    expect(light).toContain('color-scheme: light;')
+    expect(dark).toContain('color-scheme: dark;')
+  })
+
   it('keeps every light neutral warm, so nothing reads as unlit dark mode', () => {
     // POD-725: the Paper theme's whole premise is that a light UI must be warm
     // stone rather than cool glass. A cool neutral sneaking back in is the one

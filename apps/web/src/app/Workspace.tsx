@@ -1767,7 +1767,9 @@ function SortableTab({
         type="button"
         className={cn(
           'mr-[6px] h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-text-faint hover:bg-secondary hover:text-foreground',
-          active ? 'inline-flex' : 'hidden group-hover:inline-flex',
+          active
+            ? 'inline-flex'
+            : 'hidden group-hover:inline-flex group-has-[:focus-visible]:inline-flex',
         )}
         title="Close tab"
         aria-label="Close tab"
