@@ -142,7 +142,12 @@ test('pg: no credential or transcript canary reaches any hosted process log', as
         direction: 'before',
         limit: 50,
       })
-      expect(reading.items).toContainEqual(line as never)
+      // The store adds the item's place and revision (`seq`, `rev`).
+      expect(reading.items).toContainEqual({
+        ...line,
+        seq: expect.any(Number),
+        rev: expect.any(Number),
+      } as never)
 
       await cluster.effectOnce(MACHINE, {
         op: 'seed',

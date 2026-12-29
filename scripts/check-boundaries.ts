@@ -5127,6 +5127,9 @@ const CONSOLE_EXEMPT_FILES: ReadonlySet<string> = new Set([
   // Child-process entry for live database file reads: stderr is its error
   // channel to the parent process.
   'apps/server/src/migrations/live-file-child.ts',
+  // The call is in the source text of a plugin this file writes for OpenCode. It
+  // runs in OpenCode's process, which cannot import `@podium/logger`.
+  'packages/harness/src/adapters/opencode/launch-v2.ts',
 ])
 
 /**
