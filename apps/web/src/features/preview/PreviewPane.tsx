@@ -83,6 +83,7 @@ export const PreviewPane = observer(function PreviewPane({
     comment.attach(
       {
         origin,
+        url,
         window: () => frame.current?.contentWindow,
         post: (message) => frame.current?.contentWindow?.postMessage(message, origin),
       },
@@ -95,6 +96,10 @@ export const PreviewPane = observer(function PreviewPane({
       comment.attach(undefined)
     }
   }, [comment, url, port])
+  const away = previewWriting.count > 0
+  useEffect(() => {
+    if (away) comment?.away()
+  }, [away, comment])
   // A pane that goes away writes no more: the other previews wait for that.
   useEffect(() => () => comment?.leave(), [comment])
 

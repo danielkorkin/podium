@@ -11,6 +11,7 @@ import {
 import { cleanElement, previewCommentMessage } from './preview-comment-text'
 
 const ORIGIN = 'http://abc.localhost:4000'
+const OPENED = `${ORIGIN}/__podium/open#once`
 const FRAME = { the: 'frame' }
 const ELEMENT = {
   x: 1,
@@ -100,7 +101,12 @@ beforeEach(() => {
     },
   })
   comment.attach(
-    { origin: ORIGIN, window: () => FRAME, post: (text) => asked.push(JSON.parse(text)) },
+    {
+      origin: ORIGIN,
+      url: OPENED,
+      window: () => FRAME,
+      post: (text) => asked.push(JSON.parse(text)),
+    },
     5173,
   )
 })
@@ -231,14 +237,22 @@ describe('a comment', () => {
       'https://evil.example/',
       'javascript:alert(1)',
       '/a…',
+      '/__podium/open',
     ]) {
       await picked({ ...ELEMENT, path })
       comment.leave()
-      expect(comment.address, path).toBeUndefined()
+      expect(comment.address, path).toBe(`${ORIGIN}/`)
     }
     await picked()
-    expect(comment.pageAt('http://other.localhost:4000/')).toBe('http://other.localhost:4000/')
-    expect(comment.pageAt(`${ORIGIN}/`)).toBe(`${ORIGIN}/cart`)
+    expect(comment.pageAt(OPENED)).toBe(`${ORIGIN}/cart`)
+    // Another preview, also one at the same place, is opened with its own address.
+    expect(comment.pageAt(`${OPENED}2`)).toBe(`${OPENED}2`)
+  })
+
+  it('does not open a preview twice with the same address when another pane made it leave', () => {
+    expect(comment.pageAt(OPENED)).toBe(OPENED)
+    comment.away()
+    expect(comment.pageAt(OPENED)).toBe(`${ORIGIN}/`)
   })
 
   it('is not lost when its preview ends, and names the app it was about', async () => {

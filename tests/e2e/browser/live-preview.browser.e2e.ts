@@ -295,7 +295,7 @@ test('a click on the app is commented on, and the app cannot take part in it', a
     await expect(page.getByTestId('preview-comment-picture')).toBeVisible()
     await page.keyboard.type('Remove this')
     await shot('hostile-text')
-    await box.getByRole('button', { name: 'Remove the picture' }).click()
+    await page.getByRole('button', { name: 'Remove picture' }).click()
     await box.getByRole('button', { name: 'Send' }).click()
     await expect(page.getByText(/^Sent to /)).toBeVisible({ timeout: 30_000 })
     expect(calls).toHaveLength(3)

@@ -59,6 +59,8 @@ export interface PreviewFrame {
   window(): unknown
   /** The preview's address, which an answer must come from. */
   readonly origin: string
+  /** What the frame was opened with. */
+  readonly url: string
   /** Post to the frame's window, at that address only. */
   post(message: string): void
 }
@@ -92,6 +94,8 @@ export class PreviewComment {
   @observable accessor picture: string | undefined = undefined
   /** Where the app was when it had to go, to open it there again. */
   @observable accessor address: string | undefined = undefined
+  /** The `url` of the preview that address is in. */
+  private addressIn: string | undefined
   @observable accessor text = ''
   @observable accessor sending = false
   @observable accessor problem: string | undefined = undefined
@@ -129,7 +133,15 @@ export class PreviewComment {
 
   /** What the frame loads: the preview's `url`, or the page of it the last comment was about. */
   pageAt(url: string): string {
-    return this.address && new URL(this.address).origin === new URL(url).origin ? this.address : url
+    return this.address && this.addressIn === url ? this.address : url
+  }
+
+  /** The frame leaves the page, for this comment or for one in another pane. */
+  @action away(): void {
+    const { frame } = this
+    if (!frame || (this.address && this.addressIn === frame.url)) return
+    this.address = `${frame.origin}/`
+    this.addressIn = frame.url
   }
 
   @action start(): void {
@@ -209,21 +221,29 @@ export class PreviewComment {
     runInAction(() => {
       this.picture = picture
       this.address = this.addressOf(element.path)
+      this.addressIn = this.frame?.url
       // Another agent at work meanwhile does not become the one it goes to.
       this.chosenAgent = this.agent ? asSessionId(this.agent.id) : undefined
       this.go('writing')
     })
   }
 
-  /** The page's own word for where it is, taken only for a place in the same preview. */
+  /**
+   * The page's own word for where it is, taken only for a place in the same preview; else its first
+   * page. Never the address it was opened with, which can work only once.
+   */
   private addressOf(path: string): string | undefined {
     const { frame } = this
-    if (!frame || path.endsWith('…')) return undefined
+    if (!frame) return undefined
+    const first = `${frame.origin}/`
+    if (path.endsWith('…')) return first
     try {
       const url = new URL(path, frame.origin)
-      return url.origin === frame.origin ? url.href : undefined
+      return url.origin === frame.origin && !url.pathname.startsWith('/__podium/')
+        ? url.href
+        : first
     } catch {
-      return undefined
+      return first
     }
   }
 
