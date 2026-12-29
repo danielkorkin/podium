@@ -4844,6 +4844,7 @@
         "src/saved-reading-name.ts",
         "src/search.test.ts",
         "src/second-port-guard.ts",
+        "src/second-port-sign-in.test.ts",
         "src/self-hosted-workspace.ts",
         "src/server-errors.test.ts",
         "src/server-errors.ts",

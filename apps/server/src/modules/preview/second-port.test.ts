@@ -203,6 +203,11 @@ describe('a browser where a script can set the name of the sign-in', () => {
   it('sees nothing while the server has a second person', async () => {
     const { answer, set } = await enter((await opened()).code, '', planted)
     expect([answer.status, await answer.text(), set]).toEqual([403, TOO_MANY_PEOPLE, undefined])
+    // What the try left behind goes too.
+    expect(answer.headers.getSetCookie()).toEqual([
+      expect.stringMatching(/^__Host-Http-podium-try=; Max-Age=0;/),
+      expect.stringMatching(/^__Host-podium-try=; Max-Age=0;/),
+    ])
     // The cookie itself tells, whatever the page says.
     const told = await enter((await opened()).code, '__Host-Http-podium-try=1')
     expect(told.answer.status).toBe(403)

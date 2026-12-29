@@ -173,7 +173,16 @@ export class SecondPort {
     if (asked?.control !== true || typeof asked.planted !== 'boolean')
       return say(403, 'This browser keeps no cookies here, so Podium cannot show the app in it.')
     const planted = asked.planted || cookiesNamed(request, TRY_COOKIE).length > 0
-    if (planted && !(await code.preview.allowScriptCookies())) return say(403, TOO_MANY_PEOPLE)
+    const attributes = 'Path=/; Secure; HttpOnly; SameSite=Lax'
+    const forgetTry = (headers: Headers) => {
+      for (const name of [TRY_COOKIE, CONTROL_COOKIE])
+        headers.append('set-cookie', `${name}=; Max-Age=0; ${attributes}`)
+    }
+    if (planted && !(await code.preview.allowScriptCookies())) {
+      const refused = say(403, TOO_MANY_PEOPLE)
+      forgetTry(refused.headers)
+      return refused
+    }
     if (!(await code.preview.mayGoOn().catch(() => false))) return say(404, ENDED)
 
     const headers = new Headers({ 'cache-control': 'no-store' })
@@ -184,10 +193,8 @@ export class SecondPort {
     const grant = secret()
     this.grants.set(grant, code.preview)
     this.forgetWith(code.preview, this.grants, grant)
-    const attributes = 'Path=/; Secure; HttpOnly; SameSite=Lax'
     headers.append('set-cookie', `${GRANT_COOKIE}=${grant}; ${attributes}`)
-    for (const name of [TRY_COOKIE, CONTROL_COOKIE])
-      headers.append('set-cookie', `${name}=; Max-Age=0; ${attributes}`)
+    forgetTry(headers)
     return new Response(null, { status: 204, headers })
   }
 
