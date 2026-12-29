@@ -41,14 +41,14 @@ export const NeedsHumanBanner = observer(function NeedsHumanBanner({
   const asked = issue.asked
   return (
     <div
-      className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-500/60 bg-amber-500/10 p-3"
+      className="mb-4 flex flex-col gap-2 rounded-lg border border-attention/40 bg-attention/[0.07] p-3"
       data-testid="needs-human"
     >
-      <p className="font-medium text-[12px] text-amber-600 uppercase tracking-wide dark:text-amber-400">
+      <p className="font-semibold text-[12px] text-attention">
         {needsYouLabel(issue.asked?.question ? 'answer' : 'decide')}
       </p>
       <p className="break-words text-[13px] text-foreground">
-        {asked?.question || 'This task needs your decision'}
+        {asked?.question || 'Flagged without a question.'}
       </p>
       <NeedsHumanAsker issue={issue} />
       <Button

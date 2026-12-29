@@ -1,5 +1,5 @@
 import type { SessionId, SessionOffer } from '@podium/model'
-import { isFinished } from '@podium/model/browser'
+import { isFinished, needsYouLabel } from '@podium/model/browser'
 import { attentionGroup } from '../focus'
 import type { SessionView } from '../session-values'
 import type { IssueNavigationModel } from './compose/issues'
@@ -65,7 +65,7 @@ export function deriveTrayItems(
       items.push({
         kind: 'question',
         issue,
-        text: issueAsked(issue)?.question?.trim() || 'Needs your input.',
+        text: issueAsked(issue)?.question?.trim() || needsYouLabel('decide'),
         since: issue.updatedAt,
       })
     }

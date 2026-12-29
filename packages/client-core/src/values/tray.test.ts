@@ -164,7 +164,7 @@ describe('deriveTrayItems', () => {
     const bare = makeIssue({ id: 'a', needsHuman: true, updatedAt: '2026-07-14T09:00:00Z' })
     expect(deriveTrayItems([bare])[0]).toMatchObject({
       kind: 'question',
-      text: 'Needs your input.',
+      text: 'Needs you · decide',
     })
   })
 

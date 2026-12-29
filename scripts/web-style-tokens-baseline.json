@@ -142,7 +142,6 @@
     "features/issues/issue-lifecycle.tsx": 6,
     "features/issues/issue-page/IssueAgentActivity.tsx": 1,
     "features/issues/issue-page/IssueSessionsBlock.tsx": 1,
-    "features/issues/issue-page/NeedsHumanBanner.tsx": 4,
     "features/issues/issue-page/chrome.tsx": 3,
     "features/machines/reclaim-lifecycle.tsx": 3,
     "features/settings/sections/appearance.tsx": 6,

@@ -197,7 +197,7 @@ export function decisionLine(issue: IssueViewModel, active: readonly SessionView
   if (active.length === 0 && (issue.dependents ?? []).some((dep) => dep.type === 'discovered-from'))
     return 'The work moved to a spin-off — close this origin or keep it for follow-up.'
   if (issue.stage === 'review') return 'Review the delivered work and accept it or send it back.'
-  return 'This task needs your input.'
+  return issue.needsHuman ? 'Flagged without a question.' : 'Open its agent to see what it needs.'
 }
 
 /** Git scope for this issue — the branch it delivers on, what is waiting to
