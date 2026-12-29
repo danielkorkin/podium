@@ -19,6 +19,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -109,6 +110,20 @@ const ResponsiveIssuesKanban = memo(IssuesKanban)
  * enters as ID lists. Visible cards, addressed actions and the open detail
  * keep their own readers; selection never changes the layout key.
  */
+/** An element's width, known before the first paint; 0 while there is none. */
+function useWidth(element: HTMLElement | null): number {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    if (!element) return
+    setWidth(element.clientWidth)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [element])
+  return width
+}
+
 export function IssuesView(): JSX.Element {
   const base = useBoardBase()
   const { openIssueId } = base
@@ -282,9 +297,11 @@ export function IssuesView(): JSX.Element {
     view.orderedByStage,
   )
   const searching = isSearchingBoard(deferredFilter)
+  const [sectionEl, setSectionEl] = useState<HTMLElement | null>(null)
+  const boardWidth = useWidth(sectionEl)
   const folded = useMemo(
-    () => foldedColumns(boardCounts, display.columns, searching),
-    [boardCounts, display.columns, searching],
+    () => foldedColumns(boardCounts, display.columns, searching, boardWidth),
+    [boardCounts, display.columns, searching, boardWidth],
   )
   const displayRef = useRef(display)
   displayRef.current = display
@@ -508,7 +525,11 @@ export function IssuesView(): JSX.Element {
   }
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col overflow-hidden" aria-label="Tasks">
+    <section
+      ref={setSectionEl}
+      className="flex min-w-0 flex-1 flex-col overflow-hidden"
+      aria-label="Tasks"
+    >
       {/* Tasks' controls live in the command bar's dynamic centre (POD-365).
           They pass the slot's test — their scope is the whole mode and no column
           owns them — and before this they paid for that with two full-bleed bars

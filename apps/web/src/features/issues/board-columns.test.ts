@@ -33,6 +33,16 @@ describe('foldedColumns', () => {
     expect(folded(all, {}, false)).toEqual(['proposed', 'backlog', 'done'])
   })
 
+  it('keeps Backlog open beside the moving work when the board has room', () => {
+    const all = counts({ backlog: 5, planning: 2, in_progress: 3, review: 1, done: 9 })
+    // Four columns and two strips.
+    expect(folded(all, {}, false, 1120)).toEqual(['proposed', 'done'])
+    expect(folded(all, {}, false, 1119)).toEqual(['proposed', 'backlog', 'done'])
+    // A column opened by hand takes the room, and a choice about Backlog still wins.
+    expect(folded(all, { done: 'open' }, false, 1120)).toEqual(['proposed', 'backlog'])
+    expect(folded(all, { backlog: 'folded' }, false, 1600)).toContain('backlog')
+  })
+
   it('folds an empty active column', () => {
     expect(folded(counts({ planning: 2, backlog: 1 }), {}, false)).not.toContain('planning')
     expect(folded(counts({ planning: 2, backlog: 1 }), {}, false)).toContain('review')

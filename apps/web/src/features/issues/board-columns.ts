@@ -14,8 +14,11 @@ export type ColumnChoices = Partial<Record<IssueStage, ColumnChoice>>
 export type ColumnCount = number | 'loading' | 'unavailable'
 export type ColumnCounts = Record<IssueBoardStage, ColumnCount>
 
-/** The columns where work is moving. The rest wait as strips until asked for. */
+/** The columns where work is moving. */
 const ACTIVE: ReadonlySet<IssueStage> = new Set(['planning', 'in_progress', 'review'])
+/** The narrowest a column reads well at, and a strip's width. */
+const COLUMN_PX = 260
+const STRIP_PX = 40
 
 /** Looking for something: every column with a match shows it. A project or a
  *  person narrows whose board this is, so those keep the board's own shape. */
@@ -38,23 +41,33 @@ export function boardIsEmpty(counts: ColumnCounts): boolean {
 /**
  * Which columns show as strips. A person's own choice wins; while searching,
  * where the matches are wins over that. Otherwise the active columns with tasks
- * are open, and the waiting ones open only when no active column has any, so
- * the board never shows nothing but strips.
+ * are open; Backlog joins them when the board is wide enough for all of them;
+ * Proposed and Done wait as strips. With nothing active, the waiting ones open,
+ * so the board never shows nothing but strips. `width` is the board's own, 0
+ * until it is known.
  */
 export function foldedColumns(
   counts: ColumnCounts,
   choices: ColumnChoices,
   searching: boolean,
+  width = 0,
 ): ReadonlySet<IssueStage> {
   const hasTasks = (stage: IssueBoardStage): boolean => counts[stage] !== 0
   if (searching) return new Set(ISSUE_BOARD_STAGES.filter((stage) => !hasTasks(stage)))
+  const open = ISSUE_BOARD_STAGES.filter((stage) =>
+    choices[stage] ? choices[stage] === 'open' : ACTIVE.has(stage) && hasTasks(stage),
+  )
   const activeHasTasks = ISSUE_BOARD_STAGES.some((stage) => ACTIVE.has(stage) && hasTasks(stage))
+  const backlogFits =
+    width >=
+    (open.length + 1) * COLUMN_PX + (ISSUE_BOARD_STAGES.length - open.length - 1) * STRIP_PX
   return new Set(
     ISSUE_BOARD_STAGES.filter((stage) => {
       const choice = choices[stage]
       if (choice) return choice === 'folded'
       if (!hasTasks(stage)) return true
-      return activeHasTasks && !ACTIVE.has(stage)
+      if (ACTIVE.has(stage) || !activeHasTasks) return false
+      return stage !== 'backlog' || !backlogFits
     }),
   )
 }
