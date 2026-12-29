@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAppError } from '../src/app/AppErrorPage'
+import { formatAppError } from './app-error'
 
 describe('formatAppError', () => {
   it('explains old relay servers that do not expose repo discovery', () => {

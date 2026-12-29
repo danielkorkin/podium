@@ -380,6 +380,11 @@
       "types": "./test-support/reference-commands.ts",
       "import": "./test-support/reference-commands.ts"
     },
+    "./app-error": {
+      "@podium/source": "./src/app-error.ts",
+      "types": "./src/app-error.ts",
+      "import": "./src/app-error.ts"
+    },
     "./plan-limits": {
       "@podium/source": "./src/plan-limits.ts",
       "types": "./src/plan-limits.ts",

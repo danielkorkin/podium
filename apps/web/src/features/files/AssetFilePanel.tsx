@@ -1,12 +1,12 @@
 import { useHttpOrigin } from '@podium/client-core/react'
 import type { FileScope } from '@podium/client-core/values'
+import type { FileKind } from '@podium/client-graph/file-kind'
 import { machinePathBasename } from '@podium/model'
 import { FileText, Maximize2, Minus, Pencil, Plus, X } from 'lucide-react'
 import { type JSX, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { openMarkup } from '@/lib/markup/markup-request'
 import { DownloadFileButton } from './DownloadFileButton'
-import type { FileKind } from './file-kind'
 import { OpenInBrowserButton } from './OpenInBrowserButton'
 import { rawFileUrl } from './open-in-browser'
 

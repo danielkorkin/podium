@@ -1,3 +1,4 @@
+import { formatAppError } from '@podium/client-core/app-error'
 import {
   askMachine,
   isMachineQueryError,
@@ -12,7 +13,6 @@ import { MACHINE_QUERY_KINDS } from '@podium/protocol'
 import { Check, Copy, Download, ExternalLink, GitFork, RefreshCw, Search } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { formatAppError } from '@/app/AppErrorPage'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSettingsDraft } from '@/features/settings/readers'

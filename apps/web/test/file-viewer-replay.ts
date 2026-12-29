@@ -10,8 +10,8 @@ import {
   MD_MODE_MAP_KEY,
 } from '@podium/client-core/ui-state'
 import { MobxPool } from '@podium/client-graph'
+import { isMarkdownPath } from '@podium/client-graph/file-kind'
 import { attachPreferenceSource } from '@podium/client-graph/preference-source'
-import { isMarkdownPath } from '../src/features/files/file-kind'
 import { checkFileViewerPreferences, type FileViewerPreference } from './files/file-viewer-check'
 
 if (hostname() !== 'ludovico') throw new Error('Operator file-mode replay is ludovico-only')

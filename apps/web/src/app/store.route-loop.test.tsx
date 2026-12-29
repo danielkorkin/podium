@@ -97,7 +97,6 @@ const fakeTrpc = {
 vi.mock('./trpc', () => ({
   makeTrpc: () => fakeTrpc,
 }))
-vi.mock('./AppErrorPage', () => ({ formatAppError: (_e: unknown, m: string) => m }))
 
 const { StoreProvider } = await import('./store')
 const { useWorklistPool } = await import('./store-worklist-pool')

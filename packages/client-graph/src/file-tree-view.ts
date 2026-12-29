@@ -1,12 +1,12 @@
+import { formatAppError } from '@podium/client-core/app-error'
 import { searchMachineFiles } from '@podium/client-core/file-search'
-import { AnswerRefresh, type AnswerSignal } from '@podium/client-graph/answer-refresh'
-import { RequestAnswer } from '@podium/client-graph/request-answer'
+import type { MachineQueryApi } from '@podium/client-core/machine-queries'
 import { lazy } from '@podium/mobx-helpers'
 import type { MachineId } from '@podium/model'
 import { action, observable, observableRef, runInAction } from 'mobx'
-import { formatAppError } from '@/app/AppErrorPage'
-import type { Trpc } from '@/app/trpc'
+import { AnswerRefresh, type AnswerSignal } from './answer-refresh'
 import { compareEntries } from './entry-order'
+import { RequestAnswer } from './request-answer'
 
 export type DirectoryEntry = { name: string; isDir: boolean }
 export interface FileTreePorts {
@@ -16,7 +16,7 @@ export interface FileTreePorts {
     path?: string
     machineId?: MachineId
   }): Promise<{ ok: boolean; entries: DirectoryEntry[]; error?: string; path: string }>
-  trpc: Pick<Trpc, 'machineQueries'>
+  trpc: MachineQueryApi
 }
 
 /** Directory listings are one tree answer, not a cache of record models. */

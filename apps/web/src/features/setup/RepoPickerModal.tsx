@@ -1,3 +1,4 @@
+import { formatAppError } from '@podium/client-core/app-error'
 import {
   askMachine,
   isMachineQueryError,
@@ -32,7 +33,6 @@ import {
 } from 'lucide-react'
 import type { JSX, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { formatAppError } from '@/app/AppErrorPage'
 import { MachinePresenceText } from '@/components/machine-presence'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'

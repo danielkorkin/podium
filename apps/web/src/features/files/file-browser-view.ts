@@ -1,10 +1,10 @@
+import { formatAppError } from '@podium/client-core/app-error'
+import { compareEntries } from '@podium/client-graph/entry-order'
+import type { FileTreePorts } from '@podium/client-graph/file-tree-view'
 import { RequestAnswer } from '@podium/client-graph/request-answer'
 import { lazy } from '@podium/mobx-helpers'
 import type { MachineId } from '@podium/model'
 import { action, observable } from 'mobx'
-import { formatAppError } from '@/app/AppErrorPage'
-import { compareEntries } from './entry-order'
-import type { FileTreePorts } from './file-tree-view'
 
 type DirectoryAnswer = Awaited<ReturnType<FileTreePorts['listDir']>>
 export class FileBrowserView extends RequestAnswer<DirectoryAnswer> {

@@ -1,5 +1,5 @@
+import { FileTreeView } from '@podium/client-graph/file-tree-view'
 import { expect, it, vi } from 'vitest'
-import { FileTreeView } from '../files/file-tree-view'
 import { DiffView } from './diff-view'
 
 const settle = async () => {

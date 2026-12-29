@@ -6,6 +6,7 @@
  * and re-exports the typed hooks so existing `./store` imports keep working.
  */
 
+import { formatAppError } from '@podium/client-core/app-error'
 import type { FeedSharePort } from '@podium/client-core/live-connection'
 import { setSwitchTraceReporter } from '@podium/client-core/perf'
 import { type ClientPrincipal, principalKey } from '@podium/client-core/principal'
@@ -21,7 +22,6 @@ import { toast } from 'sonner'
 import { expireSignedInRuntime } from '@/lib/account-context'
 import { elidePathHead, looksLikePath } from '@/lib/notice-path'
 import { registerReloadPreparation } from '@/lib/reload-preparation'
-import { formatAppError } from './AppErrorPage'
 import { attachWorklistPool } from './store-worklist-pool'
 import { makeTrpc, type ServerOrigin, type Trpc } from './trpc'
 

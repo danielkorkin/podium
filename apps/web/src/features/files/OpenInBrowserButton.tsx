@@ -1,11 +1,11 @@
 import { useHttpOrigin } from '@podium/client-core/react'
 import type { FileScope } from '@podium/client-core/values'
+import { isPdfPath } from '@podium/client-graph/file-kind'
 import { ExternalLink } from 'lucide-react'
 import type { JSX } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { openInSystemBrowser } from '@/lib/nativeDesktop'
-import { isPdfPath } from './file-kind'
 import { rawFileUrl } from './open-in-browser'
 
 /**

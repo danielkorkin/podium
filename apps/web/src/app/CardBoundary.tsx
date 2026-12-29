@@ -1,6 +1,6 @@
+import { formatAppError } from '@podium/client-core/app-error'
 import { createLogger } from '@podium/logger'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { formatAppError } from './AppErrorPage'
 
 const log = createLogger('web:card-boundary')
 

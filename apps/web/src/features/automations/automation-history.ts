@@ -1,3 +1,4 @@
+import { formatAppError } from '@podium/client-core/app-error'
 import { omitGone } from '@podium/client-graph/lookup'
 import type { MobxPool } from '@podium/client-graph/pool'
 import { RequestAnswer } from '@podium/client-graph/request-answer'
@@ -5,7 +6,6 @@ import { LOADING } from '@podium/client-graph/worklist/rollup'
 import { lazy } from '@podium/mobx-helpers'
 import type { AutomationId } from '@podium/model'
 import { compareShallow } from 'mobx'
-import { formatAppError } from '@/app/AppErrorPage'
 import type { AutomationRun } from './AutomationsView'
 
 /** The newest runs one open history section shows. */

@@ -1,10 +1,11 @@
+import { formatAppError } from '@podium/client-core/app-error'
 import { reportCrash } from '@podium/client-core/logging'
 import { createLogger } from '@podium/logger'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { checkServedAssets } from '@/features/setup/version-guard'
 import { patienceFor, waitForServerAnswer } from '@/lib/chunk-recovery'
 import type { ServedAssetsAnswer } from '@/lib/served-assets'
-import { AppErrorPage, formatAppError } from './AppErrorPage'
+import { AppErrorPage } from './AppErrorPage'
 import { looksLikeChunkLoadFailure } from './chunk-load-failure'
 import { serverConfig } from './trpc'
 

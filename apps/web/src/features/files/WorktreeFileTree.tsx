@@ -1,5 +1,6 @@
 import { useCommands, useRequestClient, useUi } from '@podium/client-core/react'
 import { basename } from '@podium/client-core/values'
+import { FileTreeView } from '@podium/client-graph/file-tree-view'
 import { observer } from '@podium/client-graph/react'
 import type { MachineId } from '@podium/model'
 import {
@@ -18,7 +19,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { FileTypeIcon } from './file-icon'
-import { FileTreeView } from './file-tree-view'
 
 type Entry = { name: string; isDir: boolean }
 
