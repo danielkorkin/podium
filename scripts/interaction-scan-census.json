@@ -45066,6 +45066,60 @@
       "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
       "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
       "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "packages/client-graph/src/task-decision.ts",
+      "holder": "TaskDecisionView/waiting",
+      "rule": "consume:sort",
+      "tokens": "cf353dc40ad5c565aca815e718a3dd24dd9c089f7d5345d0a34c4f985c222724",
+      "gate": [],
+      "origin": [
+        "5e8a6796c1254f26358ae778230334d8049a5d2f4f66b6a054c738f471069c9d"
+      ],
+      "fingerprint": "9f3dc2c63fad1c72805f7987f527ce0c6dc0f35aa884691dfe6852fc0f88201f",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-223",
+      "trigger": "The Git panel is open on a task, and that task's sessions, their state or their offers change",
+      "bound": "The sessions of the one open task, read from its keyed relation; no other task's sessions and no session collection are read.",
+      "reason": "Orders only the waiting offers of this one task, so the newest is answered first.",
+      "guard": "Exact fingerprint and multiplicity. apps/web/src/features/git/TaskChangesPanel.test.tsx checks the answers, not the amount of work."
+    },
+    {
+      "file": "packages/client-graph/src/task-decision.ts",
+      "holder": "TaskDecisionView/waiting",
+      "rule": "consume:filter",
+      "tokens": "4f08e3728351e00215b97aa672dacdb21fcf1012478b6c7c519820cff8211eee",
+      "gate": [],
+      "origin": [
+        "5e8a6796c1254f26358ae778230334d8049a5d2f4f66b6a054c738f471069c9d"
+      ],
+      "fingerprint": "b2cac00a64b12ed3fc3c8b03570a2d04be5263a6a33d4f4f48bed205bf02cbc8",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-223",
+      "trigger": "The Git panel is open on a task, and that task's sessions, their state or their offers change",
+      "bound": "The sessions of the one open task, read from its keyed relation; no other task's sessions and no session collection are read.",
+      "reason": "The task's sessions that wait on an offer. Offers are held on the session row and have no index of their own.",
+      "guard": "Exact fingerprint and multiplicity. apps/web/src/features/git/TaskChangesPanel.test.tsx checks the answers, not the amount of work."
+    },
+    {
+      "file": "packages/client-graph/src/task-decision.ts",
+      "holder": "TaskDecisionView/working",
+      "rule": "consume:some",
+      "tokens": "2672eb336e0db90c3d9fc5c815f50e560ea9ecdae65138ed51ce75fd238b5768",
+      "gate": [],
+      "origin": [
+        "8e99e2dd6bdf6cb2e585705142559864998c4514bd5e48c55a4bb033534b0164"
+      ],
+      "fingerprint": "fea5a6c09a86c571a87f49858e949537cf91e58583fea900a950ea4aa7ae8959",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-223",
+      "trigger": "The Git panel is open on a task, and that task's sessions, their state or their offers change",
+      "bound": "The sessions of the one open task, read from its keyed relation; no other task's sessions and no session collection are read.",
+      "reason": "Whether any agent on this task is working now. No keyed read holds that per task, and the lazy field stops at the first one.",
+      "guard": "Exact fingerprint and multiplicity. apps/web/src/features/git/TaskChangesPanel.test.tsx checks the answers, not the amount of work."
     }
   ]
 }
