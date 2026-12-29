@@ -38,6 +38,7 @@ export function useCloseTask(): (
             id,
             title: issue?.title ?? 'task',
             stage: issue?.stage,
+            staffed: issue?.presentMembers.some((session) => session.open) ?? false,
             // Only a task with a row of its own has a place in Closed to move to.
             listed: issue !== undefined && !issue.parentId,
           }
@@ -62,6 +63,10 @@ export function useCloseTask(): (
           ui.setSelectedIssueId(selected)
       }
       toast(closedMessage(was.map((task) => task.title)), {
+        // The server stops the agents with the close; reopening starts nothing.
+        ...(was.some((task) => task.staffed)
+          ? { description: 'Its agents were stopped. Undo reopens the task without them.' }
+          : {}),
         action: {
           label: 'Undo',
           onClick: () =>

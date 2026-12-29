@@ -41974,60 +41974,60 @@
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
       "holder": "IssueContextMenu/IssueContextMenu/closeIssue",
       "rule": "reader-summary",
-      "tokens": "f7b604ca7ef4ab30b35e63d8598db93148264c50ec4a1eef5c5f3fbbeecc44f7",
+      "tokens": "e9388dfd61a9855a488423a02f6a4cd7589df853c37ca8227c5c0b43db9cca54",
       "gate": [],
       "origin": [
         "0b10cbcf2ad795fd0055a706c9c965a10ce34b31e4afec8b717085d8d877759f",
         "14a869dc1776074e8b33065b10c695b04c1984c2311edc88c152ea42cfb663c6",
         "e7182a0a5dac62a07f4dfefa5bd26fef2afffdf9ce205c34ffbb862e7d79226c"
       ],
-      "fingerprint": "e9750590dfda65c292c38f5fa6aea51b3039ba578ac60e244ef15c0c85caf01f",
+      "fingerprint": "55675fdd506ddf9a064f8974203674a0a3d075c7161b8c673ce2f271edda1bbb",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of IssueContextMenu/IssueContextMenu/closeIssue",
       "bound": "The tasks named by the caller: one, or the board selection.",
-      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id.",
+      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; same collection, same press. Predecessor: e9750590dfda65c292c38f5fa6aea51b3039ba578ac60e244ef15c0c85caf01f.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "apps/web/src/features/issues/IssuesView.tsx",
       "holder": "IssuesView/closeIssue",
       "rule": "reader-summary",
-      "tokens": "f7b604ca7ef4ab30b35e63d8598db93148264c50ec4a1eef5c5f3fbbeecc44f7",
+      "tokens": "e9388dfd61a9855a488423a02f6a4cd7589df853c37ca8227c5c0b43db9cca54",
       "gate": [],
       "origin": [
         "0b10cbcf2ad795fd0055a706c9c965a10ce34b31e4afec8b717085d8d877759f",
         "14a869dc1776074e8b33065b10c695b04c1984c2311edc88c152ea42cfb663c6",
         "e7182a0a5dac62a07f4dfefa5bd26fef2afffdf9ce205c34ffbb862e7d79226c"
       ],
-      "fingerprint": "5b0882978d10a54b0f070fef1f7b6d2448f3dab2334c1b26bf95b47ec5bdca98",
+      "fingerprint": "d74d2d70204f4701c05700691211f81ff6b8972da23b472621784f6b8accf5ff",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of IssuesView/closeIssue",
       "bound": "The tasks named by the caller: one, or the board selection.",
-      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id.",
+      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; same collection, same press. Predecessor: 5b0882978d10a54b0f070fef1f7b6d2448f3dab2334c1b26bf95b47ec5bdca98.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "apps/web/src/features/issues/issue-page-model.ts",
       "holder": "useIssuePageModel/ports/closeIssue",
       "rule": "reader-summary",
-      "tokens": "f7b604ca7ef4ab30b35e63d8598db93148264c50ec4a1eef5c5f3fbbeecc44f7",
+      "tokens": "e9388dfd61a9855a488423a02f6a4cd7589df853c37ca8227c5c0b43db9cca54",
       "gate": [],
       "origin": [
         "0b10cbcf2ad795fd0055a706c9c965a10ce34b31e4afec8b717085d8d877759f",
         "14a869dc1776074e8b33065b10c695b04c1984c2311edc88c152ea42cfb663c6",
         "e7182a0a5dac62a07f4dfefa5bd26fef2afffdf9ce205c34ffbb862e7d79226c"
       ],
-      "fingerprint": "d2fede95d17171e8f66814dd2d3a63bfd00789b2698722839ea03b009396a1a3",
+      "fingerprint": "e6be02440b9719d13a72f7d5fb0f7578c21cb9f3946d6e60f2b32329f39088fd",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of useIssuePageModel/ports/closeIssue",
       "bound": "The tasks named by the caller: one, or the board selection.",
-      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id.",
+      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; same collection, same press. Predecessor: d2fede95d17171e8f66814dd2d3a63bfd00789b2698722839ea03b009396a1a3.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -42119,20 +42119,20 @@
       "file": "apps/web/src/features/issues/use-issue-status-apply.tsx",
       "holder": "useIssueStatusApply/closeIssue",
       "rule": "reader-summary",
-      "tokens": "f7b604ca7ef4ab30b35e63d8598db93148264c50ec4a1eef5c5f3fbbeecc44f7",
+      "tokens": "e9388dfd61a9855a488423a02f6a4cd7589df853c37ca8227c5c0b43db9cca54",
       "gate": [],
       "origin": [
         "0b10cbcf2ad795fd0055a706c9c965a10ce34b31e4afec8b717085d8d877759f",
         "14a869dc1776074e8b33065b10c695b04c1984c2311edc88c152ea42cfb663c6",
         "e7182a0a5dac62a07f4dfefa5bd26fef2afffdf9ce205c34ffbb862e7d79226c"
       ],
-      "fingerprint": "6331a919348547c482f5a72381dd35548a8bba7bc843aaff6a087be736ba69bc",
+      "fingerprint": "6da16bb48c0a0d9ecbdc10295101ddb9472f34670e1226492d3d4c03e959d929",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of useIssueStatusApply/closeIssue",
       "bound": "The tasks named by the caller: one, or the board selection.",
-      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id.",
+      "reason": "reader-summary carries conservative collection taint. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; it reads each by id. POD-211: closing a task goes through useCloseTask, which closes, puts away and can undo the tasks the person chose; same collection, same press. Predecessor: 6331a919348547c482f5a72381dd35548a8bba7bc843aaff6a087be736ba69bc.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {

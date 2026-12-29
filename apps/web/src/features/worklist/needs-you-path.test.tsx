@@ -211,6 +211,7 @@ describe('closing a task yourself', () => {
       { action: { label: string; onClick: () => void } },
     ]
     expect(words).toBe('Closed 2 tasks')
+    expect(options).not.toHaveProperty('description')
     // Putting a task away takes it off the screen.
     mocks.ui.selectedIssueId = null
     await act(async () => options.action.onClick())
@@ -220,6 +221,28 @@ describe('closing a task yourself', () => {
     ])
     expect(mocks.setTucked).toHaveBeenLastCalledWith('task-1', false)
     expect(mocks.ui.setSelectedIssueId).toHaveBeenCalledWith('task-1')
+  })
+})
+
+describe('closing a task whose agent runs', () => {
+  it('says that Undo does not bring the agent back', async () => {
+    const Close = () => {
+      const close = useCloseTask()
+      return (
+        <button type="button" onClick={() => void close('task-1', 'done')}>
+          Close
+        </button>
+      )
+    }
+    load(issue(1), agent(1, false))
+    render(<Close />)
+    await act(async () => {
+      fireEvent.click(screen.getByText('Close'))
+    })
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'Closed “Task 1”',
+      expect.objectContaining({ description: expect.stringContaining('were stopped') }),
+    )
   })
 })
 
