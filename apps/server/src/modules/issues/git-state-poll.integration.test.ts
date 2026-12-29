@@ -129,7 +129,14 @@ it('polls a real worktree without journaling checks, then journals each git chan
       // The database owns the facts now: placement is read around the probe,
       // then the writer revalidates the row and conditionally upserts the facts.
       // Its capture drain finds no change. No in-memory comparison is assumed.
-      expect(counts.statements, JSON.stringify([...counts.byQuery])).toBe(5)
+      // Two reads say what else to ask the machine in the same probe: the last
+      // test run (is it stale?) and the open rebase conflicts (how did they end?).
+      expect(counts.statements, JSON.stringify([...counts.byQuery])).toBe(7)
+      for (const table of ['issue_test_states', 'effects'])
+        expect(
+          [...counts.byQuery].filter(([sql]) => sql.includes(`from "${table}"`)),
+          table,
+        ).toEqual([[expect.any(String), 1]])
       expect(
         [...counts.byQuery].filter(([sql]) => sql.startsWith('insert into "issue_git_states"')),
       ).toEqual([[expect.any(String), 1]])
