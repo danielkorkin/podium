@@ -314,10 +314,8 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
     // POD-8378: run in an operation, as production does (a tRPC call or the launch effect): the
     // operation's memos (the repo registry, accounts, grants, settings) are shared: 72 -> 67.
     // The integration branch's row/query merges: 67 -> 65.
-    // POD-268: is the machine a cloud machine? One keyed read in the create's operation, in
-    // each of the hand-over's two transactions (it comes back with the session's write turn) and
-    // in the login propagation, which all run apart: 65 -> 69.
-    const counts = await expectConstantStatements(draft, 69)
+    // POD-155: the monitors.session-started reaction saves one job with the session, at any size: 65 -> 66.
+    const counts = await expectConstantStatements(draft, 66)
     for (const tally of [counts.small, counts.large]) {
       expect([...tally.byQuery.keys()].some((key) => /from "accounts"/.test(key))).toBe(false)
       expect(
@@ -337,7 +335,7 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
 
   it('in-process pin is armed', async () => {
     // POD-7758/POD-7759: match the draft's first-start command and completed hand-over.
-    await expectArmed(draft, 69, plantPerSession)
+    await expectArmed(draft, 66, plantPerSession)
   })
 
   // ROUND TRIPS ON HOSTED POSTGRES [POD-6992, POD-6958 design 2.11]: the driver calls that
@@ -355,8 +353,8 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
     // POD-8238: the five statements above, less the parking-facts transaction (begin, commit): 85 -> 88.
     // POD-8378: in an operation, the same five statements fewer: 88 -> 83.
     // The integration branch's row/query merges: 83 -> 81.
-    // POD-268: the four cloud machine reads above: 81 -> 85.
-    await expectConstantRoundTrips(draft, 85)
+    // POD-155: the monitors.session-started reaction saves one job with the session, at any size: 81 -> 82.
+    await expectConstantRoundTrips(draft, 82)
   }, 90_000)
 
   it('in process, a session on an issue', async () => {
@@ -386,8 +384,8 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
       // captured for this pin at dd7fd24a1a): 72 -> 77.
       // POD-8378: run in an operation, as production does: 77 -> 71.
       // The integration branch's row/query merges: 71 -> 69.
-      // POD-268: the four cloud machine reads, as for a draft: 69 -> 73.
-      73,
+      // POD-155: the monitors.session-started reaction saves one job with the session, at any size: 69 -> 70.
+      70,
     )
   })
 
@@ -443,7 +441,8 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
     120_000,
   )
 
-  const trpcStatements = 154
+  // POD-155: the monitors.session-started reaction saves one job with the session, at any size: 149 -> 150.
+  const trpcStatements = 150
   onSqliteFeedTiming('over tRPC', async () => {
     // POD-6890: the same removed accounts environment read applies over tRPC: 106 -> 105.
     // POD-7682: the session record no longer reads the runtime checkpoint's turn state: 107 -> 106.
@@ -505,8 +504,8 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
       // POD-8365: the same eleven statements as above, one round trip each: 204 -> 215.
       // POD-8378: the same nine statements, one round trip each: 215 -> 206.
       // POD-22 (1c2ab16dfe): the overlap check above, one round trip: 196 -> 197.
-      // POD-268: the same five statements, one round trip each: 197 -> 202.
-      await expectConstantRoundTrips(trpc, 202)
+      // POD-155: the monitors.session-started reaction saves one job with the session, at any size: 197 -> 198.
+      await expectConstantRoundTrips(trpc, 198)
     },
     60_000,
   )
