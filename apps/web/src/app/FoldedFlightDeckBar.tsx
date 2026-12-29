@@ -1,6 +1,6 @@
 import { useUiValue } from '@podium/client-core/react'
-import { type MissionProgress, missionProgressLabel } from '@podium/client-core/values'
 import type { MobxPool } from '@podium/client-graph'
+import type { FullDeck } from '@podium/client-graph/mission-full-deck'
 import { MissionScreen, missionRootId } from '@podium/client-graph/mission-screen'
 import { observer } from '@podium/client-graph/react'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
@@ -13,39 +13,23 @@ import {
   useEffect,
   useMemo,
 } from 'react'
+import { Hint } from '@/components/ui/hint'
+import { IconButton } from '@/components/ui/icon-button'
 import { FLIGHT_DECK_ANCHOR } from '@/features/worklist/first-send-tip'
+import { deckNeedsLabel, deckProgressSentence } from './MissionGauge'
+import { openNeed } from './open-need'
 import { useWorklistPool, useWorklistPoolProjection } from './store-worklist-pool'
 
 /**
- * THE CLOSED DECK IS A HANDLE (POD-2075, calm redesign 4a).
- *
- * Folded, the column used to report the whole mission: the ID chip, a vertical
- * tick gauge, the needs-you and crew stacks and an issue-coloured spine. That was
- * a second deck drawn in 44px beside the sidebar row and the task panel, which
- * already say the same things at a size you can read.
- *
- * Closed, it says two things now: where the deck is (the open control) and how
- * far the mission has got (`done/total`, the open gauge's own datum). The
- * full sentence stays on the count's label and tooltip, so a screen reader and
- * a hover still get the reading the gauge used to give. Both controls open the
- * deck.
+ * THE CLOSED DECK IS A HANDLE: open it, go to who waits, and read how far the
+ * mission has got. The red number counts tasks that need you and goes straight
+ * to the one that has waited longest; the count under it opens the deck.
  *
  * The bar opens the way a folded column is expected to (POD-2169): a double
  * click anywhere on it, or dragging its right edge out. The drag reports the
  * width the pointer asks for; the shell owns the column and decides on release
  * whether that is far enough to open.
  */
-
-/** The mission's state as one sentence — the same one the open gauge speaks, so
- *  folding cannot change what the mission is said to have done (POD-1181). */
-
-const NO_PROGRESS: MissionProgress = {
-  total: 0,
-  done: 0,
-  working: 0,
-  waiting: 0,
-  todo: 0,
-}
 
 type FoldedBarActions = {
   onExpand: () => void
@@ -56,7 +40,7 @@ type FoldedBarActions = {
 }
 
 /** The Flight Deck's compact state. Folded is one opening of the mission: it
- *  gets its own view model, and reads only the progress tally from it. */
+ *  gets its own view model, and reads only its progress and who waits. */
 export function FoldedFlightDeckBar(actions: FoldedBarActions): JSX.Element {
   const selectedId = useUiValue('selectedIssueId')
   const pool = useWorklistPool()
@@ -65,7 +49,7 @@ export function FoldedFlightDeckBar(actions: FoldedBarActions): JSX.Element {
   return pool && typeof rootId === 'string' ? (
     <FoldedOpening key={rootId} pool={pool} rootId={rootId} actions={actions} />
   ) : (
-    <FoldedBar progress={NO_PROGRESS} actions={actions} />
+    <FoldedBar full={null} actions={actions} />
   )
 }
 
@@ -80,22 +64,23 @@ const FoldedOpening = observer(function FoldedOpening({
 }): JSX.Element {
   const screen = useMemo(() => new MissionScreen(pool, rootId), [pool, rootId])
   useEffect(() => () => screen.close(), [screen])
-  return (
-    <FoldedBar
-      progress={screen.ready && screen.full.ready ? screen.full.buckets : NO_PROGRESS}
-      actions={actions}
-    />
-  )
+  const full = screen.ready && screen.full.ready ? screen.full : null
+  return <FoldedBar full={full} actions={actions} />
 })
 
-function FoldedBar({
-  progress,
+const FoldedBar = observer(function FoldedBar({
+  full,
   actions: { onExpand, onDragWidth, onDragEnd },
 }: {
-  progress: MissionProgress
+  full: FullDeck | null
   actions: FoldedBarActions
 }): JSX.Element {
-  const sentence = progress.total > 0 ? missionProgressLabel(progress) : null
+  const navigateToSession = useUiValue('navigateToSession')
+  const setOpenIssueId = useUiValue('setOpenIssueId')
+  // A task with nothing under it has no progress to count.
+  const progress = full?.filterable ? full.progress : null
+  const sentence = full && progress ? deckProgressSentence(full) : null
+  const waiting = full?.needs[0]
   const onEdgePointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
     e.preventDefault()
     const handle = e.currentTarget
@@ -128,28 +113,41 @@ function FoldedBar({
       data-tip-anchor={FLIGHT_DECK_ANCHOR}
       onDoubleClick={onExpand}
     >
-      <button
-        data-pressable
-        type="button"
-        className="folded-flight-deck-control"
-        aria-label="Open flight deck"
-        title="Open flight deck"
-        onClick={onExpand}
-      >
-        <PanelLeftOpen size={15} aria-hidden="true" />
-      </button>
-      {sentence && (
+      <IconButton label="Open flight deck" hintSide="right" onClick={onExpand}>
+        <PanelLeftOpen aria-hidden="true" />
+      </IconButton>
+      {full && waiting && (
+        <Hint label={`${deckNeedsLabel(full.needsYouCount)} · go to the longest wait`} side="right">
+          <button
+            data-pressable
+            type="button"
+            data-testid="flight-deck-needs-you"
+            className="folded-deck-needs"
+            aria-label={`${deckNeedsLabel(full.needsYouCount)}. Go to the longest wait`}
+            onClick={() => openNeed(waiting, { navigateToSession, setOpenIssueId })}
+            onDoubleClick={(event) => event.stopPropagation()}
+          >
+            {full.needsYouCount}
+          </button>
+        </Hint>
+      )}
+      {progress && sentence && (
         <button
           data-pressable
           type="button"
           data-testid="flight-deck-gauge"
-          className="folded-flight-deck-count"
+          className="folded-deck-count"
           aria-label={`Open flight deck · ${sentence}`}
           title={sentence}
           onClick={onExpand}
         >
           {progress.done}/{progress.total}
         </button>
+      )}
+      {full && (
+        <span className="folded-deck-title" aria-hidden="true">
+          {full.screen.rootTitle}
+        </span>
       )}
       {onDragEnd && (
         // biome-ignore lint/a11y/useSemanticElements: the drag handle is an interactive, keyboard-operable separator
@@ -160,11 +158,11 @@ function FoldedBar({
           aria-valuenow={44}
           tabIndex={0}
           data-testid="folded-flight-deck-edge"
-          className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize hover:bg-primary/40 active:bg-primary/60"
+          className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize hover:bg-wash-strong active:bg-wash-strong"
           onPointerDown={onEdgePointerDown}
           onKeyDown={onEdgeKeyDown}
         />
       )}
     </aside>
   )
-}
+})

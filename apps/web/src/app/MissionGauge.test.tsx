@@ -1,62 +1,58 @@
 // @vitest-environment happy-dom
-import type { FullDeck } from '@podium/client-graph/mission-full-deck'
+import type { DeckProgress, FullDeck } from '@podium/client-graph/mission-full-deck'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { MissionGauge } from './MissionGauge'
 
 afterEach(cleanup)
-const full = (buckets: FullDeck['buckets'], computing = false) =>
-  ({ buckets, computing }) as FullDeck
+const none = { total: 0, done: 0, working: 0, 'needs-you': 0, failed: 0, blocked: 0, 'to-do': 0 }
+const deck = (progress: Partial<DeckProgress>, needs = 0, failed = false) =>
+  ({
+    progress: { ...none, ...progress },
+    needsYouCount: needs,
+    needsYouFailed: failed,
+    computing: false,
+  }) as FullDeck
 
-it('shows task counts above wordless proportional segments and no crew chip', () => {
+it('draws one bar with a part per kind of task, and the counts under it', () => {
   render(
     <MissionGauge
-      full={full({ total: 12, done: 4, working: 3, waiting: 2, todo: 3 })}
-      working={1}
+      full={deck(
+        { total: 8, done: 2, working: 1, 'needs-you': 1, failed: 1, blocked: 2, 'to-do': 1 },
+        2,
+        true,
+      )}
     />,
-  )
-  expect(screen.getByTestId('mission-gauge-counts').textContent).toBe(
-    '4 done3 working2 idle3 to do',
   )
   const bands = screen.getAllByTestId('mission-gauge-band')
-  expect(bands.map((b) => b.getAttribute('data-s'))).toEqual(['done', 'working', 'waiting', 'todo'])
-  expect(bands.map((b) => b.style.flexGrow)).toEqual(['4', '3', '2', '3'])
-  expect(bands.every((b) => b.textContent === '')).toBe(true)
+  expect(bands.map((b) => [b.getAttribute('data-s'), b.style.flexGrow])).toEqual([
+    ['done', '2'],
+    ['working', '1'],
+    ['failed', '1'],
+    ['needs-you', '1'],
+    ['blocked', '2'],
+    ['to-do', '1'],
+  ])
+  expect(screen.getByTestId('mission-gauge-counts').textContent).toBe(
+    '2 done1 working2 need you2 blocked1 to do',
+  )
+  // The bell counts agents, so the sentence says these are tasks.
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
-    '4 of 12 tasks done, 3 working, 2 idle, 3 to do',
+    '2 of 8 tasks done, 1 working, 2 tasks need you, 2 blocked, 1 to do',
   )
-  expect(screen.queryByTestId('mission-live-chip')).toBeNull()
 })
 
-it('gates animation on computing sessions, including underway work without a session', () => {
-  const data = full({ total: 1, done: 0, working: 1, waiting: 0, todo: 0 })
-  const view = render(<MissionGauge full={data} working={0} />)
-  expect(screen.getByTestId('mission-gauge-band').getAttribute('data-working')).toBe('false')
-  view.rerender(<MissionGauge full={full(data.buckets, true)} working={1} />)
-  expect(screen.getByTestId('mission-gauge-band').getAttribute('data-working')).toBe('true')
+it('is red only when something failed', () => {
+  const view = render(<MissionGauge full={deck({ total: 2, 'needs-you': 1, 'to-do': 1 }, 1)} />)
+  const needs = () => screen.getByText('1 needs you').getAttribute('data-s')
+  expect(needs()).toBe('needs-you')
+  view.rerender(<MissionGauge full={deck({ total: 2, failed: 1, 'to-do': 1 }, 1, true)} />)
+  expect(needs()).toBe('failed')
 })
 
-it('keeps the full accessible reading when zero buckets have no visible key or segment', () => {
-  render(
-    <MissionGauge
-      full={full({ total: 1, done: 0, working: 0, waiting: 1, todo: 0 })}
-      working={0}
-    />,
-  )
-  expect(screen.getByTestId('mission-gauge-counts').textContent).toBe('1 idle')
+it('leaves empty parts out of the bar and the counts', () => {
+  render(<MissionGauge full={deck({ total: 3, done: 3 })} />)
   expect(screen.getAllByTestId('mission-gauge-band')).toHaveLength(1)
-  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
-    '0 of 1 tasks done, 0 working, 1 idle, 0 to do',
-  )
-})
-
-it('leaves an empty rail for no accepted tasks', () => {
-  render(
-    <MissionGauge
-      full={full({ total: 0, done: 0, working: 0, waiting: 0, todo: 0 })}
-      working={0}
-    />,
-  )
-  expect(screen.queryAllByTestId('mission-gauge-band')).toHaveLength(0)
-  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('0 of 0 tasks done')
+  expect(screen.getByTestId('mission-gauge-counts').textContent).toBe('3 done')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe('3 of 3 tasks done')
 })

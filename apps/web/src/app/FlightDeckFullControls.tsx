@@ -1,17 +1,31 @@
 import type { FullDeck, FullDeckFilter } from '@podium/client-graph/mission-full-deck'
 import { observer } from '@podium/client-graph/react'
-import { ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Search, X } from 'lucide-react'
+import { ChevronsDownUp, ChevronsUpDown, ListFilter, Search, X } from 'lucide-react'
 import { useId } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { IconButton } from '@/components/ui/icon-button'
+import { deckNeedsLabel } from './MissionGauge'
 
+/** Always in view. The two others are in the view menu, and join these while chosen. */
 const FILTERS: readonly { id: FullDeckFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'needs-you', label: 'Needs you' },
+]
+const MENU_FILTERS: typeof FILTERS = [
   { id: 'active', label: 'Active' },
   { id: 'up-next', label: 'Up next' },
 ]
 
-/** Full's task filters, Done toggle and search. Membership, totals, tones and
- * every state transition belong to Full. */
+/** All, Needs you and search; the rest of the view behind one menu. Membership,
+ * totals and every state transition belong to Full. */
 export const FlightDeckFullControls = observer(function FlightDeckFullControls({
   full,
 }: {
@@ -20,75 +34,90 @@ export const FlightDeckFullControls = observer(function FlightDeckFullControls({
   const searchId = useId()
   const ready = full.ready
   const screen = full.screen
-  const counts = ready ? full.counts : null
-  const folded = ready && full.allFolded
   if (ready && !full.filterable) return null
+  const counts = ready ? { ...full.counts, 'needs-you': full.needsYouCount } : null
+  const folded = ready && full.allFolded
+  const shown = [...FILTERS, ...MENU_FILTERS.filter(({ id }) => id === full.filter)]
   return (
     <div className="flight-full-controls">
       <div className="flight-full-filter-bar" aria-busy={!ready}>
         {/* biome-ignore lint/a11y/useSemanticElements: a toolbar of filter toggles, not a form fieldset */}
         <div className="flight-full-filters" role="group" aria-label="Task filters">
-          {FILTERS.map(({ id, label }) => (
-            <button
+          {shown.map(({ id, label }) => (
+            <Button
               key={id}
               type="button"
-              data-pressable
+              variant="ghost"
+              size="xs"
               className="flight-full-filter"
               aria-pressed={full.filter === id}
+              title={id === 'needs-you' && counts?.[id] ? deckNeedsLabel(counts[id]) : undefined}
               disabled={!ready}
               onClick={() => full.setFilter(id)}
             >
               {label}
               <span
                 className="flight-full-filter-count"
-                data-tone={id === 'needs-you' && ready ? full.needsYouTone : undefined}
+                data-tone={id === 'needs-you' && counts?.[id] ? 'needs-you' : undefined}
               >
                 {counts ? counts[id] : '…'}
               </span>
-            </button>
+            </Button>
           ))}
         </div>
         <div className="flight-full-tools">
-          <button
-            type="button"
-            data-pressable
-            className="flight-full-done-toggle"
-            aria-pressed={full.showDone}
-            title={full.showDone ? 'Hide done tasks' : 'Show done tasks'}
-            disabled={!ready}
-            onClick={() => full.toggleShowDone()}
-          >
-            {full.showDone ? <Eye size={12} aria-hidden /> : <EyeOff size={12} aria-hidden />}
-            Done <span className="flight-full-filter-count">{counts ? counts.done : '…'}</span>
-          </button>
-          <button
-            type="button"
-            data-pressable
-            className="flight-full-tool"
-            aria-label="Search this mission"
-            title="Search this mission"
+          <IconButton
+            size="xs"
+            label="Search this mission"
             aria-expanded={screen.searchOpen}
             aria-controls={searchId}
             onClick={() => screen.toggleSearch()}
           >
-            <Search size={13} aria-hidden />
-          </button>
-          {/* Fold or open every branch at once (restored, POD-6245). */}
-          <button
-            type="button"
-            data-pressable
-            className="flight-full-tool"
-            aria-label={folded ? 'Expand every branch' : 'Fold every branch'}
-            title={folded ? 'Expand every branch' : 'Fold every branch'}
-            disabled={!ready || full.foldableIds.length === 0}
-            onClick={() => full.foldAll()}
-          >
-            {folded ? (
-              <ChevronsUpDown size={13} aria-hidden />
-            ) : (
-              <ChevronsDownUp size={13} aria-hidden />
-            )}
-          </button>
+            <Search aria-hidden />
+          </IconButton>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              disabled={!ready}
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="View options"
+                  title="View options"
+                >
+                  <ListFilter aria-hidden />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end" className="w-52">
+              {MENU_FILTERS.map(({ id, label }) => (
+                <DropdownMenuCheckboxItem
+                  key={id}
+                  closeOnClick
+                  checked={full.filter === id}
+                  onCheckedChange={(on) => full.setFilter(on ? id : 'all')}
+                >
+                  {label} {counts?.[id]}
+                </DropdownMenuCheckboxItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                closeOnClick
+                checked={full.showDone}
+                onCheckedChange={(on) => full.setShowDone(on)}
+              >
+                Show done {counts?.done}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuItem
+                disabled={!ready || full.foldableIds.length === 0}
+                onClick={() => full.foldAll()}
+              >
+                {folded ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />}
+                {folded ? 'Expand every branch' : 'Fold every branch'}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       <div id={searchId} hidden={!screen.searchOpen} className="flight-full-search">
@@ -111,15 +140,9 @@ export const FlightDeckFullControls = observer(function FlightDeckFullControls({
               }}
             />
             {screen.query && (
-              <button
-                type="button"
-                data-pressable
-                className="flight-full-tool"
-                aria-label="Clear search"
-                onClick={() => screen.setQuery('')}
-              >
-                <X size={11} aria-hidden />
-              </button>
+              <IconButton size="xs" label="Clear search" onClick={() => screen.setQuery('')}>
+                <X aria-hidden />
+              </IconButton>
             )}
           </>
         )}

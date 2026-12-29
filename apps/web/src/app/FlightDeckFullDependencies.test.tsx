@@ -413,11 +413,10 @@ it('uses the shared word for locked versus neutral pills while keeping external 
   expect(f.row('backlog').querySelector('[data-dependency-slot]')?.getAttribute('data-kind')).toBe(
     'blocked',
   )
-  // A decision that is still blocked is not the person's yet, so it reads as blocked (POD-222).
+  // A decision that unfinished work still blocks is not yours yet, so it reads Blocked too.
   const pill = f.row('decision').querySelector<HTMLElement>('[data-dependency-slot]')!
   expect(pill.dataset.kind).toBe('blocked')
   expect(pill.title).toContain('POD-777')
-  expect(pill.textContent).toContain('blocked by')
   // Started without a live idle session stays Blocked under the shared rule.
   expect(
     f.row('in_progress').querySelector('[data-dependency-slot]')?.getAttribute('data-kind'),

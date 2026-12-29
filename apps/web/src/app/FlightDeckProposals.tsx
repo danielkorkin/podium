@@ -11,9 +11,11 @@ import {
 } from '@podium/client-graph/mission-proposals'
 import { settled } from '@podium/client-graph/mission-view'
 import { observer } from '@podium/client-graph/react'
-import { Check, X } from 'lucide-react'
 import { issueWrites } from '@podium/commands/issues-synced'
+import { Check, X } from 'lucide-react'
 import { type JSX, type MouseEvent, useMemo, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTipAnchorVisible, useTipMoment, useTipUnseen } from '@/features/tips'
 import { openMiniview } from '@/lib/ref-activation'
@@ -74,7 +76,6 @@ export const FlightDeckProposals = observer(function FlightDeckProposals({
       <div className="flight-proposals-heading">
         <h2>Proposed</h2>
         <span>{ids.length}</span>
-        <i aria-hidden="true" />
       </div>
       {ids.map((id) => (
         <FullProposal
@@ -116,7 +117,6 @@ export const SpinOffProposals = observer(function SpinOffProposals({
       <div className="flight-proposals-heading">
         <h2>Proposed</h2>
         <span>{ids.length}</span>
-        <i aria-hidden="true" />
       </div>
       {ids.map((id) => (
         <FullProposal
@@ -181,10 +181,10 @@ const FullProposal = observer(function FullProposal({
               openMiniview(ref, { x: rect.left, y: rect.bottom })
             }}
           >
-            <span className="flight-proposal-ref">{ref}</span>
             {drawable && <span className="flight-proposal-title">{task.row.title}</span>}
+            <span className="flight-proposal-ref">{ref}</span>
           </TooltipTrigger>
-          {/* The row truncates the title; hovering reads it whole. Provenance stays
+          {/* A title longer than two lines is cut; hovering reads it whole. Provenance stays
               on the trigger's aria-description for assistive tech. */}
           {drawable && <TooltipContent>{task.row.title}</TooltipContent>}
         </Tooltip>
@@ -195,35 +195,33 @@ const FullProposal = observer(function FullProposal({
           </span>
         ) : !receipt ? (
           <div className="flight-proposal-actions">
-            <button
-              data-pressable
+            <Button
               type="button"
-              className="flight-proposal-backlog"
-              disabled={pending}
-              onClick={() => onSubmit('backlog')}
-            >
-              Backlog
-            </button>
-            <button
-              data-pressable
-              type="button"
-              className="flight-proposal-start"
+              variant="outline"
+              size="xs"
               disabled={pending}
               onClick={() => onSubmit('start')}
             >
               Start
-            </button>
-            <button
-              data-pressable
+            </Button>
+            <Button
               type="button"
-              className="flight-proposal-dismiss"
+              variant="ghost"
+              size="xs"
               disabled={pending}
-              aria-label={`Dismiss ${ref}`}
-              title="Dismiss proposal"
+              onClick={() => onSubmit('backlog')}
+            >
+              Backlog
+            </Button>
+            <IconButton
+              size="xs"
+              label={`Dismiss ${ref}`}
+              hint="Dismiss proposal"
+              disabled={pending}
               onClick={() => onSubmit('dismiss')}
             >
-              <X size={13} aria-hidden="true" />
-            </button>
+              <X aria-hidden="true" />
+            </IconButton>
           </div>
         ) : null}
       </div>
@@ -235,14 +233,14 @@ const FullProposal = observer(function FullProposal({
       {status?.phase === 'error' && (
         <div className="flight-proposal-message flight-proposal-error" role="alert">
           <span>{status.error}</span>
-          <button data-pressable type="button" onClick={() => onSubmit(status.action)}>
+          <Button type="button" variant="ghost" size="xs" onClick={() => onSubmit(status.action)}>
             Retry{' '}
             {status.action === 'dismiss'
               ? 'Dismiss'
               : status.action === 'start'
                 ? 'Start'
                 : 'Backlog'}
-          </button>
+          </Button>
         </div>
       )}
     </div>

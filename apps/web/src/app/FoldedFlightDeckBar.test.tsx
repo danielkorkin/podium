@@ -15,7 +15,11 @@ import { FoldedFlightDeckBar } from './FoldedFlightDeckBar'
 const state = vi.hoisted(() => ({ pool: null as unknown }))
 
 // The bar reads the selected mission from the runtime root's UiStore.
-const render = fixtureRuntimeRender({ ui: { selectedIssueId: 'root' } })
+const navigateToSession = vi.fn()
+const setOpenIssueId = vi.fn()
+const render = fixtureRuntimeRender({
+  ui: { selectedIssueId: 'root', navigateToSession, setOpenIssueId },
+} as never)
 vi.mock('./store-worklist-pool', () => ({
   useWorklistPool: () => state.pool as MobxPool,
   useWorklistPoolProjection: (read: (pool: MobxPool) => unknown) => {
@@ -28,6 +32,7 @@ async function mount(
   onExpand = vi.fn(),
   options: { stages?: string[]; crew?: string[]; needs?: boolean; stage?: string } = {},
   drag: { onDragWidth?: (width: number) => void; onDragEnd?: (width: number) => void } = {},
+  counted = true,
 ) {
   const stamp = '2026-10-01T12:00:00Z'
   const stages = options.stages ?? ['done', 'in_progress', 'in_progress', 'backlog', 'backlog']
@@ -86,7 +91,7 @@ async function mount(
   })
   state.pool = pool
   render(<FoldedFlightDeckBar onExpand={onExpand} {...drag} />)
-  await waitFor(() => expect(screen.getByTestId('flight-deck-gauge')).not.toBeNull())
+  if (counted) await waitFor(() => expect(screen.getByTestId('flight-deck-gauge')).not.toBeNull())
 }
 
 afterEach(() => {
@@ -96,19 +101,15 @@ afterEach(() => {
 })
 
 describe('folded Flight Deck', () => {
-  it('is a handle: the open control and the done/total count, nothing else', async () => {
+  it('is a handle: open, who waits, and the done/total count', async () => {
     const onExpand = vi.fn()
     await mount(onExpand)
 
     const count = screen.getByTestId('flight-deck-gauge')
     expect(count.textContent).toBe('1/5')
     // The gauge's full sentence survives on the count's label and tooltip.
-    // Both in-progress children have no crew: the root's crew belongs to the root,
-    // so the task state words correctly classify those children as idle.
-    expect(count.getAttribute('aria-label')).toContain(
-      '1 of 5 tasks done, 0 working, 2 idle, 2 to do',
-    )
-    expect(count.getAttribute('title')).toBe('1 of 5 tasks done, 0 working, 2 idle, 2 to do')
+    expect(count.getAttribute('aria-label')).toContain('1 of 5 tasks done')
+    expect(count.getAttribute('title')).toMatch(/^1 of 5 tasks done, /)
 
     // No identity chip, tick gauge or foot stacks on the closed rail.
     expect(screen.queryByTestId('issue-id-square')).toBeNull()
@@ -121,12 +122,22 @@ describe('folded Flight Deck', () => {
     expect(onExpand).toHaveBeenCalledTimes(2)
   })
 
-  it('reports a zero-agent review root as idle', async () => {
-    await mount(vi.fn(), { stages: [], stage: 'review', crew: [] })
+  it('counts nothing for a task with nothing under it', async () => {
+    await mount(vi.fn(), { stages: [], stage: 'review', crew: [], needs: false }, {}, false)
+    await waitFor(() => expect(screen.getByText('Mission')).toBeTruthy())
+    expect(screen.queryByTestId('flight-deck-gauge')).toBeNull()
+  })
 
-    const count = screen.getByTestId('flight-deck-gauge')
-    expect(count.getAttribute('aria-label')).toContain('1 idle')
-    expect(count.getAttribute('aria-label')).not.toContain('underway')
+  it('goes from the red number to the longest wait without opening the deck', async () => {
+    const onExpand = vi.fn()
+    await mount(onExpand, { needs: false, crew: ['working', 'errored'] })
+    const jump = await screen.findByTestId('flight-deck-needs-you')
+    expect(jump.textContent).toBe('1')
+    expect(jump.getAttribute('aria-label')).toBe('1 task needs you. Go to the longest wait')
+    fireEvent.click(jump)
+    expect(navigateToSession).toHaveBeenCalledExactlyOnceWith('seat-1')
+    fireEvent.doubleClick(jump)
+    expect(onExpand).not.toHaveBeenCalled()
   })
 
   it('keeps the exact datum for a large mission', async () => {

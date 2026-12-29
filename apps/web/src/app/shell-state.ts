@@ -52,13 +52,6 @@ export const REVEAL_IN_DECK_EVENT = 'podium:reveal-in-deck'
  *  closing the operator's panel. */
 export const CLOSE_RIGHT_PANEL = 'close'
 
-export function readFlightDeckCollapsed(value: string | null): boolean {
-  // New installs start with the deck folded so activation and the first task get
-  // the full stage. Existing explicit preferences still win, including the
-  // legacy `closed` spelling.
-  return value === null || value === 'folded' || value === 'closed'
-}
-
 export function readRightPanel(value: string | null): RightPanelTab | null {
   return value === 'issue' ||
     value === 'concertmaster' ||

@@ -485,8 +485,8 @@ it('keeps long identity, shared state, dependency locks and position hooks at ar
   const surfaces = render(
     <div className="flight-full-panel">
       <div className="deck-chrome">
-        <div className="flight-full-gauge-row">
-          <MissionGauge full={f.full} live={3} working={0} />
+        <div className="deck-progress-row">
+          <MissionGauge full={f.full} />
         </div>
         <FlightDeckFullCoordinator full={f.full} {...f.actions} />
         <FlightDeckFullControls full={f.full} />

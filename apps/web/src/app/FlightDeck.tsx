@@ -160,15 +160,14 @@ function MissionAgentMenuContent({
         render={
           <Button
             type="button"
-            variant="secondary"
-            size="sm"
-            className="h-[26px] flex-none gap-1.5 px-2.5"
+            variant="ghost"
+            size="icon-xs"
+            className="flex-none text-text-dim"
             disabled={busy}
             aria-label="Add agent to mission"
+            title={busy ? 'Adding…' : 'Add agent'}
           >
-            <UserPlus size={13} aria-hidden="true" />
-            {busy ? 'Adding…' : 'Add agent'}
-            <ChevronDown size={12} aria-hidden="true" />
+            <UserPlus aria-hidden="true" />
           </Button>
         }
       />
@@ -238,9 +237,7 @@ import {
   GUTTER,
   IssueNoteChip,
   RAIL_INSET,
-  SeatChip,
   STATE_COL,
-  seatFor,
   sessionSearchText,
 } from './FlightDeckRows'
 
@@ -622,12 +619,12 @@ export function ContinuationCard({
       actions={
         <>
           {target && (
-            <Button type="button" size="sm" className="h-[26px]" onClick={() => onOpen(target)}>
+            <Button type="button" size="sm" onClick={() => onOpen(target)}>
               Open {issueDisplayRef(target)}
             </Button>
           )}
           {finished ? (
-            <Button type="button" variant="outline" size="sm" className="h-[26px]" onClick={onTuck}>
+            <Button type="button" variant="outline" size="sm" onClick={onTuck}>
               <ArrowDown size={12} aria-hidden="true" /> Tuck away
             </Button>
           ) : (
@@ -635,7 +632,6 @@ export function ContinuationCard({
               type="button"
               variant="outline"
               size="sm"
-              className="h-[26px]"
               title={`Record this task as done — the work carried on in ${
                 target ? issueDisplayRef(target) : 'another task'
               } — and tuck it down into Closed.`}
@@ -690,7 +686,6 @@ export function RetiredSignpost({
           type="button"
           variant="outline"
           size="sm"
-          className="h-[26px]"
           title="Tuck this finished task down into Closed — it stays reachable there (click to reopen, or start an agent to pick it back up). Nothing is killed or closed."
           onClick={onTuck}
         >
@@ -727,14 +722,13 @@ export function ReviewSignpost({
       detail={`${hadAgent ? 'Its agent has stopped.' : 'No agent is on it.'} Check the work, then close the task or add an agent to continue.`}
       actions={
         <>
-          <Button type="button" variant="outline" size="sm" className="h-[26px]" onClick={onOpen}>
+          <Button type="button" variant="outline" size="sm" onClick={onOpen}>
             <ArrowUpRight size={12} aria-hidden="true" /> Open task
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-[26px]"
             title="Close this task as done. If it has commits that have not landed, you are asked first."
             onClick={onClose}
           >
@@ -888,7 +882,7 @@ export function FlightDeck(props: FlightDeckProps): JSX.Element {
   return <PoolFlightDeck {...props} />
 }
 
-/** The eyebrow: status, reference, stage, the root's note and seat. */
+/** The eyebrow: status, reference, stage and the root's note. */
 const DeckEyebrow = observer(function DeckEyebrow({
   screen,
   onPickStatus,
@@ -899,7 +893,6 @@ const DeckEyebrow = observer(function DeckEyebrow({
   controls: ReactNode
 }): JSX.Element {
   const note = screen.note
-  const seat = screen.rootRow ? seatFor(screen.presence) : null
   return (
     <div className="shell-type-micro flex min-h-9 flex-wrap items-center gap-x-1.5 py-1.5 pr-2 pl-4 font-mono text-text-dim">
       {/* Identity NEVER shrinks and never leaves line 1: the glyph, the
@@ -910,14 +903,11 @@ const DeckEyebrow = observer(function DeckEyebrow({
         {STAGE_LABELS[screen.rootStage].toLowerCase()}
       </span>
       <span aria-hidden className="min-w-[8px] flex-1" />
-      {/* The mission's own dependency or provenance, and the seat it is
-        holding if nobody is on it — in the same chips a strip wears.
-        The header IS a node, so it says what a node says, in the same
-        slot: a strip carries these on its right, and so does this. */}
-      {(note || seat) && (
+      {/* The mission's own dependency or provenance. That nobody is on it is
+        said once, in words, where its agents would be listed. */}
+      {note && (
         <span className="deck-eyebrow-note flex min-w-0 shrink items-center gap-1.5 pl-2">
-          {note && <IssueNoteChip note={note} />}
-          {seat && <SeatChip note={seat} />}
+          <IssueNoteChip note={note} />
         </span>
       )}
       {controls}
@@ -1039,44 +1029,26 @@ const FullDeckBrief = observer(function FullDeckBrief({
   )
 })
 
-/** The gauge, the price and the mission's one action, on one baseline. */
-const DeckGaugeRow = observer(function DeckGaugeRow({
+/** The one progress bar with its counts, and the price at the end of that line. */
+const DeckProgressRow = observer(function DeckProgressRow({
   screen,
-  onAdd,
 }: {
   screen: MissionScreen
-  onAdd: (
-    agentKind?: IssueAgentKind,
-    cloud?: import('@podium/model/browser').CloudPlace,
-  ) => Promise<void>
 }): JSX.Element {
-  const target = screen.rootAgentTarget
+  const ready = settled(() => screen.full.ready) === true
   return (
-    <div className="flight-full-gauge-row mt-3 flex flex-wrap items-center gap-2">
-      {/* A moved conversation has no task progress to display. */}
-      {screen.conversationMoved ? null : settled(() => screen.full.ready) === true ? (
+    <div className="deck-progress-row">
+      {/* A moved conversation, or a task with nothing under it, has no progress. */}
+      {screen.conversationMoved || (ready && !screen.full.filterable) ? null : ready ? (
         <MissionGauge full={screen.full} />
       ) : (
         <span className="flex-1" role="status" aria-label="Loading mission progress">
           <GhostBar />
         </span>
       )}
-      {/* THE DECK'S ONE PRICE (POD-1862). One more object in this
-        row, so it inherits the wrap above rather than adding a drop
-        rung of its own, and it renders NOTHING at all until there
-        is a figure — see {@link MissionCostChip}. */}
+      {/* Nothing at all until there is a figure: see {@link MissionCostChip}. */}
       {screen.rootRow && (
         <MissionCostChip key={`cost:${screen.rootId}`} issueId={screen.rootId as IssueId} />
-      )}
-      {screen.rootClosable && (
-        <DeckAgentMenu
-          key={`agent-menu:${screen.rootId}`}
-          screen={screen}
-          defaultAgent={target.defaultAgent}
-          repoPath={target.repoPath}
-          machineId={target.machineId}
-          onAdd={onAdd}
-        />
       )}
     </div>
   )
@@ -1503,10 +1475,20 @@ export const FlightDeckContent = observer(function FlightDeckContent({
   const columnControls = (
     <>
       <ScreenRefreshMark refreshing={screen.refreshing} />
+      {screen.rootClosable && (
+        <DeckAgentMenu
+          key={`agent-menu:${rootId}`}
+          screen={screen}
+          defaultAgent={screen.rootAgentTarget.defaultAgent}
+          repoPath={screen.rootAgentTarget.repoPath}
+          machineId={screen.rootAgentTarget.machineId}
+          onAdd={addMissionAgent}
+        />
+      )}
       <Button
         variant="ghost"
-        size="icon-sm"
-        className="deck-eyebrow-chevron size-6 flex-none text-text-dim"
+        size="icon-xs"
+        className="deck-eyebrow-chevron flex-none text-text-dim"
         aria-label="Collapse Flight Deck"
         title="Collapse Flight Deck"
         onClick={onCollapse}
@@ -1591,15 +1573,20 @@ export const FlightDeckContent = observer(function FlightDeckContent({
                 onOpenDetails={() => rootRow && selectIssue(rootRow, true)}
               />
             </div>
-            {/* ONE 26px FAMILY, ON ONE BASELINE (POD-1146). */}
             <TaskSandboxes issueId={screen.rootId} />
-            <DeckGaugeRow screen={screen} onAdd={addMissionAgent} />
+            <DeckProgressRow screen={screen} />
           </div>
         </div>
         <FlightDeckFullCoordinator full={screen.full} {...fullActions} />
         {!screen.conversationMoved && <FlightDeckFullControls full={screen.full} />}
       </div>
-      <div className="deck-rows flex-none pb-1.5 pr-2" data-testid="flight-deck-rows">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the pointer only holds the rows still; it activates nothing. */}
+      <div
+        className="deck-rows flex-none pb-1.5 pr-2"
+        data-testid="flight-deck-rows"
+        onPointerMove={(event) => event.pointerType === 'mouse' && screen.full.hold()}
+        onPointerLeave={() => screen.full.release()}
+      >
         <FlightDeckFullGroups
           full={screen.full}
           revealSessionId={revealSessionId}
@@ -1617,7 +1604,9 @@ export const FlightDeckContent = observer(function FlightDeckContent({
               </p>
             ) : screen.full.filter !== 'all' && screen.full.filterable ? (
               <p className="shell-type-secondary px-4 py-6 text-text-dim">
-                No tasks match this filter.
+                {screen.full.filter === 'needs-you' && screen.full.needsYouCount > 0
+                  ? 'Only the coordinator above needs you.'
+                  : 'No tasks match this filter.'}
               </p>
             ) : // A vacated root is not an empty spine — the region below says
             // where the work went, and it says it once.
@@ -1638,7 +1627,9 @@ export const FlightDeckContent = observer(function FlightDeckContent({
               </div>
             ) : (
               <p className="shell-type-secondary px-4 py-6 text-text-dim">
-                {rootEmptyNote?.text ?? 'No sessions or sub-tasks are attached.'}
+                {rootEmptyNote?.kind === 'ready'
+                  ? 'Not started. No agent yet.'
+                  : (rootEmptyNote?.text ?? 'No agents or sub-tasks yet.')}
               </p>
             ))}
           {/* THE SECTIONS BELOW THE TREE. PROPOSALS SINK: work being offered

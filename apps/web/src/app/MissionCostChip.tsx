@@ -43,14 +43,10 @@ import type { Trpc } from './trpc'
  * IT IS ONE MORE OBJECT IN A ROW THAT ALREADY EXISTS
  * ---------------------------------------------------------------------------
  *
- * POD-1146 made the gauge, the crew chip and the mission's one action a single
- * row of 26px radius-8 objects on one baseline, and wrote that the row WRAPS
- * rather than crushing its contents when space runs out. This chip is one more
- * object in that row and inherits all of it: no new geometry, no new drop rung,
- * and the gauge keeps taking the slack because the chip — like Add agent —
- * simply never shrinks.
+ * It closes the line of counts under the progress bar, as quiet text with no
+ * border: the counts wrap beside it and it never shrinks.
  *
- * THE LABEL IS INSIDE THE CHIP. `COST ≈$226` reads as an instrument; a bare
+ * THE LABEL IS PART OF IT. `Cost ≈$226` reads as an instrument; a bare
  * `$225.81` floating beside a mission title reads as a bill. That one word is
  * the whole difference, which is why it is not a tooltip.
  *
@@ -58,7 +54,7 @@ import type { Trpc } from './trpc'
  * reserved for "a session asked you" and the braille spinner is the only motion
  * licensed in it (POD-758). A chip that tinted with spend, or ticked while a
  * session ran, would be competing for the attention the column exists to
- * allocate. It is mono, tabular, neutral-bordered, and still.
+ * allocate. It is tabular, borderless, and still.
  *
  * ---------------------------------------------------------------------------
  * NO FIGURE MEANS NO CHIP — NEVER AN EMPTY SLOT
@@ -107,14 +103,13 @@ export const MissionCostChip = observer(function MissionCostChip({
       <Popover.Trigger
         data-testid="mission-cost-chip"
         className={cn(
-          'shell-type-micro flex h-[26px] flex-none items-center gap-1.5 rounded-lg',
-          'border border-border-strong bg-background px-[9px] font-mono tabular-nums',
-          'text-text-dim hover:text-text-strong',
+          'type-micro -mr-1.5 flex h-6 flex-none items-center gap-1 rounded-md px-1.5',
+          'text-text-dim tabular-nums hover:bg-wash hover:text-text-strong',
         )}
         aria-label={`Mission cost ${formatCostExact(rollup.estCostUsd)} — open the breakdown`}
       >
-        <span className="tracking-[.12em] text-label">COST</span>
-        <span className="text-text-strong">{formatCostMark(rollup.estCostUsd, view.floor)}</span>
+        <span>Cost</span>
+        <span>{formatCostMark(rollup.estCostUsd, view.floor)}</span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="start" sideOffset={8} className="isolate z-50">

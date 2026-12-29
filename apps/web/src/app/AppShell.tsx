@@ -78,7 +78,7 @@ import type { SyncProgressStore } from '@/lib/sync-progress'
 import { useFeature } from '@/lib/use-feature'
 import { useFileDropGuard } from '@/lib/use-file-drop-guard'
 import { type AuthBootstrap, useKernelReplica } from '@/lib/use-kernel-replica'
-import { usePersistedUiState, usePersistedUiValue } from '@/lib/use-persisted-ui-state'
+import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { AppErrorPage } from './AppErrorPage'
 import { AppSheet } from './AppSheet'
@@ -105,13 +105,11 @@ import { SyncLoader } from './SyncLoader'
 import { useShellActions, useShellChrome } from './shell-data'
 import {
   CLOSE_RIGHT_PANEL,
-  FLIGHT_DECK_COLUMN_MODE_KEY,
   isOverlayView,
   nextBaseView,
   OPEN_RIGHT_PANEL_EVENT,
   RIGHT_PANEL_KEY,
   type RightPanelTab,
-  readFlightDeckCollapsed,
   readRightPanel,
   rightPanelAllowed,
 } from './shell-state'
@@ -124,6 +122,7 @@ import { TopBar } from './TopBar'
 import { TimeZoneReporter } from './time-zone-reporter'
 import { makeTrpc, serverConfig } from './trpc'
 import { UpdateEffectsObserver } from './UpdateEffectsObserver'
+import { useFlightDeckFold } from './use-flight-deck-fold'
 import { useResponsiveSidebars } from './use-responsive-sidebars'
 import { useWorkColumns, workColumnsMin } from './work-columns'
 
@@ -766,16 +765,9 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
     setSelectedIssueId(null)
     setView('workspace')
   }
-  // SUBSCRIBED, not seeded into local state. This key is per-user REPLICATED
-  // layout, and a `useState` initializer reads it on the first render — before
-  // the replica has the row — then never runs again, so a stored "folded" is
-  // read as null and the column boots open forever after. Device-local keys do
-  // not have this problem (they are in the local cache at mount), which is why
-  // the column's WIDTH persisted while its mode did not. Goes through the one
-  // shared subscribe hook every replicated key now uses.
-  const flightDeckCollapsed = usePersistedUiValue(
-    FLIGHT_DECK_COLUMN_MODE_KEY,
-    readFlightDeckCollapsed,
+  // Opens by itself only for a task with several agents; a choice is kept per task.
+  const [flightDeckCollapsed, setFlightDeckCollapsed] = useFlightDeckFold(
+    flightDeckMission?.id ?? null,
   )
   const flightDeckSize = FLIGHT_DECK_SIZING
   const reduceMotion = useReducedMotion()
@@ -784,8 +776,8 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
   const flightDeckAnimation = useRef<Animation | null>(null)
   const [flightDeckWidth, setFlightDeckWidth] = useState<number | null>(null)
   useEffect(() => () => flightDeckAnimation.current?.cancel(), [])
-  // SUBSCRIBED, not seeded — same reason as `flightDeckCollapsed` above: this
-  // key is per-user REPLICATED, so a `useState` initializer reads it before the
+  // SUBSCRIBED, not seeded: this key is per-user REPLICATED, so a `useState`
+  // initializer reads it before the
   // replica has the row and never runs again. That is why opening the
 
   // (POD-540 handoff patch 1e).
@@ -818,9 +810,6 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
     if (visibleRightPanel) setDockPanel(visibleRightPanel)
   }, [visibleRightPanel])
 
-  const setFlightDeckCollapsed = (collapsed: boolean): void => {
-    uiState.set(FLIGHT_DECK_COLUMN_MODE_KEY, collapsed ? 'folded' : 'open')
-  }
   const persistedFlightDeckWidth = (): number =>
     readFlightDeckWidth((key) => uiState.get(key) ?? null)
   const animateFlightDeckWidth = (from: number, to: number, onFinish?: () => void): void => {

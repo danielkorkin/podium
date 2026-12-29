@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  isOverlayView,
-  nextBaseView,
-  readFlightDeckCollapsed,
-  readRightPanel,
-  rightPanelAllowed,
-} from './shell-state'
+import { isOverlayView, nextBaseView, readRightPanel, rightPanelAllowed } from './shell-state'
 
 describe('desktop shell persistence readers', () => {
   it('accepts only a known right-dock panel', () => {
@@ -16,16 +10,6 @@ describe('desktop shell persistence readers', () => {
     expect(rightPanelAllowed('concertmaster', flags)).toBe(false)
     expect(rightPanelAllowed('concertmaster', { ...flags, concertmaster: true })).toBe(true)
     expect(readRightPanel('unknown')).toBeNull()
-  })
-
-  // mode key, so a user's saved 'folded' still folds and the pre-#65 'closed'
-  // spelling still resolves to folded rather than removing the column.
-  it('folds the Flight Deck by default and respects explicit preferences', () => {
-    expect(readFlightDeckCollapsed(null)).toBe(true)
-    expect(readFlightDeckCollapsed('folded')).toBe(true)
-    expect(readFlightDeckCollapsed('closed')).toBe(true)
-    expect(readFlightDeckCollapsed('open')).toBe(false)
-    expect(readFlightDeckCollapsed('invalid')).toBe(false)
   })
 
   it('gates experimental dock panels independently', () => {

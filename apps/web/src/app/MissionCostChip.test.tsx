@@ -114,13 +114,13 @@ describe('the chip', () => {
     await mountAndSettle()
     // The rollup ($225), never the task's own $150: "what did this cost" is
     // answered by the whole mission, and the split is the popover's job.
-    expect(chip().textContent).toBe('COST≈$225')
+    expect(chip().textContent).toBe('Cost≈$225')
   })
 
   it('marks a partly-attributed figure as a lower bound', async () => {
     answer = wire({ floor: 'partial', harnesses: ['codex'] })
     await mountAndSettle()
-    expect(chip().textContent).toBe('COST≥$225')
+    expect(chip().textContent).toBe('Cost≥$225')
   })
 
   it('carries the exact figure to assistive tech, not just the rounded one', async () => {
@@ -227,7 +227,7 @@ describe('the popover', () => {
     } as Partial<TaskCostWire>)
     await mountAndSettle()
     const panel = await open()
-    expect(chip().textContent).toBe('COST≈$225')
+    expect(chip().textContent).toBe('Cost≈$225')
     expect(panel.textContent).not.toContain('0 sessions')
     expect(panel.textContent).toContain('900 replies')
   })

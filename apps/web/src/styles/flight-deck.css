@@ -1483,16 +1483,63 @@ button.waterfall-fold:hover {
   flex: none;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  min-height: 24px;
+  font-size: var(--shell-type-secondary);
   color: var(--text-dim);
   white-space: nowrap;
 }
 .flight-full-description-actions button:hover {
   color: var(--text-strong);
 }
-.flight-full-description-actions button:focus-visible {
-  outline: 2px solid var(--live);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
 /* RefMiniview: the task card's description and latest update, clamped until unfolded. */
+
+/* The flight deck's neutral top edge fades into the card tone over 240px. */
+/* NOT ENGRAVED ANY MORE, despite the name (POD-725). The column kept a groove
+   down both sides and a border on its right; the design has neither. Columns
+   are separated by TONE — work list, deck, gutter are three steps of stone —
+   and the only shadow left is the design's own `0 1px 2px`, which is not
+   elevation so much as a seam you can feel. The class name stays because it is
+   load-bearing across the shell; what it MEANS is now "the mission's column". */
+/* The column sits half a step below the card tone so the deck's task and
+   coordinator cards (`--card`) read as raised on it (POD-2027 design). The
+   folded bar shares the surface, so folding keeps the material (POD-725). */
+.engraved-column,
+.folded-flight-deck {
+  --deck-surface: color-mix(in srgb, var(--card) 50%, var(--background));
+}
+.engraved-column {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: linear-gradient(
+    180deg,
+    color-mix(
+      in srgb,
+      var(--neutral) calc(13 * var(--surface-tint-scale, 1%)),
+      var(--deck-surface)
+    ),
+    var(--deck-surface) 240px
+  );
+  box-shadow:
+    inset 0 3px 0 color-mix(in srgb, var(--neutral) 55%, transparent),
+    0 1px 2px color-mix(in srgb, var(--carve-drop) 50%, transparent);
+}
+.deck-chrome {
+  background: inherit;
+}
+/* Folding must not change the column's MATERIAL (POD-725), only its width: the
+   folded bar sits on the deck's own surface, worn flat. */
+.folded-flight-deck {
+  position: relative;
+  display: flex;
+  /* Fills the shell, so the surface stretches with an edge drag (POD-2169). */
+  flex: 1 0 44px;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-block: 14px;
+  background: var(--deck-surface);
+}

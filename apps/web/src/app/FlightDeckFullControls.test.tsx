@@ -63,7 +63,7 @@ const issues = () => [
   issue('build', 'root', 'b', { type: 'phase' }),
   issue('parent', 'build', 'a'),
   issue('error', 'parent', 'a'),
-  issue('ask', 'parent', 'b', { type: 'decision' }),
+  issue('ask', 'parent', 'b', { type: 'decision', stage: 'in_progress' }),
   issue('working', 'build', 'b'),
   issue('idle', 'build', 'c'),
   issue('blocked', 'build', 'd', { blocked: true, deps: [{ id: 'loose', type: 'blocked-by' }] }),
@@ -161,6 +161,20 @@ async function open(prefs = storage(), ready = true, fixture = { issues, session
     act(async () => {
       fireEvent.click(button(name))
     })
+  /** Active, Up next, Show done and the folds live behind one menu. */
+  const pick = async (name: RegExp) => {
+    await click('View options')
+    const item = await ui.findByRole(
+      /every branch/.test(name.source) ? 'menuitem' : 'menuitemcheckbox',
+      {
+        name,
+      },
+    )
+    await act(async () => {
+      fireEvent.click(item)
+    })
+    await waitFor(() => expect(ui.queryByRole('menu')).toBeNull())
+  }
   const order = () =>
     [...ui.container.querySelectorAll('[data-flight-issue], [data-flight-phase]')].map(
       (node) => node.getAttribute('data-flight-issue') ?? node.getAttribute('data-flight-phase'),
@@ -178,6 +192,7 @@ async function open(prefs = storage(), ready = true, fixture = { issues, session
     ui,
     button,
     click,
+    pick,
     order,
     row,
     fold,
@@ -187,7 +202,7 @@ async function open(prefs = storage(), ready = true, fixture = { issues, session
     initial,
   }
 }
-const totals = ['All8', 'Needs you2', 'Active4', 'Up next2']
+const totals = ['All8', 'Needs you2']
 
 it('offers exact model leaf totals and matching descendant paths for each Full filter', async () => {
   const f = await open()
@@ -214,10 +229,13 @@ it('offers exact model leaf totals and matching descendant paths for each Full f
     f.ui.container.querySelector('[data-flight-phase="build"]')?.getAttribute('data-context'),
   ).toBe('true')
   capture('Needs you · ancestor path', f.ui.container)
-  await f.click('Active 4')
+  await f.pick(/^Active 4/)
   expect(f.order()).toEqual(['build', 'parent', 'error', 'ask', 'working', 'idle'])
-  await f.click('Up next 2')
+  await f.pick(/^Up next 2/)
   expect(f.order()).toEqual(['loose', 'build', 'blocked'])
+  // A filter from the menu joins the bar while it is chosen.
+  expect(f.tally()).toEqual([...totals, 'Up next2'])
+  expect(f.button('Up next 2').getAttribute('aria-pressed')).toBe('true')
   capture('Up next · two leaves', f.ui.container)
   await f.click('All 8')
   expect(f.order()).toEqual([
@@ -250,21 +268,38 @@ it('draws no filter bar for a mission that is its only issue (POD-2313)', async 
   expect(f.ui.queryByRole('button', { name: 'Search this mission' })).toBeNull()
 })
 
-it('colors Needs you red for Error, amber for attention alone, and neutral for zero', async () => {
+it('counts tasks from the shared list, red while anything needs you, and says it counts tasks', async () => {
   const f = await open()
-  const tone = () =>
-    f
-      .button(/^Needs you \d/)
-      .querySelector('[data-tone]')
-      ?.getAttribute('data-tone')
-  expect(tone()).toBe('error')
-  const css = readAppStyles().replace(/"/g, "'").replace(/\s+/g, ' ')
+  const needs = () => f.button(/^Needs you \d/)
+  const tone = () => needs().querySelector('[data-tone]')?.getAttribute('data-tone')
+  const css = readAppStyles().replace(/\s+/g, ' ')
   expect(css).toContain(
-    ".flight-full-filter-count[data-tone='error'] { color: var(--destructive-ink); }",
+    '.flight-full-filter-count[data-tone="needs-you"] { color: var(--destructive-ink); }',
   )
-  expect(css).toContain(
-    ".flight-full-filter-count[data-tone='needs-you'] { color: var(--attention); }",
-  )
+  expect(tone()).toBe('needs-you')
+  expect(needs().title).toBe('2 tasks need you')
+  const settle = (...rows: object[]) =>
+    act(() => f.pool.apply({ type: 'update', rows: rows as never }))
+  settle({ kind: 'session', id: 'failed', value: session('failed', 'error', 'idle') })
+  expect(needs().title).toBe('1 task needs you')
+  settle({
+    kind: 'issue',
+    id: 'ask',
+    value: issue('ask', 'parent', 'b', { type: 'decision', ...done }),
+  })
+  expect(f.button('Needs you 0').title).toBe('')
+  expect(tone()).toBeUndefined()
+  // A parent's own failed agent counts as its task, though no leaf is waiting.
+  settle({ kind: 'session', id: 'own', value: session('own', 'parent', 'errored') })
+  expect(tone()).toBe('needs-you')
+  await f.click('Needs you 1')
+  expect(f.order()).toEqual(['build', 'parent'])
+})
+
+it('keeps settled rows in place until the pointer leaves, then lets them go', async () => {
+  const f = await open()
+  await f.click('Needs you 2')
+  act(() => f.full.hold())
   act(() =>
     f.pool.apply({
       type: 'update',
@@ -272,56 +307,22 @@ it('colors Needs you red for Error, amber for attention alone, and neutral for z
     }),
   )
   expect(f.button('Needs you 1')).toBeDefined()
-  expect(tone()).toBe('needs-you')
-  act(() =>
-    f.pool.apply({
-      type: 'update',
-      rows: [
-        {
-          kind: 'issue',
-          id: 'ask',
-          value: issue('ask', 'parent', 'b', { type: 'decision', ...done }) as never,
-        },
-      ],
-    }),
-  )
-  expect(f.button('Needs you 0')).toBeDefined()
-  expect(tone()).toBeUndefined()
-})
-
-it("colors Needs you red for a parent's own Error over Idle leaves, leaf totals unchanged", async () => {
-  const f = await open()
-  const tone = () =>
-    f
-      .button(/^Needs you \d/)
-      .querySelector('[data-tone]')
-      ?.getAttribute('data-tone')
-  act(() =>
-    f.pool.apply({
-      type: 'update',
-      rows: [
-        { kind: 'session', id: 'failed', value: session('failed', 'error', 'idle') as never },
-        {
-          kind: 'issue',
-          id: 'ask',
-          value: issue('ask', 'parent', 'b', { type: 'decision', ...done }) as never,
-        },
-        { kind: 'session', id: 'own', value: session('own', 'parent', 'errored') as never },
-      ],
-    }),
-  )
-  expect(f.button('Needs you 0')).toBeDefined()
-  expect(tone()).toBe('error')
-  await f.click('Needs you 0')
-  expect(f.order()).toEqual(['build', 'parent'])
+  expect(f.order()).toEqual(['build', 'parent', 'error', 'ask'])
+  expect(f.fold('error').getAttribute('aria-expanded')).toBe('true')
+  act(() => f.full.release())
+  expect(f.order()).toEqual(['build', 'parent', 'ask'])
+  // Asking for another list is not held back.
+  act(() => f.full.hold())
+  await f.click('All 8')
+  expect(f.order()).toContain('released')
 })
 
 it('shares Done state with the done line and resets filters and Done in both directions', async () => {
   const f = await open()
-  await f.click('Active 4')
-  await f.click('Done 2')
+  await f.pick(/^Active 4/)
+  await f.pick(/^Show done 2/)
   expect(f.button('All 8').getAttribute('aria-pressed')).toBe('true')
-  expect(f.button('Done 2').getAttribute('aria-pressed')).toBe('true')
+  expect(f.full.showDone).toBe(true)
   expect(f.order()).toEqual([
     'loose',
     'build',
@@ -337,22 +338,23 @@ it('shares Done state with the done line and resets filters and Done in both dir
   ])
   expect(f.ui.container.querySelector('.flight-full-done-line')).toBeNull()
   capture('Done restored · original positions', f.ui.container)
-  for (const name of ['Needs you 2', 'Active 4', 'Up next 2']) {
-    await f.click(name)
-    expect(f.button('Done 2').getAttribute('aria-pressed')).toBe('false')
+  for (const name of ['Needs you 2', /^Active 4/, /^Up next 2/]) {
+    if (typeof name === 'string') await f.click(name)
+    else await f.pick(name)
+    expect(f.full.showDone).toBe(false)
     expect(f.row('done')).toBeNull()
     await f.click(/1 phase complete · 2 tasks done Show/)
     expect(f.button('All 8').getAttribute('aria-pressed')).toBe('true')
-    expect(f.button('Done 2').getAttribute('aria-pressed')).toBe('true')
+    expect(f.full.showDone).toBe(true)
     expect(f.row('done')).not.toBeNull()
   }
   // All is the default view, so choosing it shows done work again (POD-6245).
-  await f.click('Done 2')
+  await f.pick(/^Show done 2/)
   expect(f.row('done')).toBeNull()
   await f.click('All 8')
-  expect(f.button('Done 2').getAttribute('aria-pressed')).toBe('true')
+  expect(f.full.showDone).toBe(true)
   expect(f.row('done')).not.toBeNull()
-  await f.click('Done 2')
+  await f.pick(/^Show done 2/)
   expect(f.row('released')).toBeNull()
   expect(f.tally()).toEqual(totals)
 })
@@ -384,14 +386,14 @@ it('searches matching paths while respecting explicit folds, with clear and Esca
 
 it('folds every branch independent of filters and search and restores explicit opens on remount', async () => {
   const f = await open()
-  await f.click('Up next 2')
+  await f.pick(/^Up next 2/)
   await f.click('Search this mission')
   fireEvent.change(f.ui.getByRole('textbox'), { target: { value: 'loose' } })
-  await f.click('Fold every branch')
+  await f.pick(/^Fold every branch/)
   expect(f.full.allFolded).toBe(true)
   for (const id of f.full.foldableIds) expect(f.screen.folds.get(id)).toBe('closed')
-  expect(f.tally()).toEqual(totals)
-  await f.click('Expand every branch')
+  expect(f.tally()).toEqual([...totals, 'Up next2'])
+  await f.pick(/^Expand every branch/)
   for (const id of f.full.foldableIds) expect(f.screen.folds.get(id)).toBe('open')
   f.ui.unmount()
   const reopened = await open(f.prefs)

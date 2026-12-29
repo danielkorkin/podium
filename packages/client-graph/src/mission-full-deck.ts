@@ -25,6 +25,7 @@ import {
   counterChildren,
   isFinished,
   leafTasks,
+  type NeedsYouReason,
   SESSION_WORD_LABEL,
   type SessionWord,
   TASK_WORD_FILTERS,
@@ -37,7 +38,7 @@ import {
   type WordTree,
   wordWantsAttention,
 } from '@podium/model/browser'
-import { action, compareShallow, compareStructural, observable } from 'mobx'
+import { action, compareShallow, compareStructural, observable, observableRef } from 'mobx'
 import { LOADING } from './loading'
 import type { MissionScreen } from './mission-screen'
 import {
@@ -48,6 +49,7 @@ import {
   settledAll,
 } from './mission-view'
 import type { IssueModel } from './models'
+import { type NeedsYouEntry, needsYou } from './worklist/needs-you'
 import { sidebarIssueProgress } from './worklist/sidebar'
 
 /** The Full view's filter tabs (v6 mockup). Done is a separate toggle. */
@@ -60,6 +62,18 @@ export type FullDeckKind = 'phase' | 'decision' | 'task'
 /** Where a session sits (handoff note 1, D3). Derived from each issue's one
  * coordinator marker: never stored, never a role enum. */
 export type FullDeckSeat = 'coordinator' | 'phase-lead' | 'worker' | 'helper'
+
+/** The one progress bar's parts, in drawing order. Every task is in exactly one. */
+export const DECK_PROGRESS_PARTS = [
+  'done',
+  'working',
+  'needs-you',
+  'failed',
+  'blocked',
+  'to-do',
+] as const
+export type DeckProgressPart = (typeof DECK_PROGRESS_PARTS)[number]
+export type DeckProgress = Readonly<Record<DeckProgressPart | 'total', number>>
 
 export type FullDeckCounts = Readonly<Record<FullDeckFilter | 'done', number>>
 
@@ -333,6 +347,12 @@ export class FullDeckTask {
   }
   /** Drawn: it matches, or a descendant does and it gives that one context. */
   @lazy get shown(): boolean {
+    const held = this.deck.held
+    if (held) {
+      if (held.has(this.id)) return true
+      // A narrowed list takes nothing new either until the pointer leaves.
+      if (this.deck.filter !== 'all') return false
+    }
     if (settled(() => this.matches) === true) return true
     // Every child is read before answering (and this row's own match), so a
     // pending input never keeps its siblings out of the same load window.
@@ -349,6 +369,8 @@ export class FullDeckTask {
   @lazy get open(): boolean {
     const explicit = this.deck.screen.folds.get(this.id)
     if (explicit !== undefined) return explicit === 'open'
+    const held = this.deck.held?.get(this.id)
+    if (held !== undefined) return held
     return this.kind === 'phase' || this.childIds.length > 0 || this.attention
   }
 }
@@ -431,6 +453,31 @@ export class FullDeck {
     this.screen.setFolds(next)
   }
 
+  // Rows stay put under the pointer
+  @observableRef private accessor holding: {
+    readonly view: string
+    readonly open: ReadonlyMap<string, boolean>
+  } | null = null
+  @lazy private get view(): string {
+    return `${this.filter} ${this.showDone} ${this.screen.needle}`
+  }
+  /** The rows drawn when the pointer came in, with their folds: a need that is
+   * settled meanwhile must not slide another row under the click. A new filter
+   * or search is a new list, so it is held no longer. */
+  @lazy get held(): ReadonlyMap<string, boolean> | null {
+    return this.holding !== null && this.holding.view === this.view ? this.holding.open : null
+  }
+  @action hold(): void {
+    if (this.held !== null || !this.ready) return
+    this.holding = {
+      view: this.view,
+      open: new Map(this.rowIds.map((id) => [id, this.task(id).open])),
+    }
+  }
+  @action release(): void {
+    this.holding = null
+  }
+
   // The tree the shared counts walk: the accepted tree, as drawn.
   get tree(): Pick<WordTree<string>, 'task' | 'children'> {
     return this.wordTree
@@ -491,6 +538,52 @@ export class FullDeck {
    * task the list never draws (POD-2313); the gauge still counts it. */
   @lazy get filterable(): boolean {
     return this.root.childIds.length > 0
+  }
+  /** What needs you in this mission, longest wait first: the shared list's own
+   * answer (`worklist/needs-you.ts`), never decided again here. */
+  @lazy({ equals: compareStructural }) get needs(): readonly NeedsYouEntry[] {
+    return needsYou(this.screen.pool).forTask(this.rootId)
+  }
+  /** The TASKS that need you and why; a task with two waiting agents is one.
+   * A failure outranks a longer wait. */
+  @lazy({ equals: compareStructural }) private get needing(): ReadonlyMap<string, NeedsYouReason> {
+    const out = new Map<string, NeedsYouReason>()
+    for (const { issueId, reason } of this.needs)
+      if (!out.has(issueId) || reason === 'failed') out.set(issueId, reason)
+    return out
+  }
+  /** How many tasks need you, the mission's own included. The bell counts agents. */
+  @lazy get needsYouCount(): number {
+    return this.needing.size
+  }
+  /** Whether one of those failed: the only case that is red rather than gold. */
+  @lazy get needsYouFailed(): boolean {
+    return [...this.needing.values()].includes('failed')
+  }
+  /** The one progress bar. Done is the shared 2/8; what needs you is the shared list. */
+  @lazy({ equals: compareStructural }) get progress(): DeckProgress {
+    const out: Record<DeckProgressPart | 'total', number> = {
+      done: 0,
+      working: 0,
+      'needs-you': 0,
+      failed: 0,
+      blocked: 0,
+      'to-do': 0,
+      total: 0,
+    }
+    for (const id of this.leafIds) {
+      const task = this.task(id)
+      const bucket = task.entity.missionBucket
+      // Cancelled work is no part of the total.
+      if (bucket === null) continue
+      out.total++
+      const reason = this.needing.get(id)
+      if (bucket === 'done') out.done++
+      else if (reason !== undefined) out[reason === 'failed' ? 'failed' : 'needs-you']++
+      else if (task.word === 'working' || task.word === 'blocked') out[task.word]++
+      else out['to-do']++
+    }
+    return out
   }
   /** Needs you reads red when anything it lists has errored, else amber. The
    * tab lists a parent by its own word, whatever its leaves read, so the
@@ -618,6 +711,7 @@ export class FullDeck {
         void this.rowIds
         void this.counts
         void this.buckets
+        void this.progress
         void this.computing
         void this.proposalIds
         return true

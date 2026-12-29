@@ -597,8 +597,8 @@ describe('the cold deck (POD-1112)', () => {
     harness.selectedIssueId = 'v1'
     await deck()
     expect(screen.queryByTestId('flight-settling')).toBeNull()
-    // A lone mission has no filter bar (POD-2313); its header gauge is the drawn deck.
-    expect(screen.getByTestId('mission-gauge')).toBeTruthy()
+    // A lone mission has no filter bar (POD-2313) and no progress; its agent is the drawn deck.
+    expect(document.querySelector('[data-flight-session="s-new"]')).not.toBeNull()
   })
 
   it('names an unnamed mission from the shared draft fallback, not the harness title', async () => {
@@ -626,6 +626,16 @@ describe('the cold deck (POD-1112)', () => {
   })
 })
 
+/** Active, Up next, Show done and the folds live behind one menu. */
+async function pickView(name: RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: 'View options' }))
+  const item = await screen.findByRole('menuitemcheckbox', { name })
+  await act(async () => {
+    fireEvent.click(item)
+  })
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+}
+
 describe('Full task filters', () => {
   it('keeps the coordinator visible for every filter, Done and a search with no matches', async () => {
     harness.issues = [
@@ -640,10 +650,12 @@ describe('Full task filters', () => {
     ]
     await deck()
     const coordinator = () => document.querySelector('[data-flight-session="coord"]')
-    for (const name of ['All 3', 'Needs you 0', 'Active 1', 'Up next 1', 'Done 1']) {
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name }))
-      })
+    for (const name of ['All 3', 'Needs you 0', /^Active 1/, /^Up next 1/, /^Show done 1/]) {
+      if (typeof name === 'string')
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name }))
+        })
+      else await pickView(name)
       expect(coordinator()).not.toBeNull()
       expect(harness.ui.has('podium.flightDeck.mode')).toBe(false)
     }
@@ -667,7 +679,7 @@ describe('Full task filters', () => {
     ]
     harness.sessions = [session('s1', { issueId: 't1', agentState: { phase: 'ended' } })]
     await deck()
-    fireEvent.click(screen.getByRole('button', { name: 'Up next 0' }))
+    await pickView(/^Up next 0/)
     expect(screen.getByText('No tasks match this filter.')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Search this mission' }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'no match' } })
@@ -675,7 +687,7 @@ describe('Full task filters', () => {
       window.dispatchEvent(new CustomEvent(REVEAL_IN_DECK_EVENT, { detail: 's1' }))
     })
     expect(screen.getByRole('button', { name: 'All 1' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Done 1' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('button', { name: /done Show/ })).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(document.querySelector('[data-flight-session="s1"]')).not.toBeNull()
   })
@@ -785,11 +797,11 @@ describe('Full mission header', () => {
     await waitFor(() =>
       expect(
         screen.getByTestId('mission-gauge-track').parentElement?.getAttribute('aria-label'),
-      ).toBe('1 of 2 tasks done, 0 working, 0 idle, 1 to do'),
+      ).toBe('1 of 2 tasks done, 1 to do'),
     )
     expect(screen.getByRole('button', { name: /^All 2$/ })).toBeTruthy()
     // Done work shows by default (POD-6245); the done line appears once it is hidden.
-    fireEvent.click(screen.getByTitle('Hide done tasks'))
+    await pickView(/^Show done/)
     expect(screen.getByRole('button', { name: /1 task done Show/ })).toBeTruthy()
     const before = screen
       .getByTestId('mission-gauge-track')
@@ -801,7 +813,7 @@ describe('Full mission header', () => {
     captureHeader('Leaf totals · parents and phases excluded')
   })
 
-  it('renders all four bands from the shared Full model', async () => {
+  it('renders each part of the bar from the shared Full model', async () => {
     harness.issues = [
       issue('root', { description: 'A mission with work in every band.' }),
       issue('done', { parentId: 'root', stage: 'done', closedAt: '2026-01-01T00:00:00Z' }),
@@ -818,17 +830,17 @@ describe('Full mission header', () => {
     await deck()
     expect(
       screen.getByTestId('mission-gauge-track').parentElement?.getAttribute('aria-label'),
-    ).toBe('1 of 4 tasks done, 1 working, 0 idle, 2 to do')
+    ).toBe('1 of 4 tasks done, 1 working, 1 blocked, 1 to do')
     captureHeader('Four bands · shared live leaf totals')
   })
 
-  it('counts a standalone mission as its one task', async () => {
+  it('draws no progress for a task with nothing under it, and says nobody started it', async () => {
     harness.issues = [issue('root', { stage: 'backlog' })]
     harness.sessions = []
     await deck()
-    expect(
-      screen.getByTestId('mission-gauge-track').parentElement?.getAttribute('aria-label'),
-    ).toBe('0 of 1 tasks done, 0 working, 0 idle, 1 to do')
+    expect(screen.queryByTestId('mission-gauge')).toBeNull()
+    expect(screen.getByText('Not started. No agent yet.')).toBeTruthy()
+    expect(screen.queryByText('seat open')).toBeNull()
   })
 
   it('keeps the cost floor and existing Add agent action without the crew chip', async () => {
@@ -2284,7 +2296,7 @@ describe('Full phase sections', () => {
       )
     // Done work shows in place by default (POD-6245); hide it to get the line.
     expect(order()).toEqual(['loose', 'phase', 'done', 'work'])
-    fireEvent.click(screen.getByTitle('Hide done tasks'))
+    await pickView(/^Show done/)
     expect(order()).toEqual(['loose', 'phase', 'work'])
     const tail = current.getByTestId('flight-deck-tail')
     expect(tail.textContent).toContain('Suggested follow-up')

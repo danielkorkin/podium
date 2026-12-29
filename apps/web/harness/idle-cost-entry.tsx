@@ -24,6 +24,8 @@
  *   bunx vite --config vite.idle-cost.config.ts
  *   bun run e2e/pod1607-idle-cost.ts
  */
+
+import type { FullDeck } from '@podium/client-graph/mission-full-deck'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -52,6 +54,14 @@ const VARIANT = (params.get('variant') ?? 'blank') as Variant
 const N = Number(params.get('n') ?? '24')
 
 /** A working session's row, in the density the sidebar actually uses. */
+/** The fields the deck's progress bar reads, without a pool behind them. */
+const GAUGE_DECK = {
+  progress: { total: 12, done: 3, working: 4, 'needs-you': 1, failed: 1, blocked: 1, 'to-do': 2 },
+  needsYouCount: 2,
+  needsYouFailed: true,
+  computing: true,
+} as FullDeck
+
 function Row({ children }: { children: JSX.Element }): JSX.Element {
   return (
     <div
@@ -126,11 +136,7 @@ const CANDIDATE_CSS = `
 function CandidateMark({ size = 12 }: { size?: number }): JSX.Element {
   const r = size >= 18 ? 9.5 : size >= 14 ? 10.5 : 11
   return (
-    <span
-      aria-hidden="true"
-      className="pod-mark-html"
-      style={{ width: size * 0.66, height: size }}
-    >
+    <span aria-hidden="true" className="pod-mark-html" style={{ width: size * 0.66, height: size }}>
       {DOTS.map(([cx, cy]) => (
         <i
           key={`${cx}-${cy}`}
@@ -204,9 +210,25 @@ function Body(): JSX.Element {
   const [since] = useState(() => Date.now())
   switch (VARIANT) {
     case 'marks':
-      return <>{repeat(N, (i) => <Row key={i}><WorkingMark size={12} /></Row>)}</>
+      return (
+        <>
+          {repeat(N, (i) => (
+            <Row key={i}>
+              <WorkingMark size={12} />
+            </Row>
+          ))}
+        </>
+      )
     case 'marks-html':
-      return <>{repeat(N, (i) => <Row key={i}><CandidateMark size={12} /></Row>)}</>
+      return (
+        <>
+          {repeat(N, (i) => (
+            <Row key={i}>
+              <CandidateMark size={12} />
+            </Row>
+          ))}
+        </>
+      )
     case 'timers':
       return (
         <>
@@ -235,11 +257,7 @@ function Body(): JSX.Element {
       // the two readings separate; if they do not, the mask is innocent.
       return (
         <div style={{ width: 420 }} data-nomask={VARIANT === 'gauge-nomask' ? '' : undefined}>
-          <MissionGauge
-            progress={{ total: 12, done: 3, run: 4, review: 2, stall: 0, block: 1, wait: 2 }}
-            live={6}
-            working={4}
-          />
+          <MissionGauge full={GAUGE_DECK} />
         </div>
       )
     case 'braille':
@@ -265,9 +283,21 @@ function Body(): JSX.Element {
         </>
       )
     case 'tick-memo':
-      return <>{repeat(N, (i) => <TickingRow key={i} memoised />)}</>
+      return (
+        <>
+          {repeat(N, (i) => (
+            <TickingRow key={i} memoised />
+          ))}
+        </>
+      )
     case 'tick-nomemo':
-      return <>{repeat(N, (i) => <TickingRow key={i} memoised={false} />)}</>
+      return (
+        <>
+          {repeat(N, (i) => (
+            <TickingRow key={i} memoised={false} />
+          ))}
+        </>
+      )
     case 'hog':
       return <Hog />
     default:

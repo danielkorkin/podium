@@ -162,6 +162,8 @@ export const CLIENT_DEVICE_LOCAL_UI_KEYS = [
    *  agent state, and a phone has no business inheriting a desktop's folds. */
   'podium.flightDeck.mode',
   'podium.flightDeck.folds',
+  /** Tasks whose Flight Deck column was opened or folded by hand on this screen. */
+  'podium.flightDeck.openTasks',
   /** Per-device geometry for the Flight Deck waterfall. */
   'podium.flightDeck.waterfallRowZoom',
   'podium.flightDeck.waterfallTaskWidth',
@@ -229,6 +231,7 @@ export const FLIGHT_DECK_MODE_KEY = 'podium.flightDeck.mode'
 /** Replicated open/folded state of the Flight Deck column. */
 export const FLIGHT_DECK_COLUMN_MODE_KEY = 'podium.flightDeck.columnMode'
 export const FLIGHT_DECK_FOLDS_KEY = 'podium.flightDeck.folds'
+export const FLIGHT_DECK_OPEN_TASKS_KEY = 'podium.flightDeck.openTasks'
 export const FLIGHT_DECK_BRIEF_CUTOFF_KEY = 'podium.flightDeck.briefCutoff'
 export const FLIGHT_DECK_WATERFALL_ROW_ZOOM_KEY = 'podium.flightDeck.waterfallRowZoom'
 export const FLIGHT_DECK_WATERFALL_TASK_WIDTH_KEY = 'podium.flightDeck.waterfallTaskWidth'

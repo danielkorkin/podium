@@ -103,8 +103,9 @@ it('keeps intrinsic identity/state, title minima and the edge gutter through wra
   )
   expect(declaration(300, '.flight-full-phase-hairline', 'min-width')).toBe('0')
   expect(declaration(300, '.flight-full-phase-toggle', 'flex-wrap')).toBe('wrap')
-  expect(declaration(300, '.flight-proposal-actions button', 'flex')).toBe('none')
+  expect(declaration(300, '.flight-v6-state', 'white-space')).toBe('nowrap')
+  // The agent's own ref yields so its reason keeps the line; the task's ref never does.
+  expect(declaration(300, '.flight-v6-session-open > .flight-v6-ref', 'display')).toBe('none')
   expect(full).not.toContain('@media')
-  expect(css).toContain('.mission-gauge-counts')
-  expect(css).toContain('.flight-full-gauge-row > :is(button, [data-testid="mission-cost-chip"])')
+  expect(css).toContain('.deck-progress-counts')
 })

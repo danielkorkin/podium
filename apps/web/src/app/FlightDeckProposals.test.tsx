@@ -318,7 +318,11 @@ it.each([
     for (const b of buttons) fireEvent.click(b)
   })
   expect(Object.values(commands).reduce((n, cmd) => n + cmd.mock.calls.length, 0)).toBe(1)
-  for (const b of buttons) expect((b as HTMLButtonElement).disabled).toBe(true)
+  // Read again: a disabled icon button is drawn inside its hint's wrapper.
+  for (const name of ['Start', 'Backlog', 'Dismiss POD-3'])
+    expect(within(f.proposal()!).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(
+      true,
+    )
   expect(f.ui.getByRole('status').textContent).toMatch(/Adding|Starting|Dismissing/)
   expect(getMiniviewState()).toBeNull()
   expect(f.screen.full.task('parent').open).toBe(wasOpen)
