@@ -3,12 +3,13 @@
  * stack over the tabs [POD-2527].
  */
 
-/** The tab bar's own names for its routes (app/(tabs)/_layout.ios.tsx). */
+/** The tab bar's own names for its routes (NativeTabsShell). */
 const TAB_TITLES: Record<string, string> = {
   work: 'Work',
   issues: 'Tasks',
-  pulse: 'Pulse',
-  settings: 'Settings',
+  projects: 'Projects',
+  usage: 'Usage',
+  search: 'Search',
 }
 
 /**

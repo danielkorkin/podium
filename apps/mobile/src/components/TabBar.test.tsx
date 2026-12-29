@@ -43,7 +43,7 @@ const state = {
   routes: [
     { key: 'work-1', name: 'work' },
     { key: 'issues-1', name: 'issues' },
-    { key: 'pulse-1', name: 'pulse' },
+    { key: 'usage-1', name: 'usage' },
   ],
 }
 const descriptors = Object.fromEntries(

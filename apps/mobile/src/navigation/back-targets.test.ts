@@ -5,8 +5,9 @@ describe('tabsBackTitle', () => {
   it.each([
     ['work', 'Work'],
     ['issues', 'Tasks'],
-    ['pulse', 'Pulse'],
-    ['settings', 'Settings'],
+    ['projects', 'Projects'],
+    ['usage', 'Usage'],
+    ['search', 'Search'],
     ['issues/index', 'Tasks'],
   ])('names the %s tab as its tab bar does', (route, title) => {
     expect(tabsBackTitle(route)).toBe(title)

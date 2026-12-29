@@ -1,4 +1,5 @@
 import { canonicalPodiumOrigin, type PodiumTarget, parsePodiumLink } from '@podium/protocol'
+import { tabLinkHref } from '../lib/navigation'
 import { consoleSessionTarget } from '../navigation/console-route'
 import type { ServerProfile } from './server-profiles'
 
@@ -70,6 +71,8 @@ export function markPendingMobileHandoffProfileSelected(id: number): void {
  */
 export function parseMobileHandoffUrl(raw: string): MobileHandoffRequest | null {
   if (!/^podium:/i.test(raw.trim())) return null
+  // A tab is the router's, on whatever server is active.
+  if (tabLinkHref(raw)) return null
   const link = parsePodiumLink(raw)
   if (link?.kind !== 'internal' || link.origin !== null) return null
   if (link.target.kind === 'view' && consoleSessionTarget(link.target)) {

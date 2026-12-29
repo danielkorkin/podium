@@ -58,7 +58,7 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           here so that first native frame has no header or replace animation. */}
       <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="signed-in" options={{ headerShown: false, animation: 'none' }} />
-      <Stack.Screen name="search" options={{ headerShown: false, animation: 'none' }} />
+      <Stack.Screen name="pulse" options={{ headerShown: false, animation: 'none' }} />
       {/* The title names the tab the user is on: iOS uses it for the back
           button of every screen pushed over the tabs. */}
       <Stack.Screen
@@ -115,6 +115,8 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           contentStyle: { backgroundColor: color.groupedBg },
         }}
       />
+      {/* Opened from the gear on any tab: its own stack in a sheet, closed with Done. */}
+      <Stack.Screen name="settings" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen
         name="mission/[missionId]/details"
         options={{

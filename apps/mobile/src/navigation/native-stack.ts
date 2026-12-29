@@ -20,9 +20,16 @@ export const systemHeaderOptions: Pick<NativeStackNavigationOptions, 'unstable_n
 }
 
 /**
- * Root tab stacks: a large title that collapses into the inline bar. No header
- * background or blur is set, so content scrolls under a transparent bar and
- * iOS 26 draws its scroll edge effect.
+ * THE SOLID HEADER. Content still runs under the bar and pays its inset, but the bar has the
+ * screen's color, so a title never shows through another title. Every header gets it.
+ */
+export const solidHeaderOptions: NativeStackNavigationOptions = {
+  headerStyle: { backgroundColor: color.bg as string },
+  headerLargeStyle: { backgroundColor: color.bg as string },
+}
+
+/**
+ * Root tab stacks: a large title that collapses into the inline bar.
  */
 export const tabStackOptions: NativeStackNavigationOptions = {
   ...systemHeaderOptions,
@@ -33,6 +40,7 @@ export const tabStackOptions: NativeStackNavigationOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerTitleStyle: titleColor,
   headerLargeTitleStyle: titleColor,
+  ...solidHeaderOptions,
   contentStyle: { backgroundColor: color.bg },
 }
 
@@ -54,6 +62,7 @@ export const detailStackOptions: NativeStackNavigationOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerTitleStyle: titleColor,
   headerTransparent: transparentDetailHeader,
+  ...solidHeaderOptions,
 }
 
 /**

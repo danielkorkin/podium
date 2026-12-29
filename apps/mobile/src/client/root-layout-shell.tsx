@@ -9,6 +9,7 @@ import { AgentOutcomeHaptics } from '../components/AgentOutcomeHaptics'
 import { CancelledStarts } from '../components/CancelledStarts'
 import { KeyboardRoot } from '../components/KeyboardRoot'
 import { PodiumLinkHost } from '../components/PodiumLinkHost'
+import { UndoBarHost } from '../components/UndoBarHost'
 import { VisualViewportRoot } from '../components/VisualViewportRoot'
 import { ReducedMotionProvider } from '../hooks/ReducedMotionProvider'
 import { useReduceMotion } from '../hooks/useReduceMotion'
@@ -75,6 +76,7 @@ function ConnectedApp({ children }: { children: ReactNode }) {
         <AgentOutcomeHaptics />
         <PodiumLinkHost />
         <CancelledStarts />
+        <UndoBarHost />
         <LaunchReadyView>
           <AgentOnboardingGate>{children}</AgentOnboardingGate>
         </LaunchReadyView>

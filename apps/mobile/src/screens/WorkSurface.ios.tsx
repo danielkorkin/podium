@@ -94,7 +94,12 @@ import { sectionAnimationValue, useSettledOrder } from '../lib/use-settled-order
 import { VisibleContent } from '../lib/visible-content'
 import { quietProjectsLabel, workLaneTitle, workSubtitle } from '../lib/work-row-copy'
 import { mobileRowStamp } from '../lib/work-sections'
-import { headerSubtitleOptions, nativeSubtitleAvailable } from '../navigation/native-stack'
+import {
+  headerSubtitleOptions,
+  nativeSubtitleAvailable,
+  solidHeaderOptions,
+} from '../navigation/native-stack'
+import { liquidGlass } from '../theme/glass'
 import { color } from '../theme/theme'
 import { NAV_LOADER_DELAY_MS, useDelayedFlag } from './WorkListRow'
 import { WORK_LANE_LABELS, WORK_LANES, type WorkSurfaceProps } from './WorkSurface.types'
@@ -186,6 +191,7 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
           // Match Tasks: UIKit must not resize the hosting view as the large
           // title stretches/collapses. SwiftUI owns the list's safe-area inset.
           headerTransparent: true,
+          ...solidHeaderOptions,
           headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: paper.ground },
@@ -211,12 +217,22 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
               Inbox
             </Stack.Toolbar.Button>
             <Stack.Toolbar.Button
-              icon="square.and.pencil"
-              accessibilityLabel="New work"
-              onPress={() => open()}
+              icon="gearshape"
+              accessibilityLabel="Settings"
+              onPress={() => router.push('/settings')}
             >
-              New work
+              Settings
             </Stack.Toolbar.Button>
+            {/* On iOS 26 New task is the bar above the tabs. */}
+            {liquidGlass ? null : (
+              <Stack.Toolbar.Button
+                icon="square.and.pencil"
+                accessibilityLabel="New task"
+                onPress={() => open()}
+              >
+                New task
+              </Stack.Toolbar.Button>
+            )}
           </Stack.Toolbar>
         )}
       />

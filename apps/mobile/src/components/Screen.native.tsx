@@ -9,6 +9,7 @@ import { HeaderInsetContext } from '../navigation/header-inset'
 import {
   headerSubtitleOptions,
   nativeSubtitleAvailable,
+  solidHeaderOptions,
   transparentDetailHeader,
 } from '../navigation/native-stack'
 import { color, font, mono, sans, space } from '../theme/theme'
@@ -165,6 +166,7 @@ export function Screen({
           headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           headerTransparent: transparentBar,
+          ...solidHeaderOptions,
           headerBackButtonDisplayMode: backButtonDisplayMode,
           // Always set: stack options merge, so an omitted key would keep a
           // title set while the screen showed another page.

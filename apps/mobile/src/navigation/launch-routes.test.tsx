@@ -71,7 +71,7 @@ const { default: RootLayout, unstable_settings: rootSettings } =
   await vi.importActual<typeof import('../../app/_layout')>('../../app/_layout.tsx')
 const { unstable_settings: tabsSettings } = await vi.importActual<
   typeof import('../../app/(tabs)/_layout')
->('../../app/(tabs)/_layout.ios.tsx')
+>('../../app/(tabs)/_layout.tsx')
 const { default: Home } = await import('../../app/index')
 const { default: SignedIn } = await import('../../app/signed-in')
 

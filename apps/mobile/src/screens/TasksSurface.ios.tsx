@@ -76,6 +76,8 @@ import { RefreshOffer } from '../components/RefreshOffer'
 import { RevealSwipeActions } from '../components/RevealSwipeActions.ios'
 import { Screen } from '../components/Screen'
 import { StorageNoticeAlert } from '../components/StorageNoticeAlert'
+import type { ScreenAction, ScreenMenuItem } from '../components/screen-actions'
+import { useSettingsAction } from '../components/settings-action'
 import { ANY, useProjectFacet } from '../components/task-filter-facets'
 import { WorkspaceContinuityNotice } from '../components/WorkspaceContinuityNotice'
 import { useAgeNow } from '../lib/clock-hooks'
@@ -83,6 +85,7 @@ import { listOrderRevision } from '../lib/list-order-revision'
 import { useRowPrime } from '../lib/use-row-prime'
 import { sectionAnimationValue, useSettledOrder } from '../lib/use-settled-order'
 import { VisibleContent } from '../lib/visible-content'
+import { liquidGlass } from '../theme/glass'
 import { color } from '../theme/theme'
 import {
   subTaskMenuLabel,
@@ -189,13 +192,15 @@ export const TasksSurface = observer(function TasksSurface(props: TasksSurfacePr
     onFilter: (filter) => board?.setFilter(filter),
   })
   const filtered = props.chips.length > 0
-  const actions = [
+  const settings = useSettingsAction()
+  const actions: (ScreenAction & ScreenMenuItem)[] = [
     {
       label: filtered ? `Filter and display, ${props.chips.length} active` : 'Filter and display',
       icon: Filter,
       onPress: props.onFilters,
     },
-    { label: 'New task', icon: Plus, onPress: props.onNewTask },
+    ...settings,
+    ...(liquidGlass ? [] : [{ label: 'New task', icon: Plus, onPress: props.onNewTask }]),
   ]
 
   return (

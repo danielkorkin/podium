@@ -1,5 +1,5 @@
 import { parsePodiumLink } from '@podium/protocol'
-import { MOBILE_HOME } from '../lib/navigation'
+import { MOBILE_HOME, tabLinkHref } from '../lib/navigation'
 import { parseMobileHandoffUrl } from './mobile-handoff'
 import { isPairingSystemPath } from './pairing-intent'
 
@@ -60,6 +60,8 @@ export function redirectSystemPath({
   // The gate receives the warm URL itself from Linking (subscribeAppUrls in
   // ./app-links), on every screen.
   if (isGateOwnedAppLink(path)) return initial ? '/' : null
+  const tab = tabLinkHref(path)
+  if (tab) return tab
   const mission = nativeMissionHref(path)
   if (mission) return mission
   // The profile gate reads the original OS URL and the authenticated host
