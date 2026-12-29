@@ -8,3 +8,5 @@ import './sources/time'
 import './sources/limits-job'
 // Moved branches and freed locks (POD-159).
 import './git-jobs'
+// The runs of command monitors (POD-161).
+import './command-job'

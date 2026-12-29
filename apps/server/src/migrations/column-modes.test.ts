@@ -75,6 +75,8 @@ const BOOLEAN_COLUMNS = [
   'memory_facts.said_by_person',
   'messages.expects_response',
   // The monitor's notices come once an hour (POD-155).
+  // Whether the last output held a command monitor's text (POD-161).
+  'monitor_commands.matched',
   'monitor_notices.hourly',
   'quota_windows.partial',
   'sandbox_saves.present',

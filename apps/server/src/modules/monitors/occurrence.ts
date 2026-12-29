@@ -3,6 +3,12 @@ import type { IssueId, MonitorFacts, SessionId, UserId } from '@podium/model'
 import type { StewardEvent } from '../../steward-events'
 import type { SessionStore, Subscription } from '../../store'
 
+/**
+ * Starts the key of a notice that says its monitor was paused by its source. It is sent though the
+ * monitor is off, and it is not the notice a `once` monitor waits for.
+ */
+export const PAUSED_OCCURRENCE = 'paused:'
+
 /** One thing that happened, once. */
 export interface MonitorOccurrence {
   /** The catalogue name, without a `:<value>` suffix. */

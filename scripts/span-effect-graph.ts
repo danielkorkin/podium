@@ -750,6 +750,22 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'Reads whom one task is assigned to, for the overseer’s rights; it writes and publishes nothing.',
   },
+  'apps/server/src/modules/monitors/sources/command.ts#CommandStepDeps.now': {
+    kind: 'contained',
+    why: 'Reads the clock to choose the next run; nothing outside the process observes the read (POD-161).',
+  },
+  'apps/server/src/modules/monitors/sources/command.ts#CommandStepDeps.pause': {
+    kind: 'contained',
+    why: "Turns the monitor's row off in the job's transaction through the ledger; change delivery follows the outermost commit (POD-161).",
+  },
+  'apps/server/src/modules/monitors/sources/command.ts#CommandStepDeps.request': {
+    kind: 'contained',
+    why: "Writes the approval request's effect record in the job's transaction through the ledger; it reaches the person's devices after the outermost commit (POD-161).",
+  },
+  'apps/server/src/modules/approvals/service.ts#ApprovalServiceDeps.logEvent': {
+    kind: 'contained',
+    why: 'Appends a podium_events row in the open transaction; no publication before the commit (POD-161).',
+  },
   'apps/server/src/modules/issues/service/workflow.ts#IssueGitWorkflowModule.crud': {
     kind: 'contained',
     why: 'Returns the already-composed CRUD collaborator; calling the accessor writes and publishes nothing, and its methods are walked separately.',

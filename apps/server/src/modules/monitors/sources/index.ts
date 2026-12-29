@@ -5,6 +5,7 @@ import type { SessionStore, Subscription } from '../../../store'
 import { scheduleJob } from '../../jobs/schedule'
 import { deliveryKey, MONITOR_DELIVERY_JOB } from '../delivery-job-ref'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
+import { commandSource } from './command'
 import { gitSource } from './git'
 import { issueSource } from './issue'
 import { limitsSource } from './limits'
@@ -17,6 +18,7 @@ export const MONITOR_SOURCES: readonly MonitorSource[] = [
   timeSource,
   limitsSource,
   gitSource,
+  commandSource,
 ]
 
 /** What these rows of the event log mean to monitors. */

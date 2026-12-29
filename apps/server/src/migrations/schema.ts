@@ -2344,6 +2344,80 @@ export const monitorNotices = sqliteTable(
   ],
 )
 
+/**
+ * WHAT A COMMAND MONITOR RUNS, AND HOW ITS LAST RUN WENT (POD-161): one row per monitor of the
+ * `command.*` events, deleted with it. Where and what it runs is fixed when the monitor is added;
+ * whether it may run is `monitor_command_approvals`, by `hash`. Private to `user_id`. Not synced.
+ */
+export const monitorCommands = sqliteTable(
+  'monitor_commands',
+  {
+    monitorId: text('monitor_id').notNull(),
+    /** The owner of the monitor's session: the only person who can approve. */
+    userId: text('user_id').$type<UserId>().notNull(),
+    machineId: text('machine_id').$type<MachineId>().notNull(),
+    folder: text().notNull(),
+    command: text().notNull(),
+    everyMs: integer('every_ms').notNull(),
+    /** SHA-256 of the machine, folder, command and interval. */
+    hash: text().notNull(),
+    /** The approval request (an effect record) filed for this monitor. */
+    requestId: text('request_id'),
+    /** The machine command of the run whose end is not handled yet. */
+    commandId: text('command_id'),
+    /** Epoch milliseconds: no run before it. */
+    nextAt: integer('next_at'),
+    /** SHA-256 of the last result, for `command.changed`; NULL: nothing to compare with. */
+    resultHash: text('result_hash'),
+    /** Whether the last output held the text of `command.matched`. */
+    matched: integer({ mode: 'boolean' }).default(sql`0`).notNull(),
+    /** Failed runs in a row. */
+    failures: integer().default(0).notNull(),
+    /** How the last run ended, in a few words; NULL before the first. */
+    outcome: text(),
+    /** The end of the last run's output, at most 16 KB. The command's words, not Podium's. */
+    output: text(),
+    ranAt: text('ran_at'),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.monitorId], name: 'monitor_commands_pk' }),
+    workspaceRef({
+      name: 'fk_monitor_commands_monitor_id_subscriptions_id_fk',
+      columns: [table.workspaceId, table.monitorId],
+      foreignColumns: [subscriptions.workspaceId, subscriptions.id],
+      onDelete: 'cascade',
+    }),
+    // The monitors that one approval starts.
+    index('idx_monitor_commands_content').on(table.workspaceId, table.userId, table.hash),
+  ],
+)
+
+/**
+ * THE COMMANDS A PERSON LETS MONITORS RUN (POD-161): one row per exact machine, folder, command and
+ * interval, by its SHA-256. Rows are added, never changed. Only the person's own decision of an
+ * approval request that the server filed adds one.
+ */
+export const monitorCommandApprovals = sqliteTable(
+  'monitor_command_approvals',
+  {
+    userId: text('user_id').$type<UserId>().notNull(),
+    hash: text().notNull(),
+    machineId: text('machine_id').$type<MachineId>().notNull(),
+    folder: text().notNull(),
+    command: text().notNull(),
+    everyMs: integer('every_ms').notNull(),
+    approvedAt: text('approved_at').notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.userId, table.hash],
+      name: 'monitor_command_approvals_pk',
+    }),
+  ],
+)
+
 export const subscriptionDeliveries = sqliteTable(
   'subscription_deliveries',
   {

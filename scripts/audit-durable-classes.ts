@@ -162,6 +162,8 @@ export const DURABLE_STORES: readonly DurableStore[] = [
   { store: 'podium_events', kind: 'drizzle-table', row: 'activity-events' },
   { store: 'subscriptions', kind: 'drizzle-table', row: 'event-subscriptions' },
   { store: 'subscription_deliveries', kind: 'drizzle-table', row: 'subscription-deliveries' },
+  { store: 'monitor_commands', kind: 'drizzle-table', row: 'event-subscriptions' },
+  { store: 'monitor_command_approvals', kind: 'drizzle-table', row: 'project-commands' },
   { store: 'monitor_notices', kind: 'drizzle-table', row: 'subscription-deliveries' },
   {
     store: '<stateDir>/artifacts',

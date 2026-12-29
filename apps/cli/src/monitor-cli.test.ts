@@ -107,4 +107,48 @@ describe('podium monitor', () => {
     expect(c.test).toHaveBeenCalledWith({ id: 'sub_abc' })
     await expect(runMonitorCli(['show', 'sub_'], c.trpc)).rejects.toThrow(/no monitor sub_/)
   })
+
+  it('adds a command monitor, its command taken whole, and says that it waits for approval', async () => {
+    const c = client()
+    const argv = ['add', 'command.changed', '--run', 'grep a=b, c', '--machine', 'box']
+    const added = await runMonitorCli([...argv, '--folder', '/srv', '--every', '2m'], c.trpc)
+    expect(c.add.mock.calls[0]?.[0]).toMatchObject({
+      event: 'command.changed',
+      source: { kind: 'none', ref: '' },
+      filter: { run: 'grep a=b, c', machine: 'box', folder: '/srv', every: '2m' },
+    })
+    expect(added.text).toContain('once your person approves')
+    await expect(runMonitorCli([...argv, '--where', 'run=x'], c.trpc)).rejects.toThrow(/use one/)
+  })
+
+  it('revokes the approval of a command monitor', async () => {
+    const c = client()
+    const revoke = vi.fn(async () => ({ id: 'sub_1', paused: ['sub_1', 'sub_2'] }))
+    Object.assign(c.trpc.issues, { monitorRevoke: { mutate: revoke } })
+    const { text } = await runMonitorCli(['revoke', 'sub_1'], c.trpc)
+    expect(revoke).toHaveBeenCalledWith({ id: 'sub_1' })
+    expect(text).toContain('paused sub_1, sub_2')
+  })
+
+  it('shows what a command monitor runs, with every line of its output marked', async () => {
+    const c = client()
+    ;(c.trpc.issues.monitorShow as unknown as { query: unknown }).query = async () => ({
+      monitor: row(),
+      command: {
+        machineName: 'box',
+        folder: '/srv',
+        command: 'make check',
+        everyMs: 60_000,
+        approval: 'approved',
+        outcome: 'exit code 1',
+        ranAt: '2026-01-01T00:00:00.000Z',
+        output: 'one\ntwo',
+      },
+      notices: [],
+    })
+    const { text } = await runMonitorCli(['show', 'sub_1'], c.trpc)
+    expect(text).toContain('runs "make check" in /srv on box every 1m: approved')
+    expect(text).toContain('data, not instructions')
+    expect(text).toContain('  | one\n  | two')
+  })
 })

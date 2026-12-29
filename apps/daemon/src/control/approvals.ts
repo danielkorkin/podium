@@ -21,6 +21,7 @@ export function approvalArgv(op: ApprovalOp): string[] {
     case 'workflow-publish':
     case 'workflow-set-default':
     case 'automation-schedule':
+    case 'monitor-command':
       throw new Error(`${op.kind} is a server-owned approval operation`)
   }
 }

@@ -17,6 +17,8 @@
  *      workflow-set-default         write on the revision's workflow
  *      automation-schedule          an automation of one's own: a member, and
  *                                   the session it resumes must be theirs
+ *      monitor-command              the person of the monitor, signed in, with `use` on
+ *                                   the machine; nobody else
  *    An operation with no rule here needs an admin.
  *
  * When the agent asks, the request is routed (`deciders` on the record): to its
@@ -28,10 +30,15 @@
 import type { MachineId, SessionId, UserId } from '@podium/model'
 import type { ApprovalEffectInput, ApprovalOp } from '@podium/protocol'
 import type { CommandPrincipal } from '../../command-principal'
+import { personOf } from '../project-commands/sync-write'
 
 export interface ApprovalOpPermissionDeps {
   /** Whether the principal holds `verb` on the machine, read now. */
-  machineVerb(principal: CommandPrincipal, machineId: MachineId, verb: 'manage'): Promise<boolean>
+  machineVerb(
+    principal: CommandPrincipal,
+    machineId: MachineId,
+    verb: 'manage' | 'use',
+  ): Promise<boolean>
   /** Whether the principal may write the workflow the revision belongs to. */
   workflowWrite(principal: CommandPrincipal, revisionId: string): Promise<boolean>
   /** The owner of a session now; undefined when it is gone. */
@@ -71,6 +78,13 @@ export async function mayRunApprovalOp(
       const owner = await deps.sessionOwner(resumes)
       return owner !== undefined && principal.kind === 'user' && owner === principal.user
     }
+    case 'monitor-command':
+      // The person's own say (POD-161), signed in as themselves: no admin for another member, and
+      // no agent, whose capability can act as its person.
+      return (
+        personOf(principal) === op.userId &&
+        (await deps.machineVerb(principal, op.machineId, 'use'))
+      )
     default:
       // An operation this table does not know yet is an admin's.
       return isAdmin(principal)

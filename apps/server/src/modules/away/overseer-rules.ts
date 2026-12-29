@@ -168,6 +168,8 @@ export const OVERSEER_RULES: ReadonlyMap<string, Rule> = new Map<string, Rule>([
     'mailSend',
     'markRead',
     'markUnread',
+    // A person's alone (POD-161).
+    'monitorRevoke',
     'move',
     'panelApply',
     'promote',

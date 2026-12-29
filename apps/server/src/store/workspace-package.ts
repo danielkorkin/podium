@@ -673,12 +673,8 @@ export const IMPLIED_JOB_CASES = {
     where: `(history_state IS NULL OR history_state = 'none') AND deleted_at IS NULL`,
     key: `''`,
   },
-  // Tasks still under an assistant's old home issue (POD-9313).
-  'assistant-connections.lift-home-tasks': {
-    from: 'assistant_connections',
-    where: `home_issue_id <> '' AND home_retired_at IS NULL`,
-    key: `''`,
-  },
+  // Command monitors (POD-161): each plans its next run, or finds that it is off.
+  'monitors.command': { from: 'monitor_commands', where: 'true', key: 'monitor_id' },
   'issues.finish-landing': {
     from: 'issues',
     where: 'landed_at IS NOT NULL AND deleted_at IS NULL AND closed_at IS NULL',

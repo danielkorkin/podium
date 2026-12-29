@@ -3,7 +3,7 @@
  * daemon. Whether an answer reaches a harness is `modules/interactions`' own test; what an overseer
  * may do is `overseer-rights.test.ts`.
  */
-import type { AgentRuntimeState, SessionMeta } from '@podium/model'
+import { type AgentRuntimeState, AWAITING_DECISION_STAGE, type SessionMeta } from '@podium/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   dueReports,
@@ -268,6 +268,23 @@ describe('away mode', () => {
         body: 'Offer “Login screen ready to merge”: Merge',
       }),
     ])
+  })
+
+  it("leaves a monitor's command for the person, though it accepts a prompt and an offer", async () => {
+    const f = await fixture()
+    const asking = await f.session('needs_user')
+    await f.ask(asking)
+    const offering = await f.session('idle')
+    await f.offer(offering)
+    const request = await f.monitorCommand(asking)
+    await f.away(true)
+    await f.look()
+    await f.look()
+    expect(await f.answers(asking)).toHaveLength(1)
+    expect(await f.mail(offering)).toHaveLength(1)
+    const waiting = (await f.store.effects.get(request))!
+    expect(waiting).toMatchObject({ kind: 'approval', stage: AWAITING_DECISION_STAGE })
+    expect([waiting.decision, waiting.decidedBy]).toEqual(['awaiting', undefined])
   })
 
   it('leaves everything alone while the person is there', async () => {

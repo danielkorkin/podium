@@ -1570,6 +1570,29 @@ const conversationsGroup: Group = {
 
 const PERSON = asUserId('project-person')
 const PROJECT = asRepoId('project-repo')
+const MONITOR = 'sub_command'
+const MONITOR_HASH = '7'.repeat(64)
+/** The same place and hash in both workspaces; only the command tells them apart. */
+const monitorContent = (tag: string) => ({
+  machineId: asMachineId('machine-1'),
+  folder: '/r',
+  command: `echo ${tag}`,
+  everyMs: 60_000,
+  hash: MONITOR_HASH,
+})
+const commandMonitor = (createdAt: string) => ({
+  id: MONITOR,
+  subscriberKind: 'session' as const,
+  subscriberId: 's1',
+  event: 'command.changed',
+  sourceKind: 'none' as const,
+  sourceRef: '',
+  deliverNudge: true,
+  deliverNotify: false,
+  origin: 'custom' as const,
+  enabled: true,
+  createdAt,
+})
 
 /** The repositories no group seeds: one small seed from the sessions and issues seeds' rows. */
 const MACHINE = sessions.MACHINE
@@ -1831,6 +1854,16 @@ const machineReportsGroup: Group = {
     const at = `2026-12-0${n}T00:00:00.000Z`
     await store.projectCommands.approve(PERSON, PROJECT, String(n).repeat(64), at)
     await store.projectCommands.setOverrides(PERSON, PROJECT, { setup: `${tag} setup` }, at)
+    // The same monitor id, person and content hash in both (POD-161).
+    await store.events.addSubscription(commandMonitor(at))
+    await store.monitorCommands.add({ ...monitorContent(tag), monitorId: MONITOR, userId: PERSON })
+    // Only `a` approved this content; `b` approved another.
+    const approved = monitorContent(tag)
+    await store.monitorCommands.approve(
+      PERSON,
+      tag === 'a' ? approved : { ...approved, hash: '8'.repeat(64) },
+      at,
+    )
   },
   exercises: {
     machineReports: {
@@ -1890,6 +1923,23 @@ const machineReportsGroup: Group = {
         await store.projectCommands.approve(PERSON, PROJECT, '9'.repeat(64), at)
         await store.projectCommands.setOverrides(PERSON, PROJECT, { run: `${tag} run` }, at)
         await store.projectCommands.setOverrides(PERSON, PROJECT, null, at)
+      },
+    },
+    monitorCommands: {
+      read: async ({ store }) => ({
+        one: await store.monitorCommands.get(MONITOR),
+        monitors: await store.monitorCommands.monitorsOf(PERSON, MONITOR_HASH),
+        approved: await store.monitorCommands.isApproved(PERSON, MONITOR_HASH),
+        other: await store.monitorCommands.isApproved(PERSON, 'f'.repeat(64)),
+      }),
+      write: async ({ store, tag }) => {
+        const row = await store.monitorCommands.get(MONITOR)
+        await store.monitorCommands.save(MONITOR, { ...row!, failures: 2, output: `${tag} said` })
+        await store.monitorCommands.approve(
+          PERSON,
+          { ...monitorContent(tag), hash: 'f'.repeat(64) },
+          '2026-12-09T00:00:00.000Z',
+        )
       },
     },
     gitWatch: {

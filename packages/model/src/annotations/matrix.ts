@@ -1759,6 +1759,7 @@ const REPO_ROWS: readonly MatrixRow[] = [
     sites: [
       '`project_command_approvals` — keyed `(user_id, repo_id, hash)` (POD-18)',
       '`project_command_overrides` — keyed `(user_id, repo_id)` (POD-18)',
+      '`monitor_command_approvals` — keyed `(user_id, hash)`, the same say over the commands of monitors (POD-161)',
     ],
     conflictNote:
       'Which exact commands a person allows on their behalf is theirs alone: an approval is a row that is only added, and never read for another person. Overrides are one value per person and project.',

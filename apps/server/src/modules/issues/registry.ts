@@ -41,6 +41,8 @@ import { withReadScope } from '../../store/executor/read-scope'
 import { guardConnectionCommand } from '../assistant-connections/guard'
 import { CONCERTMASTER_ASK_USER_REFUSAL } from '../concertmaster/briefing'
 import { checkMonitor, ownSourceRef } from '../monitors/add'
+import { commandStateOf, revokeMonitorCommand } from '../monitors/sources/command'
+import { personOf } from '../project-commands/sync-write'
 import { artifactEffectCommitOf } from './artifact-effect-record'
 import type { IssueCaller, IssueCommandAccess, IssueCommandCtx } from './command-ctx'
 import { handOverConflict } from './conflict-hand-over'
@@ -2193,8 +2195,10 @@ const defs = {
       const monitor = await ownMonitorOrRefuse(ctx, input.id)
       const { store } = monitorsOf(ctx).reads
       const recent = await store.monitorNotices.recent(monitor.id, 20)
+      const command = await commandStateOf(store, monitor.id)
       return {
         monitor,
+        ...(command ? { command } : {}),
         notices: recent.map(({ event, text, at, dueAt, state }) => ({
           event,
           text,
@@ -2203,6 +2207,33 @@ const defs = {
           state,
         })),
       }
+    },
+  }),
+  monitorRevoke: def('monitorRevoke', {
+    kind: 'mutation',
+    handler: async (ctx, input) => {
+      const person = personOf(ctx.caller.principal)
+      if (person === undefined)
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'only the person who approved a command, signed in as themselves, can revoke it',
+        })
+      const monitor = await ownMonitorOrRefuse(ctx, input.id)
+      const { store } = monitorsOf(ctx).reads
+      const { result } = await ctx.writer.commit({
+        write: async () =>
+          await revokeMonitorCommand(
+            {
+              store,
+              now: Date.now(),
+              pause: async (id) =>
+                await ctx.attention.subscriptionSetEnabled(ctx.writer, id, false),
+            },
+            person,
+            monitor.id,
+          ),
+      })
+      return { id: monitor.id, paused: result }
     },
   }),
   monitorTest: def('monitorTest', {

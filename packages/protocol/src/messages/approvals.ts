@@ -1,5 +1,6 @@
-import { AgentKind, IssueIdField, MachineIdField, SessionIdField } from '@podium/model'
+import { AgentKind, IssueIdField, MachineIdField, SessionIdField, UserIdField } from '@podium/model'
 import { z } from 'zod'
+import { spellOutUnseen } from '../command-status/project-review'
 
 /**
  * Approval broker — agent-initiated management operations.
@@ -80,6 +81,17 @@ export const ApprovalOp = z.discriminatedUnion('kind', [
         effort: z.string().max(4096).optional(),
       }),
     ]),
+  }),
+  // A command monitor's exact content (POD-161). Only the server files it, from the monitor's own
+  // row; an agent's request with it is refused. Only `userId` can approve it.
+  z.object({
+    kind: z.literal('monitor-command'),
+    userId: z.string().min(1).max(4096).pipe(UserIdField),
+    machineId: z.string().min(1).max(4096).pipe(MachineIdField),
+    machineName: z.string().max(4096),
+    folder: z.string().min(1).max(4096),
+    command: z.string().min(1).max(4096),
+    everyMs: z.number().int().positive(),
   }),
 ])
 export type ApprovalOp = z.infer<typeof ApprovalOp>
@@ -183,6 +195,17 @@ export function describeApprovalOp(op: ApprovalOp): string {
             ? `session ${op.target.sessionId}`
             : `a new ${op.target.agentKind} session in ${op.target.repoPath}`
       return `schedule “${op.name}” for ${op.runAt}, targeting ${target}: ${op.prompt}`
+    }
+    case 'monitor-command': {
+      // Quoted and spelled out, so no name, folder or command can pass for another part.
+      const quoted = (text: string) => JSON.stringify(spellOutUnseen(text))
+      const seconds = op.everyMs / 1_000
+      return (
+        `run a command every ${seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`} ` +
+        `on machine ${quoted(op.machineName)} in folder ${quoted(op.folder)}, ` +
+        `and show the agent its output: ${quoted(op.command)}. ` +
+        'If the command runs a script, later changes to that script run without asking you again.'
+      )
     }
   }
 }

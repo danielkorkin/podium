@@ -403,6 +403,8 @@ describe('scope-gate coverage (P1b)', () => {
     'subscriptionSetEnabled',
     // Neither does monitorTest: it sends the caller a sample of its own monitor (POD-155).
     'monitorTest',
+    // Nor monitorRevoke: the handler lets only the monitor's person, signed in (POD-161).
+    'monitorRevoke',
     // answerQuestion is gated on the ASKING SESSION's owner, decided by the
     // handler (design §2.3, POD-6283 17082bb365); a task target would admit the
     // task's assignee, who must not drive someone else's session.

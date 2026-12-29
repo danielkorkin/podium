@@ -85,6 +85,7 @@ const EXPECTED_PROC_ACTION: Record<string, 'read' | 'write' | 'manage'> = {
   subscriptionAdd: 'write',
   monitorShow: 'read',
   monitorTest: 'write',
+  monitorRevoke: 'write',
   subscriptionList: 'read',
   archive: 'write',
   delete: 'manage',
@@ -242,8 +243,9 @@ describe('issue command registry completeness', () => {
     // the delivery commands and POD-8264 `integrate` (scoped): 38 and 43.
     // Then `setPullAutoFix` and `resolveConflict` (scoped): 40.
     // POD-155 added `monitorShow` and `monitorTest` (unscoped: the caller's own monitor): 45.
+    // POD-161 added `monitorRevoke` (the same): 46.
     expect(scoped.length).toBe(40)
-    expect(unscoped.length).toBe(45)
+    expect(unscoped.length).toBe(46)
     // The predicate the assertion above applies, run on PLANTED pairs so it is
     // observed saying NO before its silence is read as agreement.
     const agrees = (hasExtractor: boolean, resource: string) =>
@@ -279,8 +281,8 @@ describe('handler↔contract schema identity', () => {
     // POD-6290's three; POD-6676 moved two subscription writes to the record;
     // POD-6767 added `bodies`; POD-6921 removed it again. POD-8250 removed the
     // four delivery commands and POD-8264 `integrate`. Then `setPullAutoFix`
-    // and `resolveConflict`. POD-155 added `monitorShow` and `monitorTest`.
-    expect(checked).toBe(85)
+    // and `resolveConflict`. POD-155 added `monitorShow` and `monitorTest`, POD-161 `monitorRevoke`.
+    expect(checked).toBe(86)
   })
 
   it('`toBe` here is load-bearing: an equal-but-separate schema would pass toEqual', () => {

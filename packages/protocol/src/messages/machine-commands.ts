@@ -101,7 +101,8 @@ export const CAP_MACHINE_COMMANDS_V1 = 'machine.commands.v1' as const
  * `worktree.setup` copies a project's listed files into a new worktree and runs its setup
  * commands, once a person approved them (POD-18);
  * `tests.run` runs a project's approved test command in a task's worktree and reads the result
- * files it wrote (POD-13).
+ * files it wrote (POD-13);
+ * `monitor.run` runs a command monitor's command once, when a person approved it (POD-161).
  */
 export const MACHINE_COMMAND_KINDS = [
   'test.probe',
@@ -167,6 +168,7 @@ export const MACHINE_COMMAND_KINDS = [
   'checkpoint.restore',
   'worktree.setup',
   'tests.run',
+  'monitor.run',
 ] as const
 // The starting session carries setup progress. Its task links the project receipt and log.
 export const ProjectHookBody = z.object({
@@ -397,6 +399,38 @@ export const WorktreeSetupCommandResult = z.object({
   error: z.string().max(2000).optional(),
 })
 export type WorktreeSetupCommandResult = z.infer<typeof WorktreeSetupCommandResult>
+
+/** The limits of a command monitor's run (POD-161). The machine holds to them, whatever it is sent. */
+export const MONITOR_RUN_TIMEOUT_MS = 60_000
+export const MONITOR_RUN_OUTPUT_BYTES = 16 * 1024
+
+/**
+ * THE BODY OF A `monitor.run` COMMAND (POD-161): run one shell line once in `folder`. The server
+ * builds it at the hand-over from the content its person approved. The partition is the monitor.
+ */
+export const MonitorRunCommandBody = z.object({
+  monitorId: z.string().min(1).max(512),
+  folder: z.string().min(1).max(4096),
+  command: z.string().min(1).max(4096),
+})
+export type MonitorRunCommandBody = z.infer<typeof MonitorRunCommandBody>
+
+/** Why a `monitor.run` ran nothing; also the command's reason. */
+export const MONITOR_RUN_FAILURES = ['no-folder', 'not-started'] as const
+
+/**
+ * How the line ended. A line that failed is still a run, so the command `succeeded`. `output` is
+ * the end of what it printed, untrusted; `sha256` is of all the machine kept, not of that end.
+ */
+export const MonitorRunCommandResult = z.object({
+  /** Absent: a signal or the time limit ended it. */
+  exitCode: z.number().int().optional(),
+  timedOut: z.literal(true).optional(),
+  output: z.string().max(MONITOR_RUN_OUTPUT_BYTES),
+  truncated: z.literal(true).optional(),
+  sha256: z.string().length(64),
+})
+export type MonitorRunCommandResult = z.infer<typeof MonitorRunCommandResult>
 
 /**
  * THE BODY OF A `tests.run` COMMAND (POD-13): in the task's worktree, run the project's test

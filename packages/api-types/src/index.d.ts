@@ -1,6 +1,6 @@
 // Generated from apps/server/src/router.ts. Run bun run api:types. Do not edit.
 import * as _podium_model from '@podium/model';
-import { MachineId, IssueId, UserId, SessionId, UserRole, ArtifactId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, SandboxChoiceOffer, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, IssueJoinVia, UsageBucketWire, HarnessAgent, AssistantConnectionId } from '@podium/model';
+import { MachineId, IssueId, UserRole, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, UsageBucketWire, HarnessAgent } from '@podium/model';
 import { z } from 'zod';
 import * as TRPC from '@trpc/server';
 import * as Protocol from '@podium/protocol';
@@ -149,121 +149,6 @@ interface PodiumEventRecord {
 }
 
 /**
- * WHAT MONITORS MATCHED, AT REST (POD-155): `monitor_notices`, one row per monitor and occurrence.
- * The monitors themselves are the `subscriptions` rows (`store/events.ts`). Not synced, so no write
- * here is captured. `modules/monitors/` decides what is written and what is sent.
- */
-
-type MonitorNoticeState = 'pending' | 'sent' | 'dropped';
-
-/**
- * THE D11 CHOICES AND THEIR COPIES (POD-6301; multi-user design §2.5, §4.6).
- *
- * A member's "use this login on all machines I hold custody of" tick for each
- * native login (`native_login_opt_ins`), and how the last copy of a ticked
- * login to each machine was decided (`native_login_transfers`). Login
- * propagation reads and writes them (`modules/machines/login-propagation.ts`).
- * They lived beside the old managed keys until those were removed (plan Task 21).
- *
- * And a member's latest login in a harness's own directory (`native_login_attempts`, POD-8117):
- * one row per (member, harness), moved on by whichever process has the fact
- * (`modules/credentials/native-login.ts`).
- */
-
-/** One member's D11 choices and the copies made under them. */
-/** Where a member's latest login in a harness's own directory stands (POD-8117). */
-type NativeLoginAttemptState = 'running' | 'refreshing' | 'succeeded' | 'failed';
-
-/**
- * PERSON MEMORY STORE (POD-7745, person memory design §9.1).
- *
- * `memory_facts` holds one row per fact about a person, replaced ones included
- * (history); `memory_fact_evidence` one row per write that made or kept a fact.
- * Every query here is prepared once and served by an index; the service
- * (`modules/person-memory/service.ts`) asks by intent.
- *
- * `memory_facts` is a synced table (record `memoryFact`): every write runs as one
- * change-log commit (`ChangeLogCommit`, POD-6920), so the change log and the
- * table commit or roll back together, as the notice inbox and the Concertmaster
- * conversation do.
- *
- * SEARCH (`memory_facts_search`, design §7.2). SQLite searches through an FTS5
- * table over the fact text, external content on `memory_facts`, fed by three
- * triggers and rebuilt at boot ({@link PersonMemoryRepository.ensureSearch}), as
- * the conversation search does. Postgres matches the same `tsvector` the
- * conversation search uses (`search-pg.ts`), computed over the one person's facts
- * that `idx_memory_facts_owner` finds (a few hundred at most), so it has no text
- * index of its own: the planner seeks the owner index first. A store without FTS5 (or a further
- * workspace on a SQLite database) falls back to the substring match, which
- * recall runs after the ranked match anyway.
- *
- * RETENTION IN THE QUERY (§9.1). The memory section orders a scope's recent slice
- * by retention, computed from the stored epoch-millisecond numbers as the age in
- * half-lives, `(now − reinforced_at_ms) / half_life_ms`, which runs the same on
- * both engines; retention is `2^−age`, so the smallest age is the highest
- * retention. Nothing stores retention: it changes every minute.
- */
-
-/** A fact as the domain reads it. */
-interface MemoryFactRow {
-    readonly id: string;
-    readonly ownerUserId: UserId;
-    readonly scope: string;
-    /** The bot's session id for an `agent` fact; `''` for the shared memory. */
-    readonly botId: string;
-    readonly tier: string;
-    readonly text: string;
-    readonly normalized: string;
-    readonly saidByPerson: boolean;
-    readonly learnedBySessionId: SessionId | null;
-    readonly learnedByName: string | null;
-    readonly createdAt: string;
-    readonly halfLifeMs: number | null;
-    readonly reinforcedAtMs: number;
-    readonly fadesAtMs: number | null;
-    readonly replacedBy: string | null;
-    readonly validUntil: string | null;
-    readonly pinned: boolean;
-}
-/** One write that made or kept a fact. */
-interface NewMemoryEvidence {
-    readonly id: string;
-    readonly factId: string;
-    readonly kind: 'write' | 'reinforce' | 'replace' | 'edit' | 'pin' | 'unpin';
-    readonly at: string;
-    readonly atMs: number;
-    readonly sessionId: SessionId | null;
-    readonly messageId: string | null;
-    readonly saidByPerson: boolean;
-}
-/** One evidence row as the export reads it. */
-type MemoryEvidenceRow = NewMemoryEvidence;
-
-/**
- * The channels an INSTANCE can default its fleet to. Deliberately the same three
- * values as `UpdateChannel` in @podium/model, which is what a single machine may
- * pin — a fleet default and a per-machine override answer the same question at
- * two scopes, so they must range over the same answers (POD-1882). Restated here
- * rather than imported because @podium/runtime is the lower layer.
- */
-type FleetUpdateChannel = 'stable' | 'edge' | 'dev';
-/** Which machines this instance's updater may replace. See `config.updateScope`. */
-type UpdateScope = 'all' | 'fleet-only';
-/** Whether this instance mirrors daemon transcripts. See `config.transcriptLake`. */
-type TranscriptLakeMode = 'on' | 'off';
-/**
- * Which layer answered.
- *
- * `settings` is the persisted instance-tier settings row, and it exists for the
- * instance-scoped keys. Environment and config.json overrides sit above these
- * choices. Bootstrap and operator-only keys never read the settings row.
- */
-type SettingSource = 'env' | 'file' | 'settings' | 'default';
-
-/** What became of a session's history from before the item store (POD-9060). */
-type SessionHistoryState = 'done' | 'none' | 'cannot-join';
-
-/**
  * THE CLIENT-LOG FAMILY — `logs.forward · logs.crash · logs.setLevel`
  * ([spec:2026-08-11-logging-strategy-design]).
  *
@@ -386,44 +271,25 @@ interface UserAccountRow {
 }
 
 /**
- * ADDING A SUBSCRIPTION BY SIGNING IN ON A MACHINE (credential management §6
- * way 2, §10 "Homes"; epic plan Task 9).
- *
- * The person picks a machine and a harness's login type. Podium makes a home
- * for the login on that machine and opens the vendor's own sign-in in a
- * terminal there, with the harness's directory variable pointed at the home:
- * `claude auth login` (a link, then a code pasted back) or
- * `codex login --device-auth` (a link and a one-time code). Podium never sees
- * the login: the home keeps it, and the machine's inventory reports only who
- * it is (`AgentInventory.logins`).
- *
- * The credential row is written when that report arrives, not before, so a
- * sign-in that is cancelled, fails or is abandoned leaves no credential, and
- * the home it made is removed again. A home is only ever made on a machine
- * the person holds custody of or sent the credential to (§8).
- *
- * The attempt is a saved row moved on by machine commands and the machine's
- * reports (POD-8117, `sign-in-attempts.ts`); this module holds what every
- * step shares: the refusal, the status a person reads, and the binding of a
- * home's reported login to a credential.
- *
- * WHO SIGNED IN DECIDES (review focus 5). The identity the home reports is
- * the one the credential gets. If the person signed in as an account they
- * already hold a credential for, the home is attached to that credential; if
- * they re-signed a credential with another account and hold none for it, that
- * credential now names the account that signed in. Either way the result
- * names the account, so the switch is shown, not hidden.
+ * The channels an INSTANCE can default its fleet to. Deliberately the same three
+ * values as `UpdateChannel` in @podium/model, which is what a single machine may
+ * pin — a fleet default and a per-machine override answer the same question at
+ * two scopes, so they must range over the same answers (POD-1882). Restated here
+ * rather than imported because @podium/runtime is the lower layer.
  */
-
-type SignInOutcome = 
-/** A new credential for the account that signed in. */
-'new'
-/** The credential signed in again as the account it already named. */
- | 'same'
-/** The account already had a credential: the home now belongs to it. */
- | 'attached'
-/** The credential named another account; it now names the one that signed in. */
- | 'identity-changed';
+type FleetUpdateChannel = 'stable' | 'edge' | 'dev';
+/** Which machines this instance's updater may replace. See `config.updateScope`. */
+type UpdateScope = 'all' | 'fleet-only';
+/** Whether this instance mirrors daemon transcripts. See `config.transcriptLake`. */
+type TranscriptLakeMode = 'on' | 'off';
+/**
+ * Which layer answered.
+ *
+ * `settings` is the persisted instance-tier settings row, and it exists for the
+ * instance-scoped keys. Environment and config.json overrides sit above these
+ * choices. Bootstrap and operator-only keys never read the settings row.
+ */
+type SettingSource = 'env' | 'file' | 'settings' | 'default';
 
 /**
  * The send vocabulary — the nouns every messages module and every caller of the
@@ -452,67 +318,47 @@ type SignInOutcome =
  *   - `dead_letter` the target was gone; NOT delivered. */
 type SendDisposition = 'delivered' | 'queued' | 'held' | 'spawning' | 'dead_letter';
 
-/** Transient reports from the local tunnel supervisor; no credentials or persisted state. */
+/** What became of a session's history from before the item store (POD-9060). */
+type SessionHistoryState = 'done' | 'none' | 'cannot-join';
 
-declare const TunnelHealthReport: z.ZodObject<{
-    state: z.ZodEnum<["starting", "working", "unhealthy", "restarting", "stopped"]>;
-    url: z.ZodNullable<z.ZodString>;
-    lastOkAt: z.ZodNullable<z.ZodNumber>;
-    failedSince: z.ZodNullable<z.ZodNumber>;
-    lastError: z.ZodNullable<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    state: "stopped" | "starting" | "working" | "restarting" | "unhealthy";
-    lastError: string | null;
-    url: string | null;
-    lastOkAt: number | null;
-    failedSince: number | null;
-}, {
-    state: "stopped" | "starting" | "working" | "restarting" | "unhealthy";
-    lastError: string | null;
-    url: string | null;
-    lastOkAt: number | null;
-    failedSince: number | null;
-}>;
-type TunnelHealthReport = z.infer<typeof TunnelHealthReport>;
-type TunnelHealth = TunnelHealthReport & {
-    reportedAt: number;
-};
-
-/** A tier's stored consent. 'absent' = never chosen; see {@link TIER_DEFAULTS}. */
-type ConsentState = 'on' | 'off' | 'absent';
-/** Why telemetry is force-disabled, for UI that must explain itself. */
-type SuppressionReason = 'DO_NOT_TRACK' | 'PODIUM_TELEMETRY';
-interface TelemetryState {
-    usage: ConsentState;
-    crash: ConsentState;
-    /** Present once any tier has been on (the server mints it then; never by an opt-out). */
-    installId?: string;
-    /** Epoch ms the clock started — set with installId (D5). */
-    since?: number;
-    /** Set ⇒ both tiers are forced off regardless of the stored values. */
-    suppressedBy?: SuppressionReason;
-    /** Where reports would be POSTed (resolved through the full precedence). */
-    endpoint: string;
+interface LinearIssue {
+    identifier: string;
+    title: string;
+    state: string;
+    assignee?: string;
+    url: string;
 }
 
-type NetworkOption = 'tailscale-funnel' | 'tailscale-serve' | 'cloudflare-tunnel' | 'manual';
+/** One edge endpoint in a dep report: enough to render "#12 title (open, blocks)". */
+interface DepReportRef {
+    seq: number;
+    title: string;
+    type: string;
+    closed: boolean;
+}
+/** Per-issue dependency status inside a set (epic subtree or repo) — see depReport(). */
+interface DepReportEntry {
+    id: IssueId;
+    seq: number;
+    title: string;
+    stage: string;
+    closedReason?: string | null;
+    priority: number;
+    closed: boolean;
+    blocked: boolean;
+    ready: boolean;
+    /** Outgoing deps: issues this one waits on. */
+    deps: DepReportRef[];
+    /** Incoming deps: issues waiting on this one. */
+    dependents: DepReportRef[];
+}
 
-/**
- * THE REACHABILITY VOCABULARY (POD-4534). `connect.check` asks Podium Connect to
- * probe a public URL from the outside and say precisely why it does not work;
- * these are the codes it can answer with, and the one human sentence each one
- * is shown as during setup.
- *
- * Pure strings, no IO — which is why this lives in @podium/runtime rather than
- * beside the signed HTTP client: the CLI setup flow (node-only) and, later, the
- * web setup screen (browser-safe, via `trpc.connect.check`) share the wording
- * without either dragging the other's transport along.
- */
-type CheckError = 'INVALID_URL' | 'DNS_FAILED' | 'PRIVATE_ADDRESS' | 'REDIRECTED' | 'TLS_INVALID' | 'PORT_NOT_REACHABLE' | 'UNREACHABLE' | 'NOT_PODIUM' | 'IDENTITY_MISMATCH'
-/** Connect cannot probe this port. No opinion about the address's reachability. */
- | 'PORT_UNSUPPORTED'
-/** Connect itself could not be reached or refused the request. Never a failed check. */
- | 'CONNECT_UNAVAILABLE';
+/** One collaborator of a task (POD-6290): a member with a start or join record. */
+interface IssueCollaborator {
+    userId: UserId;
+    joinedAt: string;
+    via: IssueJoinVia | null;
+}
 
 /** One artifact's stored content, as `panelArtifactRead` answers it. */
 interface IssueArtifactContent {
@@ -580,6 +426,68 @@ interface IssueSearchPage {
     /** Continues the answer after the last hit; `null` when it is complete. */
     next: string | null;
 }
+
+/** Transient reports from the local tunnel supervisor; no credentials or persisted state. */
+
+declare const TunnelHealthReport: z.ZodObject<{
+    state: z.ZodEnum<["starting", "working", "unhealthy", "restarting", "stopped"]>;
+    url: z.ZodNullable<z.ZodString>;
+    lastOkAt: z.ZodNullable<z.ZodNumber>;
+    failedSince: z.ZodNullable<z.ZodNumber>;
+    lastError: z.ZodNullable<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    state: "stopped" | "starting" | "working" | "restarting" | "unhealthy";
+    lastError: string | null;
+    url: string | null;
+    lastOkAt: number | null;
+    failedSince: number | null;
+}, {
+    state: "stopped" | "starting" | "working" | "restarting" | "unhealthy";
+    lastError: string | null;
+    url: string | null;
+    lastOkAt: number | null;
+    failedSince: number | null;
+}>;
+type TunnelHealthReport = z.infer<typeof TunnelHealthReport>;
+type TunnelHealth = TunnelHealthReport & {
+    reportedAt: number;
+};
+
+/** A tier's stored consent. 'absent' = never chosen; see {@link TIER_DEFAULTS}. */
+type ConsentState = 'on' | 'off' | 'absent';
+/** Why telemetry is force-disabled, for UI that must explain itself. */
+type SuppressionReason = 'DO_NOT_TRACK' | 'PODIUM_TELEMETRY';
+interface TelemetryState {
+    usage: ConsentState;
+    crash: ConsentState;
+    /** Present once any tier has been on (the server mints it then; never by an opt-out). */
+    installId?: string;
+    /** Epoch ms the clock started — set with installId (D5). */
+    since?: number;
+    /** Set ⇒ both tiers are forced off regardless of the stored values. */
+    suppressedBy?: SuppressionReason;
+    /** Where reports would be POSTed (resolved through the full precedence). */
+    endpoint: string;
+}
+
+type NetworkOption = 'tailscale-funnel' | 'tailscale-serve' | 'cloudflare-tunnel' | 'manual';
+
+/**
+ * THE REACHABILITY VOCABULARY (POD-4534). `connect.check` asks Podium Connect to
+ * probe a public URL from the outside and say precisely why it does not work;
+ * these are the codes it can answer with, and the one human sentence each one
+ * is shown as during setup.
+ *
+ * Pure strings, no IO — which is why this lives in @podium/runtime rather than
+ * beside the signed HTTP client: the CLI setup flow (node-only) and, later, the
+ * web setup screen (browser-safe, via `trpc.connect.check`) share the wording
+ * without either dragging the other's transport along.
+ */
+type CheckError = 'INVALID_URL' | 'DNS_FAILED' | 'PRIVATE_ADDRESS' | 'REDIRECTED' | 'TLS_INVALID' | 'PORT_NOT_REACHABLE' | 'UNREACHABLE' | 'NOT_PODIUM' | 'IDENTITY_MISMATCH'
+/** Connect cannot probe this port. No opinion about the address's reachability. */
+ | 'PORT_UNSUPPORTED'
+/** Connect itself could not be reached or refused the request. Never a failed check. */
+ | 'CONNECT_UNAVAILABLE';
 
 interface SessionSpawnResult {
     sessionId: SessionId;
@@ -857,6 +765,24 @@ interface CrashResult {
 
 type ChatgptSignInVia = 'machine' | 'paste';
 
+/**
+ * THE D11 CHOICES AND THEIR COPIES (POD-6301; multi-user design §2.5, §4.6).
+ *
+ * A member's "use this login on all machines I hold custody of" tick for each
+ * native login (`native_login_opt_ins`), and how the last copy of a ticked
+ * login to each machine was decided (`native_login_transfers`). Login
+ * propagation reads and writes them (`modules/machines/login-propagation.ts`).
+ * They lived beside the old managed keys until those were removed (plan Task 21).
+ *
+ * And a member's latest login in a harness's own directory (`native_login_attempts`, POD-8117):
+ * one row per (member, harness), moved on by whichever process has the fact
+ * (`modules/credentials/native-login.ts`).
+ */
+
+/** One member's D11 choices and the copies made under them. */
+/** Where a member's latest login in a harness's own directory stands (POD-8117). */
+type NativeLoginAttemptState = 'running' | 'refreshing' | 'succeeded' | 'failed';
+
 type NativeLoginAttemptStatus = NativeLoginAttemptState;
 interface NativeLoginAttempt {
     readonly sessionId: SessionId;
@@ -866,18 +792,69 @@ interface NativeLoginAttempt {
     readonly error?: string;
 }
 
-/** A connection's alerts as Settings shows them. */
-interface AssistantAlertsView {
-    /** This server can send alerts. */
-    readonly available: boolean;
-    readonly on: boolean;
-    readonly url: string | null;
-    /** A key is stored; it is never shown. */
-    readonly hasKey: boolean;
-    /** Why Podium switched them off by itself. */
-    readonly stopped: string | null;
-    readonly last: AlertDelivery | null;
+/**
+ * A workspace's plan limits, as {@link PodiumPlugin.workspaceLimits} answers them: counts of
+ * `active` and `invited` memberships, of live machines (neither revoked nor superseded), and
+ * the stored bytes of the workspace's files. `upgradeUrl` is where a refusal sends the person.
+ */
+interface WorkspaceLimits {
+    readonly members?: number;
+    readonly machines?: number;
+    readonly storedBytes?: number;
+    readonly upgradeUrl?: string;
+    /**
+     * The plan's cloud machines (design record docs/design/cloud-machines.md 5.10). Absent: the
+     * plan has none, and `cloud.capabilities` answers disabled. Only its presence is read so far;
+     * the counts are enforced by the limits task (POD-8523).
+     */
+    readonly cloudMachines?: {
+        readonly perMember: number;
+        readonly awakePerMember: number;
+        readonly awakePerWorkspace: number;
+        readonly sizes: readonly CloudMachineSize[];
+        readonly awakeHoursPerMonth?: number;
+    };
 }
+
+/**
+ * ADDING A SUBSCRIPTION BY SIGNING IN ON A MACHINE (credential management §6
+ * way 2, §10 "Homes"; epic plan Task 9).
+ *
+ * The person picks a machine and a harness's login type. Podium makes a home
+ * for the login on that machine and opens the vendor's own sign-in in a
+ * terminal there, with the harness's directory variable pointed at the home:
+ * `claude auth login` (a link, then a code pasted back) or
+ * `codex login --device-auth` (a link and a one-time code). Podium never sees
+ * the login: the home keeps it, and the machine's inventory reports only who
+ * it is (`AgentInventory.logins`).
+ *
+ * The credential row is written when that report arrives, not before, so a
+ * sign-in that is cancelled, fails or is abandoned leaves no credential, and
+ * the home it made is removed again. A home is only ever made on a machine
+ * the person holds custody of or sent the credential to (§8).
+ *
+ * The attempt is a saved row moved on by machine commands and the machine's
+ * reports (POD-8117, `sign-in-attempts.ts`); this module holds what every
+ * step shares: the refusal, the status a person reads, and the binding of a
+ * home's reported login to a credential.
+ *
+ * WHO SIGNED IN DECIDES (review focus 5). The identity the home reports is
+ * the one the credential gets. If the person signed in as an account they
+ * already hold a credential for, the home is attached to that credential; if
+ * they re-signed a credential with another account and hold none for it, that
+ * credential now names the account that signed in. Either way the result
+ * names the account, so the switch is shown, not hidden.
+ */
+
+type SignInOutcome = 
+/** A new credential for the account that signed in. */
+'new'
+/** The credential signed in again as the account it already named. */
+ | 'same'
+/** The account already had a credential: the home now belongs to it. */
+ | 'attached'
+/** The credential named another account; it now names the one that signed in. */
+ | 'identity-changed';
 
 /** What `cloud.capabilities` answers. */
 interface CloudMachineCapabilities {
@@ -931,13 +908,13 @@ type ReclaimDiskEstimateState = {
     measuredAt: string;
 };
 
-interface LinearIssue {
-    identifier: string;
-    title: string;
-    state: string;
-    assignee?: string;
-    url: string;
-}
+/**
+ * WHAT MONITORS MATCHED, AT REST (POD-155): `monitor_notices`, one row per monitor and occurrence.
+ * The monitors themselves are the `subscriptions` rows (`store/events.ts`). Not synced, so no write
+ * here is captured. `modules/monitors/` decides what is written and what is sent.
+ */
+
+type MonitorNoticeState = 'pending' | 'sent' | 'dropped';
 
 /** One machine for which the setting was saved, including machines that are away. */
 interface RaisedDaemon {
@@ -1018,6 +995,71 @@ interface PersonCorrection {
     /** Said in enough sessions to be a project rule. The page drops those the files have. */
     readonly proposed: boolean;
 }
+
+/**
+ * PERSON MEMORY STORE (POD-7745, person memory design §9.1).
+ *
+ * `memory_facts` holds one row per fact about a person, replaced ones included
+ * (history); `memory_fact_evidence` one row per write that made or kept a fact.
+ * Every query here is prepared once and served by an index; the service
+ * (`modules/person-memory/service.ts`) asks by intent.
+ *
+ * `memory_facts` is a synced table (record `memoryFact`): every write runs as one
+ * change-log commit (`ChangeLogCommit`, POD-6920), so the change log and the
+ * table commit or roll back together, as the notice inbox and the Concertmaster
+ * conversation do.
+ *
+ * SEARCH (`memory_facts_search`, design §7.2). SQLite searches through an FTS5
+ * table over the fact text, external content on `memory_facts`, fed by three
+ * triggers and rebuilt at boot ({@link PersonMemoryRepository.ensureSearch}), as
+ * the conversation search does. Postgres matches the same `tsvector` the
+ * conversation search uses (`search-pg.ts`), computed over the one person's facts
+ * that `idx_memory_facts_owner` finds (a few hundred at most), so it has no text
+ * index of its own: the planner seeks the owner index first. A store without FTS5 (or a further
+ * workspace on a SQLite database) falls back to the substring match, which
+ * recall runs after the ranked match anyway.
+ *
+ * RETENTION IN THE QUERY (§9.1). The memory section orders a scope's recent slice
+ * by retention, computed from the stored epoch-millisecond numbers as the age in
+ * half-lives, `(now − reinforced_at_ms) / half_life_ms`, which runs the same on
+ * both engines; retention is `2^−age`, so the smallest age is the highest
+ * retention. Nothing stores retention: it changes every minute.
+ */
+
+/** A fact as the domain reads it. */
+interface MemoryFactRow {
+    readonly id: string;
+    readonly ownerUserId: UserId;
+    readonly scope: string;
+    /** The bot's session id for an `agent` fact; `''` for the shared memory. */
+    readonly botId: string;
+    readonly tier: string;
+    readonly text: string;
+    readonly normalized: string;
+    readonly saidByPerson: boolean;
+    readonly learnedBySessionId: SessionId | null;
+    readonly learnedByName: string | null;
+    readonly createdAt: string;
+    readonly halfLifeMs: number | null;
+    readonly reinforcedAtMs: number;
+    readonly fadesAtMs: number | null;
+    readonly replacedBy: string | null;
+    readonly validUntil: string | null;
+    readonly pinned: boolean;
+}
+/** One write that made or kept a fact. */
+interface NewMemoryEvidence {
+    readonly id: string;
+    readonly factId: string;
+    readonly kind: 'write' | 'reinforce' | 'replace' | 'edit' | 'pin' | 'unpin';
+    readonly at: string;
+    readonly atMs: number;
+    readonly sessionId: SessionId | null;
+    readonly messageId: string | null;
+    readonly saidByPerson: boolean;
+}
+/** One evidence row as the export reads it. */
+type MemoryEvidenceRow = NewMemoryEvidence;
 
 /**
  * PERSON MEMORY (POD-7745, person memory design §5–§9, §11).
@@ -1219,61 +1261,6 @@ type DiscoveredRepo = {
     /** Names of other machines that carry the same repo (origin match). */
     alsoOn: string[];
 };
-
-/**
- * A workspace's plan limits, as {@link PodiumPlugin.workspaceLimits} answers them: counts of
- * `active` and `invited` memberships, of live machines (neither revoked nor superseded), and
- * the stored bytes of the workspace's files. `upgradeUrl` is where a refusal sends the person.
- */
-interface WorkspaceLimits {
-    readonly members?: number;
-    readonly machines?: number;
-    readonly storedBytes?: number;
-    readonly upgradeUrl?: string;
-    /**
-     * The plan's cloud machines (design record docs/design/cloud-machines.md 5.10). Absent: the
-     * plan has none, and `cloud.capabilities` answers disabled. The worker checks sizes
-     * and both awake counts when admitting a create or wake (cloud-sandboxes.md 3.12).
-     */
-    readonly cloudMachines?: {
-        readonly perMember: number;
-        readonly awakePerMember: number;
-        readonly awakePerWorkspace: number;
-        readonly sizes: readonly CloudMachineSize[];
-        readonly awakeHoursPerMonth?: number;
-    };
-}
-
-/** One edge endpoint in a dep report: enough to render "#12 title (open, blocks)". */
-interface DepReportRef {
-    seq: number;
-    title: string;
-    type: string;
-    closed: boolean;
-}
-/** Per-issue dependency status inside a set (epic subtree or repo) — see depReport(). */
-interface DepReportEntry {
-    id: IssueId;
-    seq: number;
-    title: string;
-    stage: string;
-    closedReason?: string | null;
-    priority: number;
-    closed: boolean;
-    blocked: boolean;
-    ready: boolean;
-    /** Outgoing deps: issues this one waits on. */
-    deps: DepReportRef[];
-    /** Incoming deps: issues waiting on this one. */
-    dependents: DepReportRef[];
-}
-
-/** One collaborator of a task (POD-6290): a member with a start or join record. */
-interface IssueCollaborator {
-    userId: UserId;
-    joinedAt: string;
-    via: IssueJoinVia | null;
-}
 
 /**
  * ONE ACCOUNT'S TOKEN USAGE: the hour×model buckets for the last 7 days,
@@ -5250,6 +5237,17 @@ type Output_issues_mailSend = ({
     status: "unread";
 });
 type Output_issues_monitorShow = {
+    command?: undefined | {
+        approval: "approved" | "refused" | "waiting";
+        command: string;
+        everyMs: number;
+        folder: string;
+        machineId: string & z.BRAND<"MachineId">;
+        machineName: string;
+        outcome?: string | undefined;
+        output?: string | undefined;
+        ranAt?: string | undefined;
+    };
     monitor: {
         createdAt: string;
         createdBySessionId?: string | undefined;
@@ -8214,6 +8212,16 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 mutationId?: string | undefined;
             };
             output: Output_issues_addComment;
+            meta: unknown;
+        }>;
+        "monitorRevoke": TRPC.TRPCMutationProcedure<{
+            input: {
+                id: string;
+            };
+            output: {
+                id: string;
+                paused: string[];
+            };
             meta: unknown;
         }>;
         "monitorShow": TRPC.TRPCQueryProcedure<{

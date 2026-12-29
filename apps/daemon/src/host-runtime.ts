@@ -259,7 +259,7 @@ import { type PortableStateControl, PortableStateFence } from './portable-state-
 import { createPreviewPortFinder } from './preview-ports/finder'
 import { podiumProcesses, sessionFolders } from './preview-ports/podium-processes'
 import { PreviewTunnels } from './preview-relay/tunnels'
-import { projectCommandEnv } from './project-commands/env'
+import { plainCommandEnv, projectCommandEnv } from './project-commands/env'
 import { plannedSetups } from './project-commands/first-turn'
 import { RunningApps } from './project-commands/running-apps'
 import { runTeardown } from './project-commands/teardown'
@@ -286,6 +286,7 @@ import {
   engineSocketRoot,
 } from './runtime/host'
 import { createDaemonMachineRuntime, type DaemonMachineRuntime } from './runtime/machine-runtime'
+import { monitorRunCommand } from './runtime/monitor-run-command'
 import type { ClientTerminalKind } from './runtime/opencode-attach'
 import { createClientTerminalsFor } from './runtime/opencode-attach'
 import { createScopeMonitor } from './runtime/scope-monitor'
@@ -2880,6 +2881,11 @@ export async function createDaemonHostRuntime(args: {
   args.machineCommandKinds?.register(
     'tests.run',
     testsRunCommand({ env: (folders) => projectCommandEnv(ctx, folders) }),
+  )
+  // One run of a command monitor (POD-161), only when its person approved it.
+  args.machineCommandKinds?.register(
+    'monitor.run',
+    monitorRunCommand({ env: () => plainCommandEnv(ctx) }),
   )
   args.machineCommandKinds?.register(
     'issue.cleanup',

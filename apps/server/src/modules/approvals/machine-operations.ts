@@ -105,6 +105,7 @@ export function machineOperationOf(
     case 'workflow-publish':
     case 'workflow-set-default':
     case 'automation-schedule':
+    case 'monitor-command':
       return undefined
   }
 }

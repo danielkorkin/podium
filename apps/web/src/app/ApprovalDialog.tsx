@@ -74,7 +74,7 @@ const ApprovalCard = observer(function ApprovalCard({
     >
       <div className="mb-1 text-sm font-semibold">Agent requests approval</div>
       <RequestedFrom machineId={request.machineId} issueId={request.issueId} />
-      <p className="mb-2 rounded-md border bg-muted px-3 py-2 font-mono text-[13px]">
+      <p className="mb-2 max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words rounded-md border bg-muted px-3 py-2 font-mono text-[13px]">
         {op.success
           ? describeApprovalOp(op.data)
           : 'an operation this version of Podium cannot show — update the app to decide it'}

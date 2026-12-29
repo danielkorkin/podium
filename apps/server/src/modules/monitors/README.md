@@ -9,6 +9,7 @@ A monitor is a row of `subscriptions`: who is told (`subscriber`), of which `eve
 | `packages/model/src/monitors/catalogue.ts` | Every event, once: its sources, filters and text. The help, the checks, the matching and the app read it. |
 | `occurrence.ts` | What a source reports (`MonitorOccurrence`) and what a source is (`MonitorSource`). |
 | `sources/` | One file for each family of events. |
+| `command-job.ts`, `command-run.ts` | The runs of command monitors: `monitors.command` plans one monitor's, and the machine command `monitor.run` is one of them. |
 | `reactions.ts` | The saved records that sources report, and what a session's exit, restart or deletion does to its monitors. |
 | `add.ts`, `rights.ts` | What may be added, and who may watch what. Rights are asked again before a notice is sent. |
 | `engine.ts` | Matches occurrences to monitors and saves one `monitor_notices` row for each pair. |
@@ -64,6 +65,37 @@ What an occurrence must say:
 - `causedBySessionId` when a session did it; that session is not told.
 
 Grouping, waking, the brakes, expiry, `once` and the message are the engine's. A source never sends.
+
+A source that turns its monitor off by itself raises one last occurrence whose key starts with
+`PAUSED_OCCURRENCE`, before it does so: the notice is sent though the monitor is off, and it is not
+the one a `once` monitor waits for.
+
+## Command monitors
+
+`command.changed`, `command.failed` and `command.matched` run a shell line on a machine
+(`sources/command.ts`).
+
+- **The content is fixed when the monitor is added.** Machine, folder, command and interval go into
+  `monitor_commands`; nothing changes them, and a change is a new monitor.
+- **The person approves exactly that content**, by its SHA-256, in `monitor_command_approvals`. The
+  monitor's job files the request from the row; `approvals.request` refuses this operation from an
+  agent. Only the owner of the monitor's session can approve, signed in as themselves (`personOf`): no
+  admin for another member, and no agent, the away-mode overseer included. A scope that lets an
+  agent act for its person must keep failing `personOf`. The person must have `use` on the machine
+  when they approve and at every run.
+- **The approval is asked for twice**: when a run is planned, and again when it is handed to the
+  machine, where the body is built from the row.
+- **Limits**: 60 seconds or more from the end of a run to the next, 60 seconds for a run, 16 KB of
+  output kept, one run at a time for a monitor and five on a machine. After five failures in a row
+  the monitor is paused and says so. A machine that is offline or was cut off is not a failure.
+- **Output is data.** A notice quotes one cleaned line of it; `podium monitor show` has the rest.
+- They belong to sessions only: a task can pass to another person, and the output must not.
+- **The person can take an approval back**: `podium monitor revoke <id>` (`issues.monitorRevoke`), signed
+  in as themselves like the approval. In one transaction the approval goes, and every monitor of theirs
+  that runs that content is paused and its run stopped. Turned on again, a monitor asks again. An
+  approval outlives its monitors: revoke it before the last one is removed.
+- **A script is not part of the content.** If the command runs one, later changes to it run without a
+  new approval, and the request says so.
 
 ## Parked, exited and deleted subscribers
 

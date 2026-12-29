@@ -2170,6 +2170,22 @@ export const issueMonitorTestContract = {
   conflict: 'append',
 } as const satisfies MutatingCommandContract
 
+/** A person takes back their approval of what one of their command monitors runs (POD-161). */
+export const issueMonitorRevokeContract = {
+  name: 'issues.monitorRevoke',
+  version: 1,
+  visibility: ISSUE_VISIBILITY,
+  input: monitorInput,
+  policy: ADDITIVE_POLICY,
+  exposure: SERVED_TO_CLI,
+  delivery: WRITE_DELIVERY,
+  redaction: ISSUE_REDACTION,
+  ownership: CREATES_NOTHING,
+  attribution: ISSUE_ATTRIBUTION,
+  errorConsistency: UNTARGETED_ERRORS,
+  conflict: 'append',
+} as const satisfies MutatingCommandContract
+
 export const issueSubscriptionAddContract = {
   name: 'issues.subscriptionAdd',
   version: 1,
@@ -2393,6 +2409,7 @@ export const ISSUE_CONTRACTS = {
   stop: issueStopContract,
   subscriptionAdd: issueSubscriptionAddContract,
   subscriptionList: issueSubscriptionListContract,
+  monitorRevoke: issueMonitorRevokeContract,
   monitorShow: issueMonitorShowContract,
   monitorTest: issueMonitorTestContract,
   supersede: issueSupersedeContract,

@@ -196,6 +196,7 @@ export const PURE_FACTORIES: readonly { name: string; reason: string }[] = [
   { name: 'defineMonitorDeliveryJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'defineLimitsJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'defineMachineLevelsJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
+  { name: 'defineMonitorCommandJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'defineAttentionPushJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'defineNeedsYouJob', reason: 'a job kind, registered in `jobKinds` (listed)' },
   { name: 'defineBlobDeletionJob', reason: 'a job kind, registered in `jobKinds` (listed)' },

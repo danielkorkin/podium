@@ -64,6 +64,8 @@ import './modules/issues/worktree-ensure-command'
 import './modules/issues/worktree-setup-command'
 import './modules/issues/tests-run-command'
 import './modules/issues/worktree-remove-command'
+// A command monitor's run (POD-161): its end lets the background worker read the result.
+import './modules/monitors/command-run'
 // An issue's git actions as machine commands (POD-8067).
 import './modules/issues/issue-git-commands'
 // A session's run (POD-8068): created by any process that starts or wakes a session, its end

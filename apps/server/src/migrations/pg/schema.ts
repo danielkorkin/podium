@@ -4107,6 +4107,72 @@ export const stewardState = pgTable(
   (table) => [primaryKey({ name: 'steward_state_pk', columns: [table.workspaceId, table.key] })],
 )
 
+export const monitorCommands = pgTable(
+  'monitor_commands',
+  {
+    monitorId: textC('monitor_id').notNull().$type<SqliteRow<'monitorCommands'>['monitorId']>(),
+    userId: textC('user_id').notNull().$type<SqliteRow<'monitorCommands'>['userId']>(),
+    machineId: textC('machine_id').notNull().$type<SqliteRow<'monitorCommands'>['machineId']>(),
+    folder: textC('folder').notNull().$type<SqliteRow<'monitorCommands'>['folder']>(),
+    command: textC('command').notNull().$type<SqliteRow<'monitorCommands'>['command']>(),
+    everyMs: int8('every_ms').notNull().$type<SqliteRow<'monitorCommands'>['everyMs']>(),
+    hash: textC('hash').notNull().$type<SqliteRow<'monitorCommands'>['hash']>(),
+    requestId: textC('request_id').$type<SqliteRow<'monitorCommands'>['requestId']>(),
+    commandId: textC('command_id').$type<SqliteRow<'monitorCommands'>['commandId']>(),
+    nextAt: int8('next_at').$type<SqliteRow<'monitorCommands'>['nextAt']>(),
+    resultHash: textC('result_hash').$type<SqliteRow<'monitorCommands'>['resultHash']>(),
+    matched: boolean('matched')
+      .notNull()
+      .default(false)
+      .$type<SqliteRow<'monitorCommands'>['matched']>(),
+    failures: int8('failures')
+      .notNull()
+      .default(0)
+      .$type<SqliteRow<'monitorCommands'>['failures']>(),
+    outcome: textC('outcome').$type<SqliteRow<'monitorCommands'>['outcome']>(),
+    output: textC('output').$type<SqliteRow<'monitorCommands'>['output']>(),
+    ranAt: isoTimestamp('ran_at').$type<SqliteRow<'monitorCommands'>['ranAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'monitorCommands'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({ name: 'monitor_commands_pk', columns: [table.workspaceId, table.monitorId] }),
+    index('idx_monitor_commands_content').on(table.workspaceId, table.userId, table.hash),
+    foreignKey({
+      name: 'fk_monitor_commands_monitor_id_subscriptions_id_fk',
+      columns: [table.workspaceId, table.monitorId],
+      foreignColumns: [subscriptions.workspaceId, subscriptions.id],
+    }).onDelete('cascade'),
+  ],
+)
+
+export const monitorCommandApprovals = pgTable(
+  'monitor_command_approvals',
+  {
+    userId: textC('user_id').notNull().$type<SqliteRow<'monitorCommandApprovals'>['userId']>(),
+    hash: textC('hash').notNull().$type<SqliteRow<'monitorCommandApprovals'>['hash']>(),
+    machineId: textC('machine_id')
+      .notNull()
+      .$type<SqliteRow<'monitorCommandApprovals'>['machineId']>(),
+    folder: textC('folder').notNull().$type<SqliteRow<'monitorCommandApprovals'>['folder']>(),
+    command: textC('command').notNull().$type<SqliteRow<'monitorCommandApprovals'>['command']>(),
+    everyMs: int8('every_ms').notNull().$type<SqliteRow<'monitorCommandApprovals'>['everyMs']>(),
+    approvedAt: isoTimestamp('approved_at')
+      .notNull()
+      .$type<SqliteRow<'monitorCommandApprovals'>['approvedAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'monitorCommandApprovals'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'monitor_command_approvals_pk',
+      columns: [table.workspaceId, table.userId, table.hash],
+    }),
+  ],
+)
+
 export const monitorNotices = pgTable(
   'monitor_notices',
   {

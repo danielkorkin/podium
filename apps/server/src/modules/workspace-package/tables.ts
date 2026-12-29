@@ -130,6 +130,8 @@ export const EXPORT_RULES: Readonly<Record<WorkspaceTableName, ExportRule>> = {
   message_wake_cooldowns: ROWS,
   messages: ROWS,
   monitor_notices: ROWS,
+  monitor_commands: ROWS,
+  monitor_command_approvals: ROWS,
   native_login_attempts: ROWS,
   native_login_opt_ins: ROWS,
   native_login_transfers: ROWS,

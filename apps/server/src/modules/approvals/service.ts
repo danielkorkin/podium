@@ -143,6 +143,7 @@ export const SERVER_APPROVAL_OPS: ReadonlySet<ApprovalOp['kind']> = new Set([
   'workflow-publish',
   'workflow-set-default',
   'automation-schedule',
+  'monitor-command',
 ])
 
 export const isServerApprovalOp = (op: ApprovalOp): boolean => SERVER_APPROVAL_OPS.has(op.kind)
@@ -236,7 +237,11 @@ export class ApprovalService {
       approvalId: id,
       machineId: approval.machineId,
       sessionId: approval.sessionId,
-      op: describeApprovalOp(approval.op),
+      // Every member may read the log; a monitor's command is its person's.
+      op:
+        approval.op.kind === 'monitor-command'
+          ? "run a monitor's command"
+          : describeApprovalOp(approval.op),
       ...extra,
     })
   }
@@ -264,15 +269,20 @@ export class ApprovalService {
     const sessionId = asSessionId(String(raw.sessionId ?? ''))
     const machineId = asMachineId(String(raw.machineId ?? ''))
     if (!sessionId || !machineId) throw new Error('approval request lost its relay context')
-    const wanted = JSON.stringify(op)
-    for (const row of await this.deps.effects.listAwaiting(APPROVAL_EFFECT_KIND, AWAITING_LIMIT)) {
-      const waiting = approvalOf(row)
-      if (waiting?.machineId === machineId && JSON.stringify(waiting.op) === wanted) {
-        return {
-          id: row.id,
-          status: 'pending',
-          message: `already requested (${row.id}) — awaiting approval in the Podium UI`,
-        }
+    // Filed only from a monitor's own row ({@link requestMonitorCommand}): what an agent sends here
+    // could name another person, or a machine other than the one it shows.
+    if (op.kind === 'monitor-command')
+      throw new SyncWriteRefused({
+        kind: 'unauthorized',
+        message:
+          'a monitor asks for its own approval: podium monitor add command.changed --run "…"',
+      })
+    const waiting = await this.sameWaiting(op, machineId)
+    if (waiting) {
+      return {
+        id: waiting,
+        status: 'pending',
+        message: `already requested (${waiting}) — awaiting approval in the Podium UI`,
       }
     }
     const issueId = await this.deps.sessionIssueId(sessionId)
@@ -319,6 +329,55 @@ export class ApprovalService {
       status: 'pending',
       message: `requested — awaiting the operator's decision in the Podium UI`,
     }
+  }
+
+  /** The id of an identical request that waits for the same machine. */
+  private async sameWaiting(op: ApprovalOp, machineId: MachineId): Promise<string | undefined> {
+    const wanted = JSON.stringify(op)
+    return (await this.deps.effects.listAwaiting(APPROVAL_EFFECT_KIND, AWAITING_LIMIT)).find(
+      (row) => {
+        const waiting = approvalOf(row)
+        return waiting?.machineId === machineId && JSON.stringify(waiting.op) === wanted
+      },
+    )?.id
+  }
+
+  /**
+   * A command monitor's request (POD-161), filed by its job from the monitor's row, in the job's
+   * transaction; answers the record's id. Its target is the session, never the task: the task's
+   * readers would see the command.
+   */
+  async requestMonitorCommand(
+    op: Extract<ApprovalOp, { kind: 'monitor-command' }>,
+    sessionId: SessionId,
+    writer: Pick<LedgerWriter, 'commit'>,
+  ): Promise<string> {
+    const { machineId, userId } = op
+    const waiting = await this.sameWaiting(op, machineId)
+    if (waiting) return waiting
+    const approval: ApprovalEffectInput = { op, machineId, sessionId, issueId: null }
+    const id = `apr_${randomUUID()}`
+    await writer.commit({
+      write: async (scope) =>
+        await this.deps.effects.insert(
+          scope,
+          {
+            id,
+            kind: APPROVAL_EFFECT_KIND,
+            target: { kind: 'session', id: sessionId },
+            input: approval,
+            deadlineAt: undefined,
+            createdBy: userId,
+            actor: `session:${sessionId}`,
+            gated: true,
+            stage: AWAITING_DECISION_STAGE,
+            deciders: [userId],
+          },
+          this.deps.nowMs(),
+        ),
+    })
+    await this.log(id, approval, 'issue.approval_requested')
+    return id
   }
 
   /** Read one request's state (no side effects). */

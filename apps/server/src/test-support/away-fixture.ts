@@ -296,6 +296,21 @@ export async function awayFixture() {
             createdAt: LONG_AGO,
           }),
       ),
+    /** A command monitor's request for approval (POD-161). */
+    monitorCommand: async (sessionId: SessionId) =>
+      await reg.services.approvals.requestMonitorCommand(
+        {
+          kind: 'monitor-command',
+          userId: me,
+          machineId,
+          machineName: 'box',
+          folder: '/r',
+          command: 'make check',
+          everyMs: 60_000,
+        },
+        sessionId,
+        reg.services.away.writer,
+      ),
     answers: async (sessionId: SessionId) => {
       const on = await store.effects.liveOnTargets([{ kind: 'session', id: sessionId }])
       return (await store.effects.getMany(on.map((e) => e.id))).filter(

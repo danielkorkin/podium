@@ -295,6 +295,9 @@ export const MACHINE_ID_SITES: readonly string[] = [
   'machine_reports_parked.machine_id',
   'machine_setting_state.machine_id',
   'machines.id',
+  // What command monitors run, and what was approved (POD-161).
+  'monitor_command_approvals.machine_id',
+  'monitor_commands.machine_id',
   'native_login_attempts.machine_id',
   'native_login_transfers.machine_id',
   'repos.machine_id',

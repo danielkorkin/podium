@@ -21,6 +21,7 @@ import type { JobOutcome } from '../jobs/kinds'
 import type { MessageDeliveryService } from '../messages/service'
 import type { SessionFacts } from '../sessions/facts'
 import { isExpired } from './engine'
+import { PAUSED_OCCURRENCE } from './occurrence'
 import { watchRefusal } from './rights'
 import {
   type ResolvedSubscriber,
@@ -78,7 +79,8 @@ export async function deliverDue(
     const told: Told[] = []
     for (const notice of rows) {
       const monitor = monitors.get(notice.monitorId)
-      if (!monitor?.enabled || !subscriber) continue
+      if (!monitor || !subscriber) continue
+      if (!monitor.enabled && !notice.occurrence.startsWith(PAUSED_OCCURRENCE)) continue
       if (!refused.has(monitor.id))
         refused.set(monitor.id, (await watchRefusal(store, monitor, subscriber)) !== undefined)
       if (refused.get(monitor.id)) continue
@@ -109,9 +111,11 @@ export async function deliverDue(
       })
     }
     await settle(deps, rows, sent)
-    // A sample or a dropped notice was not the one a `once` monitor waited for.
+    // A sample, a pause or a dropped notice was not the one a `once` monitor waited for.
     const isIts = (n: MonitorNoticeRow, m: Subscription) =>
-      n.monitorId === m.id && !n.occurrence.startsWith(TEST_OCCURRENCE)
+      n.monitorId === m.id &&
+      !n.occurrence.startsWith(TEST_OCCURRENCE) &&
+      !n.occurrence.startsWith(PAUSED_OCCURRENCE)
     for (const monitor of [...monitors.values()])
       if (monitor.once && [...sent].some((n) => isIts(n, monitor))) {
         await deps.removeMonitor(monitor.id)

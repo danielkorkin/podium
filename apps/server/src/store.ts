@@ -142,6 +142,7 @@ import { MachinesRepository, RETIRED_MACHINE_SENTINELS } from './store/machines'
 import { MaintenanceRepository } from './store/maintenance'
 import { MemberWindowPresenceRepository } from './store/member-window-presence'
 import { MessagesRepository, messageExpiryDeadline } from './store/messages'
+import { MonitorCommandsRepository } from './store/monitor-commands'
 import { MonitorNoticesRepository } from './store/monitors'
 import { NativeLoginsRepository } from './store/native-logins'
 import { NeedsYouReads } from './store/needs-you'
@@ -1641,6 +1642,8 @@ export class SessionStore {
   readonly ruleCorrections: RuleCorrectionsRepository
   /** What monitors matched, waiting to be sent or already sent (POD-155). */
   readonly monitorNotices: MonitorNoticesRepository
+  /** What command monitors run, and what each person approved of it (POD-161). */
+  readonly monitorCommands: MonitorCommandsRepository
   /** One row per run of a plan quota window (POD-1571) — the only place Podium
    *  keeps a quota number after the live read that produced it goes stale. */
   readonly quotaHistory: QuotaHistoryRepository
@@ -1882,6 +1885,7 @@ export class SessionStore {
     this.overseer = new OverseerRepository(this.queries)
     this.ruleCorrections = new RuleCorrectionsRepository(this.queries)
     this.monitorNotices = new MonitorNoticesRepository(this.queries)
+    this.monitorCommands = new MonitorCommandsRepository(this.queries)
     this.quotaHistory = new QuotaHistoryRepository(
       this.queries,
       { database, workspaceId },

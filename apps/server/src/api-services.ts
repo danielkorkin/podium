@@ -195,6 +195,7 @@ import { makeSpawnOnWake } from './modules/messages/spawn'
 import type { MessageWriter } from './modules/messages/writer'
 import type { MonitorDeliveryDeps } from './modules/monitors/delivery'
 import { MonitorEngine } from './modules/monitors/engine'
+import { approveMonitorCommand } from './modules/monitors/sources/command'
 import type { SubscriberReads } from './modules/monitors/subscriber'
 import { NoticeService } from './modules/notices/emit'
 import { CommentMentions } from './modules/notices/mentions'
@@ -2119,6 +2120,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       )
     },
     executeServerOp: async (op, sessionId) => {
+      if (op.kind === 'monitor-command') return await approveMonitorCommand(store, op, now())
       const caller = await workflowCallerForCapability(
         await sessionPrincipals.capabilityForSession(sessionId),
       )

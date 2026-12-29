@@ -1561,6 +1561,12 @@ function issueWriteInputs(via: 'trpc' | 'sync'): Record<string, readonly ApiAlon
         }),
       },
     ],
+    [key('monitorRevoke')]: [
+      {
+        name: 'a monitor that is not there',
+        input: () => ({ id: 'sub_none' }),
+      },
+    ],
     [key('monitorTest')]: [
       {
         name: 'a monitor that is not there',
