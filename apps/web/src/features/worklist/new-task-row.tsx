@@ -61,7 +61,7 @@ export function NewTaskRow(): JSX.Element {
         <span className="min-w-0 flex-1 truncate text-left">New task</span>
         {chord && (
           <span
-            className="shell-type-micro mono-timer flex-none text-text-faint"
+            className="shell-type-micro mono-timer flex-none text-text-dim"
             aria-hidden="true"
             data-testid="new-task-chord"
           >

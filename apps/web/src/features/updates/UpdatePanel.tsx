@@ -326,7 +326,7 @@ export function UpdatePanel({
                   <summary className="cursor-pointer font-medium text-muted-foreground">
                     Technical details
                   </summary>
-                  <pre className="mt-2 font-mono text-[10px] leading-[1.5] whitespace-pre-wrap text-muted-foreground">
+                  <pre className="mt-2 font-mono text-[11px] leading-[1.5] whitespace-pre-wrap text-muted-foreground">
                     {view.error.detail}
                   </pre>
                 </details>
@@ -370,7 +370,7 @@ export function UpdatePanel({
                 <summary className="cursor-pointer text-muted-foreground">
                   Service-worker state
                 </summary>
-                <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
                   controller={reloadStatus.snapshot.controller ?? 'none'} · active=
                   {reloadStatus.snapshot.active ?? 'none'} · installing=
                   {reloadStatus.snapshot.installing ?? 'none'} · waiting=

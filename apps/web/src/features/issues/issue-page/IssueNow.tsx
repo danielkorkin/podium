@@ -91,7 +91,7 @@ export const IssueNow = observer(function IssueNow({
   // is worth one quiet line; the roster in the rail owns who has ever been here.
   if (shown.length === 0) {
     return (
-      <p className="mb-9 font-mono text-[10px] text-text-faint" data-testid="issue-now">
+      <p className="mb-9 font-mono text-[11px] text-text-dim" data-testid="issue-now">
         {total} session{total === 1 ? '' : 's'} · none working
       </p>
     )
@@ -110,7 +110,7 @@ export const IssueNow = observer(function IssueNow({
             ink the theme has, while the row's amber tint sat at 4.5%. */}
         <span
           className={cn(
-            'ml-auto font-mono text-[10px] tabular-nums',
+            'ml-auto font-mono text-[11px] tabular-nums',
             working > 0 ? 'text-live' : 'text-attention',
           )}
         >
@@ -158,7 +158,7 @@ export const IssueNow = observer(function IssueNow({
       })}
 
       {restCount > 0 && (
-        <p className="px-3.5 py-2 font-mono text-[10px] text-text-faint">
+        <p className="px-3.5 py-2 font-mono text-[11px] text-text-dim">
           {restCount} more session{restCount === 1 ? '' : 's'} — see the roster
         </p>
       )}

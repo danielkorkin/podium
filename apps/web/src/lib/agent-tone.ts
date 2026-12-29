@@ -1,11 +1,8 @@
-import {
-  parseServedDescriptors,
-  resolveDescriptors,
-} from '@podium/harness/browser'
-import type { HarnessDescriptorWire } from '@podium/protocol'
+import { parseServedDescriptors, resolveDescriptors } from '@podium/harness/browser'
 import type { AgentKind } from '@podium/model/browser'
+import type { HarnessDescriptorWire } from '@podium/protocol'
 import { SquareTerminal } from 'lucide-react'
-import { createElement, type ComponentType } from 'react'
+import { type ComponentType, createElement } from 'react'
 import {
   ClaudeCodeIcon,
   CursorIcon,
@@ -35,7 +32,7 @@ const GLYPH_TONE_FALLBACK = 'text-foreground'
 const CHIP_TINT_FALLBACK = 'border-border-strong bg-chip text-foreground'
 const FLEET_TILE_TINT_FALLBACK = 'border-border-strong bg-chip text-foreground'
 /** A parked (hibernated) agent's tile — `KindIcon`'s `dimmed` pair, verbatim. */
-const FLEET_TILE_TINT_PARKED = 'border-hairline-bar bg-muted text-muted-foreground/70'
+const FLEET_TILE_TINT_PARKED = 'border-hairline-bar bg-muted text-text-dim'
 /** Official Grok light mark in both themes: black swirl on a white field.
  *  The dark invert was too loud on Dark Ink. The glyph is `currentColor`. */
 const GROK_TILE_TINT = 'border-zinc-950/15 bg-white text-zinc-950'
@@ -105,7 +102,10 @@ export function descriptorForKind(
 }
 
 /** Glyph colour for an agent-kind icon at rest. Total. */
-export function agentGlyphTone(kind: WireHarnessKind, served?: readonly HarnessDescriptorWire[]): string {
+export function agentGlyphTone(
+  kind: WireHarnessKind,
+  served?: readonly HarnessDescriptorWire[],
+): string {
   const bg = brandBgFor(kind, served)
   return (bg && GLYPH_TONE_BY_BG[bg]) ?? GLYPH_TONE_FALLBACK
 }
@@ -113,7 +113,10 @@ export function agentGlyphTone(kind: WireHarnessKind, served?: readonly HarnessD
 /** 20px chip behind the glyph (work-list agent rows): Claude wears its clay,
  *  Grok the light mark, other harnesses a quiet navy — solid fills so a chip
  *  never ghosts through a neighbour. Total. */
-export function agentChipTint(kind: WireHarnessKind, served?: readonly HarnessDescriptorWire[]): string {
+export function agentChipTint(
+  kind: WireHarnessKind,
+  served?: readonly HarnessDescriptorWire[],
+): string {
   const bg = brandBgFor(kind, served)
   return (bg && CHIP_TINT_BY_BG[bg]) ?? CHIP_TINT_FALLBACK
 }
@@ -243,4 +246,3 @@ export function agentIconFor(
   if (descriptor && descriptor.kind !== 'shell') return dataIconFor(descriptor)
   return undefined
 }
-

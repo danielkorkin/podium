@@ -353,7 +353,7 @@ const CompactAction = observer(function CompactAction({ session }: { session: Se
       <p
         id={hintId}
         role="status"
-        className="mt-1.5 text-center text-[9px] leading-relaxed text-text-dim"
+        className="mt-1.5 text-center text-[11px] leading-relaxed text-text-dim"
       >
         {asking
           ? 'Waiting for the agent to confirm.'
@@ -371,7 +371,7 @@ const COMPACT_FOLLOW_MS = 2 * 60 * 1000
 
 function AccuracyBadge({ accuracy }: { accuracy: ContextQuantity['accuracy'] | undefined }) {
   return accuracy ? (
-    <span className="rounded-[4px] border border-hairline-bar px-1.5 py-0.5 text-[9px] font-normal capitalize text-text-dim">
+    <span className="rounded-[4px] border border-hairline-bar px-1.5 py-0.5 text-[11px] font-normal capitalize text-text-dim">
       {accuracy}
     </span>
   ) : null
@@ -398,7 +398,7 @@ const ContextReadingBadge = observer(function ContextReadingBadge({
     <>
       <ContextLastKnownAge session={session} />
       {session.contextState !== 'available' && (
-        <span className="rounded-[4px] border border-hairline-bar px-1.5 py-0.5 text-[9px] text-text-dim">
+        <span className="rounded-[4px] border border-hairline-bar px-1.5 py-0.5 text-[11px] text-text-dim">
           {
             {
               stale: 'Stale',
@@ -433,7 +433,7 @@ function Quantity({
       </span>
       {value && (
         <span
-          className={showAccuracy ? 'text-[9px] text-text-dim' : 'sr-only'}
+          className={showAccuracy ? 'text-[11px] text-text-dim' : 'sr-only'}
         >{` (${value.accuracy})`}</span>
       )}
     </span>
@@ -508,7 +508,7 @@ const ContextSummary = observer(function ContextSummary({ session }: { session: 
               <span className="text-text-dim">used</span>
             </dd>
           </div>
-          <div className="mt-1 text-[10px] text-text-dim">
+          <div className="mt-1 text-[11px] text-text-dim">
             <dt className="sr-only">Available context</dt>
             <dd>
               of <Quantity value={session.contextCapacity} showAccuracy={false} /> tokens
@@ -530,7 +530,7 @@ const ContextSummary = observer(function ContextSummary({ session }: { session: 
           />
         )}
       </div>
-      <dl className="mt-2 flex items-baseline justify-between gap-3 text-[10px] text-text-dim">
+      <dl className="mt-2 flex items-baseline justify-between gap-3 text-[11px] text-text-dim">
         <div>
           <dt className="sr-only">Remaining tokens</dt>
           <dd title={remaining ? `${quantityText(remaining)} tokens remaining` : undefined}>
@@ -559,7 +559,7 @@ const ContextSummary = observer(function ContextSummary({ session }: { session: 
         <p className="mt-2 font-medium text-warning">Over capacity</p>
       )}
       {session.contextProvenance === 'legacy-percent' && (
-        <p className="mt-2 text-[10px] text-text-dim">
+        <p className="mt-2 text-[11px] text-text-dim">
           Percentage-only report. Token counts and capacity are unknown.
         </p>
       )}
@@ -575,7 +575,7 @@ const ContextBasisNote = observer(function ContextBasisNote({
   const occupancy = session.contextOccupancy
   if (!occupancy) return null
   return (
-    <p className="mt-1.5 text-[9px] text-text-dim">
+    <p className="mt-1.5 text-[11px] text-text-dim">
       {occupancy.basis === 'last-request'
         ? 'Based on last request'
         : occupancy.basis === 'native-estimate'
@@ -597,7 +597,7 @@ const ContextMeasurementDetails = observer(function ContextMeasurementDetails({
     return null
   return (
     <div className="mt-3 border-t border-hairline-soft pt-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[9px] text-text-dim">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[11px] text-text-dim">
         {session.contextObservedModel && (
           <p className="min-w-0 break-words">
             <span className="sr-only">Measured model: </span>
@@ -629,7 +629,7 @@ const ContextMeasurementDetails = observer(function ContextMeasurementDetails({
             <span>Compaction policy</span>
             <ChevronDown className="size-3 -rotate-90 text-text-dim group-open:rotate-0" />
           </summary>
-          <p className="mt-2 text-[10px] text-text-dim">
+          <p className="mt-2 text-[11px] text-text-dim">
             Separate from occupied context · {known.compaction.source}
           </p>
           <dl className="mt-1">
@@ -694,7 +694,7 @@ const ContextBreakdown = observer(function ContextBreakdown({
           {answer.composition ? (
             <Composition composition={answer.composition} />
           ) : !answer.lastRequest ? (
-            <p className="text-[10px] text-text-dim">
+            <p className="text-[11px] text-text-dim">
               No composition available for this measurement.
             </p>
           ) : null}
@@ -707,7 +707,7 @@ const ContextBreakdown = observer(function ContextBreakdown({
         !answer &&
         (session.contextDetailLevel === 'on-demand' ? (
           <>
-            <p className="text-text-faint">No breakdown loaded for this measurement.</p>
+            <p className="text-text-dim">No breakdown loaded for this measurement.</p>
             <button
               type="button"
               className="mt-1 rounded px-1 underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -717,7 +717,7 @@ const ContextBreakdown = observer(function ContextBreakdown({
             </button>
           </>
         ) : (
-          <p className="text-text-faint">No breakdown available for this measurement.</p>
+          <p className="text-text-dim">No breakdown available for this measurement.</p>
         ))}
     </section>
   )
@@ -751,7 +751,7 @@ function Composition({ composition }: { composition: ContextComposition }) {
           />
         </dl>
       )}
-      <p className="text-text-faint">
+      <p className="text-text-dim">
         {composition.coverage === 'complete'
           ? 'Complete attribution'
           : composition.coverage === 'partial'
@@ -801,7 +801,7 @@ function CompositionRows({
             </div>
             {row.childrenCoverage && (
               <>
-                <p className="text-[10px] text-text-faint">
+                <p className="text-[11px] text-text-dim">
                   Within this category · {row.childrenCoverage} attribution
                 </p>
                 <CompositionRows
@@ -853,7 +853,7 @@ const RequestAccounting = observer(function RequestAccounting({
       <div className="mt-3 grid grid-cols-[1.35fr_1fr] gap-4">
         <dl className="min-w-0">
           <div>
-            <dt className="text-[10px] text-text-dim">
+            <dt className="text-[11px] text-text-dim">
               Input<span className="sr-only"> (inclusive)</span>
             </dt>
             <dd className="mt-1 text-[14px]">
@@ -861,7 +861,7 @@ const RequestAccounting = observer(function RequestAccounting({
             </dd>
           </div>
           {request.cacheRead && (
-            <div className="mt-2 flex items-baseline justify-between gap-2 text-[9px]">
+            <div className="mt-2 flex items-baseline justify-between gap-2 text-[11px]">
               <dt className="text-text-dim">
                 Cache read<span className="sr-only"> (input subset)</span>
               </dt>
@@ -871,7 +871,7 @@ const RequestAccounting = observer(function RequestAccounting({
             </div>
           )}
           {request.cacheWrite && (
-            <div className="mt-2 flex items-baseline justify-between gap-2 text-[9px]">
+            <div className="mt-2 flex items-baseline justify-between gap-2 text-[11px]">
               <dt className="text-text-dim">
                 Cache write<span className="sr-only"> (input subset)</span>
               </dt>
@@ -883,7 +883,7 @@ const RequestAccounting = observer(function RequestAccounting({
         </dl>
         <dl className="min-w-0 border-l border-hairline-soft pl-4">
           <div>
-            <dt className="text-[10px] text-text-dim">
+            <dt className="text-[11px] text-text-dim">
               Output<span className="sr-only"> (inclusive)</span>
             </dt>
             <dd className="mt-1 text-[14px]">
@@ -891,7 +891,7 @@ const RequestAccounting = observer(function RequestAccounting({
             </dd>
           </div>
           {request.reasoning && (
-            <div className="mt-2 flex items-baseline justify-between gap-2 text-[9px]">
+            <div className="mt-2 flex items-baseline justify-between gap-2 text-[11px]">
               <dt className="text-text-dim">
                 Reasoning<span className="sr-only"> (output subset)</span>
               </dt>
@@ -902,11 +902,11 @@ const RequestAccounting = observer(function RequestAccounting({
           )}
         </dl>
       </div>
-      <p className="mt-3 text-[9px] text-text-dim">
+      <p className="mt-3 text-[11px] text-text-dim">
         Cache is included in input; reasoning in output.
       </p>
       {separateModel && request.model && (
-        <p className="mt-1 text-[9px] text-text-dim">
+        <p className="mt-1 text-[11px] text-text-dim">
           Request model:{' '}
           {[request.model.providerId, request.model.modelId].filter(Boolean).join(' / ')}
         </p>

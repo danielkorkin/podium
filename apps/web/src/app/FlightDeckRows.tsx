@@ -1,4 +1,3 @@
-import type { SessionModel } from '@podium/client-graph/models'
 import type { SessionView } from '@podium/client-core/session-values'
 import {
   type FlightDeckFoldMap,
@@ -16,15 +15,12 @@ import {
   subtreeUnread,
   writeFlightDeckFolds,
 } from '@podium/client-core/values'
+import type { SessionModel } from '@podium/client-graph/models'
 import type { JSX, ReactNode, RefObject } from 'react'
 import { useLayoutEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { sessionDisplayName } from '@/lib/WorkerLabel'
-import {
-  type DeckWindowRow,
-  DeckRowPlaceholder,
-  useFlightDeckWindow,
-} from './flight-deck-window'
+import { DeckRowPlaceholder, type DeckWindowRow, useFlightDeckWindow } from './flight-deck-window'
 
 const SPINE_PAD = 8
 export const DEPTH_STEP = 16
@@ -104,7 +100,13 @@ export function deckTaskUnread(
   return subtreeUnread({
     readAt: row.issue.readAt,
     updatedAt: row.issue.updatedAt,
-    descendantUpdatedAts: typeof descendants === 'string' ? [descendants] : row.descendantIds.flatMap(id => { const child = descendants.get(id); return child ? [child.updatedAt] : [] }),
+    descendantUpdatedAts:
+      typeof descendants === 'string'
+        ? [descendants]
+        : row.descendantIds.flatMap((id) => {
+            const child = descendants.get(id)
+            return child ? [child.updatedAt] : []
+          }),
     sessions: row.collapsedSummary.crew,
   })
 }
@@ -176,8 +178,8 @@ export function IssueNoteChip({ note }: { note: IssueNote }): JSX.Element {
       {note.label && (
         <span
           className={cn(
-            'flex-none font-mono text-[8px] leading-none font-semibold tracking-[0.11em] uppercase',
-            stopping ? 'text-attention' : 'text-text-faint',
+            'flex-none font-mono text-[11px] leading-none font-semibold tracking-[0.11em] uppercase',
+            stopping ? 'text-attention' : 'text-text-dim',
           )}
         >
           {note.label}
@@ -213,7 +215,7 @@ export function SeatChip({ note }: { note: PresenceNote }): JSX.Element {
         'shell-type-micro flex flex-none items-center gap-1 border border-dotted px-1.5 py-px font-mono',
         note.attention
           ? 'border-attention/60 font-semibold text-attention'
-          : 'border-border-strong text-text-faint',
+          : 'border-border-strong text-text-dim',
       )}
       data-presence={note.kind}
       data-testid="flight-reserved-slot"

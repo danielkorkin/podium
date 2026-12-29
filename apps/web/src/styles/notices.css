@@ -106,16 +106,16 @@
    coloured here — the title stays in the text ramp so the sentence itself
    keeps full contrast. */
 [data-sonner-toast].cn-toast[data-type="error"] [data-icon] {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 [data-sonner-toast].cn-toast[data-type="success"] [data-icon] {
-  color: var(--success);
+  color: var(--success-ink);
 }
 [data-sonner-toast].cn-toast[data-type="warning"] [data-icon] {
   color: var(--warning);
 }
 [data-sonner-toast].cn-toast[data-type="info"] [data-icon] {
-  color: var(--info);
+  color: var(--info-ink);
 }
 
 /* THE SETTINGS RECEIPT (POD-6823). "Saved" with its Undo is a one-word
@@ -141,7 +141,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  color: var(--success);
+  color: var(--success-ink);
 }
 [data-sonner-toast].cn-toast.cn-toast-receipt[data-styled="true"] [data-icon] svg {
   width: 14px;

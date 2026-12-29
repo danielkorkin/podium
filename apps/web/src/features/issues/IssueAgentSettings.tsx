@@ -120,10 +120,10 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
         className={cn('flex flex-col gap-1.5', compact && 'text-[11px]')}
       >
         <div className="flex min-h-4 items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold tracking-[0.08em] text-muted-foreground/70 uppercase">
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-text-dim uppercase">
             Planned agent
           </span>
-          <span role="status" className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <span role="status" className="flex items-center gap-1 text-[11px] text-muted-foreground">
             {state === 'saving' && (
               <>
                 <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
@@ -232,7 +232,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
         {preview && (
           <p
             data-testid="agent-rule-preview"
-            className="text-[10.5px] leading-snug text-muted-foreground"
+            className="text-[11px] leading-snug text-muted-foreground"
           >
             {preview.by === 'rule'
               ? `Your rule picks the profile ${preview.profile} instead: ${preview.rule}.`
@@ -243,7 +243,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
           </p>
         )}
         {error && (
-          <p role="alert" className="text-[10.5px] leading-snug text-destructive">
+          <p role="alert" className="text-[11px] leading-snug text-destructive">
             {error}
           </p>
         )}

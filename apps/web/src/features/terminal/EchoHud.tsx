@@ -51,7 +51,7 @@ export function EchoHud({
   }, [hub, mountedRef])
   return (
     <div
-      className="pointer-events-none absolute top-2 right-2 z-[4] rounded bg-black/60 px-2 py-0.5 font-mono text-[10px] leading-4 text-zinc-300"
+      className="pointer-events-none absolute top-2 right-2 z-[4] rounded bg-black/60 px-2 py-0.5 font-mono text-[11px] leading-4 text-zinc-300"
       aria-hidden="true"
     >
       {line}

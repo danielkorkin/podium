@@ -155,7 +155,7 @@ export const OtherMemberSessionRow = observer(function OtherMemberSessionRow({
       />
       <span className="min-w-0 flex-1 truncate text-foreground/85">{summary.title}</span>
       <span className="flex-none truncate text-[11.5px] text-text-dim">{owner}</span>
-      <span className="flex-none font-mono shell-type-micro text-text-faint">
+      <span className="flex-none font-mono shell-type-micro text-text-dim">
         {live ? 'live' : 'idle'}
       </span>
     </div>
@@ -230,7 +230,7 @@ export const IssueSessionsBlock = observer(function IssueSessionsBlock({
                 title={dest ? `Session continued on ${issueRefLong(dest)}` : 'Session moved on'}
                 onOpen={() => onOpenSession(s)}
                 trailing={
-                  <span className="flex-none font-mono shell-type-micro text-text-faint tabular-nums">
+                  <span className="flex-none font-mono shell-type-micro text-text-dim tabular-nums">
                     ⤷ {dest ? issueDisplayRef(dest) : 'elsewhere'}
                   </span>
                 }

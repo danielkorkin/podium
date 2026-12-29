@@ -367,7 +367,7 @@ function UnifiedIssueRowInner({
               issueBranch={issue.branch}
               git={issue.gitState}
               density="stamp"
-              className="flex-none text-text-faint"
+              className="flex-none text-text-dim"
             />
           )
         }
@@ -409,7 +409,7 @@ function UnifiedIssueRowInner({
               </span>
             )}
             {issue.audience === 'agent' && (
-              <span className="flex-none text-text-faint" data-testid="internal-issue-badge">
+              <span className="flex-none text-text-dim" data-testid="internal-issue-badge">
                 · internal
               </span>
             )}
@@ -433,7 +433,7 @@ const OwnerBadge = observer(function OwnerBadge({ memberId }: { memberId: string
   const name = memberDisplayName(useMemberRoster(), memberId)
   return (
     <span
-      className="flex-none truncate text-text-faint"
+      className="flex-none truncate text-text-dim"
       data-testid="owner-badge"
       title={`Assigned to ${name}`}
     >

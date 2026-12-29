@@ -1,5 +1,4 @@
-import { useReplica } from '@podium/client-core/react'
-import { useRequestClient } from '@podium/client-core/react'
+import { useReplica, useRequestClient } from '@podium/client-core/react'
 import type { MobxPool } from '@podium/client-graph'
 import { isGone, LOADING } from '@podium/client-graph'
 import type { LedgerEntry } from '@podium/client-graph/ledger-entry'
@@ -50,7 +49,7 @@ const LedgerRow = observer(function LedgerRow({ row }: { row: LedgerEntry }): JS
         aria-expanded={open}
       >
         <span className="font-medium text-foreground/85">{m.from}</span>
-        <span className="text-muted-foreground/60">→</span>
+        <span className="text-text-dim">→</span>
         <span className="text-foreground/70">{m.to}</span>
         <span
           className={cn(
@@ -65,11 +64,11 @@ const LedgerRow = observer(function LedgerRow({ row }: { row: LedgerEntry }): JS
             acked
           </span>
         )}
-        <span className="ml-auto flex-none text-[10px] text-muted-foreground/60">
+        <span className="ml-auto flex-none text-[11px] text-text-dim">
           <LedgerAge message={m} />
         </span>
       </button>
-      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[10px] text-muted-foreground/70">
+      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px] text-text-dim">
         <span>{m.kind}</span>
         <span>·</span>
         <span>
@@ -84,13 +83,13 @@ const LedgerRow = observer(function LedgerRow({ row }: { row: LedgerEntry }): JS
           </span>
         )}
         {(m.hop ?? 0) > 0 && <span>hop {m.hop}</span>}
-        <span className="ml-auto font-mono shell-type-micro text-muted-foreground/50">{m.id}</span>
+        <span className="ml-auto font-mono shell-type-micro text-text-dim">{m.id}</span>
       </div>
       {open && (
         <div className="mt-1 border-t border-border/40 pt-1">
-          <div className="text-[10px] text-muted-foreground/70">{row.line}</div>
+          <div className="text-[11px] text-text-dim">{row.line}</div>
           {m.inReplyTo && (
-            <div className="font-mono shell-type-micro text-muted-foreground/50">
+            <div className="font-mono shell-type-micro text-text-dim">
               in reply to {m.inReplyTo}
             </div>
           )}
@@ -142,7 +141,7 @@ export const MessageLedgerView = observer(function MessageLedgerView({
       className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2.5"
       data-testid="message-ledger"
     >
-      <div className="flex items-center gap-1.5 pb-1.5 text-[10.5px] font-semibold tracking-[0.09em] uppercase text-muted-foreground">
+      <div className="flex items-center gap-1.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] uppercase text-muted-foreground">
         <MailIcon size={12} className="flex-none" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">Message ledger</span>
         <Button
@@ -157,11 +156,9 @@ export const MessageLedgerView = observer(function MessageLedgerView({
       </div>
       {error && <div className="pb-1 text-[11px] text-red-500">{error}</div>}
       {rows === null ? (
-        <div className="py-1 text-xs text-muted-foreground/60 italic">Loading…</div>
+        <div className="py-1 text-xs text-text-dim italic">Loading…</div>
       ) : rows.length === 0 ? (
-        <div className="py-1 text-xs text-muted-foreground/60 italic">
-          No messages for this scope yet.
-        </div>
+        <div className="py-1 text-xs text-text-dim italic">No messages for this scope yet.</div>
       ) : (
         <div className="flex flex-col gap-1.5">
           {rows.map((id) => (

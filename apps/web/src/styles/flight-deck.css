@@ -273,7 +273,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border-strong) 65%, transparent);
   background: color-mix(in srgb, var(--card) 92%, transparent);
   backdrop-filter: blur(16px) saturate(140%);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono);
   font-size: 8.5px;
   font-variant-numeric: tabular-nums;
@@ -296,7 +296,7 @@
   justify-content: center;
   gap: 3px;
   border-radius: var(--radius-md);
-  color: var(--text-faint);
+  color: var(--text-dim);
   cursor: ns-resize;
   font-size: 8px;
   letter-spacing: 0;
@@ -370,7 +370,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .waterfall-axis-controls > button:active {
   scale: 0.96;
@@ -552,7 +552,7 @@ button.waterfall-fold:hover {
 .waterfall-issue-meta {
   width: 100%;
   overflow: hidden;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: 8.5px;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -600,7 +600,7 @@ button.waterfall-fold:hover {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: 10px;
   line-height: 1;
   translate: 0 -50%;
@@ -858,7 +858,7 @@ button.waterfall-fold:hover {
   color: var(--attention);
 }
 .waterfall-bar-tag-time {
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: 8px;
 }
 .waterfall-history-summary {
@@ -907,7 +907,7 @@ button.waterfall-fold:hover {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-md);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .waterfall-native-toggle {
   min-width: 16px;
@@ -955,7 +955,7 @@ button.waterfall-fold:hover {
   align-items: center;
   gap: 6px;
   padding-inline: 4px;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono);
   font-size: 8px;
   line-height: 1.2;
@@ -986,7 +986,7 @@ button.waterfall-fold:hover {
   overflow: hidden;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono);
   font-size: 8px;
   line-height: 14px;
@@ -1431,7 +1431,7 @@ button.waterfall-fold:hover {
 .flight-full-description-markdown :is(h1, h2, h3, h4, h5, h6),
 .flight-full-description-acceptance > h3 {
   margin: 1em 0 0.3em;
-  font: 500 9.5px var(--font-mono);
+  font: 500 var(--shell-type-micro) var(--font-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -1455,7 +1455,7 @@ button.waterfall-fold:hover {
 }
 .flight-full-description-empty {
   margin: 0;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .flight-full-description-panel {
   padding: 12px 12px 10px;

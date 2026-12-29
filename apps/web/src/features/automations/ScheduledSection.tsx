@@ -244,7 +244,7 @@ const AutomationCard = observer(function AutomationCard({
           <div className="truncate text-[12px] text-muted-foreground">
             {scheduleSummary} — {targetLabel(a)}
           </div>
-          <div className="truncate text-[11px] text-muted-foreground/70">
+          <div className="truncate text-[11px] text-text-dim">
             {statusSummary} · {issueAgentLabel(a.agentKind)}
             {a.model !== 'auto' ? ` · ${a.model}` : ''} · {modeSummary}
           </div>
@@ -323,11 +323,11 @@ const RunHistory = observer(function RunHistory({
           </Button>
         </div>
       ) : history.pending && runs.length === 0 ? (
-        <div role="status" className="py-1 text-[12px] text-muted-foreground/70">
+        <div role="status" className="py-1 text-[12px] text-text-dim">
           Loading runs…
         </div>
       ) : runs.length === 0 ? (
-        <div className="py-1 text-[12px] text-muted-foreground/70">No runs yet</div>
+        <div className="py-1 text-[12px] text-text-dim">No runs yet</div>
       ) : (
         <ul className="flex flex-col">
           {runs.map((r) => (
@@ -336,7 +336,7 @@ const RunHistory = observer(function RunHistory({
         </ul>
       )}
       {lastRun?.detail && (
-        <p className="mt-1 truncate text-[11px] text-muted-foreground/70">{lastRun.detail}</p>
+        <p className="mt-1 truncate text-[11px] text-text-dim">{lastRun.detail}</p>
       )}
     </div>
   )

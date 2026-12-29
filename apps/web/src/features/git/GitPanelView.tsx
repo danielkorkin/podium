@@ -25,7 +25,7 @@ const FILE_SKELETON_WIDTHS = [46, 62, 34]
 function badgeClass(e: StatusEntry): string {
   const tone = entryTone(e)
   return tone === 'untracked' || tone === 'committed'
-    ? 'text-muted-foreground/70'
+    ? 'text-text-dim'
     : tone === 'staged'
       ? 'text-live'
       : 'text-warning'
@@ -63,7 +63,7 @@ function FileRow({
       <ChevronRight
         size={11}
         aria-hidden="true"
-        className="flex-none text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100"
+        className="flex-none text-text-faint opacity-0 transition-opacity group-hover:opacity-100"
       />
     </button>
   )
@@ -157,17 +157,13 @@ export const GitPanelView = observer(function GitPanelView({
           <GitStamp issueBranch={issue.branch} git={issue.gitState} density="panel" />
         ) : (
           <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-[12.5px] leading-[1.35] text-secondary-foreground">
-            <GitBranch
-              size={13}
-              aria-hidden="true"
-              className="flex-none text-muted-foreground/70"
-            />
+            <GitBranch size={13} aria-hidden="true" className="flex-none text-text-faint" />
             <span className="break-all font-semibold">{header?.branch ?? '…'}</span>
           </span>
         )}
         {header?.upstream && (
           <span
-            className="font-mono text-[10px] leading-none text-muted-foreground/70"
+            className="font-mono text-[11px] leading-none text-text-dim"
             title={`upstream ${header.upstream}`}
           >
             {header.upstream}
@@ -194,14 +190,14 @@ export const GitPanelView = observer(function GitPanelView({
       {/* Working tree — the inventory. Reading happens in the sheet. */}
       <div className="flex-none border-b border-border">
         <div className="flex items-center gap-1.5 px-3 pt-2.5 pb-1">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-dim">
             Changes{status ? ` (${status.entries.length})` : ''}
           </span>
           {status && status.entries.length > 0 && (
             <Button
               variant="ghost"
               size="icon-sm"
-              className="ml-auto size-5 flex-none text-muted-foreground/70"
+              className="ml-auto size-5 flex-none text-text-dim"
               title="Open the diff viewer"
               onClick={() => {
                 const first = status.entries[0]
@@ -213,9 +209,7 @@ export const GitPanelView = observer(function GitPanelView({
           )}
         </div>
         {status && status.entries.length === 0 && (
-          <div className="px-3 pb-2.5 text-[11px] text-muted-foreground/70">
-            Working tree clean.
-          </div>
+          <div className="px-3 pb-2.5 text-[11px] text-text-dim">Working tree clean.</div>
         )}
         <ul className="pb-1.5">
           {status?.entries.map((e) => (
@@ -240,10 +234,10 @@ export const GitPanelView = observer(function GitPanelView({
       {/* Commit log — the CHECKOUT's history, deliberately not filtered to the
           task: the section title + subline make that scope explicit. */}
       <div className="flex-none pb-2">
-        <div className="px-3 pt-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+        <div className="px-3 pt-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-text-dim">
           Repo history
         </div>
-        <div className="px-3 pb-1.5 text-[10.5px] leading-snug text-muted-foreground/60">
+        <div className="px-3 pb-1.5 text-[11px] leading-snug text-text-dim">
           All recent commits on this checkout
           {attributed.size > 0 && (
             <>
@@ -258,7 +252,7 @@ export const GitPanelView = observer(function GitPanelView({
           )}
         </div>
         {log && log.length === 0 && (
-          <div className="px-3 pb-2 text-[11px] text-muted-foreground/70">No commits yet.</div>
+          <div className="px-3 pb-2 text-[11px] text-text-dim">No commits yet.</div>
         )}
         <ul>
           {log?.map((c) => {
@@ -282,11 +276,11 @@ export const GitPanelView = observer(function GitPanelView({
                   <ChevronRight
                     size={11}
                     aria-hidden="true"
-                    className={`flex-none text-muted-foreground/50 transition-transform group-hover:text-muted-foreground ${
+                    className={`flex-none text-text-faint transition-transform group-hover:text-muted-foreground ${
                       open ? 'rotate-90' : ''
                     }`}
                   />
-                  <span className="flex-none text-muted-foreground/70">{c.shortSha}</span>
+                  <span className="flex-none text-text-dim">{c.shortSha}</span>
                   {attributed.has(c.sha) && (
                     <span
                       className="size-[6px] flex-none rounded-full"
@@ -297,7 +291,7 @@ export const GitPanelView = observer(function GitPanelView({
                   <span className="min-w-0 flex-1 truncate text-secondary-foreground">
                     {c.subject}
                   </span>
-                  <span className="flex-none text-[10px] text-muted-foreground/60">
+                  <span className="flex-none text-[11px] text-text-dim">
                     {relativeTime(c.date, now)}
                   </span>
                 </button>
@@ -315,7 +309,7 @@ export const GitPanelView = observer(function GitPanelView({
                       <div className="py-1 pl-3 text-[11px] text-destructive">{files.error}</div>
                     ) : files?.entries ? (
                       files.entries.length === 0 ? (
-                        <div className="py-1 pl-3 text-[11px] text-muted-foreground/70">
+                        <div className="py-1 pl-3 text-[11px] text-text-dim">
                           No files — this commit changed nothing on this branch.
                         </div>
                       ) : (

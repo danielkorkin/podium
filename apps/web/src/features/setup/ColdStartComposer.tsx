@@ -1068,7 +1068,7 @@ export function ColdStartComposer({
               }}
               onPaste={attachments.onPaste}
               placeholder="What should change, and why?"
-              className="cold-start-input block w-full resize-none bg-transparent text-text-strong outline-none placeholder:text-text-faint disabled:opacity-60"
+              className="cold-start-input block w-full resize-none bg-transparent text-text-strong outline-none placeholder:text-text-dim disabled:opacity-60"
             />
             {ghost && <FirstPromptGhost />}
             {attachments.attachments.length > 0 && (
@@ -1127,7 +1127,7 @@ export function ColdStartComposer({
                   agentKind={agent}
                   machineId={selectedMachine?.id}
                   value={draft.model}
-                  className="h-7 px-1 text-text-faint hover:text-text-strong"
+                  className="h-7 px-1 text-text-dim hover:text-text-strong"
                   onChange={(model) =>
                     setDraft(
                       withoutCreateReservation({
@@ -1140,7 +1140,7 @@ export function ColdStartComposer({
                     )
                   }
                 />
-                <span className="text-text-faint" aria-hidden="true">
+                <span className="text-text-dim" aria-hidden="true">
                   ·
                 </span>
                 <EffortPicker
@@ -1149,7 +1149,7 @@ export function ColdStartComposer({
                   machineId={selectedMachine?.id}
                   model={draft.model}
                   value={draft.effort}
-                  className="h-7 pr-2 pl-1 text-text-faint enabled:hover:text-text-strong"
+                  className="h-7 pr-2 pl-1 text-text-dim enabled:hover:text-text-strong"
                   onChange={(effort) =>
                     setDraft(
                       withoutCreateReservation({
@@ -1233,7 +1233,7 @@ export function ColdStartComposer({
                 {words > 0 && (
                   <span
                     data-testid="cold-start-words"
-                    className="mr-2.5 font-mono text-[10.5px] text-text-faint tabular-nums"
+                    className="mr-2.5 font-mono text-[11px] text-text-dim tabular-nums"
                   >
                     {words} {words === 1 ? 'word' : 'words'}
                   </span>

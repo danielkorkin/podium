@@ -196,7 +196,7 @@ vi.mock('@/app/store', () => {
     fileTabs: [],
     view: 'workspace',
     setView: vi.fn(),
-    sidebarSettings: { },
+    sidebarSettings: {},
     setSidebarSettings: vi.fn(),
     markIssueRead: vi.fn(async () => {}),
     markSessionRead: vi.fn(async () => {}),
@@ -299,7 +299,7 @@ describe('the worklist is one flat row per mission (POD-516 §1.1)', () => {
     expect(phrase?.style.color).toBe('var(--attention)')
     const fraction = screen.getByText(`· ${tally}`)
     expect(status.contains(fraction)).toBe(true)
-    expect(fraction.classList.contains('text-text-faint')).toBe(true)
+    expect(fraction.classList.contains('text-text-dim')).toBe(true)
     expect(screen.queryByText('Second delivery')).toBeNull()
   })
 

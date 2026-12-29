@@ -12,7 +12,7 @@
   --motion-badge-bg: #0e1a2e; /* dark navy badge fill behind the glyph */
   --motion-waiting: #d9b477; /* bisque: waiting on you */
   --motion-waiting-ink: #191308; /* text on a bisque pill */
-  --motion-total: #6c6c78; /* grey ∑ total on done rows */
+  --motion-total: var(--text-dim); /* grey ∑ total on done rows */
 
   /* Timing for the work sidebar (POD-2080). The Motion side reads the same
      numbers from features/worklist/worklist-motion-tokens.ts; keep them equal. */
@@ -28,7 +28,7 @@
 /* Podium light (Paper, POD-725). The values above are tuned to be legible on
    near-black; on warm stone the same blue is washed out, bisque is illegible as
    text, and a navy badge fill is a hole in the page. Restated here rather
-   than tokenized because these five are a closed set the motion grammar owns —
+   than tokenized because these four are a closed set the motion grammar owns —
    see index.css for the theme palette they mirror (--live / --attention). */
 [data-theme="podium"]:not(.dark) {
   --motion-working: #2a62f0;
@@ -36,7 +36,6 @@
   --motion-badge-bg: #2a62f0;
   --motion-waiting: #7a6134;
   --motion-waiting-ink: #ffffff;
-  --motion-total: #a3a199;
 }
 
 /* THE WORKING MARK — the shared animated tetrahedron (see WorkingMark.tsx).

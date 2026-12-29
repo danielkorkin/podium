@@ -382,7 +382,7 @@ const AutomationField = observer(function AutomationField({
         <code className="font-mono text-[12px] text-foreground">
           {automationCron(state) || '—'}
         </code>
-        <span className="text-[11px] text-muted-foreground/70">server-local time</span>
+        <span className="text-[11px] text-text-dim">server-local time</span>
       </div>
     )
   }

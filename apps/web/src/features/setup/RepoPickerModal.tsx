@@ -525,7 +525,7 @@ export function RepoPickerModal({
 
             {onCloneGithub && (
               <fieldset className="grid gap-3.5 border-t border-border px-6 pb-4 sm:grid-cols-2">
-                <legend className="col-span-full w-full pt-3.5 pb-[11px] font-mono text-[10px] leading-none font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+                <legend className="col-span-full w-full pt-3.5 pb-[11px] font-mono text-[11px] leading-none font-semibold tracking-[0.2em] text-muted-foreground uppercase">
                   Where from?
                 </legend>
                 <button
@@ -798,16 +798,16 @@ export function RepoPickerModal({
                 {browseFailure === null &&
                   selectedMachine &&
                   machinePresence(selectedMachine) !== 'Online' && (
-                    <div className="p-3 text-xs text-muted-foreground/70">
+                    <div className="p-3 text-xs text-text-dim">
                       {selectedMachine.name} · <MachinePresenceText machine={selectedMachine} />.
                       Its folders can't be browsed right now.
                     </div>
                   )}
                 {machineReady && loading && (
-                  <div className="p-3 text-xs text-muted-foreground/70">Loading directories...</div>
+                  <div className="p-3 text-xs text-text-dim">Loading directories...</div>
                 )}
                 {machineReady && !loading && listing?.entries.length === 0 && (
-                  <div className="p-3 text-xs text-muted-foreground/70">No directories.</div>
+                  <div className="p-3 text-xs text-text-dim">No directories.</div>
                 )}
                 {machineReady && edit?.kind !== 'rename' && edit && (
                   <EditRow

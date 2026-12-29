@@ -104,7 +104,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
           text and nothing else. */}
       <div className="flex min-w-0 items-baseline gap-2 leading-none">
         <span className="text-[11.5px] text-text-dim">{repoName}</span>
-        <span className="text-[11.5px] text-text-faint">›</span>
+        <span className="text-[11.5px] text-text-dim">›</span>
         {parent && (
           <>
             <button
@@ -117,7 +117,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
               {issueDisplayRef(parent)}
               {parent.archived ? ' · archived' : ''}
             </button>
-            <span className="text-[11.5px] text-text-faint">›</span>
+            <span className="text-[11.5px] text-text-dim">›</span>
           </>
         )}
         <button

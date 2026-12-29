@@ -35,11 +35,11 @@ function Row({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{label}</span>
         {hint ? (
-          <span className="truncate text-[10.5px] leading-snug text-text-faint">{hint}</span>
+          <span className="truncate text-[11px] leading-snug text-text-dim">{hint}</span>
         ) : null}
       </span>
       {checked ? (
-        <Check className="ml-auto size-3 flex-none text-text-faint" aria-hidden="true" />
+        <Check className="ml-auto size-3 flex-none text-text-dim" aria-hidden="true" />
       ) : null}
     </DropdownMenuItem>
   )

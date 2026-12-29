@@ -2,14 +2,14 @@
  * The shell's type floor, enforced (POD-783).
  *
  * POD-450 established four semantic type roles and a 10.5px floor for ordinary
- * shell text, and nothing enforced it. Six days later a 44-file theme rewrite
+ * shell text, and nothing enforced it. POD-209 raised the floor to 11px. Six days later a 44-file theme rewrite
  * walked straight through the floor — the work list's status line fell from
  * 12px to 10.5px and the issue-ID prefix to 6.5px — and neither change is
  * mentioned in that commit's message. It was collateral drift, not a decision,
  * and no test could have told anyone.
  *
  * So: a call site may not invent a sub-floor size. Say it with a role class
- * (`shell-type-micro` is the floor, 10.5px in both densities) and the density
+ * (`type-micro` is the floor, 11px in both densities) and the density
  * switch keeps working; write `text-[9px]` and the shell quietly gets smaller
  * again the next time someone refactors past it.
  *
@@ -23,8 +23,9 @@ import { readAppStyles } from '@/test-support/app-styles'
 
 const sourceRoot = resolve(import.meta.dirname, '..')
 
-/** Anything below the 10.5px micro role: 6–9.5px written as an arbitrary value. */
-const SUB_FLOOR = /text-\[(?:[6-9])(?:\.\d+)?px\]/g
+/** Anything below the 11px micro role written as an arbitrary value. */
+const FLOOR = 11
+const SUB_FLOOR = /text-\[(?:[6-9]|10)(?:\.\d+)?px\]/g
 
 /**
  * Files that still carry pre-POD-783 sub-floor type. POD-807 cleared this debt;
@@ -33,47 +34,17 @@ const SUB_FLOOR = /text-\[(?:[6-9])(?:\.\d+)?px\]/g
 const KNOWN_SUB_FLOOR = new Set<string>()
 
 /**
- * SANCTIONED sub-floor type — a DECISION, and the opposite of the ledger above.
- *
- * The floor governs ORDINARY SHELL TEXT: the status line, the row title, the
- * thing you read. It was never meant to outlaw the register the shell uses to
- * ANNOTATE that text, and two kinds of annotation cannot honour it:
- *
- *   - COUNT BADGES — a numeral inside a 16px circle. Setting it at 10.5px does
- *     not make it more readable; it makes the badge outgrow the control it is
- *     pinned to.
- *   - MONO MICRO-TOKENS — `deleted`, `epic`, `Current`. Machine voice, set in
- *     uppercase mono beside a title, read as a mark rather than as prose.
- *
- * WHY THIS IS NOT KNOWN_SUB_FLOOR: that list is debt and may only ever shrink.
- * This one is a design decision and may move in either direction — but only by
- * editing this file, which is the review checkpoint the exception exists to
- * force. The per-file COUNT is what keeps it from becoming a blanket pass: a
- * sanctioned file may not quietly grow another sub-floor site, and a file that
- * sweeps one has to lower its number here.
+ * The one thing smaller than the floor is a COUNT inside a small pill. It has a
+ * role of its own, `type-badge` (10px), so a badge never needs an arbitrary size
+ * and no file needs an exception. These are the places allowed to use the role;
+ * a word set in it belongs at the floor instead.
  */
-const SANCTIONED_SUB_FLOOR: Record<string, { sites: number; why: string }> = {
-  'features/concertmaster/dock/ConcertmasterRailCell.tsx': {
-    sites: 1,
-    why: 'open-ask count badge inside the rail cell, matching the unread count badge',
-  },
-  'features/chat/ContextUsageIndicator.tsx': {
-    sites: 11,
-    why: 'the compact context meter popup: quantities, accuracy annotations and measurement notes',
-  },
-  'app/FlightDeckRows.tsx': {
-    sites: 1,
-    why: 'the relation-prefix mono annotation moved with the issue-note chip from FlightDeck',
-  },
-  'features/issues/IssueListView.tsx': {
-    sites: 2,
-    why: 'the `deleted` and `epic` mono row tokens',
-  },
-  'features/issues/IssueCompactControls.tsx': {
-    sites: 2,
-    why: 'placement menu: the `Current` mono marker and the mono footnote under it',
-  },
-}
+const BADGE_FILES = [
+  'features/concertmaster/dock/ConcertmasterRailCell.tsx',
+  'features/issues/IssuePanelView.tsx',
+  'features/issues/IssuesFilters.tsx',
+  'features/workflows/RunProgress.tsx',
+]
 
 function productionSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -99,41 +70,22 @@ function subFloorSites(): Map<string, string[]> {
 }
 
 describe('shell type floor', () => {
-  it('lets no new file drop ordinary text below the 10.5px micro role', () => {
-    const offenders = [...subFloorSites().keys()].filter(
-      (file) => !KNOWN_SUB_FLOOR.has(file) && SANCTIONED_SUB_FLOOR[file] === undefined,
-    )
+  it('lets no file drop text below the 11px micro role', () => {
+    const offenders = [...subFloorSites()]
+      .filter(([file]) => !KNOWN_SUB_FLOOR.has(file))
+      .map(([file, hits]) => `  ${file}\n    ${hits.join('\n    ')}`)
     expect(
       offenders,
-      `sub-10.5px type in files with no sub-floor debt. Use a shell-type-* role\n` +
-        `(shell-type-micro is the 10.5px floor) instead of an arbitrary size:\n` +
-        offenders.map((f) => `  ${f}`).join('\n'),
+      `text below 11px. Use type-micro, or type-badge for a count in a pill:\n${offenders.join('\n')}`,
     ).toEqual([])
   })
 
-  /**
-   * The exception's own guard. Without a count, sanctioning a file for its count
-   * badge would licence every future sub-floor size anywhere in it — the whole
-   * file would leave the floor, quietly, on the strength of one badge.
-   */
-  it('holds each sanctioned file to the number of sub-floor sites it declares', () => {
-    const found = subFloorSites()
-    const drifted = Object.entries(SANCTIONED_SUB_FLOOR)
-      .map(([file, { sites, why }]) => ({
-        file,
-        why,
-        declared: sites,
-        actual: found.get(file)?.length ?? 0,
-      }))
-      .filter((row) => row.declared !== row.actual)
-    expect(
-      drifted,
-      `a sanctioned file changed its sub-floor count. Update SANCTIONED_SUB_FLOOR\n` +
-        `(down when you sweep one; a rise needs the same argument the entry makes):\n` +
-        drifted
-          .map((r) => `  ${r.file}: declared ${r.declared}, found ${r.actual} — ${r.why}`)
-          .join('\n'),
-    ).toEqual([])
+  it('keeps the badge role to counts and initials', () => {
+    const users = productionSources(sourceRoot)
+      .filter((path) => /\btype-badge\b/.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(sourceRoot, path).replaceAll('\\', '/'))
+      .sort()
+    expect(users).toEqual(BADGE_FILES)
   })
 
   it('keeps the debt ledger honest — a swept file must not stay on the list', () => {
@@ -150,14 +102,14 @@ describe('shell type floor', () => {
   /**
    * The stylesheets are the other half of the surface, and the one that let the
    * `label-mono` section label sit at 8.5px unnoticed — a TSX scan never sees a
-   * `@utility`. There is one file and no useful per-file allowlist, so this is a
-   * plain ratchet: the number may only go down, and it has to be edited down
-   * when it does, which is what makes a sweep visible in review.
+   * `@utility`. Every stylesheet under src counts, and none has a budget.
    */
-  const CSS_SUB_FLOOR_BUDGET: Record<string, number> = {
-    'index.css': 0,
-    'styles.css': 0,
-  }
+  const stylesheets = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) return stylesheets(path)
+      return entry.name.endsWith('.css') ? [relative(sourceRoot, path).replaceAll('\\', '/')] : []
+    })
 
   /**
    * DENSE SURFACES the floor does not govern, by selector prefix.
@@ -169,7 +121,7 @@ describe('shell type floor', () => {
    *
    * Scoped by selector rather than counted, because these blocks are read and
    * edited as one design. That is also the limit of the exception: a rule outside
-   * them still counts against the budget below, so this cannot be used to smuggle
+   * them still fails below, so this cannot be used to smuggle
    * a sub-floor size into ordinary shell chrome.
    */
   const SANCTIONED_CSS_SURFACES: { prefix: RegExp; why: string }[] = [
@@ -180,10 +132,6 @@ describe('shell type floor', () => {
     {
       prefix: /^\.(hp-|health-popover)/,
       why: 'the quota / performance popover — a dense readout with its own 8.5–10px scale',
-    },
-    {
-      prefix: /^\.calm-reader-path/,
-      why: 'the reader header’s centred file path: machine voice, the same mono register as the row tokens',
     },
     {
       prefix: /^\.waterfall-/,
@@ -200,8 +148,8 @@ describe('shell type floor', () => {
     // an @media wrapper contributes its inner rules rather than one giant match.
     for (const block of source.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
       const body = block[2] ?? ''
-      for (const decl of body.matchAll(/font-size:\s*([0-9]+(?:\.[0-9]+)?)px/g)) {
-        if (Number(decl[1]) >= 10.5) continue
+      for (const decl of body.matchAll(/font(?:-size)?:[^;]*?(?<![\d.])(\d+(?:\.\d+)?)px/g)) {
+        if (Number(decl[1]) >= FLOOR) continue
         const selector = (block[1] ?? '').trim().split('\n').pop()?.trim() ?? ''
         const at = (block.index ?? 0) + (block[1]?.length ?? 0) + 1 + (decl.index ?? 0)
         hits.push({ selector, line: source.slice(0, at).split('\n').length, decl: decl[0] })
@@ -210,22 +158,13 @@ describe('shell type floor', () => {
     return hits
   }
 
-  it.each(
-    Object.entries(CSS_SUB_FLOOR_BUDGET),
-  )('%s carries no more than its remaining sub-floor budget', (file, budget) => {
-    const source =
-      file === 'styles.css' ? readAppStyles() : readFileSync(join(sourceRoot, file), 'utf8')
-    const hits = cssSubFloorHits(source)
+  it.each(stylesheets(sourceRoot))('%s sets no text below the floor', (file) => {
+    const hits = cssSubFloorHits(readFileSync(join(sourceRoot, file), 'utf8'))
       .filter((hit) => !SANCTIONED_CSS_SURFACES.some((s) => s.prefix.test(hit.selector)))
       .map((hit) => `${hit.line}: ${hit.selector} { ${hit.decl} }`)
-    expect(
-      hits.length,
-      hits.length > budget
-        ? `${file} gained sub-10.5px font-size rules outside a sanctioned dense ` +
-            `surface. Read the size from a --shell-type-* token instead:\n${hits.join('\n')}`
-        : `${file} is down to ${hits.length} sub-floor rules — lower ` +
-            `CSS_SUB_FLOOR_BUDGET['${file}'] to ${hits.length} to lock the gain in.`,
-    ).toBe(budget)
+    expect(hits, `Read the size from a --shell-type-* token instead:\n${hits.join('\n')}`).toEqual(
+      [],
+    )
   })
 
   /**

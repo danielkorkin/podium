@@ -82,7 +82,7 @@ export function ReleaseProposalCard({
               <summary className="cursor-pointer font-medium text-muted-foreground">
                 Build logs
               </summary>
-              <pre className="mt-2 font-mono text-[10px] leading-[1.5] whitespace-pre-wrap text-muted-foreground">
+              <pre className="mt-2 font-mono text-[11px] leading-[1.5] whitespace-pre-wrap text-muted-foreground">
                 {proposal.failure.logs}
               </pre>
             </details>

@@ -86,7 +86,7 @@ describe('IdSquare identity', () => {
   it.each([
     { size: 20, radius: 5, fontSize: '7px' },
     { size: 26, radius: 7, fontSize: '9.1px' },
-    { size: 30, radius: 7, fontSize: '10.5px' },
+    { size: 30, radius: 7, fontSize: '11px' },
   ])('keeps both identifier lines in a $size px square', ({ size, radius, fontSize }) => {
     render(<IdSquare issue={issue({ linearIdentifier: 'pod-128' })} size={size} state="working" />)
     const el = square()
@@ -99,21 +99,21 @@ describe('IdSquare identity', () => {
     expect(el.className).toContain('font-mono')
     expect(el.className).toContain('font-semibold')
     // The number sets the square's size; the prefix matches it and recedes by
-    // ink alone (POD-783). Sub-30px squares stay proportional to the 10.5px
-    // desktop pair rather than to a second, smaller ratio.
+    // ink alone (POD-783). Sub-30px squares stay proportional to each
+    // other rather than to a second, smaller ratio.
     expect(el.style.fontSize).toBe(fontSize)
     const prefix = el.firstElementChild as HTMLElement
     expect(prefix.textContent).toBe('POD')
     expect(prefix.style.fontSize).toBe(fontSize)
   })
 
-  it('sets the desktop row square on the shell’s 10.5px micro floor, prefix included', () => {
+  it('sets the desktop row square on the shell’s 11px micro floor, prefix included', () => {
     // POD-783: the prefix used to be two thirds of the number — 6.5px on a 30px
     // square, below anything the shell can legibly render. Both marks now sit on
     // the floor and prefixColor is what separates them.
     render(<IdSquare issue={issue({ linearIdentifier: 'POD-9' })} state="working" size={30} />)
-    expect(square().style.fontSize).toBe('10.5px')
-    expect((square().firstElementChild as HTMLElement).style.fontSize).toBe('10.5px')
+    expect(square().style.fontSize).toBe('11px')
+    expect((square().firstElementChild as HTMLElement).style.fontSize).toBe('11px')
   })
 })
 

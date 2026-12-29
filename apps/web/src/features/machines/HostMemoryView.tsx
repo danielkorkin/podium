@@ -191,7 +191,7 @@ function MemoryPanel({
   return (
     <>
       {data && (
-        <div className="px-3.5 pt-2.5 text-[11px] uppercase tracking-[0.04em] text-muted-foreground/70">
+        <div className="px-3.5 pt-2.5 text-[11px] uppercase tracking-[0.04em] text-text-dim">
           {data.hostname.toUpperCase()}
         </div>
       )}
@@ -203,13 +203,9 @@ function MemoryPanel({
           </div>
         </div>
       )}
-      {error && (
-        <div className="text-xs text-muted-foreground/70">
-          Could not load the breakdown: {error}
-        </div>
-      )}
+      {error && <div className="text-xs text-text-dim">Could not load the breakdown: {error}</div>}
       {!error && !data && (
-        <div className="text-xs text-muted-foreground/70">Loading the per-process breakdown…</div>
+        <div className="text-xs text-text-dim">Loading the per-process breakdown…</div>
       )}
       {data && (
         <BreakdownBody
@@ -313,7 +309,7 @@ function BreakdownBody({
       </div>
       {hibernationNote}
       {!data.supported && (
-        <div className="text-xs text-muted-foreground/70">
+        <div className="text-xs text-text-dim">
           This host can't attribute memory per process (no /proc) — totals only.
         </div>
       )}
@@ -366,11 +362,7 @@ function Section({
       <div className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground">
         {label}
       </div>
-      {children.length > 0 ? (
-        children
-      ) : (
-        <div className="text-xs text-muted-foreground/70">{empty}</div>
-      )}
+      {children.length > 0 ? children : <div className="text-xs text-text-dim">{empty}</div>}
     </div>
   )
 }
@@ -398,7 +390,7 @@ function Row({
     >
       <span className="overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
       {detail && (
-        <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-muted-foreground/70">
+        <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-text-dim">
           {detail}
         </span>
       )}
@@ -541,7 +533,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
           <span>Reading git worktrees…</span>
         </div>
       ) : remaining.length === 0 && held.length === 0 && orphans.length === 0 ? (
-        <div className="text-xs text-muted-foreground/70">Nothing reclaimable on this machine.</div>
+        <div className="text-xs text-text-dim">Nothing reclaimable on this machine.</div>
       ) : (
         <>
           <div className="flex items-center justify-between gap-2">
@@ -584,10 +576,10 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
                 >
                   {c.title}
                 </label>
-                <span className="flex-none text-[11px] text-muted-foreground/70">
+                <span className="flex-none text-[11px] text-text-dim">
                   {c.protectedReason ?? (c.present ? 'on disk' : 'record only')}
                 </span>
-                <span className="flex-none text-[11px] text-muted-foreground/70 tabular-nums">
+                <span className="flex-none text-[11px] text-text-dim tabular-nums">
                   {ageDays(c.closedAt)}d
                 </span>
                 <button
@@ -635,7 +627,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
           <div className="text-[11px] font-semibold tracking-[0.08em] text-warning uppercase">
             Unowned worktrees · {orphans.length}
           </div>
-          <p className="m-0 text-[11px] text-muted-foreground/70">
+          <p className="m-0 text-[11px] text-text-dim">
             Git reports these directories, but no issue claims them. They are never freed
             automatically.
           </p>
@@ -645,9 +637,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
                 <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
                   {machinePathBasename(orphan.path)}
                 </span>
-                <span className="text-[11px] text-muted-foreground/70">
-                  {orphan.branch ?? 'detached'}
-                </span>
+                <span className="text-[11px] text-text-dim">{orphan.branch ?? 'detached'}</span>
                 <button
                   data-pressable
                   type="button"
@@ -667,7 +657,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
         </div>
       )}
       {lifecycle && (
-        <p className="m-0 text-[11px] text-muted-foreground/70">
+        <p className="m-0 text-[11px] text-text-dim">
           Worktree GC: {lifecycle.worktreeGc.mode === 'off' ? 'off' : lifecycle.worktreeGc.mode} ·
           after {lifecycle.worktreeGc.afterDays} days
         </p>

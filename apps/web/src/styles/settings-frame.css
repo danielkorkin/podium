@@ -40,7 +40,7 @@
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--text-dim);
-  font: 10px / 1.2 var(--font-mono);
+  font: var(--shell-type-micro) / 1.2 var(--font-mono);
   pointer-events: none;
 }
 .settings-rail-heading {
@@ -120,7 +120,7 @@
   border-radius: 5px;
   background: var(--accent);
   color: var(--muted-foreground);
-  font: 500 10.5px / 1 var(--font-sans);
+  font: 500 var(--shell-type-micro) / 1 var(--font-sans);
   letter-spacing: 0;
 }
 /* One gap after a page header and between sections, including nested detail

@@ -156,14 +156,14 @@ export const IssueParentRow = observer(function IssueParentRow({
                 className={cn(
                   'h-7 shrink-0 gap-1 px-2 font-normal',
                   parent
-                    ? 'text-[13px] text-text-faint'
+                    ? 'text-[13px] text-text-dim'
                     : // EMPTY IS A PLACEHOLDER, NOT A VALUE (POD-1224). This read
                       // at the value tier — 13px in `muted-foreground`, across the
                       // full cell — so the loudest word in the band was the one
                       // saying there is nothing here. It now speaks at the same
                       // 12.5px faint the empty Relations band does, so the rail
                       // has ONE voice for "nothing set".
-                      'w-full justify-start text-[12.5px] text-text-faint',
+                      'w-full justify-start text-[12.5px] text-text-dim',
                 )}
               >
                 {parent ? 'Change' : 'None'}

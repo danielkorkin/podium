@@ -258,7 +258,7 @@ export const IssueProperties = observer(function IssueProperties({
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  className="h-7 gap-1 px-1.5 text-[12px] text-text-faint"
+                  className="h-7 gap-1 px-1.5 text-[12px] text-text-dim"
                 >
                   <Plus size={12} aria-hidden="true" /> Add
                 </Button>

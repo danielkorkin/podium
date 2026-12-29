@@ -135,6 +135,86 @@ describe('Podium token blocks', () => {
     expect(light).toContain('--primary: #d9b477')
   })
 
+  /** WCAG contrast between two #rrggbb colours, `top` laid over `under` at `alpha`. */
+  const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+  const luminance = (rgb: number[]) => {
+    const [r = 0, g = 0, b = 0] = rgb.map((v) => {
+      const c = v / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const contrast = (a: number[], b: number[]) => {
+    const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+  const value = (blk: string, token: string): number[] => {
+    const hex = new RegExp(`\\s${token}:\\s*(#[0-9a-f]{6})`, 'i').exec(blk)?.[1]
+    if (!hex) throw new Error(`${token} is not a plain hex colour`)
+    return channels(hex)
+  }
+  const SURFACES = [
+    '--background',
+    '--card',
+    '--popover',
+    '--secondary',
+    '--accent',
+    '--muted',
+    '--engraved',
+    '--bar',
+    '--tabstrip',
+    '--rail',
+    '--chip',
+    '--sidebar',
+  ]
+  const THEMES = [
+    ['light', light],
+    ['dark', dark],
+  ] as const
+
+  it.each(THEMES)('keeps every text ink at 4.5:1 on every %s surface', (_name, blk) => {
+    const inks = [
+      '--text-strong',
+      '--foreground',
+      '--muted-foreground',
+      '--text-dim',
+      '--label',
+      '--attention',
+      '--warning',
+      '--destructive-ink',
+      '--success-ink',
+      '--info-ink',
+      '--proposal',
+    ]
+    const low = inks.flatMap((ink) =>
+      SURFACES.map((surface) => ({
+        pair: `${ink} on ${surface}`,
+        ratio: contrast(value(blk, ink), value(blk, surface)),
+      })).filter((row) => row.ratio < 4.5),
+    )
+    expect(low).toEqual([])
+  })
+
+  it.each(THEMES)('keeps coloured text readable on its own %s tint', (_name, blk) => {
+    // Badge and the destructive Button: ink over its fill at 10 or 20% on a card.
+    const alpha = blk === light ? 0.1 : 0.2
+    const card = value(blk, '--card')
+    for (const name of ['--destructive', '--success', '--info']) {
+      const tint = value(blk, name).map((v, i) => v * alpha + (card[i] ?? 0) * (1 - alpha))
+      expect(contrast(value(blk, `${name}-ink`), tint), name).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it.each(THEMES)('keeps icons and the focus ring at 3:1 on every %s surface', (_name, blk) => {
+    const low = ['--text-faint', '--ring'].flatMap((mark) =>
+      SURFACES.map((surface) => ({
+        pair: `${mark} on ${surface}`,
+        ratio: contrast(value(blk, mark), value(blk, surface)),
+      })).filter((row) => row.ratio < 3),
+    )
+    expect(low).toEqual([])
+  })
+
   it('collapses fill and ink onto one accent in dark, warning held apart', () => {
     // Rule 3 after the bisque swap: bisque clears 9.9:1 on the dark ground, so
     // --primary and --attention stop diverging and become one value. The yellow

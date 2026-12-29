@@ -81,7 +81,7 @@ export function TableFilePanel({
           <span
             id={saveFeedbackId}
             role={doc.saveFeedback?.kind === 'error' ? 'alert' : 'status'}
-            className={`min-w-0 flex-1 truncate text-right text-[10px] ${
+            className={`min-w-0 flex-1 truncate text-right text-[11px] ${
               doc.saveFeedback?.kind === 'error' ? 'text-destructive' : 'text-success'
             }`}
             title={doc.saveFeedback?.message}
@@ -110,7 +110,7 @@ export function TableFilePanel({
       {doc.status === 'error' ? (
         <FileReadError doc={doc} />
       ) : doc.status === 'loading' ? (
-        <div className="p-4 text-sm text-muted-foreground/60">Loading…</div>
+        <div className="p-4 text-sm text-text-dim">Loading…</div>
       ) : mode === 'source' ? (
         <div className="flex min-h-0 flex-1">
           <SourceEditor
@@ -197,7 +197,7 @@ function TablePreview({ path, content }: { path: string; content: string }): JSX
           )}
         </label>
         <span
-          className="truncate text-right text-[10px] tabular-nums text-muted-foreground"
+          className="truncate text-right text-[11px] tabular-nums text-muted-foreground"
           role="status"
           aria-label="Table row count"
         >
@@ -245,7 +245,7 @@ function TablePreview({ path, content }: { path: string; content: string }): JSX
                         <SortIcon
                           size={11}
                           aria-hidden="true"
-                          className={active ? 'text-foreground' : 'text-muted-foreground/50'}
+                          className={active ? 'text-foreground' : 'text-text-faint'}
                         />
                       </button>
                     </th>

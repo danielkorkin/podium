@@ -168,7 +168,7 @@ const OpenAsk = observer(function OpenAsk({
           <Glyph size={11} aria-hidden="true" />
           {kindLabel(kind)}
         </span>
-        <span className="font-mono shell-type-micro text-muted-foreground/70 tabular-nums">
+        <span className="font-mono shell-type-micro text-text-dim tabular-nums">
           #{entry.number}
         </span>
         {phase === 'sending' && (

@@ -138,14 +138,14 @@ function RunCard({
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    'flex size-5 items-center justify-center rounded-full text-[10px]',
+                    'flex size-5 items-center justify-center rounded-full type-badge',
                     statusClass(step.status),
                   )}
                 >
                   {step.status === 'complete' ? <Check size={12} /> : step.position + 1}
                 </span>
                 <span className="text-xs font-medium">{step.title}</span>
-                <span className="ml-auto text-[10px] text-muted-foreground">
+                <span className="ml-auto text-[11px] text-muted-foreground">
                   {step.assignedSessionId ? `assigned ${step.assignedSessionId}` : 'unassigned'} ·
                   attempt {step.attempt}
                 </span>
@@ -167,7 +167,7 @@ function RunCard({
           type="button"
           aria-expanded={historyOpen}
           onClick={() => setHistoryOpen((open) => !open)}
-          className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+          className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
         >
           Run history
         </button>

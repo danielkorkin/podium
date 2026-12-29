@@ -24,8 +24,8 @@ const STAGE_FILL: Record<IssueStage, number> = {
 }
 
 const STATUS_CLASS: Record<IssueStatus, string> = {
-  proposed: 'text-fuchsia-500',
-  backlog: 'text-muted-foreground/70',
+  proposed: 'text-proposal',
+  backlog: 'text-text-faint',
   planning: 'text-muted-foreground',
   in_progress: 'text-blue-500',
   review: 'text-sky-500',

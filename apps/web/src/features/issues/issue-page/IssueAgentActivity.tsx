@@ -156,7 +156,7 @@ export const IssueAgentActivity = observer(function IssueAgentActivity({
                     <figcaption className="mt-1 flex items-baseline justify-between gap-2 text-[11px] text-muted-foreground">
                       <span className="min-w-0 truncate">{label}</span>
                       {added && (
-                        <span className="flex-none text-muted-foreground/60" title={a.addedAt}>
+                        <span className="flex-none text-text-dim" title={a.addedAt}>
                           <IssueAge stamp={a.addedAt} />
                         </span>
                       )}
@@ -177,7 +177,7 @@ export const IssueAgentActivity = observer(function IssueAgentActivity({
                   <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13px]">
                     {label}
                   </span>
-                  <span className="flex-none font-mono text-[10px] text-muted-foreground/60">
+                  <span className="flex-none font-mono text-[11px] text-text-dim">
                     {basename(a.path)}
                   </span>
                 </Button>
@@ -197,7 +197,7 @@ export const IssueAgentActivity = observer(function IssueAgentActivity({
             >
               <span className="size-1 flex-none translate-y-[-2px] rounded-full bg-amber-400/70" />
               <span className="min-w-0 flex-1">{d.text}</span>
-              <span className="flex-none font-mono text-[10px] text-muted-foreground/60">
+              <span className="flex-none font-mono text-[11px] text-text-dim">
                 {new Date(d.addedAt).toLocaleDateString()}
               </span>
             </div>

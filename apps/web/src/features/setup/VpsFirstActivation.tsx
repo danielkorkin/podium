@@ -14,11 +14,15 @@ import {
 } from 'lucide-react'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSettingsClient } from '@/features/settings/stable-access'
-import { useSettingsDraft, parseSettingsText, serializeSettingsText } from '@/features/settings/readers'
 import { parseServerOrigin, type Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  parseSettingsText,
+  serializeSettingsText,
+  useSettingsDraft,
+} from '@/features/settings/readers'
+import { useSettingsClient } from '@/features/settings/stable-access'
 import { ActivationBack, ActivationShell } from './ActivationShell'
 import { ActivationHandoffPanel, useActivationHandoff } from './activation-handoff'
 import type { ActivationRoute } from './activation-route'
@@ -122,7 +126,11 @@ export function VpsFirstActivation({
   const { uiState } = useSettingsClient()
   const [read, setRead] = useState<ChannelRead>({ status: 'reading' })
   const [attempt, setAttempt] = useState(0)
-  const [serverUrl, setServerUrl] = useSettingsDraft(ONBOARDING_VPS_SERVER_DRAFT_KEY, parseSettingsText, serializeSettingsText)
+  const [serverUrl, setServerUrl] = useSettingsDraft(
+    ONBOARDING_VPS_SERVER_DRAFT_KEY,
+    parseSettingsText,
+    serializeSettingsText,
+  )
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -245,7 +253,7 @@ export function VpsFirstActivation({
       <div className="max-w-[760px] space-y-4">
         <section className="rounded-[13px] bg-[#1b1e24] p-5 shadow-[inset_0_0_0_1px_#2f343d] sm:p-6">
           <div className="flex items-start gap-3.5">
-            <span className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-[#2b2f37] font-mono text-[10px] font-semibold text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049]">
+            <span className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-[#2b2f37] font-mono text-[11px] font-semibold text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049]">
               01
             </span>
             <div>
@@ -259,7 +267,7 @@ export function VpsFirstActivation({
           </div>
           <div className="mt-5 overflow-hidden rounded-[10px] bg-[#15171b] shadow-[inset_0_0_0_1px_#2f343d]">
             <div className="flex items-center justify-between border-b border-[#2b2f37] px-3.5 py-2.5">
-              <span className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.14em] text-[#8a9099] uppercase">
+              <span className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-[#8a9099] uppercase">
                 <Terminal size={14} aria-hidden="true" /> VPS terminal
               </span>
               {command !== null && (
@@ -321,7 +329,7 @@ export function VpsFirstActivation({
 
         <section className="rounded-[13px] bg-[#1b1e24] p-5 shadow-[inset_0_0_0_1px_#2f343d] sm:p-6">
           <div className="flex items-start gap-3.5">
-            <span className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-[#2b2f37] font-mono text-[10px] font-semibold text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049]">
+            <span className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-[#2b2f37] font-mono text-[11px] font-semibold text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049]">
               02
             </span>
             <div>

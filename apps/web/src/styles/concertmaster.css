@@ -143,7 +143,7 @@
 .cm-task-word {
   flex: none;
   font-size: 11px;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .cm-dot {
   flex: none;
@@ -202,7 +202,7 @@
 .cm-ack-glyph {
   flex: none;
   align-self: center;
-  color: var(--primary);
+  color: var(--attention);
 }
 .cm-ack-text {
   min-width: 0;
@@ -225,7 +225,7 @@
   background: none;
   padding: 0;
   font: inherit;
-  color: var(--primary);
+  color: var(--attention);
   cursor: pointer;
 }
 .cm-memory-undo:hover {
@@ -238,7 +238,7 @@
 .cm-memory-error {
   margin: 2px 0 0 20px;
   font-size: 12px;
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .cm-ask {
   box-sizing: border-box;

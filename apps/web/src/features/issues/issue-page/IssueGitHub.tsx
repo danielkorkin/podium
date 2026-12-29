@@ -49,9 +49,9 @@ const PR_KIND = 'issue.pr'
 
 const PULL_STATE = {
   open: { label: 'Open', icon: GitPullRequest, tone: 'text-success' },
-  draft: { label: 'Draft', icon: GitPullRequestDraft, tone: 'text-text-faint' },
+  draft: { label: 'Draft', icon: GitPullRequestDraft, tone: 'text-text-dim' },
   merged: { label: 'Merged', icon: GitMerge, tone: 'text-info' },
-  closed: { label: 'Closed', icon: GitPullRequestClosed, tone: 'text-text-faint' },
+  closed: { label: 'Closed', icon: GitPullRequestClosed, tone: 'text-text-dim' },
 } as const satisfies Record<string, { label: string; icon: LucideIcon; tone: string }>
 
 export const IssueGitHub = observer(function IssueGitHub({
@@ -180,7 +180,7 @@ function GitHubLinkRow({
             rel="noopener noreferrer"
             aria-label={external}
             title={external}
-            className="flex size-7 flex-none items-center justify-center rounded-md text-text-faint hover:bg-accent hover:text-foreground"
+            className="flex size-7 flex-none items-center justify-center rounded-md text-text-dim hover:bg-accent hover:text-foreground"
           >
             <ExternalLink size={13} aria-hidden="true" />
           </a>

@@ -260,7 +260,7 @@ export const FilterMenu = observer(function FilterMenu({
               <span
                 data-testid="tasks-filter-count"
                 aria-label={`${count} active`}
-                className="ml-0.5 min-w-4 rounded-full bg-primary/15 px-1 text-center font-medium text-[10px] text-primary tabular-nums"
+                className="ml-0.5 min-w-4 rounded-full bg-primary/15 px-1 text-center font-medium type-badge text-primary tabular-nums"
               >
                 {count}
               </span>

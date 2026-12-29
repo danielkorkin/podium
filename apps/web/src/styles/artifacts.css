@@ -18,9 +18,9 @@
 .native-tab-count {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   font-weight: 400;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .artifacts-tab {
@@ -65,8 +65,8 @@
 }
 .artifacts-chip-count {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-faint);
+  font-size: var(--shell-type-micro);
+  color: var(--text-dim);
 }
 .artifacts-chip[data-active] .artifacts-chip-count {
   color: color-mix(in srgb, var(--card) 72%, var(--text-strong));
@@ -90,7 +90,7 @@
   gap: 8px;
   border-radius: 7px;
   padding: 0 10px;
-  color: var(--text-faint);
+  color: var(--text-dim);
   background: color-mix(in srgb, var(--text-strong) 4.5%, transparent);
 }
 .artifacts-search:focus-within {
@@ -108,7 +108,7 @@
   appearance: none;
 }
 .artifacts-search input::placeholder {
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .artifacts-view-toggle {
   display: inline-flex;
@@ -146,7 +146,7 @@
 }
 .artifacts-section-title > span {
   font-weight: 400;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .artifacts-grid {
   display: grid;
@@ -200,7 +200,7 @@
 }
 .artifacts-thumb-missing {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   color: var(--text-dim);
 }
 .artifacts-play {
@@ -267,8 +267,8 @@
   flex: none;
   text-align: right;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-faint);
+  font-size: var(--shell-type-micro);
+  color: var(--text-dim);
 }
 .artifacts-empty {
   font-size: 13px;

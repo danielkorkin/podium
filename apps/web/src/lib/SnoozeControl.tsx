@@ -1,14 +1,13 @@
-import type { Trpc } from '@/app/trpc'
 import { useCommands } from '@podium/client-core/react'
 import type { SessionView } from '@podium/client-core/session-values'
-
 import { isSnoozed, snoozeUntil1h, snoozeUntilTomorrow5am } from '@podium/model/browser'
 import { AlarmClock, AlarmClockOff } from 'lucide-react'
 import { type JSX, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
-import { MENU_ITEM, MENU_PANEL, MENU_SECTION_LABEL } from './menu-surface'
 import { useDeadlineNow } from './clock-hooks'
+import { MENU_ITEM, MENU_PANEL, MENU_SECTION_LABEL } from './menu-surface'
 import { cn } from './utils'
 
 const COARSE_POINTER =
@@ -166,7 +165,7 @@ export function SnoozeControl({
           snoozed
             ? 'text-primary'
             : dimmed
-              ? 'text-muted-foreground/70 hover:text-foreground'
+              ? 'text-text-dim hover:text-foreground'
               : 'text-foreground hover:text-foreground',
           className,
         )}

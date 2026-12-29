@@ -683,7 +683,7 @@ describe('test lane configuration', () => {
     // `vitest run` and the footer, the resolution check and this guard all vanish
     // together, which is precisely the state POD-2728 was filed about.
     expect(pkg.scripts.test).toBe(
-      'bun run typecheck && bun run lint:span-effects && bun run lint:interaction-scans && bun run lint:mobx-private && bun run lint:untracked-reads && bun run lint:clock-reads && bun run lint:server-host-access && bun run lint:workspace-scope && bun run lint:process-guards && bun run lint:api-and-machine-tests && bun run lint:harness-ambient && bun run lint:api-boundary && bun run lint:public-emails && bun run lint:relation-reads && bun run audit:daemon-db && bun scripts/test-lean.ts',
+      'bun run typecheck && bun run lint:span-effects && bun run lint:interaction-scans && bun run lint:mobx-private && bun run lint:untracked-reads && bun run lint:clock-reads && bun run lint:server-host-access && bun run lint:workspace-scope && bun run lint:process-guards && bun run lint:api-and-machine-tests && bun run lint:harness-ambient && bun run lint:api-boundary && bun run lint:public-emails && bun run lint:web-style-tokens && bun run lint:relation-reads && bun run audit:daemon-db && bun scripts/test-lean.ts',
     )
     // What a request may import (POD-8185): the api boundary runs on every default gate.
     expect(pkg.scripts['lint:api-boundary']).toBe(
@@ -702,6 +702,8 @@ describe('test lane configuration', () => {
     // The repository is public: committed captures once carried an account address.
     // The text scan costs about two seconds, so it runs on every default gate.
     expect(pkg.scripts['lint:public-emails']).toBe('bun scripts/check-public-emails.ts')
+    // New sizes and colours come from the web app's tokens (POD-209).
+    expect(pkg.scripts['lint:web-style-tokens']).toBe('bun scripts/check-web-style-tokens.ts')
     // No relation reads an on-demand record without holding and loading it (POD-7547).
     expect(pkg.scripts['lint:relation-reads']).toBe(
       'bun --conditions=@podium/source scripts/check-relation-reads.ts',
@@ -1675,9 +1677,9 @@ describe('test lane configuration', () => {
       .filter((file) => file.endsWith('.rs'))
       .flatMap((file) => {
         const url = new URL(file, crate)
-        return [
-          ...readFileSync(url, 'utf8').matchAll(/include_(?:str|bytes)!\(\s*"([^"]+)"/g),
-        ].map((match) => ({ file, path: match[1] as string, at: new URL(match[1] as string, url) }))
+        return [...readFileSync(url, 'utf8').matchAll(/include_(?:str|bytes)!\(\s*"([^"]+)"/g)].map(
+          (match) => ({ file, path: match[1] as string, at: new URL(match[1] as string, url) }),
+        )
       })
     expect(included.length).toBeGreaterThan(3)
     expect(included.filter(({ at }) => !existsSync(at)).map(({ at: _, ...rest }) => rest)).toEqual(

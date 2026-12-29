@@ -103,7 +103,7 @@ export function HostIndicators({ compact = false }: { compact?: boolean }): JSX.
                   onClick={() => setInfo({ tab: 'memory', machineId: host.machineId })}
                 >
                   {showHostname && (
-                    <span className="max-w-[9ch] overflow-hidden text-ellipsis text-muted-foreground/70">
+                    <span className="max-w-[9ch] overflow-hidden text-ellipsis text-text-dim">
                       {host.hostname}
                     </span>
                   )}

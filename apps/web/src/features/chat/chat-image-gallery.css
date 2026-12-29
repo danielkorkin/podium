@@ -193,7 +193,7 @@
   align-items: center;
   gap: 8px;
   color: var(--muted-foreground);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 16px;
   text-align: center;
 }

@@ -396,7 +396,7 @@ html[data-density="compact"] .brief-shelf {
   /* On the brief's line, not above it — see `--brief-lh` on `.brief-shelf`. */
   line-height: var(--brief-lh);
   font-variant-numeric: tabular-nums;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .brief-shelf-toggle {
   margin-top: 7px;
@@ -511,7 +511,7 @@ html[data-density="compact"] .brief-shelf {
   display: flex;
   align-items: baseline;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 14px;
   font-weight: 500;
   letter-spacing: 0.12em;
@@ -611,7 +611,7 @@ html[data-density="compact"] .brief-shelf {
   color: var(--text-faint);
 }
 .tool-glyph--err {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .tool-fail-line {
   margin: 1px 0 2px 21px;
@@ -656,7 +656,7 @@ html[data-density="compact"] .brief-shelf {
   border-radius: 0 6px 6px 0;
   background: color-mix(in oklab, var(--background) 88%, black);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1.45;
 }
 .tool-edit-head {
@@ -701,7 +701,7 @@ html[data-density="compact"] .brief-shelf {
   color: var(--live, var(--info));
 }
 .tool-edit-line--del .tool-edit-sign {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .tool-edit-code {
   min-width: 0;
@@ -1157,7 +1157,7 @@ button.pane-branch:hover {
 .file-change-time {
   flex: none;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
 }
@@ -1467,7 +1467,7 @@ button.pane-branch:hover {
   background: color-mix(in oklab, var(--background) 88%, black);
   color: var(--muted-foreground);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1625,7 +1625,7 @@ button.pane-branch:hover {
 }
 .work-line[data-verdict="err"] > .work-line-row .work-line-glyph,
 .work-line-glyph--err {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .work-line-phrase {
   flex: 0 1 auto;
@@ -1652,7 +1652,7 @@ button.pane-branch:hover {
 }
 .work-line-fail {
   flex: none;
-  color: var(--destructive);
+  color: var(--destructive-ink);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
 }
@@ -1806,7 +1806,7 @@ button.pane-branch:hover {
   opacity: 0;
 }
 .turn-line[data-state="failed"] .tl-stack {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .tl-phrase {
   position: relative;
@@ -2386,7 +2386,7 @@ button.pane-branch:hover {
 }
 .transcript-placeholder-copy span {
   color: var(--text-dim, var(--muted-foreground));
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
 }
 /* ── STANDBY: the transcript that has not started (POD-701, redrawn POD-746) ─
    A card in the middle of the pane — icon box, title, lede, a three-row
@@ -2555,7 +2555,7 @@ button.pane-branch:hover {
   line-height: 1;
 }
 .transcript-delivery--error {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 /* THE QUEUED CARD (POD-993). Same geometry and same side as a settled turn, so
    the operator reads it as their own message — but a DASHED rim over no fill at
@@ -2615,7 +2615,7 @@ button.pane-branch:hover {
 .handoff-return-brief-head > span,
 .handoff-section-head > span {
   margin-left: auto;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--shell-type-micro);
   font-weight: 400;
@@ -2695,7 +2695,7 @@ button.pane-branch:hover {
 }
 .handoff-transcript-card--answer .handoff-markdown {
   color: color-mix(in srgb, var(--info) 16%, var(--foreground));
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
 }
 .handoff-transcript-card--answer .handoff-markdown > p:first-child {
   color: var(--foreground);
@@ -2708,7 +2708,7 @@ button.pane-branch:hover {
   flex-wrap: wrap;
   gap: 0;
   margin-top: 7px;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--shell-type-micro);
   line-height: 1.35;
@@ -2718,10 +2718,10 @@ button.pane-branch:hover {
   margin-inline: 5px;
 }
 .handoff-transcript-card--answer .handoff-transcript-meta {
-  color: color-mix(in srgb, var(--info) 50%, var(--text-faint));
+  color: color-mix(in srgb, var(--info-ink) 50%, var(--text-dim));
 }
 .handoff-transcript-fresh {
-  color: var(--info);
+  color: var(--info-ink);
 }
 .handoff-now-divider {
   display: flex;
@@ -2785,7 +2785,7 @@ button.pane-branch:hover {
 }
 .handoff-entry-time {
   padding-top: 3px;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--shell-type-micro);
   line-height: 1.35;
@@ -2841,12 +2841,12 @@ button.pane-branch:hover {
 .handoff-entry-body {
   margin-top: 3px;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1.45;
 }
 .handoff-entry-meta {
   margin-top: 5px;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--shell-type-micro);
   line-height: 1.35;
@@ -2881,12 +2881,12 @@ button.pane-branch:hover {
 .handoff-empty {
   margin: 0;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1.5;
 }
 .handoff-status-summary {
   margin: -2px 0 10px 74px;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--shell-type-micro);
   line-height: 1.4;
@@ -2900,11 +2900,11 @@ button.pane-branch:hover {
   padding: 7px 9px;
   border: 1px solid color-mix(in srgb, var(--destructive) 38%, var(--border));
   border-radius: var(--radius-row);
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .handoff-error p {
   margin: 0;
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
 }
 .handoff-error button {
   min-height: 26px;
@@ -3011,7 +3011,7 @@ button.pane-branch:hover {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--shell-type-micro);
   line-height: 1;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 .msg-foot[data-side="right"] {
   justify-content: flex-end;
@@ -3043,7 +3043,7 @@ button.pane-branch:hover {
   gap: 6px;
   max-width: 240px;
   padding: 4px 8px;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: 11px;
 }
 /* The existing 32px gutter fits one menu trigger. Full-width narrow prose
@@ -3180,7 +3180,7 @@ button.pane-branch:hover {
    so it lives with the other icons and only takes destructive ink on hover. */
 .msg-action--retract:hover {
   background: color-mix(in oklab, var(--destructive) 14%, transparent);
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 
 /* THE PANE STATE BAR (POD-747) — the strip over a transcript whose process is
@@ -3303,7 +3303,7 @@ button.pane-branch:hover {
 /* A landing is the one ending worth a colour (POD-2151): its check takes the
    success ink, on the glyph only, like a fault's warning ink. */
 .pane-state-bar[data-outcome="landed"] .pane-state-bar-mark {
-  color: var(--success);
+  color: var(--success-ink);
 }
 
 /* THE TAIL — where the transcript ENDS, in three weights. One shape (mark,
@@ -3378,7 +3378,7 @@ button.pane-branch:hover {
 /* Machine voice, tabular — the figure must not change width as it counts. */
 .feed-tail-figure {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -3442,7 +3442,7 @@ button.pane-branch:hover {
   font-family: var(--font-mono, ui-monospace, monospace);
 }
 .feed-tail[data-tail="error"] {
-  color: var(--destructive);
+  color: var(--destructive-ink);
   padding-bottom: 8px;
 }
 .feed-tail[data-tail="error"] .feed-tail-body {
@@ -3840,7 +3840,7 @@ button.pane-branch:hover {
    anchor itself is what routes the click to the OS browser in the desktop
    shell (apps/desktop/src-tauri/src/bootstrap.rs, opener_shim_script). */
 .offer-fold-link {
-  color: var(--info);
+  color: var(--info-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
   /* The fold's detail sits in a compact bar; a long URL has to be allowed to
@@ -4480,7 +4480,7 @@ html[data-density="compact"] .chat-md {
   margin: 0;
   white-space: pre;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1.34;
   letter-spacing: 0;
   font-variant-ligatures: none;
@@ -4539,7 +4539,7 @@ html[data-density="compact"] .chat-md {
   background-color: var(--accent);
 }
 .chat-md a {
-  color: var(--info);
+  color: var(--info-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -4549,7 +4549,7 @@ html[data-density="compact"] .chat-md {
 }
 
 a.ref-link {
-  --ref-accent: var(--info);
+  --ref-accent: var(--info-ink);
   color: var(--ref-accent);
   text-decoration: none;
   cursor: pointer;
@@ -4589,7 +4589,7 @@ a.ref-link--issue[data-issue-status]::before {
   --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2014%2014'%20fill='none'%20stroke='black'%20stroke-width='1.6'%3E%3Ccircle%20cx='7'%20cy='7'%20r='6'/%3E%3C/svg%3E");
 }
 a.ref-link--issue[data-issue-status="proposed"] {
-  --ref-status-color: rgb(217 70 239);
+  --ref-status-color: var(--proposal);
 }
 a.ref-link--issue[data-issue-status="backlog"] {
   --ref-status-color: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
@@ -4875,7 +4875,7 @@ a.ref-link--session::before {
 /* :not(.ref-link) so ref chips keep their own chip treatment — a bare
    `.markdown-preview a` ties on specificity and would force an underline back on. */
 .markdown-preview a:not(.ref-link) {
-  color: var(--primary);
+  color: var(--attention);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
@@ -5033,7 +5033,7 @@ a.ref-link--session::before {
   min-width: 0;
   overflow: hidden;
   font-family: var(--font-mono, monospace);
-  font-size: 10px;
+  font-size: var(--shell-type-micro);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5096,7 +5096,7 @@ a.ref-link--session::before {
   padding: 0 0.7rem 0.5rem;
   color: var(--calm-margin-ink);
   font-family: var(--font-mono, monospace);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }

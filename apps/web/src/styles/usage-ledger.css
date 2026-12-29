@@ -80,7 +80,7 @@
 .quota-pool-window {
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -109,7 +109,7 @@
   transform: translateY(50%);
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   font-variant-numeric: tabular-nums;
 }
 .quota-plot {
@@ -235,7 +235,7 @@
   min-width: 22px;
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;

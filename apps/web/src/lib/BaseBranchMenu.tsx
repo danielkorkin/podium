@@ -108,7 +108,7 @@ export function BaseBranchMenuContent({
             aria-label="Branch name"
             disabled={saving}
             spellCheck={false}
-            className="h-[26px] rounded-md border-hairline-soft bg-background font-mono text-[11.5px] placeholder:font-sans placeholder:text-text-faint focus-visible:border-hairline-soft focus-visible:ring-2 focus-visible:ring-ring/40 md:text-[11.5px]"
+            className="h-[26px] rounded-md border-hairline-soft bg-background font-mono text-[11.5px] placeholder:font-sans placeholder:text-text-dim focus-visible:border-hairline-soft focus-visible:ring-2 focus-visible:ring-ring/40 md:text-[11.5px]"
             onChange={(e) => {
               setDraft(e.target.value)
               setError(null)
@@ -134,7 +134,7 @@ export function BaseBranchMenuContent({
           >
             <span className="min-w-0 flex-1 truncate font-mono text-[11.5px]">{name}</span>
             {current === name && (
-              <Check className="ml-auto size-3 flex-none text-text-faint" aria-label="Current" />
+              <Check className="ml-auto size-3 flex-none text-text-dim" aria-label="Current" />
             )}
           </DropdownMenuItem>
         ))}
@@ -152,7 +152,7 @@ export function BaseBranchMenuContent({
           <DropdownMenuItem closeOnClick={false} disabled={saving} onClick={() => void save(null)}>
             <span className="min-w-0 flex-1 truncate">{fallback.label}</span>
             {current === null && (
-              <Check className="ml-auto size-3 flex-none text-text-faint" aria-label="Current" />
+              <Check className="ml-auto size-3 flex-none text-text-dim" aria-label="Current" />
             )}
           </DropdownMenuItem>
         </>
@@ -166,7 +166,7 @@ export function BaseBranchMenuContent({
           {error}
         </p>
       ) : note ? (
-        <p className="px-[5px] pt-1.5 pb-1 text-[10.5px] leading-snug text-text-faint">{note}</p>
+        <p className="px-[5px] pt-1.5 pb-1 text-[11px] leading-snug text-text-dim">{note}</p>
       ) : null}
     </DropdownMenuContent>
   )

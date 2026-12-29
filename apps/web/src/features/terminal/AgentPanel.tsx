@@ -817,7 +817,7 @@ export const AgentPanel = observer(function AgentPanel({
             {curated && (
               <span
                 data-testid="concertmaster-chip"
-                className="inline-flex flex-none items-center gap-[5px] text-[10.5px] text-text-dim"
+                className="inline-flex flex-none items-center gap-[5px] text-[11px] text-text-dim"
                 title="This session shows its curated chat. Its transcript and CLI are in the ⋯ menu."
               >
                 <Music2 size={12} aria-hidden="true" /> Concertmaster
@@ -844,7 +844,7 @@ export const AgentPanel = observer(function AgentPanel({
                     aria-selected={effectiveMode === m}
                     data-testid={`mode-${m}`}
                     className={cn(
-                      'inline-flex cursor-pointer items-center gap-[5px] rounded-md px-[10px] py-[4px] text-[10.5px] transition-colors',
+                      'inline-flex cursor-pointer items-center gap-[5px] rounded-md px-[10px] py-[4px] text-[11px] transition-colors',
                       effectiveMode === m
                         ? 'bg-card font-semibold text-text-strong shadow-[0_1px_1px_var(--carve-drop)]'
                         : 'text-text-dim hover:text-text-strong',
@@ -924,7 +924,7 @@ export const AgentPanel = observer(function AgentPanel({
                         <span className="min-w-0">
                           Copy resume command
                           <span
-                            className="mt-px block max-w-[26ch] truncate font-mono shell-type-micro text-text-faint"
+                            className="mt-px block max-w-[26ch] truncate font-mono shell-type-micro text-text-dim"
                             title={resumeCmd}
                           >
                             {resumeCmd}

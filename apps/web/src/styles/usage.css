@@ -348,7 +348,7 @@
   grid-column: 2 / 4;
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   font-variant-numeric: tabular-nums;
 }
 .usage-figure-peak {
@@ -620,7 +620,7 @@
   white-space: nowrap;
 }
 .usage-comp-ratio > span {
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 /* Dearer than the window's average token: an ink step, not the attention hue.
    Yellow marks what is asking something of the operator (The Signal Rule), and
@@ -949,7 +949,7 @@
   letter-spacing: 0.1em;
 }
 .usage-window-span {
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* Last reading is old and the refresh failed. Machine voice at label scale, in

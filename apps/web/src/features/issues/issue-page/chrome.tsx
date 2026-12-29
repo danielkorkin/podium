@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
  * rather than a string copied per call site, or the labels drift apart the
  * next time one of them is touched.
  */
-export const MACHINE_LABEL = 'font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]'
+export const MACHINE_LABEL = 'font-mono text-[11px] text-text-dim uppercase tracking-[0.1em]'
 
 /**
  * The machine voice one rung DOWN, for a label nested under another label.
@@ -29,7 +29,7 @@ export const MACHINE_LABEL = 'font-mono text-[10px] text-text-dim uppercase trac
  * second size step is a different label system, whereas one rung of ink is the
  * same voice, spoken more quietly. Same reason the Agent-notes caption uses it.
  */
-export const MACHINE_LABEL_SUB = 'font-mono text-[10px] text-text-faint uppercase tracking-[0.1em]'
+export const MACHINE_LABEL_SUB = 'font-mono text-[11px] text-text-dim uppercase tracking-[0.1em]'
 
 /** Uniform section label; `count` renders as a quiet tabular badge, `action` as
  *  a trailing control that only surfaces on section hover (`group-hover`). */
@@ -59,7 +59,7 @@ export function SectionHeading({
         {children}
       </h3>
       {count !== undefined && (
-        <span className="font-mono text-[10px] text-text-faint tabular-nums">{count}</span>
+        <span className="font-mono text-[11px] text-text-dim tabular-nums">{count}</span>
       )}
       {action && (
         <div className="ml-auto opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100">
@@ -97,7 +97,7 @@ export function StatusChip({
     <span
       title={title}
       className={cn(
-        'inline-flex items-center gap-1 rounded-[4px] px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.04em]',
+        'inline-flex items-center gap-1 rounded-[4px] px-1.5 py-px font-mono text-[11px] uppercase tracking-[0.04em]',
         tones[tone],
       )}
     >

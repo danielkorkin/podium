@@ -1,4 +1,5 @@
 import type { PoolBoardData } from '@podium/client-graph/issue-board-schema'
+import { observer } from '@podium/client-graph/react'
 import type { IssueId, IssueStage } from '@podium/model/browser'
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import {
@@ -9,7 +10,6 @@ import {
   useMemo,
   useRef,
 } from 'react'
-import { observer } from '@podium/client-graph/react'
 import { NotSavedMark } from '@/components/NotSavedMark'
 import { Badge } from '@/components/ui/badge'
 import { memberDisplayName, useMemberRoster } from '@/lib/member-roster'
@@ -107,13 +107,11 @@ export function IssueListView({
               {/* Count only issues that actually LIVE in this stage — an expanded
                   parent's foreign-stage children ride under it visually but must
                   not inflate the header ("Backlog · 5" with 2 in-progress kids). */}
-              <span className="font-mono text-[10px] text-text-dim tabular-nums">
-                {count}
-              </span>
+              <span className="font-mono text-[11px] text-text-dim tabular-nums">{count}</span>
               <button
                 data-pressable
                 type="button"
-                className="ml-auto grid size-[24px] place-items-center rounded-[6px] text-text-faint opacity-55 transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+                className="ml-auto grid size-[24px] place-items-center rounded-[6px] text-text-dim opacity-55 transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
                 title={`New task in ${STAGE_LABELS[stage]}`}
                 aria-label={`New task in ${STAGE_LABELS[stage]}`}
                 onClick={() => onCreateIn(stage)}
@@ -197,61 +195,64 @@ function VirtualStageRows({
             aria-posinset={item.index + 1}
             aria-setsize={rows.length}
           >
-            <BoardPoolRow id={id}>{issue => {
-              const m = issueCardModel(issue)
-              const epic = isEpic(issue)
-              return (
-            <button
-              data-pressable
-              type="button"
-              data-issue-id={issue.id}
-              className={cn(
-                'flex w-full items-center gap-2.5 border-hairline-soft border-b px-4 py-2 text-left',
-                'transition-colors duration-150',
-                focusId === issue.id && 'ring-1 ring-[var(--neutral)]/60 ring-inset',
-                !isSelected && 'hover:surface-mix-6',
-                isSelected && 'surface-mix-20 hover:surface-mix-26',
-              )}
-              style={depth > 0 ? { paddingLeft: `${16 + depth * 22}px` } : undefined}
-              title={issueIdTitle(issue)}
-              onClick={(e) => (e.shiftKey ? onToggleSelect(issue.id) : onOpen(issue.id))}
-              onContextMenu={(e) => onContextMenu(issue.id, e)}
-            >
-              {/* The disclosure slot is drawn whether or not the row has
+            <BoardPoolRow id={id}>
+              {(issue) => {
+                const m = issueCardModel(issue)
+                const epic = isEpic(issue)
+                return (
+                  <button
+                    data-pressable
+                    type="button"
+                    data-issue-id={issue.id}
+                    className={cn(
+                      'flex w-full items-center gap-2.5 border-hairline-soft border-b px-4 py-2 text-left',
+                      'transition-colors duration-150',
+                      focusId === issue.id && 'ring-1 ring-[var(--neutral)]/60 ring-inset',
+                      !isSelected && 'hover:surface-mix-6',
+                      isSelected && 'surface-mix-20 hover:surface-mix-26',
+                    )}
+                    style={depth > 0 ? { paddingLeft: `${16 + depth * 22}px` } : undefined}
+                    title={issueIdTitle(issue)}
+                    onClick={(e) => (e.shiftKey ? onToggleSelect(issue.id) : onOpen(issue.id))}
+                    onContextMenu={(e) => onContextMenu(issue.id, e)}
+                  >
+                    {/* The disclosure slot is drawn whether or not the row has
                       one. It used to be omitted on childless rows, so a parent
                       pushed its own priority glyph, ref and title ~20px right of
                       every leaf around it and the list had no left edge at all
                       — the raggedness read as accidental indentation. */}
-              <span className="flex size-4 flex-none items-center justify-center">
-                {childCount > 0 ? (
-                  // biome-ignore lint/a11y/useSemanticElements: a real <button data-pressable> here would nest inside the row's <button data-pressable> (invalid markup) — same pattern as the card's AssigneeMenu trigger
-                  <span
-                    data-pressable
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        event.currentTarget.click()
-                      }
-                    }}
-                    className="grid size-4 flex-none place-items-center rounded-[3px] text-muted-foreground/70 hover:bg-muted hover:text-foreground"
-                    aria-expanded={expanded}
-                    aria-label={expanded ? `Collapse ${issue.title}` : `Expand ${issue.title}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onToggleExpand(issue.id)
-                    }}
-                  >
-                    {expanded ? (
-                      <ChevronDown size={13} aria-hidden="true" />
-                    ) : (
-                      <ChevronRight size={13} aria-hidden="true" />
-                    )}
-                  </span>
-                ) : null}
-              </span>
-              {/* THE STATUS GLYPH IS ON EVERY ROW NOW, AND IT IS THE PICKER.
+                    <span className="flex size-4 flex-none items-center justify-center">
+                      {childCount > 0 ? (
+                        // biome-ignore lint/a11y/useSemanticElements: a real <button data-pressable> here would nest inside the row's <button data-pressable> (invalid markup) — same pattern as the card's AssigneeMenu trigger
+                        <span
+                          data-pressable
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              event.currentTarget.click()
+                            }
+                          }}
+                          className="grid size-4 flex-none place-items-center rounded-[3px] text-text-dim hover:bg-muted hover:text-foreground"
+                          aria-expanded={expanded}
+                          aria-label={
+                            expanded ? `Collapse ${issue.title}` : `Expand ${issue.title}`
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onToggleExpand(issue.id)
+                          }}
+                        >
+                          {expanded ? (
+                            <ChevronDown size={13} aria-hidden="true" />
+                          ) : (
+                            <ChevronRight size={13} aria-hidden="true" />
+                          )}
+                        </span>
+                      ) : null}
+                    </span>
+                    {/* THE STATUS GLYPH IS ON EVERY ROW NOW, AND IT IS THE PICKER.
                   It used to appear on nested children only — a group header
                   already names the stage, so a row inside one was thought to be
                   restating it. That reasoning held while the mark was a
@@ -260,60 +261,68 @@ function VirtualStageRows({
                   that repeats what the header says. Children keep the reason
                   they had it first: an expanded parent's child may live in a
                   different stage than the group it rides under. */}
-              <IssueStatusPicker issue={issue} onPick={(value) => onStatusPick(issue.id, value)} />
-              <PriorityGlyph priority={issue.priority} size={12} />
-              {/* An ID is the machine talking about itself, so it is set in
+                    <IssueStatusPicker
+                      issue={issue}
+                      onPick={(value) => onStatusPick(issue.id, value)}
+                    />
+                    <PriorityGlyph priority={issue.priority} size={12} />
+                    {/* An ID is the machine talking about itself, so it is set in
                       the mono voice at the board's size and ink rather than in
                       13px sans. */}
-              <span className="w-[54px] shrink-0 whitespace-nowrap font-mono text-[10px] text-[var(--text-faint)] tabular-nums">
-                {m.seqLabel}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[13px]">{m.title}</span>
-              <NotSavedMark kind="issue" id={issue.id} />
-              {/* `deleted` and `epic` are the board's own tokens: mono,
+                    <span className="w-[54px] shrink-0 whitespace-nowrap font-mono text-[11px] text-text-dim tabular-nums">
+                      {m.seqLabel}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[13px]">{m.title}</span>
+                    <NotSavedMark kind="issue" id={issue.id} />
+                    {/* `deleted` and `epic` are the board's own tokens: mono,
                       lowercase-set-uppercase, no pill. A violet outline badge
                       was a hue the palette does not contain, and two word-pills
                       per row out-weighed the title they annotate. */}
-              {issue.deletedAt && (
-                <span className="flex-none font-mono text-[9.5px] text-destructive uppercase tracking-[0.08em]">
-                  deleted
-                </span>
-              )}
-              {epic && (
-                <span
-                  className="flex-none font-mono text-[9.5px] text-[var(--label)] uppercase tracking-[0.08em]"
-                  title="Epic"
-                >
-                  epic
-                </span>
-              )}
-              {m.subProgress && (
-                <span className="flex-none font-mono text-[10px] text-muted-foreground tabular-nums">
-                  {m.subProgress.done}/{m.subProgress.total}
-                </span>
-              )}
-              {display.badges.labels &&
-                m.labels.slice(0, 2).map((l) => (
-                  <Badge key={l} variant="secondary" className="hidden font-normal md:inline-flex">
-                    {l}
-                  </Badge>
-                ))}
-              {display.badges.due && m.dueLabel && (
-                <span className="hidden font-mono text-[10px] text-muted-foreground md:inline">
-                  {m.dueLabel}
-                </span>
-              )}
-              {/* Recency in the board's words. The same task said "1d" on a
+                    {issue.deletedAt && (
+                      <span className="flex-none font-mono text-[11px] text-destructive uppercase tracking-[0.08em]">
+                        deleted
+                      </span>
+                    )}
+                    {epic && (
+                      <span
+                        className="flex-none font-mono text-[11px] text-[var(--label)] uppercase tracking-[0.08em]"
+                        title="Epic"
+                      >
+                        epic
+                      </span>
+                    )}
+                    {m.subProgress && (
+                      <span className="flex-none font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {m.subProgress.done}/{m.subProgress.total}
+                      </span>
+                    )}
+                    {display.badges.labels &&
+                      m.labels.slice(0, 2).map((l) => (
+                        <Badge
+                          key={l}
+                          variant="secondary"
+                          className="hidden font-normal md:inline-flex"
+                        >
+                          {l}
+                        </Badge>
+                      ))}
+                    {display.badges.due && m.dueLabel && (
+                      <span className="hidden font-mono text-[11px] text-muted-foreground md:inline">
+                        {m.dueLabel}
+                      </span>
+                    )}
+                    {/* Recency in the board's words. The same task said "1d" on a
                       card and "Aug 5" one keystroke away in the list, which is
                       two vocabularies for one fact on one index — and a US
                       month/day format for an operator the app never asked. */}
-              <span className="hidden w-8 shrink-0 text-right font-mono text-[10px] text-text-faint tabular-nums md:inline">
-                <CardAge stamp={issue.updatedAt} now={now} />
-              </span>
-              <MemberAvatar memberId={m.assignee} />
-            </button>
-              )
-            }}</BoardPoolRow>
+                    <span className="hidden w-8 shrink-0 text-right font-mono text-[11px] text-text-dim tabular-nums md:inline">
+                      <CardAge stamp={issue.updatedAt} now={now} />
+                    </span>
+                    <MemberAvatar memberId={m.assignee} />
+                  </button>
+                )
+              }}
+            </BoardPoolRow>
           </li>
         )
       })}

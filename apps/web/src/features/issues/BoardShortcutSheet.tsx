@@ -58,7 +58,7 @@ export function BoardShortcutSheet({ onClose }: { onClose: () => void }): JSX.El
           <button
             data-pressable
             type="button"
-            className="ml-auto grid size-6 place-items-center rounded-[4.8px] text-text-faint transition-colors hover:bg-accent hover:text-foreground"
+            className="ml-auto grid size-6 place-items-center rounded-[4.8px] text-text-dim transition-colors hover:bg-accent hover:text-foreground"
             title="Close (esc)"
             aria-label="Close shortcuts"
             onClick={onClose}
@@ -81,7 +81,7 @@ export function BoardShortcutSheet({ onClose }: { onClose: () => void }): JSX.El
               </dt>
               <dd className="m-0 min-w-0 flex-1 text-[12px] text-foreground">{shortcut.label}</dd>
               {shortcut.needsFocus && (
-                <span className="flex-none font-mono shell-type-micro text-text-faint uppercase tracking-[0.08em]">
+                <span className="flex-none font-mono shell-type-micro text-text-dim uppercase tracking-[0.08em]">
                   focused
                 </span>
               )}

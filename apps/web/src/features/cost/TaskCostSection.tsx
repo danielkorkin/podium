@@ -97,7 +97,7 @@ function CostRow({
       className={cn(
         'flex items-center justify-between gap-2.5 py-[3px]',
         'text-[11.5px] leading-[1.4] tabular-nums',
-        faint ? 'text-text-faint' : 'text-text-dim',
+        faint ? 'text-text-dim' : 'text-text-dim',
       )}
       data-testid="cost-row"
     >
@@ -105,7 +105,7 @@ function CostRow({
       <span
         className={cn(
           'flex-none font-mono text-[11px] tabular-nums',
-          faint ? 'text-text-faint' : 'text-text-strong',
+          faint ? 'text-text-dim' : 'text-text-strong',
         )}
       >
         {children}
@@ -267,7 +267,7 @@ function SessionCostRow({ session }: { session: SessionCostView }): JSX.Element 
 /** The section's one line of copy that is a sentence rather than a reading. */
 function Hedge(): JSX.Element {
   return (
-    <p className="mt-[5px] text-[11.5px] text-text-faint leading-[1.45]" data-testid="cost-hedge">
+    <p className="mt-[5px] text-[11.5px] text-text-dim leading-[1.45]" data-testid="cost-hedge">
       {COST_HEDGE}
     </p>
   )
@@ -281,7 +281,7 @@ function Hedge(): JSX.Element {
  */
 function CostWord({ children }: { children: string }): JSX.Element {
   return (
-    <div className={cn(DOCK_BODY, 'py-0.5 text-text-faint')} data-testid="cost-word">
+    <div className={cn(DOCK_BODY, 'py-0.5 text-text-dim')} data-testid="cost-word">
       {children}
     </div>
   )
@@ -434,7 +434,7 @@ export function TaskCostSection({ view }: { view: TaskCostView | null }): JSX.El
                   from reading as a list that lost four rows. */}
               {unpriced > 0 && (
                 <div
-                  className={cn(DOCK_BODY, 'px-1 py-1.5 text-text-faint')}
+                  className={cn(DOCK_BODY, 'px-1 py-1.5 text-text-dim')}
                   data-testid="cost-unpriced"
                 >
                   {unpriced} more with no figure recorded
@@ -487,13 +487,13 @@ export function TaskCostLine({ view }: { view: TaskCostView | null }): JSX.Eleme
     <div className="flex flex-col gap-1.5" data-testid="cost-section" data-state={state}>
       <div className="flex items-baseline gap-2 text-[11.5px]">
         <span className="font-semibold text-muted-foreground">Cost</span>
-        {view?.provisional && <span className="text-text-faint">so far</span>}
+        {view?.provisional && <span className="text-text-dim">so far</span>}
         <span className="flex-1" />
         <span
           className={cn(
             view?.state === 'costed'
               ? 'font-mono text-[12px] text-foreground tabular-nums'
-              : 'text-text-faint',
+              : 'text-text-dim',
           )}
           data-testid={view?.state === 'costed' ? 'cost-figure' : 'cost-word'}
         >
@@ -512,7 +512,7 @@ export function TaskCostLine({ view }: { view: TaskCostView | null }): JSX.Eleme
                   <button
                     data-pressable
                     type="button"
-                    className="flex flex-none text-text-faint hover:text-foreground"
+                    className="flex flex-none text-text-dim hover:text-foreground"
                     aria-label={`About this figure: estimated ${COST_HEDGE}`}
                     data-testid="cost-hedge"
                   />

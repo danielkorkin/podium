@@ -260,7 +260,7 @@ it('colors Needs you red for Error, amber for attention alone, and neutral for z
   expect(tone()).toBe('error')
   const css = readAppStyles().replace(/"/g, "'").replace(/\s+/g, ' ')
   expect(css).toContain(
-    ".flight-full-filter-count[data-tone='error'] { color: var(--destructive); }",
+    ".flight-full-filter-count[data-tone='error'] { color: var(--destructive-ink); }",
   )
   expect(css).toContain(
     ".flight-full-filter-count[data-tone='needs-you'] { color: var(--attention); }",

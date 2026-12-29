@@ -606,7 +606,7 @@ function IssueActions({
       {proposed && (
         <div className="mb-2.5">
           <div className="text-[11px] font-semibold text-foreground/90">Approve this proposal</div>
-          <div className="mt-0.5 text-[10.5px] leading-snug text-muted-foreground">
+          <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
             Add it to the backlog for an agent to pick up later, or start it now.
           </div>
         </div>
@@ -652,7 +652,7 @@ function IssueActions({
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-[10.5px] leading-snug text-destructive">
+        <p role="alert" className="mt-2 text-[11px] leading-snug text-destructive">
           {error}
         </p>
       )}
@@ -708,9 +708,7 @@ function IssueEscalations({
           <MessagesSquare size={12} className="flex-none" aria-hidden="true" />
           <span className="truncate">{inherited ? 'Parent session' : 'Go to session'}</span>
           {inherited && sessionRef && (
-            <span className="flex-none font-mono text-[10.5px] text-muted-foreground/60">
-              {sessionRef}
-            </span>
+            <span className="flex-none font-mono text-[11px] text-text-dim">{sessionRef}</span>
           )}
         </button>
       )}
@@ -892,7 +890,7 @@ function IssueDetailsStrip({
           key={c.label}
           className={cn('min-w-0 px-3 py-2.5', i > 0 && 'border-l border-border/60')}
         >
-          <div className="text-[10px] text-muted-foreground/70">{c.label}</div>
+          <div className="text-[11px] text-text-dim">{c.label}</div>
           <div className="mt-1 truncate text-[11px] tabular-nums text-foreground/85">{c.value}</div>
         </div>
       ))}
@@ -911,7 +909,7 @@ function SessionSummary({ session }: { session: RefSessionLike }): JSX.Element {
       <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
         <span>{session.displayRef}</span>
         {workingRef && (
-          <span className="rounded border border-border/60 bg-muted/60 px-1 py-px text-[10px]">
+          <span className="rounded border border-border/60 bg-muted/60 px-1 py-px text-[11px]">
             working {workingRef}
           </span>
         )}

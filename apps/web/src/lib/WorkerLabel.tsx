@@ -90,11 +90,7 @@ export function KindIcon({
   // Chip/fleet tints carry their own text tone (Claude is white-on-clay; Grok
   // is the light mark). A second glyph class would fight that. Standalone
   // marks still take the rest-state tone.
-  const tone = dimmed
-    ? 'text-muted-foreground/70'
-    : chip || compact
-      ? ''
-      : agentGlyphTone(kind, served)
+  const tone = dimmed ? 'text-text-dim' : chip || compact ? '' : agentGlyphTone(kind, served)
   if (chip || compact) {
     // Per-kind tinted tile (POD-293 / POD-912): Claude is opaque clay, Grok is
     // the light mark, other harnesses a quiet navy — solid fills so the chip

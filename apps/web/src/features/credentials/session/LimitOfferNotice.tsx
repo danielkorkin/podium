@@ -31,7 +31,7 @@ const nameOf = (way: LimitAlternative): string => way.label ?? 'its own login'
 function Left({ way }: { way: LimitAlternative }): JSX.Element | null {
   if (!way.quota) return null
   return (
-    <span className="text-text-faint tabular-nums">
+    <span className="text-text-dim tabular-nums">
       {way.quota.remainingPercent}% left ({way.quota.window})
     </span>
   )
@@ -40,7 +40,7 @@ function Left({ way }: { way: LimitAlternative }): JSX.Element | null {
 function Row({ label, children }: { label: string; children: ReactNode }): JSX.Element {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-      <span className="w-[112px] flex-none text-text-faint">{label}</span>
+      <span className="w-[112px] flex-none text-text-dim">{label}</span>
       {children}
     </div>
   )
@@ -140,7 +140,7 @@ export function LimitOfferNoticeView({
               </Button>
             ))}
           </Row>
-          <p className="m-0 text-text-faint">
+          <p className="m-0 text-text-dim">
             This session is stopped first. The new one works in the same folder and starts from a
             summary of the latest messages, not the full conversation.
           </p>

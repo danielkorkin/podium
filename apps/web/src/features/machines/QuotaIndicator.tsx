@@ -365,28 +365,26 @@ function AccountQuotaCard({
         <div className="text-sm font-medium text-foreground">
           {quotaGroupLabel(g, descriptors)}
           {g.account?.plan ? (
-            <span className="ml-1.5 text-[11px] font-normal text-muted-foreground/70">
-              {g.account.plan}
-            </span>
+            <span className="ml-1.5 text-[11px] font-normal text-text-dim">{g.account.plan}</span>
           ) : null}
         </div>
-        <div className="truncate text-right text-[11px] text-muted-foreground/70">
+        <div className="truncate text-right text-[11px] text-text-dim">
           {g.machineNames.join(', ')}
         </div>
       </div>
       {g.account?.email ? (
-        <div className="truncate text-[11px] text-muted-foreground/70">{g.account.email}</div>
+        <div className="truncate text-[11px] text-text-dim">{g.account.email}</div>
       ) : null}
       {g.credits && (
         <div
-          className="text-[11px] text-muted-foreground/70"
+          className="text-[11px] text-text-dim"
           title="Account balance shared across model pools"
         >
           {quotaCreditLabel(g.credits)}
         </div>
       )}
       {g.status !== 'ok' ? (
-        <div className="mt-1.5 text-xs text-muted-foreground/70">{statusNote(g)}</div>
+        <div className="mt-1.5 text-xs text-text-dim">{statusNote(g)}</div>
       ) : (
         <div className="mt-2 flex flex-col gap-2">
           {gating.map((w) => (
@@ -394,15 +392,13 @@ function AccountQuotaCard({
           ))}
           {models.length > 0 && (
             <>
-              <div className="mt-0.5 font-mono shell-type-micro tracking-[0.12em] text-muted-foreground/70 uppercase">
+              <div className="mt-0.5 font-mono shell-type-micro tracking-[0.12em] text-text-dim uppercase">
                 Model limits
               </div>
               {models.map((w) => (
                 <QuotaWindowRow key={w.key} w={w} now={now} />
               ))}
-              {modelNote ? (
-                <p className="m-0 text-[11px] text-muted-foreground/70">{modelNote}</p>
-              ) : null}
+              {modelNote ? <p className="m-0 text-[11px] text-text-dim">{modelNote}</p> : null}
             </>
           )}
         </div>

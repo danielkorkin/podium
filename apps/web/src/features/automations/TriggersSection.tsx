@@ -181,7 +181,7 @@ export function TriggersSection({ trpc }: { trpc: Trpc }): JSX.Element {
             </li>
           ))}
         </ul>
-        <p className="mt-1.5 text-[11px] text-muted-foreground/70">
+        <p className="mt-1.5 text-[11px] text-text-dim">
           Toggling built-in defaults is coming soon.
         </p>
       </div>
@@ -225,7 +225,7 @@ function TriggerRow({
           <Badge variant="outline" className="font-normal capitalize">
             {sub.origin}
           </Badge>
-          <span className="truncate text-[11px] text-muted-foreground/70">{sub.event}</span>
+          <span className="truncate text-[11px] text-text-dim">{sub.event}</span>
         </div>
       </div>
       <Switch

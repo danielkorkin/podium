@@ -7,14 +7,13 @@ const PANEL =
 /** A menu panel — padding tuned for rows. */
 export const MENU_PANEL = `${PANEL} p-[6px]`
 
-
 /** A read-only hover card using the menu shell with padding for stacked text. */
 export const MENU_HOVER_CARD = `${PANEL} px-[11px] py-[8px]`
 
 /** Menu heading with an optional trailing task reference. */
 export const MENU_HEADER =
   'mb-[9px] flex items-center gap-1.5 font-mono shell-type-micro tracking-[.12em] text-label'
-export const MENU_HEADER_REF = 'ml-auto tracking-normal text-text-faint'
+export const MENU_HEADER_REF = 'ml-auto tracking-normal text-text-dim'
 
 /** The type a section heading is set in: machine voice, per DESIGN.md's Machine
  *  Voice Rule. Split out from `MENU_SECTION` because a heading that already has
@@ -41,10 +40,10 @@ export const MENU_ITEM_DISABLED =
 export const MENU_ITEM_DESTRUCTIVE = `${MENU_ITEM} text-destructive hover:bg-destructive/10 hover:text-destructive`
 
 /** Trailing machine voice on a row (a handoff rejection, a duplicate's ref). */
-export const MENU_HINT = 'ml-auto pl-2 font-mono shell-type-micro text-text-faint'
+export const MENU_HINT = 'ml-auto pl-2 font-mono shell-type-micro text-text-dim'
 
 /** A row's second line — the disabled-with-a-reason shape. */
-export const MENU_SUBTEXT = 'pl-[22px] text-[10.5px] text-text-dim'
+export const MENU_SUBTEXT = 'pl-[22px] text-[11px] text-text-dim'
 
 /** Non-interactive filler inside a submenu ("No sibling issues"). */
 export const MENU_EMPTY = 'block px-[5px] py-[4.5px] text-[11.5px] text-text-dim'

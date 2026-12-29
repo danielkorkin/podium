@@ -211,7 +211,7 @@ export const IssueDescription = observer(function IssueDescription({
             'block w-full whitespace-pre-wrap break-words text-left text-[14.5px] leading-[1.6]',
             description
               ? 'text-foreground/90 hover:text-foreground'
-              : 'text-muted-foreground/70 italic hover:text-foreground',
+              : 'text-text-dim italic hover:text-foreground',
           )}
           onClick={() => edit.setEditing(true)}
           title="Click to edit description"
@@ -252,7 +252,7 @@ export const IssueBrief = observer(function IssueBrief({
     <details className="mb-9 border-border/60 border-y py-2.5" data-testid="issue-brief">
       <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
         <span className={MACHINE_LABEL}>Brief</span>
-        <span className="text-[11px] text-text-faint">written for the agent</span>
+        <span className="text-[11px] text-text-dim">written for the agent</span>
         <ChevronRight
           size={12}
           aria-hidden="true"
@@ -298,13 +298,13 @@ export const StatusStrip = observer(function StatusStrip({
   ]
   return (
     <div
-      className="mb-8 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[10.5px] text-text-dim tabular-nums"
+      className="mb-8 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[11px] text-text-dim tabular-nums"
       data-testid="status-strip"
     >
       {facts.map((fact, index) => (
         <span key={fact.key} className="flex items-center gap-1.5">
           {index > 0 && (
-            <span aria-hidden="true" className="text-text-faint">
+            <span aria-hidden="true" className="text-text-dim">
               ·
             </span>
           )}

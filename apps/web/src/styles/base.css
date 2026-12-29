@@ -12,39 +12,16 @@
   --status-strip-h: 28px;
   --sheet-gap: 14px;
   --sheet-max: 1180px;
-  /* Global overlay order: background notices < modal sheets < portalled
-     popovers (Base UI's z-50) < toasts (Sonner). The backdrop also covers
-     background cards, so only the sheet receives pointers until it closes. */
-  --z-background-card: 30;
-  --z-sheet-backdrop: 40;
-  --z-sheet: 41;
+  /* The backdrop also covers background cards, so only the sheet receives
+     pointers until it closes. The whole order is --layer-* in index.css. */
+  --z-background-card: var(--layer-card);
+  --z-sheet-backdrop: var(--layer-sheet);
+  --z-sheet: calc(var(--layer-sheet) + 1);
   /* The single horizontal datum every column header aligns to. Three columns
      used to sit at 88 / 74 / 78px, so no line ran across the window. */
   --section-bar-h: 36px;
   /* The stage's tab strip, hairline included (POD-2078, design 4a/5a). */
   --tab-strip-h: 42px;
-  /* The persistent shell has four semantic type roles. Components choose a
-     role by meaning instead of inventing a local size; terminal output and
-     document content intentionally keep their own scales. */
-  /* 15/25 is the design's document setting (POD-725). It was 14.5/23, half a
-     point and two pixels of leading short, and the transcript is the only place
-     in the shell where the reading role does real work — a document has to be
-     set for reading, not for fitting. Compact density keeps 14/22. */
-  --shell-type-reading: 15px;
-  --shell-leading-reading: 25px;
-  --shell-type-primary: 13px;
-  --shell-leading-primary: 18px;
-  --shell-type-secondary: 12px;
-  --shell-leading-secondary: 16px;
-  --shell-type-micro: 10.5px;
-  --shell-leading-micro: 14px;
-  /* A fifth role, above reading: the one title per column that names what you
-     are looking at — today the flight deck's mission title (POD-725). It sits
-     outside the four shell roles because it is not shell chrome and not body
-     copy; it is the column's headline, and the design sets it two full points
-     above anything else in that column. */
-  --shell-type-column-title: 17px;
-  --shell-leading-column-title: 1.3;
   /* DOCUMENT SCALE, outside the four shell roles [POD-788] — the source editor
      is content, not chrome, and it is read the way the transcript is read. It
      was set at 13px on CodeMirror's stock 1.4 leading, which is a diff viewer's
@@ -59,16 +36,6 @@
   --code-leading: 1.7;
 }
 html[data-density="compact"] {
-  --shell-type-reading: 14px;
-  --shell-leading-reading: 22px;
-  --shell-type-primary: 12.5px;
-  --shell-leading-primary: 17px;
-  --shell-type-secondary: 11px;
-  --shell-leading-secondary: 15px;
-  /* 10.5px is the ordinary-information floor in both modes. */
-  --shell-type-micro: 10.5px;
-  --shell-leading-micro: 14px;
-  --shell-type-column-title: 16px;
   --code-type: 14px;
   --code-leading: 1.6;
 }

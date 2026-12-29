@@ -207,7 +207,7 @@ export const DockShellPanel = observer(function DockShellPanel({
     // dock's fixed width, and view.fit() then measures the OVERFLOWED box —
     // the terminal never shrinks back to the panel.
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex min-w-0 flex-none items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-muted-foreground/70">
+      <div className="flex min-w-0 flex-none items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-text-dim">
         <span className="min-w-0 flex-1 truncate" title={cwd}>
           {prettyCwd(cwd)}
         </span>
@@ -251,7 +251,7 @@ export const DockShellPanel = observer(function DockShellPanel({
         // session), not a banner over one.
         <HibernatedPane sessionId={mapped} />
       ) : !startMessage ? (
-        <div className="p-3 text-xs text-muted-foreground/70">Starting shell…</div>
+        <div className="p-3 text-xs text-text-dim">Starting shell…</div>
       ) : null}
     </div>
   )
@@ -339,7 +339,7 @@ const DockShellTerminal = observer(function DockShellTerminal({
       </div>
       {!ready && (
         <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground/70"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-text-dim"
           style={{ backgroundColor: termBg }}
           role="status"
           aria-live="polite"

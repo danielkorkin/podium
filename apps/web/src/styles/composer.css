@@ -347,7 +347,7 @@
 }
 .composer-notice--error strong,
 .composer-notice--error span {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 
 /* Stop keeps the same quiet card above either input, including a terminal's
@@ -387,11 +387,11 @@
   border-radius: 6px;
   background: color-mix(in oklab, var(--foreground) 4%, transparent);
   color: var(--muted-foreground);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
 }
 .attachment-chip--failed {
   border-color: color-mix(in oklab, var(--destructive) 50%, var(--border));
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .attachment-chip-name {
   max-width: 120px;

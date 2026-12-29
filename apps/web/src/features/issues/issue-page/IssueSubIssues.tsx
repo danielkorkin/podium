@@ -100,7 +100,7 @@ const SubTaskRow = observer(function SubTaskRow({
           sub-task is most often moved from the parent you are reading, not from
           its own page (POD-1271). */}
       <IssueStatusPicker issue={child} onPick={(value) => onStatusPick(child, value)} />
-      <span className="w-[56px] flex-none font-mono shell-type-micro text-text-faint tabular-nums">
+      <span className="w-[56px] flex-none font-mono shell-type-micro text-text-dim tabular-nums">
         {issueDisplayRef(child)}
       </span>
       {/* Finished children step down one rung of ink and stay in place — the
@@ -110,7 +110,7 @@ const SubTaskRow = observer(function SubTaskRow({
         {'authoredTitle' in child ? (child as PageIssue).authoredTitle : child.title}
       </span>
       {child.archived && (
-        <span className="flex-none font-mono shell-type-micro text-text-faint uppercase tracking-[0.04em]">
+        <span className="flex-none font-mono shell-type-micro text-text-dim uppercase tracking-[0.04em]">
           archived
         </span>
       )}

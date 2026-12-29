@@ -139,7 +139,7 @@
 }
 .cold-start-launch-chord {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   font-weight: 500;
   opacity: 0.6;
 }
@@ -147,9 +147,9 @@
 .cold-start-note {
   padding-inline: 4px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 20px;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* The coordinator prompt is one link away rather than printed under the box. */
@@ -222,8 +222,8 @@
 }
 .new-task-cancel kbd {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-faint);
+  font-size: var(--shell-type-micro);
+  color: var(--text-dim);
 }
 @keyframes new-task-fade {
   from {

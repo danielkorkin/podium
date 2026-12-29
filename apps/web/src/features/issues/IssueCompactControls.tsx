@@ -209,7 +209,7 @@ export const IssueGitScope = observer(function IssueGitScope({
   return (
     // Mono facts, whole row: a branch name and a file count are both machine
     // voice, and setting only half the row in mono made the two disagree.
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 py-1 font-mono text-[10.5px] leading-[1.6] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 py-1 font-mono text-[11px] leading-[1.6] text-muted-foreground">
       <span className="inline-flex min-w-0 items-center gap-1.5">
         <GitBranch size={12} className="flex-none" aria-hidden="true" />
         <span className="min-w-0 truncate">
@@ -327,7 +327,7 @@ export const IssueSessionRow = observer(function IssueSessionRow({
         {needs ? (
           <SessionNeedsYou />
         ) : (
-          <span className={cn(DOCK_STAMP, 'flex-none text-text-faint')}>
+          <span className={cn(DOCK_STAMP, 'flex-none text-text-dim')}>
             {sessionStateLabel(session)}
           </span>
         )}
@@ -505,17 +505,17 @@ const PlacementMenu = observer(function PlacementMenu({
               <span className="flex items-center gap-1.5 font-medium text-text-strong">
                 <span>{option.label}</span>
                 {option.key === placement.placement && (
-                  <span className="ml-auto inline-flex items-center gap-1 font-mono text-[8px] tracking-[.08em] text-text-faint uppercase">
+                  <span className="ml-auto inline-flex items-center gap-1 font-mono text-[11px] tracking-[.08em] text-text-dim uppercase">
                     Current <Check size={10} aria-hidden="true" />
                   </span>
                 )}
               </span>
-              <span className="mt-0.5 text-[10.5px] leading-[1.4] text-text-dim">{option.why}</span>
+              <span className="mt-0.5 text-[11px] leading-[1.4] text-text-dim">{option.why}</span>
             </span>
           </DropdownMenuItem>
         ))}
         <div className={MENU_RULE} />
-        <p className="px-[5px] pb-0.5 font-mono text-[8.5px] leading-[1.45] text-text-faint">
+        <p className="px-[5px] pb-0.5 font-mono text-[11px] leading-[1.45] text-text-dim">
           Choose a placement to start the work immediately.
         </p>
       </DropdownMenuContent>
@@ -755,7 +755,7 @@ export const IssueCompactControls = observer(function IssueCompactControls({
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="ml-auto size-6 text-text-faint hover:text-foreground"
+          className="ml-auto size-6 text-text-dim hover:text-foreground"
           title="More issue actions"
           aria-label="More issue actions"
           onClick={(event) => {

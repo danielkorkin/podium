@@ -91,7 +91,7 @@ export function AtMentionMenu({
             <div
               role="presentation"
               className={cn(
-                'px-2.5 pt-2 pb-0.5 text-[10px] text-muted-foreground',
+                'px-2.5 pt-2 pb-0.5 text-[11px] text-muted-foreground',
                 i > 0 && 'mt-1 border-t border-border',
               )}
             >
@@ -108,7 +108,7 @@ export function AtMentionMenu({
         </Fragment>
       ))}
       {hint !== undefined && (
-        <div className="sticky bottom-0 border-t border-border bg-muted px-2.5 pt-1 pb-1.5 text-[10px] text-muted-foreground/70">
+        <div className="sticky bottom-0 border-t border-border bg-muted px-2.5 pt-1 pb-1.5 text-[11px] text-text-dim">
           {hint}
         </div>
       )}
@@ -155,11 +155,11 @@ function MenuRow({
       <span className="max-w-[46%] flex-none overflow-hidden text-ellipsis whitespace-nowrap font-mono font-semibold">
         {option.label}
       </span>
-      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground/70">
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-text-dim">
         {option.detail}
       </span>
       {option.from !== undefined && (
-        <span className="ml-auto max-w-[34%] flex-none overflow-hidden pl-2 text-ellipsis whitespace-nowrap text-[10px] text-muted-foreground">
+        <span className="ml-auto max-w-[34%] flex-none overflow-hidden pl-2 text-ellipsis whitespace-nowrap text-[11px] text-muted-foreground">
           {option.from}
         </span>
       )}

@@ -140,9 +140,7 @@ export function RepoScanResults({
 
       <div className="min-h-[200px] flex-1 overflow-y-auto px-2 py-1.5">
         {candidates.length === 0 && (
-          <div className="p-3 text-xs text-muted-foreground/70">
-            No git repositories found in this folder.
-          </div>
+          <div className="p-3 text-xs text-text-dim">No git repositories found in this folder.</div>
         )}
         {groups.already.length > 0 && (
           <Section
@@ -278,7 +276,7 @@ function Section({
     <div className="mb-3">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-popover px-2 pt-2 pb-1.5">
         <span className="text-xs font-semibold tracking-wide text-muted-foreground">
-          {title} <span className="text-muted-foreground/60">({group.length})</span>
+          {title} <span className="text-text-dim">({group.length})</span>
         </span>
         <Button
           type="button"
@@ -328,7 +326,7 @@ function Section({
               >
                 {c.name}
               </span>
-              <span className="min-w-0 truncate font-mono text-xs text-muted-foreground/70 max-md:col-[2/4] max-md:row-2">
+              <span className="min-w-0 truncate font-mono text-xs text-text-dim max-md:col-[2/4] max-md:row-2">
                 {c.path}
               </span>
             </label>

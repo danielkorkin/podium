@@ -1175,7 +1175,7 @@ function OrphanWorkspace({
       <AgentPanelBoundary sessionId={orphan.sessionId} active />
     </div>
   ) : (
-    <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground/70">
+    <div className="flex flex-1 items-center justify-center text-xs text-text-dim">
       Select a worktree.
     </div>
   )
@@ -1569,7 +1569,7 @@ function DropZone({
 /** The dragged tab, rendered over everything so it survives leaving its strip. */
 function TabGhost({ tab }: { tab: WTab }): JSX.Element {
   return (
-    <div className="pointer-events-none flex max-w-[220px] cursor-grabbing items-center gap-1.5 rounded-[3px] border border-border-strong bg-chip px-2 py-1 text-[10.5px] whitespace-nowrap text-text-strong shadow-popover">
+    <div className="pointer-events-none flex max-w-[220px] cursor-grabbing items-center gap-1.5 rounded-[3px] border border-border-strong bg-chip px-2 py-1 text-[11px] whitespace-nowrap text-text-strong shadow-popover">
       {tab.kind === 'session' ? <WorkerLabel session={tab.session} /> : <FileTabLabel tab={tab} />}
     </div>
   )
@@ -1766,7 +1766,7 @@ function SortableTab({
         data-pressable
         type="button"
         className={cn(
-          'mr-[6px] h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-text-faint hover:bg-secondary hover:text-foreground',
+          'mr-[6px] h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-text-dim hover:bg-secondary hover:text-foreground',
           active
             ? 'inline-flex'
             : 'hidden group-hover:inline-flex group-has-[:focus-visible]:inline-flex',
@@ -2022,7 +2022,7 @@ function Empty({
           </button>
         }
       />
-      <p className="mt-3 font-mono text-[11px] text-text-faint">agent · shell · file</p>
+      <p className="mt-3 font-mono text-[11px] text-text-dim">agent · shell · file</p>
     </div>
   )
 }
@@ -2060,7 +2060,7 @@ function GhostTabs(): JSX.Element {
 
 function PanePicker({ tabs, onPick }: { tabs: WTab[]; onPick: (id: string) => void }): JSX.Element {
   return (
-    <div className="m-auto flex flex-col items-center gap-2 text-[13px] text-muted-foreground/70">
+    <div className="m-auto flex flex-col items-center gap-2 text-[13px] text-text-dim">
       <div>Pick a panel for this pane:</div>
       {tabs.map((t) => (
         <Button key={t.id} variant="secondary" size="sm" onClick={() => onPick(t.id)}>

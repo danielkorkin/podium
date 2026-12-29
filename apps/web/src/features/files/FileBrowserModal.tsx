@@ -90,9 +90,9 @@ export const FileBrowserModal = observer(function FileBrowserModal({
           </div>
         )}
         <div className="min-h-[180px] flex-1 overflow-y-auto p-1.5" aria-busy={loading}>
-          {loading && <div className="p-3 text-xs text-muted-foreground/70">Loading…</div>}
+          {loading && <div className="p-3 text-xs text-text-dim">Loading…</div>}
           {!loading && !error && entries.length === 0 && (
-            <div className="p-3 text-xs text-muted-foreground/70">Empty.</div>
+            <div className="p-3 text-xs text-text-dim">Empty.</div>
           )}
           {!loading &&
             entries.map((entry) => {

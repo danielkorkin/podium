@@ -494,9 +494,7 @@ export function IssuesView(): JSX.Element {
           the state it describes is not permanent chrome. */}
       {view.chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-border border-b px-4 py-2 md:px-[22px]">
-          <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/70">
-            Filtered
-          </span>
+          <span className="text-[11px] uppercase tracking-[0.12em] text-text-dim">Filtered</span>
           {view.chips.map((chip) => (
             <button
               data-pressable

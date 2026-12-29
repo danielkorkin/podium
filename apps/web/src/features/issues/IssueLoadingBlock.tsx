@@ -69,7 +69,7 @@ export function IssueLoadingBlock({
               <p
                 role="status"
                 aria-label="Loading issue details"
-                className="text-[12.5px] text-muted-foreground/60"
+                className="text-[12.5px] text-text-dim"
               >
                 Loading…
               </p>

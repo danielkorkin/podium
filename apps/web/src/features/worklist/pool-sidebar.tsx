@@ -776,7 +776,7 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
       )}
       {filterEmpty && <WorkFilterEmpty />}
       {!filterEmpty && lane !== 'open' && bands.length === 0 && (
-        <div data-testid="work-lane-empty" className="px-[22px] py-6 text-[11.5px] text-text-faint">
+        <div data-testid="work-lane-empty" className="px-[22px] py-6 text-[11.5px] text-text-dim">
           {lane === 'snoozed' ? 'Nothing snoozed.' : 'Nothing closed in the last 7 days.'}
         </div>
       )}

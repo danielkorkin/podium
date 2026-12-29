@@ -87,7 +87,7 @@ export function DateProperty({
             {value ? (
               <span className="truncate">{formatDateValue(value)}</span>
             ) : (
-              <span className="text-text-faint">{placeholder}</span>
+              <span className="text-text-dim">{placeholder}</span>
             )}
           </TriggerButton>
         }
@@ -164,7 +164,7 @@ export function EstimateProperty({
             {value != null ? (
               <span className="font-mono tabular-nums">{label(value)}</span>
             ) : (
-              <span className="text-text-faint">Estimate…</span>
+              <span className="text-text-dim">Estimate…</span>
             )}
           </TriggerButton>
         }

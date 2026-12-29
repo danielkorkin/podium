@@ -9,7 +9,12 @@ import { CardAge } from './CardAge'
 
 /** Selection belongs to the visible card. Passing the resulting booleans to
  * the memoized leaf lets an unchanged card keep its own row subscription. */
-export function BoardIssueCard({ id, focusId, selectedIds, ...props }: Omit<IssueCardProps, 'focused' | 'selected'> & {
+export function BoardIssueCard({
+  id,
+  focusId,
+  selectedIds,
+  ...props
+}: Omit<IssueCardProps, 'focused' | 'selected'> & {
   focusId: string | null
   selectedIds: ReadonlySet<string>
 }) {
@@ -47,14 +52,14 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
       )
     case 'needs-human':
       return (
-        <span className="flex items-center gap-1 text-[10px] text-attention" title="Needs a human">
+        <span className="flex items-center gap-1 text-[11px] text-attention" title="Needs a human">
           <span className="size-[5px] rounded-full bg-attention" aria-hidden="true" />
           needs you
         </span>
       )
     case 'blocked':
       return (
-        <span className="flex items-center gap-1 text-[10px] text-destructive" title="Blocked">
+        <span className="flex items-center gap-1 text-[11px] text-destructive" title="Blocked">
           <Flag size={10} aria-hidden="true" />
           blocked
         </span>
@@ -62,7 +67,7 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
     case 'blocking':
       return (
         <span
-          className="flex items-center gap-1 text-[10px] text-orange-500"
+          className="flex items-center gap-1 text-[11px] text-orange-500"
           title="Blocking other tasks"
         >
           <ShieldAlert size={10} aria-hidden="true" />
@@ -135,7 +140,7 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
             />
           ))}
           {slot.overflow > 0 && (
-            <span className="font-mono shell-type-micro text-text-faint">+{slot.overflow}</span>
+            <span className="font-mono shell-type-micro text-text-dim">+{slot.overflow}</span>
           )}
         </span>
       )
@@ -222,7 +227,11 @@ const CardStateLine = observer(function CardStateLine({
 })
 
 /** Who is on this task: the issue's present agents, as one stacked mark. */
-const CardFleet = observer(function CardFleet({ issue }: { issue: BoardIssue }): JSX.Element | null {
+const CardFleet = observer(function CardFleet({
+  issue,
+}: {
+  issue: BoardIssue
+}): JSX.Element | null {
   const members = issue.presentMembers
   if (members.length === 0) return null
   const fleet = deriveFleetPresence(members as unknown as SessionView[])
@@ -304,7 +313,7 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
         <div className="flex h-[16px] items-center gap-1.5">
           <span
             className={cn(
-              'font-mono text-[10px] text-[var(--text-faint)] tabular-nums transition-opacity',
+              'font-mono text-[11px] text-text-dim tabular-nums transition-opacity',
               'group-hover/card:opacity-0',
               selected && 'opacity-0',
             )}
@@ -324,13 +333,13 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
               note in issue-card.ts. `task` is the default and every card would
               carry it, so only a departure from it is worth the ink. */}
           {badges.type && !epic && issue.type !== 'task' && (
-            <span className="font-mono shell-type-micro text-text-faint uppercase tracking-[0.08em]">
+            <span className="font-mono shell-type-micro text-text-dim uppercase tracking-[0.08em]">
               {issue.type}
             </span>
           )}
           {issue.intentOrigin === 'agent' && (
             <span
-              className="font-mono shell-type-micro text-text-faint"
+              className="font-mono shell-type-micro text-text-dim"
               role="img"
               title="Created by an agent"
               aria-label="Created by an agent"
@@ -347,7 +356,7 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
                 session — so a card and its row answer "who is on this" the same
                 way, in the same words. */}
             {badges.sessions && <CardFleet issue={issue} />}
-            <span className="font-mono text-[10px] text-text-faint tabular-nums">
+            <span className="font-mono text-[11px] text-text-dim tabular-nums">
               <CardAge stamp={issue.updatedAt} now={now} />
             </span>
           </span>

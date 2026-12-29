@@ -661,7 +661,7 @@ const ChatBlockRow = observer(function ChatBlockRow({
         data-row-key={item.id}
         className={cn(
           rowClass,
-          'my-1 flex items-center gap-2 text-[10px] tracking-[0.06em] text-muted-foreground/45 uppercase',
+          'my-1 flex items-center gap-2 text-[11px] tracking-[0.06em] text-text-dim uppercase',
         )}
       >
         <span className="h-px flex-1 bg-border/60" />

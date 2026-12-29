@@ -174,7 +174,7 @@ export function HtmlFilePanel({
         <span
           id={saveFeedbackId}
           role={doc.saveFeedback?.kind === 'error' ? 'alert' : 'status'}
-          className={`w-20 truncate text-right text-[10px] ${
+          className={`w-20 truncate text-right text-[11px] ${
             doc.saveFeedback?.kind === 'error' ? 'text-destructive' : 'text-success'
           }`}
           title={doc.saveFeedback?.message}
@@ -212,7 +212,7 @@ export function HtmlFilePanel({
       {doc.status === 'error' ? (
         <FileReadError doc={doc} />
       ) : doc.status === 'loading' ? (
-        <div className="p-4 text-sm text-muted-foreground/60">Loading...</div>
+        <div className="p-4 text-sm text-text-dim">Loading...</div>
       ) : (
         <div className="flex min-h-0 flex-1">
           {showSource && (

@@ -97,7 +97,7 @@ export function WorkLaneSwitch({
             )}
           >
             <span className="truncate">{item.label}</span>
-            <span className="flex-none font-mono text-[11px] tabular-nums text-text-faint">
+            <span className="flex-none font-mono text-[11px] tabular-nums text-text-dim">
               {counts[item.lane]}
             </span>
           </button>
@@ -251,7 +251,7 @@ export function ProjectFolderHeader({
           onPointerDown={onGripDown}
           style={{ touchAction: 'none' }}
           className={cn(
-            'absolute top-[9px] -left-[3px] z-[1] flex size-3 cursor-grab items-center justify-center text-text-faint opacity-0 transition-opacity duration-100 group-hover/folder:opacity-100 group-focus-within/folder:opacity-100',
+            'absolute top-[9px] -left-[3px] z-[1] flex size-3 cursor-grab items-center justify-center text-text-dim opacity-0 transition-opacity duration-100 group-hover/folder:opacity-100 group-focus-within/folder:opacity-100',
             dragging && 'cursor-grabbing opacity-100',
           )}
         >
@@ -291,7 +291,7 @@ export function ProjectFolderHeader({
           {label}
         </span>
         <span
-          className="flex-none font-mono text-[10.5px] tabular-nums text-text-faint"
+          className="flex-none font-mono text-[11px] tabular-nums text-text-dim"
           data-testid="project-group-count"
         >
           {count}
@@ -492,7 +492,7 @@ export function AddRepositoryFooter(): JSX.Element {
         </span>
         <span className="flex min-w-0 flex-col gap-px">
           <span className="truncate text-[12.5px] font-medium">Add repository</span>
-          <span className="truncate text-[11px] text-text-faint">Local folder or Git URL</span>
+          <span className="truncate text-[11px] text-text-dim">Local folder or Git URL</span>
         </span>
       </button>
     </div>

@@ -396,7 +396,7 @@ export function OfferBar({
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) send()
               if (event.key === 'Escape') setPending(null)
             }}
-            className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground/30"
+            className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-text-dim focus:border-foreground/30"
           />
           <div className="flex gap-1.5">
             <button

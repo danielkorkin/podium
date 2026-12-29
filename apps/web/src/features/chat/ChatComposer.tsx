@@ -524,7 +524,7 @@ export const ChatComposer = observer(function ChatComposer({
             : cn(
                 "size-7 rounded-[8px] transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none [&_svg:not([class*='size-'])]:size-4",
                 sendDisabled
-                  ? 'bg-chip text-text-faint hover:bg-chip hover:text-text-faint disabled:opacity-100'
+                  ? 'bg-chip text-text-dim hover:bg-chip hover:text-text-dim disabled:opacity-100'
                   : // Armed, it lifts a pixel under the pointer rather than
                     // changing colour: the yellow already IS the state, and
                     // dimming the one lit thing in the box to acknowledge a
@@ -803,7 +803,7 @@ export const ChatComposer = observer(function ChatComposer({
                       // to do that centring is gone. What remains is a plain
                       // 14/24 line box: the same reading size as the transcript
                       // above it, so what you type looks like what you sent.
-                      '[field-sizing:content] placeholder-shown:[field-sizing:fixed] block min-h-[1lh] max-h-[150px] w-full overflow-y-auto p-0 text-[14px] leading-6 transition-[height] duration-200 ease-[cubic-bezier(0.25,1,0.35,1)] placeholder:text-text-faint motion-reduce:transition-none',
+                      '[field-sizing:content] placeholder-shown:[field-sizing:fixed] block min-h-[1lh] max-h-[150px] w-full overflow-y-auto p-0 text-[14px] leading-6 transition-[height] duration-200 ease-[cubic-bezier(0.25,1,0.35,1)] placeholder:text-text-dim motion-reduce:transition-none',
                 )}
                 readOnly={replying && reply.sending}
                 aria-label={
