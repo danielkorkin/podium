@@ -21,6 +21,7 @@ import { isFinished } from './issue-lifecycle'
 import {
   type CoordinatedSeat,
   coordinatedSeat,
+  type SeatRole,
   seatAsks,
   seatAttention,
   sessionErrorFact,
@@ -230,7 +231,10 @@ export interface SeatWords {
   readonly word: SessionWord
   /** Its word as the coordinator of a coordinated task: every ask counts. */
   readonly coordinator: SessionWord
-  /** Its word as a delegate: only an exception asks. */
+  /**
+   * Its word to a coordinated task above: as a delegate only an exception asks.
+   * An agent that itself holds the seat above is no delegate (`seatRoleUnder`).
+   */
   readonly delegate: SessionWord
   /** It holds the task's coordinator seat. */
   readonly lead?: boolean
@@ -261,14 +265,15 @@ export function seatWords(
   context: SessionWordContext = {},
   lead = false,
   roleInteractions = context.pendingInteractions,
+  roleAbove: SeatRole = 'delegate',
 ): SeatWords {
   const interactions = { count: roleInteractions ?? 0 }
-  const role = (name: 'coordinator' | 'delegate') =>
+  const role = (name: SeatRole) =>
     coordinatedWord(coordinatedSeat(session, name, interactions, context.issueClosed !== true))
   return {
     word: sessionWord(session, context),
     coordinator: role('coordinator'),
-    delegate: role('delegate'),
+    delegate: role(roleAbove),
     lead,
   }
 }

@@ -106,6 +106,25 @@ describe('what needs you', () => {
     expect(read(pool, (needs) => [needs.count, needs.agentCount])).toEqual([4, 4])
   })
 
+  it('puts a wait with no known start last, without a start', () => {
+    const unknown = {
+      agentState: { phase: 'needs_user', need: { kind: 'permission' } },
+      lastActiveAt: '',
+    }
+    const pool = pooled(
+      task('t1'),
+      agent('undated', 't1', unknown),
+      task('t2'),
+      agent('recent', 't2', idle('question', 1)),
+    )
+    expect(read(pool, (needs) => needs.entries.map((entry) => [entry.key, entry.sinceMs]))).toEqual(
+      [
+        ['recent', NOW - 60_000],
+        ['undated', 0],
+      ],
+    )
+  })
+
   it('counts a task in review whose agent holds the offer once, on the agent', () => {
     const pool = pooled(
       task('held', { stage: 'review' }),
@@ -200,6 +219,52 @@ describe('under a coordinator', () => {
     const ended = epic({ ...idle('done', 60), status: 'exited' }, offered)
     expect(read(ended, (needs) => needs.forTask('child').map((e) => e.key))).toEqual(['hand'])
     expect(runInAction(() => agentWithCoordinator(ended, 'hand'))).toBe(false)
+  })
+
+  it('counts the coordinator normally when it sits on a sub-task', () => {
+    const seated = (patch: object, ...more: object[]) =>
+      pooled(
+        task('epic', { coordinatorSessionId: 'lead' }),
+        task('child', { parentId: 'epic' }),
+        agent('lead', 'child', patch),
+        ...more,
+      )
+    const said = (pool: MobxPool) => {
+      const { entries, child } = read(pool, (needs) => ({
+        entries: needs.entries.map((entry) => `${entry.key}:${entry.reason}`),
+        child: needs.forTask('child').map((entry) => `${entry.key}:${entry.reason}`),
+      }))
+      const word = runInAction(() => worklistView(pool).knownRow('epic')!.voice.word)
+      const withCoordinator = runInAction(() => agentWithCoordinator(pool, 'lead'))
+      return { entries, child, word, withCoordinator }
+    }
+    for (const [patch, reason] of [
+      [idle('question', 5), 'answer'],
+      [{ ...idle('done', 5), ...offer(5) }, 'decide'],
+      [errored(5), 'failed'],
+    ] as const)
+      expect(said(seated(patch))).toEqual({
+        entries: [`lead:${reason}`],
+        child: [`lead:${reason}`],
+        word: `Needs you · ${reason}`,
+        withCoordinator: false,
+      })
+    // Its own agents beside it are still its delegates.
+    expect(
+      list(seated(idle('done', 5), agent('hand', 'child', { ...idle('done', 5), ...offer(5) }))),
+    ).toEqual([])
+    // Under another live coordinator it is that one's delegate.
+    expect(
+      list(
+        pooled(
+          task('top', { coordinatorSessionId: 'chief' }),
+          agent('chief', 'top', idle('done', 60)),
+          task('epic', { parentId: 'top', coordinatorSessionId: 'lead' }),
+          task('child', { parentId: 'epic' }),
+          agent('lead', 'child', idle('question', 5)),
+        ),
+      ),
+    ).toEqual([])
   })
 
   it('counts the coordinator itself', () => {

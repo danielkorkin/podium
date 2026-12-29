@@ -5,6 +5,7 @@ import {
   isFinished as issueClosed,
   leafTasks,
   needsYouCountLabel,
+  type SeatRole,
   seatWords,
   sessionWorkingFact,
   TASK_WORD_LABEL,
@@ -1765,6 +1766,8 @@ export function deckIssueState(
     coordinated?: boolean
     /** Open pending interactions addressed to a session (a seat fact, `seatAttention`). */
     pendingInteractions?: (sessionId: string) => number
+    /** A session's role under the live coordinators above it (`seatRoleUnder`); a delegate when unread. */
+    roleAbove?: (sessionId: string) => SeatRole
   } = {},
 ): DeckIssueState {
   const closed = issueClosed(issue)
@@ -1787,6 +1790,7 @@ export function deckIssueState(
         { issueClosed: closed },
         session.sessionId === issue.coordinatorSessionId,
         context.pendingInteractions?.(session.sessionId) ?? 0,
+        context.roleAbove?.(session.sessionId),
       ),
     ),
     children: context.children,

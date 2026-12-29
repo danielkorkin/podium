@@ -226,6 +226,33 @@ describe('under a live coordinator (POD-222)', () => {
     expect(tracked(() => full.counts['needs-you'])).toBe(1)
   })
 
+  it('the coordinator sitting on a sub-task reads Needs you there, and is counted', async () => {
+    for (const [phase, patch, word] of [
+      [
+        'idle',
+        { agentState: { phase: 'idle', since: stamp, idle: { kind: 'question' } } },
+        'needs-you',
+      ],
+      ['idle', { offer: { message: 'Ready', createdAt: stamp } }, 'needs-you'],
+      ['errored', {}, 'error'],
+    ] as const) {
+      const { full } = await open({
+        issues: [
+          issue('root', 1, null, { coordinatorSessionId: 'coord' }),
+          issue('ready', 2, 'root'),
+        ],
+        sessions: [session('coord', 'ready', phase, patch)],
+      })
+      expect(tracked(() => [full.root.word, full.task('ready').word])).toEqual([word, word])
+      expect(tracked(() => full.task('ready').withCoordinator)).toBe(false)
+      expect(tracked(() => full.task('ready').sessionState('coord'))).toMatchObject({
+        word,
+        withCoordinator: false,
+      })
+      expect(tracked(() => full.counts['needs-you'])).toBe(1)
+    }
+  })
+
   it('reads Needs you again once that coordinator has ended', async () => {
     const { full } = await open(offered({ status: 'exited' }))
     expect(tracked(() => full.task('ready').label)).toBe('Needs you')

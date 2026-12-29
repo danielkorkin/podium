@@ -120,7 +120,9 @@ import {
   APPROVAL_EFFECT_KIND,
   asSessionId,
   type CoordinatedSeat,
+  type CoordinatorFacts,
   coordinatedSeat,
+  coordinatorLive,
   credentialRefusalOfCode,
   inPersonalSet,
   isExcluded,
@@ -135,6 +137,7 @@ import {
   type SeatSessionFacts,
   type SessionWord,
   type SessionWordFacts,
+  seatRoleUnder,
   sessionWord,
   sessionWorkingFact,
   wordWantsAttention,
@@ -2284,9 +2287,37 @@ export class SessionModel extends EntityModel {
     return this.roleSeat('coordinator')
   }
 
+  /** Its seat to the live coordinators above it: a delegate's, unless it is that coordinator. */
   @lazy({ equals: compareStructural })
   get delegateSeat(): CoordinatedSeat {
-    return this.roleSeat('delegate')
+    return this.roleSeat(this.roleAbove)
+  }
+
+  /**
+   * Its role under the live coordinators of its task and every task above
+   * (`seatRoleUnder`, POD-222). An agent that coordinates an epic from one of
+   * its sub-tasks is not its own delegate, so what it asks reaches the person.
+   * Reads rows already in memory; a cold parent ends the walk, as a delegate.
+   */
+  @lazy get roleAbove(): SeatRole {
+    let id: string | null = this.exists ? (this.issueId ?? null) : null
+    const seen = new Set<string>()
+    const coordinators: string[] = []
+    while (id && !seen.has(id)) {
+      seen.add(id)
+      const issue = this.host.row('issue', id, 'mark') as LoadedRow<SliceIssue>
+      if (issue === LOADING || issue === undefined) break
+      const lead = issue.coordinatorSessionId
+      if (lead) {
+        const session = this.host.row('session', lead, 'mark')
+        if (session !== LOADING && coordinatorLive(session as CoordinatorFacts | undefined)) {
+          if (lead !== this.id) return 'delegate'
+          coordinators.push(lead)
+        }
+      }
+      id = issue.parentId ?? null
+    }
+    return coordinators.length === 0 ? 'delegate' : seatRoleUnder(this.id, coordinators)
   }
 
   private roleSeat(role: SeatRole): CoordinatedSeat {

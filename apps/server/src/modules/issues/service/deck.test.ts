@@ -205,6 +205,17 @@ it('asks only through a live coordinator, and escalates delegate exceptions (POD
   expect(await words()).toEqual({ root: 'needs-you', reviewed: 'needs-you' })
 })
 
+it('keeps the asks of a coordinator that sits on a sub-task (POD-222)', async () => {
+  const { svc, create, seat } = await fixture()
+  const root = await create('Mission')
+  const task = await create('Task', root.id)
+  const coordinator = seat('coordinator', task.id, {
+    agentState: { ...agentState('idle'), idle: { kind: 'question' } },
+  })
+  await svc.crud.setCoordinator(svc.reports.store.serverWriter, root.id, coordinator.sessionId)
+  expect((await svc.reports.deck(root.id)).root.word).toBe('needs-you')
+})
+
 it('lists formal and provenance proposals with author and placement, excluding departed discoveries', async () => {
   const { svc, create, seat } = await fixture()
   const root = await create('Mission')

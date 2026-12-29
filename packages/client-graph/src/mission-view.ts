@@ -1938,6 +1938,7 @@ export class MissionViewReader {
       unmetDependency: this.waiting(issue).length > 0,
       coordinated: this.coordinated(issue),
       pendingInteractions: (id) => this.pool.sessionObject(id).openInteractions.count,
+      roleAbove: (id) => this.pool.sessionObject(id).roleAbove,
     })
   }
   /** POD-2171: the issue's coordinator seat is held by a live session, which may sit on an ancestor. */

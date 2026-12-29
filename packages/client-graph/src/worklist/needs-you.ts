@@ -25,6 +25,7 @@ import { rosterFacts, worklistView } from './view-model'
  *  - Under a live coordinator only a failed agent, or a prompt only a person can
  *    answer (a decision or needs-a-person task included), reaches you; the rest
  *    is the coordinator's to handle. Once it has ended its agents count normally.
+ *    The coordinator itself is nobody's delegate, on whichever task it sits.
  *  - One need is one entry. A task in review whose agent holds the offer is that
  *    agent's entry, not two.
  *  - A snoozed agent, a closed task and another member's agent do not count.
@@ -36,14 +37,20 @@ export interface NeedsYouEntry {
   /** The agent to open, or null when the task itself is what waits. */
   readonly sessionId: string | null
   readonly reason: NeedsYouReason
-  /** When it began to wait (epoch ms); 0 when unknown. */
+  /** When it began to wait (epoch ms); 0 when unknown, which sorts last and shows no age. */
   readonly sinceMs: number
 }
 
 export const NO_NEEDS: readonly NeedsYouEntry[] = Object.freeze([])
 
+/** A usable time, or 0: an unknown start is no age at all, never the longest wait. */
+const knownMs = (ms: number | null | undefined): number =>
+  ms != null && Number.isFinite(ms) && ms > 0 ? ms : 0
+
 const longestFirst = (a: NeedsYouEntry, b: NeedsYouEntry): number =>
-  a.sinceMs - b.sinceMs || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+  Number(a.sinceMs === 0) - Number(b.sinceMs === 0) ||
+  a.sinceMs - b.sinceMs ||
+  (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 
 function merged(parts: readonly (readonly NeedsYouEntry[])[]): readonly NeedsYouEntry[] {
   const filled = parts.filter((part) => part.length > 0)
@@ -98,7 +105,9 @@ function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEn
     const session = pool.sessionObject(id)
     const seat = role === 'delegate' ? session.delegateSeat : session.coordinatorSeat
     if (!seat.asks || someoneElses(pool, session)) return
-    const offerOnly = role !== 'delegate' && verdict.sidebarOrder?.offerOnly === true
+    const offerOnly =
+      (role !== 'delegate' || session.roleAbove === 'coordinator') &&
+      verdict.sidebarOrder?.offerOnly === true
     if (deciding && offerOnly) decisionHeld = true
     if (snoozed(pool, verdict.sidebarOrder?.snoozedUntil)) return
     const reason = seatNeedsYouReason(session, seat, session.openInteractions, offerReason)
@@ -108,7 +117,7 @@ function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEn
       issueId: row.id,
       sessionId: id,
       reason,
-      sinceMs: seat.asksSince ?? (session.stateSinceMs || 0),
+      sinceMs: knownMs(seat.asksSince) || knownMs(session.stateSinceMs),
     })
   }
   const roleOf = (id: string): SeatRole =>
@@ -123,7 +132,7 @@ function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEn
       issueId: row.id,
       sessionId: null,
       reason: taskReason,
-      sinceMs: row.decisionAt ?? row.updatedMs ?? 0,
+      sinceMs: knownMs(row.decisionAt) || knownMs(row.updatedMs),
     })
   return entries.length === 0 ? NO_NEEDS : entries.sort(longestFirst)
 }
