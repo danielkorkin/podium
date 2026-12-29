@@ -363,6 +363,7 @@ export class TerminalView {
   mount(el: HTMLElement): void {
     this.host = el
     this.term.open(el)
+    this.wireScrollGuard(el)
     // The WebGL renderer must be attached after open(). It is GPU-backed and far
     // cheaper for the high-throughput output agents produce, but can fail (headless,
     // blocklisted GPU) or lose its context (browsers cap live WebGL contexts, which
@@ -387,6 +388,30 @@ export class TerminalView {
         else this.term.input(data)
       }),
     )
+  }
+
+  /**
+   * Drop scroll events that arrive while xterm has no row height (POD-235).
+   *
+   * A reset (RIS, which every host picture starts with) zeroes the row height until the next
+   * frame. A scroll event in that gap makes xterm compute 0 / 0 and keep NaN as its scroll
+   * position, so every draw throws until new output moves it. Nothing is lost by dropping the
+   * event: on that next frame xterm sets the offset from its own position.
+   *
+   * An event xterm flagged to ignore must still reach it, or the flag would swallow the user's
+   * next real scroll. Scroll events do not bubble, hence the capture listener on the host.
+   */
+  private wireScrollGuard(el: HTMLElement): void {
+    const core = this.term as unknown as {
+      _core?: { viewport?: { _currentRowHeight: number; _ignoreNextScrollEvent: boolean } }
+    }
+    const onScroll = (event: Event): void => {
+      const viewport = core._core?.viewport
+      if (viewport?._currentRowHeight === 0 && !viewport._ignoreNextScrollEvent)
+        event.stopImmediatePropagation()
+    }
+    el.addEventListener('scroll', onScroll, true)
+    this.cleanup.push(() => el.removeEventListener('scroll', onScroll, true))
   }
 
   /** Mount the persistent ref-underline layer (#517) into `.xterm-screen` and

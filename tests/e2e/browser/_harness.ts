@@ -175,7 +175,7 @@ export async function newSession(
   // `Choose agent and repo` menu went with f22417ba3.
   const trigger = page.locator('button[aria-label="New panel"]:visible').first()
   await trigger.press('ArrowDown', { timeout: 15_000 })
-  const item = page.getByRole('menuitem', { name: `New ${kind}` })
+  const item = page.getByRole('menuitem', { name: `New ${kind}`, exact: true })
   await item.waitFor({ state: 'visible', timeout: 10_000 })
   // The real click a user performs. A dispatched click was used to dodge the item
   // detaching as the pick re-renders the sidebar, but it does not reliably select:
