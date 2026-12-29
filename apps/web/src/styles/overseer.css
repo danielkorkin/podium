@@ -462,7 +462,8 @@ button.overseer-row:hover {
   }
   .overseer-sheet {
     flex: none;
-    height: calc(100% - 24px);
+    /* The deck under it (the policy, notes, agents) shows its first lines, so it is found. */
+    height: calc(100% - 84px);
     margin-left: 12px;
   }
   .overseer-deck {

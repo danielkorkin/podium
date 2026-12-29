@@ -3,9 +3,9 @@ const approval = {
   id: 'effect-approval',
   revision: 1,
   approvalRequest: {
-    sessionId: 'overseer',
+    sessionId: 's23',
     machineId: 'studio',
-    issueId: null,
+    issueId: 'i23',
     op: {
       kind: 'monitor-command',
       userId: 'demo',

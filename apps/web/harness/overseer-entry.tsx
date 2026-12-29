@@ -3,14 +3,17 @@
 // /harness/overseer.html?theme=light|dark&scene=present|leaving|away|blocked|starting|back|row|approval
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
+import { referenceView } from '@podium/client-graph/issue-reference'
 import { OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { subscriptionRowId } from '@podium/model'
 import { overseerRowId } from '@podium/model/browser'
+import { reaction } from 'mobx'
 import type { JSX } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ApprovalDialog } from '@/app/ApprovalDialog'
 import { OverseerRowView } from '@/features/overseer/OverseerRow'
 import { OverseerPage } from '@/features/overseer/OverseerView'
+import { bindIssueRefAnchors } from '@/lib/issue-chip-liveness'
 import { setKnownRefPrefixes } from '@/lib/markdown-references'
 import { pool } from './settings-frame-store'
 import '@/index.css'
@@ -61,6 +64,7 @@ for (const [seq, title, phase, agentKind] of AGENTS) {
     id: `i${seq}`,
     seq,
     prefix: 'KEL',
+    repoId: 'repo-kelvra',
     title,
     stage: 'in_progress',
     repoPath: '/home/person/kelvra',
@@ -168,7 +172,11 @@ put('userPreferences', ME, {
     enabled: away,
     instructions: 'Never merge to main. Billing rules are mine to decide.',
     note: away ? '' : 'Start with the login page.',
-    thisTime: { policy: {}, instructions: '', until: scene === 'starting' ? at(9 * 60 + 20) : '' },
+    thisTime: {
+      policy: {},
+      instructions: '',
+      until: away && scene !== 'blocked' ? at(9 * 60 + 20) : '',
+    },
   },
 })
 pool.apply({ type: 'update', rows } as never)
@@ -195,6 +203,15 @@ const screen = new OverseerScreen(
 if (scene === 'leaving') screen.startLeaving()
 if (params.has('log')) screen.setShowLog(true)
 const nothing = () => {}
+// The app's shell keeps every task chip live (RefMiniviewHost); the page is drawn without it here.
+bindIssueRefAnchors(document.body, {
+  watch: (ref, paint) =>
+    reaction(
+      () => referenceView(pool as never).read(ref),
+      (model) => paint(typeof model === 'symbol' ? 'loading' : (model ?? null)),
+      { fireImmediately: true },
+    ),
+})
 
 function Scene(): JSX.Element {
   if (scene === 'approval')

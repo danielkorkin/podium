@@ -1,5 +1,7 @@
+import type { SessionView } from '@podium/client-core/session-values'
+import { sessionDisplayName } from '@podium/client-core/values'
 import { here } from '@podium/client-graph/lookup'
-import type { EffectModel } from '@podium/client-graph/models'
+import type { EffectModel, SessionModel } from '@podium/client-graph/models'
 import { observer } from '@podium/client-graph/react'
 import { ApprovalOp, describeApprovalOp, formatLong } from '@podium/protocol'
 import { spellOutUnseen } from '@podium/protocol/command-status'
@@ -74,7 +76,12 @@ const ApprovalCard = observer(function ApprovalCard({
       style={{ top: 'calc(env(safe-area-inset-top, 0px) + 3rem)' }}
     >
       <div className="mb-1 text-sm font-semibold">Agent requests approval</div>
-      <RequestedFrom machineId={request.machineId} issueId={request.issueId} />
+      <RequestedFrom
+        sessionId={request.sessionId}
+        issueId={request.issueId}
+        // A monitor's command names its machine below, with the folder.
+        machineId={op.success && op.data.kind === 'monitor-command' ? undefined : request.machineId}
+      />
       {op.success && op.data.kind === 'monitor-command' ? (
         <MonitorCommandRequest op={op.data} />
       ) : (
@@ -164,26 +171,33 @@ function MonitorCommandRequest({
   )
 }
 
-/** "An agent (machine · issue) wants to:", from the machine and issue models. */
+/** "Agent “name” (machine · issue) wants to:", from the session, machine and issue models. The name
+ *  is the agent's own words, so it stands in quotes with what does not show spelled out. */
 const RequestedFrom = observer(function RequestedFrom({
+  sessionId,
   machineId,
   issueId,
 }: {
-  machineId: string
+  sessionId: string
+  machineId: string | undefined
   issueId: string | null
 }): JSX.Element {
   const pool = useWorklistPool()
-  const machine = pool ? here(pool.model('machine', machineId)) : undefined
+  const session = pool ? here(pool.model('session', sessionId)) : undefined
+  const name = session && sessionDisplayName(session as SessionModel & SessionView)
+  const machine = pool && machineId ? here(pool.model('machine', machineId)) : undefined
   const issue = pool && issueId ? here(pool.model('issue', issueId)) : undefined
   const from = [
     machine?.name ?? machineId,
-    issue ? formatLong(issue.displayRef, issue.title ?? '') : null,
+    // An agent often carries its task's title: it is said once.
+    issue ? formatLong(issue.displayRef, issue.title === name ? '' : (issue.title ?? '')) : null,
   ]
     .filter(Boolean)
     .join(' · ')
   return (
     <div className="mb-2 text-[12px] text-muted-foreground">
-      {from ? `An agent (${from}) wants to:` : 'An agent wants to:'}
+      {name ? `Agent “${spellOutUnseen(name)}”` : 'An agent'}
+      {from && ` (${from})`} wants to:
     </div>
   )
 })

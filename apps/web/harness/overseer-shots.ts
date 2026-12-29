@@ -11,6 +11,8 @@ const SHOTS: readonly (readonly [name: string, path: string, width: number, heig
   ),
   ['back-log', 'overseer.html?scene=back&log', 1140, 860],
   ['blocked-narrow', 'overseer.html?scene=blocked', 700, 860],
+  ['blocked-narrow-scrolled', 'overseer.html?scene=blocked', 700, 860],
+  ['back-narrow-scrolled', 'overseer.html?scene=back', 700, 860],
   ['row', 'overseer.html?scene=row', 300, 140],
   ['approval', 'overseer.html?scene=approval', 480, 420],
   ['settings', 'settings-frame.html?page=overseer', 1140, 1500],
@@ -27,6 +29,8 @@ const shoot = async (theme: string, [name, path, width, height]: (typeof SHOTS)[
     timeout: name === SHOTS[0]?.[0] ? 60_000 : 20_000,
   })
   await page.waitForTimeout(500)
+  if (name.endsWith('-scrolled'))
+    await page.evaluate(() => document.querySelector('.overseer-columns')?.scrollTo(0, 9999))
   await page.screenshot({ path: `${out}/${name}-${theme}.png` })
   await page.close()
 }
