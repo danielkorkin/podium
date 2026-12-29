@@ -155,7 +155,7 @@ describe('mobile boot failure surface', () => {
     })
 
     await waitFor(() => expect(fetchCalls).toBeGreaterThan(1))
-    expect(screen.getByText(/^RETRYING/)).toBeTruthy()
+    expect(screen.getByText('Trying again')).toBeTruthy()
     expect(screen.queryByText('app')).toBeNull()
   })
 

@@ -27,6 +27,7 @@ import { router } from 'expo-router'
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -44,6 +45,7 @@ import {
   TextInput,
   View,
 } from 'react-native'
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { ActivityModal as Modal } from '../components/ActivityModal'
 import { KeyboardAvoidingRoot } from '../components/KeyboardAvoidingRoot'
 import { AppText } from '../components/kit/AppText'
@@ -1979,6 +1981,7 @@ function PairingSetup({
   ): Promise<void>
   onSaveOffline(httpOrigin: string): Promise<void>
 }) {
+  const insets = useContext(SafeAreaInsetsContext)
   const [step, setStep] = useState<SetupStep>(incoming ? 'checking' : 'welcome')
   const [manual, setManualValue] = useState('')
   const checkRevision = useRef(0)
@@ -2226,7 +2229,8 @@ function PairingSetup({
 
   return (
     <KeyboardAvoidingRoot
-      style={styles.setup}
+      // Outside the scroll area, so nothing scrolls under the status bar.
+      style={[styles.setup, { paddingTop: Platform.OS === 'web' ? 0 : (insets?.top ?? 0) }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       automaticOffset
     >

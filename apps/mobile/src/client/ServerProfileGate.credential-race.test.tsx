@@ -1039,13 +1039,15 @@ describe('handoff profile selection', () => {
     })
 
     await waitFor(() => expect(seams.activeContext?.profile.id).toBe('profile-b'))
-    expect(pendingMobileHandoffSnapshot()).toMatchObject({
+    await waitFor(() =>
+      expect(pendingMobileHandoffSnapshot()).toMatchObject({
       profileSelected: true,
       request: {
         kind: 'destination',
         destination: { sessionId: 'newer-warm-session' },
       },
-    })
+    }),
+    )
     expect(seams.parsePairing).not.toHaveBeenCalled()
     expect(seams.getInitialUrl).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(pendingMobileHandoffSnapshot())).not.toContain(PAIRING_SECRET)

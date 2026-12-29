@@ -68,89 +68,91 @@ export function PairingWelcome({
   // inset, not the first screen a new user ever sees.
   const insets = useContext(SafeAreaInsetsContext)
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: (insets?.top ?? 0) + space.lg,
-          paddingBottom: (insets?.bottom ?? 0) + space.lg,
-        },
-      ]}
-    >
-      {canCancel ? (
-        <PressableScale
-          style={styles.cancel}
-          onPress={onCancel}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel server setup"
-        >
-          <AppText strong>Cancel</AppText>
-        </PressableScale>
-      ) : null}
+    // The top inset sits outside the scroll area, so nothing scrolls under the status bar.
+    <View style={[styles.root, { paddingTop: insets?.top ?? 0 }]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: space.lg,
+            paddingBottom: (insets?.bottom ?? 0) + space.lg,
+          },
+        ]}
+      >
+        {canCancel ? (
+          <PressableScale
+            style={styles.cancel}
+            onPress={onCancel}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel server setup"
+          >
+            <AppText strong>Cancel</AppText>
+          </PressableScale>
+        ) : null}
 
-      <View style={styles.intro}>
-        <PodiumMark />
-        <AppText variant="title" accessibilityRole="header">
-          {WELCOME_TITLE}
-        </AppText>
-        <AppText tone="dim">
-          On Work, each task has a square. Its color tells you what to do.
-        </AppText>
-        <View style={styles.squares}>
-          {SQUARES.map(({ id, state, title, detail }) => (
-            <View
-              key={state}
-              style={styles.square}
-              accessible
-              accessibilityLabel={`${title}. ${detail}`}
-            >
-              <TaskSquare id={id} state={state} size={44} />
-              <View style={styles.words}>
-                <AppText strong>{title}</AppText>
-                <AppText variant="callout" tone="dim">
-                  {detail}
-                </AppText>
+        <View style={styles.intro}>
+          <PodiumMark />
+          <AppText variant="title" accessibilityRole="header">
+            {WELCOME_TITLE}
+          </AppText>
+          <AppText tone="dim">
+            On Work, each task has a square. Its color tells you what to do.
+          </AppText>
+          <View style={styles.squares}>
+            {SQUARES.map(({ id, state, title, detail }) => (
+              <View
+                key={state}
+                style={styles.square}
+                accessible
+                accessibilityLabel={`${title}. ${detail}`}
+              >
+                <TaskSquare id={id} state={state} size={44} />
+                <View style={styles.words}>
+                  <AppText strong>{title}</AppText>
+                  <AppText variant="callout" tone="dim">
+                    {detail}
+                  </AppText>
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </View>
-      </View>
 
-      <View style={styles.actions}>
-        {/* First in the actions, not after the help text: at the bottom of a
+        <View style={styles.actions}>
+          {/* First in the actions, not after the help text: at the bottom of a
             screen-filling scroll view a rejected pairing link's error sat below
             the fold, so the link looked ignored (POD-2364). */}
-        {error ? (
-          <AppText
-            selectable
-            variant="callout"
-            tone="red"
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-          >
-            {error}
-          </AppText>
-        ) : null}
-        {cloud ? <HostedSignInButton variant="primary" onBegin={onHostedBegin} /> : null}
-        {native ? (
+          {error ? (
+            <AppText
+              selectable
+              variant="callout"
+              tone="red"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+            >
+              {error}
+            </AppText>
+          ) : null}
+          {cloud ? <HostedSignInButton variant="primary" onBegin={onHostedBegin} /> : null}
+          {native ? (
+            <Button
+              kind={cloud ? 'secondary' : 'primary'}
+              label="Scan pairing code"
+              icon={QrCode}
+              onPress={onScan}
+            />
+          ) : null}
           <Button
-            kind={cloud ? 'secondary' : 'primary'}
-            label="Scan pairing code"
-            icon={QrCode}
-            onPress={onScan}
+            kind={native ? 'plain' : 'primary'}
+            label="Enter server address"
+            onPress={onManual}
           />
-        ) : null}
-        <Button
-          kind={native ? 'plain' : 'primary'}
-          label="Enter server address"
-          onPress={onManual}
-        />
-        <AppText variant="footnote" tone="dim" style={styles.help}>
-          {native ? PAIRING_HELP : 'Use the address of the Podium server you run.'}
-        </AppText>
-      </View>
-    </ScrollView>
+          <AppText variant="footnote" tone="dim" style={styles.help}>
+            {native ? PAIRING_HELP : 'Use the address of the Podium server you run.'}
+          </AppText>
+        </View>
+      </ScrollView>
+    </View>
   )
 }
 

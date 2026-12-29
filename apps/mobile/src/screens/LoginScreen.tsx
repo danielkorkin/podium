@@ -13,6 +13,7 @@ import { HostedSignInButton } from '../components/HostedSignInButton'
 import { KeyboardAvoidingRoot } from '../components/KeyboardAvoidingRoot'
 import { AppText } from '../components/kit/AppText'
 import { Button } from '../components/kit/Button'
+import { useLargeText } from '../components/kit/use-scaled'
 import { PodiumMark } from '../components/PodiumMark'
 import { PressableScale } from '../components/PressableScale'
 import { color, radius, space } from '../theme/theme'
@@ -51,6 +52,7 @@ export function LoginScreen({
   const [password, setPassword] = useState('')
   const [shown, setShown] = useState(false)
   const insets = useContext(SafeAreaInsetsContext)
+  const large = useLargeText()
   const [busy, setBusy] = useState(false)
   const [savingCredential, setSavingCredential] = useState(false)
   const [ok, setOk] = useState(false)
@@ -132,7 +134,8 @@ export function LoginScreen({
 
   return (
     <KeyboardAvoidingRoot
-      style={styles.root}
+      // The top inset sits outside the scroll area, so nothing scrolls under the status bar.
+      style={[styles.root, { paddingTop: insets?.top ?? 0 }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       automaticOffset
     >
@@ -140,7 +143,7 @@ export function LoginScreen({
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: (insets?.top ?? 0) + space.xl,
+            paddingTop: space.xl,
             paddingBottom: (insets?.bottom ?? 0) + space.lg,
           },
         ]}
@@ -167,7 +170,7 @@ export function LoginScreen({
             {prompt === 'email-password' ? (
               <TextInput
                 accessibilityLabel="Email"
-                style={[textVariant.body.style, styles.input, error ? styles.wrong : null]}
+                style={[field, styles.input, error ? styles.wrong : null]}
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value)
@@ -184,22 +187,17 @@ export function LoginScreen({
                 onSubmitEditing={() => passwordInput.current?.focus()}
               />
             ) : null}
-            <View>
+            <View style={[styles.input, styles.password, error ? styles.wrong : null]}>
               <TextInput
                 ref={passwordInput}
                 accessibilityLabel="Password"
-                style={[
-                  textVariant.body.style,
-                  styles.input,
-                  styles.password,
-                  error ? styles.wrong : null,
-                ]}
+                style={[field, styles.passwordText]}
                 value={password}
                 onChangeText={(value) => {
                   setPassword(value)
                   if (error) setError(null)
                 }}
-                placeholder={prompt === 'password' ? 'Enter your password' : 'Password'}
+                placeholder={prompt === 'password' && !large ? 'Enter your password' : 'Password'}
                 placeholderTextColor={color.textDim}
                 secureTextEntry={!shown}
                 textContentType="password"
@@ -285,6 +283,9 @@ function LinkText({ label, onPress }: { label: string; onPress: () => void }) {
   )
 }
 
+// A line height pushes one line of text in an iOS field off its middle.
+const { lineHeight: _lineHeight, ...field } = textVariant.body.style
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: {
@@ -308,14 +309,19 @@ const styles = StyleSheet.create({
     backgroundColor: color.card,
     color: color.text,
   },
-  password: { paddingRight: 72 },
+  password: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 0 },
+  passwordText: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    paddingLeft: space.lg,
+    color: color.text,
+  },
   wrong: { borderColor: color.danger },
   show: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
+    alignSelf: 'stretch',
     minWidth: 60,
+    paddingHorizontal: space.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
