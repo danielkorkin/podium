@@ -9,7 +9,7 @@ hostnames and machine-specific access details. Use generic host placeholders; ke
 routing and machine inventories in private issue artifacts. Redact screen captures, logs and
 status dumps before committing them as evidence: account e-mail addresses become
 `person@example.com`, account names a placeholder. `bun run lint:public-emails` checks docs,
-tests and fixtures.
+tests and fixtures for addresses, tailnet hosts and passwords written in prose.
 
 ## The repository
 

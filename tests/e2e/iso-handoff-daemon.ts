@@ -7,7 +7,7 @@
  *
  * Run on the target from the synced source tree:
  *   PODIUM_STATE_DIR=/tmp/podium-iso-498 PODIUM_NO_SCOPE=1 \
- *   ISO_SERVER=ws://ludovico.shetland-banjo.ts.net:18788 \
+ *   ISO_SERVER=ws://<host>.<tailnet>.ts.net:18788 \
  *   bun --conditions=@podium/source tests/e2e/iso-handoff-daemon.ts
  */
 import { startDaemon } from '../../apps/daemon/src/daemon'

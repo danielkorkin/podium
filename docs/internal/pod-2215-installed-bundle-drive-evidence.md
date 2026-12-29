@@ -120,7 +120,7 @@ The target the coordinating server published for `dev+a094223`:
 
 ```
 delivery   bundle
-url        http://vmi3209757.contaboserver.net:18941/updates/dev-bundle/dev%2Ba094223?token=…
+url        http://<vps-host>:18941/updates/dev-bundle/dev%2Ba094223?token=…
 digest     sha256-MEL74hhy8x2aYOGvzmugFB/K48GFkRDh11WSLU9ouuM=
 signature  1RQBjT/oTC0PrPDqx66mW7THODLoXG3uE9IH377fB6LPCX+w6Cnvb2NicDAs3gbuCh0mVZXGnwfuDR74b1nCCg==
 schema     the migration list read off commit a094223 (`migrationsAtRevision`)
@@ -243,7 +243,7 @@ package", and no deadline saves it, because the stall timer POD-2200 proved is k
 *place's* clock and the place is never granted. Filed as `POD-2227`.
 
 **How the drive got past it, stated plainly.** The server was given
-`PODIUM_DEV_ARTIFACT_BASE_URL=http://vmi3209757.contaboserver.net:18941` — this box's own
+`PODIUM_DEV_ARTIFACT_BASE_URL=http://<vps-host>:18941` — this box's own
 hostname, which resolves to `127.0.1.1` — and bound to `127.0.1.1`. That is loopback: the
 disposable server was never reachable from outside this host, which was the point. It works
 because the guard in `resolveDevArtifactOrigin` tests the *spelling* of the hostname and

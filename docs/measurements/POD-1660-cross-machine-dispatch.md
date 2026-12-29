@@ -2,7 +2,7 @@
 
 Diagnosed 2026-08-04, re-verified and closed out 2026-08-13, on ludovico (server)
 and the second machine — provider hostname `vmi3407763`, now `flatblock`
-(`/etc/hosts`: `127.0.1.1 vmi3407763.contaboserver.net vmi3407763`), podium
+(`/etc/hosts`: `127.0.1.1 <vps-host> vmi3407763`), podium
 machine id `c2ba4db0-eeb8-4768-a9be-98816c878a68`, the same id POD-1555 placed on.
 
 ## Symptom

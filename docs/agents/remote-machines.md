@@ -120,10 +120,10 @@ Silently accepting a host key is worse than the stop it replaces.
 Stated because it cost real time to rediscover.
 
 - **The Podium server is published only on
-  `https://ludovico.shetland-banjo.ts.net:55555`, which is tailnet-only.** The
+  `https://<host>.<tailnet>.ts.net:55555`, which is tailnet-only.** The
   port-443 Funnel on the same name proxies `127.0.0.1:62222` — a different
   service. A 401 from it is not Podium.
-- **`vmi3407763` is reachable only as `vmi3407763.contaboserver.net`.** The bare
+- **`vmi3407763` is reachable only as `<vps-host>`.** The bare
   hostname does not resolve, and the box is **not on the tailnet**.
 
 Those two facts together are why the second machine reads as offline: it has no
@@ -135,7 +135,7 @@ Requires a human for the network step. The order matters: without step 1 the
 daemon has nothing to connect to, and steps 2–3 will appear to succeed anyway.
 
 1. **Give it a path to the server.** Either join it to the tailnet (then the
-   server is reachable at `wss://ludovico.shetland-banjo.ts.net:55555`), or
+   server is reachable at `wss://<host>.<tailnet>.ts.net:55555`), or
    provide another private channel. Do **not** put `:18787` behind a public
    Funnel — that exposes the control plane to the internet.
 2. **Point the daemon at the server.** On the machine:

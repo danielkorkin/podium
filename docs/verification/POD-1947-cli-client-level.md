@@ -1,7 +1,7 @@
 # POD-1947 — raising a client's log level from the CLI, verified end to end
 
 `podium logs clients` / `podium logs level` against the **running** instance on
-ludovico (`https://ludovico.shetland-banjo.ts.net:55555`), 2026-08-12, from the
+ludovico (`https://<host>.<tailnet>.ts.net:55555`), 2026-08-12, from the
 issue worktree via `bun --conditions @podium/source scripts/cli.ts`. Host clock
 is CEST; the client records below carry the *browser's* clock (UTC), which is why
 their timestamps read two hours earlier — they are the same events.

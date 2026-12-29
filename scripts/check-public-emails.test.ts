@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   committedFiles,
+  extractAccessDetails,
   extractAddresses,
+  findAccessLeaks,
   findEmailLeaks,
+  formatAccessReport,
   formatEmailReport,
   isAllowedAddress,
   isGuardedPath,
@@ -113,11 +116,43 @@ describe('check-public-emails', () => {
     expect(extractAddresses(`a ${planted}.`)).toEqual([{ address: planted, line: 1 }])
   })
 
+  it('reports private tailnet hosts and prose passwords without echoing the password', () => {
+    const host = ['box', 'blue-heron', 'ts', 'net'].join('.')
+    const ip = ['100', '99', '8', '7'].join('.')
+    const secret = 'hunter2-real'
+    const { root, paths } = tree({
+      'docs/handoff.md': `- <http://${host}:1>\n- <http://${ip}:1>\n- **Password**: \`${secret}\`\n`,
+      'README.md': `password \`${secret}\`\n`,
+      'apps/x/src/a.ts': `const h = '${host}'\n`,
+    })
+    const hits = findAccessLeaks(root, paths)
+    expect(hits).toEqual([
+      { path: 'docs/handoff.md', line: 1, detail: host },
+      { path: 'docs/handoff.md', line: 2, detail: ip },
+      { path: 'docs/handoff.md', line: 3, detail: 'a written-out password' },
+      { path: 'README.md', line: 1, detail: 'a written-out password' },
+    ])
+    expect(formatAccessReport(hits)).not.toContain(secret)
+  })
+
+  it('allows placeholder hosts, the CGNAT range and disposable passwords', () => {
+    const text = [
+      'https://<host>.<tailnet>.ts.net and box.tail1234.ts.net',
+      '100.64.0.0/10, 100.64.0.1, 1.100.99.8.7',
+      'password `<password>`, password `$PODIUM_PASSWORD`, password `podium-test`',
+      'the password is checked by `verifyPassword`',
+    ].join('\n')
+    expect(extractAccessDetails(text, true)).toEqual([])
+  })
+
   it('passes the committed tree', () => {
     const repoRoot = fileURLToPath(new URL('..', import.meta.url))
     const hits = findEmailLeaks(repoRoot, committedFiles(repoRoot))
     expect(formatEmailReport(hits)).toBe(
       'ok: no e-mail addresses in committed docs, tests, artifacts or fixtures',
+    )
+    expect(formatAccessReport(findAccessLeaks(repoRoot, committedFiles(repoRoot)))).toBe(
+      'ok: no private tailnet hosts or written-out passwords',
     )
   })
 })

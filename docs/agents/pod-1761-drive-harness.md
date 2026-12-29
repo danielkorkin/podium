@@ -27,7 +27,7 @@ sends `hello`, and screenshots the result.
   Launch with an explicit `executablePath`:
   `~/.cache/ms-playwright/chromium_headless_shell-1223/chrome-headless-shell-linux64/chrome-headless-shell`
 
-- **The instance**: `http://100.110.195.114:19797`, password `operator`.
+- **The instance**: `http://<tailscale-ip>:19797`, password `<password>`.
 
 ## The traps that cost real time
 

@@ -23,9 +23,9 @@ Five faults, in the order an agent hits them. Two are operational, three are cod
 ### 1. The second machine cannot reach the control plane (ops)
 
 `tailscale serve status` on ludovico publishes the Podium server
-(`127.0.0.1:18787`) on `https://ludovico.shetland-banjo.ts.net:55555`, marked
+(`127.0.0.1:18787`) on `https://<host>.<tailnet>.ts.net:55555`, marked
 **tailnet only**. The port-443 Funnel proxies `127.0.0.1:62222`, a different
-service. Measured from vmi: `curl https://ludovico.shetland-banjo.ts.net:55555/`
+service. Measured from vmi: `curl https://<host>.<tailnet>.ts.net:55555/`
 times out after 8s, and `tailscale` is not installed. vmi is a Contabo VPS with
 no tailnet membership, so no path to the control plane exists.
 

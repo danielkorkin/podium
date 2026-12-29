@@ -1,5 +1,6 @@
 /**
- * Guard: no committed evidence or fixture file may carry a real e-mail address.
+ * Guard: no committed evidence or fixture file may carry a real e-mail address,
+ * a private tailnet address, or a login password written out in prose.
  *
  * Why: the repository is public, and agents commit raw terminal captures, status
  * dumps and measurement runs as evidence. Those captures carry whatever the
@@ -22,6 +23,13 @@
  * A token counts as an address only when its last label is a known TLD, so
  * dotted identifiers such as `IssueModel@guard-root.sidebar` or `icon@2x.png`
  * do not trip it.
+ *
+ * The same files, plus every Markdown file, are checked for access details: a
+ * `*.ts.net` name whose tailnet label is not a known placeholder, an address in
+ * Tailscale's 100.64.0.0/10 range, and "password `value`" in Markdown. Write
+ * `<host>.<tailnet>.ts.net`, `<tailscale-ip>` and `<password>` instead. The report
+ * never prints a password, because CI logs are public too. Passwords assigned in
+ * scripts and personal home paths are not covered.
  *
  * Run: `bun run lint:public-emails` (part of `bun run test` and `bun run lint`).
  * Fix a hit by redacting the capture: replace the address with
@@ -155,6 +163,33 @@ const TWO_LETTER_EXTENSIONS = new Set([
 const LOCAL_CHAR = /[A-Za-z0-9._%+-]/
 const DOMAIN_CHAR = /[A-Za-z0-9.-]/
 
+/** Tailnet labels used as made-up examples in the docs and tests. */
+const PLACEHOLDER_TAILNETS = new Set([
+  'example',
+  'example-tailnet',
+  'tailnet',
+  'tailnet-name',
+  'tail',
+  'tail1234',
+  'alice',
+])
+/** The CGNAT range's own name and its first and last hosts, used as examples. */
+const PLACEHOLDER_TAILNET_IPS = new Set([
+  '100.64.0.0',
+  '100.64.0.1',
+  '100.64.0.2',
+  '100.127.255.254',
+])
+/** Fixed logins of disposable local containers; they open nothing on a network. */
+const DISPOSABLE_PASSWORDS = new Set(['podium', 'podium-test'])
+
+const TAILNET_NAME = /\b[a-z0-9-]+\.([a-z0-9-]+)\.ts\.net\b/gi
+const TAILNET_IP = /(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?![\d.])/g
+const PROSE_PASSWORD =
+  /\b(?:password|passphrase)\b[*_]*[ \t]*(?:is\b|:|=)?[ \t]*[*_]*[ \t]*`([^`\s]+)`/gi
+
+export type AccessHit = { path: string; line: number; detail: string }
+
 export type EmailHit = { path: string; line: number; address: string }
 
 export function isGuardedPath(path: string): boolean {
@@ -217,24 +252,76 @@ export function isAllowedAddress(address: string, published: ReadonlySet<string>
   return local.length >= 3 && 'noreply'.endsWith(local)
 }
 
+/** A file's text, or null when it is unreadable or binary. */
+function readText(repoRoot: string, path: string): string | null {
+  try {
+    const buf = readFileSync(join(repoRoot, path))
+    return buf.subarray(0, 8000).includes(0) ? null : buf.toString('utf8')
+  } catch {
+    return null
+  }
+}
+
 /** Scan `paths` (repo-relative) under `repoRoot`; return every disallowed address. */
 export function findEmailLeaks(repoRoot: string, paths: readonly string[]): EmailHit[] {
   const published = publishedAddresses(repoRoot)
   const hits: EmailHit[] = []
   for (const path of paths) {
     if (!isGuardedPath(path)) continue
-    let buf: Buffer
-    try {
-      buf = readFileSync(join(repoRoot, path))
-    } catch {
-      continue
-    }
-    if (buf.subarray(0, 8000).includes(0)) continue
-    for (const { address, line } of extractAddresses(buf.toString('utf8'))) {
+    const text = readText(repoRoot, path)
+    if (text === null) continue
+    for (const { address, line } of extractAddresses(text)) {
       if (!isAllowedAddress(address, published)) hits.push({ path, line, address })
     }
   }
   return hits
+}
+
+/** Private hosts and written-out passwords in `text`; a password is never echoed. */
+export function extractAccessDetails(
+  text: string,
+  markdown: boolean,
+): { line: number; detail: string }[] {
+  const out: { line: number; detail: string }[] = []
+  const add = (index: number, detail: string) =>
+    out.push({ line: text.slice(0, index).split('\n').length, detail })
+  for (const m of text.matchAll(TAILNET_NAME)) {
+    if (!PLACEHOLDER_TAILNETS.has((m[1] ?? '').toLowerCase())) add(m.index, m[0])
+  }
+  for (const m of text.matchAll(TAILNET_IP)) {
+    if (!PLACEHOLDER_TAILNET_IPS.has(m[0])) add(m.index, m[0])
+  }
+  if (markdown) {
+    for (const m of text.matchAll(PROSE_PASSWORD)) {
+      const value = m[1] ?? ''
+      if (/^[<$]/.test(value) || DISPOSABLE_PASSWORDS.has(value)) continue
+      add(m.index, 'a written-out password')
+    }
+  }
+  return out.sort((a, b) => a.line - b.line)
+}
+
+export function findAccessLeaks(repoRoot: string, paths: readonly string[]): AccessHit[] {
+  const hits: AccessHit[] = []
+  for (const path of paths) {
+    const markdown = path.endsWith('.md')
+    if (!markdown && !isGuardedPath(path)) continue
+    const text = readText(repoRoot, path)
+    if (text === null) continue
+    for (const hit of extractAccessDetails(text, markdown)) hits.push({ path, ...hit })
+  }
+  return hits
+}
+
+export function formatAccessReport(hits: readonly AccessHit[]): string {
+  if (hits.length === 0) return 'ok: no private tailnet hosts or written-out passwords'
+  return [
+    `ERROR: ${hits.length} private access detail(s) in committed files.`,
+    'The repository is public. Use <host>.<tailnet>.ts.net, <tailscale-ip> and <password>.',
+    'If a password was already pushed, change it: git history keeps the old text.',
+    '',
+    ...hits.map((h) => `  ${h.path}:${h.line}: ${h.detail}`),
+  ].join('\n')
 }
 
 export function committedFiles(repoRoot: string): string[] {
@@ -261,14 +348,13 @@ export function formatEmailReport(hits: readonly EmailHit[]): string {
 
 function main(): number {
   const repoRoot = fileURLToPath(new URL('..', import.meta.url))
-  const hits = findEmailLeaks(repoRoot, committedFiles(repoRoot))
-  const report = formatEmailReport(hits)
-  if (hits.length > 0) {
-    console.error(report)
-    return 1
-  }
-  console.log(report)
-  return 0
+  const paths = committedFiles(repoRoot)
+  const emails = findEmailLeaks(repoRoot, paths)
+  const access = findAccessLeaks(repoRoot, paths)
+  const print = (failed: boolean, report: string) => (failed ? console.error : console.log)(report)
+  print(emails.length > 0, formatEmailReport(emails))
+  print(access.length > 0, formatAccessReport(access))
+  return emails.length + access.length > 0 ? 1 : 0
 }
 
 if (import.meta.main) {

@@ -19,7 +19,7 @@ parser.add_argument('--upstream', required=True)
 parser.add_argument('--port', type=int, default=19588)
 args = parser.parse_args()
 upstream = urlsplit(args.upstream)
-assert upstream.scheme == 'https' and upstream.hostname == 'ludovico.shetland-banjo.ts.net'
+assert upstream.scheme == 'https' and (upstream.hostname or '').endswith('.ts.net')
 stamp = json.loads((args.web / 'podium-build.json').read_text())
 tls = ssl.create_default_context()
 # The runner's default OpenSSL handshake times out on this route; this verified

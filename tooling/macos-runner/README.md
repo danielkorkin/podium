@@ -356,7 +356,7 @@ VM comes back and macOS boots — its OpenSSH answers on the host-only interface
 but `tailscaled` does not reliably survive it:
 
 ```
-100.87.172.102  podium-apple-runner  macOS
+<tailscale-ip>  podium-apple-runner  macOS
    active; relay "fra"; offline, last seen 10m ago, tx 3120 rx 0
 ```
 
