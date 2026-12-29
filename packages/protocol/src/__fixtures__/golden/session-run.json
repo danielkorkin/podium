@@ -3269,12 +3269,13 @@
             "kind": "mcp",
             "name": "toolsOnly[0].name"
           }
-        ]
+        ],
+        "ownServersWithSession": ["ownServersWithSession[0]"]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"type\":\"sessionStartMaterial\",\"requestId\":\"requestId\",\"ok\":true,\"reason\":\"reason\",\"access\":{\"credentialId\":\"access.credentialId\",\"delivery\":{\"kind\":\"env\",\"variable\":\"access.delivery.variable\",\"secret\":\"access.delivery.secret\"}},\"instructions\":[{\"source\":\"instructions[0].source\",\"content\":\"instructions[0].content\"}],\"toolMounts\":[{\"name\":\"podium\",\"url\":\"https://example.test/toolMounts%5B0%5D.url\",\"headers\":{\"toolMounts[0].headers.key\":\"toolMounts[0].headers.toolMounts[0].headers.key\"}}],\"posture\":{\"mode\":\"supervised\",\"skillsOff\":[\"posture.skillsOff[0]\"],\"skillsOnly\":[\"posture.skillsOnly[0]\"]},\"sharedMcpServers\":[{\"type\":\"http\",\"name\":\"podium\",\"url\":\"https://example.test/sharedMcpServers%5B0%5D.url\",\"headers\":{\"sharedMcpServers[0].headers.key\":\"sharedMcpServers[0].headers.sharedMcpServers[0].headers.key\"}}],\"toolsOff\":[{\"kind\":\"mcp\",\"name\":\"toolsOff[0].name\"}],\"toolsOnly\":[{\"kind\":\"mcp\",\"name\":\"toolsOnly[0].name\"}]}"
+      "encoded": "{\"type\":\"sessionStartMaterial\",\"requestId\":\"requestId\",\"ok\":true,\"reason\":\"reason\",\"access\":{\"credentialId\":\"access.credentialId\",\"delivery\":{\"kind\":\"env\",\"variable\":\"access.delivery.variable\",\"secret\":\"access.delivery.secret\"}},\"instructions\":[{\"source\":\"instructions[0].source\",\"content\":\"instructions[0].content\"}],\"toolMounts\":[{\"name\":\"podium\",\"url\":\"https://example.test/toolMounts%5B0%5D.url\",\"headers\":{\"toolMounts[0].headers.key\":\"toolMounts[0].headers.toolMounts[0].headers.key\"}}],\"posture\":{\"mode\":\"supervised\",\"skillsOff\":[\"posture.skillsOff[0]\"],\"skillsOnly\":[\"posture.skillsOnly[0]\"]},\"sharedMcpServers\":[{\"type\":\"http\",\"name\":\"podium\",\"url\":\"https://example.test/sharedMcpServers%5B0%5D.url\",\"headers\":{\"sharedMcpServers[0].headers.key\":\"sharedMcpServers[0].headers.sharedMcpServers[0].headers.key\"}}],\"toolsOff\":[{\"kind\":\"mcp\",\"name\":\"toolsOff[0].name\"}],\"toolsOnly\":[{\"kind\":\"mcp\",\"name\":\"toolsOnly[0].name\"}],\"ownServersWithSession\":[\"ownServersWithSession[0]\"]}"
     },
     {
       "schema": "SessionStartMaterialMessage",
@@ -3336,12 +3337,13 @@
             "kind": "plugin",
             "name": "toolsOnly[0].name"
           }
-        ]
+        ],
+        "ownServersWithSession": ["ownServersWithSession[0]"]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"type\":\"sessionStartMaterial\",\"requestId\":\"requestId\",\"ok\":false,\"reason\":\"reason\",\"access\":{\"credentialId\":\"access.credentialId\",\"delivery\":{\"kind\":\"home\",\"homeId\":\"access.delivery.homeId\"}},\"instructions\":[{\"source\":\"instructions[0].source\",\"content\":\"instructions[0].content\"}],\"toolMounts\":[{\"name\":\"podium\",\"url\":\"https://example.test/toolMounts%5B0%5D.url\",\"headers\":{\"toolMounts[0].headers.key\":\"toolMounts[0].headers.toolMounts[0].headers.key\"}}],\"posture\":{\"mode\":{\"native\":\"posture.mode.native\"},\"skillsOff\":[\"posture.skillsOff[0]\"],\"skillsOnly\":[\"posture.skillsOnly[0]\"]},\"sharedMcpServers\":[{\"type\":\"stdio\",\"name\":\"podium\",\"command\":\"sharedMcpServers[0].command\",\"args\":[\"sharedMcpServers[0].args[0]\"],\"env\":{\"sharedMcpServers[0].env.key\":\"sharedMcpServers[0].env.sharedMcpServers[0].env.key\"},\"startWithSession\":false}],\"toolsOff\":[{\"kind\":\"plugin\",\"name\":\"toolsOff[0].name\"}],\"toolsOnly\":[{\"kind\":\"plugin\",\"name\":\"toolsOnly[0].name\"}]}"
+      "encoded": "{\"type\":\"sessionStartMaterial\",\"requestId\":\"requestId\",\"ok\":false,\"reason\":\"reason\",\"access\":{\"credentialId\":\"access.credentialId\",\"delivery\":{\"kind\":\"home\",\"homeId\":\"access.delivery.homeId\"}},\"instructions\":[{\"source\":\"instructions[0].source\",\"content\":\"instructions[0].content\"}],\"toolMounts\":[{\"name\":\"podium\",\"url\":\"https://example.test/toolMounts%5B0%5D.url\",\"headers\":{\"toolMounts[0].headers.key\":\"toolMounts[0].headers.toolMounts[0].headers.key\"}}],\"posture\":{\"mode\":{\"native\":\"posture.mode.native\"},\"skillsOff\":[\"posture.skillsOff[0]\"],\"skillsOnly\":[\"posture.skillsOnly[0]\"]},\"sharedMcpServers\":[{\"type\":\"stdio\",\"name\":\"podium\",\"command\":\"sharedMcpServers[0].command\",\"args\":[\"sharedMcpServers[0].args[0]\"],\"env\":{\"sharedMcpServers[0].env.key\":\"sharedMcpServers[0].env.sharedMcpServers[0].env.key\"},\"startWithSession\":false}],\"toolsOff\":[{\"kind\":\"plugin\",\"name\":\"toolsOff[0].name\"}],\"toolsOnly\":[{\"kind\":\"plugin\",\"name\":\"toolsOnly[0].name\"}],\"ownServersWithSession\":[\"ownServersWithSession[0]\"]}"
     },
     {
       "schema": "SessionStartMaterialRequestMessage",

@@ -77,12 +77,13 @@
         "name": "name",
         "scope": "global",
         "transport": "http",
-        "enabled": true
+        "enabled": true,
+        "onFirstUse": true
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"kind\":\"mcp\",\"name\":\"name\",\"scope\":\"global\",\"transport\":\"http\",\"enabled\":true}"
+      "encoded": "{\"kind\":\"mcp\",\"name\":\"name\",\"scope\":\"global\",\"transport\":\"http\",\"enabled\":true,\"onFirstUse\":true}"
     },
     {
       "schema": "MachineQueryAnswerMessage",

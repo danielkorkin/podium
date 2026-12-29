@@ -1343,11 +1343,12 @@
       "parseAdded": {
         "servers": [],
         "projects": [],
-        "switches": []
+        "switches": [],
+        "startWithSession": []
       },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"servers\":[],\"projects\":[],\"switches\":[]}"
+      "encoded": "{\"servers\":[],\"projects\":[],\"switches\":[],\"startWithSession\":[]}"
     },
     {
       "schema": "AgentToolsPolicy",
@@ -1387,12 +1388,18 @@
             "repoId": "switches[0].repoId",
             "enabled": true
           }
+        ],
+        "startWithSession": [
+          {
+            "harness": "startWithSession[0].harness",
+            "name": "startWithSession[0].name"
+          }
         ]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"projects[0].repoId\",\"enabled\":true}],\"switches\":[{\"harness\":\"switches[0].harness\",\"kind\":\"mcp\",\"name\":\"switches[0].name\",\"repoId\":\"switches[0].repoId\",\"enabled\":true}]}"
+      "encoded": "{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"projects[0].repoId\",\"enabled\":true}],\"switches\":[{\"harness\":\"switches[0].harness\",\"kind\":\"mcp\",\"name\":\"switches[0].name\",\"repoId\":\"switches[0].repoId\",\"enabled\":true}],\"startWithSession\":[{\"harness\":\"startWithSession[0].harness\",\"name\":\"startWithSession[0].name\"}]}"
     },
     {
       "schema": "AgentToolsPolicy",
@@ -1434,12 +1441,18 @@
             "repoId": "switches[0].repoId",
             "enabled": false
           }
+        ],
+        "startWithSession": [
+          {
+            "harness": "startWithSession[0].harness",
+            "name": "startWithSession[0].name"
+          }
         ]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"servers[0].transport.command\",\"args\":[\"servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}],\"startWithSession\":false},\"enabled\":false,\"harnesses\":[\"servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"projects[0].repoId\",\"enabled\":false}],\"switches\":[{\"harness\":\"switches[0].harness\",\"kind\":\"plugin\",\"name\":\"switches[0].name\",\"repoId\":\"switches[0].repoId\",\"enabled\":false}]}"
+      "encoded": "{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"servers[0].transport.command\",\"args\":[\"servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}],\"startWithSession\":false},\"enabled\":false,\"harnesses\":[\"servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"projects[0].repoId\",\"enabled\":false}],\"switches\":[{\"harness\":\"switches[0].harness\",\"kind\":\"plugin\",\"name\":\"switches[0].name\",\"repoId\":\"switches[0].repoId\",\"enabled\":false}],\"startWithSession\":[{\"harness\":\"startWithSession[0].harness\",\"name\":\"startWithSession[0].name\"}]}"
     },
     {
       "schema": "AgentToolSwitch",
@@ -1549,6 +1562,30 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}"
+    },
+    {
+      "schema": "AgentToolWithSession",
+      "variant": "minimal",
+      "wire": {
+        "harness": "harness",
+        "name": "name"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"harness\":\"harness\",\"name\":\"name\"}"
+    },
+    {
+      "schema": "AgentToolWithSession",
+      "variant": "full",
+      "wire": {
+        "harness": "harness",
+        "name": "name"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"harness\":\"harness\",\"name\":\"name\"}"
     },
     {
       "schema": "ArtifactId",
@@ -6528,7 +6565,8 @@
         "agentTools": {
           "servers": [],
           "projects": [],
-          "switches": []
+          "switches": [],
+          "startWithSession": []
         },
         "keepAwake": {
           "enabled": false,
@@ -6544,7 +6582,7 @@
       },
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":80,\"loadPerCore\":1.5,\"maxIdleSessions\":8,\"idleMinutes\":30,\"idleShellMinutes\":60,\"backstopMinutes\":2880},\"gitWorkflow\":{\"defaultParentBranch\":\"\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{},\"worktreeGc\":{\"mode\":\"propose\",\"afterDays\":14},\"transcripts\":{},\"deployment\":{},\"daemonLink\":{\"trustedNetworks\":[]},\"agentTools\":{\"servers\":[],\"projects\":[],\"switches\":[]},\"keepAwake\":{\"enabled\":false,\"onBattery\":false,\"minBatteryPct\":40,\"maxTurnHours\":8,\"lid\":false,\"lidMaxHours\":4,\"lidOnBattery\":false,\"lidMinBatteryPct\":50,\"lidBatteryMaxHours\":1}}"
+      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":80,\"loadPerCore\":1.5,\"maxIdleSessions\":8,\"idleMinutes\":30,\"idleShellMinutes\":60,\"backstopMinutes\":2880},\"gitWorkflow\":{\"defaultParentBranch\":\"\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{},\"worktreeGc\":{\"mode\":\"propose\",\"afterDays\":14},\"transcripts\":{},\"deployment\":{},\"daemonLink\":{\"trustedNetworks\":[]},\"agentTools\":{\"servers\":[],\"projects\":[],\"switches\":[],\"startWithSession\":[]},\"keepAwake\":{\"enabled\":false,\"onBattery\":false,\"minBatteryPct\":40,\"maxTurnHours\":8,\"lid\":false,\"lidMaxHours\":4,\"lidOnBattery\":false,\"lidMinBatteryPct\":50,\"lidBatteryMaxHours\":1}}"
     },
     {
       "schema": "InstancePreferences",
@@ -6626,6 +6664,12 @@
               "repoId": "agentTools.switches[0].repoId",
               "enabled": true
             }
+          ],
+          "startWithSession": [
+            {
+              "harness": "agentTools.startWithSession[0].harness",
+              "name": "agentTools.startWithSession[0].name"
+            }
           ]
         },
         "keepAwake": {
@@ -6643,7 +6687,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":50,\"loadPerCore\":1,\"maxIdleSessions\":1,\"idleMinutes\":1,\"idleShellMinutes\":1,\"backstopMinutes\":60},\"gitWorkflow\":{\"defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{\"experimental.key\":true},\"worktreeGc\":{\"mode\":\"off\",\"afterDays\":1},\"transcripts\":{\"mirror\":true},\"deployment\":{\"authOpenMode\":true,\"updateChannel\":\"stable\",\"connectEnabled\":true,\"telemetryUsage\":\"on\",\"telemetryCrash\":\"on\",\"telemetryInstallId\":\"deployment.telemetryInstallId\",\"telemetrySince\":1},\"daemonLink\":{\"trustedNetworks\":[\"192.168.1.0/24\"]},\"agentTools\":{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/agentTools.servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":true}],\"switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"mcp\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":true}]},\"keepAwake\":{\"enabled\":true,\"onBattery\":true,\"minBatteryPct\":10,\"maxTurnHours\":1,\"lid\":true,\"lidMaxHours\":1,\"lidOnBattery\":true,\"lidMinBatteryPct\":10,\"lidBatteryMaxHours\":1}}"
+      "encoded": "{\"hibernation\":{\"enabled\":true,\"memoryPct\":50,\"loadPerCore\":1,\"maxIdleSessions\":1,\"idleMinutes\":1,\"idleShellMinutes\":1,\"backstopMinutes\":60},\"gitWorkflow\":{\"defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"autoRebaseBeforeMerge\":true},\"issues\":{\"assistantEnabled\":true},\"steward\":{\"enabled\":true},\"experimental\":{\"experimental.key\":true},\"worktreeGc\":{\"mode\":\"off\",\"afterDays\":1},\"transcripts\":{\"mirror\":true},\"deployment\":{\"authOpenMode\":true,\"updateChannel\":\"stable\",\"connectEnabled\":true,\"telemetryUsage\":\"on\",\"telemetryCrash\":\"on\",\"telemetryInstallId\":\"deployment.telemetryInstallId\",\"telemetrySince\":1},\"daemonLink\":{\"trustedNetworks\":[\"192.168.1.0/24\"]},\"agentTools\":{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/agentTools.servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":true}],\"switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"mcp\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":true}],\"startWithSession\":[{\"harness\":\"agentTools.startWithSession[0].harness\",\"name\":\"agentTools.startWithSession[0].name\"}]},\"keepAwake\":{\"enabled\":true,\"onBattery\":true,\"minBatteryPct\":10,\"maxTurnHours\":1,\"lid\":true,\"lidMaxHours\":1,\"lidOnBattery\":true,\"lidMinBatteryPct\":10,\"lidBatteryMaxHours\":1}}"
     },
     {
       "schema": "InstancePreferences",
@@ -6727,6 +6771,12 @@
               "repoId": "agentTools.switches[0].repoId",
               "enabled": false
             }
+          ],
+          "startWithSession": [
+            {
+              "harness": "agentTools.startWithSession[0].harness",
+              "name": "agentTools.startWithSession[0].name"
+            }
           ]
         },
         "keepAwake": {
@@ -6744,7 +6794,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation\":{\"enabled\":false,\"memoryPct\":51,\"loadPerCore\":2,\"maxIdleSessions\":2,\"idleMinutes\":2,\"idleShellMinutes\":2,\"backstopMinutes\":61},\"gitWorkflow\":{\"defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"autoRebaseBeforeMerge\":false},\"issues\":{\"assistantEnabled\":false},\"steward\":{\"enabled\":false},\"experimental\":{\"experimental.key\":false},\"worktreeGc\":{\"mode\":\"propose\",\"afterDays\":2},\"transcripts\":{\"mirror\":false},\"deployment\":{\"authOpenMode\":false,\"updateChannel\":\"edge\",\"connectEnabled\":false,\"telemetryUsage\":\"off\",\"telemetryCrash\":\"off\",\"telemetryInstallId\":\"deployment.telemetryInstallId\",\"telemetrySince\":2},\"daemonLink\":{\"trustedNetworks\":[\"192.168.1.0/24\"]},\"agentTools\":{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"agentTools.servers[0].transport.command\",\"args\":[\"agentTools.servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}],\"startWithSession\":false},\"enabled\":false,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":false}],\"switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"plugin\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":false}]},\"keepAwake\":{\"enabled\":false,\"onBattery\":false,\"minBatteryPct\":11,\"maxTurnHours\":2,\"lid\":false,\"lidMaxHours\":2,\"lidOnBattery\":false,\"lidMinBatteryPct\":11,\"lidBatteryMaxHours\":2}}"
+      "encoded": "{\"hibernation\":{\"enabled\":false,\"memoryPct\":51,\"loadPerCore\":2,\"maxIdleSessions\":2,\"idleMinutes\":2,\"idleShellMinutes\":2,\"backstopMinutes\":61},\"gitWorkflow\":{\"defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"autoRebaseBeforeMerge\":false},\"issues\":{\"assistantEnabled\":false},\"steward\":{\"enabled\":false},\"experimental\":{\"experimental.key\":false},\"worktreeGc\":{\"mode\":\"propose\",\"afterDays\":2},\"transcripts\":{\"mirror\":false},\"deployment\":{\"authOpenMode\":false,\"updateChannel\":\"edge\",\"connectEnabled\":false,\"telemetryUsage\":\"off\",\"telemetryCrash\":\"off\",\"telemetryInstallId\":\"deployment.telemetryInstallId\",\"telemetrySince\":2},\"daemonLink\":{\"trustedNetworks\":[\"192.168.1.0/24\"]},\"agentTools\":{\"servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"agentTools.servers[0].transport.command\",\"args\":[\"agentTools.servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}],\"startWithSession\":false},\"enabled\":false,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":false}],\"switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"plugin\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":false}],\"startWithSession\":[{\"harness\":\"agentTools.startWithSession[0].harness\",\"name\":\"agentTools.startWithSession[0].name\"}]},\"keepAwake\":{\"enabled\":false,\"onBattery\":false,\"minBatteryPct\":11,\"maxTurnHours\":2,\"lid\":false,\"lidMaxHours\":2,\"lidOnBattery\":false,\"lidMinBatteryPct\":11,\"lidBatteryMaxHours\":2}}"
     },
     {
       "schema": "InstancePreferencesWire",
@@ -6819,6 +6869,12 @@
             "enabled": true
           }
         ],
+        "agentTools.startWithSession": [
+          {
+            "harness": "agentTools.startWithSession[0].harness",
+            "name": "agentTools.startWithSession[0].name"
+          }
+        ],
         "keepAwake.enabled": true,
         "keepAwake.onBattery": true,
         "keepAwake.minBatteryPct": 10,
@@ -6832,7 +6888,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation.enabled\":true,\"hibernation.memoryPct\":50,\"hibernation.loadPerCore\":1,\"hibernation.maxIdleSessions\":1,\"hibernation.idleMinutes\":1,\"hibernation.idleShellMinutes\":1,\"hibernation.backstopMinutes\":60,\"gitWorkflow.defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"gitWorkflow.autoRebaseBeforeMerge\":true,\"issues.assistantEnabled\":true,\"steward.enabled\":true,\"experimental\":{\"experimental.key\":true},\"worktreeGc.mode\":\"off\",\"worktreeGc.afterDays\":1,\"transcripts.mirror\":true,\"deployment.authOpenMode\":true,\"deployment.updateChannel\":\"stable\",\"deployment.connectEnabled\":true,\"deployment.telemetryUsage\":\"on\",\"deployment.telemetryCrash\":\"on\",\"deployment.telemetryInstallId\":\"deployment.telemetryInstallId\",\"deployment.telemetrySince\":1,\"daemonLink.trustedNetworks\":[\"192.168.1.0/24\"],\"agentTools.servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/agentTools.servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"agentTools.projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":true}],\"agentTools.switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"mcp\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":true}],\"keepAwake.enabled\":true,\"keepAwake.onBattery\":true,\"keepAwake.minBatteryPct\":10,\"keepAwake.maxTurnHours\":1,\"keepAwake.lid\":true,\"keepAwake.lidMaxHours\":1,\"keepAwake.lidOnBattery\":true,\"keepAwake.lidMinBatteryPct\":10,\"keepAwake.lidBatteryMaxHours\":1}"
+      "encoded": "{\"hibernation.enabled\":true,\"hibernation.memoryPct\":50,\"hibernation.loadPerCore\":1,\"hibernation.maxIdleSessions\":1,\"hibernation.idleMinutes\":1,\"hibernation.idleShellMinutes\":1,\"hibernation.backstopMinutes\":60,\"gitWorkflow.defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"gitWorkflow.autoRebaseBeforeMerge\":true,\"issues.assistantEnabled\":true,\"steward.enabled\":true,\"experimental\":{\"experimental.key\":true},\"worktreeGc.mode\":\"off\",\"worktreeGc.afterDays\":1,\"transcripts.mirror\":true,\"deployment.authOpenMode\":true,\"deployment.updateChannel\":\"stable\",\"deployment.connectEnabled\":true,\"deployment.telemetryUsage\":\"on\",\"deployment.telemetryCrash\":\"on\",\"deployment.telemetryInstallId\":\"deployment.telemetryInstallId\",\"deployment.telemetrySince\":1,\"daemonLink.trustedNetworks\":[\"192.168.1.0/24\"],\"agentTools.servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"http\",\"url\":\"https://example.test/agentTools.servers%5B0%5D.transport.url\",\"headers\":[{\"name\":\"x-api-key\",\"value\":\"\",\"secret\":true}]},\"enabled\":true,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"agentTools.projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":true}],\"agentTools.switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"mcp\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":true}],\"agentTools.startWithSession\":[{\"harness\":\"agentTools.startWithSession[0].harness\",\"name\":\"agentTools.startWithSession[0].name\"}],\"keepAwake.enabled\":true,\"keepAwake.onBattery\":true,\"keepAwake.minBatteryPct\":10,\"keepAwake.maxTurnHours\":1,\"keepAwake.lid\":true,\"keepAwake.lidMaxHours\":1,\"keepAwake.lidOnBattery\":true,\"keepAwake.lidMinBatteryPct\":10,\"keepAwake.lidBatteryMaxHours\":1}"
     },
     {
       "schema": "InstancePreferencesWire",
@@ -6900,6 +6956,12 @@
             "enabled": false
           }
         ],
+        "agentTools.startWithSession": [
+          {
+            "harness": "agentTools.startWithSession[0].harness",
+            "name": "agentTools.startWithSession[0].name"
+          }
+        ],
         "keepAwake.enabled": false,
         "keepAwake.onBattery": false,
         "keepAwake.minBatteryPct": 11,
@@ -6913,7 +6975,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"hibernation.enabled\":false,\"hibernation.memoryPct\":51,\"hibernation.loadPerCore\":2,\"hibernation.maxIdleSessions\":2,\"hibernation.idleMinutes\":2,\"hibernation.idleShellMinutes\":2,\"hibernation.backstopMinutes\":61,\"gitWorkflow.defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"gitWorkflow.autoRebaseBeforeMerge\":false,\"issues.assistantEnabled\":false,\"steward.enabled\":false,\"experimental\":{\"experimental.key\":false},\"worktreeGc.mode\":\"propose\",\"worktreeGc.afterDays\":2,\"transcripts.mirror\":false,\"deployment.authOpenMode\":false,\"deployment.updateChannel\":\"edge\",\"deployment.connectEnabled\":false,\"deployment.telemetryUsage\":\"off\",\"deployment.telemetryCrash\":\"off\",\"deployment.telemetryInstallId\":\"deployment.telemetryInstallId\",\"deployment.telemetrySince\":2,\"daemonLink.trustedNetworks\":[\"192.168.1.0/24\"],\"agentTools.servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"agentTools.servers[0].transport.command\",\"args\":[\"agentTools.servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}],\"startWithSession\":false},\"enabled\":false,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"agentTools.projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":false}],\"agentTools.switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"plugin\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":false}],\"keepAwake.enabled\":false,\"keepAwake.onBattery\":false,\"keepAwake.minBatteryPct\":11,\"keepAwake.maxTurnHours\":2,\"keepAwake.lid\":false,\"keepAwake.lidMaxHours\":2,\"keepAwake.lidOnBattery\":false,\"keepAwake.lidMinBatteryPct\":11,\"keepAwake.lidBatteryMaxHours\":2}"
+      "encoded": "{\"hibernation.enabled\":false,\"hibernation.memoryPct\":51,\"hibernation.loadPerCore\":2,\"hibernation.maxIdleSessions\":2,\"hibernation.idleMinutes\":2,\"hibernation.idleShellMinutes\":2,\"hibernation.backstopMinutes\":61,\"gitWorkflow.defaultParentBranch\":\"gitWorkflow.defaultParentBranch\",\"gitWorkflow.autoRebaseBeforeMerge\":false,\"issues.assistantEnabled\":false,\"steward.enabled\":false,\"experimental\":{\"experimental.key\":false},\"worktreeGc.mode\":\"propose\",\"worktreeGc.afterDays\":2,\"transcripts.mirror\":false,\"deployment.authOpenMode\":false,\"deployment.updateChannel\":\"edge\",\"deployment.connectEnabled\":false,\"deployment.telemetryUsage\":\"off\",\"deployment.telemetryCrash\":\"off\",\"deployment.telemetryInstallId\":\"deployment.telemetryInstallId\",\"deployment.telemetrySince\":2,\"daemonLink.trustedNetworks\":[\"192.168.1.0/24\"],\"agentTools.servers\":[{\"id\":\"server-1\",\"name\":\"docs\",\"transport\":{\"type\":\"stdio\",\"command\":\"agentTools.servers[0].transport.command\",\"args\":[\"agentTools.servers[0].transport.args[0]\"],\"env\":[{\"name\":\"DOCS_REGION\",\"value\":\"west\",\"secret\":false}],\"startWithSession\":false},\"enabled\":false,\"harnesses\":[\"agentTools.servers[0].harnesses[0]\"]}],\"agentTools.projects\":[{\"serverId\":\"server-1\",\"repoId\":\"agentTools.projects[0].repoId\",\"enabled\":false}],\"agentTools.switches\":[{\"harness\":\"agentTools.switches[0].harness\",\"kind\":\"plugin\",\"name\":\"agentTools.switches[0].name\",\"repoId\":\"agentTools.switches[0].repoId\",\"enabled\":false}],\"agentTools.startWithSession\":[{\"harness\":\"agentTools.startWithSession[0].harness\",\"name\":\"agentTools.startWithSession[0].name\"}],\"keepAwake.enabled\":false,\"keepAwake.onBattery\":false,\"keepAwake.minBatteryPct\":11,\"keepAwake.maxTurnHours\":2,\"keepAwake.lid\":false,\"keepAwake.lidMaxHours\":2,\"keepAwake.lidOnBattery\":false,\"keepAwake.lidMinBatteryPct\":11,\"keepAwake.lidBatteryMaxHours\":2}"
     },
     {
       "schema": "IntegrationSecrets",
