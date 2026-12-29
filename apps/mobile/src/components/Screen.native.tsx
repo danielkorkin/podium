@@ -107,7 +107,8 @@ export function Screen({
   const subtitle = large ? (refreshSubtitle ?? normalSubtitle) : normalSubtitle
   const insets = useSafeAreaInsets()
   // Exact for this mode. iOS 26 turns the bar dark while something dark scrolls under it, and a
-  // dynamic title followed it: white on our light bar.
+  // dynamic title followed it: white on our light bar. The tab lists with a large title
+  // have nothing dark in them and stay dynamic.
   const titleInk = useLiveInk(color.text)
   // Root tabs already float a transparent bar (the large title path); pushed
   // screens get the same on iOS so no opaque band sits over the content.
@@ -178,8 +179,8 @@ export function Screen({
           headerBackTitle: backTitle,
           // Explicitly clear the override when paging back to the chat.
           headerBackVisible: logicalBack || nativeDismiss ? false : undefined,
-          headerTitleStyle: { color: titleInk },
-          headerLargeTitleStyle: { color: titleInk },
+          headerTitleStyle: { color: large ? color.text : titleInk },
+          headerLargeTitleStyle: { color: color.text },
           ...headerSubtitleOptions(subtitleInBar ? subtitleText : undefined, { large }),
           ...(titleButton
             ? {

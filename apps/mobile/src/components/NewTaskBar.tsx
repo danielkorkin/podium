@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import { useConnected } from '../client/hooks'
 import { color, space } from '../theme/theme'
+import { useLiveInk } from '../theme/use-live-ink'
 import { Icon } from './Icon'
 import { Plus } from './icons'
 import { AppText } from './kit'
@@ -14,6 +15,10 @@ import { PressableScale } from './PressableScale'
  */
 export function NewTaskBar({ inline = false }: { inline?: boolean }) {
   const connected = useConnected()
+  // Exact for this mode, like the icon: with Reduce Transparency, iOS leaves its own bars light
+  // after a switch to dark, and only half of this one followed them.
+  const ground = useLiveInk(color.card)
+  const ink = useLiveInk(color.text)
   const label = connected || inline ? 'New task' : 'New task, starts when online'
   return (
     <NewWorkButton
@@ -23,12 +28,16 @@ export function NewTaskBar({ inline = false }: { inline?: boolean }) {
           accessibilityLabel={label}
           scaleTo={1}
           onPress={() => open()}
-          style={({ pressed }) => [styles.bar, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.bar,
+            { backgroundColor: ground },
+            pressed && styles.pressed,
+          ]}
         >
           <View style={styles.row}>
             <Icon as={Plus} size={18} color={color.text} />
             {/* The bar has one height at every text size, as the tab bar does. */}
-            <AppText strong numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            <AppText strong style={{ color: ink }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {label}
             </AppText>
           </View>
@@ -46,7 +55,6 @@ const styles = StyleSheet.create({
     // Solid on purpose: list text read through the glass as ghosts behind the label.
     borderRadius: 999,
     borderCurve: 'continuous',
-    backgroundColor: color.card,
   },
   pressed: { opacity: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
