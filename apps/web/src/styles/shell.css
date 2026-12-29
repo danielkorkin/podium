@@ -2926,8 +2926,33 @@ button.sync-item:focus-visible,
 .folded-flight-deck-count:hover {
   color: var(--text-strong);
 }
+.native-agents-pane {
+  /* The elastic centre of the shell. Its floor is on `.work-pane` around it. */
+  flex: 1 1 360px;
+  min-width: 0;
+  /* THE GUTTER (POD-725). The stage stopped being a column and became a SHEET
+     lying on the ground, so this element is now the ground around it: the app
+     background, unpainted, with the gutter as padding. Asymmetric because the
+     left neighbour (the flight deck) already ends in its own surface and the
+     right one (the issue panel) does not. */
+  display: flex;
+  padding: 12px 12px 12px 14px;
+  background-color: var(--background);
+}
+/* The sheet itself — the one thing in the window with real elevation. */
+.workspace-sheet {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-sheet);
+}
+
 /* THE AGENT PANE KEEPS 480 PX (work-columns.ts): 506 is that plus the gutter
-   below. The row beside the work list carries the sum of its columns' floors as
+   above. The row beside the work list carries the sum of its columns' floors as
    an inline min-width, so nothing here can push the panel rail off the screen:
    the deck gives way first, then the side panel, then the work list. */
 .work-pane {
@@ -2979,31 +3004,6 @@ button.sync-item:focus-visible,
     animation: none;
   }
 }
-.native-agents-pane {
-  /* The elastic centre of the shell. Its floor is on `.work-pane` around it. */
-  flex: 1 1 360px;
-  min-width: 0;
-  /* THE GUTTER (POD-725). The stage stopped being a column and became a SHEET
-     lying on the ground, so this element is now the ground around it: the app
-     background, unpainted, with the gutter as padding. Asymmetric because the
-     left neighbour (the flight deck) already ends in its own surface and the
-     right one (the issue panel) does not. */
-  display: flex;
-  padding: 12px 12px 12px 14px;
-  background-color: var(--background);
-}
-/* The sheet itself — the one thing in the window with real elevation. */
-.workspace-sheet {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--card);
-  box-shadow: var(--shadow-sheet);
-}
-
 /* Activation frames can be taller than the available stage on compact laptops
    and phones. The sheet is the single scroll owner so every activation route
    keeps its header, actions, and footer reachable without nested page scroll. */
