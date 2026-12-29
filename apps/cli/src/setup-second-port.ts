@@ -22,6 +22,9 @@ import { isCancel, type SetupIO } from './setup-ui'
 const DEFAULT_PORT = 8443
 /** What Funnel can listen on (tailscale.com/docs/features/tailscale-funnel). */
 const FUNNEL_PORTS = [443, 8443, 10_000]
+/** The preview port opens after `/health` answers, so a restart that is done does not mean it is. */
+const LISTEN_BUDGET_MS = 15_000
+const LISTEN_STEP_MS = 250
 
 export const SECOND_PORT_RISKS = [
   'Phones and other computers can then open live previews without a domain of their own. The',
@@ -57,8 +60,30 @@ export interface SecondPortDeps {
   restart: () => Promise<void>
   /** Why the addresses do not work as they must; undefined when they do. */
   check: (publicUrl: string, previewOrigin: string) => Promise<string | undefined>
+  /** Whether Podium's preview port answers on this computer now, without the proxy. */
+  listens: (port: number, previewOrigin: string) => Promise<boolean>
+  now: () => number
+  sleep: (ms: number) => Promise<void>
   /** A port of this computer that nothing uses. */
   freePort: (from: number) => Promise<number>
+}
+
+/**
+ * Podium always listens for previews on 127.0.0.1, whatever address it is bound to. It knows its
+ * second port by the `Host` a browser would send, so that goes along.
+ */
+export async function previewPortListens(port: number, previewOrigin: string): Promise<boolean> {
+  try {
+    const answer = await fetch(`http://127.0.0.1:${port}/__podium/check`, {
+      headers: { host: new URL(previewOrigin).host },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(1_500),
+    })
+    const said = (await answer.json()) as { podiumPreviewPort?: unknown } | null
+    return said?.podiumPreviewPort === true
+  } catch {
+    return false
+  }
 }
 
 /** Ask the addresses themselves, as a browser and as a hostile app would. */
@@ -121,6 +146,9 @@ const realDeps: SecondPortDeps = {
     await restartCommand({ out: () => {} })
   },
   check: async (publicUrl, previewOrigin) => await checkSecondPort(publicUrl, previewOrigin),
+  listens: previewPortListens,
+  now: Date.now,
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   freePort,
 }
 
@@ -143,6 +171,28 @@ async function restarted(io: SetupIO, deps: SecondPortDeps): Promise<boolean> {
     spinner.error((error as Error).message)
     return false
   }
+}
+
+/** Podium's own port first: until it listens, a failure through the proxy says nothing about that. */
+async function problemWith(
+  io: SetupIO,
+  deps: SecondPortDeps,
+  at: { publicUrl: string; origin: string; port: number },
+): Promise<string | undefined> {
+  const spinner = io.spinner()
+  spinner.start('Checking the preview port…')
+  const deadline = deps.now() + LISTEN_BUDGET_MS
+  while (!(await deps.listens(at.port, at.origin))) {
+    if (deps.now() >= deadline) {
+      spinner.error('The preview port is not open.')
+      return `Podium itself does not listen on its preview port ${at.port} on this computer. Another program may use that port. \`podium logs\` says why.`
+    }
+    await deps.sleep(LISTEN_STEP_MS)
+  }
+  const problem = await deps.check(at.publicUrl, at.origin)
+  if (problem === undefined) spinner.stop('The preview port answers.')
+  else spinner.error('The check failed.')
+  return problem
 }
 
 async function turnOff(io: SetupIO, deps: SecondPortDeps): Promise<void> {
@@ -253,7 +303,7 @@ export async function secondPortStep(
 
   const origin = new URL(`https://${new URL(publicUrl).hostname}:${publicPort}`).origin
   for (;;) {
-    const problem = await deps.check(publicUrl, origin)
+    const problem = await problemWith(io, deps, { publicUrl, origin, port })
     if (problem === undefined) {
       io.success(`Previews on other devices are on, at ${origin}.`)
       io.step('To turn them off, run `podium setup` here again. No browser sign-in is needed.')

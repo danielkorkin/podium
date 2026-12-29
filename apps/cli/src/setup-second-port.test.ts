@@ -11,11 +11,20 @@ const prior = process.env.PODIUM_STATE_DIR
 let dir: string
 let restarts: PodiumConfig[]
 let problems: (string | undefined)[]
+/** When Podium's own preview port opens, on the test's clock, and what was asked when. */
+let opensAt: number
+let clock: number
+let probes: [number, string][]
+let checkedAt: number[]
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'setup-second-port-'))
   process.env.PODIUM_STATE_DIR = dir
   restarts = []
   problems = []
+  opensAt = 0
+  clock = 0
+  probes = []
+  checkedAt = []
   saveConfig({
     ...loadConfig(),
     mode: 'all-in-one',
@@ -34,7 +43,18 @@ const run = async (...answers: unknown[]) => {
   await runCliSetup(scripted.io, 18_787, {
     secondPort: {
       restart: async () => void restarts.push(loadConfig()),
-      check: async () => problems.shift(),
+      check: async () => {
+        checkedAt.push(clock)
+        return problems.shift()
+      },
+      listens: async (port, origin) => {
+        probes.push([port, origin])
+        return clock >= opensAt
+      },
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms
+      },
       freePort: async (from) => from,
     },
   })
@@ -63,6 +83,36 @@ describe('the second port in podium setup', () => {
     expect(loadConfig().preview?.secondPort).toBeUndefined()
     expect(loadConfig().signInCookies).toBe('http-only')
     expect(restarts.map((config) => config.preview?.secondPort)).toEqual([8443, undefined])
+  })
+
+  it('asks the proxy at once when Podium listens already', async () => {
+    await run(true, '8443', true)
+    expect(probes).toEqual([[18_807, 'https://podium.example:8443']])
+    expect(checkedAt).toEqual([0])
+  })
+
+  it('waits for Podium to listen before it asks the proxy', async () => {
+    opensAt = 750
+    const said = await run(true, '8443', true)
+    expect(said).toContain('on, at https://podium.example:8443')
+    expect(checkedAt).toEqual([750])
+    expect(restarts).toHaveLength(1)
+  })
+
+  it('says that Podium does not listen, and does not blame the proxy', async () => {
+    opensAt = Number.POSITIVE_INFINITY
+    const said = await run(true, '8443', true, false)
+    expect(said).toContain('Podium itself does not listen on its preview port 18807')
+    expect(said).not.toContain('does not reach')
+    expect([clock, checkedAt]).toEqual([15_000, []])
+    expect(loadConfig().preview?.secondPort).toBeUndefined()
+  })
+
+  it('waits again on "Check again"', async () => {
+    opensAt = 15_500
+    expect(await run(true, '8443', true, true)).toContain('on, at https://podium.example:8443')
+    expect(checkedAt).toEqual([15_500])
+    expect(restarts).toHaveLength(1)
   })
 
   it('is turned off here, without a browser', async () => {

@@ -3,7 +3,9 @@
  * no weaker than the one every other server gives, and guards it after the port was turned off.
  * Real servers, the real sign-in route.
  */
+import { createServer } from 'node:net'
 import { afterEach, expect, it } from 'vitest'
+import { previewPortListens } from '../../cli/src/setup-second-port'
 import {
   MEMBERS,
   startTwoMemberInstance,
@@ -88,6 +90,20 @@ it('gives Safari a cookie at least as strict as any other server does, and reads
     expect(await withPort.signedIn(agent, `${cookie.name}=${cookie.value}`)).toBe(true)
     expect(await withPort.signedIn(agent, `${usual.name}=${cookie.value}`)).toBe(false)
   }
+}, 60_000)
+
+it('answers podium setup on this computer, for the host name of the second port only', async () => {
+  const port = await new Promise<number>((resolve) => {
+    const probe = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as { port: number }
+      probe.close(() => resolve(port))
+    })
+  })
+  const origin = 'https://podium.example:8443'
+  expect(await previewPortListens(port, origin)).toBe(false)
+  await server({ signInCookies: 'http-only', preview: { secondPort: 8443, port } })
+  expect(await previewPortListens(port, origin)).toBe(true)
+  expect(await previewPortListens(port, 'https://other.example:8443')).toBe(false)
 }, 60_000)
 
 it('still refuses an app that was left open when the port was turned off', async () => {
