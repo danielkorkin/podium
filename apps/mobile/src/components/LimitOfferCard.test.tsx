@@ -41,8 +41,8 @@ vi.mock('./PullToRefreshBoundary', () => ({
 }))
 vi.mock('./SessionLifecycle', () => ({ MobileSessionLifecycle: () => null }))
 vi.mock('./PendingInteractionBand', () => ({
-  PendingInteractionBand: ({ limitOfferShown }: { limitOfferShown?: boolean }) => (
-    <span data-testid="band">{limitOfferShown ? 'offer shown' : 'no offer'}</span>
+  PendingInteractionBand: ({ limitOffer }: { limitOffer?: string }) => (
+    <span data-testid="band">{limitOffer}</span>
   ),
 }))
 vi.mock('./TaskSheet', () => ({ TaskSheet: () => null }))
@@ -224,7 +224,7 @@ describe('the card in a chat', () => {
     await chat(usedUp, read, vi.fn())
     await waitFor(() => expect(read).toHaveBeenCalled())
     await act(async () => {})
-    expect(screen.getByTestId('band').textContent).toBe('no offer')
+    expect(screen.getByTestId('band').textContent).toBe('none')
   })
 
   it('shows by itself the wait that is saved while the card is open, and then asks no more', async () => {
@@ -272,7 +272,7 @@ describe('the card in a chat', () => {
     })
     const { onOpenSession } = await chat(usedUp, read, choose)
     const codex = await screen.findByRole('button', { name: 'Codex' })
-    expect(screen.getByTestId('band').textContent).toBe('offer shown')
+    expect(screen.getByTestId('band').textContent).toBe('on-screen')
     await act(async () => {
       fireEvent.click(codex)
     })

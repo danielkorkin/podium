@@ -9,6 +9,9 @@ import { color, font, leading, sans, space } from '../theme/theme'
 import { decisionTile } from './decision-tile'
 import { PressableScale } from './PressableScale'
 
+/** Where this chat's offer for a used-up plan is (POD-52): not made, on the screen or scrolled off it. */
+export type LimitOfferPlace = 'none' | 'on-screen' | 'off-screen'
+
 /**
  * THE BLOCKED-SESSION BAND (POD-2414; spec §4).
  *
@@ -32,29 +35,26 @@ import { PressableScale } from './PressableScale'
  */
 export function PendingInteractionBand({
   sessionId,
-  limitOfferShown = false,
+  limitOffer = 'none',
 }: {
   sessionId: SessionId
-  /** The offer for a used-up plan is in this chat (POD-52). */
-  limitOfferShown?: boolean
+  limitOffer?: LimitOfferPlace
 }) {
   const cards = usePoolInteractionCards(sessionId)
-  return <PendingInteractionBandBody cards={cards} limitOfferShown={limitOfferShown} />
+  return <PendingInteractionBandBody cards={cards} limitOffer={limitOffer} />
 }
 
 const PendingInteractionBandBody = observer(function PendingInteractionBandBody({
   cards: asked,
-  limitOfferShown,
+  limitOffer,
 }: {
   cards: readonly PendingInteractionCard[]
-  limitOfferShown: boolean
+  limitOffer: LimitOfferPlace
 }) {
-  // Resume cannot get past a used-up plan, so beside the offer the card only points to it.
-  const cards = asked.map((card) =>
-    limitOfferShown && card.kind === 'recovery'
-      ? { ...card, actions: [], note: 'The card at the end of this chat shows how to go on.' }
-      : card,
-  )
+  // Resume cannot get past a used-up plan. The offer says so itself while it is on the screen;
+  // scrolled away, the card only points to it.
+  const cards =
+    limitOffer === 'on-screen' ? asked.filter((card) => card.kind !== 'recovery') : asked
   const { height } = useWindowDimensions()
   const answerSession = useAnswerSession()
   const [sending, setSending] = useState<string | null>(null)
@@ -94,57 +94,65 @@ const PendingInteractionBandBody = observer(function PendingInteractionBandBody(
       style={{ maxHeight: height * 0.4, flexGrow: 0 }}
       contentContainerStyle={styles.layer}
     >
-      {cards.map((card) => (
-        <View key={card.id} style={styles.band} testID="pending-interaction">
-          <Text style={styles.title}>
-            {card.title}
-            {cards.length > 1 && card.confirmationAt
-              ? ` · ${new Date(card.confirmationAt).toLocaleTimeString()}`
-              : null}
-          </Text>
-          <Text style={styles.detail}>{card.detail}</Text>
-          {card.note !== undefined ? <Text style={styles.note}>{card.note}</Text> : null}
-          {card.actions.length > 0 ? (
-            <View style={styles.actions}>
-              {card.actions.map((action) => (
-                <PressableScale
-                  key={action.id}
-                  testID={`pending-interaction-action-${action.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={action.label}
-                  hitSlop={6}
-                  disabled={sending !== null}
-                  onPress={() => {
-                    void answer(card, action)
-                  }}
-                  style={({ pressed }) => [
-                    styles.action,
-                    action.tone === 'primary' && styles.actionPrimary,
-                    action.tone === 'danger' && styles.actionDanger,
-                    pressed && styles.actionPressed,
-                    sending !== null && styles.actionDisabled,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.actionLabel,
-                      action.tone === 'primary' && styles.actionPrimaryLabel,
-                      action.tone === 'danger' && styles.actionDangerLabel,
+      {cards.map((card) => {
+        // Never a copy of the card: its words are getters, which a spread leaves behind.
+        const pointsToOffer = limitOffer !== 'none' && card.kind === 'recovery'
+        const actions = pointsToOffer ? [] : card.actions
+        const note = pointsToOffer
+          ? 'The card at the end of this chat shows how to go on.'
+          : card.note
+        return (
+          <View key={card.id} style={styles.band} testID="pending-interaction">
+            <Text style={styles.title}>
+              {card.title}
+              {cards.length > 1 && card.confirmationAt
+                ? ` · ${new Date(card.confirmationAt).toLocaleTimeString()}`
+                : null}
+            </Text>
+            <Text style={styles.detail}>{card.detail}</Text>
+            {note !== undefined ? <Text style={styles.note}>{note}</Text> : null}
+            {actions.length > 0 ? (
+              <View style={styles.actions}>
+                {actions.map((action) => (
+                  <PressableScale
+                    key={action.id}
+                    testID={`pending-interaction-action-${action.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={action.label}
+                    hitSlop={6}
+                    disabled={sending !== null}
+                    onPress={() => {
+                      void answer(card, action)
+                    }}
+                    style={({ pressed }) => [
+                      styles.action,
+                      action.tone === 'primary' && styles.actionPrimary,
+                      action.tone === 'danger' && styles.actionDanger,
+                      pressed && styles.actionPressed,
+                      sending !== null && styles.actionDisabled,
                     ]}
                   >
-                    {action.label}
-                  </Text>
-                </PressableScale>
-              ))}
-            </View>
-          ) : null}
-          {error?.id === card.id ? (
-            <Text accessibilityLiveRegion="polite" style={styles.error}>
-              {error.message}
-            </Text>
-          ) : null}
-        </View>
-      ))}
+                    <Text
+                      style={[
+                        styles.actionLabel,
+                        action.tone === 'primary' && styles.actionPrimaryLabel,
+                        action.tone === 'danger' && styles.actionDangerLabel,
+                      ]}
+                    >
+                      {action.label}
+                    </Text>
+                  </PressableScale>
+                ))}
+              </View>
+            ) : null}
+            {error?.id === card.id ? (
+              <Text accessibilityLiveRegion="polite" style={styles.error}>
+                {error.message}
+              </Text>
+            ) : null}
+          </View>
+        )
+      })}
     </ScrollView>
   )
 })

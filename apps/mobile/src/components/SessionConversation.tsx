@@ -80,7 +80,7 @@ import { lifecycleBarStyles, MobileLifecycleTransition } from './MobileLifecycle
 import { MarkupProvider } from './markup/MarkupProvider'
 import { OpenNewTaskContext } from './open-new-task'
 import { OpenTerminalContext } from './open-terminal'
-import { PendingInteractionBand } from './PendingInteractionBand'
+import { type LimitOfferPlace, PendingInteractionBand } from './PendingInteractionBand'
 import { PullToRefreshBoundary } from './PullToRefreshBoundary'
 import { type LocalPendingTurn, pendingTurnOf } from './pending-delivery'
 import { SavedPromptsSheet } from './SavedPromptsSheet'
@@ -89,6 +89,7 @@ import { MobileSessionLifecycle } from './SessionLifecycle'
 import { TaskSheet } from './TaskSheet'
 import { TouchSlop } from './TouchSlop'
 import { type PendingTurn, TranscriptList } from './TranscriptList'
+import { ActivityLine } from './transcript-activity'
 import { type SentAttachment, useComposerAttachments } from './useComposerAttachments'
 
 /**
@@ -866,8 +867,8 @@ const SessionConversationBody = observer(function SessionConversationBody({
     ],
   )
   const planUsedUp = conversation.planUsedUp
-  // The blocked-session band drops its Resume while the offer is shown.
-  const [limitOfferShown, setLimitOfferShown] = useState(false)
+  // The blocked-session band leaves a used-up plan to the offer.
+  const [limitOffer, setLimitOffer] = useState<LimitOfferPlace>('none')
   const offerNode = useMemo(
     () =>
       offer ? (
@@ -894,13 +895,14 @@ const SessionConversationBody = observer(function SessionConversationBody({
     () =>
       planUsedUp ? (
         <View style={styles.footerCards}>
-          <LimitOfferCard
-            key={sessionId}
-            sessionId={sessionId}
-            agentKind={session.agentKind}
-            onShown={setLimitOfferShown}
-            {...(onOpenSession ? { onOpenSession } : {})}
-          />
+          <ActivityLine key={sessionId}>
+            <LimitOfferCard
+              sessionId={sessionId}
+              agentKind={session.agentKind}
+              onPlace={setLimitOffer}
+              {...(onOpenSession ? { onOpenSession } : {})}
+            />
+          </ActivityLine>
           {offerNode}
         </View>
       ) : (
@@ -908,6 +910,14 @@ const SessionConversationBody = observer(function SessionConversationBody({
       ),
     [planUsedUp, sessionId, session.agentKind, onOpenSession, offerNode],
   )
+  // The feed's end clears everything that floats over it. Typing does not push the feed up (POD-502),
+  // unless it ends in something to press, which a grown composer would cover.
+  const endsInButtons =
+    limitOffer !== 'none' || Boolean(offer) || readOnly || pendingTurns.length > 0
+  const restingLayer = (composerHeight ?? 0) + askHeight
+  const feedBottomInset = composerHidden
+    ? 0
+    : (endsInButtons ? Math.max(restingLayer, floatingHeight) : restingLayer) + keyboardLift
   const captionTone = conversation.interruptError ? 'attention' : 'working'
   // A question card whose menu the driver never reports offers this session's terminal (POD-9065);
   // a headless session has none to offer.
@@ -966,9 +976,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                   transcript.storedSettled ? (
                     <TranscriptSkeleton
                       topInset={transcriptTopInset}
-                      bottomInset={
-                        composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
-                      }
+                      bottomInset={feedBottomInset}
                     />
                   ) : (
                     <View style={styles.storedPending} />
@@ -1001,9 +1009,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                         onRetractPending={retractPending}
                         onQuote={composerHidden ? undefined : quoteIntoDraft}
                         mailReply={model.reply}
-                        bottomInset={
-                          composerHidden ? 0 : (composerHeight ?? 0) + askHeight + keyboardLift
-                        }
+                        bottomInset={feedBottomInset}
                         overlayInset={
                           composerHidden
                             ? 0
@@ -1103,25 +1109,29 @@ const SessionConversationBody = observer(function SessionConversationBody({
               the kinds it renders are the ones nothing else on this screen can
               show, and a session blocked on one of them has nothing else to
               read. It draws only while an ask is open. */}
-                <PendingInteractionBand sessionId={sessionId} limitOfferShown={limitOfferShown} />
-                {pendingQuestion ? (
-                  <View
-                    onLayout={(event) => setAskHeight(event.nativeEvent.layout.height)}
-                    style={styles.askLayer}
-                  >
-                    <AskQuestionCard
-                      key={currentQuestion?.id}
-                      interactionId={currentQuestion?.id}
-                      awaitingMenu={currentQuestion === undefined}
-                      item={pendingQuestion}
-                      live={askAnswerable}
-                      onAnswer={answerAsk}
-                      presentation="band"
-                      compact={keyboardUp}
-                      {...(pendingAskedAt ? { askedAt: pendingAskedAt } : {})}
-                    />
-                  </View>
-                ) : null}
+                <View
+                  testID="conversation-asks"
+                  style={styles.asks}
+                  pointerEvents="box-none"
+                  onLayout={(event) => setAskHeight(event.nativeEvent.layout.height)}
+                >
+                  <PendingInteractionBand sessionId={sessionId} limitOffer={limitOffer} />
+                  {pendingQuestion ? (
+                    <View style={styles.askLayer}>
+                      <AskQuestionCard
+                        key={currentQuestion?.id}
+                        interactionId={currentQuestion?.id}
+                        awaitingMenu={currentQuestion === undefined}
+                        item={pendingQuestion}
+                        live={askAnswerable}
+                        onAnswer={answerAsk}
+                        presentation="band"
+                        compact={keyboardUp}
+                        {...(pendingAskedAt ? { askedAt: pendingAskedAt } : {})}
+                      />
+                    </View>
+                  ) : null}
+                </View>
                 <SessionComposer
                   conversation={model}
                   placeholder={
@@ -1180,6 +1190,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
+  asks: { flexShrink: 1, minHeight: 0 },
   askLayer: {
     backgroundColor: color.bg,
     flexShrink: 1,

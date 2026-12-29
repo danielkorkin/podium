@@ -20,10 +20,12 @@ import { useMobilePoolProjection } from '../client/mobile-pool'
 import { useProjectionFocus } from '../client/projection-focus'
 import type { MobileTrpc } from '../client/trpc'
 import { useClock } from '../lib/clock-hooks'
+import { useContentVisible } from '../lib/visible-content'
 import { color, font, leading, radius, sans, space } from '../theme/theme'
 import { decisionTile } from './decision-tile'
 import { Icon } from './Icon'
 import { Hourglass } from './icons'
+import type { LimitOfferPlace } from './PendingInteractionBand'
 import { PressableScale } from './PressableScale'
 
 /** "4:00 AM", with its day when that is not today. */
@@ -185,13 +187,13 @@ export const LimitOfferCard = observer(function LimitOfferCard({
   sessionId,
   agentKind,
   onOpenSession,
-  onShown,
+  onPlace,
 }: {
   sessionId: SessionId
   agentKind: string
   onOpenSession?: (sessionId: SessionId) => void
-  /** Told when the offer appears and when it goes. Must keep its identity. */
-  onShown?: (shown: boolean) => void
+  /** Told where the offer is, as it appears, scrolls and goes. Must keep its identity. */
+  onPlace?: (place: LimitOfferPlace) => void
 }) {
   const trpc = useRequestClient<MobileTrpc>()
   const connected = useConnected()
@@ -233,11 +235,14 @@ export const LimitOfferCard = observer(function LimitOfferCard({
     return () => subscription.remove()
   }, [model])
   const shown = Boolean(model.offer)
+  // An unfocused screen counts nothing as visible; the last answer stands until it returns.
+  const visible = useContentVisible()
   useEffect(() => {
-    if (!shown) return
-    onShown?.(true)
-    return () => onShown?.(false)
-  }, [shown, onShown])
+    if (shown && focused) onPlace?.(visible ? 'on-screen' : 'off-screen')
+  }, [shown, focused, visible, onPlace])
+  useEffect(() => {
+    if (shown) return () => onPlace?.('none')
+  }, [shown, onPlace])
   if (!model.offer) return null
   return (
     <LimitOfferCardView

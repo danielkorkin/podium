@@ -300,6 +300,30 @@ describe('native lifecycle footer first layout', () => {
     expect(layout.topInsets.at(-1)).toBe(132)
   })
 
+  it('ends the transcript above everything over the composer, and gives the room back', async () => {
+    const live = { ...session, status: 'live' } as SessionView
+    await renderWithMobileStore(<SessionConversation session={live} issue={undefined} />, {
+      sessions: [live],
+      api: {
+        sessions: { transcriptRead: { query: async () => ({ items: [], hasMore: false }) } },
+      },
+    })
+    act(() => layout.report?.(148))
+    const height = (testID: string, value: number) =>
+      act(() =>
+        layout.callbacks.get(testID)?.({
+          nativeEvent: { layout: { x: 0, y: 0, width: 402, height: value } },
+        } as never),
+      )
+    height('conversation-asks', 90)
+    expect(layout.insets.at(-1)).toBe(238)
+    // A draft growing in the composer does not push a plain chat up.
+    height('conversation-composer-layer', 348)
+    expect(layout.insets.at(-1)).toBe(238)
+    height('conversation-asks', 0)
+    expect(layout.insets.at(-1)).toBe(148)
+  })
+
   it('mounts an exited transcript immediately when its composer is hidden', async () => {
     Platform.OS = 'ios'
     const exited = { ...session, status: 'exited', exitCode: 1 } as SessionView

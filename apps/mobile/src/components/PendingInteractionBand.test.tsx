@@ -28,7 +28,10 @@ vi.mock('../client/use-pool-notices', async () => {
   const { pendingInteractionCards } = await import('@podium/client-core/values')
   return {
     usePoolInteractionCards: (id: string) =>
-      pendingInteractionCards(rows as never, id).filter((card) => card.surface === 'aggregate'),
+      pendingInteractionCards(rows as never, id)
+        .filter((card) => card.surface === 'aggregate')
+        // As the pool hands them out: a card's fields are getters, not its own properties.
+        .map((card) => Object.create(card) as typeof card),
   }
 })
 
@@ -74,14 +77,17 @@ describe('PendingInteractionBand', () => {
     expect(screen.queryByTestId('pending-interaction-action-abandon')).toBeNull()
   })
 
-  it('has no Resume beside the offer for a used-up plan, and points to it', () => {
+  it('points to an offer for a used-up plan that is scrolled away, in place of Resume', () => {
     rows.push(recovery())
     const id = 'ses_1' as never
-    const view = render(<PendingInteractionBand sessionId={id} limitOfferShown />)
+    const view = render(<PendingInteractionBand sessionId={id} limitOffer="off-screen" />)
+    expect(screen.getByText('Session blocked')).toBeTruthy()
     expect(screen.getByText('The turn outgrew the context window.')).toBeTruthy()
     expect(screen.getByText('The card at the end of this chat shows how to go on.')).toBeTruthy()
     expect(screen.queryAllByRole('button')).toEqual([])
-    view.rerender(<PendingInteractionBand sessionId={id} limitOfferShown={false} />)
+    view.rerender(<PendingInteractionBand sessionId={id} limitOffer="on-screen" />)
+    expect(screen.queryByTestId('pending-interaction')).toBeNull()
+    view.rerender(<PendingInteractionBand sessionId={id} limitOffer="none" />)
     expect(screen.getByTestId('pending-interaction-action-full-resume')).toBeTruthy()
   })
 
