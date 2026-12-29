@@ -40,6 +40,7 @@ import { usePanelVisible } from '@/app/panel-visible'
 import { useStartupWorklistPool, useWorklistPool } from '@/app/store-worklist-pool'
 import { MobilePromoCard } from '@/features/mobile-handoff/MobilePromoCard'
 import { PHONE_APP_IN_STORES } from '@/features/mobile-handoff/mobile-handoff'
+import { OverseerRow } from '@/features/overseer/OverseerRow'
 import { FirstFlightsBadge } from '@/features/tips/FirstFlightsBadge'
 import { GitHubStarOnFinishedTask } from '@/features/tips/github-star-tip'
 import { TipDock } from '@/features/tips/TipDock'
@@ -261,7 +262,9 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
   return (
     <WorklistProvider model={model}>
       {pool && <StartupSelectionReplay pool={pool} />}
-      <SidebarHead
+      <NewTaskRow />
+      <OverseerRow />
+      <WorkSearchField
         filter={{ ...input, total: count.total, hits: count.hits }}
         refreshing={pool ? sidebarView(pool).refreshing : false}
         lane={lane}
