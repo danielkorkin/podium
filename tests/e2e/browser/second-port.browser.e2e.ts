@@ -330,18 +330,22 @@ test('an app cannot sign anybody in or keep a person out', async ({ browser, bro
   await signIn(podium)
   const app = await openApp(podium)
   /** What a page left open tries when nobody is signed in. */
-  const plant = async () =>
-    await app.evaluate(async (name) => {
-      // biome-ignore-start lint/suspicious/noDocumentCookie: one of the two ways an app has.
-      document.cookie = `${name}=planted; Path=/; Secure`
-      document.cookie = `q="x; ${name}=planted; z="; Path=/; Secure`
-      for (let i = 0; i < 40; i++) document.cookie = `f${i}=${'x'.repeat(3800)}; Path=/; Secure`
-      // biome-ignore-end lint/suspicious/noDocumentCookie: one of the two ways an app has.
-      const store = (
-        globalThis as { cookieStore?: { set(name: string, value: string): Promise<void> } }
-      ).cookieStore
-      await store?.set(name, 'planted').catch(() => {})
-    }, SIGN_IN)
+  const plant = async (all = true) =>
+    await app.evaluate(
+      async ({ name, all }) => {
+        // biome-ignore-start lint/suspicious/noDocumentCookie: one of the two ways an app has.
+        document.cookie = `${name}=planted; Path=/; Secure`
+        if (!all) return
+        document.cookie = `q="x; ${name}=planted; z="; Path=/; Secure`
+        for (let i = 0; i < 40; i++) document.cookie = `f${i}=${'x'.repeat(3800)}; Path=/; Secure`
+        // biome-ignore-end lint/suspicious/noDocumentCookie: one of the two ways an app has.
+        const store = (
+          globalThis as { cookieStore?: { set(name: string, value: string): Promise<void> } }
+        ).cookieStore
+        await store?.set(name, 'planted').catch(() => {})
+      },
+      { name: SIGN_IN, all },
+    )
 
   // While the person is signed in: at worst they sign in again.
   await plant()
@@ -359,8 +363,19 @@ test('an app cannot sign anybody in or keep a person out', async ({ browser, bro
   // WebKit lets a script set the name: the reason for the rule there (script-cookies-rule.ts).
   expect((await names()) > 0).toBe(browserName === 'webkit')
   // Nobody is signed in with it, and Podium's answer clears it.
-  expect(await signedIn(podium)).toBe(false)
+  expect((await call(podium, '/auth/members/list')).status).toBe(431)
   expect(await names()).toBe(0)
+
+  // One planted cookie alone clears nothing: the sign-in in it is refused, by the route itself.
+  expect(await signIn(podium)).toBeLessThanOrEqual(2)
+  await call(podium, '/auth/logout', {})
+  await plant(false)
+  expect(await names()).toBe(browserName === 'webkit' ? 1 : 0)
+  expect(await call(podium, '/auth/members/list')).toEqual({
+    status: 403,
+    body: { error: 'Administrator required' },
+  })
+  expect(await names()).toBe(browserName === 'webkit' ? 1 : 0)
   await app.close()
   expect(await signIn(podium)).toBeLessThanOrEqual(2)
   expect((await context.cookies(PODIUM)).filter((c) => c.value.includes('planted'))).toEqual([])
