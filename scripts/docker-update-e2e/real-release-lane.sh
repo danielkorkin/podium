@@ -836,6 +836,10 @@ run_real_release_lane() {
   id="$(jq -er .operationId <<<"$started")"
   printf '%s\n' "$started" >"$WORK/logs/real-release-update-start.json"
   wait_for 480 "the real $REAL_RELEASE_VERSION install to converge" real_release_converged || true
+  # The upgrade crosses the shared sign-in change: the new server no longer
+  # accepts the cookie v0.1.0 issued, so sign in again before asking it anything.
+  e2e_login "$REAL_CONSUMER" ||
+    say "could not sign in to the upgraded install; its /trpc reads below will answer 401" >&2
   operation="$(real_rpc GET operations.history '{"kind":"update","limit":20}' |
     jq -c --arg id "$id" '.[]|select(.id==$id)' | head -1)" || true
   printf '%s\n' "${operation:-}" >"$WORK/logs/real-release-update-operation.json"

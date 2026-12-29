@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { chromium, type WebSocket } from '@playwright/test'
+import { sessionCookie } from './session-cookie'
 
 const origin = process.env.PODIUM_UPDATE_E2E_ORIGIN
 const session = process.env.PODIUM_UPDATE_E2E_SESSION
@@ -16,7 +17,7 @@ const context = await browser.newContext()
 // The cookie is minted by a real /auth/login request in the shell harness. Put
 // it into the browser context before navigation so the first `/client` upgrade,
 // not merely later API fetches, crosses the authenticated boundary.
-await context.addCookies([{ name: 'podium_session', value: session, url: origin }])
+await context.addCookies([sessionCookie(session, origin)])
 const page = await context.newPage()
 page.setDefaultTimeout(120_000)
 const sockets: WebSocket[] = []

@@ -15,6 +15,10 @@ import { dirname, join, resolve } from 'node:path'
  * captures prove the requested remote flow even when Podium is reachable on the default port.
  */
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import {
+  deviceSignInCookieName,
+  HTTP_ONLY_DEVICE_SIGN_IN_COOKIE,
+} from '../../../packages/protocol/src/session-cookie'
 import type { AppRouter } from '../../server/src/router'
 
 interface MachineListing {
@@ -134,9 +138,16 @@ async function loginCookie(): Promise<string> {
     signal: AbortSignal.timeout(10_000),
   })
   if (!response.ok) throw new Error(`remote login failed with HTTP ${response.status}`)
-  const setCookie = response.headers.get('set-cookie')
-  const cookie = setCookie?.match(/(?:^|,\s*)(podium_session=[^;]+)/)?.[1]
-  if (!cookie) throw new Error('remote login returned no podium_session cookie')
+  // An HTTPS server whose previews have a second port signs in under the other name.
+  const names = [
+    deviceSignInCookieName(new URL(remoteOrigin).protocol),
+    HTTP_ONLY_DEVICE_SIGN_IN_COOKIE,
+  ]
+  const cookie = response.headers
+    .getSetCookie()
+    .map((value) => value.split(';', 1)[0] ?? '')
+    .find((pair) => names.some((name) => pair.startsWith(`${name}=`) && pair !== `${name}=`))
+  if (!cookie) throw new Error(`remote login returned no ${names.join(' or ')} cookie`)
   return cookie
 }
 

@@ -62,6 +62,27 @@ describe('the update gate always crosses authentication', () => {
     expect(result.stderr).toContain('status: 401')
   })
 
+  it.each([
+    ['a current server', 'podium.session_token=abc.d%2Be%3D'],
+    ['v0.1.0, where the real-release lane starts', 'podium_session=old-token'],
+  ])('sends the cookie back under the name issued by %s', async (_server, pair) => {
+    const result = await bash(
+      `SOURCE=source
+       container_exec() {
+         case "$*" in
+           */auth/login*)
+             printf 'HTTP/1.1 200 OK\\r\\nSet-Cookie: %s; Path=/; HttpOnly\\r\\n\\r\\n\\n200' '${pair}' ;;
+           *) printf '%s\\n' "$@" >&2; printf '{}\\n200' ;;
+         esac
+       }
+       e2e_login source
+       [[ "\${HTTP_SESSION_COOKIE[host]}" == '${pair}' ]]
+       container_http_probe source GET http://127.0.0.1:18787/trpc/updates.fleet`,
+    )
+    expect(result.status).toBe(0)
+    expect(result.stderr.split('\n')).toContain(`cookie: ${pair}`)
+  })
+
   it('puts the coordinator session into both real browser clients before navigation', () => {
     const harness = readFileSync(HARNESS, 'utf8')
     const serverLane = readFileSync(join(ROOT, 'scripts/docker-update-e2e/server-lane.sh'), 'utf8')
@@ -74,7 +95,7 @@ describe('the update gate always crosses authentication', () => {
     ]) {
       const client = readFileSync(join(ROOT, path), 'utf8')
       expect(client).toContain('process.env.PODIUM_UPDATE_E2E_SESSION')
-      expect(client).toContain("context.addCookies([{ name: 'podium_session'")
+      expect(client).toContain('context.addCookies([sessionCookie(session, origin)])')
       expect(client.indexOf('context.addCookies')).toBeLessThan(client.indexOf('context.newPage'))
     }
   })

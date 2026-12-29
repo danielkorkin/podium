@@ -80,9 +80,10 @@ make_server() {
   on "$n" mgw "$PATHLINE; printf '%s\n' '{\"configVersion\":3,\"mode\":\"all-in-one\",\"publicUrl\":\"http://vps$n:18787\",\"networkOption\":\"manual\",\"bindHost\":\"0.0.0.0\",\"persistence\":\"systemd\",\"updateChannel\":\"dev\"}' > ~/.podium/config.json && podium </dev/null >/dev/null 2>&1; for i in \$(seq 1 60); do curl -fsS http://127.0.0.1:18787/health >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1"
 }
 # Operator-authenticated tRPC call on box $1 (mgw). $2 method (GET|POST), $3 procedure.
+# The CLI prints the token decoded; the cookie carries it percent-encoded.
 trpc() {
   local n="$1" method="$2" proc="$3"
-  on "$n" mgw "$PATHLINE; T=\$(podium auth mint-session --print-only --ttl 1h 2>/dev/null); curl -sS -X $method http://127.0.0.1:18787/trpc/$proc -H 'content-type: application/json' -H \"cookie: podium_session=\$T\" $( [ "$method" = POST ] && echo "-d '{}'" )"
+  on "$n" mgw "$PATHLINE; T=\$(podium auth mint-session --print-only --ttl 1h 2>/dev/null | sed 's/%/%25/g; s/+/%2B/g; s,/,%2F,g; s/=/%3D/g'); curl -sS -X $method http://127.0.0.1:18787/trpc/$proc -H 'content-type: application/json' -H \"cookie: podium.session_token=\$T\" $( [ "$method" = POST ] && echo "-d '{}'" )"
 }
 
 # ---------------------------------------------------------------------------------------------

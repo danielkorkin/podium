@@ -63,7 +63,11 @@ e2e_login() {
     say "  status: $status" >&2
     return 1
   fi
-  cookie="$(sed -n 's/.*podium_session=\([^;]*\).*/\1/p' <<<"$headers" | head -1)"
+  # Kept as `name=value`, because the name depends on the server's age: current
+  # servers issue `podium.session_token` over HTTP, and the real-release lane
+  # starts on v0.1.0, which issues `podium_session`.
+  cookie="$(sed -nE 's/^[Ss]et-[Cc]ookie: *((podium\.session_token|podium_session)=[^;[:space:]]+).*/\1/p' \
+    <<<"$headers" | head -1)"
   [[ -n "$cookie" ]] || {
     say "login returned no session cookie; headers were: $headers" >&2
     return 1

@@ -11,6 +11,7 @@ import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
 // compute the expected string and compare it against the DOM, so a web-only
 // change to the label fails this lane loudly instead of passing on a stale rule.
 import { formatDevVersionShort as formatDisplayedVersion } from '@podium/protocol/update-dev-version'
+import { sessionCookie } from './session-cookie'
 
 const origin = process.env.PODIUM_UPDATE_E2E_ORIGIN
 const session = process.env.PODIUM_UPDATE_E2E_SESSION
@@ -51,7 +52,7 @@ try {
   // The page and its `/client` WebSocket must cross the same logged-in boundary
   // as an operator browser. Reusing the coordinator login proves that boundary;
   // an isolated context with no cookie would only exercise the login gate.
-  await context.addCookies([{ name: 'podium_session', value: session, url: origin }])
+  await context.addCookies([sessionCookie(session, origin)])
   page = await context.newPage()
   page.setDefaultTimeout(120_000)
   await page.goto(`${origin}?e2e=1`, {

@@ -33,6 +33,9 @@ HTTP_EXTRA_ARGS=()
 # authenticates one instance and silently 401s the rest, which reads to a
 # `wait_for` loop as "not ready yet" and times out with no mention of auth.
 #
+# Each entry is the whole `name=value` pair the server issued, since servers
+# older than shared sign-in use another cookie name.
+#
 # The key is the container name, or `host` for calls curl makes from the host
 # (which reach the coordinator on its published port). A missing entry is an
 # error once setup closes the guard; the gate has no unauthenticated row.
@@ -70,7 +73,7 @@ _http_capture() {
   fi
   local session="${HTTP_SESSION_COOKIE[${where:-host}]:-}"
   if [[ -n "$session" ]]; then
-    args+=(-H "cookie: podium_session=$session")
+    args+=(-H "cookie: $session")
   fi
   if [[ -n "$where" ]]; then
     raw="$(container_exec "$where" curl "${args[@]}" "$url")" || exit_code=$?
