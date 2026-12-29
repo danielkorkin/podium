@@ -274,7 +274,8 @@ function AppFrame({
   )
 }
 
-/** The project's own `run` command. Its approval is read and given on a larger screen. */
+/** The project's own `run` command. Its approval is not read here: the task page has it while its setup or
+ *  tests wait for it, App preview on a larger screen always. */
 const ProjectAppGroup = observer(function ProjectAppGroup({ view }: { view: PreviewView }) {
   const { app, runnable, runProblem, runBusy } = view
   const running = app?.state === 'running'
@@ -291,7 +292,7 @@ const ProjectAppGroup = observer(function ProjectAppGroup({ view }: { view: Prev
       footer={
         runProblem ??
         (waits
-          ? 'Its commands wait for your approval. Open App preview on the web or desktop app to read and allow them.'
+          ? 'Its commands wait for your approval. If the task shows Review, read and allow them there. If not, open App preview on the web or desktop app.'
           : running
             ? 'Leaving this screen does not stop it.'
             : undefined)

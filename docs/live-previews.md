@@ -17,8 +17,9 @@ When the project names a `run` command ([project-commands.md](project-commands.m
 **Project app** section with **Run app** and **Stop**.
 
 - Nothing runs before you approve the project's commands. The approval covers all of them, setup
-  included, and is asked for again when one changes. Read and give it on the web or desktop app;
-  the phone can run and stop an approved command.
+  included, and is asked for again when one changes. Read and give it in App preview on the web or
+  desktop app, or on the task page, also on the phone, while its project setup or tests show
+  **Review**. App Preview on the phone runs and stops an approved command.
 - One app runs per checkout. Its last output is shown to everybody who may use the machine. Values
   from the files the project copies are hidden in it.
 - Closing the tab does not stop the app. It stops when you press **Stop**, before its worktree is
