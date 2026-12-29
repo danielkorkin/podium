@@ -408,6 +408,9 @@ async function drawn(element) {
   copy.style.position = 'static'
   copy.style.transform = 'none'
   copy.style.boxSizing = 'border-box'
+  // The size on the page is the outcome of these; a second time they would cut it.
+  copy.style.minWidth = copy.style.minHeight = '0'
+  copy.style.maxWidth = copy.style.maxHeight = 'none'
   copy.style.width = box.width + 'px'
   copy.style.height = box.height + 'px'
   if (style.display === 'inline') copy.style.display = 'inline-block'
