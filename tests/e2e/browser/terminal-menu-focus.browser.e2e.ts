@@ -78,7 +78,8 @@ test('a terminal that gets ready takes the keyboard only after the menu closes',
     .poll(() => terminalHasFocus(page))
     .toBe(true)
 
-  // It gets ready inside the press that opens the menu.
+  // It gets ready close to the press that opens the menu. The answer crosses a socket, so this does
+  // not hit the exact milliseconds in which WebKit closed it; terminal-focus.test.ts does.
   for (let round = 0; round < 6; round++) {
     await terminal.reload()
     await plus(page).hover()
