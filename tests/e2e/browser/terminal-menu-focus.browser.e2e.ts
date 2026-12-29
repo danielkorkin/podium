@@ -72,8 +72,11 @@ test('a terminal that gets ready takes the keyboard only after the menu closes',
   await page.keyboard.press('ArrowDown')
   await expect.soft(menu(page).locator('[role="menuitem"]:focus')).toHaveCount(1)
   await menu(page).press('Escape')
-  await expect(menu(page)).toHaveCount(0)
-  await expect.poll(() => terminalHasFocus(page)).toBe(true)
+  await expect.soft(menu(page)).toHaveCount(0)
+  await expect
+    .configure({ soft: true })
+    .poll(() => terminalHasFocus(page))
+    .toBe(true)
 
   // It gets ready inside the press that opens the menu.
   for (let round = 0; round < 6; round++) {
