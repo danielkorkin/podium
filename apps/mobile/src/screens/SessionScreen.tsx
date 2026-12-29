@@ -26,7 +26,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { StyleSheet, View } from 'react-native'
 import { useScreenReadFocus } from '../client/screen-read-focus'
 import { useSessionCredentialLabel } from '../client/session-credential'
 import type { MobileTrpc } from '../client/trpc'
@@ -42,7 +41,6 @@ import {
   useSessionContextSpawnPrompt as useSpawnPrompt,
 } from '../client/use-session-context'
 import { ActionSheet } from '../components/ActionSheet'
-import { SessionCommandStatus } from '../components/CommandStatusStrip'
 import {
   AppWindow,
   Archive,
@@ -270,25 +268,8 @@ export function SessionScreen() {
  * effect. The hook reads the Screen's context, hence a component below it.
  */
 function HeaderInsetConversation(props: ComponentProps<typeof SessionConversation>) {
-  const topInset = useHeaderInset()
-  const [commandHeight, setCommandHeight] = useState(0)
-  return (
-    <View style={commandStyles.conversation}>
-      <SessionConversation {...props} topInset={topInset + commandHeight} />
-      <View
-        style={[commandStyles.layer, { top: topInset }]}
-        onLayout={(event) => setCommandHeight(event.nativeEvent.layout.height)}
-      >
-        <SessionCommandStatus key={props.session.sessionId} sessionId={props.session.sessionId} />
-      </View>
-    </View>
-  )
+  return <SessionConversation {...props} topInset={useHeaderInset()} />
 }
-
-const commandStyles = StyleSheet.create({
-  conversation: { flex: 1 },
-  layer: { position: 'absolute', left: 16, right: 16 },
-})
 
 interface SessionMenusHandle {
   confirmDelete(): void

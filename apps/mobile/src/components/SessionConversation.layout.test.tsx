@@ -283,6 +283,23 @@ describe('native lifecycle footer first layout', () => {
     expect(layout.insets[0]).toBe(164)
   })
 
+  it('rests the transcript below the notices, and gives the room back when they go', async () => {
+    await renderWithMobileStore(
+      <SessionConversation session={session} issue={undefined} topInset={132} />,
+      { sessions: [session] },
+    )
+    const notices = (height: number) =>
+      act(() =>
+        layout.callbacks.get('conversation-notices')?.({
+          nativeEvent: { layout: { x: 0, y: 0, width: 402, height } },
+        } as never),
+      )
+    notices(90)
+    expect(layout.topInsets.at(-1)).toBe(222)
+    notices(0)
+    expect(layout.topInsets.at(-1)).toBe(132)
+  })
+
   it('mounts an exited transcript immediately when its composer is hidden', async () => {
     Platform.OS = 'ios'
     const exited = { ...session, status: 'exited', exitCode: 1 } as SessionView

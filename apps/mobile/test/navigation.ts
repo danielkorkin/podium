@@ -11,3 +11,7 @@ vi.mock('expo-router/react-navigation', async () => ({
   ...(await import('expo-router/build/react-navigation/core/useIsFocused')),
   usePreventRemove: vi.fn(),
 }))
+
+// The same barrel sits behind the package entry, so no test can load the real one. Components push
+// through the imperative router; a test that navigates, or that reads a routing hook, mocks its own.
+vi.mock('expo-router', () => ({ router: { push: vi.fn(), replace: vi.fn() } }))

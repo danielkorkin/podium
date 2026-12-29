@@ -64,6 +64,7 @@ import { MobileConversation } from '../lib/mobile-conversation'
 import { color, font, leading, sans, space } from '../theme/theme'
 import { type AskQuestionAnswer, AskQuestionCard } from './AskQuestionCard'
 import { ChoosingAgentNote, SETUP_NOTE } from './ChoosingAgentNote'
+import { SessionCommandStatus } from './CommandStatusStrip'
 import { Composer } from './Composer'
 import { ComposerModelLabel } from './ComposerModelLabel'
 import { ComposerReplyHeader } from './ComposerReplyHeader'
@@ -565,7 +566,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
   // My written rules are still choosing this session's agent (POD-64).
   const choosingAgent = pool?.sessionObject(sessionId).choosingAgent
   const startWait = choosingAgent ?? waitsForSetup
-  const transcriptTopInset = topInset + (offlineMachineName || startWait ? noticesHeight : 0)
+  const transcriptTopInset = topInset + noticesHeight
   const transcriptLayout = useRef(false)
   const [askHeight, setAskHeight] = useState(0)
 
@@ -1034,34 +1035,38 @@ const SessionConversationBody = observer(function SessionConversationBody({
         )}
         {/* The transcript must be the first native descendant. An in-flow banner
           before it makes the stack's scroll-view finder stop at the banner. */}
-        {offlineMachineName || startWait ? (
-          <View
-            style={[styles.noticesLayer, { top: topInset }]}
-            onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
-          >
-            {startWait ? (
-              <View style={styles.choosing}>
-                <ChoosingAgentNote
-                  key={startWait.id}
-                  start={startWait}
-                  words={choosingAgent ? undefined : SETUP_NOTE}
-                  onCancel={commandModules.sessions.cancelEffect}
-                />
-              </View>
-            ) : null}
-            {offlineMachineName ? (
-              <View
-                style={lifecycleBarStyles.offlineBanner}
-                testID="machine-offline-banner"
-                accessibilityRole="alert"
-              >
-                <Text style={lifecycleBarStyles.offlineText}>
-                  {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
-                </Text>
-              </View>
-            ) : null}
+        {/* What is true of this session on every screen that hosts it: its start, its commands and
+          project setup, its machine. Empty, the layer has no height. */}
+        <View
+          testID="conversation-notices"
+          style={[styles.noticesLayer, { top: topInset }]}
+          onLayout={(event) => setNoticesHeight(event.nativeEvent.layout.height)}
+        >
+          {startWait ? (
+            <View style={styles.notice}>
+              <ChoosingAgentNote
+                key={startWait.id}
+                start={startWait}
+                words={choosingAgent ? undefined : SETUP_NOTE}
+                onCancel={commandModules.sessions.cancelEffect}
+              />
+            </View>
+          ) : null}
+          <View style={styles.commands}>
+            <SessionCommandStatus key={sessionId} sessionId={sessionId} />
           </View>
-        ) : null}
+          {offlineMachineName ? (
+            <View
+              style={lifecycleBarStyles.offlineBanner}
+              testID="machine-offline-banner"
+              accessibilityRole="alert"
+            >
+              <Text style={lifecycleBarStyles.offlineText}>
+                {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {/* The composer floats OVER the feed rather than ending it [POD-502]. The
           feed pays for it with the composer's own resting height. */}
         {composerHidden ? null : (
@@ -1072,7 +1077,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
               {
                 bottom: keyboardLift,
                 maxHeight: viewportHeight
-                  ? Math.max(0, viewportHeight - topInset - keyboardLift)
+                  ? Math.max(0, viewportHeight - transcriptTopInset - keyboardLift)
                   : undefined,
               },
             ]}
@@ -1142,7 +1147,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
   },
-  choosing: { paddingHorizontal: space.lg, paddingVertical: space.xs },
+  notice: { paddingHorizontal: space.lg, paddingVertical: space.xs },
+  commands: { paddingHorizontal: space.lg },
   noticesLayer: {
     position: 'absolute',
     left: 0,
