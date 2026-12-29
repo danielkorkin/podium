@@ -1,5 +1,7 @@
 import { useDeviceState } from '@podium/client-core/react'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { FileReadError } from './FileReadError'
+import { useCloseFile } from './use-close-file'
 // apps/web/src/features/files/JsonFilePanel.tsx
 
 import { codeFolding, foldAll, unfoldAll } from '@codemirror/language'
@@ -156,10 +158,7 @@ export function JsonFilePanel({
     view.focus()
   }, [])
 
-  const handleClose = (): void => {
-    if (doc.dirty && !window.confirm('You have unsaved changes. Close anyway?')) return
-    onClose()
-  }
+  const handleClose = useCloseFile(doc.dirty, onClose)
 
   const fileKey = `${scopeKey(scope)}:${path}:${doc.reloadNonce}`
   const canFormat = doc.editable && json.formatted !== null && !json.formattedAlready
@@ -170,34 +169,36 @@ export function JsonFilePanel({
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
           {path}
           {doc.dirty && (
-            <span className="ml-1 text-amber-500" role="img" aria-label="unsaved changes">
+            <span className="ml-1 text-warning" role="img" aria-label="unsaved changes">
               ●
             </span>
           )}
         </span>
-        <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
-          <ModeButton
-            active={effectiveMode === 'preview'}
-            disabled={json.formatted === null}
-            onClick={() => setMode('preview')}
-            title={
-              json.formatted === null
-                ? 'Pretty — unavailable while this file is not valid JSON'
-                : 'Pretty — the file re-indented for reading; the file itself is unchanged'
-            }
-            label="Pretty"
-          >
-            <Braces size={13} />
-          </ModeButton>
-          <ModeButton
-            active={effectiveMode === 'source'}
-            onClick={() => setMode('source')}
-            title="Raw — the file exactly as it is on disk, editable"
-            label="Raw"
-          >
-            <Pencil size={13} />
-          </ModeButton>
-        </div>
+        <SegmentedControl
+          iconOnly
+          size="sm"
+          label="View"
+          value={effectiveMode}
+          onValueChange={setMode}
+          options={[
+            {
+              value: 'preview',
+              label: 'Pretty',
+              hint:
+                json.formatted === null
+                  ? 'Pretty — unavailable while this file is not valid JSON'
+                  : 'Pretty — the file re-indented for reading; the file itself is unchanged',
+              icon: <Braces size={13} />,
+              disabled: json.formatted === null,
+            },
+            {
+              value: 'source',
+              label: 'Raw',
+              hint: 'Raw — the file exactly as it is on disk, editable',
+              icon: <Pencil size={13} />,
+            },
+          ]}
+        />
         {showPretty ? (
           <div className="flex items-center gap-0.5">
             <Button
@@ -336,7 +337,7 @@ function JsonStrip({
         <span className="min-w-0 truncate text-muted-foreground">{fault.message}</span>
       ) : (
         <>
-          <span className="min-w-0 truncate text-amber-500">{fault.message}</span>
+          <span className="min-w-0 truncate text-warning">{fault.message}</span>
           <button
             data-pressable
             type="button"
@@ -349,39 +350,6 @@ function JsonStrip({
       )}
       <span className="ml-auto flex-none text-text-dim">{size}</span>
     </div>
-  )
-}
-
-function ModeButton({
-  active,
-  disabled,
-  onClick,
-  title,
-  label,
-  children,
-}: {
-  active: boolean
-  disabled?: boolean
-  onClick: () => void
-  title: string
-  label: string
-  children: JSX.Element
-}): JSX.Element {
-  return (
-    <button
-      data-pressable
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={label}
-      aria-pressed={active}
-      className={`flex h-6 w-6 items-center justify-center rounded disabled:pointer-events-none disabled:opacity-40 ${
-        active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
-      }`}
-    >
-      {children}
-    </button>
   )
 }
 

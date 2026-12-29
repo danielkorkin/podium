@@ -10,6 +10,7 @@ const onSave = vi.fn(async () => {})
 const onSetContent = vi.fn()
 let documentContent = '{"a":1}'
 
+vi.mock('@/lib/hooks/use-confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('./useFileDocument', () => ({
   useFileDocument: () => ({
     status: 'ready',

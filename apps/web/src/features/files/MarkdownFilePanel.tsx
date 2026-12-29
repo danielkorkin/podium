@@ -1,5 +1,7 @@
 import { useDeviceState } from '@podium/client-core/react'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { FileReadError } from './FileReadError'
+import { useCloseFile } from './use-close-file'
 // apps/web/src/MarkdownFilePanel.tsx
 
 import type { EditorView } from '@codemirror/view'
@@ -149,10 +151,7 @@ export function MarkdownFilePanel({
     }
   }, [mode, doc.content])
 
-  const handleClose = (): void => {
-    if (doc.dirty && !window.confirm('You have unsaved changes. Close anyway?')) return
-    onClose()
-  }
+  const handleClose = useCloseFile(doc.dirty, onClose)
 
   const fileKey = `${scopeKey(scope)}:${path}:${doc.reloadNonce}`
 
@@ -162,29 +161,26 @@ export function MarkdownFilePanel({
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
           {path}
           {doc.dirty && (
-            <span className="ml-1 text-amber-500" aria-label="unsaved changes">
+            <span className="ml-1 text-warning" aria-label="unsaved changes">
               ●
             </span>
           )}
         </span>
         {md && (
-          <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
-            <ModeButton
-              active={mode === 'preview'}
-              onClick={() => setMode('preview')}
-              title="Preview"
-            >
-              <Eye size={13} />
-            </ModeButton>
-            <ModeButton active={mode === 'source'} onClick={() => setMode('source')} title="Source">
-              <Pencil size={13} />
-            </ModeButton>
-            {!mobile && (
-              <ModeButton active={mode === 'split'} onClick={() => setMode('split')} title="Split">
-                <Columns2 size={13} />
-              </ModeButton>
-            )}
-          </div>
+          <SegmentedControl
+            iconOnly
+            size="sm"
+            label="View"
+            value={mode}
+            onValueChange={setMode}
+            options={[
+              { value: 'preview', label: 'Preview', icon: <Eye size={13} /> },
+              { value: 'source', label: 'Source', icon: <Pencil size={13} /> },
+              ...(mobile
+                ? []
+                : [{ value: 'split' as const, label: 'Split', icon: <Columns2 size={13} /> }]),
+            ]}
+          />
         )}
         {md && (
           <Button
@@ -280,33 +276,5 @@ export function MarkdownFilePanel({
         />
       )}
     </div>
-  )
-}
-
-function ModeButton({
-  active,
-  onClick,
-  title,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  title: string
-  children: JSX.Element
-}): JSX.Element {
-  return (
-    <button
-      data-pressable
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      className={`flex h-6 w-6 items-center justify-center rounded ${
-        active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
-      }`}
-    >
-      {children}
-    </button>
   )
 }

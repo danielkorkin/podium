@@ -12,6 +12,7 @@ import { type JSX, useCallback, useEffect, useId, useMemo, useRef, useState } fr
 import type { Trpc } from '@/app/trpc'
 import { GuardedFrame } from '@/components/GuardedFrame'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { scopedAssetUrl } from '@/lib/asset-url'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { modChord } from '@/lib/mod-chord'
@@ -25,6 +26,7 @@ import {
 } from './html-preview-transform'
 import { OpenInBrowserButton } from './OpenInBrowserButton'
 import { SourceEditor } from './SourceEditor'
+import { useCloseFile } from './use-close-file'
 import { useFileDocument } from './useFileDocument'
 
 type Mode = 'preview' | 'source' | 'split'
@@ -120,10 +122,7 @@ export function HtmlFilePanel({
     [doc.content, fileDir, httpOrigin, scope, cssTextByPath, allowScripts, assetOrigin],
   )
 
-  const handleClose = (): void => {
-    if (doc.dirty && !window.confirm('You have unsaved changes. Close anyway?')) return
-    onClose()
-  }
+  const handleClose = useCloseFile(doc.dirty, onClose)
 
   const frame = useRef<HTMLIFrameElement>(null)
   const showSource = mode === 'source' || mode === 'split'
@@ -149,28 +148,25 @@ export function HtmlFilePanel({
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
           {path}
           {doc.dirty && (
-            <span className="ml-1 text-amber-500" aria-label="unsaved changes">
+            <span className="ml-1 text-warning" aria-label="unsaved changes">
               ●
             </span>
           )}
         </span>
-        <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
-          <ModeButton
-            active={mode === 'preview'}
-            onClick={() => setMode('preview')}
-            title="Preview"
-          >
-            <Eye size={13} />
-          </ModeButton>
-          <ModeButton active={mode === 'source'} onClick={() => setMode('source')} title="Source">
-            <Pencil size={13} />
-          </ModeButton>
-          {!mobile && (
-            <ModeButton active={mode === 'split'} onClick={() => setMode('split')} title="Split">
-              <Columns2 size={13} />
-            </ModeButton>
-          )}
-        </div>
+        <SegmentedControl
+          iconOnly
+          size="sm"
+          label="View"
+          value={mode}
+          onValueChange={setMode}
+          options={[
+            { value: 'preview', label: 'Preview', icon: <Eye size={13} /> },
+            { value: 'source', label: 'Source', icon: <Pencil size={13} /> },
+            ...(mobile
+              ? []
+              : [{ value: 'split' as const, label: 'Split', icon: <Columns2 size={13} /> }]),
+          ]}
+        />
         <span
           id={saveFeedbackId}
           role={doc.saveFeedback?.kind === 'error' ? 'alert' : 'status'}
@@ -242,33 +238,5 @@ export function HtmlFilePanel({
         </div>
       )}
     </div>
-  )
-}
-
-function ModeButton({
-  active,
-  onClick,
-  title,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  title: string
-  children: JSX.Element
-}): JSX.Element {
-  return (
-    <button
-      data-pressable
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      className={`flex h-6 w-6 items-center justify-center rounded ${
-        active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
-      }`}
-    >
-      {children}
-    </button>
   )
 }

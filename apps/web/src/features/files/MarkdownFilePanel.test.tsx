@@ -29,6 +29,7 @@ const ui = vi.hoisted(() => {
   }
 })
 
+vi.mock('@/lib/hooks/use-confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('@/app/store', () => ({
   readFixture: (select: (store: unknown) => unknown) => select({ uiState: ui.uiState } as never),
 }))

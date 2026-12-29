@@ -12,6 +12,7 @@ const onSetContent = vi.fn()
 const onReadFile = vi.fn(async () => ({ ok: false, error: 'not found' }))
 let documentContent = '<h1>Rendered</h1>'
 
+vi.mock('@/lib/hooks/use-confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('./useFileDocument', () => ({
   useFileDocument: () => ({
     status: 'ready',

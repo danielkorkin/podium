@@ -89,9 +89,9 @@ function EntryRow({
       )}
       {entry.isDir ? (
         open ? (
-          <FolderOpen size={14} className="flex-none text-amber-300/80" />
+          <FolderOpen size={14} className="flex-none text-text-dim" />
         ) : (
-          <Folder size={14} className="flex-none text-amber-300/80" />
+          <Folder size={14} className="flex-none text-text-dim" />
         )
       ) : (
         <FileTypeIcon name={entry.name} />

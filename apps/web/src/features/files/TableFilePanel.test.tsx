@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TableFilePanel } from './TableFilePanel'
 
 const documentState = vi.hoisted(() => ({ content: '' }))
+vi.mock('@/lib/hooks/use-confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('./useFileDocument', () => ({
   useFileDocument: () => ({
     status: 'ready',

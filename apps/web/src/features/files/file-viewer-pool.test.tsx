@@ -38,6 +38,7 @@ import { useFileDocument } from './useFileDocument'
 import { WorktreeFileTree } from './WorktreeFileTree'
 
 // Editor rendering is covered by its existing tests and the real-browser proof.
+vi.mock('@/lib/hooks/use-confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('./SourceEditor', () => ({
   SourceEditor: ({
     path,

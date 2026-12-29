@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, useDeferredValue, useMemo, useState } from 'react'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { BodyPending } from '@/features/issues/BodyPending'
 import { currentWorkspaceSlug } from '@/lib/workspace-request'
 import {
@@ -145,30 +146,17 @@ export const ArtifactsTab = observer(function ArtifactsTab({
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <span className="artifacts-view-toggle">
-          <button
-            data-pressable
-            type="button"
-            aria-pressed={view === 'grid'}
-            aria-label="Grid"
-            title="Grid"
-            data-active={view === 'grid' ? 'true' : undefined}
-            onClick={() => setView('grid')}
-          >
-            <LayoutGrid size={13} aria-hidden="true" />
-          </button>
-          <button
-            data-pressable
-            type="button"
-            aria-pressed={view === 'list'}
-            aria-label="List"
-            title="List"
-            data-active={view === 'list' ? 'true' : undefined}
-            onClick={() => setView('list')}
-          >
-            <List size={13} aria-hidden="true" />
-          </button>
-        </span>
+        <SegmentedControl
+          label="View"
+          size="sm"
+          iconOnly
+          value={view}
+          onValueChange={setView}
+          options={[
+            { value: 'grid', label: 'Grid', icon: <LayoutGrid size={13} aria-hidden="true" /> },
+            { value: 'list', label: 'List', icon: <List size={13} aria-hidden="true" /> },
+          ]}
+        />
       </div>
 
       {issue === undefined ? null : nothing ? (

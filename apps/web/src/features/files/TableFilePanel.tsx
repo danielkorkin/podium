@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Save, Search, X } from 'l
 import { type JSX, useDeferredValue, useId, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { modChord } from '@/lib/mod-chord'
 import { DownloadFileButton } from './DownloadFileButton'
 import { parseDelimitedDocument } from './delimited-document'
@@ -12,6 +13,7 @@ import { FileReadError } from './FileReadError'
 import { OpenInBrowserButton } from './OpenInBrowserButton'
 import { SourceEditor } from './SourceEditor'
 import { TableFileSearch, type TableFileSort } from './table-file-search'
+import { useCloseFile } from './use-close-file'
 import { useFileDocument } from './useFileDocument'
 
 type Mode = 'preview' | 'source'
@@ -31,10 +33,7 @@ export function TableFilePanel({
   const saveFeedbackId = useId()
   const [mode, setMode] = useState<Mode>('preview')
   const viewRef = useRef<EditorView | null>(null)
-  const handleClose = (): void => {
-    if (doc.dirty && !window.confirm('You have unsaved changes. Close anyway?')) return
-    onClose()
-  }
+  const handleClose = useCloseFile(doc.dirty, onClose)
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col bg-background">
@@ -47,7 +46,7 @@ export function TableFilePanel({
             {path}
             {doc.dirty && (
               <>
-                <span className="ml-1 text-amber-500" aria-hidden="true">
+                <span className="ml-1 text-warning" aria-hidden="true">
                   ●
                 </span>
                 <span className="sr-only"> Unsaved changes</span>
@@ -66,18 +65,17 @@ export function TableFilePanel({
           </Button>
         </div>
         <div className="flex min-h-8 items-center gap-1 border-t border-border px-2 py-1">
-          <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
-            <ModeButton
-              active={mode === 'preview'}
-              onClick={() => setMode('preview')}
-              label="Table"
-            >
-              <Eye size={13} aria-hidden="true" />
-            </ModeButton>
-            <ModeButton active={mode === 'source'} onClick={() => setMode('source')} label="Source">
-              <Pencil size={13} aria-hidden="true" />
-            </ModeButton>
-          </div>
+          <SegmentedControl
+            iconOnly
+            size="sm"
+            label="View"
+            value={mode}
+            onValueChange={setMode}
+            options={[
+              { value: 'preview', label: 'Table', icon: <Eye size={13} /> },
+              { value: 'source', label: 'Source', icon: <Pencil size={13} /> },
+            ]}
+          />
           <span
             id={saveFeedbackId}
             role={doc.saveFeedback?.kind === 'error' ? 'alert' : 'status'}
@@ -291,33 +289,5 @@ function TablePreview({ path, content }: { path: string; content: string }): JSX
         </div>
       )}
     </div>
-  )
-}
-
-function ModeButton({
-  active,
-  onClick,
-  label,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  label: string
-  children: JSX.Element
-}): JSX.Element {
-  return (
-    <button
-      data-pressable
-      type="button"
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      className={`flex h-6 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-ring ${
-        active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
-      }`}
-    >
-      {children}
-    </button>
   )
 }

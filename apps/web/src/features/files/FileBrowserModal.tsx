@@ -114,7 +114,7 @@ export const FileBrowserModal = observer(function FileBrowserModal({
                   }}
                 >
                   {entry.isDir ? (
-                    <Folder size={16} className="text-amber-300/80" aria-hidden="true" />
+                    <Folder size={16} className="text-text-dim" aria-hidden="true" />
                   ) : (
                     <FileTypeIcon name={entry.name} size={16} />
                   )}

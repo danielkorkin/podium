@@ -28,6 +28,7 @@ const fixture = vi.hoisted(() => {
   }
 })
 
+vi.mock('@/lib/hooks/use-confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('@podium/client-core/react', async (original) => {
   const { fixtureRuntimeHooks, fixtureRoot } = await import(
     '@podium/client-core/test-support/command-hooks'
