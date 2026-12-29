@@ -140,6 +140,8 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
   ['credentials.serverAiStatus', 'deny'], // credentials
   ['credentials.signInStatus', 'deny'], // a credential sign-in
   ['files.read', 'deny'], // reads files on a machine
+  ['applePush.settings', 'deny'], // the IDs of a signing key
+  ['applePush.status', 'deny'], // a support member has no phone here
   ['issues.linearSearch', 'deny'], // calls Linear with a stored credential
   ['machineQueries.ask', 'deny'], // asks a machine
   ['quota.refresh', 'deny'], // calls a provider with a credential
@@ -304,6 +306,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
     'retry',
     'start',
   ]),
+  ...writes('applePush', ['clear', 'configure', 'sendTest']),
   ...writes('vault', ['reset']),
   ...writes('workflows', [
     'adopt',
@@ -587,6 +590,8 @@ export const SUPPORT_EDGE_RULES: ReadonlyMap<string, 'read' | 'procedures' | 'so
     // The admin area is an admin's; a support member is none.
     ['/auth/admin/', 'deny'],
     ['/auth/client-sessions', 'read'],
+    // A phone's push tokens belong to a member's own sign-in.
+    ['/auth/push-device', 'deny'],
     // Pairing a phone makes a sign-in of the workspace: never under a grant.
     ['/auth/mobile-pair/start', 'deny'],
     ['/auth/mobile-pair/approve', 'deny'],

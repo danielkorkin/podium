@@ -121,6 +121,8 @@ const DERIVED_QUERY_REACH: Readonly<Record<string, Reach>> = {
   'operations.active': none('admin-only instance operation payloads'),
   'operations.history': none('admin-only instance operation history'),
   'vault.status': none('vault state'),
+  'applePush.status': none('whether this server can push to iPhones, and the bundle ID'),
+  'applePush.settings': none('the Apple push IDs, admin-only'),
   'credentials.serverAiStatus': none("the server's own AI status"),
   'setup.info': none('instance facts'),
   'setup.options': none('instance facts'),

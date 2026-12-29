@@ -18,6 +18,7 @@ import {
 import { fixtureWriteScope } from '@podium/sync/testing'
 import { sql } from 'drizzle-orm'
 import type { SessionStore } from '../../store'
+import { NEW_ACTIVITY_STATE } from '../../store/push-devices'
 import type { SessionRow } from '../../store/types'
 import { seedSessionRow, seedSessionRows } from '../session-row-seed'
 import { storeSql, workspaceRows } from '../store-sql'
@@ -75,6 +76,7 @@ export const TABLES = [
   'user_layout',
   'user_dock_shell',
   'user_preferences',
+  'push_devices',
   'issues',
 ] as const
 
@@ -233,6 +235,24 @@ export async function seed(store: SessionStore, tag: Tag): Promise<void> {
   })
   await store.sessions.setTabOrder(ALICE, ROOT, aliceOrder(tag))
   await store.sessions.setTabOrder(BOB, ROOT, [sid(1)])
+  // A phone of each person (POD-177): the same sign-in ids and tokens in both workspaces.
+  for (const [who, userId] of [
+    ['alice', ALICE],
+    ['bob', BOB],
+  ] as const)
+    await store.pushDevices.save(
+      {
+        signInId: `sign-in-${who}`,
+        userId,
+        bundleId: `com.example.${tag}`,
+        environment: 'sandbox',
+        private: tag === 'b',
+        deviceToken: `device-${who}`,
+        startToken: `start-${who}`,
+        registeredAt: Date.parse(at),
+      },
+      { ...NEW_ACTIVITY_STATE, activityId: `${tag} activity`, activityToken: `activity-${who}` },
+    )
   // The saved terminal activity (POD-8050): the same session ids in both workspaces.
   for (const n of [1, 2, 4]) {
     await store.savedReadings.saveSessionContextUse(

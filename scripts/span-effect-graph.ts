@@ -1256,6 +1256,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'Hands over the store whose saved_prompts write joins the open transaction; a rollback takes the row back.',
   },
+  'apps/server/src/store/server-secrets.ts#ServerSecretsRepository.alongside': {
+    kind: 'contained',
+    why: 'The rows the Apple push configuration writes beside its sealed key (POD-177): the public half, the registrations of another app and the audit row, all in the open transaction, so a rollback takes them back with the key.',
+  },
   'apps/server/src/store/user-preferences.ts#UserPreferencesRepository.written': {
     kind: 'contained',
     why: "The settings repository's per-operation memo invalidation after a preference row write [POD-6218]: it forgets an in-process resolution, performs no I/O and publishes nothing, so a rollback leaves nothing outside the process changed.",

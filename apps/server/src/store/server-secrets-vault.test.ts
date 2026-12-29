@@ -351,6 +351,7 @@ describe('the remaining plaintext secrets sealed (POD-8454)', () => {
     'settings.fingerprintKey': 'a1'.repeat(32),
     'sessionTools.tokenKey': 'b2'.repeat(32),
     'machineUploads.tokenKey': 'c3'.repeat(32),
+    'applePush.signingKey': 'FAKE-apple-signing-key',
     'integrations.linearApiKey': LINEAR,
   }
   const installPlain = {
@@ -383,6 +384,7 @@ describe('the remaining plaintext secrets sealed (POD-8454)', () => {
     const fingerprint = await store.secrets.fingerprintKey()
     const tokenKey = await store.secrets.sessionToolTokenKey()
     const uploadKey = await store.secrets.machineUploadTokenKey()
+    await store.secrets.setApplePushKey('FAKE-apple-signing-key', OLD_STAMP, async () => {})
     await store.secrets.set('integrations.linearApiKey', LINEAR, OLD_STAMP)
     const workspaceRows = await rows(dbPath, 'workspace_secrets')
     const installRows = await rows(dbPath, 'server_secrets')
@@ -399,6 +401,7 @@ describe('the remaining plaintext secrets sealed (POD-8454)', () => {
     expect(await reopened.secrets.fingerprintKey()).toEqual(fingerprint)
     expect(await reopened.secrets.sessionToolTokenKey()).toEqual(tokenKey)
     expect(await reopened.secrets.machineUploadTokenKey()).toEqual(uploadKey)
+    expect(await reopened.secrets.applePushKey()).toBe('FAKE-apple-signing-key')
     expect(await reopened.secrets.get('integrations.linearApiKey')).toBe(LINEAR)
   })
 

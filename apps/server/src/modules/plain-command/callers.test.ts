@@ -41,6 +41,7 @@ import type { SessionStore } from '../../store'
 import { memberFacts } from '../../store/fixtures/test-support'
 import { permissiveFixturePrincipal } from '../../test-support/capabilities'
 import { openTestStore } from '../../test-support/open-test-store'
+import { APPLE_PUSH_COMMANDS_TRPC } from '../apple-push/registry'
 import { CREDENTIAL_COMMANDS_TRPC } from '../credentials/commands'
 import { NativeLoginService } from '../credentials/native-login'
 import { coarselyPermitted, contractFrontDoor } from '../front-door'
@@ -65,17 +66,21 @@ const CONTRACTS = new Map<string, AnyCommandContract>(
     ...Object.values(PERF_COMMANDS_TRPC),
     ...Object.values(SETTINGS_COMMANDS_TRPC),
     ...Object.values(VAULT_COMMANDS_TRPC),
+    ...Object.values(APPLE_PUSH_COMMANDS_TRPC),
     ...Object.values(CREDENTIAL_COMMANDS_TRPC),
   ].map((c) => [c.contract.name, c.contract as AnyCommandContract]),
 )
 
 /** The commands whose table entry declares a target check (`entry.ts`, step 4). */
 const TARGET_CHECKS = new Map<string, PlainTargetCheck>(
-  [...Object.values(VAULT_COMMANDS_TRPC), ...Object.values(CREDENTIAL_COMMANDS_TRPC)].flatMap(
-    (c) =>
-      'targetPermitted' in c && c.targetPermitted
-        ? [[c.contract.name, c.targetPermitted] as const]
-        : [],
+  [
+    ...Object.values(VAULT_COMMANDS_TRPC),
+    ...Object.values(APPLE_PUSH_COMMANDS_TRPC),
+    ...Object.values(CREDENTIAL_COMMANDS_TRPC),
+  ].flatMap((c) =>
+    'targetPermitted' in c && c.targetPermitted
+      ? [[c.contract.name, c.targetPermitted] as const]
+      : [],
   ),
 )
 
@@ -169,6 +174,24 @@ const CALLERS: readonly {
   { command: 'telemetry.set', who: 'member', caller: 'Settings → Privacy', expect: 'lost' },
   { command: 'telemetry.resetId', who: 'member', caller: 'Settings → Privacy', expect: 'lost' },
   { command: 'vault.reset', who: 'member', caller: 'podium vault reset', expect: 'floor' },
+  {
+    command: 'applePush.configure',
+    who: 'member',
+    caller: 'Settings → Notifications',
+    expect: 'floor',
+  },
+  {
+    command: 'applePush.clear',
+    who: 'member',
+    caller: 'Settings → Notifications',
+    expect: 'floor',
+  },
+  {
+    command: 'applePush.sendTest',
+    who: 'member',
+    caller: 'Settings → Notifications',
+    expect: 'floor',
+  },
   // Every member manages their own credentials (credential management Task 4).
   { command: 'credentials.add', who: 'member', caller: 'credentials page (Task 17)', expect: 'ok' },
   {
@@ -274,6 +297,9 @@ const CALLERS: readonly {
   { command: 'telemetry.resetId', who: 'agent', caller: 'none today', expect: 'floor' },
   // Deleting every stored secret is an admin person's decision, never an agent's.
   { command: 'vault.reset', who: 'agent', caller: 'none today', expect: 'floor' },
+  { command: 'applePush.configure', who: 'agent', caller: 'none today', expect: 'floor' },
+  { command: 'applePush.clear', who: 'agent', caller: 'none today', expect: 'floor' },
+  { command: 'applePush.sendTest', who: 'agent', caller: 'none today', expect: 'floor' },
   // A credential write is a person's, never an agent's (credential management Task 4).
   { command: 'credentials.add', who: 'agent', caller: 'none today', expect: 'floor' },
   { command: 'credentials.allowMachine', who: 'agent', caller: 'none today', expect: 'floor' },

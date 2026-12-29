@@ -1,5 +1,6 @@
 import { asSessionId, asUserId, machinePathBasename } from '@podium/model'
 import { attentionNotice } from '../../notify'
+import { sessionLabel } from '../apple-push/text'
 import { type JobKinds, jobKinds } from '../jobs/kinds'
 import { ATTENTION_PUSH } from './attention-push'
 import { NotificationDelivery, type NotificationPushers } from './delivery'
@@ -39,14 +40,17 @@ export function defineAttentionPushJob(
       if (ctx.attempt > 2) return 'done'
       // Resolve the route before sending. Only the job's finish remains in the crash window.
       const settings = await store.settings.getSettingsFor(ownerUserId)
-      const delivery = new NotificationDelivery(
-        {
-          getSettings: () => settings,
-        },
-        pushers,
-      )
+      const delivery = new NotificationDelivery({ getSettings: () => settings, store }, pushers)
       await delivery.notifyExternal(
-        notice,
+        {
+          ...notice,
+          about: {
+            kind: 'session',
+            id: sessionId,
+            event: session.agentState.since,
+            title: attentionNotice(sessionLabel(session), undefined, session.agentState)?.title,
+          },
+        },
         ownerUserId,
         async () =>
           ctx.signal.aborted ||

@@ -741,6 +741,25 @@ export const deviceSignInOwnerOfWorkspace = prepared<
     .where(and(liveSignInsOfWorkspace(t), eq(t.session.id, p(t.session.id, 'id')))),
 )
 
+/** The unexpired sign-ins of one ACTIVE member: what may still receive a push (POD-177). */
+export const liveSignInsOfMember = prepared<
+  { workspaceId: string; memberId: string; now: Date },
+  { id: string; deviceName: string | null }
+>((db, t) =>
+  db
+    .select({ id: t.session.id, deviceName: t.session.deviceName })
+    .from(t.membership)
+    .innerJoin(t.session, eq(t.session.userId, t.membership.accountId))
+    .where(
+      and(
+        ofWorkspace(t),
+        eq(t.membership.memberId, p(t.membership.memberId, 'memberId')),
+        eq(t.membership.status, 'active'),
+        gt(t.session.expiresAt, p(t.session.expiresAt, 'now')),
+      ),
+    ),
+)
+
 export const countSignInsOfWorkspace = prepared<
   { workspaceId: string; now: Date },
   { total: number }

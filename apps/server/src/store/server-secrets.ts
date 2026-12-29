@@ -76,6 +76,7 @@ import { FINGERPRINT_SECRET_KEY } from '../fingerprint-key-import'
 import { type Vault, VaultLockedError, type VaultState } from '../modules/credentials/vault'
 import { SELF_HOSTED_CAPABILITIES, type ServerCapabilities } from '../server-mode'
 import { captureWrite } from '../sync/capture-pg'
+import { APPLE_PUSH_SIGNING_KEY } from './apple-push-keys'
 import type { StoredVaultKey } from './credentials'
 import type {
   GlobalQueries,
@@ -110,7 +111,7 @@ export const VAULT_SEALED_SECRET_KEYS = [
 
 /**
  * Every row of `workspace_secrets` a server reads back, sealed under the workspace's data key
- * (POD-8454): the settings secrets above and the two internal keys. The `apiKeys.*` rows are
+ * (POD-8454): the settings secrets above, the internal keys and the Apple push key. The `apiKeys.*` rows are
  * the legacy step's (they become credentials and are then destroyed); nothing writes a
  * `native-login-transfer:` row any more, and the boot sweep deletes an old one
  * (`native-login-transfer-sweep.ts`).
@@ -120,6 +121,7 @@ export const SEALED_WORKSPACE_SECRET_KEYS = [
   FINGERPRINT_SECRET_KEY,
   SESSION_TOOL_TOKEN_SECRET_KEY,
   MACHINE_UPLOAD_TOKEN_SECRET_KEY,
+  APPLE_PUSH_SIGNING_KEY,
 ] as const
 
 /** The shared MCP servers' values (`agentTools.…`) are sealed like the closed keys; there is no
@@ -766,6 +768,44 @@ export class ServerSecretsRepository {
    */
   async machineUploadTokenKey(): Promise<Buffer> {
     return await this.internalKey(MACHINE_UPLOAD_TOKEN_SECRET_KEY)
+  }
+
+  /**
+   * THE SERVER OWNER'S APPLE PUSH KEY (POD-177), opened: the one reader is the sender. Undefined
+   * when none is set, a vault reset included. Never part of settings presence.
+   */
+  async applePushKey(): Promise<string | undefined> {
+    const row = await secretValue(this.db).get({ key: APPLE_PUSH_SIGNING_KEY })
+    return row ? await this.openRequired(APPLE_PUSH_SIGNING_KEY, row.value) : undefined
+  }
+
+  /** Whether one is set, without opening it. */
+  async hasApplePushKey(): Promise<boolean> {
+    return (await secretUpdatedAt(this.db).get({ key: APPLE_PUSH_SIGNING_KEY })) !== undefined
+  }
+
+  /** Seal and store it, with `alongside`'s writes in the same transaction. Never stored plain. */
+  async setApplePushKey(
+    value: string,
+    updatedAt: string,
+    alongside: () => Promise<void>,
+  ): Promise<void> {
+    const vault = this.requireVault()
+    await vault.sealAndStore(bindingFor(APPLE_PUSH_SIGNING_KEY), value, (sealed) =>
+      this.createOrJoinTransaction(async () => {
+        await vault.assertCurrentKey(sealed.keyId)
+        await upsertSecret(this.db).run({
+          key: APPLE_PUSH_SIGNING_KEY,
+          value: envelopeOf(sealed),
+          updatedAt,
+        })
+        await alongside()
+      }),
+    )
+  }
+
+  async clearApplePushKey(): Promise<void> {
+    await deleteSecret(this.db).run({ key: APPLE_PUSH_SIGNING_KEY })
   }
 
   /**

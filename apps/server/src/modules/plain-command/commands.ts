@@ -14,6 +14,7 @@
  * module initialization does not rely on a cyclic route module finishing first.
  */
 
+import { APPLE_PUSH_PLAIN_FAMILY } from '../apple-push/plain-family'
 import { CREDENTIALS_PLAIN_FAMILY } from '../credentials/plain-family'
 import { DESKTOP_PLAIN_FAMILY } from '../desktop/plain-family'
 import { FLEET_PLAIN_REGISTRATIONS } from '../fleet/plain-family'
@@ -51,6 +52,7 @@ const registrations = (): readonly PlainRegistration[] => [
   ...SETTINGS_PLAIN_REGISTRATIONS,
   ...plainFamilyRegistrations(TELEMETRY_PLAIN_FAMILY),
   ...plainFamilyRegistrations(VAULT_PLAIN_FAMILY),
+  ...plainFamilyRegistrations(APPLE_PUSH_PLAIN_FAMILY),
   ...plainFamilyRegistrations(CREDENTIALS_PLAIN_FAMILY),
   ...UPDATE_PLAIN_REGISTRATIONS,
 ]

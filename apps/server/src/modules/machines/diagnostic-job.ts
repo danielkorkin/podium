@@ -46,12 +46,7 @@ export function machineDiagnosticRouterDeps(
       ),
     notify: async (ownerUserId, notice) => {
       const settings = await store.settings.getSettingsFor(ownerUserId)
-      const delivery = new NotificationDelivery(
-        {
-          getSettings: () => settings,
-        },
-        pushers,
-      )
+      const delivery = new NotificationDelivery({ getSettings: () => settings, store }, pushers)
       await delivery.notifyExternal(notice, ownerUserId)
     },
     warn: (message) => log.warn(message),

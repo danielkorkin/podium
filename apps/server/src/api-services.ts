@@ -2374,7 +2374,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
         sendNotice: stewardNoticeSender(messages, writer),
         notify: async (ownerUserId, notice) => {
           const delivery = new NotificationDelivery(
-            { getSettings: () => store.settings.getSettingsFor(ownerUserId) },
+            { getSettings: () => store.settings.getSettingsFor(ownerUserId), store },
             parts.notificationPushers ?? DEFAULT_NOTIFICATION_PUSHERS,
           )
           await delivery.notifyExternal(notice, ownerUserId)

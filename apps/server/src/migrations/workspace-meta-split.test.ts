@@ -51,7 +51,11 @@ const keysOf = (patterns: readonly KeyPattern[]): string[] =>
 // Session and machine-upload token keys arrived after the frozen split (POD-7776, POD-9060).
 // Those secrets did not exist at the split; a look-ahead fixture key stays in server_secrets
 // like any unknown key.
-const SECRETS_AFTER_SPLIT = ['sessionTools.tokenKey', 'machineUploads.tokenKey']
+const SECRETS_AFTER_SPLIT = [
+  'sessionTools.tokenKey',
+  'machineUploads.tokenKey',
+  'applePush.signingKey',
+]
 const WORKSPACE_SECRETS_AT_SPLIT = keysOf(WORKSPACE_SECRET_KEYS).filter(
   (key) => !SECRETS_AFTER_SPLIT.includes(key),
 )
@@ -61,7 +65,11 @@ const WORKSPACE_SECRETS_AT_SPLIT = keysOf(WORKSPACE_SECRET_KEYS).filter(
 const META_KEYS_MOVED_AFTER_SPLIT = ['updates.execution.v1', 'machines.fleet-channel.v1']
 // Hosted grant receipts and an import's progress row (POD-9039) did not exist at the split; a
 // look-ahead sample stays unknown there.
-const META_KEYS_CREATED_AFTER_SPLIT = ['updates.hosted-grant.v1:example', 'workspace_import.v1']
+const META_KEYS_CREATED_AFTER_SPLIT = [
+  'updates.hosted-grant.v1:example',
+  'workspace_import.v1',
+  'applePush.config',
+]
 const WORKSPACE_META_AT_SPLIT = keysOf(WORKSPACE_META_KEYS).filter(
   (key) =>
     !META_KEYS_MOVED_AFTER_SPLIT.includes(key) && !META_KEYS_CREATED_AFTER_SPLIT.includes(key),

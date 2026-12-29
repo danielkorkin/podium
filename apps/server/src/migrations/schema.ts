@@ -111,6 +111,7 @@ export {
 
 import type {
   AccountId,
+  ApplePushEnvironment,
   ArtifactId,
   AutomationId,
   AutomationRunId,
@@ -3527,6 +3528,60 @@ export const savedPrompts = sqliteTable(
     primaryKey({ columns: [table.workspaceId, table.id], name: 'saved_prompts_pk' }),
     // How many one person, or one project, has.
     index('idx_saved_prompts_place').on(table.workspaceId, table.ownerUserId, table.repoId),
+  ],
+)
+
+/**
+ * APPLE PUSH REGISTRATIONS (POD-177): one row per device sign-in of an iPhone that sent its push
+ * tokens (`POST /auth/push-device`). A token is in at most one row: a phone that signs in as
+ * another member takes its tokens along. The rest is what the server last did for the phone's "all
+ * work" Live Activity (`modules/apple-push/activity.ts`). Outside the change log: no client reads it.
+ *
+ * `sign_in_id` names an `identity_session` row, which the identity package owns: every send asks
+ * it whether that sign-in still exists and belongs to `user_id`.
+ */
+export const pushDevices = sqliteTable(
+  'push_devices',
+  {
+    signInId: text('sign_in_id').notNull(),
+    userId: text('user_id').$type<UserId>().notNull(),
+    bundleId: text('bundle_id').notNull(),
+    environment: text().$type<ApplePushEnvironment>().notNull(),
+    /** Send counts and kinds only, no readable text. */
+    private: integer({ mode: 'boolean' }).notNull(),
+    /** Alerts. */
+    deviceToken: text('device_token'),
+    /** Starts a Live Activity. */
+    startToken: text('start_token'),
+    activityId: text('activity_id'),
+    activityToken: text('activity_token'),
+    /** When the running activity started, epoch milliseconds: Apple ends it 8 hours later. */
+    activityStartedAt: integer('activity_started_at'),
+    /** When the server asked Apple to start an activity the phone has not reported yet. */
+    startClaimedAt: integer('start_claimed_at'),
+    /** This burst of work already had its activity: only a new burst or a new wait starts one. */
+    burstUsed: integer('burst_used', { mode: 'boolean' }).notNull(),
+    /** Since when nothing works or waits. */
+    quietSince: integer('quiet_since'),
+    /** The newest wait this row has seen, and how many there were: a later one is new. */
+    waitingSeenAt: integer('waiting_seen_at').notNull(),
+    waitingSeen: integer('waiting_seen').notNull(),
+    /** What was last sent: the whole content, and the part that asks for the person, as hashes. */
+    sentHash: text('sent_hash'),
+    sentAttention: text('sent_attention'),
+    sentAt: integer('sent_at'),
+    /** Nothing is sent before this: Apple asked for a pause. */
+    holdUntil: integer('hold_until'),
+    /** When the phone last sent a registration, epoch milliseconds. */
+    registeredAt: integer('registered_at').notNull(),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.signInId], name: 'push_devices_pk' }),
+    index('idx_push_devices_user').on(table.workspaceId, table.userId),
+    uniqueIndex('idx_push_devices_device_token').on(table.workspaceId, table.deviceToken),
+    uniqueIndex('idx_push_devices_start_token').on(table.workspaceId, table.startToken),
+    uniqueIndex('idx_push_devices_activity_token').on(table.workspaceId, table.activityToken),
   ],
 )
 

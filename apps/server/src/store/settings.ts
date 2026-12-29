@@ -58,6 +58,7 @@ import {
 import { TIER_DEFAULTS } from '@podium/telemetry'
 import { and, eq, gte, lt, sql } from 'drizzle-orm'
 import type { workspaceMeta } from '../migrations/schema'
+import { APPLE_PUSH_CONFIG_KEY } from './apple-push-keys'
 import { CommittedRows } from './committed-rows'
 import { applyAfterCommit, spanOpen } from './executor'
 import { operationLoader } from './executor/operation-loader'
@@ -451,6 +452,22 @@ export class SettingsRepository {
    */
   async moveUpdateKeyRotation(): Promise<string | undefined> {
     return (await workspaceValue(this.db).get({ key: MOVE_ROTATION_KEY }))?.value
+  }
+
+  /** The public half of the Apple push configuration (POD-177), as stored JSON. */
+  async applePushConfig(): Promise<string | undefined> {
+    return (await workspaceValue(this.db).get({ key: APPLE_PUSH_CONFIG_KEY }))?.value
+  }
+
+  async saveApplePushConfig(json: string): Promise<void> {
+    await this.writeMeta(APPLE_PUSH_CONFIG_KEY, json)
+  }
+
+  async clearApplePushConfig(): Promise<void> {
+    await this.committedRows.write(
+      async () => await deleteWorkspaceValue(this.db).all({ key: APPLE_PUSH_CONFIG_KEY }),
+      'delete',
+    )
   }
 
   /** Setup enrollment receipts share the database transaction with their machine row. */

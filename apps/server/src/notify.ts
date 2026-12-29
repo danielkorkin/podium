@@ -11,6 +11,16 @@ const log = createLogger('server:notify')
 export interface AttentionNotice {
   title: string
   body: string
+  /**
+   * What the notice is about (POD-177), for a push that opens it and that replaces an earlier one
+   * of the same event. `title` replaces the notice's own where that may name a folder.
+   */
+  about?: {
+    readonly kind: 'session' | 'notice'
+    readonly id: string
+    readonly event: string
+    readonly title?: string
+  }
 }
 
 function wantsHuman(state: AgentRuntimeState): boolean {

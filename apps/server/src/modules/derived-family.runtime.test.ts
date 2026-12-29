@@ -31,6 +31,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { appRouter } from '../router'
+import { APPLE_PUSH_COMMANDS_TRPC } from './apple-push/registry'
 import { CREDENTIAL_COMMANDS_TRPC } from './credentials/commands'
 import { FILE_COMMANDS_TRPC } from './files/registry'
 import { HOST_COMMANDS_TRPC } from './hosts/registry'
@@ -69,6 +70,7 @@ const FAMILIES = [
   // same builder, so it is pinned by the same non-vacuity floor below.
   { router: 'logs', table: LOGS_COMMANDS_TRPC },
   { router: 'vault', table: VAULT_COMMANDS_TRPC },
+  { router: 'applePush', table: APPLE_PUSH_COMMANDS_TRPC },
   { router: 'credentials', table: CREDENTIAL_COMMANDS_TRPC },
 ] as const
 

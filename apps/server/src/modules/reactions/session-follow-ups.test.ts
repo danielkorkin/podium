@@ -18,6 +18,7 @@ import {
 } from '../../test-support/session-follow-ups'
 import { seedSessionRow, seedSessionRows } from '../../test-support/session-row-seed'
 import { countStatements, expectConstantStatements } from '../../test-support/statement-count'
+import { appleActivityLook } from '../apple-push/reactions'
 import { concertmasterRecordDelivered } from '../concertmaster/reactions'
 import { credentialsTerminalExited } from '../credentials/reactions'
 import { effectPublication } from '../effects/published-input'
@@ -80,6 +81,13 @@ async function endSession(status = 'exited' as const) {
   await seedSessionRow(store, fixtureWriteScope(), { ...row, status })
 }
 
+/** What is scheduled, but for the look at Live Activities, which any change of the work asks for. */
+async function followUps() {
+  return (await scheduledReactions(store)).filter(
+    (row) => row.kind !== appleActivityLook.jobKind.kind,
+  )
+}
+
 /** The batch cost is one production write commit, not one fixture upsert per session. */
 async function endSessionBatch(rows: readonly SessionRow[]): Promise<void> {
   await ledgerFor(store, options)
@@ -116,7 +124,7 @@ async function expectClosed() {
 describe('session end follow-ups without a relay', () => {
   it('runs all follow-ups with only recordWritingStores and a JobRunner', async () => {
     await endSession()
-    expect((await scheduledReactions(store)).map((row) => row.kind).sort()).toEqual(
+    expect((await followUps()).map((row) => row.kind).sort()).toEqual(
       endedReactions.map((reaction) => reaction.jobKind.kind).sort(),
     )
     const runner = new JobRunner({
@@ -154,7 +162,7 @@ describe('session end follow-ups without a relay', () => {
       title: 'Renamed',
       agentState: { phase: 'working', since: FOLLOW_UP_AT, nativeSubagentCount: 0 },
     })
-    expect(await scheduledReactions(store)).toEqual([])
+    expect(await followUps()).toEqual([])
   })
 
   it('rechecks the current row before cleaning a session that already resumed', async () => {

@@ -3,6 +3,8 @@ import { machinePathBasename } from '@podium/model'
 import type { AgentObservation, LiveServerMessage, ServerMessage } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
 import { type AttentionNotice, attentionNotice, pushNtfy } from '../../notify'
+import type { SessionStore } from '../../store'
+import { sendAppleAlerts } from '../apple-push/alert'
 import type { EventBus } from '../bus'
 import { NotificationDelivery, type NotificationPushers } from './delivery'
 
@@ -10,6 +12,7 @@ export type { NotificationPushers } from './delivery'
 
 export const DEFAULT_NOTIFICATION_PUSHERS: NotificationPushers = {
   ntfy: pushNtfy,
+  apple: async (store, user, notice) => await sendAppleAlerts(store, user, notice),
 }
 
 type NotificationSettings = PodiumSettings['notifications']
@@ -27,6 +30,8 @@ export interface SessionNoticeInfo {
 
 export interface NotifyDeps {
   getSettings(ownerUserId?: UserId): PodiumSettings | Promise<PodiumSettings>
+  /** For the push to a member's iPhones (POD-177). */
+  readonly store?: SessionStore
   /** The durable podium_events log; awaited in the state report's transaction. */
   appendEvent(e: {
     ts: string
@@ -93,7 +98,11 @@ export class NotifyService {
       // The session wiring persists the failure before raising this live-only
       // attention event. Keeping persistence out of this listener means an
       // ownerless or disconnected session still has the same durable record.
-      return this.notifyNotice(ownerUserId, info, { title, body })
+      return this.notifyNotice(ownerUserId, info, {
+        title,
+        body,
+        about: { kind: 'session', id: sessionId, event: `${title}\n${body}` },
+      })
     })
   }
 

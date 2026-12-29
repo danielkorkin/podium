@@ -6918,6 +6918,42 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             meta: unknown;
         }>;
     };
+    "applePush": {
+        "clear": TRPC.TRPCMutationProcedure<{
+            input: {};
+            output: _podium_model.ApplePushSettings;
+            meta: unknown;
+        }>;
+        "configure": TRPC.TRPCMutationProcedure<{
+            input: {
+                bundleId: string;
+                key?: string | undefined;
+                keyId: string;
+                teamId: string;
+            };
+            output: _podium_model.ApplePushSettings;
+            meta: unknown;
+        }>;
+        "sendTest": TRPC.TRPCMutationProcedure<{
+            input: {};
+            output: Array<_podium_model.ApplePushTestResult>;
+            meta: unknown;
+        }>;
+        "settings": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                [k: string]: unknown;
+            } & {});
+            output: _podium_model.ApplePushSettings;
+            meta: unknown;
+        }>;
+        "status": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                [k: string]: unknown;
+            } & {});
+            output: _podium_model.ApplePushStatus;
+            meta: unknown;
+        }>;
+    };
     "auth": {
         "profile": TRPC.TRPCQueryProcedure<{
             input: (undefined) | ({

@@ -653,6 +653,8 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
   // The workspace store's vault: each process reads the stored data key and its reset guard from
   // the rows (POD-8480), so any process answers.
   ...procedures('vault', [[['status', 'reset'], A]]),
+  // The Apple push key and IDs are rows; a test sends from the process that was asked (POD-177).
+  ...procedures('applePush', [[['status', 'settings', 'configure', 'clear', 'sendTest'], A]]),
   ...procedures('agentProfiles', [[['list', 'show', 'export', 'tryRules'], A]]),
   ...procedures('memory', [[['preview', 'search', 'export', 'corrections'], A]]),
   ...procedures('projectCommands', [[['get'], A]]),
@@ -996,6 +998,8 @@ export const EDGE_ROWS: readonly EdgeSpec[] = [
   route('http:POST /auth/admin/sign-ins/revoke', '/auth/admin/', A),
   route('http:GET /auth/client-sessions', '/auth/client-sessions', A),
   route('http:POST /auth/client-sessions/revoke', '/auth/client-sessions', A),
+  route('http:POST /auth/push-device', '/auth/push-device', A),
+  route('http:DELETE /auth/push-device', '/auth/push-device', A),
   route('http:POST /auth/mobile-pair/start', '/auth/mobile-pair/start', A),
   route('http:POST /auth/mobile-pair/approve', '/auth/mobile-pair/approve', A),
   route('http:POST /auth/mobile-pair/deny', '/auth/mobile-pair/deny', A),

@@ -17,6 +17,7 @@ import '../housekeeping/reactions'
 import '../notices/reactions'
 import '../credentials/reactions'
 import '../away/reactions'
+import '../apple-push/reactions'
 import { type ReactionRegistry, reactions } from './define'
 
 /** The server's reaction registry, with every reaction declared. */

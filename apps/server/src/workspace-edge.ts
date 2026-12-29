@@ -245,6 +245,12 @@ export const WORKSPACE_ENTRY_POINTS: readonly EntryPoint[] = [
   },
   {
     transport: 'http',
+    path: '/auth/push-device',
+    binding: 'signed-in',
+    why: "the caller's own phone registers for pushes from the bound workspace",
+  },
+  {
+    transport: 'http',
     path: '/auth/mobile-pair/start',
     binding: 'signed-in',
     why: 'a signed-in member starts pairing a phone to the bound workspace',
