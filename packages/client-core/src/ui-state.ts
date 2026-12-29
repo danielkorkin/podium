@@ -593,11 +593,19 @@ export function createRoutedUiState(init: {
   }
 }
 
-export type MainView = 'workspace' | 'settings' | 'usage' | 'issues' | 'automations' | 'workflows'
+export type MainView =
+  | 'workspace'
+  | 'settings'
+  | 'usage'
+  | 'issues'
+  | 'automations'
+  | 'workflows'
+  | 'overseer'
 
 /** Public settings destinations. Old links are canonicalized before entering history. */
 export const SETTINGS_PAGE_IDS = [
   'agents',
+  'overseer',
   'credentials',
   'cloud',
   'connections',
@@ -713,6 +721,7 @@ export function parseRoute(pathname: string, search: string): RouteState | null 
     case 'usage':
     case 'automations':
     case 'workflows':
+    case 'overseer':
       return second === undefined ? { view: head, ...base } : null
     default:
       return null
@@ -912,7 +921,8 @@ export function readStoredView(ui: Pick<RoutedUiState, 'get'>): MainView {
     value === 'usage' ||
     value === 'issues' ||
     value === 'automations' ||
-    value === 'workflows'
+    value === 'workflows' ||
+    value === 'overseer'
     ? value
     : 'workspace'
 }

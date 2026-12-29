@@ -115,6 +115,8 @@ export class UiStore {
   @observable accessor settingsMachineId: string | null = null
   /** The fact Settings > Memory opens on (a chat receipt's), `null` for none (POD-7748). */
   @observable accessor memoryFactId: string | null = null
+  /** The entry the Overseer's page opens at, `null` for none (POD-165). */
+  @observable accessor overseerEntryId: string | null = null
   @observable accessor openIssueId: IssueId | null = null
   @observable accessor dockVisibleSession: SessionId | null = null
   @observable accessor focusedPane: PaneId = 'p1'
@@ -394,6 +396,12 @@ export class UiStore {
     this.setSettingsTab('memory')
   }
 
+  /** Open the Overseer's page, at one of its entries when an item names it (POD-165). */
+  @actionBound openOverseer(entryId: string | null = null): void {
+    this.overseerEntryId = entryId
+    this.setView('overseer')
+  }
+
   @actionBound openMachineSettings(machineId: string | null): void {
     this.settingsMachineId = machineId
     if (machineId !== null) this.setSettingsTab('machines')
@@ -416,7 +424,6 @@ export class UiStore {
     const [dockTab] = parameters
     this.ports.keys.set(UI_STATE_KEYS.dockTab, dockTab)
   }
-
 
   @actionBound
   setSelectedWorktree(...parameters: [path: string | null]): void {

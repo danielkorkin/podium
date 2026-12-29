@@ -105,6 +105,11 @@ const MachinesPanel = lazy(() =>
     default: module.MachinesPanel,
   })),
 )
+const OverseerSection = lazy(() =>
+  throughRestarts(() => import('./sections/overseer')).then((module) => ({
+    default: module.OverseerSection,
+  })),
+)
 // The admin area's Access and Audit sections are read only by admins (POD-6299).
 const AccountSection = lazy(() =>
   throughRestarts(() => import('./sections/account')).then((module) => ({
@@ -158,6 +163,7 @@ interface SectionContext {
  * address flow owns its explicit setup form. */
 const SECTION_VIEWS: Record<SettingsPage, (ctx: SectionContext) => JSX.Element> = {
   agents: ({ settings, patch }) => <AgentsSection settings={settings} patch={patch} />,
+  overseer: ({ settings, patch }) => <OverseerSection settings={settings} patch={patch} />,
   appearance: ({ settings, patch }) => (
     <SettingsPageSection id="appearance">
       <AppearanceSection settings={settings} patch={patch} />

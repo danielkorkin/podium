@@ -86,8 +86,8 @@ import {
 } from '@/features/issues/issue-lifecycle'
 import { paletteIssueMenuData } from '@/features/issues/issue-menu-palette'
 import { issueMenuPaletteCommands } from '@/features/issues/issue-menu-palette-commands'
-import { CloudChoices } from '@/features/machines/CloudChoices'
-import { useCloudPicker } from '@/features/machines/cloud-place'
+import { NewIssueDialog } from '@/features/issues/NewIssueDialog'
+import { OverseerIcon } from '@/features/overseer/OverseerIcon'
 import { useAdminSections } from '@/features/settings/admin-viewer'
 import { SETTINGS_TABS } from '@/features/settings/page-definitions'
 import { adminSectionOf, pageServed } from '@/features/settings/surfaces'
@@ -794,6 +794,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
       ['issues', 'Go to Tasks', ['kanban', 'board', 'tracker', 'issues'], SquareKanban],
       ['workflows', 'Go to Workflows', ['process', 'steps'], Workflow],
       ['automations', 'Go to Automations', ['schedule', 'cron', 'routine'], CalendarClock],
+      ['overseer', 'Go to Overseer', ['away', 'log', 'handover', 'night'], OverseerIcon],
       ['usage', 'Go to Usage', ['quota', 'cost', 'analytics', 'spend'], BarChart3],
       ['settings', 'Go to Settings', ['preferences', 'config'], Settings],
     ]

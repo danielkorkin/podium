@@ -2,6 +2,7 @@ import { here } from '@podium/client-graph/lookup'
 import type { EffectModel } from '@podium/client-graph/models'
 import { observer } from '@podium/client-graph/react'
 import { ApprovalOp, describeApprovalOp, formatLong } from '@podium/protocol'
+import { spellOutUnseen } from '@podium/protocol/command-status'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -74,11 +75,15 @@ const ApprovalCard = observer(function ApprovalCard({
     >
       <div className="mb-1 text-sm font-semibold">Agent requests approval</div>
       <RequestedFrom machineId={request.machineId} issueId={request.issueId} />
-      <p className="mb-2 max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words rounded-md border bg-muted px-3 py-2 font-mono text-[13px]">
-        {op.success
-          ? describeApprovalOp(op.data)
-          : 'an operation this version of Podium cannot show — update the app to decide it'}
-      </p>
+      {op.success && op.data.kind === 'monitor-command' ? (
+        <MonitorCommandRequest op={op.data} />
+      ) : (
+        <p className="mb-2 max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words rounded-md border bg-muted px-3 py-2 font-mono text-[13px]">
+          {op.success
+            ? describeApprovalOp(op.data)
+            : 'an operation this version of Podium cannot show — update the app to decide it'}
+        </p>
+      )}
       {waiting > 0 ? (
         <p className="mb-2 text-[12px] text-muted-foreground">
           {waiting} more request{waiting > 1 ? 's' : ''} waiting behind this one.
@@ -123,6 +128,41 @@ const ApprovalCard = observer(function ApprovalCard({
     </div>
   )
 })
+
+/**
+ * A command a monitor will run again and again (POD-161, POD-165): the command by itself, whole,
+ * then where and how often. An agent wrote all of it, so it is drawn as text and what does not
+ * show is spelled out.
+ */
+function MonitorCommandRequest({
+  op,
+}: {
+  op: Extract<ApprovalOp, { kind: 'monitor-command' }>
+}): JSX.Element {
+  const seconds = op.everyMs / 1_000
+  const facts = [
+    ['Runs', seconds % 60 === 0 ? `every ${seconds / 60} min` : `every ${seconds} s`],
+    ['Machine', spellOutUnseen(op.machineName)],
+    ['Folder', spellOutUnseen(op.folder)],
+  ]
+  return (
+    <div className="mb-3 text-[12px] text-muted-foreground">
+      <p className="mb-1.5">Run this command again and again, and read its output:</p>
+      <pre className="mb-2 max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words rounded-md border bg-muted px-3 py-2 font-mono text-[13px] text-foreground">
+        {spellOutUnseen(op.command)}
+      </pre>
+      <dl className="mb-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+        {facts.map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt>{name}</dt>
+            <dd className="break-words text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>If it runs a script, later changes to that script run without asking you again.</p>
+    </div>
+  )
+}
 
 /** "An agent (machine · issue) wants to:", from the machine and issue models. */
 const RequestedFrom = observer(function RequestedFrom({

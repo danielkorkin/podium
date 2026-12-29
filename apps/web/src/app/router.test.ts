@@ -28,6 +28,7 @@ describe('parseRoute', () => {
     expect(at('/settings/hosts')).toMatchObject({ view: 'settings', settingsTab: 'hosts' })
     expect(at('/usage')?.view).toBe('usage')
     expect(at('/automations')?.view).toBe('automations')
+    expect(at('/overseer')?.view).toBe('overseer')
   })
 
   it('reads workspace pane state from the query', () => {
@@ -56,6 +57,7 @@ describe('routePath', () => {
       routeDefaults('usage'),
       routeDefaults('automations'),
       routeDefaults('workflows'),
+      routeDefaults('overseer'),
       { ...routeDefaults('issues'), workspaceSlug: 'anna/team', issueId: asIssueId('iss_1') },
       { ...routeDefaults('workspace'), workspaceSlug: 'anna', pane: 's1' },
     ]

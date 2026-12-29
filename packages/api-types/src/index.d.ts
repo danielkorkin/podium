@@ -6182,6 +6182,16 @@ type Output_machines_uninstall = {
     outcomes: Protocol.UninstallEditOutcome[];
     removesState: boolean;
 };
+type Output_monitorCommands_approved = Array<{
+    approvedAt: string;
+    command: string;
+    everyMs: number;
+    folder: string;
+    hash: string;
+    machineId: string & z.BRAND<"MachineId">;
+    machineName: string;
+    monitors: number;
+}>;
 type Output_operations_action = ({
     handled: false;
     refused: "already-finished" | "not-found" | "not-offered" | "unsupported";
@@ -8909,6 +8919,13 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 machineId?: string | undefined;
             });
             output: _podium_model.MachineModelCatalog;
+            meta: unknown;
+        }>;
+    };
+    "monitorCommands": {
+        "approved": TRPC.TRPCQueryProcedure<{
+            input: void;
+            output: Output_monitorCommands_approved;
             meta: unknown;
         }>;
     };

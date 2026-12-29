@@ -12,7 +12,6 @@ import {
   Globe,
   History,
   KeyRound,
-  type LucideIcon,
   Palette,
   Plug,
   RefreshCw,
@@ -22,6 +21,8 @@ import {
   UserRound,
   Users,
 } from 'lucide-react'
+import type { ComponentType } from 'react'
+import { OverseerIcon } from '@/features/overseer/OverseerIcon'
 import { modChord } from '@/lib/mod-chord'
 import { PERSONAL_SURFACE } from './surfaces'
 
@@ -41,7 +42,7 @@ export interface SettingsPageDefinition {
   label: string
   group: SettingsGroup
   adminOnly?: boolean
-  icon: LucideIcon
+  icon: ComponentType<{ size?: number; className?: string }>
   description: string
   keywords: string
   rows: readonly SettingsSearchRow[]
@@ -126,12 +127,6 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'Retry after rate limits and server errors, with a growing pause.',
         'auto continue autocontinue retry rate limit tokens',
       ),
-      row(
-        'session-behaviour',
-        'Away mode',
-        'Accept recommended options and keep idle sessions working while you are away.',
-        'afk away overseer autopilot unattended idle prompts approve accept recommended',
-      ),
       section(
         'workllm',
         'Background model',
@@ -154,6 +149,47 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
         'Status',
         'If a run fails, the error shows here.',
         'last failed error machine',
+      ),
+    ],
+  },
+  {
+    key: 'overseer',
+    label: 'Overseer',
+    group: PERSONAL_SURFACE,
+    icon: OverseerIcon,
+    description:
+      'What happens to your agents while you are away. What you choose when you leave holds for that time only.',
+    keywords: 'away mode afk overseer autopilot unattended idle prompts approve',
+    rows: [
+      row(
+        'overseer',
+        'Away mode',
+        'Answer prompts by your choices and keep idle agents working while you are away.',
+        'afk away overseer autopilot unattended idle prompts approve accept recommended',
+      ),
+      row(
+        'overseer',
+        'Tell me when work is blocked on me',
+        'Push when an agent cannot go on without you.',
+        'phone push notification blocked',
+      ),
+      section(
+        'overseer-policy',
+        'When an agent asks',
+        'Accept, let the Overseer decide or hold questions, plans, permissions, offers and merges.',
+        'policy accept hold decide questions plans permissions offers merge push deploy delete',
+      ),
+      section(
+        'overseer-instructions',
+        'Standing instructions',
+        'What every Overseer of yours reads when it starts.',
+        'rules prompt always never',
+      ),
+      section(
+        'overseer-commands',
+        'Approved commands',
+        'Commands you let monitors run, and taking them back.',
+        'monitor command approval withdraw revoke shell',
       ),
     ],
   },

@@ -10,11 +10,12 @@ export const TAB_PATHS = {
   agents: [
     'roles.coding',
     'autoContinue.enabled',
-    'away',
     'roles.background',
     'concertmaster.activityLabels',
     'agentRules',
   ],
+  // Away mode: its switch, what happens with prompts, and the standing instructions.
+  overseer: ['away'],
   credentials: ['credentialDefaults'],
   cloud: ['sandboxes'],
   // Connected assistants (POD-9279) are rows of their own, one per member and assistant.
@@ -61,6 +62,7 @@ export const TAB_PATHS = {
 
 export const TAB_SURFACE = {
   agents: PERSONAL_SURFACE,
+  overseer: PERSONAL_SURFACE,
   credentials: PERSONAL_SURFACE,
   cloud: PERSONAL_SURFACE,
   connections: PERSONAL_SURFACE,
@@ -85,6 +87,7 @@ export const TAB_SURFACE = {
 // settings leaf is the personal `credentialDefaults`.
 export const PAGE_SETTINGS_TIER = {
   agents: 'personal-preference',
+  overseer: 'personal-preference',
   credentials: 'personal-preference',
   cloud: 'personal-preference',
   connections: 'personal-preference',

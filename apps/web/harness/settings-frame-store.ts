@@ -250,6 +250,31 @@ const answers: Record<string, unknown> = {
     ? [{ key: 'agentTools.docs.Authorization', present: true, fingerprint: null, updatedAt: null }]
     : [],
   'credentials.list.query': [],
+  // Settings > Overseer (POD-165): one still in use, one whose monitors are gone.
+  'monitorCommands.approved.query': params.has('empty')
+    ? []
+    : [
+        {
+          hash: 'a'.repeat(64),
+          machineId: 'studio',
+          machineName: 'studio',
+          folder: '/home/person/kelvra',
+          command: 'curl -fsS https://staging.example.com/health | grep -c <b>ok</b>',
+          everyMs: 300_000,
+          approvedAt: '2026-11-11T08:00:00Z',
+          monitors: 1,
+        },
+        {
+          hash: 'b'.repeat(64),
+          machineId: 'laptop',
+          machineName: 'laptop',
+          folder: '/home/person/kelvra',
+          command: 'make check',
+          everyMs: 90_000,
+          approvedAt: '2026-11-10T08:00:00Z',
+          monitors: 0,
+        },
+      ],
   'credentials.serverAiStatus.query': undefined,
   'auth.profile.query': { email: member ? 'member@example.com' : 'admin@example.com' },
   'auth.status.query': {

@@ -14,6 +14,10 @@ const IssuesView = lazyScreen(
   () => import('@/features/issues/IssuesView'),
   (module) => module.IssuesView,
 )
+const OverseerView = lazyScreen(
+  () => import('@/features/overseer/OverseerView'),
+  (module) => module.OverseerView,
+)
 const WorkflowsView = lazyScreen(
   () => import('@/features/workflows/WorkflowsView'),
   (module) => module.WorkflowsView,
@@ -60,6 +64,8 @@ export function MainViewOutlet({
       return workflowsEnabled ? lazyView(<WorkflowsView />) : <>{issuesView}</>
     case 'automations':
       return automationsEnabled ? lazyView(<AutomationsView />) : <>{issuesView}</>
+    case 'overseer':
+      return lazyView(<OverseerView />)
     case 'workspace':
       return <>{workspace}</>
   }

@@ -304,6 +304,7 @@ const schema = {
       origin: { type: 'enum', note: '`default` (made by the server) or `custom`.' },
       enabled: { type: 'boolean', note: 'Its one spec field: on or off.' },
       createdAt: { type: 'isoDate', note: 'Set by the server.' },
+      filter: { type: 'object', note: 'What the event must also match, by filter name.' },
     },
   ),
 } satisfies Pick<

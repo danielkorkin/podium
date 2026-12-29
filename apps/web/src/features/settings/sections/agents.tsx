@@ -116,13 +116,6 @@ export const AgentsSection = observer(function AgentsSection({ settings, patch }
             value={settings.autoContinue.enabled}
             onChange={(enabled) => patch({ autoContinue: { ...settings.autoContinue, enabled } })}
           />
-          <SwitchRow
-            setting="away.enabled"
-            label="Away mode"
-            description="While you are away, Podium accepts the recommended option of prompts and offers, those already waiting included. That can approve plans and tool permissions (once each). It also starts an overseer agent that keeps idle sessions working and decides on merges and other steps that are hard to undo. Payments and sign-ins wait for you. Uses tokens until you turn it off."
-            value={settings.away.enabled}
-            onChange={(enabled) => patch({ away: { ...settings.away, enabled } })}
-          />
         </Section>
       </SettingsPageSection>
       <SettingsPageSection id="workllm">
