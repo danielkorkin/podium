@@ -56,6 +56,7 @@ const ALLOWED = new Map<string, string>([
   ['live/gateway/ws-server.ts', 'a WebSocket frame write — a different sendText entirely'],
   ['gateway/native-socket.ts', 'the native WebSocket adapter sends transport frames'],
   ['gateway/child-pipe.ts', 'the child proxy forwards unread WebSocket frames'],
+  ['modules/preview/listener.ts', 'the preview listener forwards WebSocket frames'],
   ['test-support/many-workspaces/router.ts', 'the test router forwards WebSocket frames'],
   [
     'test-support/core-test-queued-input.ts',
