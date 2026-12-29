@@ -146,9 +146,22 @@ describe('the overseer screen', () => {
         'away.enabled': true,
         'away.thisTime.policy': { plans: 'hold' },
         'away.thisTime.instructions': 'Ship nothing.',
+        'away.thisTime.until': '',
       },
     ])
     expect(screen.leaving).toBeNull()
+  })
+
+  it('leaves without the end of the last time: the chosen one, or none', async () => {
+    const { screen, preferences } = await opened({ endedAt: at(-1) })
+    screen.startLeaving()
+    screen.leaving?.setUntil('18:00')
+    await screen.leave()
+    screen.startLeaving()
+    await screen.leave()
+    const [first, second] = preferences.map((values) => values['away.thisTime.until'] as string)
+    expect(Date.parse(first ?? '')).toBeGreaterThan(Date.now())
+    expect(second).toBe('')
   })
 
   it('answers an item and writes without touching away mode, and says why it could not', async () => {

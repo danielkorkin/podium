@@ -249,6 +249,10 @@ export class OverseerScreen {
   /**
    * My running agents, idle ones too: on my tasks or on none. The device always holds every running
    * session (`session.live`); a parked one only while some view reads it, so none is listed.
+   *
+   * A session on this device carries no owner, so another member's agent on no task is listed too.
+   * The server knows (`overseer.agents`), but as a one-off answer: this list is live and works
+   * offline, and would have to ask again for every session that starts.
    */
   @lazy({ equals: compareShallow }) get agents(): readonly SessionModel[] {
     const out: SessionModel[] = []
@@ -318,8 +322,9 @@ export class OverseerScreen {
         'away.enabled': true,
         'away.thisTime.policy': draft.changed,
         'away.thisTime.instructions': draft.instructions.trim(),
-        // Written only when chosen: the leaf is empty between runs.
-        ...(until === undefined ? {} : { 'away.thisTime.until': until }),
+        // Always, also with no end: leaving again before the server's next look has cleared the
+        // last time's end would keep it, already past, and end this time away at once.
+        'away.thisTime.until': until ?? '',
       }),
     )
     runInAction(() => {
