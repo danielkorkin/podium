@@ -148,6 +148,7 @@ function Editor({
           accessibilityRole="button"
           accessibilityLabel={name}
           accessibilityState={{ selected: ink === value }}
+          aria-pressed={ink === value}
           onPress={() => {
             setInk(value)
             if (typing) setTyping({ ...typing, color: value })
@@ -283,6 +284,7 @@ function Editor({
                     accessibilityRole="button"
                     accessibilityLabel={label}
                     accessibilityState={{ selected: tool === each }}
+                    aria-pressed={tool === each}
                     onPress={() => setTool(each)}
                     style={[styles.tool, tool === each && styles.toolOn]}
                   >
@@ -305,6 +307,7 @@ function Editor({
               <PressableScale
                 accessibilityRole="button"
                 accessibilityState={{ busy, disabled: !dirty || busy }}
+                aria-busy={busy}
                 disabled={!dirty || busy}
                 onPress={() => void finish()}
                 style={[styles.button, styles.primary, !dirty && styles.off]}
