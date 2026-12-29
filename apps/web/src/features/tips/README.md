@@ -46,7 +46,8 @@ return <div ref={composer} data-tip-anchor="my-moment-composer">…</div>
 - Tips open in the sidebar's `TipDock`, under the work list, where the card takes its
   own room and covers no work. A quiet ring marks the anchor. With the sidebar folded
   the card opens beside the anchor instead.
-- Tips wait while anything on the list needs the person (`needs-you.ts`). A tip that is
+- Tips wait while the list loads and while anything on it needs the person (the shared
+  `needsYou(pool)`). A tip that is
   open when that starts closes unanswered and returns later; the GitHub ask does not
   return, because showing spent it. The guide still opens any tip on request: an
   unseen moment that has happened, with its anchor on screen, offers **Show**. This is

@@ -1,5 +1,8 @@
 import { Popover } from '@base-ui/react/popover'
+import type { MobxPool } from '@podium/client-graph'
 import { observer } from '@podium/client-graph/react'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
+import { sidebarView } from '@podium/client-graph/worklist/sidebar'
 import { Send, Star, X } from 'lucide-react'
 import {
   type CSSProperties,
@@ -15,12 +18,15 @@ import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { findTipAnchor, isTipAnchorVisible } from './anchors'
-import { somethingNeedsYou } from './needs-you'
 import { TipContext } from './tip-context'
 import { type ShowingTip, TipEngine } from './tip-engine'
 import { useTipLogSource } from './tip-log-source'
 import type { TipLog } from './types'
 import './tips.css'
+
+/** Something waits for the person, or the list is still loading and cannot say. */
+export const tipsHeld = (pool: MobxPool): boolean =>
+  sidebarView(pool).loading || needsYou(pool).count > 0
 
 /** Mount once around the shell. An explicit log is only needed by isolated harnesses. */
 export function TipHost({
@@ -45,8 +51,7 @@ export function TipHost({
 }
 function SourceHost({ children }: { children: ReactNode }) {
   const log = useTipLogSource()
-  // Held until the list is loaded: only then is it known that nothing waits.
-  const held = useWorklistPoolProjection(somethingNeedsYou, true)
+  const held = useWorklistPoolProjection(tipsHeld, true)
   return (
     <HostWithLog log={log} held={held}>
       {children}
