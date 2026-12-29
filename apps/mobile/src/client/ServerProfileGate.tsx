@@ -52,6 +52,7 @@ import { MembershipDeniedView } from '../components/MembershipDeniedView'
 import { PairingScanner } from '../components/PairingScanner'
 import { PodiumMark } from '../components/PodiumMark'
 import { PressableScale } from '../components/PressableScale'
+import { tabLinkHref } from '../lib/navigation'
 import { setKnownPodiumOrigins } from '../lib/podium-link'
 import { startupTiming } from '../lib/startup-timing'
 import { color, font, radius, sans, space } from '../theme/theme'
@@ -423,10 +424,10 @@ export function ServerProfileGate({ children }: { children: ReactNode }) {
     (raw: string) => {
       if (Platform.OS !== 'web') {
         setupOwnsStartup.current = false
-        // +native-intent opens mission URLs on the existing chat/deck screens.
+        // +native-intent opens mission URLs on the existing chat/deck screens, and tab links.
         // Resetting the router here used to discard that navigation. Retire an
         // older handoff and its profile activation before returning to the router.
-        if (nativeMissionHref(raw)) {
+        if (nativeMissionHref(raw) || tabLinkHref(raw)) {
           startupLinkGeneration.current += 1
           retirePendingMobileHandoff()
           switchOperation.current += 1

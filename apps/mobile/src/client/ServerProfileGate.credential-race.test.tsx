@@ -469,7 +469,10 @@ it.each([
     expect(seams.erasePrincipal).not.toHaveBeenCalled()
     expect(seams.deleteCredential).not.toHaveBeenCalled()
   }
-  expect(requests.slice(0, 3)).toEqual([
+  // Readiness is asked beside the sign-in, and never carries it.
+  const asked = requests.filter(([path]) => path !== '/readiness')
+  expect(requests.every(([path, , token]) => path !== '/readiness' || token === null)).toBe(true)
+  expect(asked.slice(0, 3)).toEqual([
     ['/version', 'workspace', null],
     ['/auth/status', 'workspace', null],
     ['/auth/status', 'workspace', 'Bearer token-a'],
@@ -534,7 +537,7 @@ describe('Add server cancellation preserves the presenter', () => {
 
     for (let entry = 0; entry < 2; entry += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Add server' }))
-      await screen.findByText('Welcome to Podium')
+      await screen.findByText('Your agents keep working. Step in when one needs you.')
       if (step === 'address') {
         fireEvent.click(screen.getByRole('button', { name: 'Enter server address' }))
         expect(
@@ -549,7 +552,7 @@ describe('Add server cancellation preserves the presenter', () => {
       const name = await screen.findByLabelText('Server name')
       expect((name as HTMLInputElement).value).toBe('Unsaved server name')
       expect(screen.queryByRole('button', { name: 'Open Servers' })).toBeNull()
-      expect(screen.queryByText('Welcome to Podium')).toBeNull()
+      expect(screen.queryByText('Your agents keep working. Step in when one needs you.')).toBeNull()
       expect(screen.queryByPlaceholderText('https://podium.example')).toBeNull()
       expect(seams.activeContext?.runtimeKey).toBe(runtimeKey)
       expect(seams.activeContext?.profile.id).toBe('profile-a')
@@ -574,7 +577,7 @@ describe('Add server cancellation preserves the presenter', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Enter server address' }))
     expect(screen.queryByRole('button', { name: 'Cancel server setup' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByText('Welcome to Podium')).toBeTruthy()
+    expect(screen.getByText('Your agents keep working. Step in when one needs you.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cancel server setup' })).toBeNull()
     expect(seams.activeContext).toBeNull()
   })
@@ -625,7 +628,7 @@ it('clears a failed manual server check when Back returns to Welcome', async () 
   await screen.findByText(/LAN HTTP refused/)
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
-  expect(screen.getByText('Welcome to Podium')).toBeTruthy()
+  expect(screen.getByText('Your agents keep working. Step in when one needs you.')).toBeTruthy()
   expect(screen.queryByText(/LAN HTTP refused/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Enter server address' }))
   expect(screen.queryByText(/LAN HTTP refused/)).toBeNull()
@@ -661,14 +664,14 @@ describe('pre-sign-in server choices', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Check server' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Connect' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Change server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use another server' }))
     const saved = structuredClone(seams.durableProfiles)
     const writes = seams.saveProfiles.mock.calls.length
 
     expect(screen.getByText('Choose a server')).toBeTruthy()
     expect(screen.queryByText('Authenticated workspace')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Add server' }))
-    await screen.findByText('Welcome to Podium')
+    await screen.findByText('Your agents keep working. Step in when one needs you.')
     fireEvent.click(screen.getByRole('button', { name: 'Enter server address' }))
     fireEvent.change(screen.getByPlaceholderText('https://podium.example'), {
       target: { value: 'https://b.example' },
@@ -689,14 +692,14 @@ describe('pre-sign-in server choices', () => {
   ])('keeps healthy profiles and credentials when leaving the chooser with %s', async (cancel) => {
     seams.probeAuth.mockResolvedValue(passwordGate)
     mountPasswordGate()
-    fireEvent.click(await screen.findByRole('button', { name: 'Change server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use another server' }))
     const saved = structuredClone(seams.durableProfiles)
     const credentials = new Map(seams.credentials)
     seams.saveProfiles.mockClear()
 
     expect(screen.getByRole('button', { name: 'Switch to Server B' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: cancel }))
-    await screen.findByRole('button', { name: 'Change server' })
+    await screen.findByRole('button', { name: 'Use another server' })
 
     expect(seams.durableProfiles).toEqual(saved)
     expect(seams.credentials).toEqual(credentials)
@@ -708,14 +711,14 @@ describe('pre-sign-in server choices', () => {
   it('keeps both saved credentials when canceling setup from a refused saved sign-in', async () => {
     seams.probeAuth.mockResolvedValue(passwordGate)
     mountPasswordGate()
-    fireEvent.click(await screen.findByRole('button', { name: 'Change server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use another server' }))
     const saved = structuredClone(seams.durableProfiles)
     const credentials = new Map(seams.credentials)
     seams.saveProfiles.mockClear()
 
     fireEvent.click(screen.getByRole('button', { name: 'Add server' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel server setup' }))
-    await screen.findByRole('button', { name: 'Change server' })
+    await screen.findByRole('button', { name: 'Use another server' })
 
     expect(seams.durableProfiles).toEqual(saved)
     expect(seams.credentials).toEqual(credentials)
@@ -727,7 +730,7 @@ describe('pre-sign-in server choices', () => {
   it('switches from a password gate to a healthy saved server using its own credential', async () => {
     seams.credentials.delete('profile-a')
     mountPasswordGate()
-    fireEvent.click(await screen.findByRole('button', { name: 'Change server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use another server' }))
     fireEvent.click(screen.getByRole('button', { name: 'Switch to Server B' }))
 
     await screen.findByText('Authenticated workspace')
@@ -746,7 +749,7 @@ describe('pre-sign-in server choices', () => {
   it('reports a refused switch without removing the current or healthy saved profile', async () => {
     seams.credentials.delete('profile-a')
     mountPasswordGate()
-    fireEvent.click(await screen.findByRole('button', { name: 'Change server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use another server' }))
     const saved = structuredClone(seams.durableProfiles)
     seams.preflight.mockResolvedValue({
       ...successfulPreflight('https://b.example'),
@@ -755,7 +758,7 @@ describe('pre-sign-in server choices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Switch to Server B' }))
 
     await waitFor(() => expect(seams.alert).toHaveBeenCalled())
-    await screen.findByRole('button', { name: 'Change server' })
+    await screen.findByRole('button', { name: 'Use another server' })
     expect(seams.alert.mock.calls[0]?.[0]).toBe('Could not switch safely')
     expect(seams.durableProfiles).toEqual(saved)
     expect(seams.credentials.get('profile-b')).toBe('token-b')
@@ -2392,7 +2395,7 @@ it('ignores duplicate OS delivery after a hosted callback succeeds', async () =>
   await act(async () => seams.linkListener!({ url: link }))
   expect(seams.hostedRedeem).toHaveBeenCalledTimes(1)
   expect(seams.activeContext?.bearer).toBe('cloud-token')
-  expect(screen.queryByText('Welcome to Podium')).toBeNull()
+  expect(screen.queryByText('Your agents keep working. Step in when one needs you.')).toBeNull()
 })
 
 describe.each([
@@ -2547,10 +2550,14 @@ describe('repeated pairing link refusals', () => {
 })
 
 describe('non-pairing app links (POD-2364)', () => {
-  it('never opens pairing setup for an ordinary app link', async () => {
+  it.each([
+    'podium:///settings',
+    'podium://usage',
+    'podium:///work',
+  ])('never opens pairing setup for %s', async (url) => {
     await mountActiveProfileA()
     act(() => {
-      seams.linkListener?.({ url: 'podium:///settings' })
+      seams.linkListener?.({ url })
     })
     await waitFor(() => expect(seams.activeContext?.profile.id).toBe('profile-a'))
     expect(seams.parsePairing).not.toHaveBeenCalled()

@@ -23,12 +23,14 @@ const send = vi.fn(async () => {})
 beforeEach(() => {
   vi.useFakeTimers()
   let disk: string | null = null
+  let ids = 0
   state.hold = new UndoHold({
     owner: 'server:member',
     read: () => disk,
     write: (value) => {
       disk = value
     },
+    newId: () => `send-${++ids}`,
   })
   state.hold.register('answer', { final: false, stillOpen: () => true, send })
   state.hold.register('merge', { final: true, stillOpen: () => true, send })

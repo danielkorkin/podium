@@ -907,7 +907,11 @@ it('Tasks aligns nested separators, pads scalable content and keeps cell traits 
         .map((modifier: { value: { size: number } }) => modifier.value.size),
     )
   expect(monoSizes()).toEqual([11, 12])
-  expect(state.actions.map((action) => action.label)).toEqual(['Filter and display', 'New task'])
+  expect(state.actions.map((action) => action.label)).toEqual([
+    'Filter and display',
+    'Settings',
+    'New task',
+  ])
   const swipeOwner = slot.firstElementChild
   const listMounts = state.listMount.mock.calls.length
   state.fontScale = 2

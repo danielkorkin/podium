@@ -20,6 +20,7 @@ const screens = {
   'new-issue': 'new-issue',
   'launch/[issueId]': 'launch/:issueId',
   'inspect/[issueId]': 'inspect/:issueId',
+  settings: 'settings',
 }
 
 it('targets the app Stack while retaining the Expo container slot and its keys', () => {
@@ -108,7 +109,7 @@ describe.each([
     app.router.push('/mission/root?sessionId=lead')
     app.router.push('/issue/task')
     const history = [...app.state.routes]
-    const path = sheet === 'new-issue' ? '/new-issue' : `/${sheet.split('/')[0]}/task`
+    const path = sheet.includes('/') ? `/${sheet.split('/')[0]}/task` : `/${sheet}`
     app.router.push(path)
 
     rootScreenRouter(app.router, app.navigation).push('/session/lead/terminal')

@@ -35,9 +35,12 @@ export function BootSplash({
       {measuredProgress !== null ? (
         <View
           style={styles.track}
-          accessibilityRole="progressbar"
-          accessibilityLabel="Workspace loading progress"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(measuredProgress * 100) }}
+          // The `aria-` names: react-native-web reads only those, and iOS reads them too.
+          role="progressbar"
+          aria-label="Workspace loading progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(measuredProgress * 100)}
         >
           <View style={[styles.fill, { width: `${measuredProgress * 100}%` }]} />
         </View>

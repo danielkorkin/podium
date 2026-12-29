@@ -579,7 +579,7 @@ it('shows shared leaf progress through open phases and puts sub-tasks inside an 
     expect(card.contains(screen.getByText('Delivery phase'))).toBe(true)
     expect(card.contains(screen.getByText('POD-43'))).toBe(true)
     expect(card.contains(screen.getByRole('button', { name: 'Add a sub-task' }))).toBe(true)
-    expect(getComputedStyle(card).borderRadius).toBe('8px')
+    expect(getComputedStyle(card).borderRadius).toBe('14px')
     act(() =>
       state.pool!.apply({
         type: 'update',

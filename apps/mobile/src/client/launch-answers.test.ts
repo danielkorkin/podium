@@ -10,7 +10,7 @@ const ORIGIN = 'https://podium.example'
 beforeEach(() => {
   vi.useFakeTimers()
   ask.readiness.mockResolvedValue({ state: 'ready' })
-  ask.auth.mockResolvedValue({ kind: 'ready' })
+  ask.auth.mockResolvedValue({ kind: 'ready', auth: { kind: 'open' } })
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -39,6 +39,22 @@ it.each([
   await authAnswer(origin, bearer, workspace)
   expect(ask.auth).toHaveBeenLastCalledWith(origin, bearer, workspace)
   expect(ask.auth).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  ['signed out', { kind: 'login' }],
+  ['suspended or deleted', { kind: 'ready', auth: { kind: 'failure' } }],
+])('asks again for the sign-in gate, which acts on it: %s', async (_, answer) => {
+  ask.auth.mockResolvedValue(answer)
+  await askAhead(ORIGIN, 'token', undefined)
+  expect(await authAnswer(ORIGIN, 'token', undefined)).toBe(answer)
+  expect(ask.auth).toHaveBeenCalledTimes(2)
+})
+
+it('asks again for the sign-in gate when the early question failed', async () => {
+  ask.auth.mockRejectedValueOnce(new TypeError('Network request failed'))
+  await askAhead(ORIGIN, 'token', undefined)
+  expect(await authAnswer(ORIGIN, 'token', undefined)).toMatchObject({ kind: 'ready' })
 })
 
 it('asks again when the answer is old', async () => {

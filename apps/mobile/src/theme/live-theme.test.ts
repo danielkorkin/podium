@@ -17,9 +17,11 @@ import { color } from './theme'
 
 it('makes every color follow the appearance, even in module-level styles', () => {
   for (const [name, token] of Object.entries(color)) {
-    // Text on the gold fill is dark in both appearances, because the fill does not change.
+    // Fills with one color in both appearances: gold and its dark text, Claude, a sent message.
     if (typeof token !== 'object' || Array.isArray(token)) {
-      expect(name).toMatch(/^on[A-Z]|^scrim|^shadow|^transparent/)
+      expect(name).toMatch(
+        /^on[A-Z]|^accent(Text|Gradient)?$|^needsYou$|^claude$|^userBubbleGradient$|^scrim|^shadow|^clear$/,
+      )
       continue
     }
     expect((token as unknown as { dynamic: Record<string, string> }).dynamic, name).toHaveProperty(

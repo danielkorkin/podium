@@ -61,14 +61,22 @@ export function readinessAnswer(origin: string): Promise<ServerReadiness> {
   return answer ?? fetchServerReadiness(origin)
 }
 
-export function authAnswer(
+/**
+ * Only a "yes" is taken from the early question. Whatever else the server said (signed out,
+ * suspended, deleted, refused) is asked again now that the sign-in gate is there: it listens for
+ * those while the request runs, and a deleted workspace's data is erased by what it hears.
+ */
+export async function authAnswer(
   origin: string,
   bearer: string | null,
   workspaceId: string | undefined,
 ): Promise<AuthAnswer> {
-  const answer = take(auth, authKey(origin, bearer, workspaceId))
+  const early = take(auth, authKey(origin, bearer, workspaceId))
   auth = null
-  return answer ?? probeAuth(origin, bearer, workspaceId)
+  const answer = await early?.catch(() => null)
+  return answer?.kind === 'ready' && answer.auth.kind !== 'failure'
+    ? answer
+    : probeAuth(origin, bearer, workspaceId)
 }
 
 /** The answer, or `late` when it takes longer than a person should look at a logo. */

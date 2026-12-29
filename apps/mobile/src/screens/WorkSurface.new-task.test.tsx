@@ -287,7 +287,7 @@ it('opens the tapped project from the real Work project header on the first and 
       params: { backTo: '/work', repoPath: `/repo/${project}` },
     })
   }
-  fireEvent.click(screen.getByRole('button', { name: 'New work' }))
+  fireEvent.click(screen.getByRole('button', { name: 'New task' }))
   expect(navigation.push).toHaveBeenLastCalledWith({
     pathname: '/new-issue',
     params: { backTo: '/work' },

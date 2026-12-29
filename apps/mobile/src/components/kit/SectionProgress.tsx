@@ -32,7 +32,9 @@ export function SectionProgress({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={label ?? `${done} of ${parts.length} done`}
-      accessibilityValue={{ min: 0, max: parts.length, now: done }}
+      aria-valuemin={0}
+      aria-valuemax={parts.length}
+      aria-valuenow={done}
       style={[styles.bar, parts.length > 20 && styles.tight]}
     >
       {parts.map((part, index) => (

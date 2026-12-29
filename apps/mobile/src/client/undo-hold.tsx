@@ -6,6 +6,7 @@
  * is drawn by the shell; the screen shows the choice as made while `isDeciding(subject)` is true.
  */
 
+import { randomUUID } from '@podium/client-core/id'
 import { useCommands } from '@podium/client-core/react'
 import { issueMergeEffect } from '@podium/client-core/spawn-agent'
 import { createEffectOnce } from '@podium/client-core/submit-once'
@@ -15,7 +16,6 @@ import type { MobxPool } from '@podium/client-graph/pool'
 import { awaitAnswer } from '@podium/client-graph/write/await-effect'
 import type { IssueId, SessionId } from '@podium/model'
 import { submitNow } from '@podium/protocol'
-import { randomUUID } from 'expo-crypto'
 import { reaction } from 'mobx'
 import {
   createContext,
