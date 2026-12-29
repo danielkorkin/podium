@@ -205,6 +205,14 @@ describe('Podium token blocks', () => {
     }
   })
 
+  it.each(THEMES)('keeps text readable on a selected flight deck row in %s', (_name, blk) => {
+    // flight-deck-full.css: --live at 12% over --bar.
+    const bar = value(blk, '--bar')
+    const row = value(blk, '--live').map((v, i) => v * 0.12 + (bar[i] ?? 0) * 0.88)
+    for (const ink of ['--muted-foreground', '--text-dim', '--attention', '--destructive-ink'])
+      expect(contrast(value(blk, ink), row), ink).toBeGreaterThanOrEqual(4.5)
+  })
+
   it.each(THEMES)('keeps icons and the focus ring at 3:1 on every %s surface', (_name, blk) => {
     const low = ['--text-faint', '--ring'].flatMap((mark) =>
       SURFACES.map((surface) => ({

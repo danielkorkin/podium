@@ -368,13 +368,14 @@ html[data-density="compact"] {
   --hairline-bar: #e6e5e0;
   --border-strong: #e2e0d9;
 
-  /* The text ramp. Ratios vs --background: 15.1 · 10.7 · 5.8 · 4.9 · 3.4.
-     Dim and label hold 4.5:1 on the darkest surface too (--rail, 4.6). Faint is
-     icons and marks, never words. theme-tokens.test.ts computes all of these. */
+  /* The text ramp. Ratios vs --background: 15.1 · 10.7 · 5.8 · 5.2 · 3.4.
+     Dim and label hold 4.5:1 on the darkest surface (--rail, 4.9) and on a
+     selected flight deck row (4.6). Faint is icons and marks, never words.
+     theme-tokens.test.ts computes all of these. */
   --text-strong: #1d1c19;
-  --text-dim: #6a6860;
+  --text-dim: #67655d;
   --text-faint: #85837b;
-  --label: #6a6860;
+  --label: #67655d;
 
   /* Bronze — the accent hue as ink (5.2:1). Bisque fills, bronze writes. */
   --attention: #7a6134;

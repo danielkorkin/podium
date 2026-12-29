@@ -37,7 +37,7 @@ colors:
   paper-rail: "#eceae4"
   paper-sheet: "#ffffff"
   paper-ink: "#1d1c19"
-  paper-dim: "#6a6860"
+  paper-dim: "#67655d"
   paper-faint: "#85837b"
 typography:
   subject:
@@ -180,7 +180,7 @@ The `text-*` classes already resolve to the ink. In a stylesheet, write the ink 
 | `--text-strong` | selected titles, headers | #f2f3f5 | #1d1c19 | 16.1 · 15.1 |
 | `--foreground` | body | #d7dae0 | #38362f | 12.8 · 10.7 |
 | `--muted-foreground` | secondary text | #a8adb6 | #5f5d55 | 7.9 · 5.8 |
-| `--text-dim`, `--label` | times, hints, placeholders, section labels | #949aa4 | #6a6860 | 6.3 · 4.9 |
+| `--text-dim`, `--label` | times, hints, placeholders, section labels | #949aa4 | #67655d | 6.3 · 5.2 |
 | `--text-faint` | icons and marks, **never words** | #757b86 | #85837b | 4.2 · 3.4 |
 
 ### Named Rules
