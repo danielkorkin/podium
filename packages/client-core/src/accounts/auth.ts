@@ -1,6 +1,7 @@
 import type { Capabilities } from '@podium/identity'
 import { isServerReadiness, type ServerReadiness, UserId } from '@podium/model'
 import {
+  BROWSER_TOO_OLD,
   httpsRequiredRefusal,
   NativeClientLoginResponse,
   readHttpsRequiredRefusal,
@@ -510,8 +511,11 @@ export function createAuthClient(options: {
         ? { ok: true, bearer: parsed.data.token }
         : { ok: false, error: 'Server did not return a native session. Update the server.' }
     }
-    const guidance = readHttpsRequiredRefusal(await response.json().catch(() => null))
+    const refusal: unknown = await response.json().catch(() => null)
+    const guidance = readHttpsRequiredRefusal(refusal)
     if (guidance) return { ok: false, error: guidance.message }
+    if ((refusal as { error?: unknown } | null)?.error === BROWSER_TOO_OLD.error)
+      return { ok: false, error: BROWSER_TOO_OLD.message }
     if (options.loginRefusalMessage)
       return { ok: false, error: options.loginRefusalMessage(response.status) }
     if (response.status === 401) return { ok: false, error: 'Wrong email or password.' }

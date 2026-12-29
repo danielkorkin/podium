@@ -125,15 +125,18 @@ asks of it. This remains:
 - **iPhone, iPad and Safari** see previews there only while the server has **exactly one person**;
   invited and disabled people count. In these browsers a script can set the sign-in's cookie name, so
   an app could sign a signed-out browser in as somebody else. Podium tries this before it shows an
-  app, whatever the browser calls itself. Inviting a second person ends these previews, and the
+  app; a browser that says it is WebKit counts as one in any case. Inviting a second person ends these previews, and the
   invite form says so.
+- **Old browsers cannot sign in to Podium any more**, also after the port is turned off. It takes at
+  least Safari 16.4 (iOS 16.4), Chrome 76 or Firefox 90, which send the `Sec-Fetch-Site` header. An
+  older one says so when it opens Podium.
 - **Close the last app before you open the next.** A page of it that is still open, in a tab or in a
   window it opened, can read and use the next app you preview: both have the same address.
 - **A page that is still open** after its preview ended keeps running its scripts until you close it,
   so it can still do what this list says, also after the port was turned off.
 
 **Tested with** Chromium and Playwright's WebKit, which is not Safari itself. Safari and Firefox are
-untested. A browser too old to send `Sec-Fetch-*` headers cannot sign in while the port is on.
+untested.
 
 ## What an app cannot do in the pane
 

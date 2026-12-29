@@ -12,7 +12,8 @@
  *   Podium's own pages, and what the person typed.
  * - A window opened on Podium from elsewhere, a link: let in WITHOUT its sign-in. The page then
  *   signs in with its own requests.
- * - Neither header: no browser, or one too old to say. Only a token counts, never a cookie.
+ * - Neither header: no browser, or one too old to say. Only a token counts, never a cookie. Where a
+ *   person would see it, a page or a sign-in, an old browser is told that it is too old.
  * - Everything else is refused.
  *
  * COOKIES THAT SHUT A PERSON OUT. An app can fill the host's cookies until every request is too
@@ -22,7 +23,7 @@
  *
  * Plain HTTP is not judged here: it is this computer's own address, another host name.
  */
-import { HTTP_ONLY_DEVICE_SIGN_IN_COOKIE } from '@podium/protocol'
+import { BROWSER_TOO_OLD, HTTP_ONLY_DEVICE_SIGN_IN_COOKIE } from '@podium/protocol'
 import type { OriginPolicy } from './request-origin'
 import { isSecureRequest } from './request-scheme'
 
@@ -55,6 +56,26 @@ const clearCookies = (headers: Headers): Response =>
     },
   )
 
+/** An old browser that opens Podium, or signs in from a page it still had. */
+function tooOld(request: Request, namesPage: boolean): Response | undefined {
+  const { headers } = request
+  if (headers.has('sec-fetch-site') || headers.has('authorization')) return undefined
+  if (namesPage)
+    return request.method === 'POST' &&
+      headers.get('origin')?.startsWith('https://') &&
+      new URL(request.url).pathname === '/auth/login'
+      ? Response.json(BROWSER_TOO_OLD, { status: 403 })
+      : undefined
+  if (request.method !== 'GET' || !headers.get('accept')?.includes('text/html')) return undefined
+  return new Response(
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Podium</title><p>${BROWSER_TOO_OLD.message}</p>`,
+    {
+      status: 403,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+    },
+  )
+}
+
 function signInCookies(header: string): number {
   return header
     .split(';')
@@ -74,13 +95,13 @@ export function createSecondPortGuard(deps: {
     if (cookie.length > MAX_COOKIE_BYTES || signInCookies(cookie) > 1) return clearCookies(headers)
 
     const verdict = deps.originPolicy(request)
-    if (verdict === 'allowed') return undefined
+    if (verdict === 'allowed') return tooOld(request, true)
     const site = headers.get('sec-fetch-site')
     if (verdict === 'no-origin') {
       if (site === 'same-origin' || site === 'none') return undefined
       if (site === null) {
         headers.delete('cookie')
-        return undefined
+        return tooOld(request, false)
       }
       if (
         request.method === 'GET' &&

@@ -15,9 +15,11 @@
  * WHAT THE APP MAY NOT TOUCH is Podium's sign-in on the same host. The guard on Podium's port
  * (`second-port-guard.ts`) and the sign-in's name (`HTTP_ONLY_DEVICE_SIGN_IN_COOKIE`) see to it. A
  * browser where a script can set a cookie of that name (WebKit, tested) breaks the second. THE TRY
- * on the page here finds such a browser, before any app runs in it. No result is a no.
+ * on the page here finds such a browser, before any app runs in it. No result is a no. One that
+ * says it is WebKit counts as one whatever the try says.
  */
 import { randomBytes } from 'node:crypto'
+import { BROWSER_TOO_OLD, isWebKitAgent } from '@podium/protocol'
 import type { LivePreview } from './live-previews'
 import { TOO_MANY_PEOPLE } from './script-cookies-rule'
 
@@ -130,6 +132,8 @@ export class SecondPort {
         { podiumPreviewPort: true, browserHeaders: request.headers.get('sec-fetch-site') },
         { headers: { 'cache-control': 'no-store' } },
       )
+    if (!request.headers.has('origin') && !request.headers.has('sec-fetch-site'))
+      return say(403, BROWSER_TOO_OLD.message)
     if (!this.mayAsk(request)) return say(403, 'Another site may not use this preview.')
     if (pathname === `${SECOND_PORT_PATHS}enter`) return await this.enter(request)
     if (
@@ -180,7 +184,11 @@ export class SecondPort {
     code.used = true
     if (asked?.control !== true || typeof asked.planted !== 'boolean')
       return say(403, 'This browser keeps no cookies here, so Podium cannot show the app in it.')
-    const planted = asked.planted || cookiesNamed(request, TRY_COOKIE).length > 0
+    // Any of the three is enough. What the browser calls itself makes this stricter, never looser.
+    const planted =
+      asked.planted ||
+      cookiesNamed(request, TRY_COOKIE).length > 0 ||
+      isWebKitAgent(request.headers.get('user-agent') ?? '')
     const attributes = 'Path=/; Secure; HttpOnly; SameSite=Lax'
     const forgetTry = (headers: Headers) => {
       for (const name of [TRY_COOKIE, CONTROL_COOKIE])

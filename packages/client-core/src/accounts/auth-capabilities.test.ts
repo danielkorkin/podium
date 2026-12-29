@@ -1,3 +1,4 @@
+import { BROWSER_TOO_OLD } from '@podium/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import { cookieCredentials, createAuthClient, decideAccount, parseAuthStatus } from './index'
 
@@ -90,4 +91,15 @@ test('validates optional sign-in controls before a deferred gate uses them', asy
     fetch: async () => Response.json({ capabilities, prompt: 'unknown' }),
   })
   expect(await client.fetchSignInOptions('https://workspace.example')).toEqual({ capabilities })
+})
+
+test('a browser the server finds too old reads why it cannot sign in', async () => {
+  const client = createAuthClient({
+    credentials: cookieCredentials,
+    fetch: async () => Response.json(BROWSER_TOO_OLD, { status: 403 }),
+  })
+  expect(await client.login('https://podium.example', 'password')).toEqual({
+    ok: false,
+    error: BROWSER_TOO_OLD.message,
+  })
 })

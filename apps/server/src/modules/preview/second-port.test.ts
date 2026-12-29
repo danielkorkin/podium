@@ -99,10 +99,10 @@ const ask = async (path: string, headers: Record<string, string> = {}, body?: st
     { requestIP: () => ({ address: '127.0.0.1' }) } as unknown as NativeServer<never>,
     { find: () => undefined, secondPort },
   )) as Response
-const enter = async (code: string, cookie = '', result: object = {}) => {
+const enter = async (code: string, cookie = '', result: object = {}, headers = {}) => {
   const answer = await ask(
     '/__podium/enter',
-    cookie ? { cookie } : {},
+    { ...(cookie ? { cookie } : {}), ...headers },
     JSON.stringify({ code, control: true, planted: false, ...result }),
   )
   const set = answer.headers.getSetCookie().find((value) => value.startsWith(`${GRANT_COOKIE}=`))
@@ -211,6 +211,37 @@ describe('a browser where a script can set the name of the sign-in', () => {
     // The cookie itself tells, whatever the page says.
     const told = await enter((await opened()).code, '__Host-Http-podium-try=1')
     expect(told.answer.status).toBe(403)
+  })
+
+  const AGENT = {
+    safari:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Safari/605.1.15',
+    'Chrome on an iPhone':
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/160.0.0.0 Mobile/15E148 Safari/604.1',
+    chrome:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
+    none: '',
+  }
+  it.each(
+    (Object.keys(AGENT) as (keyof typeof AGENT)[]).flatMap((agent) =>
+      [true, false].flatMap((said) => [true, false].map((sent) => ({ agent, said, sent }))),
+    ),
+  )('$agent, page says $said, cookie sent $sent: the strictest of the three counts', async ({
+    agent,
+    said,
+    sent,
+  }) => {
+    const strict = said || sent || agent === 'safari' || agent === 'Chrome on an iPhone'
+    for (const alone of [true, false]) {
+      onePerson = alone
+      const { answer } = await enter(
+        (await opened()).code,
+        sent ? '__Host-Http-podium-try=1' : '',
+        { planted: said },
+        { 'user-agent': AGENT[agent] },
+      )
+      expect(answer.status, `one person: ${alone}`).toBe(strict && !alone ? 403 : 204)
+    }
   })
 
   it('sees nothing without a result', async () => {

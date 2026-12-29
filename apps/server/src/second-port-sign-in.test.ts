@@ -61,7 +61,12 @@ async function server(config: Record<string, unknown>) {
   /** What a page on another port of the host gets, with the person's cookie. */
   const fromAnApp = async (cookie: string) =>
     (await ask('/auth/members/list', SAFARI.mac, cookie, undefined, 'same-site')).status
-  return { signIn, signedIn, fromAnApp }
+  /** Opening Podium in a browser that sends no `Sec-Fetch-Site`. */
+  const inAnOldBrowser = async () =>
+    await fetch(instance.origin, {
+      headers: { host: 'podium.example', 'x-forwarded-proto': 'https', accept: 'text/html' },
+    })
+  return { signIn, signedIn, fromAnApp, inAnOldBrowser }
 }
 
 it('gives Safari a cookie at least as strict as any other server does, and reads no other', async () => {
@@ -91,4 +96,6 @@ it('still refuses an app that was left open when the port was turned off', async
   const pair = `${cookie.name}=${cookie.value}`
   expect(await off.signedIn(SAFARI.mac, pair)).toBe(true)
   expect(await off.fromAnApp(pair)).toBe(403)
+  const old = await off.inAnOldBrowser()
+  expect([old.status, await old.text()]).toEqual([403, expect.stringContaining('too old')])
 }, 60_000)

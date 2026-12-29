@@ -1,3 +1,4 @@
+import { BROWSER_TOO_OLD } from '@podium/protocol'
 import { describe, expect, it } from 'vitest'
 import { createOriginPolicy } from './request-origin'
 import { createSecondPortGuard } from './second-port-guard'
@@ -80,6 +81,39 @@ describe('who reaches Podium while previews have a second port', () => {
   it('is a program with a token; a cookie alone says nothing without the headers', () => {
     expect(ask({})).toBe('token')
     expect(ask({ upgrade: 'websocket' })).toBe('token')
+  })
+})
+
+describe('a browser too old to send Sec-Fetch-Site', () => {
+  const answer = (path: string, headers: Record<string, string>, method = 'GET') =>
+    guard(
+      new Request(`http://podium.example${path}`, {
+        method,
+        headers: { 'x-forwarded-proto': 'https', cookie: `${SIGN_IN}=s`, ...headers },
+      }),
+    )
+  const html = { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' }
+  const page = { origin: 'https://podium.example' }
+
+  it('reads why, when it opens Podium and when it signs in', async () => {
+    const opened = answer('/', html)
+    expect([opened?.status, opened?.headers.get('content-type')]).toEqual([
+      403,
+      'text/html; charset=utf-8',
+    ])
+    expect(await opened?.text()).toContain('at least Safari 16.4')
+    const signsIn = answer('/auth/login', page, 'POST')
+    expect(signsIn?.status).toBe(403)
+    expect(await signsIn?.json()).toEqual(BROWSER_TOO_OLD)
+  })
+
+  it('is not a new browser, a program, the desktop app, or somebody signing out', () => {
+    expect(answer('/', { ...html, ...site('none', 'navigate', 'document') })).toBeUndefined()
+    expect(answer('/auth/login', { ...page, ...site('same-origin') }, 'POST')).toBeUndefined()
+    expect(answer('/', { accept: '*/*' })).toBeUndefined()
+    expect(answer('/', { ...html, authorization: 'Bearer t' })).toBeUndefined()
+    expect(answer('/auth/login', { origin: 'tauri://localhost' }, 'POST')).toBeUndefined()
+    expect(answer('/auth/logout', page, 'POST')).toBeUndefined()
   })
 })
 

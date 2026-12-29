@@ -43,6 +43,8 @@ export const SECOND_PORT_RISKS = [
   '  can sign a signed-out browser in as somebody else. Inviting a second person ends them.',
   '• If a page of the last app is still open in a tab or window, it can read and use the next app',
   '  you preview. Close it first.',
+  '• An old browser that does not send the Sec-Fetch-Site header can no longer sign in to Podium at',
+  '  all, and says so. It takes at least Safari 16.4 (iOS 16.4), Chrome 76 or Firefox 90.',
   '• Previews show one app at a time per browser, and no service workers.',
   '• Tested in Chromium and in Playwright’s WebKit, not in Safari itself and not in Firefox.',
 ].join('\n')

@@ -12,3 +12,13 @@ export const HTTP_ONLY_DEVICE_SIGN_IN_COOKIE = '__Host-Http-podium.session_token
 
 export const deviceSignInCookieName = (scheme: string): string =>
   scheme === 'https:' ? SECURE_DEVICE_SIGN_IN_COOKIE : LOCAL_DEVICE_SIGN_IN_COOKIE
+
+/**
+ * A browser that sends no `Sec-Fetch-Site` cannot be told from another page of the host, so it
+ * cannot sign in to a server whose previews have or had a second port (POD-24).
+ */
+export const BROWSER_TOO_OLD = {
+  error: 'browser_too_old',
+  message:
+    'This browser is too old for this Podium server. Update it: Podium needs at least Safari 16.4, Chrome 76 or Firefox 90 here. If yours is newer, a proxy in between removes the Sec-Fetch-Site header.',
+} as const
