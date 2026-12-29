@@ -418,7 +418,10 @@ export async function withdrawMonitorCommand(
 
 /** What the person approved, newest first, and how many of their monitors live by each. */
 export async function approvedCommandsOf(store: SessionStore, person: UserId) {
-  const approvals = await store.monitorCommands.approvalsOf(person)
+  // Sorted here: the key's index reads one person's few approvals in the order of their content.
+  const approvals = (await store.monitorCommands.approvalsOf(person)).sort((a, b) =>
+    b.approvedAt.localeCompare(a.approvedAt),
+  )
   const counts = await store.monitorCommands.countsByContent(person)
   const names = new Map((await store.machines.listMachines()).map((m) => [m.id, m.name]))
   return approvals.map(({ machineId, ...approval }) => ({

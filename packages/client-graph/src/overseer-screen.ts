@@ -44,7 +44,7 @@ export const OVERSEER_LOG_FILTERS: readonly OverseerLogFilter[] = [
 
 export type OverseerPool = Pick<
   MobxPool,
-  'tables' | 'model' | 'collections' | 'sources' | 'sessionObject'
+  'tables' | 'model' | 'collections' | 'sources' | 'sessionObject' | 'queries'
 >
 
 export function overseerRunsOf(ownerUserId: string): LoaderInstance {
@@ -246,11 +246,15 @@ export class OverseerScreen {
     return this.entries.findLast((entry) => entry.kind === 'noted' || entry.kind === 'said')
   }
 
-  /** My agents: open, on no overseer role, on my tasks or on none. */
+  /**
+   * My running agents, idle ones too: on my tasks or on none. The device always holds every running
+   * session (`session.live`); a parked one only while some view reads it, so none is listed.
+   */
   @lazy({ equals: compareShallow }) get agents(): readonly SessionModel[] {
     const out: SessionModel[] = []
-    for (const id of this.deps.pool.tables.session?.keys() ?? []) {
-      const session = this.deps.pool.sessionObject(id)
+    const { pool } = this.deps
+    for (const id of pool.queries.ids({ kind: 'headerSessions' })) {
+      const session = pool.sessionObject(id)
       if (!session.onRoster || !session.open) continue
       if (session.issueId && !this.taskOf(session)?.inPersonalSet) continue
       out.push(session)

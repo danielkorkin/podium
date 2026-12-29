@@ -55,6 +55,8 @@ function world(run: object) {
     server.put('session', 's-mine', session('s-mine', { issueId: 'mine' }))
     server.put('session', 's-other', session('s-other', { issueId: 'other' }))
     server.put('session', 's-loose', session('s-loose'))
+    server.put('session', 's-asleep', session('s-asleep', { status: 'hibernated' }))
+    server.put('session', 's-ended', session('s-ended', { status: 'exited' }))
     server.put('session', 's-shell', session('s-shell', { agentKind: 'shell' }))
     server.put('session', 'overseer', session('overseer', { role: 'overseer' }))
   }
@@ -111,7 +113,7 @@ describe('the overseer screen', () => {
     expect(screen.log.map((entry) => entry.entryId)).toEqual(['old'])
   })
 
-  it('watches my open agents: no overseer, no shell, and none on a task that is not mine', async () => {
+  it('watches my running agents: none parked or ended, no overseer, no shell, and none on a task that is not mine', async () => {
     const { screen, device } = await opened({})
     disposers.push(autorun(() => void screen.agents))
     await device.settle()

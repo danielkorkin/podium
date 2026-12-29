@@ -7,7 +7,7 @@
  * of a request the server filed. Not synced, so no write here is captured.
  */
 import type { UserId } from '@podium/model'
-import { count, desc, eq, sql } from 'drizzle-orm'
+import { count, eq, sql } from 'drizzle-orm'
 import type { monitorCommandApprovals, monitorCommands } from '../migrations/schema'
 import type { StoreTables, WorkspaceDb, WorkspaceQueries } from './executor/sync-drizzle'
 import { inWorkspace, param, prepared, WORKSPACE } from './executor/sync-drizzle'
@@ -131,7 +131,7 @@ const approvalsOfPerson = prepared((db, t) =>
         eq(t.monitorCommandApprovals.userId, param(t.monitorCommandApprovals.userId, 'userId')),
       ),
     )
-    .orderBy(desc(t.monitorCommandApprovals.approvedAt), t.monitorCommandApprovals.hash)
+    .orderBy(t.monitorCommandApprovals.hash)
     .prepare(),
 )
 
@@ -240,7 +240,7 @@ export class MonitorCommandsRepository {
     return (await approvalOf(this.db).get({ userId, hash })) !== undefined
   }
 
-  /** Everything the person allows, newest first. */
+  /** Everything the person allows, in the order of its content's hash. */
   async approvalsOf(userId: UserId): Promise<MonitorCommandApproval[]> {
     return await approvalsOfPerson(this.db).all({ userId })
   }
