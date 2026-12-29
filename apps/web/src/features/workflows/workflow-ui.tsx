@@ -27,7 +27,7 @@ export function Empty({ children }: { children: string }): JSX.Element {
 export function statusClass(status: string): string {
   if (status === 'complete') return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
   if (status === 'blocked') return 'bg-destructive/10 text-destructive'
-  if (status === 'active') return 'bg-primary/10 text-primary'
+  if (status === 'active') return 'bg-live/10 text-live'
   return 'bg-muted text-muted-foreground'
 }
 

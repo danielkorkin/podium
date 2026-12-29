@@ -7,7 +7,6 @@ import type { IssueId, MachineId } from '@podium/model/browser'
 import { machinePathBasename } from '@podium/model/browser'
 import type { HostMemoryBreakdown as Breakdown } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
-import { Loader2 } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 import { usePoolHeaderMetrics, usePoolPanelMetric } from '@/app/header-data'
@@ -16,6 +15,7 @@ import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useIssueActionOutcome } from '@/features/issues/issue-action-ending'
 import { useClock } from '@/lib/clock-hooks'
@@ -266,7 +266,7 @@ function HibernationNote({
       <button
         data-pressable
         type="button"
-        className="cursor-pointer self-start border-0 bg-transparent p-0 text-left text-primary underline underline-offset-2 hover:no-underline"
+        className="cursor-pointer self-start border-0 bg-transparent p-0 text-left text-info underline underline-offset-2 hover:no-underline"
         onClick={onOpenSettings}
       >
         Idle sessions settings
@@ -298,12 +298,12 @@ function BreakdownBody({
         <span className="text-muted-foreground">{mem.pct}%</span>
       </div>
       <div className="flex h-1.5 overflow-hidden rounded-[3px] bg-secondary" role="presentation">
-        <span className="h-full bg-primary" style={{ width: seg(agentBytes) }} />
+        <span className="h-full bg-text-strong" style={{ width: seg(agentBytes) }} />
         <span className="h-full bg-success" style={{ width: seg(projectBytes) }} />
         <span className="h-full bg-border" style={{ width: seg(data.otherBytes) }} />
       </div>
       <div className="-mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-        <LegendSwatch className="bg-primary" label="Agents" />
+        <LegendSwatch className="bg-text-strong" label="Agents" />
         <LegendSwatch className="bg-success" label="Project processes" />
         <LegendSwatch className="bg-border" label="Other" />
       </div>
@@ -529,7 +529,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
       )}
       {!inventory ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+          <Spinner size={12} />
           <span>Reading git worktrees…</span>
         </div>
       ) : remaining.length === 0 && held.length === 0 && orphans.length === 0 ? (
@@ -585,7 +585,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
                 <button
                   data-pressable
                   type="button"
-                  className="flex-none cursor-pointer border-0 bg-transparent p-0 text-[11px] text-primary underline underline-offset-2 disabled:opacity-50 hover:no-underline"
+                  className="flex-none cursor-pointer border-0 bg-transparent p-0 text-[11px] text-info underline underline-offset-2 disabled:opacity-50 hover:no-underline"
                   disabled={busy || Boolean(c.protectedReason)}
                   aria-label={`Free ${c.title}`}
                   onClick={() => setConfirming([c.issueId])}
@@ -599,7 +599,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
       )}
       {busy && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+          <Spinner size={12} />
           <span>Freeing…</span>
         </div>
       )}
@@ -641,7 +641,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
                 <button
                   data-pressable
                   type="button"
-                  className="text-[11px] text-primary underline underline-offset-2 hover:no-underline"
+                  className="text-[11px] text-info underline underline-offset-2 hover:no-underline"
                   onClick={() =>
                     setReviewingOrphan((current) => (current === orphan.path ? null : orphan.path))
                   }

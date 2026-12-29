@@ -2,21 +2,13 @@ import { ONBOARDING_VPS_SERVER_DRAFT_KEY } from '@podium/client-core/ui-state'
 import { createLogger } from '@podium/logger'
 import { isServerReadiness } from '@podium/model'
 import { buildVpsBootstrapCommand, type VpsReleaseChannel } from '@podium/runtime/vps-bootstrap'
-import {
-  ArrowRight,
-  Check,
-  Copy,
-  LoaderCircle,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react'
+import { ArrowRight, Check, Copy, RefreshCw, Server, ShieldCheck, Terminal } from 'lucide-react'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseServerOrigin, type Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import {
   parseSettingsText,
   serializeSettingsText,
@@ -295,11 +287,7 @@ export function VpsFirstActivation({
                 role="status"
                 className="flex items-center gap-2 px-4 py-3.5 text-[12.5px] leading-[1.6] text-[#8a9099]"
               >
-                <LoaderCircle
-                  size={14}
-                  className="flex-none animate-spin text-[#d9b477] motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
+                <Spinner className="flex-none" />
                 Reading which release train this Podium installs from…
               </p>
             ) : (

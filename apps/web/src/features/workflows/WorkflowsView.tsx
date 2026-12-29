@@ -73,7 +73,7 @@ export function WorkflowsView(): JSX.Element {
             className={cn(
               'border-b-2 px-3 py-2 text-xs font-medium',
               tab === id
-                ? 'border-primary text-foreground'
+                ? 'border-text-strong text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >

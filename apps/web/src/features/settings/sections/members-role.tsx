@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { MEMBER_ROLE_OPTIONS } from './members-data'
 
 /** Selecting a role opens confirmation; it must not announce a save yet. */
@@ -12,19 +12,13 @@ export function MemberRoleControl({
   disabled?: boolean
 }) {
   return (
-    <fieldset aria-label="Role" className="settings-segmented" disabled={disabled}>
-      {MEMBER_ROLE_OPTIONS.map((option) => (
-        <Button
-          key={option.value}
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </Button>
-      ))}
-    </fieldset>
+    <SegmentedControl
+      size="sm"
+      label="Role"
+      value={value}
+      options={MEMBER_ROLE_OPTIONS}
+      disabled={disabled}
+      onValueChange={(role) => onChange(role as 'member' | 'admin')}
+    />
   )
 }

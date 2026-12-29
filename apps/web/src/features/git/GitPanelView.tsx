@@ -9,6 +9,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { GitStamp } from '@/components/GitStamp'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { CheckpointsSection, RestoreDialog, RowAction } from './CheckpointsSection'
 import { DiffSheet } from './DiffSheet'
@@ -179,7 +180,7 @@ export const GitPanelView = observer(function GitPanelView({
           disabled={loading}
           onClick={() => void refresh()}
         >
-          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+          {loading ? <Spinner size={12} /> : <RefreshCw size={12} aria-hidden="true" />}
         </Button>
       </div>
 

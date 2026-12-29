@@ -8,6 +8,7 @@ import { observer } from 'mobx-react-lite'
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { serverConfig } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { authRequest } from '@/features/setup/member-api'
 import { useClock } from '@/lib/clock-hooks'
 import { AdminViewerError } from '../AdminViewerError'
@@ -196,20 +197,16 @@ const WorkspaceAccess = observer(function WorkspaceAccess({
               : 'Every sign-in that has not expired.'
           }
           action={
-            <fieldset aria-label="Filter sign-ins" className="settings-segmented">
-              {(['everyone', 'phones'] as const).map((value) => (
-                <Button
-                  key={value}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                >
-                  {value === 'everyone' ? 'Everyone' : 'Phones'}
-                </Button>
-              ))}
-            </fieldset>
+            <SegmentedControl
+              size="sm"
+              label="Filter sign-ins"
+              value={filter}
+              options={[
+                { value: 'everyone', label: 'Everyone' },
+                { value: 'phones', label: 'Phones' },
+              ]}
+              onValueChange={setFilter}
+            />
           }
         >
           {answer.error && (

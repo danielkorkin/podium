@@ -1,6 +1,7 @@
 import { useCommands } from '@podium/client-core/react'
 import type { SessionView } from '@podium/client-core/session-values'
 import type { Trpc } from '@/app/trpc'
+import { Spinner } from '@/components/ui/spinner'
 /**
  * THE READ-ONLY SURFACES (POD-408) — what a `parked` or `ended` panel shows,
  * and the bar a live CLI shows when its machine is offline (POD-4629).
@@ -24,7 +25,7 @@ import {
   sessionTransitionLabel,
 } from '@podium/client-core/values'
 import type { SessionId } from '@podium/model/browser'
-import { AlertTriangle, Check, Loader2, Minus, Moon, RotateCcw, WifiOff } from 'lucide-react'
+import { AlertTriangle, Check, Minus, Moon, RotateCcw, WifiOff } from 'lucide-react'
 import { type JSX, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { type LifecycleAction, recoveryAction } from './lifecycle-actions'
@@ -419,7 +420,7 @@ export function LifecycleTransitionBar({
         data-testid="lifecycle-transition"
       >
         <span className="pane-state-bar-mark" aria-hidden="true">
-          <Loader2 size={13} strokeWidth={1.7} className="animate-spin" />
+          <Spinner />
         </span>
         <span className="pane-state-bar-copy">
           <span className="pane-state-bar-word">{label}</span>

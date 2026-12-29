@@ -1,6 +1,7 @@
 /**
  * Shared row primitives and account/provider labels for settings pages.
  */
+
 import { SETTINGS_PATH_TIERS, settingsTierForPath } from '@podium/model/browser'
 import type { HarnessDescriptorWire } from '@podium/protocol'
 import type { ApiProvider, HarnessAgent, PodiumSettings } from '@podium/runtime'
@@ -21,6 +22,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented'
 import {
   Select,
   SelectContent,
@@ -413,21 +415,14 @@ export function SegmentedRow<T extends string>({
       pending={change.pending || props.pending}
       readOnlyValue={options.find((o) => o.value === value)?.label ?? value}
     >
-      <fieldset aria-label={props.label} className="settings-segmented">
-        {options.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-pressed={value === option.value}
-            disabled={option.disabled || change.pending}
-            onClick={() => void change.run(option.value, value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </fieldset>
+      <SegmentedControl
+        size="sm"
+        label={props.label}
+        value={value}
+        options={options}
+        disabled={change.pending}
+        onValueChange={(next) => void change.run(next, value)}
+      />
     </Row>
   )
 }

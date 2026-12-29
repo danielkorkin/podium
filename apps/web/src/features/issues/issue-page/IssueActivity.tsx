@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/spinner'
 import { issueObserver as observer } from './issue-observer'
 
 /**
@@ -476,7 +477,7 @@ const AssistantRefresh = observer(function AssistantRefresh({
       disabled={busy || refreshing}
       onClick={onRefresh}
     >
-      <RefreshCw size={13} aria-hidden="true" className={refreshing ? 'animate-spin' : undefined} />
+      {refreshing ? <Spinner size={14} /> : <RefreshCw size={13} aria-hidden="true" />}
     </Button>
   )
 })

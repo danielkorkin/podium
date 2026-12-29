@@ -264,11 +264,31 @@ A *field* of white cards floating on grey is still refused. Paper floats one car
 
 Refined and restrained: quiet borders, subtle states, nothing decorative. Every control is compact (32px default height) and instrument-precise.
 
+### The shared set
+Use these from `src/components/ui` before writing markup. `harness/controls.html` draws each one in every state ([how to open it](harness/README.md)).
+
+| You need | Use |
+|---|---|
+| An action | `Button`; `IconButton` when it is only an icon (its `label` is required) |
+| A name or reason on hover | `Hint`, not `title`. Pass `disabled` to explain a disabled control |
+| A shortcut | `Shortcut keys="mod+k"`; `Kbd` for one key |
+| One of a few, all visible | `SegmentedControl`; `Tabs` to switch panels; `RadioGroup` when each needs a sentence; past about five, `Select` |
+| A menu | `DropdownMenu`; on right-click, `ContextMenu` around the same rows |
+| A row that opens something | `ListRow`; in Settings, `EntityRow` |
+| A count, a kind, a state | `Badge`; `StatusWord` for a state in running text |
+| Nothing here, waiting, failed | `EmptyState`, `LoadingState`, `ErrorState`; `InlineError` beside the thing that failed |
+| A message that stays while true | `Notice` (`info`, `offline`, `warning`, `error`). For passing news, a toast |
+| A question before something destructive | `useConfirm`, never `window.confirm` |
+
+The smallest click area is 24px, even when the mark is smaller.
+
 ### Buttons
 - **Shape:** 6px corners (`rounded-md`); 32px tall by default, 28px `sm`, 24px `xs`, with matching icon squares. Text is `type-primary`, `type-secondary` at `xs`.
 - **Primary:** Bisque fill, darkest ink, 500 weight, a 1px rim; hover dims the fill to 80%.
-- **Hover / Press:** State changes take `--motion-state` (150ms); a press moves down 1px in `--motion-press` (100ms).
-- **Outline / Secondary / Ghost:** Outline uses the input border over a translucent chip fill; secondary mixes 5% foreground into its surface on hover; ghost only gains a muted wash. Destructive is a 10–20% red tint with red text — never a solid red slab.
+- **Hover / Press:** State changes take `--motion-state` (150ms); a press darkens and moves down 1px in `--motion-press` (100ms).
+- **Hover on white:** nothing is lighter than white, so rows, ghost buttons and menu items hover with `bg-wash` and hold with `bg-wash-strong`, a share of the text color that shows on every surface in both themes.
+- **Pending:** the `pending` prop locks the button, keeps its width and shows a `Spinner`.
+- **Outline / Secondary / Ghost:** Outline uses the strong border over the chip fill; secondary mixes 5% foreground into its surface on hover; ghost only gains a wash. Destructive is a 10–20% red tint with red text — never a solid red slab.
 
 ### Focus
 **One indicator: `outline: var(--focus-ring)`, 2px solid `--ring`, 2px outside the control.** Buttons, switches, checkboxes and anything marked `data-pressable` have it already. Never write `outline-none` on a control without drawing the ring some other way. Fields are the exception: the caret already says where you are, so they take a solid ring-colored border and a soft 3px halo.
@@ -291,11 +311,17 @@ An action that appears on hover must also appear when the keyboard reaches it. M
 - **Focus:** Solid ring-colored border with a 3px halo at 50%.
 - **Error / Disabled:** Invalid controls get a destructive border and a red halo; disabled drops to 50% opacity and loses pointer events.
 
+### Switches, checkboxes, radios
+On is ink (`--text-strong`), not bisque: a setting that is on asks nothing of anyone. Off is an outline.
+
+### Menus
+Arrow keys, Home, End and typing move; Right and Left open and close a submenu; Escape closes and gives focus back. A row that cannot run stays, disabled, with the reason in `description`. A right-click menu closes when the row it hangs from scrolls away.
+
 ### Native controls
 Selects, date fields, radios and scrollbars follow the theme through `color-scheme`, which each theme block sets. Embedded pages opt out (`iframe { color-scheme: normal }`).
 
 ### Keycaps
-There is no shared keycap component yet; several places style `<kbd>` on their own. Until one exists, match an existing keycap (micro mono, 4px radius, `--border-strong` edge) instead of inventing another.
+`Shortcut` writes ⌘ on Apple hardware and Ctrl elsewhere, and `IconButton` announces the same keys. Put a shortcut in a hint or at the end of a menu row, not in the control's own label. Some features still style `<kbd>` themselves; replace those when you touch them.
 
 ### Navigation
 - **Shell:** A 48px command bar over independently folding columns: sidebar | flight deck | stage | dock | rail, closed by a 28px status strip. Every section is resizable. The sidebar is persistent chrome and stays mounted in every mode; the flight deck, dock and rail are workspace instruments and go with it.
@@ -347,7 +373,7 @@ Tasks use identifiers, titles, hierarchy, and semantic status indicators. Task s
 ### Agent State Grammar (signature)
 The working mark (an eight-dot braille cell, lit by a travelling wave) plus a counting mono timer are the canonical perpetual motion, running only while an agent computes. Phase changes are single one-shot morphs (~150–400ms, ease-out), then total stillness. Live activity reads calm blue (#6f9dff on dark, #2a62f0 on paper); red is reserved for alerts and destructive actions (POD-166 R10). No new pulses, glows or breathing rings.
 
-**What the code still does otherwise.** About twenty files spin an icon (`animate-spin`) and five pulse (`animate-pulse`), mostly for loading rather than for an agent computing. Use the working mark for agents and `Button`'s `pending` for an action in progress; do not add another spinner. Replacing the old ones belongs to the shared components work.
+**Loading is not computing.** `Spinner` is for anything that is not an agent at work: a request, a save, a page. It inherits the text color and stops under reduced motion. Do not write `animate-spin`. Five older loading marks still pulse (`animate-pulse`: Settings, Git, Concertmaster, the git stamp, reconnecting); replace them with `LoadingState` when you touch them.
 
 **The predicate, not the device (POD-516 R3).** What licenses perpetual motion is not *being the working mark* — it is being driven by "an agent is computing right now". A surface may render that same fact as its own texture provided it gates on the identical predicate the mark gates on, and provided it is the texture of the thing the fact is about rather than a second signal beside it. The worklist row's progress meter is the sanctioned instance: its running segment sweeps (1.6s ease-in-out) only while a session on that row is actually working, so a parked `in_progress` task and a stopped fleet both leave the row completely still. Anything whose motion would outlive the computing it depicts is still forbidden.
 

@@ -1,5 +1,5 @@
 import { type ComponentProps, forwardRef, type ReactElement } from 'react'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Hint } from '@/components/ui/hint'
 
 /** Disabled controls still explain their value and how to make a choice. */
 export function ControlHelp({
@@ -12,20 +12,9 @@ export function ControlHelp({
   children: ReactElement
 }) {
   return (
-    <TooltipProvider>
-      <Tooltip>
-        {disabled ? (
-          <TooltipTrigger render={<span className="inline-flex min-w-0" />}>
-            {children}
-          </TooltipTrigger>
-        ) : (
-          <TooltipTrigger render={children} />
-        )}
-        <TooltipContent side="top" className="max-w-[20rem] text-left">
-          {help}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Hint label={help} disabled={disabled}>
+      {children}
+    </Hint>
   )
 }
 

@@ -9,6 +9,7 @@ import {
   selectedFirstTaskRepository,
 } from '@podium/client-core/new-task'
 import { useFirstTaskRepositoryPicker } from '@podium/client-core/react'
+import { Spinner } from '@/components/ui/spinner'
 
 export { COORDINATOR_PROMPT, countWords } from '@podium/client-core/new-task'
 export { useFirstTaskRepositoryPicker } from '@podium/client-core/react'
@@ -55,7 +56,7 @@ import {
   machinePathBasename,
   machinePresence,
 } from '@podium/model/browser'
-import { ChevronDown, Folder, LoaderCircle, Monitor, Paperclip } from 'lucide-react'
+import { ChevronDown, Folder, Monitor, Paperclip } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AttachmentStrip } from '@/features/chat/AttachmentStrip'
@@ -1260,7 +1261,7 @@ export function ColdStartComposer({
                   }
                 >
                   {busy ? (
-                    <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                    <Spinner size={16} />
                   ) : (
                     <>
                       Start task
@@ -1279,11 +1280,7 @@ export function ColdStartComposer({
                 role="status"
               >
                 <div className="inline-flex items-center gap-2.5 rounded-lg bg-bar px-4 py-3 text-[12px] text-foreground shadow-[inset_0_0_0_1px_var(--border-strong),0_12px_30px_var(--carve-popover-near)]">
-                  <LoaderCircle
-                    size={15}
-                    className="animate-spin text-primary"
-                    aria-hidden="true"
-                  />
+                  <Spinner size={16} />
                   Starting your task…
                 </div>
               </div>

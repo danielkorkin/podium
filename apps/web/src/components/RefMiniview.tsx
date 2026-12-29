@@ -13,7 +13,6 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  LoaderCircle,
   MessagesSquare,
   PanelRight,
   Play,
@@ -37,6 +36,7 @@ import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { DropdownMenuOwner } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { IssueChipLiveness } from '@/features/chat/IssueChipLiveness'
 import { useChatReferenceMachines } from '@/features/chat/use-chat-context'
 import { BodyPending } from '@/features/issues/BodyPending'
@@ -621,7 +621,7 @@ function IssueActions({
             onClick={promote}
           >
             {promoting === 'busy' ? (
-              <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
+              <Spinner />
             ) : promoting === 'done' ? (
               <Check size={13} className="animate-in zoom-in-50 text-success" aria-hidden="true" />
             ) : (
@@ -642,7 +642,7 @@ function IssueActions({
           onClick={start}
         >
           {starting === 'busy' ? (
-            <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
+            <Spinner />
           ) : starting === 'done' ? (
             <Check size={13} className="animate-in zoom-in-50" aria-hidden="true" />
           ) : (

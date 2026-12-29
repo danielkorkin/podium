@@ -4,12 +4,13 @@ import type { IssueViewModel } from '@podium/client-core/replica'
 import { agentSettingsDraft } from '@podium/client-graph/write/agent-settings-draft'
 import type { IssueUpdatePatch } from '@podium/commands'
 import { asMachineId, HOST_REPOS } from '@podium/model/browser'
-import { Check, ChevronDown, LoaderCircle } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, useEffect, useMemo, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuOwner } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { machineOptionLabel, useMachineChoices } from '@/features/machines/machine-choices'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
@@ -126,7 +127,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
           <span role="status" className="flex items-center gap-1 text-[11px] text-muted-foreground">
             {state === 'saving' && (
               <>
-                <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
+                <Spinner size={12} />
                 Saving…
               </>
             )}

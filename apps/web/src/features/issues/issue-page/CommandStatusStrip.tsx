@@ -14,9 +14,9 @@
  * Every device shows the same thing: the words come from the record and its kind's declaration
  * (`EffectModel.statusText`), never from this screen.
  */
+
 import { useCommands, useUiValue } from '@podium/client-core/react'
 import { asSessionId, isIssueClosed } from '@podium/model/browser'
-import { LoaderCircle } from 'lucide-react'
 import type { JSX } from 'react'
 import { Suspense, useState } from 'react'
 import { toast } from 'sonner'
@@ -24,6 +24,7 @@ import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
 import { cn } from '@/lib/utils'
@@ -139,9 +140,7 @@ export function CommandStatusStripView({
       {view.rows.map((row) => (
         <div key={row.id} className="flex flex-col gap-0.5" data-command-tone={row.tone}>
           <div className="flex flex-wrap items-start gap-x-2 gap-y-1 sm:flex-nowrap sm:items-center">
-            {row.tone === 'running' && (
-              <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
-            )}
+            {row.tone === 'running' && <Spinner size={12} />}
             <strong className="min-w-0 flex-1 font-medium sm:shrink-0 sm:flex-none sm:whitespace-nowrap">
               {row.title}
             </strong>

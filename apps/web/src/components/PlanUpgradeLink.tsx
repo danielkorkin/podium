@@ -5,7 +5,7 @@ export function PlanUpgradeLink({ url }: { url?: string }) {
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="font-medium text-primary underline underline-offset-2"
+      className="font-medium text-info underline underline-offset-2"
     >
       Upgrade
     </a>

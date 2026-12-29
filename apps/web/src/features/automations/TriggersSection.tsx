@@ -1,7 +1,7 @@
 import { useCommands, useCurrentPrincipal } from '@podium/client-core/react'
 import type { SubscriptionModel } from '@podium/client-graph/models'
 import { mySubscriptions } from '@podium/client-graph/workflow-views'
-import { Bell, CircleCheck, LoaderCircle, Plus, Trash2 } from 'lucide-react'
+import { Bell, CircleCheck, Plus, Trash2 } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
@@ -150,7 +151,7 @@ export function TriggersSection({ trpc }: { trpc: Trpc }): JSX.Element {
 
       {pool === null ? (
         <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-3 text-[12px] text-muted-foreground">
-          <LoaderCircle size={14} aria-hidden="true" className="animate-spin" /> Loading triggers…
+          <Spinner /> Loading triggers…
         </div>
       ) : subs.length === 0 ? (
         <div className="rounded-md border border-border border-dashed bg-card px-3 py-4 text-center text-[12px] text-muted-foreground">

@@ -17,6 +17,7 @@ import { readSessions } from '@/app/command-launch-readers'
 import { OPEN_RIGHT_PANEL_EVENT } from '@/app/shell-state'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
+import { Spinner } from '@/components/ui/spinner'
 import { useConversation } from '@/features/chat/use-conversation'
 import { LimitOfferNotice } from '@/features/credentials/session/LimitOfferNotice'
 import {
@@ -1046,10 +1047,7 @@ export const AgentPanel = observer(function AgentPanel({
         >
           {!resumeTimedOut && (
             <>
-              <span
-                className="size-[22px] animate-spin rounded-full border-2 border-zinc-700 border-t-zinc-300"
-                aria-hidden="true"
-              />
+              <Spinner size={24} />
               <span>Starting {namedAgent ? panelLabel(namedAgent) : 'session'}…</span>
             </>
           )}
@@ -1522,12 +1520,7 @@ function TerminalStartupOverlay({
                     it is dropped the moment that claim stops being credible
                     [POD-2290] — a stalled mount says so in words instead of
                     animating over a wait that is not going to end. */}
-      {overlay.kind !== 'stalled' && overlay.kind !== 'awaiting-machine' && (
-        <span
-          className="size-[22px] animate-spin rounded-full border-2 border-zinc-700 border-t-zinc-300"
-          aria-hidden="true"
-        />
-      )}
+      {overlay.kind !== 'stalled' && overlay.kind !== 'awaiting-machine' && <Spinner size={24} />}
       <span data-testid="startup-headline">
         {overlay.kind === 'awaiting-machine'
           ? 'Waiting for this machine'

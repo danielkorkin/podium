@@ -11,7 +11,7 @@ import type {
   ContextLastRequest,
   ContextQuantity,
 } from '@podium/model/browser'
-import { ChevronDown, Shrink } from 'lucide-react'
+import { ChevronDown, Shrink, X } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -19,6 +19,7 @@ import { usePanelVisible } from '@/app/panel-visible'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { useAgeNow } from '@/lib/clock-hooks'
 import { MENU_HOVER_CARD } from '@/lib/menu-surface'
 import { cn } from '@/lib/utils'
@@ -159,6 +160,7 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
         id={triggerId}
         ref={trigger}
         type="button"
+        data-pressable
         openOnHover
         delay={180}
         closeDelay={120}
@@ -167,11 +169,11 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
         data-determinate={ratio !== undefined}
         aria-label={label}
         className={cn(
-          'relative inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] px-1.5',
-          'text-muted-foreground hover:bg-hairline-soft hover:text-text-strong',
+          'relative inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5',
+          'text-muted-foreground hover:bg-wash hover:text-text-strong aria-expanded:bg-wash',
+          // An old reading keeps readable text; the dot and the panel say it is old.
+          session.contextState === 'stale' && 'text-text-dim',
           high && 'text-warning hover:text-warning',
-          session.contextState === 'stale' && 'opacity-60',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         )}
         onPointerDown={() => {
           pointerFocus.current = true
@@ -205,7 +207,7 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
           )}
           {ratio === undefined && <path d="M9 12h6" stroke="currentColor" strokeWidth="1.5" />}
         </svg>
-        <span aria-hidden="true" className="font-mono text-[11px] leading-none tabular-nums">
+        <span aria-hidden="true" className="font-mono type-micro leading-none tabular-nums">
           {percent === undefined ? '—' : `${percentages.format(percent)}%`}
         </span>
         {session.contextState === 'stale' && (
@@ -221,7 +223,7 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
           align="start"
           sideOffset={8}
           collisionPadding={12}
-          className="isolate z-50"
+          className="isolate z-(--layer-popover)"
         >
           <Popover.Popup
             ref={popup}
@@ -236,7 +238,7 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
             className={cn(
               MENU_HOVER_CARD,
               'w-[338px] max-w-[calc(100vw-24px)] max-h-[min(32rem,var(--available-height))]',
-              'flex flex-col overflow-hidden rounded-[12px] bg-popover p-0',
+              'flex flex-col overflow-hidden rounded-xl bg-popover p-0',
               'text-[11px] leading-relaxed outline-none',
             )}
           >
@@ -248,11 +250,12 @@ const ContextCircle = observer(function ContextCircle({ session }: { session: Se
                 <ContextReadingBadge session={session} />
                 <Popover.Close
                   type="button"
-                  aria-label="Close context usage"
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded text-text-dim hover:bg-hairline-soft focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  ×
-                </Popover.Close>
+                  render={
+                    <IconButton label="Close context usage" hint={false} size="xs">
+                      <X aria-hidden="true" />
+                    </IconButton>
+                  }
+                />
               </div>
             </div>
             <div
@@ -337,7 +340,7 @@ const CompactAction = observer(function CompactAction({ session }: { session: Se
         type="button"
         variant="outline"
         size="sm"
-        className="h-8 w-full gap-2 rounded-[6px] border-hairline-bar bg-transparent text-[11px] font-medium text-text-strong shadow-none hover:bg-hairline-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-hairline-bar dark:bg-transparent dark:hover:bg-hairline-soft"
+        className="w-full"
         data-testid="context-compact"
         aria-describedby={hintId}
         disabled={waits}

@@ -1,7 +1,8 @@
-import { CheckCircle2, LoaderCircle, RotateCcw } from 'lucide-react'
+import { CheckCircle2, RotateCcw } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import type { ShellRestart } from './restart-shell'
 
 /**
@@ -93,13 +94,7 @@ export function ActivationHandoffPanel({
             {title}
           </strong>
           <p className="mt-1 flex items-center gap-1.5 text-[12.5px] leading-[1.5] text-[#93b7a3]">
-            {waiting && (
-              <LoaderCircle
-                size={13}
-                className="flex-none animate-spin motion-reduce:animate-none"
-                aria-hidden="true"
-              />
-            )}
+            {waiting && <Spinner className="flex-none" />}
             {waiting ? restartingDetail : restartDetail}
           </p>
         </div>

@@ -3316,66 +3316,44 @@
     },
     {
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
-      "holder": "IssueContextMenu/IssueContextMenu",
+      "holder": "IssueContextMenu/IssueContextMenu/submenuItems/callback",
       "rule": "consume:map",
-      "tokens": "216a671b00590b3622c7ea6c4a8651e973a9adbc23c7a2fd32be20a237d42ea1",
+      "tokens": "1b624c3be5a64dd4a35f86c3e29d9a63e90e3282b143c5adacda4d8d1a2b45dc",
       "gate": [
         "exit:then:76f123297670b5a163440e69aeda15a69e75e517f0b03f56f0c40859ebf71a7d",
         "exit:then:c6f4dae444f8a54d4e095bf0f49d5e62cda06c9f73521f138f21e11eadb25806",
-        "exit:then:5d2f098af2a49949ea47cd1995ace016f9748b9b92eebaf4f7d6775c60d5e819"
+        "exit:then:5d2f098af2a49949ea47cd1995ace016f9748b9b92eebaf4f7d6775c60d5e819",
+        "exit:then:9da0a2ccebc82e6a523da4c9fcda5b44da8d90807f88d3774e4489c56c22d643"
       ],
       "origin": [
         "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
         "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
       ],
-      "fingerprint": "0ac22698c6778002d2fd7cffe571ae9e25f7f3049f8b806a6cad53e4228f4093",
+      "fingerprint": "8869ae372072f771674bfcec5d33fc8fdb29c2ad95dae606fc12c66a9fe939c5",
       "count": 1,
       "classification": "visible output",
       "owner": "POD-5672",
       "trigger": "An opened Handoff submenu requests its destination choices.",
       "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
-      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced.",
-      "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
-    },
-    {
-      "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
-      "holder": "IssueContextMenu/IssueContextMenu",
-      "rule": "loop:for-of",
-      "tokens": "c424071cfc357d9d7b97a90f928d92d29d5abd20449d542db7213b907e9b03c5",
-      "gate": [
-        "exit:then:76f123297670b5a163440e69aeda15a69e75e517f0b03f56f0c40859ebf71a7d",
-        "exit:then:c6f4dae444f8a54d4e095bf0f49d5e62cda06c9f73521f138f21e11eadb25806",
-        "exit:then:5d2f098af2a49949ea47cd1995ace016f9748b9b92eebaf4f7d6775c60d5e819"
-      ],
-      "origin": [
-        "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
-        "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
-      ],
-      "fingerprint": "8356f63db3421dcde18afdc16efe5ce9a172003d3f4171c14153ffaf2caba707",
-      "count": 1,
-      "classification": "visible output",
-      "owner": "POD-5672",
-      "trigger": "An opened Handoff submenu requests its destination choices.",
-      "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
-      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced.",
+      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-210: the menu moved to the shared ContextMenu rows; same collection, same open-menu demand. The options now map only for the open submenu. Predecessor: 0ac22698c6778002d2fd7cffe571ae9e25f7f3049f8b806a6cad53e4228f4093.",
       "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
     },
     {
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
       "holder": "IssueContextMenu/IssueContextMenu/choiceViews",
       "rule": "reader-summary",
-      "tokens": "17994dcb795857d0f6b5bb4eaf5c3f0d6b92444928f250e850d5bca91a38f66e",
+      "tokens": "31f533b80bcbb22bc666691c9c5edb8e780b09aad5a3f520e17695796b10a88f",
       "gate": [],
       "origin": [
         "86ea9df660f0f4ecbc862c4893ac26bbb1de968a0a06d26d6812b68ebc44dcad"
       ],
-      "fingerprint": "f219440dd50509b669b8f5720cb9575923062353ef48057abd5eb93fd62265a8",
+      "fingerprint": "7001344929de9e5558976f9ec6ec3dc93220b30136fda1f6c7957e82cb686f0a",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5866",
       "trigger": "Invocation of IssueContextMenu/IssueContextMenu/choiceViews",
       "bound": "Opening ownership bounds lifetime, not collection cardinality; the existing collection path still requires a named-demand or cardinality bound.",
-      "reason": "Per-opening context and query ownership expose the existing reader-summary collection path. This lifetime change does not claim to repair its collection work. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged.",
+      "reason": "Per-opening context and query ownership expose the existing reader-summary collection path. This lifetime change does not claim to repair its collection work. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-210: the open submenu is stored as its name instead of an object; the read is unchanged. Predecessor: f219440dd50509b669b8f5720cb9575923062353ef48057abd5eb93fd62265a8.",
       "guard": "Exact fingerprint and multiplicity only; POD-5866 opening tests prove release, and speed:structural compares work with the pilot baseline. This entry is not a collection-work fix."
     },
     {
@@ -31191,7 +31169,7 @@
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
       "holder": "IssueContextMenu/IssueContextMenu/renderedEntries",
       "rule": "consume:map",
-      "tokens": "3869321befb6c02626b00c6537f7c076a6f2285528e6f31617b2132601bd52f7",
+      "tokens": "2d5ce0e01a9f61c8cba2df6673c7483ccffe97fbadacf0121069ba653eaa5ab9",
       "gate": [
         "exit:then:76f123297670b5a163440e69aeda15a69e75e517f0b03f56f0c40859ebf71a7d",
         "exit:then:c6f4dae444f8a54d4e095bf0f49d5e62cda06c9f73521f138f21e11eadb25806",
@@ -31201,13 +31179,13 @@
         "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
         "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
       ],
-      "fingerprint": "6d0ca972a3e3b0e6fa68f68e7d23cc86b3c398ff1efcd290f78af80c868d8849",
+      "fingerprint": "79e876de6f16ccdd6541c228392ab954fbb10397de1b7c6147b02ac94f343736",
       "count": 1,
       "classification": "visible output",
       "owner": "POD-5672",
       "trigger": "An opened Handoff submenu requests its destination choices.",
       "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
-      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-6526 moves the menu's start and agent entries onto the issue's effect record (startIssueSession) instead of the issues.start/addSession routes; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced.",
+      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-2102 removes task color controls and tint props; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-6526 moves the menu's start and agent entries onto the issue's effect record (startIssueSession) instead of the issues.start/addSession routes; the retained operation keeps its trigger and classification, with collection demand unchanged or reduced. POD-210: the menu moved to the shared ContextMenu rows; same collection, same open-menu demand. Predecessor: 6d0ca972a3e3b0e6fa68f68e7d23cc86b3c398ff1efcd290f78af80c868d8849.",
       "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
     },
     {
@@ -31286,7 +31264,7 @@
     },
     {
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
-      "holder": "IssueContextMenu/IssueContextMenu/subTrigger/callback",
+      "holder": "IssueContextMenu/IssueContextMenu/submenu/callback",
       "rule": "reader-summary",
       "tokens": "f2b553aad5771422ff08b56e23d02a724d3f4b697a92cd1cd2b52df6ed8829d1",
       "gate": [
@@ -31298,13 +31276,37 @@
         "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
         "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
       ],
-      "fingerprint": "094b948eea38960505641871779d3fada101ba2c623d30223345af4ce696105e",
+      "fingerprint": "3d1475d6b1711ed2d924569d96d1a889e886c32d1e624ac80b247e8526e52e55",
       "count": 1,
       "classification": "visible output",
       "owner": "POD-5672",
       "trigger": "An opened Handoff submenu requests its destination choices.",
       "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
-      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked.",
+      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-210: the menu moved to the shared ContextMenu rows; same collection, same open-menu demand. Predecessor: 094b948eea38960505641871779d3fada101ba2c623d30223345af4ce696105e.",
+      "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
+    },
+    {
+      "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
+      "holder": "IssueContextMenu/IssueContextMenu/submenu/callback",
+      "rule": "reader-summary",
+      "tokens": "b2e7284d90593fa64fde3e49a4219f2e67068cdc950d085ad61a3945aa6ae6b8",
+      "gate": [
+        "exit:then:76f123297670b5a163440e69aeda15a69e75e517f0b03f56f0c40859ebf71a7d",
+        "exit:then:c6f4dae444f8a54d4e095bf0f49d5e62cda06c9f73521f138f21e11eadb25806",
+        "exit:then:5d2f098af2a49949ea47cd1995ace016f9748b9b92eebaf4f7d6775c60d5e819",
+        "&&:a797e9886b11864448aed0fe3499a9717033153ed0e2bc2698f76a12ed1ec03f"
+      ],
+      "origin": [
+        "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
+        "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
+      ],
+      "fingerprint": "5666d440103825f7d33ed3c450a305099018aee04f5b7b5177a51cbb5acf78fa",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-5672",
+      "trigger": "An opened Handoff submenu requests its destination choices.",
+      "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
+      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-210: the menu moved to the shared ContextMenu rows; same collection, same open-menu demand. Predecessor: 094b948eea38960505641871779d3fada101ba2c623d30223345af4ce696105e.",
       "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
     },
     {
@@ -31408,21 +31410,22 @@
       "file": "apps/web/src/lib/SessionContextMenu.tsx",
       "holder": "SessionContextMenu",
       "rule": "consume:map",
-      "tokens": "ea31fccf98bafb280f39c198b97a887b9b1fafac4822e680703853907dc63b71",
+      "tokens": "bd4d5457410d9ddc5fd3f1091eee85020e64cbc124d3be26fa34678b09f37658",
       "gate": [
-        "&&:ffdd3933061e9ad8d149cf8928dbf7faebe3cd2ecf03c6a314c072b396bdad0f"
+        "&&:6cf00e3731ac519c591077926c00dc20188babbd6b1255e6e4b6ab4a2715142e",
+        "else:fc7331f3006d8201dbae9e71e699ab7493455721037511c4b4b87253bb0f7445"
       ],
       "origin": [
         "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
         "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
       ],
-      "fingerprint": "22d63fd993e243023c4998c336b5ca825644a53aabfa24a5a1955d2318877ba9",
+      "fingerprint": "709c28fb301f185281c8de7ea86b713f370256a1d9b0f1a123c5a1b41d51e796",
       "count": 1,
       "classification": "visible output",
       "owner": "POD-5672",
       "trigger": "An opened Handoff submenu requests its destination choices.",
       "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
-      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-6422: a chosen target now writes a session.handoff effect record; collection origins, gates and multiplicity are unchanged. Predecessor: 8e29a7808cdd8771ecfd7490889f858804e2dad5e079ed9bfcb5cdfca3b67c42. POD-209: only class names changed; origins, gates and multiplicity are unchanged. Predecessor: e39db6dffdbb399d6f42a7c9199b667c7c936453e705df854ee17750d38d8731.",
+      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-6422: a chosen target now writes a session.handoff effect record; collection origins, gates and multiplicity are unchanged. Predecessor: 8e29a7808cdd8771ecfd7490889f858804e2dad5e079ed9bfcb5cdfca3b67c42. POD-209: only class names changed; origins, gates and multiplicity are unchanged. Predecessor: e39db6dffdbb399d6f42a7c9199b667c7c936453e705df854ee17750d38d8731. POD-210: the menu moved to the shared ContextMenu rows; same collection, same open-menu demand. Predecessor: 22d63fd993e243023c4998c336b5ca825644a53aabfa24a5a1955d2318877ba9.",
       "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
     },
     {
@@ -38507,40 +38510,40 @@
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
       "holder": "IssueContextMenu/IssueContextMenu/readChoices/useCallback:callback",
       "rule": "helper-consumer",
-      "tokens": "7a31053b26791791e82e0a25fe35b0a81140ee9b71fdd07c09a1e64597f1fc54",
+      "tokens": "c78ddec8d7d71618f89b18887da2668556d188fd3c9202b16e2a93f919ab0146",
       "gate": [
         "then:df52555c006090619824aa4a7ffb57375096567bb56528ef6617e4e97db72264"
       ],
       "origin": [
         "86ea9df660f0f4ecbc862c4893ac26bbb1de968a0a06d26d6812b68ebc44dcad"
       ],
-      "fingerprint": "8dc8da435b9a0c8f14bc98d2789b49c1af524f5734222686677041015e380f9d",
+      "fingerprint": "9a3153b6b30f5c532fe30b18cc628db44f347bb16c2f6817d5431ffa7cad8603",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5866",
       "trigger": "Invocation of IssueContextMenu/IssueContextMenu/readChoices/useCallback:callback",
       "bound": "Opening ownership bounds lifetime, not collection cardinality; the existing collection path still requires a named-demand or cardinality bound.",
-      "reason": "Per-opening context and query ownership expose the existing helper-consumer collection path. This lifetime change does not claim to repair its collection work. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. The pure search ID reader moved from web to client-graph in POD-7089; its inherited classification is unchanged.",
+      "reason": "Per-opening context and query ownership expose the existing helper-consumer collection path. This lifetime change does not claim to repair its collection work. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. The pure search ID reader moved from web to client-graph in POD-7089; its inherited classification is unchanged. POD-210: the open submenu is stored as its name instead of an object; the read is unchanged. Predecessor: 8dc8da435b9a0c8f14bc98d2789b49c1af524f5734222686677041015e380f9d.",
       "guard": "Exact fingerprint and multiplicity only; POD-5866 opening tests prove release, and speed:structural compares work with the pilot baseline. This entry is not a collection-work fix."
     },
     {
       "file": "apps/web/src/features/issues/IssueContextMenu.tsx",
       "holder": "IssueContextMenu/IssueContextMenu/readChoices/useCallback:callback",
       "rule": "reader-summary",
-      "tokens": "326cce9da66276edc8e1bf043f6f0695fcf0d287983ef2d146f59446a4f64f4f",
+      "tokens": "b2d431f12f10f3e9ea052febb0489ffbbde1cc5028f21e13ac01685187cc4ad1",
       "gate": [
         "then:df52555c006090619824aa4a7ffb57375096567bb56528ef6617e4e97db72264"
       ],
       "origin": [
         "3390fc0dc80fda7d5a0c59b5e41c41dfae3bafb7287c25261fad9e18de8ff1bd"
       ],
-      "fingerprint": "fbddb8f6aa47fee1b2bcba010dd801af360bafdd3aa3332f7ac71105ae767c5d",
+      "fingerprint": "cf050f557b322b80fbadb84d7f2afb70e4a276937724e7ca53a1ee1a227e7dde",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-7108",
       "trigger": "An open issue picker or its typed search query.",
       "bound": "Device-held issue identities plus an uncapped server search answer.",
-      "reason": "The moved search reader exposes this collection path. Its result cardinality remains repair debt under POD-7108; no bounded replacement is claimed.",
+      "reason": "The moved search reader exposes this collection path. Its result cardinality remains repair debt under POD-7108; no bounded replacement is claimed. POD-210: the open submenu is stored as its name instead of an object; the read is unchanged. Predecessor: fbddb8f6aa47fee1b2bcba010dd801af360bafdd3aa3332f7ac71105ae767c5d.",
       "guard": "issue-menu-readers.test.ts and CommandPalette.test.tsx cover the requested search behavior. Exact fingerprint and multiplicity only; no scan repair claim."
     },
     {
