@@ -207,7 +207,7 @@ import { LivePreviews } from './modules/preview/live-previews'
 import type { RequestPreviews } from './modules/preview/plain-family'
 import { runProjectApp } from './modules/preview/project-app'
 import { PreviewRelay } from './modules/preview/relay'
-import { hasOnePerson } from './modules/preview/script-cookies-rule'
+import { hasOnePerson, INVITE_ENDS_PREVIEWS } from './modules/preview/script-cookies-rule'
 import { SecondPort } from './modules/preview/second-port'
 import { personOf } from './modules/project-commands/sync-write'
 import { assertWritableServerBoot, serverTransferBootMode } from './modules/server-transfer/journal'
@@ -2519,6 +2519,12 @@ async function bootServer(
       onDeviceSignInEnded: signInEndedFor(data),
       onInvited: (memberId) =>
         data.store.database.wakeUps.publishMemberAccess(data.id, asUserId(memberId)),
+      ...(secondPort
+        ? {
+            inviteNotice: async () =>
+              (await hasOnePerson(data.identity.workspace)) ? INVITE_ENDS_PREVIEWS : undefined,
+          }
+        : {}),
       onSignedOutEverywhere: (memberId) =>
         data.store.database.wakeUps.publishMemberAccess(data.id, memberId),
       resolveUserId: memberIdOfRequest,

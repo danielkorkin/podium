@@ -35,6 +35,7 @@ import { applyJoinToken } from './cli-join'
 import { localStableLink, stopBackend } from './cli-lifecycle'
 import { realCheckReachability } from './cli-reachability'
 import { hasSystemctl, hasUserSystemd } from './cli-systemd'
+import { type SecondPortDeps, secondPortIsOn, secondPortStep } from './setup-second-port'
 import { realTailscaleDeps, type TailscaleDeps, tailscaleStep } from './setup-tailscale'
 import { isCancel, onInterrupt, type SetupIO } from './setup-ui'
 import {
@@ -131,6 +132,8 @@ export interface SetupDeps {
   managedTunnel?: Partial<ManagedTunnelDeps>
   /** Injected for testing: Tailscale's state and the commands setup runs (POD-3274). */
   tailscale?: Partial<TailscaleDeps>
+  /** Injected for testing: the restart and the checks of the previews' second port (POD-24). */
+  secondPort?: Partial<SecondPortDeps>
   /** Injected for testing: fetch a tailnet-only URL from this machine (Tailscale Serve). */
   checkInside?: (url: string, budgetMs?: number) => Promise<boolean>
   /** Injected for testing: hand the running server its new address (the control socket). */
@@ -300,7 +303,7 @@ export function shouldRunCliSetup(opts: {
 
 type HostMode = 'all-in-one' | 'server'
 /** What the mode menu can return. The three modes, plus the host-only quick edits. */
-type SetupChoice = HostMode | 'daemon' | 'url' | 'password'
+type SetupChoice = HostMode | 'daemon' | 'url' | 'password' | 'second-port'
 
 /**
  * WHAT THE DEPLOYMENT OWNS, THIS COMMAND MAY NOT WRITE (PDM-26).
@@ -1380,6 +1383,13 @@ export async function runCliSetup(io: SetupIO, port: number, deps: SetupDeps = {
     menu.push(
       { value: 'url', label: 'Change how this machine is reached (its URL)', hint: '' },
       { value: 'password', label: 'Change the login password', hint: '' },
+      {
+        value: 'second-port',
+        label: secondPortIsOn()
+          ? 'Turn off live previews on a second port'
+          : 'Show live previews on phones and other computers',
+        hint: secondPortIsOn() ? '' : 'Without a preview domain. Read the risks first.',
+      },
     )
   }
 
@@ -1413,6 +1423,8 @@ export async function runCliSetup(io: SetupIO, port: number, deps: SetupDeps = {
     )
   } else if (choice === 'password' && hostsServer) {
     await passwordStep(io, setPassword, { offerKeep: false })
+  } else if (choice === 'second-port' && hostsServer) {
+    await secondPortStep(io, deps.secondPort)
   } else {
     io.step('Nothing changed.')
   }

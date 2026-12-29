@@ -67,7 +67,7 @@ at once when you sign out, lose the machine, or the checkout is removed.
 
 Out of the box, previews open only in a browser on the server's own computer, at
 `http://<random>.localhost:<port>`. For other computers and phones an administrator sets a preview
-domain:
+domain. Without a wildcard domain there is [a second port](#a-second-port), which protects less.
 
 1. Take a domain under **another registered name** than Podium's: `*.previews.example.net` for a
    Podium at `podium.example.com`. Podium does not use a domain that may share cookies with it; the
@@ -79,6 +79,58 @@ domain:
 
 Podium compares the last two labels of a name, so it also refuses two unrelated names under one
 public suffix such as `co.uk`.
+
+## A second port
+
+For a server that has one host name and no wildcard domain. It is off until an administrator turns
+it on with `podium setup` on the server's own computer: **Show live previews on phones and other
+computers**. Podium stays at `https://podium.example.com`, and previews open at
+`https://podium.example.com:8443`. **A preview domain is safer. Use one if you can.**
+
+Setup shows the risks, names what the proxy must do, restarts Podium and checks both addresses. If
+the check does not pass, it turns the port off again. The proxy must, on both ports, pass on `Host`,
+`Origin` and the `Sec-Fetch-*` headers, send `X-Forwarded-Proto: https`, and let 1 MB of request
+headers through. For Tailscale, setup prints the one command. A Cloudflare quick tunnel has no second
+port. The check runs from the server, so the server must reach its own public address.
+
+**Turn it off** the same way. That needs no browser and no sign-in, so it also works when nobody can
+sign in.
+
+### What is different there
+
+- You can preview only worktrees of **your own tasks**, not a repository's main folder.
+- The address opens the app **once, in one browser**. **Open in browser** gets a new one.
+- A browser shows **one app at a time**. Opening another ends the first and clears what it stored,
+  but not its cookies, which the next app can then read.
+- Service workers do not run.
+- Podium answers only its own pages. Pages at other addresses, and pictures inside a sandboxed HTML
+  file of a task, get nothing from it.
+
+### What you accept
+
+A browser shares cookies between all ports of a host name, so an app there gets close to your Podium
+sign-in. Podium keeps it from reading, using or replacing that sign-in, and refuses whatever the app
+asks of it. This remains:
+
+- **Everybody is signed out once** when the port is turned on, because the sign-in gets another
+  cookie name. The name stays when the port is turned off, so nobody is signed out then.
+- **An app can sign you out**, also through a package it uses: it can fill the browser's cookies.
+  While its page is open it can do that again. Close the page, then sign in.
+- **Other programs on the host name.** To end such a flood Podium clears every cookie of the host
+  name, those of other programs too. An app can also read and change other programs' cookies, unless
+  they are `HttpOnly`.
+- **Your password manager** may offer your Podium password on the app's page, because the host name
+  is the same. Never fill it in there.
+- **iPhone, iPad and Safari** see previews there only while the server has **exactly one person**;
+  invited and disabled people count. In these browsers a script can set the sign-in's cookie name, so
+  an app could sign a signed-out browser in as somebody else. Podium tries this before it shows an
+  app, whatever the browser calls itself. Inviting a second person ends these previews, and the
+  invite form says so.
+- **A page that is still open** after its preview ended keeps running its scripts until you close it,
+  so it can still do what this list says.
+
+**Tested with** Chromium and Playwright's WebKit, which is not Safari itself. Safari and Firefox are
+untested. A browser too old to send `Sec-Fetch-*` headers cannot sign in while the port is on.
 
 ## What an app cannot do in the pane
 

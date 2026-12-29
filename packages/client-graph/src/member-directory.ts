@@ -24,6 +24,8 @@ export interface MemberDirectoryAnswer {
   hasOwnCredential?: boolean
   /** What the admin may do to each member, decided by the server (POD-6299). */
   actions?: Record<string, readonly string[]>
+  /** What to know before inviting somebody now, in the server's words. */
+  inviteNotice?: string
 }
 type Directory = Omit<MemberDirectoryAnswer, 'members'> & { memberIds: readonly string[] }
 /** Invite receipts and authority hints are request answers. Members are records. */
@@ -67,6 +69,7 @@ export class MemberDirectory extends RequestAnswer<Directory> {
         capabilities: 'capabilities' in answer ? answer.capabilities : undefined,
         hasOwnCredential: 'hasOwnCredential' in answer ? answer.hasOwnCredential : false,
         actions: 'actions' in answer ? answer.actions : undefined,
+        inviteNotice: 'inviteNotice' in answer ? answer.inviteNotice : undefined,
       }
     })
   }
@@ -99,6 +102,9 @@ export class MemberDirectory extends RequestAnswer<Directory> {
    */
   @lazy get needsPasswordForOtherDevices() {
     return this.capabilities?.sameMachineSignIn === true && !this.hasOwnCredential
+  }
+  @lazy get inviteNotice() {
+    return this.answer?.inviteNotice
   }
   /** The server's allowed actions for one member; none until it says so. */
   actionsFor(memberId: string): readonly string[] {

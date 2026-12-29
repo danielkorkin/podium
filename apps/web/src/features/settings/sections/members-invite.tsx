@@ -135,6 +135,7 @@ export const InviteMember = observer(function InviteMember({
           .
         </p>
       )}
+      {data.inviteNotice && <p className="settings-prose mb-4">{data.inviteNotice}</p>}
       <Section>
         <Row
           label="Email"

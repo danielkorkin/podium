@@ -31,7 +31,11 @@ const directory = {
   invites: [],
   actions: { alice: ['signOutEverywhere'], bob: ['recovery', 'signOutEverywhere', 'disable'] },
 }
-function serve(capabilities = passwordCapabilities, email: string | null = 'alice@example.com') {
+function serve(
+  capabilities = passwordCapabilities,
+  email: string | null = 'alice@example.com',
+  inviteNotice?: string,
+) {
   const fetchMock = vi.fn(async (url: string) =>
     url.endsWith('/members/support')
       ? new Response(null, { status: 404 })
@@ -50,6 +54,7 @@ function serve(capabilities = passwordCapabilities, email: string | null = 'alic
               ? {
                   ...directory,
                   members: [{ ...directory.members[0], email }, directory.members[1]],
+                  ...(inviteNotice ? { inviteNotice } : {}),
                 }
               : url.endsWith('/admin/sign-ins')
                 ? { signIns: [], signInsTotal: 0 }
@@ -105,6 +110,13 @@ test('mail delivery requires an email and never exposes a copyable secret or an 
       body: JSON.stringify({ email: 'carol@example.com', role: 'admin', current: '' }),
     }),
   )
+})
+
+test('an admin reads what an invitation ends, in the server’s words', async () => {
+  serve(passwordCapabilities, 'alice@example.com', 'Previews in Safari end.')
+  render(<MembersSection />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite' }))
+  expect(await openTakeover('Invite someone').findByText('Previews in Safari end.')).toBeTruthy()
 })
 
 test('an admin with no email must add an address before inviting another person', async () => {

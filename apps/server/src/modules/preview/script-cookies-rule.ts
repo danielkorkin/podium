@@ -10,6 +10,10 @@ import type { WorkspaceIdentity } from '@podium/identity'
 export const TOO_MANY_PEOPLE =
   'This browser (Safari, or any browser on an iPhone or iPad) shows previews here only while the server has one person. Use Chrome or Edge on a computer or an Android phone, or ask an administrator for a preview domain.'
 
+/** What an admin reads before inviting the second person. */
+export const INVITE_ENDS_PREVIEWS =
+  'Live previews on iPhone, iPad and Safari end with this invitation: here they work only while the server has one person. Chrome and Edge keep them.'
+
 /** Everybody who could get a sign-in counts, invited and disabled people too. Read, never kept. */
 export async function hasOnePerson(
   identity: Pick<WorkspaceIdentity, 'memberships' | 'core'>,

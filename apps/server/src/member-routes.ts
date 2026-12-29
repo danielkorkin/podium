@@ -101,6 +101,8 @@ export function registerMemberRoutes(
     onSignedOutEverywhere?: (memberId: UserId) => void
     /** After an invitation: a rule that rests on how many people there are is asked again. */
     onInvited?: (memberId: string) => void
+    /** What an admin should know before inviting somebody now. */
+    inviteNotice?: () => Promise<string | undefined>
     /**
      * A device sign-in of its own for a caller admitted only by the same-machine
      * rule: the Set-Cookie headers to add, or undefined when the caller already
@@ -234,10 +236,12 @@ export function registerMemberRoutes(
     const {
       users,
       identity: { core, memberships },
+      inviteNotice,
     } = deps(c.req.raw)
     const actor = await admin(c.req.raw)
     if (!actor) return c.json({ error: 'Administrator required' }, 403)
     const members = await memberships.list()
+    const notice = await inviteNotice?.()
     const rows = new Map(
       (await users.listIncludingDisabled()).map((row) => [row.id as string, row]),
     )
@@ -262,6 +266,7 @@ export function registerMemberRoutes(
       currentMemberId: actor.memberId,
       hasOwnCredential: actor.hasPassword,
       actions: memberActions(members, actor.memberId, core.capabilities()),
+      ...(notice ? { inviteNotice: notice } : {}),
     })
   })
   routes.get('/directory', async (c) => {

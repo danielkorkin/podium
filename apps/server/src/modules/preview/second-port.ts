@@ -35,8 +35,10 @@ const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
 (async () => {
   const code = location.hash.slice(1)
   history.replaceState(null, '', location.pathname)
-  const set = (name) => {
+  const set = async (name) => {
     document.cookie = name + '=1; Path=/; Secure; SameSite=Lax'
+    // The other way a script has.
+    try { await cookieStore.set({ name, value: '1', path: '/', sameSite: 'lax' }) } catch {}
     return document.cookie.split('; ').includes(name + '=1')
   }
   let text = 'The preview could not be opened. Open it again from Podium.'
@@ -44,7 +46,7 @@ const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
     const answer = await fetch('/__podium/enter', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code, control: set('${CONTROL_COOKIE}'), planted: set('${TRY_COOKIE}') }),
+      body: JSON.stringify({ code, control: await set('${CONTROL_COOKIE}'), planted: await set('${TRY_COOKIE}') }),
     })
     if (answer.ok) return location.replace('/')
     text = await answer.text()

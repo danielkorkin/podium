@@ -63,6 +63,7 @@ file keys; later file values are operator overrides and are never re-imported.
 | `PODIUM_CONNECT_PROBE_KEYS` | `connect.trustedProbeKeys` | `[]` | `resolveConnectProbeKeys()` |
 | `PODIUM_PREVIEW_DOMAIN` | `preview.domain` | unset (previews on this computer only) | `resolveSetting('previewDomain')` |
 | `PODIUM_PREVIEW_PORT` | `preview.port` | any free port | `resolveSetting('previewPort')` |
+| none | `preview.secondPort`, `signInCookies` | unset (off) | `podium setup` alone writes them: [a second port](live-previews.md#a-second-port) |
 
 Every one is optional. With none set, an install behaves exactly as it did
 before any of them existed.
