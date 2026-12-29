@@ -90,6 +90,10 @@ How checkpoints are stored: [agents/checkpoints.md](agents/checkpoints.md).
 
 - **App preview**, under the **+** of the panel bar or in the phone's menu, runs the project's app and
   shows it next to the chat: [Live previews](live-previews.md).
+- **Comment**, above the previewed app, asks for a change to one part of it: click the part, write what
+  should change, and send it to the task's agent with a picture of that part. The app closes while you
+  write and loads again after that:
+  [Comment on a part of the app](live-previews.md#comment-on-a-part-of-the-app).
 - **Run tests** on the task's page runs the project's test command and shows what Podium saw, not what
   an agent said. After a later change it says that the code has changed since the run:
   [Project commands](project-commands.md#tests).
