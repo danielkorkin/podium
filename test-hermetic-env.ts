@@ -157,6 +157,19 @@ interface HermeticTmpState {
   exitHandlersInstalled?: boolean
   guardians: Map<string, ChildProcess>
 }
+/**
+ * The tmp root containers are made in. macOS gives every login a 48-character TMPDIR under
+ * /var/folders, and a unix socket path may have 103 bytes there: a container in it leaves a
+ * host socket no room, so every suite that starts one failed. `/tmp` gives the same short
+ * paths as on Linux. A TMPDIR somebody chose is kept.
+ */
+export function shortHostTmpdir(
+  dir: string = tmpdir(),
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return platform === 'darwin' && /^(\/private)?\/var\/folders\//.test(dir) ? '/tmp' : dir
+}
+
 const HERMETIC_TMP_STATE = Symbol.for('podium.test.hermeticTmpState')
 const withState = globalThis as typeof globalThis & {
   [HERMETIC_TMP_STATE]?: HermeticTmpState
@@ -175,7 +188,7 @@ if (!withState[HERMETIC_TMP_STATE]) {
   // value": that silently shared a parent vitest root across every file of a child bun test.
   withState[HERMETIC_TMP_STATE] = {
     containers: [],
-    hostTmpdir: tmpdir(),
+    hostTmpdir: shortHostTmpdir(),
     assignedStateDir: process.env.PODIUM_STATE_DIR,
     // Same DECISION as the state dir: an inherited key path is ambient, so it is replaced.
     assignedVaultKeyFile: process.env.PODIUM_VAULT_KEY_FILE,

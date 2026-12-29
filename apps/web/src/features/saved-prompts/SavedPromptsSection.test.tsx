@@ -1,21 +1,23 @@
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
 import { asRepoId, parseSavedPromptId, savedPromptId } from '@podium/model/browser'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { type ReactNode, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { makeTrpc, SERVER_UNAVAILABLE_MESSAGE } from '@/app/trpc'
 import { SavedPromptsSection } from './SavedPromptsSection'
 
 const fixture = vi.hoisted(() => ({
   pool: undefined as unknown,
   submit: vi.fn(),
+  trpc: undefined as unknown,
   frame: { openTakeover: vi.fn(), closeTakeover: vi.fn() },
 }))
 vi.mock('@/app/store-worklist-pool', () => ({ useWorklistPool: () => fixture.pool }))
 vi.mock('@/features/settings/settings-frame', () => ({ useSettingsFrame: () => fixture.frame }))
 vi.mock('@/features/settings/stable-access', () => ({
   useSettingsClient: () => ({
-    trpc: { sync: { submit: { mutate: fixture.submit } } },
+    trpc: fixture.trpc ?? { sync: { submit: { mutate: fixture.submit } } },
     owner: { principal: { userId: 'ana' } },
   }),
 }))
@@ -59,6 +61,7 @@ const sent = () => fixture.submit.mock.calls.map(([envelope]) => envelope)
 
 beforeEach(() => {
   fixture.pool = fullDevice(new MobxPool({ selectedIssueId: null, coarseNow: 0 }))
+  fixture.trpc = undefined
   fixture.submit.mockReset().mockResolvedValue({
     outcome: 'applied',
     result: { ok: true },
@@ -99,24 +102,67 @@ it('makes a personal prompt unless a project is chosen, and says what that share
   expect(screen.getByRole('alert').textContent).toBe('Choose a project.')
 })
 
-it('keeps what was typed when the server cannot be reached, and saves it on the next try', async () => {
+/** The app's own client over a server that writes the first save and loses its answer. */
+async function saveWithLostAnswer() {
+  const bodies: { mutationId: string; command: string; input: object }[] = []
+  const answer = (reply: object) =>
+    new Response(JSON.stringify([{ result: { data: reply } }]), {
+      headers: { 'content-type': 'application/json' },
+    })
+  const applied = {
+    outcome: 'applied',
+    result: { ok: true },
+    receipt: { feedId: 'f', epoch: 'e', seq: 1 },
+    replayed: false,
+  }
+  const replies: (() => Response)[] = []
+  const send = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body))[0])
+    if (bodies.length === 1) throw new TypeError('Failed to fetch')
+    return (replies.shift() ?? (() => answer(applied)))()
+  })
+  fixture.trpc = makeTrpc('http://podium.test', {
+    fetch: send as unknown as typeof fetch,
+    report: false,
+  })
   render(<Page />)
   await click('New prompt')
   fill('Name', 'Mine')
   fill('Text', 'Do it.')
-  fixture.submit.mockRejectedValueOnce(new TypeError('Failed to fetch'))
   await click('Save')
-  expect(screen.getByRole('alert').textContent).toBe('Failed to fetch')
+  await screen.findByText(SERVER_UNAVAILABLE_MESSAGE)
   expect((screen.getByRole('textbox', { name: 'Text' }) as HTMLTextAreaElement).value).toBe(
     'Do it.',
   )
+  const conflict = () => answer({ outcome: 'rejected', refusal: { kind: 'conflict' } })
+  return { bodies, refuseNext: () => replies.push(conflict) }
+}
+const closed = () => waitFor(() => expect(screen.queryByTestId('flow')).toBeNull())
 
+it('keeps what was typed when the server cannot be reached, and the next try is the same write', async () => {
+  const { bodies } = await saveWithLostAnswer()
   await click('Save')
-  expect(sent()[1]).toMatchObject({
-    command: 'records.savedPrompt.create',
-    input: { fields: { name: 'Mine', text: 'Do it.' } },
-  })
-  expect(screen.queryByTestId('flow')).toBeNull()
+  await closed()
+  expect(bodies).toHaveLength(2)
+  expect(bodies[1]).toEqual(bodies[0])
+})
+
+it('changes the prompt an unanswered save wrote, when the words changed since', async () => {
+  const { bodies, refuseNext } = await saveWithLostAnswer()
+  fill('Text', 'Do it well.')
+  refuseNext()
+  await click('Save')
+  await closed()
+  const { id } = bodies[0]?.input as { id: string }
+  expect(bodies.slice(1)).toMatchObject([
+    { command: 'records.savedPrompt.create', input: { id, fields: { text: 'Do it well.' } } },
+    {
+      command: 'records.savedPrompt.edit',
+      input: { id, patch: { name: 'Mine', text: 'Do it well.' } },
+      expectedRevision: 1,
+    },
+  ])
+  expect(new Set(bodies.map((body) => body.mutationId)).size).toBe(3)
 })
 
 it('shows who wrote a project’s prompt and who changed it last', () => {

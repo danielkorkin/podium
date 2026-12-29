@@ -112,6 +112,33 @@ describe('saved prompt records', () => {
     )
   })
 
+  it('writes a save sent twice once, and lets its owner change what it wrote', async () => {
+    const o = await makeOracle()
+    const id = savedPromptId(other)
+    const send = async (op: 'create' | 'edit', input: object, mutationId: string) =>
+      await o.reg.services.syncWrite.submit(
+        envelope(`records.savedPrompt.${op}`, input, mutationId),
+        as(other),
+        'trpc',
+      )
+    const first = { id, fields }
+    expect(await send('create', first, 'mut_lost')).toMatchObject({ replayed: false })
+    expect(await send('create', first, 'mut_lost')).toMatchObject({
+      outcome: 'applied',
+      replayed: true,
+    })
+    expect(await o.store.savedPrompts.countIn({ owner: other, repoId: null })).toBe(1)
+
+    const changed = { id, fields: { ...fields, text: 'changed' } }
+    expect(await send('create', changed, 'mut_changed')).toMatchObject({
+      outcome: 'rejected',
+      refusal: { kind: 'conflict' },
+    })
+    const edit = { id, patch: { text: 'changed' }, expectedRevision: 1 }
+    expect(await send('edit', edit, 'mut_edit')).toMatchObject({ outcome: 'applied' })
+    expect(await o.store.savedPrompts.get(id)).toMatchObject({ text: 'changed', revision: 2 })
+  })
+
   it('refuses a prompt whose id and project disagree, or whose project is unknown', async () => {
     const o = await makeOracle()
     const repoId = await project(o)

@@ -607,8 +607,12 @@ describe.skipIf(!hostAvailable)('podium-host: SPEC-6 acceptance', () => {
     // Live: something listens there, so create refuses with exit 3.
     const srv = createServer()
     await new Promise<void>((r) => srv.listen(sock, r))
-    expect(rawCreate(['--socket', sock, '--', 'sleep', '30']).status).toBe(3)
-    await new Promise<void>((r) => srv.close(() => r()))
+    try {
+      expect(rawCreate(['--socket', sock, '--', 'sleep', '30']).status).toBe(3)
+    } finally {
+      // Left listening, it never answers the cleanup's kill, which then waits out its timeout.
+      await new Promise<void>((r) => srv.close(() => r()))
+    }
     // Stale: a listener that exits without unlinking leaves a file nobody answers.
     spawnSync(process.execPath, [
       '-e',

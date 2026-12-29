@@ -4,13 +4,14 @@ import type { MobxPool } from '@podium/client-graph/pool'
 import type { SettingsRepositories } from '@podium/client-graph/settings-repositories'
 import {
   MAX_SAVED_PROMPT_TEXT,
+  mintDeviceId,
   SavedPromptName,
   SavedPromptText,
   savedPromptId,
 } from '@podium/model/browser'
 import { SyncSubmitRefusedError, submitNow } from '@podium/protocol'
 import { observer } from 'mobx-react-lite'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -32,6 +33,8 @@ interface Seen {
   readonly revision: number
 }
 const seenOf = ({ name, text, revision }: SavedPromptModel): Seen => ({ name, text, revision })
+const isConflict = (failure: unknown): boolean =>
+  failure instanceof SyncSubmitRefusedError && failure.refusal.kind === 'conflict'
 const SHARED = 'Every member will see this prompt and can change it.'
 
 /**
@@ -78,6 +81,41 @@ export const SavedPromptEditor = observer(function SavedPromptEditor({
   // Nothing typed yet: simply show the newer one.
   if (newer && seen && name === seen.name && text === seen.text) take(newer)
 
+  // A save whose answer was lost may have been written. Trying again must not write it twice, so the
+  // same words go out under the same write id, which the server answers from its first reply, and a
+  // new prompt keeps its record id for as long as it is meant for the same place.
+  const sent = useRef<Partial<Record<string, { readonly body: string; readonly id: string }>>>({})
+  const made = useRef<{ readonly repoId: string | null; readonly id: string } | null>(null)
+  const submit = async (op: 'create' | 'edit', input: object, expectedRevision?: number) => {
+    const body = JSON.stringify([input, expectedRevision])
+    const last = sent.current[op]
+    const mutationId = last?.body === body ? last.id : mintDeviceId('mut_')
+    sent.current[op] = { body, id: mutationId }
+    await submitNow(trpc, `records.savedPrompt.${op}`, input, {
+      mutationId,
+      ...(expectedRevision === undefined ? {} : { expectedRevision }),
+      action: op === 'create' ? 'save this prompt' : 'change this prompt',
+    })
+  }
+  const create = async (fields: { name: string; text: string }) => {
+    if (made.current?.repoId !== repoId) made.current = null
+    made.current ??= {
+      repoId,
+      id: savedPromptId(repoId === null ? owner.principal.userId : null),
+    }
+    const newId = made.current.id
+    try {
+      await submit('create', {
+        id: newId,
+        fields: repoId === null ? fields : { ...fields, repoId },
+      })
+    } catch (failure) {
+      // This id is ours alone: an earlier try was written, and the words changed since.
+      if (!isConflict(failure)) throw failure
+      await submit('edit', { id: newId, patch: fields }, 1)
+    }
+  }
+
   const send = async (work: () => Promise<unknown>) => {
     setError(null)
     setPending(true)
@@ -85,10 +123,8 @@ export const SavedPromptEditor = observer(function SavedPromptEditor({
       await work()
       onDone()
     } catch (failure) {
-      const conflict =
-        failure instanceof SyncSubmitRefusedError && failure.refusal.kind === 'conflict'
       setError(
-        conflict
+        isConflict(failure)
           ? 'Not saved: somebody changed this prompt first. What you typed is still here.'
           : failure instanceof Error
             ? failure.message
@@ -117,20 +153,8 @@ export const SavedPromptEditor = observer(function SavedPromptEditor({
     const fields = { name: name.trim(), text }
     void send(() =>
       id !== undefined && seen !== undefined && !deleted
-        ? submitNow(
-            trpc,
-            'records.savedPrompt.edit',
-            { id, patch: fields },
-            { expectedRevision: seen.revision, action: 'change this prompt' },
-          )
-        : submitNow(
-            trpc,
-            'records.savedPrompt.create',
-            place === 'project'
-              ? { id: savedPromptId(null), fields: { ...fields, repoId } }
-              : { id: savedPromptId(owner.principal.userId), fields },
-            { action: 'save this prompt' },
-          ),
+        ? submit('edit', { id, patch: fields }, seen.revision)
+        : create(fields),
     )
   }
   const remove = async () => {
