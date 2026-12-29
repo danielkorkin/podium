@@ -767,7 +767,7 @@ try {
         ;(window as any).__speedCapture.input = null
       })
       if (issuePageAction) {
-        await page.locator('[data-testid="issue-page"] button[title="Back"]').click()
+        await page.locator('[data-testid="issue-page"] button[aria-label="Back"]').click()
         await page.getByTestId('issue-page').waitFor({ state: 'hidden' })
       }
     }

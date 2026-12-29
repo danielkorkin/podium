@@ -137,7 +137,7 @@ test('issues board: a plain click on a card opens its task page', async ({ page,
   // The page replaces the board in place, so "opened" is both halves: the detail
   // header is up AND the board is gone. Asserting only the first would pass on a
   // board that merely rendered a peek beside itself.
-  await expect(page.locator('button[title="Back"]')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('button[aria-label="Back"]')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByTestId('issues-board')).toBeHidden()
   expect(page.url()).toContain('/issues/')
 })
@@ -249,9 +249,9 @@ test('issues board: renders the stage columns, creates a Backlog issue, and move
     .click({ timeout: 10_000 })
   await expect(statusTrigger).toContainText('Planning', { timeout: 10_000 })
 
-  // Return to the board via the header Back button (title="Back"), then assert the
+  // Return to the board via the header Back button, then assert the
   // card has left Backlog and now lives under Planning (live via the broadcast).
-  await page.locator('button[title="Back"]').click({ timeout: 10_000 })
+  await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
 
   const planningColumn = column('Planning')
   await expect(
@@ -451,7 +451,7 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
   // via window.prompt — answer the prompt in the dialog handler.
   const question = 'Which API key should we use?'
   page.once('dialog', (d) => void d.accept(question))
-  await page.locator('button[title="More actions"]').click({ timeout: 10_000 })
+  await page.locator('button[aria-label="More actions"]').click({ timeout: 10_000 })
   await page.getByRole('menuitem', { name: /Flag for human/ }).click({ timeout: 10_000 })
 
   // The page now shows the needs-human banner with the question prominently.
@@ -459,7 +459,7 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
 
   // Return to the board (the issue page REPLACES it in-view, so the card is only in
   // the DOM once we're back) — the card now grows a needs-human icon live.
-  await page.locator('button[title="Back"]').click({ timeout: 10_000 })
+  await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
   await expect(
     backlogColumn.getByTitle('Needs a human'),
     'the card shows the needs-human indicator',
@@ -474,7 +474,7 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
   await expect(page.getByText(question, { exact: false })).toBeHidden({ timeout: 10_000 })
 
   // Back on the board, the card's needs-human indicator has disappeared.
-  await page.locator('button[title="Back"]').click({ timeout: 10_000 })
+  await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
   await expect(
     backlogColumn.getByTitle('Needs a human'),
     'the needs-human indicator disappears after resolve',

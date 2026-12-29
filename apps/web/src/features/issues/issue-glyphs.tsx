@@ -311,7 +311,7 @@ export function AssigneeAvatar({
       role="img"
       aria-label={`Assignee: ${name ?? assignee}`}
       title={name ?? assignee}
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-primary/15 font-medium shell-type-micro text-primary"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-secondary font-medium shell-type-micro text-secondary-foreground"
       style={{ width: size, height: size }}
     >
       {assigneeInitials(name ?? assignee)}

@@ -213,19 +213,19 @@ function OpenIssueCloseDialog({
           </div>
           <AlertDialogTitle>
             {/* The ending is named only when it is NOT the ordinary one:
-                "Close this issue?" already means done, and spelling that out
+                "Close this task?" already means done, and spelling that out
                 would make the common path read like a special case. */}
             {pending
-              ? 'Checking this issue…'
+              ? 'Checking this task…'
               : blockers.length > 0 && !stopping
-                ? 'This issue still needs attention'
+                ? 'This task still needs attention'
                 : reason && reason !== 'done'
-                  ? `Close this issue as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}?`
-                  : 'Close this issue?'}
+                  ? `Close this task as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}?`
+                  : 'Close this task?'}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {pending
-              ? 'Waiting for the issue’s current close concerns.'
+              ? 'Waiting for the task’s current close concerns.'
               : stopping
                 ? workingWords(working, 'this')
                 : blockers.length > 0

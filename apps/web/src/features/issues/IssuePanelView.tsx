@@ -228,7 +228,7 @@ const InspectHead = observer(function InspectHead({
       value={value}
       onCommit={onCommit}
       onCancel={onCancel}
-      className="w-full min-w-0 rounded-sm border border-primary/60 bg-background px-1 py-0 text-[17px] leading-[22px] font-semibold tracking-[-0.015em] text-text-strong outline-none"
+      className="w-full min-w-0 rounded-sm border border-ring bg-background px-1 py-0 text-[17px] leading-[22px] font-semibold tracking-[-0.015em] text-text-strong outline-none"
     />
   ))
   return (

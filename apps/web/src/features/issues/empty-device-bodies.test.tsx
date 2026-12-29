@@ -233,7 +233,7 @@ it.each([
   act(() => mounted.view.rerender(providers(element)))
   expect(screen.getByTestId('issue-loading-block').getAttribute('aria-busy')).toBe('true')
   expect(screen.getByTestId('issue-section-content').getAttribute('aria-hidden')).toBe('true')
-  expect(screen.queryByRole('status', { name: 'Loading issue details' })).toBeNull()
+  expect(screen.queryByRole('status', { name: 'Loading task details' })).toBeNull()
   await mounted.untilIdle()
   expect(screen.getByTestId('issue-loading-block').getAttribute('aria-busy')).toBe('false')
   expect(screen.getByTestId('issue-section-content').hasAttribute('inert')).toBe(false)

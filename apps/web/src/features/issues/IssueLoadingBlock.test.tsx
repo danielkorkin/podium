@@ -44,7 +44,7 @@ describe('the issue document loading block', () => {
     expect(screen.queryByRole('status')).toBeNull()
     act(() => vi.advanceTimersByTime(1))
     expect(screen.getAllByRole('status')).toHaveLength(1)
-    expect(screen.getByRole('status').getAttribute('aria-label')).toBe('Loading issue details')
+    expect(screen.getByRole('status').getAttribute('aria-label')).toBe('Loading task details')
     expect(screen.getByTestId('issue-loading-block').getAttribute('aria-busy')).toBe('true')
   })
 
@@ -82,7 +82,7 @@ describe('the issue document loading block', () => {
     expect(screen.getByLabelText('Description: not available')).toBeTruthy()
     expect(screen.getByText('Not available offline')).toBeTruthy()
     act(() => vi.advanceTimersByTime(500))
-    expect(screen.queryByLabelText('Loading issue details')).toBeNull()
+    expect(screen.queryByLabelText('Loading task details')).toBeNull()
     expect(screen.getByTestId('issue-loading-block').getAttribute('aria-busy')).toBe('false')
   })
 

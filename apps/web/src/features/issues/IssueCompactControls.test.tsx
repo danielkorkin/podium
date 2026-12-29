@@ -212,7 +212,7 @@ describe('IssueCompactControls', () => {
     expect(status.textContent).toContain('Done')
     expect(status.textContent).not.toContain(reason)
     expect(status.title).toBe(reason)
-    expect(screen.getByRole('button', { name: 'Reopen issue' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reopen task' })).toBeTruthy()
   })
 
   it('carries no chip at all when the task needs a human', () => {
@@ -413,7 +413,7 @@ describe('IssueCompactControls', () => {
     fireEvent.click(screen.getByLabelText('Status'))
     fireEvent.click(await screen.findByText('Done'))
 
-    expect(await screen.findByText('This issue still needs attention')).toBeTruthy()
+    expect(await screen.findByText('This task still needs attention')).toBeTruthy()
     expect(closeIssue).not.toHaveBeenCalled()
   })
 
@@ -436,7 +436,7 @@ describe('IssueCompactControls', () => {
     fireEvent.click(await screen.findByText('Done'))
 
     expect(closeIssue).toHaveBeenCalledWith('i', 'done')
-    expect(screen.queryByText('Close this issue?')).toBeNull()
+    expect(screen.queryByText('Close this task?')).toBeNull()
   })
 
   // POD-1074: cancelled and duplicate are their own endings, not one "wontfix".

@@ -120,17 +120,17 @@ describe('while the issue sessions are on their way', () => {
     expect(
       mounted.device.holds({ collection: 'session.ofIssue', args: { issueId: ID }, part: 'main' }),
     ).toBe(false)
-    expect(screen.getByTitle('Back')).toBeTruthy()
-    expect(screen.getByTitle('More actions')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeTruthy()
   })
 
   it('the dock panel draws its status strip offline, then keeps it once the sessions arrive', async () => {
     const mounted = await mountPanel({ offline: true })
-    expect(screen.getByLabelText('More issue actions')).toBeTruthy()
+    expect(screen.getByLabelText('More task actions')).toBeTruthy()
     mounted.online()
     await mounted.untilIdle()
     expect(mounted.requestedKeys()).toContain(`session.ofIssue{"issueId":"${ID}"}`)
-    expect(screen.getByLabelText('More issue actions')).toBeTruthy()
+    expect(screen.getByLabelText('More task actions')).toBeTruthy()
   })
 })
 
@@ -240,7 +240,7 @@ describe('what the server refused (POD-7595)', () => {
     expect(screen.getByLabelText('Description: not available')).toBeTruthy()
     expect(screen.getByLabelText('State line: not available')).toBeTruthy()
     expect(screen.getByLabelText('Issue panel: not available')).toBeTruthy()
-    expect(screen.queryByLabelText('Loading issue details')).toBeNull()
+    expect(screen.queryByLabelText('Loading task details')).toBeNull()
     expect(screen.getByTestId('issue-loading-block').getAttribute('aria-busy')).toBe('false')
     expect(screen.queryByText('The state line the server holds.')).toBeNull()
     for (const collection of refused) {

@@ -173,7 +173,11 @@ export const IssueAgentActivity = observer(function IssueAgentActivity({
                   disabled={!root && !a.artifactId}
                   onClick={() => openArtifactFile(a)}
                 >
-                  <FileText size={14} aria-hidden="true" className="flex-none text-primary/70" />
+                  <FileText
+                    size={14}
+                    aria-hidden="true"
+                    className="flex-none text-muted-foreground"
+                  />
                   <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13px]">
                     {label}
                   </span>

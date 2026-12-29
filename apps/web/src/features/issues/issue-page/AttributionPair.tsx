@@ -24,6 +24,7 @@
 import { type Attribution, actorDisplayId } from '@podium/model/browser'
 import type { JSX } from 'react'
 import { cn } from '@/lib/utils'
+import { type MemberNamer, personName } from './issue-provenance'
 
 /** The human-facing noun for each actor arm. Kept next to the rendering rather
  *  than in a shared map: `actorDisplayId` deliberately discards `kind`, so the
@@ -67,6 +68,7 @@ export function AttributionPair({
   attribution,
   className,
   compact = false,
+  nameOf,
 }: {
   attribution?: Attribution
   className?: string
@@ -76,6 +78,8 @@ export function AttributionPair({
    *  in the DOM and collapsed to the eye, on exactly the delegated rows the
    *  pair exists to distinguish. */
   compact?: boolean
+  /** Names the human half; a raw member id never reaches the page. */
+  nameOf?: MemberNamer
 }): JSX.Element | null {
   if (!attribution) return null
   const { actor, onBehalfOf } = attribution
@@ -119,7 +123,7 @@ export function AttributionPair({
           data-testid="attribution-on-behalf-of"
           title={`On behalf of — whose work this is: ${onBehalfOf}`}
         >
-          for {onBehalfOf}
+          for {personName(onBehalfOf, nameOf)}
         </span>
       )}
     </span>

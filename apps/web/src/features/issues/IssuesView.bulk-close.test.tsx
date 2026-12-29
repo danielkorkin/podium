@@ -152,7 +152,7 @@ describe('board bulk close guard (POD-1126)', () => {
     fireEvent.click(screen.getByRole('button', { name: /bulk done \(1\)/ }))
 
     expect(closeIssue.mock.calls).toEqual([['b', 'done']])
-    expect(screen.queryByText('Close this issue?')).toBeNull()
+    expect(screen.queryByText('Close this task?')).toBeNull()
   })
 
   it('still asks about a lone task that holds work', () => {

@@ -22,7 +22,7 @@ import {
 import { IssueCheckpoints } from './issue-page/IssueCheckpoints'
 import { IssueDetailHeader } from './issue-page/IssueDetailHeader'
 import { PageComment, PageMail, PageTimeline } from './issue-page/IssueHistory'
-import { IssueNow } from './issue-page/IssueNow'
+import { IssueNext } from './issue-page/IssueNext'
 import { IssueOverlaps } from './issue-page/IssueOverlaps'
 import { IssueProperties } from './issue-page/IssueProperties'
 import { IssueSubIssues } from './issue-page/IssueSubIssues'
@@ -39,8 +39,9 @@ import { useIssuePageModel } from './issue-page-model'
 /**
  * The full issue page — an in-view (not overlay) replacement for the detail
  * drawer. A header with breadcrumb + prev/next + overflow menu, a scrolling main
- * column (banners → inline-editable title → status strip → description →
- * long-form spec fields → agent activity → sub-issues → mail → activity feed),
+ * column (banners → inline-editable title → status strip → what is next →
+ * description → long-form spec fields → agent activity → sub-tasks → tests and
+ * checkpoints → mail → activity feed),
  * and a desktop-only properties aside. The `issue` prop is the live store row, so
  * it re-renders as normalized issue facts change. Navigation re-points
  * `openIssueId` via `onNavigate`; `onBack` clears it.
@@ -58,7 +59,8 @@ import { useIssuePageModel } from './issue-page-model'
  *                       a renderer over the declarative config in
  *                       `./issue-page/issue-page-menu.ts` and holds no
  *                       eligibility rules of its own.
- *   IssueBanners        deleted / superseded / suggestion / needs-human.
+ *   IssueBanners        deleted / superseded / suggestion.
+ *   IssueNext           what it needs from you, who is working, or Start work.
  *   IssueBody           title, status strip, description, brief, long-form.
  *   IssueAgentActivity  the agent-published panel (artifacts + deferred).
  *   IssueSubIssues      the child list, over the issues slice's `subIssuesOf`.
@@ -99,7 +101,6 @@ export const IssuePageBody = observer(function IssuePageBody({
 }): JSX.Element {
   const model = useIssuePageModel(issue, orderedIds)
   const { busy, run, prev, next, repoName } = model
-  const { openSession } = model
   const commands = issuePageCommands({ trpc: model.trpc, issue, run, ...model.issueWrites })
 
   // If this issue is unshared while open (POD-1077 evict), leave — once, and
@@ -205,17 +206,17 @@ export const IssuePageBody = observer(function IssuePageBody({
               <ChoosingAgentNote issueId={issue.id} />
 
               <IssueLoadingBlock key={issue.id} contentClassName="block">
-                {/* What is true right now: live agents, and where the branch is.
-                The page used to know less about its own task than the sidebar
-                row for it did — see the module note. */}
-                <IssueNow issue={issue} onOpenSession={openSession} />
+                {/* What it needs from you, who is working, or the way to start it. */}
+                <IssueNext
+                  issue={issue}
+                  busy={busy}
+                  mayEdit={mayEdit}
+                  commands={commands}
+                  onNavigate={onNavigate}
+                  onRequestClose={requestClose}
+                />
 
                 <IssueOverlaps issue={issue} onNavigate={onNavigate} />
-
-                {/* The last test run its machine reported. */}
-                <IssueTests key={`tests:${issue.id}`} issue={issue} />
-
-                <IssueCheckpoints key={`checkpoints:${issue.id}`} issue={issue} />
 
                 {/* Its open pull request: failing checks and review comments. */}
                 <IssuePull issue={issue} />
@@ -266,6 +267,11 @@ export const IssuePageBody = observer(function IssuePageBody({
                   onCreate={createChild}
                   onNavigate={onNavigate}
                 />
+
+                {/* The last test run its machine reported. */}
+                <IssueTests key={`tests:${issue.id}`} issue={issue} />
+
+                <IssueCheckpoints key={`checkpoints:${issue.id}`} issue={issue} />
 
                 <PageMail issue={issue} />
 

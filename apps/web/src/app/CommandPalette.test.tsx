@@ -271,7 +271,7 @@ describe('CommandPalette', () => {
 
     // Nothing has closed yet — the dialog is standing where the close was.
     expect(fixture.store.closeIssue).not.toHaveBeenCalled()
-    expect(screen.getByText('This issue still needs attention')).toBeTruthy()
+    expect(screen.getByText('This task still needs attention')).toBeTruthy()
     expect(within(screen.getByTestId('issue-close-concerns')).getByText('2 open sub-tasks'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Close anyway' }))
@@ -294,7 +294,48 @@ describe('CommandPalette', () => {
 
     expect(fixture.store.closeIssue).toHaveBeenCalledWith('i1', 'done')
     expect(screen.queryByTestId('issue-close-concerns')).toBeNull()
-    expect(screen.queryByText('Close this issue?')).toBeNull()
+    expect(screen.queryByText('Close this task?')).toBeNull()
+  })
+})
+
+describe('the palette asks before it removes a task', () => {
+  const choose = (query: string, label: RegExp): void => {
+    fixture.issues = [
+      makeIssue({ id: 'i1', title: 'Merge lock lease expiry', childCount: 1 }),
+      makeIssue({ id: 'child', parentId: 'i1', stage: 'in_progress' }),
+    ]
+    fixture.store.openIssueId = 'i1'
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: query } })
+    const row = screen
+      .getAllByRole('option')
+      .find((option) => label.test(option.textContent?.trim() ?? ''))
+    if (!row) throw new Error(`expected a ${query} row on the task`)
+    fireEvent.click(row)
+  }
+
+  it.each([
+    ['Cancel', 0],
+    ['Delete', 1],
+  ])('delete: %s', async (answer, calls) => {
+    choose('delete', /^Delete/)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete this task?' })
+    expect(fixture.store.deleteIssue).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: answer }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(fixture.store.deleteIssue).toHaveBeenCalledTimes(calls)
+  })
+
+  it.each([
+    ['Cancel', 0],
+    ['Archive', 1],
+  ])('archive: %s', async (answer, calls) => {
+    choose('archive', /^Archive/)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Archive this task?' })
+    expect(fixture.store.updateIssue).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: answer }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(fixture.store.updateIssue).toHaveBeenCalledTimes(calls)
   })
 })
 

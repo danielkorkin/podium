@@ -41,15 +41,15 @@ describe('IssueNow', () => {
     render(
       <IssueNow
         issue={issue}
-        sessions={[session('one'), session('two'), session('three')]}
+        sessions={['one', 'two', 'three', 'four'].map((id) => session(id))}
         onOpenSession={open}
       />,
     )
 
     expect(screen.getByText('Agent one')).toBeTruthy()
     expect(screen.getByText('Agent two')).toBeTruthy()
-    expect(screen.queryByText('Agent three')).toBeNull()
-    expect(screen.getByText('1 more session — see the roster')).toBeTruthy()
+    expect(screen.queryByText('Agent four')).toBeNull()
+    expect(screen.getByText('1 more working')).toBeTruthy()
     expect(screen.queryByText('issue/641-task-detail-visual-polish')).toBeNull()
 
     fireEvent.click(screen.getByText('Agent one'))
@@ -66,10 +66,21 @@ describe('IssueNow', () => {
       />,
     )
 
-    // One quiet line, not a panel: no header label, no rows, nothing to open.
-    expect(screen.getByTestId('issue-now').textContent).toBe('2 sessions · none working')
-    expect(screen.queryByText('Now')).toBeNull()
+    // One quiet line, not a panel: no rows, nothing to open.
+    expect(screen.getByTestId('issue-now').textContent).toBe('2 sessions, none working')
     expect(container.querySelectorAll('button')).toHaveLength(0)
+  })
+
+  it('gives a waiting agent no row, and nothing at all when something louder is on screen', () => {
+    const { container } = render(
+      <IssueNow
+        issue={makeIssue({ id: 'issue' })}
+        sessions={[session('one', 'needs_user')]}
+        onOpenSession={vi.fn()}
+        hideIdle
+      />,
+    )
+    expect(container.innerHTML).toBe('')
   })
 
   it('does not create a duplicate branch-only block', () => {

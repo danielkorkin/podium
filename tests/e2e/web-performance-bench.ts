@@ -339,7 +339,7 @@ async function runSample(index: number): Promise<Sample> {
     const target = tasks.locator('[data-issue-id]').filter({ hasText: targetTitle }).first()
     const openStarted = await page.evaluate(() => performance.now())
     await target.click({ timeout: 30_000 })
-    await page.locator('button[title="Back"]').waitFor({ state: 'visible', timeout: 30_000 })
+    await page.locator('button[aria-label="Back"]').waitFor({ state: 'visible', timeout: 30_000 })
     await twoFrames(page)
     const issueOpenMs = (await page.evaluate(() => performance.now())) - openStarted
     const interactionsEnded = await page.evaluate(() => performance.now())

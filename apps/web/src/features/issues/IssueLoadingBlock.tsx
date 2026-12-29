@@ -68,7 +68,7 @@ export function IssueLoadingBlock({
             {showPlaceholder && (
               <p
                 role="status"
-                aria-label="Loading issue details"
+                aria-label="Loading task details"
                 className="text-[12.5px] text-text-dim"
               >
                 Loading…

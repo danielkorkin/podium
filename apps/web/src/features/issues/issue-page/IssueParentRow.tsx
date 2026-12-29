@@ -49,7 +49,7 @@ import { PropertyRow } from './property-chrome'
 /** The standing note in the parent menu. Exported so the test asserts the copy
  *  the user actually sees rather than a paraphrase of it. */
 export const REPARENT_SCOPE_NOTE =
-  'Agents are scoped to a subtree — changing the parent changes which agents can see this issue.'
+  'Agents see only their own branch of tasks, so a new parent changes which agents can see this task.'
 
 /**
  * Does moving `issue` under `target` cross an OWNER boundary?

@@ -44,7 +44,7 @@ type SettingsPatch = Pick<
 >
 
 const ISSUE_HOME_COPY = {
-  action: 'hold this issue',
+  action: 'run this task',
   capability: 'hold worktrees',
   remedy: 'Pair a machine that runs the Podium daemon.',
 }

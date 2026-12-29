@@ -1,18 +1,8 @@
 import type { SessionView } from '@podium/client-core/session-values'
 /**
- * The Sessions block of the properties aside: who is on this task, the ghosts of
- * sessions that moved on, and — until somebody picks the work up — the launch
- * box holding the agent / model / effort / machine it starts with and the button
- * that starts it. Split out of issue-page-properties.tsx (POD-646); the box is
- * {@link LaunchBox} (POD-1224), shared with the right dock's task panel since
- * POD-1457.
- *
- * THE BOX LEAVES WHEN THE WORK BEGINS (POD-1585). It is a launch instrument, and
- * on running work there is nothing left to launch: the block is then the roster
- * and only the roster. Its old second face — `+ Session` beside `+ Shell` — put
- * the two loudest buttons in the aside on the one state that wanted neither, and
- * both moves live where they belong already (the flight deck spawns an agent
- * onto running work; a shell is a tab).
+ * The Sessions block of the properties aside: who is on this task, and the
+ * ghosts of sessions that moved on. Starting the work is the page's lead block
+ * (./IssueNext.tsx).
  *
  * PARTIAL WORLD, TWICE OVER.
  *
@@ -45,8 +35,6 @@ import { sessionDisplayName } from '@/lib/WorkerLabel'
 import { AgentRouteNote } from '../AgentRouteNote'
 import { NotAvailable } from '../BodyPending'
 import { issueRefLong } from '../issue-card'
-import type { IssuePageCommands } from '../issue-page-commands'
-import { LaunchBox, type LaunchMachine, useIssueWorkBegun } from '../LaunchBox'
 import { SectionHeading } from './chrome'
 import { edgeIssue, useIssueEdgeResolver } from './issue-edges'
 import { issueObserver as observer } from './issue-observer'
@@ -166,18 +154,13 @@ export const OtherMemberSessionRow = observer(function OtherMemberSessionRow({
 
 export const IssueSessionsBlock = observer(function IssueSessionsBlock({
   issue,
-  busy,
-  commands,
   memberSessions: suppliedMembers,
   movedOn: suppliedMoved,
-  machines,
   onOpenSession,
   otherSessions = [],
   nameOf,
 }: {
   issue: IssueViewModel
-  busy: boolean
-  commands: IssuePageCommands
   /** Other members' sessions on the task, as D13 summaries (POD-6295). */
   otherSessions?: readonly IssueSessionSummaryEntry[]
   /** A member's display name, for the summaries' owners. */
@@ -187,13 +170,11 @@ export const IssueSessionsBlock = observer(function IssueSessionsBlock({
    *  "No agents" was misread as work lost — the honest shape is "the agent moved
    *  on to POD-x". */
   movedOn?: SessionView[]
-  machines: LaunchMachine[]
   onOpenSession: (session: { sessionId: SessionId }) => void
 }): JSX.Element {
   const resolve = useIssueEdgeResolver()
   const page = useIssuePageContext()
   const row = page?.views.row(issue.id)
-  const workBegun = useIssueWorkBegun(issue.id)
   // Refused (POD-7595): no rows and no count; it will not load by itself.
   const membersUnavailable = !suppliedMembers && row?.sessionsUnavailable === true
   const movedUnavailable = !suppliedMoved && row?.movedOnUnavailable === true
@@ -252,9 +233,6 @@ export const IssueSessionsBlock = observer(function IssueSessionsBlock({
             />
           ))}
         </div>
-      )}
-      {!workBegun && (
-        <LaunchBox issue={issue} busy={busy} commands={commands} machines={machines} />
       )}
     </section>
   )

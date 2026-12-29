@@ -24,9 +24,9 @@ import {
   issueStatusValueOf,
   NEEDS_YOU_LABEL,
   needsYouLabel,
-  WITH_COORDINATOR_LABEL,
   STOPPED_BY_YOU_LABEL,
   sessionStoppedByYou,
+  WITH_COORDINATOR_LABEL,
 } from '@podium/model/browser'
 import {
   ArrowUpRight,
@@ -311,7 +311,7 @@ export const IssueSessionRow = observer(function IssueSessionRow({
       className={cn(
         'group/session border-b border-hairline-soft',
         retired && 'opacity-60',
-        needs && 'border-l-2 border-l-attention bg-attention/[0.05] pl-1.5',
+        needs && 'bg-attention/[0.07]',
       )}
       data-testid="dock-session-row"
       data-needs-you={needs || undefined}
@@ -756,7 +756,7 @@ export const IssueCompactControls = observer(function IssueCompactControls({
               )
             }
           >
-            <RotateCcw size={12} aria-hidden="true" /> Reopen issue
+            <RotateCcw size={12} aria-hidden="true" /> Reopen task
           </Button>
         ) : action?.kind === 'mark-done' ? (
           // THE PANEL'S ONE CHIP-SHAPED ACTION — Mark done, on an origin whose
@@ -789,8 +789,8 @@ export const IssueCompactControls = observer(function IssueCompactControls({
           variant="ghost"
           size="icon-sm"
           className="ml-auto size-6 text-text-dim hover:text-foreground"
-          title="More issue actions"
-          aria-label="More issue actions"
+          title="More task actions"
+          aria-label="More task actions"
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect()
             setMenu({ x: rect.right - 4, y: rect.bottom + 4 })

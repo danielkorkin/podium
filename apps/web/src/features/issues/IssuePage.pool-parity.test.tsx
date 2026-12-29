@@ -423,7 +423,7 @@ async function arm(surface: 'page' | 'panel') {
   await waitFor(() => expect(screen.getAllByText('Synthetic comment').length).toBeGreaterThan(0))
   const main = rendered(view.container)
   if (surface === 'page') {
-    fireEvent.click(screen.getByTitle('More actions'))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     await screen.findByRole('menu')
   } else {
     const completed = screen.queryByText(/Show 1 completed/)

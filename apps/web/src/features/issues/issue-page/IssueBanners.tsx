@@ -1,7 +1,6 @@
-import { issueObserver as observer } from './issue-observer'
 /**
  * The stack of banners above the issue title: deleted, superseded/duplicate,
- * a suggested stage move, and needs-human. Split out of IssuePage.tsx (POD-646).
+ * and a suggested stage move. Split out of IssuePage.tsx (POD-646).
  *
  * CROSS-BOUNDARY EDGES. The superseded-by / duplicate-of banner points at ANOTHER
  * issue, which under the scoped feed (docs/multi-user-readiness.md §3.1.2) may be
@@ -19,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import { STAGE_LABELS } from '../issue-card'
 import type { IssuePageCommands } from '../issue-page-commands'
 import { IssueEdgeLink, useIssueEdgeResolver } from './issue-edges'
-import { NeedsHumanBanner } from './NeedsHumanBanner'
+import { issueObserver as observer } from './issue-observer'
 
 export const IssueBanners = observer(function IssueBanners({
   issue,
@@ -37,10 +36,10 @@ export const IssueBanners = observer(function IssueBanners({
   return (
     <>
       {issue.deletedAt && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-[13px]">
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 type-primary">
           <p>
-            This issue and its sessions were deleted. Restoring it returns the sessions as exited
-            records; their running processes were stopped.
+            This task and its sessions were deleted. Restoring it brings the sessions back as ended;
+            their running processes were stopped.
           </p>
           <Button
             type="button"
@@ -54,18 +53,24 @@ export const IssueBanners = observer(function IssueBanners({
       )}
       <LifecycleBanner issue={issue} onNavigate={onNavigate} />
       {issue.suggestedStage && (
-        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 text-[13px]">
+        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3 type-primary">
           <p className="text-foreground">
             Move to <b>{STAGE_LABELS[issue.suggestedStage]}</b>?
             {issue.suggestedReason ? ` ${issue.suggestedReason}` : ''}
           </p>
           <div className="flex gap-2">
-            <Button type="button" size="sm" disabled={busy} onClick={commands.applySuggestion}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={commands.applySuggestion}
+            >
               Approve
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={busy}
               onClick={commands.dismissSuggestion}
@@ -75,7 +80,6 @@ export const IssueBanners = observer(function IssueBanners({
           </div>
         </div>
       )}
-      <NeedsHumanBanner issue={issue} busy={busy} commands={commands} />
     </>
   )
 })

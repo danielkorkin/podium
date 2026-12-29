@@ -635,7 +635,7 @@ async function runActions(f) {
     })
     await attempt('issue-board',async()=>{
       for(let i=0;i<samples+diagnosticSamples;i++) {
-        const back=page.locator('[data-testid="issue-page"] button[title="Back"]')
+        const back=page.locator('[data-testid="issue-page"] button[aria-label="Back"]')
         if(await back.isVisible().catch(()=>false))await back.click()
         const home=page.getByTestId('topbar-nav-workspace')
         if(await home.count())await home.click()
@@ -679,7 +679,7 @@ async function runActions(f) {
       await inspect(page,'board')
       for(let i=0;i<samples+diagnosticSamples;i++) {
         await capture(f,'issue-page-open',()=>page.locator('[data-issue-id]').filter({hasText:title}).first().click(),()=>!!document.querySelector('[data-testid="issue-page"]'))
-        await page.locator('[data-testid="issue-page"] button[title="Back"]').click()
+        await page.locator('[data-testid="issue-page"] button[aria-label="Back"]').click()
       }
     })
     await attempt('board-search',async()=>{
@@ -1083,7 +1083,7 @@ try {
           await page.getByTestId('topbar-nav-issues').click()
           await page.getByRole('textbox',{name:'Search tasks'}).fill(title)
           await page.locator('[data-issue-id]').filter({hasText:title}).first().click()
-          await page.locator('[data-testid="issue-page"] button[title="Back"]').click()
+          await page.locator('[data-testid="issue-page"] button[aria-label="Back"]').click()
           return 'board search and issue page'
         }
         await page.keyboard.press('Control+k')

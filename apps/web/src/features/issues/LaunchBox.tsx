@@ -52,8 +52,11 @@ import { IssueAgentSettings } from './IssueAgentSettings'
 
 /** Both launch surfaces ask the shared issue model at their visibility gate. */
 export function useIssueWorkBegun(id: string): boolean {
-  const read = useCallback((pool: import('@podium/client-graph').MobxPool) =>
-    here(pool.model('issue', id))?.workBegun ?? true, [id])
+  const read = useCallback(
+    (pool: import('@podium/client-graph').MobxPool) =>
+      here(pool.model('issue', id))?.workBegun ?? true,
+    [id],
+  )
   return useWorklistPoolProjection(read, true)
 }
 
@@ -73,6 +76,7 @@ export function LaunchBox({
   commands,
   machines,
   fork,
+  quiet = false,
 }: {
   issue: IssueViewModel
   busy: boolean
@@ -85,6 +89,8 @@ export function LaunchBox({
    *  dock panel hands in its placement chevron, which then rides the right edge of
    *  Start work as one split control. */
   fork?: (busy: boolean) => ReactNode
+  /** Something above it asks first, so its button is not the gold one. */
+  quiet?: boolean
 }): JSX.Element {
   const [savingSettings, setSavingSettings] = useState(false)
   const spent = isFinished(issue) || issue.archived
@@ -108,7 +114,7 @@ export function LaunchBox({
       <div className="flex items-stretch">
         <Button
           type="button"
-          variant={spent ? 'outline' : 'default'}
+          variant={spent || quiet ? 'outline' : 'default'}
           size="sm"
           data-testid="task-primary-action"
           data-action="start-work"

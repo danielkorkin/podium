@@ -101,6 +101,19 @@ describe('the needs-human banner asks for a PERSON', () => {
     expect(screen.getByTestId('attribution-on-behalf-of').textContent).toBe('for alice')
   })
 
+  it('names a person who asked once, and never by a raw member id', () => {
+    show({
+      needsHuman: true,
+      asked: {
+        question: 'Ship it?',
+        at: 't',
+        attribution: { actor: { kind: 'user', id: 'mem_x' }, onBehalfOf: 'mem_x' },
+      },
+    })
+    expect(screen.getByTestId('needs-human-asker').textContent).toBe('Asked by a member')
+    expect(screen.queryByTestId('attribution-pair')).toBeNull()
+  })
+
   it('falls back to the legacy asking SESSION when there is no pair — one honest half', () => {
     show({ needsHuman: true, humanQuestion: 'Which way?', humanQuestionAskedBy: 's-42' })
     expect(screen.getByTestId('needs-human-asker-legacy').textContent).toContain('s-42')

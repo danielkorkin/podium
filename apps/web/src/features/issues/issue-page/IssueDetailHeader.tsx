@@ -18,7 +18,7 @@ import type { IssueId } from '@podium/model/browser'
 import { isFinished, needsYouLabel } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
-import { Fragment, type JSX, useState } from 'react'
+import { Fragment, type JSX, useRef, useState } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
@@ -33,12 +33,14 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { IconButton } from '@/components/ui/icon-button'
 import { copyToClipboard } from '@/lib/clipboard'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { WorkingMark } from '@/lib/motion'
 import { issueRefLong } from '../issue-card'
 import type { IssuePageCommands } from '../issue-page-commands'
 import { repoMatesOf } from '../issue-page-model'
+import { FlagForHumanDialog } from './FlagForHumanDialog'
 import { edgeIssue, useIssueEdgeResolver } from './issue-edges'
 import { issueObserver as observer } from './issue-observer'
 import { useIssuePageCatalog, useIssuePageContext } from './issue-page-data'
@@ -96,9 +98,9 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
   return (
     <header className="flex h-10 flex-none items-center gap-2 border-hairline-bar border-b bg-bar px-3">
       <ScreenRefreshMark refreshing={page?.views.row(issue.id).refreshing ?? false} />
-      <Button type="button" variant="ghost" size="icon-sm" title="Back" onClick={onBack}>
+      <IconButton label="Back" onClick={onBack}>
         <ArrowLeft size={15} aria-hidden="true" />
-      </Button>
+      </IconButton>
       {/* ONE BASELINE (POD-1224). The crumbs mix a 11.5px sans repo name with
           10.5px mono refs, and `items-center` on the bar centred each one's LINE
           BOX — two fonts at two sizes have different ascent/descent, so centring
@@ -165,26 +167,12 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
       )}
 
       <div className="ml-auto flex items-center gap-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          title="Previous task"
-          disabled={!prev}
-          onClick={() => prev && onNavigate(prev)}
-        >
+        <IconButton label="Previous task" disabled={!prev} onClick={() => prev && onNavigate(prev)}>
           <ChevronUp size={15} aria-hidden="true" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          title="Next task"
-          disabled={!next}
-          onClick={() => next && onNavigate(next)}
-        >
+        </IconButton>
+        <IconButton label="Next task" disabled={!next} onClick={() => next && onNavigate(next)}>
           <ChevronDown size={15} aria-hidden="true" />
-        </Button>
+        </IconButton>
         <IssueOverflowMenu
           issue={issue}
           busy={busy}
@@ -217,6 +205,9 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const [targetQuery, setTargetQuery] = useState('')
+  const [flagging, setFlagging] = useState(false)
+  // A ref: the menu unmounts in the same render that opens the dialog.
+  const openedDialog = useRef(false)
   const confirm = useConfirm()
   const pool = useWorklistPool()
   const page = useIssuePageContext()
@@ -229,18 +220,18 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
   const hasTargets = page?.views.row(issue.id).hasTargets ?? true
   const entries = issuePageMenuEntries({ issue, targetCount: targets.length || Number(hasTargets) })
 
-  const flagForHuman = (): void => {
-    const q = window.prompt('Flag for human — question (optional):')
-    if (q === null) return // cancelled
-    const question = q.trim()
-    commands.flagForHuman(question || undefined)
-  }
-
   const handleDelete = async (): Promise<void> => {
     const sessionCount = (issue.memberSessionIds ?? []).length
+    // A count the device does not hold is never stated (POD-7581).
+    const sessions = issue.sessionsUnknown
+      ? 'its sessions'
+      : `${sessionCount} session${sessionCount === 1 ? '' : 's'}`
     const ok = await confirm({
       title: 'Delete this task?',
-      description: `"${issueRefLong(issue)}" and ${sessionCount} session${sessionCount === 1 ? '' : 's'}. The task and sessions can be restored; running processes will be stopped.`,
+      description:
+        sessionCount === 0 && !issue.sessionsUnknown
+          ? `"${issueRefLong(issue)}". It can be restored.`
+          : `"${issueRefLong(issue)}" and ${sessions}. The task and sessions can be restored; running processes will be stopped.`,
       confirmLabel: 'Delete',
     })
     if (!ok) return
@@ -278,7 +269,10 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
     'open-github-issue': () => openLinked(issue.githubIssueUrl),
     'toggle-pin': commands.togglePinned,
     'toggle-archive': () => void handleArchive(),
-    'flag-human': flagForHuman,
+    'flag-human': () => {
+      openedDialog.current = true
+      setFlagging(true)
+    },
     // Submenu entries fire per target, not on the trigger.
     supersede: () => {},
     duplicate: () => {},
@@ -292,64 +286,81 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
   }
 
   return (
-    <DropdownMenu
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) setTargetQuery('')
-      }}
-    >
-      <DropdownMenuTrigger
-        render={
-          <Button type="button" variant="ghost" size="icon-sm" title="More actions" disabled={busy}>
-            <MoreHorizontal size={16} aria-hidden="true" />
-          </Button>
-        }
-      />
-      {open && (
-        <DropdownMenuContent align="end" className="w-52">
-          {entries.map((entry, index) => {
-            const Icon = entry.icon(issue)
-            const label = entry.label(issue)
-            return (
-              <Fragment key={entry.id}>
-                {startsGroup(entries, index) && <DropdownMenuSeparator />}
-                {entry.submenu === 'issue-targets' ? (
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="max-h-64 overflow-y-auto">
-                      {suppliedTargets === undefined && (
-                        <input
-                          aria-label="Search task targets"
-                          placeholder="Search tasks…"
-                          value={targetQuery}
-                          className="mx-1 mb-1 h-7 rounded border border-border bg-background px-2 text-xs"
-                          onChange={(event) => setTargetQuery(event.target.value)}
-                          onKeyDown={(event) => {
-                            if (event.key !== 'Escape') event.stopPropagation()
-                          }}
-                        />
-                      )}
-                      {targets.map((t) => (
-                        <DropdownMenuItem key={t.id} onClick={() => pickTarget(entry, t.id)}>
-                          {issueRefLong(t)}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                ) : (
-                  <DropdownMenuItem
-                    onClick={fire[entry.id]}
-                    variant={entry.danger ? 'destructive' : 'default'}
-                  >
-                    <Icon aria-hidden="true" className="size-3.5 flex-none" /> {label}
-                  </DropdownMenuItem>
-                )}
-              </Fragment>
-            )
-          })}
-        </DropdownMenuContent>
+    <>
+      <DropdownMenu
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (next) openedDialog.current = false
+          if (!next) setTargetQuery('')
+        }}
+      >
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="More actions"
+              disabled={busy}
+            >
+              <MoreHorizontal size={16} aria-hidden="true" />
+            </Button>
+          }
+        />
+        {open && (
+          <DropdownMenuContent
+            align="end"
+            className="w-52"
+            // The dialog it opened has the cursor in its field; the menu must not take it back.
+            finalFocus={() => !openedDialog.current}
+          >
+            {entries.map((entry, index) => {
+              const Icon = entry.icon(issue)
+              const label = entry.label(issue)
+              return (
+                <Fragment key={entry.id}>
+                  {startsGroup(entries, index) && <DropdownMenuSeparator />}
+                  {entry.submenu === 'issue-targets' ? (
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="max-h-64 overflow-y-auto">
+                        {suppliedTargets === undefined && (
+                          <input
+                            aria-label="Search task targets"
+                            placeholder="Search tasks…"
+                            value={targetQuery}
+                            className="mx-1 mb-1 h-7 rounded border border-border bg-background px-2 text-xs"
+                            onChange={(event) => setTargetQuery(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key !== 'Escape') event.stopPropagation()
+                            }}
+                          />
+                        )}
+                        {targets.map((t) => (
+                          <DropdownMenuItem key={t.id} onClick={() => pickTarget(entry, t.id)}>
+                            {issueRefLong(t)}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  ) : (
+                    <DropdownMenuItem
+                      onClick={fire[entry.id]}
+                      variant={entry.danger ? 'destructive' : 'default'}
+                    >
+                      <Icon aria-hidden="true" className="size-3.5 flex-none" /> {label}
+                    </DropdownMenuItem>
+                  )}
+                </Fragment>
+              )
+            })}
+          </DropdownMenuContent>
+        )}
+      </DropdownMenu>
+      {flagging && (
+        <FlagForHumanDialog onClose={() => setFlagging(false)} onFlag={commands.flagForHuman} />
       )}
-    </DropdownMenu>
+    </>
   )
 })

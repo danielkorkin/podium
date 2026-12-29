@@ -479,12 +479,16 @@ export function IssuesView(): JSX.Element {
     const targets = issues.filter((issue) => selectedIds.includes(issue.id))
     const sessions = new Set(targets.flatMap((issue) => issue.memberSessionIds)).size
     // A count the device does not hold is never stated (POD-7581).
-    const sessionText = targets.some((issue) => issue.sessionsUnknown === true)
+    const unknown = targets.some((issue) => issue.sessionsUnknown === true)
+    const sessionText = unknown
       ? 'their sessions'
       : `${sessions} session${sessions === 1 ? '' : 's'}`
     const ok = await confirm({
       title: `Delete ${targets.length} task${targets.length > 1 ? 's' : ''}?`,
-      description: `This also deletes ${sessionText}. Tasks and sessions can be restored; running processes will be stopped.`,
+      description:
+        sessions === 0 && !unknown
+          ? 'They can be restored.'
+          : `This also deletes ${sessionText}. Tasks and sessions can be restored; running processes will be stopped.`,
       confirmLabel: 'Delete',
     })
     if (!ok) return

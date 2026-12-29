@@ -70,7 +70,6 @@ import {
 import { Plus, X } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { usePoolMachines } from '@/app/header-data'
 import type { IssueViewModel } from '@/app/store'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -116,7 +115,6 @@ export const IssueProperties = observer(function IssueProperties({
 }): JSX.Element {
   const page = useIssuePageContext()!
   const navigateToSession = useUiValue('navigateToSession')
-  const machines = usePoolMachines()
   // The shared half (POD-6295): the server says what this reader may do, and
   // the rail draws only those controls. Until it has said, the controls stay
   // as they were; the server refuses a write it does not allow either way.
@@ -237,7 +235,7 @@ export const IssueProperties = observer(function IssueProperties({
                   aria-label={`Remove label ${label}`}
                   title={`Remove ${label}`}
                   disabled={busy}
-                  className="rounded-sm text-primary/70 hover:text-primary disabled:opacity-50"
+                  className="rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
                   onClick={() => commands.removeLabel(label)}
                 >
                   <X size={10} aria-hidden="true" />
@@ -325,9 +323,6 @@ export const IssueProperties = observer(function IssueProperties({
       <RailSection>
         <IssueSessionsBlock
           issue={issue}
-          busy={busy}
-          commands={commands}
-          machines={machines}
           onOpenSession={openSession}
           otherSessions={otherMembersSessions(
             shared?.sessionSummaries ?? [],

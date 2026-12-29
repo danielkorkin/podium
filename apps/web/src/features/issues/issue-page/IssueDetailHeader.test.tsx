@@ -35,6 +35,7 @@ const working = (id: string): SessionView =>
 const renderHeader = (
   sessions: SessionView[] = [],
   commands: Record<string, unknown> = {},
+  over: Parameters<typeof makeIssue>[0] = {},
 ): ReturnType<typeof render> =>
   render(
     <IssueDetailHeader
@@ -48,6 +49,7 @@ const renderHeader = (
           shared: false,
           dirtyFiles: 2,
         },
+        ...over,
       })}
       repoName="podium"
       busy={false}
@@ -89,5 +91,59 @@ describe('IssueDetailHeader', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: answer }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(deleteIssue).toHaveBeenCalledTimes(calls)
+  })
+
+  const choose = async (name: RegExp): Promise<void> => {
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name }))
+  }
+
+  it.each([
+    ['Cancel', 0],
+    ['Archive', 1],
+  ])('asks in a dialog before archiving open work: %s', async (answer, calls) => {
+    const toggleArchived = vi.fn()
+    renderHeader([], { toggleArchived })
+    await choose(/^archive/i)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Archive this open task?' })
+    expect(toggleArchived).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: answer }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(toggleArchived).toHaveBeenCalledTimes(calls)
+  })
+
+  it('archives a closed task without asking', async () => {
+    const toggleArchived = vi.fn()
+    renderHeader([], { toggleArchived }, { stage: 'done', childCount: 0 })
+    await choose(/^archive/i)
+    expect(toggleArchived).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('flags the task with the question written in the dialog', async () => {
+    const flagForHuman = vi.fn()
+    renderHeader([], { flagForHuman })
+    await choose(/^flag for human/i)
+    const dialog = await screen.findByRole('dialog', { name: 'Flag this task for a person' })
+    await userEvent.type(
+      within(dialog).getByRole('textbox', { name: 'Question (optional)' }),
+      '  Ship it or hold?  ',
+    )
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Flag task' }))
+    expect(flagForHuman.mock.calls).toEqual([['Ship it or hold?']])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it.each([
+    ['Flag task', [[undefined]]],
+    ['Cancel', []],
+  ])('without a question, %s does what it says', async (answer, calls) => {
+    const flagForHuman = vi.fn()
+    renderHeader([], { flagForHuman })
+    await choose(/^flag for human/i)
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: answer }))
+    expect(flagForHuman.mock.calls).toEqual(calls)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

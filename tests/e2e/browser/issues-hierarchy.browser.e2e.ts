@@ -126,7 +126,7 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
     title: `E2E hier worker ${stamp}`,
   })
 
-  await page.locator('button[title="Back"]').click({ timeout: 10_000 })
+  await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
   await page.reload()
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
     timeout: 60_000,

@@ -20,13 +20,15 @@
  * shown when the attribution pair is absent — an older row genuinely knows only the
  * actor half, and showing one honest half beats fabricating the other.
  */
-import { needsYouLabel } from '@podium/model/browser'
+import { actorDisplayId, needsYouLabel } from '@podium/model/browser'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { Button } from '@/components/ui/button'
+import { useMemberRoster } from '@/lib/member-roster'
 import type { IssuePageCommands } from '../issue-page-commands'
 import { AttributionPair } from './AttributionPair'
 import { issueObserver as observer } from './issue-observer'
+import { personName } from './issue-provenance'
 
 export const NeedsHumanBanner = observer(function NeedsHumanBanner({
   issue,
@@ -41,23 +43,19 @@ export const NeedsHumanBanner = observer(function NeedsHumanBanner({
   const asked = issue.asked
   return (
     <div
-      className="mb-4 flex flex-col gap-2 rounded-lg border border-attention/40 bg-attention/[0.07] p-3"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
       data-testid="needs-human"
     >
-      <p className="font-semibold text-[12px] text-attention">
-        {needsYouLabel(issue.asked?.question ? 'answer' : 'decide')}
-      </p>
-      <p className="break-words text-[13px] text-foreground">
-        {asked?.question || 'Flagged without a question.'}
-      </p>
-      <NeedsHumanAsker issue={issue} />
-      <Button
-        type="button"
-        size="sm"
-        className="w-fit"
-        disabled={busy}
-        onClick={commands.resolveNeedsHuman}
-      >
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="font-semibold type-secondary text-attention">
+          {needsYouLabel(issue.asked?.question ? 'answer' : 'decide')}
+        </p>
+        <p className="mt-0.5 type-primary text-pretty text-foreground [overflow-wrap:anywhere]">
+          {asked?.question || 'This task is flagged for you, without a question.'}
+        </p>
+        <NeedsHumanAsker issue={issue} />
+      </div>
+      <Button type="button" size="sm" disabled={busy} onClick={commands.resolveNeedsHuman}>
         Resolve
       </Button>
     </div>
@@ -71,18 +69,35 @@ const NeedsHumanAsker = observer(function NeedsHumanAsker({
   issue: IssueViewModel
 }): JSX.Element | null {
   const asked = issue.asked
+  const roster = useMemberRoster()
+  const nameOf = (id: string) => roster?.nameOf(id)
+  const actor = asked?.attribution?.actor
+  // A person asked for themselves: one name says it.
+  if (actor?.kind === 'user')
+    return (
+      <p className="mt-0.5 type-secondary text-muted-foreground" data-testid="needs-human-asker">
+        Asked by {personName(actorDisplayId(actor), nameOf)}
+      </p>
+    )
   if (asked?.attribution) {
     return (
-      <p className="flex flex-wrap items-baseline gap-1 text-[11px] text-muted-foreground">
+      <p className="mt-0.5 flex flex-wrap items-baseline gap-1 type-secondary text-muted-foreground">
         <span>Asked by</span>
-        <AttributionPair attribution={asked.attribution} />
+        <AttributionPair
+          attribution={asked.attribution}
+          nameOf={nameOf}
+          className="type-secondary"
+        />
       </p>
     )
   }
   const legacyAsker = asked?.by
   if (!legacyAsker) return null
   return (
-    <p className="text-[11px] text-muted-foreground" data-testid="needs-human-asker-legacy">
+    <p
+      className="mt-0.5 type-secondary text-muted-foreground"
+      data-testid="needs-human-asker-legacy"
+    >
       Asked by session <span className="font-mono">{legacyAsker}</span>
     </p>
   )

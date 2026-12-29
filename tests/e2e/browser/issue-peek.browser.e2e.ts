@@ -168,7 +168,7 @@ test('terminal ref click opens the redesigned peek card; preview escalates throu
   await expect(drawerRelations).toContainText(dependencyTitle)
 
   await expect(drawer.getByRole('button', { name: 'Open full issue' })).toBeVisible()
-  await drawer.getByRole('button', { name: 'More issue actions' }).click()
+  await drawer.getByRole('button', { name: 'More task actions' }).click()
   await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
   await drawer.getByText(title).click()

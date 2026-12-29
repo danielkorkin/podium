@@ -599,7 +599,7 @@ describe('IssuePanelView draft naming', () => {
       </ConfirmProvider>,
     )
 
-    fireEvent.click(screen.getByLabelText('More issue actions'))
+    fireEvent.click(screen.getByLabelText('More task actions'))
     const rename = await screen.findByText('Rename')
     fireEvent.click(rename)
 

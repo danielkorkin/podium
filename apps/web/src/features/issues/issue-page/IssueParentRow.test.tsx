@@ -95,7 +95,7 @@ describe('the parent row', () => {
   it('always states that reparenting changes agent scope', () => {
     renderRow({ id: 'i-1' }, [])
     expect(screen.getByTestId('reparent-scope-note').textContent).toBe(REPARENT_SCOPE_NOTE)
-    expect(REPARENT_SCOPE_NOTE).toMatch(/which agents can see this issue/)
+    expect(REPARENT_SCOPE_NOTE).toMatch(/which agents can see this task/)
   })
 
   it('confirms — and can be cancelled — when the move crosses a known owner boundary', async () => {

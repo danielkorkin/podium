@@ -40,7 +40,7 @@ await dock.screenshot({ path: `${OUT}/1-draft-named.png` })
 
 // 2. THE MENU. `Rename` exists here only because the head has an editor for it
 //    to open — the entry is gated on an `onRename` this panel used to omit.
-await page.getByLabel('More issue actions').click()
+await page.getByLabel('More task actions').click()
 await page.waitForTimeout(350)
 await page.screenshot({ path: `${OUT}/2-menu-rename.png` })
 await page.keyboard.press('Escape')
