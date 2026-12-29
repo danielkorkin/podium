@@ -189,6 +189,17 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
   const loadTone = SEVERITY[load.severity]
   const diskTone = disk ? SEVERITY[disk.severity] : null
   const agentTone = SEVERITY[agents.severity]
+  // The one meter the default density shows. Memory unless another is worse, so
+  // it does not change while everything is fine.
+  const rank = { ok: 0, warn: 1, crit: 2 } as const
+  const lead =
+    rank[TONE_KEY[load.severity]] > rank[TONE_KEY[memory.severity]]
+      ? disk && rank[TONE_KEY[disk.severity]] > rank[TONE_KEY[load.severity]]
+        ? 'disk'
+        : 'load'
+      : disk && rank[TONE_KEY[disk.severity]] > rank[TONE_KEY[memory.severity]]
+        ? 'disk'
+        : 'memory'
   const needsUpdate = machine != null && machineNeedsUpdate(machine, serverAppVersion)
   const updateTargetVersion =
     machine?.targetVersion !== undefined ? machine.targetVersion : serverAppVersion
@@ -278,7 +289,8 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
             </span>
           )}
           <span className="header-machine-meters">
-            <span className="header-readout">
+            <span className="header-readout" data-lead={lead === 'memory' || undefined}>
+              <span className="header-word">Memory</span>
               <span className="header-mark">MEM</span>
               <span className="header-meter" role="presentation">
                 <span
@@ -290,7 +302,8 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
                 {memory.pct}%
               </span>
             </span>
-            <span className="header-readout">
+            <span className="header-readout" data-lead={lead === 'load' || undefined}>
+              <span className="header-word">Load</span>
               <span className="header-mark">LOAD</span>
               <span className="header-meter" role="presentation">
                 <span
@@ -302,7 +315,8 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
                 {load.label}
               </span>
             </span>
-            <span className="header-readout">
+            <span className="header-readout" data-lead={lead === 'disk' || undefined}>
+              <span className="header-word">Disk</span>
               <span className="header-mark">DISK</span>
               <span className="header-meter" role="presentation">
                 {disk && diskTone && (

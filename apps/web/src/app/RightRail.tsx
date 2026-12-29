@@ -1,5 +1,6 @@
 import { observer } from '@podium/client-graph/react'
 import type { JSX } from 'react'
+import { IconButton } from '@/components/ui/icon-button'
 import { ConcertmasterRailCell } from '@/features/concertmaster/dock/ConcertmasterRailCell'
 import { FirstArtifactDot, FirstArtifactMoment } from '@/features/issues/first-artifact-tip'
 import { useFeature } from '@/lib/use-feature'
@@ -36,13 +37,11 @@ export const RightRail = observer(function RightRail({
           )
         }
         return (
-          <button
-            data-pressable
+          <IconButton
             key={panel.id}
-            type="button"
-            aria-label={panel.label}
+            label={panel.label}
+            hintSide="left"
             aria-pressed={rightPanel === panel.id}
-            title={panel.label}
             onClick={() => onPanelChange(rightPanel === panel.id ? null : panel.id)}
             // The open panel's raised, ringed cell lives in
             // `.right-rail-cell[aria-pressed="true"]` (styles.css), so the rail's
@@ -51,7 +50,7 @@ export const RightRail = observer(function RightRail({
           >
             <panel.icon size={17} strokeWidth={1.7} aria-hidden="true" />
             {panel.id === 'issue' && rightPanel !== 'issue' && <FirstArtifactDot />}
-          </button>
+          </IconButton>
         )
       })}
     </nav>

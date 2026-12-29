@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   openSettings: vi.fn(),
   toggleFlight: vi.fn(),
   toggleRight: vi.fn(),
+  goToNextNeed: vi.fn(),
 }))
 
 vi.mock('@/features/setup/RepoScanFlow', () => ({
@@ -27,6 +28,7 @@ vi.mock('./AboutPodium', () => ({
 }))
 
 import { DesktopMenuHost } from './DesktopMenuHost'
+import { TOGGLE_FLIGHT_DECK_EVENT } from './desktop-menu'
 
 const desktopGlobal = globalThis as { __PODIUM_DESKTOP__?: { platform: string } }
 
@@ -46,6 +48,7 @@ describe('DesktopMenuHost', () => {
         openSettings={mocks.openSettings}
         toggleFlightDeck={mocks.toggleFlight}
         toggleRightSidebar={mocks.toggleRight}
+        goToNextNeed={mocks.goToNextNeed}
       />,
     )
 
@@ -80,6 +83,7 @@ describe('DesktopMenuHost', () => {
         openSettings={mocks.openSettings}
         toggleFlightDeck={mocks.toggleFlight}
         toggleRightSidebar={mocks.toggleRight}
+        goToNextNeed={mocks.goToNextNeed}
       />,
     )
 
@@ -107,12 +111,52 @@ describe('DesktopMenuHost', () => {
     expect(mocks.toggleRight).toHaveBeenCalledOnce()
   })
 
+  it('takes the next-one key once per press, and gives the same action to the menu', () => {
+    render(
+      <DesktopMenuHost
+        openSettings={mocks.openSettings}
+        toggleFlightDeck={mocks.toggleFlight}
+        toggleRightSidebar={mocks.toggleRight}
+        goToNextNeed={mocks.goToNextNeed}
+      />,
+    )
+    // The test page is not on an Apple platform, so the key is Alt+J.
+    const press = (init: KeyboardEventInit) =>
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', cancelable: true, ...init }),
+      )
+    expect(press({ altKey: true })).toBe(false)
+    press({ altKey: true, repeat: true })
+    expect(mocks.goToNextNeed).toHaveBeenCalledOnce()
+    expect(press({ ctrlKey: true })).toBe(true)
+    expect(press({ altKey: true, shiftKey: true })).toBe(true)
+    expect(mocks.goToNextNeed).toHaveBeenCalledOnce()
+
+    const menu = globalThis as { __PODIUM_NEXT_NEEDS_YOU__?: () => void }
+    menu.__PODIUM_NEXT_NEEDS_YOU__?.()
+    expect(mocks.goToNextNeed).toHaveBeenCalledTimes(2)
+  })
+
+  it('toggles the flight deck when the command palette asks', () => {
+    render(
+      <DesktopMenuHost
+        openSettings={mocks.openSettings}
+        toggleFlightDeck={mocks.toggleFlight}
+        toggleRightSidebar={mocks.toggleRight}
+        goToNextNeed={mocks.goToNextNeed}
+      />,
+    )
+    window.dispatchEvent(new Event(TOGGLE_FLIGHT_DECK_EVENT))
+    expect(mocks.toggleFlight).toHaveBeenCalledOnce()
+  })
+
   it('leaves ⌘B to the browser when this is not the desktop shell', () => {
     render(
       <DesktopMenuHost
         openSettings={mocks.openSettings}
         toggleFlightDeck={mocks.toggleFlight}
         toggleRightSidebar={mocks.toggleRight}
+        goToNextNeed={mocks.goToNextNeed}
       />,
     )
 

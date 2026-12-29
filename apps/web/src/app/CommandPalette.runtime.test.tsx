@@ -414,6 +414,13 @@ it('goes to the next one who needs me, from the list the bell reads', async () =
   await waitFor(() => expect(pool).not.toBeNull())
   const order = runInAction(() => needsYou(pool!).entries.map((entry) => entry.sessionId))
   expect(order).toEqual(['synthetic-session-6', 'synthetic-session-1'])
+  // The same list opens the palette, in the same order, before anything is typed.
+  await act(async () => referenceState(runtime).setPaletteOpen(true))
+  const group = await screen.findByRole('group', { name: 'Needs you' })
+  expect(
+    [...group.querySelectorAll('[role=option]')].map((row) => row.getAttribute('data-command-id')),
+  ).toEqual(runInAction(() => needsYou(pool!).entries.map((entry) => `needs:${entry.key}`)))
+  await act(async () => referenceState(runtime).setPaletteOpen(false))
   await step()
   expect(runtime.ui.paneA).toBe('synthetic-session-6')
   await step()

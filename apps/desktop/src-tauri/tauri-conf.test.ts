@@ -453,6 +453,11 @@ describe('served-local launchMode classification (POD-2510)', () => {
     expect(mainSource).toContain('__PODIUM_ADD_PROJECT__')
     expect(mainSource).toContain('__PODIUM_TOGGLE_FLIGHT_DECK__')
     expect(mainSource).toContain('__PODIUM_TOGGLE_RIGHT_SIDEBAR__')
+    // ⌘J on macOS; Alt+J elsewhere, where a terminal reads Ctrl+J as a line break.
+    expect(mainSource).toMatch(/"next-needs-you"[^;]*\.accelerator\("CmdOrCtrl\+J"\)/)
+    expect(mainSource).toMatch(/"next-needs-you"[^;]*\.accelerator\("Alt\+J"\)/)
+    expect(mainSource).toContain('__PODIUM_NEXT_NEEDS_YOU__')
+    expect(mainSource).toContain('__PODIUM_KEYBOARD_SHORTCUTS__')
   })
 
   it('names Hide and Quit after the product, not the running binary', () => {

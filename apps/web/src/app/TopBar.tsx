@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import type { ComponentType, JSX } from 'react'
+import { IconButton } from '@/components/ui/icon-button'
 import { HeaderHostIndicators } from '@/features/machines/HostIndicators'
 import { NoticeTray } from '@/features/notices/NoticeTray'
 import { PodiumLogo } from '@/lib/icons/PodiumLogo'
@@ -19,6 +20,7 @@ import { useFeature } from '@/lib/use-feature'
 import { cn } from '@/lib/utils'
 import { HostedWorkspaceSwitcher } from './HostedWorkspaceSwitcher'
 import { useHeaderActions, useHeaderRequests, useHeaderView } from './header-data'
+import { NeedsYouCount } from './NeedsYouCount'
 import type { MainView } from './store'
 import { ToolbarSlotTarget, useToolbarSlotFilled } from './ToolbarSlot'
 
@@ -27,7 +29,7 @@ const log = createLogger('web:desktop-window')
 /**
  * THE COMMAND BAR (POD-365) — 44px, four zones, left to right:
  *
- *   mark │ mode tabs │ ─ │ mode-contextual slot │ ⇠gap⇢ │ instrument well │ ─ │ utilities
+ *   mark │ mode tabs │ ─ │ mode-contextual slot │ ⇠gap⇢ │ N need you │ instrument well │ utilities
  *
  * The zones are fixed; only the slot's contents change. The same
  * header becomes the native app's integrated title bar.
@@ -134,26 +136,29 @@ export function TopBar({
       {slotFilled && <span className="topbar-seam" aria-hidden="true" />}
       <ToolbarSlotTarget className="desktop-topbar-slot" />
       <span className="desktop-topbar-gap" {...dragRegion} />
+      {/* After the elastic gap, so it comes and goes without moving a control. */}
+      <NeedsYouCount />
       <HeaderHostIndicators />
       {/* No seam here: the bar's 18px zone gap already divides the instrument
           from the utilities, and a rule between an object with internal
           hairlines and two loose glyphs read as a third kind of divider. */}
       <div className="desktop-topbar-utilities">
-        {/* My notices (POD-6881): what needs me, from anywhere in Podium. */}
+        {/* My notices (POD-6881), under what needs me. */}
         <NoticeTray />
         <UtilityNavItem
           label="Usage & analytics"
           target="usage"
           view={view}
           onSelect={setView}
-          icon={<BarChart3 size={16} aria-hidden="true" />}
+          icon={<BarChart3 aria-hidden="true" />}
         />
         <UtilityNavItem
           label="Settings"
           target="settings"
           view={view}
           onSelect={setView}
-          icon={<Settings size={16} aria-hidden="true" />}
+          shortcut="mod+,"
+          icon={<Settings aria-hidden="true" />}
         />
       </div>
       {desktopBridge && desktopBridge.platform !== 'macos' && customChrome && (
@@ -169,29 +174,27 @@ function UtilityNavItem({
   view,
   onSelect,
   icon,
+  shortcut,
 }: {
   label: string
   target: MainView
   view: MainView
   onSelect: (view: MainView) => void
   icon: JSX.Element
+  shortcut?: string
 }): JSX.Element {
   const active = view === target
   return (
-    <button
-      data-pressable
-      type="button"
+    <IconButton
+      label={label}
+      shortcut={shortcut}
+      hintSide="bottom"
       onClick={() => onSelect(target)}
       aria-current={active ? 'page' : undefined}
-      aria-label={label}
-      title={label}
-      className={cn(
-        'flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
-        active && 'bg-secondary text-foreground',
-      )}
+      className={cn('text-muted-foreground', active && 'bg-secondary text-foreground')}
     >
       {icon}
-    </button>
+    </IconButton>
   )
 }
 

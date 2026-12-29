@@ -20,7 +20,7 @@ import type { SessionId } from '@podium/model/browser'
  *   · UNDER A QUERY one task's forty menu permutations could take the whole
  *     cap and push every other task out of the results.
  *
- * So the model now has SEVEN groups, each with its own cap, and the caps differ
+ * So the model now has EIGHT groups, each with its own cap, and the caps differ
  * between the resting and the queried state because those are two different
  * screens. At rest the palette is a HOME: recents, what you can do to the task
  * and the agent you are looking at, and the command list. The raw indexes —
@@ -28,12 +28,13 @@ import type { SessionId } from '@podium/model/browser'
  * offered before there is one (`rest: 0`).
  */
 
-
 import type { IssueReferenceModel, WorktreeView } from '@podium/client-core/values'
 import type { IssueModel } from '@podium/client-graph'
 import type { ComponentType } from 'react'
 
 export type PaletteGroupId =
+  /** What waits for you, longest first, from the list every screen shares. */
+  | 'needs'
   /** Curated home row: what you touched last. Resting state only. */
   | 'recent'
   /** The task index — issues from the replica plus server search hits. */
@@ -61,6 +62,8 @@ export interface PaletteCommand {
   keywords?: string[]
   /** Right-aligned annotation (e.g. stage, worktree). Display-only, never matched. */
   hint?: string
+  /** `mod+k`: shown on the row, for a command that also has a key. */
+  shortcut?: string
   /** Rich identity for task rows; filtering still uses label/keywords. */
   issueReference?: IssueReferenceModel
   /** Local task identity; only its visible observer reads live display facts. */
@@ -85,6 +88,7 @@ export interface PaletteGroup {
 
 /** Declared order. Also the tiebreak when two groups match a query equally well. */
 const GROUP_ORDER: PaletteGroupId[] = [
+  'needs',
   'recent',
   'task',
   'agent',
@@ -105,6 +109,7 @@ const GROUP_ORDER: PaletteGroupId[] = [
  * duplicate results.
  */
 export const GROUP_CAP: Record<PaletteGroupId, { rest: number; query: number }> = {
+  needs: { rest: 5, query: 5 },
   recent: { rest: 6, query: 0 },
   task: { rest: 0, query: 6 },
   agent: { rest: 0, query: 5 },
@@ -190,7 +195,10 @@ export function isResting(query: string): boolean {
  * "Close session" above four groups of tasks that merely contain the letters.
  * A fixed order is right for a home screen and wrong for a search result.
  */
-export function filterCommandCandidates(query: string, candidates: PaletteCandidate[]): PaletteGroup[] {
+export function filterCommandCandidates(
+  query: string,
+  candidates: PaletteCandidate[],
+): PaletteGroup[] {
   const resting = isResting(query)
   const scored = candidates.flatMap((candidate, order) => {
     const cap = resting ? GROUP_CAP[candidate.group].rest : GROUP_CAP[candidate.group].query
@@ -202,25 +210,39 @@ export function filterCommandCandidates(query: string, candidates: PaletteCandid
   for (const group of GROUP_ORDER) {
     const cap = resting ? GROUP_CAP[group].rest : GROUP_CAP[group].query
     if (cap <= 0) continue
-    const mine = scored.filter(s => s.candidate.group === group)
+    const mine = scored
+      .filter((s) => s.candidate.group === group)
       .sort((a, b) => b.score - a.score || a.order - b.order)
     const best = mine[0]
     if (!best) continue
-    groups.push({ group, commands: mine.slice(0, cap).map(s => s.candidate.build()),
-      total: mine.length, top: best.score })
+    groups.push({
+      group,
+      commands: mine.slice(0, cap).map((s) => s.candidate.build()),
+      total: mine.length,
+      top: best.score,
+    })
   }
   return orderCommandGroups(query, groups)
 }
 
 export function orderCommandGroups(query: string, groups: PaletteGroup[]): PaletteGroup[] {
-  return groups.sort((a, b) => (isResting(query) ? 0 : b.top - a.top) ||
-    GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group))
+  return groups.sort(
+    (a, b) =>
+      (isResting(query) ? 0 : b.top - a.top) ||
+      GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group),
+  )
 }
 
 export function filterCommands(query: string, commands: PaletteCommand[]): PaletteGroup[] {
-  return filterCommandCandidates(query, commands.map(command => ({
-    id: command.id, group: command.group, search: () => command, build: () => command,
-  })))
+  return filterCommandCandidates(
+    query,
+    commands.map((command) => ({
+      id: command.id,
+      group: command.group,
+      search: () => command,
+      build: () => command,
+    })),
+  )
 }
 
 /** Flat row list in render order — drives the roving highlight index. */

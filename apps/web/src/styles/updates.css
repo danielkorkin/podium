@@ -17,6 +17,10 @@
   font-size: 12px;
   line-height: 1.5;
 }
+/* While the bell's list is open the card waits: it would show through beneath it. */
+html[data-notices-open] .update-card {
+  visibility: hidden;
+}
 .update-card-head {
   flex: none;
   padding: 16px 18px 0;

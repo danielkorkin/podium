@@ -20,13 +20,18 @@ import { projectCheckout, projectGitHubEntries } from '@podium/client-graph/proj
 import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { machinePathBasename } from '@podium/model'
 import type { AgentKind, IssueId, SessionId } from '@podium/model/browser'
-import { isSnoozed, snoozeUntil1h, snoozeUntilTomorrow5am } from '@podium/model/browser'
+import {
+  isSnoozed,
+  type NeedsYouReason,
+  needsYouLabel,
+  snoozeUntil1h,
+  snoozeUntilTomorrow5am,
+} from '@podium/model/browser'
 import {
   AlarmClock,
   AlarmClockOff,
   ArchiveRestore,
   BarChart3,
-  Bell,
   Bot,
   Brain,
   CalendarClock,
@@ -37,14 +42,18 @@ import {
   FolderPlus,
   GitBranch,
   GitPullRequest,
+  Keyboard,
   LayoutPanelLeft,
   Mail,
   MailOpen,
   Moon,
+  PanelLeft,
   PanelRightClose,
   Play,
+  RefreshCw,
   Search,
   Settings,
+  SkipForward,
   Square,
   SquareKanban,
   SquarePlus,
@@ -52,12 +61,11 @@ import {
   Trash2,
   Workflow,
 } from 'lucide-react'
-import { runInAction } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { openAddProject } from '@/app/desktop-menu'
+import { openAddProject, TOGGLE_FLIGHT_DECK_EVENT } from '@/app/desktop-menu'
 import { IssueReference } from '@/components/IssueReference'
 import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -67,7 +75,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Kbd } from '@/components/ui/kbd'
+import { Kbd, Shortcut } from '@/components/ui/kbd'
 import { openProjectGitHub, type ProjectGitHubTab } from '@/features/github/open-project-github'
 import { STAGE_LABELS } from '@/features/issues/issue-card'
 import {
@@ -84,11 +92,14 @@ import { useAdminSections } from '@/features/settings/admin-viewer'
 import { SETTINGS_TABS } from '@/features/settings/page-definitions'
 import { adminSectionOf, pageServed } from '@/features/settings/surfaces'
 import { openPodiumRepo } from '@/features/tips/github-star-link'
+import { useUpdates } from '@/features/updates/updates-panel-context'
 import { agentIconFor } from '@/lib/agent-tone'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { AgentStatusGlyph, WorkingMark } from '@/lib/motion'
 import { useMyAwayMode, useMyCodingHarness } from '@/lib/my-preferences'
+import { nativeDesktopBridge } from '@/lib/nativeDesktop'
+import { NeedsYouIcon } from '@/lib/needs-you-icon'
 import { sessionMenuEligibility } from '@/lib/session-context-menu'
 import { useSessionHandoff } from '@/lib/session-handoff'
 import { useFeature } from '@/lib/use-feature'
@@ -116,7 +127,8 @@ import {
   type PaletteIcon,
 } from './command-palette'
 import { CommandPlaceHint, CommandPlaceTitle } from './command-place-labels'
-import { openNeed } from './open-need'
+import { openKeyboardShortcuts } from './keyboard-shortcuts'
+import { nextNeedShortcut, openNeed, useNextNeed } from './open-need'
 import { RIGHT_PANELS } from './RightDock'
 import {
   CLOSE_RIGHT_PANEL,
@@ -213,6 +225,7 @@ const PROJECT_GITHUB_COMMAND: Record<ProjectGitHubTab, { icon: PaletteIcon; keyw
 
 /** Static group names. `on-task` / `on-agent` name their subject instead. */
 const GROUP_LABEL: Record<PaletteGroupId, string> = {
+  needs: 'Needs you',
   recent: 'Recent',
   task: 'Tasks',
   agent: 'Agents',
@@ -222,8 +235,20 @@ const GROUP_LABEL: Record<PaletteGroupId, string> = {
   action: 'Actions',
 }
 
+const needIcon =
+  (reason: NeedsYouReason): PaletteIcon =>
+  (props) => <NeedsYouIcon reason={reason} {...props} />
+const NEED_ICON: Record<NeedsYouReason, PaletteIcon> = {
+  answer: needIcon('answer'),
+  approve: needIcon('approve'),
+  decide: needIcon('decide'),
+  review: needIcon('review'),
+  failed: needIcon('failed'),
+}
+
 function isIndexedCommand(command: PaletteCandidate): boolean {
   return (
+    command.group === 'needs' ||
     command.group === 'recent' ||
     command.group === 'task' ||
     command.group === 'agent' ||
@@ -337,6 +362,8 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
   const agentSetting = useMyCodingHarness()
 
   const pool = useWorklistPool()
+  const goToNextNeed = useNextNeed()
+  const { checkNow } = useUpdates()
   const away = useMyAwayMode()
   const setPreferences = useCommands<Trpc>().preferences.setPreferences
   const search = pool ? issueSearch(pool).read(query, pool.queries.localTextIds(query)) : undefined
@@ -457,6 +484,26 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
         },
       }),
     })
+
+    // ── What needs me: the shared list, in its order ──────────────────────
+    if (pool)
+      for (const need of needsYou(pool).entries) {
+        const label = needsYouLabel(need.reason)
+        out.push({
+          id: `needs:${need.key}`,
+          group: 'needs',
+          // By reason only: a typed title is answered by its task or agent row.
+          search: () => ({ label, keywords: ['waiting', 'attention'] }),
+          build: () => ({
+            id: `needs:${need.key}`,
+            group: 'needs',
+            label: pool.issueObject(need.issueId).title,
+            hint: label,
+            icon: NEED_ICON[need.reason],
+            run: () => openNeed(need, { navigateToSession, setOpenIssueId }),
+          }),
+        })
+      }
 
     // ── Recent: the resting state's whole answer ──────────────────────────
     // Agents by last activity, tasks by last touch, merged and cut to the cap.
@@ -666,28 +713,13 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
       group: 'action',
       label: 'Next one who needs me',
       keywords: ['needs you', 'waiting', 'attention', 'jump', 'answer', 'review', 'failed'],
-      icon: Bell,
-      run: () => {
-        // Read when it runs: the list may have moved since the palette opened.
-        const next =
-          pool &&
-          runInAction(() =>
-            needsYou(pool).next({ sessionId: paneA, issueId: openIssueId ?? selectedIssueId }),
-          )
-        if (next) openNeed(next, { navigateToSession, setOpenIssueId })
-        else toast('Nothing else needs you')
-      },
+      icon: SkipForward,
+      shortcut: nextNeedShortcut(),
+      // Reads the list when it runs: it may have moved since the palette opened.
+      run: goToNextNeed,
     })
 
     // ── Actions: create ───────────────────────────────────────────────────
-    add({
-      id: 'action:star-github',
-      group: 'action',
-      label: 'Star Podium on GitHub',
-      keywords: ['github', 'star', 'support', 'open source'],
-      icon: Star,
-      run: openPodiumRepo,
-    })
     add({
       id: 'action:new-task',
       group: 'action',
@@ -762,6 +794,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
         label,
         keywords: [...keywords, 'switch', 'view', 'go to'],
         icon,
+        ...(view === 'settings' && { shortcut: 'mod+,' }),
         run: () => setView(view),
       })
     }
@@ -808,6 +841,16 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
       })
     }
     add({
+      id: 'action:flight-deck',
+      group: 'action',
+      label: 'Open or fold the flight deck',
+      keywords: ['toggle', 'panel', 'agents', 'column'],
+      icon: PanelLeft,
+      // A browser keeps this key for itself.
+      ...(nativeDesktopBridge() && { shortcut: 'mod+b' }),
+      run: () => void window.dispatchEvent(new Event(TOGGLE_FLIGHT_DECK_EVENT)),
+    })
+    add({
       id: 'action:panel-close',
       group: 'action',
       label: 'Close side panel',
@@ -830,6 +873,32 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
         run: () => setSettingsTab(tab.key),
       })
     }
+
+    // ── Actions: Podium itself ────────────────────────────────────────────
+    add({
+      id: 'action:keyboard-shortcuts',
+      group: 'action',
+      label: 'Keyboard shortcuts',
+      keywords: ['keys', 'hotkeys', 'help', 'cheat sheet'],
+      icon: Keyboard,
+      run: openKeyboardShortcuts,
+    })
+    add({
+      id: 'action:check-updates',
+      group: 'action',
+      label: 'Check for updates',
+      keywords: ['version', 'release', 'upgrade'],
+      icon: RefreshCw,
+      run: checkNow,
+    })
+    add({
+      id: 'action:star-github',
+      group: 'action',
+      label: 'Star Podium on GitHub',
+      keywords: ['github', 'star', 'support', 'open source'],
+      icon: Star,
+      run: openPodiumRepo,
+    })
 
     return out
   })()
@@ -1188,6 +1257,7 @@ const PaletteRow = observer(function PaletteRow({
       ) : (
         cmd.hint && <span className="cmdk-row-hint">{cmd.hint}</span>
       )}
+      {cmd.shortcut && <Shortcut keys={cmd.shortcut} />}
       <PaletteEnterCap />
     </button>
   )

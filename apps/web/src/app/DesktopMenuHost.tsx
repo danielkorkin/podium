@@ -11,7 +11,10 @@ import {
   openAboutPodium,
   openAddProject,
   sidebarToggleFromEvent,
+  TOGGLE_FLIGHT_DECK_EVENT,
 } from './desktop-menu'
+import { openKeyboardShortcuts } from './keyboard-shortcuts'
+import { useNextNeedKey } from './open-need'
 import { DesktopCloseTab } from './use-desktop-close-tab'
 
 const RepoScanFlow = lazy(() =>
@@ -24,10 +27,12 @@ export function DesktopMenuHost({
   openSettings,
   toggleFlightDeck,
   toggleRightSidebar,
+  goToNextNeed,
 }: {
   openSettings: () => void
   toggleFlightDeck: () => void
   toggleRightSidebar: () => void
+  goToNextNeed: () => void
 }): JSX.Element {
   const [aboutOpen, setAboutOpen] = useState(false)
   const [addProjectOpen, setAddProjectOpen] = useState(false)
@@ -53,12 +58,21 @@ export function DesktopMenuHost({
       addProject: openAddProject,
       toggleFlightDeck,
       toggleRightSidebar,
+      nextNeedsYou: goToNextNeed,
+      keyboardShortcuts: openKeyboardShortcuts,
       // Tauri's predefined Undo/Redo items are unsupported outside macOS. The
       // shell owns only the native accelerator; the shared document performs
       // the edit command.
       undo: () => document.execCommand('undo'),
       redo: () => document.execCommand('redo'),
     })
+  })
+
+  useNextNeedKey(goToNextNeed)
+
+  useEffect(() => {
+    window.addEventListener(TOGGLE_FLIGHT_DECK_EVENT, toggleFlightDeck)
+    return () => window.removeEventListener(TOGGLE_FLIGHT_DECK_EVENT, toggleFlightDeck)
   })
 
   // The native menu owns Cmd/Ctrl+B and Option+Cmd/Ctrl+B on macOS; other

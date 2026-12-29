@@ -667,7 +667,7 @@ describe('header machine chip carries host-pressure readouts', () => {
   it.each([
     'balanced',
     'compact',
-  ])('keeps healthy machine meters visible at %s density while hiding agent counts', async (density) => {
+  ])('names the one machine meter at balanced density and shows three at compact, never agent counts (%s)', async (density) => {
     const style = document.createElement('style')
     style.textContent = readAppStyles()
     document.head.append(style)
@@ -685,9 +685,12 @@ describe('header machine chip carries host-pressure readouts', () => {
         expect(getComputedStyle(meters).display).not.toBe('none')
         const readouts = meters.querySelectorAll('.header-readout')
         expect(readouts).toHaveLength(3)
-        for (const readout of readouts) {
-          expect(getComputedStyle(readout).display).not.toBe('none')
-        }
+        const visible = [...readouts].filter((r) => getComputedStyle(r).display !== 'none')
+        expect(visible).toHaveLength(density === 'compact' ? 3 : 1)
+        const word = visible[0]?.querySelector('.header-word')
+        expect(word && getComputedStyle(word).display).toBe(
+          density === 'compact' ? 'none' : 'inline',
+        )
         for (const agents of chip.querySelectorAll('.header-agent-readout')) {
           expect(getComputedStyle(agents).display).toBe('none')
         }

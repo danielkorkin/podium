@@ -115,6 +115,53 @@
   min-width: 8px;
   align-self: stretch;
 }
+/* HOW MANY NEED YOU, and the way to the next one. The one gold thing in the bar.
+   It sits after the elastic gap, so it comes and goes without moving a control. */
+.topbar-needs {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 5px;
+  border-radius: var(--radius-lg);
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-state) ease;
+}
+.topbar-needs:hover {
+  background: var(--well-hover);
+}
+.topbar-needs-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.topbar-needs-keys {
+  margin-left: 2px;
+}
+@media (max-width: 1280px) {
+  .topbar-needs-keys {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  .topbar-needs-words {
+    display: none;
+  }
+}
 .desktop-topbar-utilities {
   display: inline-flex;
   flex: none;
@@ -565,6 +612,36 @@ html[data-podium-platform="macos"] .desktop-shell-row {
 html[data-density="balanced"] .header-host-indicators :is(.header-mark, .header-value) {
   display: none;
 }
+/* ...and one machine meter, with its name and number: the one to look at, which
+   is memory until load or disk is worse. The panel has all three. */
+.header-word {
+  display: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+html[data-density="balanced"] .header-word {
+  display: inline;
+}
+html[data-density="balanced"] .header-machine-meters > .header-readout:not([data-lead]) {
+  display: none;
+}
+html[data-density="balanced"] .header-host-indicators .header-readout[data-lead] .header-value {
+  display: inline;
+  min-width: 0;
+  color: var(--muted-foreground);
+}
+html[data-density="balanced"] .header-readout[data-lead] .header-value[data-tone="warn"] {
+  color: var(--warning);
+}
+html[data-density="balanced"] .header-readout[data-lead] .header-value[data-tone="crit"] {
+  color: var(--destructive-ink);
+}
+/* Words go before numbers when the window is narrow. */
+@media (max-width: 1180px) {
+  html[data-density="balanced"] .header-quota-chip > .header-word {
+    display: none;
+  }
+}
 html[data-density="balanced"] .header-quota-pools {
   gap: 6px;
 }
@@ -628,9 +705,10 @@ html[data-density="balanced"] .header-machine-chip {
 html[data-density="balanced"] .header-machine-meters {
   gap: 3px;
 }
-html[data-density="balanced"] .header-machine-meters > .header-readout {
+html[data-density="balanced"] .header-machine-meters > .header-readout[data-lead] {
   display: inline-flex;
-  height: 3px;
+  gap: 6px;
+  height: auto;
 }
 
 .header-quota-meter {
@@ -1221,7 +1299,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   vertical-align: -1px;
 }
 .hp-seg-agents {
-  background: var(--primary);
+  background: var(--info);
 }
 .hp-seg-projects {
   background: var(--success);
@@ -1593,9 +1671,51 @@ button.sync-item:focus-visible,
   text-underline-offset: 2px;
   cursor: pointer;
 }
+/* THE LIST OF KEYBOARD SHORTCUTS. */
+.shortcut-sections {
+  columns: 2 280px;
+  column-gap: 32px;
+}
+.shortcut-sections section {
+  margin-bottom: 18px;
+  break-inside: avoid;
+}
+.shortcut-sections h3 {
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.shortcut-sections dl {
+  margin: 0;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  font-size: 13px;
+}
+.shortcut-row dd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.shortcut-when {
+  margin-left: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.shortcut-or {
+  color: var(--text-dim);
+  font-size: 11px;
+}
 /* THE NOTICE TRAY (POD-6881): a bell in the header with my unread count, and
-   my open notices behind it. Built like the sync panel; the count is accent,
-   not alarm, because a notice is news, not a failure. */
+   what needs me and my open notices behind it. The count is neutral: news is
+   neither a failure nor a request, and gold belongs to "needs you" beside it. */
 .notice-count {
   position: absolute;
   top: -3px;
@@ -1607,8 +1727,8 @@ button.sync-item:focus-visible,
   height: 15px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--foreground);
+  color: var(--background);
   font-size: var(--shell-type-micro);
   font-weight: 600;
   line-height: 1;
@@ -1635,6 +1755,21 @@ button.sync-item:focus-visible,
   padding: 11px 16px 9px;
   border-bottom: 1px solid var(--hairline-soft);
 }
+.notice-list + .notice-panel-head {
+  border-top: 1px solid var(--hairline-soft);
+}
+.notice-more {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 16px 6px 40px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.notice-more:hover {
+  color: var(--foreground);
+}
 .notice-panel-head h2 {
   margin: 0;
   color: var(--text-strong);
@@ -1642,10 +1777,13 @@ button.sync-item:focus-visible,
   font-weight: 600;
 }
 .notice-mark-all {
-  padding: 0;
+  /* 24px to press, without making the heading taller. */
+  margin: -4px -6px;
+  min-height: 24px;
+  padding: 0 6px;
   border: 0;
   background: none;
-  color: var(--text-dim);
+  color: var(--muted-foreground);
   font-size: 11.5px;
   cursor: pointer;
 }
@@ -1688,7 +1826,6 @@ button.sync-item:focus-visible,
 }
 .notice-row-icon {
   margin-top: 2px;
-  color: var(--text-dim);
 }
 .notice-row-text {
   display: grid;
@@ -1720,11 +1857,11 @@ button.sync-item:focus-visible,
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--foreground);
 }
 /* A comment a notice opened, held out for a moment. */
 [data-comment-id][data-revealed] {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
   transition: outline-color 600ms;
 }
@@ -2789,11 +2926,61 @@ button.sync-item:focus-visible,
 .folded-flight-deck-count:hover {
   color: var(--text-strong);
 }
+/* THE AGENT PANE KEEPS 480 PX (work-columns.ts): 506 is that plus the gutter
+   below. The row beside the work list carries the sum of its columns' floors as
+   an inline min-width, so nothing here can push the panel rail off the screen:
+   the deck gives way first, then the side panel, then the work list. */
+.work-pane {
+  display: flex;
+  flex: 1 1 360px;
+  min-width: 0;
+  min-height: 0;
+}
+.new-task-host[data-work-columns] > .work-pane {
+  min-width: min(506px, 100%);
+}
+.new-task-host[data-work-columns] > [data-flight-deck-shell="folded"] {
+  flex-shrink: 0;
+}
+.new-task-host[data-work-columns] > [data-flight-deck-shell="open"] {
+  flex-shrink: 1000;
+}
+.desktop-shell-row > [data-resizable-column="podium:sidebar:width"] {
+  flex-shrink: 1;
+  min-width: 224px;
+}
+.desktop-shell-row[data-sidebar-away] > [data-resizable-column="podium:sidebar:width"] {
+  display: none;
+}
+/* The deck opened from its strip while there is no room beside the pane. */
+.flight-deck-over {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 4;
+  display: flex;
+  max-width: calc(100% - 48px);
+  background: var(--card);
+  box-shadow: var(--shadow-popover);
+  outline: none;
+  animation: flight-deck-over-in var(--motion-structure) var(--ease-out);
+}
+.flight-deck-over > * {
+  flex: 1;
+  min-width: 0;
+}
+@keyframes flight-deck-over-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight-deck-over {
+    animation: none;
+  }
+}
 .native-agents-pane {
-  /* The workspace is the elastic centre of the shell. Keep 360px as its
-     preferred share of the row, not the hard floor it used to be: a zero flex
-     basis lets maximized side columns collapse the workspace completely, while
-     a min-width pushes the protected right rail past compact viewports. */
+  /* The elastic centre of the shell. Its floor is on `.work-pane` around it. */
   flex: 1 1 360px;
   min-width: 0;
   /* THE GUTTER (POD-725). The stage stopped being a column and became a SHEET

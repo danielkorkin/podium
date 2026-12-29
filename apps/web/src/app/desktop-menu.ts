@@ -8,6 +8,9 @@
 export const ADD_PROJECT_EVENT = 'podium:add-project'
 export const ABOUT_EVENT = 'podium:about'
 
+/** Toggle the flight deck from outside the shell, as the command palette does. */
+export const TOGGLE_FLIGHT_DECK_EVENT = 'podium:toggle-flight-deck'
+
 export function openAddProject(): void {
   window.dispatchEvent(new Event(ADD_PROJECT_EVENT))
 }
@@ -38,6 +41,8 @@ export interface DesktopMenuHooks {
   addProject?: MenuHook
   toggleFlightDeck?: MenuHook
   toggleRightSidebar?: MenuHook
+  nextNeedsYou?: MenuHook
+  keyboardShortcuts?: MenuHook
   closeTab?: () => boolean
   undo?: MenuHook
   redo?: MenuHook
@@ -50,6 +55,8 @@ type DesktopMenuGlobals = {
   __PODIUM_ADD_PROJECT__?: MenuHook
   __PODIUM_TOGGLE_FLIGHT_DECK__?: MenuHook
   __PODIUM_TOGGLE_RIGHT_SIDEBAR__?: MenuHook
+  __PODIUM_NEXT_NEEDS_YOU__?: MenuHook
+  __PODIUM_KEYBOARD_SHORTCUTS__?: MenuHook
   __PODIUM_CLOSE_TAB__?: () => boolean
   __PODIUM_UNDO__?: MenuHook
   __PODIUM_REDO__?: MenuHook
@@ -62,6 +69,8 @@ const GLOBAL_KEYS = [
   ['addProject', '__PODIUM_ADD_PROJECT__'],
   ['toggleFlightDeck', '__PODIUM_TOGGLE_FLIGHT_DECK__'],
   ['toggleRightSidebar', '__PODIUM_TOGGLE_RIGHT_SIDEBAR__'],
+  ['nextNeedsYou', '__PODIUM_NEXT_NEEDS_YOU__'],
+  ['keyboardShortcuts', '__PODIUM_KEYBOARD_SHORTCUTS__'],
   ['closeTab', '__PODIUM_CLOSE_TAB__'],
   ['undo', '__PODIUM_UNDO__'],
   ['redo', '__PODIUM_REDO__'],

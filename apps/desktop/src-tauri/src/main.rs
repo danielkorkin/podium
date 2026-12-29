@@ -2352,12 +2352,23 @@ fn main() {
                     MenuItemBuilder::with_id("toggle-session-view", "Toggle Chat / Native View")
                         .accelerator("Shift+CmdOrCtrl+L")
                         .build(app)?;
+                let next_needs_you =
+                    MenuItemBuilder::with_id("next-needs-you", "Next One Who Needs You")
+                        .accelerator("CmdOrCtrl+J")
+                        .build(app)?;
+                let keyboard_shortcuts =
+                    MenuItemBuilder::with_id("keyboard-shortcuts", "Keyboard Shortcuts")
+                        .build(app)?;
                 let view_menu = SubmenuBuilder::new(app, "View")
+                    .item(&next_needs_you)
+                    .separator()
                     .item(&focus_session_prompt)
                     .item(&toggle_session_view)
                     .separator()
                     .item(&toggle_flight)
                     .item(&toggle_right)
+                    .separator()
+                    .item(&keyboard_shortcuts)
                     .build()?;
                 let window_menu = SubmenuBuilder::new(app, "Window")
                     .minimize()
@@ -2429,8 +2440,18 @@ fn main() {
                     MenuItemBuilder::with_id("toggle-right-sidebar", "Toggle Right Sidebar")
                         .accelerator("Alt+CmdOrCtrl+B")
                         .build(app)?;
+                // Alt+J, not Ctrl+J: a terminal reads Ctrl+J as a line break.
+                let next_needs_you =
+                    MenuItemBuilder::with_id("next-needs-you", "Next One Who Needs You")
+                        .accelerator("Alt+J")
+                        .build(app)?;
+                let keyboard_shortcuts =
+                    MenuItemBuilder::with_id("keyboard-shortcuts", "Keyboard Shortcuts")
+                        .build(app)?;
                 let view_menu = SubmenuBuilder::new(app, "View")
                     .item(&settings)
+                    .separator()
+                    .item(&next_needs_you)
                     .separator()
                     .item(&focus_session_prompt)
                     .item(&toggle_session_view)
@@ -2443,6 +2464,7 @@ fn main() {
                 let about =
                     MenuItemBuilder::with_id("about-podium", "About Podium ADE").build(app)?;
                 let help_menu = SubmenuBuilder::new(app, "Help")
+                    .item(&keyboard_shortcuts)
                     .item(&check_updates)
                     .item(&about)
                     .build()?;
@@ -2828,6 +2850,8 @@ fn main() {
             "toggle-session-view" => eval_menu_hook(app, "__PODIUM_TOGGLE_SESSION_VIEW__"),
             "toggle-flight-deck" => eval_menu_hook(app, "__PODIUM_TOGGLE_FLIGHT_DECK__"),
             "toggle-right-sidebar" => eval_menu_hook(app, "__PODIUM_TOGGLE_RIGHT_SIDEBAR__"),
+            "next-needs-you" => eval_menu_hook(app, "__PODIUM_NEXT_NEEDS_YOU__"),
+            "keyboard-shortcuts" => eval_menu_hook(app, "__PODIUM_KEYBOARD_SHORTCUTS__"),
             // Cmd+W (macOS app menu). The web app registers __PODIUM_CLOSE_TAB__
             // and closes a tab on the selected issue while any remain. An empty
             // workspace is a no-op — the main window is not closable from here.

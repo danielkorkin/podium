@@ -10,7 +10,15 @@ import { useServerCapabilities } from '@podium/client-core/react/server-capabili
 import { parseReplicaNamespaceKey, replicaNamespaceKey } from '@podium/client-core/replica'
 import { observer } from '@podium/client-graph/react'
 import type { JSX } from 'react'
-import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 import { lazyScreen } from '@/components/LazyScreen'
@@ -80,9 +88,12 @@ import { CommandPaletteBoundary } from './CommandPaletteBoundary'
 import { DesktopMenuHost } from './DesktopMenuHost'
 import { DensityProvider } from './density'
 import { ErrorBoundary } from './ErrorBoundary'
+import { FlightDeckOver } from './FlightDeckOver'
 import { FLIGHT_DECK_SIZING, readFlightDeckWidth } from './flight-deck-display'
 import { SavedMoveText, type WebMove } from './hosted-move'
+import { KeyboardShortcuts } from './KeyboardShortcuts'
 import { LoadingScreen } from './LoadingScreen'
+import { useNextNeed } from './open-need'
 import { OperatorFocusProvider } from './operator-focus'
 import { ReplicaFailureShell } from './ReplicaFailureShell'
 import { RightDock } from './RightDock'
@@ -114,6 +125,7 @@ import { TimeZoneReporter } from './time-zone-reporter'
 import { makeTrpc, serverConfig } from './trpc'
 import { UpdateEffectsObserver } from './UpdateEffectsObserver'
 import { useResponsiveSidebars } from './use-responsive-sidebars'
+import { useWorkColumns, workColumnsMin } from './work-columns'
 
 /**
  * EVERY LAZY SURFACE GOES THROUGH `throughRestarts` (POD-2762).
@@ -902,8 +914,31 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
   }
   const lastRightPanel = useRef<RightPanelTab>('issue')
   if (rightPanel && panelAllowed(rightPanel)) lastRightPanel.current = rightPanel
+  // THE PANE KEEPS 480 PX (see work-columns.ts). With no room for the deck it is
+  // its strip whatever the preference says, and opening it lays it over the pane.
+  const openColumns = {
+    deck: workspaceActive && flightDeckShown,
+    deckOpen: !flightDeckCollapsed,
+    dock: workspaceActive && visibleRightPanel !== null,
+  }
+  const columns = useWorkColumns(openColumns)
+  const [flightDeckOver, setFlightDeckOver] = useState(false)
+  if (flightDeckOver && (columns.deckFits || !openColumns.deck)) setFlightDeckOver(false)
+  const flightDeckFolded = flightDeckCollapsed || !columns.deckFits
+  const deckFitted = useRef(columns.deckFits)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change in room animates here; the preference animates its own way.
+  useLayoutEffect(() => {
+    if (deckFitted.current === columns.deckFits) return
+    deckFitted.current = columns.deckFits
+    if (flightDeckCollapsed || reduceMotion) return
+    // The pane's floor holds through the slide, so a stale width only clips.
+    const open = persistedFlightDeckWidth()
+    animateFlightDeckWidth(columns.deckFits ? 44 : open, columns.deckFits ? open : 44)
+  }, [columns.deckFits])
   const toggleFlightDeck = (): void => {
-    if (flightDeckCollapsed) expandFlightDeck()
+    if (!openColumns.deck) return
+    if (!columns.deckFits) setFlightDeckOver(!flightDeckOver)
+    else if (flightDeckCollapsed) expandFlightDeck()
     else collapseFlightDeck()
   }
   const toggleRightSidebar = (): void => {
@@ -989,11 +1024,13 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
 
   useSettingsShortcut(() => setView('settings'))
 
+  const goToNextNeed = useNextNeed()
   const menuHost = (
     <DesktopMenuHost
       openSettings={() => setView('settings')}
       toggleFlightDeck={toggleFlightDeck}
       toggleRightSidebar={toggleRightSidebar}
+      goToNextNeed={goToNextNeed}
     />
   )
 
@@ -1068,14 +1105,24 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
         {!startup && <DockShellLifecycle />}
         <div className="desktop-shell">
           <TopBar revealing={revealingChrome} />
-          <div className="desktop-shell-row">
+          <div
+            className="desktop-shell-row"
+            data-sidebar-away={(workspaceActive && columns.sidebarAway) || undefined}
+          >
             <ResizableAside>
               <SidebarUnified />
             </ResizableAside>
             {/* THE NEW TASK OVERLAY'S HOST (POD-2079): the deck, the stage and
                 the dock, so the overlay covers exactly the workspace column and
                 leaves the sidebar in place. */}
-            <div className="new-task-host" data-new-task-open={newTaskOpen || undefined}>
+            <div
+              className="new-task-host"
+              data-new-task-open={newTaskOpen || undefined}
+              data-work-columns={workspaceActive || undefined}
+              style={
+                workspaceActive ? { minWidth: workColumnsMin(openColumns, columns) } : undefined
+              }
+            >
               {/* The deck belongs to a task: with no task selected (or only an
                 empty draft) there is no column at all, open or folded. The
                 empty workspace is the composer's alone. */}
@@ -1083,15 +1130,21 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
                 <div
                   ref={flightDeckShellRef}
                   className="flex min-h-0 min-w-0 flex-[0_1_auto] overflow-hidden"
-                  data-flight-deck-shell={flightDeckCollapsed ? 'folded' : 'open'}
-                  style={{ width: flightDeckWidth ?? (flightDeckCollapsed ? 44 : undefined) }}
+                  data-flight-deck-shell={flightDeckFolded ? 'folded' : 'open'}
+                  style={{
+                    width: columns.deckFits
+                      ? (flightDeckWidth ?? (flightDeckFolded ? 44 : undefined))
+                      : 44,
+                  }}
                 >
-                  {flightDeckCollapsed ? (
+                  {flightDeckFolded ? (
                     <Suspense fallback={null}>
                       <FoldedFlightDeckBar
-                        onExpand={expandFlightDeck}
-                        onDragWidth={dragFoldedFlightDeck}
-                        onDragEnd={releaseFoldedFlightDeck}
+                        onExpand={toggleFlightDeck}
+                        {...(columns.deckFits && {
+                          onDragWidth: dragFoldedFlightDeck,
+                          onDragEnd: releaseFoldedFlightDeck,
+                        })}
                       />
                     </Suspense>
                   ) : (
@@ -1101,8 +1154,6 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
                       max={flightDeckSize.max}
                       defaultWidth={persistedFlightDeckWidth()}
                       handleLabel="Resize Flight Deck"
-                      // The workspace beside it keeps at least 300px.
-                      className="max-w-[calc(100vw-300px)]"
                     >
                       <Suspense fallback={<RouteFallback />}>
                         {/* The arrival latch and the scrolling node both belong
@@ -1114,13 +1165,28 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
                   )}
                 </div>
               )}
+              {!startup && openColumns.deck && flightDeckOver && (
+                <FlightDeckOver
+                  width={persistedFlightDeckWidth()}
+                  onClose={() => setFlightDeckOver(false)}
+                >
+                  <Suspense fallback={<RouteFallback />}>
+                    <FlightDeck
+                      key={flightDeckMissionId}
+                      onCollapse={() => setFlightDeckOver(false)}
+                    />
+                  </Suspense>
+                </FlightDeckOver>
+              )}
               <MainViewOutlet
                 workspace={
-                  <StartupWorkspaceGate>
-                    <Suspense fallback={<RouteFallback />}>
-                      <Workspace />
-                    </Suspense>
-                  </StartupWorkspaceGate>
+                  <div className="work-pane">
+                    <StartupWorkspaceGate>
+                      <Suspense fallback={<RouteFallback />}>
+                        <Workspace />
+                      </Suspense>
+                    </StartupWorkspaceGate>
+                  </div>
                 }
                 view={baseView}
               />
@@ -1202,6 +1268,7 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
             <ProjectGitHubHost />
             <NewTaskHost />
             {commandPaletteEnabled && <CommandPaletteBoundary />}
+            <KeyboardShortcuts />
             {/* Ref linkify (#474): keep the known-prefix set fresh and host the single
               floating miniview. Both render nothing until there's something to show —
               which is why both are lazy (POD-2730). `fallback={null}` is the same

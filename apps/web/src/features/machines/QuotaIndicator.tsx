@@ -187,6 +187,7 @@ export function QuotaIndicator({
             className="header-quota-chip"
             aria-label={poolSummary ? `Agent quota: ${poolSummary}` : 'Agent quota'}
           >
+            <span className="header-word">Limits</span>
             <span className="header-quota-pools" role="presentation">
               {pools.map(({ group, percent, models }) => {
                 const poolKey = percent === null ? null : percentTone(percent)

@@ -111,7 +111,9 @@ describe('NoticeTray', () => {
     pool.apply({ type: 'replace', rows: [] })
     render(<NoticeTray />)
     fireEvent.click(screen.getByTestId('notice-tray'))
-    expect(screen.getByTestId('notice-empty').textContent).toBe('Nothing needs you.')
+    expect(screen.getByTestId('notice-empty').textContent).toBe(
+      'Nothing needs you, and no notices.',
+    )
   })
 
   it('lists what needs me first, longest wait first, and never says nothing does meanwhile', () => {
@@ -154,10 +156,16 @@ describe('NoticeTray', () => {
       rows: [task('one'), task('two', { type: 'decision' }), agent(asking)],
     })
     render(<NoticeTray />)
-    expect(count()).toBe('2')
-    expect(screen.getByTestId('notice-tray').getAttribute('aria-label')).toBe('Notices, 2 need you')
+    // How many need me is beside the bell; the bell counts unread notices.
+    expect(count()).toBeNull()
     fireEvent.click(screen.getByTestId('notice-tray'))
+    expect(document.documentElement.dataset.noticesOpen).toBe('true')
     expect(screen.queryByTestId('notice-empty')).toBeNull()
+    expect(
+      screen
+        .getAllByTestId('need-row')
+        .map((r) => r.querySelector('svg')?.getAttribute('data-reason')),
+    ).toEqual(['decide', 'answer'])
     expect(screen.getAllByTestId('need-row').map((r) => r.textContent)).toEqual([
       expect.stringContaining('Needs you · decide'),
       expect.stringContaining('Needs you · answer'),
@@ -176,7 +184,43 @@ describe('NoticeTray', () => {
         rows: [task('one'), agent({ phase: 'working', since: stamp(41) })],
       })
     })
-    expect(count()).toBeNull()
+    fireEvent.click(screen.getByTestId('notice-tray'))
+    expect(screen.queryAllByTestId('need-row')).toHaveLength(0)
+  })
+
+  it('shows five, then the rest in place; a met need keeps its space while I point at the list', () => {
+    const decision = (n: number) => ({
+      kind: 'issue' as const,
+      id: `d${n}`,
+      value: {
+        id: `d${n}`,
+        seq: n,
+        title: `Choice ${n}`,
+        stage: 'in_progress',
+        audience: 'human',
+        type: 'decision',
+        repoPath: '/synthetic',
+        deps: [],
+        createdAt: `2026-11-12T23:0${n}:00.000Z`,
+        updatedAt: `2026-11-12T23:0${n}:00.000Z`,
+      } as never,
+    })
+    const all = [1, 2, 3, 4, 5, 6, 7].map(decision)
+    pool.apply({ type: 'replace', rows: all })
+    render(<NoticeTray />)
+    fireEvent.click(screen.getByTestId('notice-tray'))
+    expect(screen.getAllByTestId('need-row')).toHaveLength(5)
+    expect(screen.getByTestId('needs-more').textContent).toBe('2 more')
+    fireEvent.click(screen.getByTestId('needs-more'))
+    expect(screen.getAllByTestId('need-row')).toHaveLength(7)
+
+    const list = screen.getAllByTestId('need-row')[0]?.closest('ul') as HTMLElement
+    fireEvent.pointerEnter(list)
+    act(() => pool.apply({ type: 'replace', rows: all.slice(1) }))
+    expect(screen.getAllByTestId('need-row')).toHaveLength(6)
+    expect(list.children).toHaveLength(7)
+    fireEvent.pointerLeave(list)
+    expect(list.children).toHaveLength(6)
   })
 
   it('opening a notice marks it read and goes to its task at the comment', async () => {
