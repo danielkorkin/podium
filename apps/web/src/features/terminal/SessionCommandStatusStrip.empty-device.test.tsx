@@ -2,7 +2,7 @@
 /** The session's park warning arrives through its real effect relation (POD-8018). */
 import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { mountOnEmptyDevice } from '@/test-support/empty-device'
+import { mountOnEmptyDevice, putIssueWithBodies } from '@/test-support/empty-device'
 import { SessionCommandStatusStrip } from './SessionCommandStatusStrip'
 
 vi.mock(
@@ -55,6 +55,57 @@ describe('the session command strip', () => {
     expect(screen.queryByRole('button', { name: 'Remove worktree' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(mounted.commands.dismissEffect).toHaveBeenCalledWith('eff_park')
+  })
+
+  it('says a setup waits for approval, and approves exactly the commands it showed', async () => {
+    const hash = 'a'.repeat(64)
+    const mounted = await mountOnEmptyDevice(<SessionCommandStatusStrip sessionId={SESSION} />, {
+      world: (server) => {
+        const now = new Date().toISOString()
+        putIssueWithBodies(server, 'i1', { seq: 1, repoPath: '/r', worktreePath: '/r/wt' })
+        server.put('session', SESSION, {
+          sessionId: SESSION,
+          title: 'Working session',
+          status: 'live',
+          issueId: 'i1',
+          cwd: '/r/wt',
+          agentKind: 'claude-code',
+          createdAt: now,
+          lastActiveAt: now,
+        })
+        server.put('effect', 'eff_setup', {
+          id: 'eff_setup',
+          kind: 'worktree.setup',
+          target: { kind: 'issue', id: 'i1' },
+          machineId: 'm1',
+          input: {},
+          cancelRequested: false,
+          effect: { status: 'failed', error: { code: 'needs-approval', message: '' } },
+          result: {
+            review: {
+              hash,
+              commands: {
+                copy: [],
+                setup: { posix: ['bun install'], windows: ['bun install'] },
+                setupTimeoutSeconds: 600,
+                teardownTimeoutSeconds: 120,
+              },
+              scripts: [],
+            },
+          },
+          createdBy: null,
+          createdAt: now,
+          updatedAt: now,
+          revision: 1,
+        })
+      },
+    })
+    const strip = await screen.findByTestId('command-status-strip')
+    expect(strip.textContent).toContain('Waiting for your approval')
+    expect(strip.textContent).toContain('The agent is not waiting for it.')
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow and run setup' }))
+    expect(mounted.commands.setUpWorktree).toHaveBeenCalledWith('i1', hash)
   })
 
   it('shows nothing for a parked session without a trouble record', async () => {

@@ -193,6 +193,7 @@ export function CommandStatusStripView({
               )}
             </span>
           </div>
+          {row.note !== undefined && <p className="text-muted-foreground">{row.note}</p>}
           {row.detail !== undefined && row.detail.length > 0 && (
             <pre className="whitespace-pre-wrap font-mono text-[12px] text-muted-foreground">
               {row.detail.join('\n')}

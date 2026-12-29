@@ -282,6 +282,8 @@ export interface IssueDeps {
     now: string,
     /** The last test run, when it knows its code: is that code still there (POD-13)? */
     tests?: import('../test-state').AskedTests['request'],
+    /** A rebase of the issue stopped on a conflict: how is it now? */
+    conflict?: import('../conflict-now').AskedConflict,
   ): Promise<import('../worktree-overlaps').ProbedGitState>
   /** Would these pairs of commits conflict (POD-22)? One machine query; it changes nothing. */
   gitOverlap: import('../worktree-overlaps').GitOverlapPort

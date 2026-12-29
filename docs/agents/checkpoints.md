@@ -8,7 +8,11 @@ a message naming the files that changed.
 Code: `apps/daemon/src/checkpoints/` (taking, listing, restoring),
 `apps/server/src/modules/git/checkpoint-restore.ts` (the machine command and the message to the
 agents), `packages/client-graph/src/checkpoints-view.ts` and
-`apps/web/src/features/git/CheckpointsSection.tsx` (the Git panel).
+`apps/web/src/features/git/CheckpointsSection.tsx` (the list and the restore dialog).
+
+They are saved for everybody, with no feature to turn on. Open them on the web from **Checkpoints**
+on the task's page (a task with a worktree) or **Checkpoints…** in an agent session's menu.
+The Git panel, a Labs feature, shows the same list. The phone app has no view of them.
 
 ## How one is stored
 
@@ -28,7 +32,7 @@ file it could not save first; it leaves it in place and names it.
   checkpoint after a restore can be marked approximate, because the files are that new.
 - **The start of a turn is seen just after it began.** When nothing changed since the turn before
   ended, that turn's last checkpoint is this turn's start, and none is made. When the agent had
-  already changed a file, the checkpoint is marked approximate, and the panel says so.
+  already changed a file, the checkpoint is marked approximate, and the list says so.
 - **Checkpoints stay on their machine.** They are refs in that machine's repository. A session
   handed to another machine starts there with no checkpoints; the old ones stay behind until the
   old worktree is removed.

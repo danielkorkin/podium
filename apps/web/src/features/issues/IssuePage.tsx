@@ -18,6 +18,7 @@ import {
   LongFormFields,
   StatusStrip,
 } from './issue-page/IssueBody'
+import { IssueCheckpoints } from './issue-page/IssueCheckpoints'
 import { IssueDetailHeader } from './issue-page/IssueDetailHeader'
 import { PageComment, PageMail, PageTimeline } from './issue-page/IssueHistory'
 import { IssueNow } from './issue-page/IssueNow'
@@ -211,6 +212,8 @@ export const IssuePageBody = observer(function IssuePageBody({
 
                 {/* The last test run its machine reported. */}
                 <IssueTests key={`tests:${issue.id}`} issue={issue} />
+
+                <IssueCheckpoints key={`checkpoints:${issue.id}`} issue={issue} />
 
                 {/* Its open pull request: failing checks and review comments. */}
                 <IssuePull issue={issue} />

@@ -6,6 +6,7 @@ import {
   APPROVAL_LIMITS,
   type CommandStatusTone,
   reviewSections,
+  SETUP_NOT_WAITED_FOR,
 } from '@podium/protocol/command-status'
 import { router } from 'expo-router'
 import { useState } from 'react'
@@ -255,12 +256,80 @@ export const SessionCommandStatus = observer(function SessionCommandStatus({
   const pool = useMobilePool()
   const commands = useCommands<MobileTrpc>().sessions
   if (!pool) return null
+  const session = pool.sessionObject(sessionId)
   return (
-    <CommandStatusStrip
-      about={pool.sessionObject(sessionId)}
-      onCancel={commands.cancelEffect}
-      onDismiss={commands.dismissEffect}
-    />
+    <View style={styles.strip}>
+      <SessionSetup
+        session={session}
+        onCancel={commands.cancelEffect}
+        onDismiss={commands.dismissEffect}
+        onSetUp={(issueId) => commands.setUpWorktree(asIssueId(issueId))}
+      />
+      <CommandStatusStrip
+        about={session}
+        onCancel={commands.cancelEffect}
+        onDismiss={commands.dismissEffect}
+      />
+    </View>
+  )
+})
+
+/**
+ * The setup of the folder this session works in (POD-18): a person who starts a task lands in its
+ * session. It lies over the conversation and does not scroll, so it stays short: the commands to
+ * approve and the output of a failed setup are on the task.
+ */
+export const SessionSetup = observer(function SessionSetup({
+  session,
+  onCancel,
+  onDismiss,
+  onSetUp,
+}: {
+  session: SessionModel
+  onCancel: CommandAction
+  onDismiss: CommandAction
+  onSetUp: (issueId: string) => Promise<unknown>
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const { projectSetup: setup, issueId } = session
+  const text = setup?.statusText
+  if (!setup || !text || !issueId) return null
+  const run = (action: Promise<unknown>) => {
+    setError(null)
+    void action.catch((cause: unknown) =>
+      setError(cause instanceof Error ? cause.message : String(cause)),
+    )
+  }
+  const openTask = () => router.push(`/issue/${encodeURIComponent(issueId)}`)
+  const offer = setup.setupOffer
+  return (
+    <View testID="session-setup" accessibilityLabel="Project setup" style={styles.row}>
+      <Text style={styles.title}>{text.title}</Text>
+      <Text accessibilityLiveRegion="polite" style={[styles.line, toneStyle[text.tone]]}>
+        {text.line}
+      </Text>
+      <Text style={styles.machine}>{SETUP_NOT_WAITED_FOR}</Text>
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      <View style={styles.actions}>
+        {offer === 'review' ? <CommandButton label="Review" onPress={openTask} /> : null}
+        {offer === 'retry' ? (
+          <>
+            <CommandButton label="See output" onPress={openTask} />
+            <CommandButton label="Retry" onPress={() => run(onSetUp(issueId))} />
+          </>
+        ) : null}
+        {setup.canCancel ? (
+          <CommandButton label={setup.cancelLabel} onPress={() => run(onCancel(setup.id))} />
+        ) : null}
+        {setup.canDismiss ? (
+          <CommandButton label="Dismiss" onPress={() => run(onDismiss(setup.id))} />
+        ) : null}
+      </View>
+    </View>
   )
 })
 
@@ -294,6 +363,7 @@ export function CommandButton({
 const styles = StyleSheet.create({
   issue: { gap: space.sm },
   strip: { gap: space.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: -space.md },
   row: {
     gap: space.xs,
     padding: space.md,

@@ -21,7 +21,7 @@ import type {
   IssueRebaseCommandBody,
 } from '@podium/protocol/daemon'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { issueRefsOf, readConflictNow } from '../git/conflict-facts'
+import { conflictEnding, issueRefsOf, readConflictNow } from '../git/conflict-facts'
 import { repoLockKey, repoLockWaiting, withRepoLock } from '../git/repo-lock'
 import { type GitResult, type GitRunner, runGit } from '../git/run-git'
 import { type IssueGitCommandDeps, issueGitKinds } from './issue-git'
@@ -366,6 +366,7 @@ describe('issue.rebase', () => {
       ],
       theirsCount: 2,
       stoppedAt: older,
+      onto: landed,
     }
     const outcome = await rebase.run(rebaseBody(), context())
     expect(resultOf(outcome).conflict).toEqual(conflict)
@@ -395,6 +396,30 @@ describe('issue.rebase', () => {
     expect((await now()).facts?.files ?? []).toEqual([])
     git(worktree, 'rebase', '--abort')
     expect(await now()).toEqual({ rebase: null })
+  })
+
+  it('says from git alone how a stopped rebase ended, also when the parent moved on', async () => {
+    commit(worktree, 'a.txt', 'branch\n', 'Ours')
+    const onto = commit(repo, 'a.txt', 'parent\n', 'Theirs')
+    const ending = async (of: { onto?: string } = { onto }) =>
+      await conflictEnding(runGit, worktree, { branch: BRANCH, parent: 'main', ...of })
+    await kinds().rebase.run(rebaseBody(), context())
+    expect(await ending()).toBe('stopped')
+    git(worktree, 'rebase', '--abort')
+    expect(await ending()).toBe('aborted')
+    // An older record does not name the commit: "not on the parent" may only mean it moved.
+    expect(await ending({})).toBeUndefined()
+    await kinds().rebase.run(rebaseBody(), context())
+    writeFileSync(join(worktree, 'a.txt'), 'both\n')
+    git(worktree, 'add', 'a.txt')
+    // Resolved but not continued is not finished.
+    expect(await ending()).toBe('stopped')
+    git(worktree, '-c', 'core.editor=true', 'rebase', '--continue')
+    expect(await ending()).toBe('finished')
+    expect(await ending({})).toBe('finished')
+    commit(repo, 'c.txt', 'later\n', 'Later')
+    expect(await ending()).toBe('finished')
+    expect(await ending({ onto: 'f'.repeat(40) })).toBeUndefined()
   })
 
   it('a commit that names many issues, or has many branches, is cut and says so', async () => {

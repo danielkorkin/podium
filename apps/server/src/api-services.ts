@@ -1179,11 +1179,16 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     agentProfiles,
     agentRouting,
     // One machine query answers an issue's whole git state (POD-7677).
-    gitState: async (target, machineId, at, tests) => {
+    gitState: async (target, machineId, at, tests, conflict) => {
       const answer = await machineQueries.ask(
         MACHINE_QUERY_KINDS.gitState,
         machineId ?? (await resolveGitMachine(store, target.cwd)),
-        { target: gitProbeTargetToWire(target), now: at, ...(tests ? { tests } : {}) },
+        {
+          target: gitProbeTargetToWire(target),
+          now: at,
+          ...(tests ? { tests } : {}),
+          ...(conflict ? { conflict } : {}),
+        },
       )
       if (!answer.ok || !answer.state)
         throw new Error(answer.error ?? 'The machine could not read the git state.')
@@ -1191,6 +1196,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
         state: answer.state,
         ...(answer.changes ? { changes: answer.changes } : {}),
         ...(answer.tests ? { tests: answer.tests } : {}),
+        ...(answer.conflict ? { conflict: answer.conflict } : {}),
       }
     },
     gitOverlap: async (request, machineId) =>

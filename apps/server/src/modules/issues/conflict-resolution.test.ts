@@ -9,8 +9,9 @@ import {
   EffectIdField,
   firstAdminMemberId,
   type IssueId,
+  type SessionMeta,
 } from '@podium/model'
-import { conflictHandedOver } from '@podium/protocol/command-status'
+import { conflictHandedOver, conflictNow } from '@podium/protocol/command-status'
 import type {
   GitConflictAnswer,
   IssueConflictFacts,
@@ -35,6 +36,7 @@ import { seedSessionRow } from '../../test-support/session-row-seed'
 import { MachineQueryRefused } from '../machine-queries/refusal'
 import { sessionLaunchOf } from '../sessions/launch-submit'
 import type { IssueCommandDeps } from './command-ctx'
+import { conflictToAsk, saveReportedConflict } from './conflict-now'
 import {
   CONFLICT_PROMPT_MAX_CHARS,
   type ConflictHandOver,
@@ -531,6 +533,67 @@ describe('handing a conflict over', () => {
     expect(body).toContain('Another task changed these files too; its text is not available')
     expect(body).toContain('> bbbbbbbbbbbb Rename')
     for (const word of [other.ref, 'Secret', 'Hidden plan']) expect(body).not.toContain(word)
+  })
+})
+
+describe('what git says of the rebase afterwards', () => {
+  const NOW = '2026-12-28T12:00:00.000Z'
+  const probed = async (w: Awaited<ReturnType<typeof world>>, id: IssueId) => {
+    const report = async (state: 'finished' | 'aborted' | 'stopped', turnOf?: string) =>
+      await saveReportedConflict(
+        w.store,
+        async (write) => await w.store.transact(async () => await write(fixtureWriteScope())),
+        id,
+        state,
+        turnOf === undefined ? undefined : ({ sessionId: asSessionId(turnOf) } as SessionMeta),
+        NOW,
+      )
+    const said = async (recordId: string) =>
+      conflictNow((await w.store.effects.get(recordId))?.result)
+    return { report, said }
+  }
+
+  it('is written on every record of the conflict, asked again until it finished', async () => {
+    const w = await world()
+    const mine = await w.issue('Search')
+    expect(await conflictToAsk(w.store, mine.id)).toBeUndefined()
+    const rebase = await w.ended(mine.id)
+    const merge = await w.ended(mine.id, { kind: 'issue.merge' })
+    const dirty = await w.ended(mine.id, { code: 'dirty' })
+    const { report, said } = await probed(w, mine.id)
+    expect(await conflictToAsk(w.store, mine.id)).toEqual({})
+    await report('aborted')
+    expect(await said(rebase)).toEqual({ state: 'aborted', at: NOW })
+    expect(await conflictToAsk(w.store, mine.id)).toEqual({})
+    await report('finished')
+    expect(await said(rebase)).toEqual({ state: 'finished', at: NOW })
+    expect(await said(merge)).toEqual({ state: 'finished', at: NOW })
+    expect(await said(dirty)).toBeUndefined()
+    expect(await conflictToAsk(w.store, mine.id)).toBeUndefined()
+  })
+
+  it('says the agent left it stopped only at the end of that agent’s turn on it', async () => {
+    const w = await world()
+    const mine = await w.issue('Search')
+    await w.session('mine', mine.id, { status: 'live' })
+    const record = await w.ended(mine.id)
+    w.stopped(mine.branch)
+    await w.resolve(mine.id, record)
+    const { report, said } = await probed(w, mine.id)
+    const before = (await w.store.effects.get(record))!.revision
+    // Its message still waits: that turn began before the hand-over.
+    await report('stopped', 'mine')
+    await report('stopped', 'other')
+    expect((await w.store.effects.get(record))!.revision).toBe(before)
+    vi.spyOn(w.store.messages, 'countPending').mockResolvedValue(0)
+    await report('stopped', 'other')
+    expect(await said(record)).toBeUndefined()
+    await report('stopped', 'mine')
+    expect(await said(record)).toEqual({ state: 'stopped', at: NOW, leftBy: 'mine' })
+    // Who has it stays on the record.
+    expect(await w.handedTo(record)).toBe('mine')
+    await report('finished', 'mine')
+    expect(await said(record)).toEqual({ state: 'finished', at: NOW })
   })
 })
 

@@ -6,6 +6,7 @@ import {
   worktreeRemoveStatus,
 } from '@podium/protocol/command-status'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { router } from 'expo-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   commandEffect,
@@ -23,6 +24,7 @@ import {
   IssueCommandStatus,
   RemoveWorktreeAction,
   SessionCommandStatus,
+  SessionSetup,
 } from './CommandStatusStrip'
 
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }))
@@ -119,6 +121,55 @@ describe('phone command status', () => {
     expect(screen.getByText('.env')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Allow and run setup' }))
     await waitFor(() => expect(onSetUp).toHaveBeenCalledWith(hash))
+  })
+
+  it('a session says its setup waits for approval, and the way to review it is the task', () => {
+    const f = fixture('idle')
+    const ended = (code: string) =>
+      f.pool.apply({
+        type: 'update',
+        rows: [
+          {
+            kind: 'effect',
+            id: 'eff_setup',
+            value: {
+              ...commandEffect('failed'),
+              id: 'eff_setup',
+              kind: 'worktree.setup',
+              issueId: 'task',
+              effect: { status: 'failed', error: { code, message: '' } },
+              result:
+                code === 'needs-approval'
+                  ? {
+                      review: {
+                        hash: 'a'.repeat(64),
+                        commands: {
+                          copy: ['.env'],
+                          setupTimeoutSeconds: 600,
+                          teardownTimeoutSeconds: 120,
+                        },
+                        scripts: [],
+                      },
+                    }
+                  : { output: 'no lockfile' },
+            } as never,
+          },
+        ],
+      })
+    act(() => ended('needs-approval'))
+    const onSetUp = vi.fn(async () => {})
+    const props = { session: f.session, onSetUp, onCancel: vi.fn(), onDismiss: vi.fn() }
+    render(<SessionSetup {...props} />)
+    expect(screen.getByText(/Waiting for your approval/)).toBeTruthy()
+    expect(screen.getByText('The agent is not waiting for it.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(router.push).toHaveBeenLastCalledWith('/issue/task')
+    act(() => ended('command-failed'))
+    expect(screen.queryByRole('button', { name: 'Review' })).toBeNull()
+    // Its output is long and this lies over the conversation.
+    expect(screen.queryByText('no lockfile')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onSetUp).toHaveBeenCalledWith('task')
   })
 
   it('updates from the machine live value alone, without changing its command record', () => {

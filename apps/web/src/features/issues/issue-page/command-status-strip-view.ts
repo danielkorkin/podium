@@ -49,6 +49,8 @@ export interface CommandStripRow {
   readonly title: string
   readonly line: string
   readonly tone: CommandStatusTone
+  /** A sentence under the line, said where the row is shown (a session's pane). */
+  readonly note?: string
   /** More lines to act on (the files with changes). */
   readonly detail: readonly string[] | undefined
   /** Cancel is offered: the kind allows it now, and nobody asked yet. */

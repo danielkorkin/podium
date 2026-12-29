@@ -1,21 +1,19 @@
 import { relativeTime } from '@podium/client-core/focus'
-import { randomUUID } from '@podium/client-core/id'
 import { useCommands } from '@podium/client-core/react'
-import { CheckpointsView, discardOf, isNew } from '@podium/client-graph/checkpoints-view'
+import { discardOf, isNew } from '@podium/client-graph/checkpoints-view'
 import { GitView } from '@podium/client-graph/git-view'
 import { observer } from '@podium/client-graph/react'
-import { heldEffect } from '@podium/client-graph/write/await-effect'
 import type { IssueGitState, MachineId } from '@podium/model/browser'
 import { ChevronRight, GitBranch, Maximize2, RefreshCw } from 'lucide-react'
 import type { JSX } from 'react'
-import { useEffect, useMemo, useState } from 'react'
-import { useWorklistPool } from '@/app/store-worklist-pool'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { GitStamp } from '@/components/GitStamp'
 import { Button } from '@/components/ui/button'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { CheckpointsSection, RestoreDialog, RowAction } from './CheckpointsSection'
 import { DiffSheet } from './DiffSheet'
 import { entryBadge, entryTitle, entryTone, type LogEntry, type StatusEntry } from './git-panel'
+import { useCheckpointsView } from './use-checkpoints-view'
 
 /** Three lines of plausible path lengths — enough to read as a list arriving,
  *  short enough that it never claims a size the answer might not have. */
@@ -114,11 +112,7 @@ export const GitPanelView = observer(function GitPanelView({
     commitFiles: gitCommitFiles,
     diff: gitDiffFile,
     read: readFileScoped,
-    checkpoints,
-    checkpointDiff,
-    restore,
   } = commandModules.files
-  const pool = useWorklistPool()
   const view = useMemo(
     () =>
       new GitView(cwd, machineId, {
@@ -135,23 +129,8 @@ export const GitPanelView = observer(function GitPanelView({
     view.open(true)
     return () => view.close()
   }, [view])
-  const saved = useMemo(
-    () =>
-      new CheckpointsView(cwd, machineId, {
-        refreshSignal,
-        checkpoints,
-        checkpointDiff,
-        restore,
-        effect: (id) => (pool ? heldEffect(pool, id) : undefined),
-        mintId: () => `eff_${randomUUID()}`,
-        changed: () => void view.refresh(true, true),
-      }),
-    [refreshSignal, cwd, machineId, checkpoints, checkpointDiff, restore, pool, view],
-  )
-  useEffect(() => {
-    saved.open()
-    return () => saved.close()
-  }, [saved])
+  const changed = useCallback(() => void view.refresh(true, true), [view])
+  const saved = useCheckpointsView(cwd, machineId, changed)
   const { status, log, error, now, openShas, commitFiles } = view
   const loading = view.inventory.loading
   const refresh = async (): Promise<void> => {

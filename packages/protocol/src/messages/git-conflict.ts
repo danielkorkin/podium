@@ -51,6 +51,8 @@ export const IssueConflictFacts = z.object({
   theirsCount: z.number().int().nonnegative(),
   /** The commit of the task that could not be applied. */
   stoppedAt: z.string().max(128).optional(),
+  /** The commit the branch was being put onto. Absent from an older machine. */
+  onto: z.string().max(128).optional(),
 })
 export type IssueConflictFacts = z.infer<typeof IssueConflictFacts>
 

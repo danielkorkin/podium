@@ -29,6 +29,7 @@ import {
   type MachineId,
   OVERLAP_FILES_MAX,
 } from '@podium/model'
+import type { ConflictNow } from '@podium/protocol/command-status'
 import {
   GIT_OVERLAP_PAIRS_MAX,
   GIT_OVERLAP_PATHS_MAX,
@@ -49,6 +50,8 @@ export interface ProbedGitState {
   changes?: GitWorktreeChanges
   /** What the project says of tests, and whether the last run's code is there (POD-13). */
   tests?: ReportedTests
+  /** How the issue's stopped rebase is now, when that was asked and git could say. */
+  conflict?: ConflictNow['state']
 }
 
 export type GitOverlapPort = (

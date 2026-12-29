@@ -17,6 +17,9 @@ export const madeSetupId = (madeBy: string): string => `${PLANNED}${madeBy}${MAD
 export const isPlannedSetup = (effectId: string): boolean =>
   effectId.startsWith(PLANNED) && !effectId.endsWith(MADE)
 
+/** Said with a setup shown in a session, whose agent started without it. */
+export const SETUP_NOT_WAITED_FOR = 'The agent is not waiting for it.'
+
 type Result = Partial<WorktreeSetupCommandResult>
 
 /** The most lines of output a person is shown here; the record keeps the last 16 KB. */

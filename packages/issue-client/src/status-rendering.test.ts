@@ -115,3 +115,25 @@ describe('CLI issue statuses', () => {
     expect(await render('show', { ...row, tests: null })).not.toContain('tests:')
   })
 })
+
+describe('the exit code of a git action', () => {
+  const action = ISSUE_COMMANDS.find((entry) => entry.name === 'action')
+  const exit = async (kind: string, answer: object) =>
+    await action?.run(
+      { issues: { action: { mutate: async () => answer } } } as unknown as IssueTrpc,
+      { id: '1', kind },
+    )
+  it.each(['rebase', 'pr', 'merge'])('%s: 0 done, 1 failed, 75 still waiting', async (kind) => {
+    expect(await exit(kind, { ok: true, output: '' })).toMatchObject({
+      text: `${kind}: OK`,
+      exitCode: 0,
+    })
+    expect(await exit(kind, { ok: false, output: 'CONFLICT' })).toMatchObject({
+      text: `${kind}: FAILED\nCONFLICT`,
+      exitCode: 1,
+    })
+    expect(await exit(kind, { ok: false, waiting: true, output: '' })).toMatchObject({
+      exitCode: 75,
+    })
+  })
+})

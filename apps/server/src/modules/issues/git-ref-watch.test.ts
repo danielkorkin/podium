@@ -619,6 +619,9 @@ describe('POD-7677 one question answers the whole git state (9)', () => {
       expect.objectContaining({ cwd: `${REPO}/wt-1`, parentBranch: 'main', shared: false }),
       (await after.store.issues.getIssue(b))?.machineId ?? undefined,
       '2026-07-20T00:00:00.000Z',
+      // No test run and no stopped rebase to ask about.
+      undefined,
+      undefined,
     )
     expect(after.repoOp).not.toHaveBeenCalled()
     expect(await after.gitState(b)).toMatchObject({ ahead: 1 })

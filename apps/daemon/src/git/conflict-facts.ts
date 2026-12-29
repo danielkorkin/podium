@@ -77,6 +77,32 @@ export async function readConflictNow(
   }
 }
 
+/**
+ * How a rebase that stopped on a conflict is now. `onto` is the commit it was putting `branch` onto;
+ * without it (an older record) the tip of `parent` stands in, which may have moved since, so then
+ * only a branch that holds it has an answer. `undefined`: git could not say.
+ */
+export async function conflictEnding(
+  git: GitRunner,
+  worktree: string,
+  of: { readonly branch: string; readonly parent: string; readonly onto?: string | undefined },
+): Promise<'finished' | 'aborted' | 'stopped' | undefined> {
+  const inProgress = await noteText(git, worktree, 'onto')
+  if (inProgress) {
+    const being = await branchBeingRebased(git, worktree)
+    if (being === undefined || being === of.branch) return 'stopped'
+  }
+  const onto = of.onto !== undefined && SHA.test(of.onto) ? of.onto : undefined
+  // Counted, not `merge-base --is-ancestor`: its "no" and its errors are both a failure here.
+  const missing = await git(
+    ['rev-list', '--count', `refs/heads/${of.branch}..${onto ?? `refs/heads/${of.parent}`}`, '--'],
+    worktree,
+  )
+  if (!missing.ok) return undefined
+  if (missing.stdout.trim() === '0') return 'finished'
+  return onto === undefined ? undefined : 'aborted'
+}
+
 async function read(git: GitRunner, cwd: string): Promise<IssueConflictFacts | undefined> {
   const unmerged = await git(['diff', '--name-only', '--diff-filter=U', '-z'], cwd)
   if (!unmerged.ok) return undefined
@@ -102,6 +128,7 @@ async function read(git: GitRunner, cwd: string): Promise<IssueConflictFacts | u
     theirs: both ? await withTips(git, cwd, ours, theirs, other.commits) : [],
     theirsCount: other.count,
     ...(SHA.test(stopped) ? { stoppedAt: stopped } : {}),
+    ...(theirs === undefined ? {} : { onto: theirs }),
   }
 }
 

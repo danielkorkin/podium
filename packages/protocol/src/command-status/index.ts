@@ -35,7 +35,10 @@ export {
 } from './harness'
 export {
   type ConflictHandedOver,
+  type ConflictNow,
   conflictHandedOver,
+  conflictNow,
+  endedOnConflict,
   ISSUE_GIT_STATUSES,
   issueMergeStatus,
   issuePrStatus,
@@ -97,5 +100,6 @@ export {
   isPlannedSetup,
   madeSetupId,
   plannedSetupId,
+  SETUP_NOT_WAITED_FOR,
   worktreeSetupStatus,
 } from './worktree-setup'

@@ -39,6 +39,7 @@ import { CredentialRefError, credentialIdForRef } from '../../credentials/creden
 import type { LocalRefreshChange } from '../../local-refresh'
 import { MachineCommandRefusedError } from '../../machine-commands'
 import { BRANCH_START_BY_MS, type StartTransfer } from '../branch-transfer'
+import { conflictToAsk, saveReportedConflict } from '../conflict-now'
 import { issueWorktreeColumnsOf } from '../issue-worktree-end'
 import { type AskedTests, saveReportedTests, testsToAsk } from '../test-state'
 import { createWorktreeEnsure } from '../worktree-ensure-command'
@@ -1349,7 +1350,7 @@ export class IssueGitWorkflowModule {
   private async sessionTurnEndRefresh(sessionId: SessionId): Promise<void | undefined> {
     const resolved = await this.issueForSession(sessionId)
     if (!resolved) return undefined
-    return await this.refreshGitState(resolved.row.id, resolved.sess.cwd)
+    return await this.refreshGitState(resolved.row.id, resolved.sess.cwd, resolved.sess)
   }
 
   /** Legacy working→idle notification; best-effort by its existing contract. */
@@ -1428,9 +1429,10 @@ export class IssueGitWorkflowModule {
    * (`gitState`, POD-8025), asked through this process's link or its holder, so any process
    * runs it; nothing here is kept between calls, and no timer waits. A refresh asked while
    * another runs asks again: each saves its own answer, and the save that comes last stands.
-   * A failed probe saves nothing and leaves the last state.
+   * A failed probe saves nothing and leaves the last state. `turnOf`: the session whose turn just
+   * ended, when that is why.
    */
-  async refreshGitState(id: string, fallbackCwd?: string): Promise<void> {
+  async refreshGitState(id: string, fallbackCwd?: string, turnOf?: SessionMeta): Promise<void> {
     const observation = await this.probeGitStateOnce(id, fallbackCwd)
     if (!observation) return
     await this.store.setGitState(id, observation.state, observation.landedAt)
@@ -1447,6 +1449,15 @@ export class IssueGitWorkflowModule {
         observation.tests,
         this.store.now(),
       ).catch((err: unknown) => log.warn('could not save the test state', { issueId: id, err }))
+    if (observation.conflict)
+      await saveReportedConflict(
+        this.store.d.store,
+        async (write) => await this.store.writeAsServer(write),
+        asIssueId(id),
+        observation.conflict,
+        turnOf,
+        this.store.now(),
+      ).catch((err: unknown) => log.warn('could not save the conflict state', { issueId: id, err }))
   }
 
   /** Issues were saved, in any process: an overlap with one that ended goes (POD-22). */
@@ -1502,6 +1513,7 @@ export class IssueGitWorkflowModule {
         machineId,
         this.store.now(),
         asked?.request,
+        shared ? undefined : await conflictToAsk(this.store.d.store, asIssueId(id)),
       )
       // Discard it rather than overwrite the state the merge action settled.
       if (((await this.store.row(id))?.landedAt ?? null) !== landedAt) return undefined

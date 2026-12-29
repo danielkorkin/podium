@@ -86,7 +86,8 @@ there does not run it.
   setup again by itself; **Retry** on the task does. Cancelling the agent's start cancels its setup
   too, and the next start runs setup from the beginning.
 - **You have not:** the agent starts without waiting, so unattended work never hangs. The task shows
-  the setup waiting for you, and it runs once you approve.
+  the setup waiting for you, and so does the agent's session, with a way to review it. It runs once
+  you approve.
 - **Setup failed, timed out, was cancelled, or the commands changed since you approved them:** the
   agent starts, and is told that setup did not complete. The task keeps the output and offers
   **Retry**.

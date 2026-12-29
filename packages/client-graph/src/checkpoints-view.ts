@@ -1,6 +1,7 @@
 /**
- * THE CHECKPOINTS OF ONE CHECKOUT, AS THE GIT PANEL SHOWS THEM (POD-17): the files saved at every
- * agent turn, what restoring one would change, and the restore or discard a person confirms.
+ * THE CHECKPOINTS OF ONE CHECKOUT (POD-17), for the Git panel and the checkpoints dialog: the
+ * files saved at every agent turn, what restoring one would change, and the restore or discard a
+ * person confirms.
  *
  * - The list and the diffs are the machine's answers, read on open, on the checkout's signal and
  *   again when a restore is about to be confirmed; nothing is stored.

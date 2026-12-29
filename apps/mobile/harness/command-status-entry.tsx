@@ -2,11 +2,16 @@
 import { createRoot } from 'react-dom/client'
 import { StyleSheet, Text, View } from 'react-native'
 import { ChoosingAgentNote } from '../src/components/ChoosingAgentNote'
-import { CommandStatusStrip, RemoveWorktreeAction } from '../src/components/CommandStatusStrip'
+import {
+  CommandStatusStrip,
+  RemoveWorktreeAction,
+  SessionSetup,
+} from '../src/components/CommandStatusStrip'
 import { color, font, sans, space } from '../src/theme/theme'
 import {
   type CommandScene,
   choosingEffect,
+  commandEffect,
   commandStates,
   commandStatusFixture,
 } from './command-status-fixture'
@@ -23,6 +28,45 @@ if (choosing) {
   fixture.pool.apply({
     type: 'update',
     rows: [{ kind: 'effect', id: 'eff_start', value: choosingEffect(target) }],
+  })
+}
+// ?target=session&setup=needs-approval|running|command-failed: the setup of the session's folder,
+// which its agent does not wait for (POD-110).
+const setup = params.get('setup')
+if (setup) {
+  fixture.setState('idle')
+  fixture.pool.apply({
+    type: 'update',
+    rows: [
+      {
+        kind: 'effect',
+        id: 'eff_setup',
+        value: {
+          ...commandEffect('running', 'issue'),
+          id: 'eff_setup',
+          kind: 'worktree.setup',
+          issueId: 'task',
+          effect:
+            setup === 'running'
+              ? { status: 'running', stage: 'running' }
+              : { status: 'failed', error: { code: setup, message: '' } },
+          result:
+            setup === 'needs-approval'
+              ? {
+                  review: {
+                    hash: 'a'.repeat(64),
+                    commands: {
+                      copy: ['.env'],
+                      setupTimeoutSeconds: 600,
+                      teardownTimeoutSeconds: 120,
+                    },
+                    scripts: [],
+                  },
+                }
+              : null,
+        } as never,
+      },
+    ],
   })
 }
 const start = (target === 'issue' ? fixture.issue : fixture.session).choosingAgent
@@ -53,6 +97,14 @@ function App() {
             onCancel={async () => {
               if (choosing === 'refused') throw new Error('The agent has already started.')
             }}
+          />
+        ) : null}
+        {setup ? (
+          <SessionSetup
+            session={fixture.session}
+            onCancel={async () => {}}
+            onDismiss={async () => {}}
+            onSetUp={async () => {}}
           />
         ) : null}
         <CommandStatusStrip

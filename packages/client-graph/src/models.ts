@@ -49,6 +49,7 @@ import {
   type DriverContextWire,
   driverContextFor,
   isMachineOfflineForLiveTerminal,
+  isMachinePathWithinRoot,
   issueTestVerdict,
   retentionAt,
 } from '@podium/model/browser'
@@ -65,9 +66,9 @@ import {
   commandStatusOf,
   commandStatusText,
   conflictHandedOver,
+  conflictNow,
+  endedOnConflict,
   isPlannedSetup,
-  issueMergeStatus,
-  issueRebaseStatus,
   reviewToApprove,
   testsRunStatus,
   worktreeFreeStatus,
@@ -1646,6 +1647,20 @@ export class SessionModel extends EntityModel {
       .effects.ready.find((effect) => effect.inFlight && isPlannedSetup(effect.id))
   }
   /**
+   * The setup of the folder this session works in (POD-18), while it runs, waits for approval or
+   * did not finish; the session's agent is not waiting for it. A start that does wait has
+   * {@link waitsForSetup}. Undefined once it is done, cancelled or put away.
+   */
+  @lazy get projectSetup(): EffectModel | undefined {
+    if (!this.issueId) return undefined
+    const issue = this.host.issueObject(this.issueId)
+    if (!issue.worktreePath || !isMachinePathWithinRoot(issue.worktreePath, this.cwd))
+      return undefined
+    const setup = issue.commandStatus(worktreeSetupStatus.kind)
+    if (!setup || setup === this.waitsForSetup) return undefined
+    return setup.inFlight || setup.unsuccessful ? setup : undefined
+  }
+  /**
    * The issue's record that started this session: the task's own start (`issue.begin`,
    * `issue.start`) or one more agent on it (`issue.addSession`). The server placed such a
    * session and composed its prompt, so it starts again through the issue, never from its
@@ -2456,11 +2471,7 @@ export class EffectModel extends EntityModel {
   }
   /** A rebase, or the rebase of a merge, that stopped on a conflict. */
   @lazy private get onConflict(): boolean {
-    return (
-      (this.kind === issueRebaseStatus.kind || this.kind === issueMergeStatus.kind) &&
-      this.status === 'failed' &&
-      this.error?.code === 'conflict'
-    )
+    return endedOnConflict(this)
   }
   /**
    * The session its conflict was handed to (POD-14), as the server wrote it on the record; none
@@ -2484,9 +2495,11 @@ export class EffectModel extends EntityModel {
     const session = this.conflictSession
     return session && sessionDisplayName(session as unknown as SessionView)
   }
-  /** An agent can be asked to resolve it: nobody has it, or the one that had it ended. */
+  /** An agent can be asked to resolve it: the rebase is not known to be over, and nobody has it
+   *  or the one that had it ended. */
   @lazy get canResolveConflict(): boolean {
     if (!this.onConflict) return false
+    if ((conflictNow(this.result)?.state ?? 'stopped') !== 'stopped') return false
     if (this.conflictSessionId === undefined) return true
     return this.conflictSession !== undefined && !this.conflictSession.open
   }

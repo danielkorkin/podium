@@ -538,6 +538,13 @@ export const MACHINE_QUERY_KINDS = {
           without: z.array(z.string().max(1024)).max(50),
         })
         .optional(),
+      /** The issue has a rebase that stopped on a conflict: how is it now? */
+      conflict: z
+        .object({
+          /** The commit it was putting the branch onto, when the record says. */
+          onto: z.string().max(128).optional(),
+        })
+        .optional(),
     }),
     answer: z.object({
       ok: z.boolean(),
@@ -554,6 +561,8 @@ export const MACHINE_QUERY_KINDS = {
           stale: z.boolean().optional(),
         })
         .optional(),
+      /** The answer to `conflict`. Absent: not asked, git could not say, or an older daemon. */
+      conflict: z.enum(['finished', 'aborted', 'stopped']).optional(),
       error: z.string().optional(),
     }),
     maxAnswerBytes: 1024 * 1024,

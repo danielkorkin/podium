@@ -1313,7 +1313,8 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
   },
   {
     name: 'action',
-    summary: 'Run a git action on an issue: action <id> <kind: rebase|pr|merge>.',
+    summary:
+      'Run a git action on an issue: action <id> <kind: rebase|pr|merge>. Exit 0 done, 1 failed, 75 still waiting for the machine or running there.',
     args: z.strictObject({ id: idArg, kind: z.enum(['rebase', 'pr', 'merge']) }),
     positionals: ['id', 'kind'],
     async run(c, a) {
@@ -1330,7 +1331,11 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
           exitCode: EXIT_NOT_ENDED,
         }
       }
-      return { text: `${a.kind}: ${r.ok ? 'OK' : 'FAILED'}\n${r.output}`.trim(), data: r }
+      return {
+        text: `${a.kind}: ${r.ok ? 'OK' : 'FAILED'}\n${r.output}`.trim(),
+        data: r,
+        exitCode: r.ok ? EXIT_SUCCEEDED : EXIT_ENDED_OTHERWISE,
+      }
     },
   },
   {

@@ -27,6 +27,8 @@ const outputTail = (result: Result): readonly string[] | undefined => {
 
 /** A conflict names its files; git's own lines are for a machine that did not say them. */
 const conflictOrOutput = (result: Result): readonly string[] | undefined => {
+  const now = conflictNow(result)
+  if (now && now.state !== 'stopped') return undefined
   const conflict = result.conflict
   if (!conflict || conflict.files.length === 0) return outputTail(result)
   const shown = conflict.files.slice(0, OUTPUT_LINES_SHOWN)
@@ -56,6 +58,58 @@ const DIRTY =
 const WORKTREE_MISSING =
   'The worktree is not on {machine} any more. Resume a session to make it again, then try again.' as const
 
+/**
+ * WHAT BECAME OF A STOPPED REBASE, which the server writes into the ended record's `result` as
+ * `conflictNow`, from what the machine's git said when its state was read again. Never an agent's
+ * word.
+ */
+export interface ConflictNow {
+  /** `finished`: none is in progress and the branch holds the commit it was put onto. `aborted`:
+   *  none is in progress and it does not. `stopped`: it is still in progress. */
+  readonly state: 'finished' | 'aborted' | 'stopped'
+  /** When git first said so. */
+  readonly at: string
+  /** With `stopped`: the session that has it ended a turn and left it so. */
+  readonly leftBy?: string
+}
+
+const CONFLICT_STATES: ReadonlySet<unknown> = new Set(['finished', 'aborted', 'stopped'])
+
+export function conflictNow(result: unknown): ConflictNow | undefined {
+  const now = (result as { conflictNow?: Partial<ConflictNow> } | null | undefined)?.conflictNow
+  if (!now || !CONFLICT_STATES.has(now.state) || typeof now.at !== 'string') return undefined
+  return {
+    state: now.state as ConflictNow['state'],
+    at: now.at,
+    ...(typeof now.leftBy === 'string' ? { leftBy: now.leftBy } : {}),
+  }
+}
+
+/** The line of a conflict git was asked about again; `next` says what to press after it. */
+const conflictSince =
+  (next: { readonly finished: string; readonly aborted: string }) => (result: Result) => {
+    const now = conflictNow(result)
+    if (now?.state === 'finished') return { line: next.finished, tone: 'success' as const }
+    if (now?.state === 'aborted') return { line: next.aborted, tone: 'neutral' as const }
+    if (now?.leftBy !== undefined && conflictHandedOver(result)?.sessionId === now.leftBy) {
+      return {
+        line: 'The agent ended its turn, but the rebase is still stopped on the conflict. Read what the agent says, or resolve it in the worktree.',
+        tone: 'failure' as const,
+      }
+    }
+    return undefined
+  }
+
+/** A rebase, or the rebase of a merge, whose record ended on a conflict. */
+export const endedOnConflict = (record: {
+  readonly kind: string
+  readonly status: string
+  readonly error?: { readonly code: string } | undefined
+}): boolean =>
+  (record.kind === issueRebaseStatus.kind || record.kind === issueMergeStatus.kind) &&
+  record.status === 'failed' &&
+  record.error?.code === 'conflict'
+
 export const issueRebaseStatus = defineCommandStatus<
   Result,
   'conflict' | 'dirty' | 'worktree-missing' | keyof typeof SHARED_REASONS
@@ -67,6 +121,10 @@ export const issueRebaseStatus = defineCommandStatus<
   done: (result) =>
     result.head ? `Rebased; the branch is at ${shortSha(result.head)}` : 'Rebased',
   cancel: 'before-start',
+  since: conflictSince({
+    finished: 'The conflict was resolved and the rebase finished.',
+    aborted: 'The rebase was aborted, so the branch is not on its parent. Rebase again to retry.',
+  }),
   detail: conflictOrOutput,
   reasons: {
     conflict: CONFLICT,
@@ -141,6 +199,11 @@ export const issueMergeStatus = defineCommandStatus<
       : at
   },
   cancel: 'before-start',
+  since: conflictSince({
+    finished:
+      'The conflict was resolved and the rebase finished. Nothing is merged yet; merge again.',
+    aborted: 'The rebase was aborted, so nothing was merged. Merge again to retry.',
+  }),
   detail: conflictOrOutput,
   reasons: {
     conflict: CONFLICT,

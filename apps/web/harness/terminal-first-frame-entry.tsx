@@ -34,6 +34,9 @@ const showIssue = params.get('view') === 'issue'
 /** A session start at this stage, e.g. `choosing-agent` (POD-59); `setup`: waiting for its
  *  project's setup (POD-18). */
 const stage = params.get('stage')
+/** The setup of the folder the session works in, which its agent does not wait for (POD-110):
+ *  `needs-approval`, `running` or `command-failed`. */
+const setup = params.get('setup')
 const replica = createReplicaFixture()
 const issue = makeIssue({
   id: issueId,
@@ -43,6 +46,7 @@ const issue = makeIssue({
   repoId: 'fixture-repo',
   repoPath: '/workspace',
   worktreePath: '/workspace',
+  machineId: 'fixture-machine',
   branch: 'issue/session-readings',
   parentBranch: 'integrate/6253-sync-log',
   owner: userId,
@@ -54,6 +58,8 @@ replica.applySnapshot('repos', [
   { id: 'fixture-repo', repoPath: '/workspace', prefix: 'POD' } as never,
 ])
 replica.applySnapshot('issueProjections', [issue as never])
+replica.applySnapshot('issueDescriptions', [{ id: issueId, text: issue.description }])
+replica.applySnapshot('issueBriefs', [{ id: issueId, text: 'Keep the evidence.' }])
 replica.applySnapshot('issuePanelArtifacts', [
   {
     id: 'snapshot-artifact',
@@ -90,7 +96,7 @@ replica.applySnapshot('sessions', [
     agentKind: 'codex',
     cwd: '/workspace',
     status: stage ? 'starting' : 'live',
-    ...(stage === 'setup' ? { issueId } : {}),
+    ...(stage === 'setup' || setup ? { issueId } : {}),
     ...(params.get('mode') === 'chat' ? { driverFamily: 'server', attachKinds: [] } : {}),
     machineId: 'fixture-machine',
     createdAt: new Date().toISOString(),
@@ -126,6 +132,66 @@ if (stage)
       revision: 1,
     } as never,
   ])
+if (setup)
+  replica.applySnapshot('effects', [
+    {
+      id: 'eff_setup',
+      kind: 'worktree.setup',
+      target: { kind: 'issue', id: issueId },
+      input: {},
+      cancelRequested: false,
+      effect:
+        setup === 'running'
+          ? { status: 'running', attempts: 1, stage: 'running' }
+          : { status: 'failed', attempts: 1, error: { code: setup, message: '' } },
+      result:
+        setup === 'needs-approval'
+          ? {
+              review: {
+                hash: 'a'.repeat(64),
+                commands: {
+                  copy: ['.env'],
+                  setup: { posix: ['bun install'], windows: ['bun install'] },
+                  setupTimeoutSeconds: 600,
+                  teardownTimeoutSeconds: 120,
+                },
+                scripts: [],
+              },
+            }
+          : setup === 'command-failed'
+            ? {
+                command: 'bun install',
+                exitCode: 1,
+                output: 'error: lockfile had changes, but lockfile is frozen',
+              }
+            : null,
+      createdBy: userId,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      revision: 1,
+    } as never,
+  ])
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+const machineAnswer = (kind: string) =>
+  kind === 'checkpoint.list'
+    ? {
+        checkpoints: [4, 42, 95].map((minutes, n) => ({
+          id: `${1790000000000 - n}-0a1b2c3d`,
+          at: minutesAgo(minutes),
+          reason: 'turn-end',
+          sessionId,
+          changed: n + 2,
+        })),
+        working: false,
+        merging: false,
+      }
+    : {
+        files: [
+          { path: 'src/cart/total.ts', status: 'M' },
+          { path: 'src/cart/discount.ts', status: 'D' },
+        ],
+        total: 2,
+      }
 const records = machineRecords(userId, {
   id: 'fixture-machine',
   name: 'Fixture host',
@@ -142,6 +208,11 @@ replica.applySnapshot(
 )
 
 const api = {
+  machineQueries: {
+    ask: {
+      query: async ({ kind }: { kind: string }) => ({ ok: true, answer: machineAnswer(kind) }),
+    },
+  },
   settings: { get: { query: async () => ({}) } },
   quota: { summary: { query: async () => [] } },
   sessions: { transcriptRead: { query: async () => ({ items: [], hasMore: false }) } },

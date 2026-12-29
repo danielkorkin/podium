@@ -1,6 +1,11 @@
-/** The shared command strip on a session, including failures of its park (POD-8018). */
+/**
+ * The shared command strip on a session, including failures of its park (POD-8018), and the setup
+ * of the folder it works in (POD-18): a person who starts a task lands here, not on its page.
+ */
 import { useCommands } from '@podium/client-core/react'
 import { observer } from '@podium/client-graph/react'
+import { asIssueId } from '@podium/model/browser'
+import { SETUP_NOT_WAITED_FOR } from '@podium/protocol/command-status'
 import { toast } from 'sonner'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
@@ -17,14 +22,36 @@ export const SessionCommandStatusStrip = observer(function SessionCommandStatusS
 }) {
   const pool = useWorklistPool()
   const commands = useCommands<Trpc>().sessions
-  const records = pool?.sessionObject(sessionId).commandStatuses ?? []
+  const session = pool?.sessionObject(sessionId)
+  const setup = session?.projectSetup
+  const issueId = session?.issueId
+  const issue = issueId ? pool?.issueObject(issueId) : undefined
+  const setupRows =
+    setup && issue
+      ? commandStripView(
+          {
+            closed: false,
+            deleted: Boolean(issue.deletedAt),
+            worktreePath: issue.worktreePath ?? null,
+            repoPath: issue.repoPath,
+          },
+          [setup],
+        ).rows.map((row) => ({ ...row, note: SETUP_NOT_WAITED_FOR }))
+      : []
+  const own = commandStripView(undefined, session?.commandStatuses ?? [])
   return (
     <CommandStatusStripView
-      view={commandStripView(undefined, records)}
+      view={{ ...own, rows: [...setupRows, ...own.rows] }}
       worktreePath={null}
       asking={false}
       onCancel={(id) => void commands.cancelEffect(id).catch(failed)}
       onDismiss={(id) => void commands.dismissEffect(id).catch(failed)}
+      {...(setup && issueId
+        ? {
+            onSetUp: (approve?: string) =>
+              void commands.setUpWorktree(asIssueId(issueId), approve).catch(failed),
+          }
+        : {})}
       onRemove={() => {}}
     />
   )

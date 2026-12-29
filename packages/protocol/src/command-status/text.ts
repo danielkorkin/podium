@@ -143,7 +143,9 @@ export function commandStatusText(
       const kept = safely(() => view?.keep?.(input.result ?? {})) === true
       return kept ? withDetail(text) : text
     }
-    case 'failed':
+    case 'failed': {
+      const since = safely(() => view?.since?.(input.result ?? {}))
+      if (since !== undefined) return withDetail({ title, line: since.line, tone: since.tone })
       // A kind's full end text is written with the machine's name by the ending transaction.
       if (view?.failed !== undefined && input.error !== undefined) {
         return withDetail({ title, line: input.error.message, tone: 'failure' })
@@ -152,6 +154,7 @@ export function commandStatusText(
         return withDetail({ title, line: failureText(), tone: 'waiting' })
       }
       return withDetail({ title, line: `Failed: ${failureText()}`, tone: 'failure' })
+    }
     case 'cancelled': {
       const skipped =
         input.error?.code === 'skipped'

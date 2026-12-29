@@ -569,3 +569,64 @@ it('a conflict can be handed to an agent until one has it, and again once that o
     f.dispose()
   }
 })
+
+it('a conflict git says is over is not offered to an agent', () => {
+  const ended = (state?: string) => ({
+    ...effect('eff_r', 'failed', {
+      kind: 'issue.rebase',
+      target: { kind: 'issue', id: 'task' },
+    }),
+    effect: { status: 'failed', attempts: 1, error: { code: 'conflict', message: '' } },
+    result: state ? { conflictNow: { state, at: later } } : {},
+  })
+  const f = fixture([ended()])
+  try {
+    const model = requireHere(f.pool.model('effect', 'eff_r')) as EffectModel
+    expect(model.statusText?.tone).toBe('failure')
+    for (const [state, offered, tone] of [
+      ['stopped', true, 'failure'],
+      ['aborted', false, 'neutral'],
+      ['finished', false, 'success'],
+    ] as const) {
+      f.publish('eff_r', ended(state))
+      expect([model.canResolveConflict, model.statusText?.tone]).toEqual([offered, tone])
+    }
+  } finally {
+    f.dispose()
+  }
+})
+
+it('a session tells of the setup of the folder it works in, unless its start waits for it', () => {
+  const planned = 'eff_worktree-setup_run'
+  const setup = (id: string, status: string, code?: string) => ({
+    ...effect(id, status, { kind: 'worktree.setup', target: { kind: 'issue', id: 'task' } }),
+    effect: { status, attempts: 1, ...(code ? { error: { code, message: '' } } : {}) },
+  })
+  const f = fixture([])
+  try {
+    const seat = requireHere(f.pool.model('session', 'seat')) as SessionModel
+    f.publishIssue({ worktreePath: '/synthetic/wt' })
+    f.publishSession({ issueId: 'task', cwd: '/synthetic/wt/apps' })
+    f.publish(`${planned}_made`, setup(`${planned}_made`, 'failed', 'needs-approval'))
+    expect(seat.projectSetup?.statusText).toMatchObject({ tone: 'waiting' })
+    for (const [status, shown] of [
+      ['running', true],
+      ['failed', true],
+      ['cancelled', false],
+      ['succeeded', false],
+    ] as const) {
+      f.publish(`${planned}_made`, setup(`${planned}_made`, status))
+      expect([status, seat.projectSetup !== undefined]).toEqual([status, shown])
+    }
+    f.publish(`${planned}_made`, undefined)
+    f.publish(planned, setup(planned, 'running'))
+    f.publishSession({ issueId: 'task', cwd: '/synthetic/wt', status: 'starting' })
+    expect(seat.waitsForSetup).toBeDefined()
+    expect(seat.projectSetup).toBeUndefined()
+    // Another folder on the same task has nothing to do with that worktree.
+    f.publishSession({ issueId: 'task', cwd: '/synthetic' })
+    expect(seat.projectSetup).toBeUndefined()
+  } finally {
+    f.dispose()
+  }
+})

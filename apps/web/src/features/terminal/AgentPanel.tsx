@@ -56,6 +56,7 @@ import {
 import {
   ArrowDownToLine,
   Ellipsis,
+  History,
   Keyboard,
   MessageSquareText,
   Mic,
@@ -66,7 +67,7 @@ import {
   Terminal as TerminalIcon,
 } from 'lucide-react'
 import type { JSX } from 'react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { usePendingSpawnPrompt } from '@/app/model-inputs'
 import { Badge } from '@/components/ui/badge'
@@ -87,6 +88,7 @@ import { OfferLiftContext, useOfferLiftHost } from '@/features/chat/offer-lift'
 import { OpenTerminalContext } from '@/features/chat/open-terminal'
 import { SessionModelChip } from '@/features/chat/SessionModelChip'
 import { SessionModeChip } from '@/features/chat/SessionPosture'
+import { LazyCheckpointsDialog } from '@/features/git/lazy-checkpoints-dialog'
 import { useClock, useDeadlineNow } from '@/lib/clock-hooks'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { isKnownRefPrefix } from '@/lib/markdown-references'
@@ -166,6 +168,7 @@ export const AgentPanel = observer(function AgentPanel({
   const session = usePaneSession(sessionId)
   const choosingAgent = usePaneChoosingAgent(sessionId)
   const waitsForSetup = usePaneWaitsForSetup(sessionId)
+  const [checkpointsOpen, setCheckpointsOpen] = useState(false)
   const namedAgent = choosingAgent ? undefined : session?.agentKind
   const machines = usePaneMachines()
   // A start or a resume for a machine that is not connected waits for it (POD-7680, POD-7758);
@@ -929,6 +932,14 @@ export const AgentPanel = observer(function AgentPanel({
                         </span>
                       </DropdownMenuItem>
                     )}
+                    {session.agentKind !== 'shell' && session.cwd && (
+                      <DropdownMenuItem
+                        data-testid="open-checkpoints"
+                        onClick={() => setCheckpointsOpen(true)}
+                      >
+                        <History size={13} aria-hidden="true" /> Checkpoints…
+                      </DropdownMenuItem>
+                    )}
                     {/* The Concertmaster mark (POD-7211), behind its feature: this
                         session's person talks to it through its curated chat.
                         Clearing it is the way back to the transcript and CLI. */}
@@ -1004,6 +1015,16 @@ export const AgentPanel = observer(function AgentPanel({
       )}
       {session && <SessionCredentialNotice session={session} />}
       {session && <LimitOfferNotice session={session} onShown={setLimitOfferShown} />}
+      {checkpointsOpen && session?.cwd && (
+        <Suspense fallback={null}>
+          <LazyCheckpointsDialog
+            key={session.cwd}
+            cwd={session.cwd}
+            machineId={session.machineId}
+            onClose={() => setCheckpointsOpen(false)}
+          />
+        </Suspense>
+      )}
       <SessionCommandStatusStrip sessionId={sessionId} />
       <SessionChoosingAgentNote sessionId={sessionId} />
       {session && transition && (

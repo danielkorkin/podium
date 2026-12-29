@@ -16,6 +16,8 @@ import {
 import type { MACHINE_QUERY_KINDS, QueryAnswer, QueryRequest, RepoOp } from '@podium/protocol'
 import { gitProbeTargetFromWire } from '@podium/protocol/daemon'
 import { checkoutOf, filesNow } from '../checkpoints/store'
+import { conflictEnding } from '../git/conflict-facts'
+import { runGit } from '../git/run-git'
 import { declaresTests } from '../project-commands/definition'
 import { localRepoOp } from '../repo-op-exec'
 
@@ -53,6 +55,17 @@ export const readTests =
     return { declared, ...(stale === undefined ? {} : { stale }) }
   }
 
+/** How the issue's stopped rebase is now, by git's own notes and history. */
+export type ReadConflict = (
+  target: GitProbeTarget,
+  asked: NonNullable<QueryRequest<typeof MACHINE_QUERY_KINDS.gitState>['conflict']>,
+) => Promise<QueryAnswer<typeof MACHINE_QUERY_KINDS.gitState>['conflict']>
+
+export const readConflict: ReadConflict = async ({ cwd, branch, parentBranch }, { onto }) =>
+  branch === null
+    ? undefined
+    : await conflictEnding(runGit, cwd, { branch, parent: parentBranch, onto })
+
 /**
  * Answer one probe query. Never throws: a failed probe answers `ok: false` and its reason. An
  * issue's own worktree also says which files it changes (POD-22), so whatever refreshes the git
@@ -63,6 +76,7 @@ export async function answerGitState(
   io: GitProbeIo = localGitProbeIo,
   readChanges?: ReadChanges,
   tests?: ReadTests,
+  conflict?: ReadConflict,
 ): Promise<QueryAnswer<typeof MACHINE_QUERY_KINDS.gitState>> {
   try {
     const target = gitProbeTargetFromWire(msg.target)
@@ -73,11 +87,16 @@ export async function answerGitState(
     const tested = target.shared
       ? undefined
       : await tests?.(target, msg.tests).catch(() => undefined)
+    const ending =
+      target.shared || !msg.conflict
+        ? undefined
+        : await conflict?.(target, msg.conflict).catch(() => undefined)
     return {
       ok: true,
       state,
       ...(changes ? { changes } : {}),
       ...(tested ? { tests: tested } : {}),
+      ...(ending ? { conflict: ending } : {}),
     }
   } catch (err) {
     return {

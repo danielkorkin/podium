@@ -49,6 +49,13 @@ export interface CommandStatusDeclaration<Result = unknown, Reason extends strin
    * worktree): the reason it is shown as failed with. `undefined`: it did what was asked.
    */
   readonly shortfall?: (result: Result) => Reason | undefined
+  /**
+   * What became of a failure since, when its result says so (a conflict that was resolved): the
+   * line and tone shown in place of "Failed: …". `undefined`: nothing new is known.
+   */
+  readonly since?: (
+    result: Result,
+  ) => { readonly line: string; readonly tone: 'success' | 'neutral' | 'failure' } | undefined
   /** More lines a person needs to act on an ended record (the files with changes). */
   readonly detail?: (result: Result) => readonly string[] | undefined
   /**
