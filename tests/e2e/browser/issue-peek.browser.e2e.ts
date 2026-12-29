@@ -47,7 +47,7 @@ async function openWorkspaceWithShell(page: Page): Promise<void> {
     timeout: 20_000,
   })
   await gotoWorkspace(page)
-  await page.getByRole('button', { name: 'New panel' }).click({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'New panel' }).first().click({ timeout: 15_000 })
   await page.getByRole('menuitem', { name: 'New Shell' }).click({ timeout: 10_000 })
   await page.waitForFunction(
     () => !!(window as unknown as { __podium?: unknown }).__podium,

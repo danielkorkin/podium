@@ -49,7 +49,7 @@ test('POD-406: real kanban drag, create-more property menu, context menu, and pa
   const board = page.getByRole('region', { name: 'Tasks' })
   await expect(board).toBeVisible({ timeout: 15_000 })
   for (const stage of ['Proposed', 'Backlog', 'Planning', 'In Progress', 'Review', 'Done']) {
-    await expect(board.getByRole('heading', { name: stage, exact: true })).toBeVisible()
+    await openBoardColumn(page, stage)
   }
 
   dragged = await rpc<{ id: string }>(request, 'issues.create', {

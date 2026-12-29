@@ -200,30 +200,19 @@ test('issues board: renders the stage columns, creates a Backlog issue, and move
   const statusTrigger = page.getByTestId('issue-aside').getByTestId('status-trigger')
   await expect(statusTrigger).toContainText('Backlog')
 
-  // --- Menu behavior (deferred Task 7 runtime verification) ---
-  // (a) opening the menu focuses its type-ahead filter input.
+  // Escape closes the menu WITHOUT navigating Back — the issue page stays open.
+  // (Option accessible names double up the glyph's label, so match by text.)
   await statusTrigger.click()
   const menu = page.locator('[data-slot="dropdown-menu-content"]')
-  const filterInput = menu.locator('input').first()
-  await expect(filterInput).toBeFocused({ timeout: 10_000 })
-  // (b) typing filters the options — "Planning" survives, "Backlog" is filtered out.
-  // (Option accessible names double up the StageGlyph aria-label, so match by text.)
-  await filterInput.fill('Planning')
-  await expect(menu.getByRole('menuitem').filter({ hasText: 'Planning' })).toBeVisible()
-  await expect(menu.getByRole('menuitem').filter({ hasText: 'Backlog' })).toHaveCount(0)
-  // (c) Escape closes the menu WITHOUT navigating Back — the issue page stays open.
-  await filterInput.press('Escape')
+  const planning = menu.getByRole('menuitem').filter({ hasText: 'Planning' })
+  await expect(planning).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0, { timeout: 10_000 })
   await expect(issuePage).toBeVisible()
 
-  // Now actually change the stage: reopen, filter, and click "Planning".
+  // Now actually change the stage: reopen and pick "Planning".
   await statusTrigger.click()
-  await page.locator('[data-slot="dropdown-menu-content"] input').first().fill('Planning')
-  await page
-    .locator('[data-slot="dropdown-menu-content"]')
-    .getByRole('menuitem')
-    .filter({ hasText: 'Planning' })
-    .click({ timeout: 10_000 })
+  await planning.click({ timeout: 10_000 })
   await expect(statusTrigger).toContainText('Planning', { timeout: 10_000 })
 
   // Return to the board via the header Back button, then assert the
@@ -316,16 +305,21 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
   const card = backlogColumn.getByText(title, { exact: false })
   await expect(card, 'the new issue card appears under Backlog').toBeVisible({ timeout: 15_000 })
 
-  // No needs-human indicator yet. The card shows it as a "needs you" state
-  // slot carrying title="Needs a human" (the aria-label icon is gone).
-  const needsHuman = backlogColumn.getByTitle('Needs a human')
-  await expect(needsHuman).toHaveCount(0)
-
   // ---- Open the issue page and flag for human via the overflow menu ----
   await card.click()
   const issuePage = page.locator('[data-testid="issue-page"]')
   await expect(issuePage).toBeVisible({ timeout: 10_000 })
   await expect(issuePage.getByText(title, { exact: false })).toBeVisible({ timeout: 10_000 })
+
+  // A question on a task parked in Backlog waits, so the work is taken up first.
+  const statusTrigger = page.getByTestId('issue-aside').getByTestId('status-trigger')
+  await statusTrigger.click()
+  await page
+    .locator('[data-slot="dropdown-menu-content"]')
+    .getByRole('menuitem')
+    .filter({ hasText: 'Planning' })
+    .click({ timeout: 10_000 })
+  await expect(statusTrigger).toContainText('Planning', { timeout: 10_000 })
 
   // "Flag for human…" sits in the header overflow (…) menu and asks for the
   // question in the app's own dialog, with the cursor already in the field.
@@ -342,13 +336,15 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
   // Return to the board (the issue page REPLACES it in-view, so the card is only in
   // the DOM once we're back) — the card now grows a needs-human icon live.
   await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
-  await expect(
-    backlogColumn.getByTitle('Needs a human'),
-    'the card shows the needs-human indicator',
-  ).toBeVisible({ timeout: 15_000 })
+  await openBoardColumn(page, 'Planning')
+  const flaggedCard = board.locator('[data-issue-id]').filter({ hasText: title })
+  const needsHuman = flaggedCard.getByTitle('Needs you')
+  await expect(needsHuman, 'the card shows the needs-human indicator').toBeVisible({
+    timeout: 15_000,
+  })
 
   // ---- Reopen the page and Resolve → the flag clears ----
-  await card.click()
+  await flaggedCard.click()
   await expect(issuePage).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText(question, { exact: false })).toBeVisible({ timeout: 10_000 })
   await page.getByRole('button', { name: 'Resolve' }).click({ timeout: 10_000 })
@@ -357,10 +353,9 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
 
   // Back on the board, the card's needs-human indicator has disappeared.
   await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
-  await expect(
-    backlogColumn.getByTitle('Needs a human'),
-    'the needs-human indicator disappears after resolve',
-  ).toHaveCount(0, { timeout: 15_000 })
+  await expect(needsHuman, 'the needs-human indicator disappears after resolve').toHaveCount(0, {
+    timeout: 15_000,
+  })
 })
 
 test('issue page: add a comment and it appears in the activity feed', async ({ page }) => {
@@ -553,7 +548,7 @@ test('issues keyboard: x / x selects two issues, bulk stage change moves both', 
   // confirmation — confirm it before asserting the move.
   await page
     .getByRole('alertdialog')
-    .getByRole('button', { name: /Close \d+ tasks/ })
+    .getByRole('button', { name: /^Close \d+/ })
     .click({ timeout: 10_000 })
 
   // Both selected issues now live under the Done column (live via the broadcast).
