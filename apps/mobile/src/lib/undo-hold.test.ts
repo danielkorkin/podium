@@ -200,6 +200,63 @@ describe('the hold', () => {
   })
 })
 
+describe('the question closes', () => {
+  it('during the hold: nothing is sent, and the person is told', async () => {
+    const { device, remote, hold } = start()
+    hold.hold(answer())
+    await device.pass(3_000)
+    remote.settleElsewhere()
+    await device.pass(600_000)
+    expect(remote.attempts).toEqual([])
+    expect(undoBarFor(only(hold))).toEqual({
+      message: 'Answer: Keep the edit. Not sent: the question has changed or was already answered',
+      action: 'recover',
+    })
+  })
+
+  it('during the hold, and the person leaves the app: nothing is sent', async () => {
+    const { device, remote, hold } = start()
+    hold.hold(answer())
+    remote.settleElsewhere()
+    hold.leaving()
+    await device.settle()
+    expect(remote.attempts).toEqual([])
+  })
+
+  it('is not known yet: goes when the hold ends in front of the person', async () => {
+    const { device, remote, hold } = start()
+    hold.register('answer', { ...remote.kind, stillOpen: () => undefined })
+    hold.hold(answer())
+    await device.pass(UNDO_HOLD_MS)
+    expect(remote.done).toHaveLength(1)
+  })
+
+  it('after a lost reply and a restart: a reply is asked about, not repeated', async () => {
+    const { device, remote, hold } = start()
+    // Free text: the server does not know which question it was for.
+    hold.register('reply', remote.kind)
+    remote.loseReply(true)
+    hold.hold({ ...answer('Reply: Keep it'), kind: 'reply' })
+    await device.pass(UNDO_HOLD_MS)
+    remote.settleElsewhere()
+    hold.dispose()
+    const next = device.open()
+    next.register('reply', remote.kind)
+    await device.pass(600_000)
+    expect(remote.attempts).toHaveLength(1)
+    expect(undoBarFor(only(next))).toEqual({
+      message: 'Reply: Keep it: this may not have arrived. Do it now?',
+      action: 'confirm',
+    })
+    // The person says yes: the same id, so one that did arrive is not done again.
+    remote.loseReply(false)
+    next.confirm(only(next).id)
+    await device.settle()
+    expect(remote.attempts).toHaveLength(2)
+    expect(remote.done).toHaveLength(1)
+  })
+})
+
 describe('leaving the app', () => {
   it('sends at once when the app goes to the background', async () => {
     const { device, remote, hold } = start()
@@ -238,7 +295,7 @@ describe('leaving the app', () => {
     hold.dispose()
     remote.loseReply(false)
     const next = device.open()
-    next.register('answer', remote.kind)
+    next.register('answer', { ...remote.kind, serverChecks: true })
     await device.settle()
     expect(remote.attempts).toHaveLength(2)
     expect(new Set(remote.attempts).size).toBe(1)

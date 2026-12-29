@@ -73,6 +73,7 @@ held.answer({ sessionId, interactionId, fingerprint, answer, message: 'Answer: K
 What it promises, tested in `lib/undo-hold.test.ts` and, against the real server, in
 `apps/server/src/modules/effects/submit-once.test.ts`:
 
+- **The question changed or was answered** during the hold: nothing is sent, and the bar says so.
 - **Leaving the app** sends at once, in background time from iOS.
 - **An answer** that could not be sent is sent later, but only if the same question is still open with
   the same options, and the person is told.

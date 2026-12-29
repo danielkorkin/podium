@@ -7,7 +7,6 @@
  */
 
 import { useCommands } from '@podium/client-core/react'
-import type { SessionAnswer } from '@podium/client-core/spawn-agent'
 import { issueMergeEffect } from '@podium/client-core/spawn-agent'
 import { createEffectOnce } from '@podium/client-core/submit-once'
 import { UNDO_HOLD_KEY } from '@podium/client-core/ui-state'
@@ -30,6 +29,7 @@ import {
 } from 'react'
 import { AccessibilityInfo, Alert, AppState } from 'react-native'
 import { withBackgroundTime } from '../lib/background-time'
+import { answerTo, type HeldAnswer } from '../lib/held-answer'
 import {
   type HeldSend,
   type HoldKind,
@@ -53,7 +53,7 @@ export interface QuestionRef {
 
 interface AnswerPayload extends QuestionRef {
   readonly sessionId: SessionId
-  readonly answer: SessionAnswer
+  readonly answer: HeldAnswer
 }
 interface MessagePayload {
   readonly sessionId: SessionId
@@ -103,12 +103,14 @@ export function UndoHoldProvider({ owner, children }: { owner: string; children:
     const stops = [
       hold.register<AnswerPayload>('answer', {
         final: false,
+        serverChecks: true,
         stillOpen: (payload) => questionOpen(poolNow(), payload),
         send: async (payload, id) => {
-          await definitive(() => answer(payload.sessionId, payload.answer, id))
+          const named = answerTo(payload.interactionId, payload.answer)
+          await definitive(() => answer(payload.sessionId, named, id))
           const pool = poolNow()
           const reply = pool ? await awaitAnswer(pool, id) : { ok: true }
-          if (!reply.ok) throw new HoldRefused(reply.reason ?? 'the agent did not take the answer')
+          if (!reply.ok) throw new HoldRefused(refusalWords(reply.reason))
         },
       }),
       hold.register<MessagePayload>('reply', messageKind(api, poolNow, false)),
@@ -297,6 +299,14 @@ function messageKind(
       if (reply?.ok === false) throw new HoldRefused(reply.reason ?? 'the agent did not take it')
     },
   }
+}
+
+/** The server's code for a refused answer, as the person reads it. Its sentences stay as they are. */
+function refusalWords(reason: string | undefined): string {
+  if (reason === 'already-answered') return 'it was already answered'
+  if (reason === 'expired' || reason === 'unknown-interaction')
+    return 'the agent is no longer asking this'
+  return reason ?? 'the agent did not take the answer'
 }
 
 /** Open, and with the same words and options as when the person chose. */

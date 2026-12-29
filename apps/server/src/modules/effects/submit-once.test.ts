@@ -116,6 +116,79 @@ describe('an answer to a question', () => {
   })
 })
 
+describe('an answer to a question that is gone', () => {
+  const ask = (o: Oracle, sessionId: SessionId, id: string) =>
+    o.reg.services.interactions.onInteractionResolved(
+      {
+        sessionId,
+        ev: {
+          ev: 'asked',
+          interaction: {
+            id,
+            sessionId,
+            kind: 'question',
+            payload: {
+              v: 1,
+              questions: [
+                {
+                  question: id,
+                  multiSelect: false,
+                  previewLayout: false,
+                  options: [{ label: 'One' }, { label: 'Two' }],
+                },
+              ],
+            },
+            askedAt: new Date().toISOString(),
+            source: 'screen-classifier',
+            answerable: 'keystroke-emulated',
+          },
+        },
+      },
+      o.reg.live.answers,
+    )
+
+  it.each([
+    ['a choice', { choices: [{ optionIndices: [1] }] }],
+    ['a skip', { skip: true as const }],
+  ])('is refused, and presses nothing in the next one: %s', async (_name, chosen) => {
+    const o = await makeOracle()
+    const sessionId = await liveAgent(o)
+    const typed = vi.spyOn(o.reg.live.answers, 'deliver')
+    await ask(o, sessionId, 'first')
+    const [first] = await o.store.interactions.listOpen()
+    // Answered at the terminal; the agent has already asked the next thing.
+    await o.store.interactions.answer({
+      id: first!.id,
+      answer: { kind: 'question', selections: [{ optionIndices: [0] }] },
+      answeredBy: 'human',
+      deliveredVia: 'menu',
+      at: new Date().toISOString(),
+    })
+    await ask(o, sessionId, 'second')
+    const effectId = `eff_${randomUUID()}`
+    await createEffectOnce(
+      phoneTo(o).api,
+      sessionAnswerEffect({
+        effectId,
+        sessionId,
+        answer: { via: 'menu', interactionId: first!.id, ...chosen },
+      }),
+      { action: 'answer the question' },
+    )
+    await vi.waitFor(async () =>
+      expect(await o.store.effects.get(effectId)).toMatchObject({
+        status: 'failed',
+        error: { message: 'already-answered' },
+      }),
+    )
+    await settle()
+    expect(typed).not.toHaveBeenCalled()
+    const open = await o.store.interactions.listOpen()
+    expect(open).toHaveLength(1)
+    expect(open[0]!.id).not.toBe(first!.id)
+  })
+})
+
 describe('a merge', () => {
   async function setup() {
     const o = await makeOracle()

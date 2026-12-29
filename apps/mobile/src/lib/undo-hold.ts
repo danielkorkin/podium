@@ -10,8 +10,11 @@
  *  4. The app is killed: what was held is sent the next time the app opens on that account.
  *  5. Offline when the hold ends: it stays saved and Undo keeps working until it can go.
  *  6. Every attempt carries the same id, so the server recognises a repeat and does it once.
- *  7. An answer that goes late (4 and 5) first checks that the same question with the same options
- *     is still open. If it is not, nothing is sent. Either way the person is told.
+ *  7. Before the first attempt, always: is the same question with the same options still open? If
+ *     it is not, nothing is sent and the person is told. "Not known yet" may go when the hold just
+ *     ended in front of the person; what goes late (4 and 5) waits until it is known.
+ *     After a lost reply the question may be closed by this very answer. A kind the server checks
+ *     itself is repeated; any other is not repeated by itself: the person is asked.
  *  8. What cannot be taken back (a merge, closing with agents running, a delete) never goes late
  *     by itself, and is never repeated by itself: it is kept, and the person is asked again.
  *  9. A refusal is kept with its reason until the person tries again or discards it.
@@ -80,12 +83,14 @@ export interface HoldKind<P> {
    */
   send(payload: P, id: string): Promise<void>
   /**
-   * Is the same question, with the same options, still open? Asked before a late send only.
+   * Is the same question, with the same options, still open? Asked before every first attempt.
    * `undefined`: not known yet (the data is still loading); `recheck()` asks again.
    */
   stillOpen(payload: P): boolean | undefined
   /** What to say when it is not. */
   closedReason?: string
+  /** The server refuses it when the question is no longer open, so a repeat is always safe. */
+  readonly serverChecks?: boolean
 }
 
 export interface UndoHoldPorts {
@@ -209,7 +214,8 @@ export class UndoHold {
     const entry = this.find(id)
     const kind = entry && this.kinds.get(entry.kind)
     if (entry?.state !== 'confirm' || kind === undefined || !this.online) return false
-    const applies = this.applies(entry)
+    // Attempted: the person has read that it may not have arrived, and the id prevents a second.
+    const applies = entry.attempted || this.applies(entry)
     if (applies === undefined) return false
     if (applies) this.go(entry, kind)
     else this.close(entry, kind)
@@ -350,10 +356,11 @@ export class UndoHold {
     return this.retryAt.get(entry.id) ?? now
   }
 
-  /** An attempted entry is never asked: its own answer may be what closed the question. */
+  /** Rule 7. */
   private applies(entry: HeldSend): boolean | undefined {
-    if (!entry.late || entry.attempted) return true
-    return this.kinds.get(entry.kind)?.stillOpen(entry.payload)
+    const kind = this.kinds.get(entry.kind)
+    if (entry.attempted && kind?.serverChecks) return true
+    return kind?.stillOpen(entry.payload)
   }
 
   private start(entry: HeldSend): void {
@@ -371,8 +378,9 @@ export class UndoHold {
         })
       return
     }
-    if (this.applies(entry) === false) this.close(entry, kind)
-    else this.go(entry, kind)
+    if (this.applies(entry) !== false) this.go(entry, kind)
+    else if (entry.attempted) this.replace(entry.id, { ...entry, state: 'confirm' })
+    else this.close(entry, kind)
   }
 
   /** The question was settled or changed before this could go: nothing is sent. */
