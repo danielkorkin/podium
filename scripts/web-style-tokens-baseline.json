@@ -16,7 +16,6 @@
     "features/issues/IssuesKanban.tsx": 1,
     "features/machines/HealthPopover.tsx": 1,
     "features/mobile-handoff/MobileHandoffChip.tsx": 1,
-    "features/notices/NoticeTray.tsx": 1,
     "features/setup/ColdStartComposer.tsx": 1,
     "features/setup/SetupFeedback.tsx": 1,
     "features/sync/SyncStatusItem.tsx": 1,
