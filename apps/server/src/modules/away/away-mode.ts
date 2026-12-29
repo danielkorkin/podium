@@ -385,7 +385,7 @@ export class AwayLook {
       asking.add(row.id)
       open.add(ask.id)
       if (held.has(ask.id) || waitsForReset(prompt)) continue
-      const { by, why } = own ? ownDecisionOn(ask, policy) : decisionOn(prompt, policy)
+      const { by, why } = own ? ownDecisionOn(row, ask, policy) : decisionOn(prompt, policy)
       if (by === 'hold') toHold.push({ prompt, why: why ?? '' })
       else if (by === 'overseer') forOverseer.push(prompt)
       else {

@@ -9,10 +9,23 @@
  *
  * - The more careful choice counts when a prompt is of two kinds (`settings/away.ts`).
  * - PAYMENTS and SIGN-INS wait for the person, whatever the policy.
+ * - A `podium` command goes by what it reaches (`podiumReach`): the server checks the ones that
+ *   work on tasks and sessions, and nothing checks the ones that act on the machine.
+ * - A FILE CHANGED OUTSIDE the session's folder is hard to undo: no git and no checkpoint has it.
+ *   Harnesses put the path in the summary, as the summary itself or in its JSON; a change whose
+ *   summary shows none counts as inside.
  * - With nothing to accept (a question without options, a form, a turn that failed) it goes to the
  *   overseer, unless the policy holds questions.
  */
-import { AWAY_CHOICES, type AwayChoice, AwayPolicy, type AwayPromptKind } from '@podium/model'
+import {
+  AWAY_CHOICES,
+  type AwayChoice,
+  AwayPolicy,
+  type AwayPromptKind,
+  isMachinePathWithinRoot,
+  type PodiumReach,
+  podiumReach,
+} from '@podium/model'
 import type { InteractionAnswer, InteractionAskSpec } from '@podium/protocol'
 import { recommendedAnswer } from './recommended'
 
@@ -23,6 +36,7 @@ export interface AwayDecision {
 }
 
 const PAYMENT: AwayDecision = { by: 'hold', why: 'It is about a payment. Only you make payments.' }
+const ACCESS: AwayDecision = { by: 'hold', why: 'It uses access to Podium that is yours.' }
 const SIGN_IN: AwayDecision = { by: 'hold', why: 'It needs a sign-in that only you have.' }
 
 const KIND_WORDS: Readonly<Record<AwayPromptKind, string>> = {
@@ -216,11 +230,17 @@ const withNothingToAccept = (policy: AwayPolicy, kind: AwayPromptKind): AwayDeci
 // Permissions
 // ---------------------------------------------------------------------------
 
-const names = (list: string): ReadonlySet<string> => new Set(list.split(' '))
-const SHELLS = names('bash shell sh exec execute execcommand runcommand runterminalcmd terminal')
+const SHELLS: ReadonlySet<string> = new Set(
+  'bash shell sh exec execute execcommand runcommand runterminalcmd terminal'.split(' '),
+)
+const WRITES: ReadonlySet<string> = new Set(
+  'edit write multiedit notebookedit applypatch patch strreplace searchreplace'.split(' '),
+)
 /** Tools that only read, or whose change the project's git and Podium's checkpoints undo. */
-const ORDINARY = names(
-  'read edit write multiedit notebookedit notebookread applypatch patch strreplace searchreplace glob grep ls list search codesearch websearch webfetch fetch think lsp skill task agent todowrite todoread bashoutput',
+const ORDINARY: ReadonlySet<string> = new Set(
+  'read notebookread glob grep ls list search codesearch websearch webfetch fetch think lsp skill task agent todowrite todoread bashoutput'.split(
+    ' ',
+  ),
 )
 const READS = /^(?:get|list|read|search|find|view|show|describe|fetch|query|lookup|check|count)\b/
 
@@ -237,15 +257,43 @@ function commandOf(summary: string): string | undefined {
   }
 }
 
+/** The file a change names, from its summary: the path itself, or a field of the input's JSON,
+ *  which may be cut after it. */
+const pathOf = (summary: string): string | undefined =>
+  /^(?:[/~\\]|\.\.|[A-Za-z]:[\\/])/.test(summary)
+    ? summary.trim()
+    : /"(?:file_?path|filePath|path|target_file|notebook_path)"\s*:\s*"([^"]+)"/.exec(summary)?.[1]
+
+/** A path that leaves the folder, or may: `~`, `..`, or absolute and not under it. */
+const leaves = (path: string, folder: string): boolean =>
+  /^~|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(path) ||
+  (/^(?:[\\/]|[A-Za-z]:[\\/])/.test(path) && !isMachinePathWithinRoot(folder, path))
+
+/** Where a command starts: at the front, after an operator, or behind a word that runs it. */
+const PODIUM_CALLS =
+  /(?:^|[;&|(`{\n]|\b(?:then|do|else|exec|env|sudo|nohup|time|command|xargs|bunx|npx|pnpx|bun|node|run|x|sh|bash|zsh)\s)\s*(?:\w+=\S*\s+|-\S+\s+)*["']?(?:[^\s"';&|]*\/)?(?:podium(?:\.\w+)?|apps\/cli\/[^\s"';&|]+)(?![^\s"';&|)`])["']?([^;&|\n)`]*)/g
+
+/** What the `podium` calls in a command reach. */
+const podiumCalls = (command: string): PodiumReach[] =>
+  [...command.matchAll(PODIUM_CALLS)].map(([, args = '']) =>
+    podiumReach(args.replace(/["']/g, '').split(/\s+/).filter(Boolean)),
+  )
+/** They make the CLI act as the person signed in on the machine, or as another session. */
+const PODIUM_IDENTITY = /\bPODIUM_(?:NO_RELAY|SESSION_TOKEN|AGENT_RELAY)\b/
+
 const isCut = (text: string): boolean => /(?:…|\.\.\.)\s*$/.test(text)
 
 type Permission = Extract<InteractionAskSpec, { kind: 'permission' }>['payload']
 
-function decidePermission(ask: Permission, policy: AwayPolicy): AwayDecision {
+function decidePermission(ask: Permission, policy: AwayPolicy, folder: string): AwayDecision {
   const hard = byPolicy(policy, 'permissions', 'hardToUndo')
   const ordinary = byPolicy(policy, 'permissions')
   const tool = (ask.toolName.split('__').at(-1) ?? '').replace(/[^A-Za-z]/g, '').toLowerCase()
   if (!SHELLS.has(tool)) {
+    if (!ask.toolName.includes('__') && WRITES.has(tool)) {
+      const path = pathOf(ask.inputSummary ?? '')
+      return path !== undefined && leaves(path, folder) ? hard : ordinary
+    }
     if (!ask.toolName.includes('__') && ORDINARY.has(tool)) return ordinary
     const words = wordsOf(ask.toolName.split('__').at(-1) ?? '')
     const reads = READS.test(words)
@@ -259,6 +307,9 @@ function decidePermission(ask: Permission, policy: AwayPolicy): AwayDecision {
   if (command === undefined) return hard
   if (matches(PAYMENT_COMMANDS, command)) return PAYMENT
   if (matches(SIGN_IN_COMMANDS, command)) return SIGN_IN
+  const podium = podiumCalls(command)
+  if (podium.includes('person')) return ACCESS
+  if (podium.includes('machine') || PODIUM_IDENTITY.test(command)) return hard
   // `docker run --rm` removes its own container, and a commit message runs nothing.
   const text = command
     .replace(/\s--rm\b/g, '')
@@ -268,12 +319,15 @@ function decidePermission(ask: Permission, policy: AwayPolicy): AwayDecision {
     : ordinary
 }
 
-/** One `podium` command and nothing beside it. */
-function isPodiumCommand(ask: Permission): boolean {
+/** One `podium` command whose rights the server checks, and nothing beside it. */
+function isPodiumWork(ask: Permission): boolean {
   const command = commandOf(ask.inputSummary ?? '{}')
   if (command === undefined || isCut(command)) return false
   const bare = command.replace(/'[^']*'/g, 'x').replace(/"(?:[^"\\$`]|\\[^\n])*"/g, 'x')
-  return /^\s*podium\s[^;&|`$<>\n"']*$/.test(bare)
+  return (
+    /^\s*podium\s[^;&|`$<>\n"']*$/.test(bare) &&
+    podiumReach(bare.trim().split(/\s+/).slice(1)) === 'work'
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -298,8 +352,12 @@ function questionText(spec: InteractionAskSpec, answer: InteractionAnswer | null
     .join('\n')
 }
 
-/** Who decides on this prompt. */
-export function decidePrompt(spec: InteractionAskSpec, policy: AwayPolicy): AwayDecision {
+/** Who decides on this prompt of a session that works in `folder`. */
+export function decidePrompt(
+  spec: InteractionAskSpec,
+  policy: AwayPolicy,
+  folder: string,
+): AwayDecision {
   const recommended = recommendedAnswer(spec)
   switch (spec.kind) {
     case 'login':
@@ -312,7 +370,7 @@ export function decidePrompt(spec: InteractionAskSpec, policy: AwayPolicy): Away
     case 'plan-approval':
       return matches(PAYMENT_WORDS, spec.payload.plan) ? PAYMENT : byPolicy(policy, 'plans')
     case 'permission':
-      return decidePermission(spec.payload, policy)
+      return decidePermission(spec.payload, policy, folder)
     case 'recovery':
       // How a session resumes is no decision of the person's; a turn that failed is a question.
       return recommended ? { by: 'accept' } : withNothingToAccept(policy, 'questions')
@@ -324,22 +382,23 @@ export function decidePrompt(spec: InteractionAskSpec, policy: AwayPolicy): Away
 
 /**
  * What Podium does with a prompt of the OVERSEER'S OWN, which nobody else can decide. One `podium`
- * command is accepted: the server checks each, and without them it could do nothing. Any other
- * tool is accepted when it is ordinary and REFUSED otherwise: an overseer merges, pushes and
+ * command that works on tasks or sessions is accepted: the server checks each, and without them it
+ * could do nothing. Any other tool is accepted when it is ordinary and REFUSED otherwise: an overseer merges, pushes and
  * deletes nothing itself, and held, the prompt would stop it for as long as the person is away.
  */
 export function decideOwnPrompt(
   spec: InteractionAskSpec,
   policy: AwayPolicy,
+  folder: string,
 ): AwayDecision | { readonly by: 'refuse'; readonly why?: undefined } {
   if (spec.kind === 'permission') {
-    if (isPodiumCommand(spec.payload)) return { by: 'accept' }
+    if (isPodiumWork(spec.payload)) return { by: 'accept' }
     // Permissions left to the overseer: these are its own to take.
     const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
-    const { by } = decidePermission(spec.payload, { ...policy, permissions })
+    const { by } = decidePermission(spec.payload, { ...policy, permissions }, folder)
     return { by: by === 'accept' ? 'accept' : 'refuse' }
   }
-  const decision = decidePrompt(spec, policy)
+  const decision = decidePrompt(spec, policy, folder)
   return decision.by === 'overseer'
     ? { by: 'hold', why: 'The overseer asks you this itself.' }
     : decision

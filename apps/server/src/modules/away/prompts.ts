@@ -61,12 +61,12 @@ export const isOwnSession = (row: SessionRow, userId: UserId): boolean =>
 /** Who decides on it. What nothing but the terminal can answer waits for the person. */
 export function decisionOn(prompt: AwayPrompt, policy: AwayPolicy): AwayDecision {
   if ('offer' in prompt) return decideOffer(recommendedAction(prompt.offer), policy)
-  return onlyInTerminal(prompt.ask) ?? decidePrompt(specOf(prompt.ask), policy)
+  return onlyInTerminal(prompt.ask) ?? decidePrompt(specOf(prompt.ask), policy, prompt.row.cwd)
 }
 
 /** What Podium does with a prompt of the overseer's own. */
-export const ownDecisionOn = (ask: InteractionRow, policy: AwayPolicy) =>
-  onlyInTerminal(ask) ?? decideOwnPrompt(specOf(ask), policy)
+export const ownDecisionOn = (row: SessionRow, ask: InteractionRow, policy: AwayPolicy) =>
+  onlyInTerminal(ask) ?? decideOwnPrompt(specOf(ask), policy, row.cwd)
 
 const onlyInTerminal = (ask: InteractionRow): AwayDecision | undefined =>
   unsupportedAnswerReason(ask, { structuredDelivery: true }) === null

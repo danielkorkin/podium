@@ -123,10 +123,15 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   'agentRules.described',
   // POD-121: whether the person is away and their sessions go on without them.
   'away.enabled',
-  // POD-9341: git in the person's sandboxes may use their machines' logins.
-  'sandboxes.useMachineGitLogins',
-  'sandboxes.bringAgentSetup',
-  'sandboxes.sandbox',
+  // POD-156: who answers which prompt meanwhile, and what the person says to the overseer.
+  'away.policy.questions',
+  'away.policy.plans',
+  'away.policy.permissions',
+  'away.policy.offers',
+  'away.policy.hardToUndo',
+  'away.instructions',
+  'away.thisTime.policy',
+  'away.thisTime.instructions',
 ] as const
 
 /** Lifted by the frozen SQL but since removed from the live shape. A stored row

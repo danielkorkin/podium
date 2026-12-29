@@ -6,14 +6,20 @@ import {
   awayPolicyFrom,
   decideAction,
   decideOffer,
-  decideOwnPrompt,
-  decidePrompt,
+  decideOwnPrompt as decideOwnPromptIn,
+  decidePrompt as decidePromptIn,
   mayAnswerWith,
 } from './policy'
 
 const defaults = AwayPolicy.parse({})
 /** Accepts all it can, so what is still held or asked is so by rule. */
 const open = AwayPolicy.parse({ hardToUndo: 'accept' })
+
+const FOLDER = '/home/me/app'
+const decidePrompt = (ask: InteractionAskSpec, policy: AwayPolicy) =>
+  decidePromptIn(ask, policy, FOLDER)
+const decideOwnPrompt = (ask: InteractionAskSpec, policy: AwayPolicy) =>
+  decideOwnPromptIn(ask, policy, FOLDER)
 
 const spec = (kind: string, payload: object) =>
   ({ kind, payload: { v: 1, ...payload } }) as InteractionAskSpec
@@ -67,6 +73,51 @@ describe('a tool permission', () => {
     '{"command":"ls && ...',
   ])('is hard to undo: %s', (command) => {
     expect(decidePrompt(shell(command), defaults)).toEqual({ by: 'overseer' })
+  })
+
+  it.each([
+    ['accept', 'podium session read s1'],
+    ['accept', 'podium status'],
+    ['accept', 'podium doctor'],
+    ['accept', 'podium logs server'],
+    ['accept', 'cd ~/podium && ls'],
+    ['accept', 'ls podium'],
+    ['overseer', 'podium'],
+    ['overseer', 'podium stop'],
+    ['overseer', 'podium restart'],
+    ['overseer', 'podium set-server https://example.com'],
+    ['overseer', 'podium telemetry off'],
+    ['overseer', 'podium doctor --fix'],
+    ['overseer', 'podium server --takeover'],
+    ['overseer', 'podium logs export-crash'],
+    ['overseer', 'podium brand-new'],
+    ['overseer', '/opt/x/bin/podium stop'],
+    ['overseer', 'bunx podium stop'],
+    ['overseer', 'bun apps/cli/src/cli.ts stop'],
+    ['overseer', 'bun run ./apps/cli/src/cli.ts stop'],
+    ['overseer', 'A=1 podium stop'],
+    ['overseer', 'echo hi; podium stop'],
+    ['overseer', 'bash -c "podium stop"'],
+    ['overseer', 'PODIUM_NO_RELAY=1 podium issue list'],
+    ['hold', 'podium auth mint-session'],
+    ['hold', 'podium auth login'],
+    ['hold', 'podium update-key trust abc'],
+    ['hold', 'podium interactions answer ixn_1 yes'],
+    ['hold', 'ls && /opt/x/bin/podium auth mint-session'],
+  ])('%s: a podium command goes by what it reaches: %s', (by, command) => {
+    expect(decidePrompt(shell(command), defaults).by).toBe(by)
+  })
+
+  it('that changes a file goes by where the file is, when the summary shows it', () => {
+    const by = (summary?: string, name = 'Edit') => decidePrompt(tool(name, summary), defaults).by
+    expect(by('/home/me/app/src/a.ts')).toBe('accept')
+    expect(by('src/a.ts')).toBe('accept')
+    expect(by(undefined)).toBe('accept')
+    expect(by('{"file_path":"/home/me/app/a.ts","old_string":"/etc/x"}')).toBe('accept')
+    for (const path of ['/home/me/.zshrc', '~/.ssh/config', '/home/me/app/../.zshrc', '../other/a'])
+      expect([path, by(path)]).toEqual([path, 'overseer'])
+    expect(by('{"file_path":"/home/me/.zshrc","content":"alias...')).toBe('overseer')
+    expect(by('/home/me/.zshrc', 'Read')).toBe('accept')
   })
 
   it('goes by the tool when it is not a shell', () => {
@@ -184,6 +235,16 @@ describe('the overseer’s own prompt', () => {
     const strict = AwayPolicy.parse({ permissions: 'hold' })
     const by = (command: string, policy = strict) => decideOwnPrompt(shell(command), policy).by
     expect(by('podium session send s1 "Merge is fine; go on"')).toBe('accept')
+    for (const command of [
+      'podium stop',
+      'podium uninstall --yes --delete-workspace-data',
+      'podium auth mint-session',
+      'podium server --takeover',
+      'podium issue show 1 --instance other',
+      'PODIUM_NO_RELAY=1 podium issue show 1',
+      'podium brand-new',
+    ])
+      expect([command, by(command)]).toEqual([command, 'refuse'])
     expect(by('podium session read s1 && rm -rf x')).toBe('refuse')
     expect(by('podium issue show "$(cat secret)"')).toBe('refuse')
     expect(by('git push', defaults)).toBe('refuse')
