@@ -161,7 +161,7 @@ describe('phone command status', () => {
     const props = { session: f.session, onSetUp, onCancel: vi.fn(), onDismiss: vi.fn() }
     render(<SessionSetup {...props} />)
     expect(screen.getByText(/Waiting for your approval/)).toBeTruthy()
-    expect(screen.getByText('The agent is not waiting for it.')).toBeTruthy()
+    expect(screen.getByText('The agent works without it.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     expect(router.push).toHaveBeenLastCalledWith('/issue/task')
     act(() => ended('command-failed'))

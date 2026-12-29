@@ -3,10 +3,10 @@ import type { EffectModel, IssueModel, SessionModel } from '@podium/client-graph
 import { asIssueId, isFinished } from '@podium/model'
 import type { ProjectCommandsReview } from '@podium/protocol'
 import {
+  AGENT_WORKS_WITHOUT_SETUP,
   APPROVAL_LIMITS,
   type CommandStatusTone,
   reviewSections,
-  SETUP_NOT_WAITED_FOR,
 } from '@podium/protocol/command-status'
 import { router } from 'expo-router'
 import { useState } from 'react'
@@ -308,7 +308,9 @@ export const SessionSetup = observer(function SessionSetup({
       <Text accessibilityLiveRegion="polite" style={[styles.line, toneStyle[text.tone]]}>
         {text.line}
       </Text>
-      <Text style={styles.machine}>{SETUP_NOT_WAITED_FOR}</Text>
+      {session.worksWithoutSetup ? (
+        <Text style={styles.machine}>{AGENT_WORKS_WITHOUT_SETUP}</Text>
+      ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}

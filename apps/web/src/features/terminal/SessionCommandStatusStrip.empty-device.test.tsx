@@ -102,7 +102,7 @@ describe('the session command strip', () => {
     })
     const strip = await screen.findByTestId('command-status-strip')
     expect(strip.textContent).toContain('Waiting for your approval')
-    expect(strip.textContent).toContain('The agent is not waiting for it.')
+    expect(strip.textContent).toContain('The agent works without it.')
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Allow and run setup' }))
     expect(mounted.commands.setUpWorktree).toHaveBeenCalledWith('i1', hash)

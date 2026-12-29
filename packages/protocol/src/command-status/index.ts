@@ -97,9 +97,9 @@ export { WORK_FOLDER_FAILURE_TEXT, worktreeEnsureStatus } from './worktree-ensur
 export { worktreeFreeStatus } from './worktree-free'
 export { worktreeRemoveStatus } from './worktree-remove'
 export {
+  AGENT_WORKS_WITHOUT_SETUP,
   isPlannedSetup,
   madeSetupId,
   plannedSetupId,
-  SETUP_NOT_WAITED_FOR,
   worktreeSetupStatus,
 } from './worktree-setup'

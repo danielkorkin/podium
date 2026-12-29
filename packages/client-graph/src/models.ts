@@ -1648,7 +1648,7 @@ export class SessionModel extends EntityModel {
   }
   /**
    * The setup of the folder this session works in (POD-18), while it runs, waits for approval or
-   * did not finish; the session's agent is not waiting for it. A start that does wait has
+   * did not finish. A start that waits for it has
    * {@link waitsForSetup}. Undefined once it is done, cancelled or put away.
    */
   @lazy get projectSetup(): EffectModel | undefined {
@@ -1659,6 +1659,16 @@ export class SessionModel extends EntityModel {
     const setup = issue.commandStatus(worktreeSetupStatus.kind)
     if (!setup || setup === this.waitsForSetup) return undefined
     return setup.inFlight || setup.unsuccessful ? setup : undefined
+  }
+  /** Whether an agent runs here although {@link projectSetup} is not done. Not a shell, and not a
+   *  session that ended, sleeps or still waits to start. */
+  @lazy get worksWithoutSetup(): boolean {
+    return (
+      this.projectSetup !== undefined &&
+      this.waitsForSetup === undefined &&
+      this.agentKind !== 'shell' &&
+      (this.status === 'live' || this.status === 'starting')
+    )
   }
   /**
    * The issue's record that started this session: the task's own start (`issue.begin`,

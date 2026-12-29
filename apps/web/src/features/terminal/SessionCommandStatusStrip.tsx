@@ -5,7 +5,7 @@
 import { useCommands } from '@podium/client-core/react'
 import { observer } from '@podium/client-graph/react'
 import { asIssueId } from '@podium/model/browser'
-import { SETUP_NOT_WAITED_FOR } from '@podium/protocol/command-status'
+import { AGENT_WORKS_WITHOUT_SETUP } from '@podium/protocol/command-status'
 import { toast } from 'sonner'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
@@ -36,7 +36,9 @@ export const SessionCommandStatusStrip = observer(function SessionCommandStatusS
             repoPath: issue.repoPath,
           },
           [setup],
-        ).rows.map((row) => ({ ...row, note: SETUP_NOT_WAITED_FOR }))
+        ).rows.map((row) =>
+          session?.worksWithoutSetup ? { ...row, note: AGENT_WORKS_WITHOUT_SETUP } : row,
+        )
       : []
   const own = commandStripView(undefined, session?.commandStatuses ?? [])
   return (

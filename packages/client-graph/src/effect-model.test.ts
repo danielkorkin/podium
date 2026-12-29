@@ -618,11 +618,27 @@ it('a session tells of the setup of the folder it works in, unless its start wai
       f.publish(`${planned}_made`, setup(`${planned}_made`, status))
       expect([status, seat.projectSetup !== undefined]).toEqual([status, shown])
     }
+    f.publish(`${planned}_made`, setup(`${planned}_made`, 'failed', 'needs-approval'))
+    for (const [patch, works] of [
+      [{ status: 'live' }, true],
+      [{ status: 'starting' }, true],
+      [{ status: 'hibernated' }, false],
+      [{ status: 'exited' }, false],
+      [{ status: 'live', agentKind: 'shell' }, false],
+    ] as const) {
+      f.publishSession({ issueId: 'task', cwd: '/synthetic/wt', ...patch })
+      expect([patch, seat.projectSetup !== undefined, seat.worksWithoutSetup]).toEqual([
+        patch,
+        true,
+        works,
+      ])
+    }
     f.publish(`${planned}_made`, undefined)
     f.publish(planned, setup(planned, 'running'))
     f.publishSession({ issueId: 'task', cwd: '/synthetic/wt', status: 'starting' })
     expect(seat.waitsForSetup).toBeDefined()
     expect(seat.projectSetup).toBeUndefined()
+    expect(seat.worksWithoutSetup).toBe(false)
     // Another folder on the same task has nothing to do with that worktree.
     f.publishSession({ issueId: 'task', cwd: '/synthetic' })
     expect(seat.projectSetup).toBeUndefined()
