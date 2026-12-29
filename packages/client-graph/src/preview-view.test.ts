@@ -12,7 +12,7 @@ import { PreviewView, typedPort } from './preview-view'
 const M = asMachineId('m')
 let held: Map<string, (state: unknown) => void>
 let asked: PreviewOpenInput[]
-let answers: PreviewOpenAnswer[]
+let answers: (PreviewOpenAnswer | Error)[]
 let ran: PreviewRunInput[]
 let runAnswers: PreviewRunAnswer[]
 let server: MachineId | undefined
@@ -57,7 +57,9 @@ beforeEach(() => {
     },
     open: async (input) => {
       asked.push(input)
-      return answers.shift() ?? opened(`v${asked.length}`)
+      const answer = answers.shift() ?? opened(`v${asked.length}`)
+      if (answer instanceof Error) throw answer
+      return answer
     },
     run: async (input) => {
       ran.push(input)
@@ -212,6 +214,30 @@ describe('a preview pane', () => {
     await settle()
     expect(view.shown?.url).toContain('#c')
     expect(view.loads).toBe(0)
+  })
+
+  it('says why there is no new address for another browser', async () => {
+    view.open()
+    view.show({ port: 1, how: 'typed' })
+    await settle()
+    answers = [{ ok: false, reason: 'no-access', message: 'Not yours.' }]
+    expect(await view.freshUrl()).toBeUndefined()
+    expect([view.shown, view.refused]).toEqual([undefined, 'Not yours.'])
+    view.reload()
+    await settle()
+    expect([view.shown?.viewId, view.refused]).toEqual(['v3', undefined])
+
+    answers = [new Error('Podium is away.')]
+    expect(await view.freshUrl()).toBeUndefined()
+    expect(view.refused).toBe('Podium is away.')
+
+    // The person went on to another port before the answer came.
+    answers = [{ ok: false, reason: 'no-access', message: 'Not yours.' }, opened('next')]
+    const late = view.freshUrl()
+    view.show({ port: 2, how: 'typed' })
+    expect(await late).toBeUndefined()
+    await settle()
+    expect([view.shown?.viewId, view.refused]).toEqual(['next', undefined])
   })
 
   it('waits for its machine, and loads the address again on reload', async () => {

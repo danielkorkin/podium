@@ -28,7 +28,7 @@ import {
 } from '@podium/protocol'
 import { action, observable, observableRef, reaction } from 'mobx'
 import { type AnswerMachines, answerMachineId } from './answer-refresh'
-import { RequestAnswer } from './request-answer'
+import { answerError, RequestAnswer } from './request-answer'
 
 export interface PreviewPorts {
   readonly hub: Pick<SocketHub, 'subscribeTopic'>
@@ -166,12 +166,20 @@ export class PreviewView {
     this.loads += 1
   }
 
-  /** An address for another browser than the one that shows the app here. */
+  /**
+   * An address for another browser than the one that shows the app here. Without one, `refused` says
+   * why, in place of the app.
+   */
   async freshUrl(): Promise<string | undefined> {
     const { machine, chosen } = this
     if (!machine || !chosen) return undefined
-    const answer = await this.deps.open({ machineId: machine, root: this.root, ...chosen })
-    return answer.ok ? answer.url : undefined
+    const answer = await this.deps
+      .open({ machineId: machine, root: this.root, ...chosen })
+      .catch((cause: unknown) => ({ ok: false as const, message: answerError(cause) }))
+    if (answer.ok) return answer.url
+    // The person may have gone on to another port meanwhile.
+    if (this.chosen === chosen && this.machine === machine) this.endedWith(answer.message)
+    return undefined
   }
 
   @action private ask(): void {
