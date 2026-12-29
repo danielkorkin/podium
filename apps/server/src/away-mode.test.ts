@@ -277,7 +277,7 @@ describe('away mode', () => {
     const asking = await f.session('needs_user')
     await f.ask(asking)
     const offering = await f.session('idle')
-    await f.offer(offering)
+    await f.offer(offering, ORDINARY)
     const request = await f.monitorCommand(asking)
     await f.away(true)
     await f.look()
