@@ -289,6 +289,7 @@ export const FlightDeckV6Task = observer(function FlightDeckV6Task({
               <IssueStatusPicker
                 issue={task.row.status}
                 size={14}
+                className="-m-[5px] p-[5px]"
                 onPick={(value) => actions.onStatusPick(task, value)}
               />
             </span>

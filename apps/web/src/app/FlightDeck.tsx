@@ -897,7 +897,11 @@ const DeckEyebrow = observer(function DeckEyebrow({
     <div className="shell-type-micro flex min-h-9 flex-wrap items-center gap-x-1.5 py-1.5 pr-2 pl-4 font-mono text-text-dim">
       {/* Identity NEVER shrinks and never leaves line 1: the glyph, the
         ref and the stage word are what this row is for. */}
-      <IssueStatusPicker issue={screen.rootStatus} onPick={onPickStatus} />
+      <IssueStatusPicker
+        issue={screen.rootStatus}
+        className="-m-[6px] p-[6px]"
+        onPick={onPickStatus}
+      />
       <span className="flex-none leading-[24px]">{screen.rootRef}</span>
       <span className="flex-none leading-[24px]">
         {STAGE_LABELS[screen.rootStage].toLowerCase()}
@@ -929,7 +933,7 @@ const DeckTitle = observer(function DeckTitle({
     <button
       data-pressable
       type="button"
-      className="block w-full min-w-0 text-left"
+      className="-my-0.5 block w-full min-w-0 py-0.5 text-left"
       // The header IS the root's strip (round 3 §4), so it takes the
       // strips' gesture: preview once, promote twice.
       onClick={onPress}

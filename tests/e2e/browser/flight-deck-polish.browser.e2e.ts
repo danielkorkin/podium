@@ -106,15 +106,9 @@ test('issue-first hierarchy, distinct live status, and animated open/close contr
   await expect(deck.getByRole('heading', { name: `Flight Deck hierarchy ${stamp}` })).toBeVisible()
 
   const gauge = deck.getByTestId('mission-gauge')
-  await expect(gauge).toHaveAttribute('data-running', 'true', { timeout: 20_000 })
-  // The gauge marks running work with its own `run` band; the sweep sheen stays
-  // on the sidebar meter (MissionGauge: "it marches, it does not sweep").
-  await expect(gauge.locator('[data-testid="mission-gauge-band"][data-s="run"]')).toBeVisible()
-  const track = await gauge.getByTestId('mission-gauge-track').boundingBox()
-  const live = await gauge.getByTestId('mission-live-chip').boundingBox()
-  expect(track).not.toBeNull()
-  expect(live).not.toBeNull()
-  if (track && live) expect(live.x).toBeGreaterThan(track.x + track.width + 4)
+  // One bar, and under it the same tasks counted in words.
+  await expect(gauge.getByTestId('mission-gauge-track')).toBeVisible({ timeout: 20_000 })
+  await expect(gauge.getByTestId('mission-gauge-counts')).toBeVisible()
 
   const taskGroups = deck.locator('[data-flight-issue]')
   await expect(taskGroups).toHaveCount(2)

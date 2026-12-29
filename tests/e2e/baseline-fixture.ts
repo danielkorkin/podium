@@ -578,6 +578,11 @@ export async function seedBaseline(
     origin: 'agent',
     description: 'Found while working on the retry path.',
   })
+  for (const title of [
+    'Tell customers when a receipt is late because the provider is still catching up',
+    'Alert on a rising share of retries',
+  ])
+    await task(checkout, title, { stage: 'proposed', origin: 'agent', parentId: epic.id })
   // The stand-in agent installs no hooks, and the server files a task about it. Not our story.
   for (const row of await registry.sessionStore.issues.listIssueRows())
     if (row.title.endsWith('hooks unavailable'))
