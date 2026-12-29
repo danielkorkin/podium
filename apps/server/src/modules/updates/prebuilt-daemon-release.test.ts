@@ -122,43 +122,48 @@ it('serves the matching signed feed, artifacts and bootstrap without a workspace
   )
 })
 
-it('the served bootstrap installs the signed matching bundle and hands off the workspace join', async () => {
-  const f = await fixture()
-  const app = new Hono()
-  const http = createServer(async (req, res) => {
-    const answer = await app.request(`http://127.0.0.1${req.url}`, { method: req.method })
-    res.writeHead(answer.status, Object.fromEntries(answer.headers))
-    res.end(Buffer.from(await answer.arrayBuffer()))
-  })
-  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
-  try {
-    const address = http.address()
-    if (!address || typeof address === 'string') throw new Error('test listener missing')
-    const release = await f.open(`http://127.0.0.1:${address.port}`)
-    release.register(app)
-    const script = join(f.directory, 'bootstrap.sh')
-    await writeFile(
-      script,
-      await (await app.request(new URL(release.installerUrl).pathname)).text(),
-    )
-    const home = join(f.directory, 'home')
-    const log = join(f.directory, 'handoff')
-    await execute('sh', [script, '--join', 'workspace-bound-token'], {
-      env: {
-        ...process.env,
-        HOME: home,
-        XDG_DATA_HOME: join(home, '.local/share'),
-        PODIUM_NO_MODIFY_PATH: '1',
-        PODIUM_STUB_LOG: log,
-      },
+// install.sh supports Linux only. A stub `uname` is not enough elsewhere: the script also relies on
+// Linux CA bundle paths, GNU base64 arguments and an openssl with -rawin (not in macOS LibreSSL).
+it.skipIf(process.platform !== 'linux')(
+  'the served bootstrap installs the signed matching bundle and hands off the workspace join',
+  async () => {
+    const f = await fixture()
+    const app = new Hono()
+    const http = createServer(async (req, res) => {
+      const answer = await app.request(`http://127.0.0.1${req.url}`, { method: req.method })
+      res.writeHead(answer.status, Object.fromEntries(answer.headers))
+      res.end(Buffer.from(await answer.arrayBuffer()))
     })
-    expect(await readFile(join(home, '.local/share/podium/VERSION'), 'utf8')).toBe(f.version)
-    expect(await readFile(log, 'utf8')).toContain('install-finish --channel stable')
-  } finally {
-    http.closeAllConnections()
-    await new Promise<void>((resolve) => http.close(() => resolve()))
-  }
-})
+    await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
+    try {
+      const address = http.address()
+      if (!address || typeof address === 'string') throw new Error('test listener missing')
+      const release = await f.open(`http://127.0.0.1:${address.port}`)
+      release.register(app)
+      const script = join(f.directory, 'bootstrap.sh')
+      await writeFile(
+        script,
+        await (await app.request(new URL(release.installerUrl).pathname)).text(),
+      )
+      const home = join(f.directory, 'home')
+      const log = join(f.directory, 'handoff')
+      await execute('sh', [script, '--join', 'workspace-bound-token'], {
+        env: {
+          ...process.env,
+          HOME: home,
+          XDG_DATA_HOME: join(home, '.local/share'),
+          PODIUM_NO_MODIFY_PATH: '1',
+          PODIUM_STUB_LOG: log,
+        },
+      })
+      expect(await readFile(join(home, '.local/share/podium/VERSION'), 'utf8')).toBe(f.version)
+      expect(await readFile(log, 'utf8')).toContain('install-finish --channel stable')
+    } finally {
+      http.closeAllConnections()
+      await new Promise<void>((resolve) => http.close(() => resolve()))
+    }
+  },
+)
 
 it('refuses stale source, wire mismatch, missing bundles and unsigned manifest changes at startup', async () => {
   const f = await fixture()
