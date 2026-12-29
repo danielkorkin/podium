@@ -19,6 +19,7 @@ import {
   restartCommand,
   selectedUnits,
   statusCommand,
+  stoppableUnits,
 } from './cli-lifecycle'
 
 const T0 = Date.parse('2026-07-06T12:00:00.000Z')
@@ -624,6 +625,38 @@ describe('tunnel lifecycle diagnostics', () => {
     })
     expect(output).not.toContain('URL:')
     expect(output).not.toContain('dead.trycloudflare.com')
+  })
+})
+
+describe('stoppableUnits', () => {
+  const block = (load: string, active: string) => `LoadState=${load}\nActiveState=${active}\n`
+
+  it('drops units that are neither installed nor running', () => {
+    const units = selectedUnits('blue')
+    const show = (names: string[]) =>
+      names
+        .map((name) =>
+          name === 'podium-blue.service'
+            ? block('loaded', 'active')
+            : name === 'podium-blue-server.service'
+              ? block('loaded', 'inactive')
+              : name === 'podium-blue-daemon.service'
+                ? block('not-found', 'active') // file deleted while it runs
+                : block('not-found', 'inactive'),
+        )
+        .join('\n')
+    expect(stoppableUnits(units, show)).toEqual([
+      'podium-blue.service',
+      'podium-blue-server.service',
+      'podium-blue-daemon.service',
+    ])
+  })
+  it('is empty when no service is installed', () => {
+    expect(
+      stoppableUnits(['a.service', 'b.service'], () =>
+        [block('not-found', 'inactive'), block('not-found', 'inactive')].join('\n'),
+      ),
+    ).toEqual([])
   })
 })
 

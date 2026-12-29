@@ -202,6 +202,28 @@ export function selectedUnits(instanceId: string = resolveInstanceId()): string[
   return [desiredParentUnit(instanceId), ...legacyUnitNames(instanceId)]
 }
 
+/**
+ * The units among `units` that `systemctl stop` can act on. It exits nonzero if ANY name it is
+ * given is neither installed nor running, even though it stops the rest. A unit whose file was
+ * deleted while it runs reads `not-found` but `active`, and still has to be stopped.
+ */
+export function stoppableUnits(
+  units: string[],
+  show: (units: string[]) => string = (names) =>
+    execFileSync('systemctl', ['--user', 'show', '--property=LoadState,ActiveState', ...names], {
+      encoding: 'utf8',
+    }),
+): string[] {
+  // One blank-line-separated block per unit, in argument order.
+  const blocks = show(units)
+    .trim()
+    .split(/\n\s*\n/)
+  return units.filter((_, i) => {
+    const lines = blocks[i]?.split('\n') ?? []
+    return !(lines.includes('LoadState=not-found') && lines.includes('ActiveState=inactive'))
+  })
+}
+
 function hasSystemctl(): boolean {
   try {
     execFileSync('systemctl', ['--version'], { stdio: 'ignore' })
@@ -318,13 +340,17 @@ export async function stopCommand(): Promise<void> {
   const config = loadConfig()
   if (config.persistence === 'systemd' && hasSystemctl()) {
     try {
-      systemctlUser(['stop', ...selectedUnits()])
-      console.log(`Stopped ${selectedUnits().join(' + ')} (systemd).`)
+      const units = stoppableUnits(selectedUnits())
+      if (units.length > 0) {
+        systemctlUser(['stop', ...units])
+        console.log(`Stopped ${units.join(' + ')} (systemd).`)
+        return
+      }
+      // systemd was chosen but no service is installed: stop whatever runs without one.
     } catch (e) {
       console.error(`podium stop: ${(e as Error).message}`)
       process.exit(1)
     }
-    return
   }
   const live = listLive()
   if (live.length === 0) {
