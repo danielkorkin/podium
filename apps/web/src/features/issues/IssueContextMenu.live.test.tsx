@@ -349,7 +349,7 @@ describe('IssueContextMenu handoff (POD-850)', () => {
     ]
     open(makeIssue({ worktreePath: null, memberSessionIds: ['agent'] }))
     const item = handoffItem()
-    expect((item as HTMLButtonElement).disabled).toBe(true)
+    expect(item?.getAttribute('aria-disabled')).toBe('true')
     expect(item.textContent).toContain('Only sessions in a worktree can be handed off')
   })
 

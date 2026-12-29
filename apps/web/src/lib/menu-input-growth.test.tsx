@@ -288,7 +288,7 @@ it('measures opened menu and handoff inputs at 1x and 4x hidden data', async () 
         )
       })
       const handoff = await screen.findByRole('menuitem', { name: /^Handoff/ })
-      expect((handoff as HTMLButtonElement).disabled).toBe(false)
+      expect(handoff?.getAttribute('aria-disabled')).not.toBe('true')
       expect(windows['menu-open']!.payloads.machine).toBeUndefined()
       expect(windows['menu-open']!.payloads.session).toMatchObject({
         count: 1,
@@ -351,9 +351,12 @@ it('measures opened menu and handoff inputs at 1x and 4x hidden data', async () 
       expect(four.windows[name]!.rows, `${one.kind}/${name} row growth`).toBe(
         one.windows[name]!.rows,
       )
-      expect(four.windows[name]!.elements, `${one.kind}/${name} element growth`).toBe(
-        one.windows[name]!.elements,
-      )
+      // A submenu positions itself after opening, so a render or two is timing. Growth with
+      // the hidden data would be near fourfold.
+      expect(
+        four.windows[name]!.elements,
+        `${one.kind}/${name} element growth`,
+      ).toBeLessThanOrEqual(one.windows[name]!.elements * 1.05)
       expect(four.windows[name]!.derivations, `${one.kind}/${name} derivation growth`).toBe(
         one.windows[name]!.derivations,
       )

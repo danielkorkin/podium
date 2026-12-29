@@ -2,6 +2,7 @@
 import type { Inventory, MachineFacts } from '@podium/model'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { ContextMenu } from '@/components/ui/context-menu'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import { closeSetupAgents, setupAgentsRequest } from '@/features/setup-agents/open-setup-agents'
 import { SetupAgentsMenuItem } from '@/features/setup-agents/setup-agents-menu-item'
@@ -71,6 +72,7 @@ it('lists available and signed-out harnesses, retains probe refusals and ends wi
 })
 
 it('reads only the target machine’s live install count', () => {
+  const onClose = vi.fn()
   const inventory = (count: number): Inventory => ({
     os: 'linux',
     arch: 'x64',
@@ -85,22 +87,22 @@ it('reads only the target machine’s live install count', () => {
   fixture.machines.set('a', { inventory: inventory(1) })
   fixture.machines.set('b', { inventory: inventory(2) })
   const { rerender } = render(
-    <div role="menu">
-      <SetupAgentsMenuItem variant="context" machineId="a" machines={machines} />
-    </div>,
+    <ContextMenu anchor={{ x: 0, y: 0 }} onClose={onClose} label="Task actions">
+      <SetupAgentsMenuItem machineId="a" machines={machines} />
+    </ContextMenu>,
   )
   expect(screen.getByRole('menuitem').textContent).toBe('Set up agents…1 installing')
   rerender(
-    <div role="menu">
-      <SetupAgentsMenuItem variant="context" machineId="b" machines={machines} />
-    </div>,
+    <ContextMenu anchor={{ x: 0, y: 0 }} onClose={onClose} label="Task actions">
+      <SetupAgentsMenuItem machineId="b" machines={machines} />
+    </ContextMenu>,
   )
   expect(screen.getByRole('menuitem').textContent).toBe('Set up agents…2 installing')
   fixture.machines.set('b', { inventory: inventory(0) })
   rerender(
-    <div role="menu">
-      <SetupAgentsMenuItem variant="context" machineId="b" machines={machines} />
-    </div>,
+    <ContextMenu anchor={{ x: 0, y: 0 }} onClose={onClose} label="Task actions">
+      <SetupAgentsMenuItem machineId="b" machines={machines} />
+    </ContextMenu>,
   )
   expect(screen.getByRole('menuitem').textContent).toBe('Set up agents…')
 })
@@ -127,23 +129,18 @@ it('asks which machine for an unpinned fleet and binds handback to that choice',
   expect(onStart).toHaveBeenCalledExactlyOnceWith('pi', 'b')
 })
 
-it('offers the same choice in the cursor menu, closing it only once the panel opens', () => {
-  const onOpen = vi.fn()
+it('offers the same choice in the cursor menu, closing it only once the panel opens', async () => {
+  const onClose = vi.fn()
   const onStart = vi.fn()
   render(
-    <div role="menu">
-      <SetupAgentsMenuItem
-        variant="context"
-        machines={machines}
-        onOpen={onOpen}
-        onStart={onStart}
-      />
-    </div>,
+    <ContextMenu anchor={{ x: 0, y: 0 }} onClose={onClose} label="Task actions">
+      <SetupAgentsMenuItem machines={machines} onStart={onStart} />
+    </ContextMenu>,
   )
   fireEvent.click(screen.getByRole('menuitem', { name: 'Set up agents…' }))
-  expect(onOpen).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Workstation' }))
-  expect(onOpen).toHaveBeenCalledTimes(1)
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Workstation' }))
+  expect(onClose).toHaveBeenCalled()
   expect(setupAgentsRequest()?.handBackKind).toBeUndefined()
   act(() => setupAgentsRequest()?.onStart?.('codex'))
   expect(onStart).toHaveBeenCalledExactlyOnceWith('codex', 'a')

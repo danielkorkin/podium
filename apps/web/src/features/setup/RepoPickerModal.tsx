@@ -35,11 +35,16 @@ import type { JSX, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MachinePresenceText } from '@/components/machine-presence'
 import { Button } from '@/components/ui/button'
+import {
+  ContextMenu,
+  type ContextMenuAnchor,
+  contextMenuAnchor,
+} from '@/components/ui/context-menu'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
-import { MENU_ITEM, MENU_PANEL, MENU_RULE } from '@/lib/menu-surface'
 import { cn } from '@/lib/utils'
 import {
   MachineEmptyStateNotice,
@@ -185,11 +190,10 @@ export function RepoPickerModal({
   >(null)
   const [editError, setEditError] = useState<string | null>(null)
   const [writingKind, setWritingKind] = useState<'repo' | 'folder' | 'rename' | null>(null)
-  // The right-click menu's position is stored in the DIALOG's coordinate space,
-  // not the viewport's — see `openRowMenu`.
-  const [rowMenu, setRowMenu] = useState<{ entry: DirectoryEntry; x: number; y: number } | null>(
-    null,
-  )
+  const [rowMenu, setRowMenu] = useState<{
+    entry: DirectoryEntry
+    anchor: ContextMenuAnchor
+  } | null>(null)
   const dialogRef = useRef<HTMLElement | null>(null)
   const setPickerRef = useCallback((element: HTMLElement | null) => {
     dialogRef.current = element
@@ -396,25 +400,9 @@ export function RepoPickerModal({
     setRowMenu(null)
   }
 
-  /**
-   * THE MENU LIVES INSIDE THE DIALOG, AND ITS COORDINATES SAY SO.
-   *
-   * `DialogContent` is centred with a CSS transform, which makes it the
-   * containing block for any `position: fixed` descendant — so a menu placed at
-   * viewport coordinates would land at the wrong point, and `useCursorMenu`'s
-   * clamp (which measures against `window`) cannot be reused as-is. Storing the
-   * offset from the dialog's own box keeps the arithmetic honest.
-   *
-   * Rendering it inside the dialog rather than portalling to `document.body`
-   * also keeps it out of the modal's outside-press path: a click on a portalled
-   * menu reads as a click outside the dialog, which would close the picker
-   * underneath the menu the user just opened.
-   */
   function openRowMenu(entry: DirectoryEntry, event: ReactMouseEvent): void {
-    const box = dialogRef.current?.getBoundingClientRect()
-    if (!box) return
     event.preventDefault()
-    setRowMenu({ entry, x: event.clientX - box.left, y: event.clientY - box.top })
+    setRowMenu({ entry, anchor: contextMenuAnchor(event) })
   }
 
   function cancelEdit(): void {
@@ -994,9 +982,7 @@ export function RepoPickerModal({
             {rowMenu && (
               <RowMenu
                 entry={rowMenu.entry}
-                x={rowMenu.x}
-                y={rowMenu.y}
-                bounds={dialogRef.current}
+                anchor={rowMenu.anchor}
                 onClose={() => setRowMenu(null)}
                 onOpen={() => {
                   setRowMenu(null)
@@ -1107,96 +1093,42 @@ function RepositoryPickerFrame({
  * "open this folder" and "use this repository", and a control on every row reads
  * as an invitation to use it. The gestures that remain are the two a file list
  * teaches — right-click, and F2 on the focused row.
- *
- * Uses the shared menu surface so it follows the same theme as the dialog.
  */
 function RowMenu({
   entry,
-  x,
-  y,
-  bounds,
+  anchor,
   onClose,
   onOpen,
   onUse,
   onRename,
 }: {
   entry: DirectoryEntry
-  x: number
-  y: number
-  /** The dialog box these coordinates are relative to; the menu clamps inside it. */
-  bounds: HTMLElement | null
+  anchor: ContextMenuAnchor
   onClose: () => void
   onOpen: () => void
   onUse?: () => void
   onRename: () => void
 }): JSX.Element {
-  const ref = useRef<HTMLDivElement | null>(null)
-  const [pos, setPos] = useState({ x, y })
-
-  // Clamp once the panel has a real size, against the DIALOG rather than the
-  // window — the dialog's transform makes it the containing block, so a
-  // viewport clamp (what `useCursorMenu` does for the app's other menus) would
-  // be measuring the wrong box.
-  useEffect(() => {
-    const el = ref.current
-    const box = bounds?.getBoundingClientRect()
-    if (!el || !box) return
-    const size = el.getBoundingClientRect()
-    setPos({
-      x: Math.max(6, Math.min(x, box.width - size.width - 6)),
-      y: Math.max(6, Math.min(y, box.height - size.height - 6)),
-    })
-  }, [x, y, bounds])
-
-  useEffect(() => {
-    const onDown = (event: MouseEvent): void => {
-      if (!ref.current?.contains(event.target as Node)) onClose()
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      // The dialog closes on Escape too, so this has to stop before it gets there.
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      onClose()
-    }
-    window.addEventListener('mousedown', onDown, true)
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('scroll', onClose, true)
-    window.addEventListener('resize', onClose)
-    return () => {
-      window.removeEventListener('mousedown', onDown, true)
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('scroll', onClose, true)
-      window.removeEventListener('resize', onClose)
-    }
-  }, [onClose])
-
-  const item = cn(MENU_ITEM, 'px-[7px] py-[5px] text-[12.5px]')
-
   return (
-    <div
-      ref={ref}
-      role="menu"
-      aria-label={`Actions for ${entry.name}`}
-      style={{ left: pos.x, top: pos.y }}
-      className={cn(MENU_PANEL, 'absolute z-50 min-w-[168px]')}
+    <ContextMenu
+      anchor={anchor}
+      onClose={onClose}
+      label={`Actions for ${entry.name}`}
+      className="min-w-[168px]"
     >
-      <button data-pressable type="button" role="menuitem" className={item} onClick={onOpen}>
-        <ChevronRight size={14} className="flex-none text-muted-foreground" aria-hidden="true" />
-        Open
-      </button>
+      <DropdownMenuItem onClick={onOpen}>
+        <ChevronRight aria-hidden="true" /> Open
+      </DropdownMenuItem>
       {onUse && (
-        <button data-pressable type="button" role="menuitem" className={item} onClick={onUse}>
-          <Check size={14} className="flex-none text-muted-foreground" aria-hidden="true" />
-          Use repository
-        </button>
+        <DropdownMenuItem onClick={onUse}>
+          <Check aria-hidden="true" /> Use repository
+        </DropdownMenuItem>
       )}
-      <hr className={MENU_RULE} />
-      <button data-pressable type="button" role="menuitem" className={item} onClick={onRename}>
-        <Pencil size={14} className="flex-none text-muted-foreground" aria-hidden="true" />
-        Rename…
-      </button>
-    </div>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={onRename}>
+        <Pencil aria-hidden="true" /> Rename…
+      </DropdownMenuItem>
+    </ContextMenu>
   )
 }
 

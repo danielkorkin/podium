@@ -948,7 +948,7 @@ describe('real pool row mutations and receipts', () => {
     const folded = await screen.findByTestId('folded-work-row')
     fireEvent.contextMenu(folded)
     const blocked = await screen.findByTestId('bring-back-blocked')
-    expect((blocked as HTMLButtonElement).disabled).toBe(true)
+    expect(blocked?.getAttribute('aria-disabled')).toBe('true')
     expect(blocked.textContent).toContain('older than a day')
     fireEvent.click(blocked)
     expect(requests).toHaveLength(0)

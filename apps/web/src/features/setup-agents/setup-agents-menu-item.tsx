@@ -1,7 +1,7 @@
 import type { BuiltinHarnessKind, MachineId } from '@podium/model'
 import { asMachineId } from '@podium/model/browser'
 import { Plus } from 'lucide-react'
-import { type JSX, useState } from 'react'
+import type { JSX } from 'react'
 import { usePoolMachine } from '@/app/header-data'
 import {
   DropdownMenuItem,
@@ -10,7 +10,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
-import { MENU_HINT, MENU_ITEM, MENU_RULE, MENU_SECTION_LABEL } from '@/lib/menu-surface'
+import { MENU_HINT } from '@/lib/menu-surface'
 import { openSetupAgents, type SetupAgentsRequest } from './open-setup-agents'
 
 type SetupMachine = { id: string; name: string }
@@ -30,20 +30,14 @@ function InstallingHint({ machineId }: { machineId: string }): JSX.Element | nul
   return count ? <span className={MENU_HINT}>{count} installing</span> : null
 }
 
-/** One footer for dropdowns and the cursor-anchored task menu. An unpinned
+/** One footer for every agent menu. An unpinned
  * fleet asks for a machine first; the callback stays bound to that machine. */
 export function SetupAgentsMenuItem({
   machineId,
   machines,
   handBackKind,
   onStart,
-  variant = 'dropdown',
-  onOpen,
-}: SetupAgentsMenuTarget & {
-  variant?: 'dropdown' | 'context'
-  onOpen?: () => void
-}): JSX.Element {
-  const [choosingMachine, setChoosingMachine] = useState(false)
+}: SetupAgentsMenuTarget): JSX.Element {
   const targetId = machineId ?? (machines.length === 1 ? machines[0]?.id : undefined)
   const open = (id: string): void => {
     const target = asMachineId(id)
@@ -53,7 +47,6 @@ export function SetupAgentsMenuItem({
       ...(handBackKind ? { handBackKind } : {}),
       ...(onStart ? { onStart: (harness: BuiltinHarnessKind) => onStart(harness, target) } : {}),
     })
-    onOpen?.()
   }
   const label = (
     <>
@@ -62,42 +55,6 @@ export function SetupAgentsMenuItem({
       {targetId && <InstallingHint machineId={targetId} />}
     </>
   )
-  if (variant === 'context') {
-    return (
-      <>
-        <hr className={MENU_RULE} />
-        <button
-          type="button"
-          role="menuitem"
-          data-pressable
-          disabled={!targetId && machines.length === 0}
-          className={MENU_ITEM}
-          aria-expanded={!targetId ? choosingMachine : undefined}
-          onClick={() => (targetId ? open(targetId) : setChoosingMachine(!choosingMachine))}
-        >
-          {label}
-        </button>
-        {choosingMachine && !targetId && (
-          <fieldset aria-label="Choose machine" className="m-0 min-w-0 border-0 p-0">
-            <p className={MENU_SECTION_LABEL}>Choose machine</p>
-            {machines.map((machine) => (
-              <button
-                type="button"
-                role="menuitem"
-                data-pressable
-                key={machine.id}
-                className={MENU_ITEM}
-                onClick={() => open(machine.id)}
-              >
-                <span className="min-w-0 flex-1 truncate">{machine.name}</span>
-                <InstallingHint machineId={machine.id} />
-              </button>
-            ))}
-          </fieldset>
-        )}
-      </>
-    )
-  }
   return (
     <>
       <DropdownMenuSeparator />
