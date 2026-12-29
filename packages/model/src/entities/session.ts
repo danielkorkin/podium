@@ -569,6 +569,9 @@ export const SessionMetaEntity = z.object({
   /** The session whose conversation this one goes on with, under another agent (POD-127): its
    *  messages show above this one's. Absent: it began on its own. */
   continuesSessionId: SessionIdField.optional(),
+  /** What it is when it works for no task: `overseer` (POD-154). Such a session is in no task
+   *  list and no count. */
+  role: z.string().optional(),
   /** WHO set `name` (#490): 'user' = a human named it, and no agent may overwrite it;
    *  'agent' = the session named itself (it may re-title itself). Absent = unnamed. */
   nameSource: z.enum(['user', 'agent']).optional(),

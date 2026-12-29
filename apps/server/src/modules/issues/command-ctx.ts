@@ -27,8 +27,13 @@ import type { IssueId, MutationId, SessionId, SessionMeta, WorkspaceId } from '@
 import { asSessionId, asUserId, isPersonCapability } from '@podium/model'
 import type { MutationLedgerPort } from '@podium/sync'
 import { TRPCError } from '@trpc/server'
-import { type CommandPrincipal, connectionActor, onBehalfOfUser } from '../../command-principal'
-import { authorize, type Capability, type IssueAccessReader } from '../../issue-authz'
+import { type CommandPrincipal, onBehalfOfUser } from '../../command-principal'
+import {
+  authorize,
+  type Capability,
+  type IssueAccessReader,
+  issueAuthTarget,
+} from '../../issue-authz'
 import type { IssueRow, Subscription } from '../../store/types'
 import type { RouteAsk } from '../agent-profiles/routing'
 import type { CompleteInput, CompleteResult } from '../inference/complete'
@@ -291,6 +296,7 @@ export function commandAccess(tracker: IssueTrackerCapabilities): IssueCommandAc
   return {
     has: async (id) => await tracker.reports.has(id),
     ancestorIds: async (id) => await tracker.hierarchy.ancestorIds(id),
+    assigneeOf: async (id) => (await tracker.reports.getMeta(id))?.ownerUserId ?? null,
     getMeta: async (id) => await tracker.reports.getMeta(id),
     resolveRef: async (ref, scopeRepoPath) => await tracker.reports.resolveRef(ref, scopeRepoPath),
     registeredRepoIdOf: async (repoPath, machineId) =>
@@ -685,7 +691,7 @@ export class IssueCommandCtx {
       const decision = authorize(
         this.caller.capability,
         'write',
-        { id, ancestorIds: await this.hierarchy.ancestorIds(id) },
+        await issueAuthTarget(this.caller.capability.scope, this.access, id),
         { override: this.caller.overrideScope },
       )
       if (decision === 'confirm-required') {
@@ -702,7 +708,14 @@ export class IssueCommandCtx {
     // session source: the caller's own session, or one bound to an in-subtree issue.
     if (source.ref === this.caller.capability.actorSessionId) return
     const bound = (await this.deps.sessionById(asSessionId(source.ref)))?.issueId
+    const { scope } = this.caller.capability
+    // The overseer watches its person's sessions, on a task or not, and nobody else's.
+    if (scope.kind === 'oversight') {
+      const rows = await this.deps.executionFacts.store.sessions.getSessions([source.ref])
+      if (rows.get(source.ref)?.ownerUserId === scope.userId) return
+    }
     const ok =
+      scope.kind !== 'oversight' &&
       bound != null &&
       authorize(this.caller.capability, 'write', {
         id: bound,

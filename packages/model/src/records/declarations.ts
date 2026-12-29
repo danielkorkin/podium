@@ -43,6 +43,7 @@ import {
 import { MemoryFactWire, memoryFactRowId } from '../entities/memory-fact'
 import { MessageRecordWire } from '../entities/message-record'
 import { NoticeWire, noticeRowId } from '../entities/notice'
+import { OverseerEntryWire, OverseerRunWire, overseerRowId } from '../entities/overseer'
 import { PendingInteractionWire } from '../entities/pending-interaction'
 import { RepoProjection } from '../entities/repo'
 import { SavedPromptWire } from '../entities/saved-prompt'
@@ -153,6 +154,13 @@ export const SIDEBAR_WHERE = {
   deletedAt: { empty: true },
 } as const
 
+/**
+ * A session that does a job for its person rather than work on a task (`sessions.role`: the
+ * overseer, POD-154) is in none of the collections the lists, the board, the counts and the search
+ * are drawn from. A view of it holds the session by its id.
+ */
+const NO_ROLE = { role: { empty: true } } as const
+
 /** The sessions a flight deck shows on an issue: its roster (`SessionModel.onRoster`). */
 export const DECK_SESSION_WHERE = {
   archived: false,
@@ -260,17 +268,17 @@ const session = defineRecord({
   collections: {
     live: {
       part: 'main',
-      where: { status: { in: ['starting', 'live'] } },
+      where: { status: { in: ['starting', 'live'] }, ...NO_ROLE },
       why: 'Sessions that are starting or live.',
     },
     asking: {
       part: 'main',
-      where: ASKING_WHERE,
+      where: ASKING_WHERE.map((clause) => ({ ...clause, ...NO_ROLE }) as const),
       why: 'Sessions that wait for the user, whatever their age: the sidebar keeps a closed issue shown while one does.',
     },
     recent: {
       part: 'main',
-      where: { lastActiveAt: { newerThan: { days: RECENT_DAYS } } },
+      where: { lastActiveAt: { newerThan: { days: RECENT_DAYS } }, ...NO_ROLE },
       why: 'Sessions active in the last N days, by the coarse activity time the record carries.',
     },
     noIssue: {
@@ -280,12 +288,20 @@ const session = defineRecord({
       // `worklist/visible.ts`), so an old idle one is never shown and loads
       // only when a view asks for it.
       where: [
-        { archived: false, issueId: { empty: true }, status: { in: ['starting', 'live'] } },
-        ...ASKING_WHERE.map((clause) => ({ ...clause, issueId: { empty: true } }) as const),
+        {
+          archived: false,
+          issueId: { empty: true },
+          status: { in: ['starting', 'live'] },
+          ...NO_ROLE,
+        },
+        ...ASKING_WHERE.map(
+          (clause) => ({ ...clause, issueId: { empty: true }, ...NO_ROLE }) as const,
+        ),
         {
           archived: false,
           issueId: { empty: true },
           lastActiveAt: { newerThan: { days: RECENT_DAYS } },
+          ...NO_ROLE,
         },
       ],
       why: "Sessions with no issue that are not archived and are live, asking or active in the last N days: the sidebar's lanes.",
@@ -1018,6 +1034,48 @@ const memoryFact = defineRecord({
   why: 'One fact an agent learned about its person (POD-7745, person memory design §5): visible to that person only.',
 })
 
+const overseerRun = defineRecord({
+  builderShape: 'row',
+  kind: 'overseerRun',
+  replicaKind: 'overseerRuns',
+  schema: OverseerRunWire,
+  rowKey: (row) => overseerRowId(row.ownerUserId, row.runId),
+  // Not listed in what a session comes with: a view of the overseer reads `ofOwner` and holds the
+  // runs, of which a person keeps 30.
+  group: 'comesWithSession',
+  links: { sessionId: { to: 'session', why: 'The overseer session it runs in now.' } },
+  collections: {
+    ofOwner: {
+      part: 'main',
+      where: { ownerUserId: { eq: param('ownerUserId') } },
+      why: "One person's kept runs (30 at most), held while a view of the overseer is shown.",
+    },
+  },
+  why: 'One time a person was away with away mode on (POD-154): visible to that person only.',
+})
+
+const overseerEntry = defineRecord({
+  builderShape: 'row',
+  kind: 'overseerEntry',
+  replicaKind: 'overseerEntries',
+  schema: OverseerEntryWire,
+  rowKey: (row) => overseerRowId(row.ownerUserId, row.entryId),
+  // As the runs: the view of one run's log reads `ofRun` and holds it.
+  group: 'comesWithSession',
+  links: {
+    sessionId: { to: 'session', why: 'The session it is about.' },
+    issueId: { to: 'issueProjection', why: 'The task it is about.' },
+  },
+  collections: {
+    ofRun: {
+      part: 'main',
+      where: { runId: { eq: param('runId') } },
+      why: "One run's log, held while it is shown.",
+    },
+  },
+  why: 'One thing that happened while a person was away (POD-154): visible to that person only.',
+})
+
 /** Every record type, in wire order. */
 export const RECORDS = [
   session,
@@ -1060,4 +1118,6 @@ export const RECORDS = [
   issueTestState,
   cloudMachine,
   savedPrompt,
+  overseerRun,
+  overseerEntry,
 ] as const

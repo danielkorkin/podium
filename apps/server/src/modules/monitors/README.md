@@ -73,13 +73,13 @@ Grouping, waking, the brakes, expiry, `once` and the message are the engine's. A
 | exited | save nothing and run no timer; the rows stay, and an end time still ends them |
 | runs again | are on again, from now: what happened meanwhile is not told |
 | is deleted | are removed |
-| was an overseer whose run ended | must be removed by whoever ends the run: `endMonitorsOf` in `delivery.ts` (POD-154) |
+| was an overseer whose run ended, or that was replaced in its run | are removed by the away watch (`modules/away/away-mode.ts`) |
 
 ## Rights
 
 - `mine` is a person's own work. A person may watch it. An agent may only while it is the person's
-  away-mode overseer: `overseerMayWatchAll` in `rights.ts` is the one place that says so, and it says
-  no until the oversight scope exists (POD-154).
+  away-mode overseer: `overseerMayWatchAll` in `rights.ts` says so by the rule of its other rights
+  (`modules/away/oversight.ts`). They end when away mode is turned off, before the run does.
 - `repo`, `machine` and `plan` are the ones the subscriber itself uses.
 - A session on no credential uses the machine's own sign-in, named by `login-ref.ts`. Only the
   machine's custodian may watch that plan.

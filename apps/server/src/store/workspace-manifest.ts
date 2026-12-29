@@ -343,6 +343,14 @@ export const TABLE_MANIFEST = {
     'random',
     'one write that made or kept a fact of person memory (POD-7745): when, which session, said or inferred',
   ),
+  overseer_entries: workspace(
+    'random',
+    "one thing that happened in an overseer run (POD-154); streams to its person's devices only",
+  ),
+  overseer_runs: workspace(
+    'random',
+    "one time a person was away with away mode on (POD-154); streams to its person's devices only",
+  ),
   memory_facts: workspace(
     'random',
     "one fact about a person, their shared memory or one bot's own (POD-7745); streams to its owner's devices only",

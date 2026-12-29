@@ -35,6 +35,7 @@ import {
   memoryFactRowId,
   normalizeOriginUrl,
   noticeRowId,
+  overseerRowId,
   type PinKind,
   parseIssueUserStateRowId,
   parseMachineAccessRowId,
@@ -225,6 +226,9 @@ const SLICE_KINDS: ReadonlySet<ReplicaKind> = new Set([
   'concertmasterEntries',
   // POD-7745: my person-memory facts, while the Memory screen reads them.
   'memoryFacts',
+  // POD-154: my overseer's runs and their log, while a view reads them.
+  'overseerRuns',
+  'overseerEntries',
   // POD-22: the tasks that share changed files with the task whose page is open.
   'issueOverlaps',
   // POD-13: the last test run of the task whose page is open.
@@ -276,6 +280,9 @@ const RECORD_COMPANIONS = {
   // POD-7745: one fact of person memory, keyed by its feed id
   // (`memoryFactRowId`, which names its owner); its own id is `factId`.
   memoryFact: 'memoryFacts',
+  // POD-154: keyed by feed ids that name me (`overseerRowId`).
+  overseerRun: 'overseerRuns',
+  overseerEntry: 'overseerEntries',
   // POD-22: keyed by its feed id (`issueOverlapRowId`); the row names both tasks.
   issueOverlap: 'issueOverlaps',
   issueTestState: 'issueTestStates',
@@ -311,6 +318,12 @@ function recordFeedIdOf(kind: RecordCompanion, row: AnyRow): string | undefined 
   if (kind === 'memoryFact') {
     return typeof row.ownerUserId === 'string' && typeof row.factId === 'string'
       ? memoryFactRowId(row.ownerUserId, row.factId)
+      : undefined
+  }
+  if (kind === 'overseerRun' || kind === 'overseerEntry') {
+    const own = kind === 'overseerRun' ? row.runId : row.entryId
+    return typeof row.ownerUserId === 'string' && typeof own === 'string'
+      ? overseerRowId(row.ownerUserId, own)
       : undefined
   }
   if (kind === 'issueOverlap') {
@@ -956,6 +969,8 @@ export function createRowSource(
     return kind === 'workflowBinding' ||
       kind === 'concertmasterEntry' ||
       kind === 'memoryFact' ||
+      kind === 'overseerRun' ||
+      kind === 'overseerEntry' ||
       kind === 'issueOverlap'
       ? { ...raw, id: feedId }
       : raw

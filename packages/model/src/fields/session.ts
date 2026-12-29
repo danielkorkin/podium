@@ -298,6 +298,8 @@ export const SessionLaunchConfig = z.object({
   /** The session whose conversation this one goes on with, under another agent (POD-127): its
    *  messages show above this one's. Absent: it began on its own. */
   continuesSessionId: SessionIdField.optional(),
+  /** What it is when it works for no task: `overseer` (POD-154). */
+  role: z.string().optional(),
 })
 export type SessionLaunchConfig = z.infer<typeof SessionLaunchConfig>
 

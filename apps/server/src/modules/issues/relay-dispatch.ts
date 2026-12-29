@@ -1,5 +1,6 @@
 import { MACHINE_QUERY_KINDS } from '@podium/protocol'
 import { TRPCError } from '@trpc/server'
+import { assertOverseerMay } from '../away/overseer-rules'
 import { commandAccess } from './command-ctx'
 /**
  * THE AGENT-RELAY DISPATCH ARM (POD-418).
@@ -152,7 +153,7 @@ async function sessionTitlePrime(
   actorSessionId: SessionId,
 ): Promise<string> {
   const actor = await sessionsSvc.sessionById(actorSessionId)
-  if (!actor) return ''
+  if (!actor || actor.role) return ''
   if (actor.name?.trim()) return ''
   const issueId = actor.issueId ?? (await issues.reports.issueForCwd(actor.cwd))
   if (!issueId) return ''
@@ -210,6 +211,8 @@ export function makeAgentRelayDispatch(
     if (!capabilityActsInOrReport(capability, workspaceId, 'relay')) {
       throw foreignPrincipalRefusal()
     }
+    // An overseer's list (POD-154), before any arm: the arms that read directly included.
+    assertOverseerMay(capability, `${router}.${proc}`, input)
     // The relay caller as a principal, resolved when an arm needs one.
     const relayPrincipal = async () => await sessionsSvc.principalFor(capability)
     // The relay write adapter (`write-routes/relay.ts`, POD-6593): a write whose
@@ -511,7 +514,11 @@ export function makeAgentRelayDispatch(
           if (!target || !(await sessionsSvc.mayReachSession(capability, target.sessionId))) {
             throw new TRPCError({ code: 'NOT_FOUND', message: `no session found for ${ref}` })
           }
-          const targetIssueId = target.issueId ?? (await issues.reports.issueForCwd(target.cwd))
+          // The overseer reads its person's sessions as theirs, whatever task they are on.
+          const oversees = capability.scope.kind === 'oversight'
+          const targetIssueId = oversees
+            ? undefined
+            : (target.issueId ?? (await issues.reports.issueForCwd(target.cwd)))
           if (targetIssueId) {
             await checkIssueAccess(
               {
@@ -523,7 +530,7 @@ export function makeAgentRelayDispatch(
               'write',
               targetIssueId,
             )
-          } else {
+          } else if (!oversees) {
             const isOperator = isPersonCapability(capability)
             const isParent =
               capability.actorSessionId !== undefined &&
@@ -601,7 +608,10 @@ export function makeAgentRelayDispatch(
             if (!target || !(await sessionsSvc.mayReachSession(capability, sessionId))) {
               throw new TRPCError({ code: 'NOT_FOUND', message: 'session not found' })
             }
-            const targetIssueId = target.issueId ?? (await issues.reports.issueForCwd(target.cwd))
+            const oversees = capability.scope.kind === 'oversight'
+            const targetIssueId = oversees
+              ? undefined
+              : (target.issueId ?? (await issues.reports.issueForCwd(target.cwd)))
             if (targetIssueId) {
               await checkIssueAccess(
                 { capability, ...(overrideScope ? { overrideScope: true } : {}) },
@@ -610,7 +620,7 @@ export function makeAgentRelayDispatch(
                 'write',
                 targetIssueId,
               )
-            } else {
+            } else if (!oversees) {
               // Issueless: parent/operator free; otherwise --outside-scope
               // asserts the agent got human OK.
               const isOperator = isPersonCapability(capability)

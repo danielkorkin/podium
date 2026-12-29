@@ -2973,6 +2973,69 @@ export const operations = pgTable(
   ],
 )
 
+export const overseerEntries = pgTable(
+  'overseer_entries',
+  {
+    id: textC('id').notNull().$type<SqliteRow<'overseerEntries'>['id']>(),
+    runId: textC('run_id').notNull().$type<SqliteRow<'overseerEntries'>['runId']>(),
+    ownerUserId: textC('owner_user_id')
+      .notNull()
+      .$type<SqliteRow<'overseerEntries'>['ownerUserId']>(),
+    kind: textC('kind').notNull().$type<SqliteRow<'overseerEntries'>['kind']>(),
+    body: textC('body').notNull().$type<SqliteRow<'overseerEntries'>['body']>(),
+    createdAt: isoTimestamp('created_at')
+      .notNull()
+      .$type<SqliteRow<'overseerEntries'>['createdAt']>(),
+    sessionId: textC('session_id').$type<SqliteRow<'overseerEntries'>['sessionId']>(),
+    issueId: textC('issue_id').$type<SqliteRow<'overseerEntries'>['issueId']>(),
+    promptId: textC('prompt_id').$type<SqliteRow<'overseerEntries'>['promptId']>(),
+    needs: textC('needs').$type<SqliteRow<'overseerEntries'>['needs']>(),
+    why: textC('why').$type<SqliteRow<'overseerEntries'>['why']>(),
+    optionsJson: jsonText('options_json').$type<SqliteRow<'overseerEntries'>['optionsJson']>(),
+    state: textC('state').$type<SqliteRow<'overseerEntries'>['state']>(),
+    answer: textC('answer').$type<SqliteRow<'overseerEntries'>['answer']>(),
+    settledAt: isoTimestamp('settled_at').$type<SqliteRow<'overseerEntries'>['settledAt']>(),
+    workspaceId: textC('workspace_id')
+      .notNull()
+      .$type<SqliteRow<'overseerEntries'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({ name: 'overseer_entries_pk', columns: [table.workspaceId, table.id] }),
+    index('idx_overseer_entries_run').on(
+      table.workspaceId,
+      table.runId,
+      table.ownerUserId,
+      table.id,
+    ),
+  ],
+)
+
+export const overseerRuns = pgTable(
+  'overseer_runs',
+  {
+    id: textC('id').notNull().$type<SqliteRow<'overseerRuns'>['id']>(),
+    ownerUserId: textC('owner_user_id').notNull().$type<SqliteRow<'overseerRuns'>['ownerUserId']>(),
+    startedAt: isoTimestamp('started_at').notNull().$type<SqliteRow<'overseerRuns'>['startedAt']>(),
+    sessionId: textC('session_id').$type<SqliteRow<'overseerRuns'>['sessionId']>(),
+    starts: int8('starts').notNull().default(0).$type<SqliteRow<'overseerRuns'>['starts']>(),
+    sessionStartedAt:
+      isoTimestamp('session_started_at').$type<SqliteRow<'overseerRuns'>['sessionStartedAt']>(),
+    handoverAskedAt:
+      isoTimestamp('handover_asked_at').$type<SqliteRow<'overseerRuns'>['handoverAskedAt']>(),
+    endedAt: isoTimestamp('ended_at').$type<SqliteRow<'overseerRuns'>['endedAt']>(),
+    handover: textC('handover').$type<SqliteRow<'overseerRuns'>['handover']>(),
+    handoverSource: textC('handover_source').$type<SqliteRow<'overseerRuns'>['handoverSource']>(),
+    workspaceId: textC('workspace_id').notNull().$type<SqliteRow<'overseerRuns'>['workspaceId']>(),
+  },
+  (table) => [
+    primaryKey({ name: 'overseer_runs_pk', columns: [table.workspaceId, table.id] }),
+    index('idx_overseer_runs_owner').on(table.workspaceId, table.ownerUserId, table.id),
+    uniqueIndex('overseer_runs_one_open')
+      .on(table.workspaceId, table.ownerUserId)
+      .where(sql`"ended_at" IS NULL`),
+  ],
+)
+
 export const pendingInteractions = pgTable(
   'pending_interactions',
   {
@@ -3854,6 +3917,7 @@ export const sessions = pgTable(
     agentRoute: jsonText('agent_route').$type<SqliteRow<'sessions'>['agentRoute']>(),
     continuesSessionId:
       textC('continues_session_id').$type<SqliteRow<'sessions'>['continuesSessionId']>(),
+    role: textC('role').$type<SqliteRow<'sessions'>['role']>(),
     nameSource: textC('name_source').$type<SqliteRow<'sessions'>['nameSource']>(),
     refIssueId: textC('ref_issue_id').$type<SqliteRow<'sessions'>['refIssueId']>(),
     refLetter: textC('ref_letter').$type<SqliteRow<'sessions'>['refLetter']>(),

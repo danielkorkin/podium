@@ -74,6 +74,8 @@ describe('the declared schema', () => {
       'member',
       'memoryFact',
       'messageRecord',
+      'overseerEntry',
+      'overseerRun',
       'pendingInteraction',
       'pin',
       'repo',

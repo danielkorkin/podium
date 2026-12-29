@@ -53,6 +53,8 @@ export const TABLES = [
   'memory_fact_evidence',
   'rule_corrections',
   'rule_correction_sessions',
+  'overseer_runs',
+  'overseer_entries',
   'machine_pairing_codes',
   'chatgpt_sign_in_attempts',
   'credential_sign_in_attempts',
@@ -242,6 +244,15 @@ export async function seed(store: SessionStore, tag: Tag): Promise<void> {
       createdAt: MARKED_AT,
     })
     await store.ruleCorrections.addSession(correctionId(n), { sessionId: TARGET, at: MARKED_AT })
+  }
+  // An ended and an open run of the overseer of one person (POD-154), each with an entry.
+  for (const n of [1, 2]) {
+    const run = await store.overseer.openOrGetRun(RECIPIENT, MARKED_AT)
+    await store.overseer.startSession(run.id, TARGET, MARKED_AT)
+    await store.overseer.append(run, { kind: 'accepted', body: `${tag}: entry ${n}` }, MARKED_AT)
+    if (n === 2) continue
+    await store.overseer.writeHandover(run.id, `${tag}: handover`, 'overseer')
+    await store.overseer.endRun(run.id, REMARKED_AT)
   }
   // A message and an open ask of one conversation, the same ids in both workspaces.
   await store.concertmaster.addSay({

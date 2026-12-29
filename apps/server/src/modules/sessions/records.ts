@@ -541,6 +541,8 @@ export interface SessionOwnership {
   machineId: MachineId
   status: Session['status']
   agentKind: string
+  /** The session's role (POD-154); its capability is decided by it. */
+  role?: string
 }
 
 function ownershipFields(s: {
@@ -552,6 +554,7 @@ function ownershipFields(s: {
   machineId: MachineId
   status: Session['status']
   agentKind: string
+  role?: string | undefined
 }): SessionOwnership {
   return {
     sessionId: s.sessionId,
@@ -559,6 +562,7 @@ function ownershipFields(s: {
     ...(s.issueId ? { issueId: s.issueId } : {}),
     cwd: s.cwd,
     ...(s.spawnedBy ? { spawnedBy: s.spawnedBy } : {}),
+    ...(s.role ? { role: s.role } : {}),
     machineId: s.machineId,
     status: s.status,
     agentKind: s.agentKind,
@@ -575,6 +579,7 @@ function rowOwnership(row: SessionRow) {
     machineId: row.machineId,
     status: row.status,
     agentKind: row.agentKind,
+    role: row.role ?? undefined,
   }
 }
 

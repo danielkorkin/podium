@@ -1274,6 +1274,15 @@ export const NOT_YET_GENERIC: Readonly<
       'Person memory, never edited as a record: agents write, correct and forget facts with `podium memory`, and the person edits, pins and forgets them from the Memory screen through the person-memory service (POD-7745).',
     by: 'never (memory.*)',
   },
+  overseerRun: {
+    reason:
+      'What away mode does while its person is away, written by the server: the overseer leaves its handover with `overseer.handover`, never as a record edit (POD-154).',
+    by: 'never (overseer.*)',
+  },
+  overseerEntry: {
+    reason: 'A log only the server appends to: no client and no agent writes an entry (POD-154).',
+    by: 'never (status)',
+  },
   issueOverlap: {
     reason: 'All status: found by the server from what worktrees report, never client-written.',
     by: 'never (status)',

@@ -1,7 +1,7 @@
 import { asIssueId, asSessionId } from '@podium/model'
 import { describe, expect, it } from 'vitest'
-import type { IssueViewModel } from '../values/issue-type'
 import type { SessionView } from '../session-values'
+import type { IssueViewModel } from '../values/issue-type'
 import {
   indexSessionOwnership,
   type ReferentExit,
@@ -143,6 +143,16 @@ describe('eviction leaves the ownership derivations clean', () => {
     // which is what would later feed a "deleted" badge or a removal animation.
     expect([...after.sessionsByIssue.keys()]).toEqual(['i-1'])
     expect([...after.sessionById.keys()]).toEqual(['s-1'])
+  })
+
+  it('an overseer in a task’s folder is no member of the task (POD-154)', () => {
+    const at = { cwd: '/repo/w' }
+    const held = indexSessionOwnership(
+      [session('s-1', at), session('s-2', { ...at, role: 'overseer' })],
+      [{ ...issue('i-1'), worktreePath: '/repo/w' }],
+      ['/repo/w'],
+    )
+    expect(held.sessionsByIssue.get('i-1')?.map((s) => s.sessionId)).toEqual(['s-1'])
   })
 
   it('recomputing after an eviction is stable — no heal loop', () => {

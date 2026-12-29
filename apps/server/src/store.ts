@@ -148,6 +148,7 @@ import { NeedsYouReads } from './store/needs-you'
 import { NoticesRepository } from './store/notices'
 import { NotificationFactsRepository } from './store/notification-facts'
 import { ObservationCheckpointsRepository } from './store/observation-checkpoints'
+import { OverseerRepository } from './store/overseer'
 import { ParkingFactsRepository } from './store/parking-facts'
 import { PendingUploadsRepository } from './store/pending-uploads'
 import { PersonMemoryRepository } from './store/person-memory'
@@ -1634,6 +1635,8 @@ export class SessionStore {
   readonly concertmaster: ConcertmasterRepository
   /** Facts about each person: their shared memory and their bots' own (POD-7745). */
   readonly personMemory: PersonMemoryRepository
+  /** The overseer's runs and their log (POD-154). */
+  readonly overseer: OverseerRepository
   /** What each person corrected their agents on, per project (POD-8). */
   readonly ruleCorrections: RuleCorrectionsRepository
   /** What monitors matched, waiting to be sent or already sent (POD-155). */
@@ -1876,6 +1879,7 @@ export class SessionStore {
     this.notices = new NoticesRepository(this.queries)
     this.concertmaster = new ConcertmasterRepository(this.queries)
     this.personMemory = new PersonMemoryRepository(this.queries)
+    this.overseer = new OverseerRepository(this.queries)
     this.ruleCorrections = new RuleCorrectionsRepository(this.queries)
     this.monitorNotices = new MonitorNoticesRepository(this.queries)
     this.quotaHistory = new QuotaHistoryRepository(
@@ -1982,6 +1986,7 @@ export class SessionStore {
   async removeMemberData(id: UserId, accountDeleted: boolean): Promise<void> {
     await this.personMemory.deleteOwner(id)
     await this.ruleCorrections.deleteOwner(id)
+    await this.overseer.deleteOwner(id)
     if (accountDeleted) {
       await this.notices.deleteRecipient(id)
       await this.database.memberWindowPresence.remove(this.workspaceId, id)

@@ -7,6 +7,7 @@ import { commandAccess } from '../../issues/command-ctx'
 
 import { type ContractInput, type mailSendContract, UNADDRESSABLE } from '@podium/commands'
 import { checkIssueAccess } from '../../../issue-authz'
+import { MailRefusal } from '../refusal'
 import { senderFromPrincipal } from '../service'
 import { type MailHandlerContext, mailWriter } from './context'
 
@@ -35,6 +36,9 @@ export async function sendHandler(
     resolved.kind === 'unresolvable' ? ({ kind: 'issue', id: UNADDRESSABLE } as const) : resolved
   if (to.kind === 'session') {
     await access.assertSessionTargetAccess(caller, to.id, 'messages.send')
+  } else if (caller.capability.overseer === true) {
+    // Whoever works the task reads its mail, another member's session included (POD-154).
+    throw new MailRefusal('unauthorized', 'the overseer messages sessions, not tasks')
   } else {
     // Issue-addressed: a write gated against the RESOLVED target issue
     // — messages carry urgency/lifecycle (wake →

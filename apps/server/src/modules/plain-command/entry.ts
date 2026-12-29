@@ -34,6 +34,7 @@ import type { z } from 'zod'
 import type { CommandPrincipal } from '../../command-principal'
 import { withPlainCommand } from '../../plain-command-scope'
 import type { PlainContext } from '../../write-contexts'
+import { overseerRefusal } from '../away/overseer-rules'
 import {
   coarselyPermitted,
   contractFrontDoor,
@@ -121,6 +122,13 @@ async function runThroughFrontDoor<Out>(
       outcome: 'rejected',
       refusal: { kind: 'invalid', details: parsed.details, error: parsed.error },
     }
+  }
+  // `coarselyPermitted` refused a system principal, which has no capability.
+  if (
+    call.principal.kind !== 'system' &&
+    overseerRefusal(call.principal.capability, name, parsed.input) !== undefined
+  ) {
+    return { outcome: 'rejected', refusal: { kind: 'unauthorized' } }
   }
   if (call.targetPermitted && !call.targetPermitted(call.principal, parsed.input)) {
     return { outcome: 'rejected', refusal: { kind: 'unauthorized' } }

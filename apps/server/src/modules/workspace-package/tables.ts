@@ -137,6 +137,8 @@ export const EXPORT_RULES: Readonly<Record<WorkspaceTableName, ExportRule>> = {
   notification_facts: ROWS,
   offers: ROWS,
   operations: ROWS,
+  overseer_entries: ROWS,
+  overseer_runs: ROWS,
   pending_interactions: ROWS,
   pending_uploads: ROWS,
   pins: ROWS,

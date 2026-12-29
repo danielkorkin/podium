@@ -1575,7 +1575,8 @@ export class IssueReportsModule {
     // This session and the coordinators the walk meets, each read by id
     // (POD-6160), not every session on the box.
     const self = await this.store.deps.readSessionFactsById(sessionId)
-    const own = issueId ?? self?.issueId ?? (self ? await this.issueForCwd(self.cwd) : null)
+    const own =
+      issueId ?? self?.issueId ?? (self && !self.role ? await this.issueForCwd(self.cwd) : null)
     const seat = await resolveSeat(sessionId, own, {
       row: async (id) => await this.store.row(id),
       isClosed: (row) => this.store.isClosed(row),

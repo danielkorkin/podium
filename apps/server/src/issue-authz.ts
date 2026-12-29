@@ -12,6 +12,7 @@ import {
   authorize,
   type Capability,
   type IssueAction,
+  type IssueScope,
   type UserId,
 } from '@podium/model'
 import { TRPCError } from '@trpc/server'
@@ -44,6 +45,21 @@ export {
 export interface IssueAccessReader {
   has(id: string): boolean | Promise<boolean>
   ancestorIds(id: string): string[] | Promise<string[]>
+  /** Whom the task is assigned to; only an `oversight` scope asks (POD-154). A reader without it
+   *  answers "somebody else". */
+  assigneeOf?(id: string): string | null | Promise<string | null>
+}
+
+/** The task as `authorize` needs it for this scope: its ancestry for a subtree, its assignee for
+ *  the overseer, its id alone for the rest. The one place that decides which facts are read. */
+export async function issueAuthTarget(
+  scope: IssueScope,
+  issues: Pick<IssueAccessReader, 'ancestorIds' | 'assigneeOf'>,
+  id: string,
+): Promise<{ id: string; ancestorIds?: string[]; assignee?: string | null }> {
+  if (scope.kind === 'subtree') return { id, ancestorIds: await issues.ancestorIds(id) }
+  if (scope.kind === 'oversight') return { id, assignee: (await issues.assigneeOf?.(id)) ?? null }
+  return { id }
 }
 
 /** Server issue-access ports may read durable state and therefore may yield. */
@@ -63,14 +79,12 @@ export async function checkIssueAccess(
   // Scope gate: only for an existing target issue. A member's own scope reaches
   // every task (design §4.1, POD-6288); an agent's subtree scope asks for the
   // target's ancestry; issue grants decide nothing.
-  if (!targetId || !await issues.has(targetId)) return
+  if (!targetId || !(await issues.has(targetId))) return
   const scope = caller.capability.scope
   const decision = authorize(
     caller.capability,
     action,
-    scope.kind === 'subtree'
-      ? { id: targetId, ancestorIds: await issues.ancestorIds(targetId) }
-      : { id: targetId },
+    await issueAuthTarget(scope, issues, targetId),
     { override: caller.overrideScope },
   )
   if (decision === 'confirm-required') {

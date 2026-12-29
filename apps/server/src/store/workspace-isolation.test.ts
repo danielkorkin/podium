@@ -1421,6 +1421,43 @@ const remainingGroup: Group = {
         await store.personMemory.deleteOwner(remaining.RECIPIENT)
       },
     },
+    overseer: {
+      read: async ({ store }) => {
+        const pages = []
+        for await (const page of store.overseer.runPages(1)) pages.push(page)
+        for await (const page of store.overseer.entryPages(1)) pages.push(page)
+        const open = await store.overseer.openRun(remaining.RECIPIENT)
+        const entries = await store.overseer.entries(open!)
+        return {
+          pages,
+          open,
+          entries,
+          last: await store.overseer.lastHandover(remaining.RECIPIENT),
+          runsById: await store.overseer.runsByIds([open!.id]),
+          entriesById: await store.overseer.entriesByIds(entries.map((entry) => entry.id)),
+        }
+      },
+      write: async ({ store, tag }) => {
+        const { RECIPIENT, REMARKED_AT, TARGET } = remaining
+        const run = (await store.overseer.openRun(RECIPIENT))!
+        await store.overseer.startSession(run.id, TARGET, REMARKED_AT)
+        const asked = await store.overseer.append(
+          run,
+          { kind: 'held', body: `${tag}: may I?`, state: 'open' },
+          REMARKED_AT,
+        )
+        await store.overseer.raise(asked.id)
+        await store.overseer.settle(asked.id, {
+          state: 'answered',
+          answer: `${tag}: yes`,
+          at: REMARKED_AT,
+        })
+        await store.overseer.askHandover(run.id, REMARKED_AT)
+        await store.overseer.writeHandover(run.id, `${tag}: done`, 'log')
+        await store.overseer.endRun(run.id, REMARKED_AT)
+        await store.overseer.deleteOwner(RECIPIENT)
+      },
+    },
     ruleCorrections: {
       read: async ({ store }) => ({
         project: await store.ruleCorrections.of(remaining.RECIPIENT, remaining.CORRECTED_REPO),

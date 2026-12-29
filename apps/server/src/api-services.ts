@@ -85,8 +85,8 @@ import type { SignInStatesOf } from './modules/assistant-connections/sign-ins'
 import { placeAutomation } from './modules/automations/placement'
 import { automationPromptSender, recordAutomationLaunchPrompt } from './modules/automations/prompt'
 import { AutomationsService } from './modules/automations/service'
-import { AWAY_ACTOR } from './modules/away/actor'
 import type { AwayPorts } from './modules/away/away-mode'
+import { registerOverseerHandover } from './modules/away/handover-sync-write'
 import { scanCheckouts } from './modules/checkouts/query'
 import { CloudMachineService } from './modules/cloud/machines'
 import { SandboxPlacement } from './modules/cloud/placement'
@@ -626,6 +626,8 @@ export interface ApiServiceParts {
 export const API_SYNC_REGISTRATIONS = [
   'sessions.rename',
   'sessions.title',
+  // The overseer's handover, on its run's row (POD-154).
+  'overseer.handover',
   // A person's read mark and snooze, by row (POD-8157).
   'sessions.markRead',
   'sessions.markUnread',
@@ -2097,7 +2099,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       ),
     sessionIssueId: async (sessionId) => {
       const s = await sessionRecords.byId(sessionId)
-      return s ? (s.issueId ?? (await issues.reports.issueForCwd(s.cwd))) : null
+      return s && !s.role ? (s.issueId ?? (await issues.reports.issueForCwd(s.cwd))) : null
     },
     issueInfo: async (issueId) => {
       const row = await issues.reports.getMeta(issueId)
@@ -2464,9 +2466,10 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
           ackFallback: async (sessionId, outcome, notificationFact) => {
             if ((await messages.settleNotifiable(sessionId)).length === 0) return
             const meta = await sessionRecords.byId(sessionId)
-            const issueId = meta
-              ? (meta.issueId ?? (await issues.reports.issueForCwd(meta.cwd)))
-              : null
+            const issueId =
+              meta && !meta.role
+                ? (meta.issueId ?? (await issues.reports.issueForCwd(meta.cwd)))
+                : null
             const issue = issueId ? await issues.reports.getMeta(issueId) : null
             let lastCommit: string | undefined
             if (meta) {
@@ -2513,28 +2516,6 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     monitors,
     away: {
       writer: writes.system('away.watch'),
-      createOverseerIssue: async ({ ownerUserId, repoPath, machineId }) => {
-        const writer = writes.system('away.watch')
-        const repoId = await store.repos.resolveIssueRepoId(repoPath, machineId)
-        const issue = await issues.crud.create(writer, {
-          repoPath,
-          machineId,
-          // The saved defaults: a transaction is open, so nothing may ask the repository.
-          parentBranch: await defaultParentBranch({ store }, repoId, repoPath, machineId),
-          title: 'Away mode overseer',
-          description:
-            'Keeps your agents working while you are away. Its state says what was moved on, what was decided for you and what waits for you.',
-          type: 'task',
-          ownerUserId,
-          createdByActor: AWAY_ACTOR,
-          createdByOnBehalfOf: ownerUserId,
-          startNow: false,
-          origin: 'agent',
-          audience: 'human',
-        })
-        await issues.crud.update(writer, issue.id, { stage: 'in_progress' })
-        return issue.id
-      },
     },
     afterLimit: new AfterLimitService({
       store,
@@ -2591,6 +2572,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
   assembled = services
   registerRename(syncWrite.registry, services)
   registerSessionTitle(syncWrite.registry, services)
+  registerOverseerHandover(syncWrite.registry, store)
   registerSessionUserStateCommands(syncWrite.registry, services)
   registerSessionUserStateRecord(syncWrite.registry, services)
   registerSessionLifecycleRecord(syncWrite.registry, {

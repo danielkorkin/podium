@@ -11,7 +11,7 @@
 
 import { createLogger } from '@podium/logger'
 import type { IssueId, MachineId, SessionId, UserId, WorkspaceId } from '@podium/model'
-import { spawnedByParentSessionId } from '@podium/model'
+import { OVERSEER_ROLE, spawnedByParentSessionId } from '@podium/model'
 import { TRPCError } from '@trpc/server'
 import { memberIn } from '../../capability-principal'
 import {
@@ -24,6 +24,7 @@ import {
 import { type Capability, mayReachPrivate } from '../../issue-authz'
 import { LogRate } from '../../log-rate'
 import { spanOpen } from '../../store/executor/executor'
+import { overseesNow } from '../away/oversight'
 import { type InboxPrincipalReference, inboxPrincipalFromCommand } from './inbox'
 import type { SessionRecords } from './records'
 import type { SessionAuthzStorePort } from './session-authz'
@@ -94,6 +95,24 @@ export class SessionPrincipals {
       return { workspaceId, role: 'worker', scope: { kind: 'none' } }
     }
     const attribution = { workspaceId, onBehalfOf: s.ownerUserId }
+    // THE OVERSEER (POD-154): its rights are its role AND its person's open run, read from the rows
+    // at every call and never from the stored delegation. It is on no task, so neither the
+    // attachment nor the folder below is consulted, and a run that is over leaves it nothing.
+    if (s.role === OVERSEER_ROLE) {
+      const owner = s.ownerUserId
+      const active = await overseesNow(this.ports.store, {
+        sessionId,
+        role: s.role,
+        ownerUserId: owner,
+      })
+      return {
+        role: 'worker',
+        scope: owner && active ? { kind: 'oversight', userId: owner } : { kind: 'none' },
+        overseer: true,
+        actorSessionId: sessionId,
+        ...attribution,
+      }
+    }
     // Explicit attachment wins over cwd containment (issue-as-workspace): an
     // attached / draft-bound session is scoped to ITS issue even when its cwd
     // sits in another issue's worktree (or none).

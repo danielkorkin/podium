@@ -79,6 +79,9 @@ const CREATED_AFTER_M1 = new Set([
   // Created already keyed by workspace: corrections and their sessions (POD-8).
   'rule_corrections',
   'rule_correction_sessions',
+  // Created already keyed by workspace: the overseer's runs and their log (POD-154).
+  'overseer_runs',
+  'overseer_entries',
   // Created already keyed by workspace: message side-effect and hop counters (POD-7911).
   'message_spawn_budgets',
   'session_message_hops',

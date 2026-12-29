@@ -56,6 +56,8 @@ const kindsByTable: Record<string, readonly string[]> = {
   notices: ['inboxNotice'],
   concertmaster_entries: ['concertmasterEntry'],
   memory_facts: ['memoryFact'],
+  overseer_runs: ['overseerRun'],
+  overseer_entries: ['overseerEntry'],
   effects: ['effect'],
   automations: ['automation'],
   automation_runs: ['automationRun'],
@@ -80,6 +82,10 @@ const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
     'adds subscription columns that are null or false with no backfill, which the subscription ' +
     'record omits while they are, and creates the empty monitor_notices table, which is in no ' +
     'record (POD-155)',
+  '20261229194208_overseer-runs':
+    'creates the empty overseer_runs and overseer_entries tables and adds nullable sessions.role ' +
+    'with no backfill (POD-154): no existing session has a role, and the records that carry it ' +
+    'omit it while unset, so no existing record value changes',
   '20261229024509_session-continues':
     'adds nullable sessions.continues_session_id with no backfill (POD-127): no existing session ' +
     'goes on with another, and the records that carry it omit it while unset, so no existing ' +

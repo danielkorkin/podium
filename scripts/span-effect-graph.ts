@@ -746,6 +746,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: "Deletes a monitor's row and its notices in the delivery's transaction through the ledger; change delivery follows the outermost commit (POD-155).",
   },
+  'apps/server/src/issue-authz.ts#IssueAccessReader.assigneeOf': {
+    kind: 'contained',
+    why: 'Reads whom one task is assigned to, for the overseer’s rights; it writes and publishes nothing.',
+  },
   'apps/server/src/modules/issues/service/workflow.ts#IssueGitWorkflowModule.crud': {
     kind: 'contained',
     why: 'Returns the already-composed CRUD collaborator; calling the accessor writes and publishes nothing, and its methods are walked separately.',

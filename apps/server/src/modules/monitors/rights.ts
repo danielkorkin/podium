@@ -1,18 +1,27 @@
 /** WHO MAY WATCH WHAT (POD-155): asked when a monitor is added and again before every notice. */
 import type { SessionId, UserId } from '@podium/model'
 import type { SessionStore, Subscription } from '../../store'
+import { overseesNow } from '../away/oversight'
 import { machineOfLoginRef } from './login-ref'
 
 /**
  * THE ONE CHECK FOR THE OVERSEER. An agent may watch `mine`, all of a person's work, only while it
- * is that person's away-mode overseer. Nothing says so yet: POD-154 adds the oversight scope and
- * answers here. Until then no agent may, and a person still can.
+ * is that person's away-mode overseer: the rule its other rights follow too (`overseesNow`), so a
+ * notice that comes after the person is back is not told.
  */
 export async function overseerMayWatchAll(
-  _store: SessionStore,
-  _agent: { readonly sessionId: SessionId; readonly userId: UserId },
+  store: SessionStore,
+  agent: { readonly sessionId: SessionId; readonly userId: UserId },
 ): Promise<boolean> {
-  return false
+  const row = await store.sessions.getSession(agent.sessionId)
+  return (
+    row?.ownerUserId === agent.userId &&
+    (await overseesNow(store, {
+      sessionId: agent.sessionId,
+      role: row.role,
+      ownerUserId: agent.userId,
+    }))
+  )
 }
 
 /** Who a monitor tells, as the rights need it. */

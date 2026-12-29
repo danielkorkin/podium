@@ -70,5 +70,8 @@ export async function agentCommandPrincipal(
   const sessions = modules.sessions
   if (!(await sessions.sessionRowExists(agent))) return undefined
   const principal = await sessions.principalFor(await sessions.capabilityForSession(agent))
-  return principal.kind === 'system' ? undefined : principal
+  if (principal.kind === 'system') return undefined
+  // What an overseer asked for does not run once its person is back (POD-154).
+  const { overseer, scope } = principal.capability
+  return overseer === true && scope.kind !== 'oversight' ? undefined : principal
 }

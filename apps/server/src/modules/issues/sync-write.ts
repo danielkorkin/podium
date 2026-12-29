@@ -37,6 +37,7 @@ import { TRPCError } from '@trpc/server'
 import type { ApiServices } from '../../api-services'
 import { clientRefusalCode } from '../../client-refusal'
 import type { CommandPrincipal } from '../../command-principal'
+import { issueAuthTarget } from '../../issue-authz'
 import { type DetailedSubmit, type SyncWriteEntry, SyncWriteRefused } from '../sync-write/entry'
 import { trpcErrorRefusal } from '../sync-write/family'
 import {
@@ -103,9 +104,7 @@ export async function issueTarget(
   // the handler's own default (a ship from the agent's subtree root).
   if (!targetId) return raw === undefined || raw === '' ? NO_TARGET : missingTarget()
   if (!(await access.has(targetId))) return missingTarget()
-  return scope.kind === 'subtree'
-    ? { id: targetId, ancestorIds: await access.ancestorIds(targetId) }
-    : { id: targetId }
+  return await issueAuthTarget(scope, access, targetId)
 }
 
 const missingTarget = (): SyncWriteTarget => refuseTarget({ kind: 'target-not-found' })

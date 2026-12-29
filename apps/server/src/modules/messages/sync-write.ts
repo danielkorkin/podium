@@ -36,7 +36,7 @@ import type { SyncSubmitRefusal } from '@podium/protocol'
 import { z } from 'zod'
 import type { ApiServices } from '../../api-services'
 import type { CommandPrincipal } from '../../command-principal'
-import { checkIssueAccess } from '../../issue-authz'
+import { checkIssueAccess, issueAuthTarget } from '../../issue-authz'
 import { withReadScope } from '../../store/executor/read-scope'
 import type { FrontDoorTransport } from '../front-door'
 import { commandAccess } from '../issues/command-ctx'
@@ -198,8 +198,7 @@ async function spawnTarget(
   }
   const scope = principal.capability.scope
   if (scope.kind === 'all') return NO_TARGET
-  if (scope.kind === 'owned') return { id: resolved.id }
-  return { id: resolved.id, ancestorIds: await access.ancestorIds(resolved.id) }
+  return await issueAuthTarget(scope, access, resolved.id)
 }
 
 /** The id a mail write's envelope carries (see the header). */

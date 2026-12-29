@@ -354,6 +354,8 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/issue-overlaps.ts:overlapsOfIssues', SIZES],
   ['apps/server/src/store/issue-tests.ts:ofIssues', SIZES],
   ['apps/server/src/store/saved-prompts.ts:promptsOfIds', SIZES],
+  ['apps/server/src/store/overseer.ts:runsOfIds', SIZES],
+  ['apps/server/src/store/overseer.ts:entriesOfIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:byIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:contextByIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:runningByIds', SIZES],

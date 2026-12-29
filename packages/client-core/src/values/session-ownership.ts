@@ -159,7 +159,8 @@ export function indexSessionOwnership(
       appendSession(sessionsByIssue, session.issueId, session)
       continue
     }
-    if (!worktreePath) continue
+    // The overseer works on no task, wherever its folder is (POD-154).
+    if (!worktreePath || session.role) continue
     for (const issue of issuesByWorktree.get(worktreePath) ?? []) {
       appendSession(sessionsByIssue, issue.id, session)
     }
@@ -261,11 +262,11 @@ export function sessionOwnershipStats(): { lookups: number } {
 /** Shared membership predicate after longest-root resolution. Content fields
  * deliberately do not participate. Shell policy belongs to the caller. */
 export function sessionBelongsToIssue(
-  session: Pick<SessionView, 'archived' | 'issueId'>,
+  session: Pick<SessionView, 'archived' | 'issueId' | 'role'>,
   issue: IssueMembershipRef,
   resolvedWorktree: string | null,
 ): boolean {
-  if (session.archived) return false
+  if (session.archived || session.role) return false
   if (session.issueId !== undefined) return session.issueId === issue.id
   return !!issue.worktreePath && resolvedWorktree === issue.worktreePath
 }

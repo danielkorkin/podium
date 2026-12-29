@@ -28,6 +28,7 @@ import type {
   WorkState,
 } from '@podium/model'
 import type { WriteScope } from '@podium/sync'
+import { TRPCError } from '@trpc/server'
 import type { OfferRecord, SessionRow, SessionStore } from '../../store'
 import { readIssue } from '../issues/issue-reader'
 import { type NudgeStore, nudgeMachine } from '../machine-nudges'
@@ -81,6 +82,13 @@ const SWITCH_ATTEMPTS = 3
 export type AllocatedRef =
   | { readonly refIssueId: IssueId; readonly refLetter: string }
   | { readonly refDraft: number }
+
+/** A session with a role is on no task (POD-154); the transaction that tried rolls back. */
+export class SessionRoleRefusal extends TRPCError {
+  constructor(role: string) {
+    super({ code: 'FORBIDDEN', message: `the ${role} works for no task and cannot join one` })
+  }
+}
 
 export class SessionRows {
   constructor(private readonly store: SessionRowsStore) {}
@@ -280,6 +288,8 @@ export class SessionRows {
     if (result.kind !== 'updated') return 'absent'
     const row = result.row
     if (issueId === null) return { issueId: null }
+    // The overseer works for no task (POD-154): on one, it would take that task's rights.
+    if (row.role) throw new SessionRoleRefusal(row.role)
     if (!row.refIssueId && row.refDraft == null) {
       const birth = await this.birthOf(row, issueId)
       if (birth !== undefined) await this.allocateRef(scope, id, birth)

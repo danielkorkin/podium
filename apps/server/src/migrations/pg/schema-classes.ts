@@ -195,6 +195,15 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
   git_ref_tips: {
     text: 'machine_id repo_path ref tip workspace_id',
   },
+  overseer_entries: {
+    timestamp: 'created_at settled_at',
+    json: 'options_json',
+    text: 'id run_id owner_user_id kind body session_id issue_id prompt_id needs why state answer workspace_id',
+  },
+  overseer_runs: {
+    timestamp: 'started_at session_started_at handover_asked_at ended_at',
+    text: 'id owner_user_id session_id handover handover_source workspace_id',
+  },
   project_command_approvals: {
     timestamp: 'approved_at',
     json: 'scripts',
@@ -500,7 +509,7 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
   sessions: {
     timestamp: 'created_at last_active_at last_resumed_at stopped_at oom_killed_at deleted_at',
     json: 'agent_state_json agent_route delegation launch_posture_json effective_auth credential_mismatch stopping_json start_run_json',
-    text: 'id owner_user_id agent_kind model effort requested_model requested_effort account_id credential_id login_harness cwd title origin_kind conversation_id resume_kind resume_value selected_driver_id requested_driver_id bound_driver_id bound_driver_capabilities agent_color observed_model observed_effort observed_mode plan_mode handoff_target_machine_id conversation_binding status spawn_failure durable_label name work_state machine_id spawned_by issue_id stop_reason deleted_by_issue_id deletion_source workflow_run_id workflow_step_id agent_profile_id continues_session_id name_source ref_issue_id ref_letter created_by_actor_kind created_by_actor_id created_by_on_behalf_of desired lifecycle_failure desired_by_user desired_by_agent start_waits_on pending_conversation_move_json adopt_move_id history_state history_problem workspace_id',
+    text: 'id owner_user_id agent_kind model effort requested_model requested_effort account_id credential_id login_harness cwd title origin_kind conversation_id resume_kind resume_value selected_driver_id requested_driver_id bound_driver_id bound_driver_capabilities agent_color observed_model observed_effort observed_mode handoff_target_machine_id conversation_binding status spawn_failure durable_label name work_state machine_id spawned_by issue_id stop_reason deleted_by_issue_id deletion_source workflow_run_id workflow_step_id agent_profile_id continues_session_id role name_source ref_issue_id ref_letter created_by_actor_kind created_by_actor_id created_by_on_behalf_of desired lifecycle_failure desired_by_user desired_by_agent start_waits_on pending_conversation_move_json adopt_move_id history_state history_problem workspace_id',
   },
   settings_audit_events: {
     timestamp: 'created_at',

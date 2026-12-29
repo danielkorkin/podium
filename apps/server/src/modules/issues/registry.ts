@@ -34,8 +34,8 @@ import {
 } from '@podium/model'
 import { TRPCError } from '@trpc/server'
 import type { z } from 'zod'
-import { attributionOf, connectionAgentIdentity, onBehalfOfUser } from '../../command-principal'
-import { checkIssueAccess } from '../../issue-authz'
+import { attributionOf, onBehalfOfUser } from '../../command-principal'
+import { checkIssueAccess, issueAuthTarget } from '../../issue-authz'
 import type { IssueMessageRow, Subscription } from '../../store'
 import { withReadScope } from '../../store/executor/read-scope'
 import { guardConnectionCommand } from '../assistant-connections/guard'
@@ -159,9 +159,14 @@ async function allowedActions(ctx: IssueCommandCtx, id: IssueId): Promise<IssueA
   const write = authorize(
     capability,
     'write',
-    capability.scope.kind === 'subtree'
-      ? { id, ancestorIds: await ctx.hierarchy.ancestorIds(id) }
-      : { id },
+    await issueAuthTarget(
+      capability.scope,
+      {
+        ancestorIds: async (of) => await ctx.hierarchy.ancestorIds(of),
+        assigneeOf: async (of) => (await ctx.reports.getMeta(of))?.ownerUserId ?? null,
+      },
+      id,
+    ),
   )
   return issueAllowedActions(write, personHuman(ctx) !== undefined)
 }

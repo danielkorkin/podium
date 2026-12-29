@@ -27,6 +27,8 @@ import type {
   MemoryFactWire,
   MessageRecordWire,
   NoticeWire,
+  OverseerEntryWire,
+  OverseerRunWire,
   PinWire,
   RepoProjection,
   SavedPromptWire,
@@ -171,6 +173,10 @@ export interface ReplicaRows {
   /** My facts in person memory (POD-7745), keyed `memoryFactRowId`; held while
    *  the Memory screen or a receipt reads them. */
   memoryFacts: MemoryFactWire
+  /** The overseer's runs while I was away and their entries (POD-154), keyed `overseerRowId`;
+   *  held while a view of the overseer reads them. */
+  overseerRuns: OverseerRunWire
+  overseerEntries: OverseerEntryWire
   /** Other active tasks that change the same files as one task (POD-22), keyed
    *  `issueOverlapRowId`; held while that task's page is open. */
   issueOverlaps: IssueOverlapWire
@@ -228,6 +234,8 @@ export interface ReplicaHydrateResult {
   inboxNotices: NoticeWire[]
   concertmasterEntries: ConcertmasterEntryWire[]
   memoryFacts: MemoryFactWire[]
+  overseerRuns: OverseerRunWire[]
+  overseerEntries: OverseerEntryWire[]
   issueOverlaps: IssueOverlapWire[]
   issueTestStates: IssueTestState[]
   cloudMachines: CloudMachineWire[]

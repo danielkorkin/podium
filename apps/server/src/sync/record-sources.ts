@@ -878,6 +878,9 @@ export const RECORD_SOURCES: RecordSources = {
   // Every fact about a person is a record, history included (POD-7745): a
   // forget is a remove from its owner's devices.
   memoryFact: ROW_RECORDS.memoryFact.sources,
+  // The overseer's runs and what happened in them (POD-154); a run past the 30 kept leaves.
+  overseerRun: ROW_RECORDS.overseerRun.sources,
+  overseerEntry: ROW_RECORDS.overseerEntry.sources,
   // Two active issues that change the same files (POD-22), one record for each direction.
   issueOverlap: ROW_RECORDS.issueOverlap.sources,
   // The last test run of an issue's worktree (POD-13).

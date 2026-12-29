@@ -110,6 +110,8 @@ export type ModelSchemaName =
   | 'NoticeWire'
   | 'ConcertmasterEntryWire'
   | 'MemoryFactWire'
+  | 'OverseerRunWire'
+  | 'OverseerEntryWire'
   | 'IssueOverlapWire'
   | 'IssueTestState'
   | 'AgentProfileWire'
@@ -221,6 +223,8 @@ export type EntityName =
   | 'inboxNotice'
   | 'concertmasterEntry'
   | 'memoryFact'
+  | 'overseerRun'
+  | 'overseerEntry'
   | 'issueOverlap'
   | 'issueTestState'
   | 'agentProfile'
@@ -1192,6 +1196,12 @@ const DECLARED = defineSchema({
         source: meta(),
         note: 'The session whose conversation this one goes on with, under another agent (POD-127). Absent: it began on its own.',
       },
+      role: {
+        type: 'string',
+        optional: true,
+        source: meta(),
+        note: 'What it is when it works for no task: `overseer` (POD-154). In no task list and no count.',
+      },
       historyProblem: {
         type: 'string',
         optional: true,
@@ -1464,9 +1474,10 @@ const DECLARED = defineSchema({
           "A session sits under the checkout that is the longest prefix of its cwd, which no collection rule can select. The lanes show only the sessions the policy holds (live, asking, recent, and the issueless ones of `session.noIssue`): the sidebar's visibility rule hides an older one (worklist/visible.ts).",
         subsets: {
           issueless: {
-            fields: ['issueId'],
-            test: (row: Readonly<Record<string, unknown>>) => row['issueId'] === undefined,
-            why: "The lane's sessions no explicit owner claims (`indexSessionOwnership`, session-ownership.ts:152-158: the legacy tests `issueId !== undefined`, so an explicit null still claims). They seat by containment under the issues checked out here (R3).",
+            fields: ['issueId', 'role'],
+            test: (row: Readonly<Record<string, unknown>>) =>
+              row['issueId'] === undefined && !row['role'],
+            why: "The lane's sessions no explicit owner claims, without the overseer's, which works on no issue (POD-154) (`indexSessionOwnership`, session-ownership.ts:152-158: the legacy tests `issueId !== undefined`, so an explicit null still claims). They seat by containment under the issues checked out here (R3).",
           },
         },
       }),
@@ -1943,6 +1954,58 @@ const DECLARED = defineSchema({
       replacedBy: { type: 'id', note: 'History: the fact that corrected it.' },
       validUntil: { type: 'isoDate', note: 'History: when it was corrected.' },
       pinned: { type: 'boolean', note: 'I put it in the profile from the Memory screen.' },
+    },
+  ),
+  /**
+   * MY OVERSEER'S RUNS AND THEIR LOG (POD-154): one row per time I was away, and one per thing
+   * that happened then, keyed by feed ids that name me (`overseerRowId`). Held while a view of
+   * the overseer reads them; never in the always-loaded set.
+   */
+  overseerRun: perUser(
+    'OverseerRunWire',
+    'replica:overseerRuns',
+    'One time I was away with away mode on.',
+    {
+      runId: { type: 'id', note: 'Its own id; it starts with the time I left.' },
+      ownerUserId: { type: 'id', note: 'Its person: always the principal.' },
+      startedAt: { type: 'isoDate', note: 'When the run began.' },
+      endedAt: { type: 'isoDate', note: 'When it ended; absent while it is open.' },
+      handoverAskedAt: {
+        type: 'isoDate',
+        note: 'When I came back and the overseer was asked for its handover.',
+      },
+      sessionId: { type: 'id', note: 'The overseer session now.' },
+      starts: { type: 'number', note: 'How many sessions the run has had.' },
+      handover: { type: 'string', note: 'What it left for the next run.' },
+      handoverSource: {
+        type: 'string',
+        note: '`overseer`, or `log` when Podium wrote it from the entries.',
+      },
+    },
+  ),
+  overseerEntry: perUser(
+    'OverseerEntryWire',
+    'replica:overseerEntries',
+    'One thing that happened while I was away.',
+    {
+      entryId: { type: 'id', note: 'Its own id; it starts with its time.' },
+      runId: { type: 'id', note: 'Its run.' },
+      ownerUserId: { type: 'id', note: 'Its person: always the principal.' },
+      kind: {
+        type: 'string',
+        note: '`accepted`, `decided`, `moved`, `noted`, `blocked`, `held`, `asked` or `said`; open.',
+      },
+      body: { type: 'string', note: 'What happened, or what is asked.' },
+      createdAt: { type: 'isoDate', note: 'When it happened.' },
+      sessionId: { type: 'id', note: 'The session it is about.' },
+      issueId: { type: 'id', note: 'The task it is about.' },
+      promptId: { type: 'id', note: 'The prompt it is about.' },
+      needs: { type: 'string', note: '`blocked`: what is needed from me.' },
+      why: { type: 'string', note: 'Why it could not be settled without me.' },
+      options: { type: 'object', note: 'Suggested answers, a list of strings.' },
+      state: { type: 'string', note: '`open`, `answered` or `cleared`, when it waits for me.' },
+      answer: { type: 'string', note: 'What it was answered with.' },
+      settledAt: { type: 'isoDate', note: 'When it was answered or cleared.' },
     },
   ),
   /**

@@ -445,6 +445,7 @@ export const SUPPORT_COMMAND_RULES: ReadonlyMap<string, SupportRule> = new Map<s
     ...writes('projectCommands', ['forgetApprovals', 'setOverrides']),
     ...writes('notices', ['markAllRead', 'markRead']),
     ...writes('offer', ['clear', 'set']),
+    ...writes('overseer', ['handover']),
     ...writes('records', [
       'agentProfile.create',
       'agentProfile.edit',

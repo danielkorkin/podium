@@ -165,6 +165,8 @@ export interface SessionInit {
   agentRoute?: AgentRoute
   /** The session whose conversation this one goes on with (POD-127); launch identity. */
   continuesSessionId?: SessionId
+  /** What it is when it works for no task: `overseer` (POD-154); launch identity. */
+  role?: string
   stoppedAt?: string | null
   stopReason?: 'self' | 'parent' | 'forced' | 'exited' | 'oom' | null
   /** Event time of the last kernel OOM kill observed in this session's scope. */
@@ -329,6 +331,7 @@ export class Session {
   readonly agentProfileId: string | undefined
   readonly agentRoute: AgentRoute | undefined
   readonly continuesSessionId: SessionId | undefined
+  readonly role: string | undefined
   /** Explicit issue attachment (issue-as-workspace) — mutable: the agent can
    *  re-home itself (attach) and the user can move a session between issues. */
   readonly issueId: IssueId | undefined
@@ -805,6 +808,7 @@ export class Session {
     this.agentProfileId = identity.agentProfileId
     this.agentRoute = identity.agentRoute
     this.continuesSessionId = identity.continuesSessionId
+    this.role = identity.role
     this.terminal = new SessionTerminal({
       sessionId: init.sessionId,
       agentKind: init.agentKind,

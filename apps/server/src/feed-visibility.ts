@@ -49,6 +49,7 @@ import {
   parseMemoryFactRowId,
   parseMessageRecordRowId,
   parseNoticeRowId,
+  parseOverseerRowId,
   parsePinRowId,
   parseSavedPromptId,
   parseSessionUserStateRowId,
@@ -359,6 +360,8 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
         if (entity === 'inboxNotice') return 'per-user-state'
         // A fact of person memory (POD-7745): its owner's alone; no admin read (D7).
         if (entity === 'memoryFact') return 'per-user-state'
+        // The overseer's runs and their log (POD-154): its person's alone.
+        if (entity === 'overseerRun' || entity === 'overseerEntry') return 'per-user-state'
         if (
           entity === 'session' ||
           entity === 'issueProjection' ||
@@ -597,6 +600,13 @@ export function makeFeedVisibility(deps: FeedVisibilityDeps): FeedVisibility {
         if (ref.entity === 'inboxNotice') {
           try {
             return parseNoticeRowId(ref.entityId).userId
+          } catch {
+            return null
+          }
+        }
+        if (ref.entity === 'overseerRun' || ref.entity === 'overseerEntry') {
+          try {
+            return parseOverseerRowId(ref.entityId).userId
           } catch {
             return null
           }

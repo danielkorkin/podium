@@ -61,6 +61,7 @@ async function ownerOf(
     agentKind: string
     cwd: string
     issueId?: IssueId | null
+    role?: string | null
     machineId: unknown
   },
 ): Promise<IssueId | null> {
@@ -76,6 +77,8 @@ async function ownerOf(
     if (id) return id
   }
   if (row.issueId) return row.issueId
+  // The overseer's folder is where it looks from, never a worktree it frees (POD-154).
+  if (row.role) return null
   return deepestOwner(
     (await store.issues.worktreeOwnerCandidates([row.cwd])).filter(
       (issue) => !issue.machineId || issue.machineId === row.machineId,

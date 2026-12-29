@@ -61,7 +61,7 @@ export class IssueAssistantDigestModule {
   async onSessionActivity(sessionId: SessionId, modelCall?: ModelCall): Promise<void> {
     if (!(await this.store.d.getSettings()).issues?.assistantEnabled) return
     const sess = await this.store.d.sessionById(sessionId)
-    if (!sess) return
+    if (!sess || sess.role) return
     // The live issues whose worktree could contain the session's folder, one
     // indexed read (POD-6192); the first on its machine that does, in repository order.
     const row = (await this.store.deps.store.issues.worktreeOwnerCandidates([sess.cwd])).find(

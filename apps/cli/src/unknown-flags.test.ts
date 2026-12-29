@@ -6,7 +6,6 @@ import { parseExportCrashArgs, parseLogsArgs } from './cli-lifecycle'
 import { runCommandCli } from './command-cli'
 import { runConcertmasterCli } from './concertmaster-cli'
 import { runDesktopCli } from './desktop-cli'
-import { gitCredentialMain } from './git-credential-cli'
 import { parseInstallFinishArgs } from './install-finish'
 import { instanceCliMain } from './instance-cli'
 import { runInteractionsCommand } from './interactions-cli'
@@ -18,6 +17,7 @@ import { runMachineCli } from './machine-cli'
 import { runMailCli } from './mail-cli'
 import { runMemoryCli } from './memory-cli'
 import { runOfferCli } from './offer-cli'
+import { runOverseerCli } from './overseer-cli'
 import { runPerfCli } from './perf-cli'
 import { runProfileCli } from './profile-cli'
 import { runQuotaCli } from './quota-cli'
@@ -268,6 +268,7 @@ const EVERY_SUBCOMMAND: ReadonlyArray<readonly [string, () => Promise<string>]> 
     },
   ],
   ['memory', () => failureOf(() => runMemoryCli(['recall', 'query', BOGUS], noopClient))],
+  ['overseer', () => failureOf(() => runOverseerCli(['handover', BOGUS], noopClient))],
   [
     'uninstall',
     async () => {

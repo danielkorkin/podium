@@ -531,7 +531,8 @@ export class CommandPaletteView {
   @lazy({ equals: compareShallow }) get sessions(): SessionView[] {
     return this.sessionOrder.flatMap((id) => {
       const row = commandLaunchViews(this.pool).session(id)
-      return row && row !== LOADING ? [row] : []
+      // Not the overseer (POD-154): it is no session a person looks up or resumes.
+      return row && row !== LOADING && !row.role ? [row] : []
     })
   }
   @lazy({ equals: compareShallow }) get spawnTargets(): SpawnTarget[] {

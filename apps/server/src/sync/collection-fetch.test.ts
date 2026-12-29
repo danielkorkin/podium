@@ -42,6 +42,8 @@ import {
   keyedArgument,
   matchesWhere,
   memoryFactRowId,
+  overseerId,
+  overseerRowId,
   packInstances,
   type RuleArgs,
   recordOf,
@@ -186,6 +188,12 @@ const SESSIONS: readonly PlantedSession[] = [
     id: 's-done',
     owner: 'a',
     row: { status: 'exited', issueId: 'iss_done_00' as IssueId, lastActiveAt: ago(90) },
+  },
+  // The overseer (POD-154): live, active and asking, and in no list.
+  {
+    id: 's-overseer',
+    owner: 'a',
+    row: { status: 'live', role: 'overseer', agentState: state('needs_user') },
   },
   // The builder drops a saved agent state that fails its schema; the SQL reads it as asking.
   {
@@ -346,6 +354,10 @@ async function plant(store: SessionStore): Promise<{ owner: UserId }> {
       })
     }
   }
+  for (const who of [owner, BOB]) {
+    const run = await store.overseer.openOrGetRun(who, OVERSEER_AT, `run-${who}`)
+    await store.overseer.append(run, { kind: 'accepted', body: `For ${who}` }, OVERSEER_AT)
+  }
   for (const [who, id] of [
     [owner, 'm-owner'],
     [BOB, 'm-bob'],
@@ -492,6 +504,10 @@ function membersOf(lines: readonly Line[], collection: string): Change[] {
   throw new Error(`no marker for ${collection}`)
 }
 
+const OVERSEER_AT = '2026-12-01T08:00:00.000Z'
+/** The one run each person has. */
+const runIdOf = (user: UserId): string => overseerId(OVERSEER_AT, `run-${user}`)
+
 /** The instance arguments the tests ask each collection with. */
 function argsFor(collection: Collection, user: UserId): Record<string, Scalar> {
   const one: Record<string, string> = {
@@ -507,6 +523,7 @@ function argsFor(collection: Collection, user: UserId): Record<string, Scalar> {
     issueId: 'iss_root',
     sessionId: 's-live',
     ownerUserId: user,
+    runId: runIdOf(user),
     id: one[collection.of] ?? 'absent',
   }
   return Object.fromEntries(resolveRule(collection.id).params.map((name) => [name, values[name]!]))
@@ -719,6 +736,23 @@ describe('every declared collection answers its rule (acceptance 1)', () => {
 // ---------------------------------------------------------------------------
 
 describe('a person never receives or counts a record of another (acceptance 3)', () => {
+  it('loads an overseer’s runs and log only for the person who was away', async () => {
+    for (const ownerUserId of [viewers[0]!.user, BOB]) {
+      const runId = runIdOf(ownerUserId)
+      for (const { user } of viewers) {
+        const lines = await fetchLines(user, [
+          { collection: 'overseerRun.ofOwner', args: { ownerUserId } },
+          { collection: 'overseerEntry.ofRun', args: { runId } },
+        ])
+        const mine = user === ownerUserId
+        expect(membersOf(lines, 'overseerRun.ofOwner').map((run) => run.entityId)).toEqual(
+          mine ? [overseerRowId(ownerUserId, runId)] : [],
+        )
+        expect(membersOf(lines, 'overseerEntry.ofRun')).toHaveLength(mine ? 1 : 0)
+      }
+    }
+  })
+
   it('loads memory facts and history by owner only for that person', async () => {
     for (const [ownerUserId, id] of [
       [viewers[0]!.user, 'm-owner'],

@@ -495,6 +495,7 @@ async function spawnAgentNow(
     ...(spawn.continuesSessionId !== undefined
       ? { continuesSessionId: spawn.continuesSessionId }
       : {}),
+    ...(spawn.role !== undefined ? { role: spawn.role } : {}),
     ...(spawn.credentialId !== undefined ? { credentialId: spawn.credentialId } : {}),
     ...(spawn.concertmaster ? { concertmaster: true } : {}),
     // AN ISSUE'S SESSION (POD-8400): placed and vetted by the issue's start or add-session.

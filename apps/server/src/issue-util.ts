@@ -44,6 +44,7 @@ export function sessionsForIssue<T extends IssueMemberFields>(
 /** The two fields issue membership is decided by. */
 export interface IssueMemberFields {
   issueId?: IssueId | undefined
+  role?: SessionMeta['role']
   cwd: string
 }
 
@@ -64,7 +65,9 @@ export function isIssueMember(
   issueId: IssueId | undefined,
   session: IssueMemberFields,
 ): boolean {
-  return session.issueId ? session.issueId === issueId : isMemberCwd(worktreePath, session.cwd)
+  if (session.issueId) return session.issueId === issueId
+  // A session with a role (the overseer, POD-154) works on no task, wherever its folder is.
+  return !session.role && isMemberCwd(worktreePath, session.cwd)
 }
 
 /**
@@ -122,8 +125,9 @@ export function selectMailNudgeSession(
   const live = sessions.filter((s) => s.agentKind !== 'shell' && s.status === 'live')
   if (live.length === 0) return null
   const preferred = preferIssueCoordinator(live, coordinatorSessionId)
-  return [...preferred].sort((a, b) => (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? ''))[0]!
-    .sessionId
+  return [...preferred].sort((a, b) =>
+    (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? ''),
+  )[0]!.sessionId
 }
 
 /** Prefer an issue's designated coordinator within an already-eligible target

@@ -117,6 +117,8 @@ describe('the scope set is CLOSED, with compiler-enforced totality (POD-299)', (
     // overridable, because `--outside-scope` confirms crossing an issue boundary
     // (ADR 3 D2) and must not double as a general escalation into another class.
     self: 'forbidden',
+    // The overseer writes its person's own tasks; another's needs a confirmation (POD-154).
+    oversight: 'forbidden',
   }
 
   const SCOPES: Record<IssueScope['kind'], IssueScope> = {
@@ -125,6 +127,7 @@ describe('the scope set is CLOSED, with compiler-enforced totality (POD-299)', (
     subtree: { kind: 'subtree', rootId: asIssueId('elsewhere') },
     owned: { kind: 'owned', userId: asUserId('u1') },
     self: { kind: 'self', userId: asUserId('u1') },
+    oversight: { kind: 'oversight', userId: asUserId('u1') },
   }
 
   /**
@@ -143,6 +146,7 @@ describe('the scope set is CLOSED, with compiler-enforced totality (POD-299)', (
     // The two scopes that name a person: gated by ownership, exactly as writes are.
     owned: 'forbidden',
     self: 'forbidden',
+    oversight: 'forbidden',
   }
 
   it('every declared scope kind has an explicit rule for reading another person’s entity', () => {
@@ -160,10 +164,10 @@ describe('the scope set is CLOSED, with compiler-enforced totality (POD-299)', (
     }
   })
 
-  it('the self scope is not override-liftable on an issue target', () => {
+  it('the self and oversight scopes are not override-liftable on an issue target', () => {
     // The claim above says "deliberately NOT overridable". This is the assertion
     // for it: without this, 'forbidden' could be a confirm-required in disguise.
-    for (const kind of ['self'] as const) {
+    for (const kind of ['self', 'oversight'] as const) {
       expect(authorize(cap(SCOPES[kind]), 'write', { id: 'i1' }, { override: true }), kind).toBe(
         'forbidden',
       )

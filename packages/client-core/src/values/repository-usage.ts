@@ -7,7 +7,7 @@ import {
 import { recordSliceDerivation } from '../perf/store-stats'
 import { type SessionView, sessionActivityAt } from '../session-values'
 
-type UsageSession = Pick<SessionView, 'agentKind' | 'cwd' | 'lastActiveAt' | 'activityAt'>
+type UsageSession = Pick<SessionView, 'agentKind' | 'role' | 'cwd' | 'lastActiveAt' | 'activityAt'>
 /** A session's place and its activity time (`sessionActivityAt`, POD-8048). */
 type Material = { cwd: string; activeAt: string }
 
@@ -25,7 +25,7 @@ export function createRepositoryUsageSelector() {
     const next: Material[] = []
     let changed = source === undefined
     for (const session of sessions) {
-      if (session.agentKind === 'shell') continue
+      if (session.agentKind === 'shell' || session.role) continue
       const cwd = session.cwd
       const activeAt = sessionActivityAt(session)
       const previous = material[next.length]

@@ -105,6 +105,14 @@ export type IssueScope =
    * what makes that unrepresentable rather than merely unimplemented.
    */
   | { kind: 'self'; userId: UserId }
+  /**
+   * OVERSIGHT (POD-154): the overseer of a person who is away, for as long as its run is open.
+   * It reaches that person's own sessions, reads what they may read, and writes only the tasks
+   * ASSIGNED to them. Minted live by the server from the session's role and its open run, never
+   * persisted: `SessionDelegation` has no such member, so no child can inherit it. Which commands
+   * it may use at all is a second, narrower rule (the server's `overseer-rules.ts`).
+   */
+  | { kind: 'oversight'; userId: UserId }
 
 /**
  * What a decision is ABOUT. `kind` is optional so the ~4 shipped call sites that
@@ -115,7 +123,14 @@ export type IssueScope =
  * STORE by the caller, never from a payload (ADR 3 D7).
  */
 export type AuthTarget =
-  | { kind?: 'issue'; id: string; ancestorIds?: string[] }
+  | {
+      kind?: 'issue'
+      id: string
+      ancestorIds?: string[]
+      /** Whom the task is assigned to; read for an `oversight` scope only. Absent = not known,
+       *  which that scope treats as somebody else's. */
+      assignee?: string | null
+    }
   /** An owned entity (a session, here): its owner and the grants on it. */
   | {
       kind: 'owned'
@@ -156,6 +171,12 @@ export interface Capability {
   readonly workspaceId: WorkspaceId
   role: IssueRole
   scope: IssueScope
+  /**
+   * The agent session is the person's overseer (`sessions.role`, POD-154), whether or not its run
+   * is still open. The server holds such a caller to its own command list at every front door, so
+   * once its run ended it cannot fall back to what an ordinary agent with no task may do.
+   */
+  overseer?: true
   /** The session behind this call, when the caller is an agent (relay path).
    *  Undefined for the operator/web. Threaded onto close/unblock events so the
    *  steward can skip nudging the very session that caused them (#116).
@@ -394,7 +415,10 @@ export function authorize(
   // own scope still narrows it below. Scope `all` is an issue-tree statement and
   // says nothing about whose session this is, so it cannot pass a private target.
   if (issue?.kind === 'private') {
-    const human = scope.kind === 'owned' || scope.kind === 'self' ? scope.userId : cap.onBehalfOf
+    const human =
+      scope.kind === 'owned' || scope.kind === 'self' || scope.kind === 'oversight'
+        ? scope.userId
+        : cap.onBehalfOf
     if (issue.owner === null || human === undefined || human !== issue.owner) return 'forbidden'
   }
   switch (scope.kind) {
@@ -436,6 +460,17 @@ export function authorize(
       // and not a shared entity — a `self` principal that could rename a session
       // would be an owner-or-grant capability wearing the wrong name.
       return issue.kind === 'per-user-row' && issue.userId === scope.userId ? 'allow' : 'forbidden'
+    }
+    case 'oversight': {
+      if (action === 'read') return memberDecision(scope.userId, issue)
+      // Additive is a role question here as everywhere; the command list decides what it creates.
+      if (!issue) return 'allow'
+      // The person's own session: the owner check above already decided it.
+      if (issue.kind === 'private') return 'allow'
+      // Their other records (preferences, the policy, read marks) are not the overseer's to write.
+      if (issue.kind === 'owned' || issue.kind === 'per-user-row') return 'forbidden'
+      // Not overridable: nobody is there to confirm it.
+      return issue.assignee === scope.userId ? 'allow' : 'forbidden'
     }
     default:
       return assertUnreachable(scope)

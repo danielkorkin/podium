@@ -128,7 +128,9 @@ async function sessionIssueTarget(
 ): Promise<SyncWriteTarget> {
   if (principal.kind === 'system') return undefined
   const scope = principal.capability.scope
-  if (scope.kind === 'all') return NO_TARGET
+  // The overseer reaches its person's sessions as theirs (POD-154): the owner check, which has
+  // run already, is its whole scope here.
+  if (scope.kind === 'all' || scope.kind === 'oversight') return NO_TARGET
   const issueId = session.issueId ?? (await modules.issues.reports.issueForCwd(session.cwd))
   if (!issueId) return NO_TARGET
   const access = commandAccess(modules.issues)

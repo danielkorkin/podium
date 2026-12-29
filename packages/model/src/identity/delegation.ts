@@ -87,9 +87,14 @@ export type DelegationScope = z.infer<typeof DelegationScope>
 
 /** Compile-time pin: the delegation's scope vocabulary IS the enforcement
  *  function's. Assignable in both directions, so neither side can gain or lose a
- *  member without the other. */
-const _scopeIsIssueScope: IssueScope = null as unknown as DelegationScope
-const _issueScopeIsDelegationScope: DelegationScope = null as unknown as IssueScope
+ *  member without the other.
+ *
+ *  Except `oversight` (POD-154), which must never be delegated or stored: it is minted live from
+ *  a session's role and its open run. Leaving it out here is what makes a child unable to
+ *  inherit it. */
+type DelegableScope = Exclude<IssueScope, { kind: 'oversight' }>
+const _scopeIsIssueScope: DelegableScope = null as unknown as DelegationScope
+const _issueScopeIsDelegationScope: DelegationScope = null as unknown as DelegableScope
 void _scopeIsIssueScope
 void _issueScopeIsDelegationScope
 

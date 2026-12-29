@@ -108,6 +108,8 @@ export * from './entities/message-record'
 export * from './entities/message-record-row'
 // The per-person notice inbox (credential management spec §13, POD-6881).
 export * from './entities/notice'
+// The overseer's runs and their log (POD-154).
+export * from './entities/overseer'
 export * from './entities/pending-interaction-row'
 export * from './entities/plan-mode'
 export * from './entities/repo'

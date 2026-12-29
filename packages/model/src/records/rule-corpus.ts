@@ -14,6 +14,7 @@ import { HarnessAgent } from '../entities/agent'
 import { concertmasterEntryRowId } from '../entities/concertmaster'
 import { issueOverlapRowId } from '../entities/issue-overlap'
 import { memoryFactRowId } from '../entities/memory-fact'
+import { overseerRowId } from '../entities/overseer'
 import type { IssueId, SessionId, UserId } from '../ids'
 import { issueUserStateRowId } from '../user-state/issue-state'
 import { sessionUserStateRowId } from '../user-state/session-state'
@@ -250,6 +251,16 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       agentKind: 'claude',
       lastActiveAt: ago(2),
     },
+    // The overseer (POD-154), live, active and asking: in no collection but its own `one`.
+    {
+      sessionId: 's14',
+      status: 'live',
+      archived: false,
+      role: 'overseer',
+      agentKind: 'claude',
+      agentState: { phase: 'needs_user' },
+      lastActiveAt: ago(0.1),
+    },
   ],
   issueDep: [
     { id: 'd1', fromId: 'i1', toId: 'i2', type: 'blocks' },
@@ -299,6 +310,28 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       merge: 'conflict',
       cut: false,
       updatedAt: ago(1),
+    },
+  ],
+  overseerRun: [
+    { runId: 'r1', ownerUserId: 'u1', startedAt: ago(2), endedAt: ago(1), starts: 1 },
+    { runId: 'r2', ownerUserId: 'u2', startedAt: ago(1), starts: 1 },
+  ],
+  overseerEntry: [
+    {
+      entryId: 'e1',
+      runId: 'r1',
+      ownerUserId: 'u1',
+      kind: 'accepted',
+      body: 'Chose "Merge".',
+      createdAt: ago(2),
+    },
+    {
+      entryId: 'e2',
+      runId: 'r2',
+      ownerUserId: 'u2',
+      kind: 'noted',
+      body: 'The build is slow.',
+      createdAt: ago(1),
     },
   ],
   memoryFact: [
@@ -394,6 +427,7 @@ export const CORPUS_CASES: readonly CorpusCase[] = [
   { rule: 'session.bornOf', args: { issueId: 'i2' }, expect: ['s3', 's6'] },
   { rule: 'session.bornOf', args: { issueId: 'i1' }, expect: [] },
   { rule: 'session.one', args: { id: 's5' }, expect: ['s5'] },
+  { rule: 'session.one', args: { id: 's14' }, expect: ['s14'] },
   {
     rule: 'session > issueProjection.one if',
     expect: ['s1', 's3', 's4', 's6', 's7', 's8', 's10', 's11'],
@@ -486,6 +520,12 @@ export const CORPUS_CASES: readonly CorpusCase[] = [
     args: { ownerUserId: 'u1' },
     expect: [memoryFactRowId('u1', 'm1')],
   },
+  {
+    rule: 'overseerRun.ofOwner',
+    args: { ownerUserId: 'u1' },
+    expect: [overseerRowId('u1', 'r1')],
+  },
+  { rule: 'overseerEntry.ofRun', args: { runId: 'r2' }, expect: [overseerRowId('u2', 'e2')] },
   // Body records
   { rule: 'issueBrief.ofIssue', args: { issueId: 'i2' }, expect: ['i2'] },
   { rule: 'issueDescription.ofIssue', args: { issueId: 'i2' }, expect: [] },

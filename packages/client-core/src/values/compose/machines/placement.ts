@@ -120,7 +120,7 @@ export function resolveDefaultAgent(
   if (setting && setting !== 'auto') return setting as AgentKind
   let best: SessionView | undefined
   for (const s of sessions) {
-    if (s.agentKind === 'shell') continue
+    if (s.agentKind === 'shell' || s.role) continue
     if (!best || sessionActivityAt(s) > sessionActivityAt(best)) best = s
   }
   return best && best.agentKind !== 'shell' ? best.agentKind : DEFAULT_HARNESS_AGENT

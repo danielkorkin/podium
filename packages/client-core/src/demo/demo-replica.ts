@@ -267,6 +267,8 @@ const DEMO_SLICE_KINDS = [
   'inboxNotices',
   'concertmasterEntries',
   'memoryFacts',
+  'overseerRuns',
+  'overseerEntries',
   'issueOverlaps',
   'issueTestStates',
   'cloudMachines',

@@ -779,7 +779,7 @@ export class MessageDeliveryService {
       if (!kinds.issue) continue
       const session = given ?? (await this.deps.sessions.sessionById(sessionId))
       if (session?.issueId) targets.push({ kind: 'issue', id: session.issueId })
-      else if (session) unbound.push(session)
+      else if (session && !session.role) unbound.push(session)
     }
     if (unbound.length > 0) {
       // The issues their folders belong to, in one indexed read; none when it fails.
@@ -3192,10 +3192,11 @@ export class MessageDeliveryService {
   // ---- state helpers ----
 
   private async issueForSession(
-    s: Pick<SessionMeta, 'issueId' | 'cwd'> | undefined,
+    s: Pick<SessionMeta, 'issueId' | 'cwd' | 'role'> | undefined,
   ): Promise<IssueId | null> {
     if (!s) return null
     if (s.issueId) return s.issueId
+    if (s.role) return null
     try {
       const issueId = await this.deps.issues.reports.issueForCwd(s.cwd)
       return issueId ? asIssueId(issueId) : null
@@ -3207,10 +3208,10 @@ export class MessageDeliveryService {
   /** {@link issueForSession} for many sessions: the bound ones answer
    *  themselves, the rest share one indexed folder read. */
   private async issuesForSessions(
-    sessions: readonly Pick<SessionFacts, 'sessionId' | 'issueId' | 'cwd'>[],
+    sessions: readonly Pick<SessionFacts, 'sessionId' | 'issueId' | 'cwd' | 'role'>[],
   ): Promise<Map<SessionId, IssueId | null>> {
     const out = new Map<SessionId, IssueId | null>()
-    const unbound = sessions.filter((session) => !session.issueId)
+    const unbound = sessions.filter((session) => !session.issueId && !session.role)
     let owners = new Map<string, IssueId | null>()
     try {
       if (unbound.length > 0)

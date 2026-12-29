@@ -351,6 +351,9 @@ export const sessions = sqliteTable(
     /** The session whose conversation this one goes on with, under another agent (POD-127): its
      *  messages show above this one's. A plain id: the row it names may be gone. Additive. */
     continuesSessionId: text('continues_session_id'),
+    /** What kind of agent it is when it works for no task: `overseer` (POD-154), else null.
+     *  Written once, by the server's own launch; no command and no launch input carries it. */
+    role: text(),
     nameSource: text('name_source'),
     refIssueId: text('ref_issue_id').$type<IssueId>(),
     refLetter: text('ref_letter'),
@@ -5434,6 +5437,95 @@ export const concertmasterEntries = sqliteTable(
       table.workspaceId,
       table.sessionId,
       table.number,
+    ),
+  ],
+)
+
+/**
+ * THE OVERSEER'S RUNS (POD-154; docs/design/POD-149-overseer.md §1). One row per time a person
+ * leaves while away mode is on: the session that oversees their work, how often it was started,
+ * and the handover it left for the next run. `ended_at` null is the open run, at most one per
+ * person: the unique index holds it.
+ *
+ * THE RUN IS WHAT THE OVERSEER'S RIGHTS COME FROM. A session with `sessions.role = 'overseer'`
+ * oversees only while the open run names it and no handover has been asked
+ * (`handover_asked_at` null); from then on it can write its handover and nothing else.
+ *
+ * AN ID STARTS WITH THE RUN'S START TIME, so a person's runs in id order are in time order.
+ * Synced as the record `overseerRun`, to its person's devices only. The last 30 are kept, and a
+ * run goes with its entries.
+ */
+export const overseerRuns = sqliteTable(
+  'overseer_runs',
+  {
+    id: text().notNull(),
+    ownerUserId: text('owner_user_id').$type<UserId>().notNull(),
+    startedAt: text('started_at').notNull(),
+    /** Its session now, how many this run has had, and when this one was started. */
+    sessionId: text('session_id').$type<SessionId>(),
+    starts: integer().default(0).notNull(),
+    sessionStartedAt: text('session_started_at'),
+    /** When the person came back and the overseer was asked for its handover. */
+    handoverAskedAt: text('handover_asked_at'),
+    endedAt: text('ended_at'),
+    handover: text(),
+    /** Who wrote it: `overseer`, or `log` when Podium wrote it from the entries. */
+    handoverSource: text('handover_source'),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.id], name: 'overseer_runs_pk' }),
+    // One person's runs in time order: the `overseerRun.ofOwner` collection's keys, the last
+    // handover, and the runs past the number kept.
+    index('idx_overseer_runs_owner').on(table.workspaceId, table.ownerUserId, table.id),
+    // At most one open run per person; every overseer call reads its run through it.
+    uniqueIndex('overseer_runs_one_open')
+      .on(table.workspaceId, table.ownerUserId)
+      .where(sql`"ended_at" IS NULL`),
+  ],
+)
+
+/**
+ * WHAT HAPPENED IN A RUN (POD-154; design §4), appended by the server only. `kind`: `accepted`
+ * (Podium took a recommended option), `decided`, `moved`, `noted`, `blocked`, `held`, `asked` or `said`.
+ * Each names the session or task it is about. `state` and the columns after it belong to an item
+ * that waits for the person: `open`, then `answered` or `cleared`.
+ *
+ * An id starts with the entry's time. Synced as the record `overseerEntry`, to its person's
+ * devices only; the row carries the person so the feed id can name them.
+ */
+export const overseerEntries = sqliteTable(
+  'overseer_entries',
+  {
+    id: text().notNull(),
+    runId: text('run_id').notNull(),
+    ownerUserId: text('owner_user_id').$type<UserId>().notNull(),
+    kind: text().notNull(),
+    /** What happened, or what is asked, in one or two sentences. */
+    body: text().notNull(),
+    createdAt: text('created_at').notNull(),
+    sessionId: text('session_id').$type<SessionId>(),
+    issueId: text('issue_id').$type<IssueId>(),
+    /** The prompt it is about: a `pending_interactions` id. */
+    promptId: text('prompt_id'),
+    /** `blocked` and `held`: what is needed, why it cannot be settled without the person, and a JSON list
+     *  of suggested answers. */
+    needs: text(),
+    why: text(),
+    optionsJson: text('options_json'),
+    state: text(),
+    answer: text(),
+    settledAt: text('settled_at'),
+    ...workspaceColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.id], name: 'overseer_entries_pk' }),
+    // One run's entries in order: the `overseerEntry.ofRun` collection, with no sort.
+    index('idx_overseer_entries_run').on(
+      table.workspaceId,
+      table.runId,
+      table.ownerUserId,
+      table.id,
     ),
   ],
 )

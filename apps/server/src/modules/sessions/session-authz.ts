@@ -29,6 +29,9 @@ export interface SessionAuthzStorePort {
     'get' | 'roleOf' | 'earliestAdmin' | 'queuedBeforeAuthorityChange'
   >
   readonly sessions: Pick<SessionStore['sessions'], 'loadSession' | 'getSessions'>
+  /** Whether an overseer's run is open: its rights are read from it at every call (POD-154). */
+  readonly overseer: Pick<SessionStore['overseer'], 'openRun'>
+  readonly settings: Pick<SessionStore['settings'], 'preferenceFor'>
 }
 
 export interface SessionAuthzPorts {

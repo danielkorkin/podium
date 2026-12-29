@@ -34,6 +34,7 @@ import {
   onBehalfOfUser,
 } from '../../command-principal'
 import type { Capability } from '../../issue-authz'
+import { assertOverseerMay } from '../away/overseer-rules'
 import type { SyncWriteEntry } from '../sync-write/entry'
 import { ARTIFACT_TRANSPORT, type ArtifactCall } from './artifact-effect-record'
 import {
@@ -247,6 +248,7 @@ export class IssueCommandDispatcher {
       proc
     ] as AnyIssueCommandDef
     return await Promise.resolve().then(async () => {
+      assertOverseerMay(effectiveCaller.capability, `issues.${proc}`, rawInput)
       await guardIssueCommand(effectiveCaller, commandAccess(this.deps.issues), proc, def, rawInput)
       const input: unknown = def.input.parse(rawInput)
       const entry = this.deps.syncWrite?.()

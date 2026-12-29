@@ -98,6 +98,7 @@ import './modules/cloud/return'
 // Moving a session to another machine (POD-8072): the opening is a request; each leg's end, in
 // whichever role ended it (the worker's expiry included), moves the record and creates the next.
 import './modules/sessions/handoff/move'
+import { makeOverseerFeedCapture } from './modules/away/records'
 import { makeMachineRecordCompare, storeCheckoutReach } from './modules/machines/records'
 import { MessageFeedPublisher } from './modules/message-feed/feed'
 import { makeNoticeFeedCapture } from './modules/notices/records'
@@ -363,6 +364,9 @@ function installStoreWriteHooks(
   // publishes the fact (or its removal) to its owner's devices inside its own transaction. A
   // removed member's memory goes in the removal's.
   store.personMemory.setFeedCapture(makePersonMemoryFeedCapture(writes.system('feed.personMemory')))
+  // ONE HOOK ON THE OVERSEER'S RUNS AND ENTRIES (POD-154): every write reaches its person's
+  // devices inside its own transaction.
+  store.overseer.setFeedCapture(makeOverseerFeedCapture(writes.system('feed.overseer')))
   // ONE HOOK ON THE CLOUD MACHINE WRITES (POD-8516): every write to `cloud_machines` reaches
   // the feed inside its own transaction, from a command, a job or the control plane's report.
   store.cloudMachines.setLogCommit(changeLogCommit(writes.system('feed.cloudMachines')))

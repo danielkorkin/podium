@@ -145,10 +145,10 @@ export function compareRecency(a: SessionView, b: SessionView, now: number = Dat
  * (or running a one-off command) is not something you steer from the board, so it
  * never belongs in the list, the kanban lanes, or the archived drawer. Filter it
  * out at the command-center boundary; the sidebar's worktree tree still lists
- * shells under their worktree.
+ * shells under their worktree. Away mode's overseer is no work of its person's either (POD-154).
  */
 export function withoutShells(sessions: readonly SessionView[]): SessionView[] {
-  return sessions.filter((s) => s.agentKind !== 'shell')
+  return sessions.filter((s) => s.agentKind !== 'shell' && !s.role)
 }
 
 export function groupSessions(sessions: SessionView[]): HomeGroups {

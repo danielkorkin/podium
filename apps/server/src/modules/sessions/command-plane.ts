@@ -1019,7 +1019,10 @@ export async function createSessionNow(
       ownerUserId: ownership.owner as import('@podium/model').UserId,
       binding: {
         principal: bindingPrincipalFor(ctx.principal),
-        ...(ctx.overrideScope && ctx.principal.kind !== 'system'
+        ...(ctx.overrideScope &&
+        ctx.principal.kind !== 'system' &&
+        // Never delegated (POD-154): a child gets its task's scope.
+        ctx.principal.capability.scope.kind !== 'oversight'
           ? {
               requestedScope: ctx.principal.capability.scope,
               scopeOverrideConfirmed: true,

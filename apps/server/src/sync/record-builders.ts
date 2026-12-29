@@ -76,6 +76,7 @@ export interface RecordReads {
     | 'notices'
     | 'concertmaster'
     | 'personMemory'
+    | 'overseer'
     | 'settings'
     | 'machines'
     | 'quotaHistory'
@@ -603,6 +604,8 @@ export const DATABASE_ONLY_BUILDERS: readonly Builder[] = [
   ROW_RECORDS.inboxNotice.builder,
   ROW_RECORDS.concertmasterEntry.builder,
   ROW_RECORDS.memoryFact.builder,
+  ROW_RECORDS.overseerRun.builder,
+  ROW_RECORDS.overseerEntry.builder,
   ROW_RECORDS.issueOverlap.builder,
   ROW_RECORDS.issueTestState.builder,
   pendingInteraction,

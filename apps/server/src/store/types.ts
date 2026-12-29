@@ -276,6 +276,8 @@ export interface SessionRow {
   agentRoute?: import('@podium/model').AgentRoute | null
   /** The session whose conversation this one goes on with (`continues_session_id`, POD-127). */
   continuesSessionId?: SessionId | null
+  /** `overseer`, or absent (`role`, POD-154). Its rights are never read from here alone. */
+  role?: string | null
   /** Issue-lifecycle tombstone. Tombstoned rows are excluded from active session loads. */
   deletedAt?: string | null
   /** User-facing path that created the tombstone. */

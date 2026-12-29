@@ -31,6 +31,8 @@ import type {
   LayoutWire,
   MemoryFactWire,
   NoticeWire,
+  OverseerEntryWire,
+  OverseerRunWire,
   PersonalPreferences,
   PinKind,
   PinWire,
@@ -2227,7 +2229,8 @@ export class SessionModel extends EntityModel {
 
   @lazy
   get rosterEligible(): boolean {
-    return this.exists && this.agentKind !== 'shell'
+    // The overseer (POD-154) is on no task's roster.
+    return this.exists && this.agentKind !== 'shell' && !this.role
   }
 
   @lazy get workingFact(): boolean {
@@ -2978,6 +2981,32 @@ export class MemoryFactModel extends EntityModel {
 }
 export interface MemoryFactModel extends Readonly<MemoryFactWire> {}
 
+/** ONE TIME I WAS AWAY (POD-154): held while a view of the overseer shows it. */
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: installFields installs every schema field on this prototype; the interface describes those accessors.
+export class OverseerRunModel extends EntityModel {
+  constructor(id: string, host: ModelHost) {
+    super('overseerRun', id, host)
+  }
+  /** I am still away, or the handover is still to come. */
+  @lazy get open(): boolean {
+    return this.endedAt === undefined
+  }
+}
+export interface OverseerRunModel extends Readonly<OverseerRunWire> {}
+
+/** ONE THING THAT HAPPENED IN A RUN (POD-154): held while the run's log is shown. */
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: installFields installs every schema field on this prototype; the interface describes those accessors.
+export class OverseerEntryModel extends EntityModel {
+  constructor(id: string, host: ModelHost) {
+    super('overseerEntry', id, host)
+  }
+  /** It still waits for me. */
+  @lazy get waits(): boolean {
+    return this.state === 'open'
+  }
+}
+export interface OverseerEntryModel extends Readonly<OverseerEntryWire> {}
+
 /** ANOTHER ACTIVE TASK THAT CHANGES THE SAME FILES (POD-22): held while a task's page shows it. */
 // biome-ignore lint/suspicious/noUnsafeDeclarationMerging: installFields installs every schema field on this prototype; the interface describes those accessors.
 export class IssueOverlapModel extends EntityModel {
@@ -3142,6 +3171,8 @@ export type ModelOf = {
   inboxNotice: InboxNoticeModel
   concertmasterEntry: ConcertmasterEntryModel
   memoryFact: MemoryFactModel
+  overseerRun: OverseerRunModel
+  overseerEntry: OverseerEntryModel
   issueOverlap: IssueOverlapModel
   issueTestState: IssueTestStateModel
   agentProfile: AgentProfileModel
@@ -3180,6 +3211,8 @@ export const MODEL_CLASSES: Readonly<Partial<Record<EntityName, ModelClass>>> = 
   inboxNotice: InboxNoticeModel,
   concertmasterEntry: ConcertmasterEntryModel,
   memoryFact: MemoryFactModel,
+  overseerRun: OverseerRunModel,
+  overseerEntry: OverseerEntryModel,
   issueOverlap: IssueOverlapModel,
   issueTestState: IssueTestStateModel,
   instancePreferences: InstancePreferencesModel,

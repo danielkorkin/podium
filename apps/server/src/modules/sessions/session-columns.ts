@@ -53,6 +53,7 @@ export const SESSION_COLUMN_OWNER = {
   agentProfileId: 'creation',
   agentRoute: 'creation',
   continuesSessionId: 'creation',
+  role: 'creation',
   personWroteFirst: 'creation',
   delegation: 'creation',
   createdByActorKind: 'creation',

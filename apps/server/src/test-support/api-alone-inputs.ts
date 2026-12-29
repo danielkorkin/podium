@@ -1865,6 +1865,10 @@ export const API_ALONE_INPUTS: Readonly<Record<string, readonly ApiAloneCase[]>>
   // The agent's own name is relay only: a person's submit is refused before the handler, the
   // same in every process. The relay arm is driven on the machine process (session-name test).
   'sync:sessions.title': [{ name: 'a person submits it', input: () => ({ name: 'Agent name' }) }],
+  // The overseer's own, relay only (POD-154): a person's submit is refused the same way.
+  'sync:overseer.handover': [
+    { name: 'a person submits it', input: () => ({ handover: 'Two tasks moved on.' }) },
+  ],
   // A person's read mark and snooze, by row (POD-8157).
   'trpc:sessions.markRead': throughRoute(MARK_READS, 'mark_read'),
   'sync:sessions.markRead': MARK_READS,

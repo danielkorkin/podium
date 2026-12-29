@@ -18,6 +18,7 @@ import {
   parseLayoutRowId,
   parseMemoryFactRowId,
   parseNoticeRowId,
+  parseOverseerRowId,
   parsePinRowId,
   parseSubscriptionRowId,
   parseTabOrderRowId,
@@ -33,6 +34,7 @@ import {
   type RowRecordReader,
 } from '@podium/sync/record-builders'
 import { type Column, getTableColumns, type Table } from 'drizzle-orm'
+import { overseerEntryWireOf, overseerRunWireOf } from '../modules/away/records'
 import { concertmasterEntryWireOf } from '../modules/concertmaster/records'
 import { effectOnFeed, effectRecordOf } from '../modules/effects/feed'
 import { SYSTEM_EFFECT_KINDS_OFF_FEED } from '../modules/effects/published-input'
@@ -69,6 +71,8 @@ const {
   issues,
   issueUserState,
   memoryFacts,
+  overseerEntries,
+  overseerRuns,
   notices,
   pins,
   subscriptions,
@@ -502,5 +506,32 @@ export const ROW_RECORDS = {
       all: ({ store }) => store.personMemory.factPages(RECORD_PAGE_SIZE),
     },
     memoryFactWireOf,
+  ),
+  overseerRun: rowRecord(
+    'overseerRun',
+    {
+      table: overseerRuns,
+      // The feed id names the owner first, as a memory fact's does.
+      key: { ownerUserId: overseerRuns.ownerUserId, runId: overseerRuns.id },
+    },
+    {
+      byIds: ({ store }, ids) =>
+        store.overseer.runsByIds(parsed(ids, parseOverseerRowId).map((key) => key.id)),
+      all: ({ store }) => store.overseer.runPages(RECORD_PAGE_SIZE),
+    },
+    overseerRunWireOf,
+  ),
+  overseerEntry: rowRecord(
+    'overseerEntry',
+    {
+      table: overseerEntries,
+      key: { ownerUserId: overseerEntries.ownerUserId, entryId: overseerEntries.id },
+    },
+    {
+      byIds: ({ store }, ids) =>
+        store.overseer.entriesByIds(parsed(ids, parseOverseerRowId).map((key) => key.id)),
+      all: ({ store }) => store.overseer.entryPages(RECORD_PAGE_SIZE),
+    },
+    overseerEntryWireOf,
   ),
 } as const

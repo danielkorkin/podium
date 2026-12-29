@@ -135,6 +135,9 @@ export const RELAY_ALLOWED: Readonly<Record<string, ReadonlySet<string> | null>>
   // own). The writes are reached only inside a `sync.submit` envelope; `recall`
   // and `show` read the caller's own memory.
   memory: new Set(['write', 'forget', 'correction', 'recall', 'show']),
+  // The overseer's handover (POD-154) — `podium overseer`. It names no run: the run is ALWAYS
+  // the calling session's. Reached only inside a `sync.submit` envelope.
+  overseer: new Set(['handover']),
   // An issue pin is the human's own pin record (POD-6692): `podium issue update
   // --pinned` creates or removes it through the entry point. Only pins, and the
   // pin adapter refuses any row that is not the caller's human's.

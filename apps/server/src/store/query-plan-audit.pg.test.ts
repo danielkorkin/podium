@@ -1133,7 +1133,6 @@ const PLANNER_CHOICES: ReadonlyMap<string, PlannerChoice> = new Map<string, Plan
       'conversation.recent',
       'issueProjection.recent',
       'memoryFact.recent',
-      'session.recent',
     ] as const
   ).map(
     (collection) =>

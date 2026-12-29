@@ -38,6 +38,7 @@ import { isSpawnedBy } from '@podium/model'
 import { CLIENT_REFUSAL, type RefusalCode } from '../../client-refusal'
 import { type CommandPrincipal, onBehalfOfUser } from '../../command-principal'
 import { checkIssueAccess, type IssueAccessIndex, mayReachPrivate } from '../../issue-authz'
+import { OVERSEER_RUN_OVER } from '../away/overseer-rules'
 import type { IssueTrackerCapabilities } from '../issues/service'
 
 /**
@@ -227,6 +228,12 @@ export async function assertMayCommandSession(
   // the task it sits on (Bob drives his session on Alice's task), and no scope.
   if (principal.kind === 'user') return
   const capability: Capability = principal.capability
+  if (capability.overseer === true) {
+    // THE OVERSEER (POD-154) drives its person's sessions as theirs while its run is open, whatever
+    // task they are on. Afterwards nothing it sent earlier, or confirms now, reaches one.
+    if (capability.scope.kind === 'oversight') return
+    throw new SessionGateRefusal(OVERSEER_RUN_OVER)
+  }
   const targetIssueId = session.issueId ?? (await deps.issues.issueForCwd(session.cwd))
   if (targetIssueId) {
     await checkIssueAccess(

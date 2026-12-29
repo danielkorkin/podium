@@ -71,6 +71,7 @@ import {
   type IssueId,
   joinMachinePath,
   type MachineId,
+  type OVERSEER_ROLE,
   type RepoId,
   type SessionId,
   type SessionMeta,
@@ -317,6 +318,8 @@ export interface SessionStartInput {
   agentRoute?: AgentRoute
   /** The session whose conversation this one goes on with (POD-127). */
   continuesSessionId?: SessionId
+  /** The overseer (POD-154): it works for no task, so the start gives it none, and no ref. */
+  role?: typeof OVERSEER_ROLE
   /** Nobody picked the agent named here (POD-59): the owner's rules read the prompt and may choose
    *  another. When none does, what is named here starts as given. Only with `issueId`. */
   agentByRules?: true
@@ -630,19 +633,16 @@ export class SessionStart {
       if (!norm.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: norm.reason })
       curatedName = norm.name
     }
-    const task = input.issueId
-      ? undefined
-      : await this.startTask(this.ports.writer, {
-          cwd: input.cwd,
-          agentKind,
-          ownerUserId: input.ownerUserId,
-          machineId,
-          // A sandbox has no checkout to place the task's repository by: the one it was asked for
-          // does, and the launch then moves the task to its sandbox (POD-9344).
-          ...(input.clone && (await this.ports.store.machines.getMachine(machineId))?.sandbox
-            ? { cwd: asked.cwd, machineId: input.clone.sourceRepo.machineId }
-            : {}),
-        })
+    if (input.role && input.issueId) throw new Error(`a ${input.role} session has no task`)
+    const task =
+      input.issueId || input.role
+        ? undefined
+        : await this.startTask(this.ports.writer, {
+            cwd: input.cwd,
+            agentKind,
+            ownerUserId: input.ownerUserId,
+            machineId,
+          })
     if (task?.draft) onDraft(task.issueId)
     const issueId = input.issueId ?? task?.issueId
     const sessionId = input.sessionId ?? asSessionId(randomUUID())
@@ -747,6 +747,7 @@ export class SessionStart {
       ...(agentProfileId ? { agentProfileId } : {}),
       ...(agentRoute ? { agentRoute } : {}),
       ...(input.continuesSessionId ? { continuesSessionId: input.continuesSessionId } : {}),
+      ...(input.role ? { role: input.role } : {}),
       ...(issueId ? { issueId } : {}),
       ...(input.concertmaster ? { concertmaster: true } : {}),
       ...(input.personWroteFirst && taskPrompt !== undefined ? { personWroteFirst: true } : {}),
@@ -865,6 +866,8 @@ export class SessionSpawn {
   }
 
   private async refBirth(row: SessionRow, cloning?: RepoId): Promise<RefBirth | undefined> {
+    // The overseer is on no task and in no task's numbering (POD-154).
+    if (row.role) return undefined
     if (row.issueId && (await readIssue(this.ports.store.issues, row.issueId))) {
       return { issueId: row.issueId }
     }
@@ -901,6 +904,7 @@ export class SessionSpawn {
     agentProfileId?: string
     agentRoute?: AgentRoute
     continuesSessionId?: SessionId
+    role?: string
     issueId?: IssueId
     sessionId?: SessionId
     binding?: Omit<SessionBindingSpawnInstruction, 'transitionId' | 'machineAccess' | 'issueId'>
@@ -1070,6 +1074,7 @@ export class SessionSpawn {
       ...(input.agentProfileId ? { agentProfileId: input.agentProfileId } : {}),
       ...(input.agentRoute ? { agentRoute: input.agentRoute } : {}),
       ...(input.continuesSessionId ? { continuesSessionId: input.continuesSessionId } : {}),
+      ...(input.role ? { role: input.role } : {}),
       ...(input.issueId ? { issueId: input.issueId } : {}),
       ...(input.name ? { name: input.name } : {}),
       ...(input.nameSource ? { nameSource: input.nameSource } : {}),

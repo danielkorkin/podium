@@ -1,3 +1,4 @@
+import { OVERSEER_RUN_OVER } from '../../away/overseer-rules'
 import { commandAccess } from '../../issues/command-ctx'
 /**
  * The L3 handler context for the agent-mail contracts (POD-728).
@@ -360,6 +361,11 @@ export class MailAccess {
         throw new MailRefusal('target-not-found', 'session not found')
       }
       if (caller.principal.kind === 'user') return
+      // The overseer, as in `assertMayCommandSession` (POD-154).
+      if (caller.capability.overseer === true) {
+        if (caller.capability.scope.kind === 'oversight') return
+        throw new MailRefusal('unauthorized', OVERSEER_RUN_OVER)
+      }
     }
     const issues = this.deps.issues
     const targetIssueId = target.issueId ?? (await issues.reports.issueForCwd(target.cwd))

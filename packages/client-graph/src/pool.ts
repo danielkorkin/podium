@@ -89,6 +89,8 @@ import type {
   MachineProjection,
   MemoryFactWire,
   NoticeWire,
+  OverseerEntryWire,
+  OverseerRunWire,
   PersonalPreferences,
   PinWire,
   SavedPromptWire,
@@ -315,6 +317,13 @@ export interface PoolRows {
     >
   /** POD-7745: one fact of my person memory, its feed id stamped as `id`. */
   memoryFact: Readonly<MemoryFactWire> & { readonly id: string } & Readonly<Record<string, unknown>>
+  /** POD-154: one of my overseer's runs, and one entry of a run, each its feed id stamped as `id`. */
+  overseerRun: Readonly<OverseerRunWire> & { readonly id: string } & Readonly<
+      Record<string, unknown>
+    >
+  overseerEntry: Readonly<OverseerEntryWire> & { readonly id: string } & Readonly<
+      Record<string, unknown>
+    >
   /** POD-22: another active task that changes the same files, its feed id stamped as `id`. */
   issueOverlap: Readonly<IssueOverlapWire> & { readonly id: string } & Readonly<
       Record<string, unknown>

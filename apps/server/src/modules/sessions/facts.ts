@@ -87,6 +87,8 @@ export interface SessionFacts {
   /** EXPLICIT issue attachment only. The other half of issue membership; see
    *  {@link isIssueMember} for the precedence rule the two obey together. */
   issueId?: IssueId
+  /** What the session does for its owner instead of working on an issue (POD-154). */
+  role?: SessionMeta['role']
   machineId: MachineId
   status: SessionMeta['status']
   archived: boolean
@@ -166,6 +168,7 @@ function factsOf(session: SessionIdentity & SessionDurableFields): SessionFacts 
     agentKind: session.agentKind,
     cwd: session.cwd,
     ...(session.issueId ? { issueId: session.issueId } : {}),
+    ...(session.role ? { role: session.role } : {}),
     machineId: session.machineId,
     status: session.status,
     archived: session.archived === true,

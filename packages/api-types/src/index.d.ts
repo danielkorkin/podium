@@ -5129,6 +5129,7 @@ type Output_issues_get = (null) | ({
             value: string;
         };
         revision?: number | undefined;
+        role?: string | undefined;
         sessionId: string & z.BRAND<"SessionId">;
         spawnFailure?: string | undefined;
         spawnedBy?: string | undefined;

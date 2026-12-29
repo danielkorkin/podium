@@ -332,7 +332,9 @@ export class SessionReadToolkit {
     if (!target) throw new TRPCError({ code: 'NOT_FOUND', message: `no session found for ${ref}` })
     await this.logRead('session.status_read', target.sessionId, reader)
     const issues = this.deps.issues
-    const issueId = target.issueId ?? (await issues.reports.issueForCwd(target.cwd))
+    const issueId = target.role
+      ? undefined
+      : (target.issueId ?? (await issues.reports.issueForCwd(target.cwd)))
     // Full wire is intentional: status surfaces the derived panel todo projection.
     const issue = issueId ? await issues.reports.get(issueId) : null
     const [log, status] = await Promise.all([

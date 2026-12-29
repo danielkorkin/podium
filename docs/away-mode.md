@@ -31,22 +31,35 @@ It cannot answer:
 
 ## The overseer
 
-Podium starts one agent, your default one, on a task called “Away mode overseer”. It hears about
-sessions that have been stopped for 90 seconds while their task is in planning or in progress, and
-about prompts that could not be answered. It reads them, tells the agent the next step, or works
-around the problem. When agents run out of work it starts ready tasks you already accepted.
+Podium starts one agent, your default one, as your overseer. It has no task of its own, so it does
+not appear among your tasks or in their counts. It hears about sessions that have been stopped for 90
+seconds while their task is in planning or in progress, and about prompts that could not be answered.
+It reads them, tells the agent the next step, or works around the problem. When agents run out of work
+it starts ready tasks you already accepted. One session is reported to it at most every 10 minutes, so
+a session that keeps stopping does not loop. Sessions without a task get their prompts answered but
+are not reported.
 
-It is told not to edit code, merge, publish or spend money, and never to write that you approved
-something. These are instructions, not a technical barrier. One session is reported to it at most
-every 10 minutes, so a session that keeps stopping does not loop. Sessions without a task get their
-prompts answered but are not reported.
+What it may do is enforced by the server, not only written in its instructions:
 
-Podium's own limits on agents, the overseer included, prevent accidents. The `podium` command
-refuses the switch that would let an agent act as you on the Podium that runs it. But agents run
-under your account on this computer, so one that set out to get around the limits could.
+| It can | It cannot |
+|---|---|
+| Read, message, continue and stop your own sessions | Reach another member's sessions |
+| Read the tasks you can see | Create, close, archive or delete a task, or accept a proposal |
+| Comment on your tasks, change their stage and start them | Approve gated operations |
+| Start an agent on a task that exists | Change your settings, or act once you are back |
 
-If the overseer ends, Podium starts it again, three times in all. When you are back it stops, and
-its task says what moved on, what it decided for you and what still waits for you.
+An agent it starts gets only the rights of the task it works on. The overseer is also told not to edit
+code, merge, publish or spend money, and never to write that you approved something; those are
+instructions, not a technical barrier.
+
+Each time away is one run with a new overseer. It is given what the last one left for it, and Podium
+logs each prompt and offer it accepts. If the overseer ends, Podium starts another, three times in all
+in one run, and gives it the log so far.
+
+When you turn away mode off, the overseer loses its rights at once. Within 15 seconds Podium asks it
+for a handover: what moved on, what it decided for you and what still waits for you. It has three
+minutes to write it, then its session is parked. If none comes, Podium writes one from the log. The
+last 30 runs are kept, and only you can see them.
 
 Away mode uses tokens for as long as it is on.
 

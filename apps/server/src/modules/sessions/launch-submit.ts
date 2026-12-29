@@ -14,7 +14,7 @@ import {
   asMutationId,
   type CredentialId,
   mintDeviceId,
-  type PlanMode,
+  type OVERSEER_ROLE,
   type SessionId,
   type UserId,
 } from '@podium/model'
@@ -241,6 +241,8 @@ export interface DirectSpawn {
   readonly agentRoute?: AgentRoute
   /** The session whose conversation it goes on with, archived by the start (POD-127). */
   readonly continuesSessionId?: SessionId
+  /** The overseer (POD-154): only the server's own start of a run names it. */
+  readonly role?: typeof OVERSEER_ROLE
   readonly credentialId?: CredentialId | null
   readonly concertmaster?: boolean
   /**
@@ -290,6 +292,7 @@ export async function spawnThroughLaunchRecord(
         ...(spawn.agentProfileId ? { agentProfileId: spawn.agentProfileId } : {}),
         ...(spawn.agentRoute ? { agentRoute: spawn.agentRoute } : {}),
         ...(spawn.continuesSessionId ? { continuesSessionId: spawn.continuesSessionId } : {}),
+        ...(spawn.role ? { role: spawn.role } : {}),
         ...(spawn.credentialId !== undefined ? { credentialId: spawn.credentialId } : {}),
         ...(spawn.wakeMessageId ? { wakeMessageId: spawn.wakeMessageId } : {}),
         ...(spawn.issueSession ? { issueSession: spawn.issueSession } : {}),

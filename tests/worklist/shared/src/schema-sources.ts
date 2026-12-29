@@ -65,6 +65,8 @@ import {
   MessageLedgerWire,
   MessageRecordWire,
   NoticeWire,
+  OverseerEntryWire,
+  OverseerRunWire,
   PersonalPreferences,
   PinWire,
   RepoProjection,
@@ -120,6 +122,8 @@ export const MODEL_SCHEMAS: Readonly<Record<ModelSchemaName, ShapeCarrier>> = {
   InstancePreferences,
 
   NoticeWire,
+  OverseerEntryWire,
+  OverseerRunWire,
   ConcertmasterEntryWire,
   MemoryFactWire,
   IssueOverlapWire,

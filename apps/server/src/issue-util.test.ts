@@ -160,7 +160,6 @@ describe('selectMailNudgeSession (agent mail #103)', () => {
   })
 })
 
-
 it.each([
   ['/repo/wt', '/repo/wt/src', '/repo/wt-other'],
   ['C:\\repo\\wt\\', 'c:/REPO/wt/src', 'C:\\repo\\wt-other'],
@@ -169,4 +168,6 @@ it.each([
   expect(isMemberCwd(root, child)).toBe(true)
   expect(isMemberCwd(root, sibling)).toBe(false)
   expect(sessionsForIssue(root, [sess(child), sess(sibling)])).toEqual([sess(child)])
+  // An overseer works on no task, wherever its folder is (POD-154).
+  expect(sessionsForIssue(root, [{ ...sess(child), role: 'overseer' as const }])).toEqual([])
 })

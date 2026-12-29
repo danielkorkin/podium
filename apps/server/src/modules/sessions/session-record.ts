@@ -62,6 +62,7 @@ export interface SessionIdentity {
   readonly agentProfileId: string | undefined
   readonly agentRoute: AgentRoute | undefined
   readonly continuesSessionId: SessionId | undefined
+  readonly role: string | undefined
 }
 
 /**
@@ -97,6 +98,7 @@ export function identityFromInit(init: StoredSessionInit): SessionIdentity {
     agentProfileId: init.agentProfileId,
     agentRoute: init.agentRoute,
     continuesSessionId: init.continuesSessionId,
+    role: init.role,
   }
 }
 
@@ -305,6 +307,7 @@ export function projectSessionRow(
     agentProfileId: s.agentProfileId ?? null,
     agentRoute: s.agentRoute ?? null,
     continuesSessionId: s.continuesSessionId ?? null,
+    role: s.role ?? null,
   }
 }
 
@@ -393,6 +396,7 @@ export function storedSessionInit(
     ...(r.agentProfileId ? { agentProfileId: r.agentProfileId } : {}),
     ...(r.agentRoute ? { agentRoute: r.agentRoute } : {}),
     ...(r.continuesSessionId ? { continuesSessionId: r.continuesSessionId } : {}),
+    ...(r.role ? { role: r.role } : {}),
     archived: r.archived,
     ...(r.concertmaster ? { concertmaster: true } : {}),
     ...(r.historyState ? { historyState: r.historyState } : {}),
@@ -556,6 +560,7 @@ export function projectSessionMeta(s: SessionIdentity, d: SessionDurableFields):
     ...(s.agentProfileId ? { agentProfileId: s.agentProfileId } : {}),
     ...(s.agentRoute ? { agentRoute: s.agentRoute } : {}),
     ...(s.continuesSessionId ? { continuesSessionId: s.continuesSessionId } : {}),
+    ...(s.role ? { role: s.role } : {}),
   }
 }
 

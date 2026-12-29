@@ -171,6 +171,10 @@ export const SYSTEM_WRITE_ORIGINS = {
     what: "each person's memory facts, from every write to the memory_facts table (an agent's write, reinforce or correction, a forget, the person's edit or pin, a removed member's memory; POD-7745)",
     kind: 'mirror',
   },
+  'feed.overseer': {
+    what: "the overseer's runs and their entries, from every write to the overseer_runs and overseer_entries tables (a run's start, restart, handover and end, an entry, a removed member's runs; POD-154)",
+    kind: 'mirror',
+  },
   'feed.instancePreferences': {
     what: "the instance settings record, from every write of the settings blob (an admin's edit, a deployment write, the server's telemetry identity)",
     kind: 'mirror',

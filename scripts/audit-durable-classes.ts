@@ -876,6 +876,8 @@ export const DURABLE_STORES: readonly DurableStore[] = [
       'Background job rows (POD-7291): work a worker runs once due, with its hold and due time. Scheduling state; the data each job reads and writes belongs to its own classified tables.',
   },
   { store: 'memory_facts', kind: 'drizzle-table', row: 'per-user-state-family' },
+  { store: 'overseer_runs', kind: 'drizzle-table', row: 'per-user-state-family' },
+  { store: 'overseer_entries', kind: 'drizzle-table', row: 'per-user-state-family' },
   { store: 'memory_fact_evidence', kind: 'drizzle-table', row: 'per-user-state-family' },
   { store: 'rule_corrections', kind: 'drizzle-table', row: 'per-user-state-family' },
   { store: 'rule_correction_sessions', kind: 'drizzle-table', row: 'per-user-state-family' },

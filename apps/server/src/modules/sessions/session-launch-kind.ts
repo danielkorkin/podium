@@ -19,6 +19,7 @@ import {
   CredentialIdField,
   MachineIdField,
   NewSessionId,
+  OVERSEER_ROLE,
   RepoIdField,
   type SessionId,
   SessionIdField,
@@ -161,6 +162,11 @@ export const SessionLaunchInput = sessionCommandPlaneInputs.create
         agentRoute: AgentRoute.optional(),
         /** The session whose conversation the child goes on with (POD-127). */
         continuesSessionId: SessionIdField.optional(),
+        /**
+         * The overseer (POD-154). `admit` refuses a caller's `spawnAgent` whole, so only the
+         * server's own `createInUnit` can write it; no start or spawn command has the field.
+         */
+        role: z.literal(OVERSEER_ROLE).optional(),
         /** The credential the spawn named, resolved by its write (`null`: none). */
         credentialId: CredentialIdField.nullable().optional(),
         /** Born a Concertmaster (POD-7720): a Concertmaster's teammate. */

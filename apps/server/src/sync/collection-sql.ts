@@ -61,6 +61,7 @@ import {
   issueOverlapRowId,
   issueUserStateRowId,
   memoryFactRowId,
+  overseerRowId,
   type PageSpec,
   type RuleArgs,
   type Scalar,
@@ -100,6 +101,8 @@ const {
   issueUserState,
   memoryFacts,
   offers,
+  overseerEntries,
+  overseerRuns,
   sessions,
   sessionUserState,
   snoozes,
@@ -168,6 +171,7 @@ const SESSION_FIELDS: Fields = {
   issueId: plain(sessions, sessions.issueId),
   refIssueId: plain(sessions, sessions.refIssueId),
   agentKind: plain(sessions, sessions.agentKind),
+  role: plain(sessions, sessions.role),
   lastActiveAt: plain(sessions, sessions.lastActiveAt),
   offer: () => ({ sql: sessionOffer(), type: 'timestamp' }),
   agentState: (d) => ({ sql: sessionAgentState(d), type: 'json' }),
@@ -401,6 +405,20 @@ const TABLES = {
       createdAt: plain(memoryFacts, memoryFacts.createdAt),
     },
     { idOf: (keys) => memoryFactRowId(String(keys[0]), String(keys[1])) },
+  ),
+  // One person's runs, in the order of `idx_overseer_runs_owner`, and one run's entries, in the
+  // order of `idx_overseer_entries_run` (POD-154).
+  overseerRun: table(
+    overseerRuns,
+    [overseerRuns.ownerUserId, overseerRuns.id],
+    { ownerUserId: plain(overseerRuns, overseerRuns.ownerUserId) },
+    { idOf: (keys) => overseerRowId(String(keys[0]), String(keys[1])) },
+  ),
+  overseerEntry: table(
+    overseerEntries,
+    [overseerEntries.ownerUserId, overseerEntries.id],
+    { runId: plain(overseerEntries, overseerEntries.runId) },
+    { idOf: (keys) => overseerRowId(String(keys[0]), String(keys[1])) },
   ),
 } as const satisfies Readonly<Record<string, CollectionTable>>
 

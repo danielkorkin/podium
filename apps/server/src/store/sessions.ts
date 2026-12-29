@@ -601,6 +601,7 @@ const liveSessionsWithoutRef = prepared((db, t) =>
         isNull(t.sessions.refIssueId),
         isNull(t.sessions.refDraft),
         isNull(t.sessions.deletedAt),
+        isNull(t.sessions.role),
       ),
     )
     .orderBy(asc(t.sessions.createdAt), asc(t.sessions.id))
@@ -646,6 +647,7 @@ const refBackfillCandidates = dialectPrepared<
         WHERE ${S_IN_WORKSPACE} AND ${REFLESS} AND s.issue_id IS NOT NULL
           AND EXISTS (SELECT 1 FROM ${t.issues} AS i WHERE i.workspace_id = s.workspace_id AND i.id = s.issue_id)
     )`,
+          isNull(t.sessions.role),
         ),
       )
       .orderBy(asc(t.sessions.createdAt), asc(t.sessions.id))
@@ -673,6 +675,7 @@ const refBackfillCandidates = dialectPrepared<
         WHERE ${S_IN_WORKSPACE} AND ${REFLESS} AND s.issue_id IS NOT NULL
           AND EXISTS (SELECT 1 FROM ${t.issues} AS i WHERE i.workspace_id = s.workspace_id AND i.id = s.issue_id)
     )`,
+          isNull(t.sessions.role),
         ),
       )
       .orderBy(asc(t.sessions.createdAt), asc(t.sessions.id))
@@ -820,6 +823,8 @@ const claimRefOfSession = prepared((db, t) =>
           isNull(t.sessions.deletedAt),
           isNull(t.sessions.refIssueId),
           isNull(t.sessions.refDraft),
+          // The overseer is on no task and in no task's numbering (POD-154).
+          isNull(t.sessions.role),
         ),
       )
       .returning({ id: t.sessions.id }),
@@ -973,6 +978,7 @@ export function sessionColumnValues(row: SessionRow) {
     agentProfileId: row.agentProfileId ?? null,
     agentRoute: row.agentRoute ? JSON.stringify(row.agentRoute) : null,
     continuesSessionId: row.continuesSessionId ?? null,
+    role: row.role ?? null,
     refIssueId: row.refIssueId ?? null,
     refLetter: row.refLetter ?? null,
     refDraft: row.refDraft ?? null,
@@ -3682,6 +3688,7 @@ function mapSession(r: SessionSelect): SessionRow {
     agentProfileId: r.agentProfileId ?? null,
     ...decodeAgentRoute(r.agentRoute),
     ...(r.continuesSessionId ? { continuesSessionId: r.continuesSessionId as SessionId } : {}),
+    ...(r.role ? { role: r.role } : {}),
     deletedAt: r.deletedAt ?? null,
     deletionSource: (r.deletionSource as SessionDeletionSource | null) ?? null,
     deletedByIssueId: r.deletedByIssueId ?? null,

@@ -641,7 +641,8 @@ export function createSessionQuestions(
       }
     },
     set(id, row) {
-      if (!row) {
+      // A session with a role (the overseer, POD-154) is in no triage, recency or count answer.
+      if (!row || row.role) {
         setFacts(id, undefined)
         return
       }

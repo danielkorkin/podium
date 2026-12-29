@@ -50,6 +50,7 @@ import type {
 import { type CommandPrincipal, onBehalfOfUser } from '../../command-principal'
 import { isSupportPrincipal, supportMaySubmit } from '../../support-access'
 import { outsideWriteProvenance, withWriteProvenance } from '../../write-provenance'
+import { overseerRefusal } from '../away/overseer-rules'
 import { coarselyPermitted, parseCommandInput } from '../front-door'
 import { scopedMutationId } from './legacy-receipt'
 import {
@@ -221,6 +222,12 @@ export class SyncWriteEntry {
     const parsed = parseCommandInput(command.input, envelope.input)
     if (!parsed.ok) return answer(rejected({ kind: 'invalid', details: parsed.details }))
     const input: unknown = parsed.input
+    // An overseer uses what its own list names, confirmed or not (POD-154).
+    const overseer =
+      principal.kind === 'system'
+        ? undefined
+        : overseerRefusal(principal.capability, envelope.command, input)
+    if (overseer !== undefined) return answer(rejected({ kind: 'unauthorized', message: overseer }))
 
     // 4. The target check, live, on the parsed input.
     const confirmed = envelope.confirmed === true
