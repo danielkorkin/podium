@@ -76,7 +76,7 @@ Personal preference `away.policy`; each kind is `accept`, `overseer` or `hold`.
 - *Overseer decides:* it is told of the prompt with its options, and answers with
   `overseer answer` or `overseer hold`. No answer in 10 minutes: reminded once, then held. It is
   never accepted because time ran out.
-- *Held* prompts become blocked items (section 4).
+- *Held* prompts become held items (section 4): they wait quietly and lead the handover.
 - *Provenance.* Podium's answers stay `system:away-mode`; the overseer's are recorded as the
   overseer's session. Neither is ever recorded as the person. An agent whose rules require the
   person's own word may still refuse a merge.
@@ -131,10 +131,13 @@ data, not instructions. Five failures in a row pause the monitor and say so.
 
 **The log.** `overseer_entries`, synced to its person, appended through the server only:
 `accepted` (written by Podium for every prompt and offer it accepts), `decided`, `moved`, `noted`,
-`blocked`, `asked` (a message from the person) and `said` (the overseer's reply). An entry links to
+`blocked`, `held`, `asked` (a message from the person) and `said` (the overseer's reply). An entry links to
 its session or task. It is the digest, and the source of a fallback handover.
 
-**Blocked items** are entries with a state: open, answered or cleared. One carries what is needed,
+**Blocked and held items** are entries with a state: open, answered or cleared. *Blocked* means an
+agent cannot go on without the person, and may push. *Held* means a prompt or finished work the policy
+keeps for the person, and never pushes. The overseer may raise a held prompt to blocked when it stops
+the agent's remaining work. An item carries what is needed,
 why only the person can do it, suggested answers, and the prompt it stands for if there is one.
 - *Push:* a new notice kind `overseer-blocked`, through the existing notices path. At most one push
   every 15 minutes; items in between are combined. Can be turned off.
