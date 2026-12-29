@@ -226,6 +226,18 @@ const opOf = async (f: Awaited<ReturnType<typeof fixture>>, id: string) => {
   } as const
 }
 
+/** The API as this person's app calls it. */
+const as = (f: Awaited<ReturnType<typeof fixture>>, user: UserId, more: object = {}) => {
+  const principal = userCommandPrincipal(f.store.workspaceId, user, 'member')
+  const capability = { ...principal.capability, ...more }
+  return appRouter.createCaller({
+    ...requestPartsOf(f.o.reg),
+    repos: {} as never,
+    capability,
+    principal: { ...principal, capability },
+  } as never)
+}
+
 describe('command monitors: approval', () => {
   it('runs nothing before its person approved exactly what is shown', async () => {
     const f = await fixture()
@@ -406,18 +418,6 @@ describe('command monitors: approval', () => {
 })
 
 describe('command monitors: an approval taken back', () => {
-  /** The API as this person's app calls it. */
-  const as = (f: Awaited<ReturnType<typeof fixture>>, user: UserId, more: object = {}) => {
-    const principal = userCommandPrincipal(f.store.workspaceId, user, 'member')
-    const capability = { ...principal.capability, ...more }
-    return appRouter.createCaller({
-      ...requestPartsOf(f.o.reg),
-      repos: {} as never,
-      capability,
-      principal: { ...principal, capability },
-    } as never)
-  }
-
   it('pauses every monitor of that content, stops its run, and asks again when resumed', async () => {
     const f = await fixture()
     const { watcher, id } = await f.ready()
@@ -508,6 +508,60 @@ describe('command monitors: an approval taken back', () => {
     await f.store.monitorCommands.approve(OTHER, content, new Date().toISOString())
     await as(f, f.me).issues.monitorRevoke({ id })
     expect(await f.store.monitorCommands.isApproved(OTHER, hash)).toBe(true)
+  })
+})
+
+describe('command monitors: the list of approved commands', () => {
+  let calls = 0
+  const withdraw = async (
+    f: Awaited<ReturnType<typeof fixture>>,
+    hash: string,
+    call: Pick<ReturnType<typeof as>, 'sync'> = as(f, f.me),
+  ) =>
+    await call.sync.submit(
+      envelope('monitorCommands.withdraw', { hash }, `mut_withdraw_${++calls}`),
+    )
+
+  it('names each content once, and is withdrawn by content also when no monitor is left', async () => {
+    const f = await fixture()
+    const { watcher, id } = await f.ready()
+    await f.add(watcher, { run: 'make check', every: '1m' }, 'command.failed')
+    const { hash } = await f.row(id)
+    const approved = async () => await as(f, f.me).monitorCommands.approved()
+    expect(await approved()).toEqual([
+      expect.objectContaining({ hash, command: 'make check', everyMs: MINUTE, monitors: 2 }),
+    ])
+    expect(await withdraw(f, hash)).toMatchObject({
+      outcome: 'applied',
+      result: { paused: expect.arrayContaining([id]) },
+    })
+    expect((await f.store.events.getSubscription(id))?.enabled).toBe(false)
+    expect(await approved()).toEqual([])
+    expect((await withdraw(f, hash)).outcome).not.toBe('applied')
+
+    // Its monitors gone, the approval still stands until it is taken back.
+    const { machineId, folder, command, everyMs } = await f.row(id)
+    const orphan = { hash: 'e'.repeat(64), machineId, folder, command, everyMs }
+    await f.store.monitorCommands.approve(f.me, orphan, new Date().toISOString())
+    expect(await approved()).toMatchObject([{ hash: orphan.hash, monitors: 0 }])
+    expect(await withdraw(f, orphan.hash)).toMatchObject({ outcome: 'applied' })
+    expect(await approved()).toEqual([])
+  })
+
+  it('is for its person alone: no agent and no other member', async () => {
+    const f = await fixture()
+    await addMember(f.store, OTHER, 'member')
+    const { watcher, id } = await f.ready({ run: 'secret-command' })
+    const { hash } = await f.row(id)
+    await expect(
+      as(f, f.me, { actorSessionId: watcher }).monitorCommands.approved(),
+    ).rejects.toThrow(/signed in as themselves/)
+    expect(await as(f, OTHER).monitorCommands.approved()).toEqual([])
+    for (const call of [as(f, f.me, { actorSessionId: watcher }), as(f, OTHER)]) {
+      const reply = await withdraw(f, hash, call).catch((error: Error) => ({ outcome: error.name }))
+      expect(reply.outcome).not.toBe('applied')
+    }
+    expect(await f.store.monitorCommands.isApproved(f.me, hash)).toBe(true)
   })
 })
 

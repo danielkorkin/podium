@@ -1931,6 +1931,8 @@ const machineReportsGroup: Group = {
         monitors: await store.monitorCommands.monitorsOf(PERSON, MONITOR_HASH),
         approved: await store.monitorCommands.isApproved(PERSON, MONITOR_HASH),
         other: await store.monitorCommands.isApproved(PERSON, 'f'.repeat(64)),
+        approvals: await store.monitorCommands.approvalsOf(PERSON),
+        counts: [...(await store.monitorCommands.countsByContent(PERSON))],
       }),
       write: async ({ store, tag }) => {
         const row = await store.monitorCommands.get(MONITOR)

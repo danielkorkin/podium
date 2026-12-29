@@ -36,6 +36,7 @@ import {
   USAGE_QUERIES,
 } from './modules/misc-queries'
 import { MODEL_QUERIES } from './modules/models/queries'
+import { MONITOR_COMMANDS_QUERIES } from './modules/monitor-commands/queries'
 import { NOTICE_QUERIES } from './modules/notices/queries'
 import { operationProcedures } from './modules/operations/trpc'
 import { AWAY_QUERIES, OVERSEER_QUERIES } from './modules/overseer/queries'
@@ -289,6 +290,7 @@ export const appRouter = t.router({
   // through the relay (`podium memory recall | show`).
   memory: t.router(queryProcedures('memory', MEMORY_QUERIES)),
   // A person's own commands for a project (POD-18); its writes are on `sync.submit`.
+  monitorCommands: t.router(queryProcedures('monitorCommands', MONITOR_COMMANDS_QUERIES)),
   projectCommands: t.router(queryProcedures('projectCommands', PROJECT_COMMANDS_QUERIES)),
   // shells: server-owned dock-shell mapping (POD-4436) — per user, per worktree
   // → shell session, so the same dock shell opens on every device. Tab shells

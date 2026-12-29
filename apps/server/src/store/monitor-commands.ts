@@ -7,8 +7,8 @@
  * of a request the server filed. Not synced, so no write here is captured.
  */
 import type { UserId } from '@podium/model'
-import { eq, sql } from 'drizzle-orm'
-import type { monitorCommands } from '../migrations/schema'
+import { count, desc, eq, sql } from 'drizzle-orm'
+import type { monitorCommandApprovals, monitorCommands } from '../migrations/schema'
 import type { StoreTables, WorkspaceDb, WorkspaceQueries } from './executor/sync-drizzle'
 import { inWorkspace, param, prepared, WORKSPACE } from './executor/sync-drizzle'
 
@@ -18,6 +18,12 @@ export type MonitorCommandRow = Omit<typeof monitorCommands.$inferSelect, 'works
 export type MonitorCommandContent = Pick<
   MonitorCommandRow,
   'machineId' | 'folder' | 'command' | 'everyMs' | 'hash'
+>
+
+/** One content a person allows, and since when. */
+export type MonitorCommandApproval = Omit<
+  typeof monitorCommandApprovals.$inferSelect,
+  'workspaceId' | 'userId'
 >
 
 /** What a run or a request changes. The content is never changed. */
@@ -105,6 +111,41 @@ const approvalOf = prepared((db, t) =>
         eq(t.monitorCommandApprovals.hash, param(t.monitorCommandApprovals.hash, 'hash')),
       ),
     )
+    .prepare(),
+)
+
+const approvalsOfPerson = prepared((db, t) =>
+  db
+    .select({
+      hash: t.monitorCommandApprovals.hash,
+      machineId: t.monitorCommandApprovals.machineId,
+      folder: t.monitorCommandApprovals.folder,
+      command: t.monitorCommandApprovals.command,
+      everyMs: t.monitorCommandApprovals.everyMs,
+      approvedAt: t.monitorCommandApprovals.approvedAt,
+    })
+    .from(t.monitorCommandApprovals)
+    .where(
+      inWorkspace(
+        t.monitorCommandApprovals,
+        eq(t.monitorCommandApprovals.userId, param(t.monitorCommandApprovals.userId, 'userId')),
+      ),
+    )
+    .orderBy(desc(t.monitorCommandApprovals.approvedAt), t.monitorCommandApprovals.hash)
+    .prepare(),
+)
+
+const countsOfPerson = prepared((db, t) =>
+  db
+    .select({ hash: t.monitorCommands.hash, monitors: count() })
+    .from(t.monitorCommands)
+    .where(
+      inWorkspace(
+        t.monitorCommands,
+        eq(t.monitorCommands.userId, param(t.monitorCommands.userId, 'userId')),
+      ),
+    )
+    .groupBy(t.monitorCommands.hash)
     .prepare(),
 )
 
@@ -197,6 +238,17 @@ export class MonitorCommandsRepository {
 
   async isApproved(userId: UserId, hash: string): Promise<boolean> {
     return (await approvalOf(this.db).get({ userId, hash })) !== undefined
+  }
+
+  /** Everything the person allows, newest first. */
+  async approvalsOf(userId: UserId): Promise<MonitorCommandApproval[]> {
+    return await approvalsOfPerson(this.db).all({ userId })
+  }
+
+  /** How many of the person's monitors run each content. */
+  async countsByContent(userId: UserId): Promise<ReadonlyMap<string, number>> {
+    const rows = await countsOfPerson(this.db).all({ userId })
+    return new Map(rows.map((row) => [row.hash, Number(row.monitors)]))
   }
 
   /** The person no longer allows this content; `false` when they did not. */

@@ -194,6 +194,7 @@ import { MailRefusal } from './modules/messages/refusal'
 import { MessageDeliveryService } from './modules/messages/service'
 import { makeSpawnOnWake } from './modules/messages/spawn'
 import type { MessageWriter } from './modules/messages/writer'
+import { registerMonitorCommandsCommands } from './modules/monitor-commands/sync-write'
 import type { MonitorDeliveryDeps } from './modules/monitors/delivery'
 import { MonitorEngine } from './modules/monitors/engine'
 import { approveMonitorCommand } from './modules/monitors/sources/command'
@@ -644,6 +645,7 @@ export const API_SYNC_REGISTRATIONS = [
   'overseer.say',
   'overseer.tell',
   'overseer.write',
+  'monitorCommands.withdraw',
   // A person's read mark and snooze, by row (POD-8157).
   'sessions.markRead',
   'sessions.markUnread',
@@ -2598,6 +2600,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     sessionColumns: services.sessionColumns,
   })
   registerOverseerCommands(syncWrite.registry, store, services)
+  registerMonitorCommandsCommands(syncWrite.registry, store, services)
   registerSessionUserStateCommands(syncWrite.registry, services)
   registerSessionUserStateRecord(syncWrite.registry, services)
   registerSessionLifecycleRecord(syncWrite.registry, {

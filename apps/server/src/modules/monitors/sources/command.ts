@@ -385,12 +385,21 @@ export async function revokeMonitorCommand(
   person: UserId,
   monitorId: string,
 ): Promise<string[]> {
-  const { store, now } = deps
-  const asked = await store.monitorCommands.get(monitorId)
+  const asked = await deps.store.monitorCommands.get(monitorId)
   if (asked?.userId !== person) return refuse('this monitor runs no command you approved')
-  const hash = contentHash(asked)
-  if (!(await store.monitorCommands.revoke(person, hash)))
+  return (
+    (await withdrawMonitorCommand(deps, person, contentHash(asked))) ??
     refuse('there is no approval to revoke: this command is not approved')
+  )
+}
+
+/** The same by content, also when no monitor of it is left; `undefined`: it is not approved. */
+export async function withdrawMonitorCommand(
+  { store, now, pause }: Pick<CommandStepDeps, 'store' | 'pause'> & { readonly now: number },
+  person: UserId,
+  hash: string,
+): Promise<string[] | undefined> {
+  if (!(await store.monitorCommands.revoke(person, hash))) return undefined
   const ids = await store.monitorCommands.monitorsOf(person, hash)
   for (const id of ids) {
     const row = (await store.monitorCommands.get(id))!
@@ -402,9 +411,22 @@ export async function revokeMonitorCommand(
       commandId: null,
       nextAt: row.commandId === null ? row.nextAt : now + row.everyMs,
     })
-    await deps.pause(id)
+    await pause(id)
   }
   return ids
+}
+
+/** What the person approved, newest first, and how many of their monitors live by each. */
+export async function approvedCommandsOf(store: SessionStore, person: UserId) {
+  const approvals = await store.monitorCommands.approvalsOf(person)
+  const counts = await store.monitorCommands.countsByContent(person)
+  const names = new Map((await store.machines.listMachines()).map((m) => [m.id, m.name]))
+  return approvals.map(({ machineId, ...approval }) => ({
+    ...approval,
+    machineId,
+    machineName: names.get(machineId) ?? machineId,
+    monitors: counts.get(approval.hash) ?? 0,
+  }))
 }
 
 /** What `podium monitor show` says of a command monitor. */

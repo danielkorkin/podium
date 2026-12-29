@@ -460,6 +460,10 @@ export {
   memoryUndoInput,
   memoryWriteInput,
 } from './memory/contracts'
+export {
+  monitorCommandsCommands,
+  monitorCommandsWithdrawInput,
+} from './monitor-commands/contracts'
 // The per-person notice inbox (POD-6881, credential management spec §13).
 export {
   NOTICE_SYNC_COMMANDS,
