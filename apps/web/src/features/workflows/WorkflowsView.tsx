@@ -4,7 +4,7 @@
  * What used to be 872 lines of fetching, deriving, mutating and rendering is now
  * four parts with one job each:
  *
- *  - `packages/client-core/src/viewmodels/slices/workflows.ts` — the derivations,
+ *  - `packages/client-core/src/values/compose/workflows.ts` — the derivations,
  *    platform-neutral and unit-testable without a DOM;
  *  - `packages/client-graph/src/use-workflows.ts` — the source: the pool's synced records (POD-6676),
  *    dispatch, denial and eviction;
@@ -27,93 +27,71 @@
 import { OPERATOR_WORKFLOW_RIGHTS } from '@podium/client-core/workflow-commands'
 import { Workflow } from 'lucide-react'
 import type { JSX } from 'react'
-import { useState } from 'react'
-import { cn } from '@/lib/utils'
+import { LoadingState, Notice } from '@/components/ui/states'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AgentProfiles } from './AgentProfiles'
 import { RunProgress } from './RunProgress'
 import { useWorkflows } from './readers'
 import { WorkflowLibrary } from './WorkflowLibrary'
 
-type Tab = 'library' | 'progress' | 'profiles'
-
-const TABS: readonly (readonly [Tab, string])[] = [
-  ['library', 'Library'],
-  ['progress', 'Progress'],
-  ['profiles', 'Agent profiles'],
-]
-
 export function WorkflowsView(): JSX.Element {
-  const [tab, setTab] = useState<Tab>('library')
   const source = useWorkflows()
   const rights = OPERATOR_WORKFLOW_RIGHTS
 
   return (
     <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      <header className="flex flex-none items-center justify-between border-b px-5 py-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-base font-semibold">
-            <Workflow size={18} aria-hidden="true" />
-            Workflows
-          </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Versioned instructions, optional linear steps, and the agent profile each step runs
-            with.
-          </p>
-        </div>
-      </header>
+      <Tabs defaultValue="library" className="min-h-0 flex-1 gap-0">
+        <header className="flex flex-none flex-col gap-3 border-b border-border px-4 pt-3 md:px-[22px] md:pt-3.5">
+          <div>
+            <h1 className="flex items-center gap-2 type-reading font-medium text-text-strong">
+              <Workflow size={16} aria-hidden="true" className="text-muted-foreground" />
+              Workflows
+            </h1>
+            <p className="type-secondary text-pretty text-muted-foreground">
+              Written instructions your agents follow, with steps if you want them. Give one to a
+              task, a project or everything.
+            </p>
+          </div>
+          <TabsList variant="line" aria-label="Workflow sections" className="-ml-2 pb-1">
+            <TabsTrigger value="library">Library</TabsTrigger>
+            <TabsTrigger value="progress">Progress</TabsTrigger>
+            <TabsTrigger value="profiles">Agent profiles</TabsTrigger>
+          </TabsList>
+        </header>
 
-      <nav className="flex flex-none gap-1 border-b px-5 pt-2" aria-label="Workflow sections">
-        {TABS.map(([id, label]) => (
-          <button
-            data-pressable
-            key={id}
-            type="button"
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-            className={cn(
-              'border-b-2 px-3 py-2 text-xs font-medium',
-              tab === id
-                ? 'border-text-strong text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+        {/*
+          ONE feedback region for the whole surface, and it is where a DENIED write
+          lands. The success sentence is written only after the authority applied
+          the command — never optimistically — so a refusal never has to take one
+          back, and nothing here retries.
+        */}
+        {(source.error || source.notice) && (
+          <div id="workflow-action-feedback" className="flex-none px-4 pt-3 md:px-[22px]">
+            <Notice
+              tone={source.error ? 'error' : 'info'}
+              title={source.error ? 'Couldn’t save that' : source.notice}
+            >
+              {source.error}
+            </Notice>
+          </div>
+        )}
 
-      {/*
-        ONE feedback region for the whole surface, and it is where a DENIED write
-        lands. The success sentence is written only after the authority applied
-        the command — never optimistically — so a refusal never has to take one
-        back, and nothing here retries.
-      */}
-      {(source.error || source.notice) && (
-        <div
-          id="workflow-action-feedback"
-          role={source.error ? 'alert' : 'status'}
-          className={cn(
-            'mx-5 mt-3 rounded-md border px-3 py-2 text-xs',
-            source.error
-              ? 'border-destructive/30 bg-destructive/5 text-destructive'
-              : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400',
-          )}
-        >
-          {source.error ?? source.notice}
-        </div>
-      )}
-
-      {source.loading ? (
-        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          Loading workflows…
-        </div>
-      ) : tab === 'library' ? (
-        <WorkflowLibrary source={source} rights={rights} />
-      ) : tab === 'progress' ? (
-        <RunProgress source={source} rights={rights} />
-      ) : (
-        <AgentProfiles source={source} />
-      )}
+        {source.loading ? (
+          <LoadingState label="Loading workflows…" className="flex-1" />
+        ) : (
+          <>
+            <TabsContent value="library" className="flex min-h-0 flex-col">
+              <WorkflowLibrary source={source} rights={rights} />
+            </TabsContent>
+            <TabsContent value="progress" className="flex min-h-0 flex-col">
+              <RunProgress source={source} rights={rights} />
+            </TabsContent>
+            <TabsContent value="profiles" className="flex min-h-0 flex-col">
+              <AgentProfiles source={source} />
+            </TabsContent>
+          </>
+        )}
+      </Tabs>
     </main>
   )
 }

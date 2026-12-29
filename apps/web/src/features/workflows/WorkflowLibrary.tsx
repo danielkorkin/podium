@@ -13,22 +13,95 @@
  * rendered by the same `CommandButton`, and nothing in this file restructures.
  */
 
-import { workflowLibraryEntries, workflowRevisionDetail } from '@podium/client-core/values'
+import { workflowRevisionDetail } from '@podium/client-core/values'
 import { type WorkflowRights, workflowCommands } from '@podium/client-core/workflow-commands'
-import type { WorkflowsSource } from '@podium/client-graph/use-workflows'
-import type { WorkflowBindingTarget, WorkflowScope } from '@podium/protocol'
-import { Plus, ShieldCheck } from 'lucide-react'
+import { formatTime } from '@podium/client-graph/cron-format'
+import type { WorkflowBindingRow, WorkflowsSource } from '@podium/client-graph/use-workflows'
+import { type WorkflowBindingTarget, type WorkflowScope, WorkflowStep } from '@podium/protocol'
+import { FolderGit2, Globe, ListChecks, MessageSquare, Plus, Workflow } from 'lucide-react'
 import type { FormEvent, JSX } from 'react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Input } from '@/components/ui/input'
+import { ListRow } from '@/components/ui/list-row'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { EmptyState, InlineError, Notice } from '@/components/ui/states'
+import { Textarea } from '@/components/ui/textarea'
+import { TargetName, TargetPicker } from './target-picker'
+import { TARGET_WORD } from './targets'
 import { useWorkflowEditDraft } from './use-workflow-edit-draft'
-import { CommandButton, type Dispatch, Empty, Field } from './workflow-ui'
+import { CommandButton, type Dispatch, Field } from './workflow-ui'
+
+/** The one worked example: what a person sees before they have written any. */
+const EXAMPLE = {
+  name: 'Bug fix with a test first',
+  description: 'Reproduce it, fix it, then have it reviewed.',
+  instructions:
+    'Write a failing test before you change any code.\n\nKeep the change small. Say what you did not check.',
+  steps: JSON.stringify(
+    [
+      { id: 'reproduce', title: 'Reproduce the bug', instructions: 'Write a test that fails.' },
+      { id: 'fix', title: 'Fix it', instructions: 'Make the test pass.' },
+      { id: 'review', title: 'Review', instructions: 'Ask another agent to read the change.' },
+    ],
+    null,
+    2,
+  ),
+}
 
 function parseSteps(raw: string): unknown[] {
   const parsed = JSON.parse(raw) as unknown
   if (!Array.isArray(parsed)) throw new Error('Steps must be a JSON array.')
   return parsed
+}
+
+/** The steps as written, read back: their titles, or what to fix. */
+function readSteps(raw: string): { titles: string[]; problem: string | null } {
+  let parsed: unknown[]
+  try {
+    parsed = parseSteps(raw)
+  } catch {
+    return {
+      titles: [],
+      problem: 'This isn’t a valid list yet. Check the brackets, quotes and commas.',
+    }
+  }
+  const titles: string[] = []
+  for (const [index, step] of parsed.entries()) {
+    const read = WorkflowStep.safeParse(step)
+    if (!read.success) {
+      const field = read.error.issues[0]?.path[0]
+      return {
+        titles: [],
+        problem: `Step ${index + 1} needs ${field ? `a valid “${String(field)}”` : 'an “id” and a “title”'}.`,
+      }
+    }
+    titles.push(read.data.title)
+  }
+  return { titles, problem: null }
+}
+
+/** Where a workflow is offered, by name. */
+function ScopeText({
+  scope,
+  scopeRef,
+}: {
+  scope: WorkflowScope
+  scopeRef: string | null
+}): JSX.Element {
+  if (scope === 'global' || !scopeRef) return <>For any project</>
+  return (
+    <>
+      Only for <TargetName kind={scope === 'task' ? 'issue' : 'repository'} id={scopeRef} />
+    </>
+  )
 }
 
 export function WorkflowLibrary({
@@ -39,73 +112,154 @@ export function WorkflowLibrary({
   rights: WorkflowRights
 }): JSX.Element {
   const [creating, setCreating] = useState(false)
-  const entries = workflowLibraryEntries(source.workflows, source.detail)
+  const create = rights.write ? () => setCreating(true) : undefined
+
+  if (source.workflows.length === 0 && !creating)
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <EmptyState
+          icon={<Workflow />}
+          title="No workflows yet"
+          action={
+            create && (
+              <Button onClick={create}>
+                <Plus size={14} aria-hidden="true" />
+                New workflow
+              </Button>
+            )
+          }
+        >
+          For example, “{EXAMPLE.name}” tells an agent to reproduce a bug, fix it, then ask for a
+          review. Give it to one task, or to every task in a project.
+        </EmptyState>
+      </div>
+    )
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[260px_minmax(360px,1fr)_310px] overflow-hidden">
-      <aside className="min-h-0 overflow-y-auto border-r p-3" aria-label="Workflow library">
-        {rights.write && (
-          <button
-            data-pressable
-            type="button"
-            onClick={() => setCreating(true)}
-            className="mb-3 flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"
-          >
-            <Plus size={14} aria-hidden="true" />
-            New workflow
-          </button>
-        )}
-        <div className="space-y-1">
-          {entries.map((entry) => (
-            <button
-              data-pressable
-              data-workflow-id={entry.id}
-              key={entry.id}
-              type="button"
-              onClick={() => {
-                setCreating(false)
-                source.select(entry.id)
-              }}
-              className={cn(
-                'w-full rounded-md px-2.5 py-2 text-left hover:bg-accent',
-                source.selectedId === entry.id && !creating && 'bg-accent',
-              )}
+    // The page's own width decides, not the window's: the sidebar can take any share of it.
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto @2xl:grid @2xl:grid-cols-[14rem_minmax(0,1fr)] @2xl:overflow-hidden @5xl:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside
+          className="border-b border-border p-3 @2xl:min-h-0 @2xl:overflow-y-auto @2xl:border-r @2xl:border-b-0"
+          aria-label="Workflow library"
+        >
+          {create && (
+            <Button
+              variant="outline"
+              className="mb-2 w-full"
+              aria-pressed={creating}
+              onClick={create}
             >
-              <span className="block truncate text-sm font-medium">{entry.name}</span>
-              <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                v{entry.version} · {entry.scopeLabel}
-                {entry.archived ? ' · archived' : ''}
-              </span>
-            </button>
+              <Plus size={14} aria-hidden="true" />
+              New workflow
+            </Button>
+          )}
+          {source.workflows.map((workflow) => (
+            <div key={workflow.id} data-workflow-id={workflow.id}>
+              <ListRow
+                title={workflow.name}
+                subtitle={
+                  <>
+                    <ScopeText scope={workflow.scope} scopeRef={workflow.scopeRef} />
+                    {workflow.archivedAt !== null && ' · archived'}
+                  </>
+                }
+                selected={source.selectedId === workflow.id && !creating}
+                onClick={() => {
+                  setCreating(false)
+                  source.select(workflow.id)
+                }}
+              />
+            </div>
           ))}
+        </aside>
+
+        <div className="p-4 @2xl:min-h-0 @2xl:overflow-y-auto @2xl:p-5">
+          {creating ? (
+            <CreateWorkflow source={source} rights={rights} onClose={() => setCreating(false)} />
+          ) : (
+            <div className="mx-auto grid max-w-3xl gap-x-8 gap-y-6 @5xl:max-w-6xl @5xl:grid-cols-[minmax(0,1fr)_18rem]">
+              {source.detail && (
+                <WorkflowEditor key={source.detail.workflow.id} source={source} rights={rights} />
+              )}
+              <AssignmentPanel source={source} rights={rights} />
+            </div>
+          )}
         </div>
-      </aside>
-
-      <section className="min-h-0 overflow-y-auto p-5">
-        {creating ? (
-          <CreateWorkflow source={source} rights={rights} onCreated={() => setCreating(false)} />
-        ) : source.detail ? (
-          <WorkflowEditor key={source.detail.workflow.id} source={source} rights={rights} />
-        ) : (
-          <Empty>Create a workflow to define how an agent should work.</Empty>
-        )}
-      </section>
-
-      <aside className="min-h-0 overflow-y-auto border-l p-4">
-        <AssignmentPanel source={source} rights={rights} />
-      </aside>
+      </div>
     </div>
   )
+}
+
+/** The two texts of a workflow, the same in the new form and the editor. */
+function WorkflowText({
+  instructions,
+  steps,
+  onInstructions,
+  onSteps,
+}: {
+  instructions: string
+  steps: string
+  onInstructions: (value: string) => void
+  onSteps: (value: string) => void
+}): JSX.Element {
+  const { titles, problem } = readSteps(steps)
+  return (
+    <>
+      <Field
+        label="Instructions (Markdown)"
+        help="The agent reads this before it starts. Write it as you would tell a colleague."
+      >
+        <Textarea
+          value={instructions}
+          onChange={(event) => onInstructions(event.target.value)}
+          className="max-h-96 min-h-36 font-mono"
+        />
+      </Field>
+      <Field
+        label="Ordered steps (JSON)"
+        error={problem}
+        help={
+          titles.length === 0 ? (
+            <>
+              Optional. One step looks like{' '}
+              <code>
+                {'{ "id": "fix", "title": "Fix it", "instructions": "Make the test pass." }'}
+              </code>
+            </>
+          ) : (
+            <>
+              {titles.length === 1 ? '1 step' : `${titles.length} steps, in this order`}:{' '}
+              {titles.join(' → ')}
+            </>
+          )
+        }
+      >
+        <Textarea
+          value={steps}
+          onChange={(event) => onSteps(event.target.value)}
+          spellCheck={false}
+          className="max-h-80 min-h-24 font-mono"
+        />
+      </Field>
+    </>
+  )
+}
+
+const SCOPES: Record<WorkflowScope, string> = {
+  global: 'Any project',
+  repository: 'One project',
+  task: 'One task',
 }
 
 function CreateWorkflow({
   source,
   rights,
-  onCreated,
+  onClose,
 }: {
   source: WorkflowsSource
   rights: WorkflowRights
-  onCreated(): void
+  onClose(): void
 }): JSX.Element {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -115,6 +269,7 @@ function CreateWorkflow({
   const [steps, setSteps] = useState('[]')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const untouched = !name && !description && !instructions && steps === '[]'
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
@@ -133,7 +288,7 @@ function CreateWorkflow({
       // Only a write the AUTHORITY applied closes the form. A refusal leaves the
       // draft exactly as typed — rolling the user's input back with it would be
       // a second loss on top of the denial.
-      if (applied) onCreated()
+      if (applied) onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
@@ -145,73 +300,111 @@ function CreateWorkflow({
     <form
       aria-busy={submitting || undefined}
       onSubmit={(event) => void submit(event)}
-      className="mx-auto max-w-3xl space-y-4"
+      className="mx-auto flex max-w-3xl flex-col gap-4"
     >
-      <div>
-        <h2 className="text-lg font-semibold">New workflow</h2>
-        <p className="text-xs text-muted-foreground">
-          Markdown is the primary contract. Steps are optional and remain linear.
-        </p>
-      </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <h2 className="type-title font-semibold text-text-strong">New workflow</h2>
+      {untouched && (
+        <Notice
+          title="Start from an example"
+          action={
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                setName(EXAMPLE.name)
+                setDescription(EXAMPLE.description)
+                setInstructions(EXAMPLE.instructions)
+                setSteps(EXAMPLE.steps)
+              }}
+            >
+              Fill it in
+            </Button>
+          }
+        >
+          “{EXAMPLE.name}”: the agent reproduces a bug, fixes it, then asks for a review.
+        </Notice>
+      )}
+      {error && <InlineError>{error}</InlineError>}
       <Field label="Name">
-        <input required value={name} onChange={(e) => setName(e.target.value)} className="input" />
+        <Input required value={name} onChange={(event) => setName(event.target.value)} />
       </Field>
       <Field label="Description">
-        <input
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="input"
-        />
+        <Input value={description} onChange={(event) => setDescription(event.target.value)} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Scope">
-          <select
+      <div className="grid gap-4 @2xl:grid-cols-2">
+        <Field label="Can be used in">
+          <ScopeSelect
             value={scope}
-            onChange={(e) => setScope(e.target.value as WorkflowScope)}
-            className="input"
-          >
-            <option value="global">Global candidate</option>
-            <option value="repository">Repository</option>
-            <option value="task">Task</option>
-          </select>
+            onChange={(next) => {
+              setScope(next)
+              setScopeRef('')
+            }}
+          />
         </Field>
         {scope !== 'global' && (
-          <Field label="Scope ID">
-            <input
-              required
+          <Field label={scope === 'task' ? 'Task' : 'Project'}>
+            <TargetPicker
+              kind={scope === 'task' ? 'issue' : 'repository'}
               value={scopeRef}
-              onChange={(e) => setScopeRef(e.target.value)}
-              className="input"
+              onChange={setScopeRef}
             />
           </Field>
         )}
       </div>
-      <Field label="Instructions (Markdown)">
-        <textarea
-          value={instructions}
-          onChange={(e) => setInstructions(e.target.value)}
-          className="input min-h-52 font-mono text-xs"
-        />
-      </Field>
-      <Field label="Ordered steps (JSON)">
-        <textarea
-          value={steps}
-          onChange={(e) => setSteps(e.target.value)}
-          className="input min-h-32 font-mono text-xs"
-        />
-      </Field>
-      {workflowCommands.create.enabledBy(rights) && (
-        <Button
-          type="submit"
-          data-command={workflowCommands.create.id}
-          pending={submitting}
-          pendingLabel={workflowCommands.create.pendingLabel}
-        >
-          {workflowCommands.create.label}
+      <WorkflowText
+        instructions={instructions}
+        steps={steps}
+        onInstructions={setInstructions}
+        onSteps={setSteps}
+      />
+      <div className="flex gap-2">
+        {workflowCommands.create.enabledBy(rights) && (
+          <Button
+            type="submit"
+            data-command={workflowCommands.create.id}
+            disabled={(scope !== 'global' && !scopeRef) || readSteps(steps).problem !== null}
+            pending={submitting}
+            pendingLabel={workflowCommands.create.pendingLabel}
+          >
+            {workflowCommands.create.label}
+          </Button>
+        )}
+        <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>
+          Cancel
         </Button>
-      )}
+      </div>
     </form>
+  )
+}
+
+function ScopeSelect({
+  value,
+  onChange,
+  ...field
+}: {
+  id?: string
+  value: WorkflowScope
+  onChange: (scope: WorkflowScope) => void
+}): JSX.Element {
+  return (
+    <Select items={SCOPES} value={value} onValueChange={(next) => next && onChange(next)}>
+      <SelectTrigger className="w-full" {...field}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(Object.keys(SCOPES) as WorkflowScope[]).map((scope) => (
+          <SelectItem key={scope} value={scope}>
+            {SCOPES[scope]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+function PublishedBadge({ published }: { published: boolean }): JSX.Element {
+  return (
+    <Badge variant={published ? 'success' : 'outline'}>{published ? 'Published' : 'Draft'}</Badge>
   )
 }
 
@@ -231,8 +424,12 @@ function WorkflowEditor({
     steps: model?.stepsJson ?? '[]',
   })
 
-  if (!model) return <Empty>Select a workflow.</Empty>
-  if (!head) return <Empty>This workflow has no revision.</Empty>
+  if (!detail || !model || !head)
+    return (
+      <EmptyState icon={<Workflow />} title="This workflow has nothing in it">
+        It was saved without a version, so there is nothing to edit.
+      </EmptyState>
+    )
 
   const revisionInput = () => ({
     workflowId: model.workflowId,
@@ -245,109 +442,105 @@ function WorkflowEditor({
     if (applied) draft.saved(text)
     return applied
   }
+  const unreadable = readSteps(draft.steps).problem !== null
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{model.name}</h2>
-          <p className="text-xs text-muted-foreground">
-            {model.description || 'No description'} · {model.scopeLabel}
+    <section className="flex min-w-0 flex-col gap-4" aria-label={model.name}>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="type-title font-semibold text-balance text-text-strong">{model.name}</h2>
+          <p className="mt-0.5 type-secondary text-pretty text-muted-foreground">
+            {model.description && `${model.description} `}
+            <ScopeText scope={detail.workflow.scope} scopeRef={detail.workflow.scopeRef} />.
+          </p>
+          <p className="mt-2 flex items-center gap-2 type-secondary text-muted-foreground">
+            Version {head.version}
+            <PublishedBadge published={head.published} />
           </p>
         </div>
-        <span
-          className={cn(
-            'rounded-full px-2 py-1 text-[11px]',
-            head.published
-              ? 'bg-emerald-500/10 text-emerald-600'
-              : 'bg-amber-500/10 text-amber-600',
+        <div className="flex flex-none gap-2">
+          {!head.published && (
+            <CommandButton
+              variant="outline"
+              command={workflowCommands.publish}
+              rights={rights}
+              dispatch={source.dispatch}
+              input={() => ({ revisionId: head.id })}
+            />
           )}
-        >
-          revision {head.version} · {head.published ? 'published' : 'candidate'}
-        </span>
-      </div>
-      {draft.hasNewVersion && (
-        <div
-          role="status"
-          className="space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3"
-        >
-          <p className="text-sm">
-            Version {head.version} was saved meanwhile. Your unsaved text is kept.
-          </p>
-          <div className="flex flex-wrap gap-2">
+          {!draft.hasNewVersion && (
             <CommandButton
               command={workflowCommands.revise}
               rights={rights}
               dispatch={saveRevision}
+              disabled={!draft.dirty || unreadable}
+              input={revisionInput}
+            />
+          )}
+        </div>
+      </div>
+      {draft.hasNewVersion && (
+        <Notice
+          tone="warning"
+          title={`Version ${head.version} was saved meanwhile. Your unsaved text is kept.`}
+        >
+          <div className="mt-2 flex flex-wrap gap-2">
+            <CommandButton
+              size="sm"
+              command={workflowCommands.revise}
+              rights={rights}
+              dispatch={saveRevision}
+              disabled={unreadable}
               input={revisionInput}
             >
               Save mine as the next version
             </CommandButton>
-            <Button variant="outline" onClick={() => draft.discard()}>
+            <Button size="sm" variant="outline" onClick={() => draft.discard()}>
               Discard mine and load version {head.version}
             </Button>
           </div>
-        </div>
+        </Notice>
       )}
-      <Field label="Instructions (Markdown)">
-        <textarea
-          value={draft.instructions}
-          onChange={(e) => draft.setInstructions(e.target.value)}
-          className="input min-h-64 font-mono text-xs"
-        />
-      </Field>
-      <Field label="Ordered steps (JSON)">
-        <textarea
-          value={draft.steps}
-          onChange={(e) => draft.setSteps(e.target.value)}
-          className="input min-h-44 font-mono text-xs"
-        />
-      </Field>
-      <div className="flex gap-2">
-        {!draft.hasNewVersion && (
-          <CommandButton
-            command={workflowCommands.revise}
-            rights={rights}
-            dispatch={saveRevision}
-            input={revisionInput}
-          />
-        )}
-        {!head.published && (
-          <CommandButton
-            variant="outline"
-            command={workflowCommands.publish}
-            rights={rights}
-            dispatch={source.dispatch}
-            input={() => ({ revisionId: head.id })}
-          >
-            <ShieldCheck size={14} />
-            {workflowCommands.publish.label}
-          </CommandButton>
-        )}
-      </div>
-      <div className="border-t pt-4">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Revision history
-        </h3>
-        <div className="space-y-1">
-          {model.history.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between rounded-md bg-muted/40 px-3 py-2 text-xs"
+      <WorkflowText
+        instructions={draft.instructions}
+        steps={draft.steps}
+        onInstructions={draft.setInstructions}
+        onSteps={draft.setSteps}
+      />
+      <div>
+        <h3 className="mb-1 type-primary font-medium text-text-strong">Versions</h3>
+        <ul className="divide-y divide-border">
+          {detail.revisions.map((revision) => (
+            <li
+              key={revision.id}
+              className="flex items-center justify-between gap-3 py-1.5 type-secondary text-muted-foreground"
             >
               <span>
-                v{item.version} · {item.id}
+                <span className="text-foreground">Version {revision.version}</span> · saved{' '}
+                {formatTime(revision.createdAt)}
               </span>
-              <span className="text-muted-foreground">
-                {item.published ? 'published' : 'candidate'}
-              </span>
-            </div>
+              <PublishedBadge published={revision.publishedAt !== null} />
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
-    </div>
+    </section>
   )
 }
+
+const TARGETS: Record<WorkflowBindingTarget, string> = {
+  issue: 'One task',
+  repository: 'Every task in a project',
+  session: 'One session',
+  global: 'Everything',
+}
+
+const TARGET_ICON = {
+  issue: ListChecks,
+  repository: FolderGit2,
+  session: MessageSquare,
+  global: Globe,
+} as const
 
 function AssignmentPanel({
   source,
@@ -358,72 +551,122 @@ function AssignmentPanel({
 }): JSX.Element {
   const [kind, setKind] = useState<WorkflowBindingTarget>('issue')
   const [targetId, setTargetId] = useState('')
-  const model = source.detail ? workflowRevisionDetail(source.detail) : null
-  const head = model?.head
+  const reason = useId()
+  const head = source.detail ? workflowRevisionDetail(source.detail).head : undefined
   // The principal's bindings, unfiltered — parity with what this panel has
   // always shown. It is a list of the rows the read returned and claims no
   // total, so it reveals nothing about bindings the principal cannot see.
   const mine = source.bindings
+  // The server accepts only a published version as a shared default.
+  const needsPublishing =
+    head !== undefined && !head.published && (kind === 'repository' || kind === 'global')
 
   return (
-    <div className="space-y-4">
+    <aside
+      className="flex min-w-0 flex-col gap-4 border-t border-border pt-5 @5xl:border-t-0 @5xl:pt-0"
+      aria-label="Who follows it"
+    >
       <div>
-        <h2 className="text-sm font-semibold">Assignment</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Resolution is session → issue → repository → global. A session pins one exact revision at
-          start.
+        <h2 className="type-primary font-medium text-text-strong">Who follows it</h2>
+        <p className="mt-0.5 type-secondary text-pretty text-muted-foreground">
+          An agent follows the closest one: its session’s workflow, then its task’s, then the
+          project’s, then the one for everything. Sessions already running keep theirs.
         </p>
       </div>
-      <Field label="Target">
-        <select
+      <Field label="Give this workflow to">
+        <TargetSelect
           value={kind}
-          onChange={(e) => setKind(e.target.value as WorkflowBindingTarget)}
-          className="input"
-        >
-          <option value="session">Session</option>
-          <option value="issue">Task</option>
-          <option value="repository">Repository default</option>
-          <option value="global">Global default</option>
-        </select>
+          onChange={(next) => {
+            setKind(next)
+            setTargetId('')
+          }}
+        />
       </Field>
       {kind !== 'global' && (
-        <Field label="Target ID">
-          <input value={targetId} onChange={(e) => setTargetId(e.target.value)} className="input" />
+        <Field label={TARGET_WORD[kind].charAt(0).toUpperCase() + TARGET_WORD[kind].slice(1)}>
+          <TargetPicker kind={kind} value={targetId} onChange={setTargetId} />
         </Field>
       )}
-      <CommandButton
-        className="w-full"
-        variant="outline"
-        command={workflowCommands.assign}
-        rights={rights}
-        dispatch={source.dispatch}
-        disabled={!head || (kind !== 'global' && !targetId)}
-        input={() => ({
-          targetKind: kind,
-          targetId: kind === 'global' ? '' : targetId,
-          revisionId: head?.id ?? '',
-        })}
-      />
-      <div className="border-t pt-3">
-        <h3 className="mb-2 text-xs font-semibold">Current bindings</h3>
-        <div className="space-y-2">
-          {mine.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No workflow defaults or task assignments.
-            </p>
-          ) : (
-            mine.map((binding) => (
-              <div key={binding.id} className="rounded-md bg-muted/40 p-2 text-[11px]">
-                <div className="font-medium">
-                  {binding.targetKind}
-                  {binding.targetId ? ` · ${binding.targetId}` : ''}
-                </div>
-                <div className="mt-0.5 truncate text-muted-foreground">{binding.revisionId}</div>
-              </div>
-            ))
-          )}
-        </div>
+      <div className="flex flex-col gap-1.5">
+        <CommandButton
+          className="w-full"
+          variant="outline"
+          command={workflowCommands.assign}
+          rights={rights}
+          dispatch={source.dispatch}
+          aria-describedby={needsPublishing ? reason : 'workflow-action-feedback'}
+          disabled={!head || needsPublishing || (kind !== 'global' && !targetId)}
+          input={() => ({
+            targetKind: kind,
+            targetId: kind === 'global' ? '' : targetId,
+            revisionId: head?.id ?? '',
+          })}
+        />
+        {needsPublishing && (
+          <p id={reason} className="type-secondary text-pretty text-muted-foreground">
+            Publish version {head.version} first. A draft can only go to one task or session.
+          </p>
+        )}
       </div>
-    </div>
+      <div>
+        <h3 className="mb-1 type-primary font-medium text-text-strong">In use now</h3>
+        {mine.length === 0 ? (
+          <p className="type-secondary text-muted-foreground">Nothing follows a workflow yet.</p>
+        ) : (
+          <div className="-mx-2">
+            {mine.map((binding) => (
+              <Binding key={binding.id} binding={binding} />
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+  )
+}
+
+function Binding({ binding }: { binding: WorkflowBindingRow }): JSX.Element {
+  const Icon = TARGET_ICON[binding.targetKind]
+  const { revision } = binding
+  return (
+    <ListRow
+      leading={<Icon size={14} aria-hidden="true" />}
+      title={
+        binding.targetKind === 'global' ? (
+          'Everything'
+        ) : (
+          <TargetName kind={binding.targetKind} id={binding.targetId} />
+        )
+      }
+      subtitle={
+        revision?.workflow
+          ? `${revision.workflow.name}, version ${revision.version}`
+          : 'A workflow you can’t open'
+      }
+    />
+  )
+}
+
+function TargetSelect({
+  value,
+  onChange,
+  ...field
+}: {
+  id?: string
+  value: WorkflowBindingTarget
+  onChange: (kind: WorkflowBindingTarget) => void
+}): JSX.Element {
+  return (
+    <Select items={TARGETS} value={value} onValueChange={(next) => next && onChange(next)}>
+      <SelectTrigger className="w-full" {...field}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(Object.keys(TARGETS) as WorkflowBindingTarget[]).map((kind) => (
+          <SelectItem key={kind} value={kind}>
+            {TARGETS[kind]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }

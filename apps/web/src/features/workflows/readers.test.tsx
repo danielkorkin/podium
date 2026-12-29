@@ -41,6 +41,11 @@ afterEach(() => {
   storeStats.reset()
 })
 
+const AGENT_NAME = 'Synthetic agent 0'
+/** The run's card says what it is about by name. */
+const subjectNamed = (run: string, name: string) =>
+  waitFor(() => expect(document.querySelector(`[data-run-id="${run}"] h3`)?.textContent).toBe(name))
+
 function setup(delayed = false) {
   const fixture = createWorkflowsFixture(32, 32, 'workflow-test'),
     fatal = vi.fn()
@@ -97,7 +102,7 @@ it('renders the actual screens through no-pool then real attachment without chan
     attach()
   })
   await screen.findByText('Synthetic profile 0')
-  await screen.findByText('session · synthetic-session-0')
+  await subjectNamed('synthetic-workflow-run-3', AGENT_NAME)
   expect(screen.queryByText('Loading agent profiles…')).toBeNull()
   expect(screen.getAllByText(/synthetic-missing · no access/)).toHaveLength(2)
   // Every record came on the feed (POD-6676): no list, binding, profile, run or
@@ -300,7 +305,7 @@ it('executes zero legacy readers after feed activity and preserves one denied-wr
     </Wrapper>,
   )
   await screen.findByText('Synthetic profile 0')
-  await screen.findByText('session · synthetic-session-0')
+  await subjectNamed('synthetic-workflow-run-3', AGENT_NAME)
   storeStats.enable()
   storeStats.reset()
   await act(async () => {
@@ -317,7 +322,7 @@ it('executes zero legacy readers after feed activity and preserves one denied-wr
       ),
   ).toBe(true)
   fixture.denyWrites('Synthetic denial')
-  fireEvent.click(screen.getByRole('button', { name: /Skip current/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Skip this step/ }))
   expect((await screen.findByRole('alert')).textContent).toContain('Synthetic denial')
   expect(fixture.calls.skip).toBe(1)
   // A refusal is surfaced once; nothing is re-read (the records are the feed's).

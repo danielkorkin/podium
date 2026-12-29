@@ -1,7 +1,6 @@
 /**
- * The primitives every workflow subcomponent shares (POD-647): the empty state,
- * the labelled field, the status pill class, and the ONE button that dispatches
- * a command contract.
+ * The primitives every workflow subcomponent shares (POD-647): the labelled
+ * field, the state badge, and the ONE button that dispatches a command contract.
  *
  * `CommandButton` is where the write path and the rights predicate meet. It
  * takes a `WorkflowCommand` from `workflow-commands.ts` rather than a callback,
@@ -11,40 +10,67 @@
  */
 
 import type { WorkflowCommand, WorkflowRights } from '@podium/client-core/workflow-commands'
-import type { ComponentProps, JSX, ReactElement } from 'react'
+import type { ComponentProps, JSX, ReactElement, ReactNode } from 'react'
 import { cloneElement, useId, useRef, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Hint } from '@/components/ui/hint'
+import { Label } from '@/components/ui/label'
 
-export function Empty({ children }: { children: string }): JSX.Element {
-  return (
-    <div className="flex min-h-40 items-center justify-center rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-      {children}
-    </div>
-  )
+const STATUS: Record<string, readonly [string, ComponentProps<typeof Badge>['variant']]> = {
+  active: ['In progress', 'live'],
+  blocked: ['Blocked', 'destructive'],
+  complete: ['Done', 'success'],
+  superseded: ['Replaced', 'outline'],
+  pending: ['Not started', 'outline'],
+  skipped: ['Skipped', 'outline'],
 }
 
-export function statusClass(status: string): string {
-  if (status === 'complete') return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-  if (status === 'blocked') return 'bg-destructive/10 text-destructive'
-  if (status === 'active') return 'bg-live/10 text-live'
-  return 'bg-muted text-muted-foreground'
+/** Where a run or a step is, in words. */
+export function StatusBadge({ status }: { status: string }): JSX.Element {
+  const [label, variant] = STATUS[status] ?? [status, 'outline']
+  return <Badge variant={variant}>{label}</Badge>
 }
 
 export function Field({
   label,
+  help,
+  error,
   children,
 }: {
   label: string
-  children: ReactElement<{ id?: string }>
+  /** One line under the control. */
+  help?: ReactNode
+  /** What is wrong with the value; takes the help's place. */
+  error?: string | null
+  children: ReactElement<{
+    id?: string
+    'aria-describedby'?: string
+    'aria-invalid'?: boolean
+  }>
 }): JSX.Element {
   const id = useId()
+  const note = error ?? help
   return (
-    <div className="block text-xs font-medium">
-      <label htmlFor={id} className="mb-1.5 block text-muted-foreground">
-        {label}
-      </label>
-      {cloneElement(children, { id })}
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {cloneElement(children, {
+        id,
+        ...(note ? { 'aria-describedby': `${id}-note` } : {}),
+        ...(error ? { 'aria-invalid': true } : {}),
+      })}
+      {note && (
+        <p
+          id={`${id}-note`}
+          className={
+            error
+              ? 'type-secondary text-pretty text-destructive'
+              : 'type-secondary text-pretty text-muted-foreground'
+          }
+        >
+          {note}
+        </p>
+      )}
     </div>
   )
 }
@@ -76,7 +102,7 @@ export function CommandButton<TInput>({
   input: () => TInput
   rights: WorkflowRights
   dispatch: Dispatch
-  children?: React.ReactNode
+  children?: ReactNode
 }): JSX.Element | null {
   const lock = useRef(false)
   const [pending, setPending] = useState(false)
@@ -94,8 +120,8 @@ export function CommandButton<TInput>({
   }
   return (
     <Button
-      {...props}
       aria-describedby="workflow-action-feedback"
+      {...props}
       data-command={command.id}
       disabled={disabled}
       pending={pending}
@@ -115,14 +141,13 @@ export function CommandButton<TInput>({
  */
 export function OpaqueReference({ id, kind }: { id: string; kind: string }): JSX.Element {
   return (
-    <span
-      data-opaque-reference={id}
-      title="You do not have access to this item."
-      className={cn(
-        'rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground',
-      )}
-    >
-      {kind} {id} · no access
-    </span>
+    <Hint label="You don’t have access to this item.">
+      <span
+        data-opaque-reference={id}
+        className="rounded-sm bg-wash px-1.5 py-0.5 font-mono type-micro text-muted-foreground"
+      >
+        {kind} {id} · no access
+      </span>
+    </Hint>
   )
 }

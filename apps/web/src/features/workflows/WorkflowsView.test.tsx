@@ -155,7 +155,7 @@ describe('a denied write', () => {
     expect(submit).toHaveBeenCalledTimes(1)
     expect(submit.mock.calls[0]?.[0]).toMatchObject({ command: 'workflows.publish' })
     // And no success sentence was ever shown to take back.
-    expect(screen.queryByText('Published this revision.')).toBeNull()
+    expect(screen.queryByText('Published this version.')).toBeNull()
   })
 })
 
@@ -205,10 +205,10 @@ describe('run progress', () => {
       ],
     })
     render(<WorkflowsView />)
-    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
-    expect(await screen.findAllByText(/^run-[a-z]+-\d+ ·/)).toHaveLength(2)
-    fireEvent.click(await screen.findByRole('checkbox'))
-    await waitFor(() => expect(screen.getAllByText(/^run-[a-z]+-\d+ ·/)).toHaveLength(5))
+    fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
+    expect(await screen.findAllByRole('article')).toHaveLength(2)
+    fireEvent.click(screen.getByText('Show finished'))
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(5))
   })
 
   it('renders a present subject with only normalized replica rows', async () => {
@@ -216,16 +216,16 @@ describe('run progress', () => {
     const world = poolFixtureStore({ issues: subjects })
     setRecords({ workflows: [workflow('wf-1', 'One')], runs: [run({ subjectId: 'iss-visible' })] })
     render(<WorkflowsView />)
-    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
-    expect(await screen.findByText('issue · iss-visible')).toBeTruthy()
-    expect(screen.queryByText(/iss-visible · no access/)).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
+    expect(await screen.findByText('Projection subject')).toBeTruthy()
+    expect(screen.queryByText(/iss-visible/)).toBeNull()
     expect(world).toBeTruthy()
   })
 
   it('renders an invisible subject as an opaque reference, not as loading or deleted', async () => {
     setRecords({ workflows: [workflow('wf-1', 'One')], runs: [run()] })
     render(<WorkflowsView />)
-    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
 
     const reference = await screen.findByText(/iss-invisible · no access/)
     expect(reference).toBeTruthy()
@@ -255,7 +255,7 @@ describe('run progress', () => {
       ],
     })
     render(<WorkflowsView />)
-    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
     // The history grows, so it is a request answer, asked for only when shown.
     expect(status).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'Run history' }))

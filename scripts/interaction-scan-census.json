@@ -44322,6 +44322,261 @@
       "bound": "One task's own attention sessions; stops at the first match.",
       "reason": "Says a task whose agent the person interrupted was stopped, not finished.",
       "guard": "needs-you.test.ts covers an interrupted turn."
+    },
+    {
+      "file": "apps/web/src/features/workflows/target-picker.tsx",
+      "holder": "TargetPicker/choices",
+      "rule": "reader-summary",
+      "tokens": "6017285b9c22aa6bfb2ccc8b082b187d525fa23d4eeec8aee88e579860f2028a",
+      "gate": [],
+      "origin": [
+        "3390fc0dc80fda7d5a0c59b5e41c41dfae3bafb7287c25261fad9e18de8ff1bd",
+        "4382b86f73f199ff75de7de4b6fc1efda776b8dbb554efcf0bff387f81657623",
+        "68dac0e07d7880588abd0a55baede3fc2a1f12834cda07e8c7652c05312a6816",
+        "c89daaa1cf3bacfb7c4c3d5bfe45f0fc34bea67a3e895b05f6fe8380052f4ab8"
+      ],
+      "fingerprint": "3c3c281ae9709e0d1fe6024928076f4f54b26f95d7a3f3749a461c037e324a9d",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices",
+      "rule": "loop:for-of",
+      "tokens": "8e2343614ed13d77aaaf0186132f5c833fa8da80b40962d5c91c454d4377d788",
+      "gate": [
+        "then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05"
+      ],
+      "origin": [
+        "3390fc0dc80fda7d5a0c59b5e41c41dfae3bafb7287c25261fad9e18de8ff1bd"
+      ],
+      "fingerprint": "4026be9e33c428c392694da833a2f8f14f51ab7cf6ec9499c1cfd6bcd35a349b",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/found",
+      "rule": "reader-summary",
+      "tokens": "fdc5333770ddd49b337286a695d4c647eb8d96e21da4b4f1ceeffd51ec473d8a",
+      "gate": [
+        "then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05"
+      ],
+      "origin": [
+        "3390fc0dc80fda7d5a0c59b5e41c41dfae3bafb7287c25261fad9e18de8ff1bd"
+      ],
+      "fingerprint": "d1ed1ef2c49ff681c90f74050213674700eae579f5081529ada82842352f3f74",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "consume:filter",
+      "tokens": "1d1e6171902e1c8ca1540fc72c4dfcfdadf3bc611cd30ddce460f1a4de30f90a",
+      "gate": [
+        "exit:then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08",
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05"
+      ],
+      "origin": [
+        "68dac0e07d7880588abd0a55baede3fc2a1f12834cda07e8c7652c05312a6816"
+      ],
+      "fingerprint": "064ac1e5ddf4d1f35fa870f85f87872b5d86a892d97cfcae09fd772523dc47af",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "consume:filter",
+      "tokens": "d778e4118f395a96d6c3881a93e5c37fbbee8830e912fd0ba6ace3c1097659b8",
+      "gate": [
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05",
+        "then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08"
+      ],
+      "origin": [
+        "4382b86f73f199ff75de7de4b6fc1efda776b8dbb554efcf0bff387f81657623",
+        "c89daaa1cf3bacfb7c4c3d5bfe45f0fc34bea67a3e895b05f6fe8380052f4ab8"
+      ],
+      "fingerprint": "181e3a3fae534171698fd22bd4c37ac9fc9d8309f3ebca94a19d3f4d7fbd0c68",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "spread",
+      "tokens": "88c2007286120496229106f57b2232762183d35c7a72053d3bbd533a33631d79",
+      "gate": [
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05",
+        "then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08"
+      ],
+      "origin": [
+        "4382b86f73f199ff75de7de4b6fc1efda776b8dbb554efcf0bff387f81657623",
+        "c89daaa1cf3bacfb7c4c3d5bfe45f0fc34bea67a3e895b05f6fe8380052f4ab8"
+      ],
+      "fingerprint": "1fe3191a33b3e3f7ad9a4fa376754405eb9010113b8592ada3c0d7c3ac09e8ad",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "consume:slice",
+      "tokens": "16aaf7f0ab6c8fef17b5b3f48037b9a769584af909b01e577f65c709ac3b58d8",
+      "gate": [
+        "exit:then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08",
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05"
+      ],
+      "origin": [
+        "68dac0e07d7880588abd0a55baede3fc2a1f12834cda07e8c7652c05312a6816"
+      ],
+      "fingerprint": "4c48cff0460a3b5449323d3521b020b0f6e1957ebfb5f0edd09796aa1c084e32",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "consume:sort",
+      "tokens": "8c2f16dbaee71913cd05e4a72cd80b899e03d8d5b2f9e2a60b4bddf06f2cb919",
+      "gate": [
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05",
+        "then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08"
+      ],
+      "origin": [
+        "4382b86f73f199ff75de7de4b6fc1efda776b8dbb554efcf0bff387f81657623",
+        "c89daaa1cf3bacfb7c4c3d5bfe45f0fc34bea67a3e895b05f6fe8380052f4ab8"
+      ],
+      "fingerprint": "4ee19828403e3e371191d524b6d8b5ec4fc39b83e5088e50958bebfb8c9ce4f9",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "consume:sort",
+      "tokens": "ee13b8229eb898762a48c0ae22b41c381edc246b8c455c2793e30103df823262",
+      "gate": [
+        "exit:then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08",
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05"
+      ],
+      "origin": [
+        "68dac0e07d7880588abd0a55baede3fc2a1f12834cda07e8c7652c05312a6816"
+      ],
+      "fingerprint": "adf85fe997370601c3752ee191a7350eb8897dffc2694330027d88c81d3f61ac",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "question:commandSessions",
+      "tokens": "84fbbc91cd82074f99ae77c497323920e550e18487fe5442c78a8973f8e97f7a",
+      "gate": [
+        "exit:then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08",
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05"
+      ],
+      "origin": [
+        "68dac0e07d7880588abd0a55baede3fc2a1f12834cda07e8c7652c05312a6816"
+      ],
+      "fingerprint": "b8aa109e6b3b5d58cf8c6f655eb9510e8502796b74a34404647e63b58a465e71",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "targetChoices/ids",
+      "rule": "enumerate:keys",
+      "tokens": "56180fbd51bdfd78ab2f0f026e78fbf4d6ab4433ca8d0e7eb82dab2de048a38e",
+      "gate": [
+        "exit:then:d9d5a87219616d705cbb63f924a75a33564b9bfe2142247736ade83a3ed16f05",
+        "then:4a744c1750f3a3fed2b627defff58b7cf3d469978c706d23fd129959271b1c08"
+      ],
+      "origin": [
+        "c89daaa1cf3bacfb7c4c3d5bfe45f0fc34bea67a3e895b05f6fe8380052f4ab8"
+      ],
+      "fingerprint": "f8c6be289041b85add2100e2917a92b2d9d62a2db143a58b4ccdbe13e919ad1d",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
+    },
+    {
+      "file": "apps/web/src/features/workflows/targets.ts",
+      "holder": "useTargetChoices/read/useCallback:callback",
+      "rule": "reader-summary",
+      "tokens": "2db2a1971d476f5da25969ad7c4d4b9a74df78ec0196a2eb4f9c8dd084dc12a3",
+      "gate": [
+        "then:c206573d10c3cdac00015117591121611ece4ace7db346f1b8d5cb98b77bf2c5"
+      ],
+      "origin": [
+        "3390fc0dc80fda7d5a0c59b5e41c41dfae3bafb7287c25261fad9e18de8ff1bd",
+        "4382b86f73f199ff75de7de4b6fc1efda776b8dbb554efcf0bff387f81657623",
+        "68dac0e07d7880588abd0a55baede3fc2a1f12834cda07e8c7652c05312a6816",
+        "c89daaa1cf3bacfb7c4c3d5bfe45f0fc34bea67a3e895b05f6fe8380052f4ab8"
+      ],
+      "fingerprint": "c5a63b9648183c0b2afde0c956266d656a12e8c0129b495c8f992301c568649e",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-215",
+      "trigger": "A person opens the picker for the task, project or session that follows a workflow, or types in it.",
+      "bound": "No proven cap on the read: every project or listed session is named while the picker is open. At most one page of rows is drawn, and a closed picker reads nothing.",
+      "reason": "A name search needs each candidate name. Tasks reuse the shared task search; projects and sessions have no search reader yet, so this path is recorded as debt and not as bounded work.",
+      "guard": "WorkflowsView.test.tsx mounts the closed picker, which must read no collection. Exact fingerprint and multiplicity only; no scan repair claim."
     }
   ]
 }
