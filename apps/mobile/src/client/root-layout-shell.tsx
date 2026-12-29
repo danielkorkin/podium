@@ -15,6 +15,7 @@ import { ReducedMotionProvider } from '../hooks/ReducedMotionProvider'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { installBlurOnNavigate } from '../lib/blur-on-navigate'
 import { startupTiming } from '../lib/startup-timing'
+import { KeepPlace } from '../navigation/KeepPlace'
 import { color } from '../theme/theme'
 import { AgentOnboardingGate } from './AgentOnboardingGate'
 import { AuthGate } from './AuthGate'
@@ -78,7 +79,10 @@ function ConnectedApp({ children }: { children: ReactNode }) {
         <CancelledStarts />
         <UndoBarHost />
         <LaunchReadyView>
-          <AgentOnboardingGate>{children}</AgentOnboardingGate>
+          <AgentOnboardingGate>
+            {children}
+            <KeepPlace />
+          </AgentOnboardingGate>
         </LaunchReadyView>
         {/* Over every route, where the router and the store both exist: a
             message that did not arrive is said on whatever screen is up. */}
