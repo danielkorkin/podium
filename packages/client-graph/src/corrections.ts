@@ -3,13 +3,14 @@
  * this person alone (`memory.corrections`), asked when the page opens. One said in enough sessions
  * is proposed as a project rule; `project-rules.ts` previews and writes it.
  */
-import { myPreferences } from '@podium/client-graph/per-user-records'
-import type { MobxPool } from '@podium/client-graph/pool'
-import { answerError, RequestAnswer } from '@podium/client-graph/request-answer'
+
 import { lazy } from '@podium/mobx-helpers'
 import { RULE_PROPOSALS } from '@podium/model/browser'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { action, observable, runInAction } from 'mobx'
+import { myPreferences } from './per-user-records'
+import type { MobxPool } from './pool'
+import { answerError, RequestAnswer } from './request-answer'
 
 export interface Correction {
   readonly id: string

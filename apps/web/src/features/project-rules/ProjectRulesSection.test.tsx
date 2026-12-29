@@ -1,14 +1,14 @@
+import { PersonCorrections } from '@podium/client-graph/corrections'
 import { headerEntities } from '@podium/client-graph/header-entities'
 import { seedFixtureMachines } from '@podium/client-graph/live-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
+import { ProjectRules, RulesOfProjects } from '@podium/client-graph/project-rules'
 import { SettingsRepositories } from '@podium/client-graph/settings-repositories'
 import { asMachineId, asRepoId } from '@podium/model/browser'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PersonCorrections } from './corrections'
 import { lineDiff } from './line-diff'
 import { CheckRules, ProjectRulesSection, RulesMark } from './ProjectRulesSection'
-import { ProjectRules, RulesOfProjects } from './project-rules'
 
 const laptop = asMachineId('m-laptop')
 const alpha = asRepoId('repo-alpha')

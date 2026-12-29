@@ -1,4 +1,5 @@
 import type { MobxPool } from '@podium/client-graph/pool'
+import { type ProjectRules, RulesOfProjects } from '@podium/client-graph/project-rules'
 import { useOpeningView } from '@podium/client-graph/react'
 import {
   type SettingsCheckout,
@@ -22,7 +23,6 @@ import {
   RulesMark,
 } from '@/features/project-rules/ProjectRulesSection'
 import type { OpenSession } from '@/features/project-rules/ProposedRules'
-import { type ProjectRules, RulesOfProjects } from '@/features/project-rules/project-rules'
 import { useSettingsClient, useSettingsTrpc } from '@/features/settings/stable-access'
 import { RepoBaseBranchMenu, usePodiumDefaultParentBranch } from '@/lib/BaseBranchMenu'
 import { throughRestarts } from '@/lib/chunk-recovery'

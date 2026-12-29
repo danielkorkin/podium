@@ -3,14 +3,15 @@
  * sessions it was said in, to preview, edit and write, or to dismiss for good. Below them, what
  * was recorded and is no proposal, to delete. Only the person who said it sees any of it.
  */
+
+import type { Correction } from '@podium/client-graph/corrections'
+import type { ProjectRules } from '@podium/client-graph/project-rules'
 import { observer } from '@podium/client-graph/react'
 import { RULE_PROPOSALS } from '@podium/model/browser'
 import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { SwitchRow } from '@/features/settings/sections/shared'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
-import type { Correction } from './corrections'
-import type { ProjectRules } from './project-rules'
 
 export type OpenSession = (sessionId: string) => void
 

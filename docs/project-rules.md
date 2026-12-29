@@ -79,4 +79,5 @@ means that the files agree.
 - Reading the files: the machine query `project-rules.list` (`apps/daemon/src/project-rules/list.ts`).
 - Recording corrections and proposing rules: `apps/server/src/modules/person-memory/corrections.ts`;
   how many sessions and the other limits: `RULE_PROPOSALS` in `project-rules.ts` above.
-- The page and the previewed write: `apps/web/src/features/project-rules/`.
+- The checks and the previewed write: `packages/client-graph/src/project-rules.ts`; the page:
+  `apps/web/src/features/project-rules/`.

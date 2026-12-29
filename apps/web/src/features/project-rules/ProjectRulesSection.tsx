@@ -3,6 +3,13 @@
  * `CLAUDE.md`, …), whether they agree, and the change that makes them. Every change is shown line
  * by line, with where it goes, before a person writes it.
  */
+
+import {
+  FixPreview,
+  LearnedRulePreview,
+  type ProjectRules,
+  type RulesPreview,
+} from '@podium/client-graph/project-rules'
 import { observer } from '@podium/client-graph/react'
 import type { RulesFileState, RulesFileStatus, RulesSection } from '@podium/model/browser'
 import { RefreshCw, TriangleAlert } from 'lucide-react'
@@ -15,12 +22,6 @@ import { settingsReceipt } from '@/features/settings/settings-receipt'
 import { issueAgentLabel } from '@/lib/issue-agents'
 import { lineDiff } from './line-diff'
 import { type OpenSession, ProposedRules } from './ProposedRules'
-import {
-  FixPreview,
-  LearnedRulePreview,
-  type ProjectRules,
-  type RulesPreview,
-} from './project-rules'
 
 const list = (items: readonly string[]): string => new Intl.ListFormat('en').format(items)
 const agents = (harnesses: readonly string[]): string =>

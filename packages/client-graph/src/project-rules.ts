@@ -10,7 +10,6 @@ import {
   type MachineQueryApi,
   machineQueryReasonText,
 } from '@podium/client-core/machine-queries'
-import type { SettingsRepository } from '@podium/client-graph/settings-repositories'
 import { companion, lazy } from '@podium/mobx-helpers'
 import {
   asRepoId,
@@ -40,6 +39,7 @@ import {
   type CorrectionsSetting,
   PersonCorrections,
 } from './corrections'
+import type { SettingsRepository } from './settings-repositories'
 
 type RulesAnswer = QueryAnswer<typeof MACHINE_QUERY_KINDS.projectRulesList>
 
