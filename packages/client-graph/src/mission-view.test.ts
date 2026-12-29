@@ -434,7 +434,7 @@ it('a coordinated deck row counts no delegate offer, and reads its work', () => 
   })
 })
 
-it('a coordinated deck row counts a sub-task’s exception but not its own requests', () => {
+it('a coordinated deck row counts a sub-task’s exception and decision but not its review', () => {
   const child = (patch: Record<string, unknown>) => ({
     rows: [issue('child', { parentId: 'root', ...patch })],
     seats: [session('impl', 'child', idleDone)],
@@ -444,8 +444,12 @@ it('a coordinated deck row counts a sub-task’s exception but not its own reque
     actionable: 0,
     collapsed: false,
   })
+  // Only a person can answer a decision, whoever coordinates (POD-222).
   expect(deckFacts(true, child({ type: 'decision' }))).toMatchObject({
-    word: 'working',
+    word: 'needs-you',
+    actionable: 1,
+  })
+  expect(deckFacts(true, child({ type: 'decision', blocked: true }))).toMatchObject({
     actionable: 0,
   })
   expect(deckFacts(false, child({ stage: 'review' }))).toMatchObject({ actionable: 2 })

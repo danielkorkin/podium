@@ -1,8 +1,8 @@
 import '@podium/client-graph/synced-models'
-import { autorun } from 'mobx'
+import { autorun, runInAction } from 'mobx'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MobxPool } from '../pool'
-import { type NeedsYou, needsYou } from './needs-you'
+import { agentWithCoordinator, type NeedsYou, needsYou } from './needs-you'
 import { sidebarIssueProgress } from './sidebar'
 import { worklistView } from './view-model'
 
@@ -170,6 +170,36 @@ describe('under a coordinator', () => {
   it('counts a delegate normally once the coordinator has ended', () => {
     const ended = { ...idle('done', 60), status: 'exited' }
     expect(list(epic(ended, idle('question', 5)))).toEqual(['hand:answer'])
+  })
+
+  it('lets a decision or needs-a-person task through once nothing blocks it', () => {
+    const quiet = agent('lead', 'epic', idle('done', 60))
+    const under = (patch: object) =>
+      pooled(
+        task('epic', { coordinatorSessionId: 'lead' }),
+        task('child', { parentId: 'epic', ...patch }),
+        quiet,
+      )
+    expect(list(under({ type: 'decision' }))).toEqual(['child:decide'])
+    expect(list(under({ needsHuman: true, asked: { question: 'Which one?' } }))).toEqual([
+      'child:answer',
+    ])
+    expect(list(under({ type: 'decision', blocked: true }))).toEqual([])
+    // A plain review below a coordinator stays the coordinator's.
+    expect(list(under({ stage: 'review' }))).toEqual([])
+    // The sidebar row says the same.
+    const row = worklistView(under({ type: 'decision' })).knownRow('epic')!
+    expect(runInAction(() => row.voice.word)).toBe('Needs you · decide')
+  })
+
+  it('answers the same for the sub-task opened by itself', () => {
+    const offered = { ...idle('done', 5), ...offer(5) }
+    const under = epic(idle('done', 60), offered)
+    expect(read(under, (needs) => needs.forTask('child'))).toEqual([])
+    expect(runInAction(() => agentWithCoordinator(under, 'hand'))).toBe(true)
+    const ended = epic({ ...idle('done', 60), status: 'exited' }, offered)
+    expect(read(ended, (needs) => needs.forTask('child').map((e) => e.key))).toEqual(['hand'])
+    expect(runInAction(() => agentWithCoordinator(ended, 'hand'))).toBe(false)
   })
 
   it('counts the coordinator itself', () => {

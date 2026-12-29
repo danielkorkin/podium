@@ -23,8 +23,8 @@ import { rosterFacts, worklistView } from './view-model'
  * why, and since when, longest wait first.
  *
  *  - Under a live coordinator only a failed agent, or a prompt only a person can
- *    answer, reaches you; everything else is the coordinator's to handle. Once
- *    that coordinator has ended its agents count normally.
+ *    answer (a decision or needs-a-person task included), reaches you; the rest
+ *    is the coordinator's to handle. Once it has ended its agents count normally.
  *  - One need is one entry. A task in review whose agent holds the offer is that
  *    agent's entry, not two.
  *  - A snoozed agent, a closed task and another member's agent do not count.
@@ -77,11 +77,13 @@ function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEn
   const { pool } = row.worklist
   const inputs = pool.rollupInputs
   const coordinator = liveCoordinatorOf(inputs, row.ownFacts)
-  const deciding = !delegated && row.needsDecision
+  const requests = row.ownFacts.requests === true
+  const deciding = delegated ? requests : row.needsDecision
+  const decision = delegated ? null : row.ownFacts.decision
   const taskReason: NeedsYouReason =
-    row.ownFacts.decision === 'merge'
+    decision === 'merge'
       ? 'approve'
-      : row.ownFacts.decision === 'review'
+      : decision === 'review'
         ? 'review'
         : row.issue.asked?.question
           ? 'answer'
@@ -155,6 +157,18 @@ export class NeedsYouFields {
     return merged([ownEntries(this.row, true), ...this.nested((child) => child.delegated)])
   }
 
+  /** A live coordinator runs a row it is nested in, so ordinary asks are that one's. */
+  @lazy get underCoordinator(): boolean {
+    const id = this.row.nestParent
+    const parent = id === null ? undefined : this.row.worklist.knownRow(id)
+    return parent !== undefined && (parent.coordinated || parent.needs.underCoordinator)
+  }
+
+  /** What this task needs from you, seen from wherever it is opened. */
+  get here(): readonly NeedsYouEntry[] {
+    return this.underCoordinator ? this.delegated : this.all
+  }
+
   /** One of its own agents was interrupted by the person and has not run since. */
   @lazy get stoppedByYou(): boolean {
     if (this.row.finished) return false
@@ -190,7 +204,7 @@ export class NeedsYou {
 
   /** What one task needs from you, with the tasks nested in it; longest wait first. */
   forTask(issueId: string): readonly NeedsYouEntry[] {
-    return worklistView(this.pool).knownRow(issueId)?.needs.all ?? NO_NEEDS
+    return worklistView(this.pool).knownRow(issueId)?.needs.here ?? NO_NEEDS
   }
 
   /** What one agent needs from you on its own task, or undefined. */
@@ -239,4 +253,14 @@ export function taskNeedsYou(pool: MobxPool, issueId: string): NeedsYouReason | 
 /** Why one agent needs you on its own task, or null. */
 export function agentNeedsYou(pool: MobxPool, sessionId: string): NeedsYouReason | null {
   return needsYou(pool).forAgent(sessionId)?.reason ?? null
+}
+
+/** Whether an agent's open offer is for the live coordinator above it, not for you. */
+export function agentWithCoordinator(pool: MobxPool, sessionId: string): boolean {
+  const session = pool.sessionObject(sessionId)
+  const issueId = session.issueLink
+  const row = issueId === null ? undefined : worklistView(pool).knownRow(issueId)
+  if (row === undefined || session.word !== 'needs-you' || session.delegateSeat.asks) return false
+  if (row.needs.underCoordinator) return true
+  return row.coordinated && row.ownFacts.coordinatorSessionId !== sessionId
 }

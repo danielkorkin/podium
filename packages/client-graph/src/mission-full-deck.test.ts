@@ -193,6 +193,47 @@ function tracked<T>(read: () => T): T | typeof LOADING {
 }
 const rows = (full: FullDeck) => tracked(() => full.rowIds)
 
+describe('under a live coordinator (POD-222)', () => {
+  const offered = (lead: Row) => ({
+    issues: [
+      issue('root', 1, null, { coordinatorSessionId: 'coord' }),
+      issue('part', 2, 'root', { type: 'phase' }),
+      issue('ready', 3, 'part', { stage: 'review' }),
+      issue('choose', 4, 'part', { type: 'decision' }),
+      issue('later', 5, 'part', { type: 'decision', blocked: true }),
+    ],
+    sessions: [
+      session('coord', 'root', 'idle', lead),
+      session('hand', 'ready', 'idle', { offer: { message: 'Ready', createdAt: stamp } }),
+    ],
+  })
+
+  it('an offer below it reads With coordinator and is not counted; an open decision is', async () => {
+    const { full } = await open(offered({}))
+    expect(tracked(() => [full.task('ready').word, full.task('ready').label])).toEqual([
+      'idle',
+      'With coordinator',
+    ])
+    expect(tracked(() => full.task('ready').sessionState('hand'))).toEqual({
+      word: 'idle',
+      label: 'With coordinator',
+      withCoordinator: true,
+    })
+    expect(tracked(() => [full.task('choose').word, full.task('later').word])).toEqual([
+      'needs-you',
+      'blocked',
+    ])
+    expect(tracked(() => full.counts['needs-you'])).toBe(1)
+  })
+
+  it('reads Needs you again once that coordinator has ended', async () => {
+    const { full } = await open(offered({ status: 'exited' }))
+    expect(tracked(() => full.task('ready').label)).toBe('Needs you')
+    expect(tracked(() => full.task('ready').sessionState('hand').word)).toBe('needs-you')
+    expect(tracked(() => full.counts['needs-you'])).toBe(2)
+  })
+})
+
 describe('the accepted tree', () => {
   it('orders tasks before phases at every level, by sort_key, and keeps grafts and nested phases', async () => {
     const { full } = await open()

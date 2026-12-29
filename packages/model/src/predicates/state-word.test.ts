@@ -405,7 +405,7 @@ describe('coordinated tasks (POD-2171)', () => {
     ).toBe('working')
   })
 
-  it('keeps a descendant\u2019s own requests on its own row', () => {
+  it('passes a descendant\u2019s own requests up: only a person can answer them (POD-222)', () => {
     const quiet = seats({ building: [seatWords(idleDone)], reviewed: [] })
     for (const building of [
       { type: 'task', stage: 'in_progress', needsHuman: true },
@@ -416,7 +416,12 @@ describe('coordinated tasks (POD-2171)', () => {
         tree(quiet, (id) => id === 'epic', { building }),
       )
       expect(words.get('building')).toBe('needs-you')
-      expect(words.get('epic')).toBe('idle')
+      expect(words.get('epic')).toBe('needs-you')
+      // Nothing to decide until its blockers are done.
+      const blocked = tree(quiet, (id) => id === 'epic', {
+        building: { ...building, blocked: true },
+      })
+      expect(epicWord(blocked)).not.toBe('needs-you')
       expect(epicWord(tree(quiet, () => false, { building }))).toBe('needs-you')
     }
   })

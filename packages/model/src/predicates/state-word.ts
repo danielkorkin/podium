@@ -150,9 +150,6 @@ export interface TaskWordFacts {
 export interface TaskWordParts {
   readonly sessions?: Iterable<SessionWord>
   readonly children?: Iterable<TaskWord>
-  /** The word as the task shows a coordinated ancestor (POD-2171): its own
-   *  requests are for the coordinator, so they do not ask. */
-  readonly delegated?: boolean
 }
 
 /**
@@ -180,7 +177,7 @@ const STARTED_STAGES: ReadonlySet<unknown> = new Set(['planning', 'in_progress',
  *    whether or not anyone closed the phase itself.
  *  - Error > Needs you > Working come from any session or sub-issue. The
  *    task's own requests ({@link taskOwnAsks}: an open decision, an explicit
- *    `needs-human` flag) are Needs you, except in its `delegated` word.
+ *    `needs-human` flag) are Needs you, under a live coordinator too.
  *  - A live Idle (an idle session, or a sub-issue that reads Idle) outranks
  *    Blocked. Blocked is an unmet dependency (own or a sub-issue's) with
  *    nothing running.
@@ -196,7 +193,7 @@ export function taskWord(task: TaskWordFacts, parts: TaskWordParts = {}): TaskWo
   let idle = false
   let blocked = task.blocked === true
   let started = STARTED_STAGES.has(task.stage)
-  if (!parts.delegated && taskOwnAsks(task)) asks = true
+  if (taskOwnAsks(task)) asks = true
   let childCount = 0
   let childrenDone = true
   for (const word of parts.sessions ?? []) {
@@ -280,7 +277,7 @@ export function seatWords(
 export interface TaskWords {
   /** The word on the task's own row. */
   readonly word: TaskWord
-  /** The word it shows an ancestor whose coordinator is live: only work and exceptions. */
+  /** The word under a live coordinator above it: work, exceptions and its own requests. */
   readonly delegated: TaskWord
 }
 
@@ -292,9 +289,9 @@ export interface TaskWords {
  * up.
  *
  * The delegated word is what the task is to a coordinated ancestor: every
- * session a delegate, every sub-task's delegated word, and none of its own
- * requests (a decision type, needs-human). Those stay on its own
- * row; the ancestor's coordinator is the one they are for.
+ * session a delegate and every sub-task's delegated word. The task's own
+ * requests (an unblocked decision, needs-human) stay in it: only a person can
+ * answer those, whoever coordinates (POD-222, replacing POD-2171's rule).
  */
 export function taskWords(
   task: TaskWordFacts,
@@ -317,7 +314,6 @@ export function taskWords(
     delegated: taskWord(task, {
       sessions: seats.map((seat) => seat.delegate),
       children: children.map((child) => child.delegated),
-      delegated: true,
     }),
   }
 }

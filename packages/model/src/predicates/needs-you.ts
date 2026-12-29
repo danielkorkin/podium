@@ -33,6 +33,9 @@ export function needsYouCountLabel(count: number): string {
 /** What a turn the person interrupted says: it stopped, it did not finish, and it asks nothing. */
 export const STOPPED_BY_YOU_LABEL = 'Stopped by you'
 
+/** An open offer that a live coordinator above the agent answers: pending, but not on you. */
+export const WITH_COORDINATOR_LABEL = 'With coordinator'
+
 export interface NeedsYouSessionFacts extends SeatSessionFacts {
   readonly agentState?:
     | (NonNullable<SeatSessionFacts['agentState']> & {

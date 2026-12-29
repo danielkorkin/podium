@@ -32,6 +32,7 @@ import {
   coordinatorLive,
   leafTasks,
   sessionWorkingFact,
+  taskOwnAsks,
 } from '@podium/model/browser'
 import { expect } from 'vitest'
 import type { MobileScreenInput } from './mobile-screens-snapshot'
@@ -162,7 +163,7 @@ function referenceProgress(source: ReferenceState, rootId?: string) {
 }
 
 /** Delegate requests stay with their live coordinator; only delegate exceptions
- * reach a coordinated ancestor. Derive that role policy from source records. */
+ * and a task's own unblocked request reach a coordinated ancestor. Derive that role policy from source records. */
 function referenceDeck(
   source: ReferenceState,
   issues: Issue[],
@@ -245,7 +246,9 @@ function referenceDeck(
             : verdict(session).asks
         const waiting = child.sessions.filter(asks).length
         actionableCount += Number(
-          delegated ? waiting > 0 : issueNeedsHuman(child.issue, child.sessions, byId, asks),
+          delegated
+            ? taskOwnAsks(child.issue) || waiting > 0
+            : issueNeedsHuman(child.issue, child.sessions, byId, asks),
         )
         waitingAgentCount += waiting
         workingAgentCount += child.sessions.filter((session) =>

@@ -9,7 +9,11 @@ import {
 } from '@podium/client-core/values'
 import { LOADING } from '@podium/client-graph/loading'
 import type { SessionModel } from '@podium/client-graph/models'
-import { agentNeedsYou, needsYou } from '@podium/client-graph/worklist/needs-you'
+import {
+  agentNeedsYou,
+  agentWithCoordinator,
+  needsYou,
+} from '@podium/client-graph/worklist/needs-you'
 import {
   asIssueId,
   type IssueStage,
@@ -20,6 +24,7 @@ import {
   issueStatusValueOf,
   NEEDS_YOU_LABEL,
   needsYouLabel,
+  WITH_COORDINATOR_LABEL,
   STOPPED_BY_YOU_LABEL,
   sessionStoppedByYou,
 } from '@podium/model/browser'
@@ -255,6 +260,12 @@ const SessionNeedsYou = observer(function SessionNeedsYou({
   sessionId: string
 }): JSX.Element {
   const pool = useWorklistPool()
+  if (pool && agentWithCoordinator(pool, sessionId))
+    return (
+      <span className="shell-type-micro flex-none text-muted-foreground">
+        {WITH_COORDINATOR_LABEL}
+      </span>
+    )
   return (
     <span
       className="shell-type-micro flex-none rounded-full border border-attention/45 bg-attention/10 px-1.5 py-[2px] font-semibold text-attention"
