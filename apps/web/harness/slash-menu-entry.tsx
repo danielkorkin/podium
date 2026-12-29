@@ -176,6 +176,14 @@ function Harness() {
 const fixture = createSidebarFixture(0, 0, true)
 const api = {
   ...fixture.api,
+  sessions: {
+    giveSecret: {
+      mutate: async ({ name }: { name: string }) =>
+        params.get('state') === 'offline'
+          ? { refusal: { detail: 'The machine is offline. Start Podium on it and try again.' } }
+          : { path: `/state/session-instructions/slash-harness/secrets/${name}` },
+    },
+  },
   machineQueries: {
     ask: {
       query: async () => {

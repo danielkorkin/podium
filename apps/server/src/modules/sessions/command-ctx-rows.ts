@@ -166,6 +166,7 @@ export async function sessionCommandCtxOnRows(
       return row !== undefined && row.agentKind !== 'shell'
     },
     placeShellImage: async (input) => await services.shellImageUploads.place(principal, input),
+    machineQueries: services.machineQueries,
     explicitWakeSelection: async (sessionId, wake) =>
       await explicitWakeSelectionOnRows(store, sessionId, wake),
     wakeTarget: async (sessionId) => wakeTargetOf(await liveSessionRow(store, sessionId)),

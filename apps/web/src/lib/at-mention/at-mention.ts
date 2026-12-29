@@ -13,6 +13,7 @@ export type AtMentionKind =
   | 'command'
   | 'skill'
   | 'prompt'
+  | 'secret'
 
 export interface AtOption {
   readonly kind: AtMentionKind

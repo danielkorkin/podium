@@ -8659,6 +8659,25 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             output: void;
             meta: unknown;
         }>;
+        "giveSecret": TRPC.TRPCMutationProcedure<{
+            input: {
+                name: string;
+                sessionId: string;
+                source: {
+                    reference: string;
+                } | {
+                    value: string;
+                };
+            };
+            output: ({
+                path: string;
+            }) | ({
+                refusal: {
+                    detail: string;
+                };
+            });
+            meta: unknown;
+        }>;
         "handoff": TRPC.TRPCMutationProcedure<{
             input: {
                 machineId: string;

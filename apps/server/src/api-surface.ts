@@ -294,6 +294,7 @@ export const API_DRIVEN: ReadonlySet<string> = new Set<string>([
   'trpc:sessions.limitOffer',
   'trpc:sessions.continueAfterLimit',
   'trpc:sessions.uploadImage',
+  'trpc:sessions.giveSecret',
   'trpc:sessions.answerAskUserQuestion',
   'trpc:shells.forWorktree',
   'sync:concertmaster.assign',
@@ -395,6 +396,8 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
     [['handoff'], spec('c', 'POD-8072')],
     // Held on rows, or placed by an `upload.place` record, from rows (POD-8109, POD-8161).
     [['uploadImage'], A],
+    // Asked of the machine from rows; saved nowhere (POD-130).
+    [['giveSecret'], A],
     // From rows (POD-8162).
     [['list', 'status', 'resolve'], A],
     [['read', 'recap', 'transcriptRead', 'contextRead'], spec('d', 'POD-8163')],

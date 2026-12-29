@@ -284,6 +284,7 @@ function renameProcedure(): SessionStateProcedure<'sessions.rename'> {
  *  - continue, and the chat sends: their own registrations on `sync.submit`.
  *  - uploadImage: a plain registration (bytes to a held upload or a machine;
  *    no synced row).
+ *  - giveSecret: a plain registration (a secret for the session's machine; no row at all).
  */
 
 /**
@@ -307,6 +308,7 @@ const PLANE_ROUTE_WRITES = {
 /** The plane's writes on the plain path (`plain-family.ts`). */
 const PLAIN_PLANE_COMMANDS: ReadonlySet<string> = new Set([
   'uploadImage',
+  'giveSecret',
   'switchCredential',
   'continueAfterLimit',
 ])

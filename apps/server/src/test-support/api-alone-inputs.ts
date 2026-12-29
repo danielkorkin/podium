@@ -2669,6 +2669,16 @@ export const API_ALONE_INPUTS: Readonly<Record<string, readonly ApiAloneCase[]>>
       input: () => ({ sessionId: ABSENT_SESSION, credentialId: null, whenBusy: 'wait' }),
     },
   ],
+  'trpc:sessions.giveSecret': [
+    {
+      name: 'a session that does not exist',
+      input: () => ({
+        sessionId: ABSENT_SESSION,
+        name: 'API_KEY',
+        source: { value: 'api-alone-not-a-real-secret' },
+      }),
+    },
+  ],
   'trpc:sessions.uploadImage': [
     {
       name: "an agent session's file, held on the server",

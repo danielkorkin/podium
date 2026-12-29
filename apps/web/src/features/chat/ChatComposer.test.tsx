@@ -920,6 +920,7 @@ describe('the / menu', () => {
       'shipAbout shipThis project',
       'pdfAbout pdfYour skills',
       'compactAbout compactBuilt in',
+      'secretGive the agent a password, key or 1Password reference without showing it herePodium',
     ])
     await press(ta, 'ArrowDown')
     await press(ta, 'Enter')
@@ -948,7 +949,7 @@ describe('the / menu', () => {
     await mount({ compact: false, session, draft: '' })
     expect(ta.value).toBe('')
     await typeText(ta, '/')
-    expect(names()).toHaveLength(1)
+    expect(names()).toHaveLength(2)
   })
 
   it('says why a bare slash has nothing, and never keeps Enter from sending', async () => {
@@ -956,10 +957,131 @@ describe('the / menu', () => {
     const onSend = vi.fn()
     const { ta } = await mount({ compact: false, session, onSend, draft: '/x' })
     await typeText(ta, '/')
-    expect(screen.getByTestId('slash-menu-status').textContent).toMatch(/machine/i)
+    // Podium's own `/secret` is still offered, with the reason beside it.
+    expect(names()).toHaveLength(1)
+    expect(container.textContent).toMatch(/machine is offline/i)
     await typeText(ta, '/x')
-    expect(screen.queryByTestId('slash-menu-status')).toBeNull()
+    expect(names()).toEqual([])
     await press(ta, 'Enter')
     expect(onSend).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('/secret', () => {
+  /** Obviously fake. */
+  const PLANTED = 'sk-FAKE-planted-composer-secret'
+  const PATH = '/state/session-instructions/s1/secrets/STRIPE_KEY'
+  const session = { sessionId: asSessionId('s1'), machineId: 'laptop', cwd: '/repo' } as never
+  const setUp = async (answer: () => Promise<unknown> = async () => ({ path: PATH })) => {
+    const giveSecret = vi.fn((_input: unknown) => answer())
+    composerPorts.trpc.sessions = { giveSecret: { mutate: giveSecret } }
+    composerPorts.trpc.machineQueries = {
+      ask: { query: vi.fn(async () => ({ ok: true, answer: { commands: [] } })) },
+    }
+    const onDraftChange = vi.fn()
+    const onSend = vi.fn()
+    const { ta } = await mount({ compact: false, session, onDraftChange, onSend, draft: '/secret' })
+    return { giveSecret, onDraftChange, onSend, ta }
+  }
+  const change = async (el: HTMLElement, value: string) => {
+    await act(async () => {
+      fireEvent.change(el, { target: { value } })
+    })
+  }
+  const enter = async (el: HTMLElement) => {
+    await act(async () => {
+      fireEvent.keyDown(el, { key: 'Enter' })
+    })
+  }
+  const form = () => screen.queryByRole('dialog', { name: 'Give the agent a secret' })
+  const nameField = () => screen.getByLabelText('Name') as HTMLInputElement
+  const valueField = () => screen.getByLabelText(/^Value/) as HTMLInputElement
+  afterEach(() => {
+    delete composerPorts.trpc.sessions
+    delete composerPorts.trpc.machineQueries
+  })
+
+  it('a value pasted after the command goes to the masked field, never to the draft', async () => {
+    const { giveSecret, onDraftChange, onSend, ta } = await setUp()
+    await change(ta, `/secret ${PLANTED}`)
+    expect(ta.value).toBe('')
+    expect(valueField().type).toBe('password')
+    expect(valueField().value).toBe(PLANTED)
+    expect(document.activeElement).toBe(nameField())
+    await change(nameField(), 'stripe key')
+    await enter(nameField())
+    expect(giveSecret).toHaveBeenCalledWith({
+      sessionId: 's1',
+      name: 'STRIPE_KEY',
+      source: { value: PLANTED },
+    })
+    expect(form()).toBeNull()
+    expect(onDraftChange.mock.lastCall?.[0]).toContain(PATH)
+    expect(JSON.stringify(onDraftChange.mock.calls)).not.toContain(PLANTED)
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('Enter on the typed command opens the form and sends nothing', async () => {
+    const { onSend, ta } = await setUp()
+    await enter(ta)
+    expect(form()).not.toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+    // Typing on must land in the masked field; Enter then asks for the name.
+    expect(document.activeElement).toBe(valueField())
+    await change(valueField(), PLANTED)
+    await enter(valueField())
+    expect(document.activeElement).toBe(nameField())
+  })
+
+  it('is picked from the menu in the middle of a message, whose text stays', async () => {
+    const { onDraftChange, ta } = await setUp()
+    await change(ta, 'Deploy it. /sec')
+    await enter(ta)
+    expect(form()).not.toBeNull()
+    expect(onDraftChange).toHaveBeenLastCalledWith('Deploy it. ')
+  })
+
+  it('a 1Password reference is sent as one, and a malformed one is not sent', async () => {
+    const { giveSecret, ta } = await setUp()
+    await change(ta, '/secret op://Private/Stripe')
+    await change(nameField(), 'STRIPE_KEY')
+    await enter(valueField())
+    expect(screen.getByRole('alert').textContent).toMatch(/not a 1Password reference/)
+    expect(giveSecret).not.toHaveBeenCalled()
+    await change(valueField(), 'op://Private/Stripe/api key')
+    await enter(valueField())
+    expect(giveSecret.mock.lastCall?.[0]).toMatchObject({
+      source: { reference: 'op://Private/Stripe/api key' },
+    })
+  })
+
+  it('keeps the line breaks of a pasted key', async () => {
+    const { giveSecret, ta } = await setUp()
+    await change(ta, '/secret ')
+    const key = '-----BEGIN KEY-----\nabc\n-----END KEY-----\n'
+    await act(async () => {
+      fireEvent.paste(valueField(), { clipboardData: { getData: () => key } })
+    })
+    expect(valueField().placeholder).toBe('3 lines pasted')
+    await change(nameField(), 'DEPLOY_KEY')
+    await enter(nameField())
+    expect(giveSecret.mock.lastCall?.[0]).toMatchObject({ source: { value: key } })
+  })
+
+  it('a refusal or a broken request stays in the form and adds nothing to the message', async () => {
+    const refused = await setUp(async () => ({ refusal: { detail: 'The machine is offline.' } }))
+    await change(refused.ta, `/secret ${PLANTED}`)
+    refused.onDraftChange.mockClear()
+    await change(nameField(), 'KEY')
+    await enter(nameField())
+    expect(screen.getByRole('alert').textContent).toBe('The machine is offline.')
+    refused.giveSecret.mockRejectedValueOnce(new Error(`bad input ${PLANTED}`))
+    await enter(nameField())
+    expect(screen.getByRole('alert').textContent).toMatch(/could not reach the server/)
+    expect(refused.onDraftChange).not.toHaveBeenCalled()
+    await act(async () => {
+      fireEvent.keyDown(nameField(), { key: 'Escape' })
+    })
+    expect(form()).toBeNull()
   })
 })

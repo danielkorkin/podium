@@ -271,6 +271,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
     'continue',
     'create',
     'dismissOffer',
+    'giveSecret',
     'handoff',
     'hibernate',
     'interrupt',

@@ -2,6 +2,7 @@ import { MemoryBlobStorage } from '@podium/blob-store/memory'
 import { uploadMoveTestWorker } from '../../test-support/upload-move-worker'
 import { StartCancelled } from '../agent-profiles/routing'
 import { UPLOAD_MOVE_TIMEOUT } from '../files/upload-move-refs'
+import { MachineQueryRefused } from '../machine-queries/refusal'
 /**
  * The command plane's ACCEPTANCE properties (POD-381), driven through the real
  * services rather than through mocks: every fixture below is a live
@@ -242,6 +243,7 @@ async function ctxFor(
       ...(opts.visibility ? { visibility: opts.visibility } : {}),
     },
     placeShellImage: async (input) => await modules.shellImageUploads.place(principal, input),
+    machineQueries: modules.machineQueries,
     ownership: opts.ownership ?? (await ownershipSnapshotFromMachines(modules.machines)),
     mutations: modules.mutations,
   }
@@ -1615,6 +1617,11 @@ describe('session id prefix (POD-4536)', () => {
         placeShellImage: async () => {
           throw new Error('shell upload not expected')
         },
+        machineQueries: {
+          ask: async () => {
+            throw new Error('unused')
+          },
+        } as never,
         ownership: { rowFor: () => undefined, delegatedMachines: () => undefined },
         mutations: {
           once: async (_id: never, _proc: never, fn: () => unknown) => await fn(),
@@ -1730,5 +1737,63 @@ describe('session id prefix (POD-4536)', () => {
     )
     await expect(ctx.target(asSessionId('aaaaaaaa'), 'sessions.hibernate')).rejects.toThrow(a)
     await expect(ctx.target(asSessionId('aaaaaaaa'), 'sessions.hibernate')).rejects.toThrow(b)
+  })
+})
+
+describe('giveSecret (POD-130)', () => {
+  /** Obviously fake. */
+  const PLANTED = 'sk-FAKE-planted-give-secret-0130'
+  const secretFor = (sessionId: string) => ({
+    sessionId: asSessionId(sessionId),
+    name: 'API_KEY',
+    source: { value: PLANTED },
+  })
+
+  it('asks the session’s own machine the secret query and answers the path alone', async () => {
+    const o = await makeOracle()
+    await provisionHost(o)
+    const mine = await ctxFor(o, human(firstAdminMemberId()))
+    const { sessionId } = await dispatchSessionCommand(mine, 'create', {
+      agentKind: 'claude-code',
+      cwd: '/p',
+    })
+    const row = await o.reg.live.sessions.sessionById(sessionId)
+    const ask = vi
+      .spyOn(o.reg.services.machineQueries, 'ask')
+      .mockResolvedValue({ path: '/run/API_KEY' } as never)
+    expect(await dispatchSessionCommand(mine, 'giveSecret', secretFor(sessionId))).toEqual({
+      path: '/run/API_KEY',
+    })
+    expect(ask).toHaveBeenCalledTimes(1)
+    const [kind, machineId, request] = ask.mock.calls[0]!
+    expect(kind).toMatchObject({ kind: 'session.secret', secret: true, askedBy: ['server'] })
+    expect(machineId).toBe(row?.machineId)
+    expect(request).toEqual(secretFor(sessionId))
+
+    ask.mockRejectedValue(
+      new MachineQueryRefused('unknown-kind', "does not answer 'session.secret'"),
+    )
+    expect(await dispatchSessionCommand(mine, 'giveSecret', secretFor(sessionId))).toEqual({
+      refusal: { detail: 'The machine runs an older Podium. Update it.' },
+    })
+  })
+
+  it('asks no machine for a session that is not there, or for a name that is a path', async () => {
+    const o = await makeOracle()
+    const mine = await ctxFor(o, human(firstAdminMemberId()))
+    const ask = vi.spyOn(o.reg.services.machineQueries, 'ask')
+    const absent = '00000000-0000-4000-8000-00000000dead'
+    expect(
+      await dispatchSessionCommand(mine, 'giveSecret', secretFor(absent)).catch((e: Error) => ({
+        refusal: { detail: e.message },
+      })),
+    ).toHaveProperty('refusal')
+    const bad = await dispatchSessionCommand(mine, 'giveSecret', {
+      ...secretFor(absent),
+      name: '../x',
+    }).catch((error: Error) => error.message)
+    expect(bad).toMatch(/invalid/i)
+    expect(bad).not.toContain(PLANTED)
+    expect(ask).not.toHaveBeenCalled()
   })
 })

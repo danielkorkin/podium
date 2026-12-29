@@ -23,7 +23,7 @@ const defs = Object.entries(sessionCommandPlane.defs)
 const OFFLINE_ELIGIBLE_EXCEPTIONS = ['resumeAndSend', 'sendText']
 
 describe('the command-plane table', () => {
-  it('covers exactly the fifteen command-plane procs, and neither handoff nor ask', () => {
+  it('covers exactly the sixteen command-plane procs, and neither handoff nor ask', () => {
     // NINE were POD-381's. `stop` and `uploadImage` were added by POD-382, which had
     // to delete the last hand-written session mutations from router.ts and could only
     // do that by giving them contracts. `configure` is POD-3081's, the first command
@@ -33,13 +33,15 @@ describe('the command-plane table', () => {
     // for one command is a fork. The list is exact rather than a `toContain` so a
     // fourteenth arrival has to edit this line — and so a command silently REMOVED
     // from the table cannot pass either. `switchCredential` is the fourteenth
-    // (credential management §9, epic Task 11); `continueAfterLimit` the fifteenth (POD-20).
+    // (credential management §9, epic Task 11); `continueAfterLimit` the fifteenth (POD-20);
+    // `giveSecret` the sixteenth (POD-130).
     expect(commandPlaneNames().sort()).toEqual([
       'sessions.answerAskUserQuestion',
       'sessions.configure',
       'sessions.continue',
       'sessions.continueAfterLimit',
       'sessions.create',
+      'sessions.giveSecret',
       'sessions.hibernate',
       'sessions.interrupt',
       'sessions.kill',

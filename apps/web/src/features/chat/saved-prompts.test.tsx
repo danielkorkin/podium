@@ -143,6 +143,7 @@ it('lists mine and this project’s under the agent’s commands, the same name 
   await type('/')
   expect(rows()).toEqual([
     'reviewThe agent’s ownYour skills',
+    'secretGive the agent a password, key or 1Password reference without showing it herePodium',
     'Release notesBy Ana, changed by Bo · Write the notes.This project',
     'reviewLook at {{branch}}, mostly {{area}}.Personal',
   ])
@@ -206,7 +207,8 @@ it('shows the prompts after a second when the machine is slow, and holds them st
     expect(rows()).toEqual([])
     await act(async () => vi.advanceTimersByTime(1))
     const prompts = rows()
-    expect(prompts).toHaveLength(2)
+    // The two prompts, under Podium's own `/secret`.
+    expect(prompts).toHaveLength(3)
     expect(screen.getByText(/Commands are still loading/)).toBeTruthy()
 
     // The commands come later: nothing moves until the menu is opened again.
@@ -221,7 +223,7 @@ it('shows the prompts after a second when the machine is slow, and holds them st
     expect(screen.getByText(/Type \/ again for commands/)).toBeTruthy()
     await type('')
     await type('/')
-    expect(rows()).toHaveLength(3)
+    expect(rows()).toHaveLength(4)
     expect(rows()[0]).toBe('reviewOwnYour skills')
   } finally {
     vi.useRealTimers()
@@ -234,6 +236,6 @@ it('shows the prompts at once, and why the commands are missing, when the machin
   }
   render(<Chat initial="" />)
   await type('/')
-  expect(rows()).toHaveLength(2)
+  expect(rows()).toHaveLength(3)
   expect(screen.getByText(/The machine is offline/)).toBeTruthy()
 })

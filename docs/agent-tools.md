@@ -22,6 +22,8 @@ as it can its own config. If a secret's value is missing, agents start without t
 Podium does not approve a shared server's tools: the agent asks as it does for any other server.
 Agents acting for a person cannot change these settings, because a shared server is a command to run.
 
+To give one running agent a value once, use [`/secret` in the chat box](chat-secrets.md).
+
 ## Profiles
 
 A profile is a named set of things to have on, and each person has their own. It is the same profile

@@ -63,7 +63,11 @@ import {
   spawnedByTag,
   UNADDRESSABLE_SEND_REASON,
 } from '@podium/model'
-import type { SessionBindingSpawnPrincipal } from '@podium/protocol'
+import {
+  MACHINE_QUERY_KINDS,
+  type SessionBindingSpawnPrincipal,
+  type SessionSecretSource,
+} from '@podium/protocol'
 import type { RuntimeAttachmentRef } from '@podium/protocol/daemon'
 
 import type { MutationLedgerPort } from '@podium/sync'
@@ -80,6 +84,8 @@ import {
 import { asSyncCommand } from '../../plain-command-scope'
 import { UPLOAD_MOVE_UNAVAILABLE } from '../files/upload-move-refs'
 import type { IssueSessionLifecycle } from '../issue-session-lifecycle'
+import { isMachineQueryRefused, MachineQueryRefused } from '../machine-queries/refusal'
+import type { MachineQueryService } from '../machine-queries/service'
 import type { MachineUseResolver } from '../machines/service'
 import type { SendDisposition } from '../messages/service'
 import { scopedMutationId } from '../sync-write/legacy-receipt'
@@ -291,6 +297,8 @@ export interface SessionCommandDeps {
   isAgentDriven(sessionId: SessionId): Promise<boolean>
   /** A shell upload asks for a saved command, then waits on its database record. */
   placeShellImage: ShellImageUploadPort
+  /** The session's machine, asked `session.secret`: the value is never saved on the way. */
+  machineQueries: Pick<MachineQueryService, 'ask'>
   /**
    * A send's explicit wake choice, checked before anything is queued (POD-6415): the session is
    * parked, nothing runs it yet, and the model and effort resolve on its machine. From rows in a
@@ -1316,6 +1324,34 @@ export const SESSION_COMMAND_HANDLERS = {
     if (!('refusal' in placed)) return { path: placed.path }
     const { reason, detail } = placed.refusal
     return { refusal: { reason, ...(detail === undefined ? {} : { detail }) } }
+  },
+
+  /**
+   * A secret for the session, as a file on its machine. The value passes through here in memory
+   * only: it goes into the query's request and nowhere else, and no refusal repeats it.
+   */
+  giveSecret: async (
+    ctx: SessionCommandCtx,
+    input: { sessionId: SessionId; name: string; source: SessionSecretSource },
+  ): Promise<{ path: string } | { refusal: { detail: string } }> => {
+    const row = await ctx.target(input.sessionId, 'sessions.giveSecret')
+    if (!row) return { refusal: { detail: 'This session does not exist.' } }
+    const machineId = (await ctx.deps.sessionRow(row.sessionId))?.machineId
+    if (machineId === undefined) return { refusal: { detail: 'This session has no machine.' } }
+    ctx.assertMachineUse(machineId)
+    try {
+      const { path } = await ctx.deps.machineQueries.ask(
+        MACHINE_QUERY_KINDS.sessionSecret,
+        machineId,
+        { sessionId: row.sessionId, name: input.name, source: input.source },
+      )
+      return { path }
+    } catch (error) {
+      if (!isMachineQueryRefused(error)) throw error
+      // An older daemon's own sentence names the query kind; a person needs the update.
+      const known = error.reason === 'unknown-kind' ? new MachineQueryRefused(error.reason) : error
+      return { refusal: { detail: known.message } }
+    }
   },
 } satisfies Record<keyof typeof sessionCommandPlane.defs, Handler>
 

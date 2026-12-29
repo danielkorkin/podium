@@ -49,6 +49,8 @@ defineQueryKind({
 })
 defineQueryKind({ kind: K.harnessChanges, mayAsk: mayUse })
 defineQueryKind({ kind: K.transcriptPaths })
+// Asked by `sessions.giveSecret` only, which checks the person and the session first.
+defineQueryKind({ kind: K.sessionSecret })
 /** Where a project named by its id is on the machine, from the stored repositories. */
 async function projectOn<R extends { repoId?: RepoId | undefined }>(
   request: R,

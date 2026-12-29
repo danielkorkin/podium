@@ -63,7 +63,7 @@ await narrow.getByRole('option').first().waitFor()
 await shot(narrow, '4-narrow')
 const offline = await open('state=offline')
 await offline.keyboard.type('/')
-await offline.getByTestId('slash-menu-status').waitFor()
+await offline.getByText(/machine is offline/i).waitFor()
 await shot(offline, '5-machine-offline')
 
 const saved = await open('prompts')
@@ -94,6 +94,51 @@ await small.locator('html[data-seeded]').waitFor()
 await small.keyboard.type('/re')
 await small.getByRole('option', { name: /Release notes/ }).waitFor()
 await shot(small, '10-saved-narrow-light')
+
+// `/secret`: the value typed after it goes to the masked field, never to the box or the message.
+const FAKE = 'sk-FAKE-harness-secret'
+for (const [name, query, width] of [
+  ['11-secret', '', 720],
+  ['12-secret-narrow-light', 'compact&theme=light', 360],
+  ['13-secret-offline', 'state=offline', 720],
+] as const) {
+  const page = await open(query, width)
+  const field = page.locator('textarea')
+  await page.keyboard.type('Deploy it. /secret')
+  await page.getByRole('option', { name: /1Password/ }).waitFor()
+  if (name === '11-secret') await shot(page, '11-secret-in-menu')
+  await page.keyboard.press('Enter')
+  const form = page.getByRole('dialog', { name: 'Give the agent a secret' })
+  await form.waitFor()
+  await page.keyboard.type(FAKE)
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('stripe key')
+  expectThat((await field.inputValue()) === 'Deploy it. ', `${name}: the message keeps its words`)
+  await shot(page, name)
+  await page.keyboard.press('Enter')
+  if (query === 'state=offline') {
+    await page.getByRole('alert').waitFor()
+    await shot(page, '14-secret-refused')
+    await page.keyboard.press('Escape')
+    expectThat((await field.inputValue()) === 'Deploy it. ', 'a refusal adds nothing')
+  } else {
+    await form.waitFor({ state: 'detached' })
+    const text = await field.inputValue()
+    expectThat(text.includes('secrets/STRIPE_KEY') && !text.includes(FAKE), `${name}: path only`)
+    await shot(page, `${name}-added`)
+  }
+  expectThat(
+    await field.evaluate((el) => el === document.activeElement),
+    `${name}: the caret is back in the box`,
+  )
+}
+const typed = await open('')
+await typed.keyboard.type(`/secret ${FAKE}`)
+expectThat((await typed.locator('textarea').inputValue()) === '', 'typing on after /secret')
+expectThat(
+  (await typed.locator('input[type=password]').inputValue()) === FAKE,
+  'fills the masked field, not the name',
+)
 await browser.close()
 if (errors.length) {
   console.error(errors.join('\n'))

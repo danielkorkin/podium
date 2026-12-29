@@ -36,6 +36,7 @@ async function planeOnRows(ctx: PlainContext, source: PlainCallSource): Promise<
 }
 
 const UPLOAD = 'sessions.uploadImage'
+const SECRET = 'sessions.giveSecret'
 const SWITCH = 'sessions.switchCredential'
 const AFTER_LIMIT = 'sessions.continueAfterLimit'
 
@@ -47,6 +48,13 @@ export const SESSION_PLAIN_REGISTRATIONS: readonly PlainDefRegistration[] = [
       const input = raw as Parameters<(typeof SESSION_COMMAND_HANDLERS)['uploadImage']>[1]
       return await SESSION_COMMAND_HANDLERS.uploadImage(await planeOnRows(ctx, source), input)
     },
+  },
+  // A secret for the session's machine: nothing is written here, and nothing may be.
+  {
+    name: SECRET,
+    def: sessionCommandPlane.defs.giveSecret,
+    handle: async (ctx, raw, source) =>
+      await dispatchSessionCommand(await planeOnRows(ctx, source), 'giveSecret', raw),
   },
   // Another credential for a session's conversation (credential management §9):
   // a record write, a `switch` event and a restart through revival, none of

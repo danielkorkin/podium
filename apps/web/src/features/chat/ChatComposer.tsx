@@ -31,8 +31,10 @@ import { InterruptNotice } from './InterruptNotice'
 import type { MailReply } from './mail-reply'
 import { OfferBar } from './OfferBar'
 import { QuoteOverlay, type UseQuotesResult } from './QuoteTokens'
+import { SecretForm } from './SecretForm'
 import { PostureNotices } from './SessionPosture'
 import { useSavedPrompts } from './saved-prompts'
+import { SECRET_SOURCE, takeSecretCommand } from './secret-command'
 import { useSessionCommands } from './session-commands'
 import type { UseAttachmentsResult } from './use-attachments'
 import { useChatMentions } from './use-chat-context'
@@ -294,14 +296,43 @@ export const ChatComposer = observer(function ChatComposer({
   const sessionCommands = useSessionCommands(session, slashTrigger.trigger?.at === 0)
   const prompts = useSavedPrompts(session?.sessionId, slashTrigger.query !== null, draft)
   const slashSources = useMemo(
-    () => [sessionCommands, prompts.source],
+    () => [sessionCommands, SECRET_SOURCE, prompts.source],
     [sessionCommands, prompts.source],
   )
+  // ---- /secret: a value for the session's machine, never part of the message ----
+  // Set while the form is open, for the session it was opened in; `value` is what was typed or
+  // pasted after the command.
+  const secretFor = replying ? undefined : session?.sessionId
+  const [secret, setSecret] = useState<{ readonly sessionId: string; readonly value: string }>()
+  /** The text the draft may hold: without `/secret …`, whose value goes to the form instead.
+   *  Every edit passes here BEFORE the draft, which is saved and synced as it is typed. */
+  const withoutSecret = (text: string, caret: number) => {
+    const taken = secretFor === undefined ? null : takeSecretCommand(text, caret)
+    if (taken && secretFor !== undefined) setSecret({ sessionId: secretFor, value: taken.value })
+    return taken
+  }
+  const closeSecret = (): void => {
+    setSecret(undefined)
+    taRef.current?.focus()
+  }
+  const insertSecret = (text: string): void => {
+    const ta = taRef.current
+    const now = ta?.value ?? draft
+    const at = ta?.selectionStart ?? now.length
+    const before = now.slice(0, at)
+    onDraftChange(`${before}${before && !/\s$/.test(before) ? ' ' : ''}${text} ${now.slice(at)}`)
+    closeSecret()
+  }
   const slash = useSlashMenu({
     trigger: slashTrigger,
     taRef,
     value: draft,
-    onChange: onDraftChange,
+    onChange: (next) => {
+      // What follows the caret is kept by an insertion, so it says where the insertion ends.
+      const ta = taRef.current
+      const after = ta ? ta.value.length - ta.selectionEnd : 0
+      onDraftChange(withoutSecret(next, next.length - after)?.text ?? next)
+    },
     sources: slashSources,
   })
   const syncTriggers = (): void => {
@@ -316,9 +347,17 @@ export const ChatComposer = observer(function ChatComposer({
   // The keyboard's send. The textarea is never disabled, so Enter reaches this
   // handler in every state and the send gate has to be applied here — the
   // button gets it for free from its `disabled` attribute.
+  const send = (): void => {
+    // `/secret` typed out and sent before its menu answered: open the form, send nothing.
+    const bare = /(?:^|\s)\/secret\s*$/i.test(draft)
+      ? withoutSecret(`${draft} `, draft.length + 1)
+      : null
+    if (bare) onDraftChange(bare.text)
+    else onSend()
+  }
   const sendFromKeyboard = (): void => {
     if (sendDisabled) return
-    onSend()
+    send()
   }
 
   // ---- inline quote tokens (POD-2207): a token is one thing ----
@@ -479,7 +518,7 @@ export const ChatComposer = observer(function ChatComposer({
             : 'Send (Enter)'
         }
         aria-label={replying ? 'Send reply' : 'Send'}
-        onClick={onSend}
+        onClick={send}
       >
         <ArrowUp size={16} aria-hidden="true" />
       </Button>
@@ -678,6 +717,15 @@ export const ChatComposer = observer(function ChatComposer({
         )}
         <AtMentionMenu mention={mention} hint="↑↓ to move · ↵ to insert · esc to dismiss" />
         <SlashMenu menu={slash} />
+        {session && secret && secret.sessionId === secretFor && (
+          <SecretForm
+            key={secret.sessionId}
+            sessionId={session.sessionId}
+            initialValue={secret.value}
+            onDone={insertSecret}
+            onCancel={closeSecret}
+          />
+        )}
         {!replying && (
           <input
             ref={attachments.fileInputRef}
@@ -736,6 +784,11 @@ export const ChatComposer = observer(function ChatComposer({
                   if (healed) {
                     ta.value = healed.value
                     ta.setSelectionRange(healed.caret, healed.caret)
+                  }
+                  const kept = withoutSecret(ta.value, ta.selectionStart)
+                  if (kept) {
+                    ta.value = kept.text
+                    ta.setSelectionRange(kept.caret, kept.caret)
                   }
                   onDraftChange(ta.value)
                   syncTriggers()

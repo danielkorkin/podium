@@ -62,6 +62,7 @@ import {
   ResumeRef,
   SessionIdField,
 } from '@podium/model'
+import { SessionSecretName, SessionSecretSource } from '@podium/protocol'
 import { RuntimeAttachmentRef } from '@podium/protocol/daemon'
 import { z } from 'zod'
 import type { CommandDef } from '../framework'
@@ -616,11 +617,38 @@ const uploadImage: CommandDef = {
   offline: 'online-only',
   redaction: {
     fields: ['dataBase64'],
-    note: 'THE ONLY REDACTED FIELD IN THE SESSION FAMILY. A pasted screenshot is user content whose bytes must never reach a log line, an error message or a persisted outbox record — and at up to 10 MB of base64 it would also be the largest thing this instance ever logged. filename and mimeType stay: a redacted path is unsupportable.',
+    note: 'A pasted screenshot is user content whose bytes must never reach a log line, an error message or a persisted outbox record — and at up to 10 MB of base64 it would also be the largest thing this instance ever logged. filename and mimeType stay: a redacted path is unsupportable.',
   },
   conflict: 'cmd',
   decision:
     'trpc ONLY. No relay exposure: an agent writes files on its own machine directly. Shell uploads stage bytes and create an upload.place machine command; the route waits on the saved status and answers a path or an attachment refusal with detail.',
+}
+
+/**
+ * GIVE A SESSION A SECRET: its machine writes the value to an owner-only file in the session's
+ * runtime folder and answers the path, which is all the chat ever holds. Same `use` verb as
+ * `uploadImage`, for the same reason: bytes on the machine owner's disk.
+ */
+const giveSecretInput = z.object({
+  sessionId: SessionIdField,
+  name: SessionSecretName,
+  source: SessionSecretSource,
+})
+
+const giveSecret: CommandDef = {
+  input: giveSecretInput,
+  action: 'write',
+  policy: executes,
+  visibility: PERSONAL,
+  exposure: ['trpc'],
+  offline: 'online-only',
+  redaction: {
+    fields: ['source'],
+    note: 'THE INPUT IS A SECRET. `source` holds the value, or a 1Password reference, which names a vault and an item. Neither may reach a log, an error message or a stored record.',
+  },
+  conflict: 'cmd',
+  decision:
+    'trpc ONLY, and never a machine command: a command is a saved row. The server asks the machine the secret query `session.secret`, which goes only over a link that may carry a secret and is never queued or stored.',
 }
 
 /**
@@ -654,6 +682,7 @@ export const sessionCommandPlane = defineCommands('sessions', {
   continue: continueSession,
   continueAfterLimit,
   create,
+  giveSecret,
   hibernate,
   interrupt,
   kill,
@@ -695,6 +724,7 @@ export const sessionCommandPlaneInputs = {
   continue: targetInput,
   continueAfterLimit: sessionContinueAfterLimitInput,
   create: createInput,
+  giveSecret: giveSecretInput,
   hibernate: targetInput,
   interrupt: interruptInput,
   kill: targetInput,

@@ -163,6 +163,7 @@ export async function sessionCommandCtx(
       issues: asyncSessionIssueAccess(issues),
     },
     placeShellImage: async (input) => await services.shellImageUploads.place(principal, input),
+    machineQueries: services.machineQueries,
     ...machineSessionPorts(parts, commandSessions),
     credentialSwitch: live.credentialSwitch,
     ownership: await ownershipSnapshotFromMachines(live.machines),

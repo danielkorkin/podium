@@ -95,6 +95,7 @@ import {
   PreviewRunRequest,
 } from './preview'
 import { Refusal } from './refusal'
+import { SessionSecretName, SessionSecretSource } from './session-secret'
 import { SessionSnapshot } from './session-snapshot'
 import {
   SKILL_CATALOGUES,
@@ -443,6 +444,9 @@ export type HarnessToolWire = z.infer<typeof HarnessToolWire>
  *   command, because a command is saved and the login file must never be. Its daemon side is
  *   guarded by the login's identity, so a repeat installs the same account or keeps a different
  *   one, never a third.
+ * - `session.secret`: a value a person gave a session from the chat box (`sessions.giveSecret`),
+ *   written to an owner-only file on the session's machine. SECRET, and it changes the machine,
+ *   for the same reason as `login.install`: a command is saved. A repeat writes the same file.
  */
 export const MACHINE_QUERY_KINDS = {
   loginExport: machineQueryKind({
@@ -460,6 +464,20 @@ export const MACHINE_QUERY_KINDS = {
     answer: LoginInstallAnswer,
     maxAnswerBytes: 4 * 1024,
     timeoutMs: 15_000,
+    askedBy: ['server'],
+    secret: true,
+  }),
+  sessionSecret: machineQueryKind({
+    kind: 'session.secret',
+    request: z.object({
+      sessionId: z.string().min(1).max(4096).pipe(SessionIdField),
+      name: SessionSecretName,
+      source: SessionSecretSource,
+    }),
+    answer: z.object({ path: z.string().max(4096) }),
+    maxAnswerBytes: 16 * 1024,
+    // 1Password may wait for the person to approve it on that machine.
+    timeoutMs: 90_000,
     askedBy: ['server'],
     secret: true,
   }),

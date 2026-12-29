@@ -8,8 +8,9 @@
  * The request arrives parsed with the kind's shared shape; the runner (`runner.ts`) applies the
  * time limit, measures the answer and sends it. A HANDLER MUST NOT CHANGE THE MACHINE: a query
  * may run twice, or after its asker has gone. Anything that changes the machine is a machine
- * command (`../machine-commands/`). The one exception is `login.install` (POD-8027): a command is
- * saved and a login file must never be, and its identity guard makes a repeat harmless. Throw {@link QueryFailure} for an outcome a person should
+ * command (`../machine-commands/`). The exceptions are the two that carry a secret, `login.install`
+ * (POD-8027) and `session.secret`: a command is saved and a secret must never be, and a repeat of
+ * either is harmless. Throw {@link QueryFailure} for an outcome a person should
  * read ("No such folder"); any other throw is answered `failed` with its message too.
  *
  * A LIVE CONTROL KIND (POD-8123, `machineControlKind`: `desktop.act`, `preview.connect`,
@@ -37,6 +38,8 @@ export interface QueryRunContext {
   readonly signal: AbortSignal
   /** The discovery home override (tests, an isolated HOME); undefined means the real home. */
   readonly homeDir: string | undefined
+  /** Where each session's runtime folder is, for `session.secret`. */
+  readonly settingsDir?: string
   /** Machine-owned probes, bound by the daemon composition; no session is needed. */
   readonly refreshCheckouts?: () => Promise<boolean>
   readonly refreshInventory?: (

@@ -5,6 +5,7 @@ import {
   FolderGit2,
   GitBranch,
   Hash,
+  KeyRound,
   MessagesSquare,
   Sparkles,
   SquareSlash,
@@ -43,6 +44,7 @@ const KIND_ICON: Record<AtMentionKind, typeof Hash> = {
   command: SquareSlash,
   skill: Sparkles,
   prompt: BookmarkCheck,
+  secret: KeyRound,
 }
 
 export function AtMentionMenu({

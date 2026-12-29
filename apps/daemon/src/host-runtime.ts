@@ -324,6 +324,7 @@ import { createSessionObservers } from './session-observers'
 import { launchFoldersFor, podiumGrantsFor } from './session-posture'
 import { storedSessionPosture, useSessionPostureRecords } from './session-posture-store'
 import { sessionModelSize, terminalScreenFor } from './session-screens'
+import { sweepSessionSecrets } from './session-secrets'
 import { createSessionTitles, type SessionTitlesDeps } from './session-titles'
 import { sessionUploadsDir, sweepUploads, UPLOADS_GC_INTERVAL_MS } from './session-uploads'
 import { registerSkillCommands } from './skills/add'
@@ -1670,6 +1671,7 @@ export async function createDaemonHostRuntime(args: {
       send,
       context: () => ({
         homeDir: ctx.homeDir,
+        settingsDir: ctx.settingsDir,
         refreshInventory: (request, signal) => refreshInventory(ctx, request, signal),
         ...(args.refreshCheckouts ? { refreshCheckouts: args.refreshCheckouts } : {}),
         sessions: ctx.sessions,
@@ -3046,10 +3048,10 @@ export async function createDaemonHostRuntime(args: {
     if (!kickedOff) {
       kickedOff = true
       scopeMonitor.start()
-      uploadsGcTimer = setInterval(
-        () => void sweepUploads(portableStateFence),
-        UPLOADS_GC_INTERVAL_MS,
-      )
+      uploadsGcTimer = setInterval(() => {
+        void sweepUploads(portableStateFence)
+        void sweepSessionSecrets(ctx.settingsDir)
+      }, UPLOADS_GC_INTERVAL_MS)
       uploadsGcTimer.unref?.()
       void sweepHandoffStage({ ...(homeDir ? { homeDir } : {}) }).catch(() => undefined)
       // Leftover `.abduco-<pid>` bind probes (a create an older Podium killed)
