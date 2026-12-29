@@ -2,7 +2,7 @@
    cold-start box, and the legend that names its three parts. */
 .first-prompt-ghost,
 .first-prompt-legend {
-  --first-prompt-what: var(--primary);
+  --first-prompt-what: var(--proposal);
   --first-prompt-who: var(--info);
   --first-prompt-when: var(--claude);
 }
@@ -38,7 +38,7 @@
   height: 22px;
   margin-left: 2px;
   vertical-align: -4px;
-  background: var(--primary);
+  background: var(--foreground);
   animation: first-prompt-caret 1s steps(1) infinite;
 }
 @keyframes first-prompt-caret {
