@@ -252,6 +252,32 @@ test('a frame shows the app, and again at another page without a new address', a
         { src, credentialless },
       )
       await expect(podium.frameLocator('iframe').locator('#cookies')).toBeVisible()
+      // Commenting on a part of the app (POD-9), as its pane asks the page in the frame.
+      const [picked, drawn] = await podium.evaluate(async (origin) => {
+        const frame = document.querySelector('iframe') as HTMLIFrameElement
+        const place = { x: 20, y: 24 }
+        const ask = (id: string, question: object) =>
+          new Promise<{ element?: { text: string; path: string }; picture?: string }>((said) => {
+            const heard = (event: MessageEvent) => {
+              if (event.source !== frame.contentWindow || event.origin !== origin) return
+              const answer = JSON.parse(event.data)
+              if (answer.id !== id) return
+              window.removeEventListener('message', heard)
+              said(answer)
+            }
+            window.addEventListener('message', heard)
+            frame.contentWindow?.postMessage(
+              JSON.stringify({ podium: 'preview', id, ...question }),
+              origin,
+            )
+          })
+        return [await ask('1', { ask: 'pick', ...place }), await ask('2', { ask: 'picture' })]
+      }, PREVIEW)
+      expect(picked?.element).toMatchObject({
+        text: 'none',
+        path: src.includes('/orders') ? '/orders?page=2' : '/',
+      })
+      expect(drawn?.picture).toMatch(/^data:image\/png/)
     }
   }
   await context.close()
@@ -356,10 +382,12 @@ test('an app cannot sign anybody in or keep a person out', async ({ browser, bro
   expect(await signIn(podium)).toBeLessThanOrEqual(2)
 
   // At the moment of signing out, with the app still open.
-  await call(podium, '/auth/logout', {})
-  await plant()
   const names = async () =>
     (await context.cookies(PODIUM)).filter((cookie) => cookie.name === SIGN_IN).length
+  expect(await names()).toBe(1)
+  await call(podium, '/auth/logout', {})
+  expect(await names()).toBe(0)
+  await plant()
   // WebKit lets a script set the name: the reason for the rule there (script-cookies-rule.ts).
   expect((await names()) > 0).toBe(browserName === 'webkit')
   // Nobody is signed in with it, and Podium's answer clears it.
