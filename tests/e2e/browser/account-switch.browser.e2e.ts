@@ -211,7 +211,7 @@ async function signInBobOnWeb(page: Page): Promise<void> {
   if (await withEmail.isVisible().catch(() => false)) await withEmail.click()
   await page.getByLabel('Email', { exact: true }).fill(BOB.email)
   await page.getByLabel('Password', { exact: true }).fill(BOB.password)
-  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   // Bob is new here: his shell may open on a first-run view rather than the sidebar.
   await expect(page.getByLabel('Password', { exact: true })).toBeHidden({ timeout: 60_000 })
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
@@ -354,7 +354,7 @@ test('phone: Bob sees nothing of Alice’s after she logs out', async ({ browser
   const signedIn = tabB.waitForResponse(
     (response) => response.url() === `${HTTP}/auth/login` && response.request().method() === 'POST',
   )
-  await tabB.getByRole('button', { name: 'Log in', exact: true }).click()
+  await tabB.getByRole('button', { name: 'Sign in', exact: true }).click()
   const bobStatus = (await (await signedIn).json()) as { memberId?: string }
   expect(bobStatus.memberId, 'the login names Bob’s authenticated member').toBeTruthy()
   // The form disappears while the replica is still opening. Wait for its

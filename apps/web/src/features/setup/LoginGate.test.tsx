@@ -256,7 +256,7 @@ describe('LoginGate', () => {
 describe('LoginView', () => {
   function typePasswordAndSubmit(value: string) {
     fireEvent.change(screen.getByLabelText(/password/i), { target: { value } })
-    fireEvent.click(screen.getByRole('button', { name: /log in/i }))
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
   }
 
   const signedIn = {
@@ -388,10 +388,28 @@ describe('LoginView', () => {
       />,
     )
     typePasswordAndSubmit('wrong')
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      '✗ incorrect email or password — try again',
-    )
+    expect((await screen.findByRole('alert')).textContent).toBe('Wrong password. Try again.')
     expect(onLoggedIn).not.toHaveBeenCalled()
+  })
+
+  it('names both fields when an email was asked for', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }),
+    )
+    render(
+      <LoginView
+        capabilities={passwordCapabilities}
+        prompt="email-password"
+        httpOrigin="http://x"
+        onLoggedIn={vi.fn()}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'person@example.com' } })
+    typePasswordAndSubmit('wrong')
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Wrong email or password. Try again.',
+    )
   })
 
   it('surfaces a throttle (429) distinctly', async () => {
@@ -409,7 +427,7 @@ describe('LoginView', () => {
     )
     typePasswordAndSubmit('x')
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe('✗ too many attempts — wait a moment, then try again')
+    expect(alert.textContent).toBe('Too many attempts. Wait a moment, then try again.')
   })
 
   it('clears the error on the next keystroke', async () => {
@@ -431,7 +449,7 @@ describe('LoginView', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('walks the status line: waiting → press ⏎ → verifying → signed in', async () => {
+  it('shows a busy button while it checks, then says it signed in', async () => {
     let release: (v: { ok: boolean; status: number; json: () => Promise<unknown> }) => void =
       () => {}
     vi.stubGlobal(
@@ -451,11 +469,12 @@ describe('LoginView', () => {
       />,
     )
     const status = screen.getByRole('status')
-    expect(status.textContent).toContain('waiting on you')
+    expect(status.textContent).toBe('')
     fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'pw' } })
-    expect(status.textContent).toContain('press ⏎ to sign in')
-    fireEvent.click(screen.getByRole('button', { name: /log in/i }))
-    expect(status.textContent).toContain('verifying')
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+    expect(screen.getByRole('button', { name: /signing in/i }).getAttribute('aria-busy')).toBe(
+      'true',
+    )
     release({
       ok: true,
       status: 200,
@@ -466,7 +485,7 @@ describe('LoginView', () => {
         syncBoundaryId: 'installation-a',
       }),
     })
-    await waitFor(() => expect(status.textContent).toContain('signed in'))
+    await waitFor(() => expect(status.textContent).toContain('Signed in'))
   })
 
   it('shows the caps-lock pill while CapsLock is on', () => {
@@ -487,9 +506,9 @@ describe('LoginView', () => {
       return e
     }
     fireEvent(input, capsEvent('keydown', true))
-    expect(screen.getByText(/caps lock on/i)).toBeTruthy()
+    expect(screen.getByText(/caps lock is on/i)).toBeTruthy()
     fireEvent(input, capsEvent('keyup', false))
-    expect(screen.queryByText(/caps lock on/i)).toBeNull()
+    expect(screen.queryByText(/caps lock is on/i)).toBeNull()
   })
 
   it('renders the ASCII wordmark', () => {
@@ -544,7 +563,7 @@ describe('LoginGate success reveal', () => {
       expect(screen.queryByText('APP-READY')).toBeNull()
 
       fireEvent.change(input, { target: { value: 'pw' } })
-      fireEvent.click(screen.getByRole('button', { name: /log in/i }))
+      fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
       // App mounts behind the still-visible login layer at t=0…
       await vi.waitFor(() => {
         if (!screen.queryByText('APP-READY')) throw new Error('app not mounted')

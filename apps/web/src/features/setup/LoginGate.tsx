@@ -13,7 +13,6 @@ import {
 } from '@podium/client-core/live-connection'
 import { httpsRequiredRefusal } from '@podium/protocol'
 import {
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
@@ -24,52 +23,29 @@ import { clientRegistration } from '@/app/client-registration'
 import { HttpsRequiredScreen } from '@/app/HttpsRequiredScreen'
 import { LoadingScreen } from '@/app/LoadingScreen'
 import { serverConfig } from '@/app/trpc'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { InlineError, Notice } from '@/components/ui/states'
 import {
   AccountContext,
   expiredPrincipalOf,
   expiredReasonOf,
   SYNC_AUTH_EXPIRED_EVENT,
 } from '@/lib/account-context'
-import { webAccounts, webAuth } from '@/lib/accounts'
-import { WorkingMark } from '@/lib/motion/WorkingMark'
+import { REFUSED_CREDENTIALS, webAccounts, webAuth } from '@/lib/accounts'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
+import { navigateReload } from '@/lib/navigate'
 import { hasSyncedReplica } from '@/lib/replica-presence'
 import { ServerAuthStatusContext } from '@/lib/server-auth-status'
 import type { AuthBootstrap } from '@/lib/use-kernel-replica'
 import { currentWorkspaceSlug, webWorkspace } from '@/lib/workspace-request'
 import { beginDesktopSignIn } from './DesktopWelcome'
 import { InviteView } from './InviteView'
-import { AsciiWordmark, prefersReducedMotion } from './podium-wordmark'
+import { prefersReducedMotion } from './podium-wordmark'
+import { SetupField, SetupPage } from './SetupPage'
 import { WorkspaceNotice } from './WorkspaceNotice'
 
 type GatePhase = 'loading' | 'login' | 'success' | 'reveal' | 'ready'
-
-/* Fixed dark-screen tokens from the login spec (Podium Login 2b Handoff) — the login
-   screen is intentionally theme-independent. */
-const C = {
-  bg: '#0a0a0e',
-  bar: '#0e0e12',
-  border: '#3a3a46',
-  accent: '#D97757',
-  accentText: '#2b1208',
-  success: '#10b981',
-  error: '#f43f5e',
-  errorText: '#f87171',
-  waiting: '#d9b477',
-  warn: '#f5c518',
-  text: '#f3f3f8',
-  textDim: '#9a9aa8',
-  textFaint: '#7a7a86',
-} as const
-
-const GLOW = {
-  idle: 'rgba(217,119,87,.08)',
-  busy: 'rgba(16,185,129,.09)',
-  error: 'rgba(244,63,94,.11)',
-  success: 'rgba(16,185,129,.13)',
-} as const
-
-const MONO = "'Geist Mono Variable', ui-monospace, Menlo, monospace"
 
 /** The host you're signing in to, shown for reassurance on a self-hosted install. */
 function originHost(httpOrigin: string): string {
@@ -105,20 +81,13 @@ function AccountSignInButton({
         )
   if (!destination) return null
   return (
-    <div>
-      <button
-        data-pressable
+    <div className="flex flex-col gap-2">
+      <Button
         type="button"
+        variant="outline"
+        size="lg"
+        className="w-full"
         disabled={busy}
-        style={{
-          padding: '12px 20px',
-          borderRadius: 8,
-          border: `1px solid ${C.border}`,
-          background: C.bar,
-          color: C.text,
-          fontFamily: MONO,
-          cursor: 'pointer',
-        }}
         onClick={() => {
           const desktop = nativeDesktopBridge()
           if (!desktop) {
@@ -139,17 +108,16 @@ function AccountSignInButton({
         }}
       >
         {label}
-      </button>
-      {error && <p role="alert">{error}</p>}
+      </Button>
+      {error && <InlineError>{error}</InlineError>}
     </div>
   )
 }
 
-type LoginState = 'empty' | 'typing' | 'busy' | 'error' | 'ok'
-
 /**
- * Full-viewport password screen (fused bar, spec 2b). On a 200 the session cookie is set
- * and `onLoggedIn` fires immediately; `leaving` then fades the layer out over the app.
+ * The sign-in screen: the setup card in the app's own theme, over the whole
+ * window. On a 200 the session cookie is set and `onLoggedIn` fires immediately;
+ * `leaving` then fades the layer out over the app.
  */
 export function LoginView({
   httpOrigin,
@@ -177,7 +145,6 @@ export function LoginView({
   const [busy, setBusy] = useState(false)
   const [ok, setOk] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [shaking, setShaking] = useState(false)
   const [caps, setCaps] = useState(false)
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -206,14 +173,21 @@ export function LoginView({
         setOk(true)
         return
       }
-      setError('✗ ' + (result.ok ? "couldn't verify the signed-in account" : result.error))
-      setShaking(true)
+      setError(
+        result.ok
+          ? 'Could not check the signed-in account. Try again.'
+          : // With no email field there is only one thing that can be wrong.
+            result.error === REFUSED_CREDENTIALS && !withEmail
+            ? 'Wrong password. Try again.'
+            : result.error,
+      )
     } catch {
-      setError("✗ couldn't reach the server")
-      setShaking(true)
+      setError('Could not reach the server. Try again.')
     } finally {
       setBusy(false)
     }
+    // Only a refusal gets here: put the keyboard back where the fix is typed.
+    passwordRef.current?.focus()
   }
 
   const trackCaps = (e: ReactKeyboardEvent): void => {
@@ -221,310 +195,182 @@ export function LoginView({
     setCaps(on)
   }
 
-  const state: LoginState = ok
-    ? 'ok'
-    : busy
-      ? 'busy'
-      : error
-        ? 'error'
-        : password
-          ? 'typing'
-          : 'empty'
-
-  const glow =
-    state === 'ok'
-      ? GLOW.success
-      : state === 'error'
-        ? GLOW.error
-        : state === 'busy'
-          ? GLOW.busy
-          : GLOW.idle
-  const statColor =
-    state === 'ok'
-      ? C.success
-      : state === 'error'
-        ? C.errorText
-        : state === 'busy'
-          ? '#34d399'
-          : state === 'typing'
-            ? C.textDim
-            : C.waiting
-  const statText =
-    state === 'ok'
-      ? '✓ signed in — welcome back'
-      : state === 'error'
-        ? error
-        : state === 'busy'
-          ? 'verifying…'
-          : state === 'typing'
-            ? 'press ⏎ to sign in'
-            : withEmail
-              ? 'waiting on you — enter your email and password'
-              : 'waiting on you — enter your password'
-  // Verifying wears the app's working mark, in the button's own ink — the gate
-  // is the first thing anyone sees, and it should already speak the language.
-  const btnGlyph =
-    state === 'busy' ? (
-      <span style={{ display: 'flex', '--mark-color': C.accentText } as CSSProperties}>
-        <WorkingMark size={18} />
-      </span>
-    ) : state === 'ok' ? (
-      '✓'
-    ) : (
-      '→'
-    )
-
   const host = server?.capabilities.hosted ? 'Podium Cloud' : originHost(httpOrigin)
   const reduced = prefersReducedMotion()
   const workspacesUrl =
     (capabilities && accountPageUrl(capabilities, 'workspaces')) ??
     (!nativeDesktopBridge() && currentWorkspaceSlug() ? '/account/workspaces' : undefined)
 
+  const signsInHere = capabilities?.passwordSignIn === true && !membershipError
+  const failedHandoff =
+    !ok && new URLSearchParams(window.location.search).get('handoff') === 'failed'
+  const adminReset = !ok && capabilities?.passwordReset === 'admin-link' && !membershipError
+  const providers =
+    !ok && capabilities?.accountUrl && prompt === 'email-password' ? capabilities.providers : []
+  const accountLinks = !ok && capabilities?.accountUrl ? capabilities : undefined
+
   return (
     <div
-      className="podium-login"
+      className="podium-login fixed inset-0 z-(--layer-system)"
       style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 20,
-        boxSizing: 'border-box',
-        padding: 24,
-        fontFamily: "'Geist Variable', sans-serif",
-        color: '#d7d7e0',
-        background: `radial-gradient(460px 280px at 50% 32%, ${glow}, transparent 72%), ${C.bg}`,
-        transition: reduced ? 'opacity .2s ease' : 'background .5s, opacity .6s ease',
+        transition: reduced ? 'opacity .2s ease' : 'opacity .6s ease',
         opacity: leaving ? 0 : 1,
         pointerEvents: leaving ? 'none' : 'auto',
       }}
     >
-      <style>{`
-        .podium-login input::placeholder{color:#5a5a66}
-        @keyframes podium-login-shake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
-        @keyframes podium-login-ping{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
-        @keyframes podium-login-pop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}
-        @media (prefers-reduced-motion: reduce){.podium-login *{animation:none !important}}
-      `}</style>
-
-      <AsciiWordmark color={ok ? C.success : C.text} />
-
-      <div
-        style={{
-          fontFamily: MONO,
-          fontSize: 9,
-          letterSpacing: '.16em',
-          color: C.textFaint,
-          textTransform: 'uppercase',
-        }}
+      <SetupPage
+        wordmark
+        {...(ok ? { tone: 'success' as const } : {})}
+        title={
+          membershipError ? (
+            'You can’t open this workspace'
+          ) : (
+            <span className="break-words">{host ? `Sign in to ${host}` : 'Sign in'}</span>
+          )
+        }
+        description={membershipError && host ? host : undefined}
       >
-        {membershipError ? 'Workspace access' : host ? `Sign in to ${host}` : 'Sign in'}
-      </div>
-
-      {signedOutNotice && !ok && <p role="alert">{signedOutNotice}</p>}
-      {membershipError && <p role="alert">{membershipError}</p>}
-      {membershipError && workspacesUrl && (
-        <a style={{ color: C.accent }} href={workspacesUrl}>
-          Your workspaces
-        </a>
-      )}
-      {!ok && new URLSearchParams(window.location.search).get('handoff') === 'failed' && (
-        <p role="alert">That sign-in link expired or was already used. Please try again.</p>
-      )}
-      {capabilities?.passwordSignIn && !membershipError && (
-        <>
+        {signedOutNotice && !ok && (
+          <div role="alert">
+            <Notice title={signedOutNotice} />
+          </div>
+        )}
+        {membershipError && <InlineError>{membershipError}</InlineError>}
+        {membershipError && workspacesUrl && (
+          <a
+            data-pressable
+            className={buttonVariants({ variant: 'default', size: 'lg' })}
+            href={workspacesUrl}
+          >
+            Your workspaces
+          </a>
+        )}
+        {failedHandoff && (
+          <InlineError>
+            That sign-in link expired or was already used. Please try again.
+          </InlineError>
+        )}
+        {signsInHere && (
           <form
+            className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault()
               void submit()
             }}
-            onAnimationEnd={() => setShaking(false)}
-            style={{
-              width: '100%',
-              maxWidth: 520,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              border: `1px solid ${error ? C.error : C.border}`,
-              borderRadius: 13,
-              background: C.bar,
-              padding: '6px 6px 6px 18px',
-              boxShadow: error ? `0 0 0 1px ${C.error}33, 0 0 18px ${C.error}26` : 'none',
-              animation: shaking ? 'podium-login-shake .35s ease' : 'none',
-              transition: 'border-color .25s, box-shadow .25s',
-            }}
           >
             {withEmail && (
-              <input
-                ref={emailRef}
-                type="text"
-                inputMode="email"
-                aria-label="Email"
-                placeholder="Email"
-                autoComplete="username"
-                autoCapitalize="none"
-                maxLength={254}
+              <SetupField label="Email" htmlFor="login-email">
+                <Input
+                  id="login-email"
+                  ref={emailRef}
+                  type="text"
+                  inputMode="email"
+                  className="h-9"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  maxLength={254}
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (error) setError(null)
+                  }}
+                />
+              </SetupField>
+            )}
+            <SetupField label="Password" htmlFor="login-password">
+              <Input
+                id="login-password"
+                ref={passwordRef}
+                type="password"
+                className="h-9"
+                autoComplete="current-password"
                 spellCheck={false}
-                value={email}
+                value={password}
+                aria-invalid={error ? true : undefined}
+                aria-describedby="login-status"
                 onChange={(e) => {
-                  setEmail(e.target.value)
+                  setPassword(e.target.value)
                   if (error) setError(null)
                 }}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  background: 'transparent',
-                  border: 0,
-                  color: C.text,
-                  fontFamily: MONO,
-                  fontSize: 16,
-                }}
+                onKeyDown={trackCaps}
+                onKeyUp={trackCaps}
               />
-            )}
-            <input
-              ref={passwordRef}
-              type="password"
-              aria-label="Password"
-              placeholder="Password"
-              autoComplete="current-password"
-              spellCheck={false}
-              value={password}
-              aria-invalid={error ? true : undefined}
-              onChange={(e) => {
-                setPassword(e.target.value)
-                if (error) setError(null)
-              }}
-              onKeyDown={trackCaps}
-              onKeyUp={trackCaps}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                background: 'transparent',
-                border: 0,
-                outline: 'none',
-                fontFamily: MONO,
-                fontSize: 16,
-                letterSpacing: '.06em',
-                color: C.text,
-                caretColor: C.accent,
-              }}
-            />
-            <button
-              data-pressable
+            </SetupField>
+            {/* One line, always there, so the button never moves under the pointer. */}
+            <div id="login-status" className="min-h-5">
+              {error ? (
+                <InlineError>{error}</InlineError>
+              ) : (
+                <p role="status" className="type-secondary text-muted-foreground">
+                  {ok ? 'Signed in.' : caps ? 'Caps Lock is on.' : ''}
+                </p>
+              )}
+            </div>
+            <Button
               type="submit"
-              aria-label="Log in"
-              style={{
-                flex: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 42,
-                height: 42,
-                border: 0,
-                borderRadius: 9,
-                background: ok ? C.success : C.accent,
-                color: C.accentText,
-                fontFamily: MONO,
-                fontSize: 16,
-                fontWeight: 600,
-                cursor: 'pointer',
-                opacity: (password && !busy) || ok ? 1 : 0.45,
-                transition: 'opacity .3s, background .4s',
-              }}
+              size="lg"
+              className="w-full"
+              pending={busy}
+              pendingLabel="Signing in…"
             >
-              {btnGlyph}
-            </button>
+              Sign in
+            </Button>
           </form>
-
-          <div
-            role={error ? 'alert' : 'status'}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 9,
-              minHeight: 20,
-              fontFamily: MONO,
-              fontSize: 11,
-              color: statColor,
-              transition: 'color .4s',
-            }}
-          >
-            {state !== 'busy' && (
-              <span
-                aria-hidden
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 99,
-                  background: statColor,
-                  animation: ok ? 'podium-login-ping 1.2s ease infinite' : 'none',
-                  transition: 'background .4s',
-                }}
+        )}
+        {(providers.length > 0 || (accountLinks && membershipError)) && (
+          <div className="flex flex-col gap-2">
+            {accountLinks &&
+              providers.map((provider) => (
+                <AccountSignInButton
+                  key={provider}
+                  capabilities={accountLinks}
+                  httpOrigin={httpOrigin}
+                  label={`Continue with ${provider === 'google' ? 'Google' : 'GitHub'}`}
+                />
+              ))}
+            {accountLinks && membershipError && (
+              <AccountSignInButton
+                capabilities={accountLinks}
+                httpOrigin={httpOrigin}
+                label="Use another account"
               />
-            )}
-            {statText}
-            {caps && !ok && (
-              <span
-                style={{
-                  fontSize: 9,
-                  letterSpacing: '.08em',
-                  color: '#161006',
-                  background: C.warn,
-                  borderRadius: 99,
-                  padding: '2px 8px',
-                  animation: 'podium-login-pop .3s ease',
-                }}
-              >
-                ⇪ CAPS LOCK ON
-              </span>
             )}
           </div>
-        </>
-      )}
-      {!ok && capabilities?.passwordReset === 'admin-link' && !membershipError && (
-        <p style={{ fontFamily: MONO, fontSize: 11, color: C.textDim, textAlign: 'center' }}>
-          {prompt === 'password' && server?.capabilities.setupRoutes !== false ? (
-            <>
-              Forgot it? Run <code>podium setup</code> on the machine that runs Podium.
-            </>
-          ) : (
-            'Forgot your password? Ask an admin for a reset link.'
-          )}
-        </p>
-      )}
-      {!ok && capabilities?.accountUrl && (
-        <>
-          {prompt === 'email-password' &&
-            capabilities.providers.map((provider) => (
-              <AccountSignInButton
-                key={provider}
-                capabilities={capabilities}
-                httpOrigin={httpOrigin}
-                label={`Continue with ${provider === 'google' ? 'Google' : 'GitHub'}`}
-              />
-            ))}
-          {membershipError && (
-            <AccountSignInButton
-              capabilities={capabilities}
-              httpOrigin={httpOrigin}
-              label="Use another account"
-            />
-          )}
-          {capabilities.passwordReset === 'mail' && (
-            <a style={{ color: C.textDim }} href={accountPageUrl(capabilities, 'forgot-password')}>
-              Forgot password?
-            </a>
-          )}
-          {capabilities.selfSignUp && (
-            <a style={{ color: C.textDim }} href={accountPageUrl(capabilities, 'sign-up')}>
-              Create account
-            </a>
-          )}
-        </>
-      )}
+        )}
+        {adminReset && (
+          <p className="type-secondary text-pretty text-muted-foreground">
+            {prompt === 'password' && server?.capabilities.setupRoutes !== false ? (
+              <>
+                Forgot it? Run <code className="font-mono text-foreground">podium setup</code> on
+                the machine that runs Podium.
+              </>
+            ) : (
+              'Forgot your password? Ask an admin for a reset link.'
+            )}
+          </p>
+        )}
+        {accountLinks && (accountLinks.passwordReset === 'mail' || accountLinks.selfSignUp) && (
+          <p className="flex flex-wrap gap-x-4 gap-y-1 type-secondary">
+            {accountLinks.passwordReset === 'mail' && (
+              <a
+                className="text-info underline-offset-4 hover:underline"
+                href={accountPageUrl(accountLinks, 'forgot-password')}
+              >
+                Forgot password?
+              </a>
+            )}
+            {accountLinks.selfSignUp && (
+              <a
+                className="text-info underline-offset-4 hover:underline"
+                href={accountPageUrl(accountLinks, 'sign-up')}
+              >
+                Create account
+              </a>
+            )}
+          </p>
+        )}
+      </SetupPage>
     </div>
   )
 }
@@ -760,7 +606,16 @@ export function LoginGate({
   if (phase === 'ready') return <>{app}</>
 
   if (!status || (!membershipError && (!status.capabilities || !status.prompt)))
-    return <p role="alert">Sign-in options are unavailable. Reload to try again.</p>
+    return (
+      <SetupPage wordmark title="Sign in">
+        <InlineError
+          retryLabel="Reload"
+          onRetry={() => navigateReload('setup', 'sign-in-options-unavailable')}
+        >
+          Sign-in options are unavailable. Reload to try again.
+        </InlineError>
+      </SetupPage>
+    )
   const reduced = prefersReducedMotion()
   const appMounted = phase === 'success' || phase === 'reveal'
   const blurred = phase === 'success' && !reduced

@@ -119,7 +119,7 @@ try {
   ) {
     await password.fill(need('RIG_PASSWORD'))
     await screenshot(page, 'source-sign-in')
-    await page.getByLabel('Log in').click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await password.waitFor({ state: 'detached', timeout: 30_000 })
   }
   await page.goto(`${SOURCE}/settings/machines`)

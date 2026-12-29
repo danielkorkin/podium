@@ -17,10 +17,10 @@ test('web signs in through the form, reloads with its cookie, and erases on sign
   // The web form hides the email field and signs in the first admin (user:sole).
   await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0)
   await page.getByLabel('Password', { exact: true }).fill('wrong-password')
-  await page.getByRole('button', { name: 'Log in', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('incorrect email or password')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Wrong password')
   await page.getByLabel('Password', { exact: true }).fill(password!)
-  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForFunction(() => (globalThis as any).__podiumReplicaPath === 'kernel')
   await expect(page.getByLabel('Password', { exact: true })).toBeHidden()
   const cookie = (await page.context().cookies()).find((row) => row.name === 'podium_session')

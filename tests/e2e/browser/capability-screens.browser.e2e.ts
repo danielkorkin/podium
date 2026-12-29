@@ -58,7 +58,7 @@ async function signIn(page: Page, email: string, password: string) {
       (response) =>
         response.url() === `${origin}/auth/login` && response.request().method() === 'POST',
     )
-    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     const response = await pending
     if (response.status() !== 429) {
       expect(response.status(), await response.text()).toBe(200)
@@ -135,7 +135,7 @@ test('real two-member invitations, reset links, and one-device sign-out', async 
     await invited.getByRole('button', { name: 'Continue to sign in' }).click()
     await invited.getByLabel('Email', { exact: true }).fill('dana@example.com')
     await invited.getByLabel('Password', { exact: true }).fill('dana-fixture-password')
-    await invited.getByRole('button', { name: 'Log in', exact: true }).click()
+    await invited.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect
       .poll(async () => (await (await invited.request.get(`${origin}/auth/status`)).json()).authed)
       .toBe(true)

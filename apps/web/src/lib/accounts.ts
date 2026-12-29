@@ -24,6 +24,9 @@ import {
 } from './kernelReplica'
 import { currentWorkspaceSlug, webWorkspace } from './workspace-request'
 
+/** A refused sign-in where an email was asked for. A password-only screen says less. */
+export const REFUSED_CREDENTIALS = 'Wrong email or password. Try again.'
+
 export const webAuth = createAuthClient({
   credentials: cookieCredentials,
   fetch: (input, init) =>
@@ -35,9 +38,7 @@ export const webAuth = createAuthClient({
   deferMembershipOptions: true,
   timeoutMs: null,
   loginRefusalMessage: (status) =>
-    status === 429
-      ? 'too many attempts — wait a moment, then try again'
-      : 'incorrect email or password — try again',
+    status === 429 ? 'Too many attempts. Wait a moment, then try again.' : REFUSED_CREDENTIALS,
 })
 
 export const webAccountEraser = createAccountEraser(async (principal) => {
