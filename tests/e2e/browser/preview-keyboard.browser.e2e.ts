@@ -88,20 +88,7 @@ const addFields = (page: Page) =>
     document.body.append(box)
   })
 
-/**
- * The field got what was typed. WebKit can drop the one key pressed in the milliseconds in which the
- * guard closes the page: it reaches neither Podium nor the page.
- */
-async function fieldGot(page: Page, text: string, browserName: string): Promise<void> {
-  const allowed = [text]
-  if (browserName === 'webkit')
-    for (let i = 0; i < text.length; i++) allowed.push(text.slice(0, i) + text.slice(i + 1))
-  await expect
-    .poll(async () => allowed.includes(await page.locator('#e2e-text').inputValue()))
-    .toBe(true)
-}
-
-test('a previewed app gets no key typed in Podium', async ({ page, isMobile, browserName }) => {
+test('a previewed app gets no key typed in Podium', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the desktop pane')
   test.setTimeout(90_000)
   const shot = async (name: string) => {
@@ -130,7 +117,7 @@ test('a previewed app gets no key typed in Podium', async ({ page, isMobile, bro
   await page.locator('#e2e-text').click()
   await page.keyboard.type(TEXT, { delay: 15 })
   expect(await heard()).toEqual(['Q'])
-  await fieldGot(page, TEXT, browserName)
+  await expect(page.locator('#e2e-text')).toHaveValue(TEXT)
   await expect(gone).toContainText('took the keyboard')
   await shot('taken')
 
@@ -174,7 +161,7 @@ test('a previewed app gets no key typed in Podium', async ({ page, isMobile, bro
   await page.keyboard.type(TEXT, { delay: 40 })
   await expect(frame).toHaveCount(0)
   expect(await heard()).toEqual(['Q'])
-  await fieldGot(page, TEXT + TEXT, browserName)
+  await expect(page.locator('#e2e-text')).toHaveValue(TEXT + TEXT)
   await shot('hidden')
 })
 

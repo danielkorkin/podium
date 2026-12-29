@@ -151,9 +151,12 @@ export class FrameGuard {
       field.blur()
       field.focus({ preventScroll: true })
     }
-    // At once, so that no key is lost. And again, because WebKit gives a field no keys when it got
-    // the keyboard in the turn the frame went away.
+    // At once, so that no key is lost. But WebKit tells of the blur while it is still moving the
+    // keyboard, and gives the field no keys when it got the keyboard then. So again in a microtask:
+    // that is after the move and before the next key, which a timer is not (POD-140). The timer is
+    // for a blur that no script caused: there the microtask, too, may run during the move.
     giveBack()
+    queueMicrotask(giveBack)
     setTimeout(giveBack)
   }
 }

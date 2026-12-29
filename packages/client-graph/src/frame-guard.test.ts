@@ -55,6 +55,16 @@ describe('a framed page and the keyboard', () => {
     expect(guard.typing).toBe(true)
   })
 
+  it('gives the field the keyboard again before the next key can come', async () => {
+    personGoesTo('chat')
+    const focus = vi.spyOn(at('chat'), 'focus')
+    pageTakesKeyboard()
+    expect(focus).toHaveBeenCalledTimes(1)
+    // No timer has run: a key could be handled before one.
+    await Promise.resolve()
+    expect(focus).toHaveBeenCalledTimes(2)
+  })
+
   it('goes too when no event told of it, as in a window in the background', () => {
     personGoesTo('chat')
     pageTakesKeyboard(false)
