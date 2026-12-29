@@ -16,7 +16,7 @@ const SIGN_IN = '__Host-Http-podium.session_token'
 
 let child: ChildProcess
 let server: SecondPortServer
-test.describe.configure({ mode: 'serial' })
+test.describe.configure({ mode: 'default' })
 test.beforeAll(async () => {
   const folder = join(dirname(fileURLToPath(import.meta.url)), '..')
   child = spawn('bun', ['--conditions=@podium/source', 'serve-second-port.ts'], {
@@ -354,10 +354,13 @@ test('an app cannot sign anybody in or keep a person out', async ({ browser, bro
   // At the moment of signing out, with the app still open.
   await call(podium, '/auth/logout', {})
   await plant()
+  const names = async () =>
+    (await context.cookies(PODIUM)).filter((cookie) => cookie.name === SIGN_IN).length
+  // WebKit lets a script set the name: the reason for the rule there (script-cookies-rule.ts).
+  expect((await names()) > 0).toBe(browserName === 'webkit')
+  // Nobody is signed in with it, and Podium's answer clears it.
   expect(await signedIn(podium)).toBe(false)
-  const names = (await context.cookies(PODIUM)).filter((cookie) => cookie.name === SIGN_IN)
-  // The reason for the rule on WebKit (script-cookies-rule.ts); the server clears it.
-  expect(names.length > 0).toBe(browserName === 'webkit')
+  expect(await names()).toBe(0)
   await app.close()
   expect(await signIn(podium)).toBeLessThanOrEqual(2)
   expect((await context.cookies(PODIUM)).filter((c) => c.value.includes('planted'))).toEqual([])

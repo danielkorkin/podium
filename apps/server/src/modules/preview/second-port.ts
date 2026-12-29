@@ -43,6 +43,8 @@ const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
     try { await cookieStore.set({ name, value: '1', path: '/', sameSite: 'lax' }) } catch {}
     return document.cookie.split('; ').includes(name + '=1')
   }
+  // The server deletes them too, but WebKit goes on showing scripts a cookie deleted as HttpOnly.
+  const forget = (name) => { document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax' }
   let text = 'The preview could not be opened. Open it again from Podium.'
   try {
     const answer = await fetch('/__podium/enter', {
@@ -50,6 +52,8 @@ const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code, control: await set('${CONTROL_COOKIE}'), planted: await set('${TRY_COOKIE}') }),
     })
+    forget('${CONTROL_COOKIE}')
+    forget('${TRY_COOKIE}')
     if (answer.ok) return location.replace('/')
     text = await answer.text()
   } catch {}
