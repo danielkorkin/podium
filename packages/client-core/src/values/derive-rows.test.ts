@@ -107,7 +107,7 @@ describe('rowMotionPhase — aggregate row phase (#41)', () => {
     })
     expect(rowMotionPhase(row)).toBe('waiting')
     expect(rowWaitingCount(row)).toBe(1)
-    expect(rowStatusLine(row, NOW)).toBe('ready to merge · 2')
+    expect(rowStatusLine(row, NOW)).toBe('Needs you · approve')
     expect(rowMotionTiming(row)).toMatchObject({ phase: 'waiting', sinceMs: NOW - 3_600_000 })
 
     const landed = issueRow([done()], false, {
@@ -138,12 +138,12 @@ describe('rowMotionPhase — aggregate row phase (#41)', () => {
       ...over,
     })
 
-    it('reads "ready to merge" with its commit count when the branch has unlanded work', () => {
+    it('reads "Needs you · approve" when the branch has unlanded work', () => {
       const row = issueRow([done()], false, reviewIssue())
       expect(rowPendingDecision(row)).toBe('merge')
       expect(rowMotionPhase(row)).toBe('waiting')
       expect(rowWaitingCount(row)).toBe(1)
-      expect(rowStatusLine(row, NOW)).toBe('ready to merge · 3')
+      expect(rowStatusLine(row, NOW)).toBe('Needs you · approve')
     })
 
     it('reads "Needs you · review" when there is nothing to land', () => {
@@ -165,7 +165,7 @@ describe('rowMotionPhase — aggregate row phase (#41)', () => {
       // that depended on it would silently empty itself (cf. POD-118).
       const row = issueRow([done()], false, reviewIssue())
       expect(row.sessions.every((s) => s.offer === undefined)).toBe(true)
-      expect(rowStatusLine(row, NOW)).toBe('ready to merge · 3')
+      expect(rowStatusLine(row, NOW)).toBe('Needs you · approve')
     })
 
     it('goes quiet while the agent is running again', () => {
@@ -247,7 +247,7 @@ describe('rowMotionPhase — aggregate row phase (#41)', () => {
         // has no bearing on whether the commits reached the parent branch.
         const row = { ...continued({ gitState: reviewIssue().gitState }) }
         expect(rowPendingDecision(row)).toBe('merge')
-        expect(rowStatusLine(row, NOW)).toBe('ready to merge · 3')
+        expect(rowStatusLine(row, NOW)).toBe('Needs you · approve')
       })
 
       it('does not outrank a live agent on the branch', () => {
@@ -375,7 +375,7 @@ describe('rowStatusLine — task status, separate from agent activity', () => {
         },
       })
       expect(rowPendingDecision(row)).toBe('merge')
-      expect(rowStatusLine(row, NOW)).toBe('ready to merge · 3')
+      expect(rowStatusLine(row, NOW)).toBe('Needs you · approve')
     })
 
     // `unknown` is the harness admitting it could not classify the failure, and
@@ -391,7 +391,7 @@ describe('rowStatusLine — task status, separate from agent activity', () => {
     })
 
     // The row's line-2 grammar is lower case throughout — it sits beside
-    // `needs answer` and `ready to merge`, not at the head of a sentence.
+    // `needs answer`, not at the head of a sentence.
     it('keeps the row grammar lower case', () => {
       expect(rowErrorLine(issueRow([errored('rate_limit')]))).toBe('rate limited')
       expect(rowErrorLine(issueRow([errored('max_output_tokens')]))).toBe('hit the output limit')

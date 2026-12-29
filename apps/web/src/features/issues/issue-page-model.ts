@@ -1,5 +1,4 @@
-import { useRequestClient, useCommands } from '@podium/client-core/react'
-import { useUiValue } from '@podium/client-core/react'
+import { useCommands, useRequestClient, useUiValue } from '@podium/client-core/react'
 import { issueRepoName } from '@podium/client-core/values'
 /**
  * Navigation and mutation ports for the issue page. Record facts are read by
@@ -10,13 +9,14 @@ import type { IssueId, SessionId, UserId } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { type IssueViewModel } from '@/app/store'
+import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import type { PropertyOption } from '@/lib/PropertyMenu'
 import { tellIssueActionEnding } from './issue-action-ending'
 import { issueNeighbors } from './issue-page'
 import type { RunMutation } from './issue-page-commands'
+import { useCloseTask } from './use-close-task'
 
 export interface IssuePageModel {
   trpc: Trpc
@@ -24,7 +24,7 @@ export interface IssuePageModel {
     updateIssue: import('@podium/client-core/commands').Commands<Trpc>['issues']['update']
     setPinned: import('@podium/client-core/commands').Commands<Trpc>['preferences']['setPinned']
     deleteIssue: import('@podium/client-core/commands').Commands<Trpc>['issues']['delete']
-    closeIssue: import('@podium/client-core/commands').Commands<Trpc>['issues']['close']
+    closeIssue: ReturnType<typeof useCloseTask>
     deferIssue: import('@podium/client-core/commands').Commands<Trpc>['issues']['defer']
     undeferIssue: import('@podium/client-core/commands').Commands<Trpc>['issues']['undefer']
     setIssueLabels: import('@podium/client-core/commands').Commands<Trpc>['issues']['setLabels']
@@ -48,7 +48,7 @@ export function useIssuePageModel(issue: IssueViewModel, orderedIds: IssueId[]):
     updateIssue: useCommands<Trpc>().issues.update,
     setPinned: useCommands<Trpc>().preferences.setPinned,
     deleteIssue: useCommands<Trpc>().issues.delete,
-    closeIssue: useCommands<Trpc>().issues.close,
+    closeIssue: useCloseTask(),
     deferIssue: useCommands<Trpc>().issues.defer,
     undeferIssue: useCommands<Trpc>().issues.undefer,
     setIssueLabels: useCommands<Trpc>().issues.setLabels,

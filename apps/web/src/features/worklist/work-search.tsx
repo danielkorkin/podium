@@ -1,24 +1,12 @@
 /**
- * THE FILTER FIELD, ITS CHORD, AND THE TWO THINGS AN EMPTY RESULT HAS TO SAY
- * (POD-1078, the 3b sidebar).
- *
- * A 30px well between the new-task row and the list: search glyph, the field, and a
- * mono counter holding the right end. The counter is the whole affordance — it
- * reads `⌘F` while the field is empty, so the shortcut is advertised by the
- * thing it focuses rather than by a tooltip nobody opens, and it flips to
- * `hits/total` the moment there is a query, which is the one number you want
- * while typing.
- *
- * IT FILTERS, IT DOES NOT SEARCH. ⌘K already searches the product and takes the
- * screen to do it. This narrows the column you are looking at, in place, and
- * leaves the rest of the app alone — which is why it lives in the column's own
- * chrome instead of behind a modal.
+ * The sidebar's filter: an icon until it is wanted, then a field in the same row
+ * (`SidebarHead`). It narrows the list in place; ⌘K is the search of the product.
  */
 
 import { Search, X } from 'lucide-react'
-import type { JSX, ReactNode, RefObject } from 'react'
-import { useDeferredValue, useEffect, useRef, useState } from 'react'
-import { modChord } from '@/lib/mod-chord'
+import type { JSX, RefObject } from 'react'
+import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { IconButton } from '@/components/ui/icon-button'
 import { normalizeWorkQuery } from './work-filter'
 
 export type WorkFilter = {
@@ -34,6 +22,11 @@ export type WorkFilter = {
   /** How many of those survive the query. Equals `total` when not filtering. */
   hits: number
   inputRef: RefObject<HTMLInputElement | null>
+  /** The field is showing. It stays while there is a query. */
+  open: boolean
+  openSearch: () => void
+  /** Clear the query and put the field away. */
+  close: () => void
 }
 
 /**
@@ -56,104 +49,103 @@ export function useWorkFilterState(): Omit<WorkFilter, 'total' | 'hits'> {
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [open, setOpen] = useState(false)
+  // Select rather than append: opening it again is "look for something else".
+  const openSearch = useCallback(() => {
+    setOpen(true)
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [])
+  const close = useCallback(() => {
+    setQuery('')
+    setOpen(false)
+  }, [])
+  useEffect(() => {
+    if (open) inputRef.current?.focus()
+  }, [open])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key.toLowerCase() !== 'f') return
-      const input = inputRef.current
-      if (!input) return
       event.preventDefault()
-      input.focus()
-      // Select rather than append: ⌘F on a field that already holds a query is
-      // "search for something else", and typing should replace it.
-      input.select()
+      openSearch()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [openSearch])
   const filtering = normalizeWorkQuery(query).length > 0
-  return { query, setQuery, deferredQuery, filtering, inputRef }
+  return { query, setQuery, deferredQuery, filtering, inputRef, open, openSearch, close }
 }
 
-/** The field itself. `flex-none`, above the scroller: filtering the list must
- *  never move the control you are filtering it with.
- *  Optional trailing status stays inside the well so the filter shares the
- *  column's full control width, even while the status mark is invisible. */
+/** The field itself. */
 export function WorkSearchField({
   filter,
-  trailing,
+  onClose,
 }: {
   filter: WorkFilter
-  trailing?: ReactNode
+  onClose: () => void
 }): JSX.Element {
   const { query, setQuery, filtering, hits, total, inputRef } = filter
   return (
-    <div className="mx-3 mt-2 mb-2 flex flex-none items-center gap-1.5">
-      <div
-        data-testid="work-search"
-        className="flex h-[30px] min-w-0 flex-1 items-center gap-2 rounded-[7px] bg-(--work-well) px-2.5 focus-within:ring-2 focus-within:ring-ring/40"
-      >
-        <Search size={13} className="flex-none text-text-faint" aria-hidden="true" />
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            // Escape clears, and only clears: the field keeps focus so the next
-            // query starts where the last one did. It stops here so the key does
-            // not also reach whatever else on this screen listens for it.
-            if (event.key === 'Escape' && query) {
-              event.stopPropagation()
-              setQuery('')
-            }
-          }}
-          spellCheck={false}
-          placeholder="Filter tasks"
-          aria-label="Filter tasks"
-          data-testid="work-search-input"
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-text-dim"
-        />
-        {filtering && (
-          <button
-            data-pressable
-            type="button"
-            aria-label="Clear filter"
-            title="Clear filter"
-            data-testid="work-search-clear"
-            className="flex size-4 flex-none items-center justify-center rounded-sm text-text-dim hover:bg-accent hover:text-foreground"
-            onClick={() => {
-              setQuery('')
-              inputRef.current?.focus()
-            }}
-          >
-            <X size={10} aria-hidden="true" />
-          </button>
-        )}
-        {trailing}
-        {/* The chord hint and the result count are ONE slot, because they are the
-            same fact at two moments: what the field can do, then what it did. */}
+    <div
+      data-testid="work-search"
+      className="flex h-(--control-lg) min-w-0 flex-1 items-center gap-2 rounded-md bg-(--work-well) pr-1 pl-2.5 has-[input:focus-visible]:[outline:var(--focus-ring)]"
+    >
+      <Search size={14} className="flex-none text-text-dim" aria-hidden="true" />
+      <input
+        ref={inputRef}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          // Escape clears first, then puts the field away. It stops here so the
+          // key does not also reach whatever else on this screen listens for it.
+          if (event.key !== 'Escape') return
+          event.stopPropagation()
+          if (query) setQuery('')
+          else onClose()
+        }}
+        onBlur={(event) => {
+          // Left empty for something else on the page: New task comes back. A
+          // window losing focus keeps its active element, and the field.
+          if (!query && document.activeElement !== event.currentTarget) filter.close()
+        }}
+        spellCheck={false}
+        placeholder="Filter tasks"
+        aria-label="Filter tasks"
+        data-testid="work-search-input"
+        className="min-w-0 flex-1 bg-transparent type-primary text-foreground outline-none placeholder:text-text-dim"
+      />
+      {filtering && (
         <span
-          className="shell-type-micro mono-timer flex-none text-text-dim"
+          className="flex-none type-micro text-text-dim tabular-nums"
           data-testid="work-search-count"
         >
-          {filtering ? `${hits}/${total}` : modChord('F')}
+          {hits} of {total}
         </span>
-      </div>
+      )}
+      <IconButton
+        label="Close filter"
+        shortcut="esc"
+        hintSide="bottom"
+        size="xs"
+        data-testid="work-search-clear"
+        onClick={onClose}
+      >
+        <X aria-hidden="true" />
+      </IconButton>
     </div>
   )
 }
 
-/** Nothing matched. Two lines, centred, in the list's own voice — a mono label
- *  for the machine's answer and one plain sentence under it. */
+/** Nothing matched. */
 export function WorkFilterEmpty(): JSX.Element {
   return (
     <div
       data-testid="work-filter-empty"
       className="flex flex-none flex-col items-center gap-1.5 px-5 py-[46px]"
     >
-      <span className="font-mono text-[11px] text-text-dim">no matches</span>
-      <span className="text-center text-[11.5px]/[1.5] text-muted-foreground">
-        Nothing here matches that filter.
+      <span className="text-center type-secondary text-muted-foreground">
+        No task matches that filter.
       </span>
     </div>
   )

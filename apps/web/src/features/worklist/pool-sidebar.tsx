@@ -38,7 +38,6 @@ import {
 import { toast } from 'sonner'
 import { usePanelVisible } from '@/app/panel-visible'
 import { useStartupWorklistPool, useWorklistPool } from '@/app/store-worklist-pool'
-import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { MobilePromoCard } from '@/features/mobile-handoff/MobilePromoCard'
 import { PHONE_APP_IN_STORES } from '@/features/mobile-handoff/mobile-handoff'
 import { FirstFlightsBadge } from '@/features/tips/FirstFlightsBadge'
@@ -49,11 +48,12 @@ import { type RowTransitionItem, type RowTransitionTarget, useRowTransitions } f
 import type { ContextMenuAnchor } from '@/lib/session-context-menu'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { cn } from '@/lib/utils'
+import { FinishedFold } from './FinishedFold'
 import { FoldedRowMenu } from './FoldedRowMenu'
 import { FirstSendTip } from './first-send-tip'
 import { PINNED_FOLD_KEY, projectFoldKey } from './fold-keys'
+import { NeedsYouGroup } from './NeedsYouGroup'
 import { useNewTask } from './new-task'
-import { NewTaskRow } from './new-task-row'
 import {
   navigationIssue,
   poolIssueDisplay,
@@ -64,6 +64,7 @@ import {
 import { MAX_ROW_SHORTCUTS, useRowShortcuts } from './row-shortcuts'
 import { StartupWorklist } from './StartupWorklist'
 import { useCollapsedKeys } from './sidebar-common'
+import { OverseerRowSlot, SidebarHead } from './sidebar-head'
 import { UnifiedIssueRow, WorklistIssueRow } from './UnifiedIssueRow'
 import {
   type ArchiveIssueTree,
@@ -80,15 +81,9 @@ import {
   placeInFullOrder,
   useProjectOrderWriter,
   type WorkLane,
-  WorkLaneSwitch,
 } from './work-folders'
 import { FoldedWorkRow, FoldPanel, WorklistFoldedRow } from './work-folds'
-import {
-  useWorkFilterState,
-  WorkFilterEmpty,
-  WorkFilterFootnote,
-  WorkSearchField,
-} from './work-search'
+import { useWorkFilterState, WorkFilterEmpty, WorkFilterFootnote } from './work-search'
 import { WorklistMotion } from './worklist-motion'
 import {
   cssEase,
@@ -244,6 +239,7 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
       { duration: MOTION_S.lane * 1000, easing: cssEase(EASE_OUT) },
     )
   }, [lane, reduceMotion])
+  const [pointerNear, setPointerNear] = useState(false)
   const input = useWorkFilterState()
   const needle = normalizeWorkQuery(input.deferredQuery)
   const count = useMemo(
@@ -270,25 +266,36 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
   return (
     <WorklistProvider model={model}>
       {pool && <StartupSelectionReplay pool={pool} />}
-      <NewTaskRow />
-      <WorkSearchField
+      <SidebarHead
         filter={{ ...input, total: count.total, hits: count.hits }}
-        trailing={<ScreenRefreshMark refreshing={pool ? sidebarView(pool).refreshing : false} />}
+        refreshing={pool ? sidebarView(pool).refreshing : false}
+        lane={lane}
+        counts={count.counts}
+        onLane={setLane}
       />
-      <WorkLaneSwitch lane={lane} counts={count.counts} onChange={setLane} />
+      <OverseerRowSlot />
+      {/* The group and the list share one pointer: while it is over either, no
+          row of the group moves, so neither does the list under it. */}
       <div
-        ref={scrollRef}
-        data-testid="work-scroll"
-        data-worklist-ready={pool ? 'true' : undefined}
-        style={{ overflowAnchor: 'none' }}
-        className="work-scroll scroll-none flex min-h-0 flex-1 flex-col overflow-x-clip overflow-y-auto border-t border-hairline-bar pb-2.5"
+        className="flex min-h-0 flex-1 flex-col"
+        onPointerEnter={() => setPointerNear(true)}
+        onPointerLeave={() => setPointerNear(false)}
       >
-        <PoolWorkSections
-          query={input.deferredQuery}
-          scrollRef={scrollRef}
-          lane={lane}
-          onLaneChange={setLane}
-        />
+        {pool && !sidebarView(pool).loading && <NeedsYouGroup pool={pool} held={pointerNear} />}
+        <div
+          ref={scrollRef}
+          data-testid="work-scroll"
+          data-worklist-ready={pool ? 'true' : undefined}
+          style={{ overflowAnchor: 'none' }}
+          className="work-scroll scroll-none flex min-h-0 flex-1 flex-col overflow-x-clip overflow-y-auto border-t border-hairline-bar pb-2.5"
+        >
+          <PoolWorkSections
+            query={input.deferredQuery}
+            scrollRef={scrollRef}
+            lane={lane}
+            onLaneChange={setLane}
+          />
+        </div>
       </div>
       <AddRepositoryFooter />
       {PHONE_APP_IN_STORES && <MobilePromoCard />}
@@ -409,7 +416,9 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
     if (laneOf(selected) !== lane) onLaneChange?.(laneOf(selected))
     const key = selected.lane === 'pinned' ? PINNED_FOLD_KEY : projectFoldKey(selected.groupKey)
     if (collapsed.has(key)) toggle(key)
-  }, [selectedId, slotById, collapsed, toggle, lane, onLaneChange])
+    if (selected.lane === 'open' && worklistView(pool).knownRow(selectedId)?.canTuck)
+      setFinishedOpen((current) => new Set(current).add(selected.groupKey))
+  }, [pool, selectedId, slotById, collapsed, toggle, lane, onLaneChange])
   const search = useMemo(
     () =>
       computed(
@@ -425,12 +434,48 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
       ),
     [pool, targets, needle, lane],
   ).get()
+  // FINISHED WORK IS ONE LINE PER PROJECT. A row that is done and waits only to
+  // be put away goes behind "N finished"; a filter looks through it.
+  const finishedNow = useMemo(
+    () =>
+      computed(
+        () =>
+          new Set(
+            targets.flatMap((target) => {
+              if (target.value.lane !== 'open') return []
+              const row = worklistView(pool).knownRow(target.value.id)
+              return row?.canTuck ? [target.key] : []
+            }),
+          ),
+        { equals: compareStructural },
+      ),
+    [pool, targets],
+  ).get()
+  // A row on its way out keeps the place it leaves from.
+  const wasFinished = useRef<ReadonlySet<string>>(finishedNow)
+  const finished = useMemo(() => {
+    const leaving = items.filter(
+      (item) => item.phase === 'exiting' && wasFinished.current.has(item.key),
+    )
+    return new Set([...finishedNow, ...leaving.map((item) => item.key)])
+  }, [finishedNow, items])
+  useEffect(() => {
+    wasFinished.current = finished
+  }, [finished])
+  const [finishedOpen, setFinishedOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleFinished = (key: string) =>
+    setFinishedOpen((current) => {
+      const next = new Set(current)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
   const issue = (id: string) => {
     const value = sidebarView(pool).row(id)
     return value === undefined || value === LOADING ? undefined : value
   }
   const { startDrag, dragging, draggedId } = useRowDrag({
-    virtualOrder: (scope) => orderByScope.get(scope) ?? NO_DRAG_ROWS,
+    virtualOrder: (scope) =>
+      orderByScope.get(scope)?.filter((id) => !finished.has(`issue:${id}`)) ?? NO_DRAG_ROWS,
     allowedTargets: (scope, id) => {
       const value = issue(id)
       return scope === 'pinned'
@@ -514,7 +559,7 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
   // through its exit, and the neighbours only slide into its place when it is
   // finally dropped. Keyed on targets, that drop changed no layoutDependency
   // and the rows below jumped into the hole (POD-2080).
-  const signature = `${items.map((item) => `${item.key}:${item.placement}`).join('|')}#${(folderDrag?.order ?? pendingOrder ?? naturalOrder).join('|')}`
+  const signature = `${items.map((item) => `${item.key}:${item.placement}:${finished.has(item.key) ? 'finished' : ''}`).join('|')}#${(folderDrag?.order ?? pendingOrder ?? naturalOrder).join('|')}`
   const revision = useRef({ signature: '', value: 0 })
   if (!dragging && revision.current.signature !== signature)
     revision.current = { signature, value: revision.current.value + 1 }
@@ -525,6 +570,7 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
             target.value.lane === 'pinned'
               ? !collapsed.has(PINNED_FOLD_KEY)
               : target.value.lane === 'open' &&
+                !finished.has(target.key) &&
                 !collapsed.has(projectFoldKey(target.value.groupKey)),
           )
           .slice(0, MAX_ROW_SHORTCUTS)
@@ -560,6 +606,7 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
       onArchive={archiveRow}
     />
   )
+  const size = (band: ShownBand) => band.rows.length + band.finished.length
   type ShownBand = {
     key: string
     label: string
@@ -567,6 +614,7 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
     repoId: string | null
     foldKey: string
     rows: Item[]
+    finished: Item[]
   }
   // Each folder's rows keep their identity until the rows themselves change, so
   // a selection or menu render neither refilters every folder nor hands each
@@ -576,14 +624,25 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
       laneOf(item.value) === lane && (!filtering || search.has(item.key))
     const pinned =
       lane === 'open' ? items.filter((item) => item.value.lane === 'pinned' && inLane(item)) : []
+    // A filter shows what it found, finished or not, in one list.
+    const split = (rows: Item[]) =>
+      filtering || lane !== 'open'
+        ? { rows, finished: [] }
+        : {
+            rows: rows.filter((item) => !finished.has(item.key)),
+            finished: rows.filter((item) => finished.has(item.key)),
+          }
     const bandList: ShownBand[] = sections.bands.map((band) => ({
       key: band.key,
       label: band.label,
       repoPath: band.repoPath,
       repoId: band.repoId ?? null,
       foldKey: band.foldKey,
-      rows: items.filter(
-        (item) => item.value.lane !== 'pinned' && item.value.groupKey === band.key && inLane(item),
+      ...split(
+        items.filter(
+          (item) =>
+            item.value.lane !== 'pinned' && item.value.groupKey === band.key && inLane(item),
+        ),
       ),
     }))
     // Exits can briefly outlive the band's pool membership.
@@ -599,15 +658,17 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
           repoPath: '',
           repoId: null,
           foldKey: projectFoldKey(item.value.groupKey),
-          rows: items.filter((row) => row.value.groupKey === item.value.groupKey && inLane(row)),
+          ...split(
+            items.filter((row) => row.value.groupKey === item.value.groupKey && inLane(row)),
+          ),
         })
     return { pinned, bandList }
-  }, [items, sections.bands, lane, filtering, search])
+  }, [items, sections.bands, lane, filtering, search, finished])
   // Open keeps every project in its place (an empty one greyed and shut);
   // Snoozed, Closed and a filter show only the folders with something in them.
   const order = folderDrag?.order ?? pendingOrder
   const bands = bandList
-    .filter((band) => (lane === 'open' && !filtering) || band.rows.length > 0)
+    .filter((band) => (lane === 'open' && !filtering) || size(band) > 0)
     .sort((a, b) => (order ? rank(order, a.key) - rank(order, b.key) : 0))
   useEffect(() => {
     if (!pool.ui || lane !== 'open' || filtering || quickFold || folderDrag) return
@@ -702,10 +763,10 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
   }
   const setAllCollapsed = (shut: boolean) => {
     for (const band of bands)
-      if (band.rows.length > 0 && collapsed.has(band.foldKey) !== shut) toggle(band.foldKey)
+      if (size(band) > 0 && collapsed.has(band.foldKey) !== shut) toggle(band.foldKey)
   }
-  const anyOpen = bands.some((band) => band.rows.length > 0 && !collapsed.has(band.foldKey))
-  const anyShut = bands.some((band) => band.rows.length > 0 && collapsed.has(band.foldKey))
+  const anyOpen = bands.some((band) => size(band) > 0 && !collapsed.has(band.foldKey))
+  const anyShut = bands.some((band) => size(band) > 0 && collapsed.has(band.foldKey))
 
   // A filtered viewport is not a complete reorder scope.
   const windowRows = (
@@ -809,7 +870,7 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
         </m.div>
       )}
       {bands.map((band, index) => {
-        const empty = band.rows.length === 0
+        const empty = size(band) === 0
         const shut = collapsed.has(band.foldKey)
         const draggingThis = folderDrag?.key === band.key
         return (
@@ -857,12 +918,22 @@ const ObservedPoolWorkSections = observer(function ObservedPoolWorkSections({
             {!empty && (
               <FoldPanel
                 open={!shut && folderDrag === null}
-                rowCount={band.rows.length}
+                rowCount={size(band)}
                 quick={quickFold}
                 retain={folderDrag !== null}
                 testId="project-group-rows"
               >
                 {band.rows.length > 0 && windowRows(band.rows, renderRow, `group:${band.key}`)}
+                {band.finished.length > 0 && (
+                  <FinishedFold
+                    pool={pool}
+                    ids={band.finished.map((item) => item.value.id)}
+                    open={finishedOpen.has(band.key)}
+                    onToggle={() => toggleFinished(band.key)}
+                  >
+                    {windowRows(band.finished)}
+                  </FinishedFold>
+                )}
               </FoldPanel>
             )}
           </m.div>

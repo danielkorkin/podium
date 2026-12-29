@@ -102,8 +102,7 @@ function formatIssueStatus(value: WorklistIssue | SidebarRowValues): string {
             : null
     return next ? `${progress} · ${next}` : progress
   }
-  if (value.decision === 'merge')
-    return `${needsYouLabel('approve').toLowerCase()} · ready to merge${value.mergeCommits > 0 ? ` · ${value.mergeCommits}` : ''}`
+  if (value.decision === 'merge') return needsYouLabel('approve').toLowerCase()
   if (value.decision === 'review') return needsYouLabel('review').toLowerCase()
   if (value.continuation) return `${value.continuation.kind} · ${value.continuation.ref}`
   if (value.issue.blocked) return 'blocked'

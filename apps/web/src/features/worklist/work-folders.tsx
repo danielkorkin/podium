@@ -4,7 +4,7 @@ import { useCommands } from '@podium/client-core/react'
  *
  * The column used to stack, per project, a 35px mono band, the open rows, a
  * `4 snoozed` tail and a `1 closed` tail with its own Archive all. Now one
- * Open / Snoozed / Closed switch at the top picks the lane, and each project is
+ * filter at the top picks Open, Snoozed or Closed, and each project is
  * a plain folder under a hairline: chevron, name, count. The rarer controls
  * (drag grip, ⋯ options, +) appear only on hover, so the resting column is
  * names and rows.
@@ -13,19 +13,23 @@ import { mergeVisibleProjectOrder } from '@podium/client-core/values'
 import { myPreferences } from '@podium/client-graph/per-user-records'
 import { projectCheckout, projectGitHubEntries } from '@podium/client-graph/project-github'
 import { observer } from '@podium/client-graph/react'
-import { Archive, ChevronRight, Ellipsis, GripVertical, Pin, Plus } from 'lucide-react'
+import { Archive, ChevronRight, Ellipsis, GripVertical, ListFilter, Pin, Plus } from 'lucide-react'
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
 import { Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { openAddProject } from '@/app/desktop-menu'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { IconButton } from '@/components/ui/icon-button'
 import { openProjectGitHub } from '@/features/github/open-project-github'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
@@ -49,11 +53,11 @@ const LANES: readonly { lane: WorkLane; label: string }[] = [
   { lane: 'closed', label: 'Closed' },
 ]
 
-/** The segmented switch under the filter: three lanes, each with its count.
- *  The raised chip is ONE element sliding under the labels on a transform
- *  (POD-2080), so a lane change reads as the selection moving, not as one chip
- *  going out and another coming on. */
-export function WorkLaneSwitch({
+const laneLabel = (lane: WorkLane): string =>
+  LANES.find((item) => item.lane === lane)?.label ?? 'Open'
+
+/** Which tasks the list shows: open ones, snoozed ones or closed ones. */
+export function LaneFilter({
   lane,
   counts,
   onChange,
@@ -63,46 +67,70 @@ export function WorkLaneSwitch({
   onChange: (lane: WorkLane) => void
 }): JSX.Element {
   return (
-    <div
-      role="tablist"
-      aria-label="Task lanes"
-      data-testid="work-lane-switch"
-      className="relative mx-3 mb-[10px] flex flex-none gap-[2px] rounded-[8px] bg-(--work-well) p-[2px] text-[12px]"
-    >
-      <span
-        aria-hidden="true"
-        data-testid="work-lane-thumb"
-        className="pointer-events-none absolute top-[2px] bottom-[2px] left-[2px] rounded-[6px] bg-chip shadow-[0_1px_2px_rgb(29_28_25/0.08)] transition-transform duration-(--motion-move) ease-(--motion-ease-out) motion-reduce:transition-none"
-        style={{
-          width: `calc((100% - ${4 + 2 * (LANES.length - 1)}px) / ${LANES.length})`,
-          transform: `translateX(calc(${LANES.findIndex((item) => item.lane === lane)} * (100% + 2px)))`,
-        }}
-      />
-      {LANES.map((item) => {
-        const selected = item.lane === lane
-        return (
-          <button
-            key={item.lane}
-            data-pressable
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            data-testid={`work-lane-${item.lane}`}
-            onClick={() => onChange(item.lane)}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <IconButton
+            label={`Show open, snoozed or closed tasks. Now: ${laneLabel(lane).toLowerCase()}`}
+            hint="Open, snoozed or closed"
+            hintSide="bottom"
+            size="default"
             className={cn(
-              'relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] py-[5px] transition-colors duration-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-border-strong',
-              selected
-                ? 'font-medium text-text-strong'
-                : 'text-muted-foreground hover:text-foreground',
+              lane === 'open' ? 'text-muted-foreground' : 'bg-wash-strong text-text-strong',
             )}
+            data-testid="work-lane-switch"
+            data-lane={lane}
           >
-            <span className="truncate">{item.label}</span>
-            <span className="flex-none font-mono text-[11px] tabular-nums text-text-dim">
-              {counts[item.lane]}
-            </span>
-          </button>
-        )
-      })}
+            <ListFilter aria-hidden="true" />
+          </IconButton>
+        }
+      />
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuRadioGroup value={lane} onValueChange={(next) => onChange(next as WorkLane)}>
+          {LANES.map((item) => (
+            <DropdownMenuRadioItem
+              key={item.lane}
+              value={item.lane}
+              closeOnClick
+              data-testid={`work-lane-${item.lane}`}
+            >
+              {item.label}
+              <span className="ml-auto text-text-dim tabular-nums">{counts[item.lane]}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** Says that the list is not the open tasks, and leads back to them. */
+export function LaneLine({
+  lane,
+  count,
+  onBack,
+}: {
+  lane: WorkLane
+  count: number
+  onBack: () => void
+}): JSX.Element {
+  return (
+    <div
+      data-testid="work-lane-line"
+      className="flex h-7 flex-none items-center justify-between pr-3 pb-1 pl-4 type-secondary"
+    >
+      <span className="font-medium text-foreground">
+        {laneLabel(lane)} <span className="font-normal text-text-dim tabular-nums">{count}</span>
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="text-muted-foreground"
+        onClick={onBack}
+      >
+        Back to open
+      </Button>
     </div>
   )
 }
@@ -475,26 +503,21 @@ export function placeInFullOrder(
   return rest
 }
 
-/** Add repository, pinned under the list with a soft top shadow (design 4a). */
+/** Add repository, pinned under the list. */
 export function AddRepositoryFooter(): JSX.Element {
   return (
-    <div className="relative z-[1] flex-none border-t border-hairline-bar px-[10px] pt-2 pb-[10px] shadow-[0_-8px_14px_-10px_rgb(29_28_25/0.18)]">
-      <button
-        data-pressable
+    <div className="relative z-[1] flex-none border-t border-hairline-bar px-3 py-1.5">
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         data-testid="add-repository"
-        title="Add a local folder or clone a repository"
         onClick={openAddProject}
-        className="group/addrepo flex h-10 w-full min-w-0 items-center gap-2.5 rounded-[8px] pr-2.5 pl-2 text-left text-muted-foreground transition-colors hover:bg-(--work-row-hover-bg) hover:text-text-strong focus-visible:outline focus-visible:outline-1 focus-visible:outline-border-strong"
+        className="w-full justify-start gap-2 px-2 text-muted-foreground"
       >
-        <span className="flex size-6 flex-none items-center justify-center rounded-[6px] border border-dashed border-(--ghost-1) text-text-dim">
-          <Plus size={12} aria-hidden="true" />
-        </span>
-        <span className="flex min-w-0 flex-col gap-px">
-          <span className="truncate text-[12.5px] font-medium">Add repository</span>
-          <span className="truncate text-[11px] text-text-dim">Local folder or Git URL</span>
-        </span>
-      </button>
+        <Plus aria-hidden="true" />
+        Add repository
+      </Button>
     </div>
   )
 }

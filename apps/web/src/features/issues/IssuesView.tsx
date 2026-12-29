@@ -70,6 +70,7 @@ import { type IssuesKeyAction, type IssuesKeyState, issuesKeyReduce } from './is
 import type { IssuesDisplayPatch } from './issues-view-model'
 import { NewIssueDialog } from './NewIssueDialog'
 import { PoolIssuePage } from './pool-issue-page'
+import { useCloseTask } from './use-close-task'
 import { useLabelPool } from './use-label-pool'
 
 const IssueContextMenu = lazy(() =>
@@ -97,7 +98,7 @@ export function IssuesView(): JSX.Element {
   const updateIssue = useCommands<Trpc>().issues.update
   const setIssueLabels = useCommands<Trpc>().issues.setLabels
   const deleteIssue = useCommands<Trpc>().issues.delete
-  const closeIssue = useCommands<Trpc>().issues.close
+  const closeIssue = useCloseTask()
   const isMobile = useIsMobile()
   // Display options are per-user REPLICATED, so they are subscribed rather than
   // seeded — a `useState` initializer reads the key before the replica has the
@@ -399,7 +400,10 @@ export function IssuesView(): JSX.Element {
   const confirmBulkClose = (reason: IssueCloseReason): void => {
     setBulkClosing(true)
     runMut(
-      Promise.all(bulkCloseTargets.map((issue) => closeIssue(issue.id, reason))).finally(() => {
+      closeIssue(
+        bulkCloseTargets.map((issue) => issue.id),
+        reason,
+      ).finally(() => {
         setBulkClosing(false)
         setBulkClose(null)
       }),

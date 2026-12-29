@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import type { Trpc } from '@/app/trpc'
 import { IssueCloseDialog, useIssueCloseGuard } from '@/features/issues/issue-lifecycle'
+import { useCloseTask } from '@/features/issues/use-close-task'
 import { useOperatorFocus } from './operator-focus'
 
 /**
@@ -32,7 +33,7 @@ export function useMissionEndings(screen: MissionScreen): {
     markIssueRead,
     markSessionRead,
     setIssueTucked,
-    closeIssue,
+    closeTask,
   } = {
     setSelectedWorktree: useUiValue('setSelectedWorktree'),
     setSelectedIssueId: useUiValue('setSelectedIssueId'),
@@ -41,7 +42,7 @@ export function useMissionEndings(screen: MissionScreen): {
     markIssueRead: useCommands<Trpc>().issues.markRead,
     markSessionRead: useCommands<Trpc>().sessions.markRead,
     setIssueTucked: useCommands<Trpc>().issues.setTucked,
-    closeIssue: useCommands<Trpc>().issues.close,
+    closeTask: useCloseTask(),
   }
   const { setFocusedIssueId } = useOperatorFocus()
   const rootId = screen.rootId
@@ -82,10 +83,9 @@ export function useMissionEndings(screen: MissionScreen): {
    * painted a fold the server threw out and the row came straight back. The
    * unfinished task is therefore closed as `done` and THEN tucked.
    *
-   * TWO WRITES, ONE PARTITION. Both are queued outbox kinds routed on
-   * `issue:<id>` (wiring.ts), which is what makes the pair safe rather than
-   * racy: the close is applied before the tuck reaches the guard that reads it.
-   * The `.then` chain is the enqueue order, not a round-trip wait.
+   * TWO WRITES, ONE PARTITION (`useCloseTask`). Both are queued outbox kinds
+   * routed on `issue:<id>` (wiring.ts), which is what makes the pair safe rather
+   * than racy: the close is applied before the tuck reaches the guard that reads it.
    *
    * The guard interrupts only when a close would actually raise something —
    * stranded commits, an open sub-task, a standing decision. POD-1129's rule is
@@ -93,27 +93,25 @@ export function useMissionEndings(screen: MissionScreen): {
    * stop to report none: the button already says what it will do, and a dialog
    * that rises to answer "nothing found" is a tax on the ordinary case.
    */
-  // What the confirmed guard runs: the signpost's close-and-tuck, or the
-  // review card's plain close (POD-2313), which leaves the finished card to tuck.
-  const [closing, setClosing] = useState<'tuck' | 'close' | null>(null)
+  // Both ways of ending it here, the signpost and the review card, close the
+  // task and put it away in one step, with Undo.
+  const [closing, setClosing] = useState(false)
   const needsCloseGuard = useIssueCloseGuard()
-  const closeRoot = (tuck: boolean): void => {
-    setClosing(null)
-    void closeIssue(rootId, 'done')
-      .then(() => (tuck ? setIssueTucked(rootId, true) : undefined))
-      .catch((error: unknown) =>
-        toast.error(error instanceof Error ? error.message : String(error)),
-      )
+  const closeRoot = (): void => {
+    setClosing(false)
+    void closeTask(rootId, 'done').catch((error: unknown) =>
+      toast.error(error instanceof Error ? error.message : String(error)),
+    )
   }
-  const guardedClose = (tuck: boolean): void => {
+  const guardedClose = (): void => {
     // The same question every close path now asks before raising the guard
     // (POD-1278) — the deck has asked it since POD-1212.
     const rootIssue = screen.reader.issue(rootId)
     if (rootIssue && rootIssue !== LOADING && needsCloseGuard(rootIssue)) {
-      setClosing(tuck ? 'tuck' : 'close')
+      setClosing(true)
       return
     }
-    closeRoot(tuck)
+    closeRoot()
   }
   const tuckResolvedRoot = (): void => {
     if (!screen.continuation && !screen.rootFinished) return
@@ -121,10 +119,10 @@ export function useMissionEndings(screen: MissionScreen): {
       void setIssueTucked(rootId, true)
       return
     }
-    guardedClose(true)
+    guardedClose()
   }
   /** A review nobody is on: the user checked it and records it done. */
-  const closeReviewedRoot = (): void => guardedClose(false)
+  const closeReviewedRoot = (): void => guardedClose()
   return {
     openDeparture,
     tuckResolvedRoot,
@@ -134,8 +132,8 @@ export function useMissionEndings(screen: MissionScreen): {
     dialog: closing ? (
       <RootCloseDialog
         screen={screen}
-        onOpenChange={(open) => !open && setClosing(null)}
-        onConfirm={() => closeRoot(closing === 'tuck')}
+        onOpenChange={(open) => !open && setClosing(false)}
+        onConfirm={closeRoot}
       />
     ) : null,
   }

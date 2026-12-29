@@ -421,18 +421,13 @@ export function issuePendingMergeCommits(issue: IssueNavigationModel): number {
   return issuePendingDecision(issue) === 'merge' ? (issue.gitState?.ahead ?? 0) : 0
 }
 
-/** The row's copy for a pending decision, in the handoff's terse grammar
- *  ("needs answer", "plan ready"). A merge carries the size of the decision as
- *  a bare count: a sidebar row is ~250px and "· 2 commits" truncates, while
- *  "· 2" under a branch glyph reads as commits. {@link pendingDecisionTitle}
- *  spells it out on hover. */
+/** The row's copy for a pending decision, in the words every screen uses.
+ *  {@link pendingDecisionTitle} spells it out, with the commit count, on hover. */
 export function pendingDecisionLabel(
-  issue: IssueNavigationModel,
+  _issue: IssueNavigationModel,
   decision: IssuePendingDecision = 'review',
 ): string {
-  if (decision !== 'merge') return needsYouLabel('review')
-  const commits = issuePendingMergeCommits(issue)
-  return commits > 0 ? `ready to merge · ${commits}` : 'ready to merge'
+  return needsYouLabel(decision === 'merge' ? 'approve' : 'review')
 }
 
 /** The unabbreviated sentence behind {@link pendingDecisionLabel} — hover copy,

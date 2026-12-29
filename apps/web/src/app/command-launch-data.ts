@@ -8,6 +8,7 @@ import type { Loaded } from '@podium/client-graph/worklist/rollup'
 import type { MachineFacts } from '@podium/model/browser'
 import { runInAction } from 'mobx'
 import { useEffect, useMemo, useState } from 'react'
+import { useCloseTask } from '@/features/issues/use-close-task'
 import {
   EMPTY_FILES,
   readCommandViews,
@@ -29,11 +30,12 @@ export function useCommandLaunchActions() {
   const commands = useCommands<Trpc>()
   const ui = useUi()
   const trpc = useRequestClient<Trpc>()
+  const closeIssue = useCloseTask()
   return useMemo(
     () => ({
       trpc: trpc,
       setPaletteOpen: owner.palette.setOpen,
-      closeIssue: commands.issues.close,
+      closeIssue,
       markIssueRead: commands.issues.markRead,
       markIssueUnread: commands.issues.markUnread,
       updateIssue: commands.issues.update,
@@ -65,7 +67,7 @@ export function useCommandLaunchActions() {
       openFileInWorktree: ui.openFileInWorktree,
       openArtifact: ui.openArtifact,
     }),
-    [commands, ui, trpc, owner],
+    [commands, ui, trpc, owner, closeIssue],
   )
 }
 export function useCommandLaunchCatalog() {

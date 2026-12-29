@@ -85,6 +85,7 @@ import type { IssueMenuPoolInputs } from './issue-menu-pool-inputs'
 import { readIssueMenuChoices, readIssueMenuOrigins } from './issue-menu-readers'
 import { useIssueViews } from './issue-page/opening-context'
 import { useAgentFleet } from './use-agent-fleet-options'
+import { useCloseTask } from './use-close-task'
 
 /** Shared menu section heading. */
 // A null label draws a bare rule instead of a heading. `danger` takes one
@@ -160,7 +161,6 @@ export const IssueContextMenu = observer(function IssueContextMenu({
       markUnread: markIssueUnread,
       update: updateIssue,
       delete: deleteIssue,
-      close: closeIssue,
       defer: deferIssue,
       undefer: undeferIssue,
       setLabels: setIssueLabels,
@@ -169,6 +169,7 @@ export const IssueContextMenu = observer(function IssueContextMenu({
     } = useCommands<Trpc>().issues,
     { setPinned } = useCommands<Trpc>().preferences,
     { startIssueSession } = useCommands<Trpc>().sessions
+  const closeIssue = useCloseTask()
   const handOff = useSessionHandoff()
   const codingHarness = useMyCodingHarness()
   const { sessions, repos, machines } = poolInputs

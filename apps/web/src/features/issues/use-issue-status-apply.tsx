@@ -1,4 +1,3 @@
-import type { Trpc } from '@/app/trpc'
 import { useCommands } from '@podium/client-core/react'
 import type { SessionView } from '@podium/client-core/session-values'
 import { parseIssueStatusValue } from '@podium/model/browser'
@@ -6,7 +5,9 @@ import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import type { IssueViewModel } from '@/app/store'
+import type { Trpc } from '@/app/trpc'
 import { IssueCloseDialog, type IssueCloseReason, useIssueCloseGuard } from './issue-lifecycle'
+import { useCloseTask } from './use-close-task'
 
 /**
  * THE HOST HALF OF {@link IssueStatusPicker} — one issue, one picked value, the
@@ -49,7 +50,7 @@ export function useIssueStatusApply(
   _sessionsForIssue?: (issue: IssueViewModel) => readonly SessionView[] | symbol | undefined,
 ): IssueStatusApply {
   const updateIssue = useCommands<Trpc>().issues.update
-  const closeIssue = useCommands<Trpc>().issues.close
+  const closeIssue = useCloseTask()
   const needsCloseGuard = useIssueCloseGuard()
   // The ISSUE is held with the reason, not just its id: these lists repaint
   // under the open dialog, and the guard reads the row it was opened for.

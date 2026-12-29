@@ -95,7 +95,7 @@ describe('pending decision — merge is distinguishable from review', () => {
     expect(issuePendingDecision(i)).toBe('merge')
     expect(issuePendingMergeCommits(i)).toBe(3)
     expect(issueAwaitingMerge(i)).toBe(true)
-    expect(pendingDecisionLabel(i, 'merge')).toBe('ready to merge · 3')
+    expect(pendingDecisionLabel(i, 'merge')).toBe('Needs you · approve')
     expect(pendingDecisionTitle(i, 'merge')).toBe('3 commits ready to land on main')
   })
 

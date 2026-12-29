@@ -8,7 +8,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react'
 import { UnreadDot, unreadTitleClass } from '@/components/UnreadMark'
-import { usePhaseMorph, WorkingMark } from '@/lib/motion'
+import { WorkingMark } from '@/lib/motion'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import type { RowTone } from './pool-row-data'
@@ -23,7 +23,8 @@ export const ID_GUTTER_W = 26
 export const META_COL_W = 56
 
 const TONE_INK: Record<RowTone, string> = {
-  needs: 'var(--attention)',
+  // The needs-you group on top carries the gold word; here the dot is enough.
+  needs: 'var(--muted-foreground)',
   working: 'var(--foreground)',
   active: 'var(--muted-foreground)',
   idle: 'var(--muted-foreground)',
@@ -167,8 +168,6 @@ export function WorkRowShell({
   /** ⌘-hold row shortcut (POD-790), drawn over the ref while Command is down. */
   shortcutDigit?: number
 }): JSX.Element {
-  // One-shot transition morphs (§2.6): →waiting flashes the row.
-  const morph = usePhaseMorph(phase)
   const reduceMotion = useReducedMotion()
   const ref = (
     <span
@@ -185,7 +184,6 @@ export function WorkRowShell({
         className={cn(
           'shell-work-row phase-surface group/row relative flex min-w-0 items-center',
           !active && 'hover:bg-[var(--work-row-hover)]',
-          morph === 'waiting' && 'morph-row-flash',
           deemphasized && !active && 'opacity-70',
         )}
         data-phase={phase}
@@ -266,14 +264,17 @@ export function WorkRowShell({
             >
               {marks}
               {statusMark ?? <RowStatusMark tone={tone} />}
-              <span className="flex min-w-0 flex-1 items-center gap-[5px] overflow-hidden whitespace-nowrap">
+              {/* One line high, and it wraps: what does not fit drops whole to the
+                  hidden second line, so the state word is the last thing cut. */}
+              <span
+                data-testid="row-status-line"
+                className="flex h-[14px] min-w-0 flex-1 flex-wrap items-center gap-x-[5px] overflow-hidden whitespace-nowrap"
+              >
                 <span
                   data-testid="row-status-phrase"
                   className={cn(
-                    // The word outranks every trailing fact: it never yields
-                    // its width to them.
                     'max-w-full flex-none overflow-hidden text-ellipsis',
-                    tone === 'needs' || tone === 'error'
+                    tone === 'error'
                       ? 'font-semibold'
                       : tone === 'working'
                         ? 'font-medium'
@@ -287,7 +288,7 @@ export function WorkRowShell({
                   <span className="flex flex-none items-center text-text-dim">{statusTime}</span>
                 )}
                 {(gitStamp || statusExtra) && (
-                  <span className="work-row-facts min-w-0 flex-1 overflow-hidden text-ellipsis text-text-dim">
+                  <span className="work-row-facts max-w-full flex-none overflow-hidden text-ellipsis text-text-dim">
                     {gitStamp}
                     {statusExtra}
                   </span>
