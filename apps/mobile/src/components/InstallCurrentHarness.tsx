@@ -1,19 +1,22 @@
 import { useCommands, useDeviceState, useUi } from '@podium/client-core/react'
 import {
+  openReturnedTask,
   resendReturnedTask,
   returnedTaskFiles,
   unchangedReturnedTask,
 } from '@podium/client-core/sent-task'
+import { secretsIn } from '@podium/client-core/session-secret'
 import { LOADING, type SessionModel } from '@podium/client-graph'
 import type { MachineHarness } from '@podium/client-graph/machine-harness'
 import type { BuiltinHarnessKind, IssueId, SessionId } from '@podium/model'
 import { observer } from 'mobx-react-lite'
-import { useState } from 'react'
+import { use, useState } from 'react'
 import { Text, View } from 'react-native'
 import { useMobilePool } from '../client/mobile-pool'
 import type { MobileTrpc } from '../client/trpc'
 import { color, font, sans, space } from '../theme/theme'
 import { PhoneAgentSetupSheet } from './AgentSetupSheet'
+import { OpenNewTaskContext } from './open-new-task'
 import { PressableScale } from './PressableScale'
 
 export const PhoneInstallCurrentHarness = observer(function PhoneInstallCurrentHarness({
@@ -45,6 +48,7 @@ const Recovery = observer(function Recovery({
   const commands = useCommands<MobileTrpc>()
   const ui = useUi()
   const device = useDeviceState()
+  const openNewTask = use(OpenNewTaskContext)
   // A task's own start sent the task's texts; any other start, what the screen still holds.
   const taskPrompt = session.taskStartPrompt
   const prompt = taskPrompt === LOADING ? undefined : (taskPrompt ?? firstPrompt)
@@ -60,6 +64,11 @@ const Recovery = observer(function Recovery({
       | undefined
     // A New task start: its text and files go with it, as the box sent them.
     const task = unchangedReturnedTask(device, session.sessionId)
+    // Its secrets went with the failed session: New Task asks for them again.
+    if (task && secretsIn(task.title).length > 0) {
+      if (openReturnedTask(device, session.sessionId)) openNewTask?.()
+      return
+    }
     if (task && input?.draftIssue) {
       const attachments = returnedTaskFiles(task)
       const again = commands.sessions.spawnDraftAgent({

@@ -2004,6 +2004,16 @@ type Input_sessions_create = {
     title?: string | undefined;
     workflowRevisionId?: string | undefined;
 };
+type Input_sessions_giveSecret = {
+    machineId?: string | undefined;
+    name: string;
+    sessionId: string;
+    source: {
+        reference: string;
+    } | {
+        value: string;
+    };
+};
 type Input_sessions_resume = {
     agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
     conversationId: string;
@@ -8662,15 +8672,7 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             meta: unknown;
         }>;
         "giveSecret": TRPC.TRPCMutationProcedure<{
-            input: {
-                name: string;
-                sessionId: string;
-                source: {
-                    reference: string;
-                } | {
-                    value: string;
-                };
-            };
+            input: Input_sessions_giveSecret;
             output: ({
                 path: string;
             }) | ({

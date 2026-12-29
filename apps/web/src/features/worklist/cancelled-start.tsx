@@ -91,6 +91,18 @@ export const CancelledStarts = observer(function CancelledStarts(): null {
   return null
 })
 
+/** Bring a failed start's text back into the box, and open it. */
+export function useEditFailedStart(sessionId: SessionId): () => void {
+  const ui = useDeviceState()
+  const view = useUiValue('view')
+  const selectedIssueId = useUiValue('selectedIssueId')
+  return () => {
+    if (openReturnedTask(ui, sessionId))
+      openNewTaskOverlay({ view, selectedIssueId, returnFocus: null })
+    else toast('New task has newer text. Start or clear that first.')
+  }
+}
+
 /** On a failed start's session, while this device holds its text: back into the box with it.
  *  The session stays behind the box until the text is started again. */
 export const EditFailedStart = observer(function EditFailedStart({
@@ -98,17 +110,10 @@ export const EditFailedStart = observer(function EditFailedStart({
 }: {
   sessionId: SessionId
 }): JSX.Element | null {
-  const ui = useDeviceState()
   const box = useRuntimeUiValue(FIRST_TASK_ACTIVATION_DRAFT_KEY)
   const sent = useRuntimeUiValue(NEW_TASK_SENT_KEY)
-  const view = useUiValue('view')
-  const selectedIssueId = useUiValue('selectedIssueId')
+  const edit = useEditFailedStart(sessionId)
   if (!holdsReturnedTask(box, sent, sessionId)) return null
-  const edit = () => {
-    if (openReturnedTask(ui, sessionId))
-      openNewTaskOverlay({ view, selectedIssueId, returnFocus: null })
-    else toast('New task has newer text. Start or clear that first.')
-  }
   return (
     <Button type="button" size="xs" variant="outline" className="shrink-0" onClick={edit}>
       Edit and try again

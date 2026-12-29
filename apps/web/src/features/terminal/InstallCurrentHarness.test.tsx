@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
   open: vi.fn(),
+  edit: vi.fn(),
   launch: vi.fn(),
   spawn: vi.fn(),
   values: new Map<string, string>(),
@@ -31,6 +32,9 @@ vi.mock('@podium/client-core/react', () => ({
       void (value === null ? state.values.delete(key) : state.values.set(key, value)),
   }),
   useUi: () => ({ navigateToSession: state.navigate }),
+}))
+vi.mock('@/features/worklist/cancelled-start', () => ({
+  useEditFailedStart: (sessionId: string) => () => state.edit(sessionId),
 }))
 vi.mock('@/features/setup-agents/open-setup-agents', () => ({ openSetupAgents: state.open }))
 vi.mock('@/app/store-worklist-pool', () => ({
@@ -174,5 +178,21 @@ describe('too-old start recovery', () => {
       { draft: { title: 'The whole prompt', createSessionId: 'again' } },
     ])
     expect(state.navigate).toHaveBeenCalledWith('again')
+  })
+
+  it('a start that named a secret goes back to its box, never on with a marker', () => {
+    state.draftIssue = { repoPath: '/repo' }
+    state.values.set(
+      FIRST_TASK_ACTIVATION_DRAFT_KEY,
+      serializeFirstTaskDraft({
+        ...returned,
+        title: 'Deploy with [secret KEY]',
+        returnedFrom: asSessionId('failed-session'),
+      }),
+    )
+    openPanel().onStart('codex')
+    expect(state.spawn).not.toHaveBeenCalled()
+    expect(state.launch).not.toHaveBeenCalled()
+    expect(state.edit).toHaveBeenCalledWith('failed-session')
   })
 })

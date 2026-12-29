@@ -633,6 +633,12 @@ const giveSecretInput = z.object({
   sessionId: SessionIdField,
   name: SessionSecretName,
   source: SessionSecretSource,
+  /**
+   * Where a session that does not exist yet will run: the New task box gives its secrets just
+   * before it creates the session, so the first prompt can name the files. A session that exists
+   * decides for itself, as for `uploadImage`, and this field is then ignored.
+   */
+  machineId: MachineIdField.optional(),
 })
 
 const giveSecret: CommandDef = {

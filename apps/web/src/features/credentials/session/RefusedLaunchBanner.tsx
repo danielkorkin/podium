@@ -14,6 +14,7 @@ import {
   returnedTaskFiles,
   unchangedReturnedTask,
 } from '@podium/client-core/sent-task'
+import { secretsIn } from '@podium/client-core/session-secret'
 import { ISSUE_ADD_SESSION_KIND } from '@podium/client-core/spawn-agent'
 import { LOADING, type MobxPool } from '@podium/client-graph'
 import { here } from '@podium/client-graph/lookup'
@@ -42,7 +43,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { EditFailedStart } from '@/features/worklist/cancelled-start'
+import { EditFailedStart, useEditFailedStart } from '@/features/worklist/cancelled-start'
 import { CredentialMenuItems } from './CredentialMenuItems'
 import { useOpenCredentials } from './SessionCredentialNotice'
 import { useHarnessAccepts, useSessionCredentials } from './use-session-credentials'
@@ -185,6 +186,7 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
         })
       : []
   const dismiss = () => void commands.sessions.killSession(sessionId)
+  const edit = useEditFailedStart(sessionId)
   const startAgain = (credentialId: CredentialId | null) => {
     if (!launch?.agentKind || !launch.cwd || issueStart === LOADING) return
     const machine = launch.machineId ? { machineId: launch.machineId } : {}
@@ -199,6 +201,8 @@ export const RefusedLaunchBanner = observer(function RefusedLaunchBanner({
     // one was never made) and composes its prompt from the task. An agent the issue
     // does not name is kept as it was chosen, since the credential is for it.
     const task = unchangedReturnedTask(device, sessionId)
+    // Its secrets went with the failed session: the box asks for them again.
+    if (task && secretsIn(task.title).length > 0) return edit()
     const prompt = task?.title ?? firstPrompt
     const attachments = task ? returnedTaskFiles(task) : []
     let started: { sessionId: SessionId }

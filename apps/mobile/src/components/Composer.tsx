@@ -52,7 +52,9 @@ import { createSendGuard } from './composer-send-guard'
 import { Icon } from './Icon'
 import { ArrowUp, Bookmark, ClipboardPaste, Mic, MicOff, Plus, Square } from './icons'
 import { PressableScale } from './PressableScale'
+import type { TakeSecret } from './SecretSheet'
 import type { ComposerAttachmentsApi, SentAttachment } from './useComposerAttachments'
+import { useSecretEntry } from './useSecretEntry'
 
 /** Who owns the field's height: the wrapper on web, the text itself on native.
  *  See the comment at the field for what a height costs on native. */
@@ -110,6 +112,7 @@ export function Composer({
   draftInsertion,
   prompts,
   attachments,
+  takeSecret,
   // Aliased: `leading` is also the theme's line-height helper, imported above.
   leading: leadingSlot,
   stackLeadingAtLargeText = false,
@@ -156,6 +159,8 @@ export function Composer({
    * paperclip on a surface with nowhere to put a file is worse than none.
    */
   attachments?: ComposerAttachmentsApi
+  /** Gives the session's machine what follows `/secret`. Absent, `/secret` is ordinary text. */
+  takeSecret?: TakeSecret
 
   leading?: ReactNode
   /** Give session info the full width above controls at accessibility text sizes. */
@@ -301,6 +306,13 @@ export function Composer({
     selectInField(inputRef.current, range)
   }, [composedText])
 
+  const secret = useSecretEntry({
+    take: takeSecret,
+    text: composedText,
+    write: writeText,
+    field: inputRef,
+  })
+
   const pickPlace = (name: string) => {
     const range = placeNamed(composedText, name, selection.current)
     if (!range) return
@@ -326,6 +338,10 @@ export function Composer({
     const trimmed = committedText.trim()
     const files = attachments?.ready() ?? []
     if (!trimmed && files.length === 0) return
+    if (secret.ask()) {
+      voice.clear()
+      return
+    }
     if (
       !sendGuard.admit(
         trimmed,
@@ -407,7 +423,7 @@ export function Composer({
   const changeText = (next: string) => {
     if (voiceNote) setVoiceNote(null)
     if (voice.session || voice.starting || voice.listening || voice.error) voice.clear()
-    writeText(next)
+    writeText(secret.keep(next))
   }
 
   const startVoice = () => {
@@ -546,6 +562,7 @@ export function Composer({
           <SendButton ready={canSend} onPress={send} reduceMotion={reduceMotion} />
         </View>
       </ComposerGlass>
+      {secret.sheet}
     </View>
   )
 }

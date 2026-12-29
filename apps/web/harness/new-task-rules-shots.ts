@@ -30,6 +30,29 @@ try {
     await page.screenshot({ path: `${out}/new-task-${name}.png` })
     await page.close()
   }
+  // `/secret` (POD-132): held until Start; the text gets a marker.
+  for (const [name, theme, width] of [
+    ['secret-dark', 'dark', 900],
+    ['secret-phone-light', 'light', 390],
+  ] as const) {
+    const FAKE = 'sk-FAKE-harness-secret'
+    const page = await browser.newPage({ viewport: { width, height: 620 } })
+    page.setDefaultTimeout(6_000)
+    page.on('pageerror', (error) => console.log(`${name}: ${error.message}`))
+    await page.goto(`http://localhost:55652/harness/new-task-rules.html?populated&theme=${theme}`)
+    const box = page.getByLabel('What do you want to work on?')
+    await box.click()
+    await page.keyboard.type(`Deploy with /secret ${FAKE}`)
+    await page.getByLabel('Name').fill('stripe key')
+    await page.screenshot({ path: `${out}/new-task-${name}-form.png` })
+    console.log(name, 'form open, box:', JSON.stringify(await box.inputValue()))
+    await page.keyboard.press('Enter')
+    await page.getByRole('dialog', { name: 'Give the agent a secret' }).waitFor({ state: 'detached' })
+    console.log(name, 'added, box:', JSON.stringify(await box.inputValue()))
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: `${out}/new-task-${name}-added.png` })
+    await page.close()
+  }
 } finally {
   await browser.close()
 }

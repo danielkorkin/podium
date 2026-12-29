@@ -4,6 +4,7 @@ import {
   returnedTaskFiles,
   unchangedReturnedTask,
 } from '@podium/client-core/sent-task'
+import { secretsIn } from '@podium/client-core/session-secret'
 import { LOADING, type SessionModel } from '@podium/client-graph'
 import type { MachineHarness } from '@podium/client-graph/machine-harness'
 import type { BuiltinHarnessKind, IssueId, SessionId } from '@podium/model'
@@ -12,6 +13,7 @@ import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { openSetupAgents } from '@/features/setup-agents/open-setup-agents'
+import { useEditFailedStart } from '@/features/worklist/cancelled-start'
 
 /**
  * A start that failed on the person's too-old install: open Set up agents on
@@ -49,6 +51,7 @@ const InstallCurrentHarnessControl = observer(function InstallCurrentHarnessCont
   const prompt = taskPrompt === LOADING ? undefined : (taskPrompt ?? firstPrompt)
   const ui = useUi()
   const device = useDeviceState()
+  const edit = useEditFailedStart(session.sessionId)
   const restart = (harness: BuiltinHarnessKind) => {
     if (!session.cwd) return
     // The person may set up and start another harness from the panel; the failed
@@ -64,6 +67,8 @@ const InstallCurrentHarnessControl = observer(function InstallCurrentHarnessCont
       | undefined
     // A New task start: its text and files go with it, as the box sent them.
     const task = unchangedReturnedTask(device, session.sessionId)
+    // Its secrets went with the failed session: the box asks for them again.
+    if (task && secretsIn(task.title).length > 0) return edit()
     if (task && input?.draftIssue) {
       const attachments = returnedTaskFiles(task)
       const again = commands.sessions.spawnDraftAgent({

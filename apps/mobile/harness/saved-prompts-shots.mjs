@@ -71,8 +71,48 @@ async function search() {
   await page.close()
 }
 
+/** `/secret` (POD-132): the value goes to the masked sheet, and the message gets the path only. */
+async function secret(name, options) {
+  const { page, shot, field } = await phone(name, options)
+  const FAKE = 'sk-FAKE-harness-secret'
+  await field.click()
+  await page.keyboard.type('Deploy it. /secret ')
+  const value = page.getByLabel('Value or op:// reference')
+  await value.waitFor()
+  await page.waitForTimeout(700)
+  await shot('1-secret-sheet')
+  expect(`${name}: typing goes on in the masked field`, await focused(value))
+  await page.keyboard.type(FAKE)
+  await page.getByLabel('Name', { exact: true }).fill('stripe key')
+  await shot('2-secret-filled')
+  expect(`${name}: masked`, (await value.getAttribute('type')) === 'password')
+  expect(`${name}: the box keeps its words`, (await field.inputValue()) === 'Deploy it. ')
+  await page.getByRole('button', { name: 'Add to message' }).tap()
+  if (options?.query?.includes('refuse')) {
+    await page.getByRole('alert').waitFor()
+    await shot('3-secret-refused')
+    await page.getByRole('button', { name: 'Cancel' }).tap()
+  }
+  await page.getByTestId('secret-sheet').waitFor({ state: 'detached' })
+  await page.waitForTimeout(200)
+  const text = await field.inputValue()
+  expect(`${name}: never the value`, !text.includes(FAKE))
+  if (options?.query?.includes('refuse')) expect(`${name}: adds nothing`, text === 'Deploy it. ')
+  else expect(`${name}: the path`, text.includes('secrets/STRIPE_KEY'))
+  expect(`${name}: the caret is back in the box`, await focused(field))
+  await shot('4-secret-after')
+  // Pasted whole, line breaks and all.
+  await field.fill('/secret -----BEGIN KEY-----\nabc\n-----END KEY-----')
+  await page.getByPlaceholder('3 lines pasted').waitFor()
+  expect(`${name}: a pasted key leaves the box`, (await field.inputValue()) === '')
+  await page.close()
+}
+const focused = (locator) => locator.evaluate((node) => node === document.activeElement)
+
 try {
   await Promise.all([
+    secret('secret'),
+    secret('secret-small', { query: '?refuse', width: 320, height: 568 }),
     fill('dark'),
     fill('small-busy', { query: '?busy', width: 320, height: 568 }),
     search(),

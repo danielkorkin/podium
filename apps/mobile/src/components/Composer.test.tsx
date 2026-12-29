@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { ComponentProps, ReactNode } from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { type ComponentProps, type ReactNode, useState } from 'react'
 import type { View } from 'react-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { COMPOSER_LINE, COMPOSER_MAX_LINES } from './composer-height'
@@ -32,6 +32,29 @@ vi.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
   impactAsync: vi.fn(() => Promise.resolve()),
 }))
+// The sheet's own motion needs a real browser; its content and its closing are what is under test.
+vi.mock('./BottomSheet', async () => {
+  const { useEffect } = await import('react')
+  return {
+    BottomSheet: (props: {
+      visible: boolean
+      onClose: () => void
+      head?: ReactNode
+      children?: ReactNode
+    }) => {
+      const { visible, onClose } = props
+      useEffect(() => {
+        if (!visible) onClose()
+      }, [visible, onClose])
+      return visible ? (
+        <>
+          {props.head}
+          {props.children}
+        </>
+      ) : null
+    },
+  }
+})
 
 const { Composer, composerVoiceStatus } = await import('./Composer')
 
@@ -522,5 +545,77 @@ describe('Composer send guard (POD-2423)', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onSend).toHaveBeenCalledTimes(1)
     expect(onSend).toHaveBeenCalledWith('a long prompt', undefined)
+  })
+})
+
+describe('/secret (POD-132)', () => {
+  /** Obviously fake. */
+  const PLANTED = 'sk-FAKE-planted-phone-secret'
+  const setUp = (text = '') => {
+    const take = vi.fn(async (name: string) => ({ text: `Secret ${name} is in \`/run/${name}\`.` }))
+    const onChangeText = vi.fn()
+    const onSend = vi.fn()
+    const Chat = () => {
+      const [draft, setDraft] = useState(text)
+      return (
+        <Composer
+          placeholder="Message…"
+          value={draft}
+          onChangeText={(next) => {
+            onChangeText(next)
+            setDraft(next)
+          }}
+          onSend={onSend}
+          takeSecret={take}
+        />
+      )
+    }
+    render(<Chat />)
+    return { take, onChangeText, onSend }
+  }
+  const box = () => screen.getByLabelText('Message…') as HTMLTextAreaElement
+  const change = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } })
+  const valueField = () => screen.getByLabelText('Value or op:// reference') as HTMLInputElement
+
+  it('a pasted value goes to the masked sheet, and the message gets the path only', async () => {
+    const { take, onChangeText, onSend } = setUp('Go. ')
+    change(box(), `Go. /secret ${PLANTED}`)
+    expect(box().value).toBe('Go. ')
+    expect(valueField().type).toBe('password')
+    expect(valueField().value).toBe(PLANTED)
+    change(screen.getByLabelText('Name'), 'stripe key')
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    await waitFor(() => expect(box().value).toBe('Go. Secret STRIPE_KEY is in `/run/STRIPE_KEY`. '))
+    expect(take).toHaveBeenCalledWith('STRIPE_KEY', { value: PLANTED })
+    expect(JSON.stringify(onChangeText.mock.calls)).not.toContain(PLANTED)
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('letters typed before the sheet has the keyboard are the secret’s, not the message’s', () => {
+    const { onChangeText } = setUp()
+    change(box(), '/secret ')
+    change(box(), '/secret a')
+    change(box(), 'b')
+    expect(valueField().value).toBe('ab')
+    expect(box().value).toBe('')
+    expect(onChangeText.mock.calls.flat().join('')).toBe('')
+  })
+
+  it('sending the bare command opens the sheet and sends nothing', () => {
+    const { onSend } = setUp('Go. /secret')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(valueField().value).toBe('')
+    expect(box().value).toBe('Go. ')
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('a refusal stays in the sheet and adds nothing', async () => {
+    const { take } = setUp()
+    take.mockResolvedValueOnce({ problem: 'The machine is offline.' } as never)
+    change(box(), `/secret ${PLANTED}`)
+    change(screen.getByLabelText('Name'), 'KEY')
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/offline/))
+    expect(box().value).toBe('')
   })
 })

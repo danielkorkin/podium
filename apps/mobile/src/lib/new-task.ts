@@ -15,6 +15,8 @@ export function newTaskSubmitState(args: {
   uploading: boolean
   shell?: boolean
   driverUnavailable?: boolean
+  /** The text names a secret: only a started session has a machine to keep it. */
+  secrets?: boolean
 }) {
   const hasPrompt = args.prompt.trim().length > 0
   const idle = !args.busy && !args.draftLoading && !args.uploading
@@ -29,8 +31,12 @@ export function newTaskSubmitState(args: {
       !args.driverUnavailable &&
       !(args.shell && args.attachmentCount > 0) &&
       (hasPrompt || args.attachmentCount === 0),
-    canSave: idle && args.hasProject && hasPrompt && args.attachmentCount === 0,
-    ...(args.attachmentCount ? { saveReason: 'Attachments go with Start' } : {}),
+    canSave: idle && args.hasProject && hasPrompt && args.attachmentCount === 0 && !args.secrets,
+    ...(args.attachmentCount
+      ? { saveReason: 'Attachments go with Start' }
+      : args.secrets
+        ? { saveReason: 'Secrets go with Start' }
+        : {}),
   }
 }
 

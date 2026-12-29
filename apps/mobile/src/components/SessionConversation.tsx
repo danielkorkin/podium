@@ -15,6 +15,7 @@ import {
   useSessionTransition,
 } from '@podium/client-core/react'
 import type { IssueViewModel } from '@podium/client-core/replica'
+import { giveSecret } from '@podium/client-core/session-secret'
 import type { SessionView } from '@podium/client-core/session-values'
 import {
   composerState,
@@ -84,6 +85,7 @@ import { type LimitOfferPlace, PendingInteractionBand } from './PendingInteracti
 import { PullToRefreshBoundary } from './PullToRefreshBoundary'
 import { type LocalPendingTurn, pendingTurnOf } from './pending-delivery'
 import { SavedPromptsSheet } from './SavedPromptsSheet'
+import type { TakeSecret } from './SecretSheet'
 import { SessionActionCard } from './SessionActionCard'
 import { MobileSessionLifecycle } from './SessionLifecycle'
 import { TaskSheet } from './TaskSheet'
@@ -178,6 +180,12 @@ const SessionComposer = observer(function SessionComposer({
     pool && !replying && offeredPrompts(pool, sessionId).length > 0
       ? { onOpen: openPrompts, picked, unfilled: unfilledPlaces(pool, sessionId, draft) }
       : undefined
+  const trpc = useRequestClient<MobileTrpc>()
+  const takeSecret: TakeSecret | undefined =
+    replying || !sessionId
+      ? undefined
+      : (name, source) =>
+          giveSecret((input) => trpc.sessions.giveSecret.mutate(input), { sessionId, name, source })
   return (
     <>
       <Composer
@@ -191,6 +199,7 @@ const SessionComposer = observer(function SessionComposer({
         draftInsertion={draftInsertion}
         prompts={prompts}
         attachments={replying ? undefined : attachments}
+        takeSecret={takeSecret}
         onRestingHeight={onRestingHeight}
         onStop={replying ? undefined : onStop}
         header={

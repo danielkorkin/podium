@@ -1,31 +1,45 @@
 import { useRequestClient } from '@podium/client-core/react'
+import {
+  giveSecret,
+  isOnePasswordReference,
+  type SecretOutcome,
+  secretHint,
+  secretName,
+  secretReady,
+  secretSource,
+} from '@podium/client-core/session-secret'
 import type { SessionId } from '@podium/model/browser'
-import { OnePasswordReference, SESSION_SECRET_MAX } from '@podium/protocol'
+import type { SessionSecretSource } from '@podium/protocol'
 import { KeyRound } from 'lucide-react'
 import type { JSX, KeyboardEvent } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { isOnePasswordReference, secretMention, secretName } from './secret-command'
+import { cn } from '@/lib/utils'
 
 /**
- * THE MASKED FIELD BEHIND `/secret`. The value lives in this component's state and in one request;
- * the draft gets `secretMention`, which holds the file's path only.
+ * THE MASKED FIELD BEHIND `/secret`. The value lives in this component's state until `give` takes
+ * it; the draft gets the text `give` answers, which never holds the value.
  */
 export function SecretForm({
-  sessionId,
+  give,
+  held = false,
   initialValue,
   onDone,
   onCancel,
+  className,
 }: {
-  sessionId: SessionId
+  /** To the session's machine, or held for a task that has not started. */
+  give: (name: string, source: SessionSecretSource) => Promise<SecretOutcome>
+  /** `give` only holds it: there is no session yet. */
+  held?: boolean
   initialValue: string
-  /** The text for the message, once the file is on the machine. */
+  /** The text for the message, once the secret is where it goes. */
   onDone: (mention: string) => void
   onCancel: () => void
+  className?: string
 }): JSX.Element {
-  const trpc = useRequestClient<Trpc>()
   const id = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const valueRef = useRef<HTMLInputElement>(null)
@@ -48,37 +62,19 @@ export function SecretForm({
   const reference = isOnePasswordReference(value)
   // A password field drops line breaks, which would break a private key: it is held here instead.
   const lines = value.includes('\n') ? value.trimEnd().split('\n').length : 0
-  const ready = /[A-Z0-9]/.test(name) && value.trim() !== '' && !saving
+  const ready = secretReady(name, value) && !saving
 
   const save = async (): Promise<void> => {
     if (!ready) return
-    const trimmed = value.trim()
-    if (reference && !OnePasswordReference.safeParse(trimmed).success) {
-      setError('This is not a 1Password reference. Copy it as op://vault/item/field.')
-      return
-    }
-    if (value.length > SESSION_SECRET_MAX) {
-      setError('This secret is too long (at most 64 KB).')
-      return
-    }
+    const typed = secretSource(value)
+    if ('problem' in typed) return setError(typed.problem)
     setSaving(true)
     setError(null)
-    let failure = 'Podium could not reach the server. Nothing was added to your message.'
-    try {
-      const answer = await trpc.sessions.giveSecret.mutate({
-        sessionId,
-        name,
-        source: reference ? { reference: trimmed } : { value },
-      })
-      if (!open.current) return
-      if ('path' in answer) return onDone(secretMention(name, answer.path))
-      failure = answer.refusal.detail
-    } catch {
-      // The request held the value: its error is not shown or logged.
-    }
+    const outcome = await give(name, typed.source)
     if (!open.current) return
+    if ('text' in outcome) return onDone(outcome.text)
     setSaving(false)
-    setError(failure)
+    setError(outcome.problem)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     // The composer and the pane around it have their own Escape and Enter.
@@ -99,7 +95,10 @@ export function SecretForm({
       role="dialog"
       aria-label="Give the agent a secret"
       onKeyDown={onKeyDown}
-      className="absolute right-0 bottom-[calc(100%+10px)] left-0 z-30 flex max-w-[520px] flex-col gap-2.5 rounded-md border border-input bg-muted p-3 font-sans text-xs text-foreground shadow-[0_-8px_24px_var(--carve-popover-far)]"
+      className={cn(
+        'absolute right-0 bottom-[calc(100%+10px)] left-0 z-30 flex max-w-[520px] flex-col gap-2.5 rounded-md border border-input bg-muted p-3 font-sans text-xs text-foreground shadow-[0_-8px_24px_var(--carve-popover-far)]',
+        className,
+      )}
     >
       <div className="flex items-center gap-2 font-medium">
         <KeyRound size={14} aria-hidden="true" />
@@ -141,11 +140,7 @@ export function SecretForm({
           />
         </label>
       </div>
-      <p className="text-muted-foreground">
-        {reference
-          ? "1Password on the agent's machine looks this up. It may ask you to approve it there."
-          : "Saved as a private file on the agent's machine, for up to a day. Your message gets the file's location, not the value. The agent can read it."}
-      </p>
+      <p className="text-muted-foreground">{secretHint(reference, held)}</p>
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -160,5 +155,26 @@ export function SecretForm({
         </Button>
       </div>
     </div>
+  )
+}
+
+/** The form in a session's chat: its machine gets the secret at once. */
+export function SessionSecretForm({
+  sessionId,
+  ...form
+}: {
+  sessionId: SessionId
+  initialValue: string
+  onDone: (mention: string) => void
+  onCancel: () => void
+}): JSX.Element {
+  const trpc = useRequestClient<Trpc>()
+  return (
+    <SecretForm
+      {...form}
+      give={(name, source) =>
+        giveSecret((input) => trpc.sessions.giveSecret.mutate(input), { sessionId, name, source })
+      }
+    />
   )
 }

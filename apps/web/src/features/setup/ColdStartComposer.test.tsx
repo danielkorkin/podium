@@ -52,6 +52,7 @@ const spawnIssueAgent = vi.fn((_args: Record<string, unknown>) => ({
   proposed: Promise.resolve(false),
 }))
 const uploadImage = vi.fn()
+const giveSecret = vi.fn()
 const uiValues = new Map<string, string>()
 const uiListeners = new Set<(keys: ReadonlySet<string>) => void>()
 const machineId = asMachineId('machine-a')
@@ -120,7 +121,7 @@ const store = {
       },
     },
     issues: { create: { mutate: create }, start: { mutate: start } },
-    sessions: { uploadImage: { mutate: uploadImage } },
+    sessions: { uploadImage: { mutate: uploadImage }, giveSecret: { mutate: giveSecret } },
   },
 }
 
@@ -1224,5 +1225,92 @@ describe('ColdStartComposer', () => {
         expect(screen.queryByText('Drop files to attach')).toBeNull()
       })
     })
+  })
+})
+
+describe('/secret in the New task box (POD-132)', () => {
+  /** Obviously fake. */
+  const PLANTED = 'sk-FAKE-planted-new-task-secret'
+  const box = () => screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement
+  const type = (value: string) => fireEvent.change(box(), { target: { value } })
+  const startTask = () => fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
+  const form = () => screen.queryByRole('dialog', { name: 'Give the agent a secret' })
+  const addSecret = async (text: string) => {
+    type(`${text}/secret ${PLANTED}`)
+    expect(box().value).toBe(text)
+    expect((screen.getByLabelText(/^Value/) as HTMLInputElement).value).toBe(PLANTED)
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'stripe key' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    await waitFor(() => expect(form()).toBeNull())
+  }
+  afterEach(() => giveSecret.mockReset())
+
+  it('holds the value until Start, places it, then starts with a prompt that names the file', async () => {
+    let place!: (answer: unknown) => void
+    giveSecret.mockReturnValue(new Promise((resolve) => (place = resolve)))
+    render(<ColdStartComposer first={false} />)
+    await addSecret('Deploy it with ')
+    expect(box().value).toBe('Deploy it with [secret STRIPE_KEY] ')
+    expect(giveSecret).not.toHaveBeenCalled()
+    expect([...uiValues.values()].join()).not.toContain(PLANTED)
+
+    startTask()
+    await waitFor(() => expect(giveSecret).toHaveBeenCalledTimes(1))
+    // The agent must not start before its secret is there.
+    expect(spawnDraftAgent).not.toHaveBeenCalled()
+    await act(async () => place({ path: '/run/STRIPE_KEY' }))
+    expect(spawnDraftAgent).toHaveBeenCalledTimes(1)
+    const started = spawnDraftAgent.mock.lastCall![0]
+    expect(giveSecret.mock.lastCall![0]).toEqual({
+      sessionId: started.sessionId,
+      machineId,
+      name: 'STRIPE_KEY',
+      source: { value: PLANTED },
+    })
+    expect(started.firstPrompt).toContain('`/run/STRIPE_KEY`')
+    expect(JSON.stringify(started)).not.toContain(PLANTED)
+    expect([...uiValues.values()].join()).not.toContain(PLANTED)
+  })
+
+  it('starts nothing when the machine refuses, and Start tries again', async () => {
+    giveSecret.mockResolvedValueOnce({ refusal: { detail: 'The machine is offline.' } })
+    giveSecret.mockResolvedValueOnce({ path: '/run/STRIPE_KEY' })
+    render(<ColdStartComposer first={false} />)
+    await addSecret('Deploy ')
+    startTask()
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/is offline/))
+    expect(spawnDraftAgent).not.toHaveBeenCalled()
+    startTask()
+    await waitFor(() => expect(spawnDraftAgent).toHaveBeenCalledTimes(1))
+  })
+
+  it('closed while the secret is on its way, it starts nothing', async () => {
+    let place!: (answer: unknown) => void
+    giveSecret.mockReturnValue(new Promise((resolve) => (place = resolve)))
+    const view = render(<ColdStartComposer first={false} />)
+    await addSecret('Deploy ')
+    startTask()
+    await waitFor(() => expect(giveSecret).toHaveBeenCalled())
+    view.unmount()
+    await act(async () => place({ path: '/run/STRIPE_KEY' }))
+    expect(spawnDraftAgent).not.toHaveBeenCalled()
+  })
+
+  it('Start on the typed command opens the form; a marker without its value starts nothing', async () => {
+    render(<ColdStartComposer first={false} />)
+    type('Deploy. /secret')
+    startTask()
+    expect(form()).not.toBeNull()
+    expect(box().value).toBe('Deploy. ')
+    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' })
+    type('Deploy with [secret FROM_BEFORE_A_RELOAD]')
+    startTask()
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(
+        /no longer has the value of FROM_BEFORE/,
+      ),
+    )
+    expect(giveSecret).not.toHaveBeenCalled()
+    expect(spawnDraftAgent).not.toHaveBeenCalled()
   })
 })

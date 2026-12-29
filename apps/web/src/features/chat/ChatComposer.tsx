@@ -1,3 +1,4 @@
+import { insertSecretText, takeSecretCommand } from '@podium/client-core/session-secret'
 import type { SessionView } from '@podium/client-core/session-values'
 import type { TranscriptFreshness } from '@podium/client-core/transcript'
 import { principalShortName } from '@podium/client-core/values'
@@ -31,10 +32,10 @@ import { InterruptNotice } from './InterruptNotice'
 import type { MailReply } from './mail-reply'
 import { OfferBar } from './OfferBar'
 import { QuoteOverlay, type UseQuotesResult } from './QuoteTokens'
-import { SecretForm } from './SecretForm'
+import { SessionSecretForm } from './SecretForm'
 import { PostureNotices } from './SessionPosture'
 import { useSavedPrompts } from './saved-prompts'
-import { SECRET_SOURCE, takeSecretCommand } from './secret-command'
+import { SECRET_SOURCE } from './secret-command'
 import { useSessionCommands } from './session-commands'
 import type { UseAttachmentsResult } from './use-attachments'
 import { useChatMentions } from './use-chat-context'
@@ -319,8 +320,7 @@ export const ChatComposer = observer(function ChatComposer({
     const ta = taRef.current
     const now = ta?.value ?? draft
     const at = ta?.selectionStart ?? now.length
-    const before = now.slice(0, at)
-    onDraftChange(`${before}${before && !/\s$/.test(before) ? ' ' : ''}${text} ${now.slice(at)}`)
+    onDraftChange(insertSecretText(now, at, text))
     closeSecret()
   }
   const slash = useSlashMenu({
@@ -718,7 +718,7 @@ export const ChatComposer = observer(function ChatComposer({
         <AtMentionMenu mention={mention} hint="↑↓ to move · ↵ to insert · esc to dismiss" />
         <SlashMenu menu={slash} />
         {session && secret && secret.sessionId === secretFor && (
-          <SecretForm
+          <SessionSecretForm
             key={secret.sessionId}
             sessionId={session.sessionId}
             initialValue={secret.value}

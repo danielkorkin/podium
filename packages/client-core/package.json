@@ -300,6 +300,11 @@
       "types": "./src/new-task.ts",
       "import": "./src/new-task.ts"
     },
+    "./session-secret": {
+      "@podium/source": "./src/session-secret.ts",
+      "types": "./src/session-secret.ts",
+      "import": "./src/session-secret.ts"
+    },
     "./sent-task": {
       "@podium/source": "./src/sent-task.ts",
       "types": "./src/sent-task.ts",

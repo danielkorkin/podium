@@ -41952,13 +41952,14 @@
       "rule": "helper-consumer",
       "tokens": "e7c0c994a658643836e439c90fe2b78febb8d7064849f0aa0088e6a2db0b93cd",
       "gate": [
+        "exit:then:0aac97f79c0965cb7cdd24d61c3d50f308ef23ea59710b8b92d95f72ae35e90b",
         "exit:then:a41be9140847501a98e35adbd0fcc4232456d8c779e65d38c1bf4c0787c52e05",
         "then:179e6bb156672f04087dc8a13b68cceb9bc1e43599fa5eca3e417016529bd956"
       ],
       "origin": [
-        "a4ae350a4f0f0fdab8aef7cf7c17fd161eb06ccdae7698e301b85a7cc7f326b3"
+        "3c155159c209a9932e491cdce77d88b2a950876e30d655137340cc587a4727fe"
       ],
-      "fingerprint": "ffa9f34067cbb6573da5ccea096ee37f04bf08f3e4847a4ce4e3ce925c77a0b1",
+      "fingerprint": "c12582e05ddc303333f822d5c3b10cb9a851c3a257256cfc78266be91fbd8e9a",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-68",
@@ -42737,14 +42738,15 @@
       "rule": "helper-consumer",
       "tokens": "8d003bf9a40495dcb70a219159140cd1bf6ba45a3ddb15c36b7f32834ac6c33c",
       "gate": [
+        "exit:then:0aac97f79c0965cb7cdd24d61c3d50f308ef23ea59710b8b92d95f72ae35e90b",
         "exit:then:26a36ce315907836348f939a1e779486b48bc6fff560b363b36fe4deadd01f29",
         "else:0e13b79946fb6f9344803b18908aa2ee56ee4ea1dc9f2ad1a4709a2863042947",
         "then:a1c3f29521c7e3c8ccaf50bc0a25fc38ff26f7c331aa6dc203692fd4192a375c"
       ],
       "origin": [
-        "1166731959f2e4a838c5818d0a8a88da7992ab48c93814c0caf5c067dbb7739a"
+        "db9a78fe2a3dd2634dbb80abbe16490d27c5b370fd8af58988374092d3edc8cf"
       ],
-      "fingerprint": "1aa8589482e41f98695d4cc90041a2242523d915ade31562e363d7ad630f1934",
+      "fingerprint": "af3004ebcba7672995806716fff3849cd8f742e928dac14e933a3f06f1592bda",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-68",
@@ -43167,13 +43169,14 @@
       "rule": "helper-consumer",
       "tokens": "e7c0c994a658643836e439c90fe2b78febb8d7064849f0aa0088e6a2db0b93cd",
       "gate": [
+        "exit:then:0aac97f79c0965cb7cdd24d61c3d50f308ef23ea59710b8b92d95f72ae35e90b",
         "exit:then:a41be9140847501a98e35adbd0fcc4232456d8c779e65d38c1bf4c0787c52e05",
         "then:179e6bb156672f04087dc8a13b68cceb9bc1e43599fa5eca3e417016529bd956"
       ],
       "origin": [
-        "943b896986d11446a6417e5cc339ab59c0eff039e00be40d7595ce6b568d8e8c"
+        "667693f9422ca9ba8e701988fc685550ab45dd533ebef3caa2695ca7ed212289"
       ],
-      "fingerprint": "fd0ddc96e453001d82afb4e46c691f7fe6d2cbd56de5af90f29b2608459d60b3",
+      "fingerprint": "62f1a3419865fe81f52f467e8f9a559c35aad169b921247e5ed87598f8b24cd5",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-68",
@@ -43387,6 +43390,80 @@
       "bound": "The pool's savedPrompt table: at most MAX_SAVED_PROMPTS (200) of this person's own and 200 for each project, held to by the server.",
       "reason": "Synced records the feed delivers: one computed list per pool, kept equal by value, so an unrelated publication redraws no reader.",
       "guard": "saved-prompts.test.tsx reads it through the shipping composer; records.test.ts holds the server's limit."
+    },
+    {
+      "file": "apps/mobile/src/components/SessionConversation.tsx",
+      "holder": "SessionComposer/SessionComposer/takeSecret/callback",
+      "rule": "reader-summary",
+      "tokens": "34e033e1e8a150fca02a755ea9274a4d7e543531479d15b23e40205213299401",
+      "gate": [
+        "else:fbaa9613f2f7de30853c64e4affca2d52cb77a5188e84e78171daae1737f19f4"
+      ],
+      "origin": [
+        "29765081b770b3361ec15e0b7bea4ebda91d26894bab7af196c60fb4a01448aa"
+      ],
+      "fingerprint": "bd5f06a31902ee69c83a712f34ccb3fac129a17c6e64a6377950203f1d42ead2",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-132",
+      "trigger": "A person adds one secret with /secret, or starts a new task whose text names one.",
+      "bound": "Constant work: one sessions.giveSecret request for one session id and one secret.",
+      "reason": "The scan follows the request client into the giveSecret call and its answer; no session, transcript or issue collection is read or iterated here.",
+      "guard": "session-secret.test.ts, ChatComposer.test.tsx \"/secret\" and NewIssueScreen.selectors.test.tsx \"/secret in New Task\" each pin one request per secret."
+    },
+    {
+      "file": "apps/web/src/features/chat/SecretForm.tsx",
+      "holder": "SessionSecretForm/callback",
+      "rule": "reader-summary",
+      "tokens": "34e033e1e8a150fca02a755ea9274a4d7e543531479d15b23e40205213299401",
+      "gate": [],
+      "origin": [
+        "f4e9250cde811af32cb1a5d42b4a6e96dba777d765be8f63560ccbbbf8bcd312"
+      ],
+      "fingerprint": "75a8a36a66c2f620f589fc18dc6f1ed48eb6ebbcc47f8994141f8362820498b2",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-132",
+      "trigger": "A person adds one secret with /secret, or starts a new task whose text names one.",
+      "bound": "Constant work: one sessions.giveSecret request for one session id and one secret.",
+      "reason": "The scan follows the request client into the giveSecret call and its answer; no session, transcript or issue collection is read or iterated here.",
+      "guard": "session-secret.test.ts, ChatComposer.test.tsx \"/secret\" and NewIssueScreen.selectors.test.tsx \"/secret in New Task\" each pin one request per secret."
+    },
+    {
+      "file": "packages/client-core/src/session-secret.ts",
+      "holder": "giveSecret/answer",
+      "rule": "reader-summary",
+      "tokens": "051e128581b74c7a84fc494afa9a892030002632753ee29b3ae2f3eb1eda6a26",
+      "gate": [],
+      "origin": [
+        "29765081b770b3361ec15e0b7bea4ebda91d26894bab7af196c60fb4a01448aa"
+      ],
+      "fingerprint": "3596e784f86afc9000423ad5f8bf46062f5a61de46c1778bc3bb1c69a6d6e786",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-132",
+      "trigger": "A person adds one secret with /secret, or starts a new task whose text names one.",
+      "bound": "Constant work: one sessions.giveSecret request for one session id and one secret.",
+      "reason": "The scan follows the request client into the giveSecret call and its answer; no session, transcript or issue collection is read or iterated here.",
+      "guard": "session-secret.test.ts, ChatComposer.test.tsx \"/secret\" and NewIssueScreen.selectors.test.tsx \"/secret in New Task\" each pin one request per secret."
+    },
+    {
+      "file": "packages/client-core/src/session-secret.ts",
+      "holder": "giveSecret/answer",
+      "rule": "reader-summary",
+      "tokens": "051e128581b74c7a84fc494afa9a892030002632753ee29b3ae2f3eb1eda6a26",
+      "gate": [],
+      "origin": [
+        "f4e9250cde811af32cb1a5d42b4a6e96dba777d765be8f63560ccbbbf8bcd312"
+      ],
+      "fingerprint": "799a902553f9671b0a9a5df76ae13551b995f20d7b5fcc4253990e9d8a6c8fde",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-132",
+      "trigger": "A person adds one secret with /secret, or starts a new task whose text names one.",
+      "bound": "Constant work: one sessions.giveSecret request for one session id and one secret.",
+      "reason": "The scan follows the request client into the giveSecret call and its answer; no session, transcript or issue collection is read or iterated here.",
+      "guard": "session-secret.test.ts, ChatComposer.test.tsx \"/secret\" and NewIssueScreen.selectors.test.tsx \"/secret in New Task\" each pin one request per secret."
     }
   ]
 }

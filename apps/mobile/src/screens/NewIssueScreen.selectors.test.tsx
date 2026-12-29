@@ -14,7 +14,7 @@ import {
   type SessionMeta,
 } from '@podium/model'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { type ComponentProps, type ReactElement, useState } from 'react'
+import { type ComponentProps, type ReactElement, type ReactNode, useState } from 'react'
 import type { TextInput } from 'react-native'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithMobileStore } from '../client/test-support'
@@ -77,6 +77,29 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }))
 vi.mock('../hooks/useKeyboardHeight', () => ({ useKeyboardLift: () => 0 }))
+// The sheet's own motion needs a real browser; its content and its closing are what is under test.
+vi.mock('../components/BottomSheet', async () => {
+  const { useEffect } = await import('react')
+  return {
+    BottomSheet: (props: {
+      visible: boolean
+      onClose: () => void
+      head?: ReactNode
+      children?: ReactNode
+    }) => {
+      const { visible, onClose } = props
+      useEffect(() => {
+        if (!visible) onClose()
+      }, [visible, onClose])
+      return visible ? (
+        <>
+          {props.head}
+          {props.children}
+        </>
+      ) : null
+    },
+  }
+})
 vi.mock('../components/compose/useComposePresentation', () => ({
   useComposePresentation: () => {
     const [presented, setPresented] = useState(seams.presented)
@@ -1348,5 +1371,47 @@ describe('native New Task sheet logic', () => {
     expect(seams.replace).not.toHaveBeenCalled()
     fireEvent.keyDown(prompt(), { key: 'Enter', metaKey: true })
     expect(seams.replace).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('/secret in New Task (POD-132)', () => {
+  it('holds the value until Start, then starts with a prompt that names the file', async () => {
+    /** Obviously fake. */
+    const PLANTED = 'sk-FAKE-planted-phone-new-task'
+    const create = vi.fn()
+    const giveSecret = vi.fn()
+    giveSecret.mockResolvedValueOnce({ refusal: { detail: 'The machine is offline.' } })
+    giveSecret.mockResolvedValueOnce({ path: '/run/KEY' })
+    const app = await mount({
+      api: { sync: launchApi(create), sessions: { giveSecret: { mutate: giveSecret } } },
+    } as never)
+    await ready()
+    fireEvent.change(prompt(), { target: { value: `Deploy /secret ${PLANTED}` } })
+    expect(prompt().value).toBe('Deploy ')
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'key' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    await waitFor(() => expect(prompt().value).toBe('Deploy [secret KEY] '))
+    expect(giveSecret).not.toHaveBeenCalled()
+    // Saved to the backlog there is no machine to keep it.
+    const save = screen.getByRole('button', { name: 'Save to Backlog' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    expect(screen.getByText('Secrets go with Start')).toBeTruthy()
+    const stored = () => app.runtime.deviceState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY) ?? ''
+    expect(stored()).not.toContain(PLANTED)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    await waitFor(() => expect(screen.getByText(/The machine is offline/)).toBeTruthy())
+    expect(create).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    const started = create.mock.lastCall?.[0]
+    expect(started.initialPrompt).toContain('`/run/KEY`')
+    expect(giveSecret.mock.lastCall?.[0]).toEqual({
+      sessionId: started.sessionId ?? launched?.target.id,
+      machineId: 'host',
+      name: 'KEY',
+      source: { value: PLANTED },
+    })
+    expect(JSON.stringify(started)).not.toContain(PLANTED)
   })
 })

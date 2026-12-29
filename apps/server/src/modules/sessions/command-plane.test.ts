@@ -1778,6 +1778,44 @@ describe('giveSecret (POD-130)', () => {
     })
   })
 
+  it('gives a session about to be created its secret on the named machine only', async () => {
+    const o = await makeOracle()
+    await provisionHost(o)
+    const mine = await ctxFor(o, human(firstAdminMemberId()))
+    const { sessionId } = await dispatchSessionCommand(mine, 'create', {
+      agentKind: 'claude-code',
+      cwd: '/p',
+    })
+    const own = (await o.reg.live.sessions.sessionById(sessionId))!.machineId!
+    const ask = vi
+      .spyOn(o.reg.services.machineQueries, 'ask')
+      .mockResolvedValue({ path: '/run/API_KEY' } as never)
+    const next = secretFor('00000000-0000-4000-8000-0000000000aa')
+    expect(await dispatchSessionCommand(mine, 'giveSecret', { ...next, machineId: own })).toEqual({
+      path: '/run/API_KEY',
+    })
+    expect(ask.mock.lastCall?.slice(1, 3)).toEqual([own, next])
+
+    // A session that exists keeps its own machine, whatever the caller names.
+    await dispatchSessionCommand(mine, 'giveSecret', {
+      ...secretFor(sessionId),
+      machineId: asMachineId('elsewhere'),
+    })
+    expect(ask.mock.lastCall?.[1]).toBe(own)
+
+    // Another person's session is not one about to be created, and their machine is not mine.
+    ask.mockClear()
+    const stranger = await ctxFor(o, human(asUserId('mem_stranger')))
+    for (const sessionIdOf of [sessionId, next.sessionId])
+      expect(
+        await dispatchSessionCommand(stranger, 'giveSecret', {
+          ...secretFor(sessionIdOf),
+          machineId: own,
+        }).catch((error: Error) => ({ refusal: { detail: error.message } })),
+      ).toHaveProperty('refusal')
+    expect(ask).not.toHaveBeenCalled()
+  })
+
   it('asks no machine for a session that is not there, or for a name that is a path', async () => {
     const o = await makeOracle()
     const mine = await ctxFor(o, human(firstAdminMemberId()))

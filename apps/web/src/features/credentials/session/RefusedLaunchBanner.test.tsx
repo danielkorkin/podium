@@ -36,7 +36,10 @@ vi.mock('@podium/client-core/react', () => ({
   }),
   useUi: () => ({ navigateToSession: state.navigate }),
 }))
-vi.mock('@/features/worklist/cancelled-start', () => ({ EditFailedStart: () => null }))
+vi.mock('@/features/worklist/cancelled-start', () => ({
+  EditFailedStart: () => null,
+  useEditFailedStart: () => vi.fn(),
+}))
 vi.mock('./SessionCredentialNotice', () => ({ useOpenCredentials: () => vi.fn() }))
 vi.mock('./use-session-credentials', () => ({
   usePaneLaunchRefusal: () => undefined,

@@ -24,6 +24,16 @@ import {
 import { randomUUID } from '@podium/client-core/id'
 import { dropSentTask, giveBackSentTask, keepSentTask } from '@podium/client-core/sent-task'
 import {
+  bareSecretCommand,
+  dropHeldSecrets,
+  holdSecret,
+  insertSecretText,
+  placeHeldSecrets,
+  secretMarker,
+  secretsIn,
+  takeSecretCommand,
+} from '@podium/client-core/session-secret'
+import {
   FIRST_TASK_ACTIVATION_DRAFT_KEY,
   FLIGHT_DECK_COLUMN_MODE_KEY,
   LAST_LAUNCH_PICK_KEY,
@@ -48,6 +58,7 @@ import { ChevronDown, Folder, LoaderCircle, Monitor, Paperclip } from 'lucide-re
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AttachmentStrip } from '@/features/chat/AttachmentStrip'
+import { SecretForm } from '@/features/chat/SecretForm'
 import { useAttachments } from '@/features/chat/use-attachments'
 import { useComposerChord } from '@/features/chat/use-composer-chord'
 import {
@@ -532,6 +543,35 @@ export function ColdStartComposer({
     setDraft,
   ])
 
+  // ---- /secret (POD-132): held in memory until Start, never in the draft, which is stored ----
+  // Set while the form is open; the value is what was typed or pasted after the command.
+  const [secret, setSecret] = useState<string>()
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const closeSecret = (): void => {
+    setSecret(undefined)
+    focusField()
+  }
+  const insertSecret = (marker: string): void => {
+    const field = inputRef.current
+    const now = field?.value ?? draft.title
+    // Given again under its name: the text already says where it belongs.
+    if (!now.includes(marker))
+      setDraft(
+        withoutCreateReservation({
+          ...draft,
+          title: insertSecretText(now, field?.selectionStart ?? now.length, marker),
+        }),
+      )
+    setError(null)
+    closeSecret()
+  }
+
   const selectRepo = (repoPath: string): void => {
     const repo = repoChoices.find((candidate) => candidate.path === repoPath)
     const candidates = firstTaskMachines(repo, machines)
@@ -608,7 +648,25 @@ export function ColdStartComposer({
     setView('workspace')
   }
 
-  const start = (): void => {
+  /** The ids this start uses: a retry's own, else new ones. */
+  const createIds = () =>
+    draft.launchKind === 'draft' &&
+    draft.createIssueId &&
+    draft.createSessionId &&
+    draft.createMutationId
+      ? {
+          issueId: draft.createIssueId,
+          sessionId: draft.createSessionId,
+          mutationId: draft.createMutationId,
+        }
+      : {
+          issueId: asIssueId(`iss_${randomUUID()}`),
+          sessionId: asSessionId(randomUUID()),
+          mutationId: asMutationId(randomUUID()),
+        }
+
+  /** `placed`: its secrets are on the machine, for these ids, and this prompt names them. */
+  const start = (placed?: { ids: ReturnType<typeof createIds>; prompt: string }): void => {
     const prompt = draft.title.trim()
     if (
       busy ||
@@ -724,21 +782,7 @@ export function ColdStartComposer({
         return
       }
 
-      const retryCreate =
-        draft.launchKind === 'draft' &&
-        draft.createIssueId &&
-        draft.createSessionId &&
-        draft.createMutationId
-          ? {
-              issueId: draft.createIssueId,
-              sessionId: draft.createSessionId,
-              mutationId: draft.createMutationId,
-            }
-          : {
-              issueId: asIssueId(`iss_${randomUUID()}`),
-              sessionId: asSessionId(randomUUID()),
-              mutationId: asMutationId(randomUUID()),
-            }
+      const retryCreate = placed?.ids ?? createIds()
       const launchDraft: FirstTaskDraft = {
         ...draft,
         launchKind: 'draft',
@@ -766,7 +810,7 @@ export function ColdStartComposer({
           machineId: asMachineId(selectedMachine.id),
           ...(selectedRepo.repoId !== undefined ? { repoId: selectedRepo.repoId } : {}),
         },
-        firstPrompt: [prompt, brief].filter(Boolean).join('\n\n'),
+        firstPrompt: [placed?.prompt ?? prompt, brief].filter(Boolean).join('\n\n'),
         agentKind: agent,
         // Sent with what is shown: that starts when no rule chooses (POD-59).
         ...(rulePreview ? { agentByRules: true } : {}),
@@ -781,6 +825,7 @@ export function ColdStartComposer({
       void started.settled.then((settled) => {
         const current = readFirstTaskDraft(uiState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY))
         if (settled) {
+          if (placed) dropHeldSecrets(uiState)
           if (current.createMutationId === launchDraft.createMutationId)
             clearFirstTaskDraft(uiState)
           return
@@ -812,6 +857,7 @@ export function ColdStartComposer({
   const launchBlocked =
     busy ||
     draftLoading ||
+    secret !== undefined ||
     // A launch that outran its uploads would create the mission with a brief
     // naming files that are still in flight.
     attachments.uploading ||
@@ -829,10 +875,42 @@ export function ColdStartComposer({
    *  starts a bare session. */
   const launch = (): void => {
     if (launchBlocked) return
+    const asked = draft.pendingIssueId ? null : bareSecretCommand(draft.title)
+    if (asked !== null) {
+      setDraft(withoutCreateReservation({ ...draft, title: asked }))
+      setSecret('')
+    } else if (!draft.pendingIssueId && secretsIn(draft.title).length > 0) void launchWithSecrets()
+    else launchNow()
+  }
+
+  /** The secrets go first, to the machine and the session id the start will use: the agent's first
+   *  prompt then names files that are there. One that cannot be placed starts nothing. */
+  const launchWithSecrets = async (): Promise<void> => {
+    const ids = createIds()
+    setBusy(true)
+    setError(null)
+    if (draft.launchError) setDraft({ ...draft, launchError: '' })
+    const placed = await placeHeldSecrets(
+      (input) => trpc.sessions.giveSecret.mutate(input),
+      uiState,
+      {
+        text: draft.title.trim(),
+        sessionId: ids.sessionId,
+        machineId: asMachineId(selectedMachine!.id),
+      },
+    )
+    // Closed while it waited: that is a cancel, and the text is still in the box.
+    if (!mounted.current) return
+    if ('text' in placed) return launchNow({ ids, prompt: placed.text })
+    setBusy(false)
+    setError(placed.problem)
+  }
+
+  const launchNow = (placed?: Parameters<typeof start>[0]): void => {
     rememberLaunchPick(uiState, { machineId: selectedMachine!.id, harness: agent }, draft)
     // The new task gets the room, as it did when New task folded the deck.
     uiState.set(FLIGHT_DECK_COLUMN_MODE_KEY, 'folded')
-    if (draft.pendingIssueId || hasPrompt) void start()
+    if (draft.pendingIssueId || hasPrompt) start(placed)
     else startWithoutPrompt()
     onLaunched?.()
   }
@@ -971,9 +1049,16 @@ export function ColdStartComposer({
               disabled={busy || Boolean(draft.pendingIssueId)}
               data-ghosted={ghost ? 'true' : undefined}
               aria-hidden={ghost || undefined}
-              onChange={(event) =>
-                setDraft(withoutCreateReservation({ ...draft, title: event.currentTarget.value }))
-              }
+              onChange={(event) => {
+                const field = event.currentTarget
+                const taken = takeSecretCommand(field.value, field.selectionStart)
+                if (taken) {
+                  setSecret(taken.value)
+                  field.value = taken.text
+                  field.setSelectionRange(taken.caret, taken.caret)
+                }
+                setDraft(withoutCreateReservation({ ...draft, title: field.value }))
+              }}
               onPaste={attachments.onPaste}
               placeholder="What should change, and why?"
               className="cold-start-input block w-full resize-none bg-transparent text-text-strong outline-none placeholder:text-text-faint disabled:opacity-60"
@@ -1188,6 +1273,20 @@ export function ColdStartComposer({
               </div>
             )}
           </fieldset>
+
+          {secret !== undefined && !busy && (
+            <SecretForm
+              held
+              className="static mt-3 max-w-none shadow-none"
+              initialValue={secret}
+              give={async (name, source) => {
+                holdSecret(uiState, name, source)
+                return { text: secretMarker(name) }
+              }}
+              onDone={insertSecret}
+              onCancel={closeSecret}
+            />
+          )}
 
           {/* THREE DEAD ENDS, THREE ANSWERS (POD-1469, POD-1582).
               UNAUTHORIZED IS NOT UNREADY, and it is stated first: no amount of

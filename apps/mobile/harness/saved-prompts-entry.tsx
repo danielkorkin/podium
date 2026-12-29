@@ -1,10 +1,11 @@
 /**
  * SAVED PROMPTS ON THE PHONE (POD-85): the real composer and sheet over a real pool.
- * `?count=9` lists more, for the search.
+ * `?count=9` lists more, for the search. `/secret` (POD-132) opens its masked sheet; `?refuse` refuses it.
  *
  *   cd apps/mobile && bunx vite --config vite.saved-prompts-harness.config.ts
  *   node harness/saved-prompts-shots.mjs <outDir>
  */
+import { secretMention } from '@podium/client-core/session-secret'
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
 import { offeredPrompts, unfilledPlaces } from '@podium/client-graph/saved-prompts'
@@ -76,6 +77,11 @@ const Chat = observer(function Chat() {
         value={draft}
         onChangeText={setDraft}
         onSend={() => {}}
+        takeSecret={async (name) =>
+          params.has('refuse')
+            ? { problem: 'The machine is offline. Start Podium on it and try again.' }
+            : { text: secretMention(name, `/state/session-instructions/s1/secrets/${name}`) }
+        }
         onStop={params.has('busy') ? () => {} : undefined}
         attachments={
           { attachments: [], uploading: false, pick: () => {}, ready: () => [] } as never

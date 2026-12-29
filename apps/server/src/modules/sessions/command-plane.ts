@@ -1332,18 +1332,27 @@ export const SESSION_COMMAND_HANDLERS = {
    */
   giveSecret: async (
     ctx: SessionCommandCtx,
-    input: { sessionId: SessionId; name: string; source: SessionSecretSource },
+    input: {
+      sessionId: SessionId
+      name: string
+      source: SessionSecretSource
+      machineId?: MachineId
+    },
   ): Promise<{ path: string } | { refusal: { detail: string } }> => {
-    const row = await ctx.target(input.sessionId, 'sessions.giveSecret')
-    if (!row) return { refusal: { detail: 'This session does not exist.' } }
-    const machineId = (await ctx.deps.sessionRow(row.sessionId))?.machineId
+    const target = await ctx.target(input.sessionId, 'sessions.giveSecret')
+    // One about to be created (New task) has no row; another person's has one and answers the same.
+    const early =
+      !target && input.machineId !== undefined && !(await ctx.deps.sessionRow(input.sessionId))
+    if (!target && !early) return { refusal: { detail: 'This session does not exist.' } }
+    const sessionId = target?.sessionId ?? input.sessionId
+    const machineId = target ? (await ctx.deps.sessionRow(sessionId))?.machineId : input.machineId
     if (machineId === undefined) return { refusal: { detail: 'This session has no machine.' } }
     ctx.assertMachineUse(machineId)
     try {
       const { path } = await ctx.deps.machineQueries.ask(
         MACHINE_QUERY_KINDS.sessionSecret,
         machineId,
-        { sessionId: row.sessionId, name: input.name, source: input.source },
+        { sessionId, name: input.name, source: input.source },
       )
       return { path }
     } catch (error) {

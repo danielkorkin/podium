@@ -48,6 +48,13 @@ import {
   restoreWaitingTask,
 } from '@podium/client-core/sent-task'
 import {
+  dropHeldSecrets,
+  holdSecret,
+  placeHeldSecrets,
+  secretMarker,
+  secretsIn,
+} from '@podium/client-core/session-secret'
+import {
   FIRST_TASK_ACTIVATION_DRAFT_KEY,
   LAST_LAUNCH_PICK_KEY,
   NEW_TASK_SENT_KEY,
@@ -99,6 +106,7 @@ import { ComposeStartButton } from '../components/compose/ComposeStartButton'
 import { useComposePresentation } from '../components/compose/useComposePresentation'
 import { MarkupProvider } from '../components/markup/MarkupProvider'
 import { useComposerAttachments } from '../components/useComposerAttachments'
+import { useSecretEntry } from '../components/useSecretEntry'
 import { usePoolPreference } from '../hooks/mobile-preferences'
 import { useKeyboardLift } from '../hooks/useKeyboardHeight'
 import { usePersistedUiState } from '../hooks/usePersistedUiState'
@@ -271,6 +279,24 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
     const current = readFirstTaskDraft(uiState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY))
     setDraft(withoutCreateReservation({ ...current, ...patch }))
   }
+  // `/secret` (POD-132): held in memory until Start, never in the draft, which is stored.
+  const secret = useSecretEntry({
+    held: true,
+    take: async (name, source) => {
+      holdSecret(uiState, name, source)
+      return { text: secretMarker(name) }
+    },
+    text: draft.title,
+    write: (title) => write({ title }),
+    field: promptRef,
+  })
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const selectProject = (path: string) => {
     const repo = repoChoices.find((row) => row.path === path)
     const host = selectedFirstTaskMachine(
@@ -294,6 +320,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
     attachmentCount: attachments.attachments.length,
     uploading: attachments.uploading,
     shell,
+    secrets: secretsIn(draft.title).length > 0,
   })
   const note = catalogLoading
     ? undefined
@@ -344,6 +371,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
     if (!promptReady || attachments.uploading) return
     const current = readFirstTaskDraft(uiState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY))
     if (!status.canStart || starting.current || !selectedRepo || !checkout || !machine) return
+    if (!shell && secret.ask()) return
     starting.current = true
     setBusy(true)
     setError(null)
@@ -364,6 +392,29 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           ? current.createMutationId
           : asMutationId(randomUUID()),
     }
+    if (shell || secretsIn(current.title).length === 0) {
+      launch(current, reserved, current.title.trim())
+      return
+    }
+    // The secrets go first, to the machine and the session id this start will use: the agent's
+    // first prompt then names files that are there. One that cannot be placed starts nothing.
+    if (current.launchError) setDraft({ ...current, launchError: '' })
+    void placeHeldSecrets((input) => trpc.sessions.giveSecret.mutate(input), uiState, {
+      text: current.title.trim(),
+      sessionId: asSessionId(reserved.createSessionId),
+      machineId: asMachineId(machine.id),
+    }).then((placed) => {
+      // Cancelled while it waited: the text is still in the box.
+      if (!mounted.current) return
+      if ('text' in placed) return launch(current, reserved, placed.text)
+      starting.current = false
+      setBusy(false)
+      setError(placed.problem)
+    })
+  }
+  /** `firstPrompt` is the text as the agent gets it: with where each of its secrets is. */
+  const launch = (current: FirstTaskDraft, reserved: FirstTaskDraft, firstPrompt: string) => {
+    if (!selectedRepo || !checkout || !machine) return
     setDraft(reserved)
     try {
       const files = attachments.ready()
@@ -384,7 +435,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
         agentKind: shell ? 'shell' : agent,
         // Sent with what is shown: that starts when no rule chooses.
         ...(rulePreview ? { agentByRules: true } : {}),
-        ...(!shell && current.title.trim() ? { firstPrompt: current.title.trim() } : {}),
+        ...(!shell && firstPrompt ? { firstPrompt } : {}),
         ...(!shell && refs.length ? { attachments: refs } : {}),
         ...(!shell && current.model !== AUTO ? { model: current.model } : {}),
         ...(!shell && current.effort !== AUTO ? { effort: current.effort } : {}),
@@ -398,8 +449,10 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
       if (!shell && !rulePreview && agent !== defaultAgent)
         void setPreferences({ 'roles.coding.accountId': nativeAccountId(agent) }).catch(() => {})
       void launched.settled.then((accepted) => {
-        if (accepted) clearAccepted(reserved)
-        else {
+        if (accepted) {
+          dropHeldSecrets(uiState)
+          clearAccepted(reserved)
+        } else {
           // Never queued: the box still holds the text, unless something newer took it.
           const message = "Couldn't start the agent."
           const box = readFirstTaskDraft(uiState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY))
@@ -634,7 +687,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           prompt={draft.title}
           promptRef={promptRef}
           onPromptLayout={setPasteInput}
-          onPrompt={(title) => write({ title })}
+          onPrompt={(title) => write({ title: secret.keep(title) })}
           onStart={start}
           onCancel={() => router.back()}
           onCoordinator={() => {
@@ -663,6 +716,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           onFiles={shell ? undefined : () => attachments.fromSource(pickDocuments)}
         />
       </MarkupProvider>
+      {secret.sheet}
       {settingUp && machine ? (
         <PhoneAgentSetupSheet
           machineId={machine.id}
