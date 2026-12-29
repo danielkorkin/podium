@@ -30,7 +30,6 @@ import { WorkingMark } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
   type CardStateSlot,
-  cardAge,
   issueCardStateSlots,
   issueIdTitle,
   issueRefLabel,
@@ -412,8 +411,9 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
           // Inset to the card's own padding, so the button's edges land on the
           // title's, and the fade that clears the second line of a wrapped
           // title runs 56px rather than 24 — at 24 the text stopped dead a few
-          // pixels from a yellow slab instead of receding under it.
-          className="pointer-events-none absolute right-3 bottom-3 flex translate-y-0.5 items-center gap-1 pl-14 opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/card:pointer-events-auto group-hover/card:translate-y-0 group-hover/card:opacity-100 focus-within:pointer-events-auto focus-within:translate-y-0 focus-within:opacity-100"
+          // pixels from a yellow slab instead of receding under it. Only the
+          // button takes the pointer: a press on the fade opens the card.
+          className="pointer-events-none absolute right-3 bottom-3 flex translate-y-0.5 items-center gap-1 pl-14 opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/card:translate-y-0 group-hover/card:opacity-100 focus-within:translate-y-0 focus-within:opacity-100"
           style={{
             background:
               'linear-gradient(90deg, transparent, color-mix(in srgb, var(--neutral) calc(11 * var(--surface-tint-scale, 1%)), var(--card)) 56px)',
@@ -424,6 +424,7 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
             type="button"
             variant="outline"
             size="xs"
+            className="group-hover/card:pointer-events-auto group-focus-within/card:pointer-events-auto"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation()

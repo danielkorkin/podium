@@ -134,8 +134,8 @@ it('shows pending facts and disables close when attachment or the named issue is
   const dialog = render(
     <IssueCloseDialog issue={issue} reason="done" onOpenChange={() => {}} onConfirm={confirm} />,
   )
-  expect(screen.getByText('Checking this issue…')).toBeTruthy()
-  const button = screen.getByRole('button', { name: 'Close issue' }) as HTMLButtonElement
+  expect(screen.getByText('Checking this task…')).toBeTruthy()
+  const button = screen.getByRole('button', { name: 'Close task' }) as HTMLButtonElement
   expect(button.disabled).toBe(true)
   act(() => button.click())
   expect(confirm).not.toHaveBeenCalled()
@@ -143,7 +143,7 @@ it('shows pending facts and disables close when attachment or the named issue is
   dialog.rerender(
     <IssueCloseDialog issue={issue} reason="done" onOpenChange={() => {}} onConfirm={confirm} />,
   )
-  expect(screen.getByText('Checking this issue…')).toBeTruthy()
+  expect(screen.getByText('Checking this task…')).toBeTruthy()
 })
 
 it('does not call a legacy roster callback when applying one status', () => {

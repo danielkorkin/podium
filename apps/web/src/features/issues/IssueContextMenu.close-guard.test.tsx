@@ -142,7 +142,7 @@ describe('IssueContextMenu close guard (POD-1113)', () => {
     const { onClose } = open()
     pickStatus(/^Cancelled/)
     // The ending stays in the headline; the button says what happens to the agent.
-    expect(screen.getByText('Close this issue as cancelled?')).toBeTruthy()
+    expect(screen.getByText('Close this task as cancelled?')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Close and stop' }))
     expect(closeIssue).toHaveBeenCalledWith('i', 'cancelled')
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled())

@@ -254,6 +254,7 @@ export const FilterMenu = observer(function FilterMenu({
             type="button"
             data-testid="tasks-filter-trigger"
             className={cn('topbar-tool-toggle', count > 0 && 'topbar-tool-toggle-on')}
+            aria-label={count > 0 ? `Filter, ${count} on` : 'Filter'}
             title={
               count > 0
                 ? `${count} ${count === 1 ? 'filter differs' : 'filters differ'} from the default`
@@ -415,6 +416,7 @@ export function DisplayMenu({
             data-pressable
             type="button"
             className="topbar-tool-toggle"
+            aria-label="Display"
             title="Order and badges"
           >
             <SlidersHorizontal size={13} aria-hidden="true" />

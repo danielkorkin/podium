@@ -278,7 +278,7 @@ function OpenIssueCloseDialog({
                   ? `Close as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}`
                   : blockers.length > 0
                     ? 'Close anyway'
-                    : 'Close issue'}
+                    : 'Close task'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
