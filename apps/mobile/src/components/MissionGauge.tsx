@@ -1,5 +1,5 @@
 import type { FullDeck } from '@podium/client-graph/mission-full-deck'
-import { StyleSheet, Text, useColorScheme, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { color, font, leading, sans } from '../theme/theme'
 import { useLiveInk } from '../theme/use-live-ink'
 import { deckColor } from './deck-colors'
@@ -124,24 +124,22 @@ export function DeckVitalsLine({
 
 /** Disjoint done, working and waiting segments over a track; the rest is to do. */
 export function DeckGauge({ vitals, height = 8 }: { vitals: DeckVitals; height?: number }) {
-  const scheme = useColorScheme()
+  // Exact colors for this mode: under the chat's header a dynamic fill kept the mode before.
+  const done = useLiveInk(deckColor.gaugeDone)
+  const working = useLiveInk(deckColor.gaugeWorking)
+  const waiting = useLiveInk(deckColor.gaugeWaiting)
+  const todo = useLiveInk(deckColor.gaugeTodo)
   const total = Math.max(1, vitals.total)
   const parts = [
-    ['done', vitals.done, deckColor.gaugeDone],
-    ['working', vitals.working, deckColor.gaugeWorking],
-    ['waiting', vitals.waiting, deckColor.gaugeWaiting],
-    ['todo', vitals.todo, deckColor.gaugeTodo],
+    ['done', vitals.done, done],
+    ['working', vitals.working, working],
+    ['waiting', vitals.waiting, waiting],
+    ['todo', vitals.todo, todo],
   ] as const
   return (
     <View
-      // Made again on a light/dark switch: kept mounted, it showed the colors of the mode before.
-      key={scheme ?? 'light'}
       // Desktop keeps a neutral track when nothing is counted yet.
-      style={[
-        styles.gauge,
-        { height },
-        vitals.total === 0 && { backgroundColor: deckColor.gaugeTodo },
-      ]}
+      style={[styles.gauge, { height }, vitals.total === 0 && { backgroundColor: todo }]}
       testID="deck-gauge"
       aria-hidden
     >

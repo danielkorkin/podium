@@ -10,6 +10,7 @@ import { tabsBackTitle } from '../src/navigation/back-targets'
 import { systemHeaderOptions } from '../src/navigation/native-stack'
 import { noticeScreenLayout } from '../src/navigation/notice-screen-layout'
 import { color } from '../src/theme/theme'
+import { useLiveInk } from '../src/theme/use-live-ink'
 
 /**
  * FREEZE BLURRED SCREENS (react-freeze). Every store publish used to re-render
@@ -38,6 +39,7 @@ LogBox.ignoreLogs([/Reduced motion setting is overwritten/])
 export const unstable_settings = { initialRouteName: '(tabs)' }
 
 function NativeNavigation({ reduceMotion }: RootNavigationProps) {
+  const titleInk = useLiveInk(color.text)
   return (
     <Stack
       initialRouteName="(tabs)"
@@ -82,7 +84,7 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           headerBackVisible: false,
           headerTransparent: true,
           headerShadowVisible: false,
-          headerTitleStyle: { color: color.text },
+          headerTitleStyle: { color: titleInk },
           contentStyle: { flex: 1, minHeight: 0, backgroundColor: color.groupedCard },
         }}
       />
@@ -100,7 +102,7 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           headerBackVisible: false,
           headerTransparent: true,
           headerShadowVisible: false,
-          headerTitleStyle: { color: color.text },
+          headerTitleStyle: { color: titleInk },
           contentStyle: { backgroundColor: color.groupedBg },
         }}
       />

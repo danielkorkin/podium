@@ -101,6 +101,7 @@ import {
 } from '../navigation/native-stack'
 import { liquidGlass } from '../theme/glass'
 import { color } from '../theme/theme'
+import { useLiveInk } from '../theme/use-live-ink'
 import { NAV_LOADER_DELAY_MS, useDelayedFlag } from './WorkListRow'
 import { WORK_LANE_LABELS, WORK_LANES, type WorkSurfaceProps } from './WorkSurface.types'
 import { workPaper as paper } from './work-paper'
@@ -161,6 +162,8 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
     !props.loading,
   )
   const { onAction, onStatus } = props
+  // Exact for this mode: see `titleInk` in components/Screen.native.tsx.
+  const titleInk = useLiveInk(color.text)
   const onSwipe = useCallback(
     (id: string, action: WorkSwipeAction) => {
       void Haptics.selectionAsync()
@@ -197,8 +200,8 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
           contentStyle: { backgroundColor: paper.ground },
           headerTintColor: color.accentTint,
           // The tint is for bar buttons; titles keep the system label colour.
-          headerTitleStyle: { color: color.text },
-          headerLargeTitleStyle: { color: color.text },
+          headerTitleStyle: { color: titleInk },
+          headerLargeTitleStyle: { color: titleInk },
           ...headerSubtitleOptions(nativeSubtitleAvailable ? subtitle : undefined, { large: true }),
         }}
       />
