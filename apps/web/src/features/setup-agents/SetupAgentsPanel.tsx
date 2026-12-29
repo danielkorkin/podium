@@ -28,7 +28,6 @@ import type { BuiltinHarnessKind, MachineId } from '@podium/model'
 import type { HarnessAction } from '@podium/protocol'
 import {
   ArrowRight,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -38,14 +37,19 @@ import {
 } from 'lucide-react'
 import { createElement, type ReactNode, useEffect, useRef, useState } from 'react'
 import { SetupLoginTerminalDialog } from '@/app/SetupLoginTerminalDialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { IconButton } from '@/components/ui/icon-button'
+import { InlineError, LoadingState } from '@/components/ui/states'
 import { Switch } from '@/components/ui/switch'
+import { SetupOptionText } from '@/features/setup/SetupPage'
 import { agentIconFor } from '@/lib/agent-tone'
 import { copyToClipboard } from '@/lib/clipboard'
 import { useAgeNow } from '@/lib/clock-hooks'
@@ -120,13 +124,9 @@ function HarnessMark({ kind, size = 32 }: { kind: BuiltinHarnessKind; size?: num
 
 function Caption({ children, count }: { children: ReactNode; count?: number | string }) {
   return (
-    <p className="shell-type-micro m-0 flex items-center gap-2 px-4 pt-4 pb-2 font-mono font-semibold tracking-[0.14em] text-muted-foreground uppercase sm:px-[22px]">
+    <p className="m-0 flex items-center gap-2 px-4 pt-4 pb-2 type-secondary font-medium text-muted-foreground sm:px-6">
       <span>{children}</span>
-      {count !== undefined && (
-        <span className="shell-type-micro rounded-full bg-muted px-1.5 py-[3px] font-sans font-medium tracking-normal normal-case">
-          {count}
-        </span>
-      )}
+      {count !== undefined && <span className="tabular-nums text-text-dim">{count}</span>}
     </p>
   )
 }
@@ -142,11 +142,11 @@ function ProgressBar({ percent }: { percent?: number }) {
     >
       {percent !== undefined ? (
         <div
-          className="h-1 rounded-full bg-primary transition-[width] duration-150"
+          className="h-1 rounded-full bg-live transition-[width] duration-(--motion-state)"
           style={{ width: `${percent}%` }}
         />
       ) : (
-        <div className="setup-agents-indeterminate h-1 w-1/3 rounded-full bg-primary" />
+        <div className="setup-agents-indeterminate h-1 w-1/3 rounded-full bg-live" />
       )}
     </div>
   )
@@ -160,16 +160,9 @@ function Chip({
   tone?: 'ok' | 'muted' | 'warn'
 }) {
   return (
-    <span
-      className={cn(
-        'inline-flex h-[22px] flex-none items-center gap-1 rounded-full px-2 text-[11.5px] font-medium whitespace-nowrap',
-        tone === 'ok' && 'bg-success/10 text-success',
-        tone === 'muted' && 'bg-muted text-muted-foreground',
-        tone === 'warn' && 'bg-warning/10 text-warning',
-      )}
-    >
+    <Badge variant={tone === 'ok' ? 'success' : tone === 'warn' ? 'warning' : 'secondary'}>
       {children}
-    </span>
+    </Badge>
   )
 }
 
@@ -228,8 +221,7 @@ export const SetupAgentsPanel = observer(function SetupAgentsPanel({
         'flex min-h-0 flex-col text-foreground',
         variant === 'dialog'
           ? 'max-h-[min(756px,calc(100dvh-2rem))] bg-popover'
-          : 'overflow-hidden rounded-lg border border-border bg-card',
-        variant === 'onboarding' && 'rounded-[13px]',
+          : 'overflow-hidden rounded-xl border border-border-strong bg-card',
       )}
       data-setup-agents={variant}
     >
@@ -318,16 +310,14 @@ function useJustInstalled(
 function CloseButton({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label="Close"
-      className="size-11 flex-none text-muted-foreground sm:size-8"
+    <IconButton
+      label="Close"
+      size="default"
+      className="flex-none text-muted-foreground max-sm:size-11"
       onClick={onClose}
     >
-      <X size={16} aria-hidden="true" />
-    </Button>
+      <X aria-hidden="true" />
+    </IconButton>
   )
 }
 
@@ -343,10 +333,10 @@ const MachineChip = observer(function MachineChip({
   const others = (machines ?? []).filter((machine) => machine.id !== view.machine.id)
   const dot = <MachinePresenceDot machine={view.machine} className="size-[7px]" />
   const chip =
-    'inline-flex h-11 max-w-[14rem] items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs text-foreground sm:h-[30px]'
+    'inline-flex h-11 max-w-[14rem] items-center gap-1.5 rounded-md border border-border bg-background px-2 type-secondary text-foreground sm:h-7'
   if (!onSwitchMachine || others.length === 0)
     return (
-      <span className={cn(chip, 'h-[30px] sm:h-[30px]')}>
+      <span className={cn(chip, 'h-7')}>
         {dot}
         <span className="truncate">{view.machineName}</span>
       </span>
@@ -355,7 +345,12 @@ const MachineChip = observer(function MachineChip({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         render={
-          <button type="button" className={chip} aria-label={`Machine: ${view.machineName}`}>
+          <button
+            type="button"
+            data-pressable
+            className={cn(chip, 'hover:bg-wash')}
+            aria-label={`Machine: ${view.machineName}`}
+          >
             {dot}
             <span className="truncate">{view.machineName}</span>
             <ChevronDown size={12} aria-hidden="true" className="text-muted-foreground" />
@@ -394,10 +389,8 @@ function SubHeader({ onBack, onClose }: { onBack: () => void; onClose?: () => vo
 
 function Footer({ note, children }: { note?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-none flex-wrap items-center gap-2.5 border-t border-border bg-muted/40 px-4 py-3 sm:px-[22px]">
-      <p className="m-0 min-w-0 flex-1 basis-48 text-xs leading-snug text-muted-foreground">
-        {note}
-      </p>
+    <div className="flex flex-none flex-wrap items-center gap-2 border-t border-border px-4 py-3 sm:px-6">
+      <p className="m-0 min-w-0 flex-1 basis-48 type-secondary text-muted-foreground">{note}</p>
       {children}
     </div>
   )
@@ -427,10 +420,10 @@ const ListPage = observer(function ListPage({
   return (
     <>
       {variant === 'dialog' && (
-        <div className="flex flex-none items-start gap-3 py-3 pr-2 pl-4 sm:border-b sm:border-border sm:py-4 sm:pr-3 sm:pl-[22px]">
+        <div className="flex flex-none items-start gap-3 py-3 pr-2 pl-4 sm:border-b sm:border-border sm:py-4 sm:pr-3 sm:pl-6">
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 text-[17px] font-semibold tracking-[-0.01em]">Set up agents</h2>
-            <p className="m-0 mt-1 text-[12.5px] text-muted-foreground" aria-live="polite">
+            <h2 className="m-0 type-title font-semibold text-text-strong">Set up agents</h2>
+            <p className="m-0 mt-1 type-secondary text-muted-foreground" aria-live="polite">
               {view.checking ? `Checking ${view.machineName}…` : view.summary}
             </p>
           </div>
@@ -447,7 +440,7 @@ const ListPage = observer(function ListPage({
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
         {!view.reachable && !view.checking && (
-          <p className="m-0 mx-4 mt-3 rounded-md bg-warning/10 px-3 py-2 text-xs text-warning sm:mx-[22px]">
+          <p className="m-0 mx-4 mt-3 rounded-lg bg-warning/8 px-3 py-2 type-secondary text-warning sm:mx-6">
             {machinePresence(view.machine) === 'Online'
               ? `You can’t change agents on ${view.machineName}.`
               : machinePresence(view.machine) === 'Reconnecting'
@@ -456,9 +449,7 @@ const ListPage = observer(function ListPage({
           </p>
         )}
         {view.checking ? (
-          <p className="m-0 px-4 py-6 text-sm text-muted-foreground sm:px-[22px]" role="status">
-            Checking which agents {view.machineName} has…
-          </p>
+          <LoadingState label={`Checking which agents ${view.machineName} has…`} />
         ) : (
           view.groups.map((group) => (
             <Group key={group.status} group={group} view={view} onSignIn={onSignIn} />
@@ -541,7 +532,7 @@ function RowControl({
   item: AgentSetupItem
   onSignIn: (harness: BuiltinHarnessKind) => void
 }) {
-  const button = 'min-h-11 sm:min-h-[30px] flex-none'
+  const button = 'flex-none max-sm:min-h-11'
   switch (item.status) {
     case 'installing':
       return item.canCancel ? (
@@ -559,6 +550,7 @@ function RowControl({
       return (
         <Button
           type="button"
+          variant="outline"
           size="sm"
           className={button}
           disabled={!item.canInstall}
@@ -607,46 +599,38 @@ const Row = observer(function Row({
   return (
     <div
       className={cn(
-        'flex min-h-[60px] items-center gap-3 border-t border-border/60 py-2.5 pr-2 pl-4 sm:pr-3 sm:pl-[22px]',
-        (item.selected || item.status === 'installing') && 'bg-primary/5',
+        'flex min-h-14 items-center gap-3 border-t border-border py-2 pr-2 pl-4 sm:pr-4 sm:pl-6',
+        item.selected && 'bg-wash',
         item.status === 'failed' && 'bg-warning/5',
       )}
       data-harness={item.kind}
       data-setup-status={item.status}
     >
       {item.selectable && (
-        <span className="relative inline-flex size-[18px] flex-none">
-          <input
-            type="checkbox"
-            className="peer size-[18px] cursor-pointer appearance-none rounded-[5px] border-[1.5px] border-muted-foreground/50 bg-background checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            checked={item.selected}
-            aria-label={`Install ${item.label}`}
-            onChange={() => view.toggle(item.kind)}
-          />
-          <Check
-            size={12}
-            strokeWidth={3.4}
-            aria-hidden="true"
-            className="pointer-events-none invisible absolute inset-0 m-auto text-primary-foreground peer-checked:visible"
-          />
-        </span>
+        <Checkbox
+          checked={item.selected}
+          aria-label={`Install ${item.label}`}
+          onCheckedChange={() => view.toggle(item.kind)}
+        />
       )}
-      <span className={cn(item.status === 'blocked' && 'opacity-55')}>
+      <span className={cn(item.status === 'blocked' && 'opacity-60')}>
         <HarnessMark kind={item.kind} />
       </span>
       <div className="min-w-0 flex-1">
         <p
           className={cn(
-            'm-0 text-sm leading-tight font-medium break-words',
+            'm-0 type-primary font-medium break-words text-text-strong',
             item.status === 'blocked' && 'text-muted-foreground',
           )}
         >
           {item.label}
-          {maker && <span className="ml-1 text-xs font-normal text-muted-foreground">{maker}</span>}
+          {maker && (
+            <span className="ml-1 type-secondary font-normal text-muted-foreground">{maker}</span>
+          )}
         </p>
         <p
           className={cn(
-            'm-0 mt-0.5 line-clamp-2 text-[12.5px] leading-snug',
+            'm-0 line-clamp-2 type-secondary',
             line.tone === 'warn' ? 'text-warning' : 'text-muted-foreground',
           )}
           {...(line.role ? { role: line.role } : {})}
@@ -654,24 +638,19 @@ const Row = observer(function Row({
           {line.text}
         </p>
         {item.status === 'installed' && (
-          <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-            {item.signIn.stateLabel}
-          </p>
+          <p className="m-0 type-secondary text-muted-foreground">{item.signIn.stateLabel}</p>
         )}
         <InstallNextStep label={item.label} fix={line.fix} install={line.install} />
         {step && <ProgressBar {...(step.percent !== undefined ? { percent: step.percent } : {})} />}
       </div>
       <RowControl item={item} onSignIn={onSignIn} />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Open ${item.label}`}
-        className="size-11 flex-none text-muted-foreground sm:size-8"
+      <IconButton
+        label={`Open ${item.label}`}
+        className="flex-none text-muted-foreground max-sm:size-11"
         onClick={() => view.openDetail(item.kind)}
       >
-        <ChevronRight size={16} aria-hidden="true" />
-      </Button>
+        <ChevronRight aria-hidden="true" />
+      </IconButton>
     </div>
   )
 })
@@ -774,10 +753,10 @@ function InstallNextStep({
 }) {
   return (
     <>
-      {fix && <p className="m-0 mt-1 text-xs leading-snug text-muted-foreground">{fix}</p>}
+      {fix && <p className="m-0 mt-1 type-secondary text-muted-foreground">{fix}</p>}
       {install?.kind === 'command' && (
-        <div className="mt-1 flex max-w-full items-start gap-1 rounded-md bg-muted px-2 py-1">
-          <code className="min-w-0 flex-1 whitespace-pre-wrap font-mono text-xs break-words">
+        <div className="mt-1 flex max-w-full items-start gap-1 rounded-md border border-border bg-engraved px-2 py-1">
+          <code className="min-w-0 flex-1 whitespace-pre-wrap font-mono type-secondary break-words">
             {install.value}
           </code>
           <Button
@@ -794,7 +773,7 @@ function InstallNextStep({
       )}
       {install?.kind === 'url' && (
         <a
-          className="mt-1 inline-block text-xs text-primary underline"
+          className="mt-1 inline-block type-secondary text-info underline underline-offset-4"
           href={install.value}
           target="_blank"
           rel="noreferrer"
@@ -839,14 +818,12 @@ function Fact({
   children?: ReactNode
 }) {
   return (
-    <div className="flex min-h-[50px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 py-2 pr-3 pl-4 sm:flex-nowrap sm:pr-4 sm:pl-[22px]">
+    <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border py-2 pr-3 pl-4 sm:flex-nowrap sm:pr-4 sm:pl-6">
       <div className="min-w-0 flex-1 basis-48">
-        <p className="m-0 text-[13px] leading-snug">{label}</p>
-        {detail && (
-          <p className="m-0 mt-0.5 text-xs leading-snug text-muted-foreground">{detail}</p>
-        )}
+        <p className="m-0 type-primary">{label}</p>
+        {detail && <p className="m-0 mt-0.5 type-secondary text-muted-foreground">{detail}</p>}
       </div>
-      {value && <span className="font-mono text-[12.5px] break-all">{value}</span>}
+      {value && <span className="font-mono type-secondary break-all">{value}</span>}
       {children}
     </div>
   )
@@ -856,8 +833,8 @@ function Notice({ children, tone = 'muted' }: { children: ReactNode; tone?: 'mut
   return (
     <div
       className={cn(
-        'm-0 mx-4 mt-2 rounded-md px-3 py-2 text-xs leading-snug sm:mx-[22px]',
-        tone === 'warn' ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground',
+        'm-0 mx-4 mt-2 rounded-lg px-3 py-2 type-secondary sm:mx-6',
+        tone === 'warn' ? 'bg-warning/8 text-warning' : 'bg-engraved text-muted-foreground',
       )}
       {...(tone === 'warn' ? { role: 'alert' } : {})}
     >
@@ -896,11 +873,11 @@ const DetailPage = observer(function DetailPage({
   return (
     <>
       <SubHeader onBack={onBack} onClose={variant === 'dialog' ? onClose : undefined} />
-      <div className="flex flex-none items-center gap-3 px-4 pt-4 pb-2 sm:px-[22px]">
+      <div className="flex flex-none items-center gap-3 px-4 pt-4 pb-2 sm:px-6">
         <HarnessMark kind={item.kind} size={40} />
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 text-[17px] font-semibold tracking-[-0.01em]">{item.label}</h2>
-          <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+          <h2 className="m-0 type-title font-semibold text-text-strong">{item.label}</h2>
+          <p className="m-0 mt-0.5 type-secondary text-muted-foreground">
             {[maker, view.machineName].filter(Boolean).join(' · ')}
             {detail.lastCheckAt && <CheckedAt at={detail.lastCheckAt} />}
           </p>
@@ -1105,7 +1082,7 @@ const Answers = observer(function Answers({ detail }: { detail: AgentSetupDetail
   return (
     <>
       {detail.waiting && (
-        <p role="status" className="m-0 px-4 pt-3 text-xs text-muted-foreground sm:px-[22px]">
+        <p role="status" className="m-0 px-4 pt-3 type-secondary text-muted-foreground sm:px-6">
           Waiting for the machine…
         </p>
       )}
@@ -1117,14 +1094,14 @@ const Answers = observer(function Answers({ detail }: { detail: AgentSetupDetail
       )}
       {detail.pendingSessionsNote && <Notice>{detail.pendingSessionsNote}</Notice>}
       {changes && (
-        <section aria-label="Podium’s changes" className="mx-4 mt-3 space-y-2 sm:mx-[22px]">
+        <section aria-label="Podium’s changes" className="mx-4 mt-3 space-y-2 sm:mx-6">
           {changes.length === 0 ? (
-            <p className="m-0 text-xs text-muted-foreground">
+            <p className="m-0 type-secondary text-muted-foreground">
               No Podium changes are recorded in your own {detail.item.label} folder.
             </p>
           ) : (
             changes.map((change) => (
-              <div key={change.id} className="rounded-md border border-border p-2 text-xs">
+              <div key={change.id} className="rounded-md border border-border p-2 type-secondary">
                 <p className="m-0 font-mono break-all">{change.path}</p>
                 <p className="m-0 mt-1 text-muted-foreground">{change.summary}</p>
                 {change.status && (
@@ -1144,7 +1121,7 @@ const Answers = observer(function Answers({ detail }: { detail: AgentSetupDetail
       {home && (
         <section
           aria-label="Podium home"
-          className="mx-4 mt-3 rounded-md border border-border p-3 text-xs sm:mx-[22px]"
+          className="mx-4 mt-3 rounded-md border border-border p-3 type-secondary sm:mx-6"
         >
           <p className="m-0">
             {home.exists
@@ -1232,7 +1209,7 @@ const DetailFooter = observer(function DetailFooter({
   const removable = detail.sections.some((section) => section.actions.includes('remove'))
   if (!hasHome && !removable && installActions.length === 0) return null
   return (
-    <div className="flex flex-none flex-wrap items-center gap-2 border-t border-border bg-muted/40 px-3 py-2.5 sm:px-4">
+    <div className="flex flex-none flex-wrap items-center gap-2 border-t border-border px-4 py-3">
       {hasHome && (
         <Button
           type="button"
@@ -1330,23 +1307,27 @@ const SignInPage = observer(function SignInPage({
   return (
     <>
       <SubHeader onBack={onBack} onClose={variant === 'dialog' ? onClose : undefined} />
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-[22px]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
         {justInstalled && (
-          <p className="m-0 mb-4 flex items-start gap-2 rounded-md bg-success/10 px-3 py-2.5 text-[13px] text-foreground">
+          <p className="m-0 mb-4 flex items-start gap-2 rounded-lg bg-success/8 px-3 py-2 type-primary text-foreground">
             <CircleCheck size={16} aria-hidden="true" className="mt-px flex-none text-success" />
             <span>
               Installed {item.label}{' '}
-              {item.version && <span className="font-mono text-xs">{item.version}</span>} for
+              {item.version && <span className="font-mono type-secondary">{item.version}</span>} for
               Podium. Your own {item.label}, if you have one, wasn’t touched.
             </span>
           </p>
         )}
-        <h3 className="m-0 text-[15px] font-semibold">How should {item.label} sign in?</h3>
-        <p className="m-0 mt-1 text-[12.5px] leading-snug text-muted-foreground">
+        <h3 className="m-0 type-reading font-semibold text-text-strong">
+          How should {item.label} sign in?
+        </h3>
+        <p className="m-0 mt-1 max-w-[70ch] type-secondary text-pretty text-muted-foreground">
           Browser sign-in applies to Podium’s copy on {view.machineName}. A saved credential becomes
           your default for every {item.label} session you start, on any machine. You can change it
           later from this panel.
         </p>
+        {/* Not the shared RadioGroup: arrow keys select there, and choosing one of
+            these starts a sign-in. */}
         <div role="radiogroup" aria-label="Sign-in" className="mt-4 flex flex-col gap-2">
           {signIn.choices.map((choice) => {
             const checked = chosen === choice.kind
@@ -1357,36 +1338,32 @@ const SignInPage = observer(function SignInPage({
                 type="button"
                 role="radio"
                 aria-checked={checked}
+                data-pressable
                 disabled={!choice.available}
                 onClick={() => choose(choice.kind)}
                 className={cn(
-                  'flex w-full items-center gap-3 rounded-lg border px-3.5 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50',
-                  checked
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border bg-background hover:bg-muted/50',
+                  'flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left hover:bg-wash',
+                  checked ? 'border-text-dim bg-wash' : 'border-border',
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'size-4 flex-none rounded-full border',
-                    checked ? 'border-[5px] border-primary' : 'border-muted-foreground/50',
+                    'mt-0.5 flex size-4 flex-none items-center justify-center rounded-full border',
+                    checked ? 'border-foreground bg-foreground' : 'border-text-faint',
                   )}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13.5px] font-medium">
-                    {title(choice.kind, choice.title)}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {choice.kind === 'saved' && signIn.savedCredentialLabel && chosen === 'saved'
-                      ? `Uses ${signIn.savedCredentialLabel}. ${choice.detail}`
-                      : choice.kind === 'saved' && !choice.available
-                        ? 'No saved credential works with this agent yet. Add one in Credentials.'
-                        : choice.detail}
-                  </span>
+                >
+                  {checked && <span className="size-1.5 rounded-full bg-background" />}
                 </span>
+                <SetupOptionText title={title(choice.kind, choice.title)}>
+                  {choice.kind === 'saved' && signIn.savedCredentialLabel && chosen === 'saved'
+                    ? `Uses ${signIn.savedCredentialLabel}. ${choice.detail}`
+                    : choice.kind === 'saved' && !choice.available
+                      ? 'No saved credential works with this agent yet. Add one in Credentials.'
+                      : choice.detail}
+                </SetupOptionText>
                 {choice.kind === 'browser' && signIn.opening && (
-                  <span className="text-xs text-muted-foreground">Opening…</span>
+                  <span className="ml-auto type-secondary text-muted-foreground">Opening…</span>
                 )}
               </button>
             )
@@ -1394,7 +1371,7 @@ const SignInPage = observer(function SignInPage({
         </div>
         {picking && saved.length > 1 && (
           <fieldset className="mt-3 rounded-lg border border-border p-2">
-            <legend className="px-1 text-xs text-muted-foreground">Saved credentials</legend>
+            <legend className="px-1 type-secondary text-muted-foreground">Saved credentials</legend>
             {saved.map((credential) => (
               <Button
                 key={credential.id}
@@ -1410,7 +1387,7 @@ const SignInPage = observer(function SignInPage({
                 <span className="min-w-0">
                   <span className="block truncate">{credential.label}</span>
                   {credential.hint && (
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block truncate type-secondary text-muted-foreground">
                       {credential.hint}
                     </span>
                   )}
@@ -1420,15 +1397,11 @@ const SignInPage = observer(function SignInPage({
           </fieldset>
         )}
         {signIn.state === 'signing-in' && (
-          <p role="status" className="m-0 mt-3 text-xs text-muted-foreground">
+          <p role="status" className="m-0 mt-3 type-secondary text-muted-foreground">
             {signIn.stateLabel}
           </p>
         )}
-        {signIn.error && (
-          <p role="alert" className="m-0 mt-3 text-xs text-warning">
-            {signIn.error}
-          </p>
-        )}
+        {signIn.error && <InlineError className="mt-3">{signIn.error}</InlineError>}
       </div>
       <Footer
         note={

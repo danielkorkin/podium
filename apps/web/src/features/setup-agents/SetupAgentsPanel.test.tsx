@@ -362,8 +362,8 @@ describe('Set up agents list', () => {
       handBackKind,
     })
     expect(
-      (screen.getByRole('checkbox', { name: 'Install Codex' }) as HTMLInputElement).checked,
-    ).toBe(true)
+      screen.getByRole('checkbox', { name: 'Install Codex' }).getAttribute('aria-checked'),
+    ).toBe('true')
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Install Codex' }))
     })
