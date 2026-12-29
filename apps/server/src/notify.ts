@@ -20,6 +20,8 @@ export interface AttentionNotice {
     readonly id: string
     readonly event: string
     readonly title?: string
+    /** The agent state it tells of, by its `since`: a later try is pointless once that changed. */
+    readonly stateSince?: string
   }
 }
 

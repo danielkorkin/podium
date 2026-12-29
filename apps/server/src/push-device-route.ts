@@ -116,7 +116,8 @@ export function registerPushDeviceRoute(
           userId: who.userId,
           bundleId: body.bundleId,
           environment: body.environment,
-          private: body.private ?? before?.private ?? false,
+          // The person's choice, so it outlives a change of build: only another member's is dropped.
+          private: body.private ?? (row?.userId === who.userId && row.private),
           deviceToken,
           startToken,
           // Always later than the last one, so a sender can tell that the row changed.

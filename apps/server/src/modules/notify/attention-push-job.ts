@@ -48,6 +48,7 @@ export function defineAttentionPushJob(
             kind: 'session',
             id: sessionId,
             event: session.agentState.since,
+            stateSince: session.agentState.since,
             title: attentionNotice(sessionLabel(session), undefined, session.agentState)?.title,
           },
         },

@@ -57,7 +57,16 @@ export async function openApplePush(store: ConfigStore): Promise<ApplePush | und
   const sealed = await store.secrets.applePushKey()
   if (sealed === undefined) return undefined
   // The IDs sealed with the key are the ones it signs under, whatever a write in between changed.
-  return { bundleId: config.bundleId, credentials: SealedKey.parse(JSON.parse(sealed)) }
+  return { bundleId: config.bundleId, credentials: readSealedKey(sealed) }
+}
+
+function readSealedKey(sealed: string): ApnsCredentials {
+  try {
+    return SealedKey.parse(JSON.parse(sealed))
+  } catch {
+    // The cause would quote the text it could not read, which holds the key.
+    throw new Error('the stored Apple push key cannot be read')
+  }
 }
 
 export const sealedKeyText = (credentials: ApnsCredentials): string =>

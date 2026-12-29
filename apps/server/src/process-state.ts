@@ -116,6 +116,12 @@ export const PROCESS_STATE: readonly ProcessStateEntry[] = [
     'a job kind, declared at load like every other',
   ),
   nothing(
+    `${S}modules/apple-push/alert-retry-job.ts`,
+    'appleAlertRetryJob',
+    CODE,
+    'a job kind, declared at load like every other',
+  ),
+  nothing(
     `${S}request-origin.ts`,
     'OWN_ORIGIN_ONLY',
     'none',

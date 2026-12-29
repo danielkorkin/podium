@@ -3,13 +3,14 @@
  * same `NotificationDelivery`. Who is told, and when, is decided there and before; here a notice
  * becomes one alert on each of the member's phones.
  */
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createLogger } from '@podium/logger'
 import type { UserId } from '@podium/model'
 import type { AttentionNotice } from '../../notify'
 import type { SessionStore } from '../../store'
+import { scheduleAlertRetry } from './alert-retry'
 import { type ApnsAnswer, type ApnsClient, type ApnsPush, apnsClient } from './apns-client'
-import { openApplePush } from './config'
+import { type ApplePush, openApplePush } from './config'
 import { type Phone, phonesOf, serverIdOf } from './recipients'
 import { MAX_ALERT_TEXT, shortLine } from './text'
 import { ALERT_EXPIRY_MS } from './timing'
@@ -21,11 +22,20 @@ const PRIVATE_TITLE = 'Podium'
 const PRIVATE_SESSION_BODY = 'An agent needs you'
 const PRIVATE_NOTICE_BODY = 'You have a new notice'
 
+/** One per event; a notice about nothing in particular is an event of its own. */
+const collapseIdOf = ({ about }: AttentionNotice, serverId: string): string =>
+  about
+    ? createHash('sha256')
+        .update(JSON.stringify([serverId, about.kind, about.id, about.event]))
+        .digest('base64url')
+    : randomUUID()
+
 export function alertPush(
   phone: Pick<Phone, 'environment' | 'deviceToken' | 'bundleId' | 'private'>,
   notice: AttentionNotice,
   serverId: string,
   now: number,
+  collapseId = collapseIdOf(notice, serverId),
 ): ApnsPush | undefined {
   if (phone.deviceToken === null) return undefined
   const { about } = notice
@@ -45,14 +55,8 @@ export function alertPush(
     pushType: 'alert',
     priority: 10,
     expiresAt: now + ALERT_EXPIRY_MS,
-    // A job that runs again after a crash replaces its alert instead of repeating it.
-    ...(about
-      ? {
-          collapseId: createHash('sha256')
-            .update(JSON.stringify([serverId, about.kind, about.id, about.event]))
-            .digest('base64url'),
-        }
-      : {}),
+    // A second try, or a job that runs again after a crash, replaces the alert on the phone.
+    collapseId,
     payload: {
       aps: {
         alert: text,
@@ -81,6 +85,22 @@ export async function dropDeadToken(
   return await store.pushDevices.dropToken(column, token, answer.deadAt ?? sentAt)
 }
 
+/** Send one alert, and forget its token when Apple calls it dead. */
+export async function sendAlert(
+  store: Pick<SessionStore, 'pushDevices'>,
+  alert: ApnsPush,
+  push: ApplePush,
+  now: number,
+  client: Pick<ApnsClient, 'send'>,
+): Promise<ApnsAnswer> {
+  const answer = await client.send(alert, push.credentials)
+  if (!answer.ok) {
+    await dropDeadToken(store, 'deviceToken', alert.token, answer, now)
+    log.warn('Apple did not take an alert', { reason: answer.reason })
+  }
+  return answer
+}
+
 /** Send `notice` to every phone of `user`. Never throws: another route must still be tried. */
 export async function sendAppleAlerts(
   store: SessionStore,
@@ -100,10 +120,19 @@ export async function sendAppleAlerts(
       phones.map(async (phone) => {
         const alert = alertPush(phone, notice, serverId, now)
         if (!alert) return
-        const answer = await client.send(alert, push.credentials)
-        if (answer.ok) return
-        await dropDeadToken(store, 'deviceToken', alert.token, answer, now)
-        log.warn('Apple did not take an alert', { reason: answer.reason })
+        const answer = await sendAlert(store, alert, push, now, client)
+        // Only this phone, and only Apple: ntfy and email have their own.
+        if (!answer.ok && answer.kind === 'later')
+          await scheduleAlertRetry(store, {
+            userId: user,
+            signInId: phone.signInId,
+            collapseId: alert.collapseId ?? '',
+            notice: {
+              ...notice,
+              title: shortLine(notice.title, MAX_ALERT_TEXT),
+              body: shortLine(notice.body, MAX_ALERT_TEXT),
+            },
+          })
       }),
     )
   } catch (err) {

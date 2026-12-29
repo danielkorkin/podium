@@ -50,6 +50,7 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
 
   // The Live Activity on a person's iPhones (POD-177).
   await import('../apple-push/activity-job')
+  await import('../apple-push/alert-retry-job')
 
   // Queued input retry (POD-7916).
   await import('../sessions/queued-input-job')

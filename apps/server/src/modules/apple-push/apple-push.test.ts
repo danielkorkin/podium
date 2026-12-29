@@ -2,6 +2,7 @@
  * Apple push against a real store, real sign-ins and a fake APNs: who gets a push, what it says,
  * and what stays in the database when Apple refuses, a phone changes hands or the process dies.
  */
+import { inspect } from 'node:util'
 import {
   type AgentRuntimeState,
   asIssueId,
@@ -17,6 +18,7 @@ import { composedLedgerOf } from '../../ledger-composition'
 import { forgetPushDevice, registerPushDeviceRoute } from '../../push-device-route'
 import type { SessionStore } from '../../store'
 import { seedAgentSessions } from '../../test-support/agent-session-rows'
+import { captureLogs } from '../../test-support/capture-logs'
 import {
   type FakeApns,
   readProviderToken,
@@ -34,12 +36,14 @@ import { NotificationDelivery } from '../notify/delivery'
 import { defineAppleActivityJob } from './activity-job'
 import { APPLE_ACTIVITY_JOB } from './activity-job-kind'
 import { sendAppleAlerts } from './alert'
+import { APPLE_ALERT_RETRY } from './alert-retry'
+import { defineAlertRetryJob } from './alert-retry-job'
 import type { ApnsClient } from './apns-client'
 import { appleActivityLook } from './reactions'
 import { serverIdOf } from './recipients'
 import { APPLE_PUSH_COMMANDS_TRPC, type ApplePushState, sendAppleTest } from './registry'
 import { workSummaryOf } from './summary'
-import { ACTIVITY_MAX_MS, HOLD_AFTER_SERVER_ERROR_MS } from './timing'
+import { ACTIVITY_MAX_MS, ALERT_RETRIES, HOLD_AFTER_SERVER_ERROR_MS } from './timing'
 
 const BUNDLE = 'com.example.podium'
 const { key, publicKey } = testApnsKey()
@@ -251,6 +255,9 @@ describe('a registration', () => {
       startToken: null,
       private: true,
     })
+    // Another build of the app: its tokens are new, the person's choice is not.
+    await device.register({ environment: 'production', deviceToken: hex('b') })
+    expect(await device.row()).toMatchObject({ deviceToken: hex('b'), private: true })
     expect((await device.forget()).status).toBe(200)
     expect(await device.row()).toBeUndefined()
   })
@@ -380,6 +387,184 @@ describe('an alert', () => {
     await device.register({ deviceToken: hex('a') })
     await forgetPushDevice(store, device.id)
     expect(await device.row()).toBeUndefined()
+  })
+})
+
+describe('an alert Apple did not take for a passing reason', () => {
+  const BUSY = { status: 503, body: { reason: 'ServiceUnavailable' } }
+  const waiting = async () => await store.database.jobs.ofKind(store.workspaceId, RETRY)
+  const RETRY = APPLE_ALERT_RETRY.kind
+  const retryAll = async () => {
+    for (const { key: name } of await waiting())
+      await runJobNow(store.database, kinds, {
+        kind: RETRY,
+        workspace: store.workspaceId,
+        key: name,
+      })
+  }
+  beforeEach(async () => {
+    defineAlertRetryJob(kinds, client)
+    await configure()
+  })
+
+  it('is tried again on that phone alone, and ntfy is not sent twice', async () => {
+    await (await phone(alice)).register({ deviceToken: hex('good') })
+    await (await phone(alice)).register({ deviceToken: hex('busy') })
+    apns.answer((push) => (push.token === hex('busy') ? BUSY : { status: 200 }))
+    const settings = await store.settings.getSettingsFor(alice)
+    let ntfy = 0
+    const delivery = new NotificationDelivery(
+      {
+        store,
+        getSettings: () => ({
+          ...settings,
+          notifications: { ...settings.notifications, ntfyTopic: 'a-topic' },
+        }),
+      },
+      {
+        ntfy: async () => {
+          ntfy++
+        },
+        apple: async (from, user, notice) => await sendAppleAlerts(from, user, notice, client),
+      },
+    )
+    await delivery.notifyExternal({ title: 'A notice', body: 'About nothing stored' }, alice)
+    expect(await waiting()).toHaveLength(1)
+    apns.answer(() => ({ status: 200 }))
+    await retryAll()
+    expect(ntfy).toBe(1)
+    expect(await waiting()).toEqual([])
+    const busy = apns.pushes.filter((push) => push.token === hex('busy'))
+    expect([apns.pushes.length, busy.length]).toEqual([3, 2])
+    expect(busy[1]?.payload).toEqual(busy[0]?.payload)
+    // The phone shows one alert even if the first did arrive.
+    expect(busy[1]?.headers['apns-collapse-id']).toBe(busy[0]?.headers['apns-collapse-id'])
+  })
+
+  it('is given up after its last try', async () => {
+    await (await phone(alice)).register({ deviceToken: hex('a') })
+    apns.answer(() => BUSY)
+    await sendAppleAlerts(store, alice, { title: 'A notice', body: '' }, client)
+    let tries = 0
+    // Each run counts on from the last one's attempts.
+    for (; tries < 10 && (await waiting()).length > 0; tries++) await retryAll()
+    expect(tries).toBe(ALERT_RETRIES)
+    expect(apns.pushes).toHaveLength(1 + ALERT_RETRIES)
+    expect(await waiting()).toEqual([])
+  })
+
+  it('is not tried again when Apple refuses it for good', async () => {
+    await (await phone(alice)).register({ deviceToken: hex('a') })
+    apns.answer(() => ({ status: 403, body: { reason: 'InvalidProviderToken' } }))
+    await sendAppleAlerts(store, alice, NOTICE, client)
+    expect(await waiting()).toEqual([])
+  })
+
+  it('is dropped once it is over, or the phone is signed out', async () => {
+    const device = await phone(alice)
+    await device.register({ deviceToken: hex('a') })
+    const asks = agent('needs_user', clock, { need: { kind: 'question' } })
+    await session('one', alice, asks)
+    const notice = {
+      title: 'One needs you',
+      body: 'Which way?',
+      about: { kind: 'session', id: 'one', event: asks.since, stateSince: asks.since },
+    } as const
+    apns.answer(() => BUSY)
+    const failOnce = async () => {
+      await sendAppleAlerts(store, alice, notice, client)
+      expect(await waiting()).toHaveLength(1)
+      apns.pushes.length = 0
+    }
+    await failOnce()
+    await session('one', alice, agent('working', clock + 1_000))
+    await retryAll()
+    expect(apns.pushes).toEqual([])
+    // Still waiting: it goes out, as the phone wants it by now.
+    await session('one', alice, asks)
+    await failOnce()
+    await device.register({ private: true })
+    apns.answer(() => ({ status: 200 }))
+    await retryAll()
+    expect(apns.pushes.map((push) => push.payload.aps.alert)).toEqual([
+      { title: 'Podium', body: 'An agent needs you' },
+    ])
+    apns.answer(() => BUSY)
+    await failOnce()
+    await device.signOut()
+    await retryAll()
+    expect(apns.pushes).toEqual([])
+    expect(await waiting()).toEqual([])
+  })
+})
+
+describe('the logs', () => {
+  it('hold no key and no device token, whatever goes wrong', async () => {
+    defineAlertRetryJob(kinds, client)
+    const logs = captureLogs()
+    try {
+      await configure()
+      const device = await phone(alice)
+      await device.register({ deviceToken: hex('device'), startToken: hex('start') })
+      await session('one', alice, agent('working'))
+      const everySend = async () => {
+        await sendAppleAlerts(store, alice, NOTICE, client)
+        answers.push(await sendAppleTest(state(), client).catch((error: unknown) => error))
+        answers.push(await look().catch((error: unknown) => error))
+        for (const row of await store.database.jobs.ofKind(
+          store.workspaceId,
+          APPLE_ALERT_RETRY.kind,
+        ))
+          await runJobNow(store.database, kinds, {
+            kind: APPLE_ALERT_RETRY.kind,
+            workspace: store.workspaceId,
+            key: row.key,
+          })
+      }
+      const answers: unknown[] = []
+      await everySend()
+      for (const [status, reason] of [
+        [403, 'InvalidProviderToken'],
+        [503, 'ServiceUnavailable'],
+        [400, 'BadDeviceToken'],
+      ] as const) {
+        apns.answer(() => ({ status, body: { reason } }))
+        await everySend()
+        await device.register({ deviceToken: hex('device'), startToken: hex('start') })
+      }
+      // What is sealed is no key at all, then not even readable.
+      for (const text of [
+        JSON.stringify({ key: 'LEAKBROKENKEY', keyId: IDS.keyId, teamId: IDS.teamId }),
+        'LEAKBROKENTEXT and more',
+      ]) {
+        await store.secrets.setApplePushKey(text, new Date().toISOString(), async () => {})
+        await everySend()
+      }
+      const jobs = [
+        ...(await store.database.jobs.ofKind(store.workspaceId, APPLE_ALERT_RETRY.kind)),
+        ...(await store.database.jobs.ofKind(store.workspaceId, APPLE_ACTIVITY_JOB.kind)),
+      ]
+      // `inspect` shows an error's message, stack and cause, which JSON leaves out.
+      const text = inspect([logs.records, answers, jobs], {
+        depth: null,
+        maxArrayLength: null,
+        maxStringLength: null,
+      })
+      expect(logs.records.length).toBeGreaterThan(5)
+      for (const secret of [
+        ...key.split('\n').filter((line) => line !== '' && !line.startsWith('-----')),
+        // An error quotes only the start of a text it cannot read.
+        'LEAK',
+        hex('device'),
+        hex('start'),
+        'bearer ',
+      ])
+        expect(text).not.toContain(secret)
+      expect(text).toContain('InvalidProviderToken')
+      expect(text).toContain('the stored Apple push key cannot be read')
+    } finally {
+      logs.restore()
+    }
   })
 })
 

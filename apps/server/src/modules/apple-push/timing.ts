@@ -27,6 +27,12 @@ export const ACTIVITY_START_EXPIRY_MS = 10 * MINUTE
 /** An alert nobody received within this time is no longer worth showing. */
 export const ALERT_EXPIRY_MS = HOUR
 
+/** An alert Apple did not take for a passing reason: the first new try, then the pause after each
+ *  failed one, which doubles; and how many tries in all after the first send. */
+export const ALERT_RETRY_FIRST_MS = 10 * SECOND
+export const ALERT_RETRY_PAUSE_MS = 30 * SECOND
+export const ALERT_RETRIES = 3
+
 /** Apple asks for a new signed token between every 20 and every 60 minutes. */
 export const PROVIDER_TOKEN_MS = 50 * MINUTE
 export const APNS_REQUEST_TIMEOUT_MS = 15 * SECOND
