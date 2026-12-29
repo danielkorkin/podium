@@ -35,7 +35,10 @@ const machine = (
   id,
   name: id,
   online: opts.online ?? true,
-  serviceAssignment: { server: opts.components?.includes('server') === true, agentExecution: opts.components?.includes('daemon') === true },
+  serviceAssignment: {
+    server: opts.components?.includes('server') === true,
+    agentExecution: opts.components?.includes('daemon') === true,
+  },
   availability: { daemon: (opts.online ?? true) && opts.components?.includes('daemon') === true },
   ...(opts.components !== undefined ? { components: opts.components } : {}),
   ...(opts.use ? { use: opts.use } : {}),
@@ -187,7 +190,7 @@ describe('the exclusion footnote', () => {
     )
     expect(summary.awaitingFirstConnection.map((m) => m.id)).toEqual(['fresh'])
     expect(summary.incapable).toEqual([])
-    expect(machineExclusionNote(summary, COPY)).toContain('waiting for a first daemon connection')
+    expect(machineExclusionNote(summary, COPY)).toContain('not connected yet')
   })
 })
 

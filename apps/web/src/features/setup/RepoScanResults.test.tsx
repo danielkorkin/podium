@@ -80,8 +80,8 @@ describe('RepoScanResults selection model', () => {
 
   it('groups rows by what they are — already added vs found', () => {
     renderResults([registered, fresh])
-    expect(screen.getByText(/ALREADY ADDED/)).toBeTruthy()
-    expect(screen.getByText(/FOUND — NOT ADDED YET/)).toBeTruthy()
+    expect(screen.getByText(/^Already added/)).toBeTruthy()
+    expect(screen.getByText(/^Found, not added yet/)).toBeTruthy()
   })
 
   it('spells out each row fate: added, will be added, will be removed', () => {

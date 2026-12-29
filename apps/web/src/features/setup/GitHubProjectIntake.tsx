@@ -13,8 +13,10 @@ import { MACHINE_QUERY_KINDS } from '@podium/protocol'
 import { Check, Copy, Download, ExternalLink, GitFork, RefreshCw, Search } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states'
 import { useSettingsDraft } from '@/features/settings/readers'
 import { useSettingsClient } from '@/features/settings/stable-access'
 import { FolderTrustNotice } from './folder-trust-notice'
@@ -182,16 +184,25 @@ export function GitHubProjectIntake({
   }
 
   if (!machine) {
-    return <p className="p-4 text-xs text-muted-foreground">Choose a machine to use GitHub.</p>
+    return <EmptyState title="Choose a machine">It clones the repository from GitHub.</EmptyState>
   }
   if (machinePresence(machine) !== 'Online') {
     return (
-      <p className="p-4 text-xs text-muted-foreground">
-        {machine.name} is offline. Start Podium on it and try again. Your GitHub selection is saved.
-        <Button size="sm" variant="outline" onClick={() => void refresh(true)} disabled={checking}>
-          Try again
-        </Button>
-      </p>
+      <EmptyState
+        title={`${machine.name} is offline`}
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void refresh(true)}
+            disabled={checking}
+          >
+            Try again
+          </Button>
+        }
+      >
+        Start Podium on it and try again. Your GitHub selection is saved.
+      </EmptyState>
     )
   }
 
@@ -200,11 +211,9 @@ export function GitHubProjectIntake({
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-busy={checking || cloning}>
       {(status?.state === 'missing' || (status === null && knownMissing)) && (
-        <div className="m-3 rounded-lg border border-border bg-muted/30 p-3">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <GitFork size={16} /> GitHub CLI is not installed
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+        <div className="border-t border-border-strong px-6 py-4">
+          <p className="type-primary font-medium text-text-strong">GitHub CLI is not installed</p>
+          <p className="mt-1 type-secondary text-pretty text-muted-foreground">
             Install <code>gh</code> on {machine.name}, then check again. Your repository search and
             destination stay saved.
           </p>
@@ -216,7 +225,7 @@ export function GitHubProjectIntake({
               data-pressable
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
-              Install GitHub CLI <ExternalLink size={14} />
+              Install GitHub CLI <ExternalLink aria-hidden="true" />
             </a>
             <Button
               size="sm"
@@ -224,128 +233,86 @@ export function GitHubProjectIntake({
               onClick={() => void refresh(true)}
               disabled={checking}
             >
-              <RefreshCw size={14} /> {checking ? 'Checking…' : 'Check again'}
+              <RefreshCw aria-hidden="true" /> {checking ? 'Checking…' : 'Check again'}
             </Button>
           </div>
         </div>
       )}
 
       {status?.state === 'logged-out' && (
-        <div className="border-t border-border bg-muted/50 px-6 py-[18px]">
-          <div className="text-[14.5px] leading-none font-semibold text-foreground">
-            Sign in to GitHub CLI
-          </div>
-          <p className="mt-[7px] text-[13px] leading-[1.5] text-muted-foreground">
-            Run this on {machine.name}. It opens GitHub's browser sign-in; Podium uses the resulting
-            GitHub CLI login and never stores your token.
+        <div className="border-t border-border-strong px-6 py-4">
+          <p className="type-primary font-medium text-text-strong">Sign in to GitHub CLI</p>
+          <p className="mt-1 type-secondary text-pretty text-muted-foreground">
+            Run this on {machine.name}. It opens GitHub’s browser sign-in. Podium uses that sign-in
+            and never stores your token.
           </p>
-          <div className="mt-[13px] flex h-11 items-center gap-3 rounded-[10px] bg-background pr-3 pl-3.5 inset-ring inset-ring-border">
-            <code className="min-w-0 flex-1 select-all font-mono text-[13.5px] text-foreground">
-              gh auth login
-            </code>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-[30px] rounded-lg border-0 px-3 text-[12.5px] font-semibold text-muted-foreground inset-ring inset-ring-border"
-              onClick={() => void copySignIn()}
-            >
-              <Copy size={14} /> {copied ? 'Copied' : 'Copy sign-in command'}
-            </Button>
-          </div>
-          <div className="mt-3 flex justify-end">
-            <Button
-              size="sm"
-              className="h-[34px] rounded-[9px] border-0 bg-primary px-[15px] text-[12.5px] font-semibold text-primary-foreground"
-              onClick={() => void refresh(true)}
-              disabled={checking}
-            >
-              <RefreshCw size={14} /> {checking ? 'Checking…' : 'Check again'}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="flex min-w-60 flex-1 items-center gap-2 rounded-lg border border-border-strong bg-background py-1 pr-1 pl-3">
+              <code className="min-w-0 flex-1 font-mono type-primary text-foreground select-all">
+                gh auth login
+              </code>
+              <Button size="sm" variant="ghost" onClick={() => void copySignIn()}>
+                <Copy aria-hidden="true" /> {copied ? 'Copied' : 'Copy sign-in command'}
+              </Button>
+            </div>
+            <Button variant="outline" onClick={() => void refresh(true)} disabled={checking}>
+              <RefreshCw aria-hidden="true" /> {checking ? 'Checking…' : 'Check again'}
             </Button>
           </div>
         </div>
       )}
 
-      <div className="flex items-center gap-3 border-t border-border px-6 py-3.5">
-        <Search size={18} className="text-muted-foreground" />
+      <div className="flex items-center gap-2 border-t border-border-strong px-6 py-3">
+        <Search size={16} className="flex-none text-text-faint" aria-hidden="true" />
         <Input
           aria-label="Search GitHub repositories"
           aria-disabled={unavailable}
           readOnly={unavailable}
-          className="h-9 rounded-[9px] border-0 bg-background px-[13px] text-[13.5px] text-foreground inset-ring inset-ring-border placeholder:text-muted-foreground"
           placeholder={checking ? 'Checking GitHub…' : 'Search accessible repositories'}
           value={draft.query}
           onChange={(event) => setDraft({ ...draft, query: event.currentTarget.value })}
         />
         {status?.state === 'ready' && (
-          <span className="shrink-0 text-xs text-muted-foreground">
+          <span className="shrink-0 type-secondary text-muted-foreground">
             {status.login ? `Signed in as ${status.login}` : 'Signed in'}
           </span>
         )}
       </div>
 
       <div
-        className={
-          unavailable
-            ? 'relative h-[214px] min-h-[214px] flex-1 overflow-hidden border-t border-border'
-            : 'min-h-[214px] flex-1 overflow-y-auto border-t border-border'
-        }
+        className="min-h-24 flex-1 overflow-y-auto border-t border-border-strong"
         aria-disabled={unavailable}
       >
         {unavailable && (
-          <div className="flex h-full min-h-[214px] flex-col justify-center" role="status">
-            <div className="absolute inset-0 opacity-[0.22]" aria-hidden="true">
-              {['your-team/project', 'your-name/toolbox', 'your-org/application'].map((name) => (
-                <div
-                  key={name}
-                  className="flex items-center gap-3 border-t border-border px-6 py-[15px] first:border-t-0"
-                >
-                  <GitFork size={18} className="text-muted-foreground" />
-                  <span className="font-mono text-[13.5px] text-muted-foreground">{name}</span>
-                </div>
-              ))}
-            </div>
-            <div className="absolute inset-0 flex items-center justify-center px-6 text-center">
-              <div>
-                <span className="mx-auto flex size-9 items-center justify-center rounded-[10px] bg-primary/10 text-ring inset-ring inset-ring-ring/30">
-                  <GitFork size={19} aria-hidden="true" />
-                </span>
-                <p className="mt-3 text-[15px] leading-none font-semibold text-foreground">
-                  {checking
-                    ? 'Checking GitHub authorization…'
-                    : error && status === null
-                      ? 'Could not list repositories'
-                      : 'Authorize GitHub first'}
-                </p>
-                <p
-                  role={error && status === null ? 'alert' : undefined}
-                  className="mt-2 text-[13px] leading-[1.5] text-muted-foreground"
-                >
-                  {error && status === null
-                    ? error
-                    : status?.state === 'missing'
-                      ? 'Install GitHub CLI before Podium can list repositories.'
-                      : 'Podium can list and clone your repositories once the CLI is signed in.'}
-                </p>
-                {error && status === null && !checking && (
-                  <Button
-                    className="mt-3"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void refresh(true)}
-                  >
-                    Try again
-                  </Button>
-                )}
-              </div>
-            </div>
+          <div role="status" className="flex h-full flex-col justify-center">
+            {checking ? (
+              <LoadingState label="Checking GitHub…" />
+            ) : error && status === null ? (
+              <ErrorState
+                title="Could not list repositories"
+                size="sm"
+                onRetry={() => void refresh(true)}
+              >
+                {error}
+              </ErrorState>
+            ) : (
+              <EmptyState title="Your repositories appear here" size="sm">
+                {status?.state === 'missing'
+                  ? 'Install GitHub CLI so Podium can list them.'
+                  : 'Sign in to GitHub CLI so Podium can list and clone them.'}
+              </EmptyState>
+            )}
           </div>
         )}
         {status?.state === 'ready' && !checking && filtered.length === 0 && (
-          <p className="p-3 text-xs text-muted-foreground">
-            {repositories.length === 0
-              ? 'No accessible repositories found.'
-              : 'No repositories match your search.'}
-          </p>
+          <EmptyState
+            size="sm"
+            title={
+              repositories.length === 0
+                ? 'No accessible repositories found.'
+                : 'No repositories match your search.'
+            }
+          />
         )}
         {status?.state === 'ready' &&
           filtered.map((repo) => {
@@ -354,41 +321,39 @@ export function GitHubProjectIntake({
               <Button
                 key={repo.nameWithOwner}
                 variant="ghost"
-                className="h-auto w-full justify-start gap-2 px-2 py-2 text-left font-normal"
+                className="h-auto w-full justify-start gap-2 rounded-none px-6 py-2 text-left font-normal aria-pressed:bg-wash"
                 aria-pressed={active}
                 onClick={() => selectRepository(repo)}
               >
                 {active ? (
-                  <Check size={15} className="text-primary" />
+                  <Check className="text-foreground" aria-hidden="true" />
                 ) : (
-                  <GitFork size={15} className="text-muted-foreground" />
+                  <GitFork className="text-text-faint" aria-hidden="true" />
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{repo.nameWithOwner}</span>
+                  <span className="block truncate type-primary font-medium">
+                    {repo.nameWithOwner}
+                  </span>
                   {repo.description && (
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block truncate type-secondary text-muted-foreground">
                       {repo.description}
                     </span>
                   )}
                 </span>
-                {repo.isPrivate && (
-                  <span className="rounded border border-border px-1.5 text-xs text-muted-foreground">
-                    private
-                  </span>
-                )}
+                {repo.isPrivate && <Badge variant="outline">private</Badge>}
               </Button>
             )
           })}
       </div>
 
-      <div className="border-t border-border bg-muted/50 px-6 pt-[18px] pb-[22px]">
+      <div className="border-t border-border-strong px-6 py-4">
         <label
           htmlFor="github-clone-destination"
-          className="text-[12.5px] leading-none font-semibold text-muted-foreground"
+          className="type-secondary font-medium text-foreground"
         >
           Where should Podium keep it?
         </label>
-        <div className="mt-[11px] flex gap-3 max-sm:flex-col">
+        <div className="mt-2 flex gap-2 max-sm:flex-col">
           <Input
             id="github-clone-destination"
             aria-label={`Clone destination on ${machine.name}`}
@@ -396,16 +361,12 @@ export function GitHubProjectIntake({
             aria-disabled={unavailable}
             readOnly={unavailable}
             value={draft.destination}
-            placeholder="Absolute destination path"
-            className="h-[38px] rounded-[9px] border-0 bg-background px-[13px] font-mono text-[13px] text-foreground inset-ring inset-ring-border placeholder:text-muted-foreground"
+            placeholder="Full path of the new folder"
+            className="font-mono"
             onChange={(event) => setDraft({ ...draft, destination: event.currentTarget.value })}
           />
-          <Button
-            disabled={!canClone || cloning}
-            onClick={() => void clone()}
-            className="h-[38px] rounded-[9px] border-0 bg-primary px-[15px] text-[12.5px] font-semibold text-primary-foreground disabled:bg-transparent disabled:text-muted-foreground disabled:inset-ring disabled:inset-ring-border max-sm:w-full"
-          >
-            <Download size={15} />{' '}
+          <Button disabled={!canClone || cloning} onClick={() => void clone()}>
+            <Download aria-hidden="true" />{' '}
             {cloning ? 'Preparing…' : selected ? 'Clone repository' : 'Choose a repository'}
           </Button>
         </div>

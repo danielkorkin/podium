@@ -24,8 +24,6 @@ import {
   Folder,
   FolderGit2,
   FolderPlus,
-  GitFork,
-  HardDrive,
   Home,
   Pencil,
   RefreshCw,
@@ -42,7 +40,17 @@ import {
 } from '@/components/ui/context-menu'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import { RadioGroup } from '@/components/ui/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { EmptyState, InlineError, LoadingState } from '@/components/ui/states'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
@@ -55,12 +63,13 @@ import {
 import { FolderTrustNotice } from './folder-trust-notice'
 import { GitHubProjectIntake } from './GitHubProjectIntake'
 import { SetupBusyOverlay, SetupError } from './SetupFeedback'
+import { SetupOption } from './SetupPage'
 
 /** The words this screen uses for its requirement — see `MachineActionCopy`. */
 const REPO_HOST_COPY: MachineActionCopy = {
   action: 'host a repository',
   capability: 'host repositories',
-  remedy: 'Pair a machine that runs the Podium daemon to add repos.',
+  remedy: 'Add a machine that runs agents, then choose a repository on it.',
 }
 
 type DirectoryEntry = {
@@ -277,7 +286,7 @@ export function RepoPickerModal({
         setBrowseFailure(
           isMachineQueryError(e)
             ? (machineQueryReasonText(e, name) ?? null)
-            : formatAppError(e, 'Could not open directory'),
+            : formatAppError(e, 'Could not open the folder'),
         )
         return false
       } finally {
@@ -336,7 +345,7 @@ export function RepoPickerModal({
       await onPick(path)
       onClose()
     } catch (e) {
-      setError(formatAppError(e, 'Could not add repo'))
+      setError(formatAppError(e, 'Could not add the repository'))
     } finally {
       setSaving(false)
     }
@@ -363,7 +372,7 @@ export function RepoPickerModal({
       return
     }
     if (!isAbsoluteMachinePath(path)) {
-      setError('Repo path must be absolute')
+      setError('Enter the full path, starting from the root of the disk')
       return
     }
     setSaving(true)
@@ -372,7 +381,7 @@ export function RepoPickerModal({
       await onPick(path)
       onClose()
     } catch (e) {
-      setError(formatAppError(e, 'Could not add repo'))
+      setError(formatAppError(e, 'Could not add the repository'))
     } finally {
       setSaving(false)
     }
@@ -493,179 +502,117 @@ export function RepoPickerModal({
         ) : (
           <>
             <DialogHeader
-              className={
-                embedded ? 'gap-2 px-4 pt-4 pb-4' : 'gap-[7px] px-6 pt-[22px] pr-16 pb-[18px]'
-              }
+              className={embedded ? 'gap-1 px-4 pt-4 pb-3' : 'gap-1 px-6 pt-5 pr-16 pb-3'}
             >
               <Title
-                className={
-                  embedded
-                    ? 'settings-h2'
-                    : 'text-[21px] leading-[1.15] font-semibold tracking-[-0.015em] text-foreground'
-                }
+                className={embedded ? 'settings-h2' : 'type-title font-semibold text-text-strong'}
               >
                 {onScan ? 'Find a repository' : 'Add a repository'}
               </Title>
-              <p className="text-[13.5px] leading-[1.5] text-muted-foreground">
-                Choose a repository already on this machine, or bring one in from GitHub.
+              <p className="type-primary text-muted-foreground">
+                Choose a repository already on a machine, or bring one in from GitHub.
               </p>
             </DialogHeader>
 
             {onCloneGithub && (
-              <fieldset className="grid gap-3.5 border-t border-border px-6 pb-4 sm:grid-cols-2">
-                <legend className="col-span-full w-full pt-3.5 pb-[11px] font-mono text-[11px] leading-none font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-                  Where from?
-                </legend>
-                <button
-                  type="button"
-                  data-pressable
-                  aria-pressed={source === 'local'}
-                  className={cn(
-                    'flex min-h-[70px] items-center gap-3.5 rounded-[11px] px-4 py-[15px] text-left transition-colors',
-                    source === 'local'
-                      ? 'bg-primary/10 text-ring inset-ring-[1.5px] inset-ring-ring'
-                      : 'bg-background text-muted-foreground inset-ring inset-ring-border hover:bg-muted',
-                  )}
-                  onClick={() => {
-                    setSource('local')
-                    onProgress?.({ source: 'local' })
-                  }}
-                >
-                  <HardDrive size={21} className="flex-none" aria-hidden="true" />
-                  <span>
-                    <span className="block text-[14.5px] leading-none font-semibold text-foreground">
-                      On this machine
-                    </span>
-                    <span
-                      className={cn(
-                        'mt-1 block text-[12.5px] leading-[1.4]',
-                        source === 'local' ? 'text-foreground' : 'text-muted-foreground',
-                      )}
-                    >
-                      Browse folders already on its disk
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  data-pressable
-                  aria-pressed={source === 'github'}
-                  className={cn(
-                    'flex min-h-[70px] items-center gap-3.5 rounded-[11px] px-4 py-[15px] text-left transition-colors',
-                    source === 'github'
-                      ? 'bg-primary/10 text-ring inset-ring-[1.5px] inset-ring-ring'
-                      : 'bg-background text-muted-foreground inset-ring inset-ring-border hover:bg-muted',
-                  )}
-                  onClick={() => {
-                    setSource('github')
-                    onProgress?.({ source: 'github' })
-                  }}
-                >
-                  <GitFork size={21} className="flex-none" aria-hidden="true" />
-                  <span>
-                    <span className="block text-[14.5px] leading-none font-semibold text-foreground">
-                      From GitHub
-                    </span>
-                    <span
-                      className={cn(
-                        'mt-1 block text-[12.5px] leading-[1.4]',
-                        source === 'github' ? 'text-foreground' : 'text-muted-foreground',
-                      )}
-                    >
-                      Sign in, choose a repository, then clone it
-                    </span>
-                  </span>
-                </button>
-              </fieldset>
+              <RadioGroup
+                aria-label="Where from?"
+                value={source}
+                onValueChange={(next) => {
+                  setSource(next as typeof source)
+                  onProgress?.({ source: next as typeof source })
+                }}
+                className={cn('grid gap-2 pb-4 sm:grid-cols-2', embedded ? 'px-4' : 'px-6')}
+              >
+                <SetupOption value="local" title="On this machine">
+                  Browse folders already on its disk
+                </SetupOption>
+                <SetupOption value="github" title="From GitHub">
+                  Sign in, choose a repository, then clone it
+                </SetupOption>
+              </RadioGroup>
             )}
 
             {(source === 'local' || showMachinePicker) && (
-              <div className="flex min-h-16 flex-wrap items-center gap-3 border-t border-border bg-muted/50 px-6 py-3.5">
+              <div
+                className={cn(
+                  'flex flex-wrap items-center gap-2 border-t border-border-strong py-3',
+                  embedded ? 'px-4' : 'px-6',
+                )}
+              >
                 {showMachinePicker ? (
-                  <div className="flex min-w-48 flex-col gap-1 max-md:w-full">
-                    <label htmlFor="repo-machine-select" className="text-xs text-muted-foreground">
+                  <div className="flex w-full flex-wrap items-center gap-2 pb-1">
+                    <span id="repo-machine-label" className="type-primary text-muted-foreground">
                       Machine
-                    </label>
-                    <select
-                      id="repo-machine-select"
-                      aria-label="Machine"
-                      className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-primary"
-                      value={selectedMachineId ?? ''}
+                    </span>
+                    <Select
+                      items={repoChoices.options.map((choice) => ({
+                        value: choice.machine.id,
+                        label: machineOptionLabel(choice),
+                      }))}
+                      value={selectedMachineId ?? null}
                       disabled={busy}
-                      onChange={(e) => {
+                      onValueChange={(next) => {
                         setError(null)
-                        onMachineChange(
-                          e.currentTarget.value ? asMachineId(e.currentTarget.value) : undefined,
-                        )
+                        onMachineChange(next ? asMachineId(next) : undefined)
                       }}
                     >
-                      {/* Offline machines stay LISTED and disabled — they can
-                            host repos, just not this second. Machines that run no
-                            daemon are absent by construction and counted below. */}
-                      {repoChoices.options.map((choice) => (
-                        <option
-                          key={choice.machine.id}
-                          value={choice.machine.id}
-                          disabled={choice.rejection !== undefined}
-                        >
-                          {machineOptionLabel(choice)}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger aria-labelledby="repo-machine-label" className="min-w-48">
+                        <SelectValue placeholder="Choose a machine" />
+                      </SelectTrigger>
+                      {/* Offline machines stay LISTED and disabled — they can host
+                          repos, just not this second. Machines that run no agents
+                          are absent by construction and counted below. */}
+                      <SelectContent align="start">
+                        {repoChoices.options.map((choice) => (
+                          <SelectItem
+                            key={choice.machine.id}
+                            value={choice.machine.id}
+                            disabled={choice.rejection !== undefined}
+                          >
+                            {machineOptionLabel(choice)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <MachineExclusionNote note={repoChoices.exclusionNote} />
                   </div>
                 ) : null}
                 {source === 'local' && (
                   <>
                     <div className="flex flex-none items-center gap-0.5">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-[30px] border-0 rounded-lg"
+                      <IconButton
+                        label="Back"
                         disabled={historyIndex <= 0 || busy}
                         onClick={() => visitHistory(historyIndex - 1)}
-                        aria-label="Back"
-                        title="Back"
                       >
-                        <ChevronLeft size={18} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-[30px] border-0 rounded-lg"
+                        <ChevronLeft aria-hidden="true" />
+                      </IconButton>
+                      <IconButton
+                        label="Forward"
                         disabled={historyIndex < 0 || historyIndex >= history.length - 1 || busy}
                         onClick={() => visitHistory(historyIndex + 1)}
-                        aria-label="Forward"
-                        title="Forward"
                       >
-                        <ChevronRight size={18} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-[30px] border-0 rounded-lg"
+                        <ChevronRight aria-hidden="true" />
+                      </IconButton>
+                      <IconButton
+                        label="Home"
                         disabled={!listing || busy}
                         onClick={() => listing && void load(listing.homePath)}
-                        aria-label="Home"
-                        title="Home"
                       >
-                        <Home size={17} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-[30px] border-0 rounded-lg"
+                        <Home aria-hidden="true" />
+                      </IconButton>
+                      <IconButton
+                        label="Refresh"
                         disabled={!listing || busy}
                         onClick={() => listing && void load(listing.path, undefined, 'preserve')}
-                        aria-label="Refresh"
-                        title="Refresh"
                       >
-                        <RefreshCw size={17} />
-                      </Button>
+                        <RefreshCw aria-hidden="true" />
+                      </IconButton>
                     </div>
                     <Input
                       aria-label="Folder path"
-                      className="h-9 min-w-0 flex-1 rounded-[9px] border-0 bg-background px-[13px] font-mono text-[13px] text-foreground inset-ring inset-ring-border"
+                      className="min-w-40 flex-1 font-mono"
                       value={machineReady ? browserPath : headerPath}
                       disabled={!machineReady || busy}
                       onChange={(event) => setBrowserPath(event.currentTarget.value)}
@@ -675,53 +622,42 @@ export function RepoPickerModal({
                     />
                     <Button
                       variant="ghost"
-                      size="sm"
-                      className={cn(
-                        'h-9 rounded-[9px] border-0 px-[13px] text-[12.5px] font-semibold text-muted-foreground inset-ring inset-ring-border',
-                        showHidden && 'text-foreground inset-ring inset-ring-border-strong',
-                      )}
+                      className="aria-pressed:bg-wash-strong"
                       disabled={!machineReady || busy}
                       onClick={toggleHidden}
                       aria-pressed={showHidden}
                     >
-                      {showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
+                      {showHidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
                       Hidden
                     </Button>
                     {onScan && (
                       <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-9 rounded-[9px] border-0 px-[15px] text-[12.5px] font-semibold text-foreground inset-ring inset-ring-border-strong"
+                        variant="outline"
                         disabled={!listing || busy}
                         onClick={() => void scanCurrent()}
                       >
-                        <Search size={16} />
+                        <Search aria-hidden="true" />
                         {scanning ? 'Scanning…' : 'Scan this folder'}
                       </Button>
                     )}
                     {/* The route a machine with nothing on its disk never had
                           (POD-1295): make the repository here instead of finding one. */}
                     {onCreateFolder && (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-9 rounded-[9px] border-0 text-muted-foreground inset-ring inset-ring-border"
+                      <IconButton
+                        label="New folder"
                         disabled={!listing || busy}
                         onClick={() => startEdit({ kind: 'folder', name: '' })}
-                        aria-label="New folder"
-                        title="New folder"
                       >
-                        <FolderPlus size={17} />
-                      </Button>
+                        <FolderPlus aria-hidden="true" />
+                      </IconButton>
                     )}
                     {onCreateRepo && (
                       <Button
-                        size="sm"
-                        className="h-9 rounded-[9px] border-0 bg-primary px-[15px] text-[12.5px] font-semibold text-primary-foreground hover:bg-primary/80 disabled:bg-transparent disabled:text-muted-foreground disabled:inset-ring disabled:inset-ring-border"
+                        variant="outline"
                         disabled={!listing || busy}
                         onClick={() => startEdit({ kind: 'repo', name: '' })}
                       >
-                        <FolderGit2 size={16} />
+                        <FolderGit2 aria-hidden="true" />
                         New repository
                       </Button>
                     )}
@@ -730,7 +666,7 @@ export function RepoPickerModal({
               </div>
             )}
             {source === 'local' && error && (
-              <div className="border-t border-border px-6 py-3">
+              <div className={cn('border-t border-border-strong py-3', embedded ? 'px-4' : 'px-6')}>
                 <SetupError>{error}</SetupError>
               </div>
             )}
@@ -746,7 +682,7 @@ export function RepoPickerModal({
             )}
             <div hidden={source === 'github'} className="flex min-h-0 flex-1 flex-col">
               <div
-                className="min-h-[260px] flex-1 overflow-y-auto overscroll-contain"
+                className="min-h-24 flex-1 overflow-y-auto overscroll-contain"
                 aria-busy={loading}
               >
                 {/* THE EMPTY STATE, AXIS-AWARE (POD-2700 §4.2). The line this
@@ -766,44 +702,38 @@ export function RepoPickerModal({
                   />
                 )}
                 {browseFailure !== null && (
-                  <div className="flex items-start gap-3 p-3 text-xs">
-                    <SetupError>{browseFailure}</SetupError>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={loading}
-                      onClick={() => {
-                        const again = lastAsk.current
-                        void load(again.path, again.includeHidden, again.historyMode)
-                      }}
-                    >
-                      <RefreshCw size={14} />
-                      Try again
-                    </Button>
-                  </div>
+                  <InlineError
+                    className="border-t border-border-strong px-6 py-3"
+                    retrying={loading}
+                    onRetry={() => {
+                      const again = lastAsk.current
+                      void load(again.path, again.includeHidden, again.historyMode)
+                    }}
+                  >
+                    {browseFailure}
+                  </InlineError>
                 )}
                 {browseFailure === null &&
                   selectedMachine &&
                   machinePresence(selectedMachine) !== 'Online' && (
-                    <div className="p-3 text-xs text-text-dim">
+                    <div className="px-6 py-3 type-primary text-muted-foreground">
                       {selectedMachine.name} · <MachinePresenceText machine={selectedMachine} />.
                       Its folders can't be browsed right now.
                     </div>
                   )}
-                {machineReady && loading && (
-                  <div className="p-3 text-xs text-text-dim">Loading directories...</div>
-                )}
+                {machineReady && loading && <LoadingState label="Loading folders…" />}
                 {machineReady && !loading && listing?.entries.length === 0 && (
-                  <div className="p-3 text-xs text-text-dim">No directories.</div>
+                  <EmptyState title="No folders here">
+                    Go up a level, or make a new repository in this folder.
+                  </EmptyState>
                 )}
                 {machineReady && edit?.kind !== 'rename' && edit && (
                   <EditRow
                     icon={
                       edit.kind === 'repo' ? (
-                        <FolderGit2 size={19} className="flex-none text-ring" />
+                        <FolderGit2 size={16} className="flex-none text-foreground" />
                       ) : (
-                        <Folder size={19} className="flex-none text-muted-foreground" />
+                        <Folder size={16} className="flex-none text-muted-foreground" />
                       )
                     }
                     label={edit.kind === 'repo' ? 'New repository name' : 'New folder name'}
@@ -829,18 +759,18 @@ export function RepoPickerModal({
                   <button
                     type="button"
                     data-pressable
-                    className="flex min-h-[46px] w-full items-center gap-[13px] border-t border-border px-6 py-[13px] text-left disabled:pointer-events-none disabled:opacity-50"
+                    className="flex h-9 w-full items-center gap-2 px-6 text-left hover:bg-wash"
                     onClick={() => void load(listing.parentPath ?? undefined)}
                     disabled={busy}
                     aria-label={`Open parent folder ${listing.parentPath}`}
                   >
                     <Folder
-                      size={19}
+                      size={16}
                       className="flex-none text-muted-foreground"
                       aria-hidden="true"
                     />
-                    <span className="font-mono text-[13px] text-muted-foreground">..</span>
-                    <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted-foreground">
+                    <span className="font-mono type-primary text-muted-foreground">..</span>
+                    <span className="min-w-0 flex-1 truncate type-primary text-muted-foreground">
                       {listing.parentPath}
                     </span>
                   </button>
@@ -853,9 +783,9 @@ export function RepoPickerModal({
                         key={entry.path}
                         icon={
                           entry.isRepo ? (
-                            <FolderGit2 size={19} className="flex-none text-ring" />
+                            <FolderGit2 size={16} className="flex-none text-foreground" />
                           ) : (
-                            <Folder size={19} className="flex-none text-muted-foreground" />
+                            <Folder size={16} className="flex-none text-muted-foreground" />
                           )
                         }
                         label={`Rename folder ${entry.name}`}
@@ -871,13 +801,13 @@ export function RepoPickerModal({
                       />
                     ) : (
                       <div
-                        className="group flex min-h-[46px] items-center gap-[13px] border-t border-border px-6 hover:bg-muted"
+                        className="flex h-9 items-center gap-2 px-6 hover:bg-wash"
                         key={entry.path}
                       >
                         <button
                           type="button"
                           data-pressable
-                          className="flex min-w-0 flex-1 items-center gap-[13px] py-[11px] text-left disabled:pointer-events-none disabled:opacity-50"
+                          className="flex h-full min-w-0 flex-1 items-center gap-2 text-left"
                           onClick={() => void load(entry.path)}
                           // Right-click the row. On the button rather than the row
                           // wrapper because the wrapper is a plain div — and this
@@ -901,66 +831,68 @@ export function RepoPickerModal({
                         >
                           {entry.isRepo ? (
                             <FolderGit2
-                              size={19}
-                              className="flex-none text-ring"
+                              size={16}
+                              className="flex-none text-foreground"
                               aria-hidden="true"
                             />
                           ) : (
                             <Folder
-                              size={19}
+                              size={16}
                               className="flex-none text-muted-foreground"
                               aria-hidden="true"
                             />
                           )}
                           <span
                             className={cn(
-                              'min-w-0 flex-1 truncate text-[14px]',
-                              entry.isRepo ? 'font-semibold text-foreground' : 'text-foreground',
+                              'min-w-0 flex-1 truncate type-primary text-foreground',
+                              entry.isRepo && 'font-medium text-text-strong',
                             )}
                           >
                             {entry.name}
                           </span>
                           <ChevronRight
-                            size={18}
-                            className="flex-none text-muted-foreground"
+                            size={14}
+                            className="flex-none text-text-faint"
                             aria-hidden="true"
                           />
                         </button>
                         {entry.isRepo && (
-                          <button
+                          <Button
                             type="button"
-                            data-pressable
-                            className="h-8 w-[132px] flex-none rounded-[9px] text-[12.5px] leading-none font-semibold text-foreground inset-ring inset-ring-border-strong group-hover:bg-primary group-hover:text-primary-foreground group-hover:inset-ring-0"
+                            variant="outline"
+                            size="xs"
                             disabled={busy}
                             onClick={() => void pickPath(entry.path)}
                             aria-label={`Use repository ${entry.name}`}
                           >
                             Use repository
-                          </button>
+                          </Button>
                         )}
                       </div>
                     ),
                   )}
               </div>
-              <div className="border-t border-border bg-muted/50 px-6 pt-[18px] pb-[22px]">
-                <p className="text-[12.5px] leading-none font-semibold text-muted-foreground">
+              <div className={cn('border-t border-border-strong py-4', embedded ? 'px-4' : 'px-6')}>
+                <p className="type-secondary font-medium text-foreground">
                   {browsedRepoPath
                     ? 'Use this folder, or another path'
                     : 'Or use a repository path'}
                 </p>
-                <div className="mt-[11px] flex gap-3 max-sm:flex-col">
+                <div className="mt-2 flex gap-2 max-sm:flex-col">
                   <Input
                     id="repo-machine-path"
                     aria-label={machinePathLabel}
                     aria-describedby="repo-machine-path-trust"
                     className={cn(
-                      'h-[38px] rounded-[9px] border-0 bg-background px-[13px] font-mono text-[13px] text-foreground inset-ring inset-ring-border placeholder:text-muted-foreground',
+                      'font-mono',
                       // The offered path is what the button will act on, so it reads as
                       // content rather than as the usual dim hint.
                       browsedRepoPath && 'placeholder:text-foreground',
                     )}
                     value={manualPath}
-                    placeholder={browsedRepoPath ?? 'Absolute project path'}
+                    placeholder={
+                      browsedRepoPath ?? 'Full path, for example /home/ada/projects/lantern'
+                    }
                     disabled={writing || !machineReady}
                     onChange={(e) => setManualPath(e.currentTarget.value)}
                     onKeyDown={(e) => {
@@ -968,11 +900,10 @@ export function RepoPickerModal({
                     }}
                   />
                   <Button
-                    className="h-[38px] rounded-[9px] border-0 bg-primary px-[15px] text-[12.5px] font-semibold text-primary-foreground disabled:bg-transparent disabled:text-muted-foreground disabled:inset-ring disabled:inset-ring-border max-sm:w-full"
                     disabled={writing || !machineReady || manualTarget === ''}
                     onClick={() => void pickManual()}
                   >
-                    <Check size={16} />
+                    <Check aria-hidden="true" />
                     Use repository
                   </Button>
                 </div>
@@ -1078,7 +1009,7 @@ function RepositoryPickerFrame({
     >
       <DialogContent
         ref={rootRef}
-        className="flex max-h-[calc(100dvh-48px)] w-full max-w-[calc(100%-24px)] flex-col gap-0 overflow-hidden rounded-[14px] border-0 bg-popover p-0 text-foreground shadow-popover sm:max-w-[1100px] [&>button]:right-6 [&>button]:top-[22px] [&>button]:size-7 [&>button]:rounded-lg [&>button]:text-muted-foreground"
+        className="flex max-h-[calc(100dvh-48px)] w-full max-w-[calc(100%-24px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[880px]"
       >
         {children}
       </DialogContent>
@@ -1164,13 +1095,13 @@ function EditRow({
   onCancel: () => void
 }): JSX.Element {
   return (
-    <div className="border-t border-border bg-muted px-6 py-[9px]">
-      <div className="flex items-center gap-[13px]">
+    <div className="bg-wash px-6 py-1.5">
+      <div className="flex items-center gap-2">
         {icon}
         <Input
           autoFocus
           aria-label={label}
-          className="h-8 min-w-0 flex-1 rounded-[7px] border-0 bg-background px-[10px] font-mono text-[13px] text-foreground inset-ring-[1.5px] inset-ring-ring placeholder:text-muted-foreground"
+          className="h-7 min-w-0 flex-1 font-mono"
           value={value}
           placeholder={placeholder}
           disabled={busy}
@@ -1189,33 +1120,25 @@ function EditRow({
             }
           }}
         />
-        <button
+        <Button
           type="button"
-          data-pressable
-          className="h-8 flex-none rounded-[9px] bg-primary px-[13px] text-[12.5px] leading-none font-semibold text-primary-foreground disabled:bg-transparent disabled:text-muted-foreground disabled:inset-ring disabled:inset-ring-border"
+          variant="outline"
+          size="sm"
           disabled={busy || value.trim() === ''}
           onClick={onCommit}
         >
           {commitLabel}
-        </button>
-        <button
-          type="button"
-          data-pressable
-          className="h-8 flex-none rounded-[9px] px-[11px] text-[12.5px] leading-none font-semibold text-muted-foreground inset-ring inset-ring-border disabled:opacity-50"
-          disabled={busy}
-          onClick={onCancel}
-        >
+        </Button>
+        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
       {error && (
-        <p role="alert" className="mt-2 pl-8 text-[12.5px] leading-[1.4] text-destructive">
+        <p role="alert" className="mt-1 pl-6 type-secondary text-destructive">
           {error}
         </p>
       )}
-      {!error && warning && (
-        <p className="mt-2 pl-8 text-[12.5px] leading-[1.4] text-warning">{warning}</p>
-      )}
+      {!error && warning && <p className="mt-1 pl-6 type-secondary text-warning">{warning}</p>}
     </div>
   )
 }

@@ -18,6 +18,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { syncPoolFixture } from '@/test-support/pool-fixture'
 import { RepoScanFlow } from './RepoScanFlow'
+import { chosenMachine, openMachines } from './test-machine-select'
 
 const browse = vi.fn(async (input?: { path?: string; machineId?: string }) => ({
   path: `/home/${input?.machineId ?? 'user'}`,
@@ -105,14 +106,12 @@ const open = (machines: unknown[]): void => {
 describe('the repo screen offers only machines that can host a repo', () => {
   it('leaves the server-only coordinator out of the picker', async () => {
     open([COORDINATOR, LAPTOP, SLEEPING])
-    const select = (await screen.findByLabelText('Machine')) as HTMLSelectElement
-    const options = [...select.querySelectorAll('option')]
+    const options = await openMachines()
 
-    expect(options.map((o) => o.value)).toEqual(['mango', 'kiwi'])
     // OFFLINE IS NOT INCAPABLE: kiwi is still on the list, disabled and labelled,
     // because bringing it online is advice the operator can act on.
     expect(options.map((o) => o.textContent)).toEqual(['mango', 'kiwi (offline)'])
-    expect(options.map((o) => o.disabled)).toEqual([false, true])
+    expect(options.map((o) => o.getAttribute('aria-disabled') === 'true')).toEqual([false, true])
     // ...and the coordinator's absence is stated, not silent.
     expect(screen.getByText(/can't host repositories/)).toBeTruthy()
     expect(screen.getByText(/source/)).toBeTruthy()
@@ -120,8 +119,7 @@ describe('the repo screen offers only machines that can host a repo', () => {
 
   it('auto-picks a capable machine, never the coordinator', async () => {
     open([COORDINATOR, LAPTOP])
-    const select = (await screen.findByLabelText('Machine')) as HTMLSelectElement
-    expect(select.value).toBe('mango')
+    expect(await chosenMachine()).toBe('mango')
     // And the browse it fires goes to the machine that can answer it.
     expect(browse).toHaveBeenCalledWith({ includeHidden: false, machineId: 'mango' })
   })
@@ -134,11 +132,11 @@ describe('the repo screen offers only machines that can host a repo', () => {
 })
 
 describe('the empty state says WHICH situation the operator is in', () => {
-  it('only a coordinator: names it, and says to pair a daemon machine', async () => {
+  it('only a coordinator: names it, and says to add a machine that runs agents', async () => {
     open([COORDINATOR])
     expect(await screen.findByText(/No machine can host a repository yet/)).toBeTruthy()
     expect(screen.getByText(/runs only the Podium server/)).toBeTruthy()
-    expect(screen.getByText(/Pair a machine that runs the Podium daemon/)).toBeTruthy()
+    expect(screen.getByText(/Add a machine that runs agents/)).toBeTruthy()
     // The advice that would waste the operator's time is absent.
     expect(screen.queryByText(/is offline — its folders/)).toBeNull()
   })
@@ -164,6 +162,6 @@ describe('the empty state says WHICH situation the operator is in', () => {
     expect(notice.textContent).toContain(`kiwi · ${presence}`)
     expect(browse).not.toHaveBeenCalled()
     expect(screen.queryByText(/No machine can host a repository/)).toBeNull()
-    expect(screen.queryByText(/Pair a machine that runs the Podium daemon/)).toBeNull()
+    expect(screen.queryByText(/Add a machine that runs agents/)).toBeNull()
   })
 })

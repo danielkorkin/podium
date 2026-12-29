@@ -3,6 +3,7 @@ import '@/test-support/mock-core-store-handle'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RepoScanFlow } from './RepoScanFlow'
+import { chooseMachine, chosenMachine, openMachines } from './test-machine-select'
 
 const addRepo = vi.fn(async () => [])
 const addMany = vi.fn(async () => ({ repos: [], failed: [] }))
@@ -132,11 +133,9 @@ describe('RepoScanFlow machine selection', () => {
   it('offers only real machines — no "this machine" server-filesystem option', async () => {
     render(<RepoScanFlow onClose={() => {}} onDone={() => {}} />)
 
-    const select = (await screen.findByLabelText('Machine')) as HTMLSelectElement
-    const options = [...select.querySelectorAll('option')]
-    expect(options.map((o) => o.value)).toEqual(['podium-host', 'vmi34'])
-    expect(options.some((o) => /this machine/i.test(o.textContent ?? ''))).toBe(false)
-    expect(select.value).toBe('podium-host')
+    expect(await chosenMachine()).toBe('podium-host')
+    const options = await openMachines()
+    expect(options.map((o) => o.textContent)).toEqual(['podium-host', 'vmi34'])
   })
 
   it('browses the DEFAULT machine through its daemon on open', async () => {
@@ -150,7 +149,7 @@ describe('RepoScanFlow machine selection', () => {
   it('re-browses the newly selected machine as you navigate', async () => {
     render(<RepoScanFlow onClose={() => {}} onDone={() => {}} />)
 
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     await waitFor(() =>
       expect(browse).toHaveBeenCalledWith({ includeHidden: false, machineId: 'vmi34' }),
     )
@@ -167,23 +166,23 @@ describe('RepoScanFlow machine selection', () => {
   it('offers familiar parent, back, and forward navigation', async () => {
     render(<RepoScanFlow onClose={() => {}} onDone={() => {}} />)
 
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
-    const back = screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement
-    const forward = screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement
-    expect(back.disabled).toBe(true)
+    await chooseMachine('vmi34')
+    const back = () => screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement
+    const forward = () => screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement
+    expect(back().disabled).toBe(true)
     expect(await screen.findByRole('button', { name: 'Open parent folder /home' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Open folder src' }))
-    await waitFor(() => expect(back.disabled).toBe(false))
-    fireEvent.click(back)
-    await waitFor(() => expect(forward.disabled).toBe(false))
+    await waitFor(() => expect(back().disabled).toBe(false))
+    fireEvent.click(back())
+    await waitFor(() => expect(forward().disabled).toBe(false))
   })
 
   it('adds a discovered git repo directly without first navigating into it', async () => {
     const onClose = vi.fn()
     const onDone = vi.fn()
     render(<RepoScanFlow onClose={onClose} onDone={onDone} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
 
     // A discovered repo is directly addable; opening the folder remains a separate action.
     const add = await screen.findByRole('button', { name: 'Use repository myrepo' })
@@ -198,7 +197,7 @@ describe('RepoScanFlow machine selection', () => {
   it('scans from the browsed folder plus the machine (POD-855 atPath)', async () => {
     render(<RepoScanFlow onClose={() => {}} onDone={() => {}} />)
 
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     await screen.findByRole('button', { name: 'Open folder src' })
     fireEvent.click(screen.getByRole('button', { name: 'Scan this folder' }))
 
@@ -215,7 +214,7 @@ describe('RepoScanFlow machine selection', () => {
     const onDone = vi.fn()
     render(<RepoScanFlow onClose={() => {}} onDone={onDone} />)
 
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     const dialog = screen.getByRole('dialog')
     fireEvent.click(await screen.findByRole('button', { name: 'Scan this folder' }))
 
@@ -238,7 +237,7 @@ describe('RepoScanFlow machine selection', () => {
     const onDone = vi.fn()
     render(<RepoScanFlow onClose={onClose} onDone={onDone} />)
 
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     fireEvent.change(screen.getByLabelText('Repo path on vmi34'), {
       target: { value: '/home/vmi34/podium' },
     })
@@ -254,7 +253,7 @@ describe('RepoScanFlow machine selection', () => {
   it('offers the browsed folder itself once you have navigated INTO a repo (POD-1236)', async () => {
     const onDone = vi.fn()
     render(<RepoScanFlow onClose={() => {}} onDone={onDone} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
 
     const use = screen.getByRole('button', { name: 'Use repository' }) as HTMLButtonElement
     expect(use.disabled).toBe(true) // home listing is not a repo — nothing to offer
@@ -267,7 +266,9 @@ describe('RepoScanFlow machine selection', () => {
     // Typing takes over the offer, and clearing hands it back.
     fireEvent.change(field, { target: { value: 'relative/path' } })
     fireEvent.click(use)
-    expect(await screen.findByText('Repo path must be absolute')).toBeTruthy()
+    expect(
+      await screen.findByText('Enter the full path, starting from the root of the disk'),
+    ).toBeTruthy()
     fireEvent.change(field, { target: { value: '' } })
     expect(use.disabled).toBe(false)
 
@@ -280,8 +281,8 @@ describe('RepoScanFlow machine selection', () => {
 
   it('restores the onboarding machine and browsed folder after unmount', async () => {
     const first = render(<RepoScanFlow onboarding onClose={() => {}} onDone={() => {}} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
-    fireEvent.click(screen.getByRole('button', { name: /^On this machine/ }))
+    await chooseMachine('vmi34')
+    fireEvent.click(screen.getByRole('radio', { name: /^On this machine/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder src' }))
     await waitFor(() =>
       expect(browse).toHaveBeenCalledWith({
@@ -295,7 +296,7 @@ describe('RepoScanFlow machine selection', () => {
 
     render(<RepoScanFlow onboarding onClose={() => {}} onDone={() => {}} />)
 
-    expect(((await screen.findByLabelText('Machine')) as HTMLSelectElement).value).toBe('vmi34')
+    expect(await chosenMachine()).toBe('vmi34')
     await waitFor(() =>
       expect(browse).toHaveBeenCalledWith({
         path: '/home/vmi34/src',
@@ -306,7 +307,7 @@ describe('RepoScanFlow machine selection', () => {
   })
   it('restores scan results and selections, then keeps the draft cleared after completion', async () => {
     const first = render(<RepoScanFlow onboarding onClose={() => {}} onDone={() => {}} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     fireEvent.click(await screen.findByRole('button', { name: 'Scan this folder' }))
     fireEvent.click(await screen.findByText('known'))
     fireEvent.click(screen.getByText('fresh'))
@@ -338,7 +339,7 @@ describe('RepoScanFlow machine selection', () => {
   it('creates a repository in the browsed folder and completes activation', async () => {
     const onDone = vi.fn()
     render(<RepoScanFlow onClose={() => {}} onDone={onDone} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     await screen.findByRole('button', { name: 'Open folder src' })
 
     fireEvent.click(screen.getByRole('button', { name: 'New repository' }))
@@ -359,7 +360,7 @@ describe('RepoScanFlow machine selection', () => {
   it('creates a plain folder and stays open, re-listing so it can be stepped into', async () => {
     const onDone = vi.fn()
     render(<RepoScanFlow onClose={() => {}} onDone={onDone} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     await screen.findByRole('button', { name: 'Open folder src' })
     browse.mockClear()
 
@@ -384,7 +385,7 @@ describe('RepoScanFlow machine selection', () => {
 
   it('renames a folder from its right-click menu', async () => {
     render(<RepoScanFlow onClose={() => {}} onDone={() => {}} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
 
     // Rename is a menu item, not a control sitting on every row: it is rare next
     // to "open" and "use", and a per-row button reads as an invitation.
@@ -409,7 +410,7 @@ describe('RepoScanFlow machine selection', () => {
   it('takes Escape as cancelling the name, not as closing the picker', async () => {
     const onClose = vi.fn()
     render(<RepoScanFlow onClose={onClose} onDone={() => {}} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
     await screen.findByRole('button', { name: 'Open folder src' })
 
     fireEvent.click(screen.getByRole('button', { name: 'New repository' }))
@@ -424,7 +425,7 @@ describe('RepoScanFlow machine selection', () => {
   })
   it('offers a repo row its own actions in the menu, and a plain folder fewer', async () => {
     render(<RepoScanFlow onClose={() => {}} onDone={() => {}} />)
-    fireEvent.change(await screen.findByLabelText('Machine'), { target: { value: 'vmi34' } })
+    await chooseMachine('vmi34')
 
     fireEvent.contextMenu(await screen.findByRole('button', { name: 'Open folder myrepo' }))
     expect(await screen.findByRole('menuitem', { name: 'Use repository' })).toBeTruthy()

@@ -1,9 +1,11 @@
 import { GitBranch, Globe } from 'lucide-react'
 import type { JSX } from 'react'
 import { useId, useMemo, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/ui/states'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
 import type { RepoCandidate } from './ranking'
@@ -119,13 +121,15 @@ export function RepoScanResults({
 
   const content = (
     <>
-      <DialogHeader className="flex-row items-start justify-between gap-3 border-b border-border px-4 pt-3.5 pb-3">
+      <DialogHeader className="flex-row items-start justify-between gap-3 border-b border-border px-6 pt-5 pb-3">
         <div className="min-w-0">
-          <DialogTitle className="text-base font-semibold text-foreground">
+          <DialogTitle className="type-title font-semibold text-text-strong">
             Repositories found
           </DialogTitle>
-          <div className="mt-1 break-words font-mono text-sm text-foreground">{scannedPath}</div>
-          <div className="mt-1 text-xs text-muted-foreground">
+          <div className="mt-1 break-words font-mono type-primary text-foreground">
+            {scannedPath}
+          </div>
+          <div className="mt-1 type-secondary text-muted-foreground">
             {candidates.length} found
             {groups.already.length > 0 && ` · ${groups.already.length} already added`}
           </div>
@@ -133,18 +137,20 @@ export function RepoScanResults({
       </DialogHeader>
 
       {error && (
-        <div className="border-b border-border-strong px-4 py-3">
+        <div className="border-b border-border px-6 py-3">
           <SetupError>{error}</SetupError>
         </div>
       )}
 
-      <div className="min-h-[200px] flex-1 overflow-y-auto px-2 py-1.5">
+      <div className="min-h-[200px] flex-1 overflow-y-auto px-4 py-1.5">
         {candidates.length === 0 && (
-          <div className="p-3 text-xs text-text-dim">No git repositories found in this folder.</div>
+          <EmptyState title="No git repositories found in this folder">
+            Go back and scan a folder above it, or make a new repository.
+          </EmptyState>
         )}
         {groups.already.length > 0 && (
           <Section
-            title="ALREADY ADDED"
+            title="Already added"
             kind="already"
             group={groups.already}
             selected={selected}
@@ -154,7 +160,7 @@ export function RepoScanResults({
         )}
         {groups.found.length > 0 && (
           <Section
-            title="FOUND — NOT ADDED YET"
+            title="Found, not added yet"
             kind="found"
             group={groups.found}
             selected={selected}
@@ -164,7 +170,7 @@ export function RepoScanResults({
         )}
         {groups.hidden.length > 0 && (
           <Section
-            title="HIDDEN / SYSTEM"
+            title="Hidden and system"
             kind="found"
             group={groups.hidden}
             selected={selected}
@@ -174,8 +180,8 @@ export function RepoScanResults({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
-        <div className="min-w-0 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 border-t border-border px-6 py-4">
+        <div className="min-w-0 type-primary text-muted-foreground">
           {changeLabel === '' ? (
             'Nothing selected yet'
           ) : (
@@ -195,17 +201,16 @@ export function RepoScanResults({
           )}
         </div>
         <div className="flex flex-none items-center gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={onBack} disabled={saving}>
+          <Button type="button" variant="outline" onClick={onBack} disabled={saving}>
             Back
           </Button>
           <Button
             type="button"
-            size="sm"
             variant={remove.length > 0 && add.length === 0 ? 'destructive' : 'default'}
             disabled={saving || changeLabel === ''}
             onClick={() => onApply({ add, remove })}
           >
-            {saving ? 'Saving...' : changeLabel === '' ? 'No changes' : changeLabel}
+            {saving ? 'Saving…' : changeLabel === '' ? 'No changes' : changeLabel}
           </Button>
         </div>
       </div>
@@ -275,7 +280,7 @@ function Section({
   return (
     <div className="mb-3">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-popover px-2 pt-2 pb-1.5">
-        <span className="text-xs font-semibold tracking-wide text-muted-foreground">
+        <span className="type-secondary font-medium text-muted-foreground">
           {title} <span className="text-text-dim">({group.length})</span>
         </span>
         <Button
@@ -303,10 +308,9 @@ function Section({
             key={c.path}
             className={cn(
               'grid cursor-pointer grid-cols-[auto_auto_1fr_auto] items-center gap-2.5 rounded-md border py-1.5 px-2 transition-colors max-md:grid-cols-[auto_1fr_auto]',
-              fate === 'remove' &&
-                'border-destructive/25 bg-destructive/[0.06] hover:bg-destructive/10',
-              fate === 'add' && 'border-primary/25 bg-primary/[0.06] hover:bg-primary/10',
-              (fate === 'keep' || fate === 'ignore') && 'border-transparent hover:bg-muted',
+              fate === 'remove' && 'border-destructive/25 bg-destructive/8 hover:bg-destructive/10',
+              fate === 'add' && 'border-border-strong bg-wash hover:bg-wash-strong',
+              (fate === 'keep' || fate === 'ignore') && 'border-transparent hover:bg-wash',
             )}
           >
             <Checkbox
@@ -318,7 +322,7 @@ function Section({
             <label htmlFor={`${rowIdBase}-${i}`} className="contents cursor-pointer">
               <span
                 className={cn(
-                  'text-sm',
+                  'type-primary',
                   fate === 'remove'
                     ? 'text-muted-foreground line-through decoration-destructive/50'
                     : 'text-foreground',
@@ -326,40 +330,31 @@ function Section({
               >
                 {c.name}
               </span>
-              <span className="min-w-0 truncate font-mono text-xs text-text-dim max-md:col-[2/4] max-md:row-2">
+              <span className="min-w-0 truncate font-mono type-secondary text-text-dim max-md:col-[2/4] max-md:row-2">
                 {c.path}
               </span>
             </label>
             <span className="inline-flex items-center gap-1.5">
               <FateChip fate={fate} status={c.status} alsoOn={c.alsoOn} />
               {c.status === 'candidate' && (c.alsoOn?.length ?? 0) > 0 && (
-                <span
-                  className="whitespace-nowrap rounded border border-border px-1.5 text-xs text-muted-foreground"
-                  title={`Same repo as on ${c.alsoOn?.join(', ')}`}
-                >
+                <Badge variant="outline" title={`Same repo as on ${c.alsoOn?.join(', ')}`}>
                   also on {c.alsoOn?.[0]}
-                </span>
+                </Badge>
               )}
               {c.branch && (
-                <span
-                  className="inline-flex items-center gap-0.5 whitespace-nowrap rounded border border-border px-1.5 text-xs text-muted-foreground max-md:hidden"
-                  title="branch"
-                >
+                <Badge variant="outline" className="max-md:hidden" title="branch">
                   <GitBranch size={11} /> {c.branch}
-                </span>
+                </Badge>
               )}
               {c.hasOrigin && (
-                <span
-                  className="inline-flex items-center gap-0.5 whitespace-nowrap rounded border border-border px-1.5 text-xs text-muted-foreground max-md:hidden"
-                  title="has remote"
-                >
+                <Badge variant="outline" className="max-md:hidden" title="has remote">
                   <Globe size={11} /> origin
-                </span>
+                </Badge>
               )}
               {c.worktreeCount > 0 && (
-                <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded border border-border px-1.5 text-xs text-muted-foreground max-md:hidden">
+                <Badge variant="outline" className="max-md:hidden">
                   +{c.worktreeCount} wt
-                </span>
+                </Badge>
               )}
             </span>
           </div>
@@ -380,30 +375,20 @@ function FateChip({
   status?: RepoCandidate['status']
   alsoOn?: string[]
 }): JSX.Element | null {
-  if (fate === 'remove')
-    return (
-      <span className="whitespace-nowrap rounded border border-destructive/40 bg-destructive/10 px-1.5 text-xs font-medium text-destructive">
-        will be removed
-      </span>
-    )
-  if (fate === 'add')
-    return (
-      <span className="whitespace-nowrap rounded border border-primary/40 bg-primary/10 px-1.5 text-xs font-medium text-primary">
-        will be added
-      </span>
-    )
+  if (fate === 'remove') return <Badge variant="destructive">will be removed</Badge>
+  if (fate === 'add') return <Badge>will be added</Badge>
   if (fate === 'keep')
     return (
-      <span
-        className="whitespace-nowrap rounded border border-border px-1.5 text-xs text-muted-foreground"
+      <Badge
+        variant="outline"
         title={
           status === 'auto-registered' && alsoOn?.length
-            ? `Added automatically — same repo as on ${alsoOn.join(', ')}`
+            ? `Added automatically: same repository as on ${alsoOn.join(', ')}`
             : undefined
         }
       >
         {status === 'auto-registered' ? 'added automatically' : 'added'}
-      </span>
+      </Badge>
     )
   return null
 }

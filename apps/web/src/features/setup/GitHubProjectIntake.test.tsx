@@ -246,7 +246,7 @@ describe('GitHub project intake', () => {
 
     expect(await screen.findByText('Sign in to GitHub CLI')).toBeTruthy()
     expect(screen.getByText('gh auth login')).toBeTruthy()
-    expect(screen.getByText('Authorize GitHub first')).toBeTruthy()
+    expect(screen.getByText('Your repositories appear here')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy sign-in command' })).toBeTruthy()
     expect(
       (screen.getByRole('textbox', { name: 'Search GitHub repositories' }) as HTMLInputElement)

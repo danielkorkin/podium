@@ -5,6 +5,7 @@ import type { MachineId } from '@podium/model'
 import { asMachineId, HOST_REPOS, isAbsoluteMachinePath, machinesFor } from '@podium/model'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LoadingState } from '@/components/ui/states'
 import { useSettingsCatalog, useSettingsDraftSeed } from '@/features/settings/readers'
 import { useSettingsClient } from '@/features/settings/stable-access'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
@@ -86,7 +87,7 @@ export function RepoScanFlow(props: RepoScanFlowProps): JSX.Element {
     props.onboarding ? LOCAL_PROJECT_INTAKE_DRAFT_KEY : null,
     readLocalProjectDraft,
   )
-  if (seed.loading) return <p role="status">Loading setup…</p>
+  if (seed.loading) return <LoadingState />
   return <RepoScanFlowBody {...props} initialDraft={seed.value} />
 }
 
@@ -300,7 +301,7 @@ function RepoScanFlowBody({
       }
       finish(add.length + remove.length)
     } catch (e) {
-      setAddError(formatAppError(e, 'Could not save repos'))
+      setAddError(formatAppError(e, 'Could not save the repositories'))
       setAdding(false)
     }
   }

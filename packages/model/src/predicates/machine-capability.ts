@@ -182,7 +182,7 @@ export function machineExclusionNote<M extends HandoffMachine & { name?: string 
   }
   if (summary.awaitingFirstConnection.length > 0) {
     parts.push(
-      `${plural(summary.awaitingFirstConnection.length, 'machine is', 'machines are')} waiting for a first daemon connection`,
+      `${plural(summary.awaitingFirstConnection.length, 'machine has', 'machines have')} not connected yet`,
     )
   }
   // No names and no detail: §3.2's oracle rule. A denied machine's hidden state
