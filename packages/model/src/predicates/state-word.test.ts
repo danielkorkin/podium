@@ -211,7 +211,9 @@ describe('taskWord (D6)', () => {
 
   it('an open decision and an explicit needs-human flag read Needs you', () => {
     expect(taskWord({ ...open, type: 'decision' })).toBe('needs-you')
-    expect(taskWord({ ...open, type: 'decision', blocked: true })).toBe('needs-you')
+    // Nothing to decide until its blockers are done.
+    expect(taskWord({ ...open, type: 'decision', blocked: true })).toBe('blocked')
+    expect(taskWord({ ...open, needsHuman: true, blocked: true })).toBe('blocked')
     expect(taskWord({ ...open, type: 'decision', closedReason: 'done' })).toBe('done')
     expect(taskWord({ ...open, needsHuman: true })).toBe('needs-you')
   })

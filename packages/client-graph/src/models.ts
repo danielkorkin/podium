@@ -187,6 +187,7 @@ import {
   type OwnFacts,
   ownFactsOf,
   type RollupInputs,
+  unitOwnOf,
 } from './worklist/rollup'
 import { fleetOf, type SidebarSessionFacts, unstarted } from './worklist/sidebar-row'
 import type { VisibleInputs } from './worklist/visible'
@@ -1327,50 +1328,78 @@ export class IssueModel extends EntityModel {
    * comes with its issue.
    */
   private stubTaskProgress(): TaskProgress | null {
-    let total = 0,
-      done = 0,
-      liveAgents = 0
-    const top = this.host.collections.childIds(this.id)
-    if (top === LOADING) throw LOADING
-    const seen = new Set([this.id]),
-      stack = [...top]
-    while (stack.length) {
-      const id = stack.pop()!
-      if (seen.has(id)) continue
-      seen.add(id)
-      const stub = here(this.host.stub(id))
-      if (!stub || stub.archived || stub.deletedAt || stub.isDraftVessel) continue
-      total++
-      if (isFinished(stub)) done++
-      if (omitGone(this.host.row('issue', id, 'mark')) !== LOADING)
-        liveAgents += this.host.issueObject(id).confirmedWorkingAgents
-      const children = this.host.collections.childIds(id)
-      if (children === LOADING) throw LOADING
-      stack.push(...children)
-    }
-    return total ? { total, done, liveAgents } : null
+    return this.countTasks(
+      (id) => {
+        const children = this.host.collections.childIds(id)
+        if (children === LOADING) throw LOADING
+        return children
+      },
+      (id) => here(this.host.stub(id)),
+      (id) => omitGone(this.host.row('issue', id, 'mark')) !== LOADING,
+    )
   }
 
   /** A fixture without a device store: the rows it supplies are all there is. */
   private residentTaskProgress(): TaskProgress | null {
+    return this.countTasks(
+      (id) => this.host.relations.many('issue', id, 'treeChildren'),
+      (id) => {
+        const row = omitGone(this.host.row('issue', id)) as LoadedRow<SliceIssue>
+        if (row === LOADING) throw LOADING
+        return row
+      },
+      () => true,
+    )
+  }
+
+  /**
+   * THE SIDEBAR'S COUNT (`unitsOf`, `worklist/rollup.ts`), over whichever rows
+   * the caller reads: tasks, not the phases and parents that group them. A
+   * phase, a proposal and an abandoned or moved-on task are not counted, and a
+   * task with counted tasks below it is counted by those.
+   */
+  private countTasks(
+    childIds: (id: string) => Iterable<string>,
+    read: (id: string) => IssueStub | SliceIssue | undefined,
+    inMemory: (id: string) => boolean,
+  ): TaskProgress | null {
     let total = 0,
       done = 0,
       liveAgents = 0
-    const seen = new Set([this.id]),
-      stack = [...this.host.relations.many('issue', this.id, 'treeChildren')]
-    while (stack.length) {
-      const id = stack.pop()!
-      if (seen.has(id)) continue
-      seen.add(id)
-      const row = omitGone(this.host.row('issue', id)) as LoadedRow<SliceIssue>
-      if (row === LOADING) throw LOADING
-      if (!row || row.archived || row.deletedAt || row.isDraftVessel) continue
-      total++
-      if (isFinished(row)) done++
-      liveAgents += this.host.issueObject(id).confirmedWorkingAgents
-      stack.push(...this.host.relations.many('issue', id, 'treeChildren'))
+    const seen = new Set([this.id])
+    /** Whether any counted member sits at or below these children. */
+    const walk = (parent: string): boolean => {
+      let members = false
+      for (const id of childIds(parent)) {
+        if (seen.has(id)) continue
+        seen.add(id)
+        const row = read(id)
+        if (!row || row.archived || row.deletedAt || row.isDraftVessel) continue
+        const held = inMemory(id)
+        if (held) liveAgents += this.host.issueObject(id).confirmedWorkingAgents
+        if (row.stage === 'proposed') continue
+        const vacated =
+          held &&
+          this.host.relations.size('issue', id, 'spinOffs') > 0 &&
+          !this.host.issueObject(id).hasPresentSession
+        const own = unitOwnOf(row as Pick<SliceIssue, 'stage' | 'closedReason' | 'type'>, vacated)
+        const below = walk(id)
+        if (own.unit && !below) {
+          total++
+          if (own.done) done++
+        }
+        members ||= own.member || below
+      }
+      return members
     }
-    return total ? { total, done, liveAgents } : null
+    walk(this.id)
+    return total || liveAgents ? { total, done, liveAgents } : null
+  }
+
+  /** Any of its own sessions in memory still on the task. */
+  @lazy private get hasPresentSession(): boolean {
+    for (const session of this.sessions.ready) if (session.open) return true
+    return false
   }
 
   // Links: all reverse dependency edges, including their declared type.

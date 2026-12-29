@@ -12,8 +12,9 @@ import {
   createCommandPalette,
 } from '@podium/client-graph/command-launch-views'
 import type { MobxPool } from '@podium/client-graph/pool'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { asIssueId, asSessionId, asUserId } from '@podium/model/browser'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { runInAction } from 'mobx'
 import { Profiler } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -363,4 +364,58 @@ it('releases each opening across fifty palette cycles without growing reachable 
     opening.mockRestore()
     closing.mockRestore()
   }
+})
+
+it('goes to the next one who needs me, from the list the bell reads', async () => {
+  const fixture = createSidebarFixture(12, Date.now(), false, 'palette-next-need')
+  render(
+    <StoreProvider
+      principal={asClientPrincipal(asUserId('palette-next-need'))}
+      config={{ httpOrigin: 'http://offline.invalid', wsClientUrl: 'ws://offline.invalid' }}
+      api={fixture.api}
+      createReplicaFn={() => fixture.replica}
+      attachRuntime={(runtime) =>
+        attachWorklistPool(runtime, (error) => {
+          throw error
+        })
+      }
+      networkEnabled={false}
+      onFatalError={(message) => {
+        throw new Error(message)
+      }}
+    >
+      <ConfirmProvider>
+        <Capture />
+        <CommandPalette />
+      </ConfirmProvider>
+    </StoreProvider>,
+  )
+  const step = async () => {
+    await act(async () => referenceState(runtime).setPaletteOpen(true))
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'needs me' } })
+    const row = screen
+      .getAllByRole('option')
+      .find((option) => option.getAttribute('data-command-id') === 'action:next-needs-you')
+    await act(async () => fireEvent.click(row!))
+  }
+  await act(async () => {
+    for (const [n, minutes] of [
+      [1, 5],
+      [6, 50],
+    ] as const)
+      fixture.patch('session', `synthetic-session-${n}`, {
+        agentState: {
+          phase: 'needs_user',
+          since: new Date(Date.now() - minutes * 60_000).toISOString(),
+          need: { kind: 'question' },
+        },
+      })
+  })
+  await waitFor(() => expect(pool).not.toBeNull())
+  const order = runInAction(() => needsYou(pool!).entries.map((entry) => entry.sessionId))
+  expect(order).toEqual(['synthetic-session-6', 'synthetic-session-1'])
+  await step()
+  expect(runtime.ui.paneA).toBe('synthetic-session-6')
+  await step()
+  expect(runtime.ui.paneA).toBe('synthetic-session-1')
 })

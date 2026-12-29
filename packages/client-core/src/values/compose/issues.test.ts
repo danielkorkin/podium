@@ -103,7 +103,7 @@ describe('pending decision — merge is distinguishable from review', () => {
     const i = issue('POD-2', { stage: 'review' })
     expect(issuePendingDecision(i)).toBe('review')
     expect(issuePendingMergeCommits(i)).toBe(0)
-    expect(pendingDecisionLabel(i, 'review')).toBe('needs review')
+    expect(pendingDecisionLabel(i, 'review')).toBe('Needs you · review')
   })
 
   it.each([

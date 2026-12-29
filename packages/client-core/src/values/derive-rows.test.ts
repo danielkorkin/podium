@@ -146,7 +146,7 @@ describe('rowMotionPhase — aggregate row phase (#41)', () => {
       expect(rowStatusLine(row, NOW)).toBe('ready to merge · 3')
     })
 
-    it('reads "needs review" when there is nothing to land', () => {
+    it('reads "Needs you · review" when there is nothing to land', () => {
       // A design/doc/artifact deliverable, and work already merged: both are a
       // review decision, neither is a merge.
       for (const git of [
@@ -156,7 +156,7 @@ describe('rowMotionPhase — aggregate row phase (#41)', () => {
       ]) {
         const row = issueRow([done()], false, reviewIssue({ gitState: git }))
         expect(rowPendingDecision(row)).toBe('review')
-        expect(rowStatusLine(row, NOW)).toBe('needs review')
+        expect(rowStatusLine(row, NOW)).toBe('Needs you · review')
       }
     })
 
@@ -340,7 +340,7 @@ describe('rowStatusLine — task status, separate from agent activity', () => {
         container({ total: 2, done: 0, working: 0, waiting: 1, todo: 1 }),
         NOW,
       ),
-    ).toBe('0/2 subtasks done · 1 waiting')
+    ).toBe('0/2 subtasks done · 1 idle')
     expect(
       rowStatusLine(
         container({ total: 2, done: 2, working: 0, waiting: 0, todo: 0 }),
@@ -360,7 +360,7 @@ describe('rowStatusLine — task status, separate from agent activity', () => {
       const row = issueRow([errored()], false, reviewIssue)
       expect(rowPendingDecision(row)).toBe('review')
       expect(rowErrorLine(row)).toBe('agent overloaded')
-      expect(rowStatusLine(row, NOW)).toBe('needs review')
+      expect(rowStatusLine(row, NOW)).toBe('Needs you · review')
     })
 
     it('beats a merge decision too', () => {

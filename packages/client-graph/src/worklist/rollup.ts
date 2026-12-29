@@ -104,9 +104,9 @@ function idleKindOf(session: SliceSession): unknown {
   return stateOf(session)?.idle?.kind
 }
 
-/** `idleVerdictNeedsHuman` (`model/src/predicates/idle-verdict.ts`). */
+/** `idleVerdictAsksHuman` (`model/src/predicates/idle-verdict.ts`). */
 function idleNeedsHuman(kind: unknown): boolean {
-  return kind === 'question' || kind === 'approval' || kind === 'interrupted'
+  return kind === 'question' || kind === 'approval'
 }
 
 /** `idleVerdictFinishedTurn` (same file). */
@@ -994,8 +994,8 @@ export function ownAttentionPartOf(
       }
     }
   }
-  // A coordinated row's own explicit requests ask as its decision does (POD-2171).
-  if (coordinator !== null && facts.requests) deciding = true
+  // A row's own explicit requests ask as its decision does.
+  if (facts.requests) deciding = true
   const orderFor = (id: string): SidebarSessionOrder =>
     (seats.get(id) as SeatVerdict).sidebarOrder as SidebarSessionOrder
   const sessionIds = sortedSidebarSessions(
@@ -1387,7 +1387,7 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
     get deciding() {
       if (!ready()) return false
       const facts = self.ownFacts
-      if (facts.requests && self.ownAttention.coordinated) return true
+      if (facts.requests) return true
       if (facts.decision === null || (!facts.finished && self.ownAttention.working)) return false
       return facts.decision !== 'review' ||
         (!facts.continuedByField && (self.openOwn || !self.tip.found))

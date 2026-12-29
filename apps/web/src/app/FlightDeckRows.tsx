@@ -126,7 +126,7 @@ export function sessionSearchText(session: SessionView): string {
         agent.type,
         agent.anonymous ? null : agent.id.slice(0, 8),
         'native',
-        agent.working ? 'working' : 'waiting',
+        agent.working ? 'working' : 'idle',
       ]
         .filter(Boolean)
         .join(' '),

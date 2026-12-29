@@ -8,7 +8,7 @@ import { rowVoice as previousVoice } from './voice.before.test.fixture'
 
 const base: RowVoiceInput = {
   decision: null,
-  phase: 'queued',
+  needs: null,
   working: false,
   showsChildProgress: false,
   progress: null,
@@ -57,17 +57,39 @@ describe('Work voice projections', () => {
                       progress,
                       continuation,
                     }
-                    const expected = previousVoice(input)
-                    expect(rowVoice(input)).toEqual(expected)
-                    expect(rowVoiceState(input).word).toBe(expected.word)
+                    // What needs a person says so in one phrase with its reason;
+                    // every other word, tone and tally is as it was.
+                    const previous = previousVoice(input)
+                    const needs =
+                      decision === 'merge'
+                        ? 'approve'
+                        : (decision ?? (phase === 'waiting' ? 'answer' : null))
+                    const expected =
+                      previous.tone === 'needs'
+                        ? { ...previous, word: `Needs you · ${needs}` }
+                        : previous
+                    expect(rowVoice({ ...input, needs })).toEqual(expected)
+                    expect(rowVoiceState({ ...input, needs }).word).toBe(expected.word)
                   }
+  })
+
+  it('says an interrupted agent was stopped by the person, and never that it needs them', () => {
+    expect(rowVoice({ ...base, stoppedByYou: true })).toMatchObject({
+      tone: 'idle',
+      word: 'Stopped by you',
+    })
+    // Another agent at work, or a real need, says more.
+    expect(rowVoice({ ...base, stoppedByYou: true, working: true }).word).toBe('Working')
+    expect(rowVoice({ ...base, stoppedByYou: true, needs: 'failed' }).word).toBe(
+      'Needs you · failed',
+    )
   })
 
   it('reads progress for the word only when a finished child set can change it', () => {
     for (const patch of [
-      { decision: 'review' as const },
-      { decision: 'merge' as const },
-      { phase: 'waiting' as const },
+      { decision: 'review' as const, needs: 'review' as const },
+      { decision: 'merge' as const, needs: 'approve' as const },
+      { needs: 'answer' as const },
       { working: true },
       { awaitingFirstPrompt: true },
       { showsChildProgress: false },
@@ -137,7 +159,7 @@ describe('Work voice projections', () => {
     let voice: ReturnType<typeof rowVoice> | undefined
     let stopVoice: (() => void) | undefined
     try {
-      expect(word).toBe('Needs review')
+      expect(word).toBe('Needs you · review')
       expect(progress).not.toHaveBeenCalled()
       expect(timing).not.toHaveBeenCalled()
       stopVoice = autorun(() => {
@@ -155,7 +177,7 @@ describe('Work voice projections', () => {
           }),
         ] as never,
       })
-      expect(word).toBe('Needs review')
+      expect(word).toBe('Needs you · review')
       expect(voice).toEqual({ tone: 'needs', word, sub: '· 1/2' })
       pool.apply({ type: 'update', rows: [issue('root')] as never })
       expect(word).toBe('In progress')

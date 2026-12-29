@@ -1,5 +1,10 @@
 import { withKeyedInputs } from '@podium/client-core/test-support/keyed-inputs'
-import { missionIndexStats } from '@podium/client-core/values'
+import {
+  emptyWorkspace,
+  missionIndexStats,
+  openTab,
+  workspaceKeyFor,
+} from '@podium/client-core/values'
 import { missions } from '@podium/client-graph/mission'
 import { MobxPool } from '@podium/client-graph/pool'
 import { createPoolProjection } from '@podium/client-graph/runtime-pool'
@@ -289,5 +294,83 @@ afterEach(() => {
       observableRequiresReaction: false,
     })
     vi.restoreAllMocks()
+  }
+})
+
+it('opening a task that needs me lands on its longest-waiting agent, unless the remembered tab waits', () => {
+  const at = (hour: number) => `2026-11-01T${String(hour).padStart(2, '0')}:00:00Z`
+  const pool = new MobxPool({ selectedIssueId: null, coarseNow: Date.parse(at(12)) })
+  const agent = (id: string, phase: object) => ({
+    kind: 'session' as const,
+    id,
+    value: {
+      sessionId: id,
+      issueId: 'task',
+      cwd: '/synthetic',
+      status: 'live',
+      archived: false,
+      agentKind: 'claude-code',
+      createdAt: at(1),
+      lastActiveAt: at(11),
+      agentState: phase,
+    } as never,
+  })
+  const asks = (hour: number) => ({
+    phase: 'needs_user',
+    since: at(hour),
+    need: { kind: 'question' },
+  })
+  const working = { phase: 'working', since: at(11) }
+  const rows = (long: object, short: object) => [
+    {
+      kind: 'issue' as const,
+      id: 'task',
+      value: {
+        id: 'task',
+        seq: 1,
+        title: 'Task',
+        stage: 'in_progress',
+        audience: 'human',
+        repoPath: '/synthetic',
+        deps: [],
+        createdAt: at(1),
+        updatedAt: at(1),
+      } as never,
+    },
+    agent('busy', working),
+    agent('short', short),
+    agent('long', long),
+  ]
+  pool.apply({ type: 'replace', rows: rows(asks(5), asks(9)) })
+
+  const key = workspaceKeyFor({ missionRootId: 'task' as never })
+  /** The tab opening the task shows; undefined leaves the saved layout as it was. */
+  const opened = (remembered: string | null): unknown => {
+    const store = {
+      workspaces:
+        remembered === null
+          ? {}
+          : { [key]: openTab(emptyWorkspace(key), remembered as never, { permanent: true }) },
+      batchGesture: (fn: () => void) => fn(),
+      navigateWorkspace: vi.fn((_intent: { tabId?: unknown }) => false),
+      markIssueRead: vi.fn(async () => {}),
+    }
+    const runtime = withKeyedInputs({
+      getSnapshot: () => store,
+      subscribe: () => () => {},
+    }) as unknown as Parameters<typeof createPoolWorkActions>[1]
+    createPoolWorkActions(pool, runtime, vi.fn()).selectIssue('task')
+    return store.navigateWorkspace.mock.lastCall?.[0].tabId
+  }
+  try {
+    expect(opened(null)).toBe('long')
+    expect(opened('busy')).toBe('long')
+    // The one I was reading waits too: its layout comes back untouched.
+    expect(opened('short')).toBeNull()
+    // Nobody waits: the saved layout as before.
+    pool.apply({ type: 'replace', rows: rows(working, working) })
+    expect(opened('busy')).toBeNull()
+  } finally {
+    pool.dispose()
   }
 })

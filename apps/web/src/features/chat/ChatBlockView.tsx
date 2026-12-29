@@ -13,7 +13,12 @@ import {
 } from '@podium/client-core/values'
 import { codexQuestionReplyText } from '@podium/harness/browser'
 import { machinePathBasename, resolveMachinePath } from '@podium/model'
-import type { SessionId, TranscriptItem } from '@podium/model/browser'
+import {
+  needsYouLabel,
+  type SessionId,
+  STOPPED_BY_YOU_LABEL,
+  type TranscriptItem,
+} from '@podium/model/browser'
 import {
   ChevronRight,
   Clock,
@@ -730,7 +735,7 @@ const ChatBlockRow = observer(function ChatBlockRow({
           <div className="asked-you" data-attention={planApproval ? 'plan' : 'question'}>
             <div className="asked-you-label">
               <MessageCircleQuestion size={11} aria-hidden="true" />
-              {planApproval ? 'Plan ready · needs you' : 'Needs your input'}
+              {planApproval ? needsYouLabel('approve') : needsYouLabel('answer')}
               <span className="asked-you-tool">
                 {item.toolName ? (mcpLabel(item.toolName) ?? item.toolName) : 'a question'}
               </span>
@@ -801,7 +806,7 @@ const ChatBlockRow = observer(function ChatBlockRow({
         <span className="transcript-interrupt-stop" aria-hidden="true">
           □
         </span>
-        <span>Interrupted by you</span>
+        <span>{STOPPED_BY_YOU_LABEL}</span>
         <BlockClock ts={item.ts} />
         <span className="transcript-interrupt-rule" />
       </div>

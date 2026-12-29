@@ -18,7 +18,7 @@ describe('placeInFullOrder (POD-2074 folder reorder)', () => {
 
 const base: RowVoiceInput = {
   decision: null,
-  phase: 'queued',
+  needs: null,
   working: false,
   showsChildProgress: false,
   progress: null,
@@ -27,15 +27,15 @@ const base: RowVoiceInput = {
 
 describe('rowVoice (POD-2074 status map)', () => {
   it('reserves bronze for what needs you and blue for working', () => {
-    expect(rowVoice({ ...base, decision: 'review' })).toMatchObject({
+    expect(rowVoice({ ...base, decision: 'review', needs: 'review' })).toMatchObject({
       tone: 'needs',
-      word: 'Needs review',
+      word: 'Needs you · review',
     })
-    expect(rowVoice({ ...base, phase: 'waiting' })).toMatchObject({
+    expect(rowVoice({ ...base, needs: 'answer' })).toMatchObject({
       tone: 'needs',
-      word: 'Waiting on you',
+      word: 'Needs you · answer',
     })
-    expect(rowVoice({ ...base, working: true, phase: 'working' })).toMatchObject({
+    expect(rowVoice({ ...base, working: true })).toMatchObject({
       tone: 'working',
       word: 'Working',
     })
@@ -44,7 +44,7 @@ describe('rowVoice (POD-2074 status map)', () => {
 
   it('tallies two or more subtasks and settles a finished set', () => {
     const progress = { done: 3, total: 7 }
-    expect(rowVoice({ ...base, phase: 'waiting', progress }).sub).toBe('· 3/7')
+    expect(rowVoice({ ...base, needs: 'answer', progress }).sub).toBe('· 3/7')
     expect(rowVoice({ ...base, progress: { done: 0, total: 1 } }).sub).toBeNull()
     expect(
       rowVoice({ ...base, showsChildProgress: true, progress: { done: 3, total: 3 } }),
@@ -59,9 +59,9 @@ describe('rowVoice (POD-2074 status map)', () => {
     } as unknown as RowVoiceInput['issue']
     expect(rowVoice({ ...base, issue: done })).toMatchObject({ tone: 'done', word: 'Done' })
     expect(rowVoice({ ...base, issue: cancelled })).toMatchObject({ tone: 'closed' })
-    expect(rowVoice({ ...base, issue: done, decision: 'merge' })).toEqual({
+    expect(rowVoice({ ...base, issue: done, decision: 'merge', needs: 'approve' })).toEqual({
       tone: 'needs',
-      word: 'Ready to merge',
+      word: 'Needs you · approve',
       sub: null,
     })
   })

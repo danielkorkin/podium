@@ -8,12 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { makeIssue } from '@/lib/test-issue'
-import {
-  aheadCount,
-  cardAge,
-  issueCardStateSlots,
-  issueStateWord,
-} from './issue-card'
+import { aheadCount, cardAge, issueCardStateSlots, issueStateWord } from './issue-card'
 import { DEFAULT_DISPLAY } from './issues-display'
 
 const badges = DEFAULT_DISPLAY.badges
@@ -33,7 +28,6 @@ describe('issueCardStateSlots — rank', () => {
 
   it('ranks needs-you above blocked, blocked above live, live above merge', () => {
     const issue = makeIssue({
-      needsHuman: true,
       blocked: true,
       sessionSummary: { total: 3, byPhase: { working: 2 } },
       gitState: {
@@ -44,12 +38,9 @@ describe('issueCardStateSlots — rank', () => {
         dirtyFiles: 0,
       },
     })
-    expect(issueCardStateSlots(issue, { badges, workingAgents: 2 }).map((s) => s.kind)).toEqual([
-      'needs-human',
-      'blocked',
-      'live',
-      'merge',
-    ])
+    expect(
+      issueCardStateSlots(issue, { badges, workingAgents: 2, needs: 'failed' }).map((s) => s.kind),
+    ).toEqual(['needs-human', 'blocked', 'live', 'merge'])
   })
 
   it('ranks every state fact above the Display-menu badges', () => {
@@ -135,7 +126,7 @@ describe('aheadCount', () => {
 describe('issueStateWord — the one word a dense row has space for', () => {
   it('takes the top of the same ranked list the card walks', () => {
     expect(issueStateWord(makeIssue({ needsHuman: true }), 0)).toEqual({
-      text: 'needs you',
+      text: 'Needs you',
       tone: 'attention',
     })
     expect(

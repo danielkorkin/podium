@@ -14,6 +14,7 @@
  * All variants are perfectly still after their entry morph — the working mark
  * is the only ongoing motion, and only while the agent computes.
  */
+import { NEEDS_YOU_LABEL, needsYouCountLabel } from '@podium/model/browser'
 import type { CSSProperties, JSX } from 'react'
 import { cn } from '@/lib/utils'
 import { usePhaseMorph } from './usePhaseMorph'
@@ -47,7 +48,7 @@ export function StatusBadge({
       <span
         key="dot"
         role="img"
-        aria-label="waiting on you"
+        aria-label={NEEDS_YOU_LABEL}
         className={cn(
           'absolute -top-1 -right-1 size-2.5 rounded-full',
           morph && 'morph-pop',
@@ -65,7 +66,7 @@ export function StatusBadge({
       <span
         key={`count:${count}`}
         role="img"
-        aria-label={`${count} waiting on you`}
+        aria-label={needsYouCountLabel(count ?? 0)}
         className={cn(base, 'px-[3px] font-bold', morph && 'morph-pop', className)}
         style={{
           fontSize: 7.5,

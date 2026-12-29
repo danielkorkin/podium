@@ -133,13 +133,13 @@ describe('computeEpicProgress (#198)', () => {
   it('returns null when the issue has no descendants', () => {
     expect(computeEpicProgress([issue({ id: 'e' })], 'e')).toBeNull()
   })
-  it('counts done/total across the whole descendant subtree', () => {
+  it('counts the tasks of the whole subtree, not the parents that hold them', () => {
     const epic = issue({ id: 'e' })
     const c1 = issue({ id: 'c1', parentId: 'e', stage: 'done' })
     const c2 = issue({ id: 'c2', parentId: 'e', stage: 'in_progress' })
     const grandchild = issue({ id: 'g', parentId: 'c2', stage: 'done' })
     const p = computeEpicProgress([epic, c1, c2, grandchild], 'e')
-    expect(p).toEqual({ total: 3, done: 2, liveAgents: 0 })
+    expect(p).toEqual({ total: 2, done: 2, liveAgents: 0 })
   })
   it('counts confirmed working agents, not descendant tasks with attached sessions', () => {
     const epic = issue({ id: 'e' })

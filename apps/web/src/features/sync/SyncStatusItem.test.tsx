@@ -152,7 +152,7 @@ describe('SyncStatusItem', () => {
     live.undelivered = 1
     live.refused = 1
     view()
-    expect(screen.getByTestId('sync-review-words').textContent).toBe('2 need review')
+    expect(screen.getByTestId('sync-review-words').textContent).toBe('2 changes not saved')
   })
 
   it('carries the review count as a pill beside a condition', () => {
@@ -174,7 +174,7 @@ describe('SyncStatusItem', () => {
     expect(screen.getByTestId('sync-panel')).toBeTruthy()
     expect(screen.getByTestId('message-notice-list')).toBeTruthy()
     expect(screen.getByTestId('outbox-recovery-list')).toBeTruthy()
-    expect(screen.getByText('Needs review · 2')).toBeTruthy()
+    expect(screen.getAllByText('2 changes not saved').length).toBeGreaterThan(0)
   })
 
   it('puts the sections that apply in the panel, and only those', () => {
@@ -191,7 +191,7 @@ describe('SyncStatusItem', () => {
     expect(panel.querySelector('[aria-label="Outgoing"]')?.textContent).toContain(
       '2 changes saved on this device',
     )
-    expect(panel.querySelector('[aria-label="Needs review"]')).toBeNull()
+    expect(panel.querySelector('[aria-label="Not saved"]')).toBeNull()
     expect(panel.querySelector('[aria-label="Incoming"]')).toBeNull()
   })
 
@@ -224,8 +224,8 @@ describe('SyncStatusItem', () => {
 describe('announcement', () => {
   it('names the condition and the count, never the percent', () => {
     expect(announcement('catching-up', 0, 0)).toBe('Syncing')
-    expect(announcement('offline', 3, 2)).toBe('Offline, 3 queued, 2 need review')
-    expect(announcement(null, 0, 1)).toBe('1 needs review')
+    expect(announcement('offline', 3, 2)).toBe('Offline, 3 queued, 2 changes not saved')
+    expect(announcement(null, 0, 1)).toBe('1 change not saved')
     expect(announcement('up-to-date', 0, 0)).toBe('Up to date')
     expect(announcement(null, 0, 0)).toBe('')
   })

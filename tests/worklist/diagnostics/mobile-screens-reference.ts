@@ -573,12 +573,23 @@ export function expectMobileScreens(
     const working = confirmedWorkingAgentCountsByIssue(issues, sessions, source.coarseNow)
     // These pure record counts belong to the publication, independent of the
     // selected mission or board options. Mission-only comparisons need none.
+    const byId = new Map(issues.map((issue) => [issue.id as string, issue]))
+    const sessionsOf = new Map<string, typeof sessions>()
+    for (const session of sessions) {
+      const id = String(session.issueId)
+      sessionsOf.set(id, [...(sessionsOf.get(id) ?? []), session])
+    }
     totals = {
       working,
       progress: taskProgressMap(
         issues.filter((issue) => !issue.archived && !issue.deletedAt && !issue.isDraftVessel),
         issues.map((issue) => issue.id),
         working,
+        new Set(
+          issues
+            .filter((issue) => isVacatedOrigin(issue, sessionsOf.get(issue.id) ?? [], byId))
+            .map((issue) => issue.id),
+        ),
       ),
     }
     boardFacts.set(source, totals)

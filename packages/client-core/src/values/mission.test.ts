@@ -2247,8 +2247,8 @@ describe('deckViewEmptyLine', () => {
    * reads as "nothing here" when the truth is "all of it is waiting on you".
    */
   it('counts the agents the other tab has, when Working is what emptied the column', () => {
-    expect(deckViewEmptyLine('working', 3)).toBe('No agent is working — 3 are waiting on you.')
-    expect(deckViewEmptyLine('working', 1)).toBe('No agent is working — 1 is waiting on you.')
+    expect(deckViewEmptyLine('working', 3)).toBe('No agent is working — 3 need you.')
+    expect(deckViewEmptyLine('working', 1)).toBe('No agent is working — 1 needs you.')
     // Nobody is waiting either: the plain sentence, with no count to explain.
     expect(deckViewEmptyLine('working', 0)).toBe('No agent in this mission is working right now.')
     // The count belongs to `Working` alone — it is the tab that lost them.
@@ -2645,7 +2645,7 @@ describe('presenceNote', () => {
       issue('a', { stage: 'review' }),
       [sess('s', { issueId: 'a', status: 'exited' })],
       'review',
-      'Waiting for your review · agent stopped',
+      'Needs you · review · agent stopped',
     ],
     [
       // Another session moved it to review (POD-2313): no agent of its own ended.
@@ -2653,7 +2653,7 @@ describe('presenceNote', () => {
       issue('a', { stage: 'review' }),
       [],
       'review',
-      'Waiting for your review · no agent on it',
+      'Needs you · review · no agent on it',
     ],
     ['planned work', issue('a', { stage: 'planning' }), [], 'ready', 'Ready to start'],
     ['backlogged work', issue('a', { stage: 'backlog' }), [], 'ready', 'Ready to start'],

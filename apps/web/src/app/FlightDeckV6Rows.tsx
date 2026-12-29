@@ -5,8 +5,16 @@ import { LOADING } from '@podium/client-graph/loading'
 import type { FullDeck, FullDeckTask } from '@podium/client-graph/mission-full-deck'
 import { settled } from '@podium/client-graph/mission-view'
 import type { SessionModel } from '@podium/client-graph/models'
+import type { MobxPool } from '@podium/client-graph/pool'
 import { observer } from '@podium/client-graph/react'
-import { SESSION_WORD_LABEL, TASK_WORD_LABEL } from '@podium/model/browser'
+import { agentNeedsYou, taskNeedsYou } from '@podium/client-graph/worklist/needs-you'
+import {
+  needsYouLabel,
+  SESSION_WORD_LABEL,
+  STOPPED_BY_YOU_LABEL,
+  sessionStoppedByYou,
+  TASK_WORD_LABEL,
+} from '@podium/model/browser'
 import { ArrowUpRight, ChevronDown, ChevronRight, ListTree, Lock } from 'lucide-react'
 import {
   type CSSProperties,
@@ -37,6 +45,7 @@ import {
   useFlightDeckWindow,
 } from './flight-deck-window'
 import { useSessionHovered } from './session-hover'
+import { useWorklistPool } from './store-worklist-pool'
 import { TEAM_FORMS_SESSION_ANCHOR } from './TeamFormsTip'
 
 const STRIP_HEIGHT = 32
@@ -308,7 +317,7 @@ export const FlightDeckV6Task = observer(function FlightDeckV6Task({
                   {task.word === 'working' ? (
                     <WorkingWord label={TASK_WORD_LABEL.working} seed={task.row.displayRef} />
                   ) : (
-                    TASK_WORD_LABEL[task.word]
+                    taskWordLabel(task)
                   )}
                 </span>
               </TaskBody>
@@ -502,6 +511,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
   const [editing, setEditing] = useState(false)
   const [nativeOpen, setNativeOpen] = useState(false)
   const nativeId = useId()
+  const pool = useWorklistPool()
   const pointed = useSessionHovered(session.sessionId)
   const natives = nativeSubagentRows(session)
   const name = sessionDisplayName(session)
@@ -537,7 +547,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
             className="flight-v6-session-open deck-agent"
             data-pressable
             aria-pressed={active}
-            title={[name, session.displayRef, seat, SESSION_WORD_LABEL[session.word]]
+            title={[name, session.displayRef, seat, sessionWordLabel(session, pool)]
               .filter(Boolean)
               .join(' · ')}
             onClick={() => onOpen(false)}
@@ -659,6 +669,22 @@ function WorkingWord({ label, seed }: { label: string; seed: string }) {
   )
 }
 
+/** The state word, and for one that needs you the reason, from the shared list. */
+function taskWordLabel(task: FullDeckTask): string {
+  const { word } = task
+  if (word !== 'needs-you' && word !== 'error') return TASK_WORD_LABEL[word]
+  const reason = taskNeedsYou(task.deck.screen.pool, task.id)
+  return reason === null ? TASK_WORD_LABEL[word] : needsYouLabel(reason)
+}
+
+function sessionWordLabel(session: SessionModel & SessionView, pool: MobxPool | null): string {
+  const { word } = session
+  if (word === 'idle' && sessionStoppedByYou(session)) return STOPPED_BY_YOU_LABEL
+  if (word !== 'needs-you' && word !== 'error') return SESSION_WORD_LABEL[word]
+  const reason = pool ? agentNeedsYou(pool, session.sessionId) : null
+  return reason === null ? SESSION_WORD_LABEL[word] : needsYouLabel(reason)
+}
+
 /** Only this small timer subscribes to the shared clock. Working deliberately
  * omits the accumulated base: D5 shows this turn, Done shows the total. */
 const SessionState = observer(function SessionState({
@@ -666,6 +692,7 @@ const SessionState = observer(function SessionState({
 }: {
   session: SessionModel & SessionView
 }) {
+  const pool = useWorklistPool()
   const word = session.word
   const since = session.stateSinceMs
   return (
@@ -673,7 +700,7 @@ const SessionState = observer(function SessionState({
       {word === 'working' ? (
         <WorkingWord label={SESSION_WORD_LABEL.working} seed={session.sessionId} />
       ) : (
-        <span>{SESSION_WORD_LABEL[word]}</span>
+        <span>{sessionWordLabel(session, pool)}</span>
       )}
       {word === 'working' && Number.isFinite(since) && since > 0 && (
         <PhaseTimer phase="working" sinceMs={since} size={10} showSpinner={false} mutedWorking />

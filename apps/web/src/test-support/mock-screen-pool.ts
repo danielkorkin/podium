@@ -1,4 +1,5 @@
 // Machines are read as machine models (POD-6644): their classes load with the fixture.
+import { fixtureNeeds } from './fake-board-pool'
 import '@podium/client-graph/synced-models'
 import { isDeepStrictEqual } from 'node:util'
 import { boardCards } from '@podium/client-graph/issue-board-cards'
@@ -718,6 +719,8 @@ function useFixturePool(): MobxPool {
         },
         view: (name: string, _factory: unknown): unknown => {
           const fixture = pool as unknown as Record<string, unknown>
+          if (name === 'worklist.needsYou')
+            return fixtureNeeds((id) => live.current.issues.find((row) => row.id === id))
           if (name === 'chatItemMessages')
             return {
               message: (sessionId: string, itemId: string) =>

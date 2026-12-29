@@ -13,8 +13,9 @@ import type { SessionView } from '@podium/client-core/session-values'
 import { motionPhase } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
 import { issueCheckout } from '@podium/client-graph/project-github'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import type { IssueId } from '@podium/model/browser'
-import { isFinished } from '@podium/model/browser'
+import { isFinished, needsYouLabel } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
 import { Fragment, type JSX, useState } from 'react'
@@ -89,7 +90,9 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
       : motionPhase(session, issue),
   )
   const working = phases.filter((phase) => phase === 'working').length
-  const needsYou = issue.needsHuman || phases.includes('waiting')
+  const pool = useWorklistPool()
+  const need = pool ? needsYou(pool).forTask(issue.id)[0] : undefined
+  const asks = pool ? need !== undefined : issue.needsHuman || phases.includes('waiting')
   return (
     <header className="flex h-10 flex-none items-center gap-2 border-hairline-bar border-b bg-bar px-3">
       <ScreenRefreshMark refreshing={page?.views.row(issue.id).refreshing ?? false} />
@@ -136,7 +139,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
 
       {/* TRANSIENT URGENCY ONLY (POD-635). This band is always on screen, so it
           carries the two facts that decide whether this task is your next move:
-          is it waiting on you, and is anything computing.
+          does it need you, and is anything computing.
 
           It used to carry the git chip too — branch, merge axis, dirty count —
           while the rail's Branch section carried the same three, three hundred
@@ -144,12 +147,12 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
           is that one git fact is never restated in two places, and the band
           repeating what the rail already said is what made the top of the page
           read as an instrument cluster rather than the start of a document. */}
-      {(needsYou || working > 0) && (
+      {(asks || working > 0) && (
         <div className="ml-1 flex min-w-0 items-center gap-2.5 self-center border-hairline-bar border-l py-1 pl-2.5">
-          {needsYou && (
+          {asks && (
             <span className="flex flex-none items-center gap-1.5 text-[11px] leading-none text-attention">
               <span className="size-[5px] rounded-full bg-attention" aria-hidden="true" />
-              needs you
+              {needsYouLabel(need?.reason)}
             </span>
           )}
           {working > 0 && (

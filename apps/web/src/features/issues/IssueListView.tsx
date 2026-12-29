@@ -1,6 +1,7 @@
 import type { PoolBoardData } from '@podium/client-graph/issue-board-schema'
 import { observer } from '@podium/client-graph/react'
-import type { IssueId, IssueStage } from '@podium/model/browser'
+import { taskNeedsYou } from '@podium/client-graph/worklist/needs-you'
+import { type IssueId, type IssueStage, needsYouLabel } from '@podium/model/browser'
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import {
   type JSX,
@@ -10,6 +11,7 @@ import {
   useMemo,
   useRef,
 } from 'react'
+import { useWorklistPool } from '@/app/store-worklist-pool'
 import { NotSavedMark } from '@/components/NotSavedMark'
 import { Badge } from '@/components/ui/badge'
 import { memberDisplayName, useMemberRoster } from '@/lib/member-roster'
@@ -30,6 +32,15 @@ const MemberAvatar = observer(function MemberAvatar({ memberId }: { memberId?: s
     <AssigneeAvatar assignee={memberId} name={memberDisplayName(roster, memberId)} />
   ) : (
     <AssigneeAvatar />
+  )
+})
+
+/** Why this row needs me, in the shared words; nothing when it does not. */
+const ListRowNeed = observer(function ListRowNeed({ id }: { id: IssueId }) {
+  const pool = useWorklistPool()
+  const reason = pool ? taskNeedsYou(pool, id) : null
+  return reason === null ? null : (
+    <span className="flex-none text-[11px] text-attention">{needsYouLabel(reason)}</span>
   )
 })
 
@@ -291,6 +302,7 @@ function VirtualStageRows({
                         epic
                       </span>
                     )}
+                    <ListRowNeed id={issue.id} />
                     {m.subProgress && (
                       <span className="flex-none font-mono text-[11px] text-muted-foreground tabular-nums">
                         {m.subProgress.done}/{m.subProgress.total}

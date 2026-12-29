@@ -10,11 +10,14 @@ import {
   issueLanding,
   issueStatusLabel,
   issueStatusOf,
+  type NeedsYouReason,
+  needsYouLabel,
+  STOPPED_BY_YOU_LABEL,
 } from '@podium/model/browser'
-import type { SidebarRowValues, SidebarTiming } from './sidebar-row'
+import type { SidebarRowValues } from './sidebar-row'
 
 export type RowTone =
-  /** Needs review, waiting on you, ready to merge: bisque dot, bronze word. */
+  /** Needs you, for any reason: bisque dot, bronze word. */
   | 'needs'
   /** An agent is computing: the shared working mark. */
   | 'working'
@@ -35,7 +38,7 @@ export type RowTone =
 
 /** What line 2 says, in the calm design's vocabulary (POD-2074): one tone, one
  * word, and an optional sub-fact. The old status sentence stays the filter's
- * haystack, so typing "needs review" or "2 working" still finds a row. */
+ * haystack, so typing "needs you" or "2 working" still finds a row. */
 export interface RowVoice {
   tone: RowTone
   word: string
@@ -45,7 +48,10 @@ export interface RowVoice {
 
 export interface RowVoiceInput {
   decision: 'merge' | 'review' | null
-  phase: SidebarTiming['phase']
+  /** Why the row needs you, for its longest wait (`needs-you.ts`); null when it does not. */
+  needs: NeedsYouReason | null
+  /** Its agent was interrupted by the person and has not run since. */
+  stoppedByYou?: boolean
   working: boolean
   awaitingFirstPrompt?: boolean
   showsChildProgress: boolean
@@ -58,6 +64,10 @@ export interface RowVoiceInput {
  * this state; only a displayed voice asks for the trailing detail. */
 export interface RowVoiceState extends RowVoice {
   fraction: 'detail' | 'settled' | null
+}
+
+function needsYouState(reason: NeedsYouReason): RowVoiceState {
+  return { tone: 'needs', word: needsYouLabel(reason), sub: null, fraction: 'detail' }
 }
 
 export function rowVoiceState(input: RowVoiceInput): RowVoiceState {
@@ -74,16 +84,7 @@ export function rowVoiceState(input: RowVoiceInput): RowVoiceState {
       fraction: null,
     }
   // A finished branch awaiting merge still needs you.
-  const decision = input.decision
-  if (decision === 'merge')
-    return {
-      tone: 'needs',
-      word: 'Ready to merge',
-      sub: null,
-      fraction: 'detail',
-    }
-  if (decision === 'review')
-    return { tone: 'needs', word: 'Needs review', sub: null, fraction: 'detail' }
+  if (input.decision !== null && input.needs !== null) return needsYouState(input.needs)
   if (status === 'done') {
     // A merge-action landing names where it went and what (POD-2151).
     const landing = issueLanding(issue)
@@ -98,9 +99,10 @@ export function rowVoiceState(input: RowVoiceInput): RowVoiceState {
   }
   if (status === 'cancelled' || status === 'duplicate' || status === 'superseded')
     return { tone: 'closed', word: ISSUE_STATUS_LABELS[status], sub: null, fraction: null }
-  if (input.phase === 'waiting')
-    return { tone: 'needs', word: 'Waiting on you', sub: null, fraction: 'detail' }
+  if (input.needs !== null) return needsYouState(input.needs)
   if (input.working) return { tone: 'working', word: 'Working', sub: null, fraction: 'detail' }
+  if (input.stoppedByYou)
+    return { tone: 'idle', word: STOPPED_BY_YOU_LABEL, sub: null, fraction: 'detail' }
   if (input.awaitingFirstPrompt) return { tone: 'draft', word: 'Draft', sub: null, fraction: null }
   if (input.showsChildProgress) {
     const progress = input.progress
@@ -150,7 +152,7 @@ export function rowVoice(input: RowVoiceInput): RowVoice {
  * dot becomes its face, and its status word becomes what it is doing (its
  * murmur) or, with asks open, how many things need the person. Still one
  * status voice: with asks open the face turns attention gold and holds still
- * and the count goes into the words, two yellow marks like a Needs review row.
+ * and the count goes into the words, two yellow marks like any row that needs you.
  */
 export interface ConcertmasterVoice extends RowVoice {
   /** The face's pose. A live gesture moves its eyes, so it is chosen only

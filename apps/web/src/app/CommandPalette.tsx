@@ -16,6 +16,7 @@ import { issueSearch } from '@podium/client-graph/issue-search'
 import { here } from '@podium/client-graph/lookup'
 import { IssueModel } from '@podium/client-graph/models'
 import { projectCheckout, projectGitHubEntries } from '@podium/client-graph/project-github'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { machinePathBasename } from '@podium/model'
 import type { AgentKind, IssueId, SessionId } from '@podium/model/browser'
 import { isSnoozed, snoozeUntil1h, snoozeUntilTomorrow5am } from '@podium/model/browser'
@@ -24,6 +25,7 @@ import {
   AlarmClockOff,
   ArchiveRestore,
   BarChart3,
+  Bell,
   Bot,
   Brain,
   CalendarClock,
@@ -48,6 +50,7 @@ import {
   Trash2,
   Workflow,
 } from 'lucide-react'
+import { runInAction } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -103,6 +106,7 @@ import {
   type PaletteIcon,
 } from './command-palette'
 import { CommandPlaceHint, CommandPlaceTitle } from './command-place-labels'
+import { openNeed } from './open-need'
 import { RIGHT_PANELS } from './RightDock'
 import {
   CLOSE_RIGHT_PANEL,
@@ -284,6 +288,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
     restoreIssue,
     markSessionRead,
     markSessionUnread,
+    navigateToSession,
     setPane,
     setView,
     setSettingsTab,
@@ -636,6 +641,25 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
         run: () => navigator.clipboard?.writeText(id).catch(() => {}),
       })
     }
+
+    // ── Actions: what needs me ────────────────────────────────────────────
+    add({
+      id: 'action:next-needs-you',
+      group: 'action',
+      label: 'Next one who needs me',
+      keywords: ['needs you', 'waiting', 'attention', 'jump', 'answer', 'review', 'failed'],
+      icon: Bell,
+      run: () => {
+        // Read when it runs: the list may have moved since the palette opened.
+        const next =
+          pool &&
+          runInAction(() =>
+            needsYou(pool).next({ sessionId: paneA, issueId: openIssueId ?? selectedIssueId }),
+          )
+        if (next) openNeed(next, { navigateToSession, setOpenIssueId })
+        else toast('Nothing else needs you')
+      },
+    })
 
     // ── Actions: create ───────────────────────────────────────────────────
     add({

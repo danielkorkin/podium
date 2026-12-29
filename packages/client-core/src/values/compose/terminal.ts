@@ -127,11 +127,13 @@ export function pickPaneSession(
  * WHICH SESSION OPENING A TASK SHOWS — the desktop sidebar's rule, shared with
  * the phone's mission screen (POD-2432) so the two can never disagree:
  *
- *   1. the session last shown for this task on THIS device (`remembered`, the
+ *   1. an agent that needs you: the remembered one if it is waiting, else the
+ *      one that has waited longest (`waiting`, POD-222);
+ *   2. the session last shown for this task on THIS device (`remembered`, the
  *      focused tab of the mission's saved workspace — see `rememberedTab`),
  *      while it is still one of `members`;
- *   2. the clicked task's coordinator, then the mission root's (POD-2034);
- *   3. the most recently active member.
+ *   3. the clicked task's coordinator, then the mission root's (POD-2034);
+ *   4. the most recently active member.
  *
  * `members` are the mission's openable sessions (no archived, headless or dock
  * shell rows). Null = nothing to open.
@@ -141,13 +143,29 @@ export function taskOpenSeat(input: {
   remembered: string | null | undefined
   taskCoordinatorSessionId: string | null | undefined
   rootCoordinatorSessionId: string | null | undefined
+  /** The agents that need you on this task, longest wait first (`needsYou`). */
+  waiting?: readonly string[]
 }): SessionId | null {
+  const asking = waitingSeat(input)
+  if (asking !== null) return asking
   return pickPaneSession(
     input.members as SessionView[],
     (input.remembered ?? null) as SessionId | null,
     [],
     [input.taskCoordinatorSessionId, input.rootCoordinatorSessionId],
   )
+}
+
+/** The waiting agent opening a task lands on, or null when none of its members waits. */
+export function waitingSeat(input: {
+  members: readonly Pick<SessionView, 'sessionId'>[]
+  remembered: string | null | undefined
+  waiting?: readonly string[]
+}): SessionId | null {
+  const waiting = (input.waiting ?? []).flatMap(
+    (id) => input.members.find((member) => member.sessionId === id)?.sessionId ?? [],
+  )
+  return waiting.find((id) => id === input.remembered) ?? waiting[0] ?? null
 }
 
 /** When the selected path no longer resolves to a live worktree but still has

@@ -2,7 +2,7 @@ import { useCommands, useRequestClient, useUiValue } from '@podium/client-core/r
 import { isIssueStartable } from '@podium/client-core/values'
 import type { MobxPool } from '@podium/client-graph'
 import { LOADING } from '@podium/client-graph/loading'
-import { omitGone } from '@podium/client-graph/lookup'
+import { epicProgressOf, omitGone } from '@podium/client-graph/lookup'
 import { issueWrites } from '@podium/commands/issues-synced'
 import { machinePathBasename } from '@podium/model'
 import type { IssueComment, IssueId, SessionId } from '@podium/model/browser'
@@ -872,11 +872,8 @@ function IssueDetailsStrip({
     }
   }, [issue.id, issue.updatedAt, loadComments])
   const cells: { label: string; value: string }[] = []
-  if ((issue.childCount ?? 0) > 0)
-    cells.push({
-      label: 'Subissues',
-      value: `${issue.childDoneCount ?? 0}/${issue.childCount} done`,
-    })
+  const progress = epicProgressOf(issue)
+  if (progress) cells.push({ label: 'Tasks', value: `${progress.done}/${progress.total} done` })
   if (comments > 0)
     cells.push({ label: 'Activity', value: `${comments} comment${comments === 1 ? '' : 's'}` })
   if (cells.length === 0) return null

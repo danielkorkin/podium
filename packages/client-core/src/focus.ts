@@ -1,4 +1,4 @@
-import { idleVerdictNeedsHuman, type WorkState } from '@podium/model'
+import { idleVerdictAsksHuman, type WorkState } from '@podium/model'
 import { type SessionView, sessionActivityAt } from './session-values'
 
 export { cardAge, cardAgeNextChangeAt, relativeTime, relativeTimeNextChangeAt } from './age'
@@ -8,7 +8,7 @@ export { cardAge, cardAgeNextChangeAt, relativeTime, relativeTimeNextChangeAt } 
  * should know where they're needed without reading terminals.
  *
  *   needsYou — the agent is blocked on the human (question, permission, plan
- *              approval, retryable error, a turn the human interrupted).
+ *              approval, error). A turn the human interrupted is not one.
  *   idle     — finished or quiet; ordered by recency so "parked just now" beats
  *              "parked last week". A turn that ended with open todos lands here:
  *              it finished, and an unfinished list is not a request (POD-415).
@@ -37,9 +37,9 @@ export function attentionGroup(s: SessionView): AttentionGroup {
   if (phase === 'idle') {
     // Which verdicts are a REQUEST is the model's answer, not a `!== 'done'`
     // test here: 'open_todos' ends the turn like 'done' and is merely reported
-    // (idleVerdictNeedsHuman), so a fleet of agents with leftover list items
+    // (idleVerdictAsksHuman), so a fleet of agents with leftover list items
     // does not fill this group. [POD-415]
-    return idleVerdictNeedsHuman(s.agentState?.idle?.kind) ? 'needsYou' : 'idle'
+    return idleVerdictAsksHuman(s.agentState?.idle?.kind) ? 'needsYou' : 'idle'
   }
   if (phase === 'working' || phase === 'compacting') {
     // A gone or parked process cannot be working, however stale its last phase

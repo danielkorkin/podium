@@ -27,7 +27,13 @@
  * Platform-neutral: no DOM, no storage.
  */
 import { DRAFT_ISSUE_TITLE, type IssueProjection, machinePathBasename } from '@podium/model'
-import { isClosed, isFinished, issueAbandoned, unmergedDeliveryOf } from '@podium/model/browser'
+import {
+  isClosed,
+  isFinished,
+  issueAbandoned,
+  needsYouLabel,
+  unmergedDeliveryOf,
+} from '@podium/model/browser'
 import { type SessionView, sessionActivityAt } from '../../session-values'
 import type { IssueViewModel } from '../issue-type'
 import {
@@ -424,7 +430,7 @@ export function pendingDecisionLabel(
   issue: IssueNavigationModel,
   decision: IssuePendingDecision = 'review',
 ): string {
-  if (decision !== 'merge') return 'needs review'
+  if (decision !== 'merge') return needsYouLabel('review')
   const commits = issuePendingMergeCommits(issue)
   return commits > 0 ? `ready to merge · ${commits}` : 'ready to merge'
 }
@@ -435,7 +441,7 @@ export function pendingDecisionTitle(
   issue: IssueNavigationModel,
   decision: IssuePendingDecision = 'review',
 ): string {
-  if (decision !== 'merge') return 'Waiting on your review'
+  if (decision !== 'merge') return needsYouLabel('review')
   const commits = issuePendingMergeCommits(issue)
   const target = issue.parentBranch || 'its parent branch'
   return commits > 0

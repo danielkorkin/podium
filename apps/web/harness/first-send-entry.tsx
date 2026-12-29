@@ -17,7 +17,7 @@ const folded = params.has('folded')
 
 const rows: { id: string; label: string; tone: RowTone; word: string; active?: boolean }[] = [
   { id: 'POD-12', label: 'Add a dark mode', tone: 'working', word: 'Working', active: true },
-  { id: 'POD-9', label: 'Fix the flaky login test', tone: 'needs', word: 'Waiting on you' },
+  { id: 'POD-9', label: 'Fix the flaky login test', tone: 'needs', word: 'Needs you' },
   { id: 'POD-7', label: 'Draft the release notes', tone: 'done', word: 'Done' },
 ]
 

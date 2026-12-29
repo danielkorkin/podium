@@ -48,6 +48,16 @@ export function idleVerdictNeedsHuman(kind: IdleVerdict['kind'] | undefined): bo
   return kind !== undefined && NEEDS_HUMAN[kind]
 }
 
+/**
+ * Does the stopped agent ASK the human something? Narrower than
+ * {@link idleVerdictNeedsHuman}: a turn the person interrupted asks nothing,
+ * because the person caused it, so it never says "Needs you". The server still
+ * uses the wider question to end a snooze when an agent stops.
+ */
+export function idleVerdictAsksHuman(kind: IdleVerdict['kind'] | undefined): boolean {
+  return kind === 'question' || kind === 'approval'
+}
+
 /** Did the turn reach a natural end? `undefined` stays false: an unclassified
  *  stop is not evidence of completion, and callers used to test `=== 'done'`. */
 export function idleVerdictFinishedTurn(kind: IdleVerdict['kind'] | undefined): boolean {

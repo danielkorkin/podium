@@ -159,10 +159,11 @@ export interface TaskWordParts {
  * The task's OWN request to a human, before its sessions: a decision-type issue
  * or the explicit needs-human flag. An open review is not one here: the offer
  * posted with it is (the deck's rule; the sidebar row differs, see
- * `seat-attention.ts`). A closed task asks nothing of its own.
+ * `seat-attention.ts`). A closed task asks nothing of its own, and neither does
+ * a blocked one: until its blockers are done there is nothing to decide.
  */
 export function taskOwnAsks(task: TaskWordFacts): boolean {
-  if (isFinished(task)) return false
+  if (isFinished(task) || task.blocked === true) return false
   return task.type === 'decision' || task.needsHuman === true
 }
 

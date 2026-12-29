@@ -1,8 +1,6 @@
 import type { IssueViewModel } from '@podium/client-core/replica'
 import { taskStateWord } from '@podium/client-core/values'
-import type {
-  MobileTasksOptions,
-} from '@podium/client-graph/mobile-screens-schema'
+import type { MobileTasksOptions } from '@podium/client-graph/mobile-screens-schema'
 import type { MobileTaskSection } from '../../../../tests/worklist/diagnostics/mobile-task-snapshot'
 import { asIssueId } from '@podium/model'
 import { describe, expect, it } from 'vitest'
@@ -431,7 +429,8 @@ describe('pool task sections', () => {
       )
     ).progressByIssue
 
-    expect(progress.get('root')).toEqual({ total: 2, done: 0, liveAgents: 1 })
+    // One task of work: the child only holds the grandchild.
+    expect(progress.get('root')).toEqual({ total: 1, done: 0, liveAgents: 1 })
     expect(taskStateWord(root, 0, progress.get('root'))).toEqual({
       text: '1 working',
       tone: 'live',

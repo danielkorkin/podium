@@ -29,7 +29,7 @@ import type { SessionView } from '@podium/client-core/session-values'
  */
 import { motionPhase, motionTiming } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
-import { isFinished } from '@podium/model/browser'
+import { isFinished, needsYouCountLabel } from '@podium/model/browser'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
@@ -116,7 +116,7 @@ export const IssueNow = observer(function IssueNow({
         >
           {working > 0
             ? `${working} of ${total} session${total === 1 ? '' : 's'} working`
-            : `${waiting} waiting on you`}
+            : needsYouCountLabel(waiting)}
         </span>
       </div>
 

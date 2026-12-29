@@ -159,7 +159,7 @@ describe('IdSquare square language', () => {
 
     rerender(<IdSquare issue={issue()} state="waiting" badge={{ kind: 'count', count: 2 }} />)
     expect(square().getAttribute('data-badge')).toBe('count')
-    expect(screen.getByRole('img', { name: '2 waiting on you' }).textContent).toBe('2')
+    expect(screen.getByRole('img', { name: '2 need you' }).textContent).toBe('2')
   })
 
   it('opens the task on rail squares before and after selection', () => {

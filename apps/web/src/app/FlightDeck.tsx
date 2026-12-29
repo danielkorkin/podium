@@ -696,7 +696,7 @@ export function ReviewSignpost({
     <SignpostBox
       testId="flight-review"
       icon={<Eye size={12} aria-hidden="true" />}
-      headline="Waiting for your review."
+      headline="Needs you · review"
       detail={`${hadAgent ? 'Its agent has stopped.' : 'No agent is on it.'} Check the work, then close the task or add an agent to continue.`}
       actions={
         <>

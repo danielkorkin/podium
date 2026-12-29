@@ -256,6 +256,23 @@ describe('taskOpenSeat — opening a task, desktop sidebar and phone alike (POD-
     expect(seat(null, null, null)).toBe('worker')
   })
 
+  it('lands on the agent that has waited longest, before the remembered one', () => {
+    const open = (remembered: string | null, waiting: readonly string[]) =>
+      taskOpenSeat({
+        members,
+        remembered,
+        waiting,
+        taskCoordinatorSessionId: null,
+        rootCoordinatorSessionId: 'lead',
+      })
+    expect(open('worker', ['task-lead', 'lead'])).toBe('task-lead')
+    // Unless the remembered one is itself waiting.
+    expect(open('lead', ['task-lead', 'lead'])).toBe('lead')
+    // One that is not a member of this task cannot be opened here.
+    expect(open('worker', ['elsewhere'])).toBe('worker')
+    expect(open('worker', [])).toBe('worker')
+  })
+
   it('forgets a remembered session that is no longer a member', () => {
     expect(seat('archived-since', null, 'lead')).toBe('lead')
   })

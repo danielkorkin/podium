@@ -274,7 +274,7 @@ it('pauses at an interactive card, settles that seam on answer, and starts a new
   )
   expect(line().querySelector('.asked-you')).toBeNull()
   expect(host.querySelector('[data-testid="feed-tail"]')?.textContent).toContain(
-    'Waiting for your answer',
+    'Needs you · answer',
   )
   const first = line()
   toggle()

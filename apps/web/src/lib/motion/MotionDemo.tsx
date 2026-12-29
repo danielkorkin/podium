@@ -9,7 +9,7 @@ import { usePhaseMorph } from './usePhaseMorph'
 const PHASE_LABEL: Record<MotionPhase, string> = {
   queued: 'QUEUED',
   working: 'WORKING',
-  waiting: 'WAITING ON YOU',
+  waiting: 'NEEDS YOU',
   done: 'DONE',
 }
 

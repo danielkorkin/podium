@@ -371,7 +371,7 @@ describe('operator events', () => {
     const event = host.querySelector('[data-event="interrupt"]')
     expect(event).not.toBeNull()
     expect(event?.classList.contains('transcript-interrupt')).toBe(true)
-    expect(event?.textContent).toContain('Interrupted by you')
+    expect(event?.textContent).toContain('Stopped by you')
     expect(event?.querySelector('.transcript-interrupt-stop')?.textContent).toBe('□')
     expect(event?.querySelector('.chat-clk')).not.toBeNull()
   })
@@ -388,7 +388,7 @@ describe('operator events', () => {
 
     const card = host.querySelector('[data-testid="asked-you"] .asked-you')
     expect(card?.getAttribute('data-attention')).toBe('plan')
-    expect(card?.textContent).toContain('Plan ready · needs you')
+    expect(card?.textContent).toContain('Needs you · approve')
     expect(card?.textContent).toContain('Review the proposed rollout plan')
   })
 })

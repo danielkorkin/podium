@@ -1,5 +1,11 @@
 import { isAgentConfirmedComputing } from '@podium/model'
-import { isFinished } from '@podium/model/browser'
+import {
+  isFinished,
+  issueAbandoned,
+  NEEDS_YOU_LABEL,
+  type NeedsYouReason,
+  needsYouLabel,
+} from '@podium/model/browser'
 import { withoutShells } from '../focus'
 import type { SessionView } from '../session-values'
 
@@ -24,6 +30,8 @@ export interface TaskProgressIssue {
   parentId?: string
   isDraftVessel?: boolean
   stage: string
+  type?: string
+  closedReason?: string | null
 }
 
 /**
@@ -32,11 +40,16 @@ export interface TaskProgressIssue {
  * The root itself is deliberately excluded: callers already pass its direct
  * worker count to rankedTaskStateSlots. Draft descendants are not published
  * work and do not participate in either desktop or mobile progress.
+ *
+ * Tasks, not the phases and parents that group them: the same count as
+ * `IssueModel.taskProgress`, for lists read without the pool.
  */
 export function taskProgressMap<T extends TaskProgressIssue>(
   issues: readonly T[],
   rootIds: readonly string[],
   workingByIssue: ReadonlyMap<string, number>,
+  /** Tasks whose work moved to a spin-off: grouped, not counted. */
+  movedOn: ReadonlySet<string> = new Set(),
 ): Map<string, TaskProgress | null> {
   const childrenOf = new Map<string, T[]>()
   for (const issue of issues) {
@@ -52,24 +65,33 @@ export function taskProgressMap<T extends TaskProgressIssue>(
       let done = 0
       let liveAgents = 0
       const seen = new Set<string>([rootId])
-      const stack = [...(childrenOf.get(rootId) ?? [])]
-      while (stack.length > 0) {
-        const issue = stack.pop()!
-        if (seen.has(issue.id)) continue
-        seen.add(issue.id)
-        total += 1
-        if (isFinished(issue)) done += 1
-        liveAgents += workingByIssue.get(issue.id) ?? 0
-        for (const child of childrenOf.get(issue.id) ?? []) stack.push(child)
+      /** Whether a counted task sits at or below these children. */
+      const walk = (parentId: string): boolean => {
+        let members = false
+        for (const issue of childrenOf.get(parentId) ?? []) {
+          if (seen.has(issue.id)) continue
+          seen.add(issue.id)
+          liveAgents += workingByIssue.get(issue.id) ?? 0
+          if (issue.stage === 'proposed') continue
+          const below = walk(issue.id)
+          const member = issue.type !== 'phase'
+          if (member && !below && !issueAbandoned(issue) && !movedOn.has(issue.id)) {
+            total += 1
+            if (isFinished(issue)) done += 1
+          }
+          members ||= member || below
+        }
+        return members
       }
-      return [rootId, total === 0 ? null : { total, done, liveAgents }] as const
+      walk(rootId)
+      return [rootId, total === 0 && liveAgents === 0 ? null : { total, done, liveAgents }] as const
     }),
   )
 }
 
 export type TaskStateSlot =
   | { kind: 'deleted' }
-  | { kind: 'needs-human' }
+  | { kind: 'needs-human'; reason: NeedsYouReason | null }
   | { kind: 'blocked' }
   | { kind: 'blocking' }
   | { kind: 'live'; count: number }
@@ -91,11 +113,17 @@ export function taskAheadCount(issue: RankedTaskIssue): number {
 /** The canonical state rank used by desktop cards and iPhone rows. */
 export function rankedTaskStateSlots(
   issue: RankedTaskIssue,
-  options: { workingAgents: number; progress?: TaskProgress | null },
+  options: {
+    workingAgents: number
+    progress?: TaskProgress | null
+    /** Why it needs you, from the shared list; absent, the task's own flag answers. */
+    needs?: NeedsYouReason | null
+  },
 ): TaskStateSlot[] {
   const slots: TaskStateSlot[] = []
   if (issue.deletedAt) slots.push({ kind: 'deleted' })
-  if (issue.needsHuman) slots.push({ kind: 'needs-human' })
+  if (options.needs !== undefined ? options.needs !== null : issue.needsHuman && !issue.blocked)
+    slots.push({ kind: 'needs-human', reason: options.needs ?? null })
   if (issue.blocked) slots.push({ kind: 'blocked' })
   if (issue.dependents.some((dependency) => dependency.type === 'blocked-by')) {
     slots.push({ kind: 'blocking' })
@@ -105,10 +133,11 @@ export function rankedTaskStateSlots(
   const ahead = taskAheadCount(issue)
   if (ahead > 0) slots.push({ kind: 'merge', ahead })
   const subtree =
-    options.progress ??
-    (issue.childCount > 0
-      ? { total: issue.childCount, done: issue.childDoneCount, liveAgents: 0 }
-      : null)
+    options.progress !== undefined
+      ? options.progress
+      : issue.childCount > 0
+        ? { total: issue.childCount, done: issue.childDoneCount, liveAgents: 0 }
+        : null
   if (subtree && subtree.total > 0) {
     slots.push({ kind: 'subtree', done: subtree.done, total: subtree.total })
   }
@@ -120,14 +149,15 @@ export function taskStateWord(
   issue: RankedTaskIssue,
   workingAgents: number,
   progress?: TaskProgress | null,
+  needs?: NeedsYouReason | null,
 ): TaskStateWord | null {
-  const [top] = rankedTaskStateSlots(issue, { workingAgents, progress })
+  const [top] = rankedTaskStateSlots(issue, { workingAgents, progress, needs })
   if (!top) return null
   switch (top.kind) {
     case 'deleted':
       return { text: 'deleted', tone: 'alert' }
     case 'needs-human':
-      return { text: 'needs you', tone: 'attention' }
+      return { text: top.reason ? needsYouLabel(top.reason) : NEEDS_YOU_LABEL, tone: 'attention' }
     case 'blocked':
       return { text: 'blocked', tone: 'alert' }
     case 'blocking':

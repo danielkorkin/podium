@@ -6,7 +6,12 @@ import {
   toolCallPhrase,
 } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
-import type { TranscriptItem } from '@podium/model/browser'
+import {
+  NEEDS_YOU_LABEL,
+  needsYouLabel,
+  STOPPED_BY_YOU_LABEL,
+  type TranscriptItem,
+} from '@podium/model/browser'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import { useAgeNow } from '@/lib/clock-hooks'
@@ -44,9 +49,9 @@ import { WorkingMark } from '@/lib/motion/WorkingMark'
  *  sidebar and the tab strip label sessions, not readers. At the end of the feed
  *  the reader IS the one being addressed, so the phrase says so. */
 const WAITING_LABEL: Record<string, string> = {
-  'needs answer': 'Waiting for your answer',
-  'needs permission': 'Waiting for your approval',
-  'plan ready': 'Plan ready for your approval',
+  'needs answer': needsYouLabel('answer'),
+  'needs permission': needsYouLabel('approve'),
+  'plan ready': needsYouLabel('approve'),
 }
 
 type TailMode = 'working' | 'sending' | 'wait' | 'waiting' | 'error' | 'interrupted' | 'note'
@@ -165,13 +170,13 @@ export function transcriptTailState(
     return { mode: 'working', label: activity.label.replace(/…$/, ''), since: fallbackSince }
   }
   // NEEDS-YOU IS SAID ONCE (POD-2076). A pending decision is an offer, and the
-  // offer card above the composer already says "Needs your decision · 8h"; a
+  // offer card above the composer already says "Needs you · 8h"; a
   // second divider at the foot of the feed saying the same thing was noise.
   if (activity?.tone === 'attention' && activity.label === 'waiting on decision') return null
   if (activity?.tone === 'attention') {
     return {
       mode: 'waiting',
-      label: WAITING_LABEL[activity.label] ?? 'Waiting for you',
+      label: WAITING_LABEL[activity.label] ?? NEEDS_YOU_LABEL,
       since: fallbackSince,
     }
   }
@@ -188,7 +193,7 @@ export function transcriptTailState(
     }
   }
   if (activity?.label === 'interrupted') {
-    return { mode: 'interrupted', label: 'Interrupted by you', since: fallbackSince }
+    return { mode: 'interrupted', label: STOPPED_BY_YOU_LABEL, since: fallbackSince }
   }
   if (activity) return { mode: 'note', label: activity.label, since: fallbackSince }
   // NOTHING IS THE RIGHT ENDING (POD-993 round 3). There was an `idle` row here —

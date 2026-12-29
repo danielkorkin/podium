@@ -99,7 +99,7 @@ describe('TranscriptTail', () => {
     mount({ label: 'needs answer', tone: 'attention' }, ago(130_000))
     expect(tail()?.dataset.tail).toBe('waiting')
     // The session-state phrase is rewritten for the person being asked.
-    expect(host.textContent).toContain('Waiting for your answer')
+    expect(host.textContent).toContain('Needs you · answer')
     expect(figure()).toBe('2m')
     expect(host.querySelector('.pod-mark')).toBeNull()
     // Not dimmed: a question waiting on the human must not recede.
@@ -108,7 +108,7 @@ describe('TranscriptTail', () => {
 
   it('names the approval case as an approval', () => {
     mount({ label: 'needs permission', tone: 'attention' })
-    expect(host.textContent).toContain('Waiting for your approval')
+    expect(host.textContent).toContain('Needs you · approve')
   })
 
   it('names an unresolved shell dependency and holds the glyph still', () => {
@@ -182,7 +182,7 @@ describe('TranscriptTail', () => {
   it('composes interrupted and error stops instead of falling back to idle', () => {
     mount({ label: 'interrupted', tone: 'idle' }, ago(30_000))
     expect(tail()?.dataset.tail).toBe('interrupted')
-    expect(host.textContent).toContain('Interrupted by you')
+    expect(host.textContent).toContain('Stopped by you')
 
     mount({ label: 'rate limited', tone: 'error' }, ago(30_000))
     expect(tail()?.dataset.tail).toBe('error')

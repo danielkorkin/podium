@@ -12,6 +12,7 @@ import {
   parseAskQuestions,
 } from '@podium/client-core/values'
 import { parseCodexQuestionReplies } from '@podium/harness/browser'
+import { needsYouLabel } from '@podium/model/browser'
 import { CircleHelp, SquareTerminal } from 'lucide-react'
 import type { JSX, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -482,7 +483,7 @@ export function AskUserQuestionCard({
             )}
           >
             <CircleHelp size={11} aria-hidden="true" />
-            {readOnly ? 'Question · not answered' : 'Needs your input'}
+            {readOnly ? 'Question · not answered' : needsYouLabel('answer')}
           </span>
           {/* A multi-question card spends its headers on the rail below. A lone
               question has no rail, so its header — the <=12-char subject the

@@ -2250,8 +2250,8 @@ export class MissionViewReader {
       return {
         kind: 'review',
         text: sessions.length
-          ? 'Waiting for your review · agent stopped'
-          : 'Waiting for your review · no agent on it',
+          ? 'Needs you · review · agent stopped'
+          : 'Needs you · review · no agent on it',
         attention: false,
       }
     if (issue.stage === 'planning' || issue.stage === 'backlog')

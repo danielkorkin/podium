@@ -12,8 +12,11 @@ export const REMOVED: Gone = Object.freeze({ kind: 'gone', reason: 'removed' })
 export const NOT_VISIBLE: Gone = Object.freeze({ kind: 'gone', reason: 'not-visible' })
 
 export function isGone(value: unknown): value is Gone {
-  return typeof value === 'object' && (value as Gone | null)?.kind === 'gone' &&
+  return (
+    typeof value === 'object' &&
+    (value as Gone | null)?.kind === 'gone' &&
     ((value as Gone).reason === 'removed' || (value as Gone).reason === 'not-visible')
+  )
 }
 
 /** A nullable view/list deliberately omits a gone record, while preserving
@@ -47,6 +50,29 @@ export function childProgressOf(issue: {
 }): { childCount: number; childDoneCount: number } | undefined {
   try {
     return { childCount: issue.childCount, childDoneCount: issue.childDoneCount }
+  } catch (error) {
+    if (error === LOADING) return undefined
+    throw error
+  }
+}
+
+/**
+ * An epic's one progress count, the sidebar's: the tasks under it, not the
+ * phases that group them (`IssueModel.taskProgress`). `undefined` while it is
+ * on its way, and when there is nothing to count. A plain view of an issue
+ * (a menu payload, a fixture) has no tree to count, so its children answer.
+ */
+export function epicProgressOf(issue: {
+  readonly childCount?: number
+  readonly childDoneCount?: number
+  readonly taskProgress?: { readonly done: number; readonly total: number } | null
+}): { done: number; total: number } | undefined {
+  try {
+    const counted =
+      'taskProgress' in issue
+        ? issue.taskProgress
+        : { done: issue.childDoneCount ?? 0, total: issue.childCount ?? 0 }
+    return counted && counted.total > 0 ? { done: counted.done, total: counted.total } : undefined
   } catch (error) {
     if (error === LOADING) return undefined
     throw error

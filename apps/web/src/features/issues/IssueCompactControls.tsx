@@ -9,6 +9,7 @@ import {
 } from '@podium/client-core/values'
 import { LOADING } from '@podium/client-graph/loading'
 import type { SessionModel } from '@podium/client-graph/models'
+import { agentNeedsYou, needsYou } from '@podium/client-graph/worklist/needs-you'
 import {
   asIssueId,
   type IssueStage,
@@ -17,6 +18,10 @@ import {
   issueStatusLabel,
   issueStatusOf,
   issueStatusValueOf,
+  NEEDS_YOU_LABEL,
+  needsYouLabel,
+  STOPPED_BY_YOU_LABEL,
+  sessionStoppedByYou,
 } from '@podium/model/browser'
 import {
   ArrowUpRight,
@@ -32,6 +37,7 @@ import { type JSX, type ReactNode, Suspense, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { usePoolMachines } from '@/app/header-data'
 import type { IssueViewModel } from '@/app/store'
+import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import {
@@ -124,7 +130,8 @@ export function sessionStateLabel(session: SessionViewWithLink): string {
   if (session.handoffTarget) return 'Moving'
   const phase = 'motion' in session ? (session as SessionModel).motion : motionPhase(session)
   if (phase === 'working') return 'Working'
-  if (phase === 'waiting') return 'Waiting on you'
+  if (phase === 'waiting') return NEEDS_YOU_LABEL
+  if (sessionStoppedByYou(session)) return STOPPED_BY_YOU_LABEL
   if (phase === 'done') return 'Done'
   if (session.status === 'starting' || session.reconnecting === true) return 'Starting'
   return 'Idle'
@@ -180,11 +187,11 @@ export function decisionLine(issue: IssueViewModel, active: readonly SessionView
   const waiting = active.find((session) =>
     'attention' in session ? (session as SessionModel).attention : sessionNeedsHuman(session),
   )
-  if (waiting) return `${sessionDisplayName(waiting)} is waiting on your reply.`
+  if (waiting) return `${sessionDisplayName(waiting)} needs your reply.`
   if (active.length === 0 && (issue.dependents ?? []).some((dep) => dep.type === 'discovered-from'))
     return 'The work moved to a spin-off — close this origin or keep it for follow-up.'
   if (issue.stage === 'review') return 'Review the delivered work and accept it or send it back.'
-  return 'This task is waiting for your input.'
+  return 'This task needs your input.'
 }
 
 /** Git scope for this issue — the branch it delivers on, what is waiting to
@@ -242,13 +249,18 @@ export const IssueGitScope = observer(function IssueGitScope({
  *  task. The roster now only raises the flag; the offer itself is read and
  *  answered in the conversation, one click away on the row.
  */
-const SessionNeedsYou = observer(function SessionNeedsYou(): JSX.Element {
+const SessionNeedsYou = observer(function SessionNeedsYou({
+  sessionId,
+}: {
+  sessionId: string
+}): JSX.Element {
+  const pool = useWorklistPool()
   return (
     <span
       className="shell-type-micro flex-none rounded-full border border-attention/45 bg-attention/10 px-1.5 py-[2px] font-semibold text-attention"
       data-testid="dock-session-needs-you"
     >
-      Needs you
+      {needsYouLabel(pool ? agentNeedsYou(pool, sessionId) : null)}
     </span>
   )
 })
@@ -322,10 +334,9 @@ export const IssueSessionRow = observer(function IssueSessionRow({
           </button>
         )}
         {/* The badge SUPPLANTS the state word rather than sitting beside it:
-            "Waiting on you" and "Needs you" are the same fact in two
-            vocabularies, and the row has one slot for how this session stands. */}
+            they are the same fact, and the row has one slot for how this session stands. */}
         {needs ? (
-          <SessionNeedsYou />
+          <SessionNeedsYou sessionId={session.sessionId} />
         ) : (
           <span className={cn(DOCK_STAMP, 'flex-none text-text-dim')}>
             {sessionStateLabel(session)}
@@ -382,10 +393,16 @@ export const IssueDecisionBand = observer(function IssueDecisionBand({
   const { trpc } = { trpc: useRequestClient<Trpc>() }
   const sessions = useIssuePageSessions()
   const page = useIssuePageContext()
+  const pool = useWorklistPool()
   // Sessions still on their way: the band waits for them, quietly.
   if (sessions === LOADING) return null
   const active = page ? sessions : issueSessions(issue, sessions).filter(isOpenSession)
-  if (!issueNeedsHuman(issue, active)) return null
+  const need = pool
+    ? needsYou(pool)
+        .forTask(issue.id)
+        .find((entry) => entry.issueId === issue.id)
+    : undefined
+  if (pool ? need === undefined : !issueNeedsHuman(issue, active)) return null
 
   return (
     <div className="flex-none px-3.5 pb-3" data-testid="dock-decision-band">
@@ -395,7 +412,9 @@ export const IssueDecisionBand = observer(function IssueDecisionBand({
           'flex items-baseline gap-1.5 rounded-md border border-attention/40 bg-attention/[0.07] px-2.5 py-2',
         )}
       >
-        <span className="flex-none font-semibold text-attention">Needs you</span>
+        <span className="flex-none font-semibold text-attention">
+          {needsYouLabel(need?.reason)}
+        </span>
         <span className="line-clamp-2 min-w-0 flex-1 text-foreground/85">
           {decisionLine(issue, active)}
         </span>

@@ -1,6 +1,6 @@
 import type { SessionView } from '@podium/client-core/session-values'
-
 import { motionPhase } from '@podium/client-core/values'
+import { NEEDS_YOU_LABEL, needsYouCountLabel } from '@podium/model/browser'
 
 import type { JSX } from 'react'
 import { cn } from '@/lib/utils'
@@ -32,7 +32,7 @@ export function AgentStatusGlyph({
     return (
       <span
         role="img"
-        aria-label={count ? `${count} waiting on you` : 'waiting on you'}
+        aria-label={count ? needsYouCountLabel(count) : NEEDS_YOU_LABEL}
         className={cn(
           'inline-flex h-[13px] min-w-[13px] flex-none items-center justify-center rounded-full px-[3px] font-mono shell-type-micro font-bold',
           className,
@@ -46,7 +46,7 @@ export function AgentStatusGlyph({
   return (
     <span
       role="img"
-      aria-label="waiting on you"
+      aria-label={NEEDS_YOU_LABEL}
       className={cn('size-[6px] flex-none rounded-full', className)}
       style={{ background: 'var(--motion-waiting)' }}
     />

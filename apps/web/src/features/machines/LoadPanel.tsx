@@ -9,7 +9,7 @@ import {
   reclaimSpaceLabel,
 } from '@podium/client-core/values'
 import { machinePathBasename } from '@podium/model'
-import type { MachineId } from '@podium/model/browser'
+import { type MachineId, needsYouCountLabel } from '@podium/model/browser'
 import { RotateCw } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
 import { useHeaderActions, usePoolHostAggregate, usePoolPanelMetric } from '@/app/header-data'
@@ -114,7 +114,7 @@ export function LoadPanel({
   const resident = phases.working + phases.idle + phases.waiting + phases.other
   const agentLine =
     resident > 0
-      ? `${resident} agent${resident === 1 ? '' : 's'} here — ${phases.working} working, ${phases.idle} idle, ${phases.waiting} waiting on you`
+      ? `${resident} agent${resident === 1 ? '' : 's'} here — ${phases.working} working, ${phases.idle} idle, ${needsYouCountLabel(phases.waiting)}`
       : null
 
   return (

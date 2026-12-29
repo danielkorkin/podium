@@ -103,7 +103,7 @@ describe('OfferBar', () => {
   // row at rest; the chevron collapses it to its header and headline.
   it('shows every action at rest and collapses to the headline on the chevron', () => {
     act(() => root.render(<OfferBar offer={offer} disabled={false} onAction={() => {}} />))
-    expect(container.textContent).toContain('Needs your decision')
+    expect(container.textContent).toContain('Needs you')
     expect(container.textContent).toContain('Tests are red on main')
     expect(container.querySelector('[data-testid="offer-primary-action"]')?.textContent).toContain(
       'Fix them',

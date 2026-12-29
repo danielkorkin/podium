@@ -34,7 +34,7 @@ describe('RightRail', () => {
 
   it('keeps task attention off utility panels', () => {
     render(<RightRail rightPanel={null} onPanelChange={vi.fn()} />)
-    expect(screen.queryByRole('img', { name: /waiting on you/ })).toBeNull()
+    expect(screen.queryByRole('img', { name: /needs? you/i })).toBeNull()
   })
 
   it('hides experimental panels behind their feature flags', () => {

@@ -266,7 +266,12 @@ function UnifiedIssueRowInner({
   // column is already spoken for by the tuck chip.
   const voice = rowVoice({
     decision,
-    phase,
+    needs: model
+      ? (model.needs.all[0]?.reason ?? null)
+      : decision === 'merge'
+        ? 'approve'
+        : (decision ?? (phase === 'waiting' ? 'decide' : null)),
+    stoppedByYou: model?.needs.stoppedByYou,
     working,
     awaitingFirstPrompt: model?.awaitingFirstPrompt,
     showsChildProgress: model?.showsChildProgress ?? progress.total > 0,

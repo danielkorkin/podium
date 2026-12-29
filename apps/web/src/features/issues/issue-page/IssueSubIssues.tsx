@@ -1,6 +1,7 @@
 import type { SessionView } from '@podium/client-core/session-values'
 import { type PageIssue, subTaskStateWord } from '@podium/client-graph/issue-page'
-import { childProgressOf } from '@podium/client-graph/lookup'
+import { epicProgressOf } from '@podium/client-graph/lookup'
+import { taskNeedsYou } from '@podium/client-graph/worklist/needs-you'
 /**
  * The sub-task list — one flat list in slice order, plus an inline add-row.
  * Split out of IssuePage.tsx (POD-646).
@@ -34,6 +35,7 @@ import { issueDisplayRef } from '@podium/protocol'
 import { Plus } from 'lucide-react'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
+import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -75,9 +77,13 @@ const SubTaskRow = observer(function SubTaskRow({
   onNavigate: (id: IssueId) => void
   onStatusPick: (issue: IssueViewModel, value: string) => void
 }): JSX.Element {
+  const pool = useWorklistPool()
   // A pooled child reads what the page's tree brings, and draws without its
   // word while that is on its way (POD-7611); a supplied one is complete.
-  const held = 'heldDependents' in child ? subTaskStateWord(child as PageIssue) : undefined
+  const held =
+    'heldDependents' in child
+      ? subTaskStateWord(child as PageIssue, pool ? taskNeedsYou(pool, child.id) : undefined)
+      : undefined
   const state =
     held === undefined
       ? issueStateWord(child, workingAgents)
@@ -164,20 +170,14 @@ export const IssueSubIssues = observer(function IssueSubIssues({
   const rows = suppliedChildren ?? (unavailable ? [] : row?.children) ?? []
   if (typeof rows === 'symbol') throw rows
   const subIssues = rows
-  const progress = unavailable ? undefined : childProgressOf(issue)
+  const progress = unavailable ? undefined : epicProgressOf(issue)
   const legacyWorkers =
     suppliedChildren && sessions
       ? confirmedWorkingAgentCountsByIssue(suppliedChildren, sessions, now ?? Date.now())
       : undefined
   return (
     <section className="mb-9 flex flex-col gap-1.5" data-testid="sub-issues">
-      <SectionHeading
-        count={
-          progress && progress.childCount > 0
-            ? `${progress.childDoneCount}/${progress.childCount}`
-            : undefined
-        }
-      >
+      <SectionHeading count={progress ? `${progress.done}/${progress.total}` : undefined}>
         Sub-tasks
       </SectionHeading>
       {/* Slice order, every child, finished or not — see the module note. The

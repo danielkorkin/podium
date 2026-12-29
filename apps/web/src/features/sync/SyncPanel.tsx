@@ -13,8 +13,8 @@ import type { SyncProgressStore } from '@/lib/sync-progress'
 import { SyncConnectionSection } from './SyncConnectionSection'
 
 /**
- * THE SYNC PANEL (POD-6852). Up to four sections in a fixed order — needs
- * review, connection, incoming, outgoing — each present only while it has
+ * THE SYNC PANEL (POD-6852). Up to four sections in a fixed order — not
+ * saved, connection, incoming, outgoing — each present only while it has
  * something to say. Review rows are the existing recovery and notice rows, so
  * their rules hold here unchanged: no row reads its target (POD-316).
  */
@@ -47,10 +47,10 @@ export function SyncPanel({
       </header>
 
       {review > 0 && (
-        <section className="sync-panel-sec" data-kind="review" aria-label="Needs review">
+        <section className="sync-panel-sec" data-kind="review" aria-label="Not saved">
           <h3 className="sync-panel-lab" data-tone="bad">
             <CircleAlert size={11} aria-hidden="true" />
-            Needs review · {review}
+            {reviewWords(review)}
           </h3>
           <MessageNoticeList onOpenChat={onClose} />
           <OutboxRecoveryList />

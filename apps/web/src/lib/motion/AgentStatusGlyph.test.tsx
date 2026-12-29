@@ -1,7 +1,7 @@
 import type { SessionView, SessionViewInput } from '@podium/client-core/session-values'
 /**
  * The tab/row status grammar (.design/specs/native-pane.md §2.8): working →
- * braille spinner, waiting on you → still amber (dot on tabs, pill on rows),
+ * braille spinner, needs you → still amber (dot on tabs, pill on rows),
  * everything else → nothing. Stillness is a signal, so the "renders nothing"
  * cases are as load-bearing as the glyphs.
  */
@@ -55,7 +55,7 @@ describe('AgentStatusGlyph — tab variant', () => {
   it('waiting renders a still amber dot, no mark', () => {
     const { container } = render(<AgentStatusGlyph session={waiting} variant="tab" />)
     expect(container.querySelector('.pod-mark')).toBeNull()
-    const dot = container.querySelector('[aria-label="waiting on you"]') as HTMLElement
+    const dot = container.querySelector('[aria-label="Needs you"]') as HTMLElement
     expect(dot).toBeTruthy()
     expect(dot.style.background).toContain('--motion-waiting')
   })
@@ -73,14 +73,14 @@ describe('AgentStatusGlyph — row variant (mobile menu rows)', () => {
   it('waiting renders the amber pill, numbered when a count is given', () => {
     const { container } = render(<AgentStatusGlyph session={waiting} variant="row" count={3} />)
     const pill = container.querySelector('[role="img"]') as HTMLElement
-    expect(pill.getAttribute('aria-label')).toBe('3 waiting on you')
+    expect(pill.getAttribute('aria-label')).toBe('3 need you')
     expect(pill.textContent).toBe('3')
   })
 
   it('waiting without a count stays an unnumbered pill', () => {
     const { container } = render(<AgentStatusGlyph session={waiting} variant="row" />)
     const pill = container.querySelector('[role="img"]') as HTMLElement
-    expect(pill.getAttribute('aria-label')).toBe('waiting on you')
+    expect(pill.getAttribute('aria-label')).toBe('Needs you')
     expect(pill.textContent).toBe('')
   })
 

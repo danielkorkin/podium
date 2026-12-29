@@ -297,7 +297,7 @@ describe('the load panel names the host’s three meters', () => {
     render(panel())
     await settled()
 
-    expect(screen.getByText('3 agents here — 1 working, 1 idle, 1 waiting on you')).toBeTruthy()
+    expect(screen.getByText('3 agents here — 1 working, 1 idle, 1 needs you')).toBeTruthy()
   })
 })
 

@@ -586,14 +586,14 @@ describe('one derivation per seat (review round 2)', () => {
       } finally {
         pool.dispose()
       }
-      // Uncoordinated rows keep their old sidebar reading of these flags.
+      // An uncoordinated row asks for them too: the request is the task's own.
       const old = fixture({
         ...quiet,
         coordinator: undefined,
         extra: [{ kind: 'issue', id: 'epic', value: issue('epic', own) }],
       })
       try {
-        expectRow(old, 'epic', { asking: false })
+        expectRow(old, 'epic', { asking: true, waitingCount: 1 })
       } finally {
         old.dispose()
       }

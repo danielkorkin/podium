@@ -1,7 +1,8 @@
 import type { SessionView } from '@podium/client-core/session-values'
 import { deriveFleetPresence } from '@podium/client-core/values'
 import { type BoardIssue, boardCards } from '@podium/client-graph/issue-board-cards'
-import type { IssueId } from '@podium/model/browser'
+import { taskNeedsYou } from '@podium/client-graph/worklist/needs-you'
+import { type IssueId, needsYouLabel } from '@podium/model/browser'
 import { Flag, ShieldAlert } from 'lucide-react'
 import type { JSX, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { useWorklistPool } from '@/app/store-worklist-pool'
@@ -52,9 +53,9 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
       )
     case 'needs-human':
       return (
-        <span className="flex items-center gap-1 text-[11px] text-attention" title="Needs a human">
+        <span className="flex items-center gap-1 text-[11px] text-attention" title="Needs you">
           <span className="size-[5px] rounded-full bg-attention" aria-hidden="true" />
-          needs you
+          {needsYouLabel(slot.reason)}
         </span>
       )
     case 'blocked':
@@ -98,7 +99,7 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
       return (
         <span
           className="flex items-center gap-1.5 font-mono shell-type-micro text-muted-foreground tabular-nums"
-          title={`${slot.done} of ${slot.total} subtasks done`}
+          title={`${slot.done} of ${slot.total} tasks done`}
         >
           <span className="h-[3px] w-[26px] overflow-hidden rounded-full bg-muted">
             <span
@@ -212,6 +213,7 @@ const CardStateLine = observer(function CardStateLine({
       ? {
           stageCounts: boardCards(pool).card(issue, showAgentTasks).stageCounts,
           progress: issue.taskProgress,
+          needs: taskNeedsYou(pool, issue.id),
         }
       : {}),
     workingAgents: issue.confirmedWorkingAgents,

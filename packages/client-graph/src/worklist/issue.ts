@@ -31,7 +31,8 @@ import {
 } from '../views'
 import { AttentionFields } from './attention'
 import { type Placement, placementOfPart, withWaiting } from './groups'
-import { type MobileNavigation, mobileWaitingCount } from './mobile-row'
+import type { MobileNavigation } from './mobile-row'
+import { NeedsYouFields } from './needs-you'
 import {
   type Aggregate,
   askingOf,
@@ -138,8 +139,11 @@ export class WorklistIssue implements HeldIssue, RowView {
       get decision() {
         return row.decision
       },
-      get phase() {
-        return row.visiblePhase
+      get needs() {
+        return row.needs.all[0]?.reason ?? null
+      },
+      get stoppedByYou() {
+        return row.needs.stoppedByYou
       },
       get working() {
         return row.visibleWorking
@@ -223,6 +227,9 @@ export class WorklistIssue implements HeldIssue, RowView {
     () => this.worklist.host.rollupInputs,
   )
   private readonly visibleAttentionFields = new AttentionFields(this, () => this.worklist.rowInputs)
+
+  /** Its part of the shared list of what needs you (`needs-you.ts`). */
+  readonly needs = new NeedsYouFields(this)
 
   // Presence and sidebar placement
 
@@ -1622,10 +1629,7 @@ export class WorklistIssue implements HeldIssue, RowView {
     // tree fetch, and list readiness remains independent of this demand.
     if (this.host.collections.available) {
       const children = this.host.collections.childIds(this.id)
-      if (
-        children === LOADING ||
-        (children.length > 0 && this.issue.children.members === LOADING)
-      )
+      if (children === LOADING || (children.length > 0 && this.issue.children.members === LOADING))
         return LOADING
     }
     const below = this.unitsBelow,
@@ -1732,10 +1736,10 @@ export class WorklistIssue implements HeldIssue, RowView {
 
   /** Phone section membership uses retained attention, including folded descendants. */
   @lazy get sectionAsking() {
-    return mobileWaitingCount(this.aggregate, this.issue.finished === true) > 0
+    return this.needs.all.length > 0
   }
   @lazy get waitingCount() {
-    return mobileWaitingCount(this.visibleAttention, this.finished === true)
+    return this.needs.all.length
   }
   @lazy get quietDraft() {
     const first = this.sessions[0]
