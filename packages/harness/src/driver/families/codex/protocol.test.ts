@@ -10,8 +10,8 @@
  * (POD-4835), and `client-message-id.json` holds what that id is and is not.
  * The method inventory in `protocol-pins.json` was
  * regenerated from codex-cli 0.151.0 before that minor was admitted, with
- * `thread/compact/start` added from the 0.169.0 schema (POD-7657). These tests
- * parse the recorded bytes with the schemas the driver ships and pin the
+ * `thread/compact/start` added from the 0.169.0 schema (POD-7657) and
+ * `thread/shellCommand` from a live 0.156.1 run (POD-119). These tests parse the recorded bytes with the schemas the driver ships and pin the
  * methods it sends and listens for.
  *
  * FOUR OF THESE PIN BEHAVIOUR, NOT SHAPE, and those are the ones worth reading:

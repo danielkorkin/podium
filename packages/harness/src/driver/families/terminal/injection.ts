@@ -74,6 +74,7 @@
 
 import type { HarnessRef, NotInConversationCause, TranscriptItemRef } from '@podium/model'
 import type { QueueDrainAbandonedReason as WireQueueDrainAbandonedReason } from '@podium/protocol/daemon'
+import { shellCommandOf } from '../../shell-mode.js'
 import type { ActingPrincipal, InputOrigin, TurnDelivery, TurnReceipt } from '../../turns.js'
 import { injectionPayload } from './paste.js'
 
@@ -361,6 +362,8 @@ export interface TerminalInjectionPorts {
   /** Grok's fresh TUI ignores bracketed paste until a native first turn
    *  (POD-549/POD-901): type the first prompt as raw keystrokes instead. */
   rawFirstTurn(): boolean
+  /** Whether this program's prompt takes `!` as its shell mode key (POD-119). */
+  shellMode?(): boolean
   /** Whether this harness needs the submit-verify CR nudges at all. Reading the
    *  transcript for an echo happens either way — that is a read, and a read
    *  cannot change what the CLI does. */
@@ -882,7 +885,10 @@ export function createTerminalInjection(
     // below is matched against what the CLI RECEIVED — `payload.body` — and a
     // watcher armed with the pre-boundary text would fail to recognise its own
     // record and report `unverified` for a turn that landed.
-    const payload = injectionPayload(text, { rawFirstTurn: ports.rawFirstTurn() })
+    const command = ports.shellMode?.() ? shellCommandOf({ text }, options.origin) : undefined
+    const typed = injectionPayload(command ?? text, { rawFirstTurn: ports.rawFirstTurn() })
+    // A shell command is recorded with its `!`; the box shows it without.
+    const payload = command === undefined ? typed : { ...typed, body: `!${typed.body}` }
     // BOTH WATCHES ARE ARMED WITH `payload.body`, and both are started BEFORE the
     // write: a fast CLI can fire `UserPromptSubmit`, or record its user turn,
     // before we would otherwise be listening, and a record we missed reads as
@@ -925,7 +931,7 @@ export function createTerminalInjection(
       if (ports.stoppedOnUsageLimit?.() === true && (await readCover()) !== undefined)
         return holdOnInput(HELD_BY_MENU, options.turnId)
       const inputSubmission: InputSubmission = {
-        body: payload.body,
+        body: typed.body,
         inputWasKnown: initialInput !== undefined,
         startedEmpty:
           initialInput === '' &&
@@ -936,8 +942,16 @@ export function createTerminalInjection(
       }
       if (options.turnId !== undefined) ports.typingStarts?.(options.turnId)
       options.onTypingStarted?.()
-      ports.write(payload.bytes, 'message')
-      typedEntry = { body: payload.body, foreignWrites: ports.foreignWriteCount?.() }
+      if (command !== undefined) {
+        // SHELL MODE IS A KEY, NOT TEXT (POD-119): Antigravity and OpenCode take
+        // a pasted `!command` as a prompt, and every program measured takes the
+        // key alone, then the paste. From here the send is finished whatever
+        // happens, like any paste below.
+        ports.write('!', 'message')
+        await sleep(SUBMIT_CR_DELAY_MS)
+      }
+      ports.write(typed.bytes, 'message')
+      typedEntry = { body: typed.body, foreignWrites: ports.foreignWriteCount?.() }
       unsubmitted.push(typedEntry)
       if (unsubmitted.length > UNSUBMITTED_MEMORY) unsubmitted.shift()
       // A PASTE IS ALWAYS SUBMITTED (POD-4776). Once its bytes are in the

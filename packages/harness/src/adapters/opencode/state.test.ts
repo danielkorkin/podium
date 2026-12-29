@@ -922,6 +922,86 @@ describe('observeOpencodeState state events (POD-2801)', () => {
       dbHooks.mtimeMs = undefined
     }
   })
+
+  it('ends a `!command` turn when the command ends: no step-finish follows (POD-119)', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'podium-opencode-phase-'))
+    const root = join(home, '.local', 'share', 'opencode')
+    await mkdir(root, { recursive: true })
+    await seedSessionDb(root, 'ses_phase', '/repo/phase', 'previous answer')
+    const emptyDb = openDatabase(join(root, 'opencode.db'))
+    emptyDb.exec('DELETE FROM part; DELETE FROM message')
+    emptyDb.close()
+
+    dbHooks.mtimeMs = 3_000
+    const events: string[] = []
+    const items: unknown[] = []
+    const obs = observeOpencodeState({
+      cwd: '/repo/phase',
+      homeDir: home,
+      databasePath: join(root, 'opencode.db'),
+      startedAtMs: 1,
+      pollMs: 10,
+      loadSource,
+      onEvents: (e) => events.push(...e.map((x) => x.kind)),
+      onTranscriptItems: (i) => items.push(...i),
+    })
+    try {
+      await waitFor(() => obs.sessionId === 'ses_phase')
+      // Let the attach-time tail load finish and the cursor settle before the
+      // live rows land, so this measures the STEADY-STATE poll, not the boot read.
+      await new Promise((r) => setTimeout(r, 60))
+      const before = events.length
+
+      const db = openDatabase(join(root, 'opencode.db'))
+      db.prepare(
+        'INSERT INTO message (id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?)',
+      ).run('msg-live-u', 'ses_phase', 10, 10, JSON.stringify({ role: 'user' }))
+      db.prepare(
+        'INSERT INTO part (id, message_id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?, ?)',
+      ).run(
+        'prt-live-u',
+        'msg-live-u',
+        'ses_phase',
+        10,
+        10,
+        JSON.stringify({
+          type: 'text',
+          text: 'The following tool was executed by the user',
+          synthetic: true,
+        }),
+      )
+      db.prepare(
+        'INSERT INTO message (id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?)',
+      ).run('msg-live-a', 'ses_phase', 11, 11, JSON.stringify({ role: 'assistant' }))
+      db.prepare(
+        'INSERT INTO part (id, message_id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?, ?)',
+      ).run(
+        'prt-live-a',
+        'msg-live-a',
+        'ses_phase',
+        11,
+        11,
+        JSON.stringify({
+          type: 'tool',
+          tool: 'bash',
+          callID: '01MB1F5820Y1YV5S8860M8X9W5',
+          state: { status: 'completed', input: { command: 'echo hi' }, output: 'hi' },
+        }),
+      )
+      db.close()
+      dbHooks.mtimeMs = 4_000
+
+      // The transcript plane sees the new rows — this is the control. It fires
+      // whether or not the state plane is starved, so a state plane that stayed
+      // empty here cannot be blamed on rows that never arrived.
+      await waitFor(() => items.length >= 2)
+      await waitFor(() => events.includes('turn_completed'))
+      expect(events.slice(before)).toEqual(['prompt_submitted', 'turn_completed'])
+    } finally {
+      obs.stop()
+      dbHooks.mtimeMs = undefined
+    }
+  })
 })
 
 describe('observeOpencodeState interrupted verdict', () => {

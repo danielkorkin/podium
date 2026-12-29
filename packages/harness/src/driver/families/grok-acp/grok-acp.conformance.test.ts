@@ -294,6 +294,7 @@ function makeWorld(options: WorldOptions = {}): {
   ): void
   failNextPrompt(sessionId: SessionId, detail?: string): void
   rawFrames: unknown[]
+  serverFor(sessionId: SessionId): FakeGrokAcpServer
   streamAssistantText(sessionId: SessionId, chunks: readonly string[]): Promise<void>
   replayLastUpdate(sessionId: SessionId): void
   appendNativeTurn(sessionId: SessionId, userText: string, assistantText: string): void
@@ -605,6 +606,7 @@ function makeWorld(options: WorldOptions = {}): {
     failNextPrompt: (sessionId, detail) =>
       serverFor(sessionId).failNextPrompt(detail, { afterAck: true }),
     rawFrames,
+    serverFor,
     target: {
       name: 'grok-acp',
       family: 'server',
@@ -1580,6 +1582,26 @@ describe('grok-acp export when there is no archive to give', () => {
         'unsupported',
         'export() on a grok host that wires no session-file reader',
       )
+    } finally {
+      world.target.reset()
+    }
+  })
+})
+
+describe('Grok shell mode (POD-119)', () => {
+  it('names a person’s command on its prompt, and no one else’s', async () => {
+    const world = makeWorld()
+    const { driver, control } = world.target.createDriver()
+    try {
+      const handle = await driver.create(world.target.spec())
+      const id = handle.binding.sessionId
+      await handle.send({ text: '!echo hi' }, { origin: 'human', delivery: 'when-ready' })
+      await control.completeTurn(id)
+      await handle.send({ text: '!echo hi' }, { origin: 'mail', delivery: 'when-ready' })
+      const blocks = world
+        .serverFor(id)
+        .prompts.map(({ prompt }) => (prompt as { _meta?: unknown }[])[0]?._meta)
+      expect(blocks).toEqual([{ bash_command: 'echo hi' }, undefined])
     } finally {
       world.target.reset()
     }

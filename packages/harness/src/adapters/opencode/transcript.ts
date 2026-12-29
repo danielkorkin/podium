@@ -5,7 +5,7 @@ import {
   type OpencodeMessagePartRow,
   type SqliteTranscriptLocator,
 } from '../../transcript-types.js'
-import { commandExecution, executionOutput } from '../shared/execution.js'
+import { commandExecution, executionOutput, shellPromptText } from '../shared/execution.js'
 import { opencodeDbPath, opencodeDbPathForSession } from './paths.js'
 
 export type { OpencodeMessagePartRow } from '../../transcript-types.js'
@@ -72,6 +72,9 @@ export function opencodePartToItems(
       const text = stringField(part, 'text')
       if (!text) return []
       if (role === 'user') {
+        // The line OpenCode 1.x writes for the model ahead of a `!command`
+        // (POD-119); the command itself is on the tool part after it.
+        if (part.synthetic === true && text === SHELL_MODE_NOTE) return []
         return [
           {
             id: itemId(0),
@@ -146,10 +149,24 @@ export function opencodePartToItems(
           ? Math.max(0, time.end - time.start)
           : undefined
       const callId = stringField(part, 'callID')
+      const shell = command !== undefined && isShellModePart(role, callId)
+      // The person's command takes slot 0, so the run and its output move by one.
+      const first = shell ? 1 : 0
       const toolInputJson = input ? safeToolEditJsonFromInput(toolName, input) : undefined
       const items: TranscriptItem[] = [
+        ...(shell
+          ? [
+              {
+                id: itemId(0),
+                role: 'user' as const,
+                promptEntry: true,
+                ...(ts ? { ts } : {}),
+                text: shellPromptText(command),
+              },
+            ]
+          : []),
         {
-          id: itemId(0),
+          id: itemId(first),
           role: 'tool',
           ...(ts ? { ts } : {}),
           text: toolName,
@@ -177,7 +194,7 @@ export function opencodePartToItems(
             : undefined
         const saved = metadata && savedToolOutput(metadata, output)
         items.push({
-          id: itemId(1),
+          id: itemId(first + 1),
           role: 'tool',
           ...(ts ? { ts } : {}),
           text: '',
@@ -208,6 +225,18 @@ export function opencodePartToItems(
     default:
       return []
   }
+}
+
+const SHELL_MODE_NOTE = 'The following tool was executed by the user'
+
+/**
+ * A command the person ran in shell mode, not the model (POD-119). OpenCode 2
+ * files it on a user message. 1.x (measured on 1.19.6) files it on an assistant
+ * message like the model's own, but mints the call id itself, a ULID; a model's
+ * call keeps the id its provider gave it (`call_…`, `toolu_…`).
+ */
+export function isShellModePart(role: string | undefined, callId: string | undefined): boolean {
+  return role === 'user' || (callId !== undefined && /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(callId))
 }
 
 /**

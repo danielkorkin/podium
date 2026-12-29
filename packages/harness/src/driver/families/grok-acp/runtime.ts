@@ -27,9 +27,11 @@ import { grokAcpUpdatesPath } from '../../../adapters/grok/state-locate.js'
 import {
   grokPromptEntryId,
   grokReplyItemId,
+  grokShellCommand,
   grokThinkingItemId,
   grokToolOutput,
 } from '../../../adapters/grok/transcript.js'
+import { shellPromptText } from '../../../adapters/shared/execution.js'
 /**
  * Grok as a real server-family session over `grok agent stdio` (ACP).
  *
@@ -85,6 +87,7 @@ import {
   type SessionSpec,
   sessionPostureOf,
 } from '../../session-spec.js'
+import { shellCommandOf } from '../../shell-mode.js'
 import {
   type AnswerOptions,
   type AttachmentStager,
@@ -691,7 +694,8 @@ export function createGrokAcpRuntime(
         session.userBuffer = undefined
         return
       }
-      const text = updateText(update)
+      const shell = grokShellCommand(update.content)
+      const text = shell === undefined ? updateText(update) : shellPromptText(shell)
       if (!text) return
       if (session.userBuffer) session.userBuffer.text += text
       else
@@ -1867,6 +1871,7 @@ export function createGrokAcpRuntime(
     deliveredAs: PromptDelivery['deliveredAs'],
   ): Promise<TurnReceipt> {
     const promptId = input.id ?? globalThis.crypto.randomUUID()
+    const shellCommand = shellCommandOf(input, options.origin)
     if (session.recordedPromptIds.has(promptId)) {
       return Promise.resolve(acceptHeld(session, promptId, options, deliveredAs))
     }
@@ -1955,7 +1960,12 @@ export function createGrokAcpRuntime(
             sessionId: session.grokSessionId,
             // Attachments ride as paths (POD-6093): see the staging capability.
             prompt: [
-              { type: 'text', text: textWithAttachmentPaths(input.text, input.attachments ?? []) },
+              {
+                type: 'text',
+                text: textWithAttachmentPaths(input.text, input.attachments ?? []),
+                // Grok runs this itself instead of asking the model (POD-119).
+                ...(shellCommand !== undefined ? { _meta: { bash_command: shellCommand } } : {}),
+              },
             ],
             _meta: { promptId },
           })

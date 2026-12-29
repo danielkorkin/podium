@@ -619,3 +619,23 @@ describe('/secret (POD-132)', () => {
     expect(box().value).toBe('')
   })
 })
+
+describe('shell mode (POD-119)', () => {
+  it('says a !command runs directly, only where the session runs it', () => {
+    const composer = (value: string, shellMode: boolean) => (
+      <Composer
+        placeholder="Message"
+        onSend={() => {}}
+        value={value}
+        onChangeText={() => {}}
+        shellMode={shellMode}
+      />
+    )
+    const view = render(composer('!git status', true))
+    expect(screen.getByTestId('composer-shell-mode').textContent).toMatch(/without approvals/)
+    view.rerender(composer('git status', true))
+    expect(screen.queryByTestId('composer-shell-mode')).toBeNull()
+    view.rerender(composer('!git status', false))
+    expect(screen.queryByTestId('composer-shell-mode')).toBeNull()
+  })
+})

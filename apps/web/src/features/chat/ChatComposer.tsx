@@ -4,8 +4,18 @@ import type { TranscriptFreshness } from '@podium/client-core/transcript'
 import { principalShortName } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
 import { nextPlaceholder } from '@podium/client-graph/prompt-placeholders'
+import { shellCommandIn } from '@podium/model/browser'
 import type { useVoiceInput } from '@podium/terminal-client-react'
-import { ArrowUp, CloudOff, Command, Paperclip, RefreshCw, Square, X } from 'lucide-react'
+import {
+  ArrowUp,
+  CloudOff,
+  Command,
+  Paperclip,
+  RefreshCw,
+  Square,
+  SquareTerminal,
+  X,
+} from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import type { JSX, ReactNode, RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -289,6 +299,14 @@ export const ChatComposer = observer(function ChatComposer({
   const mention = useAtMenu({ trigger, taRef, value: draft, onChange: onDraftChange, options })
 
   const replying = reply?.active === true
+
+  // `!command`: this session's agent program runs it itself (POD-119). A file
+  // beside it makes it an ordinary message, as the driver reads it.
+  const shellMode =
+    !replying &&
+    session?.canShell === true &&
+    attachments.attachments.length === 0 &&
+    shellCommandIn(draft) !== undefined
 
   // ---- / commands: what this session's agent understands, then the saved prompts ----
   // Not in a mail reply, which no agent program reads as a command.
@@ -683,6 +701,15 @@ export const ChatComposer = observer(function ChatComposer({
           <span>{reply.error}</span>
         </div>
       )}
+      {shellMode && (
+        <div className="composer-notices">
+          <div className="composer-notice" role="status" data-testid="composer-shell-mode">
+            <SquareTerminal size={12} aria-hidden="true" />
+            <strong>Shell command</strong>
+            <span>Runs without approvals or sandbox</span>
+          </div>
+        </div>
+      )}
       {/* THE FIELD. Under `compact` it is `.prompt-well`: grooved into the
           pane with the same --well-* bevel the command bar's wells use, and
           lifting a step on focus. Carved, not floated — and no yellow focus
@@ -759,6 +786,7 @@ export const ChatComposer = observer(function ChatComposer({
                   // emits last rather than whichever we meant.
                   'min-h-0 resize-none rounded-none border-0 bg-transparent text-foreground caret-foreground outline-none focus-visible:border-0 focus-visible:ring-0 disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent',
                   compact && 'shell-type-primary [field-sizing:fixed]',
+                  shellMode && 'font-mono',
                   compact
                     ? // `.prompt-input` owns the height transition, the padding and
                       // the cap (in px, from usePromptAutoGrow) — so no `max-h-*`

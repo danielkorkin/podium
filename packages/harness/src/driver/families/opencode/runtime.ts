@@ -112,12 +112,14 @@ import {
   type ModelPolicy,
   type SessionSpec,
 } from '../../session-spec.js'
+import { shellCommandOf } from '../../shell-mode.js'
 import {
   type AnswerOptions,
   type AttachmentStager,
   type Refusal,
   type SendOptions,
   splitAttachments,
+  type TurnDelivery,
   type TurnInput,
   type TurnReceipt,
   textWithAttachmentPaths,
@@ -542,6 +544,8 @@ interface DriverSession {
    *  Bounded by the session's message count, which is what the transcript is. */
   messages: Map<string, OpencodeMessageInfo>
   executionBatches: OpencodeExecutionBatches
+  /** `!command`s sent whose record has not arrived, by message id (POD-119). */
+  shellRecords: Map<string, (item: TranscriptItemRef) => void>
   queue: QueuedTurn[]
   /**
    * THREE PROBES PROVED THE SERVER GONE, AND NOTHING WILL DRAIN THIS AGAIN
@@ -846,6 +850,7 @@ export function createOpencodeRuntime(
           session.executionBatches,
         )
         for (const item of items) emit(session, { t: 'item', item: { kind: 'complete', item } }, at)
+        creditShellRecord(session, info, items)
         if (event.properties.part.type === 'text')
           creditPromptRecord(
             session,
@@ -1194,6 +1199,135 @@ export function createOpencodeRuntime(
         waiter.wake?.()
       }
     }
+  }
+
+  /** A tool part that opens with a user item is a command the person ran. 1.x
+   *  files it on a reply to the message we named, 2.x on that message itself. */
+  function creditShellRecord(
+    session: DriverSession,
+    info: OpencodeMessageInfo,
+    items: readonly TranscriptItem[],
+  ): void {
+    const [entry, call] = items
+    if (entry?.role !== 'user' || call?.role !== 'tool') return
+    const messageID = info.role === 'user' ? info.id : info.parentID
+    const ref = transcriptItemRefOf(entry)
+    if (typeof messageID !== 'string' || !ref) return
+    const waiting = session.shellRecords.get(messageID)
+    session.shellRecords.delete(messageID)
+    waiting?.(ref)
+  }
+
+  /**
+   * RUN THE PERSON'S `!command` (POD-119).
+   *
+   * OpenCode answers only when the command ends, which may be hours for a dev
+   * server, so the receipt is the command's record, written as it starts. An
+   * answer that comes first settles it instead. Every request runs the command
+   * again, whatever its id, so one already in the history is never sent again.
+   */
+  async function runShell(
+    session: DriverSession,
+    input: TurnInput,
+    options: SendOptions,
+    command: string,
+    deliveredAs: TurnDelivery,
+  ): Promise<TurnReceipt> {
+    const shell = session.client.shell
+    if (!shell) return { outcome: 'refused', refusal: { reason: 'unsupported' } }
+    const { messageID } = promptIdsFor(input, session)
+    const harnessRef: HarnessRef = [{ kind: 'opencode-message', id: messageID }]
+    const accepted = (transcriptItem?: TranscriptItemRef): TurnReceipt => ({
+      outcome: 'accepted',
+      turnEpoch: session.turnEpoch,
+      ...(transcriptItem ? { transcriptItem } : {}),
+      harnessRef,
+      deliveredAs,
+      provenBy: transcriptItem ? 'transcript-echo' : 'protocol-ack',
+      at: iso(),
+    })
+    const stored = async (): Promise<{ item?: TranscriptItemRef } | undefined> => {
+      const messages = await session.client.messages(session.opencodeSessionId)
+      const own = messages.filter(
+        ({ info }) => info.id === messageID || info.parentID === messageID,
+      )
+      if (own.length === 0) return undefined
+      const item = own
+        .flatMap(({ info, parts }) =>
+          parts.flatMap((part) => partToItems(session.opencodeSessionId, info, part)),
+        )
+        .find((candidate) => candidate.role === 'user')
+      const ref = item && transcriptItemRefOf(item)
+      return ref ? { item: ref } : {}
+    }
+
+    let model: Awaited<ReturnType<typeof modelFor>>
+    try {
+      const before = input.id === undefined ? undefined : await stored()
+      if (before) return accepted(before.item)
+      model = await modelFor(session, input)
+    } catch (err) {
+      // Nothing was sent.
+      return { outcome: 'refused', refusal: { reason: 'not_running', detail: String(err) } }
+    }
+
+    let late = false
+    const recorded = new Promise<TranscriptItemRef>((resolve) => {
+      session.shellRecords.set(messageID, (transcriptItem) => {
+        if (late) options.onLateProof?.({ transcriptItem, harnessRef })
+        else resolve(transcriptItem)
+      })
+    })
+    options.onTypingStarted?.()
+    const agent = [...session.messages.values()].findLast((info) => typeof info.agent === 'string')
+    const ended = shell
+      .call(session.client, session.opencodeSessionId, {
+        messageID,
+        command,
+        agent: typeof agent?.agent === 'string' ? agent.agent : 'build',
+        ...(model ? { model } : {}),
+      })
+      .then(
+        () => ({ error: undefined }),
+        (error: unknown) => ({ error }),
+      )
+    const startedAt = Date.now()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const first = await Promise.race([
+      recorded.then((item) => ({ item })),
+      ended,
+      new Promise<'waiting'>((resolve) => {
+        timer = setTimeout(
+          () => resolve('waiting'),
+          host.promptRecordTimeoutMs ?? PROMPT_RECORD_TIMEOUT_MS,
+        )
+      }),
+    ])
+    clearTimeout(timer)
+    if (first === 'waiting') {
+      late = true
+      void ended.then(() => session.shellRecords.delete(messageID))
+      return {
+        outcome: 'unverified',
+        deliveredAs,
+        verificationWindowMs: Date.now() - startedAt,
+        at: iso(),
+      }
+    }
+    if ('item' in first) return accepted(first.item)
+    session.shellRecords.delete(messageID)
+    const { error } = first
+    if (error === undefined) return accepted((await stored().catch(() => undefined))?.item)
+    const status = error instanceof OpencodeHttpError ? error.status : undefined
+    const refused = (reason: Refusal['reason'], cause?: 'rejected-by-agent'): TurnReceipt => ({
+      outcome: 'refused',
+      refusal: { reason, detail: String(error), ...(cause ? { cause } : {}) },
+    })
+    if (status === 400) return refused('invalid_value', 'rejected-by-agent')
+    if (status === 404) return refused('session_ended', 'rejected-by-agent')
+    // 1.x answers 409 for a session that is busy; nothing ran.
+    if (status === 409 && !session.client.pendingPrompts) return refused('busy')
+    throw new DeliveryUnprovenError('opencode shell', error)
   }
 
   /** Arm a send's record watch before its prompt can be recorded. */
@@ -2074,6 +2208,19 @@ export function createOpencodeRuntime(
       if (session.interactions.size > 0) return
       const next = session.queue.shift()
       if (!next) return
+      const command = shellCommandOf(next.input, next.options.origin)
+      if (command !== undefined) {
+        const receipt = await runShell(session, next.input, next.options, command, 'queue').catch(
+          () => undefined,
+        )
+        if (receipt === undefined || receipt.outcome === 'refused') {
+          abandonTurn(session, next, 'delivery-failed')
+          return
+        }
+        if (receipt.outcome === 'accepted' && receipt.transcriptItem)
+          next.options.onTranscriptItem?.(receipt.transcriptItem, receipt.harnessRef)
+        continue
+      }
       const ids = promptIdsFor(next.input, session)
       const record = armPromptRecord(session, ids, next.options)
       try {
@@ -2269,7 +2416,9 @@ export function createOpencodeRuntime(
           return { outcome: 'refused', refusal: { reason: 'not_running' } }
         // A `steer` row goes into the running turn where opencode takes one
         // (v2, POD-7707); every other daemon queue row waits for a boundary.
-        const steering = options.delivery === 'steer' && nativeSteer
+        const command = shellCommandOf(input, options.origin)
+        // A command is not words for the running turn: it waits for its end.
+        const steering = options.delivery === 'steer' && nativeSteer && command === undefined
         if (options.deliveryAttempt && session.lease?.kind === 'human-controller') {
           return { outcome: 'refused', refusal: { reason: 'lease_held' } }
         }
@@ -2362,6 +2511,15 @@ export function createOpencodeRuntime(
          * The entry guard cannot cover this: it ran before the await.
          */
         if (session.disposed || session.serverGone) return refuse('not_running')
+
+        if (command !== undefined)
+          return runShell(
+            session,
+            input,
+            options,
+            command,
+            wanted === 'steer' ? 'when-ready' : wanted,
+          )
 
         const record = armPromptRecord(session, ids, options)
         let admission: OpencodePromptAdmission
@@ -2957,6 +3115,7 @@ export function createOpencodeRuntime(
       answered: new Set(),
       messages: new Map(),
       executionBatches: { steps: new Map(), parts: new Map() },
+      shellRecords: new Map(),
       promptRecords: new Set(),
       promptFingerprints: new Map(
         (journalled?.promptFingerprints ?? []).map((entry) => [entry.messageID, entry]),

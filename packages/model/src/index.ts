@@ -81,12 +81,12 @@ export * from './entities/issue-dep'
 export * from './entities/issue-git-state'
 // Two active tasks that change the same files (POD-22).
 export * from './entities/issue-overlap'
-export * from './entities/issue-test-state'
 export * from './entities/issue-panel-records'
 // The flat STATUS vocabulary (POD-1074): `stage` and `closedReason` joined into
 // the one list every picker renders, plus the legacy `wontfix` → `cancelled`
 // canonicalization. A leaf module beside `label-color`, for the same reason.
 export * from './entities/issue-status'
+export * from './entities/issue-test-state'
 export * from './entities/label-color'
 // What one process's event loop did, per second and per minute. Rides on the
 // host metrics frame below and on `perf.snapshot` — see the file header for why
@@ -255,6 +255,7 @@ export * from './settings/skills'
 // `fields/README.md` for the four rules that keep them useful, in particular
 // rule 2: leave room for principal-dependent projection, do not build it.
 export * from './shape'
+export * from './shell-command'
 // The declared state-machine helper every persisted lifecycle builds on (POD-4765).
 export * from './state-machine'
 // A used-up plan, told apart from a short rate limit (POD-20).

@@ -174,6 +174,8 @@ describe('machine context inventory', () => {
           message: 'Native context availability requires an attributable session observation',
         },
       },
+      // Its own declaration too (POD-119).
+      shell: true,
     })
     expect(driverContextFor(catalog, 'generic-pty', 'cursor')).toEqual({
       availability: {
@@ -183,6 +185,7 @@ describe('machine context inventory', () => {
           message: 'Synthetic harness has no context implementation',
         },
       },
+      shell: true,
     })
     expect(Object.keys(catalog['generic-pty']?.context ?? {})).toEqual(
       terminalRuntimeDriverInventory().map((row) => row.harness),
@@ -199,6 +202,7 @@ describe('machine context inventory', () => {
           },
         },
         compact: true,
+        shell: true,
       },
     })
     // The old flat row shape is gone, not kept beside the record.

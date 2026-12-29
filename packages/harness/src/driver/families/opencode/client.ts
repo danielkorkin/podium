@@ -82,6 +82,8 @@ export class OpencodeHttpError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000
+/** For the one request that lasts as long as a person's command does. */
+export const SHELL_REQUEST_TIMEOUT_MS = 24 * 60 * 60_000
 
 export interface OpencodeClient {
   /** Adapter-owned relative GET path (including scope/query). Reuses this
@@ -107,6 +109,17 @@ export interface OpencodeClient {
   summarize?(
     sessionId: OpencodeSessionId,
     model: { providerID: string; modelID: string },
+  ): Promise<void>
+  /** Run the person's `!command` (POD-119) as a message with this id. Resolves
+   *  when the command ENDS, however long it runs. */
+  shell?(
+    sessionId: OpencodeSessionId,
+    body: {
+      messageID: string
+      command: string
+      agent: string
+      model?: { providerID: string; modelID: string }
+    },
   ): Promise<void>
   messages(sessionId: OpencodeSessionId): Promise<readonly OpencodeMessageWithParts[]>
   /** V2 durable admissions not yet in the conversation. Absence from this
@@ -156,6 +169,7 @@ export function createOpencodeClient(config: OpencodeClientConfig): OpencodeClie
     /** A long-lived response body (`/event`) whose abort must outlive the
      *  headers — see the `finally` below. */
     streaming = false,
+    limitMs = timeoutMs,
   ): Promise<Response> {
     // Every request is bounded. A hung loopback socket must not hold a session
     // verb open forever — `send()` promises a receipt, and a promise that never
@@ -163,7 +177,7 @@ export function createOpencodeClient(config: OpencodeClientConfig): OpencodeClie
     const timer = new AbortController()
     const onAbort = (): void => timer.abort()
     signal?.addEventListener('abort', onAbort, { once: true })
-    const timeout = setTimeout(() => timer.abort(), timeoutMs)
+    const timeout = setTimeout(() => timer.abort(), limitMs)
     if (typeof timeout === 'object' && 'unref' in timeout) timeout.unref()
     try {
       const response = await doFetch(url(path), {
@@ -174,7 +188,9 @@ export function createOpencodeClient(config: OpencodeClientConfig): OpencodeClie
         },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         signal: timer.signal,
-      })
+        // Bun ends a request after five minutes on its own.
+        ...(limitMs > timeoutMs ? { timeout: false } : {}),
+      } as RequestInit)
       if (!response.ok) {
         throw new OpencodeHttpError(response.status, `${method} ${path}`, await safeText(response))
       }
@@ -273,6 +289,11 @@ export function createOpencodeClient(config: OpencodeClientConfig): OpencodeClie
 
     async summarize(sessionId, model) {
       await request('POST', `/session/${encodeURIComponent(sessionId)}/summarize`, model)
+    },
+
+    async shell(sessionId, body) {
+      const path = `/session/${encodeURIComponent(sessionId)}/shell`
+      await request('POST', path, body, undefined, false, SHELL_REQUEST_TIMEOUT_MS)
     },
 
     async messages(sessionId) {

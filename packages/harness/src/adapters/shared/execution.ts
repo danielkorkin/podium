@@ -53,6 +53,12 @@ export function executionInputs(inputs: readonly InputSource[]): TranscriptToolE
   }
 }
 
+/** A command a person ran in the harness's shell mode, as they typed it
+ *  (POD-119): the chat shows it as their message, the output as a tool call. */
+export function shellPromptText(command: string): string {
+  return `!${command}`
+}
+
 export function commandExecution(command: string, description?: string): TranscriptToolExecution {
   return executionInputs([
     { kind: 'command', toolName: 'Bash', text: command, ...(description ? { description } : {}) },

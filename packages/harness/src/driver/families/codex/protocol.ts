@@ -89,6 +89,9 @@ export const CODEX_METHODS = {
   /** Compact the thread's context now (POD-7657; codex 0.169.0 schema). The
    *  compaction runs as a turn the client did not start. */
   threadCompactStart: 'thread/compact/start',
+  /** Run the person's `!command` (POD-119, measured on 0.156.1). Outside the
+   *  thread's sandbox; answers at once and runs as a turn with no model call. */
+  threadShellCommand: 'thread/shellCommand',
 } as const
 
 /** Server→client REQUESTS: the approval inversion, and the novel machinery of

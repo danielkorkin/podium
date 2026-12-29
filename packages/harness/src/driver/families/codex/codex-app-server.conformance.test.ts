@@ -711,3 +711,33 @@ describe('Codex compaction on request (POD-7657)', () => {
     }
   })
 })
+
+describe('Codex shell mode (POD-119)', () => {
+  it('runs a person’s command itself, once the turn is over, and names its message', async () => {
+    const world = makeWorld()
+    const { driver, control } = world.target.createDriver()
+    try {
+      const handle = await driver.create(world.target.spec())
+      const id = handle.binding.sessionId
+      const person = { origin: 'human', delivery: 'steer', deliveryAttempt: true } as const
+      await handle.send({ text: 'hello' }, { origin: 'human', delivery: 'when-ready' })
+      const turns = world.serverFor(id).turnStarts
+      expect(await handle.send({ text: '!echo hi' }, person)).toMatchObject({
+        outcome: 'refused',
+        refusal: { reason: 'busy' },
+      })
+      await control.completeTurn(id)
+      expect(await handle.send({ text: '!echo hi' }, person)).toMatchObject({
+        outcome: 'accepted',
+        transcriptItem: { id: 'shell-1:prompt' },
+      })
+      expect(world.serverFor(id).shellCommands).toEqual(['echo hi'])
+      expect(world.serverFor(id).turnStarts).toBe(turns)
+      await handle.send({ text: '!echo hi' }, { origin: 'mail', delivery: 'when-ready' })
+      expect(world.serverFor(id).shellCommands).toHaveLength(1)
+      expect(world.serverFor(id).turnStarts).toBe(turns + 1)
+    } finally {
+      world.target.reset()
+    }
+  })
+})

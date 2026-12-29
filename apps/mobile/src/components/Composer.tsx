@@ -1,4 +1,5 @@
 import type { TextRange } from '@podium/client-graph/prompt-placeholders'
+import { shellCommandIn } from '@podium/model'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type {
   LayoutChangeEvent,
@@ -113,6 +114,7 @@ export function Composer({
   draftInsertion,
   prompts,
   attachments,
+  shellMode = false,
   takeSecret,
   // Aliased: `leading` is also the theme's line-height helper, imported above.
   leading: leadingSlot,
@@ -163,6 +165,8 @@ export function Composer({
    * paperclip on a surface with nowhere to put a file is worse than none.
    */
   attachments?: ComposerAttachmentsApi
+  /** The session runs a `!command` in its shell mode (POD-119): say so while one is typed. */
+  shellMode?: boolean
   /** Gives the session's machine what follows `/secret`. Absent, `/secret` is ordinary text. */
   takeSecret?: TakeSecret
 
@@ -467,6 +471,15 @@ export function Composer({
             style={[styles.caption, captionTone === 'attention' && styles.captionAttention]}
           >
             {caption}
+          </Text>
+        ) : null}
+        {shellMode && attached.length === 0 && shellCommandIn(composedText) !== undefined ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            testID="composer-shell-mode"
+            style={[styles.caption, styles.captionShell]}
+          >
+            Shell command: runs without approvals or sandbox
           </Text>
         ) : null}
         {attachments ? (
@@ -822,6 +835,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.xs + 1,
     marginHorizontal: TEXT_INSET,
   },
+  captionShell: { color: color.textDim },
   captionAttention: {
     color: color.needsYouText,
   },

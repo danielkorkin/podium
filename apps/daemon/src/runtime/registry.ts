@@ -31,6 +31,7 @@ import {
   manifestFor,
   type SelectionContext,
 } from '@podium/harness'
+import { shellModeSupported } from '@podium/harness/driver'
 import type {
   TerminalHarnessProfile,
   TerminalInstrumentationSections,
@@ -74,6 +75,7 @@ export function terminalProfileFor(agentKind: AgentKind): TerminalHarnessProfile
     lifecycleFromState: terminal.lifecycleFromState === true,
     needsSubmitVerification: harnessNeedsSubmitVerification(agentKind),
     queuesBusyInput: terminal.queuesBusyInput === true,
+    shellMode: shellModeSupported(agentKind, terminal.driverId),
     usesRawFirstTurn: harnessUsesRawFirstTurn(agentKind),
     // `export()` is byte-faithful only where the harness declares where its own
     // store lives. Where it does not, the capability says `unsupported` and the

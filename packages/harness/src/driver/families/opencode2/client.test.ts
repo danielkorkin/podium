@@ -765,3 +765,71 @@ describe('OpenCode 2.6.7 wire shapes', () => {
     ])
   })
 })
+
+describe('OpenCode 2 shell mode (POD-119)', () => {
+  const row = {
+    id: 'msg_s',
+    type: 'shell',
+    time: { created: 1, completed: 2 },
+    shellID: 'sh_1',
+    command: 'echo hi',
+    status: 'exited',
+    exit: 0,
+    output: { output: 'hi\n', cursor: 3, size: 3, truncated: false },
+  }
+  const shown = [
+    { role: 'user', text: '!echo hi', promptEntry: true },
+    { role: 'tool', toolName: 'bash' },
+    { role: 'tool', toolResult: 'hi\n' },
+  ]
+
+  it('runs the command under our message id and reads its stored row back', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) =>
+      init?.method === 'POST' ? new Response(null, { status: 204 }) : json({ data: [row] }),
+    )
+    const client = makeClient(fetch)
+    await client.shell!('ses_v2', { messageID: 'msg_s', command: 'echo hi', agent: 'build' })
+    expect(new URL(String(fetch.mock.calls[0]?.[0])).pathname).toBe('/api/session/ses_v2/shell')
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
+      id: 'msg_s',
+      command: 'echo hi',
+    })
+    const [message] = await client.messages('ses_v2')
+    expect(message?.info).toMatchObject({ id: 'msg_s', role: 'user' })
+    expect(partToItems('ses_v2', message!.info, message!.parts[0]!)).toMatchObject(shown)
+  })
+
+  it('names the message from the start event, and its end by the shell', async () => {
+    const { id, status, exit, command, output } = { ...row, id: 'sh_1' }
+    const events = [
+      {
+        id: 'evt_s',
+        type: 'session.shell.started',
+        data: {
+          sessionID: 'ses_v2',
+          shell: { id, command, status: 'running', time: { started: 1 } },
+        },
+      },
+      {
+        id: 'evt_t',
+        type: 'session.shell.ended',
+        data: {
+          sessionID: 'ses_v2',
+          shell: { id, command, status, exit, time: { started: 1, completed: 2 } },
+          output,
+        },
+      },
+    ]
+    const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    )
+    const parts: Record<string, unknown>[] = []
+    for await (const event of makeClient(fetch).events(new AbortController().signal))
+      if (event.type === 'message.part.updated')
+        parts.push(event.properties.part as Record<string, unknown>)
+    expect(parts.map((part) => part.messageID)).toEqual(['msg_s', 'msg_s'])
+    const info = { id: 'msg_s', role: 'user', sessionID: 'ses_v2' }
+    expect(partToItems('ses_v2', info as never, parts[1] as never)).toMatchObject(shown)
+  })
+})

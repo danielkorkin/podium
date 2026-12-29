@@ -78,6 +78,10 @@ export interface FakeOpencodeServer {
   lastPrompt(sessionId: string): OpencodePromptBody | undefined
   /** Bodies of `POST /session/{id}/summarize` (POD-7657). */
   summaries(sessionId: string): readonly Record<string, unknown>[]
+  /** Commands `POST /session/{id}/shell` ran, in order (POD-119). */
+  shellCommands: string[]
+  /** Let the running shell command end: only then does its request answer. */
+  endShell(): void
   /** The next prompt POST answers `status` (500 unless given), storing
    *  nothing. A 400 or 404 is OpenCode's measured "recorded nothing"; any
    *  other status is not proof either way (POD-4839). */
@@ -148,6 +152,8 @@ export async function startFakeOpencodeServer(options: {
   const prompts = new Map<string, number>()
   const promptBodies = new Map<string, OpencodePromptBody>()
   const summaryBodies = new Map<string, Record<string, unknown>[]>()
+  const shellCommands: string[] = []
+  let endShell = (): void => {}
   const subscribers = new Set<{
     directory: string
     write: (chunk: string) => void
@@ -377,6 +383,52 @@ export async function startFakeOpencodeServer(options: {
       return
     }
 
+    // Measured on 1.19.6: the user row and its note, then a reply holding the one
+    // bash part as it starts; the answer comes when the command ends.
+    const shell = /^\/session\/([^/]+)\/shell$/.exec(path)
+    if (shell && req.method === 'POST') {
+      const sessionID = decodeURIComponent(shell[1] ?? '')
+      readBody((body) => {
+        shellCommands.push(String(body.command))
+        recordUserMessage(sessionID, {
+          messageID: body.messageID,
+          parts: [{ type: 'text', text: 'The following tool was executed by the user' }],
+        })
+        const session = sessions.get(sessionID)!
+        const user = session.messages.at(-1)!
+        for (const part of user.parts) part.synthetic = true
+        const info = {
+          id: id('msg'),
+          sessionID,
+          role: 'assistant',
+          parentID: body.messageID,
+          time: { created: session.messages.length + 1 },
+        }
+        const part = {
+          id: id('prt'),
+          sessionID,
+          messageID: info.id,
+          type: 'tool',
+          tool: 'bash',
+          callID: '01MB1F5820Y1YV5S8860M8X9W5',
+          state: { status: 'running', input: { command: body.command } } as Record<string, unknown>,
+        }
+        session.messages.push({ info, parts: [part] })
+        goBusy(sessionID)
+        emit('message.updated', { sessionID, info: user.info })
+        for (const note of user.parts) emit('message.part.updated', { sessionID, part: note })
+        emit('message.updated', { sessionID, info })
+        emit('message.part.updated', { sessionID, part })
+        endShell = () => {
+          part.state = { ...part.state, status: 'completed', output: 'hi\n' }
+          emit('message.part.updated', { sessionID, part })
+          goIdle(sessionID)
+          json(200, { info, parts: [part] })
+        }
+      })
+      return
+    }
+
     const summarize = /^\/session\/([^/]+)\/summarize$/.exec(path)
     if (summarize && req.method === 'POST') {
       const sessionId = decodeURIComponent(summarize[1] ?? '')
@@ -510,6 +562,8 @@ export async function startFakeOpencodeServer(options: {
     promptCount: (sessionId) => prompts.get(sessionId) ?? 0,
     lastPrompt: (sessionId) => promptBodies.get(sessionId),
     summaries: (sessionId) => summaryBodies.get(sessionId) ?? [],
+    shellCommands,
+    endShell: () => endShell(),
     failNextPrompt: (status = 500) => {
       failNext = status
     },

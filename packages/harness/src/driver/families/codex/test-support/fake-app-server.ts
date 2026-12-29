@@ -143,6 +143,8 @@ export interface FakeAppServer {
   threadNames: string[]
   /** Thread ids `thread/compact/start` was called with (POD-7657). */
   compactions: string[]
+  /** Commands `thread/shellCommand` was called with (POD-119). */
+  shellCommands: string[]
   /**
    * How many `turn/start` calls have been ACCEPTED.
    *
@@ -385,6 +387,7 @@ export function startFakeAppServer(options: FakeAppServerOptions = {}): FakeAppS
     threadId: undefined,
     threadNames: [],
     compactions: [],
+    shellCommands: [],
     turnStarts: 0,
     lastTurnInput: undefined,
     lastTurnModel: undefined,
@@ -969,6 +972,35 @@ export function startFakeAppServer(options: FakeAppServerOptions = {}): FakeAppS
         // — never synthesized by the driver. That is what makes
         // `fenceOnProviderConfirmation` testable.
         server.completeTurn('interrupted')
+        return
+      }
+      case 'thread/shellCommand': {
+        // Measured on 0.156.1: the answer first, then a turn holding the one item.
+        const command = String(params.command)
+        server.shellCommands.push(command)
+        const n = server.shellCommands.length
+        const turn = { id: `shell-turn-${n}`, items: [], error: null }
+        const threadId = server.threadId
+        const item = {
+          type: 'commandExecution',
+          id: `shell-${n}`,
+          command: `/bin/zsh -lc '${command}'`,
+          commandActions: [{ type: 'unknown', command }],
+          source: 'userShell',
+        }
+        respond(id, {})
+        notify('turn/started', { threadId, turn: { ...turn, status: 'inProgress' } })
+        notify('item/started', {
+          threadId,
+          turnId: turn.id,
+          item: { ...item, status: 'inProgress' },
+        })
+        notify('item/completed', {
+          threadId,
+          turnId: turn.id,
+          item: { ...item, status: 'completed', aggregatedOutput: 'hi\n', exitCode: 0 },
+        })
+        notify('turn/completed', { threadId, turn: { ...turn, status: 'completed' } })
         return
       }
       case 'thread/compact/start':

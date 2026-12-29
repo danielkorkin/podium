@@ -4,6 +4,7 @@ import {
   opencode2AssistantInfo,
   opencode2PartAsV1,
   opencode2PartId,
+  opencode2ShellAsV1,
   opencode2StepStartId,
   record,
 } from './parts-v2.js'
@@ -287,20 +288,7 @@ function messageRows(
             ),
           ]
     case 'shell': {
-      const output = record(info.output)
-      const running = info.status === 'running'
-      const partData = {
-        type: 'tool',
-        tool: 'bash',
-        callID: info.shellID,
-        state: {
-          status: running ? 'running' : info.exit === 0 ? 'completed' : 'error',
-          input: { command: info.command },
-          ...(typeof output?.output === 'string' ? { output: output.output } : {}),
-          metadata: { truncated: output?.truncated === true },
-          time: { start: at, end: completed },
-        },
-      }
+      const partData = opencode2ShellAsV1(info, at)
       return [row(place(0), at, completed ?? at, { role: 'user', time: info.time }, partData)]
     }
     default:

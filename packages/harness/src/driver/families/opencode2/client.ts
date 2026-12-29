@@ -3,6 +3,7 @@ import {
   type OpencodeClient,
   type OpencodeClientConfig,
   OpencodeHttpError,
+  SHELL_REQUEST_TIMEOUT_MS,
 } from '../opencode/client.js'
 import type {
   OpencodeMessageWithParts,
@@ -12,7 +13,12 @@ import type {
   OpencodeQuestionAnswers,
   OpencodeSession,
 } from '../opencode/protocol.js'
-import { opencode2Events, opencode2MessageInfo, opencode2Part } from './events.js'
+import {
+  opencode2Events,
+  opencode2MessageInfo,
+  opencode2Part,
+  opencode2ShellPart,
+} from './events.js'
 import { answerForField, formToQuestion, type Opencode2Form } from './forms.js'
 import { pendingPromptIds } from './pending.js'
 
@@ -49,11 +55,12 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
     body?: unknown,
     signal?: AbortSignal,
     streaming = false,
+    limitMs = timeoutMs,
   ) => {
     const timer = new AbortController()
     const onAbort = (): void => timer.abort()
     signal?.addEventListener('abort', onAbort, { once: true })
-    const timeout = setTimeout(() => timer.abort(), timeoutMs)
+    const timeout = setTimeout(() => timer.abort(), limitMs)
     if (typeof timeout === 'object' && 'unref' in timeout) timeout.unref()
     let response: Response
     try {
@@ -65,7 +72,9 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: timer.signal,
-      })
+        // Bun ends a request after five minutes on its own.
+        ...(limitMs > timeoutMs ? { timeout: false } : {}),
+      } as RequestInit)
     } finally {
       clearTimeout(timeout)
       if (!streaming) signal?.removeEventListener('abort', onAbort)
@@ -239,6 +248,11 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
       remember(sessionId, body.messageID, true)
       return { held: 'durable' }
     },
+    async shell(sessionId, { messageID, command }) {
+      const path = `/api/session/${encodeURIComponent(sessionId)}/shell`
+      const body = { id: messageID, command }
+      await request('POST', path, body, undefined, false, SHELL_REQUEST_TIMEOUT_MS)
+    },
     async abort(sessionId) {
       await request('POST', `/api/session/${encodeURIComponent(sessionId)}/interrupt`)
     },
@@ -266,6 +280,12 @@ export function createOpencode2Client(config: OpencodeClientConfig): OpencodeCli
       }
       return rows.map((row): OpencodeMessageWithParts => {
         const id = String(row.id)
+        if (row.type === 'shell') {
+          return {
+            info: opencode2MessageInfo(sessionId, { id, time: row.time }, 'user'),
+            parts: [opencode2ShellPart(sessionId, id, row)],
+          }
+        }
         const role =
           row.type === 'user' ? 'user' : row.type === 'assistant' ? 'assistant' : 'system'
         const { content, ...info } = row

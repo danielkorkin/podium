@@ -1085,3 +1085,24 @@ describe('/secret', () => {
     expect(form()).toBeNull()
   })
 })
+
+describe('shell mode (POD-119)', () => {
+  const session = (canShell: boolean) =>
+    ({ sessionId: asSessionId('s1'), canShell }) as ComponentProps<typeof ChatComposer>['session']
+  const hint = () => container.querySelector('[data-testid="composer-shell-mode"]')
+
+  it.each([false, true])('says a !command runs directly, compact=%s', async (compact) => {
+    await mount({ compact, draft: '!git status', session: session(true) })
+    expect(hint()?.textContent).toMatch(/^Shell command.*without approvals/)
+  })
+
+  it('says nothing for a message, or where the words go to the model', async () => {
+    await mount({ compact: false, draft: 'run !git status', session: session(true) })
+    expect(hint()).toBeNull()
+    await mount({ compact: false, draft: '!git status', session: session(false) })
+    expect(hint()).toBeNull()
+    const file = { ...noopAttachments, attachments: [{ id: 'a' }] as never }
+    await mount({ compact: false, draft: '!ls', session: session(true), attachments: file })
+    expect(hint()).toBeNull()
+  })
+})

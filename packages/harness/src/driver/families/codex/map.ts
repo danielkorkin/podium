@@ -1,4 +1,5 @@
 import { codexReasoningText } from '../../../adapters/codex/reasoning.js'
+import { codexShellItems } from '../../../adapters/codex/user-shell.js'
 import { commandExecution, executionOutput } from '../../../adapters/shared/execution.js'
 
 /**
@@ -114,6 +115,7 @@ export function threadItemToItems(
       ]
     }
     case 'commandExecution': {
+      if (item.source === 'userShell') return codexShellItems(item, at)
       const command = str(item.command) ?? ''
       const cwd = str(item.cwd)
       const output = typeof item.aggregatedOutput === 'string' ? item.aggregatedOutput : undefined

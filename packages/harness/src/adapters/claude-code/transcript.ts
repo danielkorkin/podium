@@ -8,7 +8,12 @@ import type { HarnessRuntimeObservation } from '../../transcript-types.js'
 // replaces them with cursors. The leaf is mechanism-free — importing it is not
 // importing the Store. No reader behaviour is imported.
 import { SYNTHESIZED_ITEM_ID_PREFIX } from '../../transcript-types.js'
-import { commandExecution, executionOutput, executionText } from '../shared/execution.js'
+import {
+  commandExecution,
+  executionOutput,
+  executionText,
+  shellPromptText,
+} from '../shared/execution.js'
 import { ImageTags, isImageBlock } from '../shared/images.js'
 import { safeToolCommandJson } from '../shared/tool-command.js'
 import { safeToolEditJsonFromInput } from '../shared/tool-edit.js'
@@ -180,6 +185,8 @@ function mapClaudeRecord(record: unknown, previousRecord?: unknown): TranscriptI
   const promptSource = typeof r.promptSource === 'string' ? r.promptSource : undefined
 
   if (r.type === 'user') {
+    const shell = shellModeItems(uuid, ts, message, previousRecord)
+    if (shell !== undefined) return shell
     const note = claudeUserNote(r, message)
     if (note !== undefined)
       return note.text
@@ -411,6 +418,65 @@ function commandNote(text: string): RecordNote | undefined {
   return undefined
 }
 
+/**
+ * SHELL MODE (POD-119, measured on 2.1.358): `!command` is recorded as a `user`
+ * record holding `<bash-input>`, and when it ends a second one holding
+ * `<bash-stdout>` and `<bash-stderr>`. The first is what the person sent; the
+ * second becomes the command's tool call and result. Undefined for any other
+ * record.
+ */
+function shellModeItems(
+  uuid: string | undefined,
+  ts: string | undefined,
+  message: Record<string, unknown>,
+  previousRecord: unknown,
+): TranscriptItem[] | undefined {
+  if (typeof message.content !== 'string') return undefined
+  const command = shellInputOf(message.content)
+  if (command !== undefined)
+    return command
+      ? [{ id: uuid ?? '', role: 'user', ts, text: shellPromptText(command), promptEntry: true }]
+      : []
+  const output = SHELL_OUTPUT_RE.exec(message.content)
+  if (!output) return undefined
+  const text = [output[1], output[2]]
+    .map((part) => (part ?? '').replace(ANSI_ESCAPE_RE, ''))
+    .filter((part) => part.trim() !== '')
+    .join('\n')
+  // The output record does not repeat the command. A read that starts between
+  // the two has only the output.
+  const before = (previousRecord as { message?: { content?: unknown } } | null | undefined)?.message
+    ?.content
+  const ran = typeof before === 'string' ? shellInputOf(before) : undefined
+  return [
+    {
+      id: uuid ?? '',
+      role: 'tool',
+      ts,
+      text: '',
+      toolName: 'Bash',
+      ...(ran ? { toolInput: ran, toolExecution: commandExecution(ran) } : {}),
+      ...(uuid ? { toolUseId: uuid } : {}),
+    },
+    {
+      id: uuid ? `${uuid}-output` : '',
+      role: 'tool',
+      ts,
+      text: '',
+      ...executionOutput(text),
+      ...(uuid ? { toolUseId: uuid } : {}),
+    },
+  ]
+}
+
+const shellInputOf = (text: string): string | undefined => SHELL_INPUT_RE.exec(text)?.[1]?.trim()
+
+/** What a `!command` printed (POD-119): a `user` record no one sent. */
+export const isClaudeShellOutput = (text: string): boolean => SHELL_OUTPUT_RE.test(text)
+
+const SHELL_INPUT_RE = /^\s*<bash-input>([\s\S]*)<\/bash-input>\s*$/
+const SHELL_OUTPUT_RE =
+  /^\s*<bash-stdout>([\s\S]*)<\/bash-stdout>\s*<bash-stderr>([\s\S]*)<\/bash-stderr>(?:\s*<bash-exit-code>[^<]*<\/bash-exit-code>)?\s*$/
 const COMMAND_RECORD_RE = /^\s*(?:<command-(name|message|args)>[\s\S]*?<\/command-\1>\s*)+$/
 const COMMAND_OUTPUT_RE = /^\s*<local-command-(stdout|stderr)>([\s\S]*)<\/local-command-\1>\s*$/
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the escape codes are the point

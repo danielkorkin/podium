@@ -763,3 +763,51 @@ describe('a menu a message would answer (POD-20)', () => {
     expect(other.writes).not.toContain('\x1b')
   })
 })
+
+describe('a shell command (POD-119)', () => {
+  const world = (shellMode: boolean) => {
+    const writes: string[] = []
+    const watched: string[] = []
+    const ports: TerminalInjectionPorts = {
+      now: Date.now,
+      running: () => true,
+      live: () => true,
+      phase: () => 'idle',
+      lastOutputAtMs: () => Date.now(),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      rawFirstTurn: () => false,
+      needsSubmitVerification: () => false,
+      observedTurnEpoch: () => 0,
+      shellMode: () => shellMode,
+      write: (text) => writes.push(text),
+      echoAccept: {
+        watch: (text) => {
+          watched.push(text)
+          return { accepted: Promise.resolve({}), cancel: () => {} }
+        },
+      },
+    }
+    return { writes, watched, machine: createTerminalInjection(ports) }
+  }
+  const paste = (text: string) => injectionPayload(text, { rawFirstTurn: false }).bytes
+
+  it.each([
+    ['a person', true, 'human', ['!', paste('echo hi'), '\r']],
+    ['another agent', true, 'mail', [paste('! echo hi'), '\r']],
+    ['a person, no shell mode', false, 'human', [paste('! echo hi'), '\r']],
+  ] as const)('from %s', async (_name, shellMode, origin, expected) => {
+    vi.useFakeTimers()
+    const run = world(shellMode)
+    try {
+      const receipt = run.machine.deliver('! echo hi', { origin, delivery: 'when-ready' })
+      await vi.advanceTimersByTimeAsync(SUBMIT_VERIFY_DELAY_MS)
+      expect(run.writes).toEqual(expected)
+      expect(await receipt).toMatchObject({ outcome: 'accepted' })
+      expect(run.watched).toEqual([expected[0] === '!' ? '!echo hi' : '! echo hi'])
+    } finally {
+      run.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+})

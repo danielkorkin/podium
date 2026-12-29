@@ -1,5 +1,6 @@
 /** The shipping composer over a stubbed `session.commands` answer (POD-21) and saved prompts
- *  (POD-15): `?theme=light`, `?compact`, `?width=`, `?state=offline`, `?state=loading`, `?prompts`. */
+ *  (POD-15), in a session that runs a `!command` (POD-119): `?theme=light`, `?compact`, `?width=`,
+ *  `?state=offline`, `?state=loading`, `?prompts`. */
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider } from '@podium/client-core/react'
 import { rosterFacts } from '@podium/client-graph/worklist/view-model'
@@ -72,6 +73,7 @@ const session = {
   sessionId: asSessionId('slash-harness'),
   machineId: asMachineId('laptop'),
   cwd: '/repo',
+  canShell: true,
 } as ComponentProps<typeof ChatComposer>['session']
 
 const REPO = asRepoId('repo-website')

@@ -5454,6 +5454,7 @@ type Output_machines_applyUpdate = {
                         summary: "explicit" | "passive" | "passive-and-explicit";
                     };
                     compact?: boolean | undefined;
+                    shell?: boolean | undefined;
                 }>>;
             }> | undefined;
             homePath?: string | undefined;
@@ -5674,6 +5675,7 @@ type Output_machines_uninstall = {
                         summary: "explicit" | "passive" | "passive-and-explicit";
                     };
                     compact?: boolean | undefined;
+                    shell?: boolean | undefined;
                 }>>;
             }> | undefined;
             homePath?: string | undefined;

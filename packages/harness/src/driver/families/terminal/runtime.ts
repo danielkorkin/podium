@@ -10,6 +10,7 @@ import {
   reportInstrumentationDegradation,
   withDeliveryQueue,
 } from '../../host.js'
+import { shellCommandOf } from '../../shell-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import type {
   TerminalHostPorts,
@@ -502,6 +503,8 @@ export interface TerminalHarnessProfile {
   /** A prompt entered during a running turn goes into the program's own
    *  queue (POD-5855): see `TerminalRuntimeSpec.queuesBusyInput`. */
   queuesBusyInput?: boolean
+  /** `!` on the empty prompt opens the program's shell mode (POD-119). */
+  shellMode?: boolean
   /** Grok's fresh TUI ignores bracketed paste until its first native turn. */
   usesRawFirstTurn: boolean
   archivable: boolean
@@ -2685,6 +2688,7 @@ export function createTerminalRuntime(
         // history happened to be empty must not be told to type raw keystrokes
         // into a grok that is long past its first turn.
         rawFirstTurn: () => (profile?.usesRawFirstTurn ?? false) && session.userTurns === 0,
+        shellMode: () => profile?.shellMode === true,
         needsSubmitVerification: () => profile?.needsSubmitVerification ?? false,
         observedTurnEpoch: () => session.turnEpoch,
         /**
@@ -3122,7 +3126,10 @@ export function createTerminalRuntime(
         // Codex driver does. A compaction is not a running turn here: what a
         // TUI does with input then was never measured, so it waits.
         const steerNow = options.delivery === 'steer' && profile?.queuesBusyInput === true
-        if (steerNow && trackedPhase === 'working' && turnOpen) {
+        // A `!command` waits for the turn's end: what a busy TUI does with its
+        // shell key was never measured (POD-119).
+        const shell = profile?.shellMode === true && shellCommandOf(input, options.origin)
+        if (steerNow && !shell && trackedPhase === 'working' && turnOpen) {
           return session.injection.deliver(text, {
             origin: options.origin,
             delivery: 'steer',

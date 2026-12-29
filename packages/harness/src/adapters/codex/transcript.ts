@@ -22,6 +22,7 @@ import {
 import { codexReasoningText } from './reasoning.js'
 import { findCodexRolloutPath } from './state-provider.js'
 import { codexToolOutput } from './tool-output.js'
+import { codexShellItems } from './user-shell.js'
 
 /**
  * Normalize one Codex rollout JSONL record (envelope `{ timestamp, type, payload }`)
@@ -70,6 +71,11 @@ export function codexRecordToItems(record: unknown): TranscriptItem[] {
       ]
     }
     const completedItem = isRecord(payload.item) ? payload.item : undefined
+    // `!command` (POD-119): the command and its output arrive in one record.
+    // The `<user_shell_command>` response_item after it is the model's copy.
+    if (completedItem && stringField(completedItem, 'type') === 'CommandExecution') {
+      return codexShellItems(completedItem, ts, stringField(payload, 'turn_id'))
+    }
     const currentUserMessage =
       ptype === 'item_completed' && stringField(completedItem ?? {}, 'type') === 'UserMessage'
         ? completedItem

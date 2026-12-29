@@ -212,6 +212,7 @@ const SessionComposer = observer(function SessionComposer({
         draftInsertion={draftInsertion}
         prompts={prompts}
         attachments={replying ? undefined : attachments}
+        shellMode={!replying && session?.canShell === true}
         takeSecret={takeSecret}
         onRestingHeight={onRestingHeight}
         onStop={replying ? undefined : onStop}

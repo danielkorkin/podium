@@ -7,7 +7,12 @@ import type {
 } from '../../transcript-types.js'
 import { SYNTHESIZED_ITEM_ID_PREFIX } from '../../transcript-types.js'
 import { toolInputPreview } from '../claude-code/transcript.js'
-import { commandExecution, executionOutput, executionText } from '../shared/execution.js'
+import {
+  commandExecution,
+  executionOutput,
+  executionText,
+  shellPromptText,
+} from '../shared/execution.js'
 import { ImageTags } from '../shared/images.js'
 import { safeToolEditJsonFromInput } from '../shared/tool-edit.js'
 import { locateGrokTranscript } from './state-locate.js'
@@ -85,7 +90,9 @@ function mapGrokRecord(record: unknown, previousRecord?: unknown): TranscriptIte
   switch (stringField(update, 'sessionUpdate')) {
     case 'user_message_chunk': {
       if (recordField(update, '_meta')?.hideFromScrollback === true) return []
-      const { text, tags, images } = contentBlock(update.content)
+      const { text: written, tags, images } = contentBlock(update.content)
+      const shell = grokShellCommand(update.content)
+      const text = shell === undefined ? written : shellPromptText(shell)
       // Measured 35/35: the prompt's submit hook_execution is immediately
       // before its chunk. Reader-local context only; a clipped read has no id.
       const preceding = recordField(recordField(previousRecord, 'params'), 'update')
@@ -184,6 +191,12 @@ function eventTime(meta: Record<string, unknown> | undefined): string | undefine
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return undefined
   const date = new Date(ms)
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
+}
+
+/** The command of a `!command` prompt (POD-119, from Grok's source): its text
+ *  block says so in its own `_meta`. */
+export function grokShellCommand(content: unknown): string | undefined {
+  return stringField(recordField(content, '_meta'), 'bash_command')?.trim() || undefined
 }
 
 /** One ACP content block: its text, or a tag for an attachment. An image chunk holds the

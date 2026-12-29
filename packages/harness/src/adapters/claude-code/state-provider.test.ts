@@ -1806,6 +1806,20 @@ describe('ClaudeCausalObserver', () => {
     expect(torn.promptCount).toBe(0)
   })
 
+  it('counts a `!command` once: what it printed is not a prompt (POD-119)', async () => {
+    const path = join(await mkdtemp(join(tmpdir(), 'podium-claude-shell-')), 'claude.jsonl')
+    const record = (content: string) =>
+      `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`
+    const input = record('<bash-input>echo hi</bash-input>')
+    await writeFile(
+      path,
+      input + record('<bash-stdout>hi</bash-stdout><bash-stderr></bash-stderr>'),
+    )
+    const captured = await captureClaudeTranscript(path)
+    expect(captured.promptCount).toBe(1)
+    expect(captured.latestPrompt).toMatchObject({ offset: 0, recordBoundary: input.length })
+  })
+
   it('detects same-path replacement and scans the successor from byte zero', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'podium-claude-replacement-'))
     const path = join(dir, 'claude.jsonl')

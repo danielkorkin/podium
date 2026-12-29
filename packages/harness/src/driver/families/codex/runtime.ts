@@ -86,6 +86,7 @@ import type {
 } from '@podium/protocol/daemon'
 import { CODEX_PLAN_PROVIDER_ID } from '../../../adapters/codex/plan-provider.js'
 import { codexReasoningText } from '../../../adapters/codex/reasoning.js'
+import { codexShellPromptId, shellCommandOfItem } from '../../../adapters/codex/user-shell.js'
 import type { AgentStateEvent } from '../../../agent-state/types.js'
 import type { HarnessContext } from '../../../harness-context-types.js'
 import { reduceAgentState } from '../../../observer.js'
@@ -135,6 +136,7 @@ import {
   type SessionSpec,
   sessionPostureOf,
 } from '../../session-spec.js'
+import { shellCommandOf } from '../../shell-mode.js'
 import {
   type AnswerOptions,
   type AttachmentStager,
@@ -171,6 +173,7 @@ import {
   type CodexNotification,
   CodexRpcError,
   type CodexThreadId,
+  type CodexThreadItem,
   type CodexTurn,
   type CodexTurnId,
   DELTA_NOTIFICATIONS,
@@ -494,6 +497,8 @@ const WHEN_READY_TIMEOUT_MS = 10 * 60_000
  * frames on one connection, not a wait on the model.
  */
 const STEER_OPEN_TIMEOUT_MS = 15_000
+/** How long a `!command` waits for the item that names its message (POD-119). */
+const SHELL_START_WAIT_MS = 5_000
 /** Recent user items remembered for a send whose answer lands after them. */
 const USER_ITEMS_KEPT = 64
 /** Sends waiting for their entry. Each leaves when paired or when its turn
@@ -677,6 +682,8 @@ interface DriverSession {
   userItems: SeenUserItem[]
   /** Sends answered before Codex recorded their input. */
   awaitingEntry: AwaitedEntry[]
+  /** `!command`s Codex took whose item has not arrived, oldest first (POD-119). */
+  awaitingShell: { command: string; started: (item: TranscriptItemRef) => void }[]
   /** Sends whose turn ended without their input, while Codex's own history is
    *  read for the proof that it is not there (POD-4887). */
   checkingEntry: Set<AwaitedEntry>
@@ -1003,7 +1010,11 @@ export function createCodexRuntime(
            * `map.ts` learns to render later is classified by what it turns into,
            * not by whether someone remembered to add it here.
            */
+          const shell = noteShellItem(session, note.params.item)
           for (const item of threadItemToItems(note.params.item, at)) {
+            // A `!command` is the person's message as soon as it runs.
+            if (shell && item.role === 'user')
+              emit(session, { t: 'item', item: { kind: 'complete', item } }, at)
             if (item.role !== 'tool') continue
             emit(session, { t: 'item', item: { kind: 'partial', item } }, at)
           }
@@ -1011,10 +1022,11 @@ export function createCodexRuntime(
         }
         if (note.params.item.type === 'reasoning')
           session.inProgress.endThinking(note.params.item.id, at)
+        noteShellItem(session, note.params.item)
         for (const mapped of threadItemToItems(note.params.item, at)) {
           const item = withThoughtTimes(session, mapped)
           emit(session, { t: 'item', item: { kind: 'complete', item } }, at)
-          if (item.role === 'user' && note.params.turnId)
+          if (item.role === 'user' && note.params.turnId && note.params.item.type === 'userMessage')
             noteUserItem(session, note.params.turnId, item, userMessageClientId(note.params.item))
         }
         break
@@ -1661,6 +1673,48 @@ export function createCodexRuntime(
   const clientUserMessageId = (input: TurnInput) =>
     input.id !== undefined ? { clientUserMessageId: input.id } : {}
 
+  /** Codex started a command the person sent: name its message to the send.
+   *  True for any command run in shell mode. */
+  function noteShellItem(session: DriverSession, item: CodexThreadItem): boolean {
+    if (item.type !== 'commandExecution' || item.source !== 'userShell') return false
+    const command = shellCommandOfItem(item)
+    const at = session.awaitingShell.findIndex((waiting) => waiting.command === command)
+    if (at >= 0)
+      session.awaitingShell.splice(at, 1)[0]?.started({ id: codexShellPromptId(item.id) })
+    return true
+  }
+
+  /**
+   * RUN THE PERSON'S `!command` (POD-119). Codex answers before the command
+   * starts and gives it no id of ours, so the message is named by the item that
+   * follows, matched by its command. One that does not follow in time leaves
+   * the send accepted: the answer is Codex's word that it took the command.
+   */
+  async function runShell(
+    session: DriverSession,
+    command: string,
+    options: Pick<SendOptions, 'onTypingStarted'>,
+  ): Promise<TranscriptItemRef | undefined> {
+    let waiting: DriverSession['awaitingShell'][number] | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const started = new Promise<TranscriptItemRef | undefined>((resolve) => {
+      waiting = { command, started: resolve }
+      session.awaitingShell.push(waiting)
+      timer = setTimeout(() => resolve(undefined), SHELL_START_WAIT_MS)
+    })
+    try {
+      options.onTypingStarted?.()
+      await session.client.call(CODEX_METHODS.threadShellCommand, {
+        threadId: session.threadId,
+        command,
+      })
+      return await started
+    } finally {
+      clearTimeout(timer)
+      session.awaitingShell = session.awaitingShell.filter((entry) => entry !== waiting)
+    }
+  }
+
   /** Open a NEW turn. The response is the acceptance, not the record:
    *  `transcriptItem` is set when Codex recorded the input before answering;
    *  otherwise `held` says it waits, and `onTranscriptItem` names it once
@@ -1991,6 +2045,12 @@ export function createCodexRuntime(
       const next = session.queue.shift()
       if (!next) return
       try {
+        const command = shellCommandOf(next.input, next.options.origin)
+        if (command !== undefined) {
+          const entry = await runShell(session, command, next.options)
+          if (entry) next.options.onTranscriptItem?.(entry)
+          continue
+        }
         const { transcriptItem, harnessRef } = await deliver(session, next.input, next.options)
         // The caller's receipt went back long ago, so an entry already
         // recorded is named the way a later one would be.
@@ -2227,7 +2287,11 @@ export function createCodexRuntime(
           }
         }
 
-        const wanted = options.delivery
+        const command = shellCommandOf(input, options.origin)
+        // A command is not words for the running turn: it waits for its end.
+        if (command !== undefined && options.deliveryAttempt && busy(session)) return refuse('busy')
+        const wanted =
+          command !== undefined && options.delivery === 'steer' ? 'queue' : options.delivery
 
         /**
          * STEER: THE ONE DELIVERY NO OTHER DRIVER IN THE FLEET IMPLEMENTS.
@@ -2341,6 +2405,22 @@ export function createCodexRuntime(
          * The entry guard cannot cover this: it ran before the await.
          */
         if (session.disposed) return refuse('not_running')
+
+        if (command !== undefined) {
+          try {
+            const entry = await runShell(session, command, options)
+            return {
+              outcome: 'accepted',
+              turnEpoch: session.turnEpoch,
+              ...(entry ? { transcriptItem: entry } : {}),
+              deliveredAs: wanted,
+              provenBy: 'protocol-ack',
+              at: iso(),
+            }
+          } catch (err) {
+            return refuseUnrecorded(err, 'codex thread/shellCommand')
+          }
+        }
 
         // The input's entry, if Codex recorded it before answering; otherwise
         // named when its `userMessage` item completes (POD-4774, POD-4835),
@@ -3019,6 +3099,7 @@ export function createCodexRuntime(
       turnOpenWaiters: new Set(),
       userItems: [],
       awaitingEntry: [],
+      awaitingShell: [],
       checkingEntry: new Set(),
       usage: undefined,
       title: journalled?.title,

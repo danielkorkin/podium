@@ -68,6 +68,23 @@ export function opencode2PartAsV1(part: Json, provider: unknown): Json {
   }
 }
 
+/** A command the person ran themselves (`shell` message), as 1.x's tool part. */
+export function opencode2ShellAsV1(shell: Json, start: unknown): Json {
+  const output = record(shell.output)
+  return {
+    type: 'tool',
+    tool: 'bash',
+    callID: shell.shellID,
+    state: {
+      status: shell.status === 'running' ? 'running' : shell.exit === 0 ? 'completed' : 'error',
+      input: { command: shell.command },
+      ...(typeof output?.output === 'string' ? { output: output.output } : {}),
+      metadata: { truncated: output?.truncated === true },
+      time: { start, end: record(shell.time)?.completed },
+    },
+  }
+}
+
 export function record(value: unknown): Json | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Json)

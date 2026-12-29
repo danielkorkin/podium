@@ -134,6 +134,7 @@ export {
   TurnFailureReasonSchema,
   TurnReceiptSchema,
 } from './driver/schemas.js'
+export { shellModeSupported } from './driver/shell-mode.js'
 export type { RuntimePrimitive, RuntimeTier } from './driver/tiers.js'
 export {
   CORE_PRIMITIVES,

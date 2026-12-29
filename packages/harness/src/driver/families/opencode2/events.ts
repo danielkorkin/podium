@@ -2,6 +2,7 @@ import {
   opencode2AssistantInfo,
   opencode2PartAsV1,
   opencode2PartId,
+  opencode2ShellAsV1,
   opencode2StepStartId,
   record,
 } from '../../../opencode/parts-v2.js'
@@ -52,6 +53,8 @@ export async function* opencode2Events(
   const reader = response.body?.getReader()
   if (!reader) return
   const open = new Map<string, OpenMessage>()
+  /** The message each running `!command` is, by the shell's own id. */
+  const shells = new Map<string, string>()
   const decoder = new TextDecoder()
   let buffer = ''
   try {
@@ -77,6 +80,7 @@ export async function* opencode2Events(
         const id = raw.id ?? `opencode2-${crypto.randomUUID()}`
         const lifecycle = lifecycleEvent(ports, id, raw)
         if (lifecycle) yield lifecycle
+        else if (raw.type?.startsWith('session.shell.')) yield* shellEvents(shells, id, raw)
         else yield* contentEvents(ports, open, id, raw)
       }
     }
@@ -177,6 +181,67 @@ function lifecycleEvent(
       return { id, type: 'session.compacted', properties: { sessionID } }
     default:
       return undefined
+  }
+}
+
+/**
+ * A command the person ran (POD-119, measured on 2.7.0). `started` carries the
+ * message's id under the event prefix (`evt_x` for `msg_x`); `ended` names only
+ * the shell, so one whose start this stream missed is left to the history.
+ */
+function* shellEvents(
+  shells: Map<string, string>,
+  id: string,
+  raw: NativeEvent,
+): Iterable<OpencodeEvent> {
+  const sessionID = raw.data?.sessionID
+  const shell = record(raw.data?.shell)
+  if (typeof sessionID !== 'string' || typeof shell?.id !== 'string') return
+  if (raw.type === 'session.shell.started') shells.set(shell.id, id.replace(/^evt_/, 'msg_'))
+  const messageID = shells.get(shell.id)
+  if (!messageID) return
+  if (raw.type === 'session.shell.ended') shells.delete(shell.id)
+  const time = record(shell.time)
+  const row = {
+    ...shell,
+    shellID: shell.id,
+    output: raw.data?.output,
+    time: { created: time?.started, completed: time?.completed },
+  }
+  yield {
+    id,
+    type: 'message.updated',
+    properties: {
+      sessionID,
+      info: opencode2MessageInfo(sessionID, { id: messageID, time: row.time }, 'user'),
+    },
+  }
+  yield {
+    id,
+    type: 'message.part.updated',
+    properties: {
+      sessionID,
+      ...(raw.created === undefined ? {} : { time: raw.created }),
+      part: opencode2ShellPart(sessionID, messageID, row),
+    },
+  }
+}
+
+/** A `shell` message's one part, live or stored. */
+export function opencode2ShellPart(sessionID: string, messageID: string, row: Json) {
+  const time = record(row.time)
+  const start = typeof time?.created === 'number' ? time.created : undefined
+  return {
+    ...opencode2ShellAsV1(row, start),
+    id: opencode2PartId(messageID, 0),
+    messageID,
+    sessionID,
+    type: 'tool',
+    ...(start === undefined
+      ? { time: undefined }
+      : {
+          time: { start, ...(typeof time?.completed === 'number' ? { end: time.completed } : {}) },
+        }),
   }
 }
 

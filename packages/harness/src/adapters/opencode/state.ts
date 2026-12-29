@@ -347,6 +347,22 @@ export function observeOpencodeState(opts: {
           } else if (role === 'user' && partType === 'text') {
             turnAwaitingTerminal = true
             rowEvents.push({ kind: 'prompt_submitted' })
+          } else if (
+            role !== 'user' &&
+            partType === 'tool' &&
+            stringField(part ?? {}, 'tool') === 'bash' &&
+            rt.isShellModePart(role, stringField(part ?? {}, 'callID'))
+          ) {
+            // A `!command` in 1.x (POD-119) follows a user row like a prompt's,
+            // but no step-finish comes: the command's own end closes the turn.
+            const status = ((part?.state ?? {}) as Record<string, unknown>).status
+            const ended = status === 'completed' || status === 'error'
+            turnAwaitingTerminal = !ended
+            rowEvents.push(
+              ended
+                ? { kind: 'turn_completed', verdict: { kind: 'done' } }
+                : { kind: 'prompt_submitted' },
+            )
           } else if (role !== 'user' && (partType === 'text' || partType === 'tool'))
             rowEvents.push({ kind: 'activity' })
           else if (partType === 'step-finish') {

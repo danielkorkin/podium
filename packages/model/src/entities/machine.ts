@@ -238,6 +238,9 @@ export const DriverContextWire = z.object({
   /** This driver compacts this harness's context on request (POD-7657).
    *  Absent on older daemons and for drivers that cannot: no action offered. */
   compact: z.boolean().optional(),
+  /** A person's `!command` runs in this harness's shell mode on this driver
+   *  (POD-119). Absent on older daemons and where the text goes to the model. */
+  shell: z.boolean().optional(),
 })
 export type DriverContextWire = z.infer<typeof DriverContextWire>
 

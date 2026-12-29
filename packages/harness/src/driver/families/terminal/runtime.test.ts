@@ -933,6 +933,24 @@ describe('attachment path prompts', () => {
     expect(world.written.map(pastedText).filter(Boolean)).toContain(staged.path + '\nread this')
   })
 
+  it('runs a `!command` in shell mode, but not with a file beside it (POD-119)', async () => {
+    const world = makeWorld()
+    const session = await world.runtime
+      .driverFor('claude-code', { ...CLAUDE, shellMode: true })
+      .create(SPEC)
+    world.ready(session.binding.sessionId)
+    const staged = await session.stageAttachment(source)
+    if ('reason' in staged) throw new Error(staged.detail ?? staged.reason)
+    world.recordOnSubmit(session.binding.sessionId)
+    const person = { origin: 'human', delivery: 'when-ready' } as const
+    await session.send({ text: '!ls', attachments: [staged] }, person)
+    expect(world.written).not.toContain('!')
+    expect(world.written.map(pastedText)).toContain(staged.path + '\n!ls')
+    await session.send({ text: '!ls' }, person)
+    expect(world.written).toContain('!')
+    expect(world.written.map(pastedText)).toContain('ls')
+  })
+
   it('refuses staging after the terminal session is no longer running', async () => {
     const world = makeWorld()
     const session = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)

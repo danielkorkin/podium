@@ -106,6 +106,7 @@ function makeWorld(options: WorldOptions = {}): {
   target: ConformanceTarget
   prompt(sessionId: SessionId): ReturnType<FakeOpencodeServer['lastPrompt']>
   summaries(sessionId: SessionId): ReturnType<FakeOpencodeServer['summaries']>
+  server(sessionId: SessionId): FakeOpencodeServer
   failTurn(sessionId: SessionId): void
   goBusy(sessionId: SessionId): void
   goIdle(sessionId: SessionId): void
@@ -600,6 +601,7 @@ function makeWorld(options: WorldOptions = {}): {
   return {
     observed,
     prompt: (sessionId) => serverFor(sessionId).lastPrompt(opencodeIdFor(sessionId)),
+    server: serverFor,
     summaries: (sessionId) => serverFor(sessionId).summaries(opencodeIdFor(sessionId)),
     goBusy: (sessionId) => serverFor(sessionId).goBusy(opencodeIdFor(sessionId)),
     goIdle: (sessionId) => serverFor(sessionId).goIdle(opencodeIdFor(sessionId)),
@@ -1371,6 +1373,34 @@ describe('an opencode thought streams live (POD-9068)', () => {
       expect(item.ts).toBe(new Date(start).toISOString())
       expect(item.thinking?.endTs).toBe(new Date(end).toISOString())
       release()
+    } finally {
+      world.target.reset()
+    }
+  })
+})
+
+describe('opencode shell mode (POD-119)', () => {
+  it('accepts a command as it starts, never runs it twice, and leaves other senders to the model', async () => {
+    const world = makeWorld()
+    const { driver } = world.target.createDriver()
+    try {
+      const handle = await driver.create(world.target.spec())
+      const sessionId = handle.binding.sessionId
+      const server = world.server(sessionId)
+      const command = { id: 'pod-shell-1', text: '!echo hi' }
+      const person = { origin: 'human', delivery: 'when-ready' } as const
+      // Accepted from its record: the request itself is still open here.
+      const receipt = await handle.send(command, person)
+      expect(receipt).toMatchObject({ outcome: 'accepted', provenBy: 'transcript-echo' })
+      expect(server.shellCommands).toEqual(['echo hi'])
+      server.endShell()
+      await vi.waitFor(async () => {
+        const again = await handle.send(command, person)
+        expect(again).toMatchObject({ outcome: 'accepted' })
+      })
+      expect(server.shellCommands).toHaveLength(1)
+      await handle.send({ text: '!echo hi' }, { origin: 'mail', delivery: 'when-ready' })
+      expect(server.shellCommands).toHaveLength(1)
     } finally {
       world.target.reset()
     }

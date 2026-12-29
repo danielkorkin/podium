@@ -53,6 +53,17 @@ await page.keyboard.type('/pd')
 await page.getByRole('option').first().click()
 expectThat((await box.inputValue()) === '/pdf ', 'a click inserts the row')
 
+for (const [query, name, width] of [
+  ['', 'shell-dark', 720],
+  ['theme=light', 'shell-light', 720],
+  ['compact', 'shell-compact', 360],
+] as const) {
+  const shell = await open(query, width)
+  await shell.keyboard.type('!git status --short')
+  expectThat(await shell.getByTestId('composer-shell-mode').isVisible(), `${name} says it runs`)
+  await shot(shell, name)
+}
+
 const light = await open('theme=light')
 await light.keyboard.type('/')
 await light.getByRole('option').first().waitFor()

@@ -2059,6 +2059,11 @@ export class SessionModel extends EntityModel {
   @lazy get canCompact(): boolean {
     return this.status === 'live' && here(this.contextImplementation)?.compact === true
   }
+  /** A `!command` runs in this session's shell mode (POD-119), as the machine's
+   * inventory says; an older inventory never says so. */
+  @lazy get canShell(): boolean {
+    return here(this.contextImplementation)?.shell === true
+  }
   /** A turn is open: compacting now would race it, so the driver refuses. */
   @lazy get compactWaitsForTurn(): boolean {
     return isTurnOpen(this.agentState)

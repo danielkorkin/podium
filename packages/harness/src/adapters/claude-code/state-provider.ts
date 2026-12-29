@@ -48,7 +48,11 @@ import {
   stripInjectedContext,
 } from './state.js'
 import { locateClaudeSessionFile } from './state-locate.js'
-import { isClaudeCompactSummaryRecord, isClaudeInterruptMarker } from './transcript.js'
+import {
+  isClaudeCompactSummaryRecord,
+  isClaudeInterruptMarker,
+  isClaudeShellOutput,
+} from './transcript.js'
 
 export {
   classifyClaudeScreen,
@@ -1119,6 +1123,7 @@ function promptPayload(record: Record<string, unknown>): {
   const content = Array.isArray(m.content) ? m.content : [m.content]
   const rawTexts = content.map(promptText).filter((value): value is string => value !== null)
   if (rawTexts.length === 0 || rawTexts.every(isInterruptMarker)) return null
+  if (rawTexts.every(isClaudeShellOutput)) return null
   const visibleTexts = rawTexts.map(stripInjectedContext).filter(Boolean)
   // Metadata/system-reminder turns are invisible in chat, but Claude still
   // executes them. Preserve a causal fingerprint so a daemon-gap bootstrap can
