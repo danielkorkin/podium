@@ -1,6 +1,6 @@
 # Several people on one Podium server: release and upgrade notes
 
-**Draft, not yet released.** These notes are for people who run their own Podium server.
+**Released in 0.4.0.** These notes are for people who run their own Podium server.
 They describe what changes when you upgrade, and what changes when a second person joins
 your server. Hosted Podium gets the same model later.
 
@@ -75,15 +75,15 @@ A machine without an owner runs nothing until an admin adopts it.
 
 ## Provider accounts after the upgrade
 
-- **API keys and Claude setup tokens** stored in Podium (Settings → AI accounts) now
+- **API keys and Claude setup tokens** stored in Podium (Settings → Credentials) now
   belong to one person each. On upgrade, every existing key goes to the earliest admin,
   usually the person who installed the server, and is **shared with everyone on the
   server**, so everyone's agents keep working as before. Their use is billed to that
-  admin's key. **To stop sharing a key**, open Settings → AI accounts and set **Share
-  with** next to the key to **Only you**, or to **Specific people**. An admin can do the
-  same for another person's key on that person's page under Settings → Members. Once a
-  key is no longer shared with them, other members' agents need their own key. New keys
-  are private to the person who adds them until they share them.
+  admin's key. **To stop sharing a key**, open it under Settings → Credentials and press **Stop
+  sharing** beside each entry under **Who can use it**. See
+  [Agents and credentials](../agents-and-credentials.md#sharing). Once a key is no longer
+  shared with them, other members' agents need their own key. New keys are private to the
+  person who adds them until they share them.
 - **Claude and Codex logins on a machine** (logins made with the tool itself) belong to
   the machine's owner. Being allowed to use someone's machine does not let you use their
   login.

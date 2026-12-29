@@ -123,9 +123,14 @@ Follow the setup prompts. If setup didn't run during installation, run `podium s
 
 The [installation and networking guide](https://podium.do/docs/getting-started/install) covers remote access through Tailscale, Cloudflare, or your own reverse proxy. Connect from the desktop app or a browser, including your phone's browser. A native iPhone app is in private beta.
 
-Guides to tools inside a task: [everyday tools](docs/everyday-tools.md) (saved prompts, agent choice, used-up plans, conflicts, file undo), [project commands](docs/project-commands.md) (setup, run, test) and [agent rules](docs/project-rules.md).
-
 To add another machine, copy the pairing command from **Settings → Machines → Add machine** and run it there. Choose where your agents work while keeping the task system in one place.
+
+### Guides
+
+- **In a task:** [everyday tools](docs/everyday-tools.md) (saved prompts, changing the agent, used-up plans, conflicts, file undo), [live previews](docs/live-previews.md), [chat secrets](docs/chat-secrets.md) and [away mode](docs/away-mode.md).
+- **For a project:** [project commands](docs/project-commands.md) (setup, run, test), [GitHub](docs/github.md) (pull requests, issues, checks) and [agent rules](docs/project-rules.md).
+- **For your agents:** [agents and credentials](docs/agents-and-credentials.md), [skills, profiles and saved prompts](docs/skills.md) and [MCP servers and plugins](docs/agent-tools.md).
+- **For your server:** [machines](docs/adding-a-machine.md), [several people on one server](docs/releases/multi-user-instance.md), [configuration](docs/configuration.md) and [data and upgrades](docs/data-and-upgrades.md).
 
 ### Build from source
 

@@ -361,6 +361,13 @@ If the watchdog itself is killed, the daemon clears the switch, at once or at it
 switch is one for the whole Mac, so clearing it also ends the hold of another app that set it after
 Podium did. A restart of the Mac always clears it.
 
+## A machine's temperature
+
+The panel that opens from a machine's name in the top bar, and the phone's Pulse screen, show the
+temperature of its hottest processor sensor and whether it is safe, running hot or dangerous. The top
+bar shows it only when it is not safe. On a Mac the verdict is macOS's own; elsewhere it is the distance
+to the sensor's critical limit. A machine that reports no sensor, as many virtual servers do, shows nothing.
+
 ## Known limitations
 
 - **Windows preview starts no sessions.** podium-host does not run on Windows yet, and Podium

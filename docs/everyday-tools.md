@@ -1,12 +1,14 @@
 # Everyday tools in a task
 
-Short descriptions of tools you meet while agents work: saved prompts, agent choice, a used-up
-plan, tasks that change the same files, conflicts, file undo, app previews, test results and
-drawing on images.
+Short descriptions of tools you meet while agents work: saved prompts, secrets, agent choice,
+changing the agent, the context gauge, a used-up plan, tasks that change the same files, conflicts,
+file undo, app previews, test results, pull requests, drawing on images and away mode.
 
 Related pages: [Project commands](project-commands.md) covers setup, run, test and teardown;
 [Live previews](live-previews.md) covers seeing a task's app inside Podium;
-[Agent rules](project-rules.md) covers `AGENTS.md`, `CLAUDE.md` and rules from your corrections.
+[Agent rules](project-rules.md) covers `AGENTS.md`, `CLAUDE.md` and rules from your corrections;
+[Agents and credentials](agents-and-credentials.md) covers installing agents and signing them in;
+[MCP servers and plugins](agent-tools.md) and [Skills](skills.md) cover what agents start with.
 
 ## Saved prompts and the `/` menu
 
@@ -24,6 +26,12 @@ chat, or shared with a project: every member then sees it and can change it.
 
 On the phone, saved prompts are in the chat box too.
 
+## Giving an agent a secret
+
+Type `/secret` in a session's chat box or the New task box to hand over a password, token or key. The
+agent gets a private file on its machine, and the message only says where it is:
+[Chat secrets](chat-secrets.md).
+
 ## Which agent a task starts with
 
 Settings → Agents → **Agent choice** picks an agent profile for a task that names no agent.
@@ -36,6 +44,28 @@ Settings → Agents → **Agent choice** picks an agent profile for a task that 
 An agent chosen on the task, or a profile from its parent task, always wins. The rules are personal.
 You can describe a task on the page and see which rule fits; nothing starts. An open session shows
 which rule chose its agent.
+
+## Changing the agent or model in a conversation
+
+The message box shows the agent, model and effort. On the phone, tap the model's name. If the running
+agent can change its model by itself, a new model applies at once. Any other pick changes nothing yet: a line
+above the box says where your **next message** goes, with **Undo**.
+
+- **Another model of the same agent:** the agent restarts and keeps the conversation.
+- **Another agent:** it goes on in the same folder and on the same task, and the agent before it stops.
+  It gets the latest messages as context, not the full conversation. The chat stays one thread, with a
+  line where the other agent took over. It must be installed on the session's machine.
+
+A switch never cuts a turn: it waits for the turn to end, and you can cancel it until it starts. If it
+cannot be made, your text stays in the box with the reason. Only the person whose session it is can
+change its agent.
+
+## How full the context is
+
+The ring in the message box, on the web and in the desktop app, shows how much of the agent's context
+is used, and turns amber at 80%. Open it for the details. **Compact context** asks the agent to
+summarize the conversation and free up space. It is there for a running session whose agent supports it, once
+the turn is over.
 
 ## When a plan is used up
 
@@ -107,7 +137,19 @@ On a phone or another computer, previews need a one-time setup on the server by 
   the worktrees of your own tasks, one app at a time, and iPhone, iPad and Safari show previews only
   while the server has one person. `podium setup` lists the risks before it turns the port on.
 
+## The task's pull request
+
+For a project on GitHub, the task's page creates and shows its pull request. Failing checks and review
+comments can go to the agent from there, and **Auto-fix failing checks** sends failing checks by itself:
+[GitHub in a project](github.md).
+
 ## Drawing on an image
 
 Open an image from a chat, a task or a file and choose **Draw**. Mark it with a pen, arrows, boxes,
 circles or text, and add the result to the chat. The original image is not changed.
+
+## While you are away
+
+Away mode accepts the recommended option of every prompt and offer in your sessions, **merges
+included**, and starts an overseer agent that keeps idle sessions working. It is off until you turn it
+on, and uses tokens while it is on: [Away mode](away-mode.md).
