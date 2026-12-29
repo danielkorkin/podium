@@ -12,6 +12,7 @@ import { ISSUE_SEARCH_MIN_LENGTH } from '@podium/client-graph/issue-search'
 import { readIssueSearchChoiceIds } from '@podium/client-graph/issue-search-choices'
 import { here, omitGone } from '@podium/client-graph/lookup'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
+import { parseSessionRef } from '@podium/protocol'
 import { useCallback } from 'react'
 import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
 
@@ -99,11 +100,20 @@ export function targetChoices(pool: Pool, kind: TargetKind, query: string): Targ
       partial: false,
     }
   }
-  const ids = pool.queries
-    .ids({ kind: 'commandSessions' })
-    .filter((id) => !pool.queries.collapsed(id) && matches(id))
+  // The running ones are few and are listed; any other is found by its exact reference, so no
+  // read here follows every session the device holds (POD-7088).
+  const ref = query.trim().toUpperCase()
+  const referenced = parseSessionRef(ref) ? pool.queries.sessionReferenceId(ref) : undefined
+  const row = referenced ? omitGone(pool.row('session', referenced)) : undefined
+  const running = pool.queries
+    .ids({ kind: 'headerSessions' })
+    .filter((id) => id !== referenced && !pool.queries.collapsed(id) && matches(id))
     .sort((a, b) => (pool.queries.orderKey(a) < pool.queries.orderKey(b) ? -1 : 1))
-  return { ids: ids.slice(0, PAGE), pending: false, partial: false }
+  return {
+    ids: [...(referenced && row && row !== LOADING ? [referenced] : []), ...running].slice(0, PAGE),
+    pending: row === LOADING,
+    partial: false,
+  }
 }
 
 export function useTargetName(kind: TargetKind, id: string): string | null | typeof LOADING {

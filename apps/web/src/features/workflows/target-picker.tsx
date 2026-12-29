@@ -20,6 +20,9 @@ export function TargetName({ kind, id }: { kind: TargetKind; id: string }): JSX.
   return <>{name}</>
 }
 
+/** Only running sessions are listed, so the list says so and how to reach the others. */
+const BY_REFERENCE = 'Type a session’s reference, like ABC-12-A, to pick another.'
+
 function Choice({ kind, id }: { kind: TargetKind; id: string }): JSX.Element {
   return (
     <ComboboxOption detail={useTargetNote(kind, id)}>
@@ -47,6 +50,7 @@ export function TargetPicker({
   const [query, setQuery] = useState('')
   const choices = useTargetChoices(kind, query, open)
   const word = TARGET_WORD[kind]
+  const sessions = kind === 'session'
 
   return (
     <Combobox
@@ -65,8 +69,13 @@ export function TargetPicker({
       error={
         choices.partial ? `Couldn’t search every ${word}, only the ones on this device.` : undefined
       }
-      empty={`No ${word}s yet.`}
-      noMatch={(typed) => `No ${word} matches “${typed}”.`}
+      heading={sessions && query.trim() === '' ? 'Running sessions' : undefined}
+      empty={sessions ? `No session is running. ${BY_REFERENCE}` : `No ${word}s yet.`}
+      noMatch={(typed) =>
+        sessions
+          ? `No running session matches “${typed}”. ${BY_REFERENCE}`
+          : `No ${word} matches “${typed}”.`
+      }
       disabled={disabled}
     />
   )

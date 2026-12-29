@@ -49,6 +49,7 @@ export function Combobox({
   pending = false,
   error,
   onRetry,
+  heading,
   empty,
   noMatch,
   disabled = false,
@@ -74,6 +75,8 @@ export function Combobox({
   /** What went wrong, and what is shown instead. Matches found so far stay. */
   error?: ReactNode
   onRetry?: () => void
+  /** What the list holds, when that is less than everything: "Running sessions". */
+  heading?: ReactNode
   /** Nothing to choose from: "No tasks yet." */
   empty: ReactNode
   /** Nothing matches what was typed. */
@@ -146,6 +149,9 @@ export function Combobox({
             <ComboboxPrimitive.Empty className="px-1.5 type-secondary text-muted-foreground not-empty:py-2">
               {pending || error ? null : typed ? noMatch(typed) : empty}
             </ComboboxPrimitive.Empty>
+            {heading && items.length > 0 && (
+              <p className="flex-none px-1.5 pb-1 type-micro text-text-dim">{heading}</p>
+            )}
             <ComboboxPrimitive.List className="min-h-0 overflow-y-auto">
               {(item: string) => (
                 <ComboboxPrimitive.Item
