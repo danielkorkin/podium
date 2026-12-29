@@ -42,6 +42,10 @@ iOS repaints dynamic colors itself, but a view that has a border or a rounded ba
 the old one. Use `Surface` for anything with a background; it repaints. If you must draw your own
 background, look at it while switching the appearance, not only after a restart.
 
+The launch screen is the bare `ground` color, set for light and dark under `expo-splash-screen` in
+`app.json`; change it there when `ground` changes. Its image, `launch-blank.png`, is transparent on
+purpose: the plugin ignores the color when there is no image.
+
 ## Components (`components/kit`)
 
 | Part | When |

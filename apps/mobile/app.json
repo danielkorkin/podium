@@ -6,11 +6,6 @@
     "scheme": "podium",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#16171a"
-    },
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "experiments": {
@@ -84,6 +79,17 @@
         }
       ],
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f1f2f5",
+          "image": "./assets/launch-blank.png",
+          "dark": {
+            "backgroundColor": "#111215",
+            "image": "./assets/launch-blank.png"
+          }
+        }
+      ],
       [
         "expo-font",
         {
