@@ -107,6 +107,7 @@ import { HandoverPane, useHandoverView } from './HandoverPane'
 import { hibernateAction } from './lifecycle-actions'
 import { PaneGitStamp } from './PaneGitStamp'
 import { SessionCommandStatusStrip } from './SessionCommandStatusStrip'
+import { SessionDetail, SessionDetails, useNarrowerThan } from './SessionDetails'
 import {
   ExitedBanner,
   ExitedPane,
@@ -327,6 +328,8 @@ export const AgentPanel = observer(function AgentPanel({
   // THE MODEL CHIP LIVES IN THE CHAT COMPOSER (POD-6264). The header shows it
   // only for the CLI view, which has no composer to carry it.
   const cliShowing = surface.kind === 'live' && effectiveMode === 'native'
+  // The CLI view carries the model and the mode up here too, so it runs out of room sooner.
+  const [headerRef, headerNarrow] = useNarrowerThan(cliShowing ? 940 : 680)
   // Manual hibernation, as a descriptor: whether it applies at all and why it is
   // blocked come from the SHARED eligibility rule (`sessionMenuEligibility`, also
   // read by the session context menu and the command palette) rather than from a
@@ -742,7 +745,9 @@ export const AgentPanel = observer(function AgentPanel({
           is model token · segment · snooze · archive · overflow. */}
       {showHeader && (
         <div
+          ref={headerRef}
           data-testid="agent-panel-header"
+          data-narrow={headerNarrow ? 'true' : undefined}
           // `offer-lift-header`: the band the pane slides under when an offer
           // fold opens. It has to outrank the lifted surface to cast its shadow
           // over it, hence the z-rung.
@@ -756,7 +761,7 @@ export const AgentPanel = observer(function AgentPanel({
           <PaneGitStamp sessionId={sessionId} cwd={session?.cwd} />
           {/* Machine badge: only when > 1 machine is connected, so single-machine
             users see no change. Shows which daemon host this session runs on. */}
-          {!sandbox && machines.length > 1 && session?.machineName && (
+          {!sandbox && !headerNarrow && machines.length > 1 && session?.machineName && (
             <Badge
               variant="secondary"
               className="shrink-0 font-normal text-muted-foreground"
@@ -765,27 +770,30 @@ export const AgentPanel = observer(function AgentPanel({
               {session.machineName}
             </Badge>
           )}
-          {}
           <span className="ml-auto inline-flex flex-none items-center gap-2">
             {/* Who else is on this session [POD-1535] — ADR 7's rooms, surfaced.
               Renders in every session state (a watcher may be reading an
               exited transcript with you), and distinguishes "only you" from
               "we do not know" rather than collapsing both to blank. */}
-            <SessionWatchers sessionId={sessionId} view={effectiveMode} />
-            {/* Which agent rule chose this agent, or why none did (POD-12). */}
-            <AgentRouteChip route={session?.agentRoute} />
-            {/* THE CREDENTIAL (credential management §9): in both views, so a
+            {!headerNarrow && (
+              <>
+                <SessionWatchers sessionId={sessionId} view={effectiveMode} />
+                {/* Which agent rule chose this agent, or why none did (POD-12). */}
+                <AgentRouteChip route={session?.agentRoute} />
+                {/* THE CREDENTIAL (credential management §9): in both views, so a
               person sees at a glance what this session spends, and switches it. */}
-            <span className="flex min-w-0 max-w-[14rem] flex-none">
-              <SessionCredentialChip session={session} />
-            </span>
+                <span className="flex min-w-0 max-w-[14rem] flex-none">
+                  <SessionCredentialChip session={session} />
+                </span>
+              </>
+            )}
             {/* CLI VIEW ONLY (POD-6264). The chat view carries the session's
               model · effort in its composer, where the next message is written;
               the CLI view has no composer, so the same chip sits here. It is a
               menu where the live driver can switch models mid-session, and a
               readout naming why not everywhere else. The mode the agent is in
               sits beside it (POD-6858). */}
-            {cliShowing && (
+            {cliShowing && !headerNarrow && (
               <span className="flex min-w-0 max-w-[22rem] flex-none">
                 <SessionModelChip session={session} />
                 <SessionModeChip session={session} />
@@ -845,6 +853,38 @@ export const AgentPanel = observer(function AgentPanel({
               </span>
             )}
             <span className="inline-flex flex-none items-center gap-[3px]">
+              {headerNarrow && session && (
+                <SessionDetails>
+                  {session.machineName && (
+                    <SessionDetail label="Machine">
+                      <span className="truncate px-1.5">{session.machineName}</span>
+                    </SessionDetail>
+                  )}
+                  <SessionDetail label="Account">
+                    <SessionCredentialChip session={session} />
+                  </SessionDetail>
+                  {cliShowing && (
+                    <SessionDetail label="Model">
+                      <SessionModelChip session={session} />
+                    </SessionDetail>
+                  )}
+                  <SessionDetail label="Permissions">
+                    <SessionModeChip session={session} />
+                  </SessionDetail>
+                  {session.agentRoute && (
+                    <SessionDetail label="Chosen by">
+                      <AgentRouteChip route={session.agentRoute} />
+                    </SessionDetail>
+                  )}
+                  <SessionDetail label="Watching">
+                    <SessionWatchers
+                      sessionId={sessionId}
+                      view={effectiveMode}
+                      className="px-1.5"
+                    />
+                  </SessionDetail>
+                </SessionDetails>
+              )}
               {!isMobile && showSnooze && session && (
                 <SnoozeControl session={session} iconSize={15} dimmed={false} />
               )}
@@ -995,7 +1035,17 @@ export const AgentPanel = observer(function AgentPanel({
         !launchRefusal &&
         !choosingAgent &&
         !sandboxProgress && (
-          <SessionLoginBar agentKind={session.agentKind} terminalOutlook={terminalOutlook} />
+          <SessionLoginBar
+            agentKind={session.agentKind}
+            // The pane without a terminal carries the same button in its middle.
+            onSignIn={
+              gates.noTerminalPaneShown || !issueAgentKind(session.agentKind)
+                ? undefined
+                : () => void openLoginTerminal()
+            }
+            busy={loginTerminalBusy}
+            error={loginTerminalError}
+          />
         )}
       {session && <SessionCredentialNotice session={session} />}
       {session && <LimitOfferNotice session={session} onShown={setLimitOfferShown} />}
@@ -1043,7 +1093,7 @@ export const AgentPanel = observer(function AgentPanel({
         // that ends by itself is to say the session is starting and offer
         // nothing it might have to take away a second later.
         <div
-          className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center text-[13px] text-zinc-400"
+          className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center text-[13px] text-muted-foreground"
           style={{ backgroundColor: termBg }}
           data-testid="panel-pending"
           role="status"
@@ -1220,13 +1270,13 @@ export const AgentPanel = observer(function AgentPanel({
               data-testid="no-terminal-pane"
               role="status"
             >
-              <SquareTerminal size={22} className="text-zinc-600" aria-hidden="true" />
-              <span className="text-[13px] text-zinc-400">
+              <SquareTerminal size={22} className="text-text-faint" aria-hidden="true" />
+              <span className="text-[13px] text-muted-foreground">
                 {session?.condition === 'logged-out'
                   ? `${panelLabel(session.agentKind)} needs sign-in`
                   : `${session ? panelLabel(session.agentKind) : 'This agent'} is running without a terminal`}
               </span>
-              <span className="max-w-[44ch] text-[11px] text-balance text-zinc-500 leading-relaxed">
+              <span className="max-w-[44ch] text-[11px] text-balance text-text-dim leading-relaxed">
                 {session?.condition === 'logged-out'
                   ? 'This headless session has no command-line screen. Open a temporary terminal to sign in, then retry the session here.'
                   : 'It is driven over its own protocol rather than a shell, so there is no screen to attach to. Everything it does shows up in Chat.'}
@@ -1255,7 +1305,7 @@ export const AgentPanel = observer(function AgentPanel({
                 </Button>
               </span>
               {loginTerminalError && (
-                <span className="max-w-[44ch] text-[11px] text-danger" role="alert">
+                <span className="max-w-[44ch] text-[11px] text-destructive" role="alert">
                   {loginTerminalError}
                 </span>
               )}
@@ -1517,7 +1567,7 @@ function TerminalStartupOverlay({
   })
   return overlay.kind === 'hidden' ? null : (
     <div
-      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center text-[13px] text-zinc-400"
+      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center text-[13px] text-muted-foreground"
       style={{ backgroundColor: termBg }}
       data-testid="terminal-startup-overlay"
       role="status"
@@ -1542,7 +1592,7 @@ function TerminalStartupOverlay({
                     this is the round-two bug in miniature — a claim about a
                     process nobody is talking to. [POD-2290] */}
       {overlay.kind === 'awaiting-machine' && (
-        <span className="max-w-[44ch] text-[11px] text-balance text-zinc-500 leading-relaxed">
+        <span className="max-w-[44ch] text-[11px] text-balance text-text-dim leading-relaxed">
           Podium hasn’t heard from this machine in {formatClock(overlay.elapsedMs)}. The session is
           still here — it will pick up again once the machine reconnects.
         </span>
@@ -1552,7 +1602,7 @@ function TerminalStartupOverlay({
                     failed from a machine that went away, and naming the wrong
                     one is worse than naming none. */}
       {overlay.kind === 'stalled' && (
-        <span className="max-w-[44ch] text-[11px] text-balance text-zinc-500 leading-relaxed">
+        <span className="max-w-[44ch] text-[11px] text-balance text-text-dim leading-relaxed">
           Nothing has attached to this terminal in {formatClock(overlay.elapsedMs)}. The session may
           have failed to start — check its status, or spawn it again.
         </span>
@@ -1563,7 +1613,7 @@ function TerminalStartupOverlay({
                     meaning a screen reader needs. */}
       {overlay.kind === 'silent' && overlay.elapsedMs !== null && (
         <span
-          className="font-mono text-[11px] text-zinc-500 tabular-nums"
+          className="font-mono text-[11px] text-text-dim tabular-nums"
           data-testid="startup-silence"
           aria-hidden="true"
         >
@@ -1571,7 +1621,7 @@ function TerminalStartupOverlay({
         </span>
       )}
       {overlay.kind === 'silent' && overlay.hint && (
-        <span className="max-w-[44ch] text-[11px] text-balance text-zinc-500 leading-relaxed">
+        <span className="max-w-[44ch] text-[11px] text-balance text-text-dim leading-relaxed">
           Still attached — some CLIs update themselves or run first-time setup before printing
           anything.
         </span>

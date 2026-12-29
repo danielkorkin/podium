@@ -268,6 +268,8 @@ describe('AgentPanel panel-mode persistence', () => {
     expect(container.querySelector('[data-testid="mode-chat"]')).toBeNull()
     expect(stableStoreFns.setPanelMode).not.toHaveBeenCalled()
     expect(container.querySelector('[role="status"]')?.textContent).toContain("isn't logged in")
+    // One way out, on the bar itself (POD-216).
+    expect(container.querySelectorAll('[data-testid="session-login-action"]')).toHaveLength(1)
   })
 
   it('opens a PTY login session for a logged-out attach-less driver, then navigates after its row arrives', async () => {

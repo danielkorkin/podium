@@ -307,11 +307,11 @@ export function IssueOutcomeBanner({
             <span className="pane-state-bar-word">
               Landed{outcome.branch ? ` on ${outcome.branch}` : ''}
             </span>{' '}
-            — the issue is closed and this session ended with it.
+            — the task is closed and this session ended with it.
           </>
         ) : (
           <>
-            <span className="pane-state-bar-word">Issue closed as {outcome.reason}</span> — this
+            <span className="pane-state-bar-word">Task closed as {outcome.reason}</span> — this
             session ended with it.
           </>
         )}
