@@ -129,7 +129,10 @@ asks of it. This remains:
   invite form says so.
 - **Old browsers cannot sign in to Podium any more**, also after the port is turned off. It takes at
   least Safari 16.4 (iOS 16.4), Chrome 76 or Firefox 90, which send the `Sec-Fetch-Site` header. An
-  older one says so when it opens Podium.
+  older one says so when it opens Podium. Only removing `signInCookies` from `config.json` by hand
+  once the port is off, and a restart, end this. That signs everybody out again, and Podium then no
+  longer refuses requests from other ports of its host name: close every page of a previewed app
+  first.
 - **Close the last app before you open the next.** A page of it that is still open, in a tab or in a
   window it opened, can read and use the next app you preview: both have the same address.
 - **A page that is still open** after its preview ended keeps running its scripts until you close it,

@@ -45,6 +45,9 @@ export const SECOND_PORT_RISKS = [
   '  you preview. Close it first.',
   '• An old browser that does not send the Sec-Fetch-Site header can no longer sign in to Podium at',
   '  all, and says so. It takes at least Safari 16.4 (iOS 16.4), Chrome 76 or Firefox 90.',
+  '  This stays when you turn the port off. Only removing signInCookies from config.json by hand',
+  '  afterwards, and a restart, end it. That signs everybody out again, and Podium then no longer',
+  '  refuses other ports of this host name: close every page of a previewed app first.',
   '• Previews show one app at a time per browser, and no service workers.',
   '• Tested in Chromium and in Playwright’s WebKit, not in Safari itself and not in Firefox.',
 ].join('\n')
