@@ -14,8 +14,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ClientRuntime } from '@podium/client-core/runtime-root'
 import type { MobxPool } from '@podium/client-graph'
+import { seedInstancePreferences } from '@podium/client-graph/instance-preferences-fixture'
 import type { SqlDatabaseLike } from '@podium/sync/adapters/mobile-sqlite'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { autorun } from 'mobx'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthStatus } from './auth'
@@ -109,7 +111,7 @@ const status = (member: string): AuthStatus =>
   }) as AuthStatus
 
 /** One app load: a fresh module graph (a fresh host) over the device's storage. */
-async function launch(preferences = false, withRow = false) {
+async function launch(preferences = false, withRow = false, revealed = true) {
   vi.resetModules()
   // Everything that holds a React context or the host comes from the new graph.
   const [
@@ -121,6 +123,7 @@ async function launch(preferences = false, withRow = false) {
     { useCollapsed },
     { useCollapsedSet },
     { markFirstRoute },
+    { useFeature },
   ] = await Promise.all([
     import('./MobileClientProvider'),
     import('./mobile-pool'),
@@ -130,6 +133,7 @@ async function launch(preferences = false, withRow = false) {
     import('../hooks/useCollapsed'),
     import('../hooks/useCollapsedSet'),
     import('./first-route'),
+    import('./use-feature'),
   ])
   const { PoolWorkRowSlot } = withRow
     ? await import('../screens/WorkListRow')
@@ -146,7 +150,12 @@ async function launch(preferences = false, withRow = false) {
     kind: 'issue' as const,
     listKey: 'attachment-probe-absent',
   }
-  const seen: { runtime?: ClientRuntime; pool?: MobxPool | null; attached: boolean[] } = {
+  const seen: {
+    runtime?: ClientRuntime
+    pool?: MobxPool | null
+    attached: boolean[]
+    automations?: boolean
+  } = {
     attached: [],
   }
   const parse = (raw: string | null) => raw ?? 'default'
@@ -166,6 +175,7 @@ async function launch(preferences = false, withRow = false) {
     seen.runtime = useClientRuntime() as unknown as ClientRuntime
     seen.pool = useMobilePool()
     seen.attached.push(seen.pool !== null)
+    seen.automations = useFeature('automations')
     return (
       <>
         <div data-testid="app">
@@ -186,9 +196,11 @@ async function launch(preferences = false, withRow = false) {
   const view = render(tree(status('alice')))
   await screen.findByTestId('app', undefined, { timeout: 10_000 })
   // This fixture has no LaunchBoundary; model its real reveal explicitly.
-  act(() => markFirstRoute())
+  const reveal = () => act(() => markFirstRoute())
+  if (revealed) reveal()
   return {
     seen,
+    reveal,
     switchUser: async (member: string) => {
       const before = seen.runtime
       view.rerender(tree(status(member)))
@@ -293,6 +305,35 @@ describe('mobile pool ownership', () => {
     expect(app.seen.pool).not.toBe(alice.pool)
     await app.quit()
     expect(state.pools.map((pool) => pool.disposed)).toEqual([true, true])
+  })
+
+  it('adds the automation records only after the first screen is shown', async () => {
+    const app = await launch(false, false, false)
+    await graphSettled()
+    await waitFor(() => expect(app.seen.pool).toBeTruthy())
+    const pool = app.seen.pool
+    if (!pool) throw new Error('The mobile pool did not attach')
+    expect(pool.sources.ownsRecords('automation')).toBe(false)
+    app.reveal()
+    await waitFor(() => expect(pool.sources.ownsRecords('automation')).toBe(true))
+    const catalog: unknown[] = []
+    const stop = autorun(() => catalog.push(pool.row('automationCatalog', 'catalog')))
+    await waitFor(() => expect(catalog.at(-1)).toEqual({ automations: [], runs: [] }))
+    stop()
+    await app.quit()
+  })
+
+  it('follows a Labs flag from the synced instance settings', async () => {
+    const app = await launch()
+    await waitFor(() => expect(app.seen.pool).toBeTruthy())
+    const pool = app.seen.pool
+    if (!pool) throw new Error('The mobile pool did not attach')
+    expect(app.seen.automations).toBe(false)
+    act(() => seedInstancePreferences(pool, { experimental: { automations: true } }))
+    await waitFor(() => expect(app.seen.automations).toBe(true))
+    act(() => seedInstancePreferences(pool, { experimental: { automations: false } }))
+    await waitFor(() => expect(app.seen.automations).toBe(false))
+    await app.quit()
   })
 
   it('loads saved phone preferences offline through lazy attachment and isolates the next principal', async () => {
