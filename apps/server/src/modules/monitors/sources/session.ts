@@ -1,12 +1,11 @@
 /**
  * THE SESSION FAMILY (POD-155). The end of a turn, an error, a wait and an exit are read from the
- * event log; a start, a prompt and an offer from the record that was saved.
+ * event log; a start, a prompt and an offer from the record that was saved, which the reactions in
+ * `../reactions.ts` ask for here.
  */
 import { asSessionId, parseInteractionRowId, type SessionId } from '@podium/model'
-import { offers, pendingInteractions, sessions } from '../../../migrations/schema'
 import { isAcceptedLiveTerminalEvent, type StewardEvent } from '../../../steward-events'
 import type { SessionStore } from '../../../store'
-import { defineReaction, type ReactionRunContext } from '../../reactions/define'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
 
 /** A session saved long after it was made was copied in (an import), not started. */
@@ -42,81 +41,53 @@ export const sessionSource: MonitorSource = {
   },
 }
 
-/** Raise what `read` finds. Repeating it is safe: the occurrence's key is the same. */
-async function raiseSaved(
-  ctx: ReactionRunContext,
-  read: (store: SessionStore) => Promise<MonitorOccurrence | undefined>,
-): Promise<undefined> {
-  const services = await ctx.services?.()
-  if (!ctx.store || !services) throw new Error(`${ctx.kind} runs where a workspace's services are`)
-  const occurrence = await read(ctx.store)
-  return await ctx.commit(async () => {
-    if (occurrence) await services.monitors.engine.raise([occurrence])
-  }, 'done')
+/** The start of this session. */
+export async function startedOf(
+  store: SessionStore,
+  recordId: string,
+): Promise<MonitorOccurrence | undefined> {
+  const session = await store.sessions.getSession(asSessionId(recordId))
+  if (!session || session.deletedAt || session.agentKind === 'shell') return undefined
+  if (Date.now() - Date.parse(session.createdAt) > NEW_FOR_MS) return undefined
+  return {
+    event: 'session.started',
+    key: `started:${session.id}`,
+    at: session.createdAt,
+    sessionId: session.id,
+    facts: {},
+  }
 }
 
-export const sessionStarted = defineReaction({
-  id: 'monitors.session-started',
-  description: 'Tell the monitors that watch a session start.',
-  on: { kind: 'session', sources: [{ table: sessions, ops: ['i'] }] },
-  key: 'record',
-  maxItems: 1,
-  run: async (ctx) =>
-    await raiseSaved(ctx, async (store) => {
-      const session = await store.sessions.getSession(asSessionId(ctx.recordId))
-      if (!session || session.deletedAt || session.agentKind === 'shell') return undefined
-      if (Date.now() - Date.parse(session.createdAt) > NEW_FOR_MS) return undefined
-      return {
-        event: 'session.started',
-        key: `started:${session.id}`,
-        at: session.createdAt,
-        sessionId: session.id,
-        facts: {},
-      }
-    }),
-})
+/** What this session asks. */
+export async function promptOf(
+  store: SessionStore,
+  recordId: string,
+): Promise<MonitorOccurrence | undefined> {
+  const ask = await store.interactions.get(parseInteractionRowId(recordId).interactionId)
+  // Answered already: nobody needs to look. What it asks stays in the session.
+  if (ask?.status !== 'asked') return undefined
+  return {
+    event: 'prompt.opened',
+    key: `prompt:${ask.id}`,
+    at: ask.askedAt,
+    sessionId: ask.sessionId,
+    facts: { kind: ask.kind },
+  }
+}
 
-export const promptOpened = defineReaction({
-  id: 'monitors.prompt-opened',
-  description: 'Tell the monitors that watch a session ask something.',
-  on: { kind: 'pendingInteraction', sources: [{ table: pendingInteractions, ops: ['i'] }] },
-  key: 'record',
-  maxItems: 1,
-  run: async (ctx) =>
-    await raiseSaved(ctx, async (store) => {
-      const ask = await store.interactions.get(parseInteractionRowId(ctx.recordId).interactionId)
-      // Answered already: nobody needs to look. What it asks stays in the session.
-      if (ask?.status !== 'asked') return undefined
-      return {
-        event: 'prompt.opened',
-        key: `prompt:${ask.id}`,
-        at: ask.askedAt,
-        sessionId: ask.sessionId,
-        facts: { kind: ask.kind },
-      }
-    }),
-})
-
-export const offerPosted = defineReaction({
-  id: 'monitors.offer-posted',
-  description: 'Tell the monitors that watch a session offer next steps.',
-  on: {
-    kind: 'session',
-    sources: [{ table: offers, ops: ['i', 'u'], columns: [offers.createdAt] }],
-  },
-  key: 'record',
-  maxItems: 1,
-  run: async (ctx) =>
-    await raiseSaved(ctx, async (store) => {
-      const sessionId = asSessionId(ctx.recordId)
-      const offer = (await store.sessions.offersOf([sessionId]))[sessionId]
-      if (!offer) return undefined
-      return {
-        event: 'offer.posted',
-        key: `offer:${sessionId}:${offer.createdAt}`,
-        at: offer.createdAt,
-        sessionId,
-        facts: { message: offer.message },
-      }
-    }),
-})
+/** The next steps this session offers. */
+export async function offerOf(
+  store: SessionStore,
+  recordId: string,
+): Promise<MonitorOccurrence | undefined> {
+  const sessionId = asSessionId(recordId)
+  const offer = (await store.sessions.offersOf([sessionId]))[sessionId]
+  if (!offer) return undefined
+  return {
+    event: 'offer.posted',
+    key: `offer:${sessionId}:${offer.createdAt}`,
+    at: offer.createdAt,
+    sessionId,
+    facts: { message: offer.message },
+  }
+}

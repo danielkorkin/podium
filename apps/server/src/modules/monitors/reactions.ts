@@ -1,9 +1,55 @@
-/** The monitors' reactions (POD-155): the sources' own, and what a session's own life does to its monitors. */
+/** The monitors' reactions (POD-155): the saved records that sources report, and what a session's own life does to its monitors. */
 import { asSessionId } from '@podium/model'
-import { sessions } from '../../migrations/schema'
-import { defineReaction } from '../reactions/define'
+import { offers, pendingInteractions, sessions } from '../../migrations/schema'
+import type { SessionStore } from '../../store'
+import { defineReaction, type ReactionRunContext } from '../reactions/define'
 import { endMonitorsOf } from './delivery'
+import type { MonitorOccurrence } from './occurrence'
 import { monitorStarted } from './sources'
+import { offerOf, promptOf, startedOf } from './sources/session'
+
+/** Raise what `read` finds in the saved record. Repeating it is safe: the occurrence's key is the same. */
+async function raiseSaved(
+  ctx: ReactionRunContext,
+  read: (store: SessionStore, recordId: string) => Promise<MonitorOccurrence | undefined>,
+): Promise<undefined> {
+  const services = await ctx.services?.()
+  if (!ctx.store || !services) throw new Error(`${ctx.kind} runs where a workspace's services are`)
+  const occurrence = await read(ctx.store, ctx.recordId)
+  return await ctx.commit(async () => {
+    if (occurrence) await services.monitors.engine.raise([occurrence])
+  }, 'done')
+}
+
+export const sessionStarted = defineReaction({
+  id: 'monitors.session-started',
+  description: 'Tell the monitors that watch a session start.',
+  on: { kind: 'session', sources: [{ table: sessions, ops: ['i'] }] },
+  key: 'record',
+  maxItems: 1,
+  run: async (ctx) => await raiseSaved(ctx, startedOf),
+})
+
+export const promptOpened = defineReaction({
+  id: 'monitors.prompt-opened',
+  description: 'Tell the monitors that watch a session ask something.',
+  on: { kind: 'pendingInteraction', sources: [{ table: pendingInteractions, ops: ['i'] }] },
+  key: 'record',
+  maxItems: 1,
+  run: async (ctx) => await raiseSaved(ctx, promptOf),
+})
+
+export const offerPosted = defineReaction({
+  id: 'monitors.offer-posted',
+  description: 'Tell the monitors that watch a session offer next steps.',
+  on: {
+    kind: 'session',
+    sources: [{ table: offers, ops: ['i', 'u'], columns: [offers.createdAt] }],
+  },
+  key: 'record',
+  maxItems: 1,
+  run: async (ctx) => await raiseSaved(ctx, offerOf),
+})
 
 export const monitorsEndWithSession = defineReaction({
   id: 'monitors.end-with-session',

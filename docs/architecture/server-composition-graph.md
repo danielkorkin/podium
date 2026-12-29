@@ -5,7 +5,7 @@
 
 Root: `apps/server/src/live/relay.ts`
 
-Runtime modules: 942. Runtime edges: 2928. Cycles: 0.
+Runtime modules: 942. Runtime edges: 2927. Cycles: 0.
 
 ## Verified topological order
 
@@ -523,40 +523,40 @@ Runtime modules: 942. Runtime edges: 2928. Cycles: 0.
 512. `apps/server/src/modules/monitors/delivery-job-ref.ts`
 513. `apps/server/src/modules/monitors/engine.ts`
 514. `apps/server/src/modules/monitors/sources/issue.ts`
-515. `apps/server/src/modules/reactions/depth.ts`
-516. `apps/server/src/modules/reactions/define.ts`
-517. `apps/server/src/steward-events.ts`
-518. `apps/server/src/modules/monitors/sources/session.ts`
-519. `apps/server/src/modules/monitors/sources/index.ts`
-520. `apps/server/src/modules/issues/service/attention.ts`
-521. `apps/server/src/modules/issues/service/core.ts`
-522. `apps/server/src/composed-ledger.ts`
-523. `apps/server/src/checkout-reach.ts`
-524. `apps/server/src/modules/workflows/session-visibility.ts`
-525. `apps/server/src/feed-visibility.ts`
-526. `apps/server/src/modules/credentials/sign-in.ts`
-527. `apps/server/src/modules/credentials/sign-in-attempts.ts`
-528. `apps/server/src/modules/desktop/sign-ins.ts`
-529. `apps/server/src/modules/effects/registry.ts`
-530. `apps/server/src/modules/files/git-dir.ts`
-531. `apps/server/src/modules/files/write-command.ts`
-532. `apps/server/src/modules/fleet/folder-effects.ts`
-533. `apps/server/src/modules/fleet/folder-commands.ts`
-534. `apps/server/src/modules/fleet/revoke-after-uninstall-refs.ts`
-535. `apps/server/src/modules/fleet/uninstall-command.ts`
-536. `apps/server/src/modules/git/registered-checkout.ts`
-537. `apps/server/src/modules/git/checkpoint-restore.ts`
-538. `apps/server/src/modules/interactions/feed.ts`
-539. `apps/server/src/modules/issues/test-state.ts`
-540. `apps/server/src/modules/issues/tests-run-command.ts`
-541. `apps/server/src/modules/issues/worktree-ensure-command.ts`
-542. `apps/server/src/modules/issues/worktree-remove-command.ts`
-543. `apps/server/src/modules/machines/records.ts`
-544. `apps/server/src/modules/machines/skill-commands.ts`
-545. `apps/server/src/modules/preview/live-control.ts`
-546. `apps/server/src/modules/reactions/schedule.ts`
-547. `apps/server/src/modules/away/recommended.ts`
-548. `apps/server/src/modules/away/away-mode.ts`
+515. `apps/server/src/steward-events.ts`
+516. `apps/server/src/modules/monitors/sources/session.ts`
+517. `apps/server/src/modules/monitors/sources/index.ts`
+518. `apps/server/src/modules/issues/service/attention.ts`
+519. `apps/server/src/modules/issues/service/core.ts`
+520. `apps/server/src/composed-ledger.ts`
+521. `apps/server/src/checkout-reach.ts`
+522. `apps/server/src/modules/workflows/session-visibility.ts`
+523. `apps/server/src/feed-visibility.ts`
+524. `apps/server/src/modules/credentials/sign-in.ts`
+525. `apps/server/src/modules/credentials/sign-in-attempts.ts`
+526. `apps/server/src/modules/desktop/sign-ins.ts`
+527. `apps/server/src/modules/effects/registry.ts`
+528. `apps/server/src/modules/files/git-dir.ts`
+529. `apps/server/src/modules/files/write-command.ts`
+530. `apps/server/src/modules/fleet/folder-effects.ts`
+531. `apps/server/src/modules/fleet/folder-commands.ts`
+532. `apps/server/src/modules/fleet/revoke-after-uninstall-refs.ts`
+533. `apps/server/src/modules/fleet/uninstall-command.ts`
+534. `apps/server/src/modules/git/registered-checkout.ts`
+535. `apps/server/src/modules/git/checkpoint-restore.ts`
+536. `apps/server/src/modules/interactions/feed.ts`
+537. `apps/server/src/modules/issues/test-state.ts`
+538. `apps/server/src/modules/issues/tests-run-command.ts`
+539. `apps/server/src/modules/issues/worktree-ensure-command.ts`
+540. `apps/server/src/modules/issues/worktree-remove-command.ts`
+541. `apps/server/src/modules/machines/records.ts`
+542. `apps/server/src/modules/machines/skill-commands.ts`
+543. `apps/server/src/modules/preview/live-control.ts`
+544. `apps/server/src/modules/reactions/depth.ts`
+545. `apps/server/src/modules/reactions/schedule.ts`
+546. `apps/server/src/modules/away/recommended.ts`
+547. `apps/server/src/modules/away/away-mode.ts`
+548. `apps/server/src/modules/reactions/define.ts`
 549. `apps/server/src/modules/away/reactions.ts`
 550. `apps/server/src/modules/concertmaster/attention.ts`
 551. `apps/server/src/modules/notices/emit.ts`
@@ -1450,11 +1450,11 @@ Runtime modules: 942. Runtime edges: 2928. Cycles: 0.
 | `apps/server/src/modules/monitors/delivery-job-ref.ts` | `apps/server/src/modules/jobs/kinds.ts` |
 | `apps/server/src/modules/monitors/delivery.ts` | `apps/server/src/message-ids.ts`<br>`apps/server/src/modules/monitors/engine.ts`<br>`apps/server/src/modules/monitors/rights.ts`<br>`apps/server/src/modules/monitors/subscriber.ts`<br>`apps/server/src/store/monitors.ts` |
 | `apps/server/src/modules/monitors/engine.ts` | `apps/server/src/modules/jobs/schedule.ts`<br>`apps/server/src/modules/monitors/delivery-job-ref.ts`<br>`apps/server/src/modules/monitors/subscriber.ts`<br>`apps/server/src/store/monitors.ts` |
-| `apps/server/src/modules/monitors/reactions.ts` | `apps/server/src/migrations/schema.ts`<br>`apps/server/src/modules/monitors/delivery.ts`<br>`apps/server/src/modules/monitors/sources/index.ts`<br>`apps/server/src/modules/reactions/define.ts` |
+| `apps/server/src/modules/monitors/reactions.ts` | `apps/server/src/migrations/schema.ts`<br>`apps/server/src/modules/monitors/delivery.ts`<br>`apps/server/src/modules/monitors/sources/index.ts`<br>`apps/server/src/modules/monitors/sources/session.ts`<br>`apps/server/src/modules/reactions/define.ts` |
 | `apps/server/src/modules/monitors/rights.ts` | — |
 | `apps/server/src/modules/monitors/sources/index.ts` | `apps/server/src/modules/jobs/schedule.ts`<br>`apps/server/src/modules/monitors/delivery-job-ref.ts`<br>`apps/server/src/modules/monitors/sources/issue.ts`<br>`apps/server/src/modules/monitors/sources/session.ts` |
 | `apps/server/src/modules/monitors/sources/issue.ts` | — |
-| `apps/server/src/modules/monitors/sources/session.ts` | `apps/server/src/migrations/schema.ts`<br>`apps/server/src/modules/reactions/define.ts`<br>`apps/server/src/steward-events.ts` |
+| `apps/server/src/modules/monitors/sources/session.ts` | `apps/server/src/steward-events.ts` |
 | `apps/server/src/modules/monitors/subscriber.ts` | — |
 | `apps/server/src/modules/notices/emit.ts` | `apps/server/src/modules/notices/records.ts` |
 | `apps/server/src/modules/notices/mentions.ts` | — |

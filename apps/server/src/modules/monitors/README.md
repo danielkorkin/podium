@@ -9,6 +9,7 @@ A monitor is a row of `subscriptions`: who is told (`subscriber`), of which `eve
 | `packages/model/src/monitors/catalogue.ts` | Every event, once: its sources, filters and text. The help, the checks, the matching and the app read it. |
 | `occurrence.ts` | What a source reports (`MonitorOccurrence`) and what a source is (`MonitorSource`). |
 | `sources/` | One file for each family of events. |
+| `reactions.ts` | The saved records that sources report, and what a session's exit, restart or deletion does to its monitors. |
 | `add.ts`, `rights.ts` | What may be added, and who may watch what. Rights are asked again before a notice is sent. |
 | `engine.ts` | Matches occurrences to monitors and saves one `monitor_notices` row for each pair. |
 | `delivery.ts`, `delivery-job.ts` | `monitors.deliver`, one job for each subscriber: sends what is due as one message, then prunes notices and removes monitors that are over. |
@@ -16,7 +17,8 @@ A monitor is a row of `subscriptions`: who is told (`subscriber`), of which `eve
 ## Adding a family
 
 A new family is **catalogue entries and one file in `sources/`**. Nothing else in this folder
-changes, and neither do the commands.
+changes, except a reaction's declaration when the family reads saved records. The commands do not
+change.
 
 1. In the catalogue, add the family's name to `MonitorFamily` and its events to `MONITOR_EVENTS`.
    - `sources` are the `--on` kinds the event takes; `['none']` for one about no subject.
@@ -33,8 +35,9 @@ A source learns that something happened in one of three ways:
 
 - **From the event log.** `fromLog(event)` maps a `podium_events` row. It is pure; the steward
   reads the log. See `sources/issue.ts`.
-- **From a saved record.** Declare a reaction in the source file and call
-  `services.monitors.engine.raise([occurrence])` in its commit. See `sources/session.ts`. Run
+- **From a saved record.** The source file exports a function that reads the occurrence from the
+  record, and `reactions.ts` declares the reaction that calls it: a rule of the repository lets only
+  a module's `reactions.ts` name the tables. See `startedOf` in `sources/session.ts`. Run
   `bun --conditions=@podium/source scripts/reactions-ledger.ts --write` afterwards.
 - **From a clock or a machine.** `started(store, monitor)` runs in the transaction that adds or
   resumes a monitor, and when its exited session runs again: schedule your job there, keyed by the
