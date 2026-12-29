@@ -51,13 +51,19 @@ export const AllWorkProps = z.object({
       since: z.string().nullable(),
     })
     .nullable(),
-  /** The top-level task of the most recently active working session, with its finished leaf tasks. */
+  /**
+   * The top-level task of the item in `needs`; when nothing needs the person, of the most recently
+   * active working session. Null when that item or session has no task. Its leaf tasks are counted
+   * once each: finished, waiting for the person, being worked on, and the rest of `total`.
+   */
   top: z
     .object({
       issueId: z.string(),
       ref: z.string().nullable(),
       title: z.string().nullable(),
       done: z.number().int().nonnegative(),
+      waiting: z.number().int().nonnegative(),
+      working: z.number().int().nonnegative(),
       total: z.number().int().nonnegative(),
     })
     .nullable(),

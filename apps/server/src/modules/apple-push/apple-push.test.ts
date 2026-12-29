@@ -588,20 +588,36 @@ describe('the summary', () => {
         task('root'),
         task('done', { seq: 8, parentId: 'root', stage: 'done' }),
         task('open', { seq: 9, parentId: 'root' }),
+        task('second', { seq: 10 }),
+        task('asks', { seq: 11, parentId: 'second' }),
+        task('runs', { seq: 12, parentId: 'second' }),
+        task('idle', { seq: 13, parentId: 'second' }),
       ])
         await store.issues.upsertIssue(fixtureWriteScope(), row)
     })
-    await session('working', alice, agent('working'), { issueId: asIssueId('open') })
+    const on = (id: string) => ({ issueId: asIssueId(id) })
+    await session('of bob', bob, agent('working'), on('idle'))
+    await session('second', alice, agent('working', clock - 5_000), on('runs'))
+    await session('working', alice, agent('working'), on('open'))
+    // Nothing needs the person: the task worked on last.
+    expect((await workSummaryOf(store, alice, clock)).top).toMatchObject({
+      issueId: 'root',
+      title: 'Task root',
+      done: 1,
+      waiting: 0,
+      working: 1,
+      total: 2,
+    })
     await session(
       'newer',
       alice,
       agent('needs_user', clock - 1_000, { need: { kind: 'question' } }),
     )
-    await session('older', alice, agent('errored', clock - 60_000), { name: '/home/someone/app' })
-    await session('of bob', bob, agent('working'))
+    const failed = agent('errored', clock - 60_000)
+    await session('older', alice, failed, { name: '/home/someone/app', ...on('asks') })
     const summary = await workSummaryOf(store, alice, clock)
     expect(summary).toMatchObject({
-      working: 1,
+      working: 2,
       waiting: 2,
       newestWaitAt: clock - 1_000,
       needs: {
@@ -611,7 +627,15 @@ describe('the summary', () => {
         text: 'unknown — needs a look.',
         since: new Date(clock - 60_000).toISOString(),
       },
-      top: { issueId: 'root', title: 'Task root', done: 1, total: 2 },
+      // The task of what needs the person, though another was worked on since. Bob's agent on it
+      // is Bob's.
+      top: { issueId: 'second', title: 'Task second', done: 0, waiting: 1, working: 1, total: 3 },
+    })
+    // What needs the person has no task: no other task's progress under its question.
+    await session('older', alice, failed, { issueId: null })
+    expect(await workSummaryOf(store, alice, clock)).toMatchObject({
+      needs: { sessionId: 'older' },
+      top: null,
     })
     expect(await workSummaryOf(store, bob, clock)).toMatchObject({ working: 1, waiting: 0 })
   })

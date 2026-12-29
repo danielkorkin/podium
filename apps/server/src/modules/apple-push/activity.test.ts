@@ -194,7 +194,15 @@ describe('a Live Activity', () => {
 describe('the content', () => {
   const summary: WorkSummary = {
     ...waiting(T0),
-    top: { issueId: 'issue-1', ref: 'ABC-7', title: 'Secret plan', done: 2, total: 5 },
+    top: {
+      issueId: 'issue-1',
+      ref: 'ABC-7',
+      title: 'Secret plan',
+      done: 2,
+      waiting: 1,
+      working: 1,
+      total: 5,
+    },
   }
 
   it('names nothing on a private phone', () => {
@@ -208,7 +216,7 @@ describe('the content', () => {
         kind: 'question',
         since: new Date(T0).toISOString(),
       },
-      top: { ref: null, title: null, done: 2, total: 5 },
+      top: { ref: null, title: null, done: 2, waiting: 1, working: 1, total: 5 },
     })
     const push = activityPush(
       { environment: 'sandbox', bundleId: 'com.example.podium' },
@@ -243,6 +251,8 @@ describe('the content', () => {
           ref: 'ABCDEFGH-123456',
           title: shortLine(character.repeat(500), MAX_CARD_TEXT),
           done: 1_000,
+          waiting: 1_000,
+          working: 1_000,
           total: 1_000,
         },
       },
@@ -292,16 +302,31 @@ describe('task progress', () => {
     const row = (id: string, parentId: string | null, patch = {}) =>
       ({ id, parentId, stage: 'backlog', closedReason: null, type: 'task', ...patch }) as never
     expect(
-      leafProgress([
-        row('root', null),
-        row('phase', 'root', { type: 'phase' }),
-        row('empty phase', 'root', { type: 'phase' }),
-        row('done', 'phase', { stage: 'done' }),
-        row('open', 'phase'),
-        row('proposed', 'root', { stage: 'proposed' }),
-        row('dropped', 'root', { stage: 'done', closedReason: 'cancelled' }),
-      ]),
-    ).toEqual({ done: 1, total: 2 })
-    expect(leafProgress([row('alone', null)])).toEqual({ done: 0, total: 1 })
+      leafProgress(
+        [
+          row('root', null),
+          row('phase', 'root', { type: 'phase' }),
+          row('empty phase', 'root', { type: 'phase' }),
+          row('done', 'phase', { stage: 'done' }),
+          row('open', 'phase'),
+          row('asks', 'phase'),
+          row('runs', 'phase'),
+          row('proposed', 'root', { stage: 'proposed' }),
+          row('dropped', 'root', { stage: 'done', closedReason: 'cancelled' }),
+        ],
+        {
+          // An agent on a finished task or on the epic itself adds nothing; one that asks and one
+          // that works on the same task are one task that waits.
+          waiting: new Set(['asks', 'done'] as never[]),
+          working: new Set(['runs', 'asks', 'root', null] as never[]),
+        },
+      ),
+    ).toEqual({ done: 1, waiting: 1, working: 1, total: 4 })
+    expect(leafProgress([row('alone', null)], { waiting: new Set(), working: new Set() })).toEqual({
+      done: 0,
+      waiting: 0,
+      working: 0,
+      total: 1,
+    })
   })
 })

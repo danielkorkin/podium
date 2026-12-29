@@ -43,6 +43,8 @@ export interface WorkSummary {
     readonly ref: string
     readonly title: string
     readonly done: number
+    readonly waiting: number
+    readonly working: number
     readonly total: number
   } | null
   /** When the next snooze ends: what waits then is new, and no write says so. */
@@ -66,18 +68,38 @@ const timeOf = (iso: string | undefined): number => {
   return Number.isFinite(at) ? at : 0
 }
 
-/** Finished and all leaf tasks under a top-level task: phases, proposals and dropped work aside. */
-export function leafProgress(rows: readonly IssueProgressRow[]): { done: number; total: number } {
+/** The tasks the member's own agents wait or work on. */
+interface BusyTasks {
+  readonly waiting: ReadonlySet<IssueId | null>
+  readonly working: ReadonlySet<IssueId | null>
+}
+
+/**
+ * The leaf tasks under a top-level task: phases, proposals and dropped work aside. Each is one of
+ * finished, waiting, working or none of them, in that order, so the parts never exceed the total.
+ */
+export function leafProgress(
+  rows: readonly IssueProgressRow[],
+  busy: BusyTasks,
+): { done: number; waiting: number; working: number; total: number } {
   const counted = rows.filter((row) => row.stage !== 'proposed' && !issueAbandoned(row))
   const parents = new Set(counted.map((row) => row.parentId))
   const leaves = counted.filter((row) => !parents.has(row.id) && !isPhaseIssue(row))
-  return { done: leaves.filter(isIssueClosed).length, total: leaves.length }
+  const open = leaves.filter((row) => !isIssueClosed(row))
+  const waiting = open.filter((row) => busy.waiting.has(row.id)).length
+  return {
+    done: leaves.length - open.length,
+    waiting,
+    working: open.filter((row) => busy.working.has(row.id) && !busy.waiting.has(row.id)).length,
+    total: leaves.length,
+  }
 }
 
 async function topTask(
   store: SessionStore,
   userId: UserId,
   issueId: IssueId,
+  busy: BusyTasks,
 ): Promise<WorkSummary['top']> {
   const parents = new Map(
     (await store.issues.listIssueAncestorEdges([issueId])).map((edge) => [edge.id, edge.parentId]),
@@ -97,6 +119,7 @@ async function topTask(
   if (root.visibility === 'personal' && root.ownerUserId !== userId) return null
   const progress = leafProgress(
     await store.workSummary.progressOf(await store.issues.subtreeIds(rootId)),
+    busy,
   )
   const prefix = await store.repos.prefixForPath(root.repoPath)
   return {
@@ -211,6 +234,8 @@ export async function workSummaryOf(
       (a, b) => timeOf(b.agentState?.since) - timeOf(a.agentState?.since) || (a.id < b.id ? -1 : 1),
     )[0]
   const first = waits[0]
+  // The card shows the question above its task's progress, so never above another task's.
+  const topOf = first ? first.row.issueId : latest?.issueId
   return {
     working: working.length,
     waiting: waits.length,
@@ -225,7 +250,12 @@ export async function workSummaryOf(
           since: first.since > 0 ? new Date(first.since).toISOString() : null,
         }
       : null,
-    top: latest?.issueId ? await topTask(store, userId, latest.issueId) : null,
+    top: topOf
+      ? await topTask(store, userId, topOf, {
+          waiting: new Set(waits.map((wait) => wait.row.issueId)),
+          working: new Set(working.map((row) => row.issueId)),
+        })
+      : null,
     nextSnoozeEnd,
   }
 }
