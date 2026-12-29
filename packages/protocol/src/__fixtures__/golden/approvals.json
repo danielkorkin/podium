@@ -165,6 +165,28 @@
       "encoded": "{\"op\":{\"kind\":\"automation-schedule\",\"name\":\"op.name\",\"runAt\":\"2026-01-02T03:04:05.000Z\",\"prompt\":\"op.prompt\",\"target\":{\"kind\":\"fresh\",\"repoPath\":\"op.target.repoPath\",\"agentKind\":\"antigravity\",\"model\":\"op.target.model\",\"effort\":\"op.target.effort\"}},\"machineId\":\"machineId\",\"sessionId\":\"sessionId\",\"issueId\":\"issueId\"}"
     },
     {
+      "schema": "ApprovalEffectInput",
+      "variant": "full/arm7",
+      "wire": {
+        "op": {
+          "kind": "monitor-command",
+          "userId": "op.userId",
+          "machineId": "op.machineId",
+          "machineName": "op.machineName",
+          "folder": "op.folder",
+          "command": "op.command",
+          "everyMs": 8
+        },
+        "machineId": "machineId",
+        "sessionId": "sessionId",
+        "issueId": "issueId"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"op\":{\"kind\":\"monitor-command\",\"userId\":\"op.userId\",\"machineId\":\"op.machineId\",\"machineName\":\"op.machineName\",\"folder\":\"op.folder\",\"command\":\"op.command\",\"everyMs\":8},\"machineId\":\"machineId\",\"sessionId\":\"sessionId\",\"issueId\":\"issueId\"}"
+    },
+    {
       "schema": "ApprovalOp",
       "variant": "minimal",
       "wire": {
@@ -267,6 +289,23 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"kind\":\"automation-schedule\",\"name\":\"name\",\"runAt\":\"2026-01-02T03:04:05.000Z\",\"prompt\":\"prompt\",\"target\":{\"kind\":\"fresh\",\"repoPath\":\"target.repoPath\",\"agentKind\":\"antigravity\",\"model\":\"target.model\",\"effort\":\"target.effort\"}}"
+    },
+    {
+      "schema": "ApprovalOp",
+      "variant": "full/arm7",
+      "wire": {
+        "kind": "monitor-command",
+        "userId": "userId",
+        "machineId": "machineId",
+        "machineName": "machineName",
+        "folder": "folder",
+        "command": "command",
+        "everyMs": 8
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"kind\":\"monitor-command\",\"userId\":\"userId\",\"machineId\":\"machineId\",\"machineName\":\"machineName\",\"folder\":\"folder\",\"command\":\"command\",\"everyMs\":8}"
     },
     {
       "schema": "ApprovalStatus",
@@ -499,6 +538,37 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"id\":\"id\",\"machineId\":\"machineId\",\"machineName\":\"machineName\",\"sessionId\":\"sessionId\",\"issueId\":\"issueId\",\"issueSeq\":7,\"issueDisplayRef\":\"issueDisplayRef\",\"issueTitle\":\"issueTitle\",\"op\":{\"kind\":\"automation-schedule\",\"name\":\"op.name\",\"runAt\":\"2026-01-02T03:04:05.000Z\",\"prompt\":\"op.prompt\",\"target\":{\"kind\":\"fresh\",\"repoPath\":\"op.target.repoPath\",\"agentKind\":\"antigravity\",\"model\":\"op.target.model\",\"effort\":\"op.target.effort\"}},\"status\":\"failed\",\"createdAt\":\"createdAt\",\"decidedAt\":\"decidedAt\",\"resultText\":\"resultText\"}"
+    },
+    {
+      "schema": "ApprovalWire",
+      "variant": "full/arm7",
+      "wire": {
+        "id": "id",
+        "machineId": "machineId",
+        "machineName": "machineName",
+        "sessionId": "sessionId",
+        "issueId": "issueId",
+        "issueSeq": 8,
+        "issueDisplayRef": "issueDisplayRef",
+        "issueTitle": "issueTitle",
+        "op": {
+          "kind": "monitor-command",
+          "userId": "op.userId",
+          "machineId": "op.machineId",
+          "machineName": "op.machineName",
+          "folder": "op.folder",
+          "command": "op.command",
+          "everyMs": 8
+        },
+        "status": "failed",
+        "createdAt": "createdAt",
+        "decidedAt": "decidedAt",
+        "resultText": "resultText"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"id\":\"id\",\"machineId\":\"machineId\",\"machineName\":\"machineName\",\"sessionId\":\"sessionId\",\"issueId\":\"issueId\",\"issueSeq\":8,\"issueDisplayRef\":\"issueDisplayRef\",\"issueTitle\":\"issueTitle\",\"op\":{\"kind\":\"monitor-command\",\"userId\":\"op.userId\",\"machineId\":\"op.machineId\",\"machineName\":\"op.machineName\",\"folder\":\"op.folder\",\"command\":\"op.command\",\"everyMs\":8},\"status\":\"failed\",\"createdAt\":\"createdAt\",\"decidedAt\":\"decidedAt\",\"resultText\":\"resultText\"}"
     }
   ]
 }

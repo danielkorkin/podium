@@ -2381,6 +2381,59 @@
       "encoded": "{\"fromVersion\":\"fromVersion\"}"
     },
     {
+      "schema": "MonitorRunCommandBody",
+      "variant": "minimal",
+      "wire": {
+        "monitorId": "monitorId",
+        "folder": "folder",
+        "command": "command"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"monitorId\":\"monitorId\",\"folder\":\"folder\",\"command\":\"command\"}"
+    },
+    {
+      "schema": "MonitorRunCommandBody",
+      "variant": "full",
+      "wire": {
+        "monitorId": "monitorId",
+        "folder": "folder",
+        "command": "command"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"monitorId\":\"monitorId\",\"folder\":\"folder\",\"command\":\"command\"}"
+    },
+    {
+      "schema": "MonitorRunCommandResult",
+      "variant": "minimal",
+      "wire": {
+        "output": "output",
+        "sha256": "sha256xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"output\":\"output\",\"sha256\":\"sha256xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+    },
+    {
+      "schema": "MonitorRunCommandResult",
+      "variant": "full",
+      "wire": {
+        "exitCode": 1,
+        "timedOut": true,
+        "output": "output",
+        "truncated": true,
+        "sha256": "sha256xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"exitCode\":1,\"timedOut\":true,\"output\":\"output\",\"truncated\":true,\"sha256\":\"sha256xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+    },
+    {
       "schema": "PeekBasesCommandBody",
       "variant": "minimal",
       "wire": {
