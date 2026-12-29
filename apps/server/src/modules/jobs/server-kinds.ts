@@ -54,8 +54,8 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
 
   // The notices of monitors, one message per subscriber (POD-155).
   await import('../monitors/delivery-job')
-  // Their timers and their alerts about stuck work, one clock per monitor (POD-158).
-  await import('../monitors/sources/time')
+  // Plans near their limit, and machines offline or low (POD-160).
+  await import('../monitors/sources/limits-job')
 
   // Queued input retry (POD-7916).
   await import('../sessions/queued-input-job')

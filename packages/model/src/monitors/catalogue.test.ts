@@ -57,22 +57,14 @@ describe('the monitor catalogue', () => {
     ])
   })
 
-  it('checks how often and how long, and knows what a setting is when it is not given', () => {
-    expect(problem('timer.every', 'none')).toContain('needs --where every=')
-    expect(problem('timer.every', 'none', { every: '1m' })).toContain('at most every 300 seconds')
-    expect(problem('timer.every', 'none', { every: '30m' })).toBeUndefined()
-    expect(problem('timer.every', 'mine', { every: '30m' })).toContain('cannot be watched on')
-    expect(problem('timer.at', 'none', { at: 'soon' })).toContain('a date and time')
-    expect(problem('session.quiet', 'mine', { for: '1m' })).toContain('is at least 5m')
-    expect(problem('work.idle', 'session')).toContain('cannot be watched on')
-    expect(problem('work.idle', 'mine', { below: 'two' })).toContain('a whole number')
-    expect(monitorSetting({ event: 'session.quiet' }, 'for')).toBe('20m')
-    expect(monitorSetting({ event: 'session.quiet', filter: { for: '1h' } }, 'for')).toBe('1h')
-    for (const e of MONITOR_EVENTS)
-      for (const f of Object.values(e.filters))
-        if (f.format === 'duration' && f.default) {
-          expect(monitorDurationMs(f.default), e.event).toBeGreaterThanOrEqual(f.minMs ?? 0)
-        }
+  it('watches plans and machines on themselves, and leaves the mark to the source', () => {
+    expect(problem('plan.near', 'plan', { percent: '70' })).toBeUndefined()
+    expect(problem('machine.low', 'machine', { what: 'disk', percent: '95' })).toBeUndefined()
+    expect(problem('plan.near', 'machine')).toContain('cannot be watched on')
+    expect(problem('plan.near', 'mine', { percent: 'most' })).toBeTruthy()
+    expect(problem('machine.low', 'mine', { what: 'cpu' })).toContain("'cpu' is not a value")
+    const near = { event: 'plan.near', filter: { percent: '70' } }
+    expect(monitorMatches(near, { event: 'plan.near', facts: { name: 'x' } })).toBe(true)
   })
 
   it('reads time spans and keeps other people’s words on one clean line', () => {

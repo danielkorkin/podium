@@ -78,11 +78,30 @@ Grouping, waking, the brakes, expiry, `once` and the message are the engine's. A
   away-mode overseer: `overseerMayWatchAll` in `rights.ts` is the one place that says so, and it says
   no until the oversight scope exists (POD-154).
 - `repo`, `machine` and `plan` are the ones the subscriber itself uses.
+- A session on no credential uses the machine's own sign-in, named by `login-ref.ts`. Only the
+  machine's custodian may watch that plan.
 - An agent's `issue` and `session` sources must be in its subtree when it adds the monitor, unless it
   confirmed `--outside-scope`. That is asked only then, on purpose: a task or session that later moves
   out of the subtree is still watched, since every member may read every task.
 - Session events reach only the session's owner. An occurrence that names a session with no known
   owner is told to nobody.
+
+## Plans and machines
+
+`plan.*` and `machine.*` (`sources/limits.ts`, `sources/limits-job.ts`) have one job for each monitor.
+It looks at what is saved, keeps in its payload what is going on now, and tells when that begins or
+ends.
+
+- A plan is told of to its owner only, not to a person it was shared with. `mine` means the person's
+  own credentials and the machines in their custody, not machines shared with them.
+- Plans are read from the quota the machines report, so news is as old as the last report. A reset is
+  known by its time. A reading that failed or is missing changes nothing.
+- `machine.offline` needs two minutes without a connection. A machine that was offline before the
+  monitor was added is not told of, but its return is.
+- `machine.low` asks the machine, as nothing saves its disk or memory: one `monitors.machine-levels`
+  job for each machine, whatever the number of monitors, every five minutes. It tells after two low
+  answers in a row. A Mac's memory is left out: its reading always looks full.
+- A cloud machine that sleeps on purpose is neither offline nor low.
 
 ## What it does not do
 

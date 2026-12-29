@@ -11,7 +11,7 @@
 
 import type { SubscriptionSourceKind } from '../entities/subscription'
 
-export type MonitorFamily = 'session' | 'task' | 'time'
+export type MonitorFamily = 'session' | 'task' | 'limits'
 
 /** What a source says about one occurrence. `name` is how the subject is called in a sentence. */
 export interface MonitorFacts {
@@ -111,6 +111,22 @@ const tail = (words: string | undefined): string => (words ? `: ${words}` : '')
 
 const approval = (name: string, title: string, says: string): MonitorEvent =>
   task(`approval_${name}`, title, (f) => `${says} on ${f.name}${tail(f.op)}`)
+
+const PLAN: readonly SubscriptionSourceKind[] = ['plan', 'mine']
+const MACHINE: readonly SubscriptionSourceKind[] = ['machine', 'mine']
+/** How much is used before `plan.near` and `machine.low` tell, unless the monitor says. */
+export const PLAN_NEAR_PERCENT = 80
+export const MACHINE_LOW_PERCENT = 90
+
+const limits = (
+  event: string,
+  title: string,
+  sources: readonly SubscriptionSourceKind[],
+  text: MonitorEvent['text'],
+  filters: MonitorEvent['filters'] = {},
+): MonitorEvent => ({ event, family: 'limits', title, sources, filters, text })
+
+const resets = (at: string | undefined): string => (at ? `, resets ${at}` : '')
 
 export const MONITOR_EVENTS: readonly MonitorEvent[] = [
   session('started', 'A session started.', (f) => `${f.name} started`),
@@ -237,75 +253,58 @@ export const MONITOR_EVENTS: readonly MonitorEvent[] = [
     (f) => `Mail for ${f.name}`,
   ),
 
-  {
-    event: 'timer.at',
-    family: 'time',
-    title: 'One time comes. The monitor ends with it.',
-    sources: ['none'],
-    filters: {
-      at: {
-        help: 'When, with its time zone, such as 2027-01-31T18:00Z.',
-        use: 'setting',
-        required: true,
-        format: 'time',
-      },
-    },
-    text: (f) => `${f.name} is due`,
-  },
-  {
-    event: 'timer.every',
-    family: 'time',
-    title: 'A time span passes, again and again. With --once: once, that long from now.',
-    sources: ['none'],
-    filters: {
-      every: { help: 'How often.', use: 'setting', required: true, format: 'duration' },
-    },
-    minEveryMs: 5 * 60_000,
-    text: (f) => `${f.name} is due`,
-  },
-  {
-    ...session(
-      'quiet',
-      'A session works but has shown no activity for a while.',
-      (f) => `${f.name} is working but has shown no activity for ${f.lasted ?? 'a while'}`,
-      { for: lasting('20m', 5 * 60_000) },
-    ),
-    family: 'time',
-  },
-  {
-    ...session(
-      'long_turn',
-      'A session has worked on one turn for a long time.',
-      (f) => `${f.name} has been in one turn for ${f.lasted ?? 'a long time'}`,
-      { for: lasting('1h', 60_000) },
-    ),
-    family: 'time',
-  },
-  {
-    ...session(
-      'no_commit',
-      "A session in a task's own worktree has worked on one turn for a while without a commit.",
-      (f) => `${f.name} has worked for ${f.lasted ?? 'a while'} without a commit`,
-      { for: lasting('1h', 5 * 60_000) },
-    ),
-    family: 'time',
-  },
-  {
-    event: 'work.idle',
-    family: 'time',
-    title: 'Fewer agents work than you want. You are not counted yourself.',
-    sources: TASK,
-    filters: {
-      below: {
-        help: 'Tell when fewer than this many work. Default 1: nobody works.',
+  limits(
+    'plan.near',
+    'Your plan is close to one of its limits.',
+    PLAN,
+    (f) =>
+      `${f.name} has used ${f.used ? `${f.used}%` : 'most'} of its ${f.window ?? 'limit'}${resets(f.resets)}`,
+    {
+      percent: {
+        help: `How much is used, in percent; ${PLAN_NEAR_PERCENT} when left out.`,
         use: 'setting',
         format: 'number',
-        default: '1',
       },
-      for: lasting('2m', 60_000),
     },
-    text: (f) => `${f.name}: ${f.working ?? 'too few'} working, fewer than ${f.below ?? 'wanted'}`,
-  },
+  ),
+  limits(
+    'plan.reached',
+    'Your plan is used up.',
+    PLAN,
+    (f) => `${f.name} is used up${resets(f.resets)}`,
+  ),
+  limits(
+    'plan.reset',
+    'Your plan was used up and can be used again.',
+    PLAN,
+    (f) => `${f.name} can be used again`,
+  ),
+  limits(
+    'machine.offline',
+    'A machine has had no connection for two minutes.',
+    MACHINE,
+    (f) => `${f.name} is offline`,
+  ),
+  limits(
+    'machine.online',
+    'A machine that was offline is connected again.',
+    MACHINE,
+    (f) => `${f.name} is online again`,
+  ),
+  limits(
+    'machine.low',
+    'A machine is low on disk space or memory. Looked at every 5 minutes; the memory of a Mac is not.',
+    MACHINE,
+    (f) => `${f.name} is low on ${f.what ?? 'space'}${f.used ? ` (${f.used}% used)` : ''}`,
+    {
+      what: { help: 'Which one; both when left out.', values: ['disk', 'memory'] },
+      percent: {
+        help: `How much is used, in percent; ${MACHINE_LOW_PERCENT} when left out.`,
+        use: 'setting',
+        format: 'number',
+      },
+    },
+  ),
 ]
 
 const BY_NAME: ReadonlyMap<string, MonitorEvent> = new Map(MONITOR_EVENTS.map((e) => [e.event, e]))

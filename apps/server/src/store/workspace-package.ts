@@ -741,12 +741,10 @@ export const IMPLIED_JOB_CASES = {
     where: 'true',
     key: `(subscriber_kind || ':' || subscriber_id){C}`,
   },
-  // Their timers and alerts (POD-158): the first look schedules the next.
-  'monitors.clock': {
+  // Monitors of plans and machines (POD-160): each looks afresh on the new home.
+  'monitors.limits': {
     from: 'subscriptions',
-    where: `enabled AND event IN (${MONITOR_EVENTS.filter((e) => e.family === 'time')
-      .map((e) => `'${e.event}'`)
-      .join(', ')})`,
+    where: `enabled AND (event LIKE 'plan.%' OR event LIKE 'machine.%')`,
     key: 'id',
   },
   // The monitors of a session deleted just before the export.
@@ -920,6 +918,7 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     'a notice at the moment of an event; old events are not told again',
   'reaction.monitors.offer-posted':
     'a notice at the moment of an event; old events are not told again',
+  'monitors.machine-levels': 'asked for again by the next look of a monitor',
   'reaction.monitors.start-with-session':
     "starts the timers of a session's monitors; a timer's own job is implied from the subscriptions",
   'reaction.away.watch': 'schedules away.watch, implied from the same rows',

@@ -460,7 +460,7 @@ async function continuationOf(
 type Windows = AgentQuotaWire['windows']
 
 /** The windows that gate all work and have not reset since they were read. */
-function gatingWindows(quota: AgentQuotaWire | undefined, now: number): Windows {
+export function gatingWindows(quota: AgentQuotaWire | undefined, now: number): Windows {
   if (quota?.status !== 'ok') return []
   return quota.windows.filter(
     (window) =>
@@ -470,7 +470,8 @@ function gatingWindows(quota: AgentQuotaWire | undefined, now: number): Windows 
   )
 }
 
-const usedUp = (windows: Windows): Windows => windows.filter((window) => window.usedPercent >= 100)
+export const usedUp = (windows: Windows): Windows =>
+  windows.filter((window) => window.usedPercent >= 100)
 
 const instant = (at: number): string => new Date(at).toISOString()
 

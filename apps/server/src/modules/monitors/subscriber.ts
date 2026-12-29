@@ -2,6 +2,7 @@
 import { asIssueId, asSessionId, type IssueId, type SessionId } from '@podium/model'
 import type { IssueRow, SessionStore, Subscription } from '../../store'
 import type { SessionFacts } from '../sessions/facts'
+import { loginRef } from './login-ref'
 import type { MonitorSubscriber } from './rights'
 
 export interface SubscriberReads {
@@ -30,7 +31,14 @@ export async function placesOf(
   }
   const [session] = await reads.sessionsByIds([asSessionId(subscriber.id)])
   if (!session) return {}
-  const plan = session.credentialId ?? session.accountId
+  // A session on no credential uses the machine's own sign-in, which older rows call `native:…`.
+  const account = session.credentialId ?? session.accountId
+  const plan =
+    account && !account.startsWith('native:')
+      ? account
+      : session.agentKind === 'shell'
+        ? undefined
+        : loginRef(session.machineId, session.agentKind)
   return {
     repo: await reads.store.repos.resolveRepoIdForPath(session.cwd, session.machineId),
     machine: session.machineId,

@@ -1,6 +1,7 @@
 /** WHO MAY WATCH WHAT (POD-155): asked when a monitor is added and again before every notice. */
 import type { SessionId, UserId } from '@podium/model'
 import type { SessionStore, Subscription } from '../../store'
+import { machineOfLoginRef } from './login-ref'
 
 /**
  * THE ONE CHECK FOR THE OVERSEER. An agent may watch `mine`, all of a person's work, only while it
@@ -45,8 +46,12 @@ export async function watchRefusal(
     return undefined
   }
   if (['repo', 'machine', 'plan'].includes(source.sourceKind)) {
-    if ((await subscriber.places()).includes(source.sourceRef)) return undefined
-    return `you may watch only the ${source.sourceKind} your own session uses`
+    if (!(await subscriber.places()).includes(source.sourceRef))
+      return `you may watch only the ${source.sourceKind} your own session uses`
+    const machineId = source.sourceKind === 'plan' ? machineOfLoginRef(source.sourceRef) : undefined
+    if (machineId && (await store.machines.custodian(machineId)) !== subscriber.userId)
+      return "this session runs on the machine's own sign-in, and only the machine's owner may watch that plan"
+    return undefined
   }
   return undefined
 }
