@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
-import { RELAY } from './_harness'
+import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 const HTTP = RELAY.replace(/^ws/, 'http')
 const ARTIFACT = 'artifacts/pod406-issues-runtime.png'
@@ -61,9 +61,10 @@ test('POD-406: real kanban drag, create-more property menu, context menu, and pa
 
   const column = (stage: string) =>
     board
-      .locator('div.w-\\[280px\\]')
+      .getByTestId('issue-column')
       .filter({ has: page.getByRole('heading', { name: stage, exact: true }) })
       .first()
+  await openBoardColumn(page, 'Backlog')
   const backlog = column('Backlog')
   const draggedCard = backlog.locator(`[data-issue-id="${dragged.id}"]`)
   await expect(draggedCard).toBeVisible({ timeout: 15_000 })
@@ -85,27 +86,9 @@ test('POD-406: real kanban drag, create-more property menu, context menu, and pa
     .toBe('in_progress')
   await expect(column('In Progress').locator(`[data-issue-id="${dragged.id}"]`)).toBeVisible()
 
-  // Real create-more flow and a real property-menu click (P2 → P1).
-  await page.getByTestId('issues-new-task').click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'New Task' })).toBeVisible()
-  await dialog.getByRole('button', { name: /P2/ }).click()
-  const propertyMenu = page.locator('[data-slot="dropdown-menu-content"]:visible')
-  await propertyMenu.getByRole('menuitem').filter({ hasText: 'P1' }).click()
-  await expect(dialog.getByRole('button', { name: /P1/ })).toBeVisible()
-  await dialog.getByRole('switch', { name: 'Create more' }).click()
-  await dialog.getByLabel('Title').fill(`POD406 inline one ${Date.now()}`)
-  await dialog.getByRole('checkbox', { name: 'Start work now' }).uncheck()
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect(dialog).toBeVisible()
-  await expect(dialog.getByLabel('Title')).toHaveValue('')
-  await expect(dialog.getByRole('button', { name: /P1/ })).toBeVisible()
-  const createdTitle = `POD406 inline two ${Date.now()}`
-  await dialog.getByRole('switch', { name: 'Create more' }).click()
-  await dialog.getByLabel('Title').fill(createdTitle)
-  await dialog.getByRole('checkbox', { name: 'Start work now' }).uncheck()
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect(dialog).toBeHidden({ timeout: 15_000 })
+  // The New task box files a task in Backlog without starting it.
+  const createdTitle = `POD406 inline ${Date.now()}`
+  await saveTaskForLater(page, createdTitle)
   await expect(backlog.getByText(createdTitle, { exact: false })).toBeVisible({ timeout: 15_000 })
 
   // Real context-menu click: the same stage tree moves the dragged issue to Review.

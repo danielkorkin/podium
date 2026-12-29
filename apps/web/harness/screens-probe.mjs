@@ -394,7 +394,9 @@ const READY = {
   deck: new Function('t', `const visible=${visible};if(document.querySelector('[data-testid="flight-settling"],[aria-label="Loading mission progress"]'))return false;
     if(![...document.querySelectorAll('.deck-header')].some(h=>(t.title===null||h.textContent.includes(t.title))&&visible(h)))return false;
     const ids=t.childIds?new Set(t.childIds):null;return [...document.querySelectorAll('[data-testid="flight-deck-scroller"] [data-flight-issue]:not([aria-busy="true"])')].some(e=>(ids===null||ids.has(e.getAttribute('data-flight-issue')))&&visible(e))`),
-  board: new Function(`const visible=${visible};const col=document.querySelector('[data-testid="issue-column"][data-kanban-column="done"]');
+  board: new Function(`const visible=${visible};const strip=document.querySelector('[data-testid="issue-column-folded"][data-kanban-column="done"]');
+    if(strip)return visible(strip)&&!/…/.test(strip.textContent)&&!!document.querySelector('[data-testid="issues-board"] [data-issue-id]');
+    const col=document.querySelector('[data-testid="issue-column"][data-kanban-column="done"]');
     if(col)return visible(col)&&!/…/.test(col.querySelector('header,h2,h3')?.textContent??col.textContent.slice(0,80))&&(!!col.querySelector('[data-issue-id]')||/Nothing in Done/.test(col.textContent));
     const list=document.querySelector('[data-testid="issues-list"]');return !!list&&!!list.querySelector('[data-issue-id]')`),
   issuePage: new Function('t', `const visible=${visible};const p=document.querySelector('[data-testid="issue-page"]');return !!p&&visible(p)&&p.textContent.includes(t.title)&&visible(document.querySelector('[data-testid="issue-aside"]'))`),
@@ -556,6 +558,10 @@ async function liveTargets(f) {
   })
   await navigate(f.page, '/issues')
   await f.page.waitForFunction(READY.board, undefined, { timeout: timeoutMs })
+  // Done rests folded; open it to read its cards.
+  const strip = f.page.locator('[data-kanban-column="done"] button[aria-expanded="false"]')
+  if (await strip.count()) await strip.click()
+  await f.page.waitForSelector('[data-kanban-column="done"] [data-issue-id]', { timeout: timeoutMs }).catch(() => {})
   const done = await f.page.evaluate(() => [...document.querySelectorAll('[data-kanban-column="done"] [data-issue-id]')].slice(0, 2)
     // A card reads "<ref> <title> …": the title's first words find it, and are on its page.
     .map((e) => ({ id: e.getAttribute('data-issue-id'), title: e.textContent.trim().replace(/^[A-Z]+-\d+\s*/, '').slice(0, 20).trim() })))

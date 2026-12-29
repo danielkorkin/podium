@@ -3,8 +3,8 @@ import { RELAY } from './_harness'
 
 /**
  * POD-4718: at 1280x900 the Tasks toolbar overflowed its topbar slot and the
- * host-indicator well painted over the overflow, so the New Task button sat
- * under a span inside `.header-host-indicators` and no click reached it.
+ * host-indicator well painted over the overflow, so the toolbar's last button
+ * (New task then, the List switch now) sat under a span inside `.header-host-indicators` and no click reached it.
  * Only a real browser can hold this line: jsdom reports no layout, so every
  * box below measures zero there and the overlap is invisible.
  *
@@ -28,9 +28,7 @@ interface WellGeometry {
   insideButton: boolean
 }
 
-test('tasks toolbar never slides under the host-indicator well at 1280x900', async ({
-  page,
-}) => {
+test('tasks toolbar never slides under the host-indicator well at 1280x900', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/?server=${RELAY}&e2e=1`)
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
@@ -39,7 +37,9 @@ test('tasks toolbar never slides under the host-indicator well at 1280x900', asy
   await page.locator('aside').first().waitFor({ state: 'visible', timeout: 60_000 })
   await expect(async () => {
     await page.getByTestId('topbar-nav-issues').click({ timeout: 5_000 })
-    await page.locator('[data-testid="issues-new-task"]').waitFor({ state: 'visible', timeout: 3_000 })
+    await page
+      .locator('[data-testid="tasks-toolbar"] button[aria-label="List"]')
+      .waitFor({ state: 'visible', timeout: 3_000 })
   }).toPass({ timeout: 30_000 })
 
   // Measurements from the natural well up to a deliberately overfull one,
@@ -59,7 +59,9 @@ test('tasks toolbar never slides under the host-indicator well at 1280x900', asy
   // the summed need against the box is the honest overfullness.
   const spans = await page.evaluate(() => {
     const slot = document.querySelector('[data-testid="topbar-slot"]') as HTMLElement | null
-    const btn = document.querySelector('[data-testid="issues-new-task"]') as HTMLElement | null
+    const btn = document.querySelector(
+      '[data-testid="tasks-toolbar"] button[aria-label="List"]',
+    ) as HTMLElement | null
     const well = document.querySelector('.header-host-indicators') as HTMLElement | null
     if (!slot || !btn || !well) return null
     const chipsOf = () => {
@@ -83,7 +85,9 @@ test('tasks toolbar never slides under the host-indicator well at 1280x900', asy
         hit: atPoint
           ? `${atPoint.tagName}.${String((atPoint as HTMLElement).className ?? '').slice(0, 120)}`
           : 'null',
-        insideButton: !!atPoint?.closest?.('[data-testid="issues-new-task"]'),
+        insideButton: !!atPoint?.closest?.(
+          '[data-testid="tasks-toolbar"] button[aria-label="List"]',
+        ),
       }
     }
     const rows = [measure()]
@@ -116,15 +120,15 @@ test('tasks toolbar never slides under the host-indicator well at 1280x900', asy
     // hit-tests to the button itself — the exact failure Playwright reported
     // as "intercepts pointer events".
     expect(row.overlaps, `no overlap with ${row.hosts} host(s)`).toBe(false)
-    expect(row.insideButton, `click point hits the button with ${row.hosts} host(s), not the well (hit ${row.hit})`).toBe(
-      true,
-    )
+    expect(
+      row.insideButton,
+      `click point hits the button with ${row.hosts} host(s), not the well (hit ${row.hit})`,
+    ).toBe(true)
   }
 
-  // And the click itself lands: the composer opens.
-  await page.getByRole('button', { name: 'New Task', exact: true }).click({ timeout: 10_000 })
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'New Task' })).toBeVisible({
-    timeout: 10_000,
-  })
-  await page.keyboard.press('Escape')
+  // And the click itself lands: the list opens. Put the board back for the next spec.
+  const toolbar = page.getByTestId('tasks-toolbar')
+  await toolbar.getByRole('button', { name: 'List', exact: true }).click({ timeout: 10_000 })
+  await expect(page.getByTestId('issues-list')).toBeVisible({ timeout: 10_000 })
+  await toolbar.getByRole('button', { name: 'Board', exact: true }).click({ timeout: 10_000 })
 })

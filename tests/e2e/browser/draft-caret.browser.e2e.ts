@@ -90,35 +90,6 @@ test.beforeEach(async ({ page }) => {
   await openHome(page)
 })
 
-test('New task dialog title and description retain native middle edits', async ({ page }, info) => {
-  await page.getByTestId('topbar-nav-issues').click()
-  await page.getByRole('button', { name: 'New Task', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  const results = []
-  for (const label of ['Title', 'Description']) {
-    const result = {
-      label,
-      ...(await nativeMiddleEdit(page, dialog.getByRole('textbox', { name: label, exact: true }))),
-    }
-    results.push(result)
-  }
-  await info.attach('native-field-writes', {
-    body: JSON.stringify(results, null, 2),
-    contentType: 'application/json',
-  })
-  writeFileSync(info.outputPath('native-field-writes.json'), JSON.stringify(results, null, 2))
-  const screenshot = await page.screenshot()
-  writeFileSync(info.outputPath('dialog.png'), screenshot)
-  await info.attach('dialog', { body: screenshot, contentType: 'image/png' })
-  expect(results.filter((result) => !result.passed)).toEqual([])
-  for (const result of results) {
-    expect(result.after.defaultValue).toBe(result.before.defaultValue)
-    expect(
-      result.writes.filter((write: { property: string }) => write.property === 'value'),
-    ).toEqual([])
-  }
-})
-
 test('persisted New task launch draft retains a native middle edit', async ({ page }, info) => {
   await page.getByRole('button', { name: 'New task', exact: true }).first().click()
   const result = await nativeMiddleEdit(

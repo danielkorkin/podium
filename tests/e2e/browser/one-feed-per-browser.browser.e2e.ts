@@ -9,7 +9,7 @@ import {
   type WebSocket,
 } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
-import { RELAY } from './_harness'
+import { openBoardColumn, RELAY } from './_harness'
 
 /**
  * ONE FEED SOCKET PER BROWSER PROFILE (POD-7889), against the real harness server and its Sync
@@ -112,6 +112,7 @@ async function openBoard(page: Page): Promise<void> {
   })
   await page.locator('aside').first().waitFor({ state: 'visible', timeout: 90_000 })
   await page.getByTestId('topbar-nav-issues').click()
+  await openBoardColumn(page, 'Backlog')
 }
 
 function backlog(page: Page) {

@@ -610,6 +610,12 @@ if (process.argv.includes('--fixture-web')) {
             )
           } else if (step === 'f') {
             await navigate('/issues')
+            // The waiting columns rest folded; this step scrolls them.
+            await page.locator('[data-testid="issues-board"]').waitFor()
+            for (const name of ['Backlog', 'Done']) {
+              const strip = page.getByRole('button', { name: new RegExp(`^Open ${name}, `) })
+              if (await strip.count()) await strip.click()
+            }
             await page.waitForFunction(
               () =>
                 document.querySelectorAll('[data-testid="issues-board"] [data-issue-id]').length >

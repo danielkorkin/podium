@@ -184,7 +184,9 @@ try {
     const full = await rendered(page)
     const population = () =>
       page
-        .locator('[data-testid="issue-column"] h3 + span')
+        .locator(
+          '[data-testid="issue-column"] h3 + span, [data-testid="issue-column-folded"] button span span + span',
+        )
         .evaluateAll((nodes) => nodes.reduce((n, node) => n + Number(node.textContent), 0))
     const fullRows = await population()
     if (initial.issues !== 19468 || initial.sessions !== 17208)

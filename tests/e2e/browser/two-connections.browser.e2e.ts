@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
-import { RELAY } from './_harness'
+import { openBoardColumn, RELAY } from './_harness'
 
 /**
  * CLIENT APPS ON TWO CONNECTIONS (POD-7768), against the real harness server and its Sync child.
@@ -109,6 +109,7 @@ test('web: both sockets; the Sync child is killed while 20 tasks are written, an
   })
   await page.locator('aside').first().waitFor({ state: 'visible', timeout: 60_000 })
   await page.getByTestId('topbar-nav-issues').click()
+  await openBoardColumn(page, 'Backlog')
   const board = page.getByRole('region', { name: 'Tasks' })
   const backlog = board
     .getByTestId('issue-column')

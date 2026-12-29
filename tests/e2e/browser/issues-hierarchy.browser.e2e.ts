@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
-import { RELAY } from './_harness'
+import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 /**
  * Runtime verification of the hierarchical issue tracker view (#85) against the
@@ -45,17 +45,8 @@ async function rpc<T>(
 
 /** Create a worktree-less Backlog issue via the composer and wait for its card. */
 async function createBacklogIssue(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'New Task', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'New Task' })).toBeVisible({ timeout: 10_000 })
-  await dialog.getByLabel('Title').fill(title)
-  const startNow = dialog.getByRole('checkbox', { name: 'Start work now' })
-  await expect(startNow).toBeChecked()
-  await startNow.uncheck()
-  const createBtn = dialog.getByRole('button', { name: /^Create$/ })
-  await expect(createBtn).toBeEnabled({ timeout: 15_000 })
-  await createBtn.click()
-  await expect(dialog).toBeHidden({ timeout: 15_000 })
+  await saveTaskForLater(page, title)
+  await openBoardColumn(page, 'Backlog')
 }
 
 test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, sidebar nesting', async ({
@@ -79,7 +70,7 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
   await createBacklogIssue(page, parentTitle)
 
   const backlogColumn = board
-    .locator('div.w-\\[280px\\]')
+    .getByTestId('issue-column')
     .filter({ has: page.getByRole('heading', { name: 'Backlog', exact: true }) })
     .first()
   const parentCard = backlogColumn.getByText(parentTitle, { exact: false })
@@ -178,15 +169,12 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
   ).toHaveCount(0, { timeout: 15_000 })
 
   // ---- List layout: chevron expands the nested (indented) child row ----
-  await board.getByRole('button', { name: 'Display', exact: true }).click({ timeout: 10_000 })
-  const menu = page.locator('[data-slot="dropdown-menu-content"]')
-  await menu.getByRole('menuitemradio').filter({ hasText: 'List' }).click({ timeout: 10_000 })
+  await page
+    .getByTestId('tasks-toolbar')
+    .getByRole('button', { name: 'List', exact: true })
+    .click({ timeout: 10_000 })
   const list = page.locator('[data-testid="issues-list"]')
   await expect(list).toBeVisible({ timeout: 10_000 })
-  // Radio items keep the Base UI menu (and its pointer-intercepting backdrop)
-  // open — close it before clicking rows underneath.
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0, { timeout: 10_000 })
 
   const parentRow = list.locator('[data-issue-id]').filter({ hasText: parentTitle }).first()
   await expect(parentRow).toBeVisible({ timeout: 10_000 })
@@ -210,10 +198,11 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
   await expect(list.getByText(childTitle, { exact: false })).toHaveCount(0, { timeout: 10_000 })
 
   // Restore the Board layout for sibling specs sharing localStorage defaults.
-  await board.getByRole('button', { name: 'Display', exact: true }).click({ timeout: 10_000 })
-  await menu.getByRole('menuitemradio').filter({ hasText: 'Board' }).click({ timeout: 10_000 })
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0, { timeout: 10_000 })
+  await page
+    .getByTestId('tasks-toolbar')
+    .getByRole('button', { name: 'Board', exact: true })
+    .click({ timeout: 10_000 })
+  await expect(list).toHaveCount(0, { timeout: 10_000 })
 
   // ---- Unified sidebar: worktree-less issues never appear there ----
   const aside = page.locator('aside').first()

@@ -264,3 +264,23 @@ export const podium = {
       { timeout: 10_000 },
     ),
 }
+
+/** Open a board column. Proposed, Backlog and Done rest folded to a narrow strip. */
+export async function openBoardColumn(page: Page, name: string): Promise<void> {
+  const strip = page.getByRole('button', { name: new RegExp(`^Open ${name}, `) })
+  const open = page
+    .getByTestId('issue-column')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) })
+  await expect(strip.or(open).first()).toBeVisible({ timeout: 15_000 })
+  if (await strip.count()) await strip.click()
+  await expect(open.first()).toBeVisible()
+}
+
+/** File a task in Backlog from the New task box over the Tasks screen, starting no agent. */
+export async function saveTaskForLater(page: Page, title: string): Promise<void> {
+  await page.getByRole('button', { name: 'New task', exact: true }).first().click()
+  const box = page.getByTestId('new-task-overlay')
+  await box.getByRole('textbox', { name: 'What do you want to work on?' }).fill(title)
+  await box.getByRole('button', { name: 'Save for later' }).click({ timeout: 15_000 })
+  await expect(box).toHaveCount(0, { timeout: 15_000 })
+}
