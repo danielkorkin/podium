@@ -10,6 +10,7 @@ import {
   type TaskComparison,
   type TaskFile,
 } from '@podium/client-graph/task-changes'
+import { type DecisionTask, TaskDecisionView } from '@podium/client-graph/task-decision'
 import type { IssueGitState, MachineId } from '@podium/model/browser'
 import { ChevronRight, GitBranch, Maximize2, RefreshCw } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
@@ -24,7 +25,7 @@ import { CheckpointsSection, RestoreDialog, RowAction } from './CheckpointsSecti
 import { DiffSheet } from './DiffSheet'
 import { FileHint, FileLetter } from './FileLetter'
 import { entryBadge, entryStatus, entryTone, type LogEntry, type StatusEntry } from './git-panel'
-import { agentWorking, type DecisionTask, TaskDecision } from './TaskDecision'
+import { TaskDecision } from './TaskDecision'
 import { useCheckpointsView } from './use-checkpoints-view'
 
 /** Badge tint per axis: staged reads live, unstaged ink, untracked muted —
@@ -115,14 +116,14 @@ function Line({ children }: { children: ReactNode }): JSX.Element {
 
 /** The part of a task's panel that leads: how much changed since its parent branch. */
 const AllChanges = observer(function AllChanges({
-  issue,
+  decision,
   changes,
   files,
   blocked,
   landedOn,
   onOpen,
 }: {
-  issue: GitPanelIssue
+  decision: TaskDecisionView | undefined
   changes: TaskChanges
   files: TaskFile[] | null
   /** Why this checkout cannot show the task's changes, known before asking git. */
@@ -132,7 +133,7 @@ const AllChanges = observer(function AllChanges({
 }): JSX.Element {
   const { comparison, request } = changes
   const answer = request.answer
-  const working = issue.sessions !== undefined && agentWorking({ sessions: issue.sessions })
+  const working = decision?.working === true
   let body: ReactNode
   if (blocked !== null) body = <Line>{blocked}</Line>
   else if (request.error !== null)
@@ -327,7 +328,7 @@ const CommitRow = observer(function CommitRow({
 function AllChangesSheet({
   cwd,
   machineId,
-  issue,
+  decision,
   taskId,
   comparison,
   files,
@@ -339,7 +340,7 @@ function AllChangesSheet({
 }: {
   cwd: string
   machineId?: MachineId | undefined
-  issue: GitPanelIssue
+  decision: TaskDecisionView | undefined
   taskId: string
   comparison: TaskComparison | null
   files: TaskFile[] | null
@@ -381,9 +382,7 @@ function AllChangesSheet({
           </>
         )
       }
-      decision={
-        issue.sessions && <TaskDecision task={{ sessions: issue.sessions }} landedOn={landedOn} />
-      }
+      decision={decision && <TaskDecision view={decision} landedOn={landedOn} />}
     />
   )
 }
@@ -474,6 +473,11 @@ export const GitPanelView = observer(function GitPanelView({
     () => (comparison && status ? mergeUntracked(comparison.files, status.entries) : null),
     [comparison, status],
   )
+  const sessions = issue?.sessions
+  const decision = useMemo(
+    () => (sessions ? new TaskDecisionView({ sessions }) : undefined),
+    [sessions],
+  )
   const taskCommits = comparison?.commits ?? null
   const landedOn =
     issue && (issue.gitState?.merged || issue.landedAt) ? (issue.parentBranch ?? null) : null
@@ -561,7 +565,7 @@ export const GitPanelView = observer(function GitPanelView({
 
       {issue && (!error || freed) && (
         <AllChanges
-          issue={issue}
+          decision={decision}
           changes={changes}
           files={files}
           blocked={
@@ -699,7 +703,7 @@ export const GitPanelView = observer(function GitPanelView({
         <AllChangesSheet
           cwd={cwd}
           machineId={machineId}
-          issue={issue}
+          decision={decision}
           taskId={issue.id ?? cwd}
           comparison={comparison}
           files={files}
