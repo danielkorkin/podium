@@ -43,7 +43,7 @@ A reaction is admitted only for a semantically asynchronous effect. Atomic calle
 | `housekeeping.policy-changed` | instancePreferences | instancePreferences: every change | workspace | worker | Re-arm housekeeping after a policy change. |
 | `notices.push` | inboxNotice | inboxNotice: notices (i) | record | worker | Send a new inbox notice through its recipient’s enabled push channels. |
 | `credentials.terminal-exited` | session | session: sessions (u; u of status) | record | worker | Move a sign-in or login attempt on once its terminal session has exited. |
-| `away.watch` | userPreferences | userPreferences: user_preferences (i,u; u of value) | record | worker | Watch the sessions of a person who turned on away mode. |
+| `away.watch` | userPreferences | userPreferences: user_preferences (i,u; u of value) | record | worker | Watch the sessions of a person who turned on away mode, and end what they chose for it. |
 | `monitors.session-started` | session | session: sessions (i) | record | worker | Tell the monitors that watch a session start. |
 | `monitors.prompt-opened` | pendingInteraction | pendingInteraction: pending_interactions (i) | record | worker | Tell the monitors that watch a session ask something. |
 | `monitors.offer-posted` | session | session: offers (i,u; u of created_at) | record | worker | Tell the monitors that watch a session offer next steps. |
