@@ -1,9 +1,9 @@
 import { draft, lazy } from '@podium/mobx-helpers'
 import { action, observable } from 'mobx'
-import type { Automation } from './AutomationsView'
+import type { AutomationWire } from '@podium/model/browser'
 import { automationInput, GLOBAL_TARGET, type AutomationFormState } from './automation-form'
 import type { Frequency } from './cron-format'
-import { issueDefaultAgentKind } from '@/lib/issue-agents'
+import { issueDefaultAgentKind } from '@podium/client-core/agent-models'
 
 export const localDateTimeValue = (iso?: string | null): string => {
   const date = iso ? new Date(iso) : new Date(Date.now() + 60 * 60_000)
@@ -14,7 +14,7 @@ export const localDateTimeValue = (iso?: string | null): string => {
 
 const FIELDS = ['name', 'repoPath', 'scheduleKind', 'cron', 'runAt', 'agentKind',
   'model', 'effort', 'prompt', 'enabled', 'sessionMode'] as const
-export type AutomationChanges = Partial<Omit<Pick<Automation, typeof FIELDS[number]>, 'agentKind'> & {
+export type AutomationChanges = Partial<Omit<Pick<AutomationWire, typeof FIELDS[number]>, 'agentKind'> & {
   agentKind: ReturnType<typeof issueDefaultAgentKind>
 }>
 
@@ -30,7 +30,7 @@ export class AutomationEditDraft implements AutomationFormState {
   @observable accessor glob = ''
   @observable accessor frequency: Frequency | null = null
 
-  constructor(readonly automation: Automation, save: (changes: AutomationChanges) => Promise<unknown>) {
+  constructor(readonly automation: AutomationWire, save: (changes: AutomationChanges) => Promise<unknown>) {
     this.record = draft(automation, { fields: FIELDS, save: changes => {
       const { agentKind, ...fields } = changes
       const patch: AutomationChanges = { ...fields,

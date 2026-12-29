@@ -1,4 +1,8 @@
 import { useRequestClient, useUi } from '@podium/client-core/react'
+import { automationClassOf, automationRight } from '@podium/client-graph/automation-form'
+import { AutomationHistory } from '@podium/client-graph/automation-history'
+import { automationWrites } from '@podium/client-graph/automation-writes'
+import { cronSummary, formatTime } from '@podium/client-graph/cron-format'
 import { observer } from '@podium/client-graph/react'
 import type { AutomationId } from '@podium/model'
 import { machinePathBasename } from '@podium/model'
@@ -25,10 +29,6 @@ import { Switch } from '@/components/ui/switch'
 import { issueAgentLabel } from '@/lib/issue-agents'
 import { cn } from '@/lib/utils'
 import type { Automation, AutomationRun } from './AutomationsView'
-import { automationClassOf, automationRight } from './automation-form'
-import { AutomationHistory } from './automation-history'
-import { automationWrites } from './automation-writes'
-import { cronSummary, formatTime } from './cron-format'
 
 /**
  * The rights this card's affordances need, from the SAME predicate the composer

@@ -10,12 +10,13 @@
  */
 
 import { type SyncSubmitTransport, writesThroughSubmit } from '@podium/protocol'
-import type { Trpc } from '@/app/trpc'
 
 /** Every automation mutation is a write; its reads are queries. */
 const everyWrite = (): boolean => true
 
-export const automationWrites = (trpc: Trpc): Trpc['automations'] =>
+export const automationWrites = <Procedures extends object>(trpc: {
+  readonly automations: Procedures
+}): Procedures =>
   writesThroughSubmit(
     trpc as unknown as SyncSubmitTransport,
     trpc.automations,

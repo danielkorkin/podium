@@ -19,7 +19,7 @@
  * DOES come from the slices comes from the slices: machine authority
  * (`machineViewsFromWire` / `MachineAvailability`) and `repoUsageAt` are imported from
  * `@podium/client-core/values` rather than re-derived here. What is left is
- * automations-specific and lives beside the only feature that renders it.
+ * automations-specific, and the web's and the phone's screens both render it.
  *
  * ## Rights (`docs/multi-user-readiness.md` §3.1.6 S5/S6, §3.1.4 M1/M5)
  *
@@ -30,12 +30,12 @@
  * D8) — so nothing in this file decides anything; it only declines to OFFER.
  */
 
+import type { IssueAgentKind } from '@podium/client-core/agent-models'
 import type { SessionView } from '@podium/client-core/session-values'
 import { type MachineAvailability, type MachineView, repoUsageAt } from '@podium/client-core/values'
 import { machinePathBasename } from '@podium/model'
 import type { AutomationSessionMode, GitRepositoryWire, MachineFacts } from '@podium/model/browser'
 import { machinePresence } from '@podium/model/browser'
-import type { IssueAgentKind } from '@/lib/issue-agents'
 import type { Frequency } from './cron-format'
 import { cronFromFields, isValidCronExpression } from './cron-format'
 

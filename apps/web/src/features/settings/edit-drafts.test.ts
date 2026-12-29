@@ -2,8 +2,8 @@ import { agentSettingsDraft } from '@podium/client-graph/write/agent-settings-dr
 import { type AutomationWire, asAutomationId } from '@podium/model'
 import { observable, runInAction } from 'mobx'
 import { describe, expect, it, vi } from 'vitest'
-import { AutomationEditDraft } from '../automations/automation-edit-draft'
-import { automationInput, GLOBAL_TARGET } from '../automations/automation-form'
+import { AutomationEditDraft } from '@podium/client-graph/automation-edit-draft'
+import { automationInput, GLOBAL_TARGET } from '@podium/client-graph/automation-form'
 import { initialState } from '../automations/automation-state.test.fixture'
 
 function automation(overrides: Partial<AutomationWire> = {}): AutomationWire {

@@ -3,6 +3,11 @@ import { storeStats } from '@podium/client-core/perf'
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider, useClientRuntime } from '@podium/client-core/react'
 import { machineViewsFromWire } from '@podium/client-core/values'
+import { automationTargetChoices } from '@podium/client-graph/automation-form'
+import {
+  AUTOMATION_HISTORY_LIMIT,
+  AutomationHistory,
+} from '@podium/client-graph/automation-history'
 import { AUTOMATION_ENTITIES } from '@podium/client-graph/automation-schema'
 import { AutomationSource } from '@podium/client-graph/automation-source'
 import { automationViews } from '@podium/client-graph/automation-views'
@@ -16,11 +21,6 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '@/features/automations/AutomationsView'
-import { automationTargetChoices } from '@/features/automations/automation-form'
-import {
-  AUTOMATION_HISTORY_LIMIT,
-  AutomationHistory,
-} from '@/features/automations/automation-history'
 import { checkAutomations } from '../../../../tests/worklist/diagnostics/automation-check'
 import { modelFields } from '../../../../tests/worklist/diagnostics/model-fields'
 import { referenceState } from '../../../../tests/worklist/diagnostics/reference-state'

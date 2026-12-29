@@ -1,12 +1,12 @@
 import { formatAppError } from '@podium/client-core/app-error'
-import { omitGone } from '@podium/client-graph/lookup'
-import type { MobxPool } from '@podium/client-graph/pool'
-import { RequestAnswer } from '@podium/client-graph/request-answer'
-import { LOADING } from '@podium/client-graph/worklist/rollup'
 import { lazy } from '@podium/mobx-helpers'
 import type { AutomationId } from '@podium/model'
+import type { AutomationRunWire } from '@podium/model/browser'
 import { compareShallow } from 'mobx'
-import type { AutomationRun } from './AutomationsView'
+import { omitGone } from './lookup'
+import type { MobxPool } from './pool'
+import { RequestAnswer } from './request-answer'
+import { LOADING } from './worklist/rollup'
 
 /** The newest runs one open history section shows. */
 export const AUTOMATION_HISTORY_LIMIT = 20
@@ -36,8 +36,8 @@ export class AutomationHistory extends RequestAnswer<readonly string[]> {
     )
 
   /** Shown runs in answer order; a run the source no longer holds is gone. */
-  @lazy({ equals: compareShallow }) get runs(): AutomationRun[] {
-    const runs: AutomationRun[] = []
+  @lazy({ equals: compareShallow }) get runs(): AutomationRunWire[] {
+    const runs: AutomationRunWire[] = []
     if (!this.pool) return runs
     for (const id of this.answer ?? []) {
       const run = omitGone(this.pool.row('automationRun', id))

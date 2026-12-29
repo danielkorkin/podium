@@ -1,4 +1,27 @@
 import { AUTO } from '@podium/client-core/agent-models'
+import { AutomationEditDraft, localDateTimeValue } from '@podium/client-graph/automation-edit-draft'
+import {
+  AUTOMATION_HEAD_FIELDS,
+  AUTOMATION_SUBFORMS,
+  AUTOMATION_TAIL_FIELDS,
+  type AutomationFieldConfig,
+  type AutomationFormContext,
+  type AutomationFormState,
+  automationClassOf,
+  automationCron,
+  automationInput,
+  automationRight,
+  automationSubform,
+  canSaveAutomation,
+  GLOBAL_TARGET,
+  NEW_AUTOMATION_RIGHTS,
+  type ReactiveTrigger,
+  runAtInstant,
+  type TriggerKind,
+  visibleFields,
+} from '@podium/client-graph/automation-form'
+import { automationWrites } from '@podium/client-graph/automation-writes'
+import type { Frequency } from '@podium/client-graph/cron-format'
 import type { AutomationSessionMode, MachineId } from '@podium/model/browser'
 import { ChevronDown } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
@@ -37,29 +60,6 @@ import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu
 import { issueAgentLabel, issueDefaultAgentKind } from '@/lib/issue-agents'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
 import type { Automation } from './AutomationsView'
-import { AutomationEditDraft, localDateTimeValue } from './automation-edit-draft'
-import {
-  AUTOMATION_HEAD_FIELDS,
-  AUTOMATION_SUBFORMS,
-  AUTOMATION_TAIL_FIELDS,
-  type AutomationFieldConfig,
-  type AutomationFormContext,
-  type AutomationFormState,
-  automationClassOf,
-  automationCron,
-  automationInput,
-  automationRight,
-  automationSubform,
-  canSaveAutomation,
-  GLOBAL_TARGET,
-  NEW_AUTOMATION_RIGHTS,
-  type ReactiveTrigger,
-  runAtInstant,
-  type TriggerKind,
-  visibleFields,
-} from './automation-form'
-import { automationWrites } from './automation-writes'
-import type { Frequency } from './cron-format'
 
 function initialState(defaultTarget: string): AutomationFormState {
   return {
