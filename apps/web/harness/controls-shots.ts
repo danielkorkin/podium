@@ -81,7 +81,19 @@ try {
     await page.screenshot({ path: join(out, `controls-${theme}.png`), fullPage: true })
 
     await page.setViewportSize({ width: 760, height: 460 })
-    for (const scene of ['menu', 'context', 'select', 'dialog', 'alert', 'toast']) {
+    for (const scene of [
+      'menu',
+      'context',
+      'select',
+      'combobox',
+      'combobox-empty',
+      'combobox-loading',
+      'combobox-no-match',
+      'combobox-error',
+      'dialog',
+      'alert',
+      'toast',
+    ]) {
       await open(scene)
       await page.waitForTimeout(500)
       if (scene === 'toast') {
@@ -154,6 +166,28 @@ try {
     await page.mouse.click(700, 440)
     await menu.waitFor({ state: 'detached' })
     check('an outside press closes it', true)
+
+    const combobox = page.getByRole('combobox', { name: 'Choose a task' })
+    const box = page.getByRole('combobox', { name: 'Search tasks' })
+    await page.keyboard.press('Escape')
+    await combobox.focus()
+    await page.keyboard.press('ArrowDown')
+    await box.waitFor()
+    await page.keyboard.type('gloss')
+    check('typing narrows the list', (await page.getByRole('option').count()) === 2)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await box.waitFor({ state: 'detached' })
+    const chosen = (await combobox.textContent()) ?? ''
+    check(`Down and Enter pick the second match (${chosen})`, chosen.includes('LAN-8'))
+    await page.keyboard.press('Enter')
+    await box.waitFor()
+    await page.keyboard.press('Escape')
+    await box.waitFor({ state: 'detached' })
+    check(
+      'Escape closes it and returns focus',
+      await combobox.evaluate((element) => element === document.activeElement),
+    )
     await page.close()
   }
   await Promise.all([shoot('dark'), shoot('light')])

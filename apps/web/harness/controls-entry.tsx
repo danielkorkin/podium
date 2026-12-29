@@ -1,8 +1,8 @@
 /**
  * Every shared control in every state (POD-210). Serve it with
  * `vite.harness.config.ts` and open /harness/controls.html. `?theme=light` picks
- * the theme, `?density=compact` the density, and `?scene=` opens one overlay: menu, context, select, dialog,
- * alert, hint, toast.
+ * the theme, `?density=compact` the density, and `?scene=` opens one overlay: menu, context, select, combobox,
+ * dialog, alert, hint, toast.
  *
  * The Hover, Pressed and Focus columns are ordinary controls marked `data-force`;
  * controls-shots.ts sets those pseudo-states on them, so what you see in a
@@ -42,6 +42,7 @@ import {
 import { Badge, StatusWord } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Combobox, ComboboxOption } from '@/components/ui/combobox'
 import {
   ContextMenu,
   type ContextMenuAnchor,
@@ -242,6 +243,25 @@ function Fields(): JSX.Element {
                 <SelectItem value="auto">auto</SelectItem>
               </SelectContent>
             </Select>
+          )}
+        </StateRow>
+        <StateRow name="combobox">
+          {({ disabled }) => (
+            <Combobox
+              label="Choose a task"
+              searchLabel="Search tasks"
+              items={[]}
+              value=""
+              onValueChange={() => {}}
+              renderItem={() => null}
+              query=""
+              onQueryChange={() => {}}
+              open={false}
+              onOpenChange={() => {}}
+              empty="No tasks yet."
+              noMatch={() => null}
+              disabled={disabled}
+            />
           )}
         </StateRow>
         <StateRow name="switch">
@@ -499,6 +519,59 @@ function MenuRows(): JSX.Element {
   )
 }
 
+const TASKS: Record<string, { name: string; detail: string }> = {
+  a: { name: 'Checkout that survives an outage', detail: 'HAR-1 · harbor-checkout' },
+  b: { name: 'Glossary', detail: 'TID-3 · tidewater-docs' },
+  c: { name: 'Glossary', detail: 'LAN-8 · lantern-mobile' },
+  d: {
+    name: 'Fallback when the provider is down for longer than five minutes and the customer is still on the page',
+    detail: 'HAR-9 · harbor-checkout',
+  },
+}
+
+/** `?scene=combobox`, `combobox-empty`, `-loading`, `-no-match`, `-error`: one opened. */
+function ComboboxDemo(): JSX.Element {
+  const state = scene.startsWith('combobox') ? scene.slice('combobox-'.length) : null
+  const [open, setOpen] = useState(state !== null)
+  const [query, setQuery] = useState(
+    state === 'no-match' ? 'invoices' : state === 'error' ? 'gloss' : '',
+  )
+  const [value, setValue] = useState('d')
+  const none = state === 'empty' || state === 'loading' || state === 'no-match'
+  const items = none
+    ? []
+    : Object.keys(TASKS).filter((id) =>
+        `${TASKS[id]?.name} ${TASKS[id]?.detail}`.toLowerCase().includes(query.toLowerCase()),
+      )
+  return (
+    <div className="w-80">
+      <Combobox
+        label="Choose a task"
+        searchLabel="Search tasks"
+        items={items}
+        value={value}
+        onValueChange={setValue}
+        renderItem={(id) => (
+          <ComboboxOption detail={TASKS[id]?.detail}>{TASKS[id]?.name}</ComboboxOption>
+        )}
+        query={query}
+        onQueryChange={setQuery}
+        open={open}
+        onOpenChange={setOpen}
+        pending={state === 'loading'}
+        error={
+          state === 'error'
+            ? 'Couldn’t search every task, only the ones on this device.'
+            : undefined
+        }
+        onRetry={state === 'error' ? () => {} : undefined}
+        empty="No tasks yet."
+        noMatch={(typed) => `No task matches “${typed}”.`}
+      />
+    </div>
+  )
+}
+
 function Overlays(): JSX.Element {
   const [menuAt, setMenuAt] = useState<ContextMenuAnchor | null>(
     scene === 'context' ? { x: 220, y: 120 } : null,
@@ -560,6 +633,7 @@ function Overlays(): JSX.Element {
             </SelectItem>
           </SelectContent>
         </Select>
+        <ComboboxDemo />
         <IconButton label="Search" shortcut="mod+k" size="default">
           <Search />
         </IconButton>
