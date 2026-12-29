@@ -2205,6 +2205,7 @@ type Input_sessions_create = {
     }[];
     draftIssue?: undefined | {
         issueId?: string | undefined;
+        priority?: number | undefined;
         repoPath: string;
     };
     effort?: string | undefined;

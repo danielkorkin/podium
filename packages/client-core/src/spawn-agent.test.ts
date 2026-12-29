@@ -36,6 +36,16 @@ describe('spawn machine-USE placement', () => {
     ).toThrow(expect.objectContaining({ reason: placement }))
   })
 
+  it('sends the priority with the task it makes, and leaves the default out', () => {
+    const target = { path: '/worktree', repoPath: '/repo' }
+    expect(draftLaunchEffect({ ...base, target, priority: 0 }).input.draftIssue).toEqual({
+      repoPath: '/repo',
+      issueId: 'issue-1',
+      priority: 0,
+    })
+    expect(draftLaunchEffect({ ...base, target }).input.draftIssue).not.toHaveProperty('priority')
+  })
+
   it('carries only target and command fields, never client-authored attribution', () => {
     const create = draftLaunchEffect({
       ...base,

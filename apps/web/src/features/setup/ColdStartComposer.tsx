@@ -12,7 +12,10 @@ import { useFirstTaskRepositoryPicker } from '@podium/client-core/react'
 import { CLOUD_PLACE } from '@podium/model/browser'
 import { Cloud } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Shortcut } from '@/components/ui/kbd'
+import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
+import { Switch } from '@/components/ui/switch'
 import { CloudChoices } from '@/features/machines/CloudChoices'
 import { useCloudPicker } from '@/features/machines/cloud-place'
 
@@ -44,6 +47,7 @@ import {
   FIRST_TASK_ACTIVATION_DRAFT_KEY,
   FLIGHT_DECK_COLUMN_MODE_KEY,
   LAST_LAUNCH_PICK_KEY,
+  NEW_TASK_MORE_KEY,
 } from '@podium/client-core/ui-state'
 import {
   activationAgentReadiness,
@@ -64,7 +68,7 @@ import {
   machinePathBasename,
   machinePresence,
 } from '@podium/model/browser'
-import { ChevronDown, Folder, Monitor, Paperclip } from 'lucide-react'
+import { ChevronDown, Folder, Monitor, Paperclip, SlidersHorizontal } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -81,6 +85,7 @@ import {
   useHarnessAccepts,
   useSessionCredentials,
 } from '@/features/credentials/session/use-session-credentials'
+import { PriorityGlyph, StageGlyph } from '@/features/issues/issue-glyphs'
 import { usePromptRulePreview } from '@/features/issues/use-agent-rule-preview'
 import {
   useSettingsPersistedUiState as usePersistedUiState,
@@ -102,7 +107,7 @@ import {
   issueAgentLabel,
 } from '@/lib/issue-agents'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
-import { modChord } from '@/lib/mod-chord'
+import { ariaShortcut, modChord } from '@/lib/mod-chord'
 import { useMyCodingHarness } from '@/lib/my-preferences'
 import { PlanModeMenu } from '@/lib/PlanModeMenu'
 import { PropertyMenu } from '@/lib/PropertyMenu'
@@ -124,6 +129,25 @@ import {
 import { RunModeMenu } from './RunModeMenu'
 import { type RunMode, runModeChoice } from './run-mode'
 import { SetupError } from './SetupFeedback'
+
+const readMoreOpen = (raw: string | null): boolean => raw === 'open'
+const writeMoreOpen = (open: boolean): string | null => (open ? 'open' : null)
+
+/** What a task gets when nobody picks a priority. */
+const DEFAULT_PRIORITY = 2
+const PRIORITY_OPTIONS = [0, 1, 2, 3, 4].map((priority) => ({
+  value: String(priority),
+  label: `P${priority}`,
+  icon: <PriorityGlyph priority={priority} />,
+}))
+/** Where a task with no agent may wait. Done is a close, and Proposed is for suggestions. */
+const SAVE_STAGE_OPTIONS = (['backlog', 'planning', 'in_progress', 'review'] as const).map(
+  (stage) => ({
+    value: stage,
+    label: ISSUE_STATUS_LABELS[stage],
+    icon: <StageGlyph stage={stage} />,
+  }),
+)
 
 function repoLabel(repo: { path: string; name?: string }): string {
   return repo.name ?? (machinePathBasename(repo.path) || repo.path)
@@ -154,7 +178,7 @@ export function ColdStartComposer({
   first,
   autoFocus = false,
   onLaunched,
-  saveStage = 'backlog',
+  saveStage: openedStage,
   onSaved,
 }: {
   first: boolean
@@ -235,6 +259,19 @@ export function ColdStartComposer({
   const agentSetting = useMyCodingHarness()
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
+  // MORE: priority, stage and Create more, closed until used. It opens the way it was left on this
+  // device, and from a board column, whose stage it then shows.
+  const [moreKept, setMoreKept] = usePersistedUiState(
+    NEW_TASK_MORE_KEY,
+    readMoreOpen,
+    writeMoreOpen,
+  )
+  const [moreHere, setMoreHere] = useState(openedStage !== undefined)
+  const moreOpen = !first && (moreKept || moreHere)
+  const [saveStage, setSaveStage] = useState<IssueStage>(openedStage ?? 'backlog')
+  const [createMore, setCreateMore] = useState(false)
+  const priority = draft.priority ?? DEFAULT_PRIORITY
+  const pickedPriority = priority !== DEFAULT_PRIORITY ? { priority } : {}
   const runtimeDriversEnabled = useFeature('runtime-drivers')
   const [pickedRunMode, setPickedRunMode] = useState<RunMode>()
   // Durable launch failures belong to the draft, not component lifetime. The
@@ -662,6 +699,7 @@ export function ColdStartComposer({
         ...(selectedRepo.repoId !== undefined ? { repoId: selectedRepo.repoId } : {}),
       },
       agentKind: agent,
+      ...pickedPriority,
       ...(draft.model !== AUTO ? { model: draft.model } : {}),
       ...(draft.effort !== AUTO ? { effort: draft.effort } : {}),
       ...(planMode ? { planMode } : {}),
@@ -670,7 +708,7 @@ export function ColdStartComposer({
     })
     // The prompt was never written, so nothing is left to restore — but the
     // instruments were chosen and stay chosen for the next one.
-    setDraft({ ...draft, title: '' })
+    setDraft({ ...draft, title: '', priority: undefined })
     setSelectedIssueId(issueId)
     setSelectedWorktree(selectedCheckout.path)
     // A promptless headed launch opens its terminal (POD-1669). Set the new
@@ -844,6 +882,7 @@ export function ColdStartComposer({
         },
         firstPrompt: [placed?.prompt ?? prompt, brief].filter(Boolean).join('\n\n'),
         agentKind: agent,
+        ...pickedPriority,
         // Sent with what is shown: that starts when no rule chooses (POD-59).
         ...(rulePreview ? { agentByRules: true } : {}),
         ...(draft.model !== AUTO ? { model: draft.model } : {}),
@@ -959,9 +998,10 @@ export function ColdStartComposer({
    * the board column it was opened from says, Backlog otherwise, and the screen
    * underneath comes back.
    */
+  const canSave = !first && draft.title.trim().length > 0 && !draft.pendingIssueId
   const saveForLater = async (): Promise<void> => {
     const text = draft.title.trim()
-    if (busy || saving || !selectedRepo || !text) return
+    if (!canSave || busy || saving || attachments.uploading || !selectedRepo) return
     // Held files and secrets are handed to a session, and this makes none.
     if (attachments.attachments.length > 0 || secretsIn(text).length > 0) {
       setError('Files and secrets need an agent to go to. Start the task, or remove them first.')
@@ -970,18 +1010,26 @@ export function ColdStartComposer({
     const title = promptTitle(text)
     setSaving(true)
     setError(null)
+    let refocus = false
     try {
       const { id } = await issueWrites(trpc).create.mutate({
         repoPath: selectedCheckout?.path ?? selectedRepo.path,
         title,
         ...(text === title ? {} : { description: text }),
+        ...pickedPriority,
         startNow: false,
       })
       // `create` files in Backlog; another column is a move after it.
       if (saveStage !== 'backlog')
         await issueWrites(trpc).update.mutate({ id, patch: { stage: saveStage } })
-      // The words are a task now; the project and the agent stay chosen.
-      setDraft({ ...withoutCreateReservation(draft), title: '', returnedFrom: '' })
+      // The words are a task now; the project and the agent stay chosen, and with
+      // Create more the priority and the stage do too.
+      setDraft({
+        ...withoutCreateReservation(draft),
+        title: '',
+        returnedFrom: '',
+        priority: createMore ? draft.priority : undefined,
+      })
       toast.success(`Saved to ${ISSUE_STATUS_LABELS[saveStage]}`, {
         description: title,
         action: {
@@ -992,11 +1040,15 @@ export function ColdStartComposer({
           },
         },
       })
-      onSaved?.()
+      if (createMore) refocus = true
+      else onSaved?.()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn't save the task.")
     } finally {
-      if (mounted.current) setSaving(false)
+      if (mounted.current) {
+        setSaving(false)
+        if (refocus) focusField()
+      }
     }
   }
 
@@ -1123,6 +1175,16 @@ export function ColdStartComposer({
               if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                 event.preventDefault()
                 launch()
+              } else if (
+                !first &&
+                (event.metaKey || event.ctrlKey) &&
+                !event.shiftKey &&
+                !event.altKey &&
+                event.key.toLowerCase() === 's'
+              ) {
+                // Never the browser's "save this page", even with nothing written.
+                event.preventDefault()
+                if (!event.repeat) void saveForLater()
               }
             }}
           >
@@ -1164,6 +1226,57 @@ export function ColdStartComposer({
               className="hidden"
               onChange={attachments.onFileInputChange}
             />
+            {moreOpen && (
+              <div id="new-task-more" data-testid="new-task-more" className="cold-start-more">
+                <PropertyMenu
+                  trigger={
+                    <button
+                      type="button"
+                      data-pressable
+                      aria-label={`Priority: P${priority}`}
+                      className={chip}
+                    >
+                      <PriorityGlyph priority={priority} />
+                      Priority P{priority}
+                    </button>
+                  }
+                  options={PRIORITY_OPTIONS}
+                  selectedValue={String(priority)}
+                  onSelect={(value) =>
+                    setDraft(withoutCreateReservation({ ...draft, priority: Number(value) }))
+                  }
+                />
+                <PropertyMenu
+                  trigger={
+                    <button
+                      type="button"
+                      data-pressable
+                      aria-label={`Stage when saved: ${ISSUE_STATUS_LABELS[saveStage]}`}
+                      className={chip}
+                    >
+                      <StageGlyph stage={saveStage} />
+                      Save to {ISSUE_STATUS_LABELS[saveStage]}
+                    </button>
+                  }
+                  options={SAVE_STAGE_OPTIONS}
+                  selectedValue={saveStage}
+                  onSelect={(value) => setSaveStage(value as IssueStage)}
+                />
+                <span className="ml-auto inline-flex h-7 items-center gap-2 pr-1">
+                  <Switch
+                    id="new-task-create-more"
+                    checked={createMore}
+                    onCheckedChange={(checked) => setCreateMore(checked === true)}
+                  />
+                  <Label
+                    htmlFor="new-task-create-more"
+                    className="cursor-pointer font-normal type-secondary text-muted-foreground"
+                  >
+                    Create more
+                  </Label>
+                </span>
+              </div>
+            )}
             <div className="cold-start-foot">
               {/* ONE CHIP FOR THE HARNESS (POD-2079): `Codex GPT-6.1-Sol · Max`.
                   Agent, model and effort are still three menus, because they are
@@ -1320,6 +1433,27 @@ export function ColdStartComposer({
               >
                 <Paperclip size={14} aria-hidden="true" />
               </button>
+              {!first && (
+                <button
+                  type="button"
+                  data-pressable
+                  aria-expanded={moreOpen}
+                  aria-controls="new-task-more"
+                  disabled={busy || Boolean(draft.pendingIssueId)}
+                  className={chip}
+                  onClick={() => {
+                    setMoreKept(!moreOpen)
+                    setMoreHere(!moreOpen)
+                  }}
+                >
+                  <SlidersHorizontal
+                    size={13}
+                    className="flex-none text-text-dim"
+                    aria-hidden="true"
+                  />
+                  {moreOpen ? 'Less' : 'More'}
+                </button>
+              )}
               <div className="ml-auto flex flex-none items-center">
                 {words > 0 && (
                   <span
@@ -1330,12 +1464,13 @@ export function ColdStartComposer({
                   </span>
                 )}
                 {/* A second action, so it is there once there is something to save. */}
-                {!first && hasPrompt && !draft.pendingIssueId && (
+                {canSave && (
                   <Button
                     type="button"
                     variant="ghost"
                     className="mr-1.5 text-muted-foreground"
                     data-testid="cold-start-save"
+                    aria-keyshortcuts={ariaShortcut('mod+s')}
                     pending={saving}
                     pendingLabel="Saving…"
                     disabled={busy || attachments.uploading || !selectedRepo}
@@ -1344,6 +1479,9 @@ export function ColdStartComposer({
                     {saveStage === 'backlog'
                       ? 'Save for later'
                       : `Save to ${ISSUE_STATUS_LABELS[saveStage]}`}
+                    <span aria-hidden="true" className="inline-flex">
+                      <Shortcut keys="mod+s" />
+                    </span>
                   </Button>
                 )}
                 <button

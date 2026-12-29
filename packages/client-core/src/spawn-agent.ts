@@ -52,6 +52,8 @@ export type SpawnDraftAgentArgs = DraftSpawnReservation & {
    *  and starts what is named here when none of them chooses (POD-59). */
   agentByRules?: boolean
   firstPrompt?: string
+  /** The new task's priority, 0–4; absent, the family's default. */
+  priority?: number
   model?: string
   effort?: string
   /** It plans before it builds (POD-120). Absent: it starts building. */
@@ -177,6 +179,7 @@ export function draftLaunchEffect(args: {
   agentKind: AgentKind
   agentByRules?: boolean
   firstPrompt?: string
+  priority?: number
   model?: string
   effort?: string
   planMode?: PlanMode
@@ -193,7 +196,11 @@ export function draftLaunchEffect(args: {
       agentKind: args.agentKind,
       ...(args.agentByRules ? { agentByRules: true } : {}),
       cwd: args.target.path,
-      draftIssue: { repoPath: args.target.repoPath, issueId: args.issueId },
+      draftIssue: {
+        repoPath: args.target.repoPath,
+        issueId: args.issueId,
+        ...(args.priority !== undefined ? { priority: args.priority } : {}),
+      },
       ...(args.attachments?.length ? { attachments: args.attachments } : {}),
       ...launchPlacement(args.target),
       ...(text ? { initialPrompt: text } : {}),

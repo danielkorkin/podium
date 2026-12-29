@@ -98,6 +98,16 @@
   border-top: 1px solid var(--hairline-soft);
 }
 
+/* Priority, stage and Create more: one quiet line, there only when asked for. */
+.cold-start-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px 6px 22px;
+  border-top: 1px solid var(--hairline-soft);
+}
+
 .cold-start-launch {
   display: inline-flex;
   align-items: center;

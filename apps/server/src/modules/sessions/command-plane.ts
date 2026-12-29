@@ -267,6 +267,7 @@ export interface SessionCommandDeps {
       createdByActor: string
       createdByOnBehalfOf: import('@podium/model').UserId
     },
+    priority?: number,
   ): Promise<{ id: IssueId }>
   /** Persist user uploads on the draft issue before its agent can run prime. */
   attachDraftArtifacts(
@@ -975,6 +976,7 @@ export async function createSessionNow(
               createdByActor: attributionOf(ctx.principal).actor,
               createdByOnBehalfOf: ownership.owner as import('@podium/model').UserId,
             },
+            draftIssue.priority,
           )
         ).id
       : undefined

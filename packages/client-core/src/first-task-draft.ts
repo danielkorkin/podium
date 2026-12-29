@@ -74,6 +74,8 @@ export type FirstTaskDraft = {
   /** The person chose the agent, model or effort themselves, so their agent rules stay out of
    *  it (POD-59). The composer fills in `agent` and restores the last pair without this. */
   launchPicked?: boolean
+  /** 0–4; absent, the default. */
+  priority?: number
   title: string
   description: string
   /** Distinguishes current draft-session launches from persisted pre-POD-1838
@@ -137,6 +139,9 @@ export function readFirstTaskDraft(raw: string | null): FirstTaskDraft {
         (typeof value.model === 'string' && Boolean(value.model) && value.model !== 'auto') ||
         (typeof value.effort === 'string' && Boolean(value.effort) && value.effort !== 'auto'),
       launchPicked: value.launchPicked === true,
+      ...(typeof value.priority === 'number' && [0, 1, 2, 3, 4].includes(value.priority)
+        ? { priority: value.priority }
+        : {}),
       title: typeof value.title === 'string' ? value.title : '',
       description: typeof value.description === 'string' ? value.description : '',
       launchKind:

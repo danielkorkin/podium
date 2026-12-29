@@ -552,9 +552,11 @@ export class IssueAttentionModule {
     id?: IssueId,
     ownership?: { ownerUserId: UserId; createdByActor: string; createdByOnBehalfOf: UserId },
     machineId?: MachineId,
+    priority?: number,
   ): Promise<IssueProjection> {
     return await this.crud().create(writer, {
       repoPath,
+      ...(priority !== undefined ? { priority } : {}),
       ...(machineId ? { machineId } : {}),
       title: DRAFT_ISSUE_TITLE,
       startNow: false,

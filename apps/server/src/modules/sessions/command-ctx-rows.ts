@@ -157,13 +157,15 @@ export async function sessionCommandCtxOnRows(
       if (result === undefined) throw new Error(`mail.send is not exposed on ${transport}`)
       return result
     },
-    createDraftIssue: async (repoPath, agentKind, issueId, ownership) =>
+    createDraftIssue: async (repoPath, agentKind, issueId, ownership, priority) =>
       await issues.attention.createDraftFor(
         writerFor('createDraftIssue'),
         repoPath,
         agentKind,
         issueId,
         ownership,
+        undefined,
+        priority,
       ),
     attachDraftArtifacts: async (issueId, artifacts) => {
       for (const artifact of artifacts) {

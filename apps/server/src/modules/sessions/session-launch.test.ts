@@ -658,7 +658,7 @@ it('a new task cancelled while my rules choose its agent leaves no session and n
           agentKind: 'claude-code',
           agentByRules: true,
           cwd: '/p',
-          draftIssue: { repoPath: '/p', issueId },
+          draftIssue: { repoPath: '/p', issueId, priority: 1 },
           initialPrompt: 'Fix the docs',
         },
         'l-rules',
@@ -669,7 +669,7 @@ it('a new task cancelled while my rules choose its agent leaves no session and n
     async () => (await effectOf(o, effectId))?.stage === CHOOSING_AGENT_STAGE,
     'the record to say an agent is being chosen',
   )
-  expect(await o.store.issues.getIssue(issueId)).toMatchObject({ draft: true })
+  expect(await o.store.issues.getIssue(issueId)).toMatchObject({ draft: true, priority: 1 })
   appliedReply(await submit(o, envelope('effects.cancel', { id: effectId }, 'c-rules')))
   expect((await settled(o, effectId))?.status).toBe('cancelled')
   expect(await o.store.sessions.getSession(sessionId)).toBeUndefined()
@@ -694,7 +694,8 @@ it('a start the server stopped in the middle of leaves no draft, and its files a
   discard.mockResolvedValueOnce(false)
   appliedReply(await submit(o, launchEnvelope(effectId, sessionId, input, 'l-stop')))
   const record = await settled(o, effectId)
-  expect(await o.store.issues.getIssue(issueId)).toMatchObject({ draft: true })
+  // No priority was asked for, so the task has the usual one.
+  expect(await o.store.issues.getIssue(issueId)).toMatchObject({ draft: true, priority: 2 })
 
   const executor = o.reg.live.effects.executors.get(SESSION_LAUNCH_KIND)!
   const ended = await executor.recover!({

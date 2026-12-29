@@ -335,6 +335,56 @@ describe('ColdStartComposer', () => {
       })
     })
 
+    it('More sets priority and stage, and Create more keeps the box open with both', async () => {
+      create.mockResolvedValue({ id: 'iss_saved' })
+      const onSaved = vi.fn()
+      render(<ColdStartComposer first={false} onSaved={onSaved} />)
+      expect(screen.queryByTestId('new-task-more')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Priority: P2' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: /P1/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Stage when saved: Backlog' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: /Planning/ }))
+      fireEvent.click(screen.getByRole('switch', { name: 'Create more' }))
+      expect(screen.getByRole('switch', { name: 'Create more' }).getAttribute('aria-checked')).toBe(
+        'true',
+      )
+      for (const words of ['First of two', 'Second of two']) {
+        write(words)
+        fireEvent.keyDown(screen.getByLabelText('What do you want to work on?'), {
+          key: 's',
+          metaKey: true,
+        })
+        await waitFor(() => expect(text()).toBe(''))
+      }
+      expect(create.mock.calls.map(([input]) => [input.title, input.priority])).toEqual([
+        ['First of two', 1],
+        ['Second of two', 1],
+      ])
+      expect(update.mock.calls.map(([input]) => (input.patch as { stage?: string }).stage)).toEqual(
+        ['planning', 'planning'],
+      )
+      expect(onSaved).not.toHaveBeenCalled()
+      expect(spawnDraftAgent).not.toHaveBeenCalled()
+    })
+
+    it('opens More again where it was used last, and starts with the priority picked', async () => {
+      const box = render(<ColdStartComposer first={false} />)
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+      box.unmount()
+      render(<ColdStartComposer first={false} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Priority: P2' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: /P0/ }))
+      write('Stop the outage')
+      fireEvent.click(screen.getByTestId('cold-start-launch'))
+      expect(spawnDraftAgent.mock.calls.at(-1)?.[0]).toMatchObject({ priority: 0 })
+    })
+
+    it('shows the stage of the board column it was opened from', () => {
+      render(<ColdStartComposer first={false} saveStage="review" />)
+      expect(screen.getByRole('button', { name: 'Stage when saved: Review' })).toBeTruthy()
+    })
+
     it('keeps the words and says why when it could not be saved', async () => {
       create.mockRejectedValue(new Error('The server is away.'))
       const onSaved = vi.fn()

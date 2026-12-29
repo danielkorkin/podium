@@ -210,6 +210,8 @@ export const CLIENT_DEVICE_LOCAL_UI_KEYS = [
   'podium.firstTaskActivation.draft',
   /** What the New task box sent, until its start ends: a cancel or failure gives it back. */
   'podium.newTask.sent',
+  /** Whether the New task box last had its More row open on this device. */
+  'podium.newTask.more',
   /**
    * Set while first-run setup is underway, cleared when it is finished.
    *
@@ -265,6 +267,7 @@ export const EXISTING_PODIUM_CLIENT_DRAFT_KEY = 'podium.existingPodium.clientDra
 export const EXISTING_PODIUM_MACHINE_DRAFT_KEY = 'podium.existingPodium.machineDraft'
 export const FIRST_TASK_ACTIVATION_DRAFT_KEY = 'podium.firstTaskActivation.draft'
 export const NEW_TASK_SENT_KEY = 'podium.newTask.sent'
+export const NEW_TASK_MORE_KEY = 'podium.newTask.more'
 /** Truthy while first-run setup is underway on this device (POD-1200). */
 export const ONBOARDING_ACTIVE_KEY = 'podium.onboarding.active'
 

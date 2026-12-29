@@ -105,6 +105,7 @@ export function useNewTask(
         model: previous.model,
         effort: previous.effort,
         launchPicked: previous.launchPicked === true,
+        ...(!sent && previous.priority !== undefined ? { priority: previous.priority } : {}),
         title: sent ? '' : previous.title,
         attachments: sent ? [] : previous.attachments,
         // Text a failed start gave back keeps saying why it failed.

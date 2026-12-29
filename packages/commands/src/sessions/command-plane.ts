@@ -227,7 +227,12 @@ const createInput = z.object({
    *  be the one in the chain. */
   sessionId: z.string().max(36).uuid().pipe(SessionIdField).optional(),
   draftIssue: z
-    .object({ repoPath: z.string().max(4096), issueId: IssueIdField.optional() })
+    .object({
+      repoPath: z.string().max(4096),
+      issueId: IssueIdField.optional(),
+      /** The new task's priority; absent, the family's default. */
+      priority: z.number().int().min(0).max(4).optional(),
+    })
     .optional(),
   // LEGACY(remove-after: 2027-01): browser bytes for a new draft issue, sent by
   // web clients cached before chat uploads (POD-2148); removing it drops their

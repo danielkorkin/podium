@@ -153,7 +153,7 @@ export interface PodiumClientApi extends MachineQueryApi {
         cwd: string
         title?: string
         issueId?: IssueId
-        draftIssue?: { repoPath: string; issueId?: IssueId }
+        draftIssue?: { repoPath: string; issueId?: IssueId; priority?: number }
         draftArtifacts?: DraftIssueArtifactInput[]
         /** Held uploads the create claims into the task's issue (POD-2148). */
         attachments?: RuntimeAttachmentRef[]

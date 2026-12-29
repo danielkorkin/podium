@@ -196,7 +196,11 @@ interface LaunchInput {
   readonly cwd?: string
   readonly machineId?: MachineId | 'cloud'
   readonly cloud?: import('@podium/model').CloudPlace
-  readonly draftIssue?: { readonly repoPath: string; readonly issueId: IssueId }
+  readonly draftIssue?: {
+    readonly repoPath: string
+    readonly issueId: IssueId
+    readonly priority?: number
+  }
   /** A plain start's existing task (POD-6523): joined, never painted. */
   readonly issueId?: IssueId
   /** The credential a `session.launch` chose; null is its harness's own login. */
@@ -334,6 +338,7 @@ export class PoolLaunches {
       target: args.target,
       agentKind: args.agentKind,
       ...(args.agentByRules ? { agentByRules: true } : {}),
+      ...(args.priority !== undefined ? { priority: args.priority } : {}),
       ...(args.attachments?.length ? { attachments: args.attachments } : {}),
       ...(args.firstPrompt ? { firstPrompt: args.firstPrompt } : {}),
       ...(args.model ? { model: args.model } : {}),
@@ -856,7 +861,12 @@ export class PoolLaunches {
     }
     const issue: LaunchIssueRow =
       launch.kind === SESSION_LAUNCH_KIND
-        ? draftIssueRow(common)
+        ? {
+            ...draftIssueRow(common),
+            ...(input.draftIssue?.priority !== undefined
+              ? { priority: input.draftIssue.priority }
+              : {}),
+          }
         : startedIssueRow({
             ...common,
             ...(machineId !== undefined ? { machineId } : {}),
