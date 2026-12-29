@@ -692,6 +692,7 @@ it('the issue refusal audit admits only declared genuine bare-error sites', () =
     'registry.ts': [
       'mail sending is not wired on this server',
       'conflicts are not wired on this server',
+      'monitors are not wired in this dispatcher',
     ],
     'authority-arbitration.ts': ['nested issue arbitration scopes are not supported'],
     'conflict.ts': [

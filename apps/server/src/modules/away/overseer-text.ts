@@ -205,23 +205,18 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
   ].join('\n')
 }
 
-const endedBody = (how: string): string =>
-  [
-    `${how} Stop moving other sessions on; Podium no longer lets you.`,
-    '',
-    'Leave your handover now, within three minutes: what you moved on, what you decided for them, and what waits for them. The next overseer reads it too. Send it with:',
-    '',
-    '`podium overseer handover --file -` (the text on standard input), or `--file <path>`',
-    '',
-    'Then end your turn.',
-  ].join('\n')
+const HANDOVER_ASKED = `Stop moving other sessions on; Podium no longer lets you.
+
+Leave your handover now, within three minutes: what you moved on, what you decided for them, and what waits for them. The next overseer reads it too. Send it with:
+
+\`podium overseer handover --file -\` (the text on standard input), or \`--file <path>\`
+
+Then end your turn.`
 
 /** The person is back: the overseer's rights are gone, but for the handover it is asked for. */
-export const RETURNED_BODY = endedBody('The person is back and has turned off away mode.')
+export const RETURNED_BODY = `The person is back and has turned off away mode. ${HANDOVER_ASKED}`
 /** So they are when the time they set is up, back or not. */
-export const TIME_IS_UP_BODY = endedBody(
-  'Away mode has ended at the time the person set. They may not be back yet.',
-)
+export const TIME_IS_UP_BODY = `Away mode has ended at the time the person set. They may not be back yet. ${HANDOVER_ASKED}`
 
 /** The handover Podium writes when the overseer left none. */
 export function handoverFromLog(entries: readonly OverseerEntryRow[]): string {
