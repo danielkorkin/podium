@@ -81,6 +81,19 @@ export async function openApp(page: Page): Promise<void> {
 }
 
 /**
+ * Choose App Preview in the panel menu. The agent's terminal may still be loading and takes the
+ * keyboard when it is there. In WebKit that closes a menu that opened in the same milliseconds.
+ */
+export async function openPreviewPanel(page: Page): Promise<void> {
+  const entry = page.getByTestId('new-panel-preview')
+  await expect(async () => {
+    if (!(await entry.isVisible()))
+      await page.locator('button[aria-label="New panel"]:visible').first().click({ timeout: 1_000 })
+    await entry.click({ timeout: 2_000 })
+  }).toPass({ timeout: 30_000 })
+}
+
+/**
  * Enter the current task's workspace from the work list, or launch a draft
  * through the task composer when the list is empty. The panel control is the
  * workspace's ready boundary. Phone browser proofs address Expo routes directly.

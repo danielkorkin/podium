@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, type Request, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
 import { harnessScratchRepo } from '../harness-env'
-import { openApp, RELAY } from './_harness'
+import { openApp, openPreviewPanel, RELAY } from './_harness'
 
 /**
  * A LIVE PREVIEW IN A REAL BROWSER (POD-16): the served web app frames a running app at an address
@@ -75,8 +75,7 @@ test('a running app shows inside Podium and cannot reach it', async ({
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1280, height: 860 })
   await openApp(page)
-  await page.locator('button[aria-label="New panel"]:visible').first().click()
-  await page.getByTestId('new-panel-preview').click()
+  await openPreviewPanel(page)
 
   // Found by the machine, or typed.
   const ports = page.getByTestId('preview-ports')
@@ -212,8 +211,7 @@ test('a click on the app is commented on, and the app cannot take part in it', a
     })
     await page.setViewportSize({ width: 1280, height: 860 })
     await openApp(page)
-    await page.locator('button[aria-label="New panel"]:visible').first().click()
-    await page.getByTestId('new-panel-preview').click()
+    await openPreviewPanel(page)
     const ports = page.getByTestId('preview-ports')
     const all = page.getByRole('button', { name: 'All ports' })
     await expect(ports.or(all).first()).toBeVisible()
@@ -376,8 +374,7 @@ test('the project’s own command is read, allowed, run and stopped', async ({ p
   try {
     await page.setViewportSize({ width: 1280, height: 860 })
     await openApp(page)
-    await page.locator('button[aria-label="New panel"]:visible').first().click()
-    await page.getByTestId('new-panel-preview').click()
+    await openPreviewPanel(page)
     const ports = page.getByTestId('preview-ports')
     const all = page.getByRole('button', { name: 'All ports' })
     await expect(ports.or(all).first()).toBeVisible()

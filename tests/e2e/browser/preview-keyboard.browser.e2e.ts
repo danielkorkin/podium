@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { expect, type Page, test } from '@playwright/test'
 import { harnessScratchRepo } from '../harness-env'
-import { openApp } from './_harness'
+import { openApp, openPreviewPanel } from './_harness'
 
 /**
  * A PREVIEWED APP THAT GRABS THE KEYBOARD GETS NO KEY TYPED IN PODIUM (POD-111), beside the field
@@ -57,14 +57,7 @@ const heard = async () => (await (await fetch(`http://127.0.0.1:${port}/heard`))
  * said which there are, so the list may go away between a look at it and a click in it.
  */
 async function openPreview(page: Page, appPort: string): Promise<void> {
-  // The agent's terminal may still be loading. It takes the keyboard when it is there, also from
-  // the menu.
-  const entry = page.getByTestId('new-panel-preview')
-  await expect(async () => {
-    if (!(await entry.isVisible()))
-      await page.locator('button[aria-label="New panel"]:visible').first().click({ timeout: 1_000 })
-    await entry.click({ timeout: 2_000 })
-  }).toPass({ timeout: 30_000 })
+  await openPreviewPanel(page)
   const ports = page.getByTestId('preview-ports')
   const all = page.getByRole('button', { name: 'All ports' })
   const chosen = page.getByTestId('preview-pane').getByText(`localhost:${appPort}`, { exact: true })
