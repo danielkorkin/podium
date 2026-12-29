@@ -6,6 +6,7 @@ import type { MountedSession, MountSessionOptions } from '@podium/terminal-clien
 import type { RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { nativePromise } from './native-promise'
+import { createTerminalFocus, type TerminalFocus } from './terminal-focus'
 
 type TerminalRuntime = typeof import('@podium/terminal-client/session-mount')
 
@@ -67,8 +68,9 @@ export interface UseTerminalSessionOptions {
    * instance, so a chat/native (or tab) toggle never tears down the terminal.
    */
   active?: boolean
-  /** Focus the terminal the instant it mounts (mountSession's own default is
-   *  true — pass false when a "Starting…" overlay should own focus instead). */
+  /** Focus the terminal the instant it mounts (default true — pass false when a
+   *  "Starting…" overlay should own focus instead). An open menu or dialog keeps
+   *  the focus until it closes, here and for `focusWhenReady`. */
   focusOnMount?: boolean
   /**
    * Focus the terminal once it becomes BOTH active and ready (default false).
@@ -155,6 +157,7 @@ export function useTerminalSession(opts: UseTerminalSessionOptions): UseTerminal
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const toolbarRef = useRef<HTMLDivElement | null>(null)
   const mountedRef = useRef<MountedSession | null>(null)
+  const focusRef = useRef<TerminalFocus | null>(null)
   const geometryArrivedRef = useRef<(() => void) | undefined>(undefined)
   const [ready, setReady] = useState(false)
   const [atBottom, setAtBottom] = useState(true)
@@ -192,6 +195,16 @@ export function useTerminalSession(opts: UseTerminalSessionOptions): UseTerminal
   const echoLatencyEnabledRef = useRef(opts.echoLatencyEnabled)
   echoLatencyEnabledRef.current = opts.echoLatencyEnabled
 
+  // Before the mount effect: it has to be listening while the terminal loads.
+  useEffect(() => {
+    const focus = createTerminalFocus(document)
+    focusRef.current = focus
+    return () => {
+      focus.dispose()
+      focusRef.current = null
+    }
+  }, [])
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: a machine move replaces terminal membership even though attach itself is addressed by the unchanged session ID.
   useEffect(() => {
     if (!hub || !enabled) return
@@ -209,6 +222,7 @@ export function useTerminalSession(opts: UseTerminalSessionOptions): UseTerminal
     let mounted: MountedSession | null = null
     let offScroll: (() => void) | undefined
     let cleanupMounted: (() => void) | undefined
+    let cancelFocus: (() => void) | undefined
     let runtimeRetryTimer: ReturnType<typeof setTimeout> | undefined
     let runtimeRetryCount = 0
     let geometryWaitTimer: ReturnType<typeof setTimeout> | undefined
@@ -257,9 +271,7 @@ export function useTerminalSession(opts: UseTerminalSessionOptions): UseTerminal
                 ? { test: true, testSessions: () => testSessionsRef.current?.() ?? [] }
                 : {}),
               ...(echoLatencyEnabledRef.current ? { echoLatencyEnabled: true } : {}),
-              ...(focusOnMountRef.current !== undefined
-                ? { focusOnMount: focusOnMountRef.current }
-                : {}),
+              focusOnMount: false,
               ...(readyTimeoutMsRef.current !== undefined
                 ? { readyTimeoutMs: readyTimeoutMsRef.current }
                 : {}),
@@ -271,6 +283,8 @@ export function useTerminalSession(opts: UseTerminalSessionOptions): UseTerminal
             })
             mounted = nextMounted
             mountedRef.current = nextMounted
+            if (focusOnMountRef.current !== false)
+              cancelFocus = focusRef.current?.request(el, () => nextMounted.view.focus())
             offScroll = nextMounted.view.onScroll(() => setAtBottom(nextMounted.view.atBottom()))
             const cleanup = onMountedRef.current?.(nextMounted)
             cleanupMounted = typeof cleanup === 'function' ? cleanup : undefined
@@ -298,6 +312,7 @@ export function useTerminalSession(opts: UseTerminalSessionOptions): UseTerminal
       resolveGeometryWait()
       if (geometryArrivedRef.current === geometryArrived) geometryArrivedRef.current = undefined
       if (runtimeRetryTimer !== undefined) clearTimeout(runtimeRetryTimer)
+      cancelFocus?.()
       cleanupMounted?.()
       offScroll?.()
       mounted?.dispose()
@@ -333,7 +348,9 @@ export function useTerminalSession(opts: UseTerminalSessionOptions): UseTerminal
   // Deferred focus: once ready and this is the active surface, hand it the
   // keyboard. Opt-in — see focusWhenReady.
   useEffect(() => {
-    if (focusWhenReady && active && enabled && ready) mountedRef.current?.view.focus()
+    const el = containerRef.current
+    if (!focusWhenReady || !active || !enabled || !ready || !el) return
+    return focusRef.current?.request(el, () => mountedRef.current?.view.focus())
   }, [focusWhenReady, active, enabled, ready])
 
   return { viewportRef, containerRef, toolbarRef, mountedRef, ready, outputSeen, atBottom }
