@@ -73,6 +73,8 @@ Personal preference `away.policy`; each kind is `accept`, `overseer` or `hold`.
 - *Classifying.* One pure function over the action's label and prompt, or the tool and its command.
   It is a word match, so it will sometimes be wrong. The unsure case counts as hard to undo; the
   cost of that error is one more look by the overseer.
+- *A question without options* has nothing to accept: it goes to the overseer, which answers or holds
+  it, unless the policy holds questions.
 - *Overseer decides:* it is told of the prompt with its options, and answers with
   `overseer answer` or `overseer hold`. No answer in 10 minutes: reminded once, then held. It is
   never accepted because time ran out.
