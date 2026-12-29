@@ -35,6 +35,7 @@ import {
   type HeldSend,
   type HoldKind,
   HoldRefused,
+  holdHandover,
   UNDO_HOLD_MS,
   UNDO_HOLD_SCREEN_READER_MS,
   UndoHold,
@@ -68,6 +69,8 @@ interface MergePayload {
   readonly issueId: IssueId
 }
 
+/** Connecting to a slow server replaces the provider below; the holds in it go on. */
+const handover = holdHandover()
 const HoldContext = createContext<UndoHold | null>(null)
 const NOTHING: readonly HeldSend[] = []
 
@@ -93,6 +96,7 @@ export function UndoHoldProvider({ owner, children }: { owner: string; children:
       flush: () => live.current.flushLocalData(),
       newId: () => `eff_${randomUUID()}`,
       online: live.current.connected,
+      handover,
       holdMs: () => (live.current.screenReader.current ? UNDO_HOLD_SCREEN_READER_MS : UNDO_HOLD_MS),
     })
     setHold(next)

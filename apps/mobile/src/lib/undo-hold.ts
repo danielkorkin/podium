@@ -8,6 +8,8 @@
  *     button never lies, also not after an attempt whose reply was lost.
  *  3. The app goes to the background: every hold ends and is sent at once. iOS stops timers there.
  *  4. The app is killed: what was held is sent the next time the app opens on that account.
+ *     Replacing the data layer while the app runs (a slow server answers) is not that: the same
+ *     hold goes on with the time that was left, and a merge on its way is waited for.
  *  5. Offline when the hold ends: it stays saved and Undo keeps working until it can go.
  *  6. Every attempt carries the same id, so the server recognises a repeat and does it once.
  *  7. Before the first attempt, always: is the same question with the same options still open? If
@@ -28,6 +30,8 @@
 export const UNDO_HOLD_MS = 6_000
 /** With VoiceOver on: time to hear the bar, find Undo and press it. */
 export const UNDO_HOLD_SCREEN_READER_MS = 20_000
+/** What is left of a hold, at least, after the data layer was replaced under it. */
+const HANDOVER_MIN_MS = 2_000
 /** How long "Sent" stays after an answer that went late. */
 const SENT_NOTICE_MS = 5_000
 /** Between attempts while the server cannot be reached although the phone is online. */
@@ -93,6 +97,17 @@ export interface HoldKind<P> {
   readonly serverChecks?: boolean
 }
 
+/**
+ * Hands a hold over to the next one of the same member while the app runs. One slot, taken by the
+ * very next hold: after a visit to another server, what was held counts as late again.
+ */
+export interface HoldHandover {
+  left: { readonly owner: string; readonly entries: readonly HeldSend[] } | null
+  /** Attempts by id, until a hold has dealt with how they ended. */
+  readonly attempts: Map<string, Promise<void>>
+}
+export const holdHandover = (): HoldHandover => ({ left: null, attempts: new Map() })
+
 export interface UndoHoldPorts {
   /** Names the member and server. Saved entries of anyone else are dropped, never sent. */
   readonly owner: string
@@ -105,6 +120,8 @@ export interface UndoHoldPorts {
   now?(): number
   schedule?(run: () => void, ms: number): () => void
   online?: boolean
+  /** Shared by the holds of one app run. Without it every new hold starts from storage. */
+  handover?: HoldHandover
   /** Read at the start of each hold. */
   holdMs?(): number
 }
@@ -125,19 +142,36 @@ export class UndoHold {
   private cancelTimer: (() => void) | null = null
   private online: boolean
   private disposed = false
+  private readonly handover: HoldHandover
 
   constructor(private readonly ports: UndoHoldPorts) {
     this.now = ports.now ?? Date.now
     this.schedule = ports.schedule ?? defaultSchedule
     this.online = ports.online ?? true
-    // Whatever was on its way when the app ended: due now, checked first, under the same id.
-    this.entries = parseEntries(ports.read())
-      .filter((entry) => entry.owner === ports.owner)
-      .map((entry) =>
-        entry.state === 'refused'
-          ? entry
-          : { ...entry, state: entry.final ? 'confirm' : 'waiting', late: true },
-      )
+    this.handover = ports.handover ?? holdHandover()
+    const left = this.handover.left
+    this.handover.left = null
+    this.entries =
+      left?.owner === ports.owner
+        ? left.entries.map((entry) => this.goOn(entry))
+        : // Whatever was on its way when the app ended: due now, checked first, under the same id.
+          parseEntries(ports.read())
+            .filter((entry) => entry.owner === ports.owner)
+            .map((entry) => (entry.state === 'refused' ? entry : afterRestart(entry)))
+    for (const entry of this.entries)
+      if (entry.state === 'sending') void this.settle(entry, this.handover.attempts.get(entry.id))
+    this.pump()
+  }
+
+  /** The same app run: a hold keeps the time it had left. */
+  private goOn(entry: HeldSend): HeldSend {
+    // The bar was away while the screens were replaced, and the connection is still being made.
+    if (entry.state === 'held')
+      return { ...entry, sendAt: Math.max(entry.sendAt, this.now() + HANDOVER_MIN_MS) }
+    if (entry.state !== 'sending') return entry
+    // An answer waits for its record in the data that has just been replaced, so it is asked for
+    // again under its id. What cannot be taken back is never repeated: its first attempt counts.
+    return entry.final && this.handover.attempts.has(entry.id) ? entry : afterRestart(entry)
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -302,9 +336,14 @@ export class UndoHold {
     if (this.entries.some((entry) => entry.state === 'waiting')) this.pump()
   }
 
-  /** Stops timers. What is held stays saved and goes out when this account opens again. */
+  /**
+   * Stops timers and writes nothing from here on. What is held stays saved, and goes on in the
+   * next hold of this member, or goes out when this account opens again.
+   */
   dispose(): void {
+    if (this.disposed) return
     this.disposed = true
+    this.handover.left = { owner: this.ports.owner, entries: this.entries }
     this.cancelTimer?.()
     this.cancelTimer = null
     this.listeners.clear()
@@ -346,6 +385,7 @@ export class UndoHold {
 
   private dueAt(entry: HeldSend, now: number): number {
     if (entry.state === 'held') {
+      if (!this.kinds.has(entry.kind)) return Number.POSITIVE_INFINITY
       // The clock was set back: never hold longer than the person was promised.
       return entry.sendAt - now > entry.holdMs ? now : entry.sendAt
     }
@@ -398,17 +438,30 @@ export class UndoHold {
     void this.attempt(sending, kind)
   }
 
-  private async attempt(entry: HeldSend, kind: HoldKind<unknown>): Promise<void> {
-    try {
+  private attempt(entry: HeldSend, kind: HoldKind<unknown>): Promise<void> {
+    const sent = (async () => {
       // On disk as attempted before it leaves: a kill from here on repeats it under the same id.
       // A phone that cannot save still sends; only the repeat after a kill is lost then.
       await Promise.resolve(this.ports.flush?.()).catch(() => {})
       await kind.send(entry.payload, entry.id)
+    })()
+    this.handover.attempts.set(entry.id, sent)
+    return this.settle(entry, sent)
+  }
+
+  /** Deals with how an attempt ended, unless another hold has taken over: then that one does. */
+  private async settle(entry: HeldSend, sent: Promise<void> | undefined): Promise<void> {
+    try {
+      await sent
+      if (this.disposed) return
+      this.handover.attempts.delete(entry.id)
       if (!this.find(entry.id)) return
       if (entry.late)
         this.replace(entry.id, { ...entry, state: 'sent', sendAt: this.now() + SENT_NOTICE_MS })
       else this.remove(entry.id)
     } catch (error) {
+      if (this.disposed) return
+      this.handover.attempts.delete(entry.id)
       if (!this.find(entry.id)) return
       if (error instanceof HoldRefused) {
         this.replace(entry.id, { ...entry, state: 'refused', reason: error.message })
@@ -430,6 +483,13 @@ export class UndoHold {
     }
   }
 }
+
+/** Not known how it ended, or its moment has passed. */
+const afterRestart = (entry: HeldSend): HeldSend => ({
+  ...entry,
+  state: entry.final ? 'confirm' : 'waiting',
+  late: true,
+})
 
 /** Reads what an earlier run saved. Anything unreadable is dropped entry by entry. */
 export function parseEntries(raw: string | null): HeldSend[] {

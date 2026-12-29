@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  type HoldHandover,
   HoldRefused,
+  holdHandover,
   UNDO_HOLD_MS,
   UNDO_HOLD_SCREEN_READER_MS,
   UndoHold,
@@ -12,6 +14,7 @@ function phone() {
   let disk: string | null = null
   let now = 1_000_000
   let ids = 0
+  let run: HoldHandover = holdHandover()
   let timer: { run: () => void; at: number } | null = null
   const settle = async () => {
     for (let i = 0; i < 12; i++) await Promise.resolve()
@@ -19,6 +22,10 @@ function phone() {
   return {
     disk: () => disk,
     settle,
+    /** Ends the app process: only the disk is left. */
+    kill: () => {
+      run = holdHandover()
+    },
     open: (online = true, { owner = 'server-a:member-1', holdMs = UNDO_HOLD_MS } = {}) => {
       timer = null
       return new UndoHold({
@@ -38,6 +45,7 @@ function phone() {
           }
         },
         online,
+        handover: run,
       })
     },
     pass: async (ms: number) => {
@@ -141,6 +149,7 @@ describe('the hold', () => {
     expect(hold.undo(only(hold).id)).toBe(true)
     await device.pass(60_000)
     hold.dispose()
+    device.kill()
     device.open().register('answer', remote.kind)
     await device.settle()
     expect(remote.attempts).toEqual([])
@@ -240,6 +249,7 @@ describe('the question closes', () => {
     await device.pass(UNDO_HOLD_MS)
     remote.settleElsewhere()
     hold.dispose()
+    device.kill()
     const next = device.open()
     next.register('reply', remote.kind)
     await device.pass(600_000)
@@ -271,6 +281,7 @@ describe('leaving the app', () => {
     hold.hold(answer())
     const { id } = only(hold)
     hold.dispose()
+    device.kill()
     const next = device.open()
     next.register('answer', remote.kind)
     await device.settle()
@@ -293,6 +304,7 @@ describe('leaving the app', () => {
     // The answer itself closed the question: that must not read as "not sent".
     remote.settleElsewhere()
     hold.dispose()
+    device.kill()
     remote.loseReply(false)
     const next = device.open()
     next.register('answer', { ...remote.kind, serverChecks: true })
@@ -321,6 +333,7 @@ describe('leaving the app', () => {
     const { device, remote, hold } = start()
     hold.hold(answer())
     hold.dispose()
+    device.kill()
     const next = device.open()
     await device.pass(60_000)
     expect(only(next).state).toBe('waiting')
@@ -402,6 +415,7 @@ describe('a refusal', () => {
     hold.hold(answer())
     await device.pass(UNDO_HOLD_MS)
     hold.dispose()
+    device.kill()
     const next = device.open()
     next.register('answer', remote.kind)
     await device.pass(60_000)
@@ -439,6 +453,7 @@ describe('what cannot be taken back', () => {
     hold.hold(merge())
     const { id } = only(hold)
     hold.dispose()
+    device.kill()
     const next = device.open()
     next.register('merge', { ...remote.kind, final: true })
     await device.pass(600_000)
@@ -519,6 +534,7 @@ describe('signing out', () => {
     const { device, remote, hold } = start()
     hold.hold(answer())
     hold.dispose()
+    device.kill()
     const other = device.open(true, { owner: 'server-a:member-2' })
     other.register('answer', remote.kind)
     await device.pass(600_000)
@@ -537,4 +553,114 @@ it('holds longer for someone using VoiceOver', async () => {
   expect(remote.attempts).toEqual([])
   await device.pass(1)
   expect(remote.done).toHaveLength(1)
+})
+
+describe('replacing the data layer while the app runs', () => {
+  const replace = ({ device, remote, hold }: ReturnType<typeof start>, online = true) => {
+    hold.dispose()
+    const next = device.open(online)
+    next.register('answer', remote.kind)
+    next.register('merge', { ...remote.kind, final: true })
+    return next
+  }
+
+  it.each([
+    ['answer', answer()] as const,
+    ['merge', merge()] as const,
+  ])('goes on with the time that was left: %s', async (_name, choice) => {
+    const app = start()
+    app.hold.hold(choice)
+    await app.device.pass(2_000)
+    const next = replace(app)
+    expect(only(next)).toMatchObject({ state: 'held', late: false })
+    expect(next.canUndo(only(next).id)).toBe(true)
+    await app.device.pass(3_999)
+    expect(app.remote.done).toEqual([])
+    await app.device.pass(1)
+    expect(app.remote.done).toHaveLength(1)
+    expect(next.getSnapshot()).toEqual([])
+  })
+
+  it('leaves two seconds for the bar when the hold ran out in between', async () => {
+    const app = start()
+    app.hold.hold(merge())
+    app.hold.dispose()
+    await app.device.pass(9_000)
+    const next = replace(app, false)
+    expect(only(next).state).toBe('held')
+    next.setOnline(true)
+    await app.device.pass(1_999)
+    expect(app.remote.done).toEqual([])
+    await app.device.pass(1)
+    expect(app.remote.done).toHaveLength(1)
+  })
+
+  it('Undo still works after it', async () => {
+    const app = start()
+    app.hold.hold(answer())
+    const next = replace(app)
+    expect(next.undo(only(next).id)).toBe(true)
+    await app.device.pass(60_000)
+    expect(app.remote.attempts).toEqual([])
+    expect(app.device.disk()).toBeNull()
+  })
+
+  it('waits for a merge that was on its way, asks nothing and does not repeat it', async () => {
+    const { device, remote, hold } = start()
+    let arrive = () => {}
+    const send = vi.fn(() => new Promise<void>((resolve) => (arrive = resolve)))
+    hold.register('merge', { ...remote.kind, final: true, send })
+    hold.hold(merge())
+    await device.pass(UNDO_HOLD_MS)
+    hold.dispose()
+    const next = device.open()
+    next.register('merge', { ...remote.kind, final: true, send })
+    expect(only(next).state).toBe('sending')
+    arrive()
+    await device.settle()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(next.getSnapshot()).toEqual([])
+    expect(device.disk()).toBeNull()
+  })
+
+  it('asks for an answer that was on its way again, under the same id', async () => {
+    const { device, remote, hold } = start()
+    hold.register('answer', { ...remote.kind, send: () => new Promise(() => {}) })
+    hold.hold(answer())
+    await device.pass(UNDO_HOLD_MS)
+    const { id } = only(hold)
+    hold.dispose()
+    const next = device.open()
+    next.register('answer', remote.kind)
+    await device.settle()
+    expect(remote.done).toEqual([id])
+  })
+
+  it('the replaced hold writes nothing any more', async () => {
+    const { device, remote, hold } = start()
+    let fail = (_: Error) => {}
+    hold.register('answer', {
+      ...remote.kind,
+      send: () => new Promise((_resolve, reject) => (fail = reject)),
+    })
+    hold.hold(answer())
+    await device.pass(UNDO_HOLD_MS)
+    hold.dispose()
+    const next = device.open(false)
+    next.register('answer', remote.kind)
+    next.hold(answer('Answer: later', 'question-2'))
+    const saved = device.disk()
+    fail(new Error('Network request failed'))
+    await device.settle()
+    expect(device.disk()).toBe(saved)
+  })
+
+  it('a visit to another server in between counts as late', async () => {
+    const app = start()
+    app.hold.hold(merge())
+    app.hold.dispose()
+    app.device.open(true, { owner: 'server-b:member-1' }).dispose()
+    const next = replace(app)
+    expect(only(next).state).toBe('confirm')
+  })
 })
