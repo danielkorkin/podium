@@ -1,8 +1,25 @@
 import { relativeTime } from '@podium/client-core/focus'
-import type { SessionModel } from '@podium/client-graph'
-import { NEEDS_YOU_LABEL, type SessionOffer } from '@podium/model/browser'
+import type { MobxPool, SessionModel } from '@podium/client-graph'
+import { agentNeedsYou, agentWithCoordinator } from '@podium/client-graph/worklist/needs-you'
+import {
+  NEEDS_YOU_LABEL,
+  needsYouLabel,
+  type SessionOffer,
+  WITH_COORDINATOR_LABEL,
+} from '@podium/model/browser'
 import { ChevronDown, Pencil, X } from 'lucide-react'
-import { type JSX, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type JSX,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
+import { IconButton } from '@/components/ui/icon-button'
 import { useTipAnchorVisible, useTipMoment, useTipUnseen } from '@/features/tips'
 import { useAgeNow } from '@/lib/clock-hooks'
 import { cn } from '@/lib/utils'
@@ -154,9 +171,31 @@ function OfferAge({ since }: { since: string }): JSX.Element | null {
   return <span className="offer-card-age"> · {age === 'just now' ? 'now' : age}</span>
 }
 
+/** Why the agent holding this offer needs you, by the rule every screen shares. */
+function OfferNeed({ sessionId, children }: { sessionId: string; children: ReactNode }) {
+  const reason = useWorklistPoolProjection(
+    useCallback((pool: MobxPool) => agentNeedsYou(pool, sessionId), [sessionId]),
+    null,
+  )
+  const withCoordinator = useWorklistPoolProjection(
+    useCallback((pool: MobxPool) => agentWithCoordinator(pool, sessionId), [sessionId]),
+    false,
+  )
+  return (
+    <span
+      className="offer-card-eyebrow"
+      data-with-coordinator={withCoordinator ? 'true' : undefined}
+    >
+      <span className="offer-card-dot" aria-hidden="true" />
+      {withCoordinator ? WITH_COORDINATOR_LABEL : needsYouLabel(reason)}
+      {children}
+    </span>
+  )
+}
+
 /**
  * Agent action offer. THE ONE PLACE "NEEDS YOU" IS SAID
- * (POD-2076): a card whose header reads "Needs you · 8h", then the
+ * (POD-2076): a card whose header reads "Needs you · review · 8h", then the
  * headline, the body, the evidence, and every action in one row — the
  * recommendation filled, the alternatives outlined. The chevron collapses the
  * card to its header and headline.
@@ -396,7 +435,7 @@ export function OfferBar({
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) send()
               if (event.key === 'Escape') setPending(null)
             }}
-            className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-text-dim focus:border-foreground/30"
+            className="min-h-24 w-full resize-none rounded-md border border-border-strong bg-transparent px-2.5 py-2 type-primary text-foreground outline-none transition-colors placeholder:text-text-dim focus:border-foreground/30"
           />
           <div className="flex gap-1.5">
             <button
@@ -425,7 +464,7 @@ export function OfferBar({
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-xs text-destructive">
+        <p role="alert" className="mt-2 type-secondary text-destructive">
           {error}
         </p>
       )}
@@ -455,39 +494,40 @@ export function OfferBar({
           onClick={toggleCollapsed}
           className="offer-card-heading"
         >
-          <span className="offer-card-eyebrow">
-            <span className="offer-card-dot" aria-hidden="true" />
-            {NEEDS_YOU_LABEL}
-            <OfferAge since={offer.createdAt} />
-          </span>
+          {session ? (
+            <OfferNeed sessionId={session.sessionId}>
+              <OfferAge since={offer.createdAt} />
+            </OfferNeed>
+          ) : (
+            <span className="offer-card-eyebrow">
+              <span className="offer-card-dot" aria-hidden="true" />
+              {NEEDS_YOU_LABEL}
+              <OfferAge since={offer.createdAt} />
+            </span>
+          )}
           <span className="offer-fold-title">{headline}</span>
         </button>
         <div className="offer-fold-controls">
           {onDismiss && (
-            <button
-              data-pressable
+            <IconButton
+              label="Dismiss offer"
+              hint="Dismiss without answering"
               data-testid="offer-dismiss"
-              type="button"
               disabled={submitting !== null}
               onClick={dismiss}
-              aria-label="Dismiss offer"
-              title="Dismiss — removes this offer without answering"
-              className="offer-fold-icon offer-card-dismiss"
+              className="offer-card-dismiss text-text-dim"
             >
-              <X size={13} aria-hidden="true" />
-            </button>
+              <X aria-hidden="true" />
+            </IconButton>
           )}
-          <button
-            data-pressable
-            type="button"
-            aria-label={collapsed ? 'Show offer' : 'Collapse offer'}
-            title={collapsed ? 'Show offer' : 'Collapse'}
+          <IconButton
+            label={collapsed ? 'Show offer' : 'Collapse offer'}
             aria-expanded={!collapsed}
             onClick={toggleCollapsed}
-            className="offer-fold-icon offer-fold-chevron"
+            className="offer-fold-chevron text-text-dim aria-expanded:bg-transparent"
           >
-            <ChevronDown size={14} aria-hidden="true" />
-          </button>
+            <ChevronDown aria-hidden="true" />
+          </IconButton>
         </div>
       </div>
 

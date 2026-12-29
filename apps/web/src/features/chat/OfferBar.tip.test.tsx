@@ -16,6 +16,11 @@ import { TipEngine } from '@/features/tips/tip-engine'
 import { OfferBar } from './OfferBar'
 
 // The evidence strip reads the runtime store; this file is about the tip.
+// Why the offer waits is the pool's to say; this file is about the tip.
+vi.mock('@/app/store-worklist-pool', () => ({
+  useWorklistPool: () => null,
+  useWorklistPoolProjection: (_read: unknown, fallback: unknown) => fallback,
+}))
 vi.mock('./OfferArtifactStrip', () => ({ OfferArtifactStrip: () => null }))
 
 // First Flights moment 6 (first-offer): the first offer card on screen.
