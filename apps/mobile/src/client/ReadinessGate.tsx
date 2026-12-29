@@ -13,6 +13,7 @@ import { demoEnabled } from './demoData'
 import { HostedWorkspaceEntry } from './HostedWorkspaceEntry'
 import { heldOfflineStatus } from './held-offline'
 import { mobileWorkspaceUrl, rememberedWorkspaceId } from './hosted-workspace-address'
+import { readinessAnswer } from './launch-answers'
 import { LaunchReadyView } from './launch-ready'
 import { createPlatformConnectivity } from './platform-connectivity'
 import {
@@ -81,7 +82,7 @@ export function ReadinessGate({ children }: { children: ReactNode }) {
     setState('checking')
     setAcceptedDegraded(false)
     startupTiming
-      .measure('server.readiness', () => fetchServerReadiness(config.httpOrigin))
+      .measure('server.readiness', () => readinessAnswer(config.httpOrigin))
       .then(
         (readiness) => {
           if (!alive) return

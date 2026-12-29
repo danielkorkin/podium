@@ -19,12 +19,12 @@ import {
   accountWorkspaces,
   checkLiveAuth,
   logout,
-  probeAuth,
   workspaceSettingsUrl,
 } from './auth'
 import { AuthStatusContext } from './auth-context'
 import { demoEnabled } from './demoData'
 import { mobileInvitationTarget } from './hosted-browser-sign-in'
+import { authAnswer } from './launch-answers'
 import { LaunchReadyView } from './launch-ready'
 import { discardRefusedMember, refusedPrincipal } from './refused-member'
 import { useServerProfile } from './server-profile-context'
@@ -134,7 +134,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
     let alive = true
     startupTiming
-      .measure('auth.probe', () => probeAuth(config.httpOrigin, bearer, profile.workspaceId))
+      .measure('auth.probe', () => authAnswer(config.httpOrigin, bearer, profile.workspaceId))
       .then((decision) => {
         if (!alive) return
         startupTiming.mark(`auth.${decision.kind}`)

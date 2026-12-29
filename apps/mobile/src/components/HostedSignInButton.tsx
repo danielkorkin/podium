@@ -50,7 +50,7 @@ export function HostedSignInButton({
                 alignItems: 'center',
                 justifyContent: 'center',
                 paddingHorizontal: space.lg,
-                borderRadius: radius.md,
+                borderRadius: radius.button,
                 borderCurve: 'continuous',
                 backgroundColor: color.accent,
                 opacity: busy ? 0.7 : 1,

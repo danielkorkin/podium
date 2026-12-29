@@ -50,7 +50,7 @@ describe('cold sync progress on the launch splash', () => {
 
   function mount(store: MobileSyncProgressStore): void {
     root.render(
-      <LaunchBoundary fontsReady={false}>
+      <LaunchBoundary fontsReady={false} logoAfterMs={0}>
         <MobileSyncBoundary store={store}>
           <Text>unfinished workspace</Text>
         </MobileSyncBoundary>
@@ -78,7 +78,7 @@ describe('cold sync progress on the launch splash', () => {
       store.noteReceived(128)
       for (let tick = 0; tick < 4; tick++) await Promise.resolve()
     }
-    await splash(host, 'LOADING WORKSPACE...')
+    await splash(host, 'Loading workspace')
     await splash(host, `${rows.toLocaleString('en-US')} of ${rows.toLocaleString('en-US')} items`)
     await bar(host, '100%')
   })
@@ -87,12 +87,12 @@ describe('cold sync progress on the launch splash', () => {
     const store = new MobileSyncProgressStore()
     store.begin('cold')
     mount(store)
-    await splash(host, 'CONNECTING...')
+    await splash(host, 'Connecting')
     await bar(host, null)
 
     store.beginAttempt()
     store.noteReceived(1_200)
-    await splash(host, 'LOADING WORKSPACE...')
+    await splash(host, 'Loading workspace')
     await splash(host, '1,200 items received')
     await bar(host, null)
 
@@ -101,7 +101,7 @@ describe('cold sync progress on the launch splash', () => {
     await bar(host, '25%')
 
     store.noteSaving()
-    await splash(host, 'SAVING WORKSPACE...')
+    await splash(host, 'Saving workspace')
 
     store.noteEvent({
       type: 'bootstrap-installed',
@@ -112,7 +112,7 @@ describe('cold sync progress on the launch splash', () => {
     })
     // Installed: the boundary no longer describes the splash, which falls back
     // to its own default label while the route lays out underneath.
-    await splash(host, 'LOADING...')
+    await splash(host, 'Loading')
     await vi.waitFor(() => expect(host.textContent).not.toContain('items'))
     await splash(host, 'unfinished workspace')
   })

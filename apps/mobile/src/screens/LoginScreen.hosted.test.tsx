@@ -87,7 +87,7 @@ it.each([
   )
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   await waitFor(() => expect(onAuthed).toHaveBeenCalledWith('phone-token'))
   const request = JSON.parse(fetchMock.mock.calls[0]![1].body)
   expect(request).toMatchObject({
@@ -116,9 +116,9 @@ it('allows changing server after a refused password without another sign-in atte
     />,
   )
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong-password' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
-  await screen.findByText('✗ Wrong email or password.')
-  fireEvent.click(screen.getByRole('button', { name: 'Change server' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await screen.findByText('Wrong email or password.')
+  fireEvent.click(screen.getByRole('button', { name: 'Use another server' }))
 
   expect(onChangeServer).toHaveBeenCalledOnce()
   expect(onAuthed).not.toHaveBeenCalled()
@@ -146,8 +146,8 @@ it('revokes a late sign-in response after changing server without saving it', as
     />,
   )
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Change server' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Use another server' }))
   await act(async () => {
     resolveLogin(
       Response.json({
@@ -199,12 +199,12 @@ it('waits for an accepted credential write before allowing a server change', asy
     />,
   )
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   await waitFor(() => expect(onAuthed).toHaveBeenCalledWith('phone-token'))
-  const change = screen.getByRole('button', { name: 'Change server' }) as HTMLButtonElement
+  const change = screen.getByRole('button', { name: 'Use another server' }) as HTMLButtonElement
   expect(change.disabled).toBe(true)
   fireEvent.click(change)
   expect(onChangeServer).not.toHaveBeenCalled()
   await act(async () => finishSave())
-  expect(screen.queryByRole('button', { name: 'Change server' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Use another server' })).toBeNull()
 })

@@ -367,7 +367,7 @@ it.each([
   fireEvent.click(await screen.findByLabelText('Connect'))
   if (device.protected) {
     fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'test-only' } })
-    fireEvent.click(screen.getByLabelText('Log in'))
+    fireEvent.click(screen.getByLabelText('Sign in'))
   }
   expect(await screen.findByTestId('work', undefined, { timeout: 10_000 })).toBeTruthy()
   await waitFor(async () => {

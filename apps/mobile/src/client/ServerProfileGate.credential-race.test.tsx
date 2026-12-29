@@ -594,7 +594,7 @@ it('logs out on native without a browser location and returns to the saved serve
   vi.spyOn(window, 'location', 'get').mockReturnValue(undefined as unknown as Location)
   fireEvent.click(logout)
 
-  await screen.findByRole('button', { name: 'Log in' })
+  await screen.findByRole('button', { name: 'Sign in' })
   expect(seams.logout).toHaveBeenCalledWith('https://a.example', 'token-a', undefined)
   expect(seams.erase).toHaveBeenCalledTimes(1)
   expect(seams.credentials.has('profile-a')).toBe(false)
@@ -674,7 +674,7 @@ describe('pre-sign-in server choices', () => {
       target: { value: 'https://b.example' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel server setup' }))
-    await screen.findByRole('button', { name: 'Log in' })
+    await screen.findByRole('button', { name: 'Sign in' })
 
     expect(seams.durableProfiles).toEqual(saved)
     expect(seams.saveProfiles).toHaveBeenCalledTimes(writes)

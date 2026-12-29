@@ -46,8 +46,11 @@ import {
 } from 'react-native'
 import { ActivityModal as Modal } from '../components/ActivityModal'
 import { KeyboardAvoidingRoot } from '../components/KeyboardAvoidingRoot'
+import { AppText } from '../components/kit/AppText'
+import { Button } from '../components/kit/Button'
 import { MembershipDeniedView } from '../components/MembershipDeniedView'
 import { PairingScanner } from '../components/PairingScanner'
+import { PodiumMark } from '../components/PodiumMark'
 import { PressableScale } from '../components/PressableScale'
 import { setKnownPodiumOrigins } from '../lib/podium-link'
 import { startupTiming } from '../lib/startup-timing'
@@ -79,6 +82,7 @@ import {
   parseHostedReturn,
 } from './hosted-sign-in'
 import { hostedSignIn } from './hosted-sign-in-runtime'
+import { askAhead, orLate, SAVED_DATA_WAIT_MS } from './launch-answers'
 import { LaunchReadyView } from './launch-ready'
 import {
   captureMobileHandoffUrl,
@@ -114,6 +118,7 @@ import {
   purgeOrphanedProfileCredentials,
   setProfileCredential,
 } from './profile-credentials'
+import { readinessRecheckDelayMs } from './readiness'
 import { ServerProfileContext, type ServerProfileContextValue } from './server-profile-context'
 import {
   canOpenProfileOffline,
@@ -352,6 +357,8 @@ export function ServerProfileGate({ children }: { children: ReactNode }) {
     pendingMobileHandoffSnapshot,
   )
   const [activationRetry, setActivationRetry] = useState(0)
+  /** Counts up when a server that was too slow for launch has answered. */
+  const [savedDataFirst, setSavedDataFirst] = useState(0)
   const [credentialOwnerRevision, setCredentialOwnerRevision] = useState(0)
   const switchOperation = useRef(0)
   const switchInFlight = useRef(false)
@@ -672,9 +679,31 @@ export function ServerProfileGate({ children }: { children: ReactNode }) {
         // identity, wire support, and transport policy before SecureStore is
         // opened. A newer link restarts selection before any result or bearer
         // can publish the old active profile.
-        let result = await preflightSavedProfile(active)
+        const until = Date.now() + SAVED_DATA_WAIT_MS
+        const openSaved = intent === null && canOpenProfileOffline(active, 'unreachable')
+        const waitFor = <T,>(answer: Promise<T>) =>
+          openSaved ? orLate(answer, Math.max(0, until - Date.now())) : answer
+        // The server is slow: open on the saved data exactly as with no network, with no sign-in
+        // released, and check the server behind it.
+        const openOnSavedData = (state: ServerProfileState, answer: Promise<unknown>) => {
+          startupTiming.mark('profile.saved-data-first')
+          setProfileState(state)
+          setBearer(null)
+          setActivation('offline-cache')
+          setActivationFailure(null)
+          setCredentialReleased(true)
+          setReady(true)
+          void answer.catch(() => {}).then(() => setSavedDataFirst((count) => count + 1))
+        }
+        const preflight = preflightSavedProfile(active)
+        const first = await waitFor(preflight)
         if (!alive || setupOwnsStartup.current) return
         if (generation !== startupLinkGeneration.current) continue
+        if (first === 'late') {
+          openOnSavedData(startupState, preflight)
+          return
+        }
+        let result = first
         if (
           !result.ok &&
           !intent &&
@@ -784,6 +813,15 @@ export function ServerProfileGate({ children }: { children: ReactNode }) {
           }
           return savedCredential
         })
+        if (!alive || setupOwnsStartup.current) return
+        if (generation !== startupLinkGeneration.current) continue
+        const asked = askAhead(validated.httpOrigin, credential, validated.workspaceId)
+        if ((await waitFor(asked)) === 'late') {
+          if (!alive || setupOwnsStartup.current) return
+          if (generation !== startupLinkGeneration.current) continue
+          openOnSavedData(next, asked)
+          return
+        }
         if (!alive || setupOwnsStartup.current) return
         if (generation !== startupLinkGeneration.current) continue
         setProfileState(next)
@@ -1524,6 +1562,10 @@ export function ServerProfileGate({ children }: { children: ReactNode }) {
           }
           const credential = await credentialWrites.run(() => getProfileCredential(profile.id))
           if (operation !== switchOperation.current) return
+          // Stay on the saved data until every answer is in, so the app is never replaced by a
+          // logo. A server that stopped answering half way is asked again later.
+          if (!(await askAhead(validated.httpOrigin, credential, validated.workspaceId))) return
+          if (operation !== switchOperation.current) return
           setProfileState((current) => ({
             ...current,
             profiles: current.profiles.map((row) => (row.id === profile.id ? validated : row)),
@@ -1550,6 +1592,29 @@ export function ServerProfileGate({ children }: { children: ReactNode }) {
     profileWrites,
     revision,
   ])
+
+  // Opened on saved data because the server was slow: check it now, and again until it answers.
+  const revalidate = context?.revalidateOfflineProfile
+  const revalidateRef = useRef(revalidate)
+  revalidateRef.current = revalidate
+  useEffect(() => {
+    if (savedDataFirst === 0 || activation !== 'offline-cache') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let alive = true
+    let tick = 0
+    const check = () => {
+      void Promise.resolve(revalidateRef.current?.())
+        .catch((err: unknown) => followLog.warn('could not check the saved server', { err }))
+        .then(() => {
+          if (alive) timer = setTimeout(check, readinessRecheckDelayMs(tick++))
+        })
+    }
+    check()
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [savedDataFirst, activation])
 
   // Profile selection must happen OUTSIDE AuthGate: the requested saved profile
   // may be signed out, so its authenticated client tree cannot mount until this
@@ -1837,8 +1902,9 @@ function ActivationFailureView({
 
   return (
     <View style={styles.recovery} accessibilityLiveRegion="polite">
-      <Text style={styles.eyebrow}>SERVER CONNECTION PAUSED</Text>
-      <Text style={styles.setupTitle}>{failure.title}</Text>
+      <AppText variant="title" accessibilityRole="header">
+        {failure.title}
+      </AppText>
       <Text style={styles.setupBody}>{failure.detail}</Text>
       {confirmForget ? (
         <View style={styles.serverCard} accessibilityLiveRegion="polite">
@@ -2166,10 +2232,10 @@ function PairingSetup({
       {Platform.OS === 'web' ? cancelButton : null}
       <ScrollView contentContainerStyle={styles.setupContent} keyboardShouldPersistTaps="handled">
         {Platform.OS === 'web' ? null : cancelButton}
-        <Text style={styles.eyebrow}>PODIUM MOBILE</Text>
-        <Text style={styles.setupTitle}>
+        <PodiumMark />
+        <AppText variant="title" accessibilityRole="header">
           {step === 'waiting' ? 'Confirm on your computer' : 'Connect to your Podium'}
-        </Text>
+        </AppText>
         {step === 'manual' ? (
           <>
             <Text style={styles.setupBody}>Enter the address your phone can reach.</Text>
@@ -2284,50 +2350,12 @@ function PairingSetup({
   )
 }
 
-function PrimaryButton({
-  label,
-  onPress,
-  disabled = false,
-}: {
-  label: string
-  onPress(): void
-  disabled?: boolean
-}) {
-  return (
-    <PressableScale
-      style={[styles.primary, disabled && styles.buttonDisabled]}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      accessibilityLabel={label}
-    >
-      <Text style={styles.primaryText}>{label}</Text>
-    </PressableScale>
-  )
+function PrimaryButton(props: { label: string; onPress(): void; disabled?: boolean }) {
+  return <Button kind="primary" {...props} />
 }
 
-function SecondaryButton({
-  label,
-  onPress,
-  disabled = false,
-}: {
-  label: string
-  onPress(): void
-  disabled?: boolean
-}) {
-  return (
-    <PressableScale
-      style={[styles.secondary, disabled && styles.buttonDisabled]}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      accessibilityLabel={label}
-    >
-      <Text style={styles.secondaryText}>{label}</Text>
-    </PressableScale>
-  )
+function SecondaryButton(props: { label: string; onPress(): void; disabled?: boolean }) {
+  return <Button {...props} />
 }
 
 const styles = StyleSheet.create({
@@ -2376,28 +2404,7 @@ const styles = StyleSheet.create({
   },
   linkText: { color: color.accentTint, ...sans(600), fontSize: font.body },
   forgetButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { color: color.accentTint, ...sans(700), fontSize: font.micro, letterSpacing: 1.5 },
-  setupTitle: { color: color.text, ...sans(700), fontSize: font.largeTitle },
   setupBody: { color: color.body, fontSize: font.body, lineHeight: 24 },
-  primary: {
-    minHeight: 50,
-    backgroundColor: color.accent,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.lg,
-  },
-  primaryText: { color: color.onAccent, ...sans(700), fontSize: font.body },
-  buttonDisabled: { opacity: 0.5 },
-  secondary: {
-    minHeight: 46,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { color: color.text, ...sans(600), fontSize: font.body },
   urlInput: {
     minHeight: 50,
     borderWidth: StyleSheet.hairlineWidth,

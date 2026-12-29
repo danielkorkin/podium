@@ -25,13 +25,13 @@ import { WorkspaceRefreshProvider } from './workspace-refresh'
 function coldLabel(phase: MobileSyncPhase): string {
   switch (phase) {
     case 'saving':
-      return 'SAVING WORKSPACE'
+      return 'Saving workspace'
     case 'downloading':
-      return 'LOADING WORKSPACE'
+      return 'Loading workspace'
     case 'failed':
-      return 'CANNOT LOAD WORKSPACE'
+      return 'Could not load the workspace'
     default:
-      return 'CONNECTING'
+      return 'Connecting'
   }
 }
 

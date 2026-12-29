@@ -30,6 +30,12 @@ export { LaunchReadyView, useLaunchReadySignal } from './launch-ready'
 export const LAUNCH_TRANSITION_BUDGET_MS = 500
 
 /**
+ * How long launch may take before anything is shown. Saved data is on screen before this, so a
+ * normal start never shows a logo; only a first sync or a large migration does, with its progress.
+ */
+export const LAUNCH_LOGO_AFTER_MS = 1_200
+
+/**
  * Keep the OS launch surface in place until the one React launch boundary has
  * laid out a real route. Without this, Expo hides native launch chrome as soon
  * as the bundle evaluates and briefly exposes an unpainted root view.
@@ -42,7 +48,7 @@ if (Platform.OS !== 'web') {
  * The app's single launch owner.
  *
  * Auth and replica gates intentionally render `null` while they resolve. This
- * component stays mounted above both of them, so the wordmark reveal never
+ * component stays mounted above both of them, so the launch surface never
  * restarts as boot moves from fonts -> auth -> local replica. The route reports
  * its first real layout through `LaunchReadyView`; only then is the native
  * surface hidden and the already-laid-out app crossfaded in.
@@ -50,8 +56,11 @@ if (Platform.OS !== 'web') {
 export function LaunchBoundary({
   fontsReady,
   children,
+  logoAfterMs = LAUNCH_LOGO_AFTER_MS,
 }: {
   fontsReady: boolean
+  /** Injected by tests. */
+  logoAfterMs?: number
   children: ReactNode
 }) {
   const reduceMotion = useReduceMotion()
@@ -62,6 +71,17 @@ export function LaunchBoundary({
   const revealStarted = useRef(false)
   const [statusSource, setStatusSource] = useState<LaunchSplashStatusSource | null>(null)
   const splashOpacity = useRef(new Animated.Value(1)).current
+  const [showLogo, setShowLogo] = useState(false)
+  useEffect(() => {
+    if (routeReady) return
+    const timer = setTimeout(() => {
+      startupTiming.mark('launch.logo')
+      setShowLogo(true)
+      // The OS surface would cover the progress underneath it.
+      if (Platform.OS !== 'web') void SplashScreen.hideAsync().catch(() => {})
+    }, logoAfterMs)
+    return () => clearTimeout(timer)
+  }, [routeReady, logoAfterMs])
   const ready = fontsReady && routeReady && !transition?.pending
   const holdTransition = useCallback((onExpired: () => void) => {
     // Only the focused native list owns startup's one search transition.
@@ -157,7 +177,7 @@ export function LaunchBoundary({
                 testID="podium-launch-overlay"
                 style={[StyleSheet.absoluteFill, styles.splash, { opacity: splashOpacity }]}
               >
-                <LaunchSplash source={statusSource} />
+                {showLogo ? <LaunchSplash source={statusSource} /> : null}
               </Animated.View>
             ) : null}
           </View>

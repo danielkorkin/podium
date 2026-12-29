@@ -1,15 +1,14 @@
-import { StyleSheet, Text, View } from 'react-native'
-import { color, mono, monoLabel, radius } from '../theme/theme'
-import { AsciiWordmark } from './AsciiWordmark'
+import { StyleSheet, View } from 'react-native'
+import { color, radius, space } from '../theme/theme'
+import { AppText } from './kit/AppText'
+import { PodiumMark } from './PodiumMark'
 
 /**
- * Cold-start splash — the web AsciiLoader ported [POD-131]: the wordmark
- * reveals cell-by-cell with a sparkle then settles, over a static mono loading
- * label. Shown while fonts load, the replica hydrates, and the auth probe runs
- * (the app previously showed a blank dark view in these gaps).
+ * What a long start shows: the mark, what is being loaded, and how far it is when that is known.
+ * Never part of a normal start, which opens on saved data (see `client/launch`).
  */
 export function BootSplash({
-  label = 'LOADING',
+  label = 'Loading',
   detail,
   progress,
 }: {
@@ -24,9 +23,15 @@ export function BootSplash({
     // `aria-busy` beside `accessibilityState`: react-native-web 0.21 reads only
     // the former, so the web build announced no state at all. [POD-1664]
     <View style={styles.root} accessibilityState={{ busy: true }} aria-busy testID="boot-splash">
-      <AsciiWordmark color={color.text} fontSize={5.5} variant="reveal" />
-      <Text style={styles.label}>{`${label}...`}</Text>
-      {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+      <PodiumMark />
+      <AppText variant="callout" tone="dim" style={styles.words}>
+        {label}
+      </AppText>
+      {detail ? (
+        <AppText variant="footnote" tone="dim" style={styles.words}>
+          {detail}
+        </AppText>
+      ) : null}
       {measuredProgress !== null ? (
         <View
           style={styles.track}
@@ -47,30 +52,16 @@ const styles = StyleSheet.create({
     backgroundColor: color.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 18,
+    gap: space.md,
+    paddingHorizontal: space.xl,
   },
-  label: {
-    ...monoLabel(),
-    letterSpacing: 2,
-    color: color.label,
-  },
-  detail: {
-    ...mono(400),
-    marginTop: -10,
-    color: color.textFaint,
-    fontSize: 11,
-  },
+  words: { textAlign: 'center' },
   track: {
     width: 152,
-    height: 3,
-    marginTop: -8,
+    height: 4,
     overflow: 'hidden',
     borderRadius: radius.full,
-    backgroundColor: color.border,
+    backgroundColor: color.raised,
   },
-  fill: {
-    height: '100%',
-    borderRadius: radius.full,
-    backgroundColor: color.workingText,
-  },
+  fill: { height: '100%', borderRadius: radius.full, backgroundColor: color.working },
 })
