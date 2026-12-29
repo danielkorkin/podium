@@ -10,8 +10,11 @@ import { serverConfig, type Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { InlineError, LoadingState, Notice } from '@/components/ui/states'
+import { cn } from '@/lib/utils'
 import { workspaceFetch } from '@/lib/workspace-request'
+import { SetupField, SetupOption, SetupPage } from './SetupPage'
 
 // Fallback relay port for the first-run reachability commands, used ONLY when the location
 // carries no explicit port (an https reverse-proxied origin on 443, where naming 443 would be
@@ -91,7 +94,7 @@ const ADDRESS_METHODS: Record<NetOption, { label: string; note: string }> = {
   },
   'cloudflare-tunnel': {
     label: 'Cloudflare quick tunnel',
-    note: 'Instant, no account — but the address changes on every restart.',
+    note: 'Instant, no account, but the address changes on every restart.',
   },
 }
 /** The whole-wizard commit payload, derived from the router so it can't drift. */
@@ -190,14 +193,38 @@ export function NetworkStep(props: NetworkStepProps): ReactNode {
     }
   }, [trpc])
 
-  if (!initial) {
+  if (!initial)
     return (
-      <div className={embedded ? 'setup-view' : 'setup-view mx-auto max-w-lg p-6'}>
-        <p className="text-[13px] text-muted-foreground">Loading…</p>
-      </div>
+      <NetworkFrame embedded={embedded}>
+        <LoadingState inline />
+      </NetworkFrame>
     )
-  }
   return <NetworkStepForm {...props} initial={initial} />
+}
+
+const NETWORK_TITLE = 'Make this Podium reachable'
+
+/** The setup card on first run; bare content inside Settings, which has its own page. */
+function NetworkFrame({
+  embedded,
+  children,
+}: {
+  embedded: boolean
+  children: ReactNode
+}): ReactNode {
+  if (embedded)
+    // min-w-0: a long command must wrap, not widen the settings column.
+    return <div className="setup-view flex min-w-0 flex-col gap-4">{children}</div>
+  return (
+    <SetupPage
+      size="lg"
+      className="setup-view"
+      title={NETWORK_TITLE}
+      description="Choose how your other devices reach it, run the command, then paste the URL it prints."
+    >
+      {children}
+    </SetupPage>
+  )
 }
 
 function NetworkStepForm({
@@ -280,11 +307,11 @@ function NetworkStepForm({
       // could never type again — and made Settings → Account and Settings → Access disagree
       // about what identical keystrokes mean. Empty is still empty; whitespace is a character.
       if (!addressOnly && authMode === 'password' && !password) {
-        setErr('Enter a login password or choose no-password mode.')
+        setErr('Enter a password or choose to run without one.')
         return
       }
       if (!addressOnly && authMode === 'open' && !ackNoPassword) {
-        setErr('Confirm running without a login password.')
+        setErr('Confirm running without a password.')
         return
       }
       const payload: SetupCompleteInput = {
@@ -382,96 +409,76 @@ function NetworkStepForm({
     ],
   )
 
+  const methods = addressOnly
+    ? [...options].sort(
+        (a, b) =>
+          Object.keys(ADDRESS_METHODS).indexOf(a.id) - Object.keys(ADDRESS_METHODS).indexOf(b.id),
+      )
+    : options
+  const chooseAuth = (next: 'password' | 'open' | 'keep'): void => {
+    setAuthMode(next)
+    if (next !== 'open') setAckNoPassword(false)
+    setSaved(false)
+  }
+  // Two columns on the setup card, so the whole step fits a small window.
+  const choices = cn('gap-2', !embedded && 'grid sm:grid-cols-2')
+
   return (
-    <div
-      className={
-        embedded
-          ? // min-w-0: embedded in a CSS-grid dialog, whose items won't shrink below content
-            // width — a long tunnel command would otherwise push the popup out.
-            'setup-view flex min-w-0 flex-col gap-4'
-          : 'setup-view mx-auto flex max-w-lg flex-col gap-4 p-6'
-      }
-    >
-      {!embedded && (
-        <div>
-          <h1 className="font-semibold text-foreground text-lg">Make this instance reachable</h1>
-          <p className="text-[13px] text-muted-foreground">
-            Choose how to expose this Podium so your other devices can connect, run the command,
-            then paste the URL it prints.
-          </p>
-        </div>
-      )}
-      <fieldset className="flex flex-col gap-2" disabled={busy}>
-        <legend
-          className={addressOnly ? 'settings-label mb-2' : 'text-[12px] text-muted-foreground'}
-        >
-          How to expose this instance
-        </legend>
+    <NetworkFrame embedded={embedded}>
+      <div className="flex min-w-0 flex-col gap-2">
+        <p id="net-options-label" className="type-secondary font-medium text-foreground">
+          How other devices connect
+        </p>
         {initial.option === null && (
-          <p className="text-[12px] text-muted-foreground">
+          <p className="type-secondary text-muted-foreground">
             Choose how this URL is exposed. Podium will save the selection with the URL.
           </p>
         )}
-        {(addressOnly
-          ? [...options].sort(
-              (a, b) =>
-                Object.keys(ADDRESS_METHODS).indexOf(a.id) -
-                Object.keys(ADDRESS_METHODS).indexOf(b.id),
-            )
-          : options
-        ).map((o) => (
-          <label
-            key={o.id}
-            htmlFor={`net-${o.id}`}
-            className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-3 py-2"
-          >
-            <input
-              type="radio"
-              name="net-option"
-              value={o.id}
+        <RadioGroup
+          aria-labelledby="net-options-label"
+          className={choices}
+          value={option}
+          disabled={busy}
+          onValueChange={(next) => {
+            setOption(next as NetOption)
+            setSaved(false)
+          }}
+        >
+          {methods.map((o) => (
+            <SetupOption
+              key={o.id}
               id={`net-${o.id}`}
-              checked={option === o.id}
-              onChange={() => {
-                setOption(o.id)
-                setSaved(false)
-              }}
-              className="mt-1"
-            />
-            <span className="flex flex-col">
-              <strong className="settings-label">
-                {addressOnly ? ADDRESS_METHODS[o.id].label : o.label}
-              </strong>
-              <span className="settings-prose">
-                {addressOnly ? ADDRESS_METHODS[o.id].note : o.note}
-              </span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+              value={o.id}
+              title={addressOnly ? ADDRESS_METHODS[o.id].label : o.label}
+            >
+              {addressOnly ? ADDRESS_METHODS[o.id].note : o.note}
+            </SetupOption>
+          ))}
+        </RadioGroup>
+      </div>
       {cmd?.command ? (
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-            Run this command
-          </span>
-          <div className="flex items-start gap-2">
-            <code className="flex-1 break-all rounded bg-muted px-2 py-1.5 text-[12px] leading-relaxed">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="type-secondary font-medium text-foreground">Run this command</p>
+          <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-background py-1 pr-1 pl-3">
+            <code className="min-w-0 flex-1 font-mono type-secondary break-all text-foreground">
               {cmd.command}
             </code>
-            <Button type="button" variant="outline" size="sm" className="flex-none" onClick={copy}>
+            <Button type="button" variant="outline" size="sm" onClick={copy}>
               {copied ? 'Copied' : 'Copy'}
             </Button>
           </div>
+          {cmd.hint ? (
+            <p className="type-secondary text-pretty text-muted-foreground">{cmd.hint}</p>
+          ) : null}
         </div>
+      ) : cmd?.hint ? (
+        <p className="type-secondary text-pretty text-muted-foreground">{cmd.hint}</p>
       ) : null}
-      {cmd?.hint ? <p className="text-[12px] text-muted-foreground">{cmd.hint}</p> : null}
-      <div className="flex flex-col gap-1">
-        <label htmlFor="public-url" className="text-[12px] text-muted-foreground">
-          Podium URL
-        </label>
+      <SetupField label="Podium URL" htmlFor="public-url">
         <Input
           id="public-url"
           type="text"
-          placeholder="https://box.tailnet.ts.net"
+          placeholder="https://podium.example.ts.net"
           value={url}
           disabled={busy}
           onChange={(e) => {
@@ -483,7 +490,7 @@ function NetworkStepForm({
         />
         {/* Same *.trycloudflare.com flag the CLI setup shows — warn, never block. */}
         {urlWarning && (
-          <p role="alert" className="text-[12px] text-amber-500">
+          <p role="alert" className="type-secondary text-pretty text-warning">
             {urlWarning}
           </p>
         )}
@@ -491,21 +498,19 @@ function NetworkStepForm({
             gate. Rendered in every host — first-run, dialog, and the Settings save
             bar alike — because `finish` probes on all three commit paths. */}
         {reach?.status === 'checking' && (
-          <p role="status" className="text-[12px] text-muted-foreground">
-            Checking that this URL is reachable from the outside…
-          </p>
+          <LoadingState inline label="Checking that this URL is reachable from the outside…" />
         )}
         {reach?.status === 'unavailable' && (
-          <p role="status" className="text-[12px] text-muted-foreground">
+          <p role="status" className="type-secondary text-pretty text-muted-foreground">
             {reach.message}
           </p>
         )}
         {reach?.status === 'failed' && (
-          <div className="flex flex-col gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
-            <p role="alert" className="text-[12px] text-amber-600">
-              {reach.message}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
+          <Notice
+            tone="warning"
+            className="mt-1"
+            title="Podium could not reach this URL from the outside"
+            action={
               <Button
                 type="button"
                 variant="outline"
@@ -515,140 +520,81 @@ function NetworkStepForm({
               >
                 Use this URL anyway
               </Button>
-              <span className="text-[11px] text-muted-foreground">
-                Fix the URL above, then save again — or keep it as-is.
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-      {!addressOnly && (
-        <fieldset className="flex flex-col gap-2" disabled={busy}>
-          <legend className="text-[12px] text-muted-foreground">Login</legend>
-          {hasPassword && (
-            <label
-              htmlFor="setup-auth-keep"
-              className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-3 py-2"
-            >
-              <input
-                id="setup-auth-keep"
-                type="radio"
-                name="setup-auth"
-                value="keep"
-                checked={authMode === 'keep'}
-                onChange={() => {
-                  setAuthMode('keep')
-                  setAckNoPassword(false)
-                  setSaved(false)
-                }}
-                className="mt-1"
-              />
-              <span className="flex flex-col">
-                <strong className="text-[13px] text-foreground">Keep current password</strong>
-                <span className="text-[12px] text-muted-foreground">
-                  A login password is already set — leave it unchanged.
-                </span>
-              </span>
-            </label>
-          )}
-          <label
-            htmlFor="setup-auth-password"
-            className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-3 py-2"
+            }
           >
-            <input
-              id="setup-auth-password"
-              type="radio"
-              name="setup-auth"
+            <p role="alert">{reach.message}</p>
+            <p>Fix the URL above and save again, or keep it as it is.</p>
+          </Notice>
+        )}
+      </SetupField>
+      {!addressOnly && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <p id="setup-auth-label" className="type-secondary font-medium text-foreground">
+            Sign-in
+          </p>
+          <RadioGroup
+            aria-labelledby="setup-auth-label"
+            className={choices}
+            value={authMode}
+            disabled={busy}
+            onValueChange={(next) => chooseAuth(next as typeof authMode)}
+          >
+            {hasPassword && (
+              <SetupOption value="keep" title="Keep current password">
+                A password is already set. Leave it unchanged.
+              </SetupOption>
+            )}
+            <SetupOption
               value="password"
-              checked={authMode === 'password'}
-              onChange={() => {
-                setAuthMode('password')
-                setAckNoPassword(false)
-                setSaved(false)
-              }}
-              className="mt-1"
-            />
-            <span className="flex flex-col">
-              <strong className="text-[13px] text-foreground">
-                {hasPassword ? 'Change the login password' : 'Require a login password'}
-              </strong>
-              <span className="text-[12px] text-muted-foreground">
-                Recommended for reachable instances.
-              </span>
-            </span>
-          </label>
+              title={hasPassword ? 'Change the password' : 'Require a password'}
+            >
+              Recommended when other devices can reach this Podium.
+            </SetupOption>
+            <SetupOption value="open" title="Run without a password">
+              Only when access is already restricted, for example by a private network.
+            </SetupOption>
+          </RadioGroup>
           {authMode === 'password' && (
-            <div className="ml-6 flex flex-col gap-1">
-              <label htmlFor="setup-password" className="text-[12px] text-muted-foreground">
-                Login password
-              </label>
+            <SetupField label="Password" htmlFor="setup-password">
               <Input
                 id="setup-password"
                 type="password"
                 autoComplete="new-password"
-                placeholder="Password"
                 value={password}
+                disabled={busy}
                 onChange={(e) => {
                   setPassword(e.target.value)
                   setSaved(false)
                 }}
               />
-              <p className="text-[11px] text-muted-foreground">
-                Devices will need this password to connect.
-              </p>
-            </div>
+            </SetupField>
           )}
-          <label
-            htmlFor="setup-auth-open"
-            className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-3 py-2"
-          >
-            <input
-              id="setup-auth-open"
-              type="radio"
-              name="setup-auth"
-              value="open"
-              checked={authMode === 'open'}
-              onChange={() => {
-                setAuthMode('open')
-                setSaved(false)
-              }}
-              className="mt-1"
-            />
-            <span className="flex flex-col">
-              <strong className="text-[13px] text-foreground">Run without a Podium password</strong>
-              <span className="text-[12px] text-muted-foreground">
-                Use only when access is already restricted, for example by your private network.
-              </span>
-            </span>
-          </label>
           {authMode === 'open' && (
-            <Label className="ml-6 cursor-pointer items-start rounded-md border border-border px-3 py-2 text-[12px] text-muted-foreground">
+            <div className="flex items-start gap-2 type-secondary text-foreground">
               <Checkbox
+                id="setup-ack-open"
                 checked={ackNoPassword}
+                disabled={busy}
                 onCheckedChange={(checked) => {
                   setAckNoPassword(checked === true)
                   setSaved(false)
                 }}
               />
-              <span>
+              <label htmlFor="setup-ack-open" className="cursor-pointer text-pretty">
                 I understand that anyone who can reach this Podium URL can control agents and
                 shells.
-              </span>
-            </Label>
+              </label>
+            </div>
           )}
-        </fieldset>
+        </div>
       )}
-      {err && (
-        <p role="alert" className="text-[12px] text-destructive">
-          {err}
-        </p>
-      )}
-      <p role="status" className="min-h-4 text-[12px] text-success">
+      {err && <InlineError>{err}</InlineError>}
+      <p role="status" className="type-secondary text-success empty:hidden">
         {saved ? 'Network settings saved.' : ''}
       </p>
       <div className="flex items-center justify-between gap-2">
         {onBack ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+          <Button type="button" variant="ghost" onClick={onBack}>
             {addressOnly ? 'Cancel' : 'Back'}
           </Button>
         ) : (
@@ -656,7 +602,7 @@ function NetworkStepForm({
         )}
         <div className="flex items-center gap-2">
           {onSkip && (
-            <Button type="button" variant="outline" size="sm" onClick={onSkip}>
+            <Button type="button" variant="outline" onClick={onSkip}>
               Skip for now
             </Button>
           )}
@@ -686,6 +632,6 @@ function NetworkStepForm({
           </Button>
         </div>
       </div>
-    </div>
+    </NetworkFrame>
   )
 }

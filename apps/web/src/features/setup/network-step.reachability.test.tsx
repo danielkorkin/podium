@@ -66,7 +66,7 @@ function stubFetch(): void {
 /** Fill the fresh-instance form (password mode) and press the private button. */
 async function fillAndSubmit(url = URL): Promise<void> {
   fireEvent.change(await screen.findByLabelText(/podium url/i), { target: { value: url } })
-  fireEvent.change(screen.getByLabelText(/^login password$/i), { target: { value: 'hunter2' } })
+  fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'hunter2' } })
   fireEvent.click(screen.getByRole('button', { name: /^(finish|save network settings)$/i }))
 }
 
@@ -164,7 +164,7 @@ describe('NetworkStep advisory probe', () => {
     render(<NetworkStep embedded trpc={trpc} onSaved={onSaved} />)
 
     fireEvent.change(await screen.findByLabelText(/podium url/i), { target: { value: URL } })
-    fireEvent.change(screen.getByLabelText(/^login password$/i), { target: { value: 'hunter2' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'hunter2' } })
     fireEvent.click(screen.getByRole('button', { name: /save network settings/i }))
 
     // The round trip is a second or two: say so, on every commit path.
@@ -212,7 +212,7 @@ describe('NetworkStep advisory probe', () => {
     stubFetch()
     const fillPassword = async (): Promise<void> => {
       fireEvent.change(await screen.findByLabelText(/podium url/i), { target: { value: URL } })
-      fireEvent.change(screen.getByLabelText(/^login password$/i), { target: { value: 'hunter2' } })
+      fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'hunter2' } })
     }
 
     const okComplete = vi.fn().mockResolvedValue({ mode: 'all-in-one' })

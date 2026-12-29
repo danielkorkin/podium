@@ -112,7 +112,7 @@ describe('NetworkStep', () => {
     )
     expect(await screen.findByText(/choose how this url is exposed/i)).toBeTruthy()
     for (const radio of await screen.findAllByRole('radio', { name: /tailscale|reverse proxy/i })) {
-      expect((radio as HTMLInputElement).checked).toBe(false)
+      expect(radio.getAttribute('aria-checked')).toBe('false')
     }
   })
 
@@ -123,7 +123,7 @@ describe('NetworkStep', () => {
     fireEvent.change(await screen.findByLabelText(/podium url/i), {
       target: { value: 'https://box.tail.ts.net' },
     })
-    fireEvent.change(screen.getByLabelText(/^login password$/i), { target: { value: ' spaced ' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: ' spaced ' } })
     fireEvent.click(screen.getByRole('button', { name: /save network settings/i }))
     await waitFor(() =>
       expect(trpc.setup.complete.mutate).toHaveBeenCalledWith(
@@ -139,7 +139,7 @@ describe('NetworkStep', () => {
     fireEvent.change(await screen.findByLabelText(/podium url/i), {
       target: { value: 'https://box.tail.ts.net' },
     })
-    fireEvent.change(screen.getByLabelText(/^login password$/i), { target: { value: 'hunter2' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'hunter2' } })
     fireEvent.click(screen.getByRole('button', { name: /save network settings/i }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith(
@@ -162,10 +162,8 @@ describe('NetworkStep', () => {
         onSaved={onSaved}
       />,
     )
-    const keep = (await screen.findByRole('radio', {
-      name: /keep current password/i,
-    })) as HTMLInputElement
-    expect(keep.checked).toBe(true)
+    const keep = await screen.findByRole('radio', { name: /keep current password/i })
+    expect(keep.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: /save network settings/i }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(fetchMock).not.toHaveBeenCalled()
@@ -179,7 +177,7 @@ describe('NetworkStep', () => {
   it('shows no password box until auth.status has answered', () => {
     const trpc = fakeTrpc({ hasOwnCredential: true })
     render(<NetworkStep embedded trpc={trpc} onSaved={vi.fn()} />)
-    expect(screen.queryByLabelText(/login password/i)).toBeNull()
+    expect(screen.queryByLabelText(/^password$/i)).toBeNull()
     expect(screen.getByText(/loading/i)).toBeTruthy()
   })
 
@@ -193,11 +191,9 @@ describe('NetworkStep', () => {
     })
     render(<NetworkStep embedded trpc={trpc} onSaved={vi.fn()} />)
 
-    const serve = (await screen.findByRole('radio', {
-      name: /tailscale serve/i,
-    })) as HTMLInputElement
+    const serve = await screen.findByRole('radio', { name: /tailscale serve/i })
     expect(screen.getByRole('status').textContent).toBe('')
-    expect(serve.checked).toBe(true)
+    expect(serve.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: /save network settings/i }))
 
     await waitFor(() =>
@@ -217,7 +213,7 @@ describe('Access address-only takeover', () => {
       target: { value: 'https://new.example' },
     })
     expect(screen.queryByText('Login')).toBeNull()
-    expect(screen.queryByLabelText('Login password')).toBeNull()
+    expect(screen.queryByLabelText('Password')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Check and save' }))
     await waitFor(() =>
       expect(trpc.setup.complete.mutate).toHaveBeenCalledWith(

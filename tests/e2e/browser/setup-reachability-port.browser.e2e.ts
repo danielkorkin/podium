@@ -1,5 +1,5 @@
 /**
- * POD-1583: the first-run "Make this instance reachable" step must name the port this
+ * POD-1583: the first-run "Make this Podium reachable" step must name the port this
  * instance is ACTUALLY served on, not the hardcoded default (18787). The harness serves the
  * web UI on :8799, so a real browser load of the wizard is the honest test — a unit test that
  * passes a port in proves nothing about the wiring at the setup.commandFor call site.
@@ -27,7 +27,7 @@ test('reachability command names the port the instance is served on', async ({ p
   })
   await setup.getByRole('button', { name: 'Continue' }).click()
 
-  await expect(setup.getByRole('heading', { name: 'Make this instance reachable' })).toBeVisible({
+  await expect(setup.getByRole('heading', { name: 'Make this Podium reachable' })).toBeVisible({
     timeout: 15_000,
   })
 

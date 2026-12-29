@@ -1,11 +1,14 @@
 import type { BootRelevantConfigField } from '@podium/model'
 import type { PodiumMode } from '@podium/runtime'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
-import { makeTrpc, type Trpc } from '@/app/trpc'
+import { makeTrpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { InlineError, LoadingState, Notice } from '@/components/ui/states'
 import { navigateReload } from '@/lib/navigate'
 import { NetworkStep } from './network-step'
+import { SetupField, SetupOption, SetupPage } from './SetupPage'
 
 export { NetworkStep, quickTunnelWarning, reachablePort } from './network-step'
 
@@ -25,19 +28,19 @@ const MODES: { id: SetupMode; title: string; blurb: string; needsServer: boolean
     id: 'server',
     title: 'Set up a hub for your other machines',
     blurb:
-      'This box hosts the app; your agents run on the machines that connect to it — not here. Best for an always-on server or VPS.',
+      'The app runs here. Agents run on the machines you connect to it, not on this one. Best for an always-on server or VPS.',
     needsServer: false,
   },
   {
     id: 'daemon',
     title: 'Add this machine to a Podium you already run',
-    blurb: 'It runs agents here and connects to your existing server. Paste its join code.',
+    blurb: 'Agents run here, and your existing server shows them. Paste its join code.',
     needsServer: true,
   },
   {
     id: 'client',
     title: 'Just open a Podium running elsewhere',
-    blurb: 'This machine only opens the app — it runs no agents. Enter the server’s URL.',
+    blurb: 'This machine only opens the app and runs no agents. Enter the server’s URL.',
     needsServer: true,
   },
 ]
@@ -174,97 +177,107 @@ export function SetupView({
 
   if (blockedState === 'restart-required') {
     return (
-      <div className="setup-view mx-auto flex max-w-lg flex-col gap-4 p-6">
-        <div>
-          <h1 className="font-semibold text-foreground text-lg">
-            Setup is saved; Podium needs to restart
-          </h1>
-          <p className="text-[13px] text-muted-foreground">
-            Podium is running with the settings it started up with. A restart adopts what is saved.
-            Nothing needs to be entered again.
+      <SetupPage
+        wordmark
+        size="md"
+        className="setup-view"
+        title="Setup is saved; Podium needs to restart"
+        description="Podium is running with the settings it started up with. A restart adopts what is saved. Nothing needs to be entered again."
+      >
+        {/* NAMING THE STALE SETTING (POD-2766). "Something changed, restart" is
+            what an operator got before, and it left them unable to tell an
+            intended change from one an unrelated call made by accident — which
+            is exactly how this state was reached. */}
+        {staleFields && staleFields.length > 0 ? (
+          <p className="type-primary text-muted-foreground">
+            Waiting to take effect:{' '}
+            {staleFields.map((field) => STALE_FIELD_LABELS[field]).join(', ')}.
           </p>
-          {/* NAMING THE STALE SETTING (POD-2766). "Something changed, restart" is
-              what an operator got before, and it left them unable to tell an
-              intended change from one an unrelated call made by accident — which
-              is exactly how this state was reached. */}
-          {staleFields && staleFields.length > 0 ? (
-            <p className="mt-2 text-[13px] text-muted-foreground">
-              Waiting to take effect:{' '}
-              {staleFields.map((field) => STALE_FIELD_LABELS[field]).join(', ')}.
-            </p>
-          ) : null}
-        </div>
+        ) : null}
+        {activationNote ? (
+          <p role="status" className="type-primary text-muted-foreground">
+            {activationNote}
+          </p>
+        ) : null}
+        {error ? <InlineError>{error}</InlineError> : null}
         {/* THE REMEDY, ON THE SAME SCREEN AS THE PROBLEM. The desktop shell
             restarts its own process; a browser talking to a server asks the
             server to restart itself through the control plane, which stays open
             while the data plane is blocked. The reload is the last resort for a
             server too old to offer either. */}
-        {desktopRestart ? (
-          <Button type="button" onClick={desktopRestart}>
-            Restart Podium
+        <div className="flex flex-wrap gap-2">
+          {desktopRestart ? (
+            <Button type="button" onClick={desktopRestart}>
+              Restart Podium
+            </Button>
+          ) : (
+            <Button type="button" disabled={busy} onClick={activateNow}>
+              {busy ? 'Restarting…' : 'Restart Podium now'}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigateReload('setup', 'setup-retry')}
+          >
+            Retry
           </Button>
-        ) : (
-          <Button type="button" disabled={busy} onClick={activateNow}>
-            {busy ? 'Restarting…' : 'Restart Podium now'}
-          </Button>
-        )}
-        {activationNote ? (
-          <p className="text-[13px] text-muted-foreground">{activationNote}</p>
-        ) : null}
-        {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => navigateReload('setup', 'setup-retry')}
-        >
-          Retry
-        </Button>
-      </div>
+        </div>
+      </SetupPage>
     )
   }
 
   if (blockedState === 'remote-setup') {
     return (
-      <div className="setup-view mx-auto flex max-w-lg flex-col gap-4 p-6">
-        <div>
-          <h1 className="font-semibold text-foreground text-lg">Finish setup on the server</h1>
-          <p className="text-[13px] text-muted-foreground">
+      <SetupPage
+        wordmark
+        size="md"
+        className="setup-view"
+        title="Finish setup on the server"
+        description={
+          <>
             This Podium is online, but setup must be completed from the machine that runs it. On
-            that machine, run <code>podium setup</code>, finish access and login choices, then retry
-            here.
-          </p>
-        </div>
+            that machine, run <code className="font-mono text-foreground">podium setup</code>,
+            finish the access and sign-in choices, then retry here.
+          </>
+        }
+      >
         <Button
           type="button"
-          variant="outline"
+          className="self-start"
           onClick={() => navigateReload('setup', 'setup-retry')}
         >
           Retry
         </Button>
-      </div>
+      </SetupPage>
     )
   }
 
   if (step === 'local') {
     return (
-      <div className="setup-view mx-auto flex max-w-lg flex-col gap-4 p-6">
-        <div>
-          <h1 className="font-semibold text-foreground text-lg">Starting Podium on this machine</h1>
-          <p className="text-[13px] text-muted-foreground">
-            Setting up the local app and agent runtime…
-          </p>
-        </div>
-        {error && (
+      <SetupPage
+        wordmark
+        size="md"
+        className="setup-view"
+        title="Starting Podium on this machine"
+        description="Getting the app and your agents ready."
+      >
+        {error ? (
           <>
-            <p role="alert" className="text-[12px] text-destructive">
-              {error}
-            </p>
-            <Button type="button" variant="outline" onClick={() => setStep('mode')}>
+            <InlineError>{error}</InlineError>
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              onClick={() => setStep('mode')}
+            >
               Open advanced setup
             </Button>
           </>
+        ) : (
+          <LoadingState inline label="Starting…" />
         )}
-      </div>
+      </SetupPage>
     )
   }
 
@@ -286,39 +299,26 @@ export function SetupView({
   }
 
   return (
-    <div className="setup-view mx-auto flex max-w-lg flex-col gap-4 p-6">
-      <div>
-        <h1 className="font-semibold text-foreground text-lg">Welcome to Podium</h1>
-        <p className="text-[13px] text-muted-foreground">How should this install run?</p>
-      </div>
-      <fieldset className="flex flex-col gap-2">
+    <SetupPage
+      wordmark
+      size="md"
+      className="setup-view"
+      title="Welcome to Podium"
+      description="How should this install run?"
+    >
+      <RadioGroup
+        aria-label="How should this install run?"
+        value={mode}
+        onValueChange={(next) => setMode(next as SetupMode)}
+      >
         {MODES.map((m) => (
-          <label
-            key={m.id}
-            htmlFor={`mode-${m.id}`}
-            className="mode-option flex cursor-pointer items-start gap-2 rounded-md border border-border px-3 py-2"
-          >
-            <input
-              type="radio"
-              name="mode"
-              value={m.id}
-              id={`mode-${m.id}`}
-              checked={mode === m.id}
-              onChange={() => setMode(m.id)}
-              className="mt-1"
-            />
-            <span className="flex flex-col">
-              <strong className="text-[13px] text-foreground">{m.title}</strong>
-              <span className="blurb text-[12px] text-muted-foreground">{m.blurb}</span>
-            </span>
-          </label>
+          <SetupOption key={m.id} value={m.id} title={m.title}>
+            {m.blurb}
+          </SetupOption>
         ))}
-      </fieldset>
+      </RadioGroup>
       {needsServerUrl && (
-        <div className="flex flex-col gap-1">
-          <label htmlFor="server-url" className="text-[12px] text-muted-foreground">
-            Server URL
-          </label>
+        <SetupField label="Server URL" htmlFor="server-url">
           <Input
             id="server-url"
             type="text"
@@ -326,59 +326,55 @@ export function SetupView({
             value={serverUrl}
             onChange={(e) => setServerUrl(e.target.value)}
           />
-        </div>
+        </SetupField>
       )}
       {needsJoinCode && (
-        <div className="flex flex-col gap-1">
-          <label htmlFor="join-code" className="text-[12px] text-muted-foreground">
-            Join code
-          </label>
+        <SetupField
+          label="Join code"
+          htmlFor="join-code"
+          helpId="join-code-help"
+          help="On the server, open Settings › Machines and choose Add a machine. The code carries the server’s address."
+        >
           <Input
             id="join-code"
             type="text"
-            placeholder="paste the code from the server's Machines → Add machine"
+            aria-describedby="join-code-help"
+            placeholder="Paste the join code"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value)}
           />
-          <p className="text-[11px] text-muted-foreground">
-            One code carries the server URL and pairing code.
-          </p>
+        </SetupField>
+      )}
+      {error && <InlineError>{error}</InlineError>}
+      {joinWarning && (
+        <div role="alert">
+          <Notice tone="warning" title="Joined, but the server’s address can change">
+            {joinWarning}
+          </Notice>
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-[12px] text-destructive">
-          {error}
-        </p>
-      )}
-      {joinWarning && (
-        <div className="flex flex-col gap-2">
-          <p
-            role="alert"
-            className="rounded-md border border-border px-3 py-2 text-[12px] text-amber-500"
-          >
-            {joinWarning}
-          </p>
+      <div className="flex justify-end">
+        {joinWarning ? (
           <Button type="button" onClick={onSaved}>
             Continue anyway
           </Button>
-        </div>
-      )}
-      {joinWarning ? null : mode === 'all-in-one' || mode === 'server' ? (
-        // Both host modes go through the reachability step (URL + password).
-        <Button type="button" onClick={() => setStep('network')}>
-          Continue
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          disabled={
-            busy || (needsJoinCode && !joinCode.trim()) || (needsServerUrl && !serverUrl.trim())
-          }
-          onClick={() => void save()}
-        >
-          {busy ? 'Saving…' : 'Save & start'}
-        </Button>
-      )}
-    </div>
+        ) : mode === 'all-in-one' || mode === 'server' ? (
+          // Both host modes go through the reachability step (URL + password).
+          <Button type="button" onClick={() => setStep('network')}>
+            Continue
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            disabled={
+              busy || (needsJoinCode && !joinCode.trim()) || (needsServerUrl && !serverUrl.trim())
+            }
+            onClick={() => void save()}
+          >
+            {busy ? 'Saving…' : 'Save and start'}
+          </Button>
+        )}
+      </div>
+    </SetupPage>
   )
 }

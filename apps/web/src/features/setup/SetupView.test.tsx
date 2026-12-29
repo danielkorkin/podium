@@ -242,14 +242,14 @@ describe('SetupView', () => {
     expect(trpcMock.options).toHaveBeenCalled()
     expect(view.getByText('tailscale funnel 18787')).toBeTruthy()
     expect(
-      (view.getByRole('radio', { name: /require a login password/i }) as HTMLInputElement).checked,
-    ).toBe(true)
+      view.getByRole('radio', { name: /require a password/i }).getAttribute('aria-checked'),
+    ).toBe('true')
     expect(view.queryByText(/I understand that anyone who can reach this Podium URL/i)).toBeNull()
 
     fireEvent.change(view.getByLabelText(/podium url/i), {
       target: { value: 'https://box.ts.net' },
     })
-    fireEvent.click(view.getByRole('radio', { name: /run without a podium password/i }))
+    fireEvent.click(view.getByRole('radio', { name: /run without a password/i }))
     expect((view.getByRole('button', { name: /finish/i }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(view.getByText(/I understand that anyone who can reach this Podium URL/i))
     await act(async () => {
@@ -278,7 +278,7 @@ describe('SetupView', () => {
     fireEvent.change(view.getByLabelText(/podium url/i), {
       target: { value: 'https://box.ts.net' },
     })
-    fireEvent.change(view.getByLabelText(/^login password$/i), {
+    fireEvent.change(view.getByLabelText(/^password$/i), {
       target: { value: 'launch-code' },
     })
     await act(async () => {
@@ -305,8 +305,8 @@ describe('SetupView', () => {
     })
     // Defaults to "Keep current password" — just set the URL and finish.
     expect(
-      (view.getByRole('radio', { name: /keep current password/i }) as HTMLInputElement).checked,
-    ).toBe(true)
+      view.getByRole('radio', { name: /keep current password/i }).getAttribute('aria-checked'),
+    ).toBe('true')
     fireEvent.change(view.getByLabelText(/podium url/i), {
       target: { value: 'https://box.ts.net' },
     })
@@ -441,7 +441,7 @@ describe('SetupView', () => {
     fireEvent.change(view.getByLabelText(/podium url/i), {
       target: { value: 'https://relay.ts.net' },
     })
-    fireEvent.change(view.getByLabelText(/^login password$/i), { target: { value: 'pw' } })
+    fireEvent.change(view.getByLabelText(/^password$/i), { target: { value: 'pw' } })
     await act(async () => {
       fireEvent.click(view.getByRole('button', { name: /finish/i }))
       await flush()
@@ -475,7 +475,7 @@ describe('SetupView', () => {
       fireEvent.change(view.getByLabelText(/podium url/i), {
         target: { value: 'https://box.ts.net' },
       })
-      fireEvent.change(view.getByLabelText(/^login password$/i), { target: { value: 'pw' } })
+      fireEvent.change(view.getByLabelText(/^password$/i), { target: { value: 'pw' } })
       await act(async () => {
         fireEvent.click(view.getByRole('button', { name: /finish/i }))
         await flush()
