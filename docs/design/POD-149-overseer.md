@@ -105,8 +105,9 @@ person or the overseer only), `repo`, `machine`, `plan` and `none`. An ordinary 
 subtree, and the repo, machine and plan its own session uses. Rights are checked again at delivery.
 
 **New fields.** `filter` (declared per event), `once`, `expiresAt`, `groupMs`, `wake`, `note` (returned
-with every notice, so the agent remembers why it asked). A session's monitors end with the session;
-the overseer's end with the run.
+with every notice, so the agent remembers why it asked). A session's monitors stop when it exits
+and return if it is continued, without replaying what it missed; a parked session's still fire. Deleting
+the session deletes them. The overseer's end for good with the run.
 
 **Delivery.**
 - A match writes a row in `monitor_notices`, unique per (monitor, occurrence). It does not use the
