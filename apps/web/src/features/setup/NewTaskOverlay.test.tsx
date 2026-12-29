@@ -8,7 +8,14 @@ import {
 import { NewTaskOverlay } from './NewTaskOverlay'
 
 vi.mock('./ColdStartComposer', () => ({
-  ColdStartComposer: () => <textarea aria-label="prompt" />,
+  ColdStartComposer: ({ saveStage, onSaved }: { saveStage?: string; onSaved?: () => void }) => (
+    <>
+      <textarea aria-label="prompt" />
+      <button type="button" onClick={onSaved}>
+        save to {saveStage ?? 'backlog'}
+      </button>
+    </>
+  ),
 }))
 
 afterEach(() => {
@@ -28,7 +35,7 @@ function opener(): HTMLButtonElement {
 describe('the New task overlay', () => {
   it('Cancel restores the view it switched from and hands focus back', () => {
     const button = opener()
-    openNewTaskOverlay({ view: 'issues', selectedIssueId: 'iss_a', returnFocus: button })
+    openNewTaskOverlay({ view: 'settings', selectedIssueId: 'iss_a', returnFocus: button })
     const setView = vi.fn()
     render(
       <NewTaskOverlay
@@ -42,8 +49,47 @@ describe('the New task overlay', () => {
     fireEvent.click(screen.getByTestId('new-task-cancel'))
 
     expect(newTaskOverlayOrigin()).toBeNull()
-    expect(setView).toHaveBeenCalledWith('issues')
+    expect(setView).toHaveBeenCalledWith('settings')
     expect(document.activeElement).toBe(button)
+  })
+
+  it('opens over the board, and saving hands the board back', () => {
+    const button = opener()
+    openNewTaskOverlay({
+      view: 'issues',
+      selectedIssueId: null,
+      returnFocus: button,
+      stage: 'planning',
+    })
+    const setView = vi.fn()
+    render(
+      <NewTaskOverlay selectedIssueId={null} view="issues" baseView="issues" setView={setView} />,
+    )
+    expect(newTaskOverlayOrigin()).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'save to planning' }))
+
+    expect(newTaskOverlayOrigin()).toBeNull()
+    expect(setView).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('steps aside when the screen under it changes', () => {
+    openNewTaskOverlay({ view: 'issues', selectedIssueId: null, returnFocus: null })
+    const props = { selectedIssueId: null, setView: vi.fn() }
+    const shown = render(<NewTaskOverlay {...props} view="issues" baseView="issues" />)
+    expect(newTaskOverlayOrigin()).not.toBeNull()
+    shown.rerender(<NewTaskOverlay {...props} view="workflows" baseView="workflows" />)
+    expect(newTaskOverlayOrigin()).toBeNull()
+  })
+
+  it('waits for a sheet to close over another screen before it settles', () => {
+    openNewTaskOverlay({ view: 'settings', selectedIssueId: null, returnFocus: null })
+    const props = { selectedIssueId: null, setView: vi.fn() }
+    const shown = render(<NewTaskOverlay {...props} view="settings" baseView="issues" />)
+    expect(newTaskOverlayOrigin()).not.toBeNull()
+    shown.rerender(<NewTaskOverlay {...props} view="workspace" baseView="workspace" />)
+    expect(newTaskOverlayOrigin()).not.toBeNull()
   })
 
   it('Esc closes it, leaving the view alone when it never changed', () => {
@@ -124,16 +170,16 @@ describe('the New task overlay', () => {
       />,
     )
     const cancel = screen.getByTestId('new-task-cancel')
-    const prompt = screen.getByLabelText('prompt')
+    const last = screen.getByRole('button', { name: /save to/ })
     const rail = document.createElement('button')
     document.body.append(rail)
 
     // Tab off the last control wraps to the first; Shift+Tab off the first wraps back.
-    prompt.focus()
-    fireEvent.keyDown(prompt, { key: 'Tab' })
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
     expect(document.activeElement).toBe(cancel)
     fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(prompt)
+    expect(document.activeElement).toBe(last)
     // Focus somewhere outside is pulled back in.
     rail.focus()
     fireEvent.keyDown(rail, { key: 'Tab' })

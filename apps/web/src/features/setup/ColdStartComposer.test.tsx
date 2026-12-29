@@ -31,6 +31,7 @@ const styles = readAppStyles()
 
 const create = vi.fn()
 const start = vi.fn()
+const update = vi.fn(async (_input: Record<string, unknown>) => ({}))
 const focusIssueSession = vi.fn(async () => null)
 const setPanelMode = vi.fn()
 const setSelectedIssueId = vi.fn()
@@ -120,7 +121,11 @@ const store = {
         })),
       },
     },
-    issues: { create: { mutate: create }, start: { mutate: start } },
+    issues: {
+      create: { mutate: create },
+      update: { mutate: update },
+      start: { mutate: start },
+    },
     sessions: { uploadImage: { mutate: uploadImage }, giveSecret: { mutate: giveSecret } },
   },
 }
@@ -150,6 +155,7 @@ afterEach(() => {
   store.machines.splice(1)
   create.mockReset()
   start.mockReset()
+  update.mockClear()
   focusIssueSession.mockReset()
   focusIssueSession.mockResolvedValue(null)
   setPanelMode.mockClear()
@@ -286,6 +292,69 @@ describe('ColdStartComposer', () => {
 
     expect(screen.getByRole('heading', { name: /First task in podium/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Project: podium' })).toBeTruthy()
+  })
+
+  describe('Save for later', () => {
+    const write = (value: string): void => {
+      fireEvent.change(screen.getByLabelText('What do you want to work on?'), { target: { value } })
+    }
+    const text = (): string =>
+      (screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement).value
+
+    it('files the words as a task and starts nothing', async () => {
+      create.mockResolvedValue({ id: 'iss_saved' })
+      const onSaved = vi.fn()
+      render(<ColdStartComposer first={false} onSaved={onSaved} />)
+      // Nothing to save yet, so nothing is offered.
+      expect(screen.queryByTestId('cold-start-save')).toBeNull()
+      write('Fix the flaky login test\n\nIt fails on Mondays.')
+      fireEvent.click(screen.getByRole('button', { name: 'Save for later' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(create.mock.calls[0]?.[0]).toMatchObject({
+        repoPath: '/work/podium',
+        title: 'Fix the flaky login test',
+        description: 'Fix the flaky login test\n\nIt fails on Mondays.',
+        startNow: false,
+      })
+      expect(update).not.toHaveBeenCalled()
+      expect(spawnDraftAgent).not.toHaveBeenCalled()
+      expect(setView).not.toHaveBeenCalled()
+      expect(text()).toBe('')
+    })
+
+    it('files it in the column it was opened from, without repeating a one-line title', async () => {
+      create.mockResolvedValue({ id: 'iss_saved' })
+      render(<ColdStartComposer first={false} saveStage="planning" />)
+      write('Fix the flaky login test')
+      fireEvent.click(screen.getByRole('button', { name: 'Save to Planning' }))
+      await waitFor(() => expect(update).toHaveBeenCalled())
+      expect(create.mock.calls[0]?.[0]).not.toHaveProperty('description')
+      expect(update.mock.calls[0]?.[0]).toMatchObject({
+        id: 'iss_saved',
+        patch: { stage: 'planning' },
+      })
+    })
+
+    it('keeps the words and says why when it could not be saved', async () => {
+      create.mockRejectedValue(new Error('The server is away.'))
+      const onSaved = vi.fn()
+      render(<ColdStartComposer first={false} onSaved={onSaved} />)
+      write('Fix the flaky login test')
+      fireEvent.click(screen.getByRole('button', { name: 'Save for later' }))
+      expect(await screen.findByText(/The server is away/)).toBeTruthy()
+      expect(text()).toBe('Fix the flaky login test')
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+
+    it('does not drop an attached file', async () => {
+      render(<ColdStartComposer first={false} />)
+      write('Match this drawing')
+      attach(new File(['x'], 'drawing.png', { type: 'image/png' }))
+      await waitForAttachment('drawing.png')
+      fireEvent.click(screen.getByRole('button', { name: 'Save for later' }))
+      expect(await screen.findByText(/need an agent to go to/)).toBeTruthy()
+      expect(create).not.toHaveBeenCalled()
+    })
   })
 
   it('starts the prompt in a draft issue for the agent to name', async () => {

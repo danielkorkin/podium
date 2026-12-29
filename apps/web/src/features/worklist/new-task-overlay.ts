@@ -7,15 +7,17 @@
  * position were gone, and backing out meant finding the task again by hand.
  *
  * The overlay leaves all of that mounted and untouched underneath. Opening it
- * records only what it changes itself (the main view, if it had to switch to
- * the workspace) and where focus was; closing it puts those two back. Nothing
- * else needs restoring because nothing else was changed.
+ * records only what it changes itself (the main view, if a sheet like Settings
+ * had to close for it) and where focus was; closing it puts those two back.
+ * Nothing else needs restoring because nothing else was changed: over Tasks,
+ * the board keeps its search, filters and scroll.
  *
  * It is device-local, in-memory state: a reload lands on the screen that was
  * behind it, and the prompt survives in the composer's own persisted draft.
  */
 
 import type { MainView } from '@podium/client-core/ui-state'
+import type { IssueStage } from '@podium/model/browser'
 import { useSyncExternalStore } from 'react'
 
 export interface NewTaskOverlayOrigin {
@@ -26,6 +28,8 @@ export interface NewTaskOverlayOrigin {
   selectedIssueId: string | null
   /** Where focus was, so cancel hands it back. */
   returnFocus: HTMLElement | null
+  /** The board column it was opened from: where Save for later files it. */
+  stage?: IssueStage
 }
 
 let origin: NewTaskOverlayOrigin | null = null
@@ -59,6 +63,14 @@ export function closeNewTaskOverlay(): NewTaskOverlayOrigin | null {
 
 export function newTaskOverlayOrigin(): NewTaskOverlayOrigin | null {
   return origin
+}
+
+export function useNewTaskOverlayStage(): IssueStage | undefined {
+  return useSyncExternalStore(
+    subscribe,
+    () => origin?.stage,
+    () => undefined,
+  )
 }
 
 export function useNewTaskOverlayOpen(): boolean {

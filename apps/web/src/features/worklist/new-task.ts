@@ -27,8 +27,9 @@ import { useDeviceState, useUiValue } from '@podium/client-core/react'
 
 import { restoreWaitingTask } from '@podium/client-core/sent-task'
 import { FIRST_TASK_ACTIVATION_DRAFT_KEY } from '@podium/client-core/ui-state'
-import { machinePathsEqual } from '@podium/model/browser'
+import { type IssueStage, machinePathsEqual } from '@podium/model/browser'
 import { useEffect, useRef } from 'react'
+import { isOverlayView } from '@/app/shell-state'
 import {
   EMPTY_FIRST_TASK_DRAFT,
   persistFirstTaskDraft,
@@ -38,8 +39,9 @@ import { nativeDesktopBridge } from '@/lib/nativeDesktop'
 import { newTaskOverlayOrigin, openNewTaskOverlay } from './new-task-overlay'
 
 export interface NewTask {
-  /** Take the shell to a blank mission. `repoPath` preselects the project. */
-  startNewTask: (repoPath?: string) => void
+  /** Open the New task box. `repoPath` preselects the project; `stage` is the
+   *  board column a task saved for later goes to. */
+  startNewTask: (repoPath?: string, stage?: IssueStage) => void
 }
 
 export function useNewTask(
@@ -59,7 +61,7 @@ export function useNewTask(
     setView: useUiValue('setView'),
   }
 
-  const startNewTask = (repoPath?: string): void => {
+  const startNewTask = (repoPath?: string, stage?: IssueStage): void => {
     // THE PROMPT SURVIVES A CANCEL (POD-2082). Esc and Cancel close the overlay
     // and nothing else, so reopening New task shows the half-written prompt
     // again; only a Start clears it (the composer does, once the launch
@@ -112,14 +114,15 @@ export function useNewTask(
       })
     }
     // Opened over the current screen, which stays mounted and selected
-    // underneath; only the view is switched, and only if it has to be.
+    // underneath. Only a sheet over it (Settings, Usage) has to close.
     const active = document.activeElement
     openNewTaskOverlay({
       view,
       selectedIssueId,
       returnFocus: active instanceof HTMLElement && active !== document.body ? active : null,
+      ...(stage ? { stage } : {}),
     })
-    if (view !== 'workspace') setView('workspace')
+    if (isOverlayView(view)) setView('workspace')
   }
 
   // ⌘N — the chord the spawn row used to answer with a spawn (POD-790). Two

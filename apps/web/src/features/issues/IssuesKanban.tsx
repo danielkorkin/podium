@@ -545,9 +545,11 @@ const IssueColumn = memo(function IssueColumn({
               <ChevronsRightLeft aria-hidden="true" />
             </IconButton>
           )}
-          <IconButton label={`New task in ${label}`} size="xs" onClick={createInStage}>
-            <Plus aria-hidden="true" />
-          </IconButton>
+          {stage !== 'done' && (
+            <IconButton label={`New task in ${label}`} size="xs" onClick={createInStage}>
+              <Plus aria-hidden="true" />
+            </IconButton>
+          )}
         </span>
       </div>
 

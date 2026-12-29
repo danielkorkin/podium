@@ -1,18 +1,25 @@
 /**
- * THE NEW TASK OVERLAY (POD-2079) — the cold-start composer laid over the
- * workspace column instead of replacing it. See `new-task-overlay.ts` for the
+ * THE NEW TASK OVERLAY (POD-2079) — the one New task box, laid over whatever
+ * screen is up (a task, the board) instead of replacing it. See `new-task-overlay.ts` for the
  * state and why nothing behind it needs restoring.
  *
- * Three ways out, and only Cancel puts the old screen back:
+ * Four ways out, and the first two put the old screen back:
  *  - Cancel / Esc: close, restore the view it switched from, return focus.
+ *  - Save for later: the same, and the task is filed.
  *  - A launch: the composer selects the new task; the overlay just goes.
- *  - Navigation: anything that changes the selection or leaves the workspace
- *    (a sidebar row, the Tasks tab) means the operator went somewhere else, so
+ *  - Navigation: anything that changes the selection or the screen under it
+ *    (a sidebar row, another tab) means the operator went somewhere else, so
  *    the overlay steps aside rather than covering where they went.
  */
 import type { MainView } from '@podium/client-core/ui-state'
-import { type JSX, Suspense, useEffect } from 'react'
-import { closeNewTaskOverlay, newTaskOverlayOrigin } from '@/features/worklist/new-task-overlay'
+import { type JSX, Suspense, useEffect, useRef } from 'react'
+import { isOverlayView } from '@/app/shell-state'
+import { Kbd } from '@/components/ui/kbd'
+import {
+  closeNewTaskOverlay,
+  newTaskOverlayOrigin,
+  useNewTaskOverlayStage,
+} from '@/features/worklist/new-task-overlay'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
 
@@ -93,11 +100,16 @@ export function NewTaskOverlay({
   baseView: MainView
   setView: (view: MainView) => void
 }): JSX.Element {
-  // Navigation away closes without restoring.
+  const stage = useNewTaskOverlayStage()
+  // Navigation away closes without restoring. The screen it opened over is the
+  // view itself, or the workspace once a sheet over it has closed.
+  const reached = useRef(false)
   useEffect(() => {
     const origin = newTaskOverlayOrigin()
     if (!origin) return
-    if (selectedIssueId !== origin.selectedIssueId || baseView !== 'workspace')
+    const base = isOverlayView(origin.view) ? 'workspace' : origin.view
+    if (baseView === base) reached.current = true
+    if (selectedIssueId !== origin.selectedIssueId || (reached.current && baseView !== base))
       closeNewTaskOverlay()
   }, [selectedIssueId, baseView])
 
@@ -125,10 +137,16 @@ export function NewTaskOverlay({
         onClick={() => cancelNewTaskOverlay(setView, view)}
       >
         Cancel
-        <kbd>Esc</kbd>
+        <Kbd>Esc</Kbd>
       </button>
       <Suspense fallback={null}>
-        <ColdStartComposer first={false} autoFocus onLaunched={closeNewTaskOverlay} />
+        <ColdStartComposer
+          first={false}
+          autoFocus
+          onLaunched={closeNewTaskOverlay}
+          saveStage={stage}
+          onSaved={() => cancelNewTaskOverlay(setView, view)}
+        />
       </Suspense>
     </div>
   )

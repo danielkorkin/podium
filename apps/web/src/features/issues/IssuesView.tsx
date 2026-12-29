@@ -31,6 +31,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { type Segment, SegmentedControl } from '@/components/ui/segmented'
 import { EmptyState } from '@/components/ui/states'
+import { useNewTask } from '@/features/worklist/new-task'
+import { useNewTaskOverlayOpen } from '@/features/worklist/new-task-overlay'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
@@ -84,7 +86,6 @@ import {
   issuesKeyReduce,
 } from './issues-keys'
 import type { IssuesDisplayPatch } from './issues-view-model'
-import { NewIssueDialog } from './NewIssueDialog'
 import { PoolIssuePage } from './pool-issue-page'
 import { useCloseTask } from './use-close-task'
 import { useLabelPool } from './use-label-pool'
@@ -129,8 +130,17 @@ export function IssuesView(): JSX.Element {
     readIssuesDisplay,
     writeIssuesDisplay,
   )
-  const [creating, setCreating] = useState<null | { stage?: IssueStage }>(null)
   const [filter, setFilter] = useState<BoardFilter>({})
+  // One New task box for the whole app. It opens over this view, which keeps its
+  // search, filters and scroll while it is hidden underneath.
+  const { startNewTask } = useNewTask()
+  const newTaskOpen = useNewTaskOverlayOpen()
+  // Showing one project, a new task is for that project: anywhere else it would
+  // land out of sight.
+  const shownProject = filter.projectPaths?.length === 1 ? filter.projectPaths[0] : undefined
+  const newTask = (stage?: IssueStage): void => startNewTask(shownProject, stage)
+  const newTaskRef = useRef(newTask)
+  newTaskRef.current = newTask
   // Assigned to and Show agent tasks are the member's own saved filters
   // (POD-6294); the other facets belong to this screen. The Tasks view owns the
   // roster's demand while shown; on a one-member instance it stays unshared and
@@ -243,7 +253,7 @@ export function IssuesView(): JSX.Element {
     (id: IssueId): void => runMut(issueWrites(trpc).promote.mutate({ id })),
     [runMut, trpc],
   )
-  const createInStage = useCallback((stage: IssueStage): void => setCreating({ stage }), [])
+  const createInStage = useCallback((stage: IssueStage): void => newTaskRef.current(stage), [])
   // `approve & start` and `archive` left this file with the card's three-button
   // bar (POD-591). They are not lost: both are on the right-click menu, which
   // acts on a selection rather than on one card, and that is where a decision
@@ -308,7 +318,7 @@ export function IssuesView(): JSX.Element {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (openIssueId || event.metaKey || event.ctrlKey || event.altKey) return
+      if (openIssueId || newTaskOpen || event.metaKey || event.ctrlKey || event.altKey) return
       const element = document.activeElement as HTMLElement | null
       if (
         element &&
@@ -334,7 +344,7 @@ export function IssuesView(): JSX.Element {
           return
         case 'create':
           event.preventDefault()
-          setCreating({})
+          newTaskRef.current()
           return
         case 'open':
           if (!focusRef.current) return
@@ -357,7 +367,7 @@ export function IssuesView(): JSX.Element {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatchKey, openIssueId, setOpenIssueId])
+  }, [dispatchKey, newTaskOpen, openIssueId, setOpenIssueId])
 
   useEffect(() => {
     if (!focusId) return
@@ -499,49 +509,51 @@ export function IssuesView(): JSX.Element {
           They pass the slot's test — their scope is the whole mode and no column
           owns them — and before this they paid for that with two full-bleed bars
           and an H1 restating the mode tab. The board keeps the vertical budget. */}
-      <ToolbarSlot>
-        <div className="topbar-tools" data-testid="tasks-toolbar">
-          <ScreenRefreshMark refreshing={refreshing} />
-          <Input
-            value={filter.text ?? ''}
-            onChange={(event) => setFilter({ ...filter, text: event.target.value || undefined })}
-            placeholder="Search title or ID"
-            aria-label="Search tasks"
-            // Wide enough to read its own placeholder at every desktop width.
-            className="h-7 min-w-[180px] flex-[0_1_240px] type-secondary"
-          />
-          <FilterMenu
-            filter={filter}
-            onChange={setFilter}
-            assignedTo={savedFilters.assignedTo}
-            onAssignedTo={(assignedTo) => setSavedFilters({ assignedTo, showAgentTasks })}
-            showAgentTasks={showAgentTasks}
-            onShowAgentTasks={(show) =>
-              setSavedFilters({ assignedTo: savedFilters.assignedTo, showAgentTasks: show })
-            }
-            roster={roster}
-            count={filterCount}
-            projectPaths={catalog.projectPaths}
-            onOpenChange={setFilterMenuOpen}
-            onReset={() => {
-              setFilter(filter.text !== undefined ? { text: filter.text } : {})
-              setSavedFilters({ ...DEFAULT_ISSUES_FILTERS })
-            }}
-          />
-          <DisplayMenu display={display} onChange={updateDisplay} />
-          {!isMobile && (
-            <SegmentedControl
-              label="Layout"
-              size="sm"
-              iconOnly
-              value={display.layout}
-              onValueChange={(layout) => updateDisplay({ layout })}
-              options={LAYOUT_OPTIONS}
-              className="flex-none flex-nowrap"
+      {!newTaskOpen && (
+        <ToolbarSlot>
+          <div className="topbar-tools" data-testid="tasks-toolbar">
+            <ScreenRefreshMark refreshing={refreshing} />
+            <Input
+              value={filter.text ?? ''}
+              onChange={(event) => setFilter({ ...filter, text: event.target.value || undefined })}
+              placeholder="Search title or ID"
+              aria-label="Search tasks"
+              // Wide enough to read its own placeholder at every desktop width.
+              className="h-7 min-w-[180px] flex-[0_1_240px] type-secondary"
             />
-          )}
-        </div>
-      </ToolbarSlot>
+            <FilterMenu
+              filter={filter}
+              onChange={setFilter}
+              assignedTo={savedFilters.assignedTo}
+              onAssignedTo={(assignedTo) => setSavedFilters({ assignedTo, showAgentTasks })}
+              showAgentTasks={showAgentTasks}
+              onShowAgentTasks={(show) =>
+                setSavedFilters({ assignedTo: savedFilters.assignedTo, showAgentTasks: show })
+              }
+              roster={roster}
+              count={filterCount}
+              projectPaths={catalog.projectPaths}
+              onOpenChange={setFilterMenuOpen}
+              onReset={() => {
+                setFilter(filter.text !== undefined ? { text: filter.text } : {})
+                setSavedFilters({ ...DEFAULT_ISSUES_FILTERS })
+              }}
+            />
+            <DisplayMenu display={display} onChange={updateDisplay} />
+            {!isMobile && (
+              <SegmentedControl
+                label="Layout"
+                size="sm"
+                iconOnly
+                value={display.layout}
+                onValueChange={(layout) => updateDisplay({ layout })}
+                options={LAYOUT_OPTIONS}
+                className="flex-none flex-nowrap"
+              />
+            )}
+          </div>
+        </ToolbarSlot>
+      )}
       {/* Active filters, and ONLY when some are set — a strip that appears with
           the state it describes is not permanent chrome. */}
       {view.chips.length > 0 && (
@@ -579,7 +591,7 @@ export function IssuesView(): JSX.Element {
             <EmptyState
               title={assignee === undefined ? 'No tasks yet' : 'No tasks assigned here'}
               action={
-                <Button type="button" variant="outline" size="sm" onClick={() => setCreating({})}>
+                <Button type="button" variant="outline" size="sm" onClick={() => newTask()}>
                   <Plus aria-hidden="true" />
                   New task
                 </Button>
@@ -632,9 +644,6 @@ export function IssuesView(): JSX.Element {
         >
           {error}
         </div>
-      )}
-      {creating && (
-        <NewIssueDialog initialStage={creating.stage} onClose={() => setCreating(null)} />
       )}
       {showShortcuts && <BoardShortcutSheet onClose={() => setShowShortcuts(false)} />}
       {/* Mounted outside the BulkBar's own conditional: confirming closes the

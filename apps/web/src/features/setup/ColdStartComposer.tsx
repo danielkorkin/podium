@@ -11,6 +11,7 @@ import {
 import { useFirstTaskRepositoryPicker } from '@podium/client-core/react'
 import { CLOUD_PLACE } from '@podium/model/browser'
 import { Cloud } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { CloudChoices } from '@/features/machines/CloudChoices'
 import { useCloudPicker } from '@/features/machines/cloud-place'
@@ -52,17 +53,21 @@ import {
   machineViewsFromWire,
 } from '@podium/client-core/values'
 import { RULES_SKIPPED_TEXT, rulePreviewText } from '@podium/client-graph/agent-rule-preview'
+import { issueWrites } from '@podium/commands/issues-synced'
 import { asIssueId, asMutationId, asSessionId } from '@podium/model'
 import {
   agentLoginCondition,
   asMachineId,
   DEFAULT_HARNESS_AGENT,
+  ISSUE_STATUS_LABELS,
+  type IssueStage,
   machinePathBasename,
   machinePresence,
 } from '@podium/model/browser'
 import { ChevronDown, Folder, Monitor, Paperclip } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { AttachmentStrip } from '@/features/chat/AttachmentStrip'
 import { SecretForm } from '@/features/chat/SecretForm'
 import { useAttachments } from '@/features/chat/use-attachments'
@@ -149,12 +154,17 @@ export function ColdStartComposer({
   first,
   autoFocus = false,
   onLaunched,
+  saveStage = 'backlog',
+  onSaved,
 }: {
   first: boolean
   /** Take focus on mount — the New task overlay opens ready to type. */
   autoFocus?: boolean
   /** A launch went out; the overlay that hosts this box gets out of the way. */
   onLaunched?: () => void
+  /** Where Save for later files the task: the board column this was opened from. */
+  saveStage?: IssueStage
+  onSaved?: () => void
 }): JSX.Element {
   const {
     trpc,
@@ -224,6 +234,7 @@ export function ColdStartComposer({
   // changes the synced default used by other launches.
   const agentSetting = useMyCodingHarness()
   const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
   const runtimeDriversEnabled = useFeature('runtime-drivers')
   const [pickedRunMode, setPickedRunMode] = useState<RunMode>()
   // Durable launch failures belong to the draft, not component lifetime. The
@@ -878,6 +889,7 @@ export function ColdStartComposer({
   const hasPrompt = draft.title.trim().length > 0
   const launchBlocked =
     busy ||
+    saving ||
     draftLoading ||
     secret !== undefined ||
     // A launch that outran its uploads would create the mission with a brief
@@ -940,6 +952,52 @@ export function ColdStartComposer({
     if (draft.pendingIssueId || hasPrompt) start(placed)
     else startWithoutPrompt()
     onLaunched?.()
+  }
+
+  /**
+   * SAVE FOR LATER: the same words as a task, with no agent. It is filed where
+   * the board column it was opened from says, Backlog otherwise, and the screen
+   * underneath comes back.
+   */
+  const saveForLater = async (): Promise<void> => {
+    const text = draft.title.trim()
+    if (busy || saving || !selectedRepo || !text) return
+    // Held files and secrets are handed to a session, and this makes none.
+    if (attachments.attachments.length > 0 || secretsIn(text).length > 0) {
+      setError('Files and secrets need an agent to go to. Start the task, or remove them first.')
+      return
+    }
+    const title = promptTitle(text)
+    setSaving(true)
+    setError(null)
+    try {
+      const { id } = await issueWrites(trpc).create.mutate({
+        repoPath: selectedCheckout?.path ?? selectedRepo.path,
+        title,
+        ...(text === title ? {} : { description: text }),
+        startNow: false,
+      })
+      // `create` files in Backlog; another column is a move after it.
+      if (saveStage !== 'backlog')
+        await issueWrites(trpc).update.mutate({ id, patch: { stage: saveStage } })
+      // The words are a task now; the project and the agent stay chosen.
+      setDraft({ ...withoutCreateReservation(draft), title: '', returnedFrom: '' })
+      toast.success(`Saved to ${ISSUE_STATUS_LABELS[saveStage]}`, {
+        description: title,
+        action: {
+          label: 'Open',
+          onClick: () => {
+            setOpenIssueId(id)
+            setView('issues')
+          },
+        },
+      })
+      onSaved?.()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Couldn't save the task.")
+    } finally {
+      if (mounted.current) setSaving(false)
+    }
   }
 
   /** The coordinator prompt is one link away rather than on screen (POD-2079):
@@ -1270,6 +1328,23 @@ export function ColdStartComposer({
                   >
                     {words} {words === 1 ? 'word' : 'words'}
                   </span>
+                )}
+                {/* A second action, so it is there once there is something to save. */}
+                {!first && hasPrompt && !draft.pendingIssueId && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="mr-1.5 text-muted-foreground"
+                    data-testid="cold-start-save"
+                    pending={saving}
+                    pendingLabel="Saving…"
+                    disabled={busy || attachments.uploading || !selectedRepo}
+                    onClick={() => void saveForLater()}
+                  >
+                    {saveStage === 'backlog'
+                      ? 'Save for later'
+                      : `Save to ${ISSUE_STATUS_LABELS[saveStage]}`}
+                  </Button>
                 )}
                 <button
                   type="button"

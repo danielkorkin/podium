@@ -241,7 +241,9 @@ describe('NewIssueDialog start-work band', () => {
 
   it('carries the priority and the chosen stage on the start', async () => {
     const onClose = vi.fn()
-    render(<NewIssueDialog onClose={onClose} initialStage="planning" />)
+    render(<NewIssueDialog onClose={onClose} />)
+    fireEvent.click(screen.getByRole('button', { name: /Backlog/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Planning/ }))
     fireEvent.click(screen.getByRole('button', { name: /P2/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: /P1/ }))
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Planned task' } })

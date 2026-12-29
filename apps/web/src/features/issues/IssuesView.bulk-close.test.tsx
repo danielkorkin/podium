@@ -8,7 +8,7 @@ import '@/test-support/mock-core-store-handle'
  * mis-picked "Done" over twelve rows the one close nothing could catch.
  */
 import { asSessionId, type SessionMeta } from '@podium/model/browser'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeIssue } from '@/lib/test-issue'
@@ -16,6 +16,7 @@ import { IssuesView } from './IssuesView'
 
 const closeIssue = vi.fn(async () => {})
 const updateIssue = vi.fn(async () => {})
+const deleteIssue = vi.fn(async () => {})
 
 /** The real bar opens a Base UI menu to reach the terminal picks. This test is
  *  about what the HOST does with the pick, so the bar is reduced to the pick
@@ -27,9 +28,11 @@ vi.mock('./IssuesFilters', async (importOriginal) => {
     BulkBar: ({
       count,
       onStatus,
+      onDelete,
     }: {
       count: number
       onStatus: (value: string) => void
+      onDelete: () => void
     }): JSX.Element => (
       <div>
         <button type="button" onClick={() => onStatus('close:done')}>
@@ -37,6 +40,9 @@ vi.mock('./IssuesFilters', async (importOriginal) => {
         </button>
         <button type="button" onClick={() => onStatus('stage:review')}>
           bulk review
+        </button>
+        <button type="button" onClick={onDelete}>
+          bulk delete
         </button>
       </div>
     ),
@@ -78,7 +84,7 @@ vi.mock('@/app/store', () => {
     trpc: { issues: { promote: { mutate: vi.fn(async () => {}) } } },
     updateIssue,
     setIssueLabels: vi.fn(async () => {}),
-    deleteIssue: vi.fn(async () => {}),
+    deleteIssue,
     closeIssue,
     issues,
     sessions: [working],
@@ -100,6 +106,7 @@ afterEach(() => {
   cleanup()
   closeIssue.mockClear()
   updateIssue.mockClear()
+  deleteIssue.mockClear()
 })
 
 describe('board bulk close guard (POD-1126)', () => {
@@ -167,5 +174,33 @@ describe('board bulk close guard (POD-1126)', () => {
       ['a', { stage: 'review' }],
       ['b', { stage: 'review' }],
     ])
+  })
+})
+
+describe('board bulk delete', () => {
+  const ask = (): void => {
+    render(<IssuesView />, { wrapper: ConfirmProvider })
+    selectBoth()
+    fireEvent.click(screen.getByRole('button', { name: 'bulk delete' }))
+  }
+
+  it('says what goes, and deletes only once confirmed', async () => {
+    ask()
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete 2 tasks?' })
+    expect(dialog.textContent).toContain('1 session')
+    expect(deleteIssue).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(deleteIssue.mock.calls).toEqual([['a'], ['b']]))
+    // The selection went with the tasks, so the bar goes too.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'bulk delete' })).toBeNull())
+  })
+
+  it('keeps every task and the selection when declined', async () => {
+    ask()
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(deleteIssue).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'bulk delete' })).toBeTruthy()
   })
 })

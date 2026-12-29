@@ -311,16 +311,11 @@ export function NewIssueDialog(
 const NewIssueDialogBody = observer(function NewIssueDialogBody({
   data,
   onClose,
-  initialStage,
   initial,
   initialCloud,
 }: {
   data: Exclude<ReturnType<typeof useCommandLaunchCatalog>, typeof LOADING | undefined>
   onClose: () => void
-  /** Lane the composer was opened from. Presets the Stage pill; creation itself is
-   *  always Backlog server-side, so a non-backlog stage is applied as a post-create
-   *  patch. */
-  initialStage?: IssueStage
   /** What the form starts with, when it was opened filled in (`openNewTask`). */
   initial?: NewTaskRequest
   initialCloud?: boolean
@@ -336,7 +331,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const initialTitle = useNativeDraftText(titleRef, title)
   const initialDescription = useNativeDraftText(descriptionRef, description)
-  const [stage, setStage] = useState<IssueStage>(initialStage ?? 'backlog')
+  const [stage, setStage] = useState<IssueStage>('backlog')
   const [priority, setPriority] = useState(2)
   // Default repo = the most recently used one (mount-time snapshot).
   const [repoPath, setRepoPath] = useState(() =>
@@ -619,7 +614,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
       >
         {/* ── WHERE ───────────────────────────────────────────────────────── */}
         <div className="flex h-[46px] flex-none items-center gap-2 border-b border-hairline-soft px-4">
-          <DialogTitle className="sr-only">New Task</DialogTitle>
+          <DialogTitle className="sr-only">New task</DialogTitle>
           <PropertyMenu
             trigger={
               <PillButton

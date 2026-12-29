@@ -85,7 +85,6 @@ import {
 } from '@/features/issues/issue-lifecycle'
 import { paletteIssueMenuData } from '@/features/issues/issue-menu-palette'
 import { issueMenuPaletteCommands } from '@/features/issues/issue-menu-palette-commands'
-import { NewIssueDialog } from '@/features/issues/NewIssueDialog'
 import { CloudChoices } from '@/features/machines/CloudChoices'
 import { useCloudPicker } from '@/features/machines/cloud-place'
 import { useAdminSections } from '@/features/settings/admin-viewer'
@@ -93,6 +92,7 @@ import { SETTINGS_TABS } from '@/features/settings/page-definitions'
 import { adminSectionOf, pageServed } from '@/features/settings/surfaces'
 import { openPodiumRepo } from '@/features/tips/github-star-link'
 import { useUpdates } from '@/features/updates/updates-panel-context'
+import { useNewTask } from '@/features/worklist/new-task'
 import { agentIconFor } from '@/lib/agent-tone'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
@@ -156,7 +156,7 @@ export function CommandPalette(): JSX.Element {
   const { setPaletteOpen, closeIssue } = useCommandLaunchActions()
   // These flows outlive the palette (which closes on execute), so they live
   // here as siblings rather than inside the palette dialog.
-  const [newIssueOpen, setNewIssueOpen] = useState(false)
+  const { startNewTask } = useNewTask()
   // The close guard is one of them (POD-1114). A palette row that closes a task
   // must raise the SAME dialog the context menu and the issue page raise, and
   // the palette has already unmounted by the time the command runs — so the
@@ -186,7 +186,7 @@ export function CommandPalette(): JSX.Element {
       {paletteOpen && (
         <PaletteDialog
           onClose={() => setPaletteOpen(false)}
-          onNewIssue={() => setNewIssueOpen(true)}
+          onNewIssue={() => startNewTask()}
           onAddRepo={openAddProject}
           onRequestClose={(issue, reason) => {
             // Raised only when it has something to name (POD-1278); a tidy task
@@ -202,7 +202,6 @@ export function CommandPalette(): JSX.Element {
           }}
         />
       )}
-      {newIssueOpen && <NewIssueDialog onClose={() => setNewIssueOpen(false)} />}
       {closeTarget && (
         <IssueCloseDialog
           issue={closeTarget}

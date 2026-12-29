@@ -1201,7 +1201,7 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
                 </ResizableColumn>
               )}
               {!startup && <CancelledStarts />}
-              {!startup && workspaceActive && newTaskOpen && (
+              {!startup && newTaskOpen && (
                 <NewTaskOverlay
                   selectedIssueId={selectedIssueId}
                   view={view}
