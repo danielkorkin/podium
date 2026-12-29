@@ -1,6 +1,6 @@
 # The overseer: design
 
-Status: proposed, waiting for the user's approval. Builds on [away mode](../away-mode.md).
+Status: approved by the user on 2026-12-29. Builds on [away mode](../away-mode.md).
 
 ## What was decided by the user
 
@@ -68,13 +68,14 @@ Personal preference `away.policy`; each kind is `accept`, `overseer` or `hold`.
 | Plans | accept |
 | Tool permissions | accept (once, never always) |
 | Offers | accept |
-| Hard to undo: a permission or an offer that merges, pushes, publishes, deploys, deletes or pays | overseer |
+| Hard to undo: a permission or an offer that merges, pushes, publishes, deploys or deletes | overseer |
 
 - *Classifying.* One pure function over the action's label and prompt, or the tool and its command.
   It is a word match, so it will sometimes be wrong. The unsure case counts as hard to undo; the
   cost of that error is one more look by the overseer.
 - *A question without options* has nothing to accept: it goes to the overseer, which answers or holds
   it, unless the policy holds questions.
+- *Payments* always wait for the person, whatever the policy; so do sign-ins, which nobody else can do.
 - *Overseer decides:* it is told of the prompt with its options, and answers with
   `overseer answer` or `overseer hold`. No answer in 10 minutes: reminded once, then held. It is
   never accepted because time ran out.
@@ -179,7 +180,10 @@ relay and never from a flag. A person signed in to the CLI can use the ones that
 
 ## 6. The place in the app
 
-Decided from the concept (POD-152). Fixed here: the overseer's sessions are left out of the task
+The user chose option A of the concept (POD-152): a fixed Overseer row at the top of the sidebar, above
+New task, that opens a full page, and the same row at the top of Work on the phone. Policy choices made
+while leaving apply to that run only; Settings holds the lasting ones. While the person is present, what
+they write is kept as a note for the next overseer. Fixed here: the overseer's sessions are left out of the task
 list, the board, search and session counts, and are never shown with a number. The place shows the
 state, what waits for you, the log, the monitors and the agents, and lets you write to it. The
 transcript is one step deeper. Settings hold the policy, standing instructions and push.
