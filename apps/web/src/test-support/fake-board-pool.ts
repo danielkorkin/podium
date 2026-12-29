@@ -14,6 +14,9 @@ export function fixtureNeeds(
     },
     forAgent: () => undefined,
     waitingAgents: () => [],
+    // No agent of a hand-made screen waits, so there is no next one to go to.
+    entries: [],
+    next: () => undefined,
   }
 }
 
