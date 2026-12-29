@@ -819,6 +819,10 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     'asked for by the login keeper when a session needs a fresh ChatGPT login',
   'members.access-follow-up': "follows a change of a member's access, made on the new home",
   'notify.attention-push': 'a notice at the moment of an event; old events are not notified again',
+  'apple-push.alert-retry':
+    'one more try of an alert at the moment of an event, on a phone of the source; old events are not notified again',
+  'apple-push.activity':
+    "looks after the Live Activities of the source's phones, whose rows are not carried; scheduled when a phone registers with the new home",
   'notify.email': 'a notice at the moment of an event; old events are not notified again',
   // It must never act on both homes. The choice is kept in the source's job row alone, no exported
   // row says it still stands, and one the source has carried out could not be told from one it has
@@ -866,6 +870,8 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     'schedules housekeeping.session-auto-archive, implied from the sessions',
   'reaction.housekeeping.policy-changed':
     'schedules housekeeping.steward-poll and worktree-gc, implied from the rows',
+  'reaction.apple-push.activity':
+    'schedules apple-push.activity for members with a registered phone; a new home has none yet',
   'reaction.away.watch': 'schedules away.watch, implied from the same rows',
   'reaction.messages.recheck-after-move':
     'schedules messages.deliver for every waiting target, implied from the messages',
