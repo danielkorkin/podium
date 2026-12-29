@@ -34,6 +34,9 @@ const ALLOWED_DURABLE_VALUES = new Set([
   'sweepStaleDurableBindTemps',
   // Availability probes (policy reads them through the door).
   'isHostAvailable',
+  // Path of the podium-host binary: the macOS lid watchdog runs its `lid-hold`
+  // subcommand, which holds no session. Locates a file, constructs no backend.
+  'resolveHostBin',
   // Refusal classification (POD-4434): catching the typed lease refusal to
   // refuse loudly constructs no backend — the same rationale as the probes.
   'WriterLeaseRefusedError',

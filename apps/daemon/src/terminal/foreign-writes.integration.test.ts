@@ -38,7 +38,7 @@ const ENV_KEYS = [
 ]
 const saved: Record<string, string | undefined> = {}
 let root = ''
-/** abduco's socket path must fit sun_path (107 bytes), so its root stays short. */
+/** Socket paths must fit sun_path (103 bytes on macOS, 107 on Linux), so their root stays short. */
 let sockRoot = ''
 const hostLabels: string[] = []
 const abducoLabels: string[] = []
@@ -66,10 +66,10 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'podium-foreign-writes-'))
   for (const k of ENV_KEYS) saved[k] = process.env[k]
   process.env.PODIUM_STATE_DIR = join(root, 'state')
-  process.env.PODIUM_HOST_SOCKET_DIR = join(root, 'sock')
   process.env.PODIUM_NO_SCOPE = '1'
   sockRoot = mkdtempSync('/tmp/fw-')
   process.env.ABDUCO_SOCKET_DIR = sockRoot
+  process.env.PODIUM_HOST_SOCKET_DIR = join(sockRoot, 'h')
 })
 
 afterEach(async () => {

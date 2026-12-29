@@ -71,7 +71,8 @@ let serial = 0
 
 beforeAll(() => {
   if (!hasHost) return
-  root = mkdtempSync(join(tmpdir(), 'pod-hra-'))
+  // The macOS $TMPDIR is too long for a host socket path (103 usable `sun_path` bytes).
+  root = mkdtempSync(join(process.platform === 'darwin' ? '/tmp' : tmpdir(), 'pod-hra-'))
   process.env.PODIUM_HOST_SOCKET_DIR = join(root, 's')
   process.env.PODIUM_STATE_DIR = join(root, 'state')
   process.env.PODIUM_NO_SCOPE = '1'
@@ -95,8 +96,16 @@ const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)
 
 /** What the CHILD's tty says: `stty size` on the pts its stdin is. */
 function childTty(pid: number): { cols: number; rows: number } {
-  const pts = readlinkSync(`/proc/${pid}/fd/0`)
-  const [rows, cols] = execFileSync('stty', ['-F', pts, 'size'], { encoding: 'utf8' })
+  // macOS has no /proc: ask ps for the tty, and BSD stty takes -f.
+  const [stty, flag, tty] =
+    process.platform === 'darwin'
+      ? [
+          '/bin/stty',
+          '-f',
+          `/dev/${execFileSync('ps', ['-o', 'tty=', '-p', String(pid)], { encoding: 'utf8' }).trim()}`,
+        ]
+      : ['stty', '-F', readlinkSync(`/proc/${pid}/fd/0`)]
+  const [rows, cols] = execFileSync(stty, [flag, tty, 'size'], { encoding: 'utf8' })
     .trim()
     .split(/\s+/)
     .map(Number)

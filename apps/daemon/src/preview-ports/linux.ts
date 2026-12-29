@@ -1,6 +1,6 @@
 import { readdir, readFile, readlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { parseProcCgroup } from '@podium/process'
+import { parseProcCgroup } from '@podium/process/screen'
 import type { Listener, PortProbe, ProcessDetail, ProcessRow } from './snapshot'
 
 /** `0A` in the state column of /proc/net/tcp. */

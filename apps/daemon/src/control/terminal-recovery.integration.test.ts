@@ -21,7 +21,9 @@ import { memoryMarkers, SessionAccessStore } from './access'
 import type { DaemonContext } from './context'
 
 it('rebuilds the screen from a durable survivor, and a link-B reattach never signals the existing bridge (POD-4723)', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'terminal-recovery-'))
+  // The macOS $TMPDIR is too long for a host socket path (103 usable `sun_path` bytes).
+  const tmpBase = process.platform === 'darwin' ? '/tmp' : tmpdir()
+  const root = mkdtempSync(join(tmpBase, 'terminal-recovery-'))
   const keys = ['PODIUM_HOST_SOCKET_DIR', 'PODIUM_STATE_DIR', 'PODIUM_NO_SCOPE'] as const
   const saved = keys.map((key) => process.env[key])
   process.env.PODIUM_HOST_SOCKET_DIR = join(root, 'sockets')
