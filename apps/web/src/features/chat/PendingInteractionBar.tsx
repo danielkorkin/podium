@@ -1,11 +1,12 @@
 import type { PendingInteractionAction, PendingInteractionCard } from '@podium/client-core/values'
 import type { SessionId } from '@podium/model/browser'
-import { OctagonAlert, ShieldAlert } from 'lucide-react'
+import { OctagonAlert, ShieldAlert, SquareTerminal } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAnswerSession } from './answer-session'
+import { useOpenTerminal } from './open-terminal'
 import { PlanApprovalCard } from './PlanApprovalCard'
 import { usePoolInteractionCards } from './use-pool-notices'
 
@@ -110,6 +111,8 @@ const InteractionPrompt = observer(function InteractionPrompt({
   const note = pointsToOffer
     ? 'The notice at the top of this session shows how to go on.'
     : card.note
+  const openTerminal = useOpenTerminal()
+  const inTerminal = !pointsToOffer && card.inTerminal === true && openTerminal !== undefined
   const promptId = useId()
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -139,10 +142,10 @@ const InteractionPrompt = observer(function InteractionPrompt({
       aria-labelledby={promptId}
       data-testid="pending-interaction"
       data-kind={card.kind}
-      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2.5 rounded-[9px] border border-attention/40 bg-attention/[0.06] px-3.5 py-3 [overflow-wrap:anywhere]"
+      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2.5 rounded-lg border border-attention/40 bg-attention/[0.06] px-3.5 py-3 [overflow-wrap:anywhere]"
     >
       <div className="min-w-0 flex-[1_1_17rem]" aria-live="polite">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-attention">
+        <div className="flex items-center gap-1.5 type-secondary font-medium text-attention">
           <Icon size={15} aria-hidden="true" className="shrink-0" />
           <span className="min-w-0">{card.title}</span>
           {showTime && card.confirmationAt && (
@@ -156,11 +159,11 @@ const InteractionPrompt = observer(function InteractionPrompt({
         </div>
         <p
           id={promptId}
-          className="mt-1 max-h-[9lh] overflow-y-auto whitespace-pre-wrap text-sm leading-5 text-foreground"
+          className="mt-1 max-h-[9lh] overflow-y-auto whitespace-pre-wrap type-primary text-foreground"
         >
           {card.detail}
         </p>
-        {note !== undefined && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+        {note !== undefined && <p className="mt-1 type-secondary text-muted-foreground">{note}</p>}
       </div>
       {actions.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -179,7 +182,7 @@ const InteractionPrompt = observer(function InteractionPrompt({
                     ? 'destructive'
                     : 'outline'
               }
-              className="h-auto min-h-8 max-w-full whitespace-normal px-3 py-1 text-xs pointer-coarse:min-h-11"
+              className="h-auto min-h-8 max-w-full whitespace-normal px-3 py-1 pointer-coarse:min-h-11"
               onClick={() => void answer(action)}
             >
               {action.label}
@@ -187,8 +190,20 @@ const InteractionPrompt = observer(function InteractionPrompt({
           ))}
         </div>
       )}
+      {inTerminal && (
+        <Button
+          type="button"
+          data-testid="pending-interaction-open-terminal"
+          aria-describedby={promptId}
+          className="pointer-coarse:min-h-11"
+          onClick={openTerminal}
+        >
+          <SquareTerminal aria-hidden="true" />
+          Answer in terminal
+        </Button>
+      )}
       {error !== null && (
-        <p role="alert" className="basis-full text-xs text-destructive">
+        <p role="alert" className="basis-full type-secondary text-destructive">
           {error}
         </p>
       )}

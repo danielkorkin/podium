@@ -69,6 +69,8 @@ export interface PendingInteractionCard {
   readonly actions: readonly PendingInteractionAction[]
   /** Why there is nothing to press, when there is nothing to press. */
   readonly note?: string
+  /** Only the session's own terminal can answer it, so a shell that has one offers the way there. */
+  readonly inTerminal?: true
   /**
    * WHICH SURFACE OWNS THE RENDER.
    *
@@ -111,7 +113,8 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
           title: 'Permission needed',
           detail,
           actions: [],
-          note: 'Podium cannot press this menu safely — its option order changes per ask. Answer it in the terminal.',
+          note: 'Answer this one in the terminal.',
+          inTerminal: true,
           surface: 'aggregate',
         }
       }
@@ -186,6 +189,9 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
                   : row.answerable === 'structured'
                     ? 'This form cannot be answered here. Answer it in the requesting tool.'
                     : 'This form cannot be answered here. Open the terminal to answer it.',
+              ...(!transcriptOwnsIt && row.answerable !== 'structured'
+                ? { inTerminal: true as const }
+                : {}),
             }),
         surface: transcriptOwnsIt ? 'transcript' : 'aggregate',
       }
@@ -273,6 +279,7 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
             `${row.payload.prompt.trim() || 'This session is waiting on a resume decision.'} ` +
             'Podium cannot answer this one for you — open the terminal to resolve it.',
           actions: [],
+          inTerminal: true,
           surface: 'aggregate',
         }
       }
@@ -297,7 +304,10 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
         detail: row.payload.prompt.trim() || 'This session is waiting on a recovery decision.',
         actions,
         ...(actions.length === 0
-          ? { note: 'This session offers no recovery Podium can perform. Open the terminal.' }
+          ? {
+              note: 'This session offers no recovery Podium can perform. Open the terminal.',
+              inTerminal: true as const,
+            }
           : {}),
         surface: 'aggregate',
       }

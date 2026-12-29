@@ -3,6 +3,7 @@ import type { PendingInteractionWire } from '@podium/protocol'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OpenTerminalContext } from './open-terminal'
 import { PendingInteractionBar } from './PendingInteractionBar'
 
 // ---------------------------------------------------------------------------
@@ -172,6 +173,33 @@ describe('PendingInteractionBar', () => {
     expect(container.textContent).toContain('The notice at the top of this session shows how')
     draw(false)
     expect(labels()).toContain('Resume the session')
+  })
+
+  it('offers the terminal for a permission only the terminal can answer (POD-216)', () => {
+    rows.push({
+      ...login('ixn_p'),
+      kind: 'permission',
+      payload: { v: 1, toolName: 'Bash', inputSummary: 'bun test', canAlwaysAllow: false },
+    } as unknown as PendingInteractionWire)
+    const open = vi.fn()
+    act(() =>
+      root.render(
+        <OpenTerminalContext value={open}>
+          <PendingInteractionBar sessionId={'ses_1' as never} />
+        </OpenTerminalContext>,
+      ),
+    )
+    const button = container.querySelector<HTMLButtonElement>(
+      '[data-testid="pending-interaction-open-terminal"]',
+    )
+    expect(button?.textContent).toBe('Answer in terminal')
+    act(() => button?.click())
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(answer).not.toHaveBeenCalled()
+    // A session with no terminal to go to gets the words alone.
+    render()
+    expect(container.querySelector('[data-testid="pending-interaction-open-terminal"]')).toBeNull()
+    expect(container.textContent).toContain('Answer this one in the terminal.')
   })
 
   it('leaves a readable question to the transcript’s own card', () => {

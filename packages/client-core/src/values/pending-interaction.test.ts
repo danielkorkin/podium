@@ -33,7 +33,8 @@ describe('pendingInteractionCard', () => {
       }),
     )
     expect(card.actions).toEqual([])
-    expect(card.note).toContain('terminal')
+    expect(card.note).toBe('Answer this one in the terminal.')
+    expect(card.inTerminal).toBe(true)
     expect(card.detail).toBe('Bash: rm -rf .')
   })
 
