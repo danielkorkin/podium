@@ -7,12 +7,18 @@
 import type { OverseerEntryWire, OverseerRunWire } from '@podium/model'
 import type { LedgerWriter } from '@podium/sync'
 import { changeLogCommit } from '../../store/change-log-commit'
-import {
-  type OverseerEntryRow,
-  type OverseerFeedCapture,
-  type OverseerRunRow,
-  overseerOptions,
-} from '../../store/overseer'
+import type { OverseerEntryRow, OverseerFeedCapture, OverseerRunRow } from '../../store/overseer'
+
+/** An entry's suggested answers; a value that no longer parses reads as none. */
+function overseerOptions(row: Pick<OverseerEntryRow, 'optionsJson'>): string[] {
+  if (row.optionsJson === null) return []
+  try {
+    const parsed: unknown = JSON.parse(row.optionsJson)
+    return Array.isArray(parsed) ? parsed.filter((it): it is string => typeof it === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 export function overseerRunWireOf(row: OverseerRunRow): OverseerRunWire {
   return {

@@ -597,17 +597,6 @@ export class OverseerRepository {
   }
 }
 
-/** An entry's suggested answers; a value that no longer parses reads as none. */
-export function overseerOptions(row: Pick<OverseerEntryRow, 'optionsJson'>): string[] {
-  if (row.optionsJson === null) return []
-  try {
-    const parsed: unknown = JSON.parse(row.optionsJson)
-    return Array.isArray(parsed) ? parsed.filter((it): it is string => typeof it === 'string') : []
-  } catch {
-    return []
-  }
-}
-
 function* chunksOf(ids: readonly string[]): Generator<string[]> {
   const unique = [...new Set(ids)]
   for (let at = 0; at < unique.length; at += 500) yield unique.slice(at, at + 500)
