@@ -21,6 +21,7 @@ import {
   spawnHostAgent,
   waitForHostSocket,
 } from './host.js'
+import { HOST_UNAVAILABLE } from './host-bin.js'
 import type { DurableSpawnOptions } from './scope.js'
 import type { DurableAttachment } from './session.js'
 
@@ -153,6 +154,11 @@ export interface HeadlessAttachOptions {
  */
 export interface DurableProcess {
   readonly backend: DurableKind
+  /**
+   * This object reaches what already runs and starts nothing: every spawn verb
+   * refuses. See {@link createAdoptingDurableProcess}.
+   */
+  readonly adoptsOnly?: true
   readonly primary: DurableAdapter
   readonly all: readonly DurableAdapter[]
   spawn(opts: DurableSpawnOptions): Promise<DurableAttachment>
@@ -325,6 +331,35 @@ export function createDurableProcess(): DurableProcess {
       return [...labels]
     },
     hasMasterSync: (label, env) => all.some((adapter) => adapter.hasMasterSync(label, env)),
+  }
+}
+
+/**
+ * The durable object of a daemon with NO podium-host binary (POD-108): it lists,
+ * locates, attaches to and kills running hosts, and refuses every spawn. Only a
+ * new spawn selects a binary, so a missing one says nothing about the sessions
+ * already running; without this object the daemon reported none and the server
+ * ended them all as lost.
+ *
+ * `undefined` on Windows, where every connection to a host goes through the
+ * binary (`host-windows-transport.ts` checks the pipe's owner with it). There
+ * the census would also read each running host as gone and unlink its marker.
+ */
+export function createAdoptingDurableProcess(
+  platform: NodeJS.Platform = process.platform,
+): DurableProcess | undefined {
+  if (platform === 'win32') return undefined
+  const refuse = (opts: { label: string }): Promise<never> =>
+    Promise.reject(new Error(`${HOST_UNAVAILABLE} (label '${opts.label}')`))
+  const durable = createDurableProcess()
+  const primary: DurableAdapter = { ...durable.primary, spawn: refuse, spawnHeadless: refuse }
+  return {
+    ...durable,
+    adoptsOnly: true,
+    primary,
+    all: durable.all.map((adapter) => (adapter === durable.primary ? primary : adapter)),
+    spawn: refuse,
+    spawnHeadless: refuse,
   }
 }
 

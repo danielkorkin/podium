@@ -81,6 +81,8 @@ import {
   killHostSession,
   listLiveHostLabels,
   reapAbducoTestSessions,
+  resolveHostBin,
+  spawnHostAgent,
   waitForAbducoSocket,
 } from '@podium/process/durable'
 import {
@@ -107,7 +109,7 @@ import {
   startDaemon,
 } from './daemon'
 import { type MemoryBreakdownJobInput, runMemoryBreakdownJob } from './discovery-jobs'
-import { parseBackendArg } from './durable-backend'
+import { noDurableBackendRefusal, parseBackendArg } from './durable-backend'
 import { serveFakeLiveWhere } from './fixtures/fake-live-where'
 import {
   answerMachineReports,
@@ -2189,6 +2191,124 @@ describe.skipIf(!isHostAvailable())('daemon podium-host survival', () => {
     } finally {
       await daemon?.close()
       await killHostSession(label)
+      await new Promise<void>((r) => wss.close(() => r()))
+    }
+  }, 60_000)
+
+  // POD-108: only a new spawn needs the podium-host program. A daemon that comes back without
+  // one still has every session that runs, whether it holds a record of it or not.
+  it('a daemon restarted with podium-host missing keeps the running sessions and refuses new ones', async () => {
+    const heldId = asSessionId(`ab-nohost-held-${process.pid}`)
+    const strayId = asSessionId(`ab-nohost-stray-${process.pid}`)
+    const newId = asSessionId(`ab-nohost-new-${process.pid}`)
+    const label = (id: string): string => `podium-${id}`
+    const wss = fakeServer()
+    await new Promise<void>((r) => wss.once('listening', () => r()))
+    const port = (wss.address() as { port: number }).port
+    const received: ReceivedFrame[] = []
+    let serverSocket!: WS
+    const accept = () =>
+      new Promise<void>((r) => {
+        wss.once('connection', (ws) => {
+          serverSocket = ws
+          void handshakeAndCollect(ws, received).then(() => r())
+        })
+      })
+    const waitFor = async (fn: () => boolean | Promise<boolean>, timeout = 8000): Promise<void> => {
+      const startedAt = Date.now()
+      while (!(await fn())) {
+        if (Date.now() - startedAt > timeout) throw new Error('waitFor timed out')
+        await new Promise((r) => setTimeout(r, 20))
+      }
+    }
+    const send = (msg: unknown): void => sendWatched(serverSocket, msg)
+    const bound = (id: string): boolean =>
+      received.some((m) => m.type === 'bind' && m.sessionId === id)
+    // No `backend`: the daemon finds out by itself that there is no podium-host.
+    const options = {
+      serverUrl: `ws://localhost:${port}`,
+      machineToken: 'test',
+      hooks: { port: 0, settingsDir: trackTmp('podium-hooks-') },
+      agentRelay: { port: 0 },
+      discovery: { background: false, cachePath: ':memory:' },
+      launch: (_kind: unknown, opts: { cwd: string }) =>
+        shellCommand({ cmd: process.execPath, args: [FIXTURE], cwd: opts.cwd }),
+    } as Parameters<typeof startDaemon>[0]
+    const savedBin = process.env.PODIUM_HOST_BIN
+    let daemon: Awaited<ReturnType<typeof startDaemon>> | undefined
+    try {
+      let connected = accept()
+      daemon = await startDaemon(options)
+      await connected
+      send({ type: 'spawn', sessionId: heldId, agentKind: 'claude-code', cwd: '/tmp', geometry: G })
+      await waitFor(() => bound(heldId))
+      await daemon.close()
+      daemon = undefined
+      // A second survivor, which this daemon's database never recorded.
+      const stray = await spawnHostAgent({
+        label: label(strayId),
+        cmd: process.execPath,
+        args: [FIXTURE],
+        cols: G.cols,
+        rows: G.rows,
+      })
+      await stray.ready
+      stray.dispose()
+
+      process.env.PODIUM_HOST_BIN = '/nonexistent/podium-host'
+      expect(resolveHostBin({ fresh: true })).toBeFalsy()
+      received.length = 0
+      connected = accept()
+      daemon = await startDaemon(options)
+      await connected
+
+      const list = async (requestId: string) => {
+        send({ type: 'machineSessionsHeldRequest', requestId })
+        const answer = () =>
+          received.find((m) => m.type === 'machineSessionsHeld' && m.requestId === requestId)
+        await waitFor(() => answer() !== undefined)
+        return answer() as Extract<DaemonMessage, { type: 'machineSessionsHeld' }>
+      }
+      // The held one was picked up by the daemon itself; the other is named, not left out.
+      // (Its bind may precede the link, so the daemon's own list is what says so.)
+      let first = await list('held-0')
+      await waitFor(async () => {
+        first = await list(`held-${Date.now()}`)
+        return first.sessions.find((entry) => entry.sessionId === heldId)?.state === 'running'
+      })
+      expect(first.otherDurableLabels).toContain(label(strayId))
+
+      // What the server does with a named label: it orders the session picked up again.
+      send({
+        type: 'reattach',
+        sessionId: strayId,
+        durableLabel: label(strayId),
+        agentKind: 'claude-code',
+        cwd: '/tmp',
+        lastKnownGeometry: G,
+      })
+      await waitFor(() => bound(strayId))
+
+      // A new start is still refused, and says why.
+      send({ type: 'spawn', sessionId: newId, agentKind: 'claude-code', cwd: '/tmp', geometry: G })
+      await waitFor(() => received.some((m) => m.type === 'sessionEnded' && m.sessionId === newId))
+      expect(
+        received.find((m) => m.type === 'sessionEnded' && m.sessionId === newId),
+      ).toMatchObject({ end: { kind: 'start-failed', message: noDurableBackendRefusal() } })
+      expect(bound(newId)).toBe(false)
+
+      // Stopping an adopted session ends its process.
+      send({ type: 'kill', sessionId: strayId })
+      await waitFor(async () => !(await hostHasSession(label(strayId))))
+      expect(await hostHasSession(label(heldId))).toBe(true)
+      expect(received.some((m) => m.type === 'sessionEnded' && m.sessionId === heldId)).toBe(false)
+    } finally {
+      await daemon?.close()
+      if (savedBin === undefined) delete process.env.PODIUM_HOST_BIN
+      else process.env.PODIUM_HOST_BIN = savedBin
+      resolveHostBin({ fresh: true })
+      await killHostSession(label(heldId))
+      await killHostSession(label(strayId))
       await new Promise<void>((r) => wss.close(() => r()))
     }
   }, 60_000)

@@ -36,6 +36,7 @@ export { directPtyDurableForTests } from './direct-pty-durable.js'
 // Sole entry — the only way production code spawns, locates, kills or lists.
 export {
   abducoAdoptionAdapter,
+  createAdoptingDurableProcess,
   createDurableProcess,
   type DurableAdapter,
   type DurableAdapterKind,

@@ -78,6 +78,7 @@ import {
   type SessionId,
 } from '@podium/model'
 import {
+  createAdoptingDurableProcess,
   createDurableProcess,
   durableProcessFor,
   isHostAvailable,
@@ -708,14 +709,19 @@ export async function createDaemonHostRuntime(args: {
   const config = loadConfig()
   const launch = opts.launch ?? agentLaunchCommand
   const { backend, available: durableAvailable } = selectDurableBackend(opts)
-  const durable = opts.durable ?? (backend === 'none' ? undefined : createDurableProcess())
+  const durable =
+    opts.durable ?? (backend === 'none' ? createAdoptingDurableProcess() : createDurableProcess())
   /**
    * NO DURABLE PROCESS, NO SESSIONS (POD-4617). The daemon still boots — so the
    * machine stays visible and inventory and credentials keep working — but
    * every spawn refuses (`launchSpawn`), and the machine carries the reason as
    * a saved diagnostic the app shows, even when it starts offline.
+   *
+   * SESSIONS ALREADY RUNNING ARE KEPT (POD-108): the adopting durable above
+   * still lists, reattaches and stops them, because a running host needs no
+   * binary to be reached (except on Windows, where there is no such object).
    */
-  const backendDiagnostics = durable ? [] : [noDurableBackendDiagnostic()]
+  const backendDiagnostics = durable && !durable.adoptsOnly ? [] : [noDurableBackendDiagnostic()]
   /**
    * THE SERVER-FAMILY ENGINE DURABLE (POD-4433; added additively for the 2.1
    * lifecycle lane inheriting this file). Engines are never terminal sessions,

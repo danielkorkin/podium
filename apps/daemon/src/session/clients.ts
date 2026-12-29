@@ -91,7 +91,7 @@ export class SessionClientScope implements ClientProcessOwner {
 
 /**
  * Build the session layer's client hold over the daemon's client durable.
- * `durable` undefined (never bound) = no hold at all: a `backend=none` daemon
+ * `durable` undefined or adopting only (it could start no client) = no hold at all: a `backend=none` daemon
  * builds no client owner, the caller leaves its client terminals unset, and
  * the server-family drivers refuse a Native attach with their per-machine
  * wording (POD-3917). `undefined` is the honest answer; no other host is
@@ -101,6 +101,6 @@ export function createSessionClientScope(
   durable: DurableProcess | undefined,
   opts?: { homeDir?: string },
 ): SessionClientScope | undefined {
-  if (durable === undefined) return undefined
+  if (durable === undefined || durable.adoptsOnly) return undefined
   return new SessionClientScope(durable, opts?.homeDir)
 }

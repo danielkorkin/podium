@@ -66,9 +66,10 @@ export interface DaemonContext {
   instanceUuid: string
   durableLabelFor(sessionId: SessionId): string
   backend: DurableBackend
-  /** The one object every durable-host call goes through (SPEC-6); absent when
-   *  `backend` is `none`. Contexts built by hand may omit it and get one derived
-   *  from `backend` (see `durableProcessFor`). */
+  /** The one object every durable-host call goes through (SPEC-6). When `backend`
+   *  is `none` it only adopts what already runs (POD-108), and is absent on
+   *  Windows. Contexts built by hand may omit it and get one derived from
+   *  `backend` (see `durableProcessFor`). */
   durable?: DurableProcess
   /** Legacy pure argv builder retained as a test seam. Production launches through harnessRuntime. */
   launch: typeof agentLaunchCommand

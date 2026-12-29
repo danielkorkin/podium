@@ -781,7 +781,7 @@ export async function launchTerminalProcess(
     // (backend `none`) starts nothing at all — agent, shell and login alike —
     // and says why. There is no raw-pty fallback to reach.
     const durable = durableProcessFor(ctx)
-    if (!durable) throw new Error(noDurableBackendRefusal())
+    if (!durable || durable.adoptsOnly) throw new Error(noDurableBackendRefusal())
     // Born pinned (POD-665): the server picked this cwd, so the session's workspace
     // is known before the agent has run a single hook. Every spawn funnels through
     // here, so this one call covers issue start, add-session, `agent spawn`, the UI
@@ -3189,8 +3189,9 @@ async function stopSessionProcessOnce(
   )
   // Reap the durable host unconditionally — NOT only when a bridge exists.
   // Generic kill is process policy (hibernate, stop, handoff); retirement is a
-  // separate server-authored binding transition.
-  if (ctx.backend !== 'none') {
+  // separate server-authored binding transition. A daemon with no podium-host
+  // binary reaps too: the sessions it adopted are real processes (POD-108).
+  if (durableProcessFor(ctx)) {
     const durableLabel = msg.durableLabel ?? owned?.label ?? ctx.durableLabelFor(msg.sessionId)
     reaps.push(
       reapDurableHost(ctx, msg.sessionId, durableLabel).then((retired) => {

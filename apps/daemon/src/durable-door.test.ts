@@ -26,6 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ALLOWED_DURABLE_VALUES = new Set([
   // Sole entry.
   'createDurableProcess',
+  'createAdoptingDurableProcess',
   'durableProcessFor',
   'hostDurableAdapter',
   // Adopts running abduco sessions an older Podium started; creates none.
