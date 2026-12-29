@@ -42,3 +42,412 @@
    }
  
    /**
+--- a/ios/Core/Classes/ClassDefinition.swift
++++ b/ios/Core/Classes/ClassDefinition.swift
+@@ -36,7 +36,11 @@ public final class ClassDefinition: ObjectDefinition {
+     // as we shouldn't override the default `<Class>.prototype.constructor`.
+     let elementsWithoutConstructors = elements.filter({ !isConstructor($0) })
+ 
+-    super.init(definitions: elementsWithoutConstructors)
++    super.init(definitions: elementsWithoutConstructors.map { $0 as AnyDefinition })
++  }
++
++  public override func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.classes.append(self)
+   }
+ 
+   convenience init<AssociatedObject: ClassAssociatedObject>(name: String, associatedType: AssociatedObject.Type, elements: [AnyClassDefinitionElement] = []) {
+--- a/ios/Core/EventListener.swift
++++ b/ios/Core/EventListener.swift
+@@ -5,6 +5,10 @@ internal struct EventListener: AnyDefinition {
+   let name: EventName
+   let call: (Any?, Any?) throws -> Void
+ 
++  func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.eventListeners.append(self)
++  }
++
+   /**
+    Listener initializer for events without sender and payload.
+    */
+--- a/ios/Core/Events/EventObservingDefinition.swift
++++ b/ios/Core/Events/EventObservingDefinition.swift
+@@ -24,6 +24,10 @@ public final class EventObservingDefinition: AnyEventObservingDefinition, @unche
+ 
+   let closure: ClosureType
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.eventObservers.append(self)
++  }
++
+   init(type: EventObservingType, event: String?, _ closure: @escaping ClosureType) {
+     self.type = type
+     self.event = event
+--- a/ios/Core/Functions/AsyncFunctionDefinition.swift
++++ b/ios/Core/Functions/AsyncFunctionDefinition.swift
+@@ -30,6 +30,10 @@ public class AsyncFunctionDefinition<Args, FirstArgType, ReturnType>: AnyAsyncFu
+    */
+   let body: ClosureType
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.functions.append(self)
++  }
++
+   /**
+    Bool value indicating whether the function takes promise as the last argument.
+    */
+--- a/ios/Core/Functions/ConcurrentFunctionDefinition.swift
++++ b/ios/Core/Functions/ConcurrentFunctionDefinition.swift
+@@ -21,6 +21,10 @@ public class ConcurrentFunctionDefinition<Args, FirstArgType, ReturnType>: AnyCo
+ 
+   let body: ClosureType
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.functions.append(self)
++  }
++
+   init(
+     _ name: String,
+     firstArgType: FirstArgType.Type,
+--- a/ios/Core/Functions/StaticFunctionDefinition.swift
++++ b/ios/Core/Functions/StaticFunctionDefinition.swift
+@@ -16,6 +16,10 @@ internal protocol AnyStaticFunctionDefinition: AnyFunctionDefinition {
+ public final class StaticSyncFunctionDefinition<Args, FirstArgType, ReturnType>:
+   SyncFunctionDefinition<Args, FirstArgType, ReturnType>, AnyStaticFunctionDefinition, @unchecked Sendable {
+   let isStatic = true
++
++  public override func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.staticFunctions.append(self)
++  }
+ }
+ 
+ /**
+@@ -24,6 +28,10 @@ public final class StaticSyncFunctionDefinition<Args, FirstArgType, ReturnType>:
+ public final class StaticAsyncFunctionDefinition<Args, FirstArgType, ReturnType>:
+   AsyncFunctionDefinition<Args, FirstArgType, ReturnType>, AnyStaticFunctionDefinition, @unchecked Sendable {
+   let isStatic = true
++
++  public override func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.staticFunctions.append(self)
++  }
+ }
+ 
+ /**
+@@ -32,4 +40,8 @@ public final class StaticAsyncFunctionDefinition<Args, FirstArgType, ReturnType>
+ public final class StaticConcurrentFunctionDefinition<Args, FirstArgType, ReturnType>:
+   ConcurrentFunctionDefinition<Args, FirstArgType, ReturnType>, AnyStaticFunctionDefinition, @unchecked Sendable {
+   let isStatic = true
++
++  public override func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.staticFunctions.append(self)
++  }
+ }
+--- a/ios/Core/Functions/SyncFunctionDefinition.swift
++++ b/ios/Core/Functions/SyncFunctionDefinition.swift
+@@ -41,6 +41,10 @@ public class SyncFunctionDefinition<Args, FirstArgType, ReturnType>: AnySyncFunc
+    */
+   let body: ClosureType
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.functions.append(self)
++  }
++
+   init(
+     _ name: String,
+     firstArgType: FirstArgType.Type,
+--- a/ios/Core/Modules/ModuleDefinition.swift
++++ b/ios/Core/Modules/ModuleDefinition.swift
+@@ -40,26 +40,18 @@ public final class ModuleDefinition: ObjectDefinition {
+   override init(definitions: [AnyDefinition]) {
+     self.rawDefinitions = definitions
+ 
+-    self.name = definitions
+-      .compactMap { $0 as? ModuleNameDefinition }
+-      .last?
+-      .name ?? ""
++    let buckets = _DefinitionBuckets(definitions)
+ 
+-    self.eventListeners = definitions.compactMap { $0 as? EventListener }
++    self.name = buckets.moduleName ?? ""
+ 
+-    let viewDefinitions: [AnyViewDefinition] = definitions
+-      .compactMap { $0 as? AnyViewDefinition }
+-    var viewsDict = Dictionary(uniqueKeysWithValues: viewDefinitions.map { ($0.name, $0) })
+-    viewsDict[DEFAULT_MODULE_VIEW] = viewDefinitions.first
++    self.eventListeners = buckets.eventListeners
++
++    var viewsDict = Dictionary(uniqueKeysWithValues: buckets.views.map { ($0.name, $0) })
++    viewsDict[DEFAULT_MODULE_VIEW] = buckets.views.first
+     self.views = viewsDict
+-    self.eventNames = Array(
+-      definitions
+-        .compactMap { ($0 as? EventsDefinition)?.names }
+-        .joined()
+-    )
++    self.eventNames = buckets.eventNames
+ 
+-    self.eventObservers = definitions
+-      .compactMap { $0 as? AnyEventObservingDefinition }
++    self.eventObservers = buckets.eventObservers
+ 
+     super.init(definitions: definitions)
+   }
+@@ -110,6 +102,10 @@ public final class ModuleDefinition: ObjectDefinition {
+  */
+ internal struct ModuleNameDefinition: AnyDefinition {
+   let name: String
++
++  func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.moduleName = name
++  }
+ }
+ 
+ /**
+@@ -117,6 +113,10 @@ internal struct ModuleNameDefinition: AnyDefinition {
+  */
+ internal struct ConstantsDefinition: AnyDefinition {
+   let body: () -> [String: Any?]
++
++  func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.legacyConstants.append(self)
++  }
+ }
+ 
+ /**
+@@ -124,4 +124,8 @@ internal struct ConstantsDefinition: AnyDefinition {
+  */
+ public struct EventsDefinition: AnyDefinition {
+   let names: [String]
++
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.eventNames.append(contentsOf: names)
++  }
+ }
+--- a/ios/Core/Objects/ConstantDefinition.swift
++++ b/ios/Core/Objects/ConstantDefinition.swift
+@@ -28,6 +28,10 @@ public final class ConstantDefinition<ReturnType: AnyArgument>: AnyDefinition, A
+    */
+   let name: String
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.constants.append(self)
++  }
++
+   /**
+    Synchronous function that is called when the property is being accessed.
+    */
+--- a/ios/Core/Objects/ObjectDefinition.swift
++++ b/ios/Core/Objects/ObjectDefinition.swift
+@@ -40,41 +40,39 @@ public class ObjectDefinition: AnyDefinition, JavaScriptObjectBuilder {
+    Default initializer receiving children definitions from the result builder.
+    */
+   init(definitions: [AnyDefinition]) {
+-    self.functions = definitions
+-      .compactMap { $0 as? AnyFunctionDefinition }
+-      .filter { !($0 is AnyStaticFunctionDefinition) }
++    let buckets = _DefinitionBuckets(definitions)
++
++    self.functions = buckets.functions
+       .reduce(into: [String: AnyFunctionDefinition]()) { dict, function in
+         dict[function.name] = function
+       }
+ 
+-    self.staticFunctions = definitions
+-      .compactMap { $0 as? AnyStaticFunctionDefinition }
++    self.staticFunctions = buckets.staticFunctions
+       .reduce(into: [String: AnyFunctionDefinition]()) { dict, function in
+         dict[function.name] = function
+       }
+ 
+-    self.legacyConstants = definitions
+-      .compactMap { $0 as? ConstantsDefinition }
++    self.legacyConstants = buckets.legacyConstants
+ 
+-    self.constants = definitions
+-      .compactMap { $0 as? AnyConstantDefinition }
++    self.constants = buckets.constants
+       .reduce(into: [String: AnyConstantDefinition]()) { dict, constant in
+         dict[constant.name] = constant
+       }
+ 
+-    self.properties = definitions
+-      .compactMap { $0 as? AnyPropertyDefinition }
++    self.properties = buckets.properties
+       .reduce(into: [String: AnyPropertyDefinition]()) { dict, property in
+         dict[property.name] = property
+       }
+ 
+-    self.classes = definitions
+-      .compactMap { $0 as? ClassDefinition }
++    self.classes = buckets.classes
+       .reduce(into: [String: ClassDefinition]()) { dict, klass in
+         dict[klass.name] = klass
+       }
+   }
+ 
++  /// A plain object has no bucket. Subclasses that do override this.
++  public func _sort(into buckets: inout _DefinitionBuckets) {}
++
+   /**
+    Merges all `constants` definitions into one dictionary.
+    */
+--- a/ios/Core/Objects/PropertyDefinition.swift
++++ b/ios/Core/Objects/PropertyDefinition.swift
+@@ -28,6 +28,10 @@ public final class PropertyDefinition<OwnerType>: AnyDefinition, AnyPropertyDefi
+    */
+   let name: String
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.properties.append(self)
++  }
++
+   /**
+    Synchronous function that is called when the property is being accessed.
+    */
+--- a/ios/Core/Protocols/AnyDefinition.swift
++++ b/ios/Core/Protocols/AnyDefinition.swift
+@@ -1,4 +1,68 @@
+ /**
+  A protocol that must be implemented to be a part of module's definition and the module definition itself.
+  */
+-public protocol AnyDefinition: ~Copyable {}
++public protocol AnyDefinition: ~Copyable {
++  /**
++   Adds the definition to the bucket of its kind. Every core definition implements it, because finding
++   the kind with `as?` costs a Swift conformance lookup per generic type and kind, which made up almost
++   all of the module registration time in the simulator.
++   */
++  func _sort(into buckets: inout _DefinitionBuckets)
++}
++
++extension AnyDefinition {
++  /**
++   Fallback for definitions declared outside of the core.
++   */
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    if let function = self as? AnyStaticFunctionDefinition {
++      buckets.staticFunctions.append(function)
++    } else if let function = self as? AnyFunctionDefinition {
++      buckets.functions.append(function)
++    }
++    if let constant = self as? AnyConstantDefinition {
++      buckets.constants.append(constant)
++    }
++    if let property = self as? AnyPropertyDefinition {
++      buckets.properties.append(property)
++    }
++    if let view = self as? AnyViewDefinition {
++      buckets.views.append(view)
++    }
++    if let observer = self as? AnyEventObservingDefinition {
++      buckets.eventObservers.append(observer)
++    }
++    if let prop = self as? AnyViewProp {
++      buckets.viewProps.append(prop)
++    }
++    if let method = self as? AnyViewLifecycleMethod {
++      buckets.viewLifecycleMethods.append(method)
++    }
++  }
++}
++
++/**
++ Definitions grouped by their kind, in the order in which they were declared.
++ */
++public struct _DefinitionBuckets {
++  var functions: [AnyFunctionDefinition] = []
++  var staticFunctions: [AnyStaticFunctionDefinition] = []
++  var legacyConstants: [ConstantsDefinition] = []
++  var constants: [AnyConstantDefinition] = []
++  var properties: [AnyPropertyDefinition] = []
++  var classes: [ClassDefinition] = []
++  var moduleName: String?
++  var eventListeners: [EventListener] = []
++  var eventNames: [String] = []
++  var eventObservers: [AnyEventObservingDefinition] = []
++  var views: [AnyViewDefinition] = []
++  var viewName: String?
++  var viewProps: [AnyViewProp] = []
++  var viewLifecycleMethods: [AnyViewLifecycleMethod] = []
++
++  init(_ definitions: [AnyDefinition]) {
++    for definition in definitions {
++      definition._sort(into: &self)
++    }
++  }
++}
+--- a/ios/Core/Views/ConcreteViewProp.swift
++++ b/ios/Core/Views/ConcreteViewProp.swift
+@@ -26,6 +26,10 @@ public final class ConcreteViewProp<ViewType: UIView, PropType: AnyArgument>: An
+    */
+   private let setter: SetterType
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.viewProps.append(self)
++  }
++
+   internal init(name: String, propType: AnyDynamicType, setter: @escaping SetterType) {
+     self.name = name
+     self.propType = propType
+--- a/ios/Core/Views/ViewDefinition.swift
++++ b/ios/Core/Views/ViewDefinition.swift
+@@ -30,24 +30,23 @@ public class ViewDefinition<ViewType>: ObjectDefinition, AnyViewDefinition, @unc
+    Default initializer receiving children definitions from the result builder.
+    */
+   init(_ viewType: ViewType.Type, elements: [AnyViewDefinitionElement]) {
+-    self.props = elements
+-      .compactMap { $0 as? AnyViewProp }
++    // Upcast one by one, as converting the whole array looks up the conformance of each element.
++    let definitions = elements.map { $0 as AnyDefinition }
++    let buckets = _DefinitionBuckets(definitions)
+ 
+-    self.name = elements
+-      .compactMap { $0 as? ViewNameDefinition }
+-      .last?
+-      .name ?? String(describing: viewType)
++    self.props = buckets.viewProps
+ 
+-    self.eventNames = Array(
+-      elements
+-        .compactMap { ($0 as? EventsDefinition)?.names }
+-        .joined()
+-    )
++    self.name = buckets.viewName ?? String(describing: viewType)
+ 
+-    self.lifecycleMethods = elements
+-      .compactMap { $0 as? AnyViewLifecycleMethod }
++    self.eventNames = buckets.eventNames
+ 
+-    super.init(definitions: elements)
++    self.lifecycleMethods = buckets.viewLifecycleMethods
++
++    super.init(definitions: definitions)
++  }
++
++  public override func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.views.append(self)
+   }
+ 
+   // MARK: - AnyViewDefinition
+@@ -128,4 +127,8 @@ extension UIView: @MainActor AnyArgument {
+ 
+ public struct ViewNameDefinition: AnyViewDefinitionElement {
+   let name: String
++
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.viewName = name
++  }
+ }
+--- a/ios/Core/Views/ViewLifecycleMethod.swift
++++ b/ios/Core/Views/ViewLifecycleMethod.swift
+@@ -36,6 +36,10 @@ public final class ViewLifecycleMethod<ViewType>: AnyViewLifecycleMethod {
+ 
+   let type: ViewLifecycleMethodType
+ 
++  public func _sort(into buckets: inout _DefinitionBuckets) {
++    buckets.viewLifecycleMethods.append(self)
++  }
++
+   init(type: ViewLifecycleMethodType, closure: @escaping Closure) {
+     self.type = type
+     self.closure = closure

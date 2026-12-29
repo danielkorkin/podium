@@ -18,6 +18,10 @@ A native rebuild and CocoaPods autolinking are required for the native clock.
   including module definitions. Registrations taking at least 16 ms get an
   `expo.register.<module>` duration. This can run on the JS thread **before the
   application JS entrypoint**. It is not a measurement of database I/O.
+  The simulator overstates it: nearly all of the time is Swift conformance lookups
+  (`as?` casts to protocols), which are far slower there than in a native process.
+  The `expo-modules-core` patch sorts definitions without those casts. Measure on a
+  phone before treating a simulator number here as a delay users see.
 - `js.entry`, `js.metro-runtime.end`, `js.crypto-ready`, `js.router.start/end`:
   ordered application entry work. React Native's own initialization may precede
   this entrypoint. Native React-load and content-appearance notifications are
