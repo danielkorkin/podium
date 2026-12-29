@@ -2825,7 +2825,7 @@
       "file": "apps/web/src/features/files/TableFilePanel.tsx",
       "holder": "TablePreview",
       "rule": "consume:map",
-      "tokens": "c2b29ec093198d9ef53908178bc36fe351e8aef1b6d47d0dc231dcce036c079e",
+      "tokens": "722f4eb46c55bd73c43ff1443815e80b432417279fbcdd1af3bcf7ec1efbb250",
       "gate": [
         "else:0bdab2d3f42f76de726899a95db60cf6d8d96f2ed543a9ca8ebeba1b965a0125"
       ],
@@ -2833,13 +2833,13 @@
         "08eab99f3e59344b3ec2bf67a121d337d247a8fc0ec83a96add961c48d821b5f",
         "14bdc025a40f24d26723c9731a105485e728c01a11f1054c08b9e5722800f5fa"
       ],
-      "fingerprint": "6826cdebcd5f73ecd9e36de2adc0fa1953ac9a9ee8bb03570c4b03e890f69523",
+      "fingerprint": "77dd0eca55e45ced1e0686c9a7e164cc02db50e31b4f2ffa951ef3c84c32d3ef",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of TablePreview",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
+      "reason": "consume:map carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-209: only class names changed; origins, gates and multiplicity are unchanged. Predecessor: 6826cdebcd5f73ecd9e36de2adc0fa1953ac9a9ee8bb03570c4b03e890f69523.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -31408,7 +31408,7 @@
       "file": "apps/web/src/lib/SessionContextMenu.tsx",
       "holder": "SessionContextMenu",
       "rule": "consume:map",
-      "tokens": "f038dfacbb16eb023a0a4f5874e76f3b4fdcf5773ac79ddc9329b477455116e0",
+      "tokens": "ea31fccf98bafb280f39c198b97a887b9b1fafac4822e680703853907dc63b71",
       "gate": [
         "&&:ffdd3933061e9ad8d149cf8928dbf7faebe3cd2ecf03c6a314c072b396bdad0f"
       ],
@@ -31416,13 +31416,13 @@
         "3bdb0405ec1c72c55f6d4bd80a31302c2a522bb6301b4406e9097cce5315182b",
         "d779962db7a7b2e762478ca3ca6b3c6892e22e5fd84475a61637dff86b3683ed"
       ],
-      "fingerprint": "e39db6dffdbb399d6f42a7c9199b667c7c936453e705df854ee17750d38d8731",
+      "fingerprint": "22d63fd993e243023c4998c336b5ca825644a53aabfa24a5a1955d2318877ba9",
       "count": 1,
       "classification": "visible output",
       "owner": "POD-5672",
       "trigger": "An opened Handoff submenu requests its destination choices.",
       "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
-      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-6422: a chosen target now writes a session.handoff effect record; collection origins, gates and multiplicity are unchanged. Predecessor: 8e29a7808cdd8771ecfd7490889f858804e2dad5e079ed9bfcb5cdfca3b67c42.",
+      "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-6422: a chosen target now writes a session.handoff effect record; collection origins, gates and multiplicity are unchanged. Predecessor: 8e29a7808cdd8771ecfd7490889f858804e2dad5e079ed9bfcb5cdfca3b67c42. POD-209: only class names changed; origins, gates and multiplicity are unchanged. Predecessor: e39db6dffdbb399d6f42a7c9199b667c7c936453e705df854ee17750d38d8731.",
       "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
     },
     {
