@@ -310,6 +310,8 @@ results verbatim, what you could not do>'. If a test fails, say so with the outp
 
 ## Rules of thumb
 
+- **To change who does the work, spawn; do not switch.** Going on with another agent in the same
+  conversation is the person's choice in the message box. No agent can make it.
 - **Count your agents.** After spawning, confirm you created the number you meant to:
   `podium session status "#<issue>"`. The author of this guide spawned two agents onto
   one issue 22 seconds apart — `--start` spawned one, and an `agent spawn --issue` on top

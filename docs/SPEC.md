@@ -66,6 +66,8 @@ PTY-scraping is a **last resort**, only for what's visible nowhere else. Codex f
 - Auto-discover installed/configured harnesses on a machine. *(Best-in-class bar: Multica.)*
 - From the location of recent conversations, infer active projects/repos and the user's worktree flow; suggest the right worktree settings.
 
+Podium can also install agents on a machine and sign them in: see [agents-and-credentials.md](agents-and-credentials.md).
+
 ### 5.2 Command Center
 The main surface, organized around a **board of workstreams** — the home view, where you see status and where attention is needed at a glance. From any workstream you drop into the modes below. Three modes:
 
@@ -101,7 +103,7 @@ The hard technical bar. Split into **fidelity** (must work) and **intelligence**
 ### 5.5 Conversation history & search
 - Index **every** conversation found on any attached machine — unified across Claude Code, Codex, future agents. Backed up and tracked.
 - Hybrid full-text + semantic search across all content.
-- Read old conversations **without** starting the agent. Resume easily; restart/continue in **another** agent via a cross-agent handoff bundle (summary, repo state, relevant files, prior decisions, open tasks).
+- Read old conversations **without** starting the agent. Resume easily; restart/continue in **another** agent via a cross-agent handoff bundle (summary, repo state, relevant files, prior decisions, open tasks). *(Built in a simpler form: an open conversation goes on with another agent, which gets the latest messages and the same folder. See [everyday-tools.md](everyday-tools.md#changing-the-agent-or-model-in-a-conversation).)*
 - Auto-generated good titles + topic/status summaries.
 - Grouping by task/goal, project, code area, files touched, or intent.
 - Relationship graph: forks, spawned subagents, resumed/follow-up sessions; detect duplicates/related sessions and merge into one thread.
@@ -114,14 +116,19 @@ The hard technical bar. Split into **fidelity** (must work) and **intelligence**
 ### 5.6 Context management
 When starting work (feature/project): inject concise starting context auto-distilled from existing conversations; fork full context; merge results back into the parent agent.
 
+The context gauge and one-click compaction are built: see [everyday-tools.md](everyday-tools.md#how-full-the-context-is).
+
 ### 5.7 Skills & MCP management
 Cross-harness. Install once, toggle access per harness, including credential management (env-var injection).
+
+Credentials are built, with sharing between people and a choice per session: see [agents-and-credentials.md](agents-and-credentials.md).
 
 Switching skills on or off per agent and per project is built: see [skills.md](skills.md). So are shared MCP servers, switches for MCP servers and plugins, and profiles that choose all three: see [agent-tools.md](agent-tools.md). Podium also checks that a project's rules files agree across agents: see [project-rules.md](project-rules.md). Saved prompts, agent choice, used-up plans, conflicts and file undo are described in [everyday-tools.md](everyday-tools.md), and a project's setup, run and test commands in [project-commands.md](project-commands.md). Live previews of a running app are built for self-hosted servers: see [live-previews.md](live-previews.md).
 
 ### 5.8 Notifications
 - Reliable across harnesses; not fooled by auto mode.
 - Smart per-platform routing (desktop/mobile): if you're active on desktop and saw it there, don't also push to mobile.
+- When nobody is there to answer, away mode does: see [away-mode.md](away-mode.md).
 
 ### 5.9 Analytics & usage
 - Subscription usage/limits at a glance; **burn meter** across all active sessions, projecting whether you'll hit the session/weekly limit before reset (smart projection, not naive current-rate).
@@ -133,6 +140,7 @@ Auto-hibernate inactive sessions to save memory; browse history while hibernated
 ### 5.11 IDE essentials (minimal)
 - Small code viewer/editor — for the rare `.env` edit or quick look.
 - Git: diff view (toggle to tree view), submodule support.
+- GitHub pull requests, issues, checks and review comments are built: see [github.md](github.md).
 
 ### 5.12 Shell access
 Direct access to the work server's default shell; progress indicator while a command runs.

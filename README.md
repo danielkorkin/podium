@@ -85,6 +85,33 @@ Work is organized around tasks. Each issue can own its branch and workspace, wit
 </p>
 <p align="center"><sub>The same project, seen across tasks. Agents' work and dependencies stay visible as the effort grows.</sub></p>
 
+## Everything around the task
+
+The tools you reach for while agents work are part of the task, not another tab.
+
+**While agents work**
+
+- **[Change the agent or model mid-conversation](docs/everyday-tools.md#changing-the-agent-or-model-in-a-conversation).** Pick another one in the message box and your next message goes to it, in the same thread and folder.
+- **[See the app and click what should change](docs/live-previews.md).** Run a task's app beside the chat, click a part of it, and send your comment to the agent with a picture.
+- **[Undo file changes](docs/everyday-tools.md#undoing-file-changes).** Podium saves a task's files at every agent turn. Restore all of them or just one.
+- **[A way on when a plan runs out](docs/everyday-tools.md#when-a-plan-is-used-up).** Continue on another account, with another agent, or after the reset.
+- **[Away mode](docs/away-mode.md).** While you're gone, Podium accepts the recommended option of prompts and offers, merges included, and an overseer agent keeps idle sessions going. It's off until you turn it on.
+
+**Before work lands**
+
+- **[Pull requests on the task](docs/github.md).** Start a task from a GitHub issue, create its pull request, and send failing checks and review comments to the agent. Optional auto-fix sends failing checks by itself.
+- **[Test results you can trust](docs/project-commands.md#tests).** The task shows what Podium saw when the tests ran, not what an agent said about them.
+- **[Conflicts, early](docs/everyday-tools.md#tasks-that-change-the-same-files).** See which tasks change the same files, and hand a stopped rebase to an agent.
+
+**Set up once**
+
+- **[MCP servers, plugins](docs/agent-tools.md) and [skills](docs/skills.md) in one place.** Set them up once for your agents, and choose per project what is on.
+- **[Agents and credentials](docs/agents-and-credentials.md).** Podium can install coding agents for you. Pick the key or subscription each session runs on.
+- **[Project setup](docs/project-commands.md) and [agent rules](docs/project-rules.md).** Prepare every new worktree the same way, and keep `AGENTS.md`, `CLAUDE.md` and similar files in agreement.
+- **[Several people on one server](docs/releases/multi-user-instance.md).** Tasks are shared. Sessions stay with the person who started them.
+
+Some of these are newer than the latest packaged release; the [changelog](CHANGELOG.md) says which.
+
 ## A project that made it click for us
 
 We used Podium to build a competitor research and comparison system. We asked the initial chat agent to coordinate the effort, establish a research contract, and organize the phases. More than 50 research agents investigated competitors in parallel. Prototype and production tasks for hundreds of comparison pages were already in the task system, waiting on the research they needed.

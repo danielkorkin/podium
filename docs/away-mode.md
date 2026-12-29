@@ -45,3 +45,10 @@ If the overseer ends, Podium starts it again, three times in all. When you are b
 its task says what moved on, what it decided for you and what still waits for you.
 
 Away mode uses tokens for as long as it is on.
+
+## Related
+
+- [When a plan is used up](everyday-tools.md#when-a-plan-is-used-up): what a waiting session does.
+- [Auto-fix](github.md#auto-fix) sends failing pull request checks to the agent, whether you are away or not.
+- [Keeping a Mac awake](adding-a-machine.md#keeping-a-mac-awake-while-agents-work), so agents do not
+  stop when nobody uses it.

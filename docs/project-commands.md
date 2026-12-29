@@ -138,6 +138,9 @@ Only runs started through Podium count. Tests an agent runs in its own terminal 
 task's result, and nothing lets an agent write one. An agent's run uses its person's approvals. A
 worktree runs its tests once at a time.
 
+These are the tests on your machine. The checks of a pull request on GitHub are shown separately: see
+[GitHub in a project](github.md#failing-checks-and-review-comments).
+
 ## Copied files
 
 - A file already in the worktree is never overwritten.

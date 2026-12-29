@@ -6,12 +6,15 @@ Podium is a Bun-workspace monorepo. Design rationale lives in
 ## Runtime topology
 
 - **`apps/server`** — API / web backend (Hono + tRPC). Can run apart from dev machines.
-  Every server process also owns a janitor worker thread (`@podium/janitor`): the
-  maintenance loop is the server's responsibility, not a separate process or a
-  deployment choice, and it reaches the server back over `/maintenance/*`.
+  A self-hosted server is one service with one public port that supervises three child
+  processes: the *background worker* (jobs and housekeeping), the *Sync child* (`/feed`) and
+  the *machine child* (daemon links and live sessions). See
+  [configuration](docs/configuration.md#podium_server_roles--the-parts-one-server-process-runs).
 - **`apps/daemon`** — installed on each dev machine; wraps agent CLIs and streams PTYs.
+- **`apps/cli`** — the `podium` command: setup, lifecycle, updates and `podium issue`.
 - **`apps/web`** — responsive web UI (mobile-first), talks to the server.
-- Later: cloud sandboxes for agents.
+- **`apps/desktop`** — the Tauri shell around the web UI.
+- **`apps/mobile`** — the phone app (Expo / React Native), also served as a web app at `/mobile`.
 
 ## Packages
 
@@ -139,9 +142,9 @@ One server codebase, composed by role (`docs/offline-sync-architecture.md` §4).
   Everything outside `src/hub/` is core.
 - **hub** (`src/hub/`) — only for the rendezvous role: inbound daemon pairing, fleet admin,
   join-command minting. May import core freely; **core never imports hub**. The composition
-  roots (`index.ts`, `server.ts`, `router.ts`) and test files are the declared exemptions —
-  they activate hub surfaces per the runtime role config (`startServer({ role })`; default:
-  hub on, unless `config.upstream` marks the process a node).
+  roots (`index.ts`, `server.ts`, `live/live-composition.ts`, `router.ts`) and test files are
+  the declared exemptions — they activate hub surfaces per the runtime role config
+  (`startServer({ role })`; default: hub on).
 - **cloud** — the private SaaS module (tenancy, billing, managed agents). Lives in a
   separate repo; **nothing in this repo imports it** (`cloud/` paths are banned outright).
   It composes in at build time through the plugin seam: `startServer({ plugins })` with
@@ -176,57 +179,37 @@ server's own `src/hub/import-boundary.test.ts`, both reading the `src/roles.ts` 
 | Host health, auto-hibernate, memory breakdown | `apps/server` `src/modules/hosts/` |
 | Attention notifications (ntfy/in-app) | `apps/server` `src/modules/notify/` |
 | Settings, model catalog | `apps/server` `src/modules/settings/` |
-| Headless (PTY-less) harness sessions | `apps/server` `src/modules/sessions/headless.ts` |
 | Hub-only modules (inbound daemon pairing, join command) + the core/hub/cloud role manifest | `apps/server` `src/hub/`, `src/roles.ts` |
 | Cloud/private extension seam (`PodiumPlugin`: Hono route registration + module/bus access) | `apps/server` `src/plugins.ts` (composed via `startServer({ plugins })`) |
-| Module composition (acyclic, dependency order generated from imports; memory precedes transcript RPC and sessions, with issues and application orchestrators later) + the facade older callers hold | `apps/server` `src/relay.ts` (`SessionRegistry`; router procs use the typed `ctx.modules` seam instead) |
+| Module composition (acyclic, dependency order generated from imports; memory precedes transcript RPC and sessions, with issues and application orchestrators later) + the facade older callers hold | `apps/server` `src/live/relay.ts` (`SessionRegistry`; router procs use the typed `ctx.modules` seam instead) |
+| Changing a conversation's agent or model (`session.switch-agent`) | `apps/server` `src/modules/sessions/session-switch-agent-*.ts`; the composer's wording in `@podium/client-core` `src/values/agent-switch.ts` |
+| Away mode and its overseer | `apps/server` `src/modules/away/` |
+| Credentials: vault, sharing, sign-in, use by sessions | `apps/server` `src/modules/credentials/`; types in `@podium/model` `src/credentials/` |
+| Agents Podium installs itself | `managedInstall` in each adapter of `@podium/harness`; `apps/daemon` `src/installs/` |
+| GitHub: reading through the machine's `gh`, creating pull requests, auto-fix | `apps/daemon` `src/github-read.ts`, `src/machine-commands/issue-git.ts`, `src/git-watch/pulls.ts`; `apps/server` `src/modules/issues/pull-auto-fix.ts` |
+| Live previews: ports, relay, listener | `apps/daemon` `src/preview-ports/`, `src/preview-relay/`; `apps/server` `src/modules/preview/` |
+| Project commands, agent rules, checkpoints, skills | `apps/daemon` `src/project-commands/`, `src/project-rules/`, `src/checkpoints/`, `src/skills/` |
+| Machine temperature and keep-awake | `apps/daemon` `src/host-temperature.ts`, `src/keep-awake/` |
 | React screens, command-center grid, modes | `apps/web` |
 | Per-machine agent lifecycle + discovery orchestration | `apps/daemon` |
 | Shared TS config | `tooling/tsconfig` |
 | Design/architecture docs | `docs/` |
 
-### Phase-3 command surface as built
+### Command surface
 
 Most mutation families are derived from `@podium/commands` contracts into the server's
-tRPC surface; feature handlers stay with their L3 modules. The current repository-wide
-census still allowlists two hand-written mutations in `apps/server/src/router.ts`:
-`settings.set` and `discovery.scan`. The Phase-3 exit audit also still reports transport
-reach-throughs, so the universal-write-surface cut is not yet complete.
+tRPC surface; feature handlers stay with their modules. For the session `CommandDef` family,
+the source gate requires both `visibility` and `exposure` declarations. Their runtime
+accessors default closed, to `personal` and served-nowhere.
 
-For the session `CommandDef` family, the source gate now requires both `visibility` and
-`exposure` declarations. Their runtime accessors remain independently default-closed to
-`personal` and served-nowhere; POD-424 proved both directions by mutating the real contract
-and both live fallback helpers.
-
-The multi-user policy vocabulary exists in the model and command contracts (visibility
-classes, owner/grant scopes, attribution pairs, machine verbs, default-closed exposure),
-but the production authentication edge still resolves human tRPC/MCP calls through the
-single shared-password first-admin `OPERATOR`. Mail and workflow composition retain named
-single-user ceiling/machine-access defaults. Share/unshare commands and their rescope
-emitter do not exist yet; automation persistence is not owner-scoped; and
-system jobs do not yet construct system principals for their writes.
-
-The browser's flag-off engine classifies definitive outbox refusals and persists them in
-the replica's third, non-drainable `outbox-dead-letter` collection. Its rendered recovery
-component is mounted in `HostIndicators`. The as-built last hop is currently broken:
-POD-424 drove a real HTTP 400 through the isolated Playwright harness and observed the
-correct durable `invalid` record, while the recovery chip remained absent both live and
-after reload. Focused outbox and component suites stay green because they do not cross
-that engine/replica-to-render boundary; POD-1287 owns the repair.
-
-These are current-state facts, not deferred architecture. The authoritative gate record
-and remediation boundary are in `docs/gates/pod-424-phase-3-exit-gate.md`.
+`docs/gates/pod-424-phase-3-exit-gate.md` records how far this was at the Phase-3 exit. It
+describes the tree of that time, before accounts for several people shipped in 0.4.0.
 
 ## Growth path (not yet scaffolded)
 
-- `apps/mobile` — Expo / React Native (+ RN Web).
-- `apps/desktop` — Tauri shell.
 - Cloud-sandbox orchestrator service.
 - `@podium/ui` — shared design system once web + native both consume it.
-- `@podium/terminal-client-react` — React adapter split out of `terminal-client`.
 - `@podium/conversation-index` — hybrid search over indexed sessions.
-- TS project references + Turborepo caching, and a `@podium/source` export condition for
-  source-level cross-package imports, added when build/typecheck time or imports warrant.
 
 ## Toolchain
 

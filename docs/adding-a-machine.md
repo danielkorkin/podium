@@ -213,6 +213,15 @@ and expires after 1 hour; click **New code** for a fresh one if it lapses.
 > `~/podium-repos` before starting or handing off the session. Repositories without a clone URL
 > still need to be provisioned manually.
 
+### After it joins
+
+- **Agents:** open the machine under **Settings → Machines** to install more agents, update them or sign
+  them in. See [Agents and credentials](agents-and-credentials.md).
+- **Pull requests and GitHub issues:** install the GitHub CLI there and run `gh auth login`. See
+  [GitHub in a project](github.md).
+- **Other people:** a machine has one person who looks after it and decides who else may run agents on
+  it. See [several people on one server](releases/multi-user-instance.md#machines).
+
 ## The `podium` command on a paired machine
 
 On a machine that only runs a daemon, paired to a server elsewhere (every machine of a hosted

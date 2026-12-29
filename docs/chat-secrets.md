@@ -44,3 +44,6 @@ any other. Prefer keys that are limited in what they can do, and change one that
 
 Only a session's chat box and the New task box have `/secret`. In a comment on a task, or a reply to
 another agent's question, it is ordinary text.
+
+For the key or subscription an agent itself runs on, use
+[credentials](agents-and-credentials.md#your-credentials) instead.
