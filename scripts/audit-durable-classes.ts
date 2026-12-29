@@ -1114,6 +1114,11 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
         'Development-only CLI that exports or imports a workspace package and writes its optional data key file; a local tooling artifact, not a live product store.',
     },
     {
+      file: 'apps/web/harness/agent-switch-shots.ts',
+      reason:
+        'Writes screenshots of changing the agent or model of a running conversation (POD-127) to a review directory; review evidence, not live application state or an entity store.',
+    },
+    {
       file: 'apps/web/harness/dock-shell-shots.ts',
       reason:
         'Writes screenshots of the stubbed offline Shell panel to a review directory; no live application state is stored.',
