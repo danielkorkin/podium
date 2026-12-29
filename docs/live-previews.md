@@ -138,8 +138,8 @@ asks of it. This remains:
 - **A page that is still open** after its preview ended keeps running its scripts until you close it,
   so it can still do what this list says, also after the port was turned off.
 
-**Tested with** Chromium and Playwright's WebKit, which is not Safari itself. Safari and Firefox are
-untested.
+**Tested with** Chromium, Playwright's WebKit, and Safari 26.5 in Apple's iPhone simulator. A real
+iPhone, Safari on a Mac and Firefox are untested.
 
 ## What an app cannot do in the pane
 

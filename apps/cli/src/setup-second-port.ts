@@ -52,7 +52,7 @@ export const SECOND_PORT_RISKS = [
   '  afterwards, and a restart, end it. That signs everybody out again, and Podium then no longer',
   '  refuses other ports of this host name: close every page of a previewed app first.',
   '• Previews show one app at a time per browser, and no service workers.',
-  '• Tested in Chromium and in Playwright’s WebKit, not in Safari itself and not in Firefox.',
+  '• Tested in Chromium and in Safari in the iPhone simulator, not on a real iPhone or in Firefox.',
 ].join('\n')
 
 export interface SecondPortDeps {
