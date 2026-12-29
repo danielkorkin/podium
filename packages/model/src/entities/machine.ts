@@ -382,6 +382,22 @@ export const HostTemperatureWire = z.object({
 })
 export type HostTemperatureWire = z.infer<typeof HostTemperatureWire>
 
+/**
+ * `SEE` — whether this Mac is being kept awake for its agents (POD-128), as its daemon knows it:
+ *
+ * - `off`: the policy is off, or has not reached this Mac;
+ * - `idle`: on, and no agent is working, so the Mac may sleep;
+ * - `awake`: sleep is held off right now;
+ * - `blocked`: an agent is working, and `blockedBy` says why the Mac may sleep all the same.
+ */
+export const HostKeepAwakeWire = z.object({
+  state: z.enum(['off', 'idle', 'awake', 'blocked']),
+  blockedBy: z
+    .enum(['on-battery', 'battery-low', 'too-hot', 'power-unknown', 'turn-too-long', 'failed'])
+    .optional(),
+})
+export type HostKeepAwakeWire = z.infer<typeof HostKeepAwakeWire>
+
 /** Live recovery observation; never persisted as evidence for a later connection. */
 export const DaemonReadiness = z.object({
   state: z.enum(['attached', 'recovering', 'ready']),
@@ -407,6 +423,8 @@ export const HostMetricsWire = z.object({
   disk: HostDiskWire.optional(),
   /** Absent on older daemons, Windows, and hosts without a sensor (most VMs). */
   temperature: HostTemperatureWire.optional(),
+  /** Absent on older daemons and on every machine that is not a Mac. */
+  keepAwake: HostKeepAwakeWire.optional(),
   /** Protected/ineligible idle-live sessions above the convergence target.
    *  ON THE §3.1.2 OPEN BOUNDARY: this is a session COUNT, and whether counts
    *  are an existence leak is deliberately undecided. Marked `SEE` because it is

@@ -1,6 +1,7 @@
 import {
   hostAgentsViewFromCounts,
   hostDiskView,
+  hostKeepAwakeView,
   hostLoadView,
   hostMemoryView,
   hostTemperatureView,
@@ -8,7 +9,7 @@ import {
 import type { HeaderAggregate } from '@podium/client-graph/header-views'
 import type { HostMetricsWire, MachineFacts, MachineId } from '@podium/model/browser'
 import { isMachineOfflineForLiveTerminal } from '@podium/model/browser'
-import { CircleArrowUp, MemoryStick, Thermometer } from 'lucide-react'
+import { CircleArrowUp, Coffee, MemoryStick, Thermometer } from 'lucide-react'
 import type { JSX } from 'react'
 import { memo, Suspense, useState } from 'react'
 import {
@@ -170,6 +171,7 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
   const disk = host.disk ? hostDiskView(host.disk) : null
   const load = hostLoadView(host, lifecycle?.hibernation.loadPerCore ?? null)
   const temperature = hostTemperatureView(host)
+  const keepAwake = hostKeepAwakeView(host)
   // A renamed machine should read by its chosen name everywhere, and this
   // chip was the one surface still showing the raw telemetry hostname.
   const displayName = machine?.name ?? host.hostname
@@ -204,6 +206,9 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
     load.title,
     disk?.title ?? 'disk usage unavailable',
     temperature?.title,
+    keepAwake && (keepAwake.state === 'awake' || keepAwake.state === 'blocked')
+      ? keepAwake.label
+      : null,
     agentTitleParts.join(' — '),
   ]
     .filter(Boolean)
@@ -245,6 +250,17 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
               size={12}
               className="flex-none text-warning"
               aria-label="Update available"
+            />
+          )}
+          {/* Only while an agent's work depends on it: held awake, or allowed to
+              sleep under a working agent. The panel says which rule and has the switch. */}
+          {!machineOffline && (keepAwake?.state === 'awake' || keepAwake?.state === 'blocked') && (
+            <Coffee
+              size={12}
+              className={cn('flex-none', keepAwake.state === 'blocked' && 'text-warning')}
+              data-testid="machine-keep-awake"
+              data-state={keepAwake.state}
+              aria-hidden="true"
             />
           )}
           {/* The chip has room for three meters, so heat joins them only when it

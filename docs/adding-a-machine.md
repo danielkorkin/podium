@@ -322,6 +322,10 @@ Run `podium join-config <TOKEN>` as that user first so the daemon has its config
 to every Mac in the workspace. While an agent is working, the Mac's daemon runs macOS's own
 `caffeinate`, so the Mac does not go to sleep when nobody is using it. The display still turns off.
 
+The same switch is in the panel that opens from a Mac's name in the top bar. The panel also says what
+that Mac is doing now, and why it may sleep although an agent is working. In the top bar a cup beside
+the name means the Mac is being kept awake; an amber cup means it may sleep under a working agent.
+
 The Mac is allowed to sleep again when any of these is true:
 
 - No agent has worked for about two minutes. An agent waiting for your answer is not working.

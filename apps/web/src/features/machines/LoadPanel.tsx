@@ -2,6 +2,7 @@ import {
   DEFAULT_LOAD_PER_CORE,
   formatMemBytes,
   hostDiskView,
+  hostKeepAwakeView,
   hostLoadView,
   hostMemoryView,
   hostTemperatureView,
@@ -16,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { HeaderSessionLabel } from './HeaderSessionLabel'
 import { HealthPopoverFooter } from './HealthPopover'
 import { useHostLifecycleSettings } from './host-lifecycle-settings'
+import { KeepAwakeControl } from './KeepAwakeControl'
 import { SEVERITY, TONE_KEY } from './severity'
 import { useMachineProcesses } from './use-machine-processes'
 import { useReclaimInventory } from './use-reclaim-inventory'
@@ -58,6 +60,7 @@ export function LoadPanel({
   // withheld: appearing late would push the whole body down a line.
   const disk = data?.disk ? hostDiskView(data.disk) : null
   const temperature = metric ? hostTemperatureView(metric) : null
+  const keepAwake = metric ? hostKeepAwakeView(metric) : null
   const aggregate = usePoolHostAggregate(machineId)
   const idleSplit = aggregate.idleSplit
   const { inventory: reclaimable } = useReclaimInventory(trpc, machineId)
@@ -210,6 +213,7 @@ export function LoadPanel({
           (POD-751). The header stays so you never lose which host you are
           reading; the footer stays so the way out stays on screen. */}
       <div className="hp-scroll">
+        {keepAwake && <KeepAwakeControl view={keepAwake} />}
         <div className="hp-section">
           {data ? (
             <>

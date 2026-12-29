@@ -2798,6 +2798,7 @@ export async function createDaemonHostRuntime(args: {
           agentStates: () => [...ctx.sessions.entries()].map(([id]) => agentState.current(id)),
           agentState,
           temperature: hostTemperatureSample,
+          onStatus: () => pushHostMetrics(),
           ...(process.platform === 'darwin'
             ? {
                 lid: createLidHold({
@@ -2826,6 +2827,7 @@ export async function createDaemonHostRuntime(args: {
       load: sampleHostLoad(),
       disk: hostDiskSample(),
       temperature: hostTemperatureSample(),
+      keepAwake: keepAwake?.status(),
       // What this machine can give back WITHOUT parking a session (spec §5).
       // Always sent, including as 0 — which the server treats exactly as an
       // absent field, since both mean "nothing here to reclaim first". A

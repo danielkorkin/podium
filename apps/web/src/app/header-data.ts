@@ -4,6 +4,7 @@ import type { MachineModel, MobxPool } from '@podium/client-graph'
 import { headerModel } from '@podium/client-graph/header-companion'
 import { headerRequests } from '@podium/client-graph/header-requests'
 import { headerView } from '@podium/client-graph/header-views'
+import { instancePreferences } from '@podium/client-graph/instance-preferences'
 import { here } from '@podium/client-graph/lookup'
 import { machineFacts } from '@podium/client-graph/machine-facts'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
@@ -170,6 +171,12 @@ export function usePoolConcurrencyHistory() {
 const readLifecycle = (pool: MobxPool) => headerView(pool).lifecycle()
 export function usePoolLifecycleSettings() {
   return useWorklistPoolProjection(readLifecycle, null)
+}
+
+/** The workspace's keep-awake switch; undefined until the instance settings are here. */
+const readKeepAwakeEnabled = (pool: MobxPool) => instancePreferences(pool)?.keepAwake.enabled
+export function usePoolKeepAwakeEnabled(): boolean | undefined {
+  return useWorklistPoolProjection(readKeepAwakeEnabled, undefined)
 }
 
 /**

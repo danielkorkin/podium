@@ -32,6 +32,7 @@ function world(options: { policy?: KeepAwakePolicy; platform?: NodeJS.Platform }
     power: { source: 'ac', percent: 90 } as PowerSource | undefined,
     temperature: undefined as HostTemperatureWire | undefined,
     lid: { hold: vi.fn(), release: vi.fn() },
+    onStatus: vi.fn(),
     readPower: vi.fn(async () => w.power),
     holds,
     /** How many `caffeinate` processes run now. */
@@ -78,6 +79,7 @@ function world(options: { policy?: KeepAwakePolicy; platform?: NodeJS.Platform }
     platform: options.platform ?? 'darwin',
     power: w.readPower,
     lid: w.lid,
+    onStatus: w.onStatus,
     start: (_leaseMs, ended) => {
       const hold = {
         live: true,
@@ -197,6 +199,65 @@ describe('keeping a Mac awake', () => {
     await w.after(KEEP_AWAKE_CHECK_MS)
     expect(w.readPower).not.toHaveBeenCalled()
     expect(w.holds).toHaveLength(0)
+  })
+})
+
+describe('what it reports', () => {
+  it('follows the agents, and stays awake until the last lease ends', async () => {
+    const w = world()
+    await w.after(0)
+    expect(w.keepAwake.status()).toEqual({ state: 'idle' })
+    expect(w.onStatus).not.toHaveBeenCalled()
+    w.working()
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.keepAwake.status()).toEqual({ state: 'awake' })
+    expect(w.onStatus).toHaveBeenCalledTimes(1)
+    w.states = [{ ...w.states[0]!, phase: 'idle' }]
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.keepAwake.status()).toEqual({ state: 'awake' })
+    for (const hold of w.holds) if (hold.live) hold.end()
+    expect(w.keepAwake.status()).toEqual({ state: 'idle' })
+    expect(w.onStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it.each<[string, Partial<ReturnType<typeof world>>]>([
+    ['on-battery', { power: { source: 'battery', percent: 90 } }],
+    ['power-unknown', { power: undefined }],
+    ['too-hot', { temperature: { pressure: 'critical' } }],
+  ])('says a working agent does not keep it awake: %s', async (blockedBy, change) => {
+    const w = world()
+    Object.assign(w, change)
+    w.working()
+    await w.after(0)
+    expect(w.keepAwake.status()).toEqual({ state: 'blocked', blockedBy })
+    w.states = []
+    await w.after(KEEP_AWAKE_CHECK_MS)
+    expect(w.keepAwake.status()).toEqual({ state: 'idle' })
+  })
+
+  it('names a turn past the limit, and a caffeinate that would not run', async () => {
+    const w = world()
+    w.working(Date.now() - 8 * HOUR)
+    await w.after(0)
+    expect(w.keepAwake.status()).toEqual({ state: 'blocked', blockedBy: 'turn-too-long' })
+    w.working()
+    await w.after(0)
+    w.holds[0]!.end(new Error('ENOENT'))
+    expect(w.keepAwake.status()).toEqual({ state: 'blocked', blockedBy: 'failed' })
+  })
+
+  it('is off without a policy, tells nobody after closing, and is absent off a Mac', async () => {
+    const w = world()
+    await w.setPolicy({ ...POLICY, enabled: false })
+    expect(w.keepAwake.status()).toEqual({ state: 'off' })
+    expect(w.onStatus).toHaveBeenCalledTimes(1)
+    w.keepAwake.close()
+    expect(w.onStatus).toHaveBeenCalledTimes(1)
+    const linux = world({ platform: 'linux' })
+    linux.working()
+    await linux.after(KEEP_AWAKE_CHECK_MS)
+    expect(linux.keepAwake.status()).toBeUndefined()
+    expect(linux.onStatus).not.toHaveBeenCalled()
   })
 })
 

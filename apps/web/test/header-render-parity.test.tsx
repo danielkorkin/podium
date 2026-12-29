@@ -3,7 +3,7 @@
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider, useClientRuntime } from '@podium/client-core/react'
 import type { ClientRuntime } from '@podium/client-core/runtime-root'
-import { asUserId } from '@podium/model/browser'
+import { asUserId, type HostKeepAwakeWire } from '@podium/model/browser'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -191,6 +191,27 @@ describe('old and pool header rendering', () => {
     expect(hot.textContent).toBe('97°C')
     expect(hot.querySelector('.header-value')?.getAttribute('data-tone')).toBe('crit')
     expect(chip.getAttribute('aria-label')).toContain('temperature 97°C, dangerous')
+  }, 30000)
+
+  it('shows on the chip that a Mac is kept awake, or may sleep under a working agent', async () => {
+    const header = await mount()
+    const chip = header.container.querySelector('.header-machine-chip')!
+    const icon = () => chip.querySelector('[data-testid="machine-keep-awake"]')
+    const publish = (keepAwake: HostKeepAwakeWire) =>
+      act(async () => {
+        const metrics = header.fixture.inputs().metrics
+        header.fixture.publishHostMetrics([{ ...metrics[0]!, keepAwake }, ...metrics.slice(1)])
+      })
+    for (const state of ['off', 'idle'] as const) {
+      await publish({ state })
+      expect(icon()).toBeNull()
+    }
+    await publish({ state: 'awake' })
+    expect(icon()?.getAttribute('data-state')).toBe('awake')
+    expect(chip.getAttribute('aria-label')).toContain('Staying awake for its agents')
+    await publish({ state: 'blocked', blockedBy: 'on-battery' })
+    expect(icon()?.getAttribute('data-state')).toBe('blocked')
+    expect(chip.getAttribute('aria-label')).toContain('it is on battery')
   }, 30000)
 
   it('pool shows df disk usage and keeps an unknown disk distinct from empty', async () => {

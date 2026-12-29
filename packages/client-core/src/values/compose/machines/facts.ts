@@ -26,6 +26,7 @@ import {
   asIssueId,
   type GitRepositoryWire,
   type HostDiskWire,
+  type HostKeepAwakeWire,
   type HostMetricsWire,
   type IssueId,
   isIssueClosed,
@@ -426,6 +427,38 @@ export function hostTemperatureView(
     verdict,
     title: `${host.hostname} — temperature ${label}, ${verdict}`,
   }
+}
+
+export interface HostKeepAwakeView {
+  state: HostKeepAwakeWire['state']
+  /** What this Mac does right now, in a sentence. */
+  label: string
+  title: string
+}
+
+const KEEP_AWAKE_BLOCKED: Record<NonNullable<HostKeepAwakeWire['blockedBy']>, string> = {
+  'on-battery': 'it is on battery',
+  'battery-low': 'its battery is low',
+  'too-hot': 'it is too hot',
+  'power-unknown': 'its power source cannot be read',
+  'turn-too-long': 'the agent has worked past the time limit',
+  failed: 'macOS did not allow it',
+}
+
+/** Present whether one Mac is kept awake for its agents, or null when it reports nothing. */
+export function hostKeepAwakeView(
+  host: Pick<HostMetricsWire, 'hostname' | 'keepAwake'>,
+): HostKeepAwakeView | null {
+  const keepAwake = host.keepAwake
+  if (!keepAwake) return null
+  const { state, blockedBy } = keepAwake
+  const label = {
+    off: 'This Mac can sleep while agents work.',
+    idle: 'No agent is working, so this Mac can sleep.',
+    awake: 'Staying awake for its agents. The display can turn off.',
+    blocked: `This Mac can sleep while agents work: ${KEEP_AWAKE_BLOCKED[blockedBy ?? 'failed']}.`,
+  }[state]
+  return { state, label, title: `${host.hostname} — ${label}` }
 }
 
 /** Sessions whose process is resident on this machine (not working-count). */

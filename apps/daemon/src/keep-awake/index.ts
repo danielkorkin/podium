@@ -20,10 +20,12 @@
  * unless an external display is attached. The policy's `lid` part, off by default and not
  * recommended, goes further through a watchdog process (`./lid`), only while everything above holds.
  * It too is a lease: when the agents stop, the beats stop.
+ *
+ * {@link KeepAwake.status} says which of this holds now, for the machine's metrics sample.
  */
 import type { ObservedAgentState } from '@podium/harness'
 import { createLogger } from '@podium/logger'
-import type { HostTemperatureWire, KeepAwakePolicy } from '@podium/model'
+import type { HostKeepAwakeWire, HostTemperatureWire, KeepAwakePolicy } from '@podium/model'
 import { KEEP_AWAKE_SETTING_KEY, KeepAwakeSettingValue } from '@podium/protocol/daemon'
 import type { AgentStateOwner } from '../agent-state/owner'
 import type { DaemonSettings } from '../settings'
@@ -46,14 +48,20 @@ export interface KeepAwakeDeps {
   readonly power?: () => Promise<PowerSource | undefined>
   readonly start?: typeof startCaffeinate
   readonly lid?: LidHold
+  /** {@link KeepAwake.status} has a new answer. Never called while this is being created. */
+  readonly onStatus?: () => void
   readonly now?: () => number
 }
 
 export interface KeepAwake {
   /** One pass now (tests and the timer). */
   pass(): Promise<void>
+  /** What is done right now, and why not; undefined on a system that is not a Mac. */
+  status(): HostKeepAwakeWire | undefined
   close(): void
 }
+
+type Block = NonNullable<HostKeepAwakeWire['blockedBy']>
 
 const working = (state: ObservedAgentState | undefined): state is ObservedAgentState =>
   state?.phase === 'working' || state?.phase === 'compacting'
@@ -63,7 +71,7 @@ export function keepAwakeBlock(
   policy: KeepAwakePolicy,
   power: PowerSource | undefined,
   temperature: HostTemperatureWire | undefined,
-): string | undefined {
+): Block | undefined {
   if (!power) return 'power-unknown'
   if (temperature?.pressure === 'critical') return 'too-hot'
   if (power.source === 'ac') return undefined
@@ -84,6 +92,9 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
   let agentsWork = false
   let closed = false
   let said = ''
+  /** Why an agent that works does not keep this Mac awake, as the last pass found it. */
+  let blockedBy: Block | undefined
+  let reported: string | undefined
 
   /** Log a change of what is done and why, never a repeat. */
   const say = (message: string, reason?: string): void => {
@@ -98,6 +109,21 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
     const held = deps.settings.currentSetting('machine', deps.machineId(), KEEP_AWAKE_SETTING_KEY)
     const parsed = held && KeepAwakeSettingValue.safeParse(held.value)
     return parsed?.success && parsed.data.enabled ? parsed.data : undefined
+  }
+
+  const status = (): HostKeepAwakeWire | undefined => {
+    if (!mac) return undefined
+    if (!policy()) return { state: 'off' }
+    // The lease outlives the last agent by up to two minutes, and the Mac is awake for all of it.
+    if (hold) return { state: 'awake' }
+    return blockedBy ? { state: 'blocked', blockedBy } : { state: 'idle' }
+  }
+
+  const report = (): void => {
+    const next = JSON.stringify(status()) ?? ''
+    if (reported === undefined || next === reported) return
+    reported = next
+    deps.onStatus?.()
   }
 
   const release = (reason: string): void => {
@@ -116,8 +142,11 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
     const next = {
       startedAt: at,
       stop: start(KEEP_AWAKE_LEASE_MS, (err) => {
-        if (hold === next) hold = undefined
         if (err) log.warn('could not run caffeinate', { err })
+        if (hold !== next) return
+        hold = undefined
+        if (err) blockedBy = 'failed'
+        report()
       }),
     }
     hold = next
@@ -139,6 +168,7 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
     if (!before) return
     agentsWork = anyAgentWorks(before)
     if (!agentsWork) {
+      blockedBy = [...deps.agentStates()].some(working) ? 'turn-too-long' : undefined
       say('letting this Mac sleep', 'no-agent-works')
       return
     }
@@ -148,9 +178,11 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
     if (!cfg) return
     const block = keepAwakeBlock(cfg, source, deps.temperature())
     if (block || !source) {
-      release(block ?? 'power-unknown')
+      blockedBy = block ?? 'power-unknown'
+      release(blockedBy)
       return
     }
+    blockedBy = undefined
     renew()
     const lid = lidBlock(cfg, source, deps.temperature())
     if (lid) deps.lid?.release()
@@ -163,9 +195,11 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
       try {
         await passOnce()
       } catch (err) {
+        blockedBy = 'failed'
         release('failed')
         log.warn('a keep-awake pass failed', { err })
       }
+      report()
     } while (again)
     running = undefined
   }
@@ -182,8 +216,10 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
       clearInterval(timer)
       timer = undefined
       agentsWork = false
+      blockedBy = undefined
       if (hold) release('off')
       else deps.lid?.release()
+      report()
       return
     }
     if (!timer) {
@@ -191,6 +227,7 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
       timer.unref?.()
     }
     void pass()
+    report()
   }
 
   const unregister = deps.settings.registerSettingHandler(KEEP_AWAKE_SETTING_KEY, {
@@ -207,11 +244,15 @@ export function createKeepAwake(deps: KeepAwakeDeps): KeepAwake {
   })
   // A policy stored before this start applies from now.
   arm()
+  reported = JSON.stringify(status()) ?? ''
 
   return {
     pass,
+    status,
     close() {
       closed = true
+      // Nobody is left to tell.
+      reported = undefined
       arm()
       unregister()
       unsubscribe?.()

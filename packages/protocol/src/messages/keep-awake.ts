@@ -3,7 +3,8 @@
  *
  * The SETTING `keep-awake` (machine scope) carries the workspace's whole `KeepAwakePolicy`; every
  * machine holds the same value and only a Mac acts on it. The daemon decides by itself, link or no
- * link, so nothing is reported back. A daemon that holds no policy keeps nothing awake.
+ * link. A daemon that holds no policy keeps nothing awake. What it does right now is reported for
+ * display only, as `keepAwake` on the machine's metrics sample (`HostKeepAwakeWire`).
  */
 import { KeepAwakePolicy } from '@podium/model'
 import type { z } from 'zod'
