@@ -26,6 +26,7 @@ change.
      `setting` (`use: 'setting'`: only your source reads it, such as `every` or `command`).
      `required`, `format` and `values` are checked when the monitor is added, and `minEveryMs` is
      the smallest `every`. The CLI's `--every 30m` is `--where every=30m`.
+     A setting may have a `default`, which `monitorSetting` reads, and a duration a `minMs`.
    - `text(facts)` is the notice's one line. Facts may be other people's words; the engine cleans
      the finished line.
 2. Write `sources/<family>.ts`, which exports a `MonitorSource`, and add it to `MONITOR_SOURCES`

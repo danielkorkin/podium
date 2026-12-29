@@ -23,7 +23,7 @@
 
 import * as pgIdentity from '@podium/identity/schema/pg'
 import * as sqliteIdentity from '@podium/identity/schema/sqlite'
-import type { WorkspaceId } from '@podium/model'
+import { MONITOR_EVENTS, type WorkspaceId } from '@podium/model'
 import * as pgSync from '@podium/sync/adapters/pg/schema'
 import { eq, getTableName, is, type SQL, sql } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
@@ -740,6 +740,14 @@ export const IMPLIED_JOB_CASES = {
     from: 'subscriptions',
     where: 'true',
     key: `(subscriber_kind || ':' || subscriber_id){C}`,
+  },
+  // Their timers and alerts (POD-158): the first look schedules the next.
+  'monitors.clock': {
+    from: 'subscriptions',
+    where: `enabled AND event IN (${MONITOR_EVENTS.filter((e) => e.family === 'time')
+      .map((e) => `'${e.event}'`)
+      .join(', ')})`,
+    key: 'id',
   },
   // The monitors of a session deleted just before the export.
   'reaction.monitors.end-with-session': {

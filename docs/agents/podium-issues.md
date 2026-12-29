@@ -210,6 +210,8 @@ Don't poll another task or session; ask to be told with a monitor.
     podium monitor events                                   # what can be watched, with its filters
     podium monitor add issue.closed --on issue:POD-12 --once --wake
     podium monitor add session.finished --on children --group 2m
+    podium monitor add timer.every --every 30m --once --wake --note "is the build done?"
+    podium monitor add session.quiet --on subtree --where for=20m   # works, but nothing happens
     podium monitor add issue.stage_changed --on subtree --where to=review --note "check the diff"
     podium monitor list | show <id> | pause <id> | resume <id> | remove <id> | test <id>
 

@@ -7,8 +7,9 @@ import { deliveryKey, MONITOR_DELIVERY_JOB } from '../delivery-job-ref'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
 import { issueSource } from './issue'
 import { sessionSource } from './session'
+import { timeSource } from './time'
 
-export const MONITOR_SOURCES: readonly MonitorSource[] = [sessionSource, issueSource]
+export const MONITOR_SOURCES: readonly MonitorSource[] = [sessionSource, issueSource, timeSource]
 
 /** What these rows of the event log mean to monitors. */
 export const occurrencesInLog = (events: readonly StewardEvent[]): MonitorOccurrence[] =>

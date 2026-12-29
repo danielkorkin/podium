@@ -11,7 +11,7 @@
 
 import type { SubscriptionSourceKind } from '../entities/subscription'
 
-export type MonitorFamily = 'session' | 'task'
+export type MonitorFamily = 'session' | 'task' | 'time'
 
 /** What a source says about one occurrence. `name` is how the subject is called in a sentence. */
 export interface MonitorFacts {
@@ -33,6 +33,10 @@ export interface MonitorFilter {
   readonly required?: boolean
   /** `duration`: `90s`, `30m`, `2h`, `1d`. `number`: a whole number. `time`: a date and time. */
   readonly format?: 'duration' | 'number' | 'time'
+  /** What a setting is when it is not given; the source reads it with {@link monitorSetting}. */
+  readonly default?: string
+  /** The shortest span a `duration` accepts. */
+  readonly minMs?: number
 }
 
 export interface MonitorEvent {
@@ -91,6 +95,15 @@ const task = (
   filters: {},
   text,
   ...more,
+})
+
+/** How long something must last before it is told. */
+const lasting = (span: string, minMs: number): MonitorFilter => ({
+  help: `For how long, at least ${minMs / 60_000}m. Default ${span}.`,
+  use: 'setting',
+  format: 'duration',
+  default: span,
+  minMs,
 })
 
 /** `: <words>` when there are any. */
@@ -223,6 +236,76 @@ export const MONITOR_EVENTS: readonly MonitorEvent[] = [
     "Get a task's mail. It comes as mail, not as a monitor notice.",
     (f) => `Mail for ${f.name}`,
   ),
+
+  {
+    event: 'timer.at',
+    family: 'time',
+    title: 'One time comes. The monitor ends with it.',
+    sources: ['none'],
+    filters: {
+      at: {
+        help: 'When, with its time zone, such as 2027-01-31T18:00Z.',
+        use: 'setting',
+        required: true,
+        format: 'time',
+      },
+    },
+    text: (f) => `${f.name} is due`,
+  },
+  {
+    event: 'timer.every',
+    family: 'time',
+    title: 'A time span passes, again and again. With --once: once, that long from now.',
+    sources: ['none'],
+    filters: {
+      every: { help: 'How often.', use: 'setting', required: true, format: 'duration' },
+    },
+    minEveryMs: 5 * 60_000,
+    text: (f) => `${f.name} is due`,
+  },
+  {
+    ...session(
+      'quiet',
+      'A session works but has shown no activity for a while.',
+      (f) => `${f.name} is working but has shown no activity for ${f.lasted ?? 'a while'}`,
+      { for: lasting('20m', 5 * 60_000) },
+    ),
+    family: 'time',
+  },
+  {
+    ...session(
+      'long_turn',
+      'A session has worked on one turn for a long time.',
+      (f) => `${f.name} has been in one turn for ${f.lasted ?? 'a long time'}`,
+      { for: lasting('1h', 60_000) },
+    ),
+    family: 'time',
+  },
+  {
+    ...session(
+      'no_commit',
+      "A session in a task's own worktree has worked on one turn for a while without a commit.",
+      (f) => `${f.name} has worked for ${f.lasted ?? 'a while'} without a commit`,
+      { for: lasting('1h', 5 * 60_000) },
+    ),
+    family: 'time',
+  },
+  {
+    event: 'work.idle',
+    family: 'time',
+    title: 'Fewer agents work than you want. You are not counted yourself.',
+    sources: TASK,
+    filters: {
+      below: {
+        help: 'Tell when fewer than this many work. Default 1: nobody works.',
+        use: 'setting',
+        format: 'number',
+        default: '1',
+      },
+      for: lasting('2m', 60_000),
+    },
+    text: (f) => `${f.name}: ${f.working ?? 'too few'} working, fewer than ${f.below ?? 'wanted'}`,
+  },
 ]
 
 const BY_NAME: ReadonlyMap<string, MonitorEvent> = new Map(MONITOR_EVENTS.map((e) => [e.event, e]))
@@ -289,6 +372,8 @@ export function monitorProblem(input: {
       if (ms === undefined) return `'${key}' takes a time span such as 90s, 30m, 2h or 1d`
       if (key === 'every' && entry.minEveryMs !== undefined && ms < entry.minEveryMs)
         return `${entry.event} runs at most every ${entry.minEveryMs / 1_000} seconds`
+      if (filter.minMs !== undefined && ms < filter.minMs)
+        return `'${key}' of ${entry.event} is at least ${filter.minMs / 60_000}m`
     }
     if (filter.format === 'number' && !/^\d{1,9}$/.test(value.trim()))
       return `'${key}' takes a whole number`
@@ -300,6 +385,13 @@ export function monitorProblem(input: {
   )
   return missing ? `${entry.event} needs --where ${missing[0]}=<value>` : undefined
 }
+
+/** What a monitor's setting is: the value it was given, or the catalogue's default. */
+export const monitorSetting = (
+  watched: { readonly event: string; readonly filter?: MonitorFilterValues | null | undefined },
+  key: string,
+): string | undefined =>
+  watched.filter?.[key] ?? monitorEventOf(watched.event)?.entry.filters[key]?.default
 
 /** Whether an occurrence of `event` is one that a monitor on `watched` with `filter` asked for. */
 export function monitorMatches(
