@@ -16,7 +16,13 @@ const browser = await chromium.launch({
   executablePath: `${cache}/${shell}/chrome-headless-shell-linux64/chrome-headless-shell`,
 })
 const errors: string[] = []
-for (const scene of ['waiting', 'timeout']) {
+const scenes = {
+  waiting: 'lifecycle-transition',
+  timeout: 'lifecycle-refused',
+  'failed-start': 'exited-notice',
+  'failed-start-pane': 'lifecycle-pane',
+}
+for (const [scene, testId] of Object.entries(scenes)) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 260 },
     deviceScaleFactor: 2,
@@ -24,11 +30,7 @@ for (const scene of ['waiting', 'timeout']) {
   page.on('pageerror', (error) => errors.push(`${scene}: ${error.message}`))
   await page.goto(`http://localhost:8093/lifecycle-transition-harness.html?scene=${scene}`)
   try {
-    await page
-      .getByTestId(scene === 'waiting' ? 'lifecycle-transition' : 'lifecycle-refused')
-      .waitFor({
-        timeout: 15_000,
-      })
+    await page.getByTestId(testId).waitFor({ timeout: 15_000 })
     await page.waitForTimeout(300)
     await page.screenshot({ path: `${out}/phone-resume-${scene}.png` })
   } catch (error) {
@@ -41,4 +43,4 @@ if (errors.length) {
   console.error(errors.join('\n'))
   process.exit(1)
 }
-console.log(`wrote 2 shots to ${out}`)
+console.log(`wrote ${Object.keys(scenes).length} shots to ${out}`)

@@ -263,8 +263,10 @@ const styles = StyleSheet.create({
     fontSize: font.tiny,
     lineHeight: leading(font.tiny, 'prose'),
   },
+  // In a centred column a text grows to its longest word: a bound makes a long path wrap.
   noticeCopy: {
     ...sans(400),
+    maxWidth: '100%',
     color: color.textDim,
     fontSize: font.tiny,
     lineHeight: leading(font.tiny, 'prose'),
@@ -315,6 +317,7 @@ const styles = StyleSheet.create({
   },
   error: {
     ...sans(500),
+    maxWidth: '100%',
     color: color.dangerText,
     fontSize: font.micro,
     lineHeight: leading(font.micro, 'prose'),
@@ -332,6 +335,7 @@ const styles = StyleSheet.create({
     color: color.textDim,
     fontSize: font.small,
     lineHeight: leading(font.small, 'prose'),
+    width: '100%',
     maxWidth: 360,
     textAlign: 'center',
   },
