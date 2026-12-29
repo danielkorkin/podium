@@ -797,6 +797,66 @@ html:not([data-density="balanced"])
   .header-machine-chip:has(.header-machine-meters) {
   height: 36px;
 }
+/* WHEN A PAGE PUTS ITS TOOLS IN THE BAR, the meters give way first, and whole:
+   one that does not fit wraps onto a second line, which the well cuts off. The
+   ::before is a first item of no width, so even the first meter can wrap. One
+   at a warning level is placed first, so it is the last to go. Keyboard focus
+   scrolls a wrapped meter back into view. */
+.desktop-topbar:has(.desktop-topbar-slot > *) .header-host-indicators {
+  --well-h: 36px;
+  flex-shrink: 1000;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: var(--well-h);
+  min-height: 0;
+  background: transparent;
+}
+html[data-density="balanced"]
+  .desktop-topbar:has(.desktop-topbar-slot > *)
+  .header-host-indicators {
+  --well-h: 28px;
+}
+.desktop-topbar:has(.desktop-topbar-slot > *) .header-host-indicators::before {
+  content: "";
+  order: -2;
+  width: 0;
+  height: var(--well-h);
+}
+.desktop-topbar:has(.desktop-topbar-slot > *) .header-host-indicators > .header-strip-seam {
+  display: none;
+}
+.desktop-topbar:has(.desktop-topbar-slot > *) :is(.header-machine-chip, .header-quota-chip) {
+  flex: none;
+}
+.desktop-topbar:has(.desktop-topbar-slot > *)
+  :is(.header-machine-chip, .header-quota-chip):has(
+    [data-tone="warn"],
+    [data-tone="crit"],
+    [data-tone="bad"],
+    .header-quota-unavailable
+  ) {
+  order: -1;
+}
+@media (max-width: 1600px) {
+  .desktop-topbar:has(.desktop-topbar-slot > *)
+    :is(.header-machine-name, .header-word, .topbar-needs-keys) {
+    display: none;
+  }
+}
+@media (max-width: 1280px) {
+  .desktop-topbar:has(.desktop-topbar-slot > *) .topbar-needs-words {
+    display: none;
+  }
+}
+/* The macOS window buttons take 70px of the bar, so the page names go sooner. */
+@media (max-width: 1240px) {
+  html[data-podium-platform="macos"] .topbar-mode > span {
+    display: none;
+  }
+  html[data-podium-platform="macos"] .topbar-mode {
+    padding: 0 8px;
+  }
+}
 .header-host-indicators .header-machine-name {
   max-width: 14ch;
   font-size: 11px;
