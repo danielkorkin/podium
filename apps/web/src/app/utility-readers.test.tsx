@@ -178,9 +178,7 @@ it('MessageLedgerView acquires the existing runtime API without a snapshot subsc
     issueId: issue.id,
     sessionId: session.sessionId,
   })
-  expect(view.getByTestId('message-ledger').textContent).toContain(
-    'No messages for this scope yet.',
-  )
+  expect(view.getByTestId('message-ledger').textContent).toContain('No messages yet')
 })
 
 it('MissionCostChip acquires the existing runtime API without a snapshot subscription', async () => {

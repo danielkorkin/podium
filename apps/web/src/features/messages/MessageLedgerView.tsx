@@ -20,14 +20,15 @@ import { Mail as MailIcon, RefreshCw } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
-import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { EmptyState, InlineError, LoadingState } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
 import { LedgerAge } from './LedgerAge'
 import { useLedgerVisibility } from './ledger-visibility'
 import type { LedgerStatusTone } from './message-ledger'
 
 const STATUS_CHIP: Record<LedgerStatusTone, string> = {
-  queued: 'bg-amber-400/15 text-amber-500 dark:text-amber-300',
+  queued: 'bg-wash-strong text-foreground',
   ok: 'bg-success/15 text-success',
   dead: 'bg-muted text-muted-foreground line-through',
 }
@@ -44,7 +45,7 @@ const LedgerRow = observer(function LedgerRow({ row }: { row: LedgerEntry }): JS
       <button
         data-pressable
         type="button"
-        className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-left text-[11px]"
+        className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-left type-secondary"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
@@ -52,23 +53,20 @@ const LedgerRow = observer(function LedgerRow({ row }: { row: LedgerEntry }): JS
         <span className="text-text-dim">→</span>
         <span className="text-foreground/70">{m.to}</span>
         <span
-          className={cn(
-            'rounded-full px-1.5 shell-type-micro font-semibold uppercase tracking-wide',
-            STATUS_CHIP[row.tone],
-          )}
+          className={cn('rounded-full px-1.5 shell-type-micro font-medium', STATUS_CHIP[row.tone])}
         >
           {m.status}
         </span>
         {m.ackedBy && (
-          <span className="rounded-full bg-success/15 px-1.5 shell-type-micro font-semibold uppercase tracking-wide text-success">
+          <span className="rounded-full bg-success/15 px-1.5 shell-type-micro font-medium text-success">
             acked
           </span>
         )}
-        <span className="ml-auto flex-none text-[11px] text-text-dim">
+        <span className="ml-auto flex-none type-secondary text-text-dim">
           <LedgerAge message={m} />
         </span>
       </button>
-      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px] text-text-dim">
+      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 type-secondary text-text-dim">
         <span>{m.kind}</span>
         <span>·</span>
         <span>
@@ -76,7 +74,7 @@ const LedgerRow = observer(function LedgerRow({ row }: { row: LedgerEntry }): JS
         </span>
         {clamp && (
           <span
-            className="rounded border border-amber-500/50 px-1 shell-type-micro font-semibold text-amber-600 dark:text-amber-400"
+            className="rounded-sm border border-warning/50 px-1 shell-type-micro font-medium text-warning"
             title={clamp.reasons.join('; ')}
           >
             clamped: {clamp.parts.join(', ')}
@@ -87,13 +85,13 @@ const LedgerRow = observer(function LedgerRow({ row }: { row: LedgerEntry }): JS
       </div>
       {open && (
         <div className="mt-1 border-t border-border/40 pt-1">
-          <div className="text-[11px] text-text-dim">{row.line}</div>
+          <div className="type-secondary text-text-dim">{row.line}</div>
           {m.inReplyTo && (
             <div className="font-mono shell-type-micro text-text-dim">
               in reply to {m.inReplyTo}
             </div>
           )}
-          <div className="mt-0.5 whitespace-pre-wrap text-[11px] leading-relaxed text-foreground/80">
+          <div className="mt-0.5 whitespace-pre-wrap type-secondary leading-relaxed text-foreground/80">
             {m.body}
           </div>
         </div>
@@ -141,24 +139,29 @@ export const MessageLedgerView = observer(function MessageLedgerView({
       className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2.5"
       data-testid="message-ledger"
     >
-      <div className="flex items-center gap-1.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] uppercase text-muted-foreground">
+      <div className="flex items-center gap-1.5 pb-1.5 type-secondary font-medium text-muted-foreground">
         <MailIcon size={12} className="flex-none" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">Message ledger</span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="size-6 flex-none text-muted-foreground"
-          title="Refresh ledger"
+        <span className="min-w-0 flex-1 truncate">Messages</span>
+        <IconButton
+          label="Refresh messages"
+          size="xs"
+          className="flex-none text-muted-foreground"
           onClick={refresh}
         >
-          <RefreshCw size={12} aria-hidden="true" />
-        </Button>
+          <RefreshCw aria-hidden="true" />
+        </IconButton>
       </div>
-      {error && <div className="pb-1 text-[11px] text-red-500">{error}</div>}
+      {error && (
+        <InlineError onRetry={refresh} className="pb-1.5">
+          {error}
+        </InlineError>
+      )}
       {rows === null ? (
-        <div className="py-1 text-xs text-text-dim italic">Loading…</div>
+        <LoadingState inline label="Loading messages…" className="py-1" />
       ) : rows.length === 0 ? (
-        <div className="py-1 text-xs text-text-dim italic">No messages for this scope yet.</div>
+        <EmptyState size="sm" title="No messages yet">
+          Messages sent to or from this agent and its task show up here.
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-1.5">
           {rows.map((id) => (
