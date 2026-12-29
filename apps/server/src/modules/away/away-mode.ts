@@ -768,12 +768,13 @@ export class AwayLook {
     const now = Date.now()
     return await this.ctx.commit(async () => {
       let next = state
-      if (await isAwayNow(this.store, this.userId)) {
+      const end = (await isAwayNow(this.store, this.userId)) ? 'away' : await this.endByTime(now)
+      if (end === 'away') {
         if (write) next = await write()
       } else {
-        const byTime = await this.endByTime(now)
         await this.forgetThisTime()
-        const ended = (await this.endFormer(state, now)) && (await this.endRun(now, byTime))
+        const ended =
+          (await this.endFormer(state, now)) && (await this.endRun(now, end === 'by time'))
         if (ended) return
       }
       await scheduleJob(this.store.database, AWAY_WATCH_JOB, {
@@ -785,24 +786,30 @@ export class AwayLook {
     }, 'done')
   }
 
-  /** The switch is still on: this time away reached its own end. It is turned off as the person
-   *  asked when they left, and the run's log says so. */
-  private async endByTime(now: number): Promise<boolean> {
-    if ((await this.store.settings.preferenceFor(this.userId, AWAY_PREFERENCE)) !== true)
-      return false
-    const at = new Date(now).toISOString()
-    await this.services.away.writer.commit({
-      write: async () =>
-        await this.store.settings.userPreferences.set(this.userId, AWAY_PREFERENCE, false, at),
+  /**
+   * How this time away ends. With the switch still on it reached its own end: it is turned off, as
+   * the person asked when they left, and the run's log says so. Decided on what is stored in the
+   * write itself: an end the person moved, or a new time away, leaves everything as it is.
+   */
+  private async endByTime(now: number): Promise<'away' | 'by time' | 'by the person'> {
+    const { result } = await this.services.away.writer.commit({
+      write: async (): Promise<'away' | 'by time' | 'by the person'> => {
+        if (await isAwayNow(this.store, this.userId)) return 'away'
+        if ((await this.store.settings.preferenceFor(this.userId, AWAY_PREFERENCE)) !== true)
+          return 'by the person'
+        const at = new Date(now).toISOString()
+        await this.store.settings.userPreferences.set(this.userId, AWAY_PREFERENCE, false, at)
+        const run = await this.store.overseer.openRun(this.userId)
+        if (run)
+          await this.store.overseer.append(
+            run,
+            { kind: 'noted', body: 'Away mode ended by itself, at the time you set.' },
+            at,
+          )
+        return 'by time'
+      },
     })
-    const run = await this.store.overseer.openRun(this.userId)
-    if (run)
-      await this.store.overseer.append(
-        run,
-        { kind: 'noted', body: 'Away mode ended by itself, at the time you set.' },
-        at,
-      )
-    return true
+    return result
   }
 
   /** The choices of one time away end with it, the handover still to come or not. */

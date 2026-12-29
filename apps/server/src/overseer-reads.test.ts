@@ -254,6 +254,30 @@ describe('a time away with an end', () => {
     expect(await f.job()).toBeUndefined()
   })
 
+  it('goes on when the end is moved while the look that would end it runs', async () => {
+    const f = await ending()
+    f.at(f.until)
+    const { settings } = f.store
+    const read = settings.preferenceFor.bind(settings)
+    let moved = false
+    vi.spyOn(settings, 'preferenceFor').mockImplementation(async (user, key) => {
+      const value = await read(user, key)
+      if (key === AWAY_UNTIL_PREFERENCE && !moved) {
+        moved = true
+        await f.prefer(key, new Date(f.until + END).toISOString())
+      }
+      return value
+    })
+    await f.look()
+    expect(moved).toBe(true)
+    expect(await read(f.me, 'away.enabled')).toBe(true)
+    expect(await read(f.me, AWAY_UNTIL_PREFERENCE)).toBe(new Date(f.until + END).toISOString())
+    expect((await f.run())?.handoverAskedAt).toBeNull()
+    expect((await f.log()).some((one) => one.body.includes('ended by itself'))).toBe(false)
+    expect(await f.job()).toBeDefined()
+    expect(await f.scope()).toBe('oversight')
+  })
+
   it('goes on when the end is moved before it comes', async () => {
     const f = await ending()
     await f.prefer(AWAY_UNTIL_PREFERENCE, new Date(f.until + END).toISOString())
