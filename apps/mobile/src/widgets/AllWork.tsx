@@ -114,7 +114,6 @@ function AllWork(props: AllWorkProps, environment: LiveActivityEnvironment) {
         foregroundStyle(stale ? quiet : goldText),
         multilineTextAlignment('trailing'),
         lineLimit(1),
-        minimumScaleFactor(0.75),
         // The width chooses the short wording ("49 min"). A timer takes all it is offered.
         frame({ maxWidth: 64, alignment: 'trailing' }),
         layoutPriority(1),
