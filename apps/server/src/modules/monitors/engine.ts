@@ -138,6 +138,8 @@ export class MonitorEngine {
     const out: Seen[] = []
     for (const occurrence of occurrences) {
       const session = occurrence.sessionId && sessions.get(occurrence.sessionId)
+      // A session's events are private to its owner. With no known owner they are told to nobody.
+      if (occurrence.sessionId && !(session && session.ownerUserId)) continue
       const issueId = occurrence.issueId ?? session?.issueId
       if (relationships && issueId && !parents.has(issueId))
         // A task whose parents cannot be read matches no relationship; it holds up nothing else.

@@ -4,6 +4,7 @@
  */
 import {
   asIssueId,
+  asSessionId,
   asUserId,
   firstAdminMemberId,
   MONITOR_ACTIVE_MAX,
@@ -19,6 +20,7 @@ import type { Capability } from './issue-authz'
 import { SessionRegistry } from './live/relay'
 import { jobKinds } from './modules/jobs/kinds'
 import './modules/monitors/delivery-job'
+import { fixtureWriteScope } from '@podium/sync/testing'
 import {
   type DeliveryResult,
   deliverDue,
@@ -34,9 +36,11 @@ import type { Subscription } from './store'
 import { OPERATOR, permissiveFixturePrincipal } from './test-support/capabilities'
 import { attachHostDaemon } from './test-support/host-daemon'
 import { runJobNow } from './test-support/jobs'
+import { addMember } from './test-support/member-machine-fixture'
 import { openTestStore } from './test-support/open-test-store'
 import { scheduledReactions } from './test-support/reactions'
 import { requestPartsOf } from './test-support/request-parts'
+import { seedSessionRow } from './test-support/session-row-seed'
 import { runStewardPoll } from './test-support/steward-poll'
 
 const registries: SessionRegistry[] = []
@@ -629,6 +633,79 @@ describe('monitors: rights', () => {
       expect((await f.store.monitorNotices.recent(id, 10)).map((n) => n.state)).toEqual(['dropped'])
   })
 
+  it('tells nobody of a session with no known owner, and another member of nobody’s session', async () => {
+    const f = await fixture()
+    const other = asUserId('usr_other')
+    await addMember(f.store, other, 'member')
+    const shared = await f.task('Shared')
+    const [mine, worker] = [await f.session(), await f.session(shared.id)]
+    // The other member's session, by its row: this machine's login is not theirs to start with.
+    const theirs = asSessionId('sess_theirs')
+    const row = await f.store.sessions.getSession(mine)
+    await seedSessionRow(f.store, fixtureWriteScope(), {
+      ...row!,
+      id: theirs,
+      ownerUserId: other,
+    })
+    const on = { sourceKind: 'issue', sourceRef: shared.id } as const
+    const subs = [await f.monitor(mine, on), await f.monitor(theirs, on)]
+    const states = async () =>
+      await Promise.all(
+        subs.map(async ({ id }) =>
+          (await f.store.monitorNotices.recent(id, 10)).map((n) => n.state),
+        ),
+      )
+    const occurrence = {
+      event: 'session.finished',
+      issueId: asIssueId(shared.id),
+      facts: {},
+      at: new Date(f.now()).toISOString(),
+    }
+    // No row for the session, and a row without an owner.
+    await f.engineAt().raise([{ ...occurrence, key: 'gone', sessionId: asSessionId('sess_gone') }])
+    const ownerless = new MonitorEngine({
+      ...f.services.monitors.delivery,
+      ancestorIds: async () => [],
+      issueRef: async () => 'POD-1',
+      sessionsByIds: async (ids) =>
+        (await f.services.monitors.delivery.sessionsByIds(ids)).map((s) =>
+          s.sessionId === worker ? { ...s, ownerUserId: undefined } : s,
+        ) as never,
+    })
+    await ownerless.raise([{ ...occurrence, key: 'ownerless', sessionId: worker }])
+    expect(await states()).toEqual([[], []])
+    // A saved notice that lost its owner is dropped too.
+    const at = occurrence.at
+    for (const sub of subs)
+      await f.store.monitorNotices.add({
+        monitorId: sub.id,
+        occurrence: 'saved',
+        subscriberKind: 'session',
+        subscriberId: sub.subscriberId,
+        event: 'session.finished',
+        text: 'secret',
+        privateToUserId: null,
+        sessionId: worker,
+        issueId: null,
+        causedBySessionId: null,
+        at,
+        createdAt: at,
+        dueAt: at,
+        hourly: false,
+      })
+    // With its owner known, it is told to the owner alone.
+    await f.finish(worker)
+    await f.poll()
+    f.pass(MINUTE)
+    for (const who of [mine, theirs]) await f.deliver(who)
+    expect((await states()).map((all) => [...all].sort())).toEqual([
+      ['dropped', 'sent'],
+      ['dropped', 'dropped'],
+    ])
+    expect(await f.mail(mine)).toHaveLength(1)
+    expect(await f.mail(theirs)).toEqual([])
+  })
+
   it('stays on for a parked session, and is silent for an exited one until it runs again', async () => {
     const f = await fixture()
     const [watcher, worker] = [await f.session(), await f.session()]
@@ -676,6 +753,30 @@ describe('monitors: rights', () => {
     } finally {
       Reflect.deleteProperty(sessionSource, 'started')
     }
+  })
+
+  it('removes a monitor that is over with nothing to tell, and sends first what it saved', async () => {
+    const f = await fixture()
+    const [watcher, worker] = [await f.session(), await f.session()]
+    const expiresAt = new Date(f.now() + MINUTE).toISOString()
+    const idle = await f.monitor(watcher, { event: 'issue.closed', expiresAt })
+    const waiting = await f.monitor(watcher, { expiresAt, groupMs: 5 * MINUTE })
+    const due = await f.store.database.jobs.get(
+      f.store.workspaceId,
+      MONITOR_DELIVERY_JOB.kind,
+      `session:${watcher}`,
+    )
+    expect(due?.dueAt).toBe(Date.parse(expiresAt))
+    await f.finish(worker)
+    await f.poll()
+    f.pass(MINUTE)
+    await f.deliver(watcher)
+    expect(await f.store.events.getSubscription(idle.id)).toBeUndefined()
+    expect(await f.store.events.getSubscription(waiting.id)).toBeDefined()
+    f.pass(5 * MINUTE)
+    await f.deliver(watcher)
+    expect(await f.mail(watcher)).toHaveLength(1)
+    expect(await f.store.events.listSubscriptions({ subscriberId: watcher })).toEqual([])
   })
 
   it('ends at its end time also while its session is exited', async () => {

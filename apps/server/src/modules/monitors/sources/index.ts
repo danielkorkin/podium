@@ -2,6 +2,8 @@
 import { monitorEventOf } from '@podium/model'
 import type { StewardEvent } from '../../../steward-events'
 import type { SessionStore, Subscription } from '../../../store'
+import { scheduleJob } from '../../jobs/schedule'
+import { deliveryKey, MONITOR_DELIVERY_JOB } from '../delivery-job-ref'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
 import { issueSource } from './issue'
 import { sessionSource } from './session'
@@ -12,8 +14,15 @@ export const MONITOR_SOURCES: readonly MonitorSource[] = [sessionSource, issueSo
 export const occurrencesInLog = (events: readonly StewardEvent[]): MonitorOccurrence[] =>
   events.flatMap((e) => MONITOR_SOURCES.flatMap((source) => source.fromLog?.(e) ?? []))
 
-/** Tell its source that a monitor was added or turned on, in the same transaction. */
+/** A monitor was added or turned on: its end is scheduled and its source told, in the same transaction. */
 export async function monitorStarted(store: SessionStore, monitor: Subscription): Promise<void> {
+  if (monitor.expiresAt)
+    await scheduleJob(store.database, MONITOR_DELIVERY_JOB, {
+      workspaceId: store.workspaceId,
+      key: deliveryKey(monitor),
+      payload: undefined,
+      due: { at: Date.parse(monitor.expiresAt) },
+    })
   const family = monitorEventOf(monitor.event)?.entry.family
   await MONITOR_SOURCES.find((source) => source.family === family)?.started?.(store, monitor)
 }

@@ -66,10 +66,13 @@ export async function deliverDue(
   const iso = new Date(now).toISOString()
   const rows = await store.monitorNotices.due(who.subscriberId, iso, limit)
   const pushes: DeliveryResult['pushes'][number][] = []
+  const monitors = new Map(
+    (await store.events.listSubscriptions({ subscriberId: who.subscriberId })).map((m) => [
+      m.id,
+      m,
+    ]),
+  )
   if (rows.length > 0) {
-    const monitors = new Map(
-      (await store.events.subscriptionsByIds(rows.map((r) => r.monitorId))).map((m) => [m.id, m]),
-    )
     const subscriber = await resolveSubscriber(deps, who)
     const refused = new Map<string, boolean>()
     const told: Told[] = []
@@ -80,7 +83,9 @@ export async function deliverDue(
         refused.set(monitor.id, (await watchRefusal(store, monitor, subscriber)) !== undefined)
       if (refused.get(monitor.id)) continue
       // Session events are private to the session's owner.
-      if (notice.privateToUserId !== null && notice.privateToUserId !== subscriber.userId) continue
+      const ofSession = notice.sessionId !== null || notice.privateToUserId !== null
+      if (ofSession && (!subscriber.userId || notice.privateToUserId !== subscriber.userId))
+        continue
       told.push({ notice, monitor })
     }
     const sent = subscriber ? await sendTo(deps, subscriber, told) : new Set<MonitorNoticeRow>()
@@ -104,16 +109,24 @@ export async function deliverDue(
       })
     }
     await settle(deps, rows, sent)
-    const spent = [...monitors.values()].filter((m) => m.once || isExpired(m, now))
     // A sample or a dropped notice was not the one a `once` monitor waited for.
     const isIts = (n: MonitorNoticeRow, m: Subscription) =>
       n.monitorId === m.id && !n.occurrence.startsWith(TEST_OCCURRENCE)
-    for (const monitor of spent)
-      if (isExpired(monitor, now) || [...sent].some((n) => isIts(n, monitor)))
+    for (const monitor of [...monitors.values()])
+      if (monitor.once && [...sent].some((n) => isIts(n, monitor))) {
         await deps.removeMonitor(monitor.id)
+        monitors.delete(monitor.id)
+      }
   }
+  // A monitor that is over goes, once what it saved before its end is sent.
+  const over = [...monitors.values()].filter((m) => isExpired(m, now))
+  const waiting = over.length ? await store.monitorNotices.windows([who.subscriberId]) : undefined
+  for (const monitor of over) if (!waiting?.has(monitor.id)) await deps.removeMonitor(monitor.id)
+  const ends = [...monitors.values()].flatMap((m) =>
+    m.expiresAt && !isExpired(m, now) ? [Date.parse(m.expiresAt)] : [],
+  )
   await store.monitorNotices.prune(who.subscriberId, new Date(now - NOTICE_KEEP_MS).toISOString())
-  return { outcome: await nextRun(deps, who.subscriberId, rows.length === limit), pushes }
+  return { outcome: await nextRun(deps, who.subscriberId, rows.length === limit, ends), pushes }
 }
 
 /**
@@ -207,15 +220,20 @@ async function settle(
   }
 }
 
-/** The next waiting notice, or the day the oldest settled one may go; then the job ends. */
+/** The next waiting notice, end of a monitor, or day the oldest settled notice may go; else the job ends. */
 async function nextRun(
   deps: MonitorDeliveryDeps,
   subscriberId: string,
   full: boolean,
+  ends: readonly number[],
 ): Promise<JobOutcome> {
   if (full) return 'more'
   const next = await deps.store.monitorNotices.nextDue(subscriberId)
-  if (next !== undefined) return { again: { at: Date.parse(next) } }
   const oldest = await deps.store.monitorNotices.oldestSettled(subscriberId)
-  return oldest === undefined ? 'done' : { again: { at: Date.parse(oldest) + NOTICE_KEEP_MS + 1 } }
+  const times = [
+    ...ends,
+    ...(next === undefined ? [] : [Date.parse(next)]),
+    ...(oldest === undefined ? [] : [Date.parse(oldest) + NOTICE_KEEP_MS + 1]),
+  ]
+  return times.length === 0 ? 'done' : { again: { at: Math.min(...times) } }
 }

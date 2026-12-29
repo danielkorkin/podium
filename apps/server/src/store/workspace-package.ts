@@ -735,9 +735,9 @@ export const IMPLIED_JOB_CASES = {
     where: `key = 'away.enabled' AND value = 'true'`,
     key: 'user_id',
   },
-  // Monitor notices (POD-155): the waiting ones are sent, and the settled ones pruned in time.
+  // Monitors (POD-155): waiting notices are sent, settled ones pruned, and monitors that end removed.
   'monitors.deliver': {
-    from: 'monitor_notices',
+    from: 'subscriptions',
     where: 'true',
     key: `(subscriber_kind || ':' || subscriber_id){C}`,
   },

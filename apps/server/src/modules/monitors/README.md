@@ -11,7 +11,7 @@ A monitor is a row of `subscriptions`: who is told (`subscriber`), of which `eve
 | `sources/` | One file for each family of events. |
 | `add.ts`, `rights.ts` | What may be added, and who may watch what. Rights are asked again before a notice is sent. |
 | `engine.ts` | Matches occurrences to monitors and saves one `monitor_notices` row for each pair. |
-| `delivery.ts`, `delivery-job.ts` | `monitors.deliver`, one job for each subscriber: sends what is due as one message, then prunes. |
+| `delivery.ts`, `delivery-job.ts` | `monitors.deliver`, one job for each subscriber: sends what is due as one message, then prunes notices and removes monitors that are over. |
 
 ## Adding a family
 
@@ -75,8 +75,10 @@ Grouping, waking, the brakes, expiry, `once` and the message are the engine's. A
   no until the oversight scope exists (POD-154).
 - `repo`, `machine` and `plan` are the ones the subscriber itself uses.
 - An agent's `issue` and `session` sources must be in its subtree when it adds the monitor, unless it
-  confirmed `--outside-scope`.
-- Session events reach only the session's owner.
+  confirmed `--outside-scope`. That is asked only then, on purpose: a task or session that later moves
+  out of the subtree is still watched, since every member may read every task.
+- Session events reach only the session's owner. An occurrence that names a session with no known
+  owner is told to nobody.
 
 ## What it does not do
 
