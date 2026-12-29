@@ -138,8 +138,15 @@ const isPointerRow = (t: StoreTables): SQL =>
 /** Handed on toward a session and not confirmed, or handed on and lost track
  *  of: either way the server has done its part and nothing re-pushes it. */
 const HANDED_ON: readonly MessageDeliveryStatus[] = MESSAGE_HANDED_ON
-/** The agent program has the text (POD-98): past every queue, and never taken back from here. */
-const WITH_THE_PROGRAM: readonly MessageDeliveryStatus[] = ['typed', 'accepted', 'confirmed']
+/** Past taking back (POD-98): the text is on its way into the agent program, or with it. */
+const PAST_TAKING_BACK: readonly MessageDeliveryStatus[] = [
+  'typing',
+  'typed',
+  'accepted',
+  'confirmed',
+]
+/** Handed to the session, and a take-back can still win: the machine may hold it in its queue. */
+const MAY_BE_TAKEN_BACK = HANDED_ON.filter((status) => !PAST_TAKING_BACK.includes(status))
 
 /** Still worth a "you have mail" nag: not an INLINE row that was handed to
  *  the `sessionId` placeholder (any session when `handedToSession` is false) and
@@ -795,9 +802,10 @@ const waitingAddressPage = preparedFamily((db, t, from: 'start' | 'after') => {
 
 /**
  * A MESSAGE THE PERSON `personId` WROTE THEMSELVES AND SENT INTO `sessionId` (POD-98), read
- * through `idx_messages_delivered_to_time`. Only one the agent program has: a queued row can still
- * be taken back, and nobody can say whether an `unknown` one arrived. Text the server composed for the person is not theirs (a
- * conflict hand-over, an automatic fix, the prompt of a start): its id is derived.
+ * through `idx_messages_delivered_to_time`. One handed to the session counts before its machine
+ * reports the delivery, which comes after the agent has the text, or never (`unknown`); not once
+ * the person asked for it back. Text the server composed for the person is not theirs (a conflict
+ * hand-over, an automatic fix, the prompt of a start): its id is derived.
  */
 const writtenByInto = prepared((db, t) =>
   db
@@ -810,7 +818,13 @@ const writtenByInto = prepared((db, t) =>
         eq(t.messages.fromKind, 'operator'),
         eq(t.messages.actorKind, 'user'),
         eq(t.messages.actorId, param(t.messages.actorId, 'personId')),
-        sql`${statusOutOfIndexChoice(db, t)} in ${WITH_THE_PROGRAM}`,
+        or(
+          sql`${statusOutOfIndexChoice(db, t)} in ${PAST_TAKING_BACK}`,
+          and(
+            sql`${statusOutOfIndexChoice(db, t)} in ${MAY_BE_TAKEN_BACK}`,
+            isNull(t.messages.retractRequestedAt),
+          ),
+        ),
         sql`substr(${t.messages.id}, 19, 1) <> ${DERIVED_ID_VERSION}`,
       ),
     )

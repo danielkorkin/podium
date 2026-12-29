@@ -583,8 +583,15 @@ describe('podium memory correction on the entry point (POD-8)', () => {
       await submit(o, envelope('sessions.sendText', { sessionId, text: 'No, use tabs.' }, id)),
     )
     expect(await delivered(o, sessionId)).toMatchObject({ rowId: id, origin: 'controller' })
-    // Held in the machine's queue: it can still be taken back.
+    // The agent may act before the machine reports the delivery (POD-7 measured 0.15 s).
+    expect((await o.store.messages.getMessage(id))?.deliveryStatus).toBe('dispatched')
+    await accepted(o, sessionId)
+    // Asked back while the machine may still hold it, it does not count...
+    await seedRows(o.store, async () => {
+      expect(await o.store.messages.requestRetract(fixtureWriteScope(), id, HOUR)).toBe(true)
+    })
     await refused(o, sessionId)
+    // ...and it does when that came too late: the machine reports the delivery.
     const spawn = o.daemon.find((m) => m.type === 'spawn' && m.sessionId === sessionId)
     await o.reg.gateway.routeDaemonFrame(o.store.hostMachine!.id, {
       type: 'runtimeEvent',
@@ -605,7 +612,7 @@ describe('podium memory correction on the entry point (POD-8)', () => {
     await vi.waitFor(async () => await accepted(o, sessionId))
   })
 
-  it('a queued message counts once the agent has it, and never when it was taken back', async () => {
+  it('a message taken back does not count; the next one does once it is handed on', async () => {
     const o = await listening()
     const sessionId = await agent(o)
     const send = async () => {
@@ -621,10 +628,7 @@ describe('podium memory correction on the entry point (POD-8)', () => {
     expect(await status(taken)).toBe('cancelled')
     await refused(o, sessionId)
     const kept = await send()
-    expect(await status(kept)).toBe('stored')
-    await refused(o, sessionId)
-    await o.reg.services.messages.onQueuedInputInjected(kept, sessionId)
-    expect(await status(kept)).toBe('typed')
+    await vi.waitFor(async () => expect(await status(kept)).toBe('dispatched'))
     await accepted(o, sessionId)
   })
 
@@ -714,6 +718,11 @@ describe('podium memory correction on the entry point (POD-8)', () => {
         ...(name.startsWith('a start') ? { initialPrompt: 'Fix the checks.' } : {}),
       })
       await act(sessionId)
+      const refusedNow = async () => {
+        const why = (await correct(o, sessionId, { text: 'Use tabs.' })).refusal?.message
+        expect([name, why]).toEqual([name, expect.stringMatching(/written nothing/)])
+      }
+      await refusedNow()
       const typed = async () => {
         const rows = await o.store.messages.listMessagesFor({ kind: 'session', id: sessionId })
         for (const row of rows)
@@ -724,11 +733,9 @@ describe('podium memory correction on the entry point (POD-8)', () => {
       expect([name, await typed()]).toEqual([name, name.startsWith('a start') ? 0 : 1])
       // A headless driver's turn: its machine calls each of these a person's input.
       await reports(o, sessionId, { lastHumanInputAt: HOUR, personSubmittedAt: HOUR })
-      const why = (await correct(o, sessionId, { text: 'Use tabs.' })).refusal?.message
-      expect([name, why]).toEqual([name, expect.stringMatching(/written nothing/)])
+      await refusedNow()
       // The same send by its owner is accepted, so the refusal was the author's.
       await send({ ...person, attribution: mine }, sessionId)
-      await typed()
       await accepted(o, sessionId)
     }
   })

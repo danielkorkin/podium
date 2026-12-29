@@ -1143,14 +1143,40 @@ describe('personWroteInto (POD-98)', () => {
     expect(await messages.personWroteInto(READER, ME)).toBe(false)
   })
 
-  it('counts it only once the agent program has it', async () => {
-    const counted: string[] = []
-    for (const [n, deliveryStatus] of MESSAGE_DELIVERY_STATUSES.entries()) {
-      const session = asSessionId(`sess-${n}`)
-      const id = `msg_00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
-      await sent({ id, deliveryStatus, deliveredTo: session })
-      if (await messages.personWroteInto(session, ME)) counted.push(deliveryStatus)
+  it('leaves out a handed-over message of another member and of an agent', async () => {
+    const other = asUserId('user:other')
+    await sent({
+      id: 'msg_00000000-0000-4000-8000-000000000003',
+      deliveryStatus: 'dispatched',
+      attribution: { actor: actorUser(other), onBehalfOf: other },
+    })
+    await sent({
+      id: 'msg_00000000-0000-4000-8000-000000000004',
+      deliveryStatus: 'dispatched',
+      fromKind: 'agent',
+    })
+    expect(await messages.personWroteInto(READER, ME)).toBe(false)
+    await sent({ id: OWN, deliveryStatus: 'dispatched' })
+    expect(await messages.personWroteInto(READER, ME)).toBe(true)
+  })
+
+  it('counts it from the hand-over on; asked back, only when that came too late', async () => {
+    const counted = async (askedBack: boolean) => {
+      const statuses: string[] = []
+      for (const [n, deliveryStatus] of MESSAGE_DELIVERY_STATUSES.entries()) {
+        const session = asSessionId(`sess-${askedBack}-${n}`)
+        const id = `msg_00000000-0000-4000-8000-00000000${askedBack ? 2 : 1}${String(n).padStart(3, '0')}`
+        await sent({ id, deliveryStatus, deliveredTo: session })
+        if (askedBack)
+          await slice.run(sql`UPDATE messages SET retract_requested_at = ${T[5]} WHERE id = ${id}`)
+        if (await messages.personWroteInto(session, ME)) statuses.push(deliveryStatus)
+      }
+      return statuses.sort()
     }
-    expect(counted.sort()).toEqual(['accepted', 'confirmed', 'typed'])
+    const tooLate = ['accepted', 'confirmed', 'typed', 'typing']
+    expect(await counted(false)).toEqual(
+      [...tooLate, 'dispatched', 'reached-machine', 'unknown'].sort(),
+    )
+    expect(await counted(true)).toEqual(tooLate)
   })
 })
