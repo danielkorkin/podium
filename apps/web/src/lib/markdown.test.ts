@@ -187,7 +187,7 @@ describe('linkifyRefs (#474)', () => {
     const rule = styles.slice(start, end)
 
     expect(start, `${selector} not found in styles.css`).toBeGreaterThan(-1)
-    expect(rule).toContain('--ref-accent: var(--info)')
+    expect(rule).toContain('--ref-accent: var(--info-ink)')
     expect(rule).not.toContain('var(--issue')
   })
 
