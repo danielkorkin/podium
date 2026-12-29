@@ -176,7 +176,8 @@ describe('reads of everything a task changed', () => {
     git(cwd, 'config', 'diff.custom.textconv', program)
     put(cwd, '.gitattributes', '*.ts diff=custom\n')
     put(cwd, 'src/edit.ts', 'plain\n')
-    for (const args of [{ sha: start }, { sha: start, path: 'src/edit.ts' }]) {
+    const both: Record<string, string>[] = [{ sha: start }, { sha: start, path: 'src/edit.ts' }]
+    for (const args of both) {
       const op = 'path' in args ? 'sinceDiffFile' : 'sinceFiles'
       const answer = await localRepoOp(op, cwd, args)
       expect(answer.ok).toBe(true)
