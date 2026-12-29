@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { DiffSheet } from './DiffSheet'
+import { FileHint, FileLetter } from './FileLetter'
 import type { StatusEntry } from './git-panel'
 
 /**
@@ -158,24 +159,25 @@ const CheckpointChanges = observer(function CheckpointChanges({
           <ul>
             {answer.files.map((file) => (
               <li key={file.path} className="group/file flex items-center pr-2">
-                <button
-                  data-pressable
-                  type="button"
-                  title={`${CHANGE[file.status]} — ${file.path}\nOpen the diff`}
-                  onClick={() => view.read(file)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-[3px] text-left font-mono text-[11px] leading-[1.6] hover:bg-secondary/40"
-                >
-                  <span
-                    className={`w-[2.5ch] flex-none font-semibold ${
-                      file.status === 'D' ? 'text-destructive' : 'text-text-dim'
-                    }`}
+                <FileHint word={CHANGE[file.status]} path={file.path}>
+                  <button
+                    data-pressable
+                    type="button"
+                    onClick={() => view.read(file)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-[3px] text-left font-mono text-[11px] leading-[1.6] hover:bg-secondary/40"
                   >
-                    {file.status}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-secondary-foreground" dir="rtl">
-                    <bdi>{file.path}</bdi>
-                  </span>
-                </button>
+                    <FileLetter
+                      letter={file.status}
+                      word={CHANGE[file.status]}
+                      className={`w-[2.5ch] flex-none font-semibold ${
+                        file.status === 'D' ? 'text-destructive' : 'text-text-dim'
+                      }`}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-secondary-foreground" dir="rtl">
+                      <bdi>{file.path}</bdi>
+                    </span>
+                  </button>
+                </FileHint>
                 <RowAction
                   title="Restore this file"
                   label={`Restore ${file.path}`}

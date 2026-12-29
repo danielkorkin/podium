@@ -22,7 +22,8 @@ import { InlineError, LoadingState } from '@/components/ui/states'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { CheckpointsSection, RestoreDialog, RowAction } from './CheckpointsSection'
 import { DiffSheet } from './DiffSheet'
-import { entryBadge, entryTitle, entryTone, type LogEntry, type StatusEntry } from './git-panel'
+import { FileHint, FileLetter } from './FileLetter'
+import { entryBadge, entryStatus, entryTone, type LogEntry, type StatusEntry } from './git-panel'
 import { agentWorking, type DecisionTask, TaskDecision } from './TaskDecision'
 import { useCheckpointsView } from './use-checkpoints-view'
 
@@ -50,29 +51,32 @@ function FileRow({
   indent?: boolean
 }): JSX.Element {
   return (
-    <button
-      data-pressable
-      type="button"
-      title={`${entryTitle(entry)}\nOpen the diff`}
-      onClick={onOpen}
-      className={`group flex w-full cursor-pointer items-center gap-1.5 py-[3px] pr-3 text-left font-mono text-[11px] leading-[1.6] hover:bg-secondary/40 ${
-        indent ? 'pl-[12px]' : 'pl-3'
-      }`}
-    >
-      <span className={`w-[2.5ch] flex-none font-semibold ${badgeClass(entry)}`}>
-        {entryBadge(entry)}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-secondary-foreground" dir="rtl">
-        <bdi>{entry.path}</bdi>
-      </span>
-      {/* The row leads somewhere now, so it says so — on hover only, which keeps
+    <FileHint word={entryStatus(entry)} path={entry.path} from={entry.renamedFrom}>
+      <button
+        data-pressable
+        type="button"
+        onClick={onOpen}
+        className={`group flex w-full cursor-pointer items-center gap-1.5 py-[3px] pr-3 text-left font-mono text-[11px] leading-[1.6] hover:bg-secondary/40 ${
+          indent ? 'pl-[12px]' : 'pl-3'
+        }`}
+      >
+        <FileLetter
+          letter={entryBadge(entry)}
+          word={entryStatus(entry)}
+          className={`w-[2.5ch] flex-none font-semibold ${badgeClass(entry)}`}
+        />
+        <span className="min-w-0 flex-1 truncate text-secondary-foreground" dir="rtl">
+          <bdi>{entry.path}</bdi>
+        </span>
+        {/* The row leads somewhere now, so it says so — on hover only, which keeps
           the resting list as dense as it was. */}
-      <ChevronRight
-        size={11}
-        aria-hidden="true"
-        className="flex-none text-text-faint opacity-0 transition-opacity group-hover:opacity-100"
-      />
-    </button>
+        <ChevronRight
+          size={11}
+          aria-hidden="true"
+          className="flex-none text-text-faint opacity-0 transition-opacity group-hover:opacity-100"
+        />
+      </button>
+    </FileHint>
   )
 }
 

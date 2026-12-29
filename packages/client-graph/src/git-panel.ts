@@ -170,10 +170,10 @@ export function statusWord(code: string): string {
   }
 }
 
-/** Two-letter badge for an entry — `??` for untracked, else trimmed XY. */
+/** Badge for an entry: `N` for a new file git does not track yet, else trimmed XY. */
 export function entryBadge(e: StatusEntry): string {
   if (e.committed) return e.x
-  if (e.untracked) return '??'
+  if (e.untracked) return 'N'
   return `${e.x}${e.y}`.trim()
 }
 
@@ -183,7 +183,7 @@ export function entryStatus(e: StatusEntry): string {
   // — reporting it as "modified (staged)" would name an index that no longer
   // has anything to say about a file already in history.
   if (e.committed) return statusWord(e.x) || 'changed'
-  if (e.untracked) return 'untracked'
+  if (e.untracked) return 'new, not tracked by git yet'
   const parts: string[] = []
   if (e.x !== ' ') parts.push(`${statusWord(e.x)} (staged)`)
   if (e.y !== ' ') parts.push(statusWord(e.y))

@@ -103,24 +103,24 @@ describe('GitPanelView history', () => {
 
     await userEvent.click(row)
     expect(row.getAttribute('aria-expanded')).toBe('true')
-    expect(await screen.findByTitle(/src\/deep\/b\.ts/)).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /src\/deep\/b\.ts/ })).toBeTruthy()
     // The other commit is untouched: unfolding is per row, not a mode.
     expect(gitCommitFiles.mock.calls.map((c) => c[0].sha)).toEqual(['abc1234ffff'])
-    expect(screen.queryByTitle(/src\/other\.ts/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /src\/other\.ts/ })).toBeNull()
 
     // A sha IS its content, so the answer can never go stale — refolding keeps
     // it and the second look costs nothing.
     await userEvent.click(row)
     expect(row.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(row)
-    await screen.findByTitle(/src\/deep\/b\.ts/)
+    await screen.findByRole('button', { name: /src\/deep\/b\.ts/ })
     expect(gitCommitFiles).toHaveBeenCalledTimes(1)
   })
 
   it('a file under a commit opens the diff sheet, reading from that commit', async () => {
     panel()
     await userEvent.click(await commitRow('A warning that found nothing'))
-    await userEvent.click(await screen.findByTitle(/src\/other\.ts/))
+    await userEvent.click(await screen.findByRole('button', { name: /src\/other\.ts/ }))
 
     expect(await screen.findByTestId('diff-sheet')).toBeTruthy()
     // The sheet names the commit it is reading, not the branch.
@@ -141,7 +141,7 @@ describe('GitPanelView history', () => {
     await userEvent.click(await commitRow('The collapsed column breathes'))
     expect(await screen.findByText('bad object')).toBeTruthy()
     // The working-tree half is untouched by a commit that could not be read.
-    expect(screen.getByTitle(/src\/live\.ts/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^modified,.*src\/live\.ts/ })).toBeTruthy()
   })
 })
 
@@ -185,7 +185,7 @@ describe('GitPanelView checkpoints', () => {
   it('opens what a restore would do to a file in the diff sheet', async () => {
     panel()
     await userEvent.click(await screen.findByRole('button', { name: /After a turn/ }))
-    await userEvent.click(await screen.findByTitle(/Changes — src\/live\.ts/))
+    await userEvent.click(await screen.findByRole('button', { name: /^Changes,.*src\/live\.ts/ }))
     expect(await screen.findByTestId('diff-sheet')).toBeTruthy()
     expect(await screen.findByText('then')).toBeTruthy()
     expect(gitDiffFile).not.toHaveBeenCalled()

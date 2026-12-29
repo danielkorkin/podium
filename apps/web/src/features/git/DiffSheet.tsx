@@ -25,6 +25,7 @@ import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
 import { DiffLines } from './DiffLines'
 import { splitPath } from './diff-model'
 import { DiffView } from './diff-view'
+import { FileHint, FileLetter } from './FileLetter'
 import { entryBadge, entryStatus, entryTone, type StatusEntry } from './git-panel'
 import { stillViewed, useViewedMarks } from './viewed-marks'
 
@@ -489,36 +490,43 @@ const FileRow = observer(function FileRow({
       ? null
       : { added: entry.added, removed: entry.removed ?? 0 }
   return (
-    <button
-      ref={rowRef}
-      type="button"
-      aria-current={selected}
-      data-pressable
-      data-path={entry.path}
-      data-viewed={seen || undefined}
-      className="diff-file"
-      title={`${entryStatus(entry)} — ${entry.path}`}
-      onClick={onSelect}
-    >
-      <span className={`diff-file-badge diff-tone-${entryTone(entry)}`}>{entryBadge(entry)}</span>
-      <span className="diff-file-name">{name}</span>
-      <span className="diff-file-counts">
-        {counts && counts.added > 0 && <span className="diff-count-add">+{counts.added}</span>}
-        {counts && counts.removed > 0 && <span className="diff-count-del">−{counts.removed}</span>}
-        {(entry.binary || parsed?.binary) && <span className="diff-file-kind">binary</span>}
-        {seen && (
-          <>
-            <Check size={12} aria-hidden="true" className="diff-file-seen" />
-            <span className="sr-only">viewed</span>
-          </>
-        )}
-      </span>
-      {dir !== '' && (
-        <span className="diff-file-dir" dir="rtl">
-          <bdi>{dir}</bdi>
+    <FileHint word={entryStatus(entry)} path={entry.path} from={entry.renamedFrom}>
+      <button
+        ref={rowRef}
+        type="button"
+        aria-current={selected}
+        data-pressable
+        data-path={entry.path}
+        data-viewed={seen || undefined}
+        className="diff-file"
+        onClick={onSelect}
+      >
+        <FileLetter
+          letter={entryBadge(entry)}
+          word={entryStatus(entry)}
+          className={`diff-file-badge diff-tone-${entryTone(entry)}`}
+        />
+        <span className="diff-file-name">{name}</span>
+        <span className="diff-file-counts">
+          {counts && counts.added > 0 && <span className="diff-count-add">+{counts.added}</span>}
+          {counts && counts.removed > 0 && (
+            <span className="diff-count-del">−{counts.removed}</span>
+          )}
+          {(entry.binary || parsed?.binary) && <span className="diff-file-kind">binary</span>}
+          {seen && (
+            <>
+              <Check size={12} aria-hidden="true" className="diff-file-seen" />
+              <span className="sr-only">viewed</span>
+            </>
+          )}
         </span>
-      )}
-    </button>
+        {dir !== '' && (
+          <span className="diff-file-dir" dir="rtl">
+            <bdi>{dir}</bdi>
+          </span>
+        )}
+      </button>
+    </FileHint>
   )
 })
 

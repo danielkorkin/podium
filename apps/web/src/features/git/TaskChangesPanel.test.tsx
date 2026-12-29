@@ -163,7 +163,10 @@ describe('all changes in a task', () => {
     reads.gitMergeBase.mockRejectedValueOnce(new MachineQueryError('invalid', 'bad request'))
     panel(task())
     expect(await screen.findByText(/runs an older Podium\. Update it/)).toBeTruthy()
-    expect(screen.getByTitle(/src\/live\.ts/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^modified,.*src\/live\.ts/ })).toBeTruthy()
+    // A new file reads as new, in letter and in words.
+    const fresh = screen.getByRole('button', { name: /^new, not tracked by git yet,.*notes\.md/ })
+    expect(fresh.textContent).toMatch(/^N/)
     expect(screen.getByText('Something older')).toBeTruthy()
   })
 

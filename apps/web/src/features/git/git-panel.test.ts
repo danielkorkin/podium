@@ -107,7 +107,7 @@ describe('untrackedDiff', () => {
 describe('badges, tones and titles', () => {
   it('badges: untracked ??, staged-only trimmed', () => {
     const { entries } = parseStatus('## m\nM  s.ts\n?? u.ts\n M w.ts\n')
-    expect(entries.map(entryBadge)).toEqual(['M', 'M', '??'])
+    expect(entries.map(entryBadge)).toEqual(['M', 'M', 'N'])
   })
   it('tones split the three axes', () => {
     const { entries } = parseStatus('## m\nM  s.ts\n M w.ts\nMM b.ts\n?? u.ts\n')
@@ -118,6 +118,6 @@ describe('badges, tones and titles', () => {
     expect(entryStatus(entries[0]!)).toBe('modified (staged) + modified')
     expect(entryTitle(entries[0]!)).toBe('modified (staged) + modified — both.ts')
     const { entries: untracked } = parseStatus('## m\n?? new.ts\n')
-    expect(entryTitle(untracked[0]!)).toBe('untracked — new.ts')
+    expect(entryTitle(untracked[0]!)).toBe('new, not tracked by git yet — new.ts')
   })
 })

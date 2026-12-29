@@ -457,9 +457,9 @@ describe('DiffSheet', () => {
     // The reader came from ONE row of a log: the sheet says which.
     expect(screen.getByText(COMMIT.subject)).toBeTruthy()
     expect(screen.getByTitle(COMMIT.sha).textContent).toContain(COMMIT.shortSha)
-    expect(screen.queryByTitle(/Re-read the working tree/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Read the files again' })).toBeNull()
     // One axis, so a bare letter in the dim tone — never the staged colour.
-    expect(row('src/a.ts').querySelector('.diff-tone-committed')?.textContent).toBe('M')
+    expect(row('src/a.ts').querySelector('.diff-tone-committed')?.textContent).toBe('Mmodified, ')
   })
 
   it('walks the files with j and k', async () => {
