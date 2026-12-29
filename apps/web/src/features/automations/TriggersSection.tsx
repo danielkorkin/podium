@@ -334,7 +334,7 @@ function NewTriggerDialog({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="trigger-source-kind">To</Label>
+            <Label htmlFor="trigger-source-kind">On</Label>
             <div className="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <Select
                 items={SOURCE_KINDS}
