@@ -1,0 +1,243 @@
+/* ── THE NEW TASK BOX [POD-1169, POD-2079] ───────────────────────────────────
+   A label, a paper box and one quiet link, centred in the pane. The pane is the
+   container (`cqi` reads it, not the viewport: the flight deck can hand this
+   screen a 500px pane on a 1500px display), and the box keeps a 700px measure.
+
+   `margin-block: auto` IS THE CENTERING. Centering a flex line that overflows
+   its scroll container pushes the overrun out of BOTH ends, and the top half
+   cannot be scrolled back to. Auto margins resolve to zero the moment free
+   space runs out, so the deck centres while it fits and scrolls from its top
+   edge when it does not. The bottom padding lifts the optical centre above the
+   geometric one, as the design does. */
+.cold-start {
+  container-type: inline-size;
+  container-name: cold-start;
+}
+.cold-start-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: calc(700px + 2 * clamp(16px, 6cqi, 48px));
+  margin-inline: auto;
+  margin-block: auto;
+  padding: 20px clamp(16px, 6cqi, 48px) clamp(20px, 13dvh, 140px);
+}
+
+.cold-start-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.cold-start-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 7px 0 9px;
+  border-radius: 7px;
+  background: var(--well-floor);
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out;
+}
+.cold-start-project:hover {
+  background: var(--accent);
+}
+.cold-start-project-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* THE PAPER BOX. A hairline, not a rim and a drop: the box is the only object
+   on the screen and does not need lifting off it. Paper is the card tone eased
+   a little toward the ground, so in light mode it is warm white rather than
+   the chat sheet's pure white, and in dark mode it is the raised card. */
+.cold-start-field {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 72%, var(--background));
+  box-shadow:
+    0 0 0 1px var(--hairline-bar),
+    0 1px 2px color-mix(in srgb, var(--carve-drop) 40%, transparent);
+}
+
+/* Geist 18/30. Two lines at rest (`rows=2` plus this min-height), one more per
+   line written, capped at 60% of the window by `useColdStartPromptAutoGrow`,
+   which also hands the overflow to this element's own scrollbar. */
+.cold-start-input {
+  min-height: calc(2 * 30px + 26px + 18px);
+  padding: 26px 32px 18px;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 30px;
+  letter-spacing: -0.005em;
+  overflow-y: hidden;
+  text-wrap: pretty;
+}
+.cold-start-input[data-capped="true"] {
+  overflow-y: auto;
+}
+
+.cold-start-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px 10px 22px;
+  border-top: 1px solid var(--hairline-soft);
+}
+
+.cold-start-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+.cold-start-launch:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 88%, var(--text-strong));
+}
+.cold-start-launch[data-quiet="true"]:not(:disabled) {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.cold-start-launch[data-quiet="true"]:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+.cold-start-launch:focus-visible {
+  outline: 2px solid var(--text-strong);
+  outline-offset: 2px;
+}
+.cold-start-launch:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text-strong) 6%, transparent);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+.cold-start-launch-chord {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.6;
+}
+
+.cold-start-note {
+  padding-inline: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 20px;
+  color: var(--text-faint);
+}
+
+/* The coordinator prompt is one link away rather than printed under the box. */
+.cold-start-tip {
+  padding-inline: 4px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.cold-start-tip button {
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  transition:
+    color 120ms ease-out,
+    text-decoration-color 120ms ease-out;
+}
+.cold-start-tip button:hover {
+  color: var(--text-strong);
+  text-decoration-color: currentColor;
+}
+
+/* ── THE NEW TASK OVERLAY [POD-2079] ─────────────────────────────────────────
+   The host wraps the flight deck, the stage and the dock. While the overlay is
+   open everything under it stays mounted and laid out (so terminals keep their
+   size and every scroll position survives) but is hidden from sight, focus and
+   the accessibility tree. */
+.new-task-host {
+  position: relative;
+  display: flex;
+  flex: 1 1 360px;
+  min-width: 0;
+  min-height: 0;
+}
+.new-task-host[data-new-task-open] > :not(.new-task-overlay) {
+  visibility: hidden;
+}
+.new-task-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  animation: new-task-fade 140ms ease-out;
+}
+.new-task-overlay .cold-start-body {
+  animation: new-task-rise 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.new-task-cancel {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--text-dim);
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+.new-task-cancel:hover {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+.new-task-cancel kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+@keyframes new-task-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes new-task-rise {
+  from {
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-task-overlay,
+  .new-task-overlay .cold-start-body {
+    animation: none;
+  }
+}

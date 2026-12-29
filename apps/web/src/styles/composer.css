@@ -1,0 +1,608 @@
+/* ── Compact chat ───────────────────────────────────────────────────────
+   The narrow column keeps the shared Flat Field language: an engraved user
+   turn, flat agent prose, and the answer keyline. Only the dimensions and
+   compact metadata are column-specific. */
+
+.chat-compact .transcript-row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+/* The narrow dock is half the width, so the band steps down a point rather than
+   borrowing the shell's reading role — which is set for the flight deck's
+   column and, taken literally here, put 15px narration ABOVE the 14px answer
+   under it and inverted the one hierarchy the feed has (POD-747). */
+.chat-compact .chat-md {
+  font-size: 13px;
+  line-height: 21px;
+}
+.chat-compact .transcript-you {
+  padding: 10px 13px;
+}
+.chat-compact .transcript-you .chat-md {
+  font-size: 13px;
+  line-height: 21px;
+  font-weight: 500;
+}
+.chat-compact .transcript-answer {
+  padding-top: 9px;
+}
+.chat-compact .transcript-answer-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.chat-compact .transcript-answer > .chat-md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.5em 0 0.45em;
+  line-height: 1.35;
+}
+.chat-compact .transcript-answer > .chat-md h1 {
+  font-size: 1.13em;
+}
+.chat-compact .transcript-answer > .chat-md h2 {
+  font-size: 1.07em;
+}
+.chat-compact .transcript-answer > .chat-md :is(h3, h4) {
+  font-size: 1em;
+}
+.chat-compact .transcript-answer-label {
+  color: color-mix(in oklab, var(--muted-foreground) 78%, transparent);
+}
+.chat-compact .chat-ctx {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-dim, #6c6c78);
+}
+.chat-compact .chat-clk {
+  margin-left: auto;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text-dim, #6c6c78);
+}
+.chat-compact .chat-next {
+  margin-top: 5px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-dim, var(--muted-foreground));
+}
+
+/* ── The prompt well (POD-516) ───────────────────────────────────────────────
+   The compact composer. "A modern floating prompt box" in this system's
+   language is NOT a card on a drop shadow — The Carved Rule reserves shadows
+   for what will disappear, and a rounded outline card floating on a dark ground
+   is the AI-chat look PRODUCT.md lists as an anti-reference. So the box borrows
+   the command bar's WELL and uses it as a field:
+
+     · it is grooved into the pane's own ground (the --well-* tokens carry the
+       per-ground recipe — a floor a hair BELOW its ground on both, since
+       POD-737 lifted the dark frame off the deepest tier);
+     · it is inset from all four edges instead of welded to the bottom by a
+       full-width seam, so it reads as an object ON the pane, not as its base;
+     · the thread DISSOLVES into the ground above it (::before) rather than
+       being cut off by a rule, which is what makes it read as sitting over the
+       conversation.
+
+   Three classes are the whole primitive — `.prompt-dock` (the region),
+   `.prompt-well` (the field) and `.prompt-input` (the growing textarea) — so
+   the chat composer can adopt it by swapping classes rather than by copying a
+   box. Height is driven from `usePromptAutoGrow`. */
+.prompt-dock {
+  --prompt-ground: var(--background);
+  position: relative;
+  flex: none;
+  padding: 8px 10px calc(10px + (1 - var(--kb-open, 0)) * env(safe-area-inset-bottom, 0px));
+}
+.right-dock-shell .prompt-dock {
+  --prompt-ground: var(--engraved);
+}
+/* 22px of ground gradient standing ON the scroller above. Pointer-transparent:
+   the text under it stays selectable, it only stops being legible. */
+.prompt-dock::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 22px;
+  background: linear-gradient(to bottom, transparent, var(--prompt-ground));
+  pointer-events: none;
+}
+.prompt-well {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  /* rounded.composer — the one radius DESIGN.md names for this control. */
+  border-radius: 9px;
+  padding: 6px 6px 6px 10px;
+  background-color: var(--well-floor);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--neutral) 28%, var(--border-strong)),
+    inset 0 2px 3px -2px var(--well-lip),
+    inset 0 -1px 0 var(--well-lit);
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+/* Focus is a MATERIAL change, not a coloured callout: the floor lifts one step
+   and the groove's rim brightens from the idle-composer border to the ink ramp.
+   The native caret already says "you are typing here"; a yellow outline would
+   spend the action signal before there is anything to send. */
+.prompt-well:focus-within {
+  background-image: linear-gradient(var(--well-hover), var(--well-hover));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--neutral) 52%, var(--text-dim)),
+    inset 0 2px 4px -2px var(--well-lip),
+    inset 0 -1px 0 var(--well-lit),
+    0 0 0 2px color-mix(in srgb, var(--neutral) 14%, transparent);
+}
+
+/* THE FIELD (POD-725, retuned POD-993 round 2). A quiet WELL on the sheet: a
+   recessed floor with a hairline rim, a shadow falling in over its top edge and
+   a single lit pixel along its bottom — the shape of something cut into the
+   surface rather than laid on it. It had a real border plus a bevel, which on a
+   white sheet made the composer the second-loudest object in the pane after the
+   offer; a resting input should be the last thing you see.
+
+   Focus is a MATERIAL change, not a coloured callout: the rim comes up to the
+   ink ramp and a 2px halo appears outside it. The native caret already says "you
+   are typing here", and a yellow outline would spend the action signal before
+   there is anything to send. Only a sendable arrow turns yellow. */
+/* CALM LINE (POD-2076): a plain field with one rim — no carve, no lit edge.
+   At rest it still has to be findable (POD-2182): sheet-coloured with a
+   hairline, it disappeared into the sheet, worst of all in dark mode. So the
+   rim sits on the strong ramp and the floor takes a 4% ink tint, enough to read
+   as a place to type without competing with the offer card. Focus lifts the
+   rim further and adds the 2px halo. */
+.chat-composer-well {
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--chat-rim);
+  transition:
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.chat-composer-well:hover:not(:focus-within) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 22%, var(--card));
+}
+.chat-composer-well:focus-within {
+  background: color-mix(in srgb, var(--foreground) 1.5%, var(--card));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 30%, var(--card)),
+    0 0 0 3px color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer-well {
+    transition: none;
+  }
+}
+/* The dock dissolves the feed into itself over 24px, and it fades to the SHEET
+   the transcript is written on rather than to the app ground behind it — the
+   stage is a card, and a fade to --background ends in a visible band. */
+/* THE MEASURE (POD-2182). The feed caps its words at --chat-reading-measure,
+   centred in the pane left of the reading rail; the dock runs the same
+   expression, ten pixels wider each side, so on a wide pane the box answers the
+   column instead of stretching across the whole window. The right side carries
+   the rail's width back because the dock spans under the rail and the feed
+   does not. Narrow panes keep the flat 22px gutter. */
+.chat-composer-dock {
+  position: relative;
+  padding-left: max(
+    22px,
+    calc((100% - var(--chat-reading-measure) - var(--chat-rail-w, 0px)) / 2 - 10px)
+  );
+  padding-right: max(
+    22px,
+    calc((100% - var(--chat-reading-measure) + var(--chat-rail-w, 0px)) / 2 - 10px)
+  );
+}
+.chat-composer-dock::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 24px;
+  background: linear-gradient(to bottom, transparent, var(--card));
+  pointer-events: none;
+}
+
+/* THE FOCUS CHORD (POD-993, back as keycaps in POD-2182). The one thing about
+   this box a reader cannot discover by looking: how to get back into it
+   without the mouse. Drawn as two small tinted keycaps beside the send
+   cluster. Shown only while the field is unfocused AND empty, so
+   it never sits beside the operator's own words, and decided entirely here:
+   `:placeholder-shown` tracks the live value of the uncontrolled field, so the
+   component never re-renders to show or hide it. It arrives slowly after a
+   short beat, so it reads as a hint rather than an alert; it leaves at once,
+   taking its width back for the words. */
+.composer-chord {
+  display: none;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  gap: 2px;
+  margin-right: 2px;
+  pointer-events: none;
+  user-select: none;
+}
+.chat-composer-well:not(:focus-within):has(textarea:placeholder-shown) .composer-chord {
+  display: inline-flex;
+  opacity: 1;
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) 260ms;
+}
+@starting-style {
+  .chat-composer-well:not(:focus-within):has(textarea:placeholder-shown) .composer-chord {
+    opacity: 0;
+  }
+}
+.composer-chord kbd {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  place-items: center;
+  border-radius: 5px;
+  /* The command palette's keycap, a step larger: a tint rather than a box, so
+     it reads as a key without becoming the loudest thing in the field. The
+     1px shade along the bottom is the only bevel; a real border on both
+     caps outweighs the attach and mic icons beside them. */
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--foreground) 9%, transparent);
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer-well:not(:focus-within):has(textarea:placeholder-shown) .composer-chord {
+    transition: none;
+  }
+}
+
+.composer-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 2px 6px;
+}
+.composer-notice {
+  display: flex;
+  min-height: 18px;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+}
+.composer-notice strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.composer-notice span {
+  color: var(--text-dim, var(--muted-foreground));
+}
+/* A launch term the agent cannot meet (POD-6858): the reason is the message,
+   so the line wraps and reads in full. */
+.composer-notice--posture {
+  align-items: flex-start;
+}
+.composer-notice--posture svg {
+  margin-top: 3px;
+}
+.composer-notice--posture span {
+  color: var(--foreground);
+}
+/* Where the next message goes (POD-127): it wraps, and its one action sits at the end. */
+.composer-notice--switch {
+  align-items: flex-start;
+}
+.composer-notice--switch p {
+  min-width: 0;
+  padding-block: 2px;
+}
+.composer-notice--switch button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--foreground);
+  transition: background-color 150ms;
+}
+.composer-notice--switch button:hover {
+  background: var(--accent);
+}
+/* The conversation goes on under another agent (POD-127): a rule with its name on it. */
+.transcript-continued {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.transcript-continued::before,
+.transcript-continued::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: "";
+}
+.composer-notice--error {
+  padding-left: 8px;
+  border-left: 2px solid var(--destructive);
+}
+.composer-notice--error strong,
+.composer-notice--error span {
+  color: var(--destructive);
+}
+
+/* Stop keeps the same quiet card above either input, including a terminal's
+   monospace prompt chrome. The failure's actions carry the destructive ink. */
+.interrupt-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 18px;
+}
+.interrupt-notice strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.attachment-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 2px 1px;
+}
+.attachment-chip {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border: 1px solid var(--hairline-soft, var(--border));
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+}
+.attachment-chip--failed {
+  border-color: color-mix(in oklab, var(--destructive) 50%, var(--border));
+  color: var(--destructive);
+}
+.attachment-chip-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-chip-draw {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.attachment-chip-draw:hover {
+  color: var(--foreground);
+}
+.attachment-chip-size {
+  flex: none;
+  color: var(--text-dim, var(--muted-foreground));
+}
+.attachment-chip-state {
+  flex: none;
+  color: var(--text-dim, var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.02em;
+}
+.attachment-chip-remove {
+  margin-left: 2px;
+  color: color-mix(in oklab, var(--muted-foreground) 68%, transparent);
+  cursor: pointer;
+}
+.attachment-chip-remove:hover {
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .transcript-pending {
+    transition: opacity 180ms ease;
+  }
+  .composer-notice,
+  .attachment-chip {
+    animation: composer-row-arrive 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes composer-row-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ADD TO CHAT (POD-2057). The pill floats over a selection; it is a single
+   fixed node for the whole app, placed by QuoteLayer and shown by data-shown. */
+.quote-pill {
+  position: fixed;
+  /* Above the calm reader (100): a selection there is quotable too. */
+  z-index: 120;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 5px 0 12px;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 999px;
+  background: var(--popover);
+  color: var(--text-strong, var(--foreground));
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow:
+    0 1px 2px var(--carve-popover-near),
+    0 8px 24px color-mix(in oklab, var(--carve-popover-near) 70%, transparent);
+  cursor: pointer;
+  user-select: none;
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  scale: 0.97;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease-out,
+    scale 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.quote-pill[data-below="true"] {
+  transform: translate(-50%, 0);
+  transform-origin: 50% 0;
+}
+.quote-pill[data-shown] {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+}
+.quote-pill:hover {
+  background: color-mix(in oklab, var(--foreground) 4%, var(--popover));
+}
+.quote-pill-kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--chat-chip, var(--muted));
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* INLINE QUOTE TOKENS (POD-2207). The pills are painted BEHIND the textarea by
+   a transparent copy of its text (QuoteOverlay); the field still draws every
+   glyph and the caret. Only paint goes here: anything that changes an inline
+   box's width (padding, border, letter-spacing) would move the pill off its
+   words. The no-break spaces at each end of a token are the pill's padding. */
+.quote-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.quote-overlay-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  margin: 0;
+  color: transparent;
+}
+.quote-token {
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 22%, transparent);
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* The passage is not in this browser (another device, cleared storage): it
+   will be sent as the words it shows. */
+.quote-token[data-orphan] {
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+  box-shadow: none;
+  outline: 1px dashed color-mix(in oklab, var(--foreground) 30%, transparent);
+  outline-offset: -1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-composer-well[data-quote-arrived],
+  .prompt-well[data-quote-arrived] {
+    animation: quote-arrive 600ms ease-out;
+  }
+}
+@keyframes quote-arrive {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+/* Below the cap the box GROWS instead of scrolling — see usePromptAutoGrow's
+   note 2. Growing is quick because the keystroke that caused it is already on
+   screen; shrinking takes longer because nothing is waiting on it.
+   `height` IS the animated property, deliberately: the composer's siblings have
+   to give up the room it takes, so a transform would only fake it and leave the
+   thread overlapped. Bounded to one small element between 24px and 150px. */
+.prompt-input {
+  padding-block: 3px;
+  overflow: hidden;
+  transition-property: height;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-duration: 0s;
+}
+.prompt-input[data-capped="true"] {
+  overflow-y: auto;
+}
+.prompt-input[data-grow="up"] {
+  transition-duration: 150ms;
+}
+.prompt-input[data-grow="down"] {
+  transition-duration: 240ms;
+}
+/* Content sizing avoids the height:auto / scrollHeight / offsetHeight cycle
+   on every compact-composer key. The hook updates the pane cap only on resize;
+   an empty placeholder still occupies exactly one line. */
+@supports (field-sizing: content) {
+  .prompt-input {
+    field-sizing: content;
+    height: auto;
+    min-height: calc(1lh + 6px);
+    max-height: var(--prompt-max-height, calc(8lh + 6px));
+    overflow-y: auto;
+  }
+  .prompt-input:placeholder-shown {
+    field-sizing: fixed;
+    height: calc(1lh + 6px);
+    overflow-y: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prompt-input[data-grow] {
+    transition-duration: 0s;
+  }
+  .prompt-well {
+    transition: none;
+  }
+  .chat-composer-well {
+    transition: none;
+  }
+}

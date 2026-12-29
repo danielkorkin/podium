@@ -21,15 +21,15 @@ import '@/test-support/mock-core-store-handle'
  * words in it has to come back open, or the sentence the operator was halfway
  * through would sit invisible behind a placeholder claiming the box is empty.
  */
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { FIRST_TASK_ACTIVATION_DRAFT_KEY } from '@podium/client-core/ui-state'
 import { asIssueId, asMachineId, asMutationId, asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 import { ColdStartComposer } from './ColdStartComposer'
 
-const styles = readFileSync(resolve(import.meta.dirname, '../../styles.css'), 'utf8')
+const styles = readAppStyles()
 
 const machineId = asMachineId('machine-a')
 const spawnDraftAgent = vi.fn(() => ({

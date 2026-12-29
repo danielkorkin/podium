@@ -1,0 +1,352 @@
+/* The settings frame: two scopes, one page header, and in-pane subflows. */
+.settings-sheet-title {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.settings-sheet-crumb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-weight: 400;
+}
+.settings-mobile-back {
+  display: none;
+}
+.settings-search-field {
+  position: relative;
+  flex: none;
+  margin: 0 0 16px;
+}
+.settings-search-field > svg {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+.settings-search-field input {
+  height: 30px;
+  padding: 0 27px;
+  font-size: 12px;
+}
+.settings-search-field kbd {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font: 10px / 1.2 var(--font-mono);
+  pointer-events: none;
+}
+.settings-rail-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 10px 7px;
+}
+.settings-rail-heading .settings-rail-group {
+  margin: 0;
+  padding: 0;
+}
+.settings-rail-hint {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.settings-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+}
+.settings-rail-item > svg {
+  flex: none;
+  color: var(--text-dim);
+}
+.settings-rail-item[aria-current="page"] > svg {
+  color: var(--text-strong);
+}
+.settings-rail-item[aria-current="page"] {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.settings-rail-skeleton > div {
+  height: 22px;
+  margin: 5px 10px;
+  border-radius: 5px;
+  background: var(--chip);
+}
+.settings-rail-skeleton > div:nth-child(even) {
+  width: 65%;
+}
+.settings-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.settings-page-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+}
+.settings-page-title:focus {
+  outline: none;
+}
+.settings-page-actions {
+  flex: none;
+  padding-top: 2px;
+}
+.settings-page-actions:empty {
+  display: none;
+}
+.settings-scope-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--muted-foreground);
+  font: 500 10.5px / 1 var(--font-sans);
+  letter-spacing: 0;
+}
+/* One gap after a page header and between sections, including nested detail
+   pages and raw embedded sections. The first section also needs a gap when a
+   title or subtitle precedes it. Keep primitive adjacency for other hosts. */
+:is(.settings-section, .settings-page-section) + :is(.settings-section, .settings-page-section),
+:is(.settings-measure, .settings-page-section, .settings-takeover)
+  > :is(section, .settings-page-section):not(:first-child) {
+  margin-top: 30px;
+}
+.settings-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  padding: 2px;
+  background: var(--well-floor);
+  box-shadow:
+    inset 0 1px 1px var(--well-lip),
+    inset 0 0 0 1px var(--well-rim),
+    inset 0 -1px 0 var(--well-lit);
+}
+.settings-segmented > button {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.settings-segmented > button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--foreground);
+}
+/* THE SELECTED SEGMENT is a raised card cell in the sunken well, the same
+   mark as the open right-rail cell. It used to read --cell-raised/--cell-lit,
+   prototype names the app never defined: the background resolved to nothing
+   and the selection showed only as darker text. */
+.settings-segmented > button[aria-pressed="true"],
+.settings-segmented > button[aria-pressed="true"]:hover {
+  background: var(--card);
+  color: var(--text-strong);
+  font-weight: 500;
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--carve-drop) 90%, transparent),
+    inset 0 0 0 1px
+    color-mix(in srgb, var(--neutral) calc(35 * var(--surface-line-scale, 1%)), transparent);
+}
+.settings-audit-filters {
+  display: flex;
+  width: 320px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.settings-audit-filters > [data-slot="select-trigger"] {
+  flex: 1;
+  min-width: min(150px, 100%);
+}
+.settings-flow-back {
+  margin: -6px 0 18px -8px;
+}
+.settings-results-list {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.settings-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 16px;
+  text-align: left;
+  color: var(--muted-foreground);
+}
+.settings-result + .settings-result {
+  border-top: 1px solid var(--hairline-soft);
+}
+.settings-result > span {
+  flex: 1;
+  min-width: 0;
+}
+.settings-result-label {
+  display: block;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.settings-result-path {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.settings-result:hover,
+.settings-result-selected {
+  background: var(--accent);
+}
+.settings-result:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.settings-search-highlight {
+  animation: settings-search-flash 1400ms ease-out;
+}
+@keyframes settings-search-flash {
+  0%,
+  30% {
+    background: color-mix(in oklab, var(--primary) 16%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-search-highlight {
+    animation: settings-search-flash 1400ms steps(1);
+  }
+}
+@media (max-width: 759px) {
+  .app-sheet-settings {
+    --settings-pane-pad: 16px;
+    top: 0;
+    bottom: 0;
+    width: 100vw;
+    border-radius: 0;
+  }
+  .app-sheet-settings .settings-rail {
+    width: 100%;
+    border-right: 0;
+  }
+  .app-sheet-settings .settings-rail-item {
+    min-height: 40px;
+  }
+  .app-sheet-settings .settings-rail-item[aria-current="page"] {
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+  .app-sheet-settings .settings-rail-item[aria-current="page"] > svg {
+    color: var(--text-dim);
+  }
+  .app-sheet-settings .settings-pane {
+    display: none;
+  }
+  .app-sheet-settings .settings-sheet-crumb {
+    display: none;
+  }
+  .app-sheet-settings.settings-in-page .settings-sheet-name,
+  .app-sheet-settings.settings-searching .settings-sheet-name,
+  .app-sheet-settings .settings-sheet-separator {
+    display: none;
+  }
+  .app-sheet-settings.settings-in-page .settings-sheet-crumb,
+  .app-sheet-settings.settings-searching .settings-sheet-crumb {
+    display: block;
+    color: var(--text-strong);
+    font-weight: 600;
+  }
+  .app-sheet-settings.settings-in-page .settings-rail {
+    display: none;
+  }
+  .app-sheet-settings.settings-in-page .settings-pane {
+    display: flex;
+  }
+  .app-sheet-settings.settings-in-page .settings-mobile-back,
+  .app-sheet-settings.settings-searching .settings-mobile-back {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px;
+    margin-left: -4px;
+    color: var(--muted-foreground);
+  }
+  .app-sheet-settings.settings-searching .settings-panes {
+    flex-direction: column;
+  }
+  .app-sheet-settings.settings-searching .settings-rail {
+    display: flex;
+    padding-bottom: 0;
+  }
+  .app-sheet-settings.settings-searching .settings-rail-section {
+    display: none;
+  }
+  .app-sheet-settings.settings-searching .settings-pane {
+    display: flex;
+  }
+  .app-sheet-settings.settings-searching .settings-search-field {
+    margin-bottom: 0;
+  }
+  .settings-section-header {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+  .settings-section-header > :first-child {
+    flex: 1 1 180px;
+  }
+  .settings-entity-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .settings-entity-row:has(.settings-entity-trailing :is(select, [role="switch"])) {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .settings-entity-row:has(.settings-entity-trailing :is(select, [role="switch"]))
+    .settings-entity-trailing {
+    grid-column: 2;
+    max-width: 100%;
+  }
+  .settings-pane .settings-row:has(> .settings-control > [data-slot="switch"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .settings-page-header {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .settings-pane-scroll {
+    padding-top: 24px;
+  }
+  .settings-pane .settings-row {
+    gap: 10px 16px;
+  }
+  .settings-pane .settings-control {
+    max-width: 100%;
+  }
+}

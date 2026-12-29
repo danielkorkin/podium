@@ -1,0 +1,3274 @@
+/* ---- shells ---- */
+.desktop-shell {
+  /* Positioned so overflow:hidden clips EVERY descendant: an absolutely
+     positioned child (e.g. an sr-only label) of a non-positioned clip resolves
+     its containing block outside the shell and extends the DOCUMENT's
+     scrollable overflow — page-level scrollbars on an app shell (#63). */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--background);
+  /* Use dvh so the desktop shell fills the dynamic viewport height in standalone
+     PWA mode. 100% of the html/body/#root chain can leave dead space at the
+     bottom in installed-PWA standalone on iOS/Android because the layout viewport
+     doesn't shrink to exclude the home-indicator area the way dvh does.
+
+     Minus the wire-skew banner: #root pads the shell down by that much, so a
+     full 100dvh here would push the same amount off the bottom and give an app
+     shell the page-level scrollbar the overflow rule above exists to prevent.
+     0px while there is no banner. */
+  height: calc(100dvh - var(--wire-skew-banner-h, 0px) - var(--daemon-pairing-banner-h, 0px));
+}
+/* THE COMMAND BAR (POD-365, remeasured POD-725) — 48px, four zones over
+   independently folding columns: mode tabs │ mode-contextual slot │ instrument │
+   utilities. Its surface is --bar, the frame tier, and BOTH grounds now lift it
+   just above their own: #1b1d21 over the ink theme's #16171a, #f7f7f5 over
+   paper's #f2f1ed. (It was the darkest tone in the window while the dark theme
+   was navy, and the columns read as carved into the chassis; Dark Ink inverted
+   that ramp, POD-737.) Same token, one reading. */
+.desktop-topbar {
+  display: flex;
+  flex: 0 0 var(--topbar-h);
+  align-items: center;
+  /* ONE ZONE GAP. Every zone boundary in the bar is 18px, so the bar has a
+     single horizontal rhythm instead of the 2/5/8px mixture that made it read
+     as assembled rather than composed. The gap replaced the hairline seams that
+     used to divide the zones: at this width whitespace divides cleanly and the
+     rules were one more line in a window that already has plenty. */
+  gap: 18px;
+  min-width: 0;
+  height: var(--topbar-h);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bar);
+}
+/* The wordmark is identity, not state — but at 0.55 it read as disabled chrome
+   rather than as a mark held back. 0.8 is the design's value: present, and still
+   quieter than the mode you are actually in. */
+.desktop-topbar-logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  opacity: 0.8;
+}
+/* THE INSTRUMENT WELL. One object, 30px, 9px radius, carved INTO the bar with a
+   wash under an inset hairline and divided by hairlines rather than gaps — so
+   the eye parses host + quota + fleet as one instrument with internal structure
+   instead of five loose numbers.
+
+   POD-725 dropped the matching well around the MODE TABS. Two wells bracketing
+   the bar was a nice symmetry and the wrong reading: a well says "these things
+   are one instrument", which is true of three meters and false of three
+   destinations. Modes are now bare pills whose ACTIVE one is filled — the
+   Affinity Personas pattern minus the container, which the design shows is
+   enough once the bar has a single 18px rhythm holding its zones apart. */
+.topbar-well {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  border-radius: 9px;
+  /* Recessed is an EDGE, not a tone: the recess comes from a dark lip along the
+     top and a lit one along the bottom, and the raised cell inside inverts that
+     same bevel, so the two edges tell you which way each surface faces. (A ring
+     all the way round is an outline, and an outline around a row of glyphs is
+     one big button.) Which way the FLOOR goes is per-ground and lives in the
+     --well-* tokens: below the bar on both grounds now that the bar is lifted
+     off the deepest tier in each (POD-737) — it sat ABOVE on the old navy
+     chassis, where a groove had to catch ambient light a near-black wash could
+     not show. */
+  background: var(--well-floor);
+  box-shadow:
+    inset 0 1px 1px var(--well-lip),
+    inset 0 0 0 1px var(--well-rim),
+    inset 0 -1px 0 var(--well-lit);
+}
+/* Bare pills, not a well (see .topbar-well). 4px apart, so two adjacent filled
+   states could never be read as one segmented control. */
+.desktop-topbar-nav {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+/* The dynamic centre. Sized by its contents and NEVER shrunk below them
+   (POD-4718): the slot's toolbar overflowing its box paints underneath the
+   instrument well — which sits later in the bar — so an overfull slot ends
+   with live controls under dead pixels and no click reaching them. The floor
+   is `min-width: auto`, the flex default: the slot keeps its content's width
+   and the deficit falls on the elastic gap and then on the well, whose
+   `overflow: hidden` clips inside its own box instead. A clipped meter is
+   degraded; a covered button is broken. Empty in Work, so it collapses to
+   nothing and takes its seam with it (:empty below). */
+.desktop-topbar-slot {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: auto;
+}
+/* The elastic middle. Also the drag handle on the native title bar, which is
+   why it is an element rather than `margin-left:auto` on the next child. */
+.desktop-topbar-gap {
+  flex: 1 1 auto;
+  min-width: 8px;
+  align-self: stretch;
+}
+.desktop-topbar-utilities {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+/* Zones are divided by hairlines, never by whitespace alone — the same grammar
+   every other section of the shell uses. The leading seam belongs to the slot:
+   with an empty centre it would point at nothing, so it hides with it. */
+/* Zone seams sit centred in the 10px zone gap and stand 18px — tall enough to
+   divide two 30px wells, short enough not to become a second border. */
+.topbar-seam {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+}
+.desktop-topbar-slot:empty {
+  display: none;
+}
+/* One mode: a cell in the well. The ACTIVE one is raised out of the recess onto
+   the chip surface with a 1px material highlight along its top edge — a tone
+   step and a lit edge, which is how a machined segmented control marks its
+   position. It carries NO yellow: a permanently-lit brand hairline in the chrome
+   is exactly the spend The Signal Rule reserves for what is asking something of
+   you, and the well already answers "you are here". */
+.topbar-mode {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: transparent;
+  /* An inactive mode is a DESTINATION, not metadata. --text-dim is the ink for
+     timestamps and sub-lines; at nav scale it read as disabled, which is what
+     made the bar look like it had one tab in it. --muted-foreground is the
+     secondary-content tier, and the closest token to the design's own value. */
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.topbar-mode:hover {
+  background: var(--well-hover);
+  color: var(--muted-foreground);
+}
+/* Filled, not raised. With the well gone there is no recess to climb out of, so
+   the active mode is simply the one pill wearing the chip tone — a tone step and
+   a weight step, no bevel, no ring, and still no yellow (a permanently-lit brand
+   hairline in the chrome is exactly the spend The Signal Rule reserves for what
+   is asking something of you). */
+.topbar-mode[data-active="true"] {
+  background: var(--secondary);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+/* THE ACTIVE PILL IS ITS OWN COLOUR, NOT A BRIGHTENED ONE (POD-725). The shared
+   pressable contract brightens anything carrying aria-current / aria-pressed by
+   8%, which is right for a glyph button and wrong for the one control whose
+   fill IS the design's specified tone: it lifted --secondary off #eceae4 toward
+   white, so the mode you are in read as an empty outline rather than a filled
+   pill. Hover and press feedback stay — they change the BACKGROUND here, which
+   is legible without touching the resting colour. */
+.topbar-mode {
+  filter: none;
+}
+/* A mode's controls inside the slot. Everything is 28px so the whole bar sits on
+   one optical line with the mode tabs and the instrument well. `min-width:
+   auto` pairs with the slot's own floor (POD-4718): the toolbar's
+   min-content — the search at its 96px minimum plus the unsqueezable
+   controls — is the narrowest the slot may go, so the controls can never
+   slide out from under their own box and under the well. */
+.topbar-tools {
+  display: flex;
+  min-width: auto;
+  align-items: center;
+  gap: 6px;
+}
+.topbar-tools-search {
+  flex: 0 1 220px;
+  min-width: 96px;
+  height: 28px;
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+/* The primary action is the one thing on the bar allowed to be a filled slab,
+   and it sits on the loose-control line with everything else in the slot. */
+.topbar-tools > button[data-slot="button"] {
+  height: 28px;
+  border-radius: var(--radius);
+}
+.topbar-tool-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.topbar-tool-toggle:hover {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+/* Pressed is a real rung, not a tint: the chip surface plus the strong ring, the
+   same "this is engaged" vocabulary the mode tabs and header chips use. */
+.topbar-tool-toggle-on {
+  border-color: var(--border-strong);
+  background: var(--secondary);
+  color: var(--text-strong);
+}
+/* The label/icon breakpoint. Under 1180px the bar gives up words before it gives
+   up controls: tool labels go first, then the mode labels, leaving glyphs whose
+   tooltips still name them. Nothing is ever dropped. */
+@media (max-width: 1180px) {
+  .topbar-tool-label {
+    display: none;
+  }
+  .topbar-tools-search {
+    flex-basis: 150px;
+  }
+}
+/* THE WELL'S SHED ORDER. Below 1180px the bar can no longer hold four meters, a
+   search field and five controls, and the old answer was to let the well's clip
+   behead whatever ran past its edge — a truncated hostname at 900px. Words go
+   before data: the hostname first (the dot and the meter still say "this host,
+   this pressure", and the chip's panel names it), then — only then — the
+   numbers on pools that are quiet, at 1024px, and last the MEM mark. A number
+   that crossed a threshold is never shed at any width. */
+@media (max-width: 1100px) {
+  .header-machine-name {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  .header-machine-chip .header-mark {
+    display: none;
+  }
+  .topbar-mode > span {
+    display: none;
+  }
+  .topbar-mode {
+    padding: 0 8px;
+  }
+}
+/* CROWD RUNGS (POD-4718, remeasured). Correctness no longer depends on these:
+   the slot keeps its content's width (see `.desktop-topbar-slot`), so the
+   toolbar can never slide under the well at any width or host count. What the
+   rungs buy is the well staying WHOLE: a well with quota next to full tools
+   needs ~1900px, so without shedding the well clips inside its own box below
+   that. Both rungs reuse the shed order's treatments, firing only where the
+   bar would otherwise clip:
+   - 1600px: well pressure (quota label, hostname, quiet
+     numbers — ok-toned only, a crossed threshold is never shed) plus a
+     tighter search. Tools keep their labels, so 1440–1600px laptop screens
+     still read the full bar.
+   - 1400px: tool labels go (icons plus tooltips carry it, the design's own
+     fallback). 1280px boards fit with room for the search to breathe.
+   Marks and meters never go: the bar stays glanceable. Balanced density
+   already hides marks and values, so for the default bar the
+   1600 rung costs words only. Past three hosts at 1280 the well still clips
+   its leftmost chip — bounded degradation inside its own box, never over the
+   slot. */
+@media (max-width: 1600px) {
+  .topbar-tools-search {
+    flex-basis: 150px;
+  }
+  .header-value[data-tone="ok"] {
+    display: none;
+  }
+}
+@media (max-width: 1400px) {
+  .topbar-tool-label {
+    display: none;
+  }
+}
+html[data-podium-desktop="true"] .desktop-topbar,
+html[data-podium-desktop="true"] .desktop-topbar-logo {
+  user-select: none;
+}
+html[data-podium-platform="macos"] .desktop-topbar {
+  padding-left: 84px;
+}
+html[data-podium-platform="macos"][data-podium-fullscreen="true"] .desktop-topbar {
+  padding-left: 14px;
+}
+html[data-podium-platform="macos"] .desktop-topbar-nav {
+  margin-left: 6px;
+}
+/* The macOS shell places a semantic Sidebar NSVisualEffectView behind its
+   transparent WKWebView. Keep every ancestor over the command bar clear so
+   that native material reaches the pixels, then restore the normal opaque app
+   ground at the content row. Browsers and the other desktop shells keep the
+   opaque surfaces declared above. NSVisualEffectView owns appearance,
+   active/inactive state, and Reduce Transparency behavior. */
+html[data-podium-platform="macos"],
+html[data-podium-platform="macos"] body,
+html[data-podium-platform="macos"] #root,
+html[data-podium-platform="macos"] .desktop-shell,
+html[data-podium-platform="macos"] .desktop-topbar {
+  background: transparent;
+}
+html[data-podium-platform="macos"] .desktop-shell-row {
+  background: var(--background);
+}
+.native-window-controls {
+  display: flex;
+  align-self: stretch;
+  flex: none;
+  margin-right: -14px;
+  margin-left: 4px;
+}
+.native-window-control {
+  display: flex;
+  width: 46px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.native-window-control:hover {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+.native-window-control-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+/* THE INSTRUMENT WELL (POD-365). The host and quota readouts used to sit
+   directly on the bar at one tone, evenly spaced, with nothing grouping them —
+   five separate things the eye had to parse and then decide were one thing.
+   Bounding them in a single ringed well with internal hairlines makes them one
+   object with internal structure, which is how a machined instrument reads.
+   The chips inside keep their own hover/pin states: the well is a container,
+   not a control.
+   THE SIDE THAT GIVES (POD-4718). When the bar is crowded the well — never
+   the slot — absorbs the deficit: `min-width: 0` plus `overflow: hidden`
+   clips the well inside its own box (leftmost chips first), so even a well
+   far wider than its room cannot paint over the slot's controls. */
+.header-host-indicators {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  overflow: hidden;
+}
+/* POD-318 — the hairline that divides one readout group from the next. It was
+   the seam between the chrome actions and the health strip; POD-365 moved the
+   actions past the well, so it now does its dividing INSIDE it, which is the
+   job it was always describing. */
+.header-strip-seam {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 7px;
+  background: color-mix(in srgb, var(--border-strong) 55%, var(--hairline-bar));
+  border-radius: 1px;
+}
+/* A divider needs something on both sides. The quota chip renders nothing when
+   no plan is reporting, which would otherwise leave a rule at the well's edge. */
+.header-host-indicators > .header-strip-seam:last-child {
+  display: none;
+}
+/* POD-318 — both health chips are real chrome cells: a 26px target in the 44px
+   bar carrying the accent wash every other chrome cell uses. Previously they
+   were zero-padding transparent buttons whose only hover feedback was the
+   global [data-pressable] brightness filter — invisible on a transparent
+   element, and an ~11px-tall hit area at the far edge of the window. */
+.header-machine-chip,
+.header-quota-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.header-machine-chip:hover,
+.header-quota-chip:hover,
+.header-machine-chip[data-popup-open],
+.header-quota-chip[data-popup-open] {
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+  color: var(--text-strong);
+}
+/* The strip clips its overflow, which would eat the global outline-offset ring,
+   so the keyboard ring lives inside the chip's own border box. */
+.header-machine-chip:focus-visible,
+.header-quota-chip:focus-visible {
+  border-color: color-mix(in srgb, var(--ring) 65%, transparent);
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 40%, transparent);
+  outline: none;
+  color: var(--text-strong);
+}
+/* The one shrinkable thing in the well: a hostname ellipsises and still
+   identifies, so it absorbs the squeeze before anything is dropped. The meters
+   and their numbers never shrink — a clipped percentage is a lie. */
+.header-machine-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* A hostname is an ID — machine voice, so Geist Mono (DESIGN.md §3). */
+.header-machine-name {
+  min-width: 0;
+  max-width: 12ch;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  text-overflow: ellipsis;
+  transition: color 150ms ease;
+}
+.header-machine-chip:hover .header-machine-name,
+.header-machine-chip[data-popup-open] .header-machine-name {
+  color: var(--text-strong);
+}
+/* Every meter in the strip reads the same grammar: mark · meter · number, so a
+   memory bar and a quota bar can no longer be mistaken for each other. */
+.header-readout,
+.header-quota-pools,
+.header-quota-pool {
+  display: inline-flex;
+  align-items: center;
+}
+.header-readout,
+.header-quota-pool {
+  gap: 4px;
+}
+.header-quota-pools {
+  gap: 13px;
+}
+/* One-shot surge when a pool jumps (≥15pp or a reset): icon + meter grow,
+   fill travels via the existing width transition, then they settle. Layout
+   never moves — only transform. */
+.header-quota-surge .header-harness-icon {
+  animation: header-quota-icon-surge 1000ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.header-quota-surge .header-quota-meter {
+  animation: header-quota-meter-surge 1000ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes header-quota-icon-surge {
+  0% {
+    transform: scale(1);
+    opacity: 0.82;
+  }
+  16% {
+    transform: scale(1.28);
+    opacity: 1;
+  }
+  72% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.82;
+  }
+}
+@keyframes header-quota-meter-surge {
+  0% {
+    transform: scaleY(1) scaleX(1);
+  }
+  16% {
+    transform: scaleY(1.85) scaleX(1.08);
+  }
+  72% {
+    transform: scaleY(1.45) scaleX(1.04);
+  }
+  100% {
+    transform: scaleY(1) scaleX(1);
+  }
+}
+/* Harness silhouettes make adjacent quota pools identifiable before the mono
+   abbreviations resolve. They deliberately inherit the neutral label ramp:
+   quota state still belongs only to the meter and percentage. */
+.header-harness-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--muted-foreground);
+  opacity: 0.82;
+  transform-origin: center;
+  transition:
+    color 150ms ease,
+    opacity 150ms ease;
+}
+.header-quota-chip:hover .header-harness-icon,
+.header-quota-chip[data-popup-open] .header-harness-icon {
+  color: var(--text-strong);
+  opacity: 1;
+}
+/* The series mark (MEM, CC, CX, GR) names the meter that follows it. */
+.header-mark {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  transition: color 150ms ease;
+}
+/* The number the bar can't give you: 25px of meter is ~4% per pixel, and 75%
+   (warn) from 60% is the whole decision. Dim at rest so the bars still lead;
+   it takes signal colour only once a window crosses a threshold. */
+.header-value {
+  min-width: 3.6ch;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  transition: color 150ms ease;
+}
+/* Balanced is a glanceable status control: health, machine identity and meter
+   shape remain, while engineering labels and exact percentages move into the
+   existing hover/click detail. Compact preserves the denser instrument readout
+   for operators who explicitly choose it. */
+html[data-density="balanced"] .header-host-indicators :is(.header-mark, .header-value) {
+  display: none;
+}
+html[data-density="balanced"] .header-quota-pools {
+  gap: 6px;
+}
+.header-value[data-tone="warn"] {
+  color: var(--warning);
+}
+.header-value[data-tone="crit"] {
+  color: var(--destructive);
+}
+.header-quota-unavailable {
+  color: var(--warning);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.header-machine-chip:hover :is(.header-mark, .header-value[data-tone="ok"]),
+.header-quota-chip:hover :is(.header-mark, .header-value[data-tone="ok"]),
+.header-machine-chip[data-popup-open] :is(.header-mark, .header-value[data-tone="ok"]),
+.header-quota-chip[data-popup-open] :is(.header-mark, .header-value[data-tone="ok"]) {
+  color: var(--muted-foreground);
+}
+/* Carved, not raised: the track was --secondary, a navy light enough that an
+   empty meter still read as a filled blue bar. It is a groove now, so the fill
+   is the only thing with light in it. */
+.header-meter {
+  display: inline-block;
+  width: 36px;
+  height: 3.5px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--engraved);
+  transition: background-color 150ms ease;
+}
+/* Machine pressure is one vertical instrument: memory, load, then disk.
+   Compact retains the existing marks/numbers; balanced shows the three tracks. */
+.header-machine-meters {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.header-machine-chip:has(.header-machine-meters) {
+  height: 36px;
+}
+.header-machine-meters > .header-readout {
+  display: grid;
+  grid-template-columns: 4ch 36px 4.6ch;
+  gap: 4px;
+  height: 10px;
+}
+.header-machine-meters :is(.header-mark, .header-value) {
+  line-height: 10px;
+}
+.header-machine-meters .header-meter {
+  height: 3px;
+}
+html[data-density="balanced"] .header-machine-chip {
+  height: 26px;
+}
+html[data-density="balanced"] .header-machine-meters {
+  gap: 3px;
+}
+html[data-density="balanced"] .header-machine-meters > .header-readout {
+  display: inline-flex;
+  height: 3px;
+}
+
+.header-quota-meter {
+  width: 30px;
+  transform-origin: left center;
+}
+.header-machine-chip:hover .header-meter,
+.header-quota-chip:hover .header-meter,
+.header-machine-chip[data-popup-open] .header-meter,
+.header-quota-chip[data-popup-open] .header-meter {
+  background: color-mix(in srgb, var(--engraved) 50%, var(--border) 50%);
+}
+.header-meter > span {
+  transition: filter 150ms ease;
+}
+.header-quota-meter > span {
+  transition:
+    width 640ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease;
+}
+.header-machine-chip:hover .header-meter > span,
+.header-quota-chip:hover .header-meter > span,
+.header-machine-chip[data-popup-open] .header-meter > span,
+.header-quota-chip[data-popup-open] .header-meter > span {
+  filter: brightness(1.14);
+}
+/* POD-271 — the fallback rail. A pool's meter answers "can I work"; a limit
+   scoped to one model can't change that answer, so it gets its own tier under
+   the meter instead of recolouring it. One segment per model bucket, sharing
+   the meter's width so the header never grows; absent entirely for a harness
+   that reports no scoped limits. */
+.header-quota-stack {
+  position: relative;
+  display: inline-flex;
+  height: 3.5px;
+  align-items: flex-start;
+}
+/* The rail hangs BELOW the meter rather than sharing a column with it, so every
+   pool's meter stays on one continuous line across the chip whether or not it
+   has model buckets. */
+.header-quota-rail {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  display: inline-flex;
+  width: 30px;
+  gap: 2px;
+}
+.header-quota-rail-seg {
+  display: block;
+  flex: 1;
+  height: 1.75px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--engraved) 55%, var(--border) 45%);
+}
+/* POD-318 — a spent model bucket used to render as full-strength red under the
+   meter, so the subordinate tier shouted louder than the gating one. Held under
+   the meter's weight instead, and brought up only while the chip is hovered. */
+.header-quota-rail-seg > span {
+  opacity: 0.6;
+  transition: opacity 150ms ease;
+}
+.header-quota-chip:hover .header-quota-rail-seg > span,
+.header-quota-chip[data-popup-open] .header-quota-rail-seg > span {
+  opacity: 0.85;
+}
+/* The calm status well keeps memory, load and disk meters visible alongside
+   one quota meter per account. Balanced density shows the machine tracks;
+   compact density includes their labels and values. Agent counts live in the footer. */
+.header-host-indicators.topbar-well {
+  height: auto;
+  min-height: 28px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  box-shadow: none;
+}
+.header-host-indicators :is(.header-machine-chip, .header-quota-chip),
+html[data-density="balanced"] .header-host-indicators .header-machine-chip {
+  height: 24px;
+  border-radius: 6px;
+}
+html:not([data-density="balanced"])
+  .header-host-indicators
+  .header-machine-chip:has(.header-machine-meters) {
+  height: 36px;
+}
+.header-host-indicators .header-machine-name {
+  max-width: 14ch;
+  font-size: 11px;
+}
+.header-host-indicators .header-strip-seam {
+  height: 12px;
+  margin: 0 2px;
+  background: var(--border);
+}
+.header-host-indicators .header-agent-readout {
+  display: none;
+}
+.header-host-indicators .header-quota-chip {
+  gap: 10px;
+}
+.header-host-indicators .header-quota-meter,
+.header-host-indicators .header-quota-rail {
+  width: 44px;
+}
+.header-host-indicators .header-quota-meter {
+  height: 4px;
+}
+html .header-host-indicators .header-quota-chip .header-value {
+  display: inline;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+html .header-host-indicators .header-quota-chip .header-value:is([data-tone="warn"]) {
+  color: var(--warning);
+}
+html .header-host-indicators .header-quota-chip .header-value:is([data-tone="crit"]) {
+  color: var(--destructive);
+}
+/* A narrow window drops the numbers a quiet pool doesn't need — but never the
+   one that crossed a threshold, which is the whole reason to look. Third in the
+   well's shed order, not first: this fired at 1200px while three labels were
+   still occupying the room, so the bar was giving up data before words. See the
+   ordered block above .topbar-mode's breakpoints. */
+@media (max-width: 1024px) {
+  .header-value[data-tone="ok"] {
+    display: none;
+  }
+}
+
+/* Label/value rows in the health popover — the reclaimable inventory is the
+   first user (POD-563). Named for the shape, alongside `.hp-prow` (a process
+   row: name, detail, right-aligned bytes) and `.hp-winrow` (the quota window
+   grid); neither of those is a label/value pair, so this is a third row kind
+   rather than a variant of either. The `Review` affordance is NOT a fourth
+   primitive: `.hp-link` is already this popover's button, used by the
+   hibernation and GC shortcuts below it. */
+.hp-kv {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2.5px 0;
+  font-size: 11px;
+}
+.hp-kv-key {
+  width: 96px;
+  flex: none;
+  color: var(--text-dim);
+}
+.hp-kv-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-machine-chip,
+  .header-quota-chip,
+  .header-machine-name,
+  .header-harness-icon,
+  .header-mark,
+  .header-value,
+  .header-meter,
+  .header-meter > span,
+  .header-quota-rail-seg > span {
+    transition: none;
+  }
+  .header-quota-surge .header-harness-icon,
+  .header-quota-surge .header-quota-meter {
+    animation: none;
+  }
+}
+
+/* Health popovers (POD-173): the quota / machine-load chips' anchored panel.
+   Hover opens it, Esc or a click outside dismisses it — one tier, no pin
+   (POD-1603), so a panel's width is a property of which panel it is rather than
+   of what the pointer did. The only lifted surface tier — popover shadow per the
+   carved-elevation rule. */
+.health-popover {
+  display: flex;
+  flex-direction: column;
+  width: 296px;
+  /* The pinned breakdown names every session and worktree on the host, so it has
+     no natural ceiling. Cap it against the room the positioner reports below the
+     chip (never taller than a comfortable read) and hand the overflow to
+     `.hp-scroll`; unbounded, a busy machine ran the panel off both edges of the
+     window (POD-751). */
+  max-height: min(var(--available-height, 100dvh), 520px);
+  overflow: hidden;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-popover);
+  font-size: 11px;
+}
+/* The machine panel carries the full breakdown the moment it opens — one row
+   per session and per project — so it is always the wide one. It was 296px on
+   hover and 336px once pinned; with the pin gone there is one width, and the
+   transition on `.health-popover` no longer has anything to animate here. */
+.health-popover-machine {
+  width: 336px;
+}
+.health-popover-quota {
+  width: 356px;
+  border-color: var(--border-strong);
+  border-radius: 10px;
+  /* No shadow of its own: mixing from `--text-strong` reads as a halo on dark,
+     where the strong text token is near-white. `.health-popover` already casts
+     the one popover shadow (`--shadow-popover`), which is theme-correct. */
+}
+.health-popover-quota .hp-header {
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px 9px;
+}
+.health-popover-quota .hp-section {
+  padding: 8px 13px 10px;
+  border-top-color: var(--hairline-soft);
+}
+.health-popover-quota .hp-title {
+  line-height: 1;
+}
+.health-popover-quota .hp-verdict {
+  gap: 10px;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+/* One step below the load panel's dots: at 9px the 6px dot outweighed the
+   count beside it. */
+.health-popover-quota .hp-verdict-item i {
+  width: 5px;
+  height: 5px;
+}
+.hp-header {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px 7px;
+}
+/* The scrolling middle of a health popover. Which host you are looking at
+   (`.hp-header`) and how to dismiss it (`.hp-footer`) stay pinned; everything
+   between them scrolls once the panel hits its cap. */
+.hp-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hp-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+/* The machine panel's header stacks — hostname, then the meter legend beneath
+   it. The quota panel keeps the single baseline row of `.hp-header`. */
+.hp-header-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding-bottom: 8px;
+}
+/* Hostname on the left, the one control in the panel on the right. A row of its
+   own inside the stacked header so the meters below start at the gutter rather
+   than indenting around a button. */
+.hp-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 15px;
+}
+/* Re-measure now. Ghost at rest — it must not compete with the numbers it sits
+   above — and it takes the chip's own hover ground when reached for, so it reads
+   as the same family of control as the header chip that opened this panel. */
+.hp-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: -3px -3px -3px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4.8px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.hp-refresh:hover {
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+  color: var(--text-strong);
+}
+.hp-refresh:focus-visible {
+  outline: none;
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 55%, transparent);
+}
+/* In flight. The spin is the one exception to the shell's no-perpetual-motion
+   rule and it keeps the rule's terms — gated on a request that is actually open,
+   stopped the frame it answers. It is not the only signal, because under
+   `prefers-reduced-motion` there is no spin: the button also steps back to the
+   faint rung while it cannot be pressed, and the footer says "re-measuring…" in
+   words. Motion carries this state; it never carries it alone. */
+.hp-refresh[data-busy] {
+  color: var(--text-faint);
+  cursor: default;
+}
+.hp-refresh[data-busy] svg {
+  animation: hp-refresh-spin 900ms linear infinite;
+}
+@keyframes hp-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* The key to the chip. A chip meter at balanced density is a bare 36px bar
+   whose only variable is hue, and hue there means severity, not which series it
+   is: the same blue reads MEM on one bar and LOAD on the next. So the legend
+   repeats each meter at the chip's width and fill, then gives it back the mark
+   the density hid, the number, and the sentence the colour was standing in for. */
+.hp-meters {
+  display: grid;
+  grid-template-columns: auto auto auto 1fr;
+  align-items: center;
+  gap: 4px 7px;
+}
+.hp-meter-row {
+  display: contents;
+}
+.hp-meter-mark {
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.hp-meter-value {
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-strong);
+}
+.hp-meter-value[data-tone="warn"] {
+  color: var(--warning);
+}
+.hp-meter-value[data-tone="crit"] {
+  color: var(--destructive);
+}
+.hp-meter-note {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+.hp-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hp-verdict-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hp-verdict-item i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.hp-verdict-mixed {
+  color: var(--muted-foreground);
+}
+.hp-verdict-ok {
+  color: var(--success);
+}
+.hp-verdict-warn {
+  color: var(--warning);
+}
+.hp-verdict-crit {
+  color: var(--destructive);
+}
+.hp-section {
+  padding: 7px 12px 9px;
+  border-top: 1px solid var(--border);
+}
+.hp-footer {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.hp-acct {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin-bottom: 7px;
+}
+.hp-section.hp-acct {
+  margin-bottom: 0;
+}
+.hp-acct-icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--foreground);
+}
+.hp-acct-agent {
+  flex: none;
+  font-size: 11.5px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.hp-acct-plan {
+  flex: none;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: var(--secondary);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.hp-acct-sub {
+  margin-left: auto;
+  overflow: hidden;
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hp-winrow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 44px;
+  align-items: center;
+  column-gap: 10px;
+  padding: 0;
+}
+.hp-winrow + .hp-winrow {
+  margin-top: 6px;
+}
+.hp-winlabel {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.hp-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--secondary);
+}
+.hp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+}
+.hp-fill-ok {
+  background: var(--success);
+}
+.hp-fill-warn {
+  background: var(--warning);
+}
+.hp-fill-crit {
+  background: var(--destructive);
+}
+.hp-tick {
+  position: absolute;
+  top: -2.5px;
+  bottom: -2.5px;
+  width: 1px;
+  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+.hp-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--foreground);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.hp-reset {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.hp-pace {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 5px;
+  font-size: var(--shell-type-micro);
+  color: var(--muted-foreground);
+}
+.hp-pace-chip {
+  flex: none;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hp-pace-ok {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+.hp-pace-even {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+.hp-pace-hot {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.hp-dim-line {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+.hp-seg {
+  display: flex;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 2.5px;
+  background: var(--secondary);
+}
+.hp-seg i {
+  display: block;
+  height: 100%;
+}
+.hp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 4px;
+  font-size: var(--shell-type-micro);
+  color: var(--muted-foreground);
+}
+.hp-legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.hp-seg-agents {
+  background: var(--primary);
+}
+.hp-seg-projects {
+  background: var(--success);
+}
+.hp-seg-other {
+  background: var(--input);
+}
+/* THE COLD PANEL (POD-1603) — the breakdown before its first walk answers.
+   Drawn as the shape of what is coming at the real thing's geometry: the
+   composition bar's own empty track, runs at the legend's rhythm, rows at
+   `.hp-prow`'s. Deliberately still, per POD-394 and the cold transcript — a
+   shimmer here would spend the "needs you" signal on a local fetch — and held
+   back 180ms so a warm cache or a fast daemon never blinks it on screen. */
+.hp-cold {
+  animation: hp-cold-in 140ms ease-out 180ms both;
+}
+@keyframes hp-cold-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Each run takes the ink of the thing it stands for, mixed from an inherited
+   `color` rather than named, so both themes are covered by one value. */
+.hp-cold-run {
+  display: block;
+  height: 7px;
+  border-radius: 2.5px;
+  background: color-mix(in oklab, currentColor 22%, transparent);
+}
+/* The bytes column is right-aligned in a real row, so its slot is too. */
+.hp-cold-run-bytes {
+  margin-left: auto;
+}
+/* A row of slots has no text baseline to sit on, and `.hp-prow` aligns on one —
+   left uncorrected the two runs settle on their own bottom edges and the row
+   reads as two half-rows. */
+.hp-cold .hp-prow {
+  align-items: center;
+  padding: 2.5px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-cold {
+    animation: none;
+  }
+  .hp-refresh {
+    transition: none;
+  }
+  .hp-refresh[data-busy] svg {
+    animation: none;
+  }
+}
+.hp-sect-label {
+  margin: 10px 0 4px;
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+/* The model-limit tier inside a quota account section (POD-271). It is a
+   sub-row of the window rows above it, not a section of its own: same four
+   columns as `.hp-winrow`, so every percentage in the panel stacks in one
+   right-aligned column. What marks it subordinate is the branch glyph, the
+   thinner track and the softened fill — never a label or a rule. */
+.hp-model-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 44px;
+  align-items: center;
+  column-gap: 10px;
+  margin-top: 6px;
+}
+/* Sits in the window-label column and points at the meter it hangs under, so
+   it reads a step fainter than the addresses in `--text-faint`. */
+.hp-model-branch {
+  padding-right: 1px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--text-faint) 65%, transparent);
+  text-align: right;
+}
+.hp-model-meter {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.hp-model-meter .hp-bar {
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+}
+/* Softened against the gating fills it hangs under — and never thinner than
+   the track's own radius, or a 1% model bucket renders as nothing at all. */
+.hp-model-row .hp-fill {
+  min-width: 2px;
+  opacity: 0.55;
+}
+.dark .hp-model-row .hp-fill {
+  opacity: 0.6;
+}
+.hp-model-name {
+  flex: none;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1;
+}
+/* The sub-row's own percentage steps back from the gating figures above it. */
+.hp-model-row .hp-num {
+  color: var(--text-dim);
+}
+.hp-prow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 1.5px 0;
+  font-size: 10.5px;
+  color: var(--foreground);
+}
+.hp-prow-muted {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+}
+.hp-prow-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hp-prow-detail {
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--shell-type-micro);
+  color: var(--text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hp-prow-bytes {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* A top-level popover block, not a child of `.hp-section` — so it carries the
+   same 12px gutter itself, or its prose runs into the left and right borders. */
+.hp-hibernation {
+  padding: 9px 12px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+.hp-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.hp-link:hover {
+  text-decoration: none;
+}
+.hp-link-mono {
+  font-family: var(--font-mono);
+  font-size: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: none;
+  color: var(--text-dim);
+}
+.hp-link-mono:hover {
+  color: var(--text-strong);
+}
+
+/* The column row: sidebar | engraved | native | dock | rail. */
+.desktop-shell-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+/* ---- the status strip (POD-365) ----
+   The bottom edge of the frame. A page ends by scrolling off into nothing; a
+   window closes. Quiet by construction: mono at label scale, dim ink, and
+   nothing in it that a column already says. */
+.status-strip {
+  display: flex;
+  flex: 0 0 var(--status-strip-h);
+  align-items: center;
+  gap: 9px;
+  height: var(--status-strip-h);
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bar);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  user-select: none;
+}
+.status-strip-seam {
+  flex: none;
+  width: 1px;
+  height: 11px;
+  background: var(--hairline-soft);
+}
+.status-strip-live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--live);
+}
+.status-strip-roster-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.status-strip-roster-trigger:hover,
+.status-strip-roster-trigger[aria-expanded="true"] {
+  color: color-mix(in oklab, var(--live) 82%, var(--foreground));
+}
+.status-strip-roster-trigger:focus-visible {
+  border-radius: 3px;
+  outline: 1px solid var(--live);
+  outline-offset: 2px;
+}
+/* THE SYNC ITEM (POD-6852): one slot for every sync signal. It lives in the
+   right-hand group, which grows leftward into the spacer, so nothing else in
+   the strip or above it moves when it appears. */
+.sync-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.sync-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  animation: sync-item-in 0.18s ease-out;
+}
+button.sync-item:hover,
+button.sync-item[data-popup-open] {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+button.sync-item:focus-visible,
+.sync-retry:focus-visible {
+  outline: 1px solid var(--live);
+  outline-offset: 1px;
+}
+.sync-item[data-tone="done"] {
+  color: var(--text-dim);
+  cursor: default;
+  animation:
+    sync-item-in 0.18s ease-out,
+    sync-item-out 0.4s ease-in 1.2s forwards;
+}
+.sync-check {
+  color: var(--live);
+}
+@keyframes sync-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+@keyframes sync-item-out {
+  to {
+    opacity: 0;
+  }
+}
+.sync-ring {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  animation: hp-refresh-spin 1s linear infinite;
+}
+.sync-track {
+  display: block;
+  flex: none;
+  width: 28px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.sync-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--live);
+  transition: width 0.3s ease;
+}
+.sync-pct {
+  min-width: 4ch;
+  text-align: right;
+}
+.sync-sub {
+  color: var(--text-dim);
+}
+.sync-warn,
+.sync-bad,
+.sync-review {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sync-warn {
+  color: var(--warning);
+}
+.sync-bad,
+.sync-review {
+  color: var(--destructive);
+}
+.sync-pulse {
+  animation: sync-pulse 1.6s ease-in-out infinite;
+}
+@keyframes sync-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--destructive);
+  color: var(--background);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+}
+.sync-retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* THE NOTICE TRAY (POD-6881): a bell in the header with my unread count, and
+   my open notices behind it. Built like the sync panel; the count is accent,
+   not alarm, because a notice is news, not a failure. */
+.notice-count {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+.notice-panel {
+  width: min(380px, calc(100vw - 16px));
+  max-height: min(520px, calc(100vh - 80px));
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.notice-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px 9px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+.notice-panel-head h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+.notice-mark-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.notice-mark-all:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.notice-mark-all:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.notice-empty {
+  margin: 0;
+  padding: 18px 16px 20px;
+  color: var(--text-dim);
+}
+.notice-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.notice-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 16px 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  text-align: left;
+  cursor: pointer;
+}
+.notice-row:hover {
+  background: var(--secondary);
+}
+.notice-row[data-unread] {
+  color: var(--foreground);
+}
+.notice-row-icon {
+  margin-top: 2px;
+  color: var(--text-dim);
+}
+.notice-row-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.notice-row-title {
+  overflow-wrap: anywhere;
+}
+.notice-row[data-unread] .notice-row-title {
+  font-weight: 600;
+}
+.notice-row-body {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notice-row-age {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.notice-row-dot {
+  position: absolute;
+  top: 14px;
+  left: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+/* A comment a notice opened, held out for a moment. */
+[data-comment-id][data-revealed] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  transition: outline-color 600ms;
+}
+.sync-panel {
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(520px, calc(100vh - 80px));
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  white-space: normal;
+}
+.sync-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 20px 9px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+.sync-panel-head h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sync-panel-head span {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  text-align: right;
+}
+.sync-panel-sec {
+  display: grid;
+  gap: 8px;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+.sync-panel-sec:last-child {
+  border-bottom: 0;
+}
+.sync-panel-sec[data-kind="review"] {
+  gap: 4px;
+  padding-inline: 0;
+}
+.sync-panel-sec[data-kind="review"] > .sync-panel-lab {
+  padding-inline: 20px;
+}
+.sync-panel-sec p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.sync-panel-sec p strong {
+  color: var(--text-strong);
+  font-weight: 500;
+}
+.sync-panel-lead {
+  display: grid;
+  gap: 2px;
+  padding: 6px 20px 2px;
+}
+.sync-panel-sec .sync-panel-lead-title {
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.sync-panel-lab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.sync-panel-lab[data-tone="bad"] {
+  color: var(--destructive);
+}
+.sync-panel-lab[data-tone="warn"] {
+  color: var(--warning);
+}
+.sync-panel-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--hairline-soft);
+}
+.sync-panel-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--live);
+  transition: width 0.3s ease;
+}
+.sync-panel-bar[data-indeterminate] > span {
+  width: 30%;
+  animation: sync-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes sync-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+.sync-panel-meta {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.sync-panel-btn {
+  padding: 5px 9px;
+  border: 1px solid var(--text-strong);
+  border-radius: 6px;
+  background: var(--text-strong);
+  color: var(--background);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sync-panel-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--live);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.sync-panel-btn:focus-visible,
+.sync-panel-link:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-item,
+  .sync-ring,
+  .sync-pulse,
+  .sync-panel-bar[data-indeterminate] > span {
+    animation: none;
+  }
+  .sync-item[data-tone="done"] {
+    animation: none;
+  }
+  .sync-track > span,
+  .sync-panel-bar > span {
+    transition: none;
+  }
+}
+.status-strip-roster {
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  white-space: normal;
+}
+.status-strip-roster-title {
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+.status-strip-roster-list {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.status-strip-roster-list li {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.status-strip-roster-list span {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: var(--shell-type-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-strip-roster-list b {
+  flex: none;
+  color: var(--live);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 500;
+}
+.status-strip-roster p {
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--hairline-soft);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+}
+.status-strip-idle {
+  flex: none;
+  color: var(--text-faint);
+}
+/* Divides the fleet readings (left) from what is about this window (right):
+   link health, the update and phone offers, and the selected task's ref. */
+.status-strip-spacer {
+  flex: 1 1 auto;
+  min-width: 9px;
+}
+/* ---- "on your phone" (POD-1320, design 1a) ----
+   A chip rather than bare words: it is the one thing in the strip you can press,
+   and the ground says so before the pointer arrives. */
+.status-strip-phone {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--text-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.status-strip-phone:hover,
+.status-strip-phone[data-popup-open] {
+  background: color-mix(in oklab, var(--foreground) 11%, transparent);
+  color: var(--foreground);
+}
+.mobile-handoff-sheet {
+  display: flex;
+  width: 296px;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 13px 11px;
+  border: 1px solid var(--input);
+  border-radius: 12px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-popover);
+  /* The strip sets mono/micro on everything inside it; the sheet is a reading
+     surface and takes the shell's text back. */
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+  white-space: normal;
+  user-select: text;
+  transform-origin: var(--transform-origin);
+  animation: mobile-handoff-sheet-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes mobile-handoff-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-handoff-sheet {
+    animation: none;
+  }
+}
+.mobile-handoff-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mobile-handoff-sheet-title {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.mobile-handoff-sheet-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.mobile-handoff-sheet-close:hover {
+  color: var(--foreground);
+}
+.mobile-handoff-sheet-body {
+  display: flex;
+  /* Two lines of copy against a 92px code: centred, or the sheet sits on a
+     pocket of dead space in its bottom-right corner. */
+  align-items: center;
+  gap: 12px;
+}
+.mobile-handoff-sheet-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+}
+.mobile-handoff-sheet-copy p {
+  margin: 0;
+  font-size: var(--shell-type-secondary);
+  line-height: 1.45;
+  color: var(--foreground);
+  text-wrap: pretty;
+}
+/* ---- the work column's phone card (POD-1320, design 1c) ----
+   Stands on the column floor over the tools row. Card ground, not band ground:
+   it is a thing sitting ON the column, not another rung of its chrome. */
+.mobile-promo-card {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 10px 2px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.mobile-promo-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.mobile-promo-title {
+  font-size: var(--shell-type-secondary);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+.mobile-promo-line {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+.mobile-promo-dismiss {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.mobile-promo-dismiss:hover {
+  color: var(--foreground);
+}
+/* ---- the update indicator (POD-2102, spec §6.1) ----
+   The one place an update is always reachable from. It is deliberately the
+   quietest thing in the strip while it is only an OFFER — a dot and a word —
+   and gains motion only while an operation is actually running, so "something
+   is happening" is legible from across the room without ever being loud. */
+.status-strip-update {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.status-strip-update:hover,
+.status-strip-update[aria-expanded="true"] {
+  color: var(--foreground);
+}
+.status-strip-update-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--text-faint);
+}
+.status-strip-update-dot-running {
+  background: var(--live);
+  animation: status-strip-update-pulse 1.4s ease-in-out infinite;
+}
+.status-strip-update-dot-attention {
+  background: var(--attention, var(--warning));
+}
+@keyframes status-strip-update-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-strip-update-dot-running {
+    animation: none;
+  }
+}
+/* CALM INSTRUMENTS (POD-2075, design 4a). The readings are muted ink; live blue
+   is spent only where it signals work — the working count and the current
+   concurrency bar while agents are computing. Token burn is a cost, not an
+   alarm, so it carries no hue of its own. */
+.status-strip-metric {
+  --metric-color: var(--live);
+  --history-ink: var(--text-dim);
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.status-strip-metric[data-tone="burn"] {
+  --metric-color: var(--text-dim);
+}
+.status-strip-metric-value {
+  color: var(--metric-color);
+}
+.status-strip-metric[data-tone="burn"] .status-strip-metric-reading {
+  color: var(--muted-foreground);
+}
+.status-strip-history {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  height: 23px;
+  align-items: center;
+  gap: 5px;
+  outline: none;
+}
+.status-strip-history-graph:focus-visible {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--metric-color);
+}
+/* Hairline bars: 1px of ink in a 3px column, so the trace keeps its width and
+   its hover precision while reading as a texture rather than a bar chart. */
+.status-strip-history-graph {
+  display: grid;
+  width: calc(var(--history-columns, 24) * 3px - 2px);
+  height: 10px;
+  grid-template-columns: repeat(var(--history-columns, 24), 1px);
+  align-items: end;
+  gap: 2px;
+}
+.status-strip-history-stack {
+  position: relative;
+  display: flex;
+  width: 1px;
+  height: 10px;
+  flex-direction: column-reverse;
+  color: var(--history-ink);
+  opacity: var(--history-strength, 0.54);
+}
+.status-strip-history-stack[data-current="true"] {
+  opacity: 1;
+}
+.status-strip-metric[data-tone="agents"]
+  .status-strip-history-stack[data-current="true"]:not([data-zero="true"]) {
+  color: var(--live);
+}
+/* The empty bucket's 1px floor: present, so the trace is continuous, but held
+   below the faintest real reading so absence never reads as a small value. */
+.status-strip-history-stack[data-zero="true"] {
+  opacity: 0.26;
+}
+/* The precision bracket is a hover/keyboard affordance; at rest the trace is
+   just the trace. */
+.status-strip-history-graph:is(:hover, :focus-visible)
+.status-strip-history-stack[data-active="true"]::after {
+  position: absolute;
+  inset: -2px -1px;
+  border: 1px solid color-mix(in srgb, var(--metric-color) 78%, transparent);
+  content: "";
+}
+.status-strip-history-pixel {
+  display: block;
+  width: 1px;
+  height: var(--history-height, 0);
+  flex: none;
+  background: currentColor;
+}
+.status-strip-history-tooltip {
+  /* Size to the reading, not a guessed 226px — long asides and feet overflowed
+     that box (and the window) because the strip's nowrap leaked in. --tip-shift
+     then slides the card back inside the viewport. */
+  position: absolute;
+  z-index: 30;
+  bottom: 21px;
+  left: -4px;
+  display: grid;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--popover);
+  box-shadow: 0 12px 34px var(--carve-popover-far, rgb(0 0 0 / 0.65));
+  color: var(--foreground);
+  letter-spacing: 0;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(var(--tip-shift, 0px), 2px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+  visibility: hidden;
+}
+.status-strip-metric:hover .status-strip-history-tooltip,
+.status-strip-history:focus-within .status-strip-history-tooltip {
+  opacity: 1;
+  transform: translate(var(--tip-shift, 0px), 0);
+  visibility: visible;
+}
+.status-strip-history-tip-head,
+.status-strip-history-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.status-strip-history-tip-head {
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.status-strip-history-tip-head b {
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+.status-strip-history-tip-head span {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--shell-type-micro);
+  text-transform: uppercase;
+}
+.status-strip-history-reading {
+  gap: 6px 10px;
+}
+.status-strip-history-reading b {
+  flex: none;
+  color: var(--metric-color);
+  font-size: 18px;
+  line-height: 1;
+}
+.status-strip-metric[data-tone="burn"] .status-strip-history-reading b {
+  color: var(--text-strong);
+}
+.status-strip-history-reading span {
+  min-width: 0;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--shell-type-micro);
+  font-weight: 500;
+}
+.status-strip-history-reading time {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: var(--shell-type-micro);
+}
+.status-strip-history-foot {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--hairline-soft);
+  color: var(--text-faint);
+  font-size: var(--shell-type-micro);
+  white-space: normal;
+}
+.status-strip-share {
+  display: inline-flex;
+  width: 13px;
+  height: 15px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  color: color-mix(in srgb, var(--metric-color) 58%, var(--text-faint));
+  /* Present for the pointer and the keyboard, absent from the resting strip. */
+  opacity: 0;
+  transition:
+    color 120ms ease,
+    opacity 120ms ease,
+    background 120ms ease;
+}
+.status-strip-metric:hover .status-strip-share {
+  opacity: 0.56;
+}
+.status-strip-share:hover,
+.status-strip-share:focus-visible {
+  background: color-mix(in srgb, var(--metric-color) 12%, transparent);
+  color: var(--metric-color);
+  opacity: 1;
+  outline: none;
+}
+/* A still braille cell shares the working mark's shape. The label and colour
+   carry the busy state without a perpetual compositing update (POD-5508). */
+.status-strip-spinner {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1em;
+  contain: layout paint style;
+}
+.status-strip-spinner::after {
+  display: block;
+  content: "⣿";
+  white-space: pre;
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-strip-history-tooltip {
+    transition: none;
+  }
+  .status-strip-share {
+    transition: none;
+  }
+}
+.status-strip-issue {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.status-strip-ref {
+  flex: none;
+  color: var(--text-dim);
+}
+
+/* The palette keeps the SHARED backdrop rather than inventing a deeper one.
+   A literal black scrim was one step darker on the old navy chassis and simply
+   wrong on Paper — "black at 0.85 on paper reads as dirt, not depth" is the
+   light theme's founding rule, and there is no scrim TOKEN to deepen it with.
+   A color-mix over --carve-popover-* would theme correctly and collapse to an
+   opaque black wall on the Lightning CSS fallback path the well tokens already
+   document. The blur plus the popover lift separate the palette; that is enough. */
+.cmdk-panel {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 13vh 16px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.cmdk-surface {
+  pointer-events: auto;
+  display: flex;
+  width: min(640px, 100%);
+  max-height: min(560px, calc(100dvh - 22vh));
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-tray);
+  background: var(--chip);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--shell-type-primary);
+  gap: 0;
+  overflow: hidden;
+}
+/* The one authored moment: the card drops in from just above its resting
+   place on an exponential ease-out, and everything after that is instant.
+   Transform here is only the drop — the stage owns placement. */
+.cmdk-panel[data-open] .cmdk-surface {
+  animation: cmdk-drop 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cmdk-panel[data-closed] .cmdk-surface {
+  animation: cmdk-lift 110ms ease-in;
+}
+@keyframes cmdk-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-9px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes cmdk-lift {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.99);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmdk-panel[data-open] .cmdk-surface,
+  .cmdk-panel[data-closed] .cmdk-surface {
+    animation: none;
+  }
+}
+.cmdk-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  margin: 7px 7px 0;
+  padding: 0 13px;
+  /* `--radius-composer` by name: this is the field you type into, which is the
+     role that radius was cut for. */
+  border-radius: var(--radius-composer);
+  background: var(--well-floor);
+  box-shadow:
+    inset 0 1px 1px var(--well-lip),
+    inset 0 0 0 1px var(--well-rim),
+    inset 0 -1px 0 var(--well-lit);
+}
+.cmdk-field-glyph {
+  flex: none;
+  color: var(--text-dim);
+}
+.cmdk-input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text-strong);
+  font-family: inherit;
+  /* The reading role, by name — so the field tracks compact density instead of
+     staying 14.5px while every row around it shrinks. */
+  font-size: var(--shell-type-reading);
+  letter-spacing: -0.005em;
+  outline: none;
+}
+.cmdk-input::placeholder {
+  color: var(--muted-foreground);
+}
+/* Gated on a search actually being in flight — the same predicate the agent
+   spinner runs on, which is what licenses motion here at all (DESIGN §5). */
+.cmdk-field-spinner {
+  flex: none;
+}
+.cmdk-list {
+  min-height: 0;
+  flex: 1;
+  padding-bottom: 7px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+}
+.cmdk-group-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px 15px 6px;
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.cmdk-group:first-child .cmdk-group-label {
+  padding-top: 10px;
+}
+.cmdk-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* `shown/total` on a capped group. The cap is a design decision, and a surface
+   that silently drops results reads as a surface that found none. */
+.cmdk-group-count {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.cmdk-row {
+  display: flex;
+  width: calc(100% - 12px);
+  height: 32px;
+  align-items: center;
+  gap: 9px;
+  margin: 0 6px;
+  padding: 0 6px 0 9px;
+  border-radius: var(--radius-row);
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+}
+/* The pressable contract brightens anything carrying aria-selected / data-active
+   by 8%, and `.topbar-mode` already opts out for exactly this reason: it is the
+   right reflex for a glyph button and wrong for a control whose fill IS a
+   specified tone. Here it would also have lifted the ↵ cap's Superade Yellow
+   off spec — the one colour in the surface allowed to be exact. */
+.cmdk-row {
+  filter: none;
+}
+.cmdk-row:hover {
+  background: var(--well-hover);
+}
+.cmdk-row[data-active] {
+  background: var(--secondary);
+  box-shadow:
+    inset 0 1px 0 var(--well-cell-lit),
+    inset 0 0 0 1px var(--well-cell-lip);
+  color: var(--text-strong);
+}
+.cmdk-row-lead {
+  display: flex;
+  width: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+}
+.cmdk-row[data-active] .cmdk-row-lead {
+  color: var(--muted-foreground);
+}
+.cmdk-row-issue {
+  min-width: 0;
+  flex: 1;
+  gap: 9px;
+}
+.cmdk-row-ref {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.cmdk-row-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmdk-row[data-active] .cmdk-row-title {
+  font-weight: 500;
+}
+.cmdk-row-hint {
+  max-width: 40%;
+  flex: none;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* THE ONE YELLOW THING. Always laid out, so the hint column never jitters as
+   the highlight walks the list; visible only on the row Enter would run. */
+.cmdk-row-cap {
+  display: grid;
+  min-width: 18px;
+  height: 16px;
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--primary-rim, transparent);
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  line-height: 1;
+  place-items: center;
+}
+.cmdk-row[data-active] .cmdk-row-cap {
+  opacity: 1;
+}
+/* The search found nothing, said once, above the one thing still on offer. */
+.cmdk-nomatch {
+  padding: 18px 15px 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: center;
+}
+.cmdk-empty {
+  padding: 30px 20px 34px;
+  text-align: center;
+}
+.cmdk-empty-label {
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.cmdk-empty-text {
+  margin: 8px auto 0;
+  max-width: 44ch;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.55;
+}
+/* The status strip's own grammar, borrowed to close the surface: mono at label
+   scale on --bar. A window ends with an edge, and so does this. */
+.cmdk-foot {
+  display: flex;
+  height: 27px;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-top: 1px solid var(--hairline-soft);
+  background: var(--bar);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+.cmdk-keys {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cmdk-keys span {
+  margin-right: 7px;
+}
+.cmdk-keys span:last-child {
+  margin-right: 0;
+}
+.cmdk-keys kbd {
+  display: inline-grid;
+  min-width: 15px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--muted-foreground);
+  font: inherit;
+  place-items: center;
+}
+.cmdk-count {
+  margin-left: auto;
+  flex: none;
+}
+
+.folded-flight-deck-control:hover,
+.right-rail-cell:hover {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+.folded-flight-deck-control {
+  display: flex;
+  min-width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+}
+/* The flight deck's neutral top edge fades into the card tone over 240px. */
+/* NOT ENGRAVED ANY MORE, despite the name (POD-725). The column kept a groove
+   down both sides and a border on its right; the design has neither. Columns
+   are separated by TONE — work list, deck, gutter are three steps of stone —
+   and the only shadow left is the design's own `0 1px 2px`, which is not
+   elevation so much as a seam you can feel. The class name stays because it is
+   load-bearing across the shell; what it MEANS is now "the mission's column". */
+/* The column sits half a step below the card tone so the deck's task and
+   coordinator cards (`--card`) read as raised on it (POD-2027 design). The
+   folded bar shares the surface, so folding keeps the material (POD-725). */
+.engraved-column,
+.folded-flight-deck {
+  --deck-surface: color-mix(in srgb, var(--card) 50%, var(--background));
+}
+.engraved-column {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: linear-gradient(
+    180deg,
+    color-mix(
+      in srgb,
+      var(--neutral) calc(13 * var(--surface-tint-scale, 1%)),
+      var(--deck-surface)
+    ),
+    var(--deck-surface) 240px
+  );
+  box-shadow:
+    inset 0 3px 0 color-mix(in srgb, var(--neutral) 55%, transparent),
+    0 1px 2px color-mix(in srgb, var(--carve-drop) 50%, transparent);
+}
+.deck-chrome {
+  background: inherit;
+}
+/* Folding must not change the column's MATERIAL (POD-725), only its width: the
+   folded bar sits on the deck's own surface. Since the calm redesign (POD-2075,
+   design 4a) it is a handle rather than an instrument — the open control and the
+   mission's done/total under it — so it wears the surface flat. */
+.folded-flight-deck {
+  position: relative;
+  display: flex;
+  /* Fills the shell, so the surface stretches with an edge drag (POD-2169). */
+  flex: 1 0 44px;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  background: var(--deck-surface);
+}
+.folded-flight-deck .folded-flight-deck-control {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--text-dim);
+}
+/* The mission's done/total: data, so mono, and faint — it is read on demand,
+   and the control above it is what the eye should find first. */
+.folded-flight-deck-count {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+.folded-flight-deck-count:hover {
+  color: var(--text-strong);
+}
+.native-agents-pane {
+  /* The workspace is the elastic centre of the shell. Keep 360px as its
+     preferred share of the row, not the hard floor it used to be: a zero flex
+     basis lets maximized side columns collapse the workspace completely, while
+     a min-width pushes the protected right rail past compact viewports. */
+  flex: 1 1 360px;
+  min-width: 0;
+  /* THE GUTTER (POD-725). The stage stopped being a column and became a SHEET
+     lying on the ground, so this element is now the ground around it: the app
+     background, unpainted, with the gutter as padding. Asymmetric because the
+     left neighbour (the flight deck) already ends in its own surface and the
+     right one (the issue panel) does not. */
+  display: flex;
+  padding: 12px 12px 12px 14px;
+  background-color: var(--background);
+}
+/* The sheet itself — the one thing in the window with real elevation. */
+.workspace-sheet {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* Activation frames can be taller than the available stage on compact laptops
+   and phones. The sheet is the single scroll owner so every activation route
+   keeps its header, actions, and footer reachable without nested page scroll. */
+.workspace-sheet[data-activation-scroll] {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* FIRST-RUN SETUP OWNS THE WINDOW (POD-1174). The shell renders no columns at
+   all while setup is unfinished, so there is nothing here to hide — only the
+   phone's tighter gutter, because on a small screen the stage IS the reading
+   width and 14px of desktop gutter is a quarter of a word. */
+@media (max-width: 720px) {
+  .desktop-shell[data-setup-only="true"] .native-agents-pane {
+    padding: 8px;
+  }
+
+  .desktop-shell[data-setup-only="true"] .workspace-sheet {
+    border-radius: 9px;
+  }
+
+  .desktop-shell[data-setup-only="true"] .workspace-sheet > div {
+    justify-content: flex-start;
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+}
+
+/* Nothing floats over setup either. The update card is mounted above the shell
+   so it survives the error screens, so setup marks the document instead — and
+   the prompt comes back, unchanged, the moment the window is handed over. */
+html[data-setup-only="true"] [data-testid="update-panel"] {
+  display: none;
+}
+
+/* Handing the window back. The bar goes from empty chassis to full instrument
+   panel in one frame, which reads as a flicker rather than an arrival, so its
+   contents fade up while the window buttons — the one thing that was already
+   there — stay exactly where they were. */
+@keyframes topbar-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.desktop-topbar[data-revealing="true"] > *:not(.native-window-controls) {
+  animation: topbar-reveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* A left-to-right sweep rather than one block fade: the mark and the modes are
+   what you look at first, so they arrive first. */
+.desktop-topbar[data-revealing="true"] > *:nth-child(n + 2) {
+  animation-delay: 70ms;
+}
+
+.desktop-topbar[data-revealing="true"] > *:nth-child(n + 4) {
+  animation-delay: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-topbar[data-revealing="true"] > *:not(.native-window-controls) {
+    animation: none;
+  }
+}
+
+.right-dock-shell {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  /* NO SEAM (POD-725). The design separates the right edge by TONE alone —
+     stage gutter, dock, rail are three steps of stone with nothing drawn
+     between them. A border plus a groove plus a tone step is three ways of
+     saying one thing, and on paper the drawn ones read as construction. */
+  /* Flat, like .engraved-column's surface but without its groove: this column
+     scrolls long content and a lip under a sticky header reads as grime. */
+  background: var(--engraved);
+  /* Content INSIDE the dock may still be about one issue (the task panel). Its
+     tints mix over the dock's own surface, not the --card default. */
+  --surface-base: var(--engraved);
+}
+
+.right-rail {
+  display: flex;
+  flex: 0 0 46px;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  /* The design's own spacing: 14px between cells, 16px off the top. The rail
+     holds a short stack of glyphs in a 1000px column — it can afford air, and
+     at 6px they read as one striped object rather than separate destinations. */
+  gap: 14px;
+  padding: 16px 0;
+  /* --rail, the tier that exists for exactly this and had never been spent.
+     The rail is the furthest chrome from the work, so it takes the deepest step
+     in whichever direction the theme's ramp runs: #1e2024 on the dark ground,
+     the darkest stone on paper. It wore --bar (the frame tier) while the paper
+     theme's frame was still the darkest thing in the window; now that the bar
+     lifts, --bar would have made the rail brighter than the columns it edges. */
+  background: var(--rail);
+  --surface-base: var(--rail);
+}
+.right-rail-cell {
+  display: flex;
+  width: 30px;
+  min-height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  /* Neutral chrome ink: these cells are Git / Files / Shell /
+     Messages, none of which belong to the selected issue. */
+  color: var(--text-dim);
+}
+/* THE OPEN PANEL'S CELL (POD-725). A small drop, neutral ring and glyph mark
+   the selected panel, matching the active workspace tab.
+   It was `bg-secondary text-primary`: brand YELLOW on a light chip, which on
+   paper measured 1.6:1 and is the exact assignment DESIGN.md forbids. Yellow
+   fills; it never writes. */
+.right-rail-cell[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--carve-drop) 90%, transparent),
+    inset 0 0 0 1px
+    color-mix(in srgb, var(--neutral) calc(35 * var(--surface-line-scale, 1%)), transparent);
+  color: var(--neutral);
+}
+/* Scrollable region with no visible scrollbar (sidebar work list, transcripts). */
+.scroll-none {
+  scrollbar-width: none;
+}
+.scroll-none::-webkit-scrollbar {
+  display: none;
+}
+/* Work-list child agent rows: per-row horizontal stub joining the parent's
+   vertical tree-guide line (the line itself is the .tree-guide span in the
+   wrapper — excluded here, or this rule's position:relative would override
+   its Tailwind `absolute` and give it a stub of its own). */
+.tree-children > :not(.tree-guide):not([data-tree-band]) {
+  position: relative;
+}
+.tree-children > :not(.tree-guide):not([data-tree-band])::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 6px;
+  height: 1px;
+  /* Inherits the tree-guide tone from its wrapper. */
+  background: var(--tree-guide, var(--border));
+  pointer-events: none;
+}
+/* Composer caret block (CLI-style prompt decoration). */
+@keyframes cursor-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+/* Cold-start splash (AppShell LoadingScreen): the wordmark as ASCII art
+   (AsciiLoader) over the themed background. */
+.app-loading {
+  /* Same subtraction as .desktop-shell: #root has already padded this down. */
+  height: calc(
+    var(--viewport-h, 100dvh) -
+    var(--wire-skew-banner-h, 0px) -
+    var(--daemon-pairing-banner-h, 0px)
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  overflow: hidden;
+  background: var(--background);
+}
+.app-loading-ascii {
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: min(1.15vw, 12px);
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: pre;
+  user-select: none;
+  /* Reserve the grid's box before the first frame lands so the label
+     doesn't jump: 120 columns × 28 rows of 1ch/1em cells. */
+  min-width: 120ch;
+  min-height: 28em;
+}
+.app-loading-label {
+  color: var(--foreground);
+  opacity: 0.55;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 12px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+}
+/* First-sync screen (SyncLoader, POD-1249): the detailed sync progress shown
+   instead of the ASCII splash when this launch opened a COLD replica. Text and
+   hairlines ride the theme tokens; the hero tile stays dark in both themes
+   because it is the app icon, and the accent is the icon's brand gold — now
+   bisque #d9b477 [POD-1427], which is also what POD-1431 made --primary, so
+   the loader's writing matches the rest of the dark UI again. It stays a
+   literal rather than var(--primary) because this surface is dark in both
+   appearances and --primary is not. Deliberately a step brighter than the
+   tile's own plane (#b8944f, the icon's dark cut): the tide is the plane lit,
+   which is the same relationship the yellow pair had before. */
+.sync-loading {
+  /* Same subtraction as .app-loading: #root has already padded this down. */
+  height: calc(
+    var(--viewport-h, 100dvh) -
+    var(--wire-skew-banner-h, 0px) -
+    var(--daemon-pairing-banner-h, 0px)
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--background);
+  --sync-acc: #d9b477;
+  --sync-glyph-well: color-mix(in srgb, var(--foreground) 18%, var(--background));
+}
+.sync-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(452px, calc(100vw - 48px));
+  animation: sync-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sync-loader-defs {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.sync-loader-tide-a {
+  animation: sync-tide 3.2s cubic-bezier(0.44, 0, 0.56, 1) infinite;
+}
+.sync-loader-tide-b {
+  animation: sync-tide-b 3.2s cubic-bezier(0.44, 0, 0.56, 1) infinite;
+}
+.sync-loader-charge-fill {
+  animation: sync-charge 2.4s cubic-bezier(0.32, 0.72, 0.3, 1) infinite;
+}
+.sync-loader-wordmark {
+  margin-top: 24px;
+  width: 112px;
+  height: 43px;
+  background: var(--foreground);
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+.sync-loader-subtitle {
+  margin-top: 22px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+.sync-loader-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 26px;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.sync-loader-meta-strong {
+  color: var(--foreground);
+}
+.sync-loader-meta-pct {
+  color: var(--sync-acc);
+}
+.sync-loader-track {
+  width: 100%;
+  margin-top: 9px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.sync-loader-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--sync-acc);
+  transition: width 380ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.sync-loader-fill[data-indeterminate] {
+  width: 38%;
+  animation: sync-indeterminate 1.2s ease-in-out infinite;
+}
+.sync-loader-ledger {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-top: 26px;
+  border-top: 1px solid var(--border);
+}
+.sync-loader-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 31px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.sync-loader-row-icon {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.sync-loader-row-label {
+  flex: 1;
+  color: var(--muted-foreground);
+}
+.sync-loader-row-value {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.sync-loader-row[data-state="done"] .sync-loader-row-icon {
+  color: var(--sync-acc);
+}
+.sync-loader-row[data-state="active"] .sync-loader-row-label {
+  color: var(--foreground);
+}
+.sync-loader-row[data-state="active"] .sync-loader-row-value {
+  color: var(--sync-acc);
+}
+.sync-loader-row[data-state="queued"] .sync-loader-row-icon,
+.sync-loader-row[data-state="queued"] .sync-loader-row-label,
+.sync-loader-row[data-state="queued"] .sync-loader-row-value {
+  opacity: 0.55;
+}
+.sync-loader-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 20px;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+  opacity: 0.8;
+}
+.sync-loader-foot-clock {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes sync-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sync-tide {
+  0%,
+  100% {
+    transform: translateY(15px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes sync-tide-b {
+  0%,
+  100% {
+    transform: translateY(7px);
+  }
+  50% {
+    transform: translateY(-15px);
+  }
+}
+@keyframes sync-charge {
+  0% {
+    transform: translateY(106px);
+    opacity: 0.9;
+  }
+  56% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  74% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  94%,
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+@keyframes sync-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-loader,
+  .sync-loader-tide-a,
+  .sync-loader-tide-b,
+  .sync-loader-charge-fill,
+  .sync-loader-fill[data-indeterminate] {
+    animation: none;
+  }
+}
+/* Key accessory bars (terminal keys / submit row): these belonged to the
+   retired responsive mobile shell [POD-102]. AgentPanel still renders the DOM;
+   these base rules keep it hidden until that markup is stripped too. */
+.toolbar {
+  display: none;
+}
+.key-actions {
+  display: none;
+}

@@ -3,7 +3,6 @@ import { enableFixtureHeader } from '@/test-support/pool-fixture'
 
 enableFixtureHeader()
 import '@/test-support/mock-pool-store-handle'
-import { readFileSync } from 'node:fs'
 import type { TopicListener } from '@podium/client-core/socket-transport'
 // @vitest-environment happy-dom
 /**
@@ -19,6 +18,7 @@ import type { TopicPayload } from '@podium/protocol'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetPolledQueryCache } from '@/lib/use-polled-query'
+import { readAppStyles } from '@/test-support/app-styles'
 import { HeaderHostIndicators, HostIndicators } from './HostIndicators'
 import { QuotaIndicator } from './QuotaIndicator'
 
@@ -337,7 +337,7 @@ describe('quota overlay groups by account', () => {
     quotaSummary.mockResolvedValue([mixed])
 
     const style = document.createElement('style')
-    style.textContent = readFileSync('src/styles.css', 'utf8')
+    style.textContent = readAppStyles()
     document.head.append(style)
     const view = render(
       <div className="header-host-indicators topbar-well">
@@ -669,7 +669,7 @@ describe('header machine chip carries host-pressure readouts', () => {
     'compact',
   ])('keeps healthy machine meters visible at %s density while hiding agent counts', async (density) => {
     const style = document.createElement('style')
-    style.textContent = readFileSync('src/styles.css', 'utf8')
+    style.textContent = readAppStyles()
     document.head.append(style)
     const previousDensity = document.documentElement.getAttribute('data-density')
     document.documentElement.setAttribute('data-density', density)

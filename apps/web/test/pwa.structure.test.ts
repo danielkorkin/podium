@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { NAVIGATION_FALLBACK_DENYLIST } from '../mobile-routing'
+import { readAppStyles } from '../src/test-support/app-styles'
 
 const readWeb = (rel: string) =>
   readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8')
@@ -90,7 +91,7 @@ describe('installable PWA wiring', () => {
 
 describe('PWA shell height + safe-area inset', () => {
   it('desktop-shell uses dvh (not the 100% chain) to fill the viewport in standalone', () => {
-    const css = readWeb('src/styles.css')
+    const css = readAppStyles()
     // The desktop shell must use dvh so it fills the dynamic viewport in
     // standalone PWA mode. A plain 100% height chains off html/body/#root and
     // can leave dead space below the composer on iOS home-indicator screens.
@@ -102,7 +103,7 @@ describe('PWA shell height + safe-area inset', () => {
   })
 
   it('safe-area-inset-bottom is NOT applied to the shell root (composer owns it once)', () => {
-    const css = readWeb('src/styles.css')
+    const css = readAppStyles()
     // The global safe-area padding belongs in the bottommost UI component
 
     // If the shell added it too the inset would be double-counted.

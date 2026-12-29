@@ -1,15 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { ALL_ISSUE_STATUSES } from '@podium/model'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 import { IssueStatusIcon } from './IssueStatusIcon'
 import { StageGlyph } from './issue-glyphs'
 
-const stylesPath = ['src/styles.css', 'apps/web/src/styles.css']
-  .map((path) => resolve(process.cwd(), path))
-  .find(existsSync)
-const styles = readFileSync(stylesPath ?? 'src/styles.css', 'utf8')
+const styles = readAppStyles()
 
 describe('StageGlyph', () => {
   it.each(ALL_ISSUE_STATUSES)('has a markdown badge style for %s', (status) => {

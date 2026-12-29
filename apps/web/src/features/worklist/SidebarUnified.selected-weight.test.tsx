@@ -1,16 +1,12 @@
 import '@/test-support/mock-core-store-handle'
 import '@/test-support/mock-pool-fixture'
 // @vitest-environment happy-dom
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 import { SidebarUnified } from './SidebarUnified'
 
-const stylesPath = ['src/styles.css', 'apps/web/src/styles.css']
-  .map((path) => resolve(process.cwd(), path))
-  .find(existsSync)
-const styles = readFileSync(stylesPath ?? 'src/styles.css', 'utf8')
+const styles = readAppStyles()
 
 function cssBlock(selector: string): string {
   const start = styles.indexOf(`${selector} {`)

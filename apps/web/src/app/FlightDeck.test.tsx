@@ -18,6 +18,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { DockIssueProvider } from '@/features/issues/dock-issue'
 import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import { resetPolledQueryCache } from '@/lib/use-polled-query'
+import { readAppStyles } from '@/test-support/app-styles'
 import { fixtureSnapshot as selectFixtureSnapshot } from '@/test-support/fixture-snapshot'
 import { fixtureStoreSnapshot } from '@/test-support/fixture-store'
 import { syncPoolFixture } from '@/test-support/pool-fixture'
@@ -883,7 +884,7 @@ function captureHeader(title: string) {
 afterAll(() => {
   const path = process.env['PODIUM_FULL_HEADER_REVIEW_HTML']
   if (!path) return
-  const sourceCss = readFileSync('src/styles.css', 'utf8')
+  const sourceCss = readAppStyles()
   const css = sourceCss.split('/* Full mission header (v6).')[1]?.split('/* ── THE RUNNING')[0]
   const hatch = sourceCss.match(/\.gauge-hatch\s*\{[^}]+\}/)?.[0] ?? ''
   const tokens = readFileSync('src/index.css', 'utf8')
@@ -2245,7 +2246,7 @@ function captureSeats(title: string, node: HTMLElement) {
 afterAll(() => {
   const path = process.env['PODIUM_FULL_SEATS_REVIEW_HTML']
   if (!path) return
-  const css = readFileSync('src/styles.css', 'utf8').split('/* Full flight deck v6.')[1]
+  const css = readAppStyles().split('/* Full flight deck v6.')[1]
   const tokens = readFileSync('src/index.css', 'utf8')
     .split('[data-theme="podium"].dark {')[1]
     ?.split('}')[0]

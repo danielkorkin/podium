@@ -19,6 +19,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 
 const sourceRoot = resolve(import.meta.dirname, '..')
 
@@ -212,7 +213,8 @@ describe('shell type floor', () => {
   it.each(
     Object.entries(CSS_SUB_FLOOR_BUDGET),
   )('%s carries no more than its remaining sub-floor budget', (file, budget) => {
-    const source = readFileSync(join(sourceRoot, file), 'utf8')
+    const source =
+      file === 'styles.css' ? readAppStyles() : readFileSync(join(sourceRoot, file), 'utf8')
     const hits = cssSubFloorHits(source)
       .filter((hit) => !SANCTIONED_CSS_SURFACES.some((s) => s.prefix.test(hit.selector)))
       .map((hit) => `${hit.line}: ${hit.selector} { ${hit.decl} }`)
@@ -232,7 +234,7 @@ describe('shell type floor', () => {
    * as still load-bearing while guarding an empty set.
    */
   it('keeps every sanctioned CSS surface pointing at rules that exist', () => {
-    const source = readFileSync(join(sourceRoot, 'styles.css'), 'utf8')
+    const source = readAppStyles()
     const hits = cssSubFloorHits(source)
     const empty = SANCTIONED_CSS_SURFACES.filter(
       (surface) => !hits.some((hit) => surface.prefix.test(hit.selector)),

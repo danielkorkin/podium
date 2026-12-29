@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import type { RoutedUiState } from '@podium/client-core/ui-state'
 import { MissionScreen } from '@podium/client-graph/mission-screen'
 import { settled } from '@podium/client-graph/mission-view'
@@ -16,6 +16,7 @@ import { ON_SCREEN, PANE, stubTipVisibility } from '@/features/tips/test-visibil
 import { TipContext } from '@/features/tips/tip-context'
 import { TipEngine } from '@/features/tips/tip-engine'
 import { closeMiniview, getMiniviewState } from '@/lib/ref-activation'
+import { readAppStyles } from '@/test-support/app-styles'
 import { fixtureRuntimeRender } from '@/test-support/fixture-runtime-render'
 import { FlightDeckFullGroups } from './FlightDeckFullGroups'
 import { FlightDeckProposals } from './FlightDeckProposals'
@@ -509,7 +510,7 @@ function capture(title: string, node: HTMLElement, width = 640) {
 afterAll(() => {
   const path = process.env['PODIUM_PROPOSAL_REVIEW_HTML']
   if (!path) return
-  const css = readFileSync('src/styles.css', 'utf8').split('/* Full proposal triage.')[1]
+  const css = readAppStyles().split('/* Full proposal triage.')[1]
   writeFileSync(
     path,
     `<!doctype html><html lang="en"><meta charset="utf-8"><title>Full proposal triage</title><style>

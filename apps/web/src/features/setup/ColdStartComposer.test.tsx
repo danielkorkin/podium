@@ -1,7 +1,6 @@
 import { modelCatalogFixture } from '@/test-support/model-catalog-mock'
 import '@/test-support/mock-core-store-handle'
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   EMPTY_FIRST_TASK_DRAFT,
@@ -25,9 +24,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TipContext } from '@/features/tips/tip-context'
 import type { TipEngine } from '@/features/tips/tip-engine'
 import type { TipMoment } from '@/features/tips/types'
+import { readAppStyles } from '@/test-support/app-styles'
 import { ColdStartComposer } from './ColdStartComposer'
 
-const styles = readFileSync(resolve(import.meta.dirname, '../../styles.css'), 'utf8')
+const styles = readAppStyles()
 
 const create = vi.fn()
 const start = vi.fn()

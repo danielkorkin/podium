@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event'
 import { autorun } from 'mobx'
 import { createRef } from 'react'
 import { afterAll, afterEach, expect, it, vi } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 import { fixtureRuntimeRender } from '@/test-support/fixture-runtime-render'
 import { FlightDeckFullControls } from './FlightDeckFullControls'
 import { FlightDeckFullGroups } from './FlightDeckFullGroups'
@@ -501,7 +502,7 @@ it('keeps long identity, shared state, dependency locks and position hooks at ar
   expect(surfaces.getByRole('button', { name: /^Dismiss POD-/ })).toBeDefined()
   const path = process.env['PODIUM_FULL_RESPONSIVE_REVIEW_HTML']
   if (path) {
-    const header = readFileSync('src/styles.css', 'utf8').split('/* Full mission header (v6).')[1]
+    const header = readAppStyles().split('/* Full mission header (v6).')[1]
     const tokens = readFileSync('src/index.css', 'utf8')
       .split('[data-theme="podium"].dark {')[1]
       ?.split('}')[0]
@@ -681,7 +682,7 @@ function capture(title: string, node: HTMLElement) {
 afterAll(() => {
   const path = process.env['PODIUM_FULL_GROUPS_REVIEW_HTML']
   if (!path) return
-  const css = readFileSync('src/styles.css', 'utf8').split('/* Full flight deck v6.')[1]
+  const css = readAppStyles().split('/* Full flight deck v6.')[1]
   const tokens = readFileSync('src/index.css', 'utf8')
     .split('[data-theme="podium"].dark {')[1]
     ?.split('}')[0]

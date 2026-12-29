@@ -2,8 +2,6 @@
 import '@/test-support/mock-pool-store-handle'
 import '@/test-support/mock-pool-fixture'
 import '@/test-support/mock-command-launch'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { issueSearch } from '@podium/client-graph/issue-search'
 import type { SessionMeta, UnbrandIds } from '@podium/model'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -91,9 +89,10 @@ vi.mock('@/lib/hooks/use-session-guard', () => ({
   useSessionGuard: () => ({ guardedDelete: vi.fn(), guardedEnd: vi.fn(), guardedArchive: vi.fn() }),
 }))
 
+import { readAppStyles } from '@/test-support/app-styles'
 import { CommandPalette } from './CommandPalette'
 
-const styles = readFileSync(resolve(import.meta.dirname, '../styles.css'), 'utf8')
+const styles = readAppStyles()
 
 function makeSession(over: Partial<UnbrandIds<SessionMeta>> & { sessionId: string }): SessionMeta {
   return {
