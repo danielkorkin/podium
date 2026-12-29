@@ -98,7 +98,14 @@ How checkpoints are stored: [agents/checkpoints.md](agents/checkpoints.md).
   an agent said. After a later change it says that the code has changed since the run:
   [Project commands](project-commands.md#tests).
 
-Both need the project's commands in `.podium/project.json`, approved by you.
+Running the app and the tests needs the project's commands in `.podium/project.json`, approved by you.
+
+On a phone or another computer, previews need a one-time setup on the server by an administrator:
+
+- [A preview domain](live-previews.md#previews-on-other-devices) is the safer way. Use it if you can.
+- [A second port](live-previews.md#a-second-port) needs no extra domain. There you can preview only
+  the worktrees of your own tasks, one app at a time, and iPhone, iPad and Safari show previews only
+  while the server has one person. `podium setup` lists the risks before it turns the port on.
 
 ## Drawing on an image
 
