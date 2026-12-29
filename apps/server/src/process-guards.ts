@@ -698,6 +698,12 @@ export const PROCESS_GUARD_ALLOWLIST: readonly ProcessGuardEntry[] = [
   },
   {
     file: 'apps/server/src/modules/issues/git-ref-watch-refresh.ts',
+    name: 'GitRefWatchRefresh.asked',
+    reason: 'own-transactions',
+    why: 'The read this process started of who watches pull requests, awaited by close; it keeps nothing from running twice.',
+  },
+  {
+    file: 'apps/server/src/modules/issues/git-ref-watch-refresh.ts',
     name: 'GitRefWatchRefresh.running',
     reason: 'coalescing',
     why: "One refresh of watched git refs at a time in this process; the refresh reads the stored refs and asks machines again (modules/issues/git-ref-watch.ts), so another process's refresh is harmless.",
