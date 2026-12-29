@@ -446,7 +446,7 @@ export class AwayLook {
         : []
     })
     const issues = await this.store.issues.getIssues(idle.map(({ row }) => row.issueId as string))
-    const waiting = [
+    const waiting: Stopped[] = [
       // LEGACY(remove-after: 2027-03): a former overseer has no run to decide or hold a prompt in.
       ...(former ? [...forOverseer, ...toHold.map(({ prompt }) => prompt)] : [])
         .filter(({ row }) => row.id !== overseerId)

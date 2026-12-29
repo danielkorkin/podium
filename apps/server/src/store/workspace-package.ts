@@ -925,6 +925,8 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
   'monitors.git': 'a notice at the moment of an event; old events are not told again',
   'reaction.monitors.issue-landed':
     'a notice at the moment of an event; old events are not told again',
+  'reaction.monitors.pull-opened':
+    'a notice at the moment of an event; old events are not told again',
   'reaction.monitors.issue-tested':
     'a notice at the moment of an event; old events are not told again',
   'reaction.monitors.start-with-session':

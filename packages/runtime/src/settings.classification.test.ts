@@ -226,7 +226,19 @@ describe('the composed blob still parses exactly as before', () => {
         lidMinBatteryPct: 50,
       },
       agentRules: { fixed: [], described: [] },
-      away: { enabled: false, note: '' },
+      away: {
+        enabled: false,
+        policy: {
+          questions: 'accept',
+          plans: 'accept',
+          permissions: 'accept',
+          offers: 'accept',
+          hardToUndo: 'overseer',
+        },
+        instructions: '',
+        thisTime: { policy: {}, instructions: '' },
+        note: '',
+      },
     })
   })
 
