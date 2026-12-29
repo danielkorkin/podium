@@ -103,7 +103,7 @@ const enter = async (code: string, cookie = '', result: object = {}, headers = {
   const answer = await ask(
     '/__podium/enter',
     { ...(cookie ? { cookie } : {}), ...headers },
-    JSON.stringify({ code, control: true, planted: false, ...result }),
+    JSON.stringify({ code, control: true, planted: false, looked: true, ...result }),
   )
   const set = answer.headers.getSetCookie().find((value) => value.startsWith(`${GRANT_COOKIE}=`))
   return { answer, set, cookie: set?.split(';')[0] ?? '' }
@@ -180,7 +180,39 @@ describe('one app at a time', () => {
     expect(ended).toEqual([])
   })
 
-  it('runs no service worker', async () => {
+  it('opens another app only once the browser looked for pages of the last one', async () => {
+    const first = await opened()
+    const a = await enter(first.code)
+    const { code } = await opened({ ...INPUT, port: 5174 })
+    const asked = await enter(code, a.cookie, { looked: undefined })
+    expect([asked.answer.status, asked.set]).toEqual([409, undefined])
+    // The last one ended already, so its pane is gone when the browser looks.
+    expect(ended.map(([viewId]) => viewId)).toEqual([first.viewId])
+    // The person may take a while to close it, longer than an unused address lives.
+    vi.setSystemTime(Date.now() + 5 * 60_000)
+    expect((await enter(code, a.cookie)).answer.status).toBe(204)
+    expect((await enter(code)).answer.status).toBe(404)
+  })
+
+  it('looks also when the last app is not known, and not for the same app', async () => {
+    const { code, viewId } = await opened()
+    expect((await enter(code, '', { looked: undefined })).answer.status).toBe(409)
+    const { cookie } = await enter(code)
+    const same = await enter((await opened()).code, cookie, { looked: undefined })
+    expect(same.answer.status).toBe(204)
+    // Also after its preview ended, as it does a minute after the last view.
+    previews.revokeCredential('phone')
+    expect(ended.map(([id]) => id)).toEqual([viewId])
+    const later = await enter((await opened()).code, same.cookie, { looked: undefined })
+    expect(later.answer.status).toBe(204)
+  })
+
+  it('serves its own worker, and none of an app', async () => {
+    const own = await ask('/__podium/worker.js', { 'sec-fetch-dest': 'serviceworker' })
+    expect([own.status, own.headers.get('content-type')]).toEqual([200, 'text/javascript'])
+  })
+
+  it('runs no service worker of an app', async () => {
     const { cookie } = await enter((await opened()).code)
     expect((await ask('/sw.js', { cookie, 'service-worker': 'script' })).status).toBe(403)
     expect(toApp).toEqual([])

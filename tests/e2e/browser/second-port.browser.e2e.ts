@@ -14,6 +14,17 @@ const PODIUM = 'https://podium.example'
 const PREVIEW = 'https://podium.example:8443'
 const SIGN_IN = '__Host-Http-podium.session_token'
 
+/** Chromium runs no service worker behind this server's own certificate without it. */
+const TRUST = '--ignore-certificate-errors'
+test.use({
+  launchOptions: async ({ browserName, launchOptions }, use) =>
+    await use(
+      browserName === 'chromium'
+        ? { ...launchOptions, args: [...(launchOptions.args ?? []), TRUST] }
+        : launchOptions,
+    ),
+})
+
 let child: ChildProcess
 let server: SecondPortServer
 test.describe.configure({ mode: 'default' })
@@ -308,6 +319,7 @@ test('an app’s headers reach no cookie of Podium’s and nothing it stored', a
 
   // Another app: it ends this one and gets nothing of its storage; Podium's is another origin's.
   await app.evaluate(() => localStorage.setItem('secret', 'orders'))
+  await app.goto('about:blank')
   const other = await openApp(podium, 1)
   expect(await other.evaluate(() => localStorage.getItem('secret'))).toBeNull()
   expect(await podium.evaluate(() => localStorage.getItem('kept'))).toBe('yes')
@@ -325,20 +337,122 @@ test('an app’s headers reach no cookie of Podium’s and nothing it stored', a
   await context.close()
 })
 
-test('a page of the last app that stays open can use the next app, and is named', async ({
-  browser,
-}) => {
-  // Accepted and said to the person: both have one origin and one grant (docs/live-previews.md).
+test('the next app waits until the last one’s tabs and windows are closed', async ({ browser }) => {
   const context = await newContext(browser)
   const podium = await podiumPage(context)
   await signIn(podium)
   const last = await openApp(podium)
-  await expect(last.locator('#folder')).toContainText('/orders')
+  const [popup] = await Promise.all([
+    context.waitForEvent('page'),
+    last.evaluate(() => void window.open('/orders')),
+  ])
+  await expect(popup).toHaveTitle('app')
+
+  // The same app again is nobody else's.
+  await (await openApp(podium)).close()
+
+  const answer = await open(podium, 1)
+  if (!answer.ok) throw new Error(answer.message)
+  const next = await context.newPage()
+  await next.goto(answer.url)
+  const say = next.locator('#say')
+  await expect(say).toContainText('still open in this browser')
+  await expect(say).toContainText('podium.example:8443')
+  // Until then nobody sees it, the page left open included.
+  expect(await last.evaluate(async () => (await fetch('/')).status)).toBe(404)
+  await last.close()
+  await next.waitForTimeout(1500)
+  await expect(say).toContainText('still open in this browser')
+  await popup.close()
+  await expect(next.locator('#folder')).toContainText('/other')
+  await context.close()
+})
+
+test('no answer from the browser keeps the next app closed', async ({ browser }) => {
+  const context = await newContext(browser)
+  const podium = await podiumPage(context)
+  await signIn(podium)
+  const last = await openApp(podium)
+  await last.evaluate(() => {
+    setInterval(async () => {
+      for (const worker of await navigator.serviceWorker.getRegistrations())
+        void worker.unregister()
+    }, 0)
+  })
+  const answer = await open(podium, 1)
+  if (!answer.ok) throw new Error(answer.message)
+  const next = await context.newPage()
+  await next.goto(answer.url)
+  await expect(next.locator('#say')).toContainText(/could not check|still open in this browser/)
+  await last.close()
+  await expect(next.locator('#folder')).toContainText('/other')
+  await context.close()
+})
+
+test('a browser that refuses workers for the certificate still opens the next app', async ({
+  playwright,
+  browserName,
+  launchOptions,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebKit runs them')
+  const browser = await playwright.chromium.launch({
+    ...launchOptions,
+    args: launchOptions.args?.filter((arg) => arg !== TRUST),
+  })
+  const context = await newContext(browser)
+  const podium = await podiumPage(context)
+  await signIn(podium)
+  const app = await openApp(podium)
+  const worker = await app.evaluate(() =>
+    navigator.serviceWorker.register('/__podium/worker.js').catch((error) => error.name),
+  )
+  expect(worker).toBe('SecurityError')
+  await expect((await openApp(podium, 1)).locator('#folder')).toContainText('/other')
+  await browser.close()
+})
+
+test('Podium’s pane changes from one app to another without a word', async ({ browser }) => {
+  const context = await newContext(browser)
+  const podium = await podiumPage(context)
+  await signIn(podium)
+  for (const app of [0, 1]) {
+    const answer = await open(podium, app)
+    if (!answer.ok) throw new Error(answer.message)
+    await podium.evaluate((src) => {
+      const frame = document.createElement('iframe')
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms')
+      frame.src = src
+      document.body.append(frame)
+      // As the pane does when its preview ended.
+      const others = [...document.querySelectorAll('iframe')].filter((other) => other !== frame)
+      setTimeout(() => others.forEach((other) => void other.remove()), 700)
+    }, answer.url)
+    await expect(podium.frameLocator('iframe').last().locator('#folder')).toContainText(
+      app === 0 ? '/orders' : '/other',
+      { timeout: 2400 },
+    )
+  }
+  await context.close()
+})
+
+test('an app that hides a page from the browser’s list can use the next app', async ({
+  browser,
+}) => {
+  // Accepted and said to the person: the check is a reminder (docs/live-previews.md).
+  const context = await newContext(browser)
+  const podium = await podiumPage(context)
+  await signIn(podium)
+  const last = await openApp(podium)
+  const [hidden] = await Promise.all([
+    context.waitForEvent('page'),
+    last.evaluate(() => void window.open('about:blank')),
+  ])
+  await last.close()
   await openApp(podium, 1)
-  const read = await last.evaluate(async () => await (await fetch('/')).text())
+  const read = await hidden.evaluate(async (url) => await (await fetch(url)).text(), `${PREVIEW}/`)
   expect(read).toContain('/other')
   // Podium itself stays out of its reach.
-  const podiums = await last.evaluate(
+  const podiums = await hidden.evaluate(
     async (url) =>
       await fetch(url, { credentials: 'include' }).then(
         () => 'read',

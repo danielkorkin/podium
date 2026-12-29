@@ -102,7 +102,10 @@ sign in.
 - The address opens the app **once, in one browser**. **Open in browser** gets a new one.
 - A browser shows **one app at a time**. Opening another ends the first and clears what it stored,
   but not its cookies, which the next app can then read.
-- Service workers do not run.
+- **Before another app opens, Podium looks for pages of the last one** that are still open in this
+  browser. If it finds one, it asks you to close it, and the next app opens by itself after that.
+  The same app opens again without this.
+- An app's service workers do not run.
 - Podium answers only its own pages. Pages at other addresses, and pictures inside a sandboxed HTML
   file of a task, get nothing from it.
 
@@ -134,12 +137,18 @@ asks of it. This remains:
   longer refuses requests from other ports of its host name: close every page of a previewed app
   first.
 - **Close the last app before you open the next.** A page of it that is still open, in a tab or in a
-  window it opened, can read and use the next app you preview: both have the same address.
+  window it opened, can read and use the next app you preview: both have the same address. Podium's
+  look for such pages is **a reminder, not a protection: an app can hide from it**, for example in a
+  blank window or at a `blob:` address. Where a browser runs no service workers, there is no
+  look at all: the phone app on an iPhone, the desktop app on macOS, and Chrome when it does not
+  trust the server's certificate. If you do not trust an app, close every window it opened, or use a
+  preview domain.
 - **A page that is still open** after its preview ended keeps running its scripts until you close it,
   so it can still do what this list says, also after the port was turned off.
 
 **Tested with** Chromium, Playwright's WebKit, and Safari 26.5 in Apple's iPhone simulator. A real
-iPhone, Safari on a Mac and Firefox are untested.
+iPhone, Safari on a Mac and Firefox are untested. The look for open pages of the last app was not
+tried in Safari yet.
 
 ## What an app cannot do in the pane
 

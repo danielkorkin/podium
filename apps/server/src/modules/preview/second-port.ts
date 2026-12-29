@@ -9,8 +9,14 @@
  * - ONE APP AT A TIME PER BROWSER: another app ends the last one, and `Clear-Site-Data` takes what
  *   that stored. Never the cookies: they are the host's, Podium's sign-in among them. A PAGE OF THE
  *   LAST APP THAT STAYS OPEN has the origin and the grant of the next one, so it can read and use
- *   that. Nothing the server sees tells the two apart; the person is told to close it.
- * - NO SERVICE WORKERS: one would answer for the next app too, and for the pages here.
+ *   that. Nothing the server sees tells the two apart.
+ * - A REMINDER TO CLOSE IT (POD-134). Before another app opens, the page here asks a service worker
+ *   of Podium's own which pages of this origin are open, and waits until none is. IT PROTECTS FROM
+ *   FORGETTING, NOT FROM AN APP: `about:blank`, script-written and `blob:` pages are on no
+ *   browser's list (tested in Chromium and WebKit), and the server believes what the page says.
+ *   A browser that runs no service workers here is not asked: a web view in an iOS or macOS app has
+ *   none, and Chromium refuses them behind a certificate it does not trust.
+ * - NO SERVICE WORKERS OF AN APP: one would answer for the next app too, and for the pages here.
  *
  * WHAT THE APP MAY NOT TOUCH is Podium's sign-in on the same host. The guard on Podium's port
  * (`second-port-guard.ts`) and the sign-in's name (`HTTP_ONLY_DEVICE_SIGN_IN_COOKIE`) see to it. A
@@ -30,10 +36,21 @@ const CONTROL_COOKIE = '__Host-podium-try'
 
 /** How long Podium's page may take to open the address it was given. */
 const CODE_MS = 60_000
+/** How long that page may then wait for the person to close the last app's pages. */
+const CLOSE_MS = 10 * 60_000
 const MAX_ENTER_BYTES = 1024
+/** Grants whose app is remembered after their preview ended. */
+const MAX_LAST_APPS = 1000
 export const SECOND_PORT_PATHS = '/__podium/'
 
 const secret = (): string => randomBytes(16).toString('base64url')
+
+/** Names the open pages of this origin but Podium's own; it handles no requests. */
+const WORKER = `addEventListener('install', () => skipWaiting())
+addEventListener('message', (event) => event.waitUntil((async () => {
+  const all = await clients.matchAll({ includeUncontrolled: true, type: 'all' })
+  event.ports[0].postMessage(all.filter(({ url }) => new URL(url).pathname !== '${SECOND_PORT_PATHS}open').length)
+})()))`
 
 const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Preview</title><style>:root{color-scheme:light dark;font:15px/1.5 system-ui,sans-serif}body{max-width:34rem;margin:18vh auto 0;padding:0 1.5rem}</style><p id="say" role="status">Opening the app…</p><script>
 (async () => {
@@ -47,19 +64,50 @@ const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
   }
   // The server deletes them too, but WebKit goes on showing scripts a cookie deleted as HttpOnly.
   const forget = (name) => { document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax' }
+  const say = (text) => { document.getElementById('say').textContent = text }
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  // How many pages of the last app are open. Undefined: no answer.
+  const left = async () => {
+    const worker = await navigator.serviceWorker.register('${SECOND_PORT_PATHS}worker.js', { scope: '${SECOND_PORT_PATHS}' })
+    const { port1, port2 } = new MessageChannel()
+    const answer = new Promise((done) => { port1.onmessage = ({ data }) => done(data) })
+    ;(worker.active ?? worker.waiting ?? worker.installing).postMessage('', [port2])
+    return await answer
+  }
+  const closed = async () => {
+    // A web view in an app may have none, and no tabs either.
+    if (!('serviceWorker' in navigator)) return true
+    const start = Date.now()
+    // A SecurityError: this browser runs no worker here, whatever the person closes.
+    const never = (error) => error.name === 'SecurityError' ? 0 : undefined
+    while (Date.now() - start < ${CLOSE_MS}) {
+      const open = await Promise.race([left().catch(never), wait(3000)])
+      if (open === 0) return true
+      // Podium's own pane needs a moment to take the last app away.
+      if (Date.now() - start > 2500)
+        say(open === undefined
+          ? 'Podium could not check whether a page of the last app is still open, so it does not open this one yet. Close every other tab and window at ' + location.host + '.'
+          : 'A page of the last app is still open in this browser. Close every other tab and window at ' + location.host + ', and this app opens by itself. Left open, it could read and use this app.')
+      await wait(500)
+    }
+    return false
+  }
   let text = 'The preview could not be opened. Open it again from Podium.'
   try {
-    const answer = await fetch('/__podium/enter', {
+    const asked = { code, control: await set('${CONTROL_COOKIE}'), planted: await set('${TRY_COOKIE}') }
+    const enter = async (more) => await fetch('${SECOND_PORT_PATHS}enter', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code, control: await set('${CONTROL_COOKIE}'), planted: await set('${TRY_COOKIE}') }),
+      body: JSON.stringify({ ...asked, ...more }),
     })
+    let answer = await enter()
     forget('${CONTROL_COOKIE}')
     forget('${TRY_COOKIE}')
+    if (answer.status === 409 && (await closed())) answer = await enter({ looked: true })
     if (answer.ok) return location.replace('/')
-    text = await answer.text()
+    if (answer.status !== 409) text = await answer.text()
   } catch {}
-  document.getElementById('say').textContent = text
+  say(text)
 })()
 </script></html>`
 
@@ -80,15 +128,20 @@ function cookiesNamed(request: Request, name: string): string[] {
   })
 }
 
+const appOf = ({ input: { machineId, root, port } }: LivePreview): string =>
+  JSON.stringify([machineId, root, port])
+
 interface Code {
   readonly preview: LivePreview
-  readonly until: number
+  until: number
   used: boolean
 }
 
 export class SecondPort {
   private readonly codes = new Map<string, Code>()
   private readonly grants = new Map<string, LivePreview>()
+  /** The app each grant was for, also after its preview ended: the same one needs no check. */
+  private readonly lastApps = new Map<string, string>()
   private readonly host: string
 
   /** `origin`: `https://<Podium's host>:<port>`. `now`: the clock, for tests. */
@@ -121,7 +174,7 @@ export class SecondPort {
         headers: {
           'content-type': 'text/html; charset=utf-8',
           'content-security-policy':
-            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'",
           'cache-control': 'no-store',
           'referrer-policy': 'no-referrer',
         },
@@ -136,6 +189,10 @@ export class SecondPort {
       return say(403, BROWSER_TOO_OLD.message)
     if (!this.mayAsk(request)) return say(403, 'Another site may not use this preview.')
     if (pathname === `${SECOND_PORT_PATHS}enter`) return await this.enter(request)
+    if (pathname === `${SECOND_PORT_PATHS}worker.js`)
+      return new Response(WORKER, {
+        headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' },
+      })
     if (
       request.headers.has('service-worker') ||
       request.headers.get('sec-fetch-dest') === 'serviceworker'
@@ -174,6 +231,7 @@ export class SecondPort {
       code?: unknown
       control?: unknown
       planted?: unknown
+      looked?: unknown
     } | null
     const code = this.codes.get(String(asked?.code))
     const last = this.seen(request)
@@ -201,6 +259,19 @@ export class SecondPort {
     }
     if (!(await code.preview.mayGoOn().catch(() => false))) return say(404, ENDED)
 
+    const app = appOf(code.preview)
+    const [lastGrant] = cookiesNamed(request, GRANT_COOKIE)
+    const sameApp = lastGrant !== undefined && this.lastApps.get(lastGrant) === app
+    if (!sameApp && asked.looked !== true) {
+      // Its pane closes when it ends; what is open after that, the person has to close.
+      last?.end(LAST_APP)
+      code.used = false
+      code.until = this.now() + CLOSE_MS
+      const look = say(409, 'Pages of the last app may be open.')
+      forgetTry(look.headers)
+      return look
+    }
+
     const headers = new Headers({ 'cache-control': 'no-store' })
     if (last !== code.preview) {
       last?.end(LAST_APP)
@@ -209,6 +280,11 @@ export class SecondPort {
     const grant = secret()
     this.grants.set(grant, code.preview)
     this.forgetWith(code.preview, this.grants, grant)
+    this.lastApps.set(grant, app)
+    for (const old of this.lastApps.keys()) {
+      if (this.lastApps.size <= MAX_LAST_APPS) break
+      this.lastApps.delete(old)
+    }
     headers.append('set-cookie', `${GRANT_COOKIE}=${grant}; ${attributes}`)
     forgetTry(headers)
     return new Response(null, { status: 204, headers })
