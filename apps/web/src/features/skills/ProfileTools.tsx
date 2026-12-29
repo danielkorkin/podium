@@ -1,11 +1,14 @@
 /** The part of a profile that chooses MCP servers and plugins. Off, the profile leaves them alone. */
+
+import { useHarnessTools } from '@podium/client-graph/harness-tools'
 import { observer } from '@podium/client-graph/react'
+import type { SkillsScreen } from '@podium/client-graph/skills-screen'
 import type { AgentToolsPolicy, SkillProfile } from '@podium/model/browser'
 import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { useHarnessTools } from '@/features/settings/sections/harness-tools'
 import { Row, Section, useSettingsPermitted } from '@/features/settings/sections/shared'
+import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { issueAgentLabel } from '@/lib/issue-agents'
 import {
   everyProfileTool,
@@ -14,7 +17,6 @@ import {
   profileToolRows,
   withProfileTool,
 } from './profile-tools'
-import type { SkillsScreen } from './skills-screen'
 
 const kindText = { shared: 'Shared MCP server', mcp: 'MCP server', plugin: 'Plugin' } as const
 const agentList = (agents: readonly string[]): string =>
@@ -45,7 +47,7 @@ export const ProfileTools = observer(function ProfileTools({
 }): JSX.Element {
   const mayEdit = useSettingsPermitted('records.userPreferences.edit')
   const machine = screen.machine?.online ? screen.machine : undefined
-  const state = useHarnessTools(machine?.id, machine?.name ?? '', undefined)
+  const state = useHarnessTools(useSettingsTrpc(), machine?.id, machine?.name ?? '', undefined)
   const { tools } = profile
   const unread =
     state.status === 'ready' ? state.harnesses.filter((harness) => harness.error !== undefined) : []

@@ -3,13 +3,14 @@
  * person's agents have in every project on the machine shown. A profile goes by name, so one row
  * stands for every agent that has the tool.
  */
+
+import type { HarnessTools } from '@podium/client-graph/harness-tools'
 import {
   type AgentToolKind,
   type AgentToolSelection,
   type AgentToolsPolicy,
   agentToolSwitchedOn,
 } from '@podium/model/browser'
-import type { HarnessTools } from '@/features/settings/sections/harness-tools'
 
 export interface ProfileToolRow {
   /** `shared`: a library server, whose `id` is stored; the others are stored by name. */

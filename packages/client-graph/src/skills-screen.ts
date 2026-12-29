@@ -14,7 +14,7 @@ import {
   type MachineQueryApi,
   machineQueryReasonText,
 } from '@podium/client-core/machine-queries'
-import type { SettingsRepository } from '@podium/client-graph/settings-repositories'
+import type { SettingsRepository } from './settings-repositories'
 import { lazy } from '@podium/mobx-helpers'
 import {
   type AgentToolSelection,
@@ -92,6 +92,7 @@ const ORIGINS: readonly SkillOrigin[] = [
   'named',
 ]
 /** The groups a person made themselves start open; a plugin may hold a hundred skills. */
+// side-state: declaration: a constant, never changed
 const STARTS_OPEN: ReadonlySet<SkillOrigin> = new Set(['project', 'personal', 'named'])
 
 const originOf = (skill: SkillWire): SkillOrigin =>

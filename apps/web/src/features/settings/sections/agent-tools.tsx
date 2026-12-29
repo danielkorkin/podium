@@ -1,3 +1,4 @@
+import { type HarnessTools, useHarnessTools } from '@podium/client-graph/harness-tools'
 import type { MobxPool } from '@podium/client-graph/pool'
 import { useOpeningView } from '@podium/client-graph/react'
 import {
@@ -38,8 +39,8 @@ import { useSettingsMachines } from '../readers'
 import type { SecretSurfaceState } from '../secret-presence'
 import { SettingsPageSection } from '../settings-anchors'
 import { useSettingsFrame } from '../settings-frame'
+import { useSettingsTrpc } from '../stable-access'
 import { AgentToolEditor } from './agent-tool-editor'
-import { type HarnessTools, useHarnessTools } from './harness-tools'
 import { Row, type RowOption, Section, SelectRow, SwitchRow, useSettingsPermitted } from './shared'
 
 type Tool = HarnessTools['tools'][number]
@@ -397,7 +398,7 @@ const OwnTools = observer(function OwnTools({
   const [picked, setPicked] = useState<string>()
   const machine = machines.find((row) => row.id === picked) ?? machines[0]
   const cwd = project?.checkouts.find((checkout) => checkout.machineId === machine?.id)?.path
-  const state = useHarnessTools(machine?.id, machine?.name ?? 'The machine', cwd)
+  const state = useHarnessTools(useSettingsTrpc(), machine?.id, machine?.name ?? 'The machine', cwd)
   return (
     <>
       <SettingsPageSection id="own-tools">

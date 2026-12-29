@@ -11,6 +11,13 @@
 import type { MobxPool } from '@podium/client-graph/pool'
 import { observer, useOpeningView } from '@podium/client-graph/react'
 import { SettingsRepositories } from '@podium/client-graph/settings-repositories'
+import {
+  type SkillGroup,
+  type SkillRow,
+  type SkillsAgent,
+  SkillsScreen,
+  type SkillsTab,
+} from '@podium/client-graph/skills-screen'
 import { awaitEffect } from '@podium/client-graph/write/await-effect'
 import type {
   AgentToolSelection,
@@ -47,13 +54,6 @@ import { issueAgentIcon, issueAgentLabel } from '@/lib/issue-agents'
 import { cn } from '@/lib/utils'
 import { AddedFrom, AddNotice, AddSkillsTab } from './AddSkills'
 import { ProfileTools } from './ProfileTools'
-import {
-  type SkillGroup,
-  type SkillRow,
-  type SkillsAgent,
-  SkillsScreen,
-  type SkillsTab,
-} from './skills-screen'
 
 /** A select cannot hold an empty value. */
 const EVERY_SKILL = 'every-skill'

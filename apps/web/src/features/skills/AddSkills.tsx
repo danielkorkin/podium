@@ -4,7 +4,10 @@
  * A skill is shown before it can be added: it is instructions, and often scripts, that an agent
  * follows with the person's own rights.
  */
+
+import { type AddSkills, CATALOGUES, STARTING_POINTS } from '@podium/client-graph/add-skills'
 import { observer } from '@podium/client-graph/react'
+import type { SkillRow, SkillsScreen } from '@podium/client-graph/skills-screen'
 import type { FoundSkillWire, PreviewSkillWire, SkillHere } from '@podium/protocol'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import type { JSX } from 'react'
@@ -14,9 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Section, useSettingsPermitted } from '@/features/settings/sections/shared'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { cn } from '@/lib/utils'
-import { type AddSkills, CATALOGUES, STARTING_POINTS } from './add-skills'
 import { MachineRow, PlaceRow, Tag } from './SkillsSection'
-import type { SkillRow, SkillsScreen } from './skills-screen'
 
 const EVERY_PROJECT = 'every-project'
 const HERE: Record<SkillHere, string> = {

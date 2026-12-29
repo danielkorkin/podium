@@ -1,5 +1,5 @@
 import type { MachineQueryResultWire } from '@podium/client-core/machine-queries'
-import type { SettingsRepository } from '@podium/client-graph/settings-repositories'
+import type { SettingsRepository } from './settings-repositories'
 import { asRepoId, SkillPreferences, type SkillRule } from '@podium/model/browser'
 import type { SkillPreviewAnswer, SkillWire } from '@podium/protocol'
 import { autorun, observable, runInAction } from 'mobx'

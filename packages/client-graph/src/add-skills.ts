@@ -12,7 +12,7 @@ import {
   isMachineQueryError,
   machineQueryReasonText,
 } from '@podium/client-core/machine-queries'
-import type { SettingsRepository } from '@podium/client-graph/settings-repositories'
+import type { SettingsRepository } from './settings-repositories'
 import { lazy } from '@podium/mobx-helpers'
 import { asRepoId, type RepoId, skillRepository } from '@podium/model/browser'
 import {
