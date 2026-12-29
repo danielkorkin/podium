@@ -275,6 +275,11 @@
       "types": "./src/chat-values.ts",
       "import": "./src/chat-values.ts"
     },
+    "./submit-once": {
+      "@podium/source": "./src/submit-once.ts",
+      "types": "./src/submit-once.ts",
+      "import": "./src/submit-once.ts"
+    },
     "./spawn-agent": {
       "@podium/source": "./src/spawn-agent.ts",
       "types": "./src/spawn-agent.ts",
