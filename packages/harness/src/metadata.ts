@@ -124,6 +124,7 @@ export {
   harnessContinuesAfterReset,
   harnessDetectLogin,
   harnessDisplayName,
+  harnessHasPlanMode,
   harnessHideFromCommands,
   harnessInterrupt,
   harnessNeedsSubmitVerification,

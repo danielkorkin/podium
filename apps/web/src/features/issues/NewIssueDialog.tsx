@@ -1,4 +1,4 @@
-import { AUTO } from '@podium/client-core/agent-models'
+import { AUTO, agentPlansAtStart } from '@podium/client-core/agent-models'
 import type { RepoView } from '@podium/client-core/values'
 import { LOADING } from '@podium/client-graph'
 import { here } from '@podium/client-graph/lookup'
@@ -17,6 +17,7 @@ import {
   machinePathBasename,
   machinesForRepoOrClone,
   onlineMachinesForRepoOrClone,
+  type PlanModeChoice,
   parseGitHubItemUrl,
 } from '@podium/model/browser'
 import {
@@ -74,6 +75,7 @@ import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
 import { MENU_HEADER, MENU_HEADER_REF, MENU_HINT, MENU_RULE } from '@/lib/menu-surface'
 import { modChord } from '@/lib/mod-chord'
 import { useMyCodingHarness } from '@/lib/my-preferences'
+import { PlanModeMenu } from '@/lib/PlanModeMenu'
 import { PropertyMenu, type PropertyOption } from '@/lib/PropertyMenu'
 import { useNativeDraftText } from '@/lib/use-native-draft-text'
 import { cn } from '@/lib/utils'
@@ -331,6 +333,8 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   // 'auto' = inherit the settings default model/effort (no per-issue override).
   const [model, setModel] = useState(AUTO)
   const [effort, setEffort] = useState(AUTO)
+  // A task starts in the agent's terminal, so only where that can start planning (POD-120).
+  const [planMode, setPlanMode] = useState<PlanModeChoice>('off')
   // '' = Auto, i.e. let the server resolve a host at spawn time.
   const [machineChoice, setMachineChoice] = useState(initial?.machineId ?? '')
   // The GitHub issue this one task is made from.
@@ -365,6 +369,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   // (a model/effort valid for one CLI is usually meaningless for another).
   const agentKind = issueDefaultAgentKind(agent || defaultAgent)
   const agentName = issueAgentLabel(agent || defaultAgent)
+  const planOffered = agentPlansAtStart(agent || defaultAgent, true)
   const selectAgent = (value: string) => {
     setAgent(value)
     setModel(AUTO)
@@ -435,6 +440,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
       ...(agent ? {} : { inheritAgent: true }),
       ...(model !== AUTO ? { model } : {}),
       ...(effort !== AUTO ? { effort } : {}),
+      ...(planOffered && planMode !== 'off' ? { planMode } : {}),
       ...(priority !== 2 ? { priority } : {}),
       // The start reads In progress; another chosen stage is applied after it.
       ...(stage !== 'backlog' ? { stage } : {}),
@@ -722,6 +728,13 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
                   onChange={setEffort}
                 />
               </div>
+              {planOffered && (
+                <PlanModeMenu
+                  value={planMode}
+                  onChange={setPlanMode}
+                  className="h-[26px] rounded-[7px] bg-[var(--well-floor)] px-2.5 text-[12px] leading-none text-text-dim shadow-[inset_0_0_0_1px_var(--hairline-bar)] hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring"
+                />
+              )}
               <MachineMenu
                 trigger={machinePill}
                 machines={repoMachines}

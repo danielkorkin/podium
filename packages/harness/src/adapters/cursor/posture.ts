@@ -1,3 +1,4 @@
+import { plansAtLaunch } from '../../posture.js'
 import type {
   PostureLaunch,
   PostureRequest,
@@ -61,13 +62,20 @@ export function cursorPosture(launch: PostureLaunch, request: PostureRequest): P
     options.push('--disable-auto-update')
   if (headless) {
     options.push('--trust')
-    requestedMode = approvalMode(request, unmet)
+    // Planning first (POD-120): Cursor's own plan mode, never beside its automatic review.
+    requestedMode = plansAtLaunch(request) ? 'plan' : approvalMode(request, unmet)
     if (requestedMode === 'auto-review') options.push('--auto-review')
+    if (requestedMode === 'plan') options.push('--mode=plan')
   } else {
-    unmet.push({
-      requirement: 'autonomy',
-      reason: `unmeasured: Cursor's mode flags were not run in its terminal UI (${UNMEASURED}), so it starts in the mode its own settings choose`,
-    })
+    if (plansAtLaunch(request)) {
+      requestedMode = 'plan'
+      options.push('--mode=plan')
+    }
+    if (requestedMode === null)
+      unmet.push({
+        requirement: 'autonomy',
+        reason: `unmeasured: Cursor's mode flags were not run in its terminal UI (${UNMEASURED}), so it starts in the mode its own settings choose`,
+      })
     unmet.push({ requirement: 'quiet-start', reason: `unmeasured: ${UNMEASURED}` })
   }
   unmet.push({

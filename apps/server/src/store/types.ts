@@ -21,6 +21,7 @@ import type {
   MessageDeliveryStatus,
   MessageHeld,
   PinKind as ModelPinKind,
+  PlanMode,
   RepoId,
   SessionId,
   SessionMeta,
@@ -160,6 +161,8 @@ export interface SessionRow {
   /** The harness-reported mode and the last launch's applied terms (POD-6858). */
   observedMode?: string | null
   launchPosture?: LaunchPostureReport | null
+  /** It plans before it builds (POD-120). */
+  planMode?: PlanMode | null
   handoffTargetMachineId?: MachineId | null
   /** Did this launch EVER have a native conversation — see {@link ConversationBinding}.
    *  Absent/null = the row predates the fact and makes no claim either way. */

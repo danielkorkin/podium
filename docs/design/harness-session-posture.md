@@ -212,6 +212,10 @@ in the person's own harness settings.
 `structuredPermissions` on the session spec and on the wire. `toolPolicy: 'none'`
 stays: turning every tool off is a different axis.
 
+`plan?: 'review' | 'auto'` (POD-120) starts a session in the harness's own plan mode, whatever
+its `mode`: the mode says how the approved plan is then carried out. `review` asks a person about
+the plan; `auto` starts on it. See [plan mode](../plan-mode.md).
+
 Folder trust is not a field. Every folder a Podium session runs in was chosen in
 Podium, so it is always trusted (decision 1).
 

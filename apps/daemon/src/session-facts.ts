@@ -4,7 +4,7 @@
  * Every sighting comes here: the transcript tail and the native observer (`session-observers.ts`)
  * and the server-family drivers through their host port (`SessionFactsPort`, wired in
  * `host-runtime.ts`). Each call sets the session's current value of its kind (`sessionModel`,
- * `sessionMode`, `sessionColor`): an unchanged value stores nothing and sends nothing; a value set
+ * `sessionMode`, `sessionColor`, and `sessionPlanMode` of POD-120): an unchanged value stores nothing and sends nothing; a value set
  * while the link is down waits, and only the newest one of a session is sent after the reconnect.
  * Nothing else carries them to the server: no frame and no runtime event.
  *
@@ -14,12 +14,12 @@
  *
  * A failed write is logged and loses this sighting only: the next change reports again.
  *
- * When the daemon no longer holds a session, its three values are removed (`drop`, `retain`),
+ * When the daemon no longer holds a session, its values are removed (`drop`, `retain`),
  * with the session's other values (`host-runtime.ts` `sessionValues`). A report of one that
  * already waits is still sent.
  */
 import { createLogger } from '@podium/logger'
-import type { SessionId } from '@podium/model'
+import type { PlanModeChoice, SessionId } from '@podium/model'
 import {
   cutSessionFact,
   SESSION_FACT_NAME_MAX_CHARS,
@@ -27,6 +27,7 @@ import {
   type SessionColorReport,
   type SessionModelReport,
   type SessionModeReport,
+  type SessionPlanModeReport,
 } from '@podium/protocol/daemon'
 import type { ReportValue, ReportValueInput } from './db'
 
@@ -35,10 +36,13 @@ const log = createLogger('daemon:session')
 type Kind<Body> = Pick<ReportValue<Body>, 'set' | 'remove' | 'retain'>
 
 export interface SessionFactsDeps {
-  /** The three report kinds. Absent (tests without a database): nothing is reported. */
+  /** The report kinds. Absent (tests without a database): nothing is reported. */
   readonly model?: Kind<SessionModelReport>
   readonly mode?: Kind<SessionModeReport>
   readonly color?: Kind<SessionColorReport>
+  /** Read back too: a session adopted after a daemon restart goes on planning (POD-120). */
+  readonly planMode?: Kind<SessionPlanModeReport> &
+    Pick<ReportValue<SessionPlanModeReport>, 'values'>
 }
 
 export interface SessionFacts {
@@ -48,6 +52,10 @@ export interface SessionFacts {
   mode(sessionId: SessionId, mode: string): void
   /** The agent's accent colour. */
   color(sessionId: SessionId, color: string): void
+  /** The session plans before it builds, or stopped (POD-120). */
+  setPlanMode(sessionId: SessionId, planMode: PlanModeChoice): void
+  /** The plan mode last set for the session; undefined when never set. */
+  planMode(sessionId: SessionId): PlanModeChoice | undefined
   /** The session ended, was parked or retired: remove its values. */
   drop(sessionId: SessionId): void
   /** Remove the values of every session not in `sessionIds` (the held sessions at start). */
@@ -73,7 +81,9 @@ export function createSessionFacts(deps: SessionFactsDeps): SessionFacts {
     }
   }
   const kinds = (): Kind<unknown>[] =>
-    [deps.model, deps.mode, deps.color].filter((kind) => kind !== undefined) as Kind<unknown>[]
+    [deps.model, deps.mode, deps.color, deps.planMode].filter(
+      (kind) => kind !== undefined,
+    ) as Kind<unknown>[]
   return {
     model(sessionId, raw, rawEffort) {
       const model = name(raw, SESSION_MODEL_MAX_CHARS)
@@ -88,6 +98,17 @@ export function createSessionFacts(deps: SessionFactsDeps): SessionFacts {
     color(sessionId, raw) {
       const color = name(raw, SESSION_FACT_NAME_MAX_CHARS)
       if (color !== undefined) set(deps.color, { sessionId, color }, sessionId)
+    },
+    setPlanMode(sessionId, planMode) {
+      set(deps.planMode, { sessionId, planMode }, sessionId)
+    },
+    planMode(sessionId) {
+      try {
+        return deps.planMode?.values().find((body) => body.sessionId === sessionId)?.planMode
+      } catch (err) {
+        log.warn('could not read a session fact', { err, sessionId })
+        return undefined
+      }
     },
     drop(sessionId) {
       for (const kind of kinds()) {

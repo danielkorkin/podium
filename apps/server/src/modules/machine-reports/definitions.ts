@@ -211,6 +211,16 @@ export const sessionColorReport = define({
   afterCommit: runAfter,
 })
 
+/** Whether a session plans before it builds (POD-120): as {@link sessionModelReport}. */
+export const sessionPlanModeReport = define({
+  kind: K.sessionPlanMode,
+  subject: 'session',
+  key: (body) => body.sessionId,
+  loads: 'any',
+  apply: (body, ctx) => ctx.ports.sessions.planMode(ctx.machineId, body),
+  afterCommit: runAfter,
+})
+
 /** The harness's sign-in (POD-8003): the server judges it against the chosen credential. */
 export const sessionAuthReport = define({
   kind: K.sessionAuth,
@@ -353,6 +363,7 @@ export function machineReportKinds(): ReportKindRegistry<MachineReportPorts> {
     sessionModelReport,
     sessionModeReport,
     sessionColorReport,
+    sessionPlanModeReport,
     sessionAuthReport,
     machineInventoryReport,
     machineHarnessDescriptorsReport,

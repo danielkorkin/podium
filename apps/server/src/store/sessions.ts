@@ -913,6 +913,7 @@ export function sessionColumnValues(row: SessionRow) {
     observedEffort: row.observedEffort ?? null,
     observedMode: row.observedMode ?? null,
     launchPostureJson: row.launchPosture ? JSON.stringify(row.launchPosture) : null,
+    planMode: row.planMode ?? null,
     handoffTargetMachineId: row.handoffTargetMachineId ?? null,
     conversationBinding: row.conversationBinding ?? null,
     status: row.status,
@@ -3557,6 +3558,7 @@ function mapSession(r: SessionSelect): SessionRow {
     observedEffort: r.observedEffort ?? null,
     observedMode: r.observedMode ?? null,
     launchPosture: parseLaunchPosture(r.launchPostureJson),
+    planMode: r.planMode ?? null,
     handoffTargetMachineId: r.handoffTargetMachineId ?? null,
     // Anything else on disk (an old/rogue value) reads as "no claim recorded"
     // rather than as proof — the same conservative decode as `name_source`,

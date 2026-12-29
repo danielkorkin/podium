@@ -16,6 +16,9 @@
  * nothing, and the row keeps the last granted pair. Two changes queue in `session:<id>` and run
  * in order, so the last one granted is on the row.
  *
+ * A PLAN MODE (POD-120) rides the same command, and no end writes it: the machine that granted it
+ * reports it (`sessionPlanMode`), as it reports an approved plan ending it.
+ *
  * TIME. A change or a compaction applied later than a minute after the press would land on
  * another turn than the one the person chose it for: the command must be handed over within
  * {@link SESSION_MODEL_COMMAND_START_WITHIN_MS} (`startBy`, before the hand-over), and its body
@@ -32,7 +35,7 @@
  * It reads and writes rows only, and never throws for an end it can expect.
  */
 import type { EffectTarget, SessionId } from '@podium/model'
-import { asSessionId } from '@podium/model'
+import { asSessionId, PlanModeChoice } from '@podium/model'
 import type { SyncSubmitRefusal } from '@podium/protocol'
 import {
   commandReasonText,
@@ -78,10 +81,13 @@ export const SessionConfigureInput = z
   .object({
     model: z.string().min(1).max(200).optional(),
     effort: z.string().min(1).max(64).optional(),
+    planMode: PlanModeChoice.optional(),
   })
-  .refine((value) => value.model !== undefined || value.effort !== undefined, {
-    message: 'name a model or an effort to change',
-  })
+  .refine(
+    (value) =>
+      value.model !== undefined || value.effort !== undefined || value.planMode !== undefined,
+    { message: 'name a model, an effort or a plan mode to change' },
+  )
 export type SessionConfigureInput = z.infer<typeof SessionConfigureInput>
 
 /** A compaction takes no input: the session is its target. */
@@ -158,13 +164,15 @@ export async function buildSessionConfigure(
   if (!isRow(row)) return row
   const model = input.model?.trim() || undefined
   const effort = input.effort?.trim() || undefined
-  if (model === undefined && effort === undefined) {
-    return { kind: 'invalid', details: ['input.model', 'input.effort'] }
+  const { planMode } = input
+  if (model === undefined && effort === undefined && planMode === undefined) {
+    return { kind: 'invalid', details: ['input.model', 'input.effort', 'input.planMode'] }
   }
   const partition = sessionPartition(row.id)
   const holds =
     (model === undefined || row.requestedModel === model) &&
-    (effort === undefined || row.requestedEffort === effort)
+    (effort === undefined || row.requestedEffort === effort) &&
+    (planMode === undefined || (row.planMode ?? 'off') === planMode)
   if (
     holds &&
     (await store.machineCommands.openOfKindInPartition(partition, SESSION_CONFIGURE_KIND)) ===
@@ -175,6 +183,7 @@ export async function buildSessionConfigure(
     const granted = {
       ...(model !== undefined ? { model } : {}),
       ...(effort !== undefined ? { effort } : {}),
+      ...(planMode !== undefined ? { planMode } : {}),
     }
     return {
       machineId: row.machineId,
@@ -193,6 +202,7 @@ export async function buildSessionConfigure(
       sessionId: row.id,
       ...(model !== undefined ? { model } : {}),
       ...(effort !== undefined ? { effort } : {}),
+      ...(planMode !== undefined ? { planMode } : {}),
       notAfter: startBy,
     },
     startBy,

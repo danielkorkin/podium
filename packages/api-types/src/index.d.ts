@@ -1634,6 +1634,7 @@ type Input_issues_create = {
     mutationId?: string | undefined;
     parentBranch?: string | undefined;
     parentId?: string | undefined;
+    planMode?: "auto" | "review" | undefined;
     priority?: number | undefined;
     repoPath: string;
     startNow: boolean;
@@ -1936,6 +1937,12 @@ type Input_sessions_answerAskUserQuestion = {
     sessionId: string;
     skip?: true | undefined;
 };
+type Input_sessions_configure = {
+    effort?: string | undefined;
+    model?: string | undefined;
+    planMode?: "auto" | "off" | "review" | undefined;
+    sessionId: string;
+};
 type Input_sessions_contextRead = {
     read: {
         intent: "breakdown";
@@ -2003,6 +2010,7 @@ type Input_sessions_create = {
     machineId?: string | undefined;
     model?: string | undefined;
     mutationId?: string | undefined;
+    planMode?: "auto" | "review" | undefined;
     requestedDriverId?: string | undefined;
     sessionId?: string | undefined;
     title?: string | undefined;
@@ -4797,6 +4805,7 @@ type Output_issues_get = (null) | ({
         } | {
             kind: "spawn";
         };
+        planMode?: "auto" | "review" | undefined;
         queuedMessageCount?: number | undefined;
         refDraft?: number | undefined;
         refIssueId?: (string & z.BRAND<"IssueId">) | undefined;
@@ -8633,11 +8642,7 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             meta: unknown;
         }>;
         "configure": TRPC.TRPCMutationProcedure<{
-            input: {
-                effort?: string | undefined;
-                model?: string | undefined;
-                sessionId: string;
-            };
+            input: Input_sessions_configure;
             output: Output_sessions_configure;
             meta: unknown;
         }>;

@@ -15,6 +15,7 @@ export { useFirstTaskRepositoryPicker } from '@podium/client-core/react'
 
 import {
   AUTO,
+  agentPlansAtStart,
   draftForLaunchContext,
   draftForReportedModels,
   type LaunchPickContext,
@@ -93,6 +94,7 @@ import {
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
 import { modChord } from '@/lib/mod-chord'
 import { useMyCodingHarness } from '@/lib/my-preferences'
+import { PlanModeMenu } from '@/lib/PlanModeMenu'
 import { PropertyMenu } from '@/lib/PropertyMenu'
 import { registerQuoteSink } from '@/lib/quote/quote-sinks'
 import { headlessRuntimeDrivers, terminalRuntimeDriver } from '@/lib/runtime-driver-options'
@@ -334,6 +336,9 @@ export function ColdStartComposer({
   const signInFirst = ready && readiness.state === 'logged-out'
   // Omitting the override lets the daemon bind the harness's terminal driver.
   const requestedDriverId = runMode.driverId
+  // PLAN MODE (POD-120): Codex takes it from its chat only, so its CLI start does not offer it.
+  const planOffered = agentPlansAtStart(agent, headedLaunch)
+  const planMode = planOffered && draft.planMode !== 'off' ? draft.planMode : undefined
   // THE CREDENTIAL (credential management §9): the default for this harness,
   // or what the person picked for this harness on this machine. Sent as shown;
   // nothing is sent until the list has loaded, and the server applies the default.
@@ -633,6 +638,7 @@ export function ColdStartComposer({
       agentKind: agent,
       ...(draft.model !== AUTO ? { model: draft.model } : {}),
       ...(draft.effort !== AUTO ? { effort: draft.effort } : {}),
+      ...(planMode ? { planMode } : {}),
       ...(requestedDriverId !== undefined ? { requestedDriverId } : {}),
       ...(credentialId !== undefined ? { credentialId } : {}),
     })
@@ -816,6 +822,7 @@ export function ColdStartComposer({
         ...(rulePreview ? { agentByRules: true } : {}),
         ...(draft.model !== AUTO ? { model: draft.model } : {}),
         ...(draft.effort !== AUTO ? { effort: draft.effort } : {}),
+        ...(planMode ? { planMode } : {}),
         ...(requestedDriverId !== undefined ? { requestedDriverId } : {}),
         ...(credentialId !== undefined ? { credentialId } : {}),
       })
@@ -1163,6 +1170,15 @@ export function ColdStartComposer({
                   machine={selectedMachine?.name}
                   chatBlocked={runMode.chatBlocked}
                   onSelect={setPickedRunMode}
+                  className={chip}
+                />
+              ) : null}
+              {planOffered ? (
+                <PlanModeMenu
+                  value={draft.planMode}
+                  onChange={(next) =>
+                    setDraft(withoutCreateReservation({ ...draft, planMode: next }))
+                  }
                   className={chip}
                 />
               ) : null}

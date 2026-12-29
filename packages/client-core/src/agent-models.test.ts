@@ -2,25 +2,26 @@ import { DEFAULT_HARNESS_AGENT } from '@podium/model/browser'
 import { describe, expect, it, vi } from 'vitest'
 import {
   AUTO,
-  draftForReportedModels,
-  filterCatalogOptions,
-  groupedCatalogOptions,
-  issueDefaultAgentKind,
   agentDescriptors,
-  issueAgentOptions,
-  issueAgentLabel,
-  spawnSelection,
+  agentPlansAtStart,
   agentSupportsEffort,
   allConnectorModelLabel,
   allConnectorModelOptions,
   decodeModelPick,
+  draftForReportedModels,
   effortLabel,
   effortOptionsForModel,
   encodeModelPick,
+  filterCatalogOptions,
+  groupedCatalogOptions,
   isEffortValid,
+  issueAgentLabel,
+  issueAgentOptions,
+  issueDefaultAgentKind,
   modelLabel,
   modelName,
   modelOptions,
+  spawnSelection,
 } from './agent-models'
 
 const liveClaude = [
@@ -136,9 +137,9 @@ describe('cross-connector model picks', () => {
   })
 
   it('labels a pick with the connector so Opus is not anonymous', () => {
-    expect(allConnectorModelLabel('claude-code', 'claude-opus-4-8', { 'claude-code': liveClaude })).toBe(
-      'Claude Code · Opus 4.8',
-    )
+    expect(
+      allConnectorModelLabel('claude-code', 'claude-opus-4-8', { 'claude-code': liveClaude }),
+    ).toBe('Claude Code · Opus 4.8')
     expect(allConnectorModelLabel(undefined, AUTO)).toBe('Auto')
   })
 })
@@ -228,7 +229,9 @@ describe('cross-harness model picks', () => {
   })
 
   it("offers a model's own effort levels, and none for Auto or an undescribed model", () => {
-    expect(effortOptionsForModel('claude-code', 'claude-haiku-4-5', live['claude-code'])).toEqual([])
+    expect(effortOptionsForModel('claude-code', 'claude-haiku-4-5', live['claude-code'])).toEqual(
+      [],
+    )
     expect(
       effortOptionsForModel('claude-code', 'claude-opus-4-8', live['claude-code']).map(
         (o) => o.value,
@@ -279,11 +282,8 @@ describe('cross-harness model picks', () => {
   })
 })
 
-describe('the pills follow the machine\'s model list (POD-3911)', () => {
-  const reported = [
-    { value: 'gpt-5.6-sol', efforts: ['low', 'high'] },
-    { value: 'gpt-5.5' },
-  ]
+describe("the pills follow the machine's model list (POD-3911)", () => {
+  const reported = [{ value: 'gpt-5.6-sol', efforts: ['low', 'high'] }, { value: 'gpt-5.5' }]
   const draft = (model: string, effort: string) => ({ model, effort })
 
   it('puts a model the machine does not list back to Auto, effort with it', () => {
@@ -315,7 +315,6 @@ describe('the pills follow the machine\'s model list (POD-3911)', () => {
   })
 })
 
-
 it('returns the same live-only model and concrete-model effort contract for every harness', () => {
   for (const descriptor of agentDescriptors(undefined)) {
     const live = [
@@ -323,21 +322,33 @@ it('returns the same live-only model and concrete-model effort contract for ever
       { value: 'no-levels', label: 'No levels', efforts: [] },
       { value: 'unknown-levels', label: 'Unknown levels' },
     ]
-    expect(modelOptions(descriptor.kind, live).map(option => option.value)).toEqual(['auto', 'reported', 'no-levels', 'unknown-levels'])
+    expect(modelOptions(descriptor.kind, live).map((option) => option.value)).toEqual([
+      'auto',
+      'reported',
+      'no-levels',
+      'unknown-levels',
+    ])
     for (const model of ['auto', 'no-levels', 'unknown-levels', 'stored']) {
       expect(effortOptionsForModel(descriptor.kind, model, live)).toEqual([])
       expect(effortLabel(descriptor.kind, 'high')).toBe('High')
     }
-    expect(effortOptionsForModel(descriptor.kind, 'reported', live).map(option => option.value)).toEqual(['auto', 'high'])
+    expect(
+      effortOptionsForModel(descriptor.kind, 'reported', live).map((option) => option.value),
+    ).toEqual(['auto', 'high'])
   }
 })
 
 it('shares default harness labels and option ordering independently of registry order', () => {
   expect(issueAgentLabel(undefined)).toBe('Claude Code')
   expect(issueAgentOptions(undefined)[0]).toEqual({ value: '', label: 'Claude Code (default)' })
-  expect(issueAgentOptions('codex').filter(option => option.value === 'codex')).toEqual([])
-  expect(issueAgentOptions('auto', undefined, 'codex')[0]).toEqual({ value: '', label: 'Codex (default)' })
-  expect(issueAgentOptions('auto', undefined, 'codex').some(option => option.value === 'codex')).toBe(false)
+  expect(issueAgentOptions('codex').filter((option) => option.value === 'codex')).toEqual([])
+  expect(issueAgentOptions('auto', undefined, 'codex')[0]).toEqual({
+    value: '',
+    label: 'Codex (default)',
+  })
+  expect(
+    issueAgentOptions('auto', undefined, 'codex').some((option) => option.value === 'codex'),
+  ).toBe(false)
 })
 
 describe('modelName — a model reads as a name, never an id', () => {
@@ -353,5 +364,24 @@ describe('modelName — a model reads as a name, never an id', () => {
   it('keeps Auto for no model', () => {
     expect(modelName('claude-code', null)).toBe('Auto')
     expect(modelName('claude-code', 'auto')).toBe('Auto')
+  })
+})
+
+describe('plan mode at the start (POD-120)', () => {
+  it('is offered where the agent can be started in it', () => {
+    const plans = (inTerminal: boolean) =>
+      ['claude-code', 'codex', 'grok', 'opencode', 'cursor', 'antigravity', 'pi', 'unknown'].filter(
+        (kind) => agentPlansAtStart(kind, inTerminal),
+      )
+    // Codex has plan mode in its session protocol only, and Pi has none.
+    expect(plans(false)).toEqual([
+      'claude-code',
+      'codex',
+      'grok',
+      'opencode',
+      'cursor',
+      'antigravity',
+    ])
+    expect(plans(true)).toEqual(['claude-code', 'grok', 'opencode', 'cursor', 'antigravity'])
   })
 })

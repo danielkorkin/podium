@@ -6,6 +6,7 @@ import type {
   SessionId,
   TranscriptItem,
 } from '@podium/model'
+import { PlanModeChoice } from '@podium/model'
 import {
   DEFAULT_SESSION_POSTURE,
   type ObservationProvenance,
@@ -99,6 +100,7 @@ import {
 } from '../../turns.js'
 import { type AskUserGate, askUserRefusal } from '../ask-user-gate.js'
 import type { EngineBindingRecords } from '../engine-supervision.js'
+import { PLAN_READY_SUMMARY, PlanGate, type PlanModePort, readsAsPlan } from '../plan-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import { stampRuntimeEvent } from '../terminal/envelope.js'
 import { grokAcpCapabilities } from './capabilities.js'
@@ -165,6 +167,8 @@ export interface GrokAcpRuntimeHost {
   stageAttachment: AttachmentStager
   /** Words the refusal of Grok's ask-the-user request (POD-6108). */
   askUserGate?: AskUserGate
+  /** Where the session's plan mode is kept (POD-120). Absent (tests): in memory only. */
+  planModes?: PlanModePort
   launch(input: {
     sessionId: SessionId
     workdir: string
@@ -334,6 +338,12 @@ interface PromptDelivery {
   fail(error: Error): void
 }
 
+/** The driver's own ask about a plan (POD-120): no request of Grok's stands behind it. */
+interface GrokPlanAsk {
+  interaction: PendingInteraction
+  request?: undefined
+}
+
 interface DriverSession {
   sessionId: SessionId
   spec: EngineSessionSpec
@@ -355,7 +365,12 @@ interface DriverSession {
   loading: boolean
   /** This connection's ask-id scope (`grokAskIdOf`, POD-7763). */
   askScope: string
-  interactions: Map<string, GrokPermissionAsk>
+  interactions: Map<string, GrokPermissionAsk | GrokPlanAsk>
+  plan: PlanGate
+  /** Whether Grok itself was last put in `plan` (POD-120). */
+  planInForce: boolean
+  /** The open turn's last reply: the plan, when the turn was a planning one. */
+  lastText: string | undefined
   answered: Set<string>
   queue: QueuedTurn[]
   lease: SessionLease | null
@@ -815,6 +830,7 @@ export function createGrokAcpRuntime(
     session.assistantBuffer = undefined
     const text = buffer.text.trim()
     if (!text) return
+    if (provenance === 'live') session.lastText = text
     // Grok files the reply under its last chunk's eventId (POD-7003); the live
     // preview was keyed by the first, and `streamId` keeps that join.
     const id = buffer.lastEventId ? grokReplyItemId(buffer.lastEventId) : buffer.id
@@ -901,6 +917,15 @@ export function createGrokAcpRuntime(
   ): void {
     const kind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : ''
     switch (kind) {
+      case 'current_mode_update': {
+        // Grok left plan mode by itself, its own plan approval included (ACP session modes).
+        const mode = update.currentModeId
+        if (provenance !== 'live' || typeof mode !== 'string' || mode === 'plan') return
+        if (!session.planInForce) return
+        session.planInForce = false
+        if (session.plan.mode) session.plan.set('off')
+        return
+      }
       case 'user_message_chunk': {
         // The history reader owns prompt entries, not the live ACP pipe.
         return
@@ -1481,6 +1506,42 @@ export function createGrokAcpRuntime(
       loading: false,
       askScope: host.mintAskScope?.(input.sessionId) ?? grokAskScope(),
       interactions: new Map(),
+      lastText: undefined,
+      planInForce: false,
+      plan: new PlanGate({
+        sessionId: input.sessionId,
+        port: host.planModes,
+        initial: input.spec.posture?.plan,
+        now: iso,
+        mintId: () => `grok-plan-${globalThis.crypto.randomUUID()}`,
+        source: 'protocol',
+        raise: (interaction) => {
+          const at = iso()
+          session.interactions.set(interaction.id, { interaction })
+          emit(session, { t: 'interaction', ev: { ev: 'asked', interaction } }, at)
+          foldState(
+            session,
+            { kind: 'needs_user', need: 'question', summary: PLAN_READY_SUMMARY },
+            at,
+            'live',
+          )
+        },
+        settle: (id, by) => {
+          session.answered.add(id)
+          closeAsk(session, id, iso(), by)
+        },
+        send: async (text) => {
+          const receipt = await deliverPrompt(
+            session,
+            { text },
+            { origin: 'human', delivery: 'when-ready' },
+            'when-ready',
+          )
+          if (receipt.outcome === 'refused') {
+            throw new DriverRefusalError(receipt.refusal, 'Grok plan answer')
+          }
+        },
+      }),
       answered: new Set(),
       queue: [],
       lease: null,
@@ -1775,9 +1836,11 @@ export function createGrokAcpRuntime(
               disposition: 'retryable' as const,
               errorClass: 'provider_error',
             })
+    let plan: string | undefined
     if (!failure) {
       emit(session, { t: 'turn', ev: { ev: 'completed', turnEpoch: epoch, verdict: 'done' } }, at)
       foldState(session, { kind: 'turn_completed' }, at, 'live')
+      if (readsAsPlan(session.lastText)) plan = session.lastText
     } else {
       emit(
         session,
@@ -1816,6 +1879,9 @@ export function createGrokAcpRuntime(
       }
     }
     wakeIdle(session)
+    // One turn's plan: a `!command` turn after it must not bring it back.
+    session.lastText = undefined
+    if (session.plan.turnEnded(plan)) return
     void drainQueue(session)
   }
 
@@ -1833,6 +1899,21 @@ export function createGrokAcpRuntime(
    * our id — replayed by `session/load` after a restart — so the send is
    * accepted as it stands, naming that entry, and its turn ends at once.
    */
+  /**
+   * GROK'S PLAN MODE BEFORE A PROMPT (POD-120): ACP's `session/set_mode`. A refusal fails the
+   * send, so a turn meant to plan never runs free to edit. Leaving goes back to the mode the
+   * session was launched in.
+   */
+  async function applyPlanMode(session: DriverSession): Promise<void> {
+    const planning = session.plan.mode !== undefined
+    if (!planning && !session.planInForce) return
+    await session.client.call(GROK_ACP_METHODS.sessionSetMode, {
+      sessionId: session.grokSessionId,
+      modeId: planning ? 'plan' : (session.endpoint.requestedMode ?? 'default'),
+    })
+    session.planInForce = planning
+  }
+
   function modelConfiguration(
     session: DriverSession,
     policy: ModelPolicy,
@@ -1952,6 +2033,8 @@ export function createGrokAcpRuntime(
         if (session.disposed || !session.endpoint.alive()) {
           throw new DriverRefusalError({ reason: 'not_running' }, 'Grok model configuration')
         }
+        await applyPlanMode(session)
+        session.lastText = undefined
         // The ack can land inside this call, before it returns.
         options.onTypingStarted?.()
         delivery.written = true
@@ -2428,7 +2511,8 @@ export function createGrokAcpRuntime(
         if (!session.busy || session.disposed) return
         session.interruptRequestedEpoch = session.openTurnEpoch
         for (const [id, ask] of [...session.interactions]) {
-          session.client.respond(ask.requestId, { outcome: { outcome: 'cancelled' } })
+          if (ask.request)
+            session.client.respond(ask.requestId, { outcome: { outcome: 'cancelled' } })
           expireAsk(session, id, iso())
         }
         // ACP defines session/cancel as a notification. The pending
@@ -2447,7 +2531,9 @@ export function createGrokAcpRuntime(
           return { ok: false, reason: 'already-answered' }
         }
         const ask = session.interactions.get(interactionId)
-        if (!ask) return { ok: false, reason: 'unknown-interaction' }
+        if (session.plan.owns(interactionId))
+          return await session.plan.answer(interactionId, answer, answeredBy(options))
+        if (!ask?.request) return { ok: false, reason: 'unknown-interaction' }
         if (
           typeof answer === 'object' &&
           answer !== null &&
@@ -2700,6 +2786,7 @@ export function createGrokAcpRuntime(
         } catch (error) {
           return { reason: 'not_running' as const, detail: String(error) }
         }
+        if (request.planMode !== undefined) session.plan.set(PlanModeChoice.parse(request.planMode))
         session.spec = { ...session.spec, model: decision.policy }
         persist(session)
         return { ok: true as const }

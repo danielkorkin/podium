@@ -53,6 +53,7 @@
 
 import { z } from 'zod'
 import { AgentKind } from '../entities/agent'
+import { PlanMode } from '../entities/plan-mode'
 import {
   AgentRuntimeState,
   Geometry,
@@ -521,6 +522,8 @@ export const SessionLiveOverlay = z.object({
   /** The mode the harness reports it is in (POD-6858 Task 11), as the
    *  transcript tail last showed it. */
   observedMode: z.string().optional(),
+  /** The session plans before it builds (POD-120), as its machine last reported it. */
+  planMode: PlanMode.optional(),
   /** The last launch's applied terms (POD-6858 Task 11), until the next
    *  launch reports its own. */
   launchPosture: LaunchPostureReport.optional(),

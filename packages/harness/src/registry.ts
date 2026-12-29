@@ -325,6 +325,11 @@ export function harnessSupportsEffort(kind: AgentKind | string): boolean {
   return (harnessCapabilitiesFor(kind)?.effortFlag ?? 'none') !== 'none'
 }
 
+/** Whether the harness has a plan mode of its own a session can run in (POD-120). */
+export function harnessHasPlanMode(kind: string): boolean {
+  return (harnessCapabilitiesFor(kind)?.planMode ?? 'none') !== 'none'
+}
+
 export function harnessShowsPromptModeHints(kind: AgentKind | string): boolean {
   return harnessCapabilitiesFor(kind)?.promptModeHints ?? false
 }

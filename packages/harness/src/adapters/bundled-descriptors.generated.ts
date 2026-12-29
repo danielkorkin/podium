@@ -32,7 +32,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
         "effort": true,
         "systemPrompt": true,
         "subagentModel": true,
-        "thinking": "summary"
+        "thinking": "summary",
+        "planMode": "launch"
       },
       "catalog": {
         "models": [
@@ -113,7 +114,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
         "effort": true,
         "systemPrompt": false,
         "subagentModel": false,
-        "thinking": "summary"
+        "thinking": "summary",
+        "planMode": "chat"
       },
       "catalog": {
         "models": [
@@ -228,7 +230,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
         "effort": true,
         "systemPrompt": false,
         "subagentModel": false,
-        "thinking": "summary"
+        "thinking": "summary",
+        "planMode": "launch"
       },
       "catalog": {
         "models": [
@@ -276,7 +279,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
         "effort": true,
         "systemPrompt": false,
         "subagentModel": false,
-        "thinking": "summary"
+        "thinking": "summary",
+        "planMode": "launch"
       },
       "catalog": {
         "models": [
@@ -351,7 +355,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
         "effort": true,
         "systemPrompt": false,
         "subagentModel": false,
-        "thinking": "none"
+        "thinking": "none",
+        "planMode": "launch"
       },
       "catalog": {
         "models": [
@@ -466,7 +471,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
         "effort": true,
         "systemPrompt": false,
         "subagentModel": false,
-        "thinking": "none"
+        "thinking": "none",
+        "planMode": "launch"
       },
       "catalog": {
         "models": [],

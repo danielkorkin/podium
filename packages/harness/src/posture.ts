@@ -56,6 +56,16 @@ export function optionArgs(args: readonly string[], extra: readonly string[]): s
   return [...args.slice(0, boundary), ...extra, ...args.slice(boundary)]
 }
 
+/**
+ * Whether this launch starts the harness in its own plan mode (POD-120): a terminal and a turn,
+ * which read it at launch. An engine's driver switches it over the engine's own protocol.
+ */
+export function plansAtLaunch(request: Pick<PostureRequest, 'mode' | 'posture'>): boolean {
+  return (
+    request.posture.plan !== undefined && (request.mode === 'terminal' || request.mode === 'turn')
+  )
+}
+
 /** The identity section: launch unchanged, nothing unmet, no mode. */
 export function unchangedPosture(launch: PostureLaunch): PostureResult {
   return { launch, homeEdits: [], requestedMode: null, unmet: [] }

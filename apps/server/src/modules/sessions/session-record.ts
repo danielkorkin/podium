@@ -186,6 +186,7 @@ export function durableStateFromInit(init: StoredSessionInit): SessionDurableSta
     observedEffort: init.observedEffort,
     observedMode: init.observedMode,
     launchPosture: init.launchPosture,
+    planMode: init.planMode,
     requestedModel: init.requestedModel,
     requestedEffort: init.requestedEffort,
     effectiveAuth: init.effectiveAuth,
@@ -275,6 +276,7 @@ export function projectSessionRow(
     observedEffort: d.observedEffort ?? null,
     observedMode: d.observedMode ?? null,
     launchPosture: d.launchPosture ?? null,
+    planMode: d.planMode ?? null,
     handoffTargetMachineId: d.handoffTargetMachineId ?? null,
     conversationBinding: d.conversationBinding ?? null,
     status: d.status,
@@ -425,6 +427,7 @@ export function storedSessionInit(
     ...(r.observedEffort ? { observedEffort: r.observedEffort } : {}),
     ...(r.observedMode ? { observedMode: r.observedMode } : {}),
     ...(r.launchPosture ? { launchPosture: r.launchPosture } : {}),
+    ...(r.planMode ? { planMode: r.planMode } : {}),
     ...(r.handoffTargetMachineId ? { handoffTargetMachineId: r.handoffTargetMachineId } : {}),
     // Passed through, never defaulted: a row from before this column exists
     // makes no claim about whether its launch ever had a conversation, and
@@ -505,6 +508,7 @@ export function projectSessionMeta(s: SessionIdentity, d: SessionDurableFields):
     ...(d.observedEffort ? { observedEffort: d.observedEffort } : {}),
     ...(d.observedMode ? { observedMode: d.observedMode } : {}),
     ...(d.launchPosture ? { launchPosture: structuredClone(d.launchPosture) } : {}),
+    ...(d.planMode ? { planMode: d.planMode } : {}),
     ...(d.requestedModel ? { requestedModel: d.requestedModel } : {}),
     ...(d.requestedEffort ? { requestedEffort: d.requestedEffort } : {}),
     ...(d.effectiveAuth ? { effectiveAuth: d.effectiveAuth } : {}),

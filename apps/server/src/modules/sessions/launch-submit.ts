@@ -14,6 +14,7 @@ import {
   asMutationId,
   type CredentialId,
   mintDeviceId,
+  type PlanMode,
   type SessionId,
   type UserId,
 } from '@podium/model'
@@ -220,6 +221,7 @@ export interface DirectSpawn {
   readonly initialPrompt?: string
   readonly model?: string
   readonly effort?: string
+  readonly planMode?: PlanMode
   readonly forceUnknownModel?: boolean
   readonly issueId?: string
   readonly spawnedBy?: string
@@ -269,6 +271,7 @@ export async function spawnThroughLaunchRecord(
       ...(spawn.initialPrompt ? { initialPrompt: spawn.initialPrompt } : {}),
       ...(spawn.model ? { model: spawn.model } : {}),
       ...(spawn.effort ? { effort: spawn.effort } : {}),
+      ...(spawn.planMode ? { planMode: spawn.planMode } : {}),
       ...(spawn.forceUnknownModel ? { forceUnknownModel: true } : {}),
       ...(spawn.issueId ? { issueId: spawn.issueId } : {}),
       ...(spawn.machineId ? { machineId: spawn.machineId } : {}),

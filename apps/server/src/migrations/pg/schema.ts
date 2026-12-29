@@ -3642,6 +3642,7 @@ export const sessions = pgTable(
     observedMode: textC('observed_mode').$type<SqliteRow<'sessions'>['observedMode']>(),
     launchPostureJson:
       jsonText('launch_posture_json').$type<SqliteRow<'sessions'>['launchPostureJson']>(),
+    planMode: textC('plan_mode').$type<SqliteRow<'sessions'>['planMode']>(),
     handoffTargetMachineId: textC('handoff_target_machine_id').$type<
       SqliteRow<'sessions'>['handoffTargetMachineId']
     >(),

@@ -1268,6 +1268,12 @@ const DECLARED = defineSchema({
         source: meta(),
         note: 'The mode the harness reports it is in (POD-6858).',
       },
+      planMode: {
+        type: 'string',
+        optional: true,
+        source: meta(),
+        note: 'It plans before it builds (POD-120): review or auto; absent is off.',
+      },
       launchPosture: {
         type: 'object',
         optional: true,

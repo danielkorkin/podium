@@ -25,7 +25,7 @@
  * set only when the session turns active or quiet, busy or not busy, with no smallest gap (the two
  * windows bound the rate). The keeper seeds itself from them after a restart and removes a
  * session's value when the session is gone.
- * `sessionModel`, `sessionMode` and `sessionColor` (POD-8002) keep their current values in the
+ * `sessionModel`, `sessionMode` and `sessionColor` (POD-8002), and `sessionPlanMode` (POD-120), keep their current values in the
  * generic table, one per session, with no smallest gap: equal bodies store nothing, and a model
  * without an effort keeps the stored effort. `session-facts.ts` sets and removes them.
  * `sessionAuth` (POD-8003) keeps the harness's sign-in reading in the generic table, one per
@@ -104,6 +104,7 @@ export interface DaemonReportKinds {
   readonly sessionModel: ReportValue<MachineReportBody<'sessionModel'>>
   readonly sessionMode: ReportValue<MachineReportBody<'sessionMode'>>
   readonly sessionColor: ReportValue<MachineReportBody<'sessionColor'>>
+  readonly sessionPlanMode: ReportValue<MachineReportBody<'sessionPlanMode'>>
   readonly sessionAuth: ReportValue<MachineReportBody<'sessionAuth'>>
   readonly machineInventory: ReportValue<MachineReportBody<'machineInventory'>>
   readonly machineHarnessDescriptors: ReportValue<MachineReportBody<'machineHarnessDescriptors'>>
@@ -292,6 +293,7 @@ function declareDaemonReportKinds(
     // The permission mode and the accent colour (POD-8002): equal bodies store nothing.
     sessionMode: store.value(kinds.sessionMode, { key: (body) => body.sessionId }),
     sessionColor: store.value(kinds.sessionColor, { key: (body) => body.sessionId }),
+    sessionPlanMode: store.value(kinds.sessionPlanMode, { key: (body) => body.sessionId }),
     sessionAuth: store.value(kinds.sessionAuth, { key: (body) => body.sessionId }),
     // The machine's inventory and its served descriptors (POD-8005): one value each.
     machineInventory: store.value(kinds.machineInventory, { key: () => MACHINE_VALUE_KEY }),

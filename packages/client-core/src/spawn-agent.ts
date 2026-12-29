@@ -5,6 +5,8 @@ import type {
   IssueId,
   MachineId,
   MutationId,
+  PlanMode,
+  PlanModeChoice,
   RepoId,
   SessionId,
 } from '@podium/model'
@@ -48,6 +50,8 @@ export type SpawnDraftAgentArgs = DraftSpawnReservation & {
   firstPrompt?: string
   model?: string
   effort?: string
+  /** It plans before it builds (POD-120). Absent: it starts building. */
+  planMode?: PlanMode
   /** The per-spawn driver override, forwarded verbatim — see `sessions.create`
    *  in `api.ts`. Absent changes nothing, which is every caller today. */
   requestedDriverId?: string
@@ -73,6 +77,8 @@ export interface SpawnIssueAgentArgs {
   inheritAgent?: boolean
   model?: string
   effort?: string
+  /** Its first session plans before it builds (POD-120). */
+  planMode?: PlanMode
   /** 0–4; absent, the family's default. */
   priority?: number
   /** Where the task is moved once started; absent, it reads In progress. */
@@ -163,6 +169,7 @@ export function draftLaunchEffect(args: {
   firstPrompt?: string
   model?: string
   effort?: string
+  planMode?: PlanMode
   requestedDriverId?: string
   credentialId?: CredentialId | null
 }): EffectCreateInput {
@@ -182,6 +189,7 @@ export function draftLaunchEffect(args: {
       ...(text ? { initialPrompt: text } : {}),
       ...(args.model ? { model: args.model } : {}),
       ...(args.effort ? { effort: args.effort } : {}),
+      ...(args.planMode ? { planMode: args.planMode } : {}),
       ...(args.requestedDriverId !== undefined
         ? { requestedDriverId: args.requestedDriverId }
         : {}),
@@ -202,6 +210,8 @@ export interface LaunchSessionArgs {
   firstPrompt?: string
   model?: string
   effort?: string
+  /** It plans before it builds (POD-120). Absent: it starts building. */
+  planMode?: PlanMode
   /** The per-spawn driver override, forwarded verbatim (`sessions.create`). */
   requestedDriverId?: string
   /** The credential it runs on (credential management §9): an id, or `null`
@@ -224,6 +234,7 @@ export function sessionLaunchEffect(args: {
   firstPrompt?: string
   model?: string
   effort?: string
+  planMode?: PlanMode
   requestedDriverId?: string
   credentialId?: CredentialId | null
 }): EffectCreateInput {
@@ -241,6 +252,7 @@ export function sessionLaunchEffect(args: {
       ...(text ? { initialPrompt: text } : {}),
       ...(args.model ? { model: args.model } : {}),
       ...(args.effort ? { effort: args.effort } : {}),
+      ...(args.planMode ? { planMode: args.planMode } : {}),
       ...(args.requestedDriverId !== undefined
         ? { requestedDriverId: args.requestedDriverId }
         : {}),
@@ -263,9 +275,10 @@ export function sessionConfigureEffect(args: {
   sessionId: SessionId
   model?: string
   effort?: string
+  planMode?: PlanModeChoice
 }): EffectCreateInput {
-  if (args.model === undefined && args.effort === undefined) {
-    throw new Error('session.configure: name a model or an effort to change')
+  if (args.model === undefined && args.effort === undefined && args.planMode === undefined) {
+    throw new Error('session.configure: name a model, an effort or a plan mode to change')
   }
   return {
     id: args.effectId,
@@ -274,6 +287,7 @@ export function sessionConfigureEffect(args: {
     input: {
       ...(args.model !== undefined ? { model: args.model } : {}),
       ...(args.effort !== undefined ? { effort: args.effort } : {}),
+      ...(args.planMode !== undefined ? { planMode: args.planMode } : {}),
     },
   }
 }
@@ -407,6 +421,7 @@ export function issueStartEffect(
       ...(args.inheritAgent ? {} : { defaultAgent: args.agentKind }),
       ...(args.model ? { defaultModel: args.model } : {}),
       ...(args.effort ? { defaultEffort: args.effort } : {}),
+      ...(args.planMode ? { planMode: args.planMode } : {}),
       ...(args.priority !== undefined ? { priority: args.priority } : {}),
       ...(args.stage !== undefined ? { stage: args.stage } : {}),
       ...(args.githubIssueUrl !== undefined ? { githubIssueUrl: args.githubIssueUrl } : {}),

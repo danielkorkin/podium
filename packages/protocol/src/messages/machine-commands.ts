@@ -35,6 +35,7 @@ import {
   boundedArray,
   IssueIdField,
   IssueTestRun,
+  PlanModeChoice,
   RepoIdField,
   ResumeRef,
   SessionIdField,
@@ -913,6 +914,8 @@ export const SessionConfigureCommandBody = z.object({
   sessionId: z.string().min(1).max(512),
   model: z.string().min(1).max(200).optional(),
   effort: z.string().min(1).max(64).optional(),
+  /** Plan before building, or stop planning (POD-120). */
+  planMode: PlanModeChoice.optional(),
   notAfter: z.number().int().positive(),
 })
 export type SessionConfigureCommandBody = z.infer<typeof SessionConfigureCommandBody>
@@ -920,7 +923,8 @@ export type SessionConfigureCommandBody = z.infer<typeof SessionConfigureCommand
 /**
  * A granted `session.configure`: when the change bites (`immediate`, or from the `next-turn`),
  * straight from the driver holding the session, and the patch the driver granted, which the
- * server's end handler writes as the session's requested model and effort.
+ * server's end handler writes as the session's requested model and effort. A granted plan mode
+ * reaches the row by the machine's `sessionPlanMode` report instead.
  */
 export const SessionConfigureCommandResult = z.object({
   ok: z.literal(true),
@@ -928,6 +932,7 @@ export const SessionConfigureCommandResult = z.object({
   granted: z.object({
     model: z.string().min(1).max(200).optional(),
     effort: z.string().min(1).max(64).optional(),
+    planMode: PlanModeChoice.optional(),
   }),
 })
 export type SessionConfigureCommandResult = z.infer<typeof SessionConfigureCommandResult>

@@ -1,9 +1,16 @@
+import { plansAtLaunch } from '../../posture.js'
 import type { PostureSection, UnmetRequirement } from '../../posture-types.js'
 
 export const antigravityPosture: PostureSection = (launch, request) => {
   const unmet: UnmetRequirement[] = []
   const mode = request.posture.mode
-  const native = mode === 'supervised' ? 'default' : mode === 'autonomous' ? 'auto' : mode.native
+  const native = plansAtLaunch(request)
+    ? 'plan'
+    : mode === 'supervised'
+      ? 'default'
+      : mode === 'autonomous'
+        ? 'auto'
+        : mode.native
   const args: string[] = []
   if (native === 'auto') args.push('--mode', 'auto', '--sandbox')
   else if (native === 'always-proceed') args.push('--dangerously-skip-permissions')

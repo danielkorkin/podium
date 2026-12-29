@@ -56,6 +56,7 @@ export const SESSION_PANE_SCHEMA = {
       'requestedEffort',
       'observedMode',
       'launchPosture',
+      'planMode',
       'model',
       'effort',
       'configureFields',

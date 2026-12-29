@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { optionArgs } from '../../posture.js'
+import { optionArgs, plansAtLaunch } from '../../posture.js'
 import type {
   HomeEdit,
   PodiumGrants,
@@ -49,6 +49,9 @@ const LEVEL_MODES = { supervised: 'default', autonomous: 'auto' } as const
  *   and, for Windows, PowerShell), reads in this session's uploads folder,
  *   and every tool of each of Podium's MCP servers. Allow rules merge with the
  *   person's own and replace none. No `--add-dir`: it grants editing.
+ * - Planning first: `--permission-mode plan` for a terminal and a turn. The engine is switched
+ *   over its own protocol instead (`set_permission_mode`), so approving a plan returns it to
+ *   the mode above (measured, 2.1.358).
  * - Trust: one documented key, `projects[<repo>].hasTrustDialogAccepted`, in
  *   the `.claude.json` the child reads. Claude has no flag for it. The key on
  *   the main checkout also covers its linked worktrees.
@@ -65,7 +68,7 @@ const LEVEL_MODES = { supervised: 'default', autonomous: 'auto' } as const
  */
 export function claudeCodePosture(launch: PostureLaunch, request: PostureRequest): PostureResult {
   const unmet: UnmetRequirement[] = []
-  const mode = permissionModeFor(request.posture.mode)
+  const mode = plansAtLaunch(request) ? 'plan' : claudePermissionMode(request.posture.mode)
   if (mode === null) {
     const native = request.posture.mode as { native: string }
     unmet.push({
@@ -130,9 +133,18 @@ function switchArgs(launch: PostureLaunch, request: PostureRequest): string[] {
   return ['--settings', JSON.stringify(settings)]
 }
 
-function permissionModeFor(mode: PostureRequest['posture']['mode']): string | null {
+/** The mode word a posture's level or native pick names, or null when Claude has no such mode.
+ *  Also what a session returns to once its plan is approved (POD-120). */
+export function claudePermissionMode(mode: PostureRequest['posture']['mode']): string | null {
   if (typeof mode === 'string') return LEVEL_MODES[mode]
   return CLAUDE_PERMISSION_MODES.includes(mode.native) ? mode.native : null
+}
+
+/** The mode a session works in outside plan mode: its own, or Claude's default when its own is
+ *  plan mode or a word Claude does not have. */
+export function claudeWorkMode(posture: PostureRequest['posture']): string {
+  const mode = claudePermissionMode(posture.mode)
+  return mode === null || mode === 'plan' ? 'default' : mode
 }
 
 /** The allow rules every Claude launch carries, in Claude's rule syntax. */

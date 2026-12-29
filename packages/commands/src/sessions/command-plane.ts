@@ -59,6 +59,8 @@ import {
   IssueIdField,
   MachineIdField,
   MessageId,
+  PlanMode,
+  PlanModeChoice,
   ResumeRef,
   SessionIdField,
 } from '@podium/model'
@@ -211,6 +213,8 @@ const createInput = z.object({
   model: z.string().min(1).max(4096).optional(),
   effort: z.string().min(1).max(4096).optional(),
   forceUnknownModel: z.boolean().optional(),
+  /** Plan before building (POD-120), in the agent program's own plan mode. */
+  planMode: PlanMode.optional(),
   /** uuid-bounded: it feeds durableLabel → the systemd-run scope name. The uuid
    *  check is KEPT and the shared `SessionIdField` is piped in after it (POD-362):
    *  swapping `SessionIdField` for a bare `.brand<'SessionId'>()` here would be
@@ -533,10 +537,13 @@ const configureInput = z
     sessionId: SessionIdField,
     model: z.string().min(1).max(200).optional(),
     effort: z.string().min(1).max(64).optional(),
+    planMode: PlanModeChoice.optional(),
   })
-  .refine((value) => value.model !== undefined || value.effort !== undefined, {
-    message: 'name a model or an effort to change',
-  })
+  .refine(
+    (value) =>
+      value.model !== undefined || value.effort !== undefined || value.planMode !== undefined,
+    { message: 'name a model, an effort or a plan mode to change' },
+  )
 
 const configure: CommandDef = {
   input: configureInput,
@@ -548,7 +555,7 @@ const configure: CommandDef = {
   redaction: { fields: [], note: 'a model name and an effort tier are not secrets' },
   conflict: 'cmd',
   decision:
-    "Sticky model/effort on a session that is ALREADY RUNNING, routed through the runtime contract to the driver's own configure() (POD-3081). It is DIRECT-ONLY and never queued, like interrupt and for a sharper version of the same reason: a setting change applied later would land on a different turn than the operator was looking at when they chose it. WHAT `ok` MEANS: the DRIVER accepted the change and said WHEN it takes effect — `next-turn` for the three headless drivers, which carry the session's policy on every request they construct, and `immediate` where a harness has a real RPC. It never means the session is answering as the new model already, and the reply carries `effective` so a caller can say which of the two it has instead of guessing. A REFUSAL IS AN OUTCOME, not an error, and the typed reason is the whole point: `unsupported` is a terminal session whose model is an argv fact and whose caller should stop offering the control, while `invalid_value` is a real control given a value this harness cannot take and whose caller should offer another one. `permissionMode` is deliberately NOT in this input even though the contract's ConfigureRequest carries it: a permission mode is sourced from the session's authorization, and letting a settings command rewrite it would put an escalation behind a picker. OPERATOR exposure only — an agent changing its own model mid-run is a different decision with a different authorization story, and is not this contract's to grant.",
+    "Sticky model/effort on a session that is ALREADY RUNNING, routed through the runtime contract to the driver's own configure() (POD-3081). It is DIRECT-ONLY and never queued, like interrupt and for a sharper version of the same reason: a setting change applied later would land on a different turn than the operator was looking at when they chose it. WHAT `ok` MEANS: the DRIVER accepted the change and said WHEN it takes effect — `next-turn` for the three headless drivers, which carry the session's policy on every request they construct, and `immediate` where a harness has a real RPC. It never means the session is answering as the new model already, and the reply carries `effective` so a caller can say which of the two it has instead of guessing. A REFUSAL IS AN OUTCOME, not an error, and the typed reason is the whole point: `unsupported` is a terminal session whose model is an argv fact and whose caller should stop offering the control, while `invalid_value` is a real control given a value this harness cannot take and whose caller should offer another one. `permissionMode` is deliberately NOT in this input even though the contract's ConfigureRequest carries it: a permission mode is sourced from the session's authorization, and letting a settings command rewrite it would put an escalation behind a picker. `planMode` (POD-120) IS in it: planning only ever narrows what a session may do, and leaving it returns to the mode the session was started in. OPERATOR exposure only — an agent changing its own model mid-run is a different decision with a different authorization story, and is not this contract's to grant.",
 }
 
 const stopInput = z.object({ sessionId: SessionIdField, force: z.boolean().optional() })

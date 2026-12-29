@@ -140,6 +140,15 @@ describe('session.configure on the daemon', () => {
     })
   })
 
+  it('hands the driver a plan mode, turning it off included (POD-120)', async () => {
+    const d = daemon()
+    d.runner.onCommand(message(d, 1, 'session.configure', { planMode: 'review' }))
+    d.runner.onCommand(message(d, 2, 'session.configure', { planMode: 'off' }))
+    await d.runner.idle()
+    expect(d.configure.mock.calls).toEqual([[{ planMode: 'review' }], [{ planMode: 'off' }]])
+    expect(d.store.get('effect:eff_2')?.result).toMatchObject({ granted: { planMode: 'off' } })
+  })
+
   it('a driver that declares nothing: next-turn, the conservative reading', async () => {
     const d = daemon()
     d.runner.onCommand(message(d, 1, 'session.configure', { model: 'opus' }))

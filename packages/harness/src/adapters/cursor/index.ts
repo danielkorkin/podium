@@ -44,6 +44,7 @@ export const cursorManifest: AgentManifest = {
   capabilities: {
     argvPrompt: false,
     effortFlag: 'variant',
+    planMode: 'turns',
     systemPromptFlag: false,
     newSessionIdFlag: false,
     quota: false,

@@ -134,6 +134,17 @@ export function agentSupportsEffort(
   return descriptorFor(kind, descriptors)?.capabilities.effort ?? false
 }
 
+/** Whether it can start in its own plan mode the way it is about to run (POD-120). Codex has no
+ *  launch flag for it, so only its chat, which asks over the protocol, can start planning. */
+export function agentPlansAtStart(
+  kind: IssueAgentKind | string,
+  inTerminal: boolean,
+  descriptors?: readonly HarnessDescriptorWire[],
+): boolean {
+  const planMode = descriptorFor(kind, descriptors)?.capabilities.planMode
+  return planMode === 'launch' || (planMode === 'chat' && !inTerminal)
+}
+
 export { effortLevelLabel }
 
 export function effortOptionsForModel(

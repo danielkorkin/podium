@@ -54,7 +54,7 @@ import type {
   TranscriptItem,
   TranscriptItemRef,
 } from '@podium/model'
-import { isUsageLimitText, transcriptItemRefOf } from '@podium/model'
+import { isUsageLimitText, PlanModeChoice, transcriptItemRefOf } from '@podium/model'
 import {
   DEFAULT_SESSION_POSTURE,
   type ObservationProvenance,
@@ -126,6 +126,7 @@ import {
 } from '../../turns.js'
 import { type AskUserGate, askUserRefusal } from '../ask-user-gate.js'
 import type { EngineBindingRecords } from '../engine-supervision.js'
+import { PLAN_READY_SUMMARY, PlanGate, type PlanModePort, readsAsPlan } from '../plan-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import { driverLocalCursor, stampRuntimeEvent } from '../terminal/envelope.js'
 import { opencodeServerCapabilities } from './capabilities.js'
@@ -228,6 +229,8 @@ export interface OpencodeServerEndpoint {
 export interface OpencodeRuntimeHost {
   /** Refuses the `question` tool for a session below a coordinator (POD-6108). */
   askUserGate?: AskUserGate
+  /** Where the session's plan mode is kept (POD-120). Absent (tests): in memory only. */
+  planModes?: PlanModePort
   /** Runtime identity; defaults to the stable v1 driver. */
   driverId?: 'opencode-server' | 'opencode2-server'
   /**
@@ -506,6 +509,12 @@ interface PromptRecordWaiter {
   epoch?: number
 }
 
+/** Who answered, as the answered event names them. */
+function answeredByOf(options: AnswerOptions | undefined): 'policy' | 'agent' | 'human' {
+  const kind = options?.principal?.kind
+  return kind === 'agent' ? 'agent' : kind === 'system' ? 'policy' : 'human'
+}
+
 interface DriverSession {
   sessionId: SessionId
   spec: EngineSessionSpec
@@ -535,6 +544,9 @@ interface DriverSession {
   /** The one abort POST currently in flight. Concurrent callers share it. */
   interruptRequest: Promise<void> | undefined
   interactions: Map<string, PendingInteraction>
+  plan: PlanGate
+  /** The open turn's last finished text: the plan, when the turn was a planning one (POD-120). */
+  lastText: string | undefined
   /** Asks this driver saw CLOSE, so a second answer is `already-answered`
    *  rather than `unknown-interaction`. The distinction is the whole of the
    *  idempotence property: a caller retrying an answer must be told the first
@@ -849,7 +861,10 @@ export function createOpencodeRuntime(
           event.properties.part,
           session.executionBatches,
         )
-        for (const item of items) emit(session, { t: 'item', item: { kind: 'complete', item } }, at)
+        for (const item of items) {
+          if (item.role === 'assistant' && !item.toolName && item.text) session.lastText = item.text
+          emit(session, { t: 'item', item: { kind: 'complete', item } }, at)
+        }
         creditShellRecord(session, info, items)
         if (event.properties.part.type === 'text')
           creditPromptRecord(
@@ -1011,7 +1026,12 @@ export function createOpencodeRuntime(
     session.interactions.set(interaction.id, interaction)
     emit(session, { t: 'interaction', ev: { ev: 'asked', interaction } }, at)
     const need = interaction.kind === 'permission' ? 'permission' : 'question'
-    const summary = interaction.kind === 'permission' ? interaction.payload.inputSummary : undefined
+    const summary =
+      interaction.kind === 'permission'
+        ? interaction.payload.inputSummary
+        : interaction.kind === 'plan-approval'
+          ? PLAN_READY_SUMMARY
+          : undefined
     emit(
       session,
       {
@@ -1159,7 +1179,8 @@ export function createOpencodeRuntime(
     // elsewhere — by a human at the TUI, or by opencode itself timing it out.
     // It closes here, so the aggregate never shows an ask nobody can answer.
     for (const id of [...session.interactions.keys()]) {
-      if (!live.has(id)) {
+      // A plan's ask is this driver's own; the server never lists it.
+      if (!live.has(id) && !session.plan.owns(id)) {
         session.answered.add(id)
         closeAsk(session, id, at, 'human')
       }
@@ -1638,6 +1659,7 @@ export function createOpencodeRuntime(
      * from an event it is derived from.
      */
     let change: AgentStateEvent
+    let plan: string | undefined
     if (failure && !cancelled) {
       emit(
         session,
@@ -1667,6 +1689,7 @@ export function createOpencodeRuntime(
           : session.interactions.size > 0
             ? 'question'
             : 'done'
+      if (verdict === 'done' && readsAsPlan(session.lastText)) plan = session.lastText
       emit(
         session,
         { t: 'turn', ev: { ev: 'completed', turnEpoch: session.turnEpoch, verdict } },
@@ -1685,6 +1708,9 @@ export function createOpencodeRuntime(
 
     for (const wake of [...session.idleWaiters]) wake()
     session.idleWaiters.clear()
+    // One turn's plan: a `!command` turn after it must not bring it back.
+    session.lastText = undefined
+    if (session.plan.turnEnded(plan)) return
     void drainQueue(session)
   }
 
@@ -1927,6 +1953,11 @@ export function createOpencodeRuntime(
     // the session's `podium-system` instructions entry.
     const system = instructionsText(session.spec)
     session.observedConfiguration = undefined
+    if (!steer) session.lastText = undefined
+    // OpenCode's plan mode is its `plan` agent, named per prompt and kept until another is
+    // named, so leaving names `build`. A session never put in plan mode names neither.
+    const agent =
+      session.plan.chosen === undefined ? undefined : session.plan.mode ? 'plan' : 'build'
     const epochBeforePrompt = session.turnEpoch
     onTypingStarted?.()
     // ONLY AN IMAGE IS A FILE PART (POD-6093). opencode 1.18.35 hands a file
@@ -1958,6 +1989,7 @@ export function createOpencodeRuntime(
       // POD-3081 made the sticky half real, which makes the two halves of the
       // precedence rule worth stating identically.
       variant: effort ?? '',
+      ...(agent ? { agent } : {}),
       ...(system ? { system } : {}),
       ...(steer ? { delivery: 'steer' as const } : {}),
     })
@@ -2703,6 +2735,11 @@ export function createOpencodeRuntime(
             ? { ok: false, reason: 'already-answered' }
             : { ok: false, reason: 'unknown-interaction' }
         }
+        if (session.plan.owns(interactionId)) {
+          const outcome = await session.plan.answer(interactionId, answer, answeredByOf(options))
+          if (outcome.ok) session.answered.add(interactionId)
+          return outcome
+        }
         const action = answerAction(ask, normalizeAnswer(ask, answer))
         if (action.call === 'refuse') {
           // A refusal here leaves the ask OPEN, which is the point: the session
@@ -2732,16 +2769,7 @@ export function createOpencodeRuntime(
           return { ok: false, reason: 'delivery-failed', detail: String(err) }
         }
         session.answered.add(interactionId)
-        closeAsk(
-          session,
-          interactionId,
-          iso(),
-          options?.principal?.kind === 'agent'
-            ? 'agent'
-            : options?.principal?.kind === 'system'
-              ? 'policy'
-              : 'human',
-        )
+        closeAsk(session, interactionId, iso(), answeredByOf(options))
         return { ok: true }
       },
 
@@ -2967,6 +2995,7 @@ export function createOpencodeRuntime(
           checks: OPENCODE_CONFIGURE_CHECKS,
         })
         if (!('ok' in decision)) return decision
+        if (request.planMode !== undefined) session.plan.set(PlanModeChoice.parse(request.planMode))
         session.spec = { ...session.spec, model: decision.policy }
         persist(session)
         return { ok: true as const }
@@ -3112,6 +3141,24 @@ export function createOpencodeRuntime(
       interruptPending: false,
       interruptRequest: undefined,
       interactions: new Map(),
+      lastText: undefined,
+      plan: new PlanGate({
+        sessionId: input.sessionId,
+        port: host.planModes,
+        initial: input.spec.posture?.plan,
+        now: iso,
+        mintId: () => `opencode-plan-${globalThis.crypto.randomUUID()}`,
+        source: 'protocol',
+        raise: (interaction) => openAsk(session, interaction, iso()),
+        settle: (id, by) => {
+          closeAsk(session, id, iso(), by)
+          void drainQueue(session)
+        },
+        send: async (text) => {
+          const turn: TurnInput = { text }
+          await deliver(session, turn, promptIdsFor(turn, session), 'human')
+        },
+      }),
       answered: new Set(),
       messages: new Map(),
       executionBatches: { steps: new Map(), parts: new Map() },

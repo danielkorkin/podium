@@ -46,7 +46,7 @@ import { commandExecution, executionOutput } from '../../../adapters/shared/exec
 
 import { isUsageLimitText, type TranscriptItem } from '@podium/model'
 import type { AgentStateEvent } from '../../../agent-state/types.js'
-import type { InteractionAnswer, PendingInteraction, Refusal } from '../../host.js'
+import type { InteractionAnswer, PendingInteraction, QuestionPrompt, Refusal } from '../../host.js'
 import {
   type CodexApprovalDecision,
   type CodexCommandApprovalParams,
@@ -208,8 +208,13 @@ export function threadItemToItems(
       const { text, visibility } = codexReasoningText(item.summary, item.content)
       return [{ id: item.id, role: 'thinking', ...ts, text, thinking: { visibility } }]
     }
+    case 'plan': {
+      // The plan a Plan-mode turn proposes (POD-120): its own item, taken out of the message.
+      const text = str(item.text)?.trim()
+      return text ? [{ id: item.id, role: 'assistant', ...ts, text }] : []
+    }
     default:
-      // plan, sleep, imageView, subAgentActivity, contextCompaction,
+      // sleep, imageView, subAgentActivity, contextCompaction,
       // enteredReviewMode … — no observed rendering, so no invented one.
       return []
   }
@@ -660,3 +665,76 @@ const mismatch = (askKind: string, answerKind: string): CodexAnswerAction => ({
     detail: `answer of kind '${answerKind}' cannot answer a '${askKind}' ask`,
   },
 })
+
+// ---------------------------------------------------------------------------
+// Plan mode's questions (POD-120)
+// ---------------------------------------------------------------------------
+
+/** One question of `item/tool/requestUserInput`, as 0.156.1's schema states it. */
+interface CodexUserInputQuestion {
+  id: string
+  header?: string
+  question: string
+  isOther: boolean
+  options: { label: string; description?: string }[]
+}
+
+/** The questions Codex asks, or none when the params name no question. */
+export function userInputQuestions(params: unknown): CodexUserInputQuestion[] {
+  const raw = isRecord(params) && Array.isArray(params.questions) ? params.questions : []
+  return raw.filter(isRecord).flatMap((entry) => {
+    const id = str(entry.id)
+    const question = str(entry.question)
+    if (!id || !question) return []
+    const header = str(entry.header)
+    const options = (Array.isArray(entry.options) ? entry.options : [])
+      .filter(isRecord)
+      .flatMap((option) => {
+        const label = str(option.label)
+        const description = str(option.description)
+        return label ? [{ label, ...(description ? { description } : {}) }] : []
+      })
+    return [
+      {
+        id,
+        question,
+        ...(header ? { header } : {}),
+        // With no option to pick, the person's own words are the only answer.
+        isOther: entry.isOther === true || options.length === 0,
+        options,
+      },
+    ]
+  })
+}
+
+export function userInputPrompts(questions: readonly CodexUserInputQuestion[]): QuestionPrompt[] {
+  return questions.map((q) => ({
+    question: q.question,
+    ...(q.header ? { header: q.header } : {}),
+    multiSelect: false,
+    ...(q.isOther ? { otherIndex: q.options.length + 1 } : {}),
+    previewLayout: false,
+    options: q.options,
+  }))
+}
+
+/** Codex's response for the person's picks, or undefined while a question has no answer. */
+export function userInputResponse(
+  questions: readonly CodexUserInputQuestion[],
+  answer: InteractionAnswer,
+): { answers: Record<string, { answers: string[] }> } | undefined {
+  if (answer.kind !== 'question') return undefined
+  const answers: Record<string, { answers: string[] }> = {}
+  for (const [index, question] of questions.entries()) {
+    const picked = answer.selections[index]
+    const chosen = (picked?.optionIndices ?? []).flatMap((n) => {
+      const label = question.options[n - 1]?.label
+      return label ? [label] : []
+    })
+    const text = picked?.text?.trim()
+    if (text) chosen.push(text)
+    if (chosen.length === 0) return undefined
+    answers[question.id] = { answers: chosen }
+  }
+  return { answers }
+}

@@ -20,7 +20,7 @@ export function claudeSdkCapabilities(): DriverCapabilities {
     },
     interrupt: { fenceOnProviderConfirmation: true },
     interactions: supported({
-      kinds: ['permission'],
+      kinds: ['permission', 'question', 'plan-approval'],
       source: 'sdk-callback',
       answerable: 'structured',
       atLeastOnce: false,
@@ -52,7 +52,7 @@ export function claudeSdkCapabilities(): DriverCapabilities {
      * NOT here — see `runtime.configure()` for why a permission field must not
      * be reachable through a settings verb.
      */
-    configure: supported({ fields: ['model', 'effort'], effective: 'next-turn' }),
+    configure: supported({ fields: ['model', 'effort', 'planMode'], effective: 'next-turn' }),
     usage: unsupported('the current SDK result mapping does not retain normalized usage'),
     openUrl: unsupported('the SDK host does not publish browser-open intents'),
     title: unsupported('the SDK host does not publish a session title'),

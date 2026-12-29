@@ -6,6 +6,7 @@ import { type JSX, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAnswerSession } from './answer-session'
+import { PlanApprovalCard } from './PlanApprovalCard'
 import { usePoolInteractionCards } from './use-pool-notices'
 
 /**
@@ -42,12 +43,17 @@ type BarProps = {
   compact?: boolean
   /** The offer for a used-up plan is on screen for this session (POD-20). */
   limitOfferShown?: boolean
+  /** Where a plan's file links open. */
+  cwd?: string
+  openFile?: (sessionId: SessionId, path: string) => void
 }
 
 export function PendingInteractionBar({
   sessionId,
   compact,
   limitOfferShown = false,
+  cwd,
+  openFile,
 }: BarProps): JSX.Element | null {
   const cards = usePoolInteractionCards(sessionId)
   const answerSession = useAnswerSession()
@@ -55,17 +61,29 @@ export function PendingInteractionBar({
 
   return (
     <div className={cn('relative z-[1] pt-2', compact ? 'px-3' : 'chat-composer-dock')}>
-      <div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto overscroll-contain">
-        {cards.map((card) => (
-          <InteractionPrompt
-            key={card.id}
-            card={card}
-            showTime={cards.length > 1}
-            sessionId={sessionId}
-            answerSession={answerSession}
-            limitOfferShown={limitOfferShown}
-          />
-        ))}
+      <div className="flex max-h-[40dvh] flex-col has-data-[kind=plan-approval]:max-h-[62dvh] gap-2 overflow-y-auto overscroll-contain">
+        {cards.map((card) =>
+          card.plan !== undefined ? (
+            <PlanApprovalCard
+              key={card.id}
+              card={card}
+              plan={card.plan}
+              sessionId={sessionId}
+              answerSession={answerSession}
+              {...(cwd !== undefined ? { cwd } : {})}
+              {...(openFile ? { openFile } : {})}
+            />
+          ) : (
+            <InteractionPrompt
+              key={card.id}
+              card={card}
+              showTime={cards.length > 1}
+              sessionId={sessionId}
+              answerSession={answerSession}
+              limitOfferShown={limitOfferShown}
+            />
+          ),
+        )}
       </div>
     </div>
   )

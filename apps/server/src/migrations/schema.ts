@@ -125,6 +125,7 @@ import type {
   MessageDeliveryStatus,
   MessageHeld,
   MutationId,
+  PlanMode,
   RepoId,
   SessionId,
   ThreadId,
@@ -275,6 +276,12 @@ export const sessions = sqliteTable(
      */
     observedMode: text('observed_mode'),
     launchPostureJson: text('launch_posture_json'),
+    /**
+     * THE SESSION PLANS BEFORE IT BUILDS (POD-120): `review` waits for the person's approval of
+     * the plan, `auto` starts on it. Set at birth by the launch, then by its machine's
+     * `sessionPlanMode` report. NULL = off, or a row from before the column.
+     */
+    planMode: text('plan_mode').$type<PlanMode>(),
     handoffTargetMachineId: text('handoff_target_machine_id').$type<MachineId>(),
     /**
      * WHETHER THIS LAUNCH EVER HAD A NATIVE CONVERSATION (POD-2392).

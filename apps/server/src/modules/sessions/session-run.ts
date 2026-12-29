@@ -842,6 +842,7 @@ export class SessionRun {
             : await this.ports.launchConfig.startPosture({
                 harness: session.agentKind,
                 ownerUserId: session.ownerUserId,
+                ...(session.planMode ? { plan: session.planMode } : {}),
                 ...(session.issueId ? { issueId: session.issueId } : {}),
                 cwd: msg.cwd,
                 machineId,

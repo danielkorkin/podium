@@ -15,6 +15,8 @@ import type {
   IssueId,
   LaunchPostureReport,
   MachineId,
+  PlanMode,
+  PlanModeChoice,
   ResumeRef,
   SessionId,
   SessionMeta,
@@ -145,6 +147,8 @@ export interface SessionInit {
   /** The harness-reported mode and the last launch's applied terms (POD-6858). */
   observedMode?: string
   launchPosture?: LaunchPostureReport
+  /** It plans before it builds (POD-120). */
+  planMode?: PlanMode
   handoffTargetMachineId?: MachineId
   /** Explicit issue attachment (issue-as-workspace). Absent = unattached. */
   issueId?: IssueId
@@ -279,6 +283,7 @@ export interface SessionDurableState {
   observedEffort: string | undefined
   observedMode: string | undefined
   launchPosture: LaunchPostureReport | undefined
+  planMode: PlanMode | undefined
   requestedModel: string | undefined
   requestedEffort: string | undefined
   effectiveAuth: EffectiveAuth | undefined
@@ -469,6 +474,8 @@ export class Session {
   /** The permission mode the HARNESS reports it is in (POD-6858 Task 11),
    *  learned from its own records. Stored, like the observed model. */
   observedMode: string | undefined
+  /** It plans before it builds (POD-120): the launch's choice, then its machine's report. */
+  planMode: PlanMode | undefined
   /** What the last launch asked for and could not meet, as the daemon reported
    *  it before the process started (POD-6858 Task 11). Stored: it describes
    *  the session until it launches again. */
@@ -857,6 +864,7 @@ export class Session {
     this.observedEffort = d.observedEffort
     this.observedMode = d.observedMode
     this.launchPosture = d.launchPosture
+    this.planMode = d.planMode
     this.handoffTargetMachineId = d.handoffTargetMachineId
     this.effectiveAuth = d.effectiveAuth
     this.credentialMismatch = d.credentialMismatch
@@ -1046,6 +1054,15 @@ export class Session {
     return true
   }
 
+  /** Adopt whether the session plans before it builds (POD-120). Returns true when it
+   *  actually changed. A new launch keeps it: the launch reads it from here. */
+  setPlanMode(planMode: PlanModeChoice, d: SessionDurableFields = this): boolean {
+    const next = planMode === 'off' ? undefined : planMode
+    if (next === d.planMode) return false
+    d.planMode = next
+    return true
+  }
+
   /**
    * Adopt a launch's applied terms (POD-6858 Task 11), or drop the previous
    * launch's with `undefined` when a new launch decision is announced. A new
@@ -1197,6 +1214,7 @@ export class Session {
       observedEffort: this.observedEffort,
       observedMode: this.observedMode,
       launchPosture: this.launchPosture ? structuredClone(this.launchPosture) : undefined,
+      planMode: this.planMode,
       requestedModel: this.requestedModel,
       requestedEffort: this.requestedEffort,
       effectiveAuth: this.effectiveAuth ? structuredClone(this.effectiveAuth) : undefined,
@@ -1283,6 +1301,7 @@ export class Session {
     this.observedEffort = state.observedEffort
     this.observedMode = state.observedMode
     this.launchPosture = state.launchPosture ? structuredClone(state.launchPosture) : undefined
+    this.planMode = state.planMode
     this.requestedModel = state.requestedModel
     this.requestedEffort = state.requestedEffort
     this.effectiveAuth = state.effectiveAuth ? structuredClone(state.effectiveAuth) : undefined

@@ -139,6 +139,7 @@ export function createDaemonHostConfig(input: {
       model: machineReportsOf(reportStore).kinds.sessionModel,
       mode: machineReportsOf(reportStore).kinds.sessionMode,
       color: machineReportsOf(reportStore).kinds.sessionColor,
+      planMode: machineReportsOf(reportStore).kinds.sessionPlanMode,
     },
     sessionContextUse: contextUse,
     heldSessionStore: openHeldSessionStore(reportStore.db, reportStore),

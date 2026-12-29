@@ -360,6 +360,7 @@ always the authenticated machine. The default body limit is 64 KiB
 | sessionContextUse | :318 | :148 | session, owned | 1 KiB |
 | sessionModel | :328 | :170 | session, owned | `SESSION_MODEL_REPORT_MAX_BYTES` |
 | sessionMode | :335 | :179 | session, owned | `SESSION_FACT_REPORT_MAX_BYTES` |
+| sessionPlanMode | `definitions.ts` | `session-model-commands.ts` | session, owned | `SESSION_FACT_REPORT_MAX_BYTES` |
 | sessionColor | :342 | :188 | session, owned | `SESSION_FACT_REPORT_MAX_BYTES` |
 | sessionAuth | :349 | :197 | session, owned | 64 KiB |
 | machineInventory | :358 | :235 | machine | `MACHINE_INVENTORY_REPORT_MAX_BYTES` |

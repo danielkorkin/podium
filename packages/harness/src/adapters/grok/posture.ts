@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { optionArgs } from '../../posture.js'
+import { optionArgs, plansAtLaunch } from '../../posture.js'
 import {
   type HomeEdit,
   type LaunchMode,
@@ -59,7 +59,7 @@ export const GROK_PERMISSION_MODES: readonly string[] = [
  */
 export function grokPosture(launch: PostureLaunch, request: PostureRequest): PostureResult {
   const unmet: UnmetRequirement[] = []
-  const mode = permissionMode(request, unmet)
+  const mode = plansAtLaunch(request) ? 'plan' : permissionMode(request, unmet)
   // Managed releases are updated by Podium, in every launch mode (POD-7267).
   if (request.context.installation.provenance === 'managed') {
     launch = { ...launch, env: { ...launch.env, GROK_DISABLE_AUTOUPDATER: '1' } }

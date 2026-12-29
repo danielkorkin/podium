@@ -223,6 +223,7 @@ export function createClaudeSdkSessionRuntime(deps: ClaudeSdkSessionDeps): Daemo
     reportObservedConfiguration: ({ sessionId, model, effort }) =>
       deps.sessionFacts?.model(sessionId, model, effort || undefined),
     reportObservedMode: ({ sessionId, mode }) => deps.sessionFacts?.mode(sessionId, mode),
+    ...(deps.sessionFacts ? { planModes: deps.sessionFacts } : {}),
     // Kept twice: the journal's id is what a daemon restart adopts or resumes, the server's is
     // what a resume or a handoff opens.
     reportConversation({ sessionId, resumeValue }) {

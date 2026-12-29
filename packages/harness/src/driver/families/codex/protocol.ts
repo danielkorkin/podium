@@ -101,6 +101,8 @@ export const CODEX_SERVER_REQUESTS = {
   fileChangeApproval: 'item/fileChange/requestApproval',
   permissionsApproval: 'item/permissions/requestApproval',
   elicitation: 'mcpServer/elicitation/request',
+  /** A question for the person (POD-120): Codex asks it in Plan mode only. */
+  userInput: 'item/tool/requestUserInput',
 } as const
 
 // ---------------------------------------------------------------------------

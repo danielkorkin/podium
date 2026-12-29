@@ -2438,6 +2438,12 @@ export interface HarnessCapabilities {
   argvPrompt: boolean
   /** How a reasoning-effort override reaches the CLI. */
   effortFlag: 'effort' | 'codex-config' | 'variant' | 'none'
+  /**
+   * Its own plan mode (POD-120): research, then a plan, before any change. `turns`: every
+   * launch takes it, a one-shot turn too. `sessions`: only over the program's session protocol.
+   * `none`: it has no plan mode, and Podium offers none.
+   */
+  planMode: 'turns' | 'sessions' | 'none'
   /** Has a native extra-system-prompt flag. */
   systemPromptFlag: boolean
   /** An interactive launch accepts a caller-chosen id for a NEW conversation

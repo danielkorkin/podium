@@ -337,6 +337,7 @@ export class PoolLaunches {
       ...(args.firstPrompt ? { firstPrompt: args.firstPrompt } : {}),
       ...(args.model ? { model: args.model } : {}),
       ...(args.effort ? { effort: args.effort } : {}),
+      ...(args.planMode ? { planMode: args.planMode } : {}),
       ...(args.requestedDriverId !== undefined
         ? { requestedDriverId: args.requestedDriverId }
         : {}),
@@ -365,6 +366,7 @@ export class PoolLaunches {
       ...(args.firstPrompt ? { firstPrompt: args.firstPrompt } : {}),
       ...(args.model ? { model: args.model } : {}),
       ...(args.effort ? { effort: args.effort } : {}),
+      ...(args.planMode ? { planMode: args.planMode } : {}),
       ...(args.requestedDriverId !== undefined
         ? { requestedDriverId: args.requestedDriverId }
         : {}),
@@ -409,6 +411,7 @@ export class PoolLaunches {
       ...(args.inheritAgent ? { inheritAgent: true } : {}),
       ...(args.model !== undefined ? { model: args.model } : {}),
       ...(args.effort !== undefined ? { effort: args.effort } : {}),
+      ...(args.planMode ? { planMode: args.planMode } : {}),
       ...(args.priority !== undefined ? { priority: args.priority } : {}),
       ...(args.stage !== undefined ? { stage: args.stage } : {}),
       ...(args.githubIssueUrl !== undefined ? { githubIssueUrl: args.githubIssueUrl } : {}),

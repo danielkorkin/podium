@@ -152,6 +152,8 @@ function sessionWorld(
       mode: (sessionId, mode) => factsOf(sent).push({ fact: 'mode', sessionId, mode }),
       title: (sessionId, _agentKind, title) =>
         factsOf(sent).push({ fact: 'title', sessionId, title }),
+      planMode: () => undefined,
+      setPlanMode: () => {},
     },
     emitBind: (bind) => {
       sent.push({ type: 'bind', ...bind })

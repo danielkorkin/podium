@@ -330,6 +330,7 @@ export const codexManifest: AgentManifest = {
   capabilities: {
     argvPrompt: true,
     effortFlag: 'codex-config',
+    planMode: 'sessions',
     systemPromptFlag: false,
     newSessionIdFlag: false,
     quota: true,

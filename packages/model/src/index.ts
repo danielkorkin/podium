@@ -109,6 +109,7 @@ export * from './entities/message-record-row'
 // The per-person notice inbox (credential management spec §13, POD-6881).
 export * from './entities/notice'
 export * from './entities/pending-interaction-row'
+export * from './entities/plan-mode'
 export * from './entities/repo'
 export * from './entities/saved-prompt'
 export * from './entities/session'

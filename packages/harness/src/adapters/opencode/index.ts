@@ -50,6 +50,7 @@ export const opencodeManifest: AgentManifest = {
   capabilities: {
     argvPrompt: true,
     effortFlag: 'variant',
+    planMode: 'turns',
     systemPromptFlag: false,
     // OpenCode 2 only, so `newSessionId` below decides by version.
     newSessionIdFlag: false,

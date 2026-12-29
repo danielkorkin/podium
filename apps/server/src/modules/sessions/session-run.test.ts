@@ -518,6 +518,17 @@ describe('the start material', () => {
     // Nothing chosen: no terms are sent, and the daemon's default applies.
     expect(await ask(o, command.id, id, 's1')).not.toHaveProperty('posture')
 
+    // Planning first (POD-120) reaches the start, and ends with the plan.
+    const plan = async (planMode: 'review' | 'off') =>
+      await reportToServer(o.reg, o.machineId, 'sessionPlanMode', { sessionId: id, planMode })
+    await plan('review')
+    expect((await ask(o, command.id, id, 's-plan')).posture).toEqual({
+      mode: 'autonomous',
+      plan: 'review',
+    })
+    await plan('off')
+    expect(await ask(o, command.id, id, 's-built')).not.toHaveProperty('posture')
+
     const repoId = await o.store.repos.resolveRepoIdForPath('/p', o.machineId)
     const other = {
       repoId: asRepoId('another-project'),

@@ -56,6 +56,7 @@ import { SESSION_FLAT_PROVENANCE_SHAPE } from '../provenance/envelope'
 import { AgentRoute } from '../settings/agent-rules'
 import { boundedArray, WIRE_FRAME_LIST_MAX, WIRE_SHORT_LIST_MAX } from '../wire-bounds'
 import { AgentKind, DriverFamilyWire } from './agent'
+import { PlanMode } from './plan-mode'
 
 // ---------------------------------------------------------------------------
 // Terminal value objects
@@ -669,6 +670,8 @@ export const SessionMetaEntity = z.object({
    *  harness reports one; the chip then falls back to
    *  `launchPosture.requestedMode`. */
   observedMode: z.string().optional(),
+  /** The session is planning before it builds (POD-120): see {@link PlanMode}. Absent: off. */
+  planMode: PlanMode.optional(),
   /** What this session's last launch asked for and could not meet, as the
    *  daemon reported it before the process started (POD-6858 Task 11). One
    *  notice per `unmet` entry. Replaced by the next launch's report. */

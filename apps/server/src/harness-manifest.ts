@@ -14,6 +14,7 @@ export {
   harnessCapabilitiesFor,
   harnessComposerReadiness,
   harnessDisplayName,
+  harnessHasPlanMode,
   harnessInterrupt,
   harnessNeedsSubmitVerification,
   harnessObservationProvider,

@@ -97,6 +97,9 @@ function assembleDescriptor(manifest: AgentManifest): HarnessDescriptorWire {
       systemPrompt: manifest.capabilities.systemPromptFlag,
       subagentModel: manifest.capabilities.subagentModelEnv,
       thinking: manifest.capabilities.thinking,
+      ...(manifest.capabilities.planMode === 'none'
+        ? {}
+        : { planMode: manifest.capabilities.planMode === 'turns' ? 'launch' : 'chat' }),
     },
     catalog: {
       models: catalog.models.map((model) => ({ ...model })),

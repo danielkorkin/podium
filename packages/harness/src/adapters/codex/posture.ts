@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { optionArgs } from '../../posture.js'
+import { optionArgs, plansAtLaunch } from '../../posture.js'
 import {
   type HomeEdit,
   type LaunchMode,
@@ -118,6 +118,15 @@ export function codexPosture(launch: PostureLaunch, request: PostureRequest): Po
         reason: `Codex ${version ? `version "${version}"` : 'of unknown version'} is not measured to take trust for Podium's hooks per launch (from ${dotted(LAUNCH_HOOK_TRUST_SINCE)}), so it may ask to review them at startup`,
       })
     }
+  }
+
+  // Codex has a plan mode only in its session protocol (`collaborationMode`), which the engine's
+  // driver sends with each turn; no launch flag names it.
+  if (plansAtLaunch(request)) {
+    unmet.push({
+      requirement: 'autonomy',
+      reason: 'Codex takes no plan mode at launch; press Shift+Tab in its terminal to plan first',
+    })
   }
 
   const ruleEdit = podiumRuleEdit(request)

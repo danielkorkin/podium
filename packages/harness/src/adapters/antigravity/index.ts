@@ -52,6 +52,7 @@ export const antigravityManifest: AgentManifest = {
   capabilities: {
     argvPrompt: true,
     effortFlag: 'effort',
+    planMode: 'turns',
     systemPromptFlag: false,
     newSessionIdFlag: false,
     quota: true,

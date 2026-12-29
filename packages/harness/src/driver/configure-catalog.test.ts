@@ -65,9 +65,21 @@ describe('configureFieldsForDriver', () => {
     expect(configureFieldsForDriver(driverId)).toEqual(declaredFields(capabilities()))
   })
 
-  it('reports Grok model and effort alongside its permission mode', () => {
-    expect(configureFieldsForDriver('grok-acp')).toEqual(['model', 'effort', 'permissionMode'])
+  it('reports Grok model and effort alongside its permission and plan mode', () => {
+    expect(configureFieldsForDriver('grok-acp')).toEqual([
+      'model',
+      'effort',
+      'permissionMode',
+      'planMode',
+    ])
     expect(configureFieldsForDriver('opencode-server')).toContain('model')
+  })
+
+  it('offers plan mode on every driver that can ask about the plan (POD-120)', () => {
+    for (const driver of ['claude-sdk', 'codex-app-server', 'opencode-server', 'grok-acp'])
+      expect(configureFieldsForDriver(driver), driver).toContain('planMode')
+    // Its turns are the server's to start, so an approved plan could not go on by itself.
+    expect(configureFieldsForDriver('headless', 'cursor')).not.toContain('planMode')
   })
 
   it('reports NOTHING for either terminal driver, and the real factory agrees', () => {

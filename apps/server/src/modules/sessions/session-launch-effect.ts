@@ -335,6 +335,7 @@ async function spawnAgentNow(
     ...(input.initialPrompt ? { initialPrompt: input.initialPrompt } : {}),
     ...(input.model !== undefined ? { model: input.model } : {}),
     ...(input.effort !== undefined ? { effort: input.effort } : {}),
+    ...(input.planMode !== undefined ? { planMode: input.planMode } : {}),
     ...(input.forceUnknownModel ? { forceUnknownModel: true } : {}),
     ...(input.issueId !== undefined ? { issueId: input.issueId } : {}),
     ...(input.title !== undefined ? { title: input.title } : {}),

@@ -214,6 +214,12 @@ export interface FakeAppServer {
   askPermissionsApproval(): string
   /** Raise an MCP elicitation request. */
   askElicitation(message?: string): string
+  /** Plan mode's question to the person (POD-120), in 0.156.1's schema shape. */
+  askUserInput(questions: readonly Record<string, unknown>[]): string
+  /** The plan a Plan-mode turn proposes, as its own finished item (POD-120). */
+  emitPlan(text: string): void
+  /** The params of every accepted `turn/start`, in order. */
+  turnStartParams: Record<string, unknown>[]
   /** Answers received for server→client requests, by request id. */
   answers: Map<number, unknown>
   /** Drive the open turn to completion with a verdict Codex would report. A
@@ -393,6 +399,7 @@ export function startFakeAppServer(options: FakeAppServerOptions = {}): FakeAppS
     lastTurnModel: undefined,
     steers: 0,
     clientUserMessageIds: [],
+    turnStartParams: [],
     resumes: 0,
     answers: new Map(),
     optedOutOfDeltas: false,
@@ -470,6 +477,26 @@ export function startFakeAppServer(options: FakeAppServerOptions = {}): FakeAppS
         requestedSchema: { type: 'object', properties: {} },
       })
       return String(id)
+    },
+    askUserInput(questions) {
+      const id = nextRequestId++
+      request(id, 'item/tool/requestUserInput', {
+        threadId: server.threadId ?? 'thr-0',
+        turnId: openTurn ?? pendingTurn,
+        itemId: 'ask-1',
+        questions,
+        isBlocking: true,
+        autoResolutionMs: null,
+      })
+      return String(id)
+    },
+    emitPlan(text) {
+      const turnId = openTurn ?? pendingTurn
+      notify('item/completed', {
+        threadId: server.threadId,
+        turnId,
+        item: { type: 'plan', id: `plan-${turnId}`, text },
+      })
     },
     completeTurn(status = 'completed', errorMessage = 'provider exploded') {
       const turnId = openTurn ?? pendingTurn
@@ -877,6 +904,7 @@ export function startFakeAppServer(options: FakeAppServerOptions = {}): FakeAppS
           server.openForeignTurn()
         }
         server.turnStarts += 1
+        server.turnStartParams.push(params)
         server.clientUserMessageIds.push({ method: 'turn/start', id: clientIdOf(params) })
         if (openTurn) {
           /**

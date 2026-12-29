@@ -103,6 +103,12 @@ export function askUserQuestionReply(
   }
 }
 
+/** The plan an `ExitPlanMode` call carries (POD-120), when it carries one. */
+export function exitPlanText(input: unknown): string | undefined {
+  const plan = isRecord(input) ? input.plan : undefined
+  return typeof plan === 'string' && plan.trim() ? plan : undefined
+}
+
 /** The `path` an `EnterWorktree` call names, when it names one. */
 export function enterWorktreePath(input: unknown): string | undefined {
   const path = isRecord(input) ? input.path : undefined

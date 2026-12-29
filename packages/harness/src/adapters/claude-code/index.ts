@@ -68,6 +68,7 @@ export const claudeCodeManifest: AgentManifest = {
   capabilities: {
     argvPrompt: true,
     effortFlag: 'effort',
+    planMode: 'turns',
     systemPromptFlag: true,
     newSessionIdFlag: false,
     quota: true,

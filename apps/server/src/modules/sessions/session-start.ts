@@ -60,7 +60,7 @@ import { TRPCError } from '@trpc/server'
  */
 
 import { randomUUID } from 'node:crypto'
-import type { AgentRoute, Attribution, ResumeRef } from '@podium/model'
+import type { AgentRoute, Attribution, PlanMode, ResumeRef } from '@podium/model'
 import {
   AgentKind,
   type AgentSetupFields,
@@ -90,7 +90,11 @@ import {
 } from '@podium/protocol/daemon'
 import { resolveRole } from '@podium/runtime'
 import type { WriteScope } from '@podium/sync'
-import { harnessSupportsEffort, harnessSupportsInitialPrompt } from '../../harness-manifest'
+import {
+  harnessHasPlanMode,
+  harnessSupportsEffort,
+  harnessSupportsInitialPrompt,
+} from '../../harness-manifest'
 import { type ResolvedLaunchSelection, resolveLaunchSelection } from '../../model-validation'
 import { soleMemberFor } from '../../sole-member'
 import type { SessionRow, SessionStore } from '../../store'
@@ -287,6 +291,8 @@ export interface SessionStartInput {
    *  owner's default for the harness, then none (credential management §9). */
   credentialId?: CredentialId | null
   forceUnknownModel?: boolean
+  /** It plans before it builds (POD-120). */
+  planMode?: PlanMode
   /** Server-internal issue launch answer, already vetted before workflow mutations. */
   launchSelection?: Pick<ResolvedLaunchSelection, 'model' | 'effort' | 'forced'>
   spawnedBy?: string
@@ -706,6 +712,7 @@ export class SessionStart {
       ...(useArgv ? { initialPrompt: taskPrompt } : {}),
       ...(input.workflowRevisionId ? { workflowRevisionId: input.workflowRevisionId } : {}),
       launchSelection: selection,
+      ...(input.planMode && harnessHasPlanMode(agentKind) ? { planMode: input.planMode } : {}),
       ...(input.credentialId !== undefined ? { credentialId: input.credentialId } : {}),
       ...(input.loginHarness ? { loginHarness: input.loginHarness } : {}),
       ...(input.loginHome ? { loginHome: input.loginHome } : {}),
@@ -846,6 +853,7 @@ export class SessionSpawn {
     workflowRevisionId?: string
     model?: string
     effort?: string
+    planMode?: PlanMode
     launchSelection?: Pick<ResolvedLaunchSelection, 'model' | 'effort' | 'forced'>
     credentialId?: CredentialId | null
     spawnedBy?: string
@@ -994,6 +1002,7 @@ export class SessionSpawn {
       title: input.title || machinePathBasename(input.cwd) || input.cwd,
       ...(launch.model ? { model: launch.model } : {}),
       ...(launch.effort ? { effort: launch.effort } : {}),
+      ...(input.planMode ? { planMode: input.planMode } : {}),
       ...(named.credentialId ? { credentialId: named.credentialId } : {}),
       ...(input.loginHarness ? { loginHarness: input.loginHarness } : {}),
       origin: input.origin,

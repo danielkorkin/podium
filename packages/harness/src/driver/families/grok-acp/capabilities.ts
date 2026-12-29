@@ -17,7 +17,8 @@ export function grokAcpCapabilities(): DriverCapabilities {
     },
     interrupt: { fenceOnProviderConfirmation: true },
     interactions: supported({
-      kinds: ['permission'],
+      // `plan-approval` is the driver's own ask at the end of a planning turn (POD-120).
+      kinds: ['permission', 'plan-approval'],
       source: 'protocol',
       answerable: 'structured',
       atLeastOnce: false,
@@ -47,7 +48,10 @@ export function grokAcpCapabilities(): DriverCapabilities {
 
     /** Model and effort are journalled and sent through session/set_model
      *  before each prompt. Permission mode uses session/set_mode. */
-    configure: supported({ fields: ['model', 'effort', 'permissionMode'], effective: 'next-turn' }),
+    configure: supported({
+      fields: ['model', 'effort', 'permissionMode', 'planMode'],
+      effective: 'next-turn',
+    }),
     usage: supported({ perTurn: true }),
     openUrl: unsupported('Grok ACP publishes no core browser-open notification'),
     title: supported({ source: 'transcript' }),

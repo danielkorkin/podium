@@ -63,6 +63,7 @@ export function createGrokSessionRuntime(deps: GrokSessionDeps): DaemonGrokRunti
       // correction, so the port is wired HERE, next to `send` (POD-2297).
       onQueueAbandoned: reportQueueAbandonment(deps.facts.harnessKind, deps.send),
       ...(deps.askUserGate ? { askUserGate: deps.askUserGate } : {}),
+      ...(deps.sessionFacts ? { planModes: deps.sessionFacts } : {}),
     },
     deps.driverSlots,
   )

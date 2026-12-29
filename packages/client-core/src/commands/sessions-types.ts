@@ -1,4 +1,11 @@
-import type { IssueId, MachineId, MutationId, SessionId, WorkState } from '@podium/model'
+import type {
+  IssueId,
+  MachineId,
+  MutationId,
+  PlanModeChoice,
+  SessionId,
+  WorkState,
+} from '@podium/model'
 import type { PodiumClientApi } from '../api'
 import type {
   AgentSwitchChoice,
@@ -79,12 +86,15 @@ export interface SessionsCommands<_TApi extends PodiumClientApi = PodiumClientAp
    */
   interrupt: (sessionId: SessionId, args: { turn?: string; messageId?: string }) => Promise<string>
   /**
-   * Change a running session's model or effort (POD-6523): a
+   * Change a running session's model, effort or plan mode (POD-6523, POD-120): a
    * `session.configure` effect record with the patch. Resolves once it is
    * durably queued, with its id; the session model reads its progress and the
    * driver's answer (`configureChange`) from the record, on every device.
    */
-  configure: (sessionId: SessionId, patch: { model?: string; effort?: string }) => Promise<string>
+  configure: (
+    sessionId: SessionId,
+    patch: { model?: string; effort?: string; planMode?: PlanModeChoice },
+  ) => Promise<string>
   /**
    * Compact a running session's context now (POD-7657): a `session.compact`
    * effect record. Resolves once it is durably queued, with its id; how the

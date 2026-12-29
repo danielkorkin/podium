@@ -74,6 +74,30 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"sessionId\":\"sessionId\",\"mode\":\"mode\"}"
+    },
+    {
+      "schema": "SessionPlanModeReport",
+      "variant": "minimal",
+      "wire": {
+        "sessionId": "sessionId",
+        "planMode": "off"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"sessionId\":\"sessionId\",\"planMode\":\"off\"}"
+    },
+    {
+      "schema": "SessionPlanModeReport",
+      "variant": "full",
+      "wire": {
+        "sessionId": "sessionId",
+        "planMode": "off"
+      },
+      "parseAdded": {},
+      "parseChanged": {},
+      "parseDropped": {},
+      "encoded": "{\"sessionId\":\"sessionId\",\"planMode\":\"off\"}"
     }
   ]
 }

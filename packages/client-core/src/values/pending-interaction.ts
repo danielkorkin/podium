@@ -63,6 +63,9 @@ export interface PendingInteractionCard {
    *  unparseable payload still says a session is blocked, and that sentence is
    *  the whole reason the row exists. */
   readonly detail: string
+  /** The plan to approve, as Markdown (POD-120). A shell that shows it formatted takes changes
+   *  as {@link planChanges}; `detail` is the same text for one that does not. */
+  readonly plan?: string
   readonly actions: readonly PendingInteractionAction[]
   /** Why there is nothing to press, when there is nothing to press. */
   readonly note?: string
@@ -190,19 +193,35 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
     case 'plan-approval':
       return {
         ...base,
-        title: 'Plan awaiting approval',
+        title: 'Plan ready for your approval',
         detail: row.payload.plan.trim() || 'The agent stopped for a verdict on its plan.',
+        ...(row.payload.plan.trim() ? { plan: row.payload.plan.trim() } : {}),
         actions: [
           {
             id: 'approve',
-            label: 'Approve',
+            label: 'Approve and build',
             tone: 'primary',
             answer: { kind: 'plan-approval', decision: 'approve' },
           },
+          // Only where the agent can also stop asking about edits.
+          ...(row.payload.autoAcceptOffered
+            ? [
+                {
+                  id: 'approve-edits',
+                  label: 'Approve, accept all edits',
+                  tone: 'neutral' as const,
+                  answer: {
+                    kind: 'plan-approval' as const,
+                    decision: 'approve' as const,
+                    autoAcceptEdits: true,
+                  },
+                },
+              ]
+            : []),
           {
             id: 'reject',
-            label: 'Not yet',
-            tone: 'danger',
+            label: 'Keep planning',
+            tone: 'neutral',
             answer: { kind: 'plan-approval', decision: 'reject' },
           },
         ],
@@ -415,4 +434,10 @@ function loginDetail(provider: string, reason: string, url?: string): string {
         ? 'needs to be signed in again'
         : 'credential has expired'
   return `${provider} ${why}.${url ? ` Sign in at ${url}, then say so here.` : ''}`
+}
+
+/** The answer that sends a plan back: what to change, or nothing, to just go on planning. */
+export function planChanges(feedback: string): InteractionAnswer {
+  const text = feedback.trim()
+  return { kind: 'plan-approval', decision: 'reject', ...(text ? { feedback: text } : {}) }
 }

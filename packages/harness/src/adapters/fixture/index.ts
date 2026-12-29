@@ -60,6 +60,7 @@ export const fixtureManifest: AgentManifest = {
   capabilities: {
     argvPrompt: true,
     effortFlag: 'effort',
+    planMode: 'none',
     systemPromptFlag: true,
     newSessionIdFlag: false,
     quota: false,

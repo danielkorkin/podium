@@ -239,6 +239,7 @@ export interface IssueDeps {
     agentKind?: string
     model?: string
     effort?: string
+    planMode?: import('@podium/model').PlanMode
     accountId?: AccountId
     /** Deliberately spawn with a model slug the live catalog doesn't list. */
     forceUnknownModel?: boolean
@@ -535,6 +536,8 @@ export interface CreateIssueInput
   /** Internal/server-selected initial stage; callers cannot forge proposal acceptance. */
   stage?: 'proposed' | 'backlog'
   startNow: boolean
+  /** Its first session plans before it builds (POD-120). */
+  planMode?: import('@podium/model').PlanMode
   /** Server-derived ownership and attribution; never accepted from public schemas. */
   ownerUserId?: import('@podium/model').UserId
   visibility?: import('@podium/model').VisibilityClass

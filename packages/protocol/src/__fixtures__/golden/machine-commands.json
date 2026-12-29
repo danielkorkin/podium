@@ -2900,12 +2900,13 @@
         "sessionId": "sessionId",
         "model": "model",
         "effort": "effort",
+        "planMode": "off",
         "notAfter": 1
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"sessionId\":\"sessionId\",\"model\":\"model\",\"effort\":\"effort\",\"notAfter\":1}"
+      "encoded": "{\"sessionId\":\"sessionId\",\"model\":\"model\",\"effort\":\"effort\",\"planMode\":\"off\",\"notAfter\":1}"
     },
     {
       "schema": "SessionConfigureCommandResult",
@@ -2928,13 +2929,14 @@
         "effective": "immediate",
         "granted": {
           "model": "granted.model",
-          "effort": "granted.effort"
+          "effort": "granted.effort",
+          "planMode": "off"
         }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"ok\":true,\"effective\":\"immediate\",\"granted\":{\"model\":\"granted.model\",\"effort\":\"granted.effort\"}}"
+      "encoded": "{\"ok\":true,\"effective\":\"immediate\",\"granted\":{\"model\":\"granted.model\",\"effort\":\"granted.effort\",\"planMode\":\"off\"}}"
     },
     {
       "schema": "SessionCustodyCommandBody",

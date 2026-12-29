@@ -21,6 +21,7 @@ import type { AgentSessionHandle, RuntimeDriver } from '../driver.js'
 import type { RuntimeEvent } from '../events.js'
 import type { SessionSpec } from '../session-spec.js'
 import type { AskUserGate } from './ask-user-gate.js'
+import type { PlanModePort } from './plan-mode.js'
 
 /**
  * WHAT A DRIVER LEARNS ABOUT ITS SESSION THAT THE SERVER KEEPS (POD-8002): the model producing
@@ -29,7 +30,7 @@ import type { AskUserGate } from './ask-user-gate.js'
  * `sessionMode`, `sessionTitle`), which waits on the machine while the link is down; a driver
  * sends no frame for them. A model without an effort keeps the effort last seen.
  */
-export interface SessionFactsPort {
+export interface SessionFactsPort extends PlanModePort {
   model(sessionId: SessionId, model: string, effort?: string): void
   mode(sessionId: SessionId, mode: string): void
   title(sessionId: SessionId, agentKind: HarnessAgent, title: string): void

@@ -264,6 +264,16 @@ export class SessionDaemonProjection {
     )
   }
 
+  /** The `sessionPlanMode` report (POD-120): see {@link reportModel}. */
+  reportPlanMode(
+    machineId: MachineId,
+    report: MachineReportBody<'sessionPlanMode'>,
+  ): Promise<ReportBroadcast | undefined> {
+    return this.reportFact(machineId, report.sessionId, (session, draft) =>
+      session.setPlanMode(report.planMode, draft),
+    )
+  }
+
   /**
    * The harness's sign-in reading (POD-8003), applied in the report batch's transaction. The
    * chosen credential is read here: the server judges the mismatch, never the daemon (ADR 15

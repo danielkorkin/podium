@@ -89,6 +89,7 @@ export const SESSION_COLUMN_OWNER = {
   observedEffort: 'machine',
   observedMode: 'machine',
   launchPostureJson: 'machine',
+  planMode: 'machine',
   effectiveAuth: 'machine',
   credentialMismatch: 'machine',
   boundDriverId: 'machine',

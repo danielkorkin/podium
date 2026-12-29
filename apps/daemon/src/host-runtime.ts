@@ -2088,6 +2088,8 @@ export async function createDaemonHostRuntime(args: {
     sessionFacts: {
       model: facts.model,
       mode: facts.mode,
+      planMode: facts.planMode,
+      setPlanMode: facts.setPlanMode,
       title: (sessionId, agentKind, title) => titles.seen(sessionId, agentKind, title, 'native'),
     } satisfies SessionFactsPort,
   }
@@ -2482,6 +2484,7 @@ export async function createDaemonHostRuntime(args: {
       ? args.testAgentRuntime(ctx.sessions)
       : (args.testAgentRuntime ?? agentRuntime)
   ctx.agentRuntime = closeAgentRuntime as DaemonMachineRuntime
+  ctx.planLaunched = (sessionId) => facts.setPlanMode(sessionId, 'off')
   // Closes the cycle the `let context` declaration above describes. Nothing that
   // binds a session may move above this line — see that comment.
   context = ctx

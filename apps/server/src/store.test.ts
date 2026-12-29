@@ -236,6 +236,7 @@ function row(overrides: Partial<SessionRow> = {}): SessionRow {
     observedEffort: null,
     // The harness-reported mode and the last launch's terms (POD-6858).
     observedMode: null,
+    planMode: null,
     launchPosture: null,
     handoffTargetMachineId: null,
     ...overrides,

@@ -4,6 +4,7 @@ import {
   asSessionId,
   type IssueId,
   type MutationId,
+  type PlanModeChoice,
   type SessionId,
 } from '@podium/model'
 import type { RuntimeAttachmentRef } from '@podium/protocol/daemon'
@@ -66,6 +67,8 @@ export type FirstTaskDraft = {
   agent: IssueAgentKind | ''
   model: string
   effort: string
+  /** It plans before it builds (POD-120). */
+  planMode: PlanModeChoice
   /** Explicit Auto is a draft choice too; untouched Auto may inherit the last launch. */
   launchPickTouched?: boolean
   /** The person chose the agent, model or effort themselves, so their agent rules stay out of
@@ -101,6 +104,7 @@ export const EMPTY_FIRST_TASK_DRAFT: FirstTaskDraft = {
   agent: '',
   model: 'auto',
   effort: 'auto',
+  planMode: 'off',
   launchPickTouched: false,
   launchPicked: false,
   title: '',
@@ -127,6 +131,7 @@ export function readFirstTaskDraft(raw: string | null): FirstTaskDraft {
       agent: typeof value.agent === 'string' ? (issueAgentKind(value.agent) ?? '') : '',
       model: typeof value.model === 'string' && value.model ? value.model : 'auto',
       effort: typeof value.effort === 'string' && value.effort ? value.effort : 'auto',
+      planMode: value.planMode === 'review' || value.planMode === 'auto' ? value.planMode : 'off',
       launchPickTouched:
         value.launchPickTouched === true ||
         (typeof value.model === 'string' && Boolean(value.model) && value.model !== 'auto') ||

@@ -656,6 +656,64 @@ describe('a session below a coordinator is denied the ask-the-user tools', () =>
     expect(w.answers).toEqual([])
   })
 
+  /** POD-120: what Claude 2.1.358 sends when it has a plan, and the three ways on from it. */
+  describe('a finished plan', () => {
+    const plan = { plan: '# Plan\n\n1. Add the flag.', planFilePath: '/tmp/plan.md' }
+    const kept = (value?: 'review' | 'auto') => {
+      const set: string[] = []
+      return {
+        set,
+        planModes: {
+          planMode: () => value,
+          setPlanMode: (_: string, m: string) => void set.push(m),
+        },
+      }
+    }
+
+    it('opens as the plan itself, and an approval lets the work start', async () => {
+      const { set, planModes } = kept('review')
+      const w = await ask(async () => null, 'ExitPlanMode', plan, { planModes })
+      const asked = (await w.asked()).find((e) => e.t === 'interaction' && e.ev.ev === 'asked')
+      expect(asked).toMatchObject({
+        ev: { interaction: { kind: 'plan-approval', payload: { plan: plan.plan } } },
+      })
+      expect(
+        await w.handle.answer('perm-1', { kind: 'plan-approval', decision: 'approve' }),
+      ).toEqual({ ok: true })
+      expect(w.answers).toEqual([
+        { id: 'perm-1', answer: { decision: 'allow-once', setMode: expect.any(String) } },
+      ])
+      expect(set).toEqual(['off'])
+    })
+
+    it('goes back with what to change, still planning', async () => {
+      const { set, planModes } = kept('review')
+      const w = await ask(async () => null, 'ExitPlanMode', plan, { planModes })
+      await w.asked()
+      await w.handle.answer('perm-1', {
+        kind: 'plan-approval',
+        decision: 'reject',
+        feedback: 'keep the old name',
+      })
+      expect(w.answers).toEqual([
+        { id: 'perm-1', answer: { decision: 'deny', feedback: 'keep the old name' } },
+      ])
+      expect(set).toEqual([])
+    })
+
+    it('starts without a card when nobody wanted to be asked', async () => {
+      const { set, planModes } = kept('auto')
+      const w = await ask(async () => null, 'ExitPlanMode', plan, { planModes })
+      await vi.waitFor(() =>
+        expect(w.answers).toEqual([
+          { id: 'perm-1', answer: { decision: 'allow-once', setMode: expect.any(String) } },
+        ]),
+      )
+      expect(set).toEqual(['off'])
+      expect(await w.handle.interactions()).toEqual([])
+    })
+  })
+
   /**
    * POD-9028: allowing AskUserQuestion with its own input tells the model "The
    * user did not answer the questions" (measured, 2.1.351). It opens as the

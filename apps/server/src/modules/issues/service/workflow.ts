@@ -18,6 +18,7 @@ import {
   joinMachinePath,
   type MachineId,
   machinePathsEqual,
+  type PlanMode,
   promptTitle,
   type SessionId,
   type SessionMeta,
@@ -78,6 +79,8 @@ export interface IssueStartOptions {
    *  and PERSISTS onto the issue, so every later spawn on it agrees. */
   model?: string
   effort?: string
+  /** The spawned session plans before it builds (POD-120). Launch-only. */
+  planMode?: PlanMode
   /** Agent profile by name or id (POD-6107); persists onto the issue. */
   agentProfile?: string
   /** The credential the spawned session runs on: a label, an id or `none`
@@ -665,6 +668,7 @@ export class IssueGitWorkflowModule {
         model: selection.model,
         effort: selection.effort,
         ...(selection.forced ? { forceUnknownModel: true } : {}),
+        ...(opts?.planMode ? { planMode: opts.planMode } : {}),
         ...(initialPrompt ? { initialPrompt } : {}),
         ...(launch.agentProfileId ? { agentProfileId: launch.agentProfileId } : {}),
         ...(launch.agentRoute ? { agentRoute: launch.agentRoute } : {}),
@@ -853,6 +857,7 @@ export class IssueGitWorkflowModule {
       ? await this.start(created.id, undefined, {
           ...opts,
           ...(input.startSessionId ? { sessionId: input.startSessionId } : {}),
+          ...(input.planMode ? { planMode: input.planMode } : {}),
         })
       : created
   }

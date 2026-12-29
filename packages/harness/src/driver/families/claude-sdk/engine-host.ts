@@ -29,7 +29,9 @@
 
 import { readFile } from 'node:fs/promises'
 import { createLogger } from '@podium/logger'
-import type { HarnessAgent, SessionId } from '@podium/model'
+import type { HarnessAgent, PlanModeChoice, SessionId } from '@podium/model'
+import type { SessionPosture } from '@podium/protocol'
+import { claudeWorkMode } from '../../../adapters/claude-code/posture.js'
 import type { ContextReadOptions } from '../../../context-types.js'
 import type { HarnessContext } from '../../../harness-context-types.js'
 import { agentTermsFor, type LaunchFolders, launchPosture } from '../../../launch-terms.js'
@@ -216,9 +218,31 @@ interface HeldEngine {
   exit: { code: number; signal: number } | undefined
   banner: string
   configuration?: { model?: string; effort?: string }
+  /** The plan mode this engine was last put in (POD-120). */
+  planMode?: PlanModeChoice
 }
 
 type StartTurnInput = Parameters<ClaudeSdkRuntimeHost['startTurn']>[0]
+
+/**
+ * PUT THE ENGINE IN THE SESSION'S PLAN MODE, OR OUT OF IT (POD-120), before the turn's line. Only
+ * on a change: Claude may also enter plan mode itself and stop for an answer, and that stays. An
+ * engine this daemon adopted has said no mode yet, so it is told.
+ */
+async function applyPlanMode(
+  held: HeldEngine,
+  wanted: PlanModeChoice | undefined,
+  posture: SessionPosture,
+): Promise<void> {
+  if (wanted === undefined || wanted === held.planMode) return
+  const { client } = held
+  if (wanted !== 'off') {
+    if (client.permissionMode !== 'plan') await client.setPermissionMode('plan')
+  } else if (client.permissionMode === undefined || client.permissionMode === 'plan') {
+    await client.setPermissionMode(claudeWorkMode(posture))
+  }
+  held.planMode = wanted
+}
 
 /**
  * The session layer's ownership of this session's engine. Engines are never
@@ -855,6 +879,17 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
         // Torn down while the engine was binding: the turn never started.
         // Fail it; the engine stays owned by the session.
         failBeforeLine(new HeadlessTurnFailure('turn torn down while the engine was binding'))
+        return
+      }
+      try {
+        await applyPlanMode(held, input.planMode, input.spec.posture)
+      } catch (error) {
+        // Before the line: a session asked to plan never works unplanned instead.
+        failBeforeLine(error instanceof Error ? error : new Error(String(error)))
+        return
+      }
+      if (tornDown) {
+        failBeforeLine(new HeadlessTurnFailure('turn torn down before its line was written'))
         return
       }
       try {

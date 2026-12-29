@@ -72,7 +72,12 @@ import type {
   TranscriptItem,
   TranscriptItemRef,
 } from '@podium/model'
-import { CHATGPT_APP_NAME, mergeHarnessRefs, transcriptItemRefOf } from '@podium/model'
+import {
+  CHATGPT_APP_NAME,
+  mergeHarnessRefs,
+  PlanModeChoice,
+  transcriptItemRefOf,
+} from '@podium/model'
 import {
   DEFAULT_SESSION_POSTURE,
   type ObservationProvenance,
@@ -147,7 +152,9 @@ import {
   type TurnReceipt,
   textWithAttachmentPaths,
 } from '../../turns.js'
+import { type AskUserGate, askUserRefusal } from '../ask-user-gate.js'
 import type { EngineBindingRecords } from '../engine-supervision.js'
+import { PLAN_READY_SUMMARY, PlanGate, type PlanModePort } from '../plan-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import { driverLocalCursor, stampRuntimeEvent } from '../terminal/envelope.js'
 import { codexAppServerCapabilities } from './capabilities.js'
@@ -165,6 +172,9 @@ import {
   statusToStateEvent,
   threadItemToItems,
   turnStatusToVerdict,
+  userInputPrompts,
+  userInputQuestions,
+  userInputResponse,
 } from './map.js'
 import {
   CHATGPT_AUTH_METHOD,
@@ -410,6 +420,11 @@ export interface CodexRuntimeHost {
    */
   onQueueAbandoned?: OnQueueAbandoned
 
+  /** Whether a session may ask the user (POD-6108). Absent: every question passes. */
+  askUserGate?: AskUserGate
+  /** Where the session's plan mode is kept (POD-120). Absent (tests): in memory only. */
+  planModes?: PlanModePort
+
   /**
    * The session layer's binding record for this family (spec §4.8): this
    * driver REPORTS what a restart needs and reads it back; where the bytes
@@ -594,6 +609,38 @@ interface OpenAsk {
   /** Present only for item/permissions/requestApproval, whose response is
    *  a granted profile rather than a decision enum. */
   permissionProfileRequest?: { requested: unknown }
+  /** Present only for item/tool/requestUserInput: the questions its answers are keyed by. */
+  userInput?: ReturnType<typeof userInputQuestions>
+}
+
+/** Who answered, as the answered event names them. */
+function answeredByOf(options: AnswerOptions | undefined): 'policy' | 'agent' | 'human' {
+  const kind = options?.principal?.kind
+  return kind === 'agent' ? 'agent' : kind === 'system' ? 'policy' : 'human'
+}
+
+/**
+ * CODEX'S PLAN MODE ON ONE TURN (POD-120): `collaborationMode` on `turn/start`, which also
+ * carries the model and effort and wins over the plain fields. It stays for later turns, so
+ * leaving is sent too; a session nobody ever put in plan mode sends nothing. Needs the
+ * experimental API, which the handshake asks for (0.156.1 schema; the shape was accepted live).
+ */
+function collaborationModeOf(
+  chosen: PlanModeChoice | undefined,
+  model: string | undefined,
+  effort: string | undefined,
+) {
+  if (chosen === undefined) return undefined
+  if (!model) {
+    throw new DriverRefusalError(
+      { reason: 'invalid_value', detail: 'Codex did not report the model to plan with' },
+      'Codex plan mode',
+    )
+  }
+  return {
+    mode: chosen === 'off' ? 'default' : 'plan',
+    settings: { model, reasoning_effort: effort ?? null, developer_instructions: null },
+  }
 }
 
 /** The mutable handler box a connection is built around — see `connect()`. */
@@ -645,6 +692,9 @@ interface DriverSession {
    *  request ids restart at 0 with every process, so the bare id is no identity. */
   askScope: string
   asks: Map<string, OpenAsk>
+  plan: PlanGate
+  /** The plan the open turn proposed (POD-120). */
+  planText: string | undefined
   /** Asks this driver saw CLOSE, so a second answer is `already-answered`
    *  rather than `unknown-interaction`. */
   answered: Set<string>
@@ -1020,6 +1070,8 @@ export function createCodexRuntime(
           }
           break
         }
+        if (note.params.item.type === 'plan' && typeof note.params.item.text === 'string')
+          session.planText = note.params.item.text
         if (note.params.item.type === 'reasoning')
           session.inProgress.endThinking(note.params.item.id, at)
         noteShellItem(session, note.params.item)
@@ -1205,6 +1257,42 @@ export function createCodexRuntime(
      * ever show it and no human could ever answer it; leaving it open would park
      * the turn with nothing anywhere reporting why.
      */
+    if (request.method === CODEX_SERVER_REQUESTS.userInput) {
+      const questions = userInputQuestions(request.params)
+      if (questions.length > 0) {
+        const open = () => {
+          if (session.disposed) return
+          openAsk(
+            session,
+            request.id,
+            {
+              id: askIdOf(session.askScope, request.id),
+              sessionId: session.sessionId,
+              kind: 'question',
+              payload: { v: 1, questions: userInputPrompts(questions) },
+              askedAt: at,
+              source: 'protocol',
+              answerable: 'structured',
+            },
+            iso(),
+            undefined,
+            undefined,
+            questions,
+          )
+        }
+        // A session below a coordinator asks there, not the person (POD-6108).
+        void askUserRefusal(host.askUserGate, session.sessionId)
+          .then((reason) => {
+            if (reason === null) open()
+            else
+              session.client.respond(request.id, {
+                answers: Object.fromEntries(questions.map((q) => [q.id, { answers: [reason] }])),
+              })
+          })
+          .catch(open)
+        return
+      }
+    }
     session.client.respondError(
       request.id,
       -32601,
@@ -1221,15 +1309,22 @@ export function createCodexRuntime(
      *  check every decision against it, not only the always-allow. */
     availableDecisions?: readonly unknown[],
     permissionProfileRequest?: { requested: unknown },
+    userInput?: OpenAsk['userInput'],
   ): void {
     session.asks.set(interaction.id, {
       interaction,
       requestId,
       availableDecisions,
       ...(permissionProfileRequest ? { permissionProfileRequest } : {}),
+      ...(userInput ? { userInput } : {}),
     })
     const need = interaction.kind === 'permission' ? 'permission' : 'question'
-    const summary = interaction.kind === 'permission' ? interaction.payload.inputSummary : undefined
+    const summary =
+      interaction.kind === 'permission'
+        ? interaction.payload.inputSummary
+        : interaction.kind === 'plan-approval'
+          ? PLAN_READY_SUMMARY
+          : undefined
     emit(session, { t: 'interaction', ev: { ev: 'asked', interaction } }, at)
     emit(
       session,
@@ -1560,6 +1655,7 @@ export function createCodexRuntime(
      * by hand beside an emitted change is a second reducer, and it drifts.
      */
     let change: AgentStateEvent
+    let plan: string | undefined
     if (turn.status === 'failed') {
       const detail = describeTurnError(turn.error, planOf(session))
       publishInterruptMark(session, { kind: 'failed', reason: detail.reason }, at)
@@ -1586,6 +1682,7 @@ export function createCodexRuntime(
       }
     } else {
       const verdict = turnStatusToVerdict(turn.status, session.asks.size > 0)
+      if (verdict === 'done') plan = session.planText
       publishInterruptMark(session, { kind: 'completed', verdict }, at)
       emit(
         session,
@@ -1615,6 +1712,9 @@ export function createCodexRuntime(
      * deferral, and no boundary to wait for: a fine watch is live the instant
      * `watch()` increments the count, mid-turn or not.
      */
+    // One turn's plan: a `!command` turn after it must not bring it back.
+    session.planText = undefined
+    if (session.plan.turnEnded(plan)) return
     void drainQueue(session)
   }
 
@@ -1760,6 +1860,8 @@ export function createCodexRuntime(
         )
       }
     }
+    const collaborationMode = collaborationModeOf(session.plan.chosen, model, effort)
+    session.planText = undefined
     // The turn open when Codex's answer is READ, not when this function
     // resumes: our own turn's `turn/started` follows the answer and may be
     // dispatched in between.
@@ -1773,6 +1875,7 @@ export function createCodexRuntime(
         input: codexInput(input),
         ...(model ? { model } : {}),
         ...(effort && effort !== 'auto' ? { effort } : {}),
+        ...(collaborationMode ? { collaborationMode } : {}),
       },
       {
         onAnswer: (answer) => {
@@ -2487,6 +2590,22 @@ export function createCodexRuntime(
             ? { ok: false, reason: 'already-answered' }
             : { ok: false, reason: 'unknown-interaction' }
         }
+        if (session.plan.owns(interactionId)) {
+          return await session.plan.answer(interactionId, answer, answeredByOf(options))
+        }
+        if (ask.userInput) {
+          const result = userInputResponse(ask.userInput, normalizeAnswer(ask.interaction, answer))
+          if (!result) {
+            return { ok: false, reason: 'not-yet-supported', detail: 'answer every question' }
+          }
+          try {
+            session.client.respond(ask.requestId, result)
+          } catch (error) {
+            return { ok: false, reason: 'delivery-failed', detail: String(error) }
+          }
+          closeAsk(session, interactionId, iso(), answeredByOf(options))
+          return { ok: true }
+        }
         const action = answerAction(
           ask.interaction,
           normalizeAnswer(ask.interaction, answer),
@@ -2514,16 +2633,7 @@ export function createCodexRuntime(
          * otherwise still see the ask it just answered. `closeAsk` is a no-op on
          * an id already gone, so the notification arriving second costs nothing.
          */
-        closeAsk(
-          session,
-          interactionId,
-          iso(),
-          options?.principal?.kind === 'agent'
-            ? 'agent'
-            : options?.principal?.kind === 'system'
-              ? 'policy'
-              : 'human',
-        )
+        closeAsk(session, interactionId, iso(), answeredByOf(options))
         return { ok: true }
       },
 
@@ -2815,6 +2925,7 @@ export function createCodexRuntime(
           checks: CODEX_CONFIGURE_CHECKS,
         })
         if (!('ok' in decision)) return decision
+        if (request.planMode !== undefined) session.plan.set(PlanModeChoice.parse(request.planMode))
         session.spec = { ...session.spec, model: decision.policy }
         persist(session)
         return { ok: true as const }
@@ -3084,6 +3195,24 @@ export function createCodexRuntime(
       fencedTurnIds: new Set(),
       askScope: host.mintAskScope?.(input.sessionId) ?? askScope(),
       asks: new Map(),
+      planText: undefined,
+      plan: new PlanGate({
+        sessionId: input.sessionId,
+        port: host.planModes,
+        initial: input.spec.posture?.plan,
+        now: iso,
+        mintId: () => `codex-plan-${globalThis.crypto.randomUUID()}`,
+        source: 'protocol',
+        // Not a request Codex holds open: `answer()` hands it to the gate, never to the client.
+        raise: (interaction) => openAsk(session, interaction.id, interaction, iso()),
+        settle: (id, by) => {
+          closeAsk(session, id, iso(), by)
+          void drainQueue(session)
+        },
+        send: async (text) => {
+          await deliver(session, { text }, { origin: 'human' })
+        },
+      }),
       answered: new Set(),
       queue: [],
       lease: null,

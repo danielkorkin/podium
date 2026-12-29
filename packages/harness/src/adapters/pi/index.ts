@@ -105,6 +105,7 @@ export const piManifest: AgentManifest = {
   capabilities: {
     argvPrompt: true,
     effortFlag: 'effort',
+    planMode: 'none',
     systemPromptFlag: true,
     // `--session-id <id>` is create-or-resume, so a spawned-and-idle session is
     // already bound to the id Podium chose (same posture as Grok, POD-386).

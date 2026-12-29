@@ -82,6 +82,9 @@ export class NoticeInteraction implements PendingInteractionCard {
   @lazy get detail() {
     return this.card.detail
   }
+  @lazy get plan() {
+    return this.card.plan
+  }
   @lazy get actions() {
     return this.card.actions
   }

@@ -46,6 +46,7 @@ import type {
   Attribution,
   IssueId,
   MachineId,
+  PlanModeChoice,
   SessionDesired,
   SessionId,
   SessionMeta,
@@ -1129,7 +1130,7 @@ export const SESSION_COMMAND_HANDLERS = {
    */
   configure: async (
     ctx: SessionCommandCtx,
-    input: { sessionId: SessionId; model?: string; effort?: string },
+    input: { sessionId: SessionId; model?: string; effort?: string; planMode?: PlanModeChoice },
   ) => {
     const target = await ctx.target(input.sessionId, 'sessions.configure')
     if (!target) {

@@ -313,7 +313,7 @@ it('preserves interaction and recovery notices without a floating message banner
     'Session blocked at startup',
     'Session blocked',
     'Sign-in needed',
-    'Plan awaiting approval',
+    'Plan ready for your approval',
   ])
     expect(enabled.view.getByText(title)).toBeTruthy()
   expect(enabled.view.getAllByText('Question')).toHaveLength(5)
@@ -333,8 +333,8 @@ it('preserves interaction and recovery notices without a floating message banner
       'Resume from a summary',
       'I signed in, retry',
       'Stop waiting',
-      'Approve',
-      'Not yet',
+      'Approve and build',
+      'Keep planning',
       'One',
       'One',
       'Two',

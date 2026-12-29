@@ -9,6 +9,7 @@ import {
   type CredentialId,
   type IssueId,
   type MachineId,
+  type PlanMode,
   type SessionId,
   type UserId,
 } from '@podium/model'
@@ -207,7 +208,8 @@ export class SessionLaunchConfig {
   }
 
   /**
-   * The launch terms of a process start: the skill choices of the session's owner now.
+   * The launch terms of a process start: the skill choices of the session's owner now, and
+   * whether the session plans before it builds.
    * Undefined when nothing is set, and for a shell: the daemon's default then applies.
    */
   async startPosture(session: {
@@ -217,10 +219,13 @@ export class SessionLaunchConfig {
     issueId?: IssueId
     cwd: string
     machineId: MachineId
+    /** The session plans before it builds (POD-120). */
+    plan?: PlanMode
   }): Promise<SessionPosture | undefined> {
     const choices = await skillChoicesFor(this.ports.store, session)
-    if (!choices.skillsOff && !choices.skillsOnly) return undefined
-    return { ...DEFAULT_SESSION_POSTURE, ...choices }
+    const { plan } = session
+    if (!choices.skillsOff && !choices.skillsOnly && !plan) return undefined
+    return { ...DEFAULT_SESSION_POSTURE, ...choices, ...(plan ? { plan } : {}) }
   }
 
   /**

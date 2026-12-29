@@ -2,6 +2,7 @@ import {
   type AgentRuntimeState,
   formatAgentError,
   type HarnessRef,
+  PlanModeChoice,
   type ResumeRef,
   type SessionId,
   type TranscriptItem,
@@ -13,6 +14,7 @@ import type {
   RuntimeHistoryPage,
   RuntimeHistoryRange,
 } from '@podium/protocol/daemon'
+import { claudeWorkMode } from '../../../adapters/claude-code/posture.js'
 import { claudeThinkingStreamId } from '../../../adapters/claude-code/transcript.js'
 import type { AgentStateEvent } from '../../../agent-state/types.js'
 import type { ContextReadOptions } from '../../../context-types.js'
@@ -59,13 +61,25 @@ import { InProgressText } from '../../in-progress-text.js'
 import type { OnQueueAbandoned } from '../../queue-abandonment.js'
 import { ReadOnGate, type ReadOnOutcome, readOnOnce } from '../../read-on.js'
 import { type AskUserGate, askUserRefusal, isAskUserTool } from '../ask-user-gate.js'
+import {
+  PLAN_READY_SUMMARY,
+  type PlanModePort,
+  planApproval,
+  planChoiceAtStart,
+  planVerdict,
+} from '../plan-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import { HeadlessTurnFailure } from '../turn-error.js'
 import { claudeSdkCapabilities } from './capabilities.js'
 import { classifyClaudeSdkFailure, redactClaudeSdkFailureDetail } from './classify.js'
 import { claudeUserMessageUuid } from './message-uuid.js'
 import type { ClaudePermissionAnswer, ClaudeStreamThinking } from './protocol.js'
-import { askUserQuestionPrompts, askUserQuestionReply, enterWorktreePath } from './tool-asks.js'
+import {
+  askUserQuestionPrompts,
+  askUserQuestionReply,
+  enterWorktreePath,
+  exitPlanText,
+} from './tool-asks.js'
 import { claudeTranscriptReceipts } from './transcript-receipt.js'
 
 const RECEIPT_WATCH_MS = 120_000
@@ -238,6 +252,8 @@ export interface ClaudeSdkRuntimeHost {
      *  history entry (POD-4774): derived from the message id (POD-4836). */
     userMessageUuid: string
     onTypingStarted?: SendOptions['onTypingStarted']
+    /** The plan mode this turn runs in (POD-120); undefined when nobody ever chose one. */
+    planMode?: PlanModeChoice
     onPartialText(text: string, itemHint?: string): void
     /** The model's thinking as it streams (POD-9068). */
     onThinking?(step: ClaudeStreamThinking): void
@@ -289,6 +305,8 @@ export interface ClaudeSdkRuntimeHost {
   /** Report the permission mode the CLI says the session is in (POD-6858
    *  §4.8): the chat view's mode chip shows it over the requested one. */
   reportObservedMode?(input: { sessionId: SessionId; mode: string }): void
+  /** Where the session's plan mode is kept (POD-120). Absent (tests): in memory only. */
+  planModes?: PlanModePort
   /** Claude went on in another conversation (`/clear`, POD-40): what a later resume must open. */
   reportConversation?(input: { sessionId: SessionId; resumeValue: string }): void
   /** Report accepted turns that cannot be delivered after teardown or failure. */
@@ -329,6 +347,8 @@ interface SessionCore {
   spec: SessionSpec
   binding: SessionBinding
   state: AgentRuntimeState
+  /** Undefined when nobody ever chose one: then the engine's mode is left alone (POD-120). */
+  planMode: PlanModeChoice | undefined
   seq: number
   turnEpoch: number
   turnOpen: boolean
@@ -1090,6 +1110,15 @@ export function createClaudeSdkRuntime(
     request: ClaudeSdkPermissionRequest,
     answer: (id: string, reply: ClaudePermissionAnswer) => void | Promise<void>,
   ): Promise<void> {
+    // A plan nobody waits for (POD-120), before the ask gate: it asks the person nothing.
+    if (request.toolName === 'ExitPlanMode' && core.planMode === 'auto') {
+      setPlanMode(core, 'off')
+      await answer(request.id, {
+        decision: 'allow-once',
+        setMode: claudeWorkMode(core.spec.posture),
+      })
+      return
+    }
     if (host.askUserGate && isAskUserTool(request.toolName)) {
       const reason = await askUserRefusal(host.askUserGate, core.sessionId)
       if (reason !== null) {
@@ -1101,6 +1130,13 @@ export function createClaudeSdkRuntime(
       const prompts = askUserQuestionPrompts(request.input)
       if (prompts) {
         openQuestion(core, request, prompts, answer)
+        return
+      }
+    }
+    if (request.toolName === 'ExitPlanMode') {
+      const plan = exitPlanText(request.input)
+      if (plan) {
+        openPlanApproval(core, request, plan, answer)
         return
       }
     }
@@ -1161,6 +1197,54 @@ export function createClaudeSdkRuntime(
     })
   }
 
+  function setPlanMode(core: SessionCore, planMode: PlanModeChoice): void {
+    core.planMode = planMode
+    host.planModes?.setPlanMode(core.sessionId, planMode)
+  }
+
+  /**
+   * A finished plan as a card to approve (POD-120). An approval lets `ExitPlanMode` through and
+   * names the mode the work goes on in: a session that started in plan mode has none of its own
+   * to return to. Anything else keeps Claude planning in the same turn, with the person's words.
+   */
+  function openPlanApproval(
+    core: SessionCore,
+    request: ClaudeSdkPermissionRequest,
+    plan: string,
+    answer: (id: string, reply: ClaudePermissionAnswer) => void | Promise<void>,
+  ): void {
+    if (!core.alive || core.interactions.has(request.id) || core.answered.has(request.id)) return
+    const workMode = claudeWorkMode(core.spec.posture)
+    const interaction = planApproval({
+      id: request.id,
+      sessionId: core.sessionId,
+      plan,
+      askedAt: host.now(),
+      // Worth offering only where the work would otherwise ask before each edit.
+      autoAcceptOffered: workMode === 'default',
+      source: 'sdk-callback',
+    })
+    core.interactions.set(request.id, interaction)
+    core.interactionResponders.set(request.id, async (raw) => {
+      const verdict = planVerdict(raw)
+      if (!verdict) throw new Error('approve the plan, or say what to change')
+      if (!verdict.approved) {
+        await answer(request.id, {
+          decision: 'deny',
+          feedback: verdict.feedback ?? 'The user does not want to start yet. Keep planning.',
+        })
+        return
+      }
+      await answer(request.id, {
+        decision: 'allow-once',
+        setMode: verdict.autoAcceptEdits && workMode === 'default' ? 'acceptEdits' : workMode,
+      })
+      setPlanMode(core, 'off')
+    })
+    push(core, { t: 'interaction', ev: { ev: 'asked', interaction } })
+    foldState(core, { kind: 'needs_user', need: 'question', summary: PLAN_READY_SUMMARY })
+  }
+
   function openTestInteraction(core: SessionCore, spec: InteractionAskSpec): string {
     const id = `claude-sdk-test-${core.sessionId}-${core.seq + 1}`
     const interaction = {
@@ -1213,6 +1297,7 @@ export function createClaudeSdkRuntime(
         newConversation: !core.conversationStarted,
         userMessageUuid: userItemId,
         onTypingStarted: options.onTypingStarted,
+        ...(core.planMode !== undefined ? { planMode: core.planMode } : {}),
         onPartialText(text, itemHint) {
           if (!core.turnOpen || core.turnEpoch !== epoch) return
           if (itemHint) core.partialItemId = itemHint
@@ -1836,6 +1921,8 @@ export function createClaudeSdkRuntime(
           checks: CLAUDE_SDK_CONFIGURE_CHECKS,
         })
         if (!('ok' in decision)) return decision
+        if (request.planMode !== undefined)
+          setPlanMode(core, PlanModeChoice.parse(request.planMode))
         host.recordModelPolicy?.(core.sessionId, decision.policy)
         core.spec = { ...core.spec, model: decision.policy }
         return { ok: true as const }
@@ -1904,6 +1991,7 @@ export function createClaudeSdkRuntime(
         bindingVersion: (previous?.bindingVersion ?? 0) + 1,
       },
       state: { phase: 'idle', since: host.now(), nativeSubagentCount: 0 },
+      planMode: planChoiceAtStart(host.planModes, sessionId, spec.posture.plan),
       seq: previous?.seq ?? 0,
       turnEpoch: previous?.turnEpoch ?? 0,
       turnOpen: false,

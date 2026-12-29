@@ -134,6 +134,9 @@ export interface DaemonContext {
    * behind this root; handlers never walk them independently. Optional only
    * during bootstrap while the driver host ports close their wiring cycle. */
   agentRuntime?: DaemonMachineRuntime
+  /** A terminal session's program is up, launched in plan mode (POD-120): from here its own
+   *  screen says when it plans, so the session's kept plan mode ends. */
+  planLaunched?(sessionId: SessionId): void
   /** Resolves hook cwds to worktree roots; cleared on session exit. */
   sessionCwdTracker: SessionCwdTracker
   /** Bounds the reattach spawn fan-out (REATTACH_CONCURRENCY). */

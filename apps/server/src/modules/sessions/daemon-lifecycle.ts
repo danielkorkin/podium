@@ -969,6 +969,14 @@ export class SessionDaemonLifecycle {
     return this.daemonProjection.reportColor(machineId, report)
   }
 
+  /** The `sessionPlanMode` report (POD-120): the projection applies it. */
+  reportPlanMode(
+    machineId: MachineId,
+    report: MachineReportBody<'sessionPlanMode'>,
+  ): Promise<ReportAfterCommit | undefined> {
+    return this.daemonProjection.reportPlanMode(machineId, report)
+  }
+
   /** The `sessionAuth` report (POD-8003): the projection judges and applies it. */
   reportAuth(
     machineId: MachineId,

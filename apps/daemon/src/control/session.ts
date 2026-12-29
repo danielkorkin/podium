@@ -1241,6 +1241,7 @@ async function launchAgentTerminal(ctx: DaemonContext, msg: SpawnControl): Promi
     if (msg.resume) await runtime.resume(msg.resume, spec, msg.sessionId)
     else await runtime.create(spec, msg.sessionId)
     requireTerminalHandle(ctx, msg, profile)
+    if (base.posture.plan) ctx.planLaunched?.(msg.sessionId)
   } catch (err) {
     // A process may already exist when handle construction fails. Use the shared
     // reaper before reporting failure; never acknowledge a driverless agent.

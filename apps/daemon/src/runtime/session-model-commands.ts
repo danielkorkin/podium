@@ -134,6 +134,7 @@ export function sessionConfigureCommand(
       const patch = {
         ...(body.model !== undefined ? { model: body.model } : {}),
         ...(body.effort !== undefined ? { effort: body.effort } : {}),
+        ...(body.planMode !== undefined ? { planMode: body.planMode } : {}),
       }
       const answer = await askDriver(async () => await handle.configure(patch), context, limitMs)
       if (answer === 'timed-out') return TIMED_OUT

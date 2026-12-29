@@ -1,6 +1,7 @@
 import type { SessionModel } from '@podium/client-graph/models'
 import { ContextUsageIndicator } from './ContextUsageIndicator'
 import { SessionModelChip } from './SessionModelChip'
+import { SessionPlanControl } from './SessionPlanControl'
 import { SessionModeChip } from './SessionPosture'
 import { SessionSwitchControls } from './SessionSwitchControls'
 import type { AgentSwitch } from './use-agent-switch'
@@ -24,6 +25,7 @@ export function SessionComposerControls({
       ) : (
         <SessionModelChip session={session} />
       )}
+      {session && <SessionPlanControl session={session} />}
       <ContextUsageIndicator session={session} active={active} />
       <SessionModeChip session={session} />
     </span>

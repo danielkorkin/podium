@@ -83,6 +83,7 @@ const cardAnswer = (row: PendingInteractionCard) => ({
   kind: row.kind,
   title: row.title,
   detail: row.detail,
+  ...(row.plan !== undefined ? { plan: row.plan } : {}),
   actions: row.actions,
   note: row.note,
   surface: row.surface,

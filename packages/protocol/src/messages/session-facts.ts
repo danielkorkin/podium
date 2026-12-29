@@ -16,7 +16,7 @@
  * Each string has a largest length; the daemon cuts a longer one ({@link cutSessionFact}) and
  * the server refuses a body over the limit as `invalid`.
  */
-import { SessionIdField } from '@podium/model'
+import { PlanModeChoice, SessionIdField } from '@podium/model'
 import { z } from 'zod'
 
 /** The longest model id, in UTF-16 code units. */
@@ -51,6 +51,17 @@ export const SessionColorReport = z.object({
   color: z.string().min(1).max(SESSION_FACT_NAME_MAX_CHARS),
 })
 export type SessionColorReport = z.infer<typeof SessionColorReport>
+
+/**
+ * The body of a `sessionPlanMode` report (POD-120): whether the session plans before it builds,
+ * `off` when it stopped. The machine alone changes it: a person's change is a
+ * `session.configure` it granted, and an approved plan ends it.
+ */
+export const SessionPlanModeReport = z.object({
+  sessionId: SessionIdField,
+  planMode: PlanModeChoice,
+})
+export type SessionPlanModeReport = z.infer<typeof SessionPlanModeReport>
 
 /**
  * `text` cut to `max` UTF-16 code units, ending in `…` when it was cut. A surrogate pair is never

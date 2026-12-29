@@ -77,6 +77,7 @@ import {
   SessionColorReport,
   SessionModelReport,
   SessionModeReport,
+  SessionPlanModeReport,
 } from './session-facts'
 import { SESSION_TITLE_REPORT_MAX_BYTES, SessionTitleReport } from './session-title'
 
@@ -356,6 +357,13 @@ export const MACHINE_REPORT_KINDS = {
     kind: 'sessionColor',
     form: 'value',
     body: SessionColorReport,
+    maxBytes: SESSION_FACT_REPORT_MAX_BYTES,
+  }),
+  /** Whether the session plans before it builds (POD-120). */
+  sessionPlanMode: machineReportKind({
+    kind: 'sessionPlanMode',
+    form: 'value',
+    body: SessionPlanModeReport,
     maxBytes: SESSION_FACT_REPORT_MAX_BYTES,
   }),
   /** What the harness says it signed in with after start (POD-8003), never a secret. */

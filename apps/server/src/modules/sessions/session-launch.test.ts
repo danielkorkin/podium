@@ -124,6 +124,22 @@ describe('a session.launch effect', () => {
     for (const r of fed) expect(String(r.payload)).not.toContain('secret plan')
   })
 
+  it('starts in plan mode, and an agent without one starts as usual (POD-120)', async () => {
+    const o = await makeOracle()
+    for (const [agentKind, plan] of [
+      ['claude-code', 'review'],
+      ['pi', null],
+    ] as const) {
+      const sessionId = newSessionId()
+      const input = { agentKind, cwd: '/p', initialPrompt: 'go', planMode: 'review' }
+      appliedReply(
+        await submit(o, launchEnvelope(mintDeviceId('eff_'), sessionId, input, `l-${agentKind}`)),
+      )
+      await started(o, sessionId)
+      expect((await o.store.sessions.getSession(sessionId))?.planMode, agentKind).toBe(plan)
+    }
+  })
+
   it('a replayed create (same mutationId) spawns once', async () => {
     const o = await makeOracle()
     const effectId = mintDeviceId('eff_')

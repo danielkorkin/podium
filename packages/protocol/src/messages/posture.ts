@@ -1,4 +1,4 @@
-import { MAX_SKILL_RULES, SkillName } from '@podium/model'
+import { MAX_SKILL_RULES, PlanMode, SkillName } from '@podium/model'
 import { z } from 'zod'
 
 /**
@@ -22,6 +22,10 @@ import { z } from 'zod'
  * `skillsOnly`: the skills the project's profile keeps on. The daemon turns it
  * into more `skillsOff` before the launch, because only the machine knows what
  * is installed (`apps/daemon/src/skills/profile.ts`); no adapter reads it.
+ *
+ * `plan`: the session plans before it builds (POD-120), in the harness's own plan
+ * mode. `mode` stays what the session works in once a plan is approved. A daemon
+ * from before it strips the field and starts the session without planning.
  */
 export const SessionPostureSchema = z.object({
   mode: z.union([z.enum(['supervised', 'autonomous']), z.object({ native: z.string().min(1) })]),
@@ -30,6 +34,7 @@ export const SessionPostureSchema = z.object({
     .array(SkillName)
     .max(2 * MAX_SKILL_RULES)
     .optional(),
+  plan: PlanMode.optional(),
 })
 export type SessionPosture = z.infer<typeof SessionPostureSchema>
 

@@ -56,13 +56,13 @@ export function opencodeServerCapabilities(
     },
     interactions: supported({
       /**
-       * TWO KINDS, BECAUSE TWO KINDS ARE WHAT opencode ASKS. `permission.asked`
-       * and `question.asked` were both round-tripped against a live server. The
-       * other four in the vocabulary (plan-approval, elicitation, login,
-       * recovery) have no opencode channel, and listing them would claim asks
-       * this driver can never produce and could not answer if it did.
+       * opencode asks two kinds: `permission.asked` and `question.asked`, both
+       * round-tripped against a live server. `plan-approval` is the driver's own
+       * (POD-120): the `plan` agent writes its plan and stops, so the driver asks
+       * at the end of a planning turn. Elicitation, login and recovery have no
+       * opencode channel, and listing them would claim asks it can never produce.
        */
-      kinds: ['permission', 'question'],
+      kinds: ['permission', 'question', 'plan-approval'],
       source: 'protocol',
       /** Answered over REST against the harness's own request id — not by
        *  typing digits at a menu and hoping it was the right one. */
@@ -143,7 +143,7 @@ export function opencodeServerCapabilities(
      * and this driver has no live route to it, so the field refuses rather than
      * being accepted and dropped.
      */
-    configure: supported({ fields: ['model', 'effort'], effective: 'next-turn' }),
+    configure: supported({ fields: ['model', 'effort', 'planMode'], effective: 'next-turn' }),
     /** Per assistant message, from the tokens/cost opencode puts on the message
      *  itself. `contextUsedPercent` is absent: it needs the model's context
      *  limit, which this driver does not read. */

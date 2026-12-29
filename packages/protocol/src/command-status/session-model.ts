@@ -22,24 +22,24 @@ export const sessionConfigureStatus = defineCommandStatus<
   | 'handoff-open'
 >({
   kind: 'session.configure',
-  title: 'Change model',
-  running: 'Changing the model…',
+  title: 'Change settings',
+  running: 'Changing the settings…',
   done: (result) =>
     result.effective === 'immediate' ? 'Changed' : 'Changed from the next message',
   cancel: 'before-start',
   detail: (result) => (result.detail ? [result.detail] : undefined),
   reasons: {
-    not_running: 'The session is not running, so its model was not changed.',
-    needs_user: 'The agent is waiting for you. Answer it, then change the model.',
-    unsupported: "This session's model cannot change while it runs.",
+    not_running: 'The session is not running, so nothing was changed.',
+    needs_user: 'The agent is waiting for you. Answer it, then try again.',
+    unsupported: 'This session cannot change that while it runs.',
     invalid_value: 'The agent program cannot take that value. Pick another one.',
     busy: 'The agent is busy. Try again when it is idle.',
-    session_ended: 'The session ended, so its model was not changed.',
+    session_ended: 'The session ended, so nothing was changed.',
     refused: 'The agent program refused the change. The session runs as before.',
     'too-late':
       'Too late: {machine} got the change after a minute, so it was not made. The session runs as before.',
     'timed-out':
-      '{machine} did not confirm the change in time. The session runs as before; check the model and try again.',
+      '{machine} did not confirm the change in time. The session runs as before; check it and try again.',
     'handoff-open': HANDOFF_OPEN,
   },
 })

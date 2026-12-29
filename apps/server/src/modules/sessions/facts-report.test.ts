@@ -79,6 +79,19 @@ describe('the three reports on the server', () => {
     })
   })
 
+  it('carry the plan mode the machine holds, until its plan is approved (POD-120)', async () => {
+    const s = await server()
+    const id = await session(s)
+    const record = async () =>
+      (await s.reg.live.sessions.listSessions(undefined, 'rpc')).find((m) => m.sessionId === id)!
+    await reportToServer(s.reg, s.machineId, 'sessionPlanMode', { sessionId: id, planMode: 'auto' })
+    expect((await row(s.store, id)).planMode).toBe('auto')
+    expect((await record()).planMode).toBe('auto')
+    await reportToServer(s.reg, s.machineId, 'sessionPlanMode', { sessionId: id, planMode: 'off' })
+    expect((await row(s.store, id)).planMode).toBeNull()
+    expect(await record()).not.toHaveProperty('planMode')
+  })
+
   it('N real changes write the row N times; an unchanged value writes nothing (8)', async () => {
     const s = await server()
     const id = await session(s)

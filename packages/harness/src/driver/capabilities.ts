@@ -24,6 +24,9 @@ export interface ConfigureRequest {
   model?: string
   permissionMode?: string
   effort?: string
+  /** Plan before building, or stop (POD-120): a `PlanModeChoice`. Never an escalation: `off`
+   *  returns to the mode the session was started in. */
+  planMode?: string
 }
 
 /**

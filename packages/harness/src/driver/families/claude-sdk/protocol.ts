@@ -437,6 +437,9 @@ export type ClaudeStreamThinking =
   | { phase: 'text'; messageId: string; text: string }
   | { phase: 'end'; messageId: string }
 
+/** How long the CLI has to confirm a permission mode. */
+const PERMISSION_MODE_DEADLINE_MS = 10_000
+
 export interface ClaudeStreamTurnCallbacks {
   onPartialText(text: string, itemHint?: string): void
   /** The model's thinking as it streams (POD-9068). */
@@ -486,6 +489,9 @@ export interface ClaudePermissionAnswer {
   decision: 'allow-once' | 'allow-always' | 'deny'
   feedback?: string
   updatedInput?: Record<string, unknown>
+  /** The permission mode an allow moves the session to: how an approved plan (`ExitPlanMode`)
+   *  names the mode the work goes on in (POD-120; measured, 2.1.358). */
+  setMode?: string
 }
 
 export interface ClaudeStreamTurn {
@@ -540,6 +546,14 @@ export interface ClaudeStreamClient {
     options?: { userMessageUuid?: string; onTypingStarted?: () => void },
   ): ClaudeStreamTurn
   answerPermission(interactionId: string, answer: ClaudePermissionAnswer): void
+  /** The permission mode the CLI last said it is in; undefined before it said one. */
+  readonly permissionMode: string | undefined
+  /**
+   * `set_permission_mode` (POD-120): the mode from now on. Measured on 2.1.358: the CLI answers
+   * with the mode and then states it in a `system/status` line. Rejects when it refuses or stays
+   * silent, so a session asked to plan never works unplanned instead.
+   */
+  setPermissionMode(mode: string): Promise<void>
   close(): void
 }
 
@@ -1041,8 +1055,14 @@ export function createClaudeStreamClient(
           sessionId = init.session_id
           if (handshaken) resolveReady(sessionId)
           turn?.callbacks.emit({ kind: 'status', status: 'running' })
+        }
+        // `init` opens every turn with it; `status` states each change in between.
+        if (init.subtype === 'init' || init.subtype === 'status') {
           const mode = typeof init.permissionMode === 'string' ? init.permissionMode.trim() : ''
-          if (mode) turn?.callbacks.onMode?.(mode)
+          if (mode) {
+            permissionMode = mode
+            turn?.callbacks.onMode?.(mode)
+          }
         }
         return
       }
@@ -1249,13 +1269,47 @@ export function createClaudeStreamClient(
       writeControlResponse(pending.cliRequestId, {
         behavior: 'allow',
         updatedInput: answer.updatedInput ?? pending.input,
-        ...(answer.decision === 'allow-always' && pending.suggestions
-          ? { updatedPermissions: pending.suggestions }
-          : {}),
+        ...(answer.setMode !== undefined
+          ? {
+              updatedPermissions: [
+                { type: 'setMode', mode: answer.setMode, destination: 'session' },
+              ],
+            }
+          : answer.decision === 'allow-always' && pending.suggestions
+            ? { updatedPermissions: pending.suggestions }
+            : {}),
         toolUseID: pending.toolUseId,
       })
     }
   }
+  let permissionMode: string | undefined
+
+  async function setPermissionMode(mode: string): Promise<void> {
+    if (closed) throw new Error('the Claude stream client is closed')
+    const requestId = randomUUID()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await new Promise<unknown>((resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Claude did not confirm the ${mode} mode in time`)),
+          PERMISSION_MODE_DEADLINE_MS,
+        )
+        pendingControls.set(requestId, { resolve, reject })
+        writeLine(
+          JSON.stringify({
+            type: 'control_request',
+            request_id: requestId,
+            request: { subtype: 'set_permission_mode', mode },
+          }),
+        )
+      })
+      permissionMode = mode
+    } finally {
+      clearTimeout(timer)
+      pendingControls.delete(requestId)
+    }
+  }
+
   let markExited!: () => void
   const exited = new Promise<void>((resolve) => {
     markExited = resolve
@@ -1565,6 +1619,10 @@ export function createClaudeStreamClient(
       }
     },
     answerPermission,
+    get permissionMode() {
+      return permissionMode
+    },
+    setPermissionMode,
     close() {
       if (closed) return
       closed = true

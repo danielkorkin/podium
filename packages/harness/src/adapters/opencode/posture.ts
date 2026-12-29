@@ -1,3 +1,4 @@
+import { plansAtLaunch } from '../../posture.js'
 import {
   type LaunchMode,
   type PostureLaunch,
@@ -79,7 +80,14 @@ export function opencodePosture(launch: PostureLaunch, request: PostureRequest):
     }
   }
 
-  const auto = level === 'auto' && request.mode !== 'engine' ? ['--auto'] : []
+  // Planning first (POD-120): OpenCode's built-in `plan` agent, which asks before it changes
+  // anything. `--auto` stays out: it would approve those asks.
+  const plans = plansAtLaunch(request)
+  const auto = plans
+    ? ['--agent', 'plan']
+    : level === 'auto' && request.mode !== 'engine'
+      ? ['--auto']
+      : []
   return {
     launch: {
       args: placeOptions(request.mode, launch.args, auto),
@@ -87,7 +95,7 @@ export function opencodePosture(launch: PostureLaunch, request: PostureRequest):
       files: launch.files,
     },
     homeEdits: [],
-    requestedMode: requestedModeFor(request.mode, level),
+    requestedMode: plans ? 'plan' : requestedModeFor(request.mode, level),
     unmet,
   }
 }

@@ -68,6 +68,7 @@ import {
   MutationIdField,
   NewIssueId,
   NewSessionId,
+  PlanMode,
   parseGitHubItemUrl,
   Revision,
   SessionIdField,
@@ -376,6 +377,8 @@ export const createInput = z.object({
   agentProfile: z.string().trim().min(1).max(100).optional(),
   machineId: MachineIdField.optional(),
   startNow: z.boolean(),
+  /** Its first session plans before it builds (POD-120). Only with a start; not kept. */
+  planMode: PlanMode.optional(),
   linear: z
     .object({
       id: z.string().max(4096).optional(),

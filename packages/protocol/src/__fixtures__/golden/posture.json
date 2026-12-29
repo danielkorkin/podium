@@ -19,12 +19,13 @@
       "wire": {
         "mode": "supervised",
         "skillsOff": ["skillsOff[0]"],
-        "skillsOnly": ["skillsOnly[0]"]
+        "skillsOnly": ["skillsOnly[0]"],
+        "plan": "review"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"mode\":\"supervised\",\"skillsOff\":[\"skillsOff[0]\"],\"skillsOnly\":[\"skillsOnly[0]\"]}"
+      "encoded": "{\"mode\":\"supervised\",\"skillsOff\":[\"skillsOff[0]\"],\"skillsOnly\":[\"skillsOnly[0]\"],\"plan\":\"review\"}"
     },
     {
       "schema": "SessionPostureSchema",
@@ -34,12 +35,13 @@
           "native": "mode.native"
         },
         "skillsOff": ["skillsOff[0]"],
-        "skillsOnly": ["skillsOnly[0]"]
+        "skillsOnly": ["skillsOnly[0]"],
+        "plan": "auto"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"mode\":{\"native\":\"mode.native\"},\"skillsOff\":[\"skillsOff[0]\"],\"skillsOnly\":[\"skillsOnly[0]\"]}"
+      "encoded": "{\"mode\":{\"native\":\"mode.native\"},\"skillsOff\":[\"skillsOff[0]\"],\"skillsOnly\":[\"skillsOnly[0]\"],\"plan\":\"auto\"}"
     }
   ]
 }

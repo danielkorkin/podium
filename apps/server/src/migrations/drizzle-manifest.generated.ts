@@ -1266,6 +1266,7 @@ export const DRIZZLE_MIGRATIONS: DrizzleMigration[] = [
     name: '20261229024509_session-continues',
     sql: 'ALTER TABLE `sessions` ADD `continues_session_id` text;',
   },
+  { name: '20261229181233_session-plan-mode', sql: 'ALTER TABLE `sessions` ADD `plan_mode` text;' },
 ]
 
 /**

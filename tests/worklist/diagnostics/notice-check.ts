@@ -75,6 +75,7 @@ export function checkNotices(
           kind: row.kind,
           title: row.title,
           detail: row.detail,
+          ...(row.plan !== undefined ? { plan: row.plan } : {}),
           actions: row.actions,
           surface: row.surface,
           ...(row.note !== undefined ? { note: row.note } : {}),

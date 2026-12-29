@@ -52,6 +52,10 @@ export const HarnessDescriptorCapabilitiesWire = z.object({
    *  `summary` or `none`. A plain string so a newer value still parses;
    *  clients act on the values they know. Absent from an older daemon. */
   thinking: z.string().optional(),
+  /** How a session can start in the harness's plan mode (POD-120): `launch`, any session;
+   *  `chat`, only one it runs over its protocol. Absent: it has none, or an older daemon, which
+   *  cannot start one. A plain string so a newer value still parses. */
+  planMode: z.string().optional(),
 })
 export type HarnessDescriptorCapabilitiesWire = z.infer<typeof HarnessDescriptorCapabilitiesWire>
 

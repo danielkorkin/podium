@@ -197,6 +197,11 @@ export interface SessionMachineReports {
     machineId: MachineId,
     body: MachineReportBody<'sessionColor'>,
   ): Promise<ReportAfterCommit | undefined>
+  /** Whether it plans before it builds (POD-120): as the colour. */
+  planMode(
+    machineId: MachineId,
+    body: MachineReportBody<'sessionPlanMode'>,
+  ): Promise<ReportAfterCommit | undefined>
   /** The sign-in reading (POD-8003): judgement stays here; broadcast after a changed row. */
   auth(
     machineId: MachineId,
@@ -1118,6 +1123,7 @@ export class SessionLifecycle {
     model: (machineId, body) => this.daemonLifecycle.reportModel(machineId, body),
     mode: (machineId, body) => this.daemonLifecycle.reportMode(machineId, body),
     color: (machineId, body) => this.daemonLifecycle.reportColor(machineId, body),
+    planMode: (machineId, body) => this.daemonLifecycle.reportPlanMode(machineId, body),
     auth: (machineId, body) => this.daemonLifecycle.reportAuth(machineId, body),
     cwd: (machineId, body) => this.daemonLifecycle.reportCwd(machineId, body),
     activity: (machineId, body, rowStatus) =>

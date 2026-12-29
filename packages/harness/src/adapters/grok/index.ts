@@ -83,6 +83,7 @@ export const grokManifest: AgentManifest = {
   capabilities: {
     argvPrompt: true,
     effortFlag: 'effort',
+    planMode: 'turns',
     systemPromptFlag: false,
     newSessionIdFlag: true,
     quota: false,

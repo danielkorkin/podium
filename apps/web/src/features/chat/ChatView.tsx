@@ -716,6 +716,8 @@ const InteractionGate = observer(function InteractionGate({
         sessionId={sessionId}
         compact={compact}
         limitOfferShown={limitOfferShown}
+        cwd={chat.view.cwd}
+        openFile={chat.openFile}
       />
     </Suspense>
   ) : null

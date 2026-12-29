@@ -118,6 +118,8 @@ export function createCodexSessionRuntime(deps: CodexSessionDeps): DaemonCodexRu
       // The thread's name, kept by the daemon as the `sessionTitle` report (POD-8002).
       reportObservedTitle: ({ sessionId, title }) =>
         deps.sessionFacts?.title(sessionId, deps.facts.harnessKind, title),
+      ...(deps.askUserGate ? { askUserGate: deps.askUserGate } : {}),
+      ...(deps.sessionFacts ? { planModes: deps.sessionFacts } : {}),
     },
     deps.driverSlots,
   )

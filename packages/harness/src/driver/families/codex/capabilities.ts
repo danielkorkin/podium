@@ -101,12 +101,12 @@ export function codexAppServerCapabilities(): DriverCapabilities {
        * with three payloads, not three kinds. `elicitation` is Codex's MCP
        * channel and this is the first harness in the fleet to have one.
        *
-       * `question` is NOT listed, and its absence is a measurement rather than
-       * an oversight: `item/tool/requestUserInput` exists in 0.147.0's bindings
-       * but never fired in any live run, and a driver that declared a kind it
-       * has never seen would promise an ask it cannot produce.
+       * `question` and `plan-approval` come with Plan mode (POD-120). Codex asks through
+       * `item/tool/requestUserInput` only there; it is mapped from 0.156.1's generated schema
+       * and has not been seen live. `plan-approval` is the driver's own ask at the end of a
+       * planning turn: Codex writes the plan and stops, and leaves the asking to its client.
        */
-      kinds: ['permission', 'elicitation'],
+      kinds: ['permission', 'elicitation', 'question', 'plan-approval'],
       source: 'protocol',
       /** Answered by responding to the exact JSON-RPC request that asked — not
        *  by typing digits at a menu and hoping it was the right one. */
@@ -247,7 +247,7 @@ export function codexAppServerCapabilities(): DriverCapabilities {
      * model, and saying so beats reporting a switch the open turn will not
      * honour.
      */
-    configure: supported({ fields: ['model', 'effort'], effective: 'next-turn' }),
+    configure: supported({ fields: ['model', 'effort', 'planMode'], effective: 'next-turn' }),
     /** Per turn, from `thread/tokenUsage/updated` — which Codex sends unprompted
      *  and which carries the model's context window, so this is the one driver
      *  that can report the used-percent without a second lookup. */

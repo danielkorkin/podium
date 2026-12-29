@@ -1,6 +1,7 @@
 // Part of the Agent Runtime contract (POD-1761 W1, POD-3081). See ./index.ts for
 // the surface's five governing rules and the core-vs-extended tier boundary.
 
+import { PlanModeChoice } from '@podium/model'
 import type { ConfigureCapability, ConfigureRequest } from './capabilities.js'
 import type { ModelPolicy } from './session-spec.js'
 import type { Refusal } from './turns.js'
@@ -31,6 +32,7 @@ export interface ConfigureValueChecks {
   model?(value: string): string | undefined
   effort?(value: string): string | undefined
   permissionMode?(value: string): string | undefined
+  planMode?(value: string): string | undefined
 }
 
 /** Every field of a `ConfigureRequest`, so a fold over them cannot miss one — the
@@ -40,6 +42,7 @@ export const CONFIGURE_FIELDS = [
   'model',
   'effort',
   'permissionMode',
+  'planMode',
 ] as const satisfies readonly (keyof ConfigureRequest)[]
 
 /** Fields in `ConfigureRequest` that {@link CONFIGURE_FIELDS} forgot. `never`
@@ -107,7 +110,8 @@ export function decideConfigure(input: {
     if (value.trim() === '') {
       return { reason: 'invalid_value', detail: `${field} cannot be empty` }
     }
-    const complaint = checks?.[field]?.(value)
+    const complaint =
+      checks?.[field]?.(value) ?? (field === 'planMode' ? planModeComplaint(value) : undefined)
     if (complaint !== undefined) return { reason: 'invalid_value', detail: complaint }
   }
 
@@ -124,6 +128,13 @@ export function decideConfigure(input: {
     },
     changed: asked,
   }
+}
+
+/** Podium's own three words, the same on every driver, so no driver checks them itself. */
+function planModeComplaint(value: string): string | undefined {
+  return PlanModeChoice.safeParse(value).success
+    ? undefined
+    : `${JSON.stringify(value)} is not a plan mode: choose ${PlanModeChoice.options.join(', ')}`
 }
 
 /**

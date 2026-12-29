@@ -124,4 +124,8 @@ export const PG_MIGRATIONS: DrizzleMigration[] = [
     name: '20261229024509_session-continues',
     sql: 'ALTER TABLE "sessions" ADD COLUMN "continues_session_id" text COLLATE "C";',
   },
+  {
+    name: '20261229181233_session-plan-mode',
+    sql: 'ALTER TABLE "sessions" ADD COLUMN "plan_mode" text COLLATE "C";',
+  },
 ]
