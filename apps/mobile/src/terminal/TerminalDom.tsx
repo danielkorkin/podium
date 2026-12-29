@@ -23,6 +23,7 @@ import type { DOMProps, JSONValue } from 'expo/build/dom/dom.types'
 import { useDOMImperativeHandle } from 'expo/dom'
 import type { Ref } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { grounds, inks } from '../theme/palette'
 import { TerminalKeyboardDismiss } from './TerminalKeyboardDismiss'
 import { LEGACY_MOBILE_KEYBOARD_THEME, MOBILE_APPEARANCE } from './terminal-appearance'
 import { type TerminalControlView, terminalControlView } from './terminal-control'
@@ -63,8 +64,8 @@ interface TerminalDomProps extends TerminalDomActions {
  *  page ground is the app's `color.bg` so the crop gutters read as app chrome,
  *  and it is painted on <html> too so nothing ever flashes white during load. */
 const TERMINAL_BG = '#0e0e12'
-const PAGE_BG = '#16171a' // theme.ts color.bg
-const STATUS_FG = '#a8adb6' // theme.ts color.textDim
+const PAGE_BG = grounds.ground.dark
+const STATUS_FG = inks.secondary.dark
 
 const PAGE_CSS = `
   html, body, #root { margin: 0; padding: 0; height: 100%; background: ${PAGE_BG}; }
