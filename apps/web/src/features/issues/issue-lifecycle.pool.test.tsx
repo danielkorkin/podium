@@ -100,7 +100,7 @@ it('uses current addressed concern counts even when the captured catalog has emp
   const dialog = render(
     <IssueCloseDialog issue={issue} reason="done" onOpenChange={() => {}} onConfirm={() => {}} />,
   )
-  expect(screen.getByTestId('issue-close-concerns').textContent).toContain('working')
+  expect(screen.getByText(/An agent is still working on this/)).toBeTruthy()
   pool.apply({
     type: 'update',
     rows: [
@@ -123,7 +123,7 @@ it('uses current addressed concern counts even when the captured catalog has emp
     <IssueCloseDialog issue={issue} reason="done" onOpenChange={() => {}} onConfirm={() => {}} />,
   )
   expect(hook.result.current(issue)).toBe(false)
-  expect(screen.queryByTestId('issue-close-concerns')).toBeNull()
+  expect(screen.queryByText(/still working/)).toBeNull()
   expect(f.globalSessions).not.toHaveBeenCalled()
 })
 
@@ -157,4 +157,111 @@ it('does not call a legacy roster callback when applying one status', () => {
   expect(roster).not.toHaveBeenCalled()
   expect(f.close).not.toHaveBeenCalled()
   expect(f.globalSessions).not.toHaveBeenCalled()
+})
+
+const working = (id: string, issueId: string, phase = 'working') => ({
+  kind: 'session' as const,
+  id,
+  value: {
+    sessionId: id,
+    issueId,
+    agentKind: 'codex',
+    cwd: '/fixture',
+    status: 'live',
+    lastActiveAt: old,
+    createdAt: old,
+    agentState: { phase, since: old },
+  } as never,
+})
+
+it('asks one plain question when a working agent is all a close would cut off', () => {
+  setup()
+  const confirm = vi.fn()
+  render(
+    <IssueCloseDialog issue={issue} reason="done" onOpenChange={() => {}} onConfirm={confirm} />,
+  )
+  expect(screen.getByRole('alertdialog').textContent).toContain(
+    'An agent is still working on this. Closing stops it, and Undo does not start it again.',
+  )
+  expect(screen.queryByTestId('issue-close-concerns')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+  act(() => screen.getByRole('button', { name: 'Close and stop' }).click())
+  expect(confirm).toHaveBeenCalledWith('done')
+})
+
+it('asks nothing about an idle agent', () => {
+  const pool = setup()
+  pool.apply({ type: 'update', rows: [working('guard-session', issue.id, 'idle')] })
+  expect(renderHook(() => useIssueCloseGuard()).result.current(issue)).toBe(false)
+})
+
+it('asks once for several tasks, with the number of working agents', () => {
+  const pool = setup()
+  const other = makeIssue({ id: 'other-issue', memberSessionIds: [] })
+  pool.apply({
+    type: 'update',
+    rows: [
+      { kind: 'issue', id: other.id, value: { ...other, needsHuman: false } as never },
+      working('second', other.id),
+      working('third', other.id),
+      working('resting', other.id, 'idle'),
+    ],
+  })
+  render(
+    <IssueBulkCloseDialog
+      issues={[issue, other]}
+      reason="done"
+      onOpenChange={() => {}}
+      onConfirm={() => {}}
+    />,
+  )
+  const words = screen.getByRole('alertdialog').textContent
+  expect(words).toContain('Close 2 tasks?')
+  expect(words).toContain(
+    '3 agents are still working on these tasks. Closing stops them, and Undo does not start them again.',
+  )
+  expect(screen.getByRole('button', { name: 'Close and stop' })).toBeTruthy()
+})
+
+it('lists the tasks when a batch holds more than working agents', () => {
+  const pool = setup()
+  const asks = makeIssue({ id: 'asks', displayRef: 'POD-7', title: 'Asks', memberSessionIds: [] })
+  const tidy = makeIssue({ id: 'tidy', displayRef: 'POD-8', title: 'Tidy', memberSessionIds: [] })
+  pool.apply({
+    type: 'update',
+    rows: [
+      { kind: 'issue', id: asks.id, value: { ...asks, needsHuman: true } as never },
+      { kind: 'issue', id: tidy.id, value: { ...tidy, needsHuman: false } as never },
+    ],
+  })
+  render(
+    <IssueBulkCloseDialog
+      issues={[issue, asks, tidy]}
+      reason="done"
+      onOpenChange={() => {}}
+      onConfirm={() => {}}
+    />,
+  )
+  const list = screen.getByTestId('issue-bulk-close-concerns').textContent
+  expect(list).toContain('Asks')
+  // The clean one is counted, not listed.
+  expect(list).not.toContain('Tidy')
+  expect(screen.getByText(/The other 1 task has nothing unresolved/)).toBeTruthy()
+  expect(screen.getByText(/An agent is still working on these tasks/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Close 3 anyway' })).toBeTruthy()
+})
+
+it('keeps the list when more than a working agent is unresolved, and still says it stops', () => {
+  const pool = setup()
+  pool.apply({
+    type: 'update',
+    rows: [{ kind: 'issue', id: issue.id, value: { ...issue, needsHuman: true } as never }],
+  })
+  render(
+    <IssueCloseDialog issue={issue} reason="done" onOpenChange={() => {}} onConfirm={() => {}} />,
+  )
+  const list = screen.getByTestId('issue-close-concerns').textContent
+  expect(list).toContain('Human input is still needed')
+  expect(list).toContain('Closing stops it, and Undo does not start it again.')
+  expect(screen.getByRole('button', { name: 'Close anyway' })).toBeTruthy()
 })

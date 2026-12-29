@@ -133,15 +133,17 @@ describe('IssueContextMenu close guard (POD-1113)', () => {
     open()
     pickStatus(/^Done/)
     expect(closeIssue).not.toHaveBeenCalled()
-    // The same concern list the issue page shows: a live agent is still working.
-    expect(screen.getByTestId('issue-close-concerns').textContent).toContain('still working')
+    // The same question the issue page asks: a live agent is still working.
+    expect(screen.getByText(/An agent is still working on this/)).toBeTruthy()
   })
 
   it('closes with the reason the entry carried once the guard is confirmed', async () => {
     state.sessions = [working()]
     const { onClose } = open()
     pickStatus(/^Cancelled/)
-    fireEvent.click(screen.getByRole('button', { name: /Close as cancelled/ }))
+    // The ending stays in the headline; the button says what happens to the agent.
+    expect(screen.getByText('Close this issue as cancelled?')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Close and stop' }))
     expect(closeIssue).toHaveBeenCalledWith('i', 'cancelled')
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
   })
@@ -150,7 +152,7 @@ describe('IssueContextMenu close guard (POD-1113)', () => {
     state.sessions = [working()]
     const { onClose } = open()
     pickStatus(/^Done/)
-    fireEvent.click(screen.getByRole('button', { name: /Keep open/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(closeIssue).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
   })

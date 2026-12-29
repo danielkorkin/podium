@@ -10,7 +10,7 @@ import { readIssueCloseFacts } from '@podium/client-graph/issue-page'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
 import { ISSUE_STATUS_LABELS, type IssueCloseReason } from '@podium/model/browser'
 import { AlertTriangle, GitBranch, GitCommit, MessageCircleQuestion, Users } from 'lucide-react'
-import { useCallback, type JSX, type ReactNode } from 'react'
+import { type JSX, type ReactNode, useCallback } from 'react'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import {
   AlertDialog,
@@ -102,6 +102,21 @@ export function useIssueCloseGuard(
   )
 }
 
+const stops = (agents: number): string =>
+  agents === 1
+    ? 'Closing stops it, and Undo does not start it again.'
+    : 'Closing stops them, and Undo does not start them again.'
+
+/** What a close does to agents in the middle of their work. */
+function workingWords(agents: number, on: 'this' | 'these tasks'): string {
+  const who = agents === 1 ? 'An agent is' : `${agents} agents are`
+  return `${who} still working on ${on}. ${stops(agents)}`
+}
+
+/** A working agent is all there is to say: the dialog is then one plain question, no list. */
+const onlyWorking = (concerns: readonly IssueCloseConcern[]): boolean =>
+  concerns.length === 1 && concerns[0]?.key === 'working'
+
 function useCloseConcerns(id: string) {
   const read = useCallback(
     (pool: Parameters<typeof readIssueCloseFacts>[0]) => readIssueCloseFacts(pool, id),
@@ -109,7 +124,10 @@ function useCloseConcerns(id: string) {
   )
   const facts = useWorklistPoolProjection(read, LOADING)
   return facts && facts !== LOADING
-    ? issueCloseConcernsFromCounts(facts.subject, facts.members)
+    ? {
+        working: facts.members.working,
+        concerns: issueCloseConcernsFromCounts(facts.subject, facts.members),
+      }
     : LOADING
 }
 
@@ -182,8 +200,10 @@ function OpenIssueCloseDialog({
 }): JSX.Element {
   const value = useCloseConcerns(issue.id)
   const pending = value === LOADING
-  const concerns = pending ? [] : value
+  const concerns = pending ? [] : value.concerns
+  const working = pending ? 0 : value.working
   const blockers = blockingCloseConcerns(concerns)
+  const stopping = onlyWorking(concerns)
   return (
     <AlertDialog open={reason !== null} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-md">
@@ -197,7 +217,7 @@ function OpenIssueCloseDialog({
                 would make the common path read like a special case. */}
             {pending
               ? 'Checking this issue…'
-              : blockers.length > 0
+              : blockers.length > 0 && !stopping
                 ? 'This issue still needs attention'
                 : reason && reason !== 'done'
                   ? `Close this issue as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}?`
@@ -206,12 +226,14 @@ function OpenIssueCloseDialog({
           <AlertDialogDescription>
             {pending
               ? 'Waiting for the issue’s current close concerns.'
-              : blockers.length > 0
-                ? 'Review what remains. Closing is still available, but it should be an explicit decision.'
-                : 'No unresolved decisions, active work, open sub-tasks, or attributable delivery work were found.'}
+              : stopping
+                ? workingWords(working, 'this')
+                : blockers.length > 0
+                  ? 'Review what remains. Closing is still available, but it should be an explicit decision.'
+                  : 'No unresolved decisions, active work, open sub-tasks, or attributable delivery work were found.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {concerns.length > 0 && (
+        {concerns.length > 0 && !stopping && (
           <div className="flex flex-col gap-2" data-testid="issue-close-concerns">
             {concerns.map((concern) => (
               <div
@@ -230,7 +252,7 @@ function OpenIssueCloseDialog({
                     {concern.label}
                   </span>
                   <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted-foreground">
-                    {concern.detail}
+                    {concern.key === 'working' ? stops(working) : concern.detail}
                   </span>
                 </span>
               </div>
@@ -238,7 +260,7 @@ function OpenIssueCloseDialog({
           </div>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Keep open</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{stopping ? 'Cancel' : 'Keep open'}</AlertDialogCancel>
           <AlertDialogAction
             variant={blockers.length > 0 ? 'destructive' : 'default'}
             disabled={busy || pending || reason === null}
@@ -250,11 +272,13 @@ function OpenIssueCloseDialog({
                 common path stays a plain sentence. */}
             {busy
               ? 'Closing…'
-              : reason && reason !== 'done'
-                ? `Close as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}`
-                : blockers.length > 0
-                  ? 'Close anyway'
-                  : 'Close issue'}
+              : stopping
+                ? 'Close and stop'
+                : reason && reason !== 'done'
+                  ? `Close as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}`
+                  : blockers.length > 0
+                    ? 'Close anyway'
+                    : 'Close issue'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -301,16 +325,24 @@ function OpenIssueBulkCloseDialog({
 }): JSX.Element | null {
   const read = useCallback(
     (pool: Parameters<typeof readIssueCloseFacts>[0]) => {
-      const summary: IssueBulkCloseSummary = { flagged: [], clear: 0 }
+      const summary = {
+        flagged: [] as IssueBulkCloseSummary['flagged'],
+        clear: 0,
+        working: 0,
+        mixed: false,
+      }
       for (const issue of issues) {
         const value = readIssueCloseFacts(pool, issue.id)
         if (!value || value === LOADING) return LOADING
         const concerns = blockingCloseConcerns(
           issueCloseConcernsFromCounts(value.subject, value.members),
         )
+        summary.working += value.members.working
         const lead = concerns[0]
-        if (lead) summary.flagged.push({ issue, lead, concerns })
-        else summary.clear++
+        if (lead) {
+          summary.flagged.push({ issue, lead, concerns })
+          if (!onlyWorking(concerns)) summary.mixed = true
+        } else summary.clear++
       }
       return summary
     },
@@ -318,7 +350,8 @@ function OpenIssueBulkCloseDialog({
   )
   const value = useWorklistPoolProjection(read, LOADING)
   const pending = value === LOADING
-  const summary = pending ? { flagged: [], clear: 0 } : value
+  const summary = pending ? { flagged: [], clear: 0, working: 0, mixed: false } : value
+  const stopping = summary.working > 0 && !summary.mixed
   const count = issues.length
   const ending = reason && reason !== 'done' ? ISSUE_STATUS_LABELS[reason].toLowerCase() : null
   return (
@@ -334,7 +367,7 @@ function OpenIssueBulkCloseDialog({
                 press from "12 of 12". */}
             {pending
               ? 'Checking selected tasks…'
-              : summary.flagged.length > 0
+              : summary.flagged.length > 0 && !stopping
                 ? `${summary.flagged.length} of ${count} tasks still need attention`
                 : ending
                   ? `Close ${count} tasks as ${ending}?`
@@ -343,12 +376,14 @@ function OpenIssueBulkCloseDialog({
           <AlertDialogDescription>
             {pending
               ? 'Waiting for the selected tasks’ current close concerns.'
-              : summary.flagged.length > 0
-                ? 'Review what remains. Closing is still available, but it should be an explicit decision.'
-                : 'No unresolved decisions, active work, open sub-tasks, or attributable delivery work were found in the selection.'}
+              : stopping
+                ? workingWords(summary.working, 'these tasks')
+                : summary.flagged.length > 0
+                  ? 'Review what remains. Closing is still available, but it should be an explicit decision.'
+                  : 'No unresolved decisions, active work, open sub-tasks, or attributable delivery work were found in the selection.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {summary.flagged.length > 0 && (
+        {summary.flagged.length > 0 && !stopping && (
           <div
             className="flex max-h-64 flex-col gap-2 overflow-y-auto"
             data-testid="issue-bulk-close-concerns"
@@ -377,14 +412,19 @@ function OpenIssueBulkCloseDialog({
             ))}
           </div>
         )}
-        {summary.flagged.length > 0 && summary.clear > 0 && (
+        {!stopping && summary.working > 0 && (
+          <p className="type-secondary text-muted-foreground">
+            {workingWords(summary.working, 'these tasks')}
+          </p>
+        )}
+        {!stopping && summary.flagged.length > 0 && summary.clear > 0 && (
           <p className="text-[11.5px] text-muted-foreground">
             The other {summary.clear} {summary.clear === 1 ? 'task has' : 'tasks have'} nothing
             unresolved.
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Keep open</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{stopping ? 'Cancel' : 'Keep open'}</AlertDialogCancel>
           <AlertDialogAction
             variant={summary.flagged.length > 0 ? 'destructive' : 'default'}
             disabled={busy || pending || reason === null}
@@ -392,11 +432,13 @@ function OpenIssueBulkCloseDialog({
           >
             {busy
               ? 'Closing…'
-              : ending
-                ? `Close ${count} as ${ending}`
-                : summary.flagged.length > 0
-                  ? `Close ${count} anyway`
-                  : `Close ${count} tasks`}
+              : stopping
+                ? 'Close and stop'
+                : ending
+                  ? `Close ${count} as ${ending}`
+                  : summary.flagged.length > 0
+                    ? `Close ${count} anyway`
+                    : `Close ${count} tasks`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

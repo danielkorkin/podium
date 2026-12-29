@@ -103,25 +103,22 @@ afterEach(() => {
 })
 
 describe('board bulk close guard (POD-1126)', () => {
-  it('asks before closing a selection, naming the tasks that still hold work', () => {
+  it('asks before closing a selection an agent still works in', () => {
     render(<IssuesView />, { wrapper: ConfirmProvider })
     selectBoth()
     fireEvent.click(screen.getByRole('button', { name: /bulk done \(2\)/ }))
 
     expect(closeIssue).not.toHaveBeenCalled()
-    const flagged = screen.getByTestId('issue-bulk-close-concerns').textContent ?? ''
-    expect(flagged).toContain('POD-1')
-    expect(flagged).toContain('still working')
-    // The clean half is counted, not listed — and NOT flagged.
-    expect(flagged).not.toContain('POD-2')
-    expect(screen.getByText(/The other 1 task has nothing unresolved/)).toBeTruthy()
+    // A working agent is all there is to say, so it is one question and no list.
+    expect(screen.getByText(/An agent is still working on these tasks/)).toBeTruthy()
+    expect(screen.queryByTestId('issue-bulk-close-concerns')).toBeNull()
   })
 
   it('closes every selected task with the picked ending once confirmed', () => {
     render(<IssuesView />, { wrapper: ConfirmProvider })
     selectBoth()
     fireEvent.click(screen.getByRole('button', { name: /bulk done/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Close 2 anyway/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close and stop' }))
 
     expect(closeIssue.mock.calls).toEqual([
       ['a', 'done'],
@@ -133,7 +130,7 @@ describe('board bulk close guard (POD-1126)', () => {
     render(<IssuesView />, { wrapper: ConfirmProvider })
     selectBoth()
     fireEvent.click(screen.getByRole('button', { name: /bulk done/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Keep open/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(closeIssue).not.toHaveBeenCalled()
   })
@@ -157,7 +154,7 @@ describe('board bulk close guard (POD-1126)', () => {
     fireEvent.click(screen.getByRole('button', { name: /bulk done \(1\)/ }))
 
     expect(closeIssue).not.toHaveBeenCalled()
-    expect(screen.getByTestId('issue-close-concerns').textContent).toContain('still working')
+    expect(screen.getByText(/An agent is still working on this/)).toBeTruthy()
   })
 
   it('leaves the reversible lane arm immediate', () => {

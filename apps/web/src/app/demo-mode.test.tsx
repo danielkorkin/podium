@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PoolIssuePage } from '@/features/issues/pool-issue-page'
 import { resetUsageCache } from '@/features/usage/useUsageFeed'
 import { SidebarUnified } from '@/features/worklist/SidebarUnified'
+import { openFinished } from '@/test-support/sidebar-actions'
 import { demoTrpc, WebDemoProvider } from './demo-mode'
 import { StatusPerformanceStats } from './StatusPerformanceStats'
 
@@ -41,8 +42,9 @@ async function mountDemo(node: React.ReactNode) {
   render(<WebDemoProvider>{node}</WebDemoProvider>)
   // Pool attach is async by design (the graph arrives through a dynamic
   // import) and the demo slice publishes once it has attached, so first
-  // paint waits on both. A shared-host CI worker can take seconds.
-  await waitFor(() => expect(screen.getByText(DEMO_AUTH.title)).not.toBeNull(), {
+  // paint waits on both. A task that waits on you is listed twice: under
+  // "Needs you" and in its project. A shared-host CI worker can take seconds.
+  await waitFor(() => expect(screen.getAllByText(DEMO_AUTH.title)).not.toHaveLength(0), {
     timeout: 15_000,
   })
 }
@@ -56,6 +58,7 @@ describe('web demo mode', () => {
 
   it('paints the demo work list through the shared pool', async () => {
     await mountDemo(<SidebarUnified />)
+    openFinished()
     // The rows the work list shows as top-level lanes: the mission root and
     // the three demo issues. (Mission children nest collapsed under the root
     // and proposals follow the product's proposal grouping — same as prod.)
@@ -66,7 +69,7 @@ describe('web demo mode', () => {
       'demo-issue-ci',
     ]) {
       const issue = DEMO_ISSUES.find((candidate) => candidate.id === id)!
-      expect(screen.getByText(issue.title)).not.toBeNull()
+      expect(screen.getAllByText(issue.title)).not.toHaveLength(0)
     }
   })
 
