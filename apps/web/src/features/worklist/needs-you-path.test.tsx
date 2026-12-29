@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
 }))
 vi.mock('@/app/store-worklist-pool', () => ({ useWorklistPool: () => mocks.pool }))
-vi.mock('@/app/open-need', () => ({ openNeed: vi.fn() }))
+vi.mock('@/app/open-need', () => ({ openNeed: vi.fn(), nextNeedShortcut: () => 'mod+j' }))
 vi.mock('@/app/NewPanelMenu', () => ({
   NewPanelMenu: ({ trigger }: { trigger: React.ReactNode }) => trigger,
 }))

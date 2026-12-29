@@ -5,10 +5,11 @@ import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { needsYouQuestion } from '@podium/client-graph/worklist/needs-you-question'
 import { X } from 'lucide-react'
 import { type JSX, useState } from 'react'
-import { openNeed } from '@/app/open-need'
+import { nextNeedShortcut, openNeed } from '@/app/open-need'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { Shortcut } from '@/components/ui/kbd'
 import { NeedsYouIcon } from '@/lib/needs-you-icon'
 import { cn } from '@/lib/utils'
 import { NeedWords } from './NeedWords'
@@ -70,6 +71,9 @@ const Visit = observer(function Visit({
       </span>
       <Button type="button" variant="outline" size="xs" onClick={() => openNeed(next, ui)}>
         Go to it
+        <span aria-hidden="true">
+          <Shortcut keys={nextNeedShortcut()} />
+        </span>
       </Button>
       <IconButton label="Dismiss" size="xs" onClick={() => setAnswered(false)}>
         <X aria-hidden="true" />
