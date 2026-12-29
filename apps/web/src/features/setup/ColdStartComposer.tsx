@@ -1479,7 +1479,7 @@ export function ColdStartComposer({
                     {saveStage === 'backlog'
                       ? 'Save for later'
                       : `Save to ${ISSUE_STATUS_LABELS[saveStage]}`}
-                    <span aria-hidden="true" className="inline-flex">
+                    <span aria-hidden="true" className="ml-1.5 inline-flex">
                       <Shortcut keys="mod+s" />
                     </span>
                   </Button>
