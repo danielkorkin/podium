@@ -562,6 +562,9 @@ export const SessionMetaEntity = z.object({
   agentProfileId: z.string().optional(),
   /** How the owner's agent rules chose it, or why none did (POD-12). Absent: not asked. */
   agentRoute: AgentRoute.optional(),
+  /** The session whose conversation this one goes on with, under another agent (POD-127): its
+   *  messages show above this one's. Absent: it began on its own. */
+  continuesSessionId: SessionIdField.optional(),
   /** WHO set `name` (#490): 'user' = a human named it, and no agent may overwrite it;
    *  'agent' = the session named itself (it may re-title itself). Absent = unnamed. */
   nameSource: z.enum(['user', 'agent']).optional(),

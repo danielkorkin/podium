@@ -198,7 +198,9 @@ export class ChatViewModel {
       session: this.session,
       compact: this.compact,
     })
-    return this.conversation.ready && !this.session?.configureChange?.inFlight
+    return this.conversation.ready &&
+      !this.session?.configureChange?.inFlight &&
+      !this.session?.agentSwitch?.inFlight
       ? state
       : { ...state, deliverable: false, sendable: false }
   }

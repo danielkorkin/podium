@@ -15,11 +15,16 @@
  * `rev` is the session's head rev, read in the same statement as the page. A page holds at most
  * {@link TRANSCRIPT_PAGE_MAX_ITEMS} items and {@link TRANSCRIPT_PAGE_MAX_BYTES} of items.
  *
+ * ONE THREAD OVER SEVERAL SESSIONS (POD-127). A session that goes on with another agent's
+ * conversation names it (`continuesSessionId`). The chat's read (`thread`) shows that
+ * conversation above the session's own, with a divider between: {@link SessionTranscripts.read}.
+ *
  * Server code that needs the newest items reads them with {@link readStoredTranscript}, with no
  * reader to check; a person's or an agent's read goes through {@link SessionTranscripts.read}.
  */
 import { AgentKind, type ResumeRef, type SessionId, type TranscriptItem } from '@podium/model'
 import { MACHINE_QUERY_KINDS as K, type QueryParsedRequest } from '@podium/protocol'
+import { harnessDisplayName } from '../../harness-manifest'
 import type { SessionStore } from '../../store'
 import type { ChatItemsRepository, StoredChatItem } from '../../store/chat-items'
 import type { SessionRow } from '../../store/types'
@@ -187,12 +192,13 @@ export async function readStoredTranscript(
   // `limit` items, the nearest to the anchor: the oldest of a `before` page are left out.
   stored = after ? stored.slice(0, limit) : stored.slice(Math.max(0, stored.length - limit))
   // The byte bound, from the anchor's side: a page keeps at least one item, so paging goes on.
+  const maxBytes = options.maxBytes ?? TRANSCRIPT_PAGE_MAX_BYTES
   let bytes = 0
   let kept = 0
   const order = after ? stored : [...stored].reverse()
   for (const entry of order) {
     bytes += itemBytes(entry.item)
-    if (kept > 0 && bytes > TRANSCRIPT_PAGE_MAX_BYTES) break
+    if (kept > 0 && bytes > maxBytes) break
     kept++
   }
   if (kept < stored.length) {
@@ -218,6 +224,42 @@ export interface TranscriptPageOptions {
   /** Each item carries its place (`seq`) and version (`rev`) in the store: the chat's pages,
    *  which a client app places and follows by (POD-9057). Server readers leave it out. */
   positions?: boolean
+  /** The most bytes of items this page holds; {@link TRANSCRIPT_PAGE_MAX_BYTES} when absent. */
+  maxBytes?: number
+}
+
+/** How a reader's page is answered. */
+export interface SessionReadOptions extends Pick<TranscriptPageOptions, 'positions'> {
+  /** Read on into the sessions this one continues (POD-127): the chat's pages. */
+  thread?: boolean
+}
+
+/**
+ * THE PLACE OF AN EARLIER SESSION'S ITEM IN THE THREAD (POD-127). The session a chat opens keeps
+ * its own seqs; the session it continues is one span lower, the one before that two. An item's
+ * thread seq so orders the whole thread, and names the session it is in. A span's lowest place
+ * is the divider that opens it. Seqs count a session's items from 0 both ways, far inside half
+ * a span.
+ */
+const THREAD_SPAN = 1e12
+/** The most sessions back a chat reads. */
+export const THREAD_DEPTH_MAX = 20
+
+const threadSeq = (depth: number, seq: number): number => seq - depth * THREAD_SPAN
+const threadDepthOf = (seq: number): number =>
+  Math.max(0, -Math.floor((seq + THREAD_SPAN / 2) / THREAD_SPAN))
+/** The divider's place in its own session's span. */
+const DIVIDER_SEQ = -THREAD_SPAN / 2
+
+/** The divider between a session's messages and those of the session it continues. */
+function continuedItem(row: SessionRow): TranscriptItem {
+  return {
+    id: `continued:${row.id}`,
+    role: 'system',
+    systemKind: 'continued',
+    ts: row.createdAt,
+    text: `Continued with ${harnessDisplayName(row.agentKind)}`,
+  }
 }
 
 /** {@link readStoredTranscript} over a store's items: the read server code is handed. */
@@ -240,19 +282,152 @@ export class SessionTranscripts {
   async read(
     input: TranscriptReadInput,
     reader: MemoryReader,
-    options: TranscriptPageOptions = {},
+    options: SessionReadOptions = {},
   ): Promise<TranscriptSlice> {
     const startedAt = performance.now()
     try {
-      if (!(await this.deps.canReadSession(reader, input.sessionId)))
-        return { items: [], hasMore: false, rev: 0, historyState: null }
-      const row = await this.deps.store.sessions.getSession(input.sessionId)
-      if (!row || row.deletedAt) return { items: [], hasMore: false, rev: 0, historyState: null }
-      const page = await readStoredTranscript(this.deps.store.chatItems, input, options)
+      const row = await this.readable(reader, input.sessionId)
+      if (!row) return { items: [], hasMore: false, rev: 0, historyState: null }
+      const page =
+        options.thread && row.continuesSessionId
+          ? await this.readThread(row, input, reader, options)
+          : {
+              ...(await readStoredTranscript(this.deps.store.chatItems, input, options)),
+              historyState: row.historyState ?? null,
+            }
       perf.record('phase', 'transcriptRead.items', page.items.length, DEPLOYMENT)
-      return { ...page, historyState: row.historyState ?? null }
+      return page
     } finally {
       perf.record('phase', 'transcriptRead.total', performance.now() - startedAt, DEPLOYMENT)
     }
   }
+
+  /** The session's row, when it exists and the reader may read its transcript. */
+  private async readable(
+    reader: MemoryReader,
+    sessionId: SessionId,
+  ): Promise<SessionRow | undefined> {
+    if (!(await this.deps.canReadSession(reader, sessionId))) return undefined
+    const row = await this.deps.store.sessions.getSession(sessionId)
+    return row && !row.deletedAt ? row : undefined
+  }
+
+  /**
+   * A PAGE OF THE THREAD (POD-127): the session's own items and, past their end, those of the
+   * session it continues, and so on back. Each earlier session is checked for the reader like the
+   * first; one that is gone or not theirs ends the thread there. `rev` is always the opened
+   * session's, whose items alone are followed: an earlier session's items carry rev 0.
+   */
+  private async readThread(
+    opened: SessionRow,
+    input: TranscriptReadInput,
+    reader: MemoryReader,
+    options: SessionReadOptions,
+  ): Promise<TranscriptSlice> {
+    const { chatItems } = this.deps.store
+    const limit = Math.max(1, Math.min(TRANSCRIPT_PAGE_MAX_ITEMS, Math.floor(input.limit)))
+    const at = input.anchor === undefined ? undefined : anchorSeq(input.anchor)
+    const reset = input.anchor !== undefined && at === undefined
+    const after = !reset && input.direction === 'after'
+    const chain: SessionRow[] = [opened]
+    const rowAt = async (depth: number): Promise<SessionRow | undefined> => {
+      while (chain.length <= depth) {
+        const next = chain.at(-1)?.continuesSessionId
+        if (!next || chain.length > THREAD_DEPTH_MAX || chain.some((row) => row.id === next))
+          return undefined
+        const row = await this.readable(reader, next)
+        if (!row) return undefined
+        chain.push(row)
+      }
+      return chain[depth]
+    }
+
+    let depth = at === undefined ? 0 : threadDepthOf(at)
+    // Read before any item, so every item up to it is in the store by the time items are read.
+    let pageRev = depth === 0 ? undefined : (await chatItems.newest(opened.id, 1)).head
+    let anchor = at === undefined ? undefined : at + depth * THREAD_SPAN
+    let entries: { seq: number; item: TranscriptItem }[] = []
+    let bytes = 0
+    let hasMore = false
+    let last = opened
+    const add = (found: typeof entries) => {
+      entries = after ? [...entries, ...found] : [...found, ...entries]
+    }
+    for (;;) {
+      const row = await rowAt(depth)
+      // An anchor in a session the reader has lost since: nothing more that way.
+      if (!row) break
+      last = row
+      if (entries.length >= limit || bytes >= TRANSCRIPT_PAGE_MAX_BYTES) {
+        hasMore = true
+        break
+      }
+      const page = await readStoredTranscript(
+        chatItems,
+        {
+          sessionId: row.id,
+          direction: after ? 'after' : 'before',
+          limit: limit - entries.length,
+          ...(anchor === undefined ? {} : { anchor: transcriptAnchor(anchor) }),
+        },
+        { positions: true, maxBytes: TRANSCRIPT_PAGE_MAX_BYTES - bytes },
+      )
+      if (depth === 0) pageRev ??= page.rev
+      for (const item of page.items) bytes += itemBytes(item)
+      const here = depth
+      add(
+        page.items.map((item) => {
+          const seq = threadSeq(here, item.seq ?? 0)
+          return { seq, item: options.positions ? threadItem(item, seq, here) : bare(item) }
+        }),
+      )
+      if (page.hasMore) {
+        hasMore = true
+        break
+      }
+      if (after) {
+        if (depth === 0) break
+        depth--
+        const newer = chain[depth] as SessionRow
+        const seq = threadSeq(depth, DIVIDER_SEQ)
+        const divider = continuedItem(newer)
+        add([{ seq, item: options.positions ? threadItem(divider, seq, 1) : divider }])
+        anchor = DIVIDER_SEQ
+        continue
+      }
+      if (!(await rowAt(depth + 1))) break
+      if (anchor === undefined || anchor > DIVIDER_SEQ) {
+        const seq = threadSeq(depth, DIVIDER_SEQ)
+        const divider = continuedItem(row)
+        add([{ seq, item: options.positions ? threadItem(divider, seq, 1) : divider }])
+      }
+      depth++
+      anchor = undefined
+    }
+    // The divider is one item more than a full page may hold; the far end gives way.
+    if (entries.length > limit) {
+      entries = after ? entries.slice(0, limit) : entries.slice(entries.length - limit)
+      hasMore = true
+    }
+    const head = entries[0]
+    const tail = entries.at(-1)
+    return {
+      ...(reset ? { reset: true } : {}),
+      items: entries.map((entry) => entry.item),
+      ...(head ? { head: transcriptAnchor(head.seq) } : {}),
+      ...(tail ? { tail: transcriptAnchor(tail.seq) } : {}),
+      hasMore,
+      rev: pageRev ?? 0,
+      historyState: last.historyState ?? null,
+    }
+  }
+}
+
+/** An item at its place in the thread. Only the opened session's items have a rev to follow. */
+const threadItem = (item: TranscriptItem, seq: number, depth: number): TranscriptItem =>
+  depth === 0 ? item : { ...item, seq, rev: 0 }
+
+/** An item without the place and version the page read gave it. */
+function bare({ seq: _seq, rev: _rev, ...item }: TranscriptItem): TranscriptItem {
+  return item
 }

@@ -318,6 +318,50 @@ export function sessionHandoffEffect(args: {
   }
 }
 
+/** The effect kind going on with another agent or model is (POD-127). */
+export const SESSION_SWITCH_AGENT_KIND = 'session.switch-agent'
+
+/** What the next message goes to: another agent, or the same one on another model. */
+export interface AgentSwitchChoice {
+  readonly agentKind: AgentKind
+  readonly model?: string
+  readonly effort?: string
+}
+
+/** The message that makes the switch: a chat send's own parts and ids. */
+export interface AgentSwitchMessage {
+  readonly text: string
+  readonly attachments?: readonly RuntimeAttachmentRef[]
+  /** The message's id (`msg_…`), minted here as for any chat send. */
+  readonly messageId: string
+  /** The session another agent goes on in, minted here so this device can open it. */
+  readonly newSessionId: SessionId
+}
+
+/**
+ * Going on with another agent or model in the same conversation (POD-127) as a
+ * `session.switch-agent` effect record: the choice and the person's message together, so the
+ * switch never happens without its first turn. The record waits for the turn in progress; its
+ * result names the session the conversation goes on in.
+ */
+export function sessionSwitchAgentEffect(
+  args: { effectId: string; sessionId: SessionId } & AgentSwitchChoice & AgentSwitchMessage,
+): EffectCreateInput {
+  const { effectId, sessionId, agentKind, model, effort, attachments, ...message } = args
+  return {
+    id: effectId,
+    kind: SESSION_SWITCH_AGENT_KIND,
+    target: { kind: 'session', id: sessionId },
+    input: {
+      ...message,
+      agentKind,
+      ...(model !== undefined ? { model } : {}),
+      ...(effort !== undefined ? { effort } : {}),
+      ...(attachments?.length ? { attachments: [...attachments] } : {}),
+    },
+  }
+}
+
 /** The effect kind filing a task with its first agent is (POD-6410). */
 export const ISSUE_START_KIND = 'issue.start'
 

@@ -1,6 +1,8 @@
 import type { IssueId, MachineId, MutationId, SessionId, WorkState } from '@podium/model'
 import type { PodiumClientApi } from '../api'
 import type {
+  AgentSwitchChoice,
+  AgentSwitchMessage,
   IssueWorkAction,
   LaunchSessionArgs,
   SessionAnswer,
@@ -96,6 +98,17 @@ export interface SessionsCommands<_TApi extends PodiumClientApi = PodiumClientAp
    * device, and the caller that says how it ended waits for it (`awaitEffect`).
    */
   handoff: (sessionId: SessionId, machineId: MachineId) => Promise<string>
+  /**
+   * Go on with another agent or model in this conversation (POD-127): a `session.switch-agent`
+   * effect record that carries the person's message. Created at once, never queued. Resolves with
+   * its id once the server holds it; the session model reads its progress (`agentSwitch`), and
+   * its result names the session the conversation goes on in.
+   */
+  switchAgent: (
+    sessionId: SessionId,
+    choice: AgentSwitchChoice,
+    message: AgentSwitchMessage,
+  ) => Promise<string>
   resume: (sessionId: SessionId) => Promise<SessionResurrectionResult>
   /**
    * Answer a session's question (POD-6415): a `session.answer` effect record,

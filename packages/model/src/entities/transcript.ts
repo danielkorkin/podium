@@ -279,9 +279,11 @@ export const TranscriptItem = z.object({
    *  'tool-summary' = the HARNESS's own one-line summary of a batch of tool
    *  calls (text in `text`, the calls in `summarizes`); never a row of its own,
    *  the chat uses it to name the run those calls fold into.
+   *  'continued' = the conversation went on in another session, under another agent
+   *  (POD-127): the server's own divider between the two sessions' messages.
    *  Absent on plain system messages. */
   systemKind: z
-    .enum(['recap', 'duration', 'compaction', 'file-changed', 'tool-summary'])
+    .enum(['recap', 'duration', 'compaction', 'file-changed', 'tool-summary', 'continued'])
     .optional(),
   /** The `toolUseId`s of the calls a 'tool-summary' item describes, in call
    *  order. Any driver whose harness summarizes its tool calls emits these;

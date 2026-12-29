@@ -97,6 +97,7 @@ export const ChatComposer = observer(function ChatComposer({
   tipAnchor,
   transcriptSettled,
   modelControl,
+  switchNotice,
   reply,
 }: {
   reply?: MailReply
@@ -155,6 +156,8 @@ export const ChatComposer = observer(function ChatComposer({
    *  the field keeps its whole width; the narrow dock puts it under the well.
    *  Hidden while replying to mail, which no model answers. */
   modelControl?: ReactNode
+  /** Where the next message goes when another agent or model is picked (POD-127). */
+  switchNotice?: ReactNode
 }): JSX.Element {
   const lastInterruptEscapeAt = useRef<number | null>(null)
   // The reset default is a mount seed, never a mirror of the live draft.
@@ -603,6 +606,7 @@ export const ChatComposer = observer(function ChatComposer({
       </div>
       {(stop || interruptError) && <InterruptNotice session={stop} error={interruptError} />}
       {!replying && posture && <PostureNotices session={posture} />}
+      {!replying && switchNotice}
       {prompts.unfilled.length > 0 && (
         <div className="composer-notices">
           <div className="composer-notice" data-notice="placeholders" role="status">

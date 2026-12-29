@@ -20,6 +20,7 @@ import {
   NewSessionId,
   RepoIdField,
   type SessionId,
+  SessionIdField,
 } from '@podium/model'
 import { IssueWorkFolderPlan, IssueWorktreeWrite } from '@podium/protocol/daemon'
 import { z } from 'zod'
@@ -145,6 +146,8 @@ export const SessionLaunchInput = sessionCommandPlaneInputs.create
         agentProfileId: z.string().max(4096).optional(),
         /** How a rule chose that profile, or why none did (POD-12). */
         agentRoute: AgentRoute.optional(),
+        /** The session whose conversation the child goes on with (POD-127). */
+        continuesSessionId: SessionIdField.optional(),
         /** The credential the spawn named, resolved by its write (`null`: none). */
         credentialId: CredentialIdField.nullable().optional(),
         /** Born a Concertmaster (POD-7720): a Concertmaster's teammate. */

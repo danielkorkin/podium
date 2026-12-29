@@ -232,6 +232,8 @@ export interface DirectSpawn {
   readonly agentProfileId?: string
   /** How a rule chose that profile, or why none did (POD-12). */
   readonly agentRoute?: AgentRoute
+  /** The session whose conversation it goes on with, archived by the start (POD-127). */
+  readonly continuesSessionId?: SessionId
   readonly credentialId?: CredentialId | null
   readonly concertmaster?: boolean
   /**
@@ -279,6 +281,7 @@ export async function spawnThroughLaunchRecord(
         ...(spawn.workflowStepId ? { workflowStepId: spawn.workflowStepId } : {}),
         ...(spawn.agentProfileId ? { agentProfileId: spawn.agentProfileId } : {}),
         ...(spawn.agentRoute ? { agentRoute: spawn.agentRoute } : {}),
+        ...(spawn.continuesSessionId ? { continuesSessionId: spawn.continuesSessionId } : {}),
         ...(spawn.credentialId !== undefined ? { credentialId: spawn.credentialId } : {}),
         ...(spawn.wakeMessageId ? { wakeMessageId: spawn.wakeMessageId } : {}),
         ...(spawn.issueSession ? { issueSession: spawn.issueSession } : {}),

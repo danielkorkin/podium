@@ -4598,6 +4598,7 @@ button.pane-branch {
 button.pane-branch:hover {
   color: var(--text-strong, var(--foreground));
 }
+.model-token[data-provenance="requested"] button > span.truncate,
 .model-token[data-provenance="requested"] .model-token-text {
   border-bottom: 1px dotted color-mix(in oklab, currentColor 55%, transparent);
   opacity: 0.8;
@@ -10758,6 +10759,43 @@ html[data-podium-platform="linux"]
 }
 .composer-notice--posture span {
   color: var(--foreground);
+}
+/* Where the next message goes (POD-127): it wraps, and its one action sits at the end. */
+.composer-notice--switch {
+  align-items: flex-start;
+}
+.composer-notice--switch p {
+  min-width: 0;
+  padding-block: 2px;
+}
+.composer-notice--switch button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--foreground);
+  transition: background-color 150ms;
+}
+.composer-notice--switch button:hover {
+  background: var(--accent);
+}
+/* The conversation goes on under another agent (POD-127): a rule with its name on it. */
+.transcript-continued {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.transcript-continued::before,
+.transcript-continued::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: "";
 }
 .composer-notice--error {
   padding-left: 8px;

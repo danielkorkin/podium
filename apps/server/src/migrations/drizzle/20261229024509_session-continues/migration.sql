@@ -1,0 +1,1 @@
+ALTER TABLE `sessions` ADD `continues_session_id` text;

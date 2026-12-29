@@ -1074,6 +1074,10 @@ interface AgentConcurrencyHistoryResult {
  * `rev` is the session's head rev, read in the same statement as the page. A page holds at most
  * {@link TRANSCRIPT_PAGE_MAX_ITEMS} items and {@link TRANSCRIPT_PAGE_MAX_BYTES} of items.
  *
+ * ONE THREAD OVER SEVERAL SESSIONS (POD-127). A session that goes on with another agent's
+ * conversation names it (`continuesSessionId`). The chat's read (`thread`) shows that
+ * conversation above the session's own, with a divider between: {@link SessionTranscripts.read}.
+ *
  * Server code that needs the newest items reads them with {@link readStoredTranscript}, with no
  * reader to check; a person's or an agent's read goes through {@link SessionTranscripts.read}.
  */
@@ -4682,6 +4686,7 @@ type Output_issues_get = (null) | ({
         concertmasterAskCount?: number | undefined;
         concertmasterAskedAt?: string | undefined;
         configureFields?: string[] | undefined;
+        continuesSessionId?: (string & z.BRAND<"SessionId">) | undefined;
         conversationPodiumId?: (string & z.BRAND<"ConversationId">) | undefined;
         createdAt: string;
         createdBy?: undefined | {

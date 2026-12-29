@@ -49,6 +49,9 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
       get handoff() {
         return read(access(), 'handoffSession')
       },
+      get switchAgent() {
+        return read(access(), 'switchSessionAgent')
+      },
       get resume() {
         return read(access(), 'resurrectSession')
       },

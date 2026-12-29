@@ -3,6 +3,8 @@ import { createRef, useRef, useState } from 'react'
 import { ChatComposer } from '@/features/chat/ChatComposer'
 import type { MailReply } from '@/features/chat/mail-reply'
 import { SessionComposerControls } from '@/features/chat/SessionComposerControls'
+import { AgentSwitchNoticeLine } from '@/features/chat/SessionSwitchControls'
+import type { AgentSwitch } from '@/features/chat/use-agent-switch'
 import type { UseAttachmentsResult } from '@/features/chat/use-attachments'
 
 const noop = () => {}
@@ -29,12 +31,15 @@ export function ContextComposerFixture({
   onSend = noop,
   onInterrupt = noop,
   reply,
+  change,
 }: {
   session: SessionModel
   compact?: boolean
   onSend?: () => void
   onInterrupt?: () => void
   reply?: MailReply
+  /** The next message can go to another agent or model (POD-127). */
+  change?: AgentSwitch
 }) {
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [draft, setDraft] = useState('')
@@ -44,15 +49,15 @@ export function ContextComposerFixture({
       taRef={taRef}
       draft={draft}
       onDraftChange={setDraft}
-      deliverable
+      deliverable={!change?.busy}
       placeholder="Message the agent…"
       compact={compact}
       isMobile={false}
       onSend={onSend}
       voice={{ supported: false, listening: false, toggle: noop } as never}
       attachments={attachments}
-      turnRunning
-      canInterrupt
+      turnRunning={!change}
+      canInterrupt={!change}
       onInterrupt={onInterrupt}
       interruptError={null}
       offer={null}
@@ -64,7 +69,8 @@ export function ContextComposerFixture({
       offlineAsOf={null}
       autoFocusKey={session.id}
       transcriptSettled
-      modelControl={<SessionComposerControls session={session} />}
+      modelControl={<SessionComposerControls session={session} change={change} />}
+      switchNotice={change && <AgentSwitchNoticeLine change={change} />}
     />
   )
 }

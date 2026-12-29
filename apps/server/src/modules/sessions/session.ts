@@ -159,6 +159,8 @@ export interface SessionInit {
   agentProfileId?: string
   /** How a rule chose it, or why none did (POD-12); launch identity. */
   agentRoute?: AgentRoute
+  /** The session whose conversation this one goes on with (POD-127); launch identity. */
+  continuesSessionId?: SessionId
   stoppedAt?: string | null
   stopReason?: 'self' | 'parent' | 'forced' | 'exited' | 'oom' | null
   /** Event time of the last kernel OOM kill observed in this session's scope. */
@@ -321,6 +323,7 @@ export class Session {
   readonly workflowStepId: string | undefined
   readonly agentProfileId: string | undefined
   readonly agentRoute: AgentRoute | undefined
+  readonly continuesSessionId: SessionId | undefined
   /** Explicit issue attachment (issue-as-workspace) — mutable: the agent can
    *  re-home itself (attach) and the user can move a session between issues. */
   readonly issueId: IssueId | undefined
@@ -794,6 +797,7 @@ export class Session {
     this.workflowStepId = identity.workflowStepId
     this.agentProfileId = identity.agentProfileId
     this.agentRoute = identity.agentRoute
+    this.continuesSessionId = identity.continuesSessionId
     this.terminal = new SessionTerminal({
       sessionId: init.sessionId,
       agentKind: init.agentKind,

@@ -42,7 +42,7 @@ export function afterLimitPrompt(
 }
 
 /** Whether the session's process has gone, so another may write in its folder. */
-async function processGone(
+export async function processGone(
   store: SessionStore,
   row: SessionRow,
 ): Promise<'yes' | 'not-yet' | 'failed'> {

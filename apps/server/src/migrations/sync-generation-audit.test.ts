@@ -76,6 +76,10 @@ const kindsByTable: Record<string, readonly string[]> = {
  * here with its own reason. A listed migration that does not exist fails the test.
  */
 const NO_RECORD_CHANGE: Readonly<Record<string, string>> = {
+  '20261229024509_session-continues':
+    'adds nullable sessions.continues_session_id with no backfill (POD-127): no existing session ' +
+    'goes on with another, and the records that carry it omit it while unset, so no existing ' +
+    'record value changes',
   '20261228230434_session-person-wrote':
     'adds session_activity.person_typed_at (null) and sessions.person_wrote_first (0) with no ' +
     'backfill (POD-98); both are read by the server only and are in no record',

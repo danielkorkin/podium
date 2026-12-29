@@ -266,6 +266,7 @@ const EFFECT_LABELS: Readonly<Record<string, string>> = {
   'session.configure': 'Change the model or effort',
   'session.compact': 'Compact the context',
   'session.handoff': 'Hand off the session',
+  'session.switch-agent': 'Change the agent',
   'session.answer': 'Answer the question',
   'worktree.free': 'Remove the worktree',
   'issue.start': 'Start a new task',

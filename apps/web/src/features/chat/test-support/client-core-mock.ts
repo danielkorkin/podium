@@ -15,6 +15,8 @@ vi.mock('@podium/client-core/react', async (importOriginal) => {
       ).fixtureUiHooks(() => fakeStoreHandle),
     }))),
     useModelCatalog: () => ({}),
+    // The composer's model menu reads whether the machine answered (POD-127).
+    useModelCatalogState: () => ({ catalog: {}, status: 'unavailable' as const }),
     // Served harness descriptors (POD-4475): provider-free suites render
     // against the bundled copy.
     useHarnessDescriptors: () => ({ served: undefined, status: 'unavailable' as const }),

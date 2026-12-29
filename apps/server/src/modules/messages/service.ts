@@ -2208,6 +2208,34 @@ export class MessageDeliveryService {
     })
   }
 
+  /**
+   * The message a person goes on with another agent with (POD-127), already handed to the new
+   * session as {@link recordForLaunch}'s is. `context` is what the new agent must know of the
+   * conversation so far: it is stored as the message's context, so no provider runs for it and
+   * every chat folds it away from the person's words.
+   */
+  async recordContinued(
+    writer: MessageWriter,
+    from: MessageSender,
+    input: {
+      id: string
+      sessionId: SessionId
+      text: string
+      attachments?: readonly RuntimeAttachmentRef[]
+      context: string
+    },
+  ): Promise<string> {
+    return await this.recordPrompt(
+      writer,
+      from,
+      input.sessionId,
+      input.text,
+      input.attachments,
+      { id: input.id, lifecycle: 'wake' },
+      input.context,
+    )
+  }
+
   /** Store a session's task prompt from `from`, ALREADY handed to the session:
    *  the start path queues it itself, so the sweep must never push it again. */
   private async recordPrompt(
@@ -2220,6 +2248,7 @@ export class MessageDeliveryService {
       id: spawnPromptMessageId(sessionId),
       lifecycle: 'wait',
     },
+    context?: string,
   ): Promise<string> {
     const { id } = as
     const authority = await this.authorityOf(from)
@@ -2256,6 +2285,7 @@ export class MessageDeliveryService {
     }
     const stored = await commitMessages(writer, async (scope): Promise<boolean> => {
       if (!(await this.deps.messages.addMessage(scope, prompt))) return false
+      if (context !== undefined) await this.deps.messages.storeContext(scope, id, context, at)
       await this.deps.messages.markDispatched(scope, id, sessionId, at)
       return true
     })

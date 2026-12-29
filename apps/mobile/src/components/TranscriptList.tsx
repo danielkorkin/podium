@@ -98,6 +98,7 @@ import { type AskQuestionAnswer, AskQuestionCard } from './AskQuestionCard'
 import { DeliveryFailureMark } from './DeliveryFailureMark'
 import { Icon } from './Icon'
 import {
+  ArrowLeftRight,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -460,6 +461,19 @@ function SystemMurmur({
           <RichMarkdown text={summary} textStyle={styles.wellProse} onRefPress={onRefPress} />
         ) : null}
       </MurmurLine>
+    )
+  }
+  // The conversation went on under another agent (POD-127).
+  if (item.role === 'system' && item.systemKind === 'continued') {
+    return (
+      <View testID="continued-row" style={styles.systemRow}>
+        <MurmurLine
+          glyph={<Icon as={ArrowLeftRight} size={14} color={color.textMicro} />}
+          label={item.text}
+          clock={clock}
+          accessibilityLabel={item.text}
+        />
+      </View>
     )
   }
   if (item.role === 'system' && item.systemKind === 'file-changed') {

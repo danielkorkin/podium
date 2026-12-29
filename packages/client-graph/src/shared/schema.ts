@@ -1160,6 +1160,12 @@ const DECLARED = defineSchema({
         source: meta(),
         note: 'How the owner’s agent rules chose its profile, or why none did (POD-12), in words saved at the start. Absent: no rule was asked.',
       },
+      continuesSessionId: {
+        type: 'string',
+        optional: true,
+        source: meta(),
+        note: 'The session whose conversation this one goes on with, under another agent (POD-127). Absent: it began on its own.',
+      },
       historyProblem: {
         type: 'string',
         optional: true,

@@ -345,6 +345,9 @@ async function spawnAgentNow(
     ...(spawn.workflowStepId !== undefined ? { workflowStepId: spawn.workflowStepId } : {}),
     ...(spawn.agentProfileId !== undefined ? { agentProfileId: spawn.agentProfileId } : {}),
     ...(spawn.agentRoute !== undefined ? { agentRoute: spawn.agentRoute } : {}),
+    ...(spawn.continuesSessionId !== undefined
+      ? { continuesSessionId: spawn.continuesSessionId }
+      : {}),
     ...(spawn.credentialId !== undefined ? { credentialId: spawn.credentialId } : {}),
     ...(spawn.concertmaster ? { concertmaster: true } : {}),
     // AN ISSUE'S SESSION (POD-8400): placed and vetted by the issue's start or add-session.
@@ -374,6 +377,14 @@ async function spawnAgentNow(
           withStart: async () => {
             const refused = await services.messages.handOnToSpawned(spawn.wakeMessageId!, sessionId)
             if (refused !== undefined) throw new Error(refused)
+            // The conversation goes on here (POD-127): the session it leaves is archived with
+            // the start, so there is always exactly one to write in.
+            if (spawn.continuesSessionId !== undefined)
+              await services.sessionColumns.setArchived(
+                live.sessions.serverWriter,
+                spawn.continuesSessionId,
+                true,
+              )
           },
         }
       : {}),

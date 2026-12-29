@@ -105,6 +105,7 @@ import {
   SESSION_CONFIGURE_KIND,
   SESSION_HANDOFF_KIND,
   SESSION_LAUNCH_KIND,
+  SESSION_SWITCH_AGENT_KIND,
 } from '@podium/client-core/spawn-agent'
 import {
   groupRelations,
@@ -1520,10 +1521,13 @@ export class SessionModel extends EntityModel {
   }
 
   // Chat facts: each reader observes only the field it shows.
+  /** The machine this session runs on, once this device holds it. */
+  @lazy get homeMachine() {
+    return this.machineId ? here(this.host.model('machine', this.machineId)) : undefined
+  }
   /** What the machine this session runs on is called; undefined for a session without one. */
   @lazy get homeMachineName(): string | undefined {
-    const machine = this.machineId ? here(this.host.model('machine', this.machineId)) : undefined
-    return machine?.name || this.machineName || undefined
+    return this.homeMachine?.name || this.machineName || undefined
   }
   /**
    * Why the messages from before this session's stored ones are missing (POD-9195); undefined
@@ -1741,6 +1745,17 @@ export class SessionModel extends EntityModel {
     let latest: EffectModel | undefined
     for (const effect of this.effects.ready) {
       if (effect.kind !== SESSION_HANDOFF_KIND) continue
+      if (latest === undefined || effect.createdAt > latest.createdAt) latest = effect
+    }
+    return latest
+  }
+  /** The change of agent or model asked for most recently in this conversation, as its effect
+   *  record (POD-127): what it goes on with while it waits, then the session it goes on in
+   *  (`result.sessionId`) or why it did not change. */
+  @lazy get agentSwitch(): EffectModel | undefined {
+    let latest: EffectModel | undefined
+    for (const effect of this.effects.ready) {
+      if (effect.kind !== SESSION_SWITCH_AGENT_KIND) continue
       if (latest === undefined || effect.createdAt > latest.createdAt) latest = effect
     }
     return latest

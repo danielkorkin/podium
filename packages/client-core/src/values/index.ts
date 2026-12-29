@@ -7,6 +7,7 @@
 export * from './activity-display'
 export * from './agent-capability'
 export * from './agent-readiness'
+export * from './agent-switch'
 export * from './ask-question'
 export * from './board-scope'
 export * from './chat'

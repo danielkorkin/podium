@@ -13,6 +13,7 @@ import {
   sessionCompactEffect,
   sessionConfigureEffect,
   sessionHandoffEffect,
+  sessionSwitchAgentEffect,
   setUpWorktreeEffect,
 } from '../spawn-agent'
 import type { CommandDeps } from './context'
@@ -156,6 +157,19 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
       await rt.write('effectCreate', sessionHandoffEffect({ effectId: id, sessionId, machineId }))
       return id
     },
+    // Another agent or model for this conversation (POD-127): a `session.switch-agent` effect
+    // record, created at once and never queued. The person's text stays in the composer until the
+    // switch is made, so offline it fails here and nothing is lost.
+    switchAgent: async (sessionId, choice, message) => {
+      const id = `eff_${randomUUID()}`
+      await submitNow(
+        api,
+        'effects.create',
+        sessionSwitchAgentEffect({ effectId: id, sessionId, ...choice, ...message }),
+        { action: 'change the agent' },
+      )
+      return id
+    },
     resume: async (sessionId) => await editSessionLifecycle(sessionId, 'running'),
     // An answer to an agent's question (POD-6415): a `session.answer` effect
     // record, created at once and never queued. An answer is online-only: one
@@ -271,6 +285,8 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
     configure: reportCommandFailure(commands.configure, shared.reportFailure),
     compact: reportCommandFailure(commands.compact, shared.reportFailure),
     handoff: reportCommandFailure(commands.handoff, shared.reportFailure),
+    // The composer shows the refusal beside the text it kept, so it is not reported twice.
+    switchAgent: commands.switchAgent,
     resume: reportCommandFailure(commands.resume, shared.reportFailure),
     answer: reportCommandFailure(commands.answer, shared.reportFailure),
     archive: reportCommandFailure(commands.archive, shared.reportFailure),

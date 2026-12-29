@@ -285,6 +285,9 @@ export const SessionLaunchConfig = z.object({
   agentProfileId: z.string().optional(),
   /** How the owner's agent rules chose that profile, or why none did (POD-12). */
   agentRoute: AgentRoute.optional(),
+  /** The session whose conversation this one goes on with, under another agent (POD-127): its
+   *  messages show above this one's. Absent: it began on its own. */
+  continuesSessionId: SessionIdField.optional(),
 })
 export type SessionLaunchConfig = z.infer<typeof SessionLaunchConfig>
 

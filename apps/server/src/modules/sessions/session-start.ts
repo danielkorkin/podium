@@ -301,6 +301,8 @@ export interface SessionStartInput {
   agentProfileId?: string
   /** How a rule chose that profile, when an issue's start already asked (POD-12). */
   agentRoute?: AgentRoute
+  /** The session whose conversation this one goes on with (POD-127). */
+  continuesSessionId?: SessionId
   /** Nobody picked the agent named here (POD-59): the owner's rules read the prompt and may choose
    *  another. When none does, what is named here starts as given. Only with `issueId`. */
   agentByRules?: true
@@ -713,6 +715,7 @@ export class SessionStart {
       ...(input.workflowStepId ? { workflowStepId: input.workflowStepId } : {}),
       ...(agentProfileId ? { agentProfileId } : {}),
       ...(agentRoute ? { agentRoute } : {}),
+      ...(input.continuesSessionId ? { continuesSessionId: input.continuesSessionId } : {}),
       ...(issueId ? { issueId } : {}),
       ...(input.concertmaster ? { concertmaster: true } : {}),
       ...(input.personWroteFirst && taskPrompt !== undefined ? { personWroteFirst: true } : {}),
@@ -850,6 +853,7 @@ export class SessionSpawn {
     workflowStepId?: string
     agentProfileId?: string
     agentRoute?: AgentRoute
+    continuesSessionId?: SessionId
     issueId?: IssueId
     sessionId?: SessionId
     binding?: Omit<SessionBindingSpawnInstruction, 'transitionId' | 'machineAccess' | 'issueId'>
@@ -1014,6 +1018,7 @@ export class SessionSpawn {
       ...(input.workflowStepId ? { workflowStepId: input.workflowStepId } : {}),
       ...(input.agentProfileId ? { agentProfileId: input.agentProfileId } : {}),
       ...(input.agentRoute ? { agentRoute: input.agentRoute } : {}),
+      ...(input.continuesSessionId ? { continuesSessionId: input.continuesSessionId } : {}),
       ...(input.issueId ? { issueId: input.issueId } : {}),
       ...(input.name ? { name: input.name } : {}),
       ...(input.nameSource ? { nameSource: input.nameSource } : {}),

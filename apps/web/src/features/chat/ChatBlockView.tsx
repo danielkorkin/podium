@@ -598,6 +598,19 @@ const ChatBlockRow = observer(function ChatBlockRow({
       />
     )
 
+  // The conversation went on under another agent (POD-127): a rule across the thread.
+  if (item.role === 'system' && item.systemKind === 'continued')
+    return (
+      <div
+        className={cn(rowClass, 'transcript-continued')}
+        data-block={index}
+        data-row-key={item.id}
+      >
+        <span>{item.text}</span>
+        <BlockClock ts={item.ts} />
+      </div>
+    )
+
   if (isInterviewQuestion(item))
     return (
       <AskUserQuestionCard

@@ -43464,6 +43464,231 @@
       "bound": "Constant work: one sessions.giveSecret request for one session id and one secret.",
       "reason": "The scan follows the request client into the giveSecret call and its answer; no session, transcript or issue collection is read or iterated here.",
       "guard": "session-secret.test.ts, ChatComposer.test.tsx \"/secret\" and NewIssueScreen.selectors.test.tsx \"/secret in New Task\" each pin one request per secret."
+    },
+    {
+      "file": "apps/web/src/features/chat/ChatView.tsx",
+      "holder": "ScopedChatComposer/ScopedChatComposer/change",
+      "rule": "reader-summary",
+      "tokens": "fc4a0a8275fc984ddd0ac3aaa517520f66a580140e1c1f107aec31170a0671d3",
+      "gate": [],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "32d26d26f3780a59f92436c90eb2670ee186697c937681d23e52ebaf39daa4d9",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/web/src/features/chat/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback",
+      "rule": "reader-summary",
+      "tokens": "59699e661bcd88ab3ed0ddb1b406e4a35bec1c9a396023d7d869a8892cc70791",
+      "gate": [
+        "exit:then:044aa5ced804d6bd494b89add4e10623cc24a2a60ff63f64352d46aa1a451bf8",
+        "then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e"
+      ],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "32e1af1374d62863b70fe44c7492ceeea8f328febdefdacfc3e4c55b453cd2fd",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/web/src/features/chat/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback",
+      "rule": "helper-consumer",
+      "tokens": "083bd6cab91d12fa7586b312866fa3dfda6c8d732ad2adc2d0a473cccefd34f2",
+      "gate": [
+        "exit:then:044aa5ced804d6bd494b89add4e10623cc24a2a60ff63f64352d46aa1a451bf8",
+        "then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e"
+      ],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "9178ff35463ce4954fa814eb205193b883b3afc84607cd5438c88b8b059483a9",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/web/src/features/chat/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback/ended",
+      "rule": "reader-summary",
+      "tokens": "dfb2ac3676c9f07560f7db0bd6e6cacd1b90dcf8185f80fe4c674b407d352c18",
+      "gate": [
+        "exit:then:044aa5ced804d6bd494b89add4e10623cc24a2a60ff63f64352d46aa1a451bf8"
+      ],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "f6e430a7d6d9aafbf9a1b1a49d5167a537943bcd059dbe7a05225275a592eb0c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/web/src/features/chat/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback/problem",
+      "rule": "reader-summary",
+      "tokens": "015bc6104b28b8f6e6fc6fe375ac9bc9a5fc037b56cb4ee79616b71be8654163",
+      "gate": [
+        "exit:then:044aa5ced804d6bd494b89add4e10623cc24a2a60ff63f64352d46aa1a451bf8",
+        "then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e"
+      ],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "f8067856e86a2f62fffcbeecdcedbae89ca7c7da26437ba464a5469eb8a4ba91",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "apps/web/src/features/chat/use-agent-switch.ts",
+      "holder": "useAgentSwitch/send/useCallback:callback/to",
+      "rule": "reader-summary",
+      "tokens": "d16e1ce809e9f0181b422fa893f0ae02e7961a5bd41cb0aba87df1c25ce89e12",
+      "gate": [
+        "exit:then:044aa5ced804d6bd494b89add4e10623cc24a2a60ff63f64352d46aa1a451bf8",
+        "exit:then:45ea2db58ea73981dcb90f4306f3cbbf466e9f8bf80cf09036e3267291c6209e"
+      ],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "174e856c5a5c1b5eae499e0bf723b0236cac09249ddf3d4c7ef8867ee85ced31",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "packages/client-core/src/values/agent-switch.ts",
+      "holder": "agentSwitchNotice",
+      "rule": "reader-summary",
+      "tokens": "2485a5079fb5d997a1ef26b9ec57c0f02e255564cc91d36e6f73110c1b6232e4",
+      "gate": [
+        "exit:then:73c41c4ef0bc7e9e7cd60dbedaf900af3559036509df46e38cc5d7e577b9b44c",
+        "exit:then:d159152868feff764b643795dfc949a15bd8a2e5e23bd6a3c6ee8a8255cf5c9a",
+        "exit:then:b5315c8034304ff4f6981738026080b03f1bea5d384f7ffed37e7c30273add04"
+      ],
+      "origin": [
+        "ebd2a15ebdeadf4282f428709628e283d2776520f0015e7a0398f20a4e0f9a71"
+      ],
+      "fingerprint": "4a55f9735bf5c3bbd3cc05fdf14da7c854a4804cbe8b58d2ccb88bf1dbe3a986",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "A composer drawing its line about a change of agent.",
+      "bound": "One effect record, handed in by its session.",
+      "reason": "It reads the fields of a single record; no collection is walked.",
+      "guard": "agent-switch.test.ts covers every notice from one record."
+    },
+    {
+      "file": "packages/client-core/src/values/agent-switch.ts",
+      "holder": "agentSwitchNotice/choice",
+      "rule": "reader-summary",
+      "tokens": "9c3fe11e223014add058cae3b12a884de89c71b8c85ffa858c83c425a51a9df5",
+      "gate": [
+        "exit:then:73c41c4ef0bc7e9e7cd60dbedaf900af3559036509df46e38cc5d7e577b9b44c",
+        "exit:then:d159152868feff764b643795dfc949a15bd8a2e5e23bd6a3c6ee8a8255cf5c9a",
+        "exit:then:b5315c8034304ff4f6981738026080b03f1bea5d384f7ffed37e7c30273add04",
+        "then:b75181aa8eae1f5b29182d04d7b2327ddcdff2eb576e47859b140f34a3630687"
+      ],
+      "origin": [
+        "ebd2a15ebdeadf4282f428709628e283d2776520f0015e7a0398f20a4e0f9a71"
+      ],
+      "fingerprint": "551e042dc9e4cce29d43c227def6806e9561133a2aadf5931750aa5e4bb065a4",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "A composer drawing its line about a change of agent.",
+      "bound": "One effect record, handed in by its session.",
+      "reason": "It reads the fields of a single record; no collection is walked.",
+      "guard": "agent-switch.test.ts covers every notice from one record."
+    },
+    {
+      "file": "packages/client-core/src/values/agent-switch.ts",
+      "holder": "agentSwitchNotice/going",
+      "rule": "reader-summary",
+      "tokens": "9c3fe11e223014add058cae3b12a884de89c71b8c85ffa858c83c425a51a9df5",
+      "gate": [
+        "then:df4a9a2c0adb395b7c0de8f4f21c7396df22fb9dfe9753fae5b35a4a15f28b09"
+      ],
+      "origin": [
+        "ebd2a15ebdeadf4282f428709628e283d2776520f0015e7a0398f20a4e0f9a71"
+      ],
+      "fingerprint": "fc1dd430138a6111896616b13e729221ba58c92af19eb56d42c9cf959476c45c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "A composer drawing its line about a change of agent.",
+      "bound": "One effect record, handed in by its session.",
+      "reason": "It reads the fields of a single record; no collection is walked.",
+      "guard": "agent-switch.test.ts covers every notice from one record."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "awaitEffect/when:callback/effect",
+      "rule": "reader-summary",
+      "tokens": "227af138796867a7de6462d3fb71844a9caef8ab36efb2b2faef26b4218aa02f",
+      "gate": [],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "d532c7320b536102dadeef911f6fac2766b5bed8cae5f460fd4ae9bcfbeda001",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "heldEffect",
+      "rule": "reader-summary",
+      "tokens": "a03780564567b97a2131ffa5b0cc5f89746d144f33889f7a9d43d10ba849af89",
+      "gate": [
+        "exit:then:72d1db97ab0f740ecb47a2ad3ceafb2ef7b121a66953a2d7278496217549fc03"
+      ],
+      "origin": [
+        "2523b1dcc5f33f721e4c05caa28fe6c1b69ec704ba9a6a1ab98f26edd765786e"
+      ],
+      "fingerprint": "38d475997190063c0803d09ef1079f2a1556e2d7bb3358454f12c48b4cf3343c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-127",
+      "trigger": "The composer sending a message to another agent or model, then waiting for that one record to end.",
+      "bound": "One effect record, addressed by the id this device minted.",
+      "reason": "awaitEffect asks the pool for one id (has, then model); the pool comes from the conversation, which is what marks the read. No collection is walked.",
+      "guard": "SessionSwitchControls.test.tsx sends, and ends the one record by its id."
     }
   ]
 }

@@ -224,3 +224,104 @@ describe('a session conversation read for a reader', () => {
     }
   })
 })
+
+describe('a conversation over several sessions', () => {
+  const [first, second, third] = ['first', 'second', 'third'].map(asSessionId) as [
+    ReturnType<typeof asSessionId>,
+    ReturnType<typeof asSessionId>,
+    ReturnType<typeof asSessionId>,
+  ]
+  const at = '2026-12-28T10:00:00.000Z'
+  const rows: Record<string, Record<string, unknown>> = {
+    first: { id: first, agentKind: 'claude-code', createdAt: at, historyState: 'done' },
+    second: { id: second, agentKind: 'codex', createdAt: at, continuesSessionId: first },
+    third: { id: third, agentKind: 'claude-code', createdAt: at, continuesSessionId: second },
+  }
+
+  function thread(hidden: readonly string[] = []) {
+    // The first has history from before the store, at seqs below 0.
+    const stores: Record<string, ReturnType<typeof store>> = {
+      first: store(range(-2, 3)),
+      second: store(range(1, 2)),
+      third: store(range(1, 4)),
+    }
+    const of = (id: unknown) => stores[id as string]!
+    const chatItems = {
+      newest: async (id: unknown, limit: number) => await of(id).newest(id, limit),
+      before: async (id: unknown, seq: number, limit: number) =>
+        await of(id).before(id, seq, limit),
+      after: async (id: unknown, seq: number, limit: number) => await of(id).after(id, seq, limit),
+    }
+    const transcripts = new SessionTranscripts({
+      store: {
+        sessions: { getSession: async (id: string) => rows[id] },
+        chatItems,
+      } as unknown as Pick<SessionStore, 'sessions' | 'chatItems'>,
+      canReadSession: async (_, id) => !hidden.includes(id),
+    })
+    return async (input: { anchor?: string; direction: 'before' | 'after'; limit: number }) =>
+      await transcripts.read({ sessionId: third, ...input }, reader, {
+        positions: true,
+        thread: true,
+      })
+  }
+
+  const whole = [
+    ...['i-2', 'i-1', 'i0', 'i1', 'i2', 'i3'].map((id) => `first/${id}`),
+    'continued:second',
+    ...['i1', 'i2'].map((id) => `second/${id}`),
+    'continued:third',
+    ...['i1', 'i2', 'i3', 'i4'].map((id) => `third/${id}`),
+  ]
+  /** The items' ids with the session each is of, read back from its place. */
+  const named = (items: readonly TranscriptItem[]) =>
+    items.map((entry) =>
+      entry.id.startsWith('continued:')
+        ? entry.id
+        : `${['third', 'second', 'first'][-Math.round((entry.seq ?? 0) / 1e12)]}/${entry.id}`,
+    )
+
+  it('reads the earlier sessions above, with a divider that names the agent', async () => {
+    const page = await thread()({ direction: 'before', limit: 50 })
+    expect(named(page.items)).toEqual(whole)
+    expect(page.items.filter((entry) => entry.systemKind === 'continued')).toMatchObject([
+      { role: 'system', text: 'Continued with Codex', ts: at },
+      { role: 'system', text: 'Continued with Claude', ts: at },
+    ])
+    // Only the opened session is followed; the thread's end is its first session's.
+    expect(page).toMatchObject({ rev: 4, hasMore: false, historyState: 'done' })
+    expect(page.items.map((entry) => entry.rev)).toEqual([...Array(10).fill(0), 1, 2, 3, 4])
+  })
+
+  it('pages it whole both ways, whatever the page size', async () => {
+    const read = thread()
+    for (let limit = 1; limit <= whole.length + 1; limit++) {
+      let older: string[] = []
+      let page = await read({ direction: 'before', limit })
+      for (;;) {
+        expect(page.items.length).toBeLessThanOrEqual(limit)
+        expect(page.rev).toBe(4)
+        older = [...named(page.items), ...older]
+        if (!page.hasMore) break
+        page = await read({ direction: 'before', limit, anchor: page.head! })
+      }
+      expect(older).toEqual(whole)
+
+      const newer = named(page.items.slice(0, 1))
+      let anchor = transcriptAnchor(page.items[0]!.seq!)
+      for (let more = true; more; ) {
+        const next = await read({ direction: 'after', limit, anchor })
+        newer.push(...named(next.items))
+        more = next.hasMore
+        anchor = next.tail ?? anchor
+      }
+      expect(newer).toEqual(whole)
+    }
+  })
+
+  it('ends at a session the reader may not read', async () => {
+    const page = await thread(['first'])({ direction: 'before', limit: 50 })
+    expect(named(page.items)).toEqual(whole.slice(whole.indexOf('second/i1')))
+    expect(page.hasMore).toBe(false)
+  })
+})

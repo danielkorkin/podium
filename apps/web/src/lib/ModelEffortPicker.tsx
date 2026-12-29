@@ -149,7 +149,8 @@ const PickerButton = forwardRef<HTMLButtonElement, PickerProps>(
 )
 PickerButton.displayName = 'PickerButton'
 
-const PickerTrigger = forwardRef<HTMLButtonElement, PickerProps & { help: string }>(
+/** A picker's trigger in one of the shapes above, for a menu of another kind beside these. */
+export const PickerTrigger = forwardRef<HTMLButtonElement, PickerProps & { help: string }>(
   ({ help, ...props }, ref) => (
     <ControlHelp help={help} disabled={props.disabled}>
       <PickerButton ref={ref} {...props} aria-description={help} />

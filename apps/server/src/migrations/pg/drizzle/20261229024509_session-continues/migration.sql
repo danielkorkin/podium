@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "continues_session_id" text COLLATE "C";

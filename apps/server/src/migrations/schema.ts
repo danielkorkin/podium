@@ -337,6 +337,9 @@ export const sessions = sqliteTable(
     agentProfileId: text('agent_profile_id'),
     /** How the owner's agent rules chose that profile, or why none did (POD-12), as JSON. Additive. */
     agentRoute: text('agent_route'),
+    /** The session whose conversation this one goes on with, under another agent (POD-127): its
+     *  messages show above this one's. A plain id: the row it names may be gone. Additive. */
+    continuesSessionId: text('continues_session_id'),
     nameSource: text('name_source'),
     refIssueId: text('ref_issue_id').$type<IssueId>(),
     refLetter: text('ref_letter'),

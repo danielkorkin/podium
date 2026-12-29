@@ -36,7 +36,9 @@ import { IssueChipLiveness } from './IssueChipLiveness'
 import { PinnedBrief } from './PinnedBrief'
 import { useQuotes } from './QuoteTokens'
 import { SessionComposerControls } from './SessionComposerControls'
+import { AgentSwitchNoticeLine } from './SessionSwitchControls'
 import { TranscriptSearchBar } from './TranscriptSearchBar'
+import { useAgentSwitch } from './use-agent-switch'
 import { type ChatSurface, useChatLayout } from './use-chat-layout'
 import { useConversation, type WebConversation } from './use-conversation'
 
@@ -175,12 +177,33 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
       unregister()
     }
   }, [surfaceRef, taRef, addQuote, processFiles, reply.active, view])
+  const change = useAgentSwitch({
+    conversation: chat.view.conversation,
+    session: chat.view.session,
+    sessionId,
+    active,
+    turnActive: chat.view.turnActive,
+  })
   // Each quote token reaches the agent as its passage, a Markdown blockquote in
   // place (`serializeDraft`), so the send path below never learns quotes exist.
   const submit = useCallback(() => {
     if (reply.active) {
       void reply.send(serializeDraft(draft, replyQuotes.quotes)).then((consumed) => {
         if (consumed) replyQuotes.clear()
+      })
+      return
+    }
+    if (change.armed) {
+      const { paths, legacyPaths, refs } = chat.attachments.ready()
+      const words = serializeDraft(draft, quotes.quotes).trim()
+      if ((!words && refs.length === 0 && paths.length === 0) || chat.attachments.uploading) return
+      const text = [...legacyPaths, words].filter(Boolean).join('\n')
+      void change.send({ text, ...(refs.length ? { attachments: refs } : {}) }).then((made) => {
+        // Kept until the switch was made; what was typed since stays.
+        if (!made) return
+        if (chat.view.draft === draft) setDraft('')
+        chat.attachments.clearReady()
+        quotes.clear()
       })
       return
     }
@@ -193,7 +216,17 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
     if (chat.attachments.uploading) return
     chat.submitDraft(serializeDraft(draft, quotes.quotes))
     quotes.clear()
-  }, [chat.submitDraft, chat.attachments.uploading, draft, quotes, reply, replyQuotes])
+  }, [
+    change,
+    chat.submitDraft,
+    chat.attachments,
+    chat.view,
+    setDraft,
+    draft,
+    quotes,
+    reply,
+    replyQuotes,
+  ])
   const interrupt = useCallback(() => chat.interrupt(draft), [chat.interrupt, draft])
   // First Flights (POD-2198): an example lands in the box as a draft, never
   // sent, after whatever the box holds when it is clicked.
@@ -218,7 +251,7 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
         taRef={chat.taRef}
         draft={draft}
         onDraftChange={setDraft}
-        deliverable={reply.active ? !reply.sending : chat.view.composer.deliverable}
+        deliverable={reply.active ? !reply.sending : chat.view.composer.deliverable && !change.busy}
         reply={reply}
         placeholder={
           reply.active
@@ -252,7 +285,10 @@ export const ScopedChatComposer = observer(function ScopedChatComposer({
         tipAnchor={askAnythingAnchor(sessionId)}
         transcriptSettled={chat.view.phase !== 'loading'}
         posture={chat.view.session}
-        modelControl={<SessionComposerControls session={chat.view.session} active={active} />}
+        modelControl={
+          <SessionComposerControls session={chat.view.session} active={active} change={change} />
+        }
+        switchNotice={<AgentSwitchNoticeLine change={change} />}
       />
     </>
   )

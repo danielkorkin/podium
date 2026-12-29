@@ -18,6 +18,7 @@ import { issueStartKind } from '../issues/start-effect'
 import { ISSUE_WORK_KINDS } from '../issues/work-effects'
 import { sessionHandoffKind } from '../sessions/session-handoff-effect'
 import { sessionLaunchKind } from '../sessions/session-launch-kind'
+import { sessionSwitchAgentKind } from '../sessions/session-switch-agent-kind'
 import { serverUpdateKind } from '../updates/update-effect'
 import { declaredEffectKind } from './declared-kinds'
 import type { EffectKind, EffectKinds } from './kinds'
@@ -34,6 +35,7 @@ export const EFFECT_KINDS: readonly EffectKind[] = [
   serverUpdateKind,
   sessionAnswerKind,
   sessionHandoffKind,
+  sessionSwitchAgentKind,
   sessionLaunchKind,
 ] as unknown as readonly EffectKind[]
 

@@ -77,6 +77,16 @@ export const EFFECT_PUBLISHED_INPUT = {
   'session.configure': { fields: { model: defined('model'), effort: defined('effort') } },
   'session.compact': { omit: ['sessionId', 'notAfter'] },
   'session.handoff': { fields: { machineId: 'machineId' } },
+  // A switch in the composer (POD-127) shows what the conversation goes on with, and where; the
+  // person's message stays on the server.
+  'session.switch-agent': {
+    fields: {
+      agentKind: 'agentKind',
+      model: defined('model'),
+      effort: defined('effort'),
+      newSessionId: 'newSessionId',
+    },
+  },
   // A stop's record (POD-8016): the turn it names; the session is its target.
   'session.interrupt': { fields: { turn: defined('turn') } },
   // A workspace fetch (POD-8073) shows whose work folder is looked at; the paths and machines its
@@ -220,6 +230,7 @@ export const SERVED_EFFECT_KINDS: readonly string[] = [
   'session.answer',
   'session.handoff',
   'session.launch',
+  'session.switch-agent',
 ]
 
 /** How each served kind publishes its stored input: by its rule above, or whole (no `publish`). */

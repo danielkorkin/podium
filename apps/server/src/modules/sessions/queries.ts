@@ -135,7 +135,7 @@ export const SESSION_QUERIES = {
       return await s.services.transcripts.read(
         input,
         { kind: 'user', id: asUserId(s.caller.userId) },
-        { positions: true },
+        { positions: true, thread: true },
       )
     },
   ),

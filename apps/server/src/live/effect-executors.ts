@@ -27,6 +27,7 @@ import type { LocalRefreshFeed } from '../modules/local-refresh'
 import type { OperationEngine } from '../modules/operations/engine'
 import { registerSessionHandoffEffect } from '../modules/sessions/session-handoff-effect'
 import { registerSessionLaunchEffect } from '../modules/sessions/session-launch-effect'
+import { registerSessionSwitchAgentEffect } from '../modules/sessions/session-switch-agent-effect'
 import { registerUpdateEffect, type UpdateEffects } from '../modules/updates/update-effect'
 import type { MachineRepoDiscovery } from '../repo-discovery'
 import type { SessionStore } from '../store'
@@ -82,6 +83,8 @@ export function registerEffectExecutors(deps: EffectExecutorDeps): {
   })
   // Moving a session to another machine (POD-6422).
   registerSessionHandoffEffect({ live, users: store.users, store })
+  // Going on with another agent or model from the composer (POD-127).
+  registerSessionSwitchAgentEffect({ services, live, users: store.users, store })
   // Software update and server move start from effect records; the Operations engine is their
   // executor (ADR 12 D5 E3, POD-6358).
   const updateEffects = registerUpdateEffect({
