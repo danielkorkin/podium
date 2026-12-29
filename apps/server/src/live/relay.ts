@@ -243,6 +243,7 @@ import type { MessageGate } from '../modules/messages/gate'
 import { QueuedMessageApply } from '../modules/messages/queued-apply'
 import type { MessageDeliveryService } from '../modules/messages/service'
 import type { MessageWriter } from '../modules/messages/writer'
+import { pullReported } from '../modules/monitors/watched-pulls'
 import type { NoticeService } from '../modules/notices/emit'
 import { agentNeed, offerAlreadyTold } from '../modules/notify/needs-you'
 import {
@@ -4008,7 +4009,12 @@ export class SessionRegistry {
         machineCommands: this.machineCommands,
         idleSleepDue: (machineId, body) => idleSleepDue(this.store, machineId, body),
         gitRefs: this.gitRefWatch,
-        pulls: this.pullAutoFixer,
+        pulls: {
+          apply: async (machineId, report) => {
+            await this.pullAutoFixer.apply(machineId, report)
+            await pullReported(this.store, machineId, report)
+          },
+        },
         memory: {
           removeFoundConversation: async (machineId, id) =>
             await memory.removeFoundConversation(machineId, id),

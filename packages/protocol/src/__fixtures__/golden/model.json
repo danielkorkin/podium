@@ -21848,24 +21848,6 @@
       "encoded": "{\"id\":\"id\",\"subscriberKind\":\"session\",\"subscriberId\":\"subscriberId\",\"event\":\"event\",\"sourceKind\":\"relationship\",\"sourceRef\":\"sourceRef\",\"deliverNudge\":true,\"deliverNotify\":true,\"origin\":\"default\",\"enabled\":true,\"createdAt\":\"createdAt\",\"filter\":{\"filter.key\":\"filter.filter.key\"},\"once\":true,\"expiresAt\":\"expiresAt\",\"groupMs\":1,\"wake\":true,\"note\":\"note\",\"createdBySessionId\":\"createdBySessionId\"}"
     },
     {
-      "schema": "SubtaskSandbox",
-      "variant": "minimal",
-      "wire": "task",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"task\""
-    },
-    {
-      "schema": "SubtaskSandbox",
-      "variant": "full",
-      "wire": "task",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"task\""
-    },
-    {
       "schema": "SyncedServiceReport",
       "variant": "minimal",
       "wire": {

@@ -239,6 +239,10 @@
         "commit": "commit",
         "branch": "branch",
         "fromFork": true,
+        "stands": {
+          "state": "open",
+          "at": "stands.at"
+        },
         "checks": [
           {
             "name": "checks[0].name",
@@ -250,7 +254,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"issueId\":\"issueId\",\"url\":\"url\",\"since\":\"since\",\"outcome\":\"passing\",\"commit\":\"commit\",\"branch\":\"branch\",\"fromFork\":true,\"checks\":[{\"name\":\"checks[0].name\",\"url\":\"checks[0].url\",\"log\":\"checks[0].log\"}]}"
+      "encoded": "{\"issueId\":\"issueId\",\"url\":\"url\",\"since\":\"since\",\"outcome\":\"passing\",\"commit\":\"commit\",\"branch\":\"branch\",\"fromFork\":true,\"stands\":{\"state\":\"open\",\"at\":\"stands.at\"},\"checks\":[{\"name\":\"checks[0].name\",\"url\":\"checks[0].url\",\"log\":\"checks[0].log\"}]}"
     },
     {
       "schema": "WatchedPull",

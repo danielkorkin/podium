@@ -6,7 +6,7 @@ import './delivery-job'
 import './sources/time'
 // Plans near their limit, and machines offline or low (POD-160).
 import './sources/limits-job'
-// Moved branches and freed locks (POD-159).
+// Moved branches, freed locks and pull requests (POD-159, POD-221).
 import './git-jobs'
 // The runs of command monitors (POD-161).
 import './command-job'

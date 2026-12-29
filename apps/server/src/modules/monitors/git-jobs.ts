@@ -9,7 +9,7 @@ import {
   MONITOR_LOCK_EXPIRY_JOB,
   watchesLocks,
 } from './git-job-refs'
-import { freedOf, movedOf } from './sources/git'
+import { freedOf, movedOf, pullOf } from './sources/git'
 
 async function monitorsOf(ctx: JobRunContext<unknown>) {
   const services = await ctx.services?.()
@@ -26,7 +26,9 @@ export const MONITOR_GIT_JOB_KIND = jobKinds.define<GitHappened>({
     const occurrences =
       happened.what === 'branch'
         ? await movedOf(delivery, happened, ctx.key)
-        : [freedOf(happened)].filter((one) => one !== undefined)
+        : [happened.what === 'pull' ? pullOf(happened) : freedOf(happened)].filter(
+            (one) => one !== undefined,
+          )
     return await ctx.commit(async () => await engine.raise(occurrences), 'done')
   },
 })

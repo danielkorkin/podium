@@ -4,7 +4,15 @@
  * transaction (docs/agents/server-data.md, "Writes that bypass the write path").
  */
 import { createHash } from 'node:crypto'
-import { asMachineId, asRepoId, asSessionId, type RepoId, type WorkspaceId } from '@podium/model'
+import {
+  asIssueId,
+  asMachineId,
+  asRepoId,
+  asSessionId,
+  type RepoId,
+  type WorkspaceId,
+} from '@podium/model'
+import { PullOutcomeReport } from '@podium/protocol/daemon'
 import { z } from 'zod'
 import type { StoreDatabase } from '../../store'
 import type { EventsRepository } from '../../store/events'
@@ -60,10 +68,25 @@ export const LockFreed = z.object({
 })
 export type LockFreed = z.infer<typeof LockFreed>
 
-const GitHappened = z.discriminatedUnion('what', [BranchMove, LockFreed])
+/** A machine says how the pull request of a task stands (`watched-pulls.ts`). */
+export const PullSeen = PullOutcomeReport.pick({
+  url: true,
+  since: true,
+  outcome: true,
+  commit: true,
+  stands: true,
+}).extend({
+  what: z.literal('pull'),
+  issueId: z.string().transform(asIssueId),
+  /** The names of the first failed checks. */
+  failed: z.array(z.string()),
+})
+export type PullSeen = z.infer<typeof PullSeen>
+
+const GitHappened = z.discriminatedUnion('what', [BranchMove, LockFreed, PullSeen])
 export type GitHappened = z.infer<typeof GitHappened>
 
-/** Tells the monitors of one move or one freed lock. One row for each, so none is lost in a burst. */
+/** Tells the monitors of one of these. One row for each, so none is lost in a burst. */
 export const MONITOR_GIT_JOB: JobKindRef<GitHappened> = {
   kind: 'monitors.git',
   lane: 'worker',

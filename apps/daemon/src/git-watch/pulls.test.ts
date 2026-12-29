@@ -17,6 +17,7 @@ const at = (outcome: PullOutcome['outcome'], over: Partial<PullOutcome> = {}): P
   commit: 'c1',
   branch: 'issue/1',
   fromFork: false,
+  stands: { state: outcome === 'ended' ? 'merged' : 'open', at: '2026-12-29T12:00:00.000Z' },
   failing: outcome === 'failing' ? failing : [],
   ...over,
 })
@@ -102,6 +103,32 @@ it('reports a failure beside a check that never ends', async () => {
   // A new commit waits again.
   await h.look(at('running', { failing, commit: 'c2' }))
   expect(h.said()).toHaveLength(1)
+})
+
+it('says how one ended, and does not ask for a merged one again', async () => {
+  const h = harness()
+  h.list([pull])
+  const closed = (at: string) => ({ stands: { state: 'closed' as const, at } })
+  await h.look(at('ended', closed('2026-12-29T12:00:00.000Z')))
+  await h.look(at('ended', closed('2026-12-29T12:00:00.000Z')))
+  // Opened and closed again between two looks.
+  await h.look(at('ended', closed('2026-12-29T13:00:00.000Z')))
+  await h.look(at('ended'))
+  await h.look(at('ended'))
+  expect(h.outcomes.set.mock.calls.map(([body]) => body.stands.state)).toEqual([
+    'closed',
+    'closed',
+    'merged',
+  ])
+  expect(h.read).toHaveBeenCalledTimes(4)
+})
+
+it('gives no time for a failure beside a check that never ends', async () => {
+  const h = harness()
+  h.list([pull])
+  await h.look(at('running', { failing }))
+  await h.look(at('running', { failing }), PULL_REST_LIMIT_MS)
+  expect(h.outcomes.set.mock.calls[0]?.[0].stands).toEqual({ state: 'open' })
 })
 
 it('keeps to its list: another pull request goes on when one cannot be read', async () => {

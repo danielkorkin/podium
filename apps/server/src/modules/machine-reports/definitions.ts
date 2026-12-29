@@ -50,7 +50,7 @@ export interface MachineReportPorts extends SavedReadingPorts {
   >
   /** Git watching on the daemon (POD-7677). Absent: the kind is known and its reports dropped. */
   readonly gitRefs?: Pick<GitRefWatch, 'applyTip' | 'tipMoved'>
-  /** Auto-fix of pull requests. Absent: the kind is known and its reports dropped. */
+  /** Auto-fix and the monitors of pull requests. Absent: the kind is known and its reports dropped. */
   readonly pulls?: Pick<PullAutoFixer, 'apply'>
   /** The machine's own facts: its inventory and served harness descriptors (POD-8005). */
   readonly machines: Pick<
@@ -272,7 +272,7 @@ export const gitRefTipReport = define({
   },
 })
 
-/** The checks of a pull request with auto-fix on are over: a failure goes to its task's agent. */
+/** The checks of a watched pull request are over, or it ended: for auto-fix and for monitors. */
 export const pullOutcomeReport = define({
   kind: K.pullOutcome,
   subject: 'machine',

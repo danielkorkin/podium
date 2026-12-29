@@ -1,5 +1,5 @@
 /**
- * THE DAEMON WATCHES THE PULL REQUESTS WITH AUTO-FIX ON (ADR 15 D2, D4, D6).
+ * THE DAEMON WATCHES THE PULL REQUESTS WITH AUTO-FIX OR A MONITOR ON (ADR 15 D2, D4, D6).
  *
  * The server names them in `pulls` of the machine setting `git-watched-refs`. This looks at each
  * with the machine's own `gh` and sets the `pullOutcome` report value once the checks of its newest
@@ -7,7 +7,7 @@
  * follows from it is the server's to decide. Nothing here writes to GitHub.
  *
  * GitHub gives a self-hosted machine no signal, so there is a timer: one `gh` call per pull request
- * a minute, and only while the list names one.
+ * a minute, and only while the list names one. A merged one never changes again and is not asked for.
  *
  * A check that never ends (a deployment that waits for approval) would hide the ones that failed,
  * so after {@link PULL_REST_LIMIT_MS} beside a failure the failure is reported without it.
@@ -54,7 +54,10 @@ export function createPullWatch(deps: PullWatchDeps): PullWatch {
   let running: Promise<void> | undefined
   let again = false
   /** Per watch: what was last reported, so its logs are read once; and a failure that waits. */
-  const seen = new Map<string, { reported?: string; waiting?: { commit: string; since: number } }>()
+  const seen = new Map<
+    string,
+    { reported?: string; merged?: boolean; waiting?: { commit: string; since: number } }
+  >()
 
   const watched = (): WatchedPull[] => {
     const held = deps.settings.currentSetting(
@@ -83,13 +86,19 @@ export function createPullWatch(deps: PullWatchDeps): PullWatch {
   }
 
   const look = async (pull: WatchedPull): Promise<void> => {
+    const key = pullOutcomeKey(pull)
+    if (seen.get(key)?.merged) return
     const ctx = { cwd: pull.repoPath, signal: stop.signal }
     const at = await read(pull.url, ctx)
     if (!at) return
-    const key = pullOutcomeKey(pull)
     const outcome = settled(key, at)
     if (outcome === undefined) return
-    const mark = JSON.stringify([outcome, at.commit, at.branch, at.failing.map((c) => c.url)])
+    // Reported beside a check that still runs: GitHub has no time at which that was so.
+    const stands = at.outcome === 'running' ? { state: at.stands.state } : at.stands
+    const mark = JSON.stringify([
+      ...[outcome, at.commit, at.branch, at.failing.map((c) => c.url)],
+      ...(outcome === 'ended' ? [stands] : []),
+    ])
     if (seen.get(key)?.reported === mark) return
     deps.outcomes.set({
       issueId: pull.issueId,
@@ -99,10 +108,14 @@ export function createPullWatch(deps: PullWatchDeps): PullWatch {
       commit: at.commit.slice(0, 128),
       branch: at.branch.slice(0, 1024),
       fromFork: at.fromFork,
+      stands,
       checks: outcome === 'failing' ? await readFailed(at.failing, ctx) : [],
     })
     const memo = seen.get(key)
-    if (memo) memo.reported = mark
+    if (memo) {
+      memo.reported = mark
+      memo.merged = stands.state === 'merged'
+    }
   }
 
   const pass = async (): Promise<number> => {

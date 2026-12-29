@@ -1008,6 +1008,24 @@ const subscriptionOnSourceKind = preparedFamily((db, t, size: number) =>
     .prepare(),
 )
 
+/** Does one of these subscribers wait for one of these event kinds? Through
+ *  `idx_subscriptions_subscriber_event`, a seek per subscriber. */
+const subscriptionOfSubscribers = preparedFamily((db, t, size: number) =>
+  db
+    .select({ id: t.subscriptions.id })
+    .from(t.subscriptions)
+    .where(
+      inWorkspace(
+        t.subscriptions,
+        inListOf(t.subscriptions.subscriberId, size, 'subscriber'),
+        inListOf(t.subscriptions.event, size, 'kind'),
+        eq(t.subscriptions.enabled, true),
+      ),
+    )
+    .limit(1)
+    .prepare(),
+)
+
 /** The sources whose ref is the watched thing itself. */
 const EXPLICIT_SOURCES = ['session', 'issue', 'mine', 'repo', 'machine', 'plan']
 
@@ -1866,7 +1884,7 @@ export class EventsRepository {
   /** Is any enabled subscription of this source kind waiting for one of these
    *  events? Asked before the reads only that kind needs (POD-6208). */
   async hasSubscriptionOn(
-    sourceKind: 'relationship' | 'mine' | 'repo',
+    sourceKind: 'relationship' | 'mine' | 'repo' | 'issue',
     events: readonly string[],
   ): Promise<boolean> {
     const kinds = [...new Set(events)]
@@ -1877,6 +1895,24 @@ export class EventsRepository {
       sourceKind,
     })
     return row !== undefined
+  }
+
+  /** Is any enabled subscription of one of these subscribers waiting for one of these events? */
+  async hasSubscriptionOf(
+    subscriberIds: readonly string[],
+    events: readonly string[],
+  ): Promise<boolean> {
+    const kinds = [...new Set(events)]
+    if (kinds.length === 0) return false
+    const ids = [...new Set(subscriberIds)]
+    for (let from = 0; from < ids.length; from += 500) {
+      const chunk = ids.slice(from, from + 500)
+      const size = inListSize(Math.max(chunk.length, kinds.length))
+      const values = inListValues(chunk, size, 'subscriber')
+      inListValues(kinds, size, 'kind', values)
+      if (await subscriptionOfSubscribers(this.db, size).get(values)) return true
+    }
+    return false
   }
 
   /**

@@ -1,12 +1,18 @@
 /**
- * THE GIT FAMILY (POD-159): a moved branch, a landed task, a finished test run and a freed lock. A
- * landing and a test run are read from the task's saved records, which the reactions in
- * `../reactions.ts` ask for here. A move and a freed lock come from the jobs that the store saves
- * with the write (`../git-job-refs.ts`, run by `../git-jobs.ts`).
+ * THE GIT FAMILY (POD-159): a moved branch, a landed task, a finished test run, a freed lock and a
+ * pull request. A landing, a test run and an opened pull request are read from the task's saved
+ * records, which the reactions in `../reactions.ts` ask for here. The rest comes from the jobs that
+ * are saved with a write or a machine's report (`../git-job-refs.ts`, run by `../git-jobs.ts`).
  */
-import { asIssueId, asRepoId, machinePathBasename, monitorMatches } from '@podium/model'
+import {
+  asIssueId,
+  asRepoId,
+  machinePathBasename,
+  monitorMatches,
+  parseGitHubItemUrl,
+} from '@podium/model'
 import type { SessionStore } from '../../../store'
-import { type BranchMove, type LockFreed, scheduleLockExpiry } from '../git-job-refs'
+import { type BranchMove, type LockFreed, type PullSeen, scheduleLockExpiry } from '../git-job-refs'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
 import { placesOf, type SubscriberReads } from '../subscriber'
 
@@ -43,6 +49,57 @@ export async function landedOf(
     facts: {
       ...(issue.parentBranch ? { branch: issue.parentBranch } : {}),
       ...(issue.landedSha ? { commit: short(issue.landedSha) } : {}),
+    },
+  }
+}
+
+/** The pull request this task was given: Podium saves the link when it has opened one. */
+export async function openedOf(
+  store: SessionStore,
+  recordId: string,
+): Promise<MonitorOccurrence | undefined> {
+  const issue = await store.issues.getIssue(asIssueId(recordId))
+  if (!issue?.prUrl || issue.deletedAt || parseGitHubItemUrl(issue.prUrl)?.kind !== 'pull')
+    return undefined
+  return {
+    event: 'pr.changed',
+    key: `pull:${issue.id}:${issue.prUrl}:opened`,
+    at: issue.updatedAt,
+    issueId: asIssueId(issue.id),
+    facts: { change: 'opened', url: issue.prUrl },
+  }
+}
+
+/** GitHub's clock and ours differ, and a new monitor reaches the machine some seconds later. */
+const WATCH_SLACK_MS = 60_000
+
+/**
+ * What a machine saw of a pull request. Its first look at one also finds what was so before anybody
+ * watched: that is no news. An older daemon does not say since when it is so, and is believed; nor
+ * does it say how a pull request ended, and then the notice does not either.
+ */
+export function pullOf(seen: PullSeen): MonitorOccurrence | undefined {
+  const { issueId, url, outcome, commit, stands } = seen
+  const since = stands?.at
+  if (since && Date.parse(since) < Date.parse(seen.since) - WATCH_SLACK_MS) return undefined
+  const about = { at: since ?? new Date().toISOString(), issueId }
+  if (outcome === 'ended') {
+    const change = stands && stands.state !== 'open' ? stands.state : 'ended'
+    return {
+      event: 'pr.changed',
+      key: `pull:${issueId}:${url}:${change}:${since ?? commit}`,
+      ...about,
+      facts: { change, url },
+    }
+  }
+  return {
+    event: 'ci.changed',
+    key: `checks:${issueId}:${url}:${commit}:${outcome}:${since ?? ''}`,
+    ...about,
+    facts: {
+      outcome,
+      url,
+      ...(outcome === 'failing' && seen.failed.length ? { failed: seen.failed.join(', ') } : {}),
     },
   }
 }

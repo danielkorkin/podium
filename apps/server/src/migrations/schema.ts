@@ -4613,7 +4613,7 @@ export const gitWatchLists = sqliteTable(
     revision: integer().notNull(),
     /** The watched refs as JSON: `[{ repoPath, ref }]`, sorted. */
     refs: text().notNull(),
-    /** The pull requests watched for auto-fix as JSON (`WatchedPull[]`), sorted. */
+    /** The pull requests watched for auto-fix or a monitor, as JSON (`WatchedPull[]`), sorted. */
     pulls: text().default('[]').notNull(),
     updatedAt: integer('updated_at').notNull(),
     ...workspaceColumn(),

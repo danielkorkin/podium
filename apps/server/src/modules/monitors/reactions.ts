@@ -12,7 +12,7 @@ import { defineReaction, type ReactionRunContext } from '../reactions/define'
 import { endMonitorsOf } from './delivery'
 import type { MonitorOccurrence } from './occurrence'
 import { monitorStarted } from './sources'
-import { landedOf, testsOf } from './sources/git'
+import { landedOf, openedOf, testsOf } from './sources/git'
 import { offerOf, promptOf, startedOf } from './sources/session'
 
 /** Raise what `read` finds in the saved record. Repeating it is safe: the occurrence's key is the same. */
@@ -68,6 +68,18 @@ export const issueLanded = defineReaction({
   key: 'record',
   maxItems: 1,
   run: async (ctx) => await raiseSaved(ctx, landedOf),
+})
+
+export const pullOpened = defineReaction({
+  id: 'monitors.pull-opened',
+  description: 'Tell the monitors that watch a task get its pull request.',
+  on: {
+    kind: 'issueProjection',
+    sources: [{ table: issues, ops: ['u'], columns: [issues.prUrl] }],
+  },
+  key: 'record',
+  maxItems: 1,
+  run: async (ctx) => await raiseSaved(ctx, openedOf),
 })
 
 export const issueTested = defineReaction({

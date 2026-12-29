@@ -13,13 +13,17 @@ export class GitRefWatchRefresh {
   private again = false
   private closed = false
   private readonly off: (() => void)[] = []
+  /** Sessions that changed since the last look at whether one of them watches a pull request. */
+  private readonly changed = new Set<string>()
+  private asking: ReturnType<typeof setTimeout> | undefined
+  private asked: Promise<void> | undefined
 
   constructor(
     private readonly deps: {
       readDefaultBase: () => Promise<string>
       invalidateRepos: () => Promise<void>
       localRefresh: Pick<LocalRefreshFeed, 'on'>
-      watch: Pick<GitRefWatch, 'landingBasesChanged'>
+      watch: Pick<GitRefWatch, 'landingBasesChanged' | 'watchesPulls'>
       connectedHere: () => Iterable<MachineId>
     },
   ) {}
@@ -27,11 +31,16 @@ export class GitRefWatchRefresh {
   async start(): Promise<void> {
     let applied = await this.defaultBase()
     this.off.push(
-      this.deps.localRefresh.on(['issueProjection', 'repo'], async (change) => {
+      this.deps.localRefresh.on(['issueProjection', 'repo', 'subscription'], async (change) => {
         // The registry holds base branches too. SQLite sees foreign commits through
         // data_version; Postgres needs this saved-record notification to drop that read.
         if (change.kind === 'repo') await this.deps.invalidateRepos()
         this.recheck()
+      }),
+      // A session's monitors are off once it has ended, and its task decides what they watch.
+      this.deps.localRefresh.on(['session'], (change) => {
+        if ('all' in change) this.recheck()
+        else this.sessionsChanged(change.ids)
       }),
       this.deps.localRefresh.on(['instancePreferences'], async () => {
         const now = await this.defaultBase()
@@ -44,6 +53,25 @@ export class GitRefWatchRefresh {
 
   private async defaultBase(): Promise<string> {
     return (await this.deps.readDefaultBase()).trim()
+  }
+
+  /** Sessions change all the time: one indexed read every two seconds decides if a pass is due. */
+  private sessionsChanged(ids: readonly string[]): void {
+    if (this.closed) return
+    for (const id of ids) this.changed.add(id)
+    if (this.asking !== undefined || this.changed.size === 0) return
+    this.asking = setTimeout(() => {
+      this.asking = undefined
+      const sessionIds = [...this.changed]
+      this.changed.clear()
+      this.asked = this.deps.watch
+        .watchesPulls(sessionIds)
+        .then((yes) => {
+          if (yes) this.recheck()
+        })
+        .catch((err: unknown) => log.warn('could not read who watches pull requests', { err }))
+    }, GIT_WATCH_REFRESH_MS)
+    this.asking.unref?.()
   }
 
   /** One pass two seconds after the FIRST call, with one trailing pass for changes during it. */
@@ -75,7 +103,10 @@ export class GitRefWatchRefresh {
     this.closed = true
     for (const off of this.off.splice(0)) off()
     clearTimeout(this.timer)
+    clearTimeout(this.asking)
     this.timer = undefined
+    this.asking = undefined
+    await this.asked
     await this.running
   }
 }

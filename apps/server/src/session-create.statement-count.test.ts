@@ -85,6 +85,7 @@ async function fixture(size: number, followEffects = false): Promise<Fixture> {
   // below write; its pass would land inside the 5-session count but not the 200-session one.
   // This pin measures session create, so the watch recheck takes no statements here.
   reg.gitRefWatch.landingBasesChanged = async () => {}
+  reg.gitRefWatch.watchesPulls = async () => false
   // A handed-over start triggers login propagation fire-and-forget. Hold its
   // schedule until the run reaches a known point, then execute it sequentially:
   // otherwise its reads race the operation's other root statements differently

@@ -10,8 +10,8 @@
  *   the tip of one watched ref, reported when it differs from the one last reported and once for a
  *   ref seen for the first time. The server stores it and refreshes the issues that watch the ref
  *   when a known tip moved.
- * - The REPORT `pullOutcome`: a pull request with auto-fix on (`pulls` of the same setting) whose
- *   checks are over, or that ended.
+ * - The REPORT `pullOutcome`: a pull request with auto-fix on or a monitor on it (`pulls` of the same
+ *   setting) whose checks are over, or that ended.
  * - The MACHINE QUERY `git.state`: the whole input of the git
  *   state probe goes down, the whole `IssueGitState` comes back. One request per probe instead of
  *   one per git step.
@@ -34,13 +34,16 @@ export const GitWatchedRef = z.object({
 })
 export type GitWatchedRef = z.infer<typeof GitWatchedRef>
 
-/** One pull request with auto-fix on. */
+/** One pull request with auto-fix on, or that a monitor asks about. */
 export const WatchedPull = z.object({
   issueId: z.string().min(1).max(256),
   /** The checkout `gh` runs in. */
   repoPath: RepoPath,
   url: z.string().min(1).max(4096),
-  /** The switch-on it belongs to: turning auto-fix off and on again is a new watch. */
+  /**
+   * The switch-on it belongs to: turning auto-fix off and on again is a new watch. With monitors
+   * only: when the first of them began to ask.
+   */
   since: z.string().min(1).max(64),
 })
 export type WatchedPull = z.infer<typeof WatchedPull>
@@ -82,6 +85,17 @@ export const PullOutcomeReport = z.object({
   commit: z.string().max(128),
   branch: z.string().max(1024),
   fromFork: z.boolean(),
+  /**
+   * What GitHub says of the pull request itself, and since when `outcome` is so, when that is
+   * known. Absent from an older daemon, which cannot tell merged from closed; dropped by an older
+   * server.
+   */
+  stands: z
+    .object({
+      state: z.enum(['open', 'merged', 'closed']),
+      at: z.string().max(64).optional(),
+    })
+    .optional(),
   /** The checks that failed; empty unless `outcome` is `failing`. */
   checks: boundedArray(
     z.object({

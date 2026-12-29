@@ -14,8 +14,11 @@ export interface SubscriberReads {
 }
 
 /** A session that can still be told something. An ended one keeps its monitors for a restart. */
-export const canBeTold = (s: SessionFacts): boolean =>
-  s.agentKind !== 'shell' && !s.archived && s.status !== 'exited'
+export const canBeTold = (s: {
+  readonly agentKind: string
+  readonly archived?: boolean
+  readonly status: string
+}): boolean => s.agentKind !== 'shell' && !s.archived && s.status !== 'exited'
 
 /** The repo, machine and plan a subscriber uses, by the source kind that names each. */
 export async function placesOf(

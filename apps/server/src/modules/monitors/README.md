@@ -43,7 +43,8 @@ A source learns that something happened in one of four ways:
   `bun --conditions=@podium/source scripts/reactions-ledger.ts --write` afterwards.
 - **From a write to a table no record is built from.** The repository method that changes the row
   saves a job in its transaction, one row for each occurrence, and the job raises it. See
-  `git-job-refs.ts` and `git-jobs.ts`, for branch tips and locks.
+  `git-job-refs.ts` and `git-jobs.ts`, for branch tips and locks. A machine's report does the same
+  where it is applied: `pullReported` in `watched-pulls.ts`.
 - **From a clock or a machine.** `started(store, monitor)` runs in the transaction that adds or
   resumes a monitor, and when its exited session runs again: schedule your job there, keyed by the
   monitor's id. It can be called while the job is already scheduled. When the job runs it first asks
@@ -152,7 +153,17 @@ ends.
   release, an ended session or a lease that ran out. The monitor must name the lock (`--where
   lock=merge:main`), so it teaches nobody the name of another member's lock.
 - A tip or a lock saves a job only while a monitor watches (`watchesBranches`, `watchesLocks`).
-- There are no `pr.changed` and `ci.changed` yet.
+- `pr.changed` and `ci.changed` are about the pull request a task links to. Podium holds no GitHub
+  credential: the task's machine looks once a minute with its own `gh` (`apps/daemon/src/git-watch/pulls.ts`),
+  the same look that auto-fix uses, and only while a monitor that is on needs it (`watched-pulls.ts`).
+  - `opened` is the link itself, saved when Podium opened the pull request, so it costs no look. One
+    that an agent opened with `gh` in its shell is linked to no task, and nothing is told.
+  - Only an open task's pull request is looked at. When the task is closed within the minute after a
+    merge, the merge is not told.
+  - What was so before the first monitor began to ask is not told: the report says since when it is so.
+    A daemon that does not say (`stands` is absent) is believed, and its end is `ended`: it cannot tell
+    merged from closed.
+  - Reviews, comments and new commits are not events.
 
 ## What it does not do
 

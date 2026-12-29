@@ -115,6 +115,17 @@ const TESTS_ENDED: Readonly<Record<string, string>> = {
   incomplete: 'did not finish',
 }
 
+const PULL_IS: Readonly<Record<string, string>> = {
+  opened: 'was opened',
+  merged: 'was merged',
+  closed: 'was closed without a merge',
+  ended: 'was merged or closed',
+}
+
+/** What both pull request events can see. */
+const PULL_LIMITS =
+  'Only for a pull request linked to an open task, on a machine signed in to gh; up to a minute late.'
+
 const approval = (name: string, title: string, says: string): MonitorEvent =>
   task(`approval_${name}`, title, (f) => `${says} on ${f.name}${tail(f.op)}`)
 
@@ -372,6 +383,36 @@ export const MONITOR_EVENTS: readonly MonitorEvent[] = [
       const why = [f.why, f.counts].filter(Boolean).join(', ')
       return `The tests of ${f.name} ${TESTS_ENDED[f.outcome ?? ''] ?? 'ended'}${why ? ` (${why})` : ''}`
     },
+  },
+  {
+    event: 'pr.changed',
+    family: 'git',
+    title: `The pull request of a task was opened, merged or closed. ${PULL_LIMITS}`,
+    sources: TASK,
+    filters: {
+      change: {
+        help: 'What happened. A machine with an older Podium cannot tell merged from closed and says ended.',
+        values: ['opened', 'merged', 'closed', 'ended'],
+      },
+    },
+    variant: 'change',
+    text: (f) =>
+      `The pull request of ${f.name} ${PULL_IS[f.change ?? ''] ?? 'changed'}${f.url ? ` (${f.url})` : ''}`,
+  },
+  {
+    event: 'ci.changed',
+    family: 'git',
+    title: `All checks of the newest commit of a task's pull request ended. ${PULL_LIMITS}`,
+    sources: TASK,
+    filters: {
+      outcome: {
+        help: 'How they ended. Failing is also told when a check has failed and another does not end.',
+        values: ['passing', 'failing'],
+      },
+    },
+    variant: 'outcome',
+    text: (f) =>
+      `The checks of the pull request of ${f.name} ${f.outcome === 'passing' ? 'passed' : f.outcome === 'failing' ? 'failed' : 'ended'}${tail(f.failed)}${f.url ? ` (${f.url})` : ''}`,
   },
   {
     event: 'lock.freed',

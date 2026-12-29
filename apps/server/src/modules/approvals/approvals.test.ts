@@ -278,6 +278,7 @@ describe('the person decides with records.effect.edit', () => {
           reason: 'statement pin',
         })
         o.reg.gitRefWatch.landingBasesChanged = async () => {}
+        o.reg.gitRefWatch.watchesPulls = async () => false
         const { id } = await askFor(o, { kind: 'update' })
         // Local refresh, the feed tail and nudge handovers run after the cause commits;
         // count the command and its mail write, without unrelated reads racing the probe.

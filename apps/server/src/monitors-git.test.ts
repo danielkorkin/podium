@@ -10,18 +10,22 @@ import {
   type SessionId,
   type UserId,
 } from '@podium/model'
+import type { PullOutcomeReport } from '@podium/protocol/daemon'
+import { fixtureWriteScope } from '@podium/sync/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SessionRegistry } from './live/relay'
-import { GitRefWatch } from './modules/issues/git-ref-watch'
+import { GitRefWatch, syncWatchedRefs } from './modules/issues/git-ref-watch'
 import { saveTestRun } from './modules/issues/test-state'
 import { jobKinds } from './modules/jobs/kinds'
 import { MONITOR_GIT_JOB, MONITOR_LOCK_EXPIRY_JOB } from './modules/monitors/git-job-refs'
 import './modules/monitors/git-jobs'
 import type { SessionStore, Subscription } from './store'
 import { runJobNow } from './test-support/jobs'
+import { reportToServer } from './test-support/machine-reports'
 import { addMachine, addMember } from './test-support/member-machine-fixture'
 import { openTestStore } from './test-support/open-test-store'
 import { scheduledReactions } from './test-support/reactions'
+import { seedRows } from './test-support/seed-rows'
 import { followUpSessionRow } from './test-support/session-follow-ups'
 import { seedSessionRow } from './test-support/session-row-seed'
 
@@ -46,7 +50,11 @@ async function fixture() {
   const repoId = await store.repos.resolveRepoIdForPath('/r', here)
 
   let made = 0
-  const session = async (ownerUserId: UserId = me, machineId: MachineId = here) => {
+  const session = async (
+    ownerUserId: UserId = me,
+    machineId: MachineId = here,
+    over: { issueId?: string; status?: string } = {},
+  ) => {
     const id = asSessionId(`s-${++made}`)
     await writer.commit({
       write: async (scope) =>
@@ -54,7 +62,8 @@ async function fixture() {
           ...followUpSessionRow(id, machineId, ownerUserId),
           cwd: '/r',
           status: 'live',
-        }),
+          ...over,
+        } as never),
     })
     return id
   }
@@ -81,6 +90,7 @@ async function fixture() {
   await store.transact(async () => await watched(here))
 
   return {
+    reg,
     store,
     here,
     me,
@@ -146,11 +156,7 @@ const offOnes = async (f: Fixture, event: string, over: Partial<Subscription> = 
   await f.services.issues.attention.subscriptionRemove(f.writer, removed.id)
   const paused = await f.monitor(watcher, event, over)
   await f.services.issues.attention.subscriptionSetEnabled(f.writer, paused.id, false)
-  return [
-    removed,
-    paused,
-    await f.monitor(watcher, event, { ...over, expiresAt: iso(Date.now() - 1_000) }),
-  ]
+  return [removed, paused, await f.monitor(watcher, event, { ...over, expiresAt: iso(1_000) })]
 }
 
 const expectSilent = async (f: Fixture, monitors: readonly Subscription[]) => {
@@ -363,5 +369,195 @@ describe('issue.landed and issue.tests', () => {
     expect(texts.join()).toContain('passed (0 failed, 12 passed)')
     expect(await f.texts(failed)).toEqual([expect.stringContaining('failed (2 failed, 12 passed)')])
     await expectSilent(f, off)
+  })
+})
+
+describe('pr.changed and ci.changed', () => {
+  const PULL = 'https://github.com/acme/widgets/pull/7'
+  const NOW = Date.now()
+
+  async function pulls() {
+    const f = await fixture()
+    const { store, here } = f
+    const pullTask = async (title: string, over: Record<string, unknown> = {}) => {
+      const { id } = await f.task(title)
+      await seedRows(store, async () => {
+        const row = await store.issues.getIssue(asIssueId(id))
+        await store.issues.upsertIssue(fixtureWriteScope(), {
+          ...row!,
+          machineId: here,
+          branch: 'issue/1',
+          worktreePath: `/r/.worktrees/${title}`,
+          prUrl: PULL,
+          ...over,
+        })
+      })
+      return asIssueId(id)
+    }
+    const looked = async (now = NOW) =>
+      (await store.transact(async () => await syncWatchedRefs(store, here, now)))?.value.pulls ?? []
+    const report = async (issueId: string, over: Partial<PullOutcomeReport> = {}) => {
+      await reportToServer(f.reg, here, 'pullOutcome', {
+        issueId,
+        url: PULL,
+        since: iso(NOW),
+        outcome: 'passing',
+        commit: 'c1',
+        branch: 'issue/1',
+        fromFork: false,
+        checks: [],
+        ...over,
+      })
+      return await f.runGit()
+    }
+    const on = (id: string) => ({ sourceKind: 'issue' as const, sourceRef: id })
+    return { ...f, pullTask, looked, report, on }
+  }
+  const at = (minutes: number) => iso(NOW + minutes * 60_000)
+
+  it('has a pull request looked at only while a monitor that is on needs it', async () => {
+    const f = await pulls()
+    const id = await f.pullTask('Search')
+    const watcher = await f.session()
+    expect(await f.looked()).toEqual([])
+    await offOnes(f, 'ci.changed', f.on(id))
+    await f.monitor(watcher, 'ci.changed', f.on(await f.pullTask('No link', { prUrl: null })))
+    // Podium itself knows of an opened one.
+    await f.monitor(watcher, 'pr.changed:opened', f.on(id))
+    await f.monitor(watcher, 'pr.changed', { ...f.on(id), filter: { change: 'opened' } })
+    const ended = await f.session(f.me, f.here, { status: 'exited' })
+    await f.monitor(ended, 'ci.changed', f.on(id))
+    expect(await f.looked()).toEqual([])
+
+    const merged = await f.monitor(watcher, 'pr.changed:merged', f.on(id))
+    const entry = { issueId: id, repoPath: '/r', url: PULL, since: iso(NOW) }
+    expect(await f.looked()).toEqual([entry])
+    // It keeps the time it began, whoever joins.
+    await f.monitor(watcher, 'ci.changed', f.on(id))
+    expect(await f.looked(NOW + HOUR)).toEqual([entry])
+    const { attention } = f.services.issues
+    await attention.subscriptionRemove(f.writer, merged.id)
+    for (const { id: monitor, event } of await attention.subscriptionList({
+      subscriberId: watcher,
+    }))
+      if (event === 'ci.changed') await attention.subscriptionRemove(f.writer, monitor)
+    expect(await f.looked()).toEqual([])
+  })
+
+  it('finds the tasks of a relationship and of a person, and no others', async () => {
+    const f = await pulls()
+    const parent = await f.pullTask('Parent', { prUrl: null })
+    const child = await f.pullTask('Child', { parentId: parent })
+    const grandchild = await f.pullTask('Grandchild', { parentId: child })
+    await f.pullTask('Elsewhere')
+    const ids = async () => (await f.looked()).map((pull) => pull.issueId).sort()
+    const lead = await f.session(f.me, f.here, { issueId: parent })
+    const from = (sourceRef: string) => ({ sourceKind: 'relationship' as const, sourceRef })
+    const children = await f.monitor(lead, 'ci.changed', from('my-children'))
+    expect(await ids()).toEqual([child])
+    await f.monitor(lead, 'ci.changed:failing', from('my-subtree'))
+    expect(await ids()).toEqual([child, grandchild].sort())
+    await f.report(grandchild, { outcome: 'failing', stands: { state: 'open', at: at(1) } })
+    expect(await f.texts(children)).toEqual([])
+    const all = await f.monitor(lead, 'pr.changed', { sourceKind: 'mine', sourceRef: f.me })
+    expect(await ids()).toHaveLength(3)
+    await f.report(child, { outcome: 'ended', stands: { state: 'merged', at: at(2) } })
+    expect(await f.texts(all)).toHaveLength(1)
+  })
+
+  it('leaves auto-fix its own watch, and a monitor hears of the same report', async () => {
+    const f = await pulls()
+    const fix = { by: f.me, since: at(-60), tries: 0 }
+    const id = await f.pullTask('Fixed', { prAutoFix: fix })
+    const entry = { issueId: id, repoPath: '/r', url: PULL, since: fix.since }
+    expect(await f.looked()).toEqual([entry])
+    // Nobody watches: no job.
+    expect(await f.report(id, { since: fix.since })).toBe(0)
+    const seen = await f.monitor(await f.session(), 'ci.changed', f.on(id))
+    expect(await f.looked()).toEqual([entry])
+    await f.report(id, { since: fix.since, commit: 'c2' })
+    expect(await f.texts(seen)).toHaveLength(1)
+  })
+
+  it('tells how the checks of each commit ended, once, and only what is new', async () => {
+    const f = await pulls()
+    const id = await f.pullTask('Checked')
+    const watcher = await f.session()
+    const all = await f.monitor(watcher, 'ci.changed', f.on(id))
+    const failing = await f.monitor(watcher, 'ci.changed', {
+      ...f.on(id),
+      filter: { outcome: 'failing' },
+    })
+    const quiet = [
+      await f.monitor(watcher, 'ci.changed', f.on(await f.pullTask('Other'))),
+      await f.monitor(watcher, 'pr.changed', f.on(id)),
+      ...(await offOnes(f, 'ci.changed', f.on(id))),
+    ]
+    // So before anybody watched.
+    await f.report(id, { commit: 'c0', stands: { state: 'open', at: at(-30) } })
+    expect(await f.texts(all)).toEqual([])
+    const failed: Partial<PullOutcomeReport> = {
+      outcome: 'failing',
+      stands: { state: 'open', at: at(5) },
+      checks: ['unit', 'lint\n`x`'].map((name) => ({ name, url: null, log: 'secret log' })),
+    }
+    await f.report(id, failed)
+    await f.report(id, { ...failed, checks: [] })
+    await f.report(id, { commit: 'c2', stands: { state: 'open', at: at(9) } })
+    // Another pull request than the task's.
+    await f.report(id, { commit: 'c3', url: `${PULL}1` })
+    const texts = await f.texts(all)
+    expect(texts).toHaveLength(2)
+    expect(texts.join()).toContain('"Checked" passed (https://github.com/acme/widgets/pull/7)')
+    const [told, ...more] = await f.texts(failing)
+    expect(more).toEqual([])
+    expect(told).toContain('"Checked" failed: unit, lint')
+    expect(told).not.toContain('secret log')
+    await expectSilent(f, quiet)
+  })
+
+  it('tells merged from closed, and says ended for a machine that cannot', async () => {
+    const f = await pulls()
+    const id = await f.pullTask('Ended')
+    const watcher = await f.session()
+    const all = await f.monitor(watcher, 'pr.changed', f.on(id))
+    const merged = await f.monitor(watcher, 'pr.changed:merged', f.on(id))
+    const ended: Partial<PullOutcomeReport> = { outcome: 'ended' }
+    await f.report(id, { ...ended, stands: { state: 'merged', at: at(-30) } })
+    expect(await f.texts(all)).toEqual([])
+    await f.report(id, ended)
+    await f.report(id, ended)
+    expect(await f.texts(all)).toEqual([expect.stringContaining('"Ended" was merged or closed (')])
+    expect(await f.texts(merged)).toEqual([])
+    await f.report(id, { ...ended, stands: { state: 'closed', at: at(1) } })
+    // Opened again and closed again, with no commit between.
+    await f.report(id, { ...ended, stands: { state: 'closed', at: at(2) } })
+    expect((await f.texts(all)).filter((t) => t.includes('closed without a merge'))).toHaveLength(2)
+    expect(await f.texts(merged)).toEqual([])
+    await f.report(id, { ...ended, stands: { state: 'merged', at: at(3) } })
+    expect(await f.texts(merged)).toEqual([expect.stringContaining('"Ended" was merged (')])
+  })
+
+  it('tells of an opened one when the task gets its link, without a look at GitHub', async () => {
+    const f = await pulls()
+    const id = await f.pullTask('Opened', { prUrl: null })
+    const watcher = await f.session()
+    const seen = await f.monitor(watcher, 'pr.changed', f.on(id))
+    const closed = await f.monitor(watcher, 'pr.changed:closed', f.on(id))
+    const link = async (wrote: string | null, to: string) => {
+      await f.writer.commit({
+        write: async () => {
+          await f.store.issues.applyWorktreeEnd(id, { prUrl: { wrote, to } }, iso(Date.now()))
+        },
+      })
+      await f.react()
+    }
+    await link(null, PULL)
+    await f.services.issues.crud.update(f.writer, id, { title: 'Renamed' })
+    await f.react()
+    expect(await f.texts(seen)).toEqual([expect.stringContaining('"Opened" was opened (https://')])
+    await link(PULL, `${PULL}1`)
+    expect(await f.texts(seen)).toHaveLength(2)
+    expect(await f.texts(closed)).toEqual([])
   })
 })

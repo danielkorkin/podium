@@ -33,14 +33,29 @@ import type { IssueRow, SessionStore } from '../../store'
 import type { MessageDeliveryService } from '../messages/service'
 import type { MessageWriter } from '../messages/writer'
 
-/** The pull requests `machineId` watches, out of its live issues, in a fixed order. */
-export function watchedPulls(rows: readonly IssueRow[], machineId: MachineId): WatchedPull[] {
-  return rows
+/** The open tasks of `machineId` with a pull request on GitHub, out of its live ones. */
+export function tasksWithPulls(rows: readonly IssueRow[], machineId: MachineId) {
+  return rows.flatMap((row) =>
+    row.prUrl &&
+    row.machineId === machineId &&
+    !isIssueClosed(row) &&
+    parseGitHubItemUrl(row.prUrl)?.kind === 'pull'
+      ? [{ ...row, prUrl: row.prUrl }]
+      : [],
+  )
+}
+
+/** The pull requests to watch, in a fixed order: with auto-fix on, or `monitored`: task to since when. */
+export function watchedPulls(
+  tasks: ReturnType<typeof tasksWithPulls>,
+  monitored: ReadonlyMap<string, string>,
+): WatchedPull[] {
+  return tasks
     .flatMap((row) => {
       const fix = row.prAutoFix
-      if (!fix || fix.stopped || !row.prUrl || row.machineId !== machineId) return []
-      if (isIssueClosed(row) || parseGitHubItemUrl(row.prUrl)?.kind !== 'pull') return []
-      return { issueId: row.id, repoPath: row.repoPath, url: row.prUrl, since: fix.since }
+      const since = fix && !fix.stopped ? fix.since : monitored.get(row.id)
+      if (since === undefined) return []
+      return { issueId: row.id, repoPath: row.repoPath, url: row.prUrl, since }
     })
     .sort((a, b) => (a.issueId < b.issueId ? -1 : a.issueId > b.issueId ? 1 : 0))
 }

@@ -21,24 +21,26 @@
  *   replaces a different stored one refreshes the git state of every issue watching the ref, in
  *   batches of {@link GIT_PROBE_FANOUT}. A first tip is stored and refreshes nothing, and the
  *   stored tips survive a restart, so the first report after one is compared with a real tip.
- * - The same setting names the pull requests with auto-fix on (`pull-auto-fix.ts`).
+ * - The same setting names the pull requests with auto-fix on (`pull-auto-fix.ts`) and those a
+ *   monitor asks about (`../monitors/watched-pulls.ts`).
  * - A ref that leaves the list loses its stored tip, and a report about a ref the machine does
  *   not watch is not stored.
  *
  * MEMORY. Nothing but the refreshes in flight. The list, its revision and the tips are rows.
  */
 import { createLogger } from '@podium/logger'
-import { isMachinePathWithinRoot, type MachineId } from '@podium/model'
+import { asIssueId, isMachinePathWithinRoot, type MachineId } from '@podium/model'
 import {
   GIT_WATCHED_REFS_SETTING_KEY,
   type GitRefTipReport,
   type GitWatchedRef,
   GitWatchedRefsSetting,
-  type WatchedPull,
+  WatchedPull,
 } from '@podium/protocol/daemon'
 import type { IssueRow, SessionStore } from '../../store'
 import { defineMachineSetting, type MachineSettingValue } from '../machine-settings'
-import { watchedPulls } from './pull-auto-fix'
+import { PULL_LOOK_EVENTS, tasksWithPullMonitors } from '../monitors/watched-pulls'
+import { tasksWithPulls, watchedPulls } from './pull-auto-fix'
 
 const log = createLogger('server:issues')
 
@@ -155,6 +157,37 @@ function parseList(text: string | undefined): GitWatchedRef[] {
 }
 
 /**
+ * The pull requests the machine watches. One that only monitors ask about keeps the time they began
+ * to, which is in the stored list, so the list changes only when what is watched does.
+ */
+async function pullsToWatch(
+  store: SessionStore,
+  issues: readonly IssueRow[],
+  machineId: MachineId,
+  stored: string | undefined,
+  now: number,
+): Promise<WatchedPull[]> {
+  const tasks = tasksWithPulls(issues, machineId)
+  const asked = await tasksWithPullMonitors(store, tasks, now)
+  const before = asked.size > 0 ? parsePulls(stored) : []
+  const monitored = new Map<string, string>()
+  for (const { id, prUrl } of tasks) {
+    if (!asked.has(asIssueId(id))) continue
+    const held = before.find((pull) => pull.issueId === id && pull.url === prUrl)
+    monitored.set(id, held?.since ?? new Date(now).toISOString())
+  }
+  return watchedPulls(tasks, monitored)
+}
+
+function parsePulls(text: string | undefined): WatchedPull[] {
+  try {
+    return WatchedPull.array().safeParse(JSON.parse(text ?? '[]')).data ?? []
+  } catch {
+    return []
+  }
+}
+
+/**
  * Work out the machine's list from its issues, store it under a raised revision when it changed,
  * and delete the stored tips of refs it no longer names. In the caller's transaction. The setting's
  * current value, or `undefined` when the machine watches nothing.
@@ -165,7 +198,8 @@ export async function syncWatchedRefs(
   now: number = Date.now(),
 ): Promise<MachineSettingValue<GitWatchedRefsSetting> | undefined> {
   const issues = await watchableIssues(store)
-  const pulls: WatchedPull[] = watchedPulls(issues, machineId)
+  const stored = await store.gitWatch.list(machineId)
+  const pulls = await pullsToWatch(store, issues, machineId, stored?.pulls, now)
   const pullsText = JSON.stringify(pulls)
   const refs = [...(await watchedRefGroups(store, machineId, issues)).values()].map(
     ({ repoPath, ref }) => ({
@@ -174,7 +208,6 @@ export async function syncWatchedRefs(
     }),
   )
   const text = listText(refs)
-  const stored = await store.gitWatch.list(machineId)
   let revision = stored?.revision ?? 0
   if (
     stored === undefined
@@ -266,6 +299,11 @@ export class GitRefWatch {
       const batch = ids.slice(i, i + GIT_PROBE_FANOUT)
       await Promise.all(batch.map(async (id) => await this.deps.refresh(id).catch(() => {})))
     }
+  }
+
+  /** Whether a monitor of one of these sessions needs a pull request looked at. */
+  async watchesPulls(sessionIds: readonly string[]): Promise<boolean> {
+    return await this.store.events.hasSubscriptionOf(sessionIds, PULL_LOOK_EVENTS)
   }
 
   /** Recheck only the machines connected to this process; another process owns its links. */

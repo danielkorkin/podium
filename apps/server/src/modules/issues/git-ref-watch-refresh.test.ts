@@ -15,11 +15,12 @@ async function harness(run = vi.fn(async (_ids: Iterable<string>) => {})) {
   let base = 'main'
   const machine = asMachineId('mac_connected_here')
   const invalidateRepos = vi.fn(async () => {})
+  const watchesPulls = vi.fn(async (ids: readonly string[]) => ids.includes('watcher'))
   const refresh = new GitRefWatchRefresh({
     readDefaultBase: async () => base,
     invalidateRepos,
     connectedHere: () => [machine],
-    watch: { landingBasesChanged: run },
+    watch: { landingBasesChanged: run, watchesPulls },
     localRefresh: {
       on: (kinds, listener) => {
         listeners.set(listener, kinds)
@@ -36,6 +37,7 @@ async function harness(run = vi.fn(async (_ids: Iterable<string>) => {})) {
     listeners,
     machine,
     invalidateRepos,
+    watchesPulls,
     run,
     setBase: (value: string) => {
       base = value
@@ -79,6 +81,24 @@ it('keeps one trailing pass for 50 changes while a pass is running, without over
   expect(run).toHaveBeenCalledTimes(2)
   await vi.advanceTimersByTimeAsync(GIT_WATCH_REFRESH_MS)
   expect(run).toHaveBeenCalledTimes(2)
+})
+
+it('rechecks for a monitor, and for a session only when it watches a pull request', async () => {
+  const h = await harness()
+  await h.emit({ kind: 'subscription', ids: ['sub_1'] })
+  await vi.advanceTimersByTimeAsync(GIT_WATCH_REFRESH_MS)
+  expect(h.run).toHaveBeenCalledTimes(1)
+  for (let i = 0; i < 50; i++) await h.emit({ kind: 'session', ids: [`s_${i % 2}`] })
+  await vi.advanceTimersByTimeAsync(GIT_WATCH_REFRESH_MS * 3)
+  expect(h.watchesPulls).toHaveBeenCalledExactlyOnceWith(['s_0', 's_1'])
+  expect(h.run).toHaveBeenCalledTimes(1)
+  await h.emit({ kind: 'session', ids: ['watcher'] })
+  await vi.advanceTimersByTimeAsync(GIT_WATCH_REFRESH_MS * 2)
+  expect(h.run).toHaveBeenCalledTimes(2)
+  await h.emit({ kind: 'session', ids: ['watcher'] })
+  await h.refresh.close()
+  await vi.advanceTimersByTimeAsync(GIT_WATCH_REFRESH_MS * 2)
+  expect(h.watchesPulls).toHaveBeenCalledTimes(2)
 })
 
 it('compares the trimmed default base and ignores unrelated preferences', async () => {

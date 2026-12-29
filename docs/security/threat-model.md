@@ -355,7 +355,7 @@ always the authenticated machine. The default body limit is 64 KiB
 | sessionTitle | :287 | :141 | session, owned | `SESSION_TITLE_REPORT_MAX_BYTES` |
 | repositoryCheckouts | :294 | :292 | machine | `REPOSITORY_CHECKOUTS_REPORT_MAX_BYTES` |
 | gitRefTip | :301 | :220 | machine | 8 KiB |
-| pullOutcome | :314 | :251 | machine; only for a task on this machine, its own pull request and a current auto-fix (`server/modules/issues/pull-auto-fix.ts`) | 48 KiB |
+| pullOutcome | :314 | :251 | machine; only for a task on this machine and its own pull request: auto-fix also needs a current switch-on (`server/modules/issues/pull-auto-fix.ts`), monitors get the state and the names of failed checks (`server/modules/monitors/watched-pulls.ts`) | 48 KiB |
 | sessionActivity | :311 | :157 | session, owned | `SESSION_ACTIVITY_REPORT_MAX_BYTES` |
 | sessionContextUse | :318 | :148 | session, owned | 1 KiB |
 | sessionModel | :328 | :170 | session, owned | `SESSION_MODEL_REPORT_MAX_BYTES` |

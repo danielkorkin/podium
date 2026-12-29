@@ -634,7 +634,14 @@ export interface PullOutcome {
   readonly commit: string
   readonly branch: string
   readonly fromFork: boolean
+  readonly stands: NonNullable<PullOutcomeReport['stands']>
   readonly failing: readonly GitHubCheckWire[]
+}
+
+/** The newest of GitHub's times; gh writes a time that is not set as the year 1. */
+function newestTime(values: readonly unknown[]): { at?: string } {
+  const newest = Math.max(0, ...values.map((value) => Date.parse(text(value)) || 0))
+  return newest > 0 ? { at: new Date(newest).toISOString() } : {}
 }
 
 /** Where a watched pull request stands, or undefined when it cannot be read now. */
@@ -647,7 +654,7 @@ export async function readPullOutcome(
   const { value } = await view(
     'pr',
     wanted.number,
-    'number,url,state,headRefOid,headRefName,isCrossRepository,statusCheckRollup',
+    'number,url,state,closedAt,mergedAt,headRefOid,headRefName,isCrossRepository,statusCheckRollup',
     ctx,
   )
   const answered = parseGitHubItemUrl(text(value?.url))
@@ -663,6 +670,18 @@ export async function readPullOutcome(
     commit: text(value.headRefOid),
     branch: text(value.headRefName),
     fromFork: value.isCrossRepository === true,
+    stands:
+      value.state === 'OPEN'
+        ? {
+            state: 'open',
+            // An older commit status has only the time it was set.
+            ...newestTime(
+              rows(value.statusCheckRollup).map((check) => check.completedAt ?? check.startedAt),
+            ),
+          }
+        : value.state === 'MERGED'
+          ? { state: 'merged', ...newestTime([value.mergedAt]) }
+          : { state: 'closed', ...newestTime([value.closedAt]) },
     failing: checks.filter((check) => check.state === 'failing'),
   }
 }

@@ -67,6 +67,16 @@ const outcomeMark = (body: MachineReportBody<'pullOutcome'>): string =>
     body.checks.map(({ name, url }) => [name, url]),
   ])
 
+/** Of one that ended, also how and when; a value saved before `stands` was known says neither. */
+const sameEnd = (
+  a: MachineReportBody<'pullOutcome'>,
+  b: MachineReportBody<'pullOutcome'>,
+): boolean =>
+  a.outcome !== 'ended' ||
+  !a.stands ||
+  !b.stands ||
+  (a.stands.state === b.stands.state && a.stands.at === b.stands.at)
+
 /** The key of a value kind with one value per machine. */
 const MACHINE_VALUE_KEY = 'machine'
 
@@ -266,7 +276,7 @@ function declareDaemonReportKinds(
     // A watched pull request at rest: other log text about the same commit is no change.
     pullOutcome: store.value(kinds.pullOutcome, {
       key: pullOutcomeKey,
-      equals: (a, b) => outcomeMark(a) === outcomeMark(b),
+      equals: (a, b) => outcomeMark(a) === outcomeMark(b) && sameEnd(a, b),
     }),
     repositoryCheckouts: store.value(kinds.repositoryCheckouts, { key: (body) => body.path }),
     // The activity facts of a session (POD-7679): equal bodies store nothing. Its two throttles

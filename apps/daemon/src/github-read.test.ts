@@ -613,6 +613,26 @@ describe('where a watched pull request stands', () => {
     expect(await read(over)).toMatchObject({ outcome, commit: 'c0ffee', branch: 'thing' })
   })
 
+  it('says how it ended, and since when it stands as it does', async () => {
+    const done = (completedAt: string) => check('lint', { completedAt })
+    const status = { context: 'ci', state: 'SUCCESS', startedAt: '2026-12-29T12:00:05Z' }
+    const never = '0001-01-01T00:00:00Z'
+    const stands = async (over: object) => (await read(over))?.stands
+    expect(
+      await stands({ statusCheckRollup: [done('2026-12-29T11:00:00Z'), status, done(never)] }),
+    ).toEqual({ state: 'open', at: '2026-12-29T12:00:05.000Z' })
+    expect(await stands({ statusCheckRollup: [done(never)] })).toEqual({ state: 'open' })
+    const closedAt = '2026-12-29T13:00:00Z'
+    expect(await stands({ state: 'CLOSED', closedAt, mergedAt: null })).toEqual({
+      state: 'closed',
+      at: '2026-12-29T13:00:00.000Z',
+    })
+    expect(await stands({ state: 'MERGED', closedAt, mergedAt: closedAt })).toEqual({
+      state: 'merged',
+      at: '2026-12-29T13:00:00.000Z',
+    })
+  })
+
   it('is unknown when GitHub cannot be read or another repository answers', async () => {
     expect(await readPullOutcome(url, ctx(fails({ code: 4 })))).toBeUndefined()
     expect(await read({ url: 'https://github.com/other/hello/pull/7' })).toBeUndefined()

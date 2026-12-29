@@ -182,6 +182,9 @@ describe('the events repository reads only its own workspace', () => {
       // An event name only one workspace's subscriptions carry.
       expect(await ev.hasSubscriptionOn('relationship', [`${tag}.event`])).toBe(true)
       expect(await ev.hasSubscriptionOn('relationship', [`${other}.event`])).toBe(false)
+      expect(await ev.hasSubscriptionOf([only(other)], [`${tag}.event`])).toBe(true)
+      expect(await ev.hasSubscriptionOf([only(other)], [`${other}.event`])).toBe(false)
+      expect(await ev.hasSubscriptionOf(['nobody'], [`${tag}.event`])).toBe(false)
       expect(
         (
           await ev.listMatchingSubscriptions({

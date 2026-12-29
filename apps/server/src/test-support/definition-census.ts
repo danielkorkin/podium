@@ -380,6 +380,7 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/sessions.ts:readAtOfUserSessions', SIZES],
   ['apps/server/src/store/sessions.ts:snoozesOfUserSessions', SIZES],
   ['apps/server/src/store/events.ts:subscriptionOnSourceKind', SIZES],
+  ['apps/server/src/store/events.ts:subscriptionOfSubscribers', SIZES],
   ['apps/server/src/store/events.ts:matchingSubscriptions', ['r|1', 'a|1', 'ra|4']],
 
   ['apps/server/src/store/machines.ts:rotateCredentialOf', ['null', 'key']],
