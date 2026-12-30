@@ -89,6 +89,8 @@ test('POD-406: real kanban drag, create-more property menu, context menu, and pa
   // The New task box files a task in Backlog without starting it.
   const createdTitle = `POD406 inline ${Date.now()}`
   await saveTaskForLater(page, createdTitle)
+  // With work under way and every other column opened, Backlog has made room.
+  await openBoardColumn(page, 'Backlog')
   await expect(backlog.getByText(createdTitle, { exact: false })).toBeVisible({ timeout: 15_000 })
 
   // Real context-menu click: the same stage tree moves the dragged issue to Review.
