@@ -252,25 +252,18 @@ function instanceEnv(
   overrides: Record<string, string | undefined> = {},
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
-  for (const key of [
-    'PODIUM_AGENT_RELAY',
-    'PODIUM_ISSUE_RELAY',
-    'PODIUM_SESSION_ID',
-    'PODIUM_SESSION_INSTANCE',
-    'PODIUM_HOME',
-    'PODIUM_UNDER_PARENT',
-    'PODIUM_SUPERVISOR_MACHINE_ID',
-    'PODIUM_SUPERVISOR_MACHINE_TOKEN',
-    'PODIUM_SUPERVISOR_UPDATE_PUBKEY',
-    'PODIUM_SUPERVISOR_SERVICE_ASSIGNMENT',
-    'PODIUM_PARENT_GENERATION',
-    // Packaged isolation cases must not inherit the hosting dev publisher opt-in.
-    'PODIUM_DEV_SOURCE_ROOT',
-    'PODIUM_DEV_ARTIFACT_BASE_URL',
-    'NOTIFY_SOCKET',
-    'ABDUCO_SOCKET_DIR',
-  ])
-    delete env[key]
+  // Every inherited Podium variable, not a list of known ones: a server or daemon that inherits a
+  // desktop session's supervisor variables (PODIUM_SUPERVISOR_PID) stops itself, and the hosting
+  // dev publisher's opt-in must not reach the packaged cases. PODIUM_DEVELOPMENT only marks
+  // telemetry as ours.
+  for (const key of Object.keys(env)) {
+    if (
+      (key.startsWith('PODIUM_') && key !== 'PODIUM_DEVELOPMENT') ||
+      key === 'NOTIFY_SOCKET' ||
+      key === 'ABDUCO_SOCKET_DIR'
+    )
+      delete env[key]
+  }
   Object.assign(env, {
     PODIUM_INSTANCE: spec.id,
     PODIUM_UPDATE_FEED_POLLING: 'off',
