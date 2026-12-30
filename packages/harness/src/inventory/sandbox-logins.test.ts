@@ -10,7 +10,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { PortableCredentialKind } from '@podium/protocol'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_MANIFESTS, harnessSandboxCopy, harnessSandboxLogin } from '../registry.js'
 import type { CredentialHandlerPorts } from './credentials.js'
 import {
@@ -18,6 +18,14 @@ import {
   handleSandboxLoginInstall,
   type SandboxLoginBundle,
 } from './sandbox-logins.js'
+
+// Both folders are read as a Linux machine's, which a sandbox is: on a Mac, Claude's login would
+// be asked of the Keychain, which no test may reach (POD-260).
+vi.mock('node:os', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:os')>()
+  const platform = () => 'linux' as const
+  return { ...real, platform, default: { ...real, platform } }
+})
 
 const NOW = Date.now()
 const END = NOW + 6 * 60 * 60_000
