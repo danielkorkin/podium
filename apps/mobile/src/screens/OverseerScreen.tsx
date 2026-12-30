@@ -112,7 +112,7 @@ export const OverseerPage = observer(function OverseerPage({
         onBack={() => screen.cancelLeaving()}
       >
         <View style={[styles.fill, { paddingBottom: lift }]}>
-          <LeavingForm screen={screen} draft={leaving} />
+          <LeavingForm screen={screen} draft={leaving} onSession={actions.openSession} />
         </View>
       </Screen>
     )

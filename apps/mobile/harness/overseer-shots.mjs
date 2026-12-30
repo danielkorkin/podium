@@ -15,7 +15,9 @@ const shots = [
   ['leaving', 'leaving', 1000],
   ['leaving-choice', 'leaving', 844, (page) => button(page, /^Plans/).click()],
   ['leaving-end', 'leaving', 844, (page) => button(page, /^End away mode/).click()],
+  ['leaving-none', 'leaving&none', 1000],
   ['away', 'away', 1180],
+  ['terminal', 'terminal', 844],
   ['blocked', 'blocked', 844],
   [
     'answer',

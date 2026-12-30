@@ -2,10 +2,11 @@
 import type { MobxPool } from '@podium/client-graph/pool'
 import { createPoolProjection } from '@podium/client-graph/runtime-pool'
 import {
+  attachNotices,
   type EmptyDevice,
   openEmptyDevice,
 } from '@podium/client-graph/test-support/empty-device.test.fixture'
-import { overseerRowId } from '@podium/model/browser'
+import { OVERSEER_ANSWER_IN_SESSION, overseerRowId } from '@podium/model/browser'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -95,10 +96,12 @@ afterEach(() => {
   state.pool = null
 })
 
-async function show(view: ReactNode, away: boolean, run: object | null = {}) {
+type World = NonNullable<Parameters<typeof openEmptyDevice>[0]>['world']
+async function show(view: ReactNode, away: boolean, run: object | null = {}, more?: World) {
   device = await openEmptyDevice({
     world: (server) => {
       server.put('userPreferences', ME, { userId: ME, 'away.enabled': away })
+      more?.(server)
       if (run === null) return
       server.put('overseerRun', overseerRowId(ME, 'r1'), {
         runId: 'r1',
@@ -128,6 +131,7 @@ async function show(view: ReactNode, away: boolean, run: object | null = {}) {
       put('e4', 'decided', 'Ran the optimiser.', { why: 'It is safe.' })
     },
   })
+  await attachNotices(device)
   state.pool = device.pool
   render(view)
   await act(async () => device?.untilIdle())
@@ -215,6 +219,92 @@ describe('the Overseer on the phone', () => {
       'away.thisTime.until': expect.stringMatching(/Z$/),
     })
     expect(screen.queryByText('Leave now')).toBeNull()
+  })
+})
+
+describe('what can be answered only in its session', () => {
+  const agent = (sessionId: string, name: string) => ({
+    sessionId,
+    name,
+    agentKind: 'claude-code',
+    cwd: '/work',
+    status: 'live',
+    archived: false,
+    createdAt: ago(600),
+    lastActiveAt: ago(1),
+  })
+  const ask = (id: string, sessionId: string, more: object = {}) => ({
+    id,
+    sessionId,
+    kind: 'permission',
+    payload: {},
+    answerable: 'keystroke-emulated',
+    status: 'asked',
+    askedAt: ago(9),
+    answeredAt: null,
+    answeredBy: null,
+    answer: null,
+    ...more,
+  })
+
+  it('a waiting item shows the reason and "Open session", no answers and no text box', async () => {
+    state.item = 'e5'
+    await show(<OverseerScreen />, true, {}, (server) =>
+      server.put('overseerEntry', overseerRowId(ME, 'e5'), {
+        entryId: 'e5',
+        runId: 'r1',
+        ownerUserId: ME,
+        kind: 'held',
+        state: 'open',
+        body: 'Run the build?',
+        why: 'Podium has no way to answer it.',
+        needs: OVERSEER_ANSWER_IN_SESSION,
+        options: ['Yes'],
+        issueId: 'i1',
+        sessionId: 's1',
+        createdAt: ago(100),
+      }),
+    )
+    expect(screen.getByText('Podium has no way to answer it.')).toBeTruthy()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.queryByLabelText('Your answer')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send answer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open task' })).toBeNull()
+    await press('Open session')
+    expect(state.push).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ sessionId: 's1' }) }),
+    )
+  })
+
+  it('leaving says how many there are, opens each, and never stops the person', async () => {
+    await show(<OverseerScreen />, false, null, (server) => {
+      server.put('session', 's1', agent('s1', 'Pricing'))
+      server.put('session', 's2', agent('s2', 'Search'))
+      server.put('pendingInteraction', 'p1', ask('p1', 's1'))
+      server.put('pendingInteraction', 'p2', ask('p2', 's2'))
+    })
+    await press('I’m leaving')
+    expect(screen.getByText('2 prompts can only be answered in their own session')).toBeTruthy()
+    await press(/^Pricing/)
+    expect(state.push).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ sessionId: 's1' }) }),
+    )
+    await act(async () => {
+      if (!device) return
+      const from = device.server.head
+      device.server.put('pendingInteraction', 'p1', ask('p1', 's1', { status: 'answered' }))
+      await device.replica.receive(device.server.frameSince(from))
+      await device.untilIdle()
+    })
+    expect(screen.getByText('1 prompt can only be answered in its own session')).toBeTruthy()
+    await press('Leave now')
+    expect(state.setPreferences).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaving says nothing when there are none', async () => {
+    await show(<OverseerScreen />, false, null)
+    await press('I’m leaving')
+    expect(screen.queryByText(/can only be answered/)).toBeNull()
   })
 })
 

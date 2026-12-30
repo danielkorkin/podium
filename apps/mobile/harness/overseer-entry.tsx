@@ -6,7 +6,7 @@ import { fullDevice } from '@podium/client-graph/full-device-fixture'
 import { OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { MobxPool } from '@podium/client-graph/pool'
 import { asUserId, resolveUserPreferences } from '@podium/model'
-import { overseerRowId } from '@podium/model/browser'
+import { OVERSEER_ANSWER_IN_SESSION, overseerRowId } from '@podium/model/browser'
 import { createRoot } from 'react-dom/client'
 import { StyleSheet, Text, View } from 'react-native'
 import { OverseerRowView } from '../src/components/OverseerRow'
@@ -17,7 +17,7 @@ import { showPool } from './overseer-stubs'
 const params = new URLSearchParams(location.search)
 const scene = params.get('scene') ?? 'away'
 const ME = 'demo'
-const away = ['away', 'blocked', 'settled', 'starting'].includes(scene)
+const away = ['away', 'blocked', 'settled', 'starting', 'terminal'].includes(scene)
 const start = new Date()
 start.setDate(start.getDate() - 1)
 start.setHours(22, 40, 0, 0)
@@ -105,7 +105,52 @@ if (scene !== 'starting' && scene !== 'present' && scene !== 'leaving') {
     'The comparison page and the changelog are finished. Pricing is on its last section.',
   )
 }
+const ask = (id: string, seq: number, kind: string) =>
+  put('pendingInteraction', id, {
+    id,
+    sessionId: `s${seq}`,
+    kind,
+    payload: { reason: 'trust-prompt' },
+    answerable: 'keystroke-emulated',
+    status: 'asked',
+    askedAt: at(-seq),
+  })
+if (scene === 'leaving' && !params.has('none')) {
+  for (const [seq, name] of [
+    [23, 'Pricing page refresh'],
+    [21, 'Fix trial expiry banner'],
+  ] as const)
+    put('session', `s${seq}`, {
+      sessionId: `s${seq}`,
+      name,
+      agentKind: 'claude-code',
+      status: 'live',
+      archived: false,
+      cwd: '/home/person/kelvra',
+      createdAt: at(-600),
+    })
+  ask('ask-1', 23, 'permission')
+  ask('ask-2', 21, 'recovery')
+  for (const [seq, id] of [
+    [23, 'ask-1'],
+    [21, 'ask-2'],
+  ] as const)
+    put('noticeSession', `s${seq}`, { messages: [], interactions: [id] })
+  put('noticeCatalog', 'catalog', {
+    messages: [],
+    interactions: ['ask-1', 'ask-2'],
+    deadLetters: [],
+  })
+}
 let settled: string | null = null
+if (scene === 'terminal')
+  entry(490, 'held', 'Tool permission: Bash: bun run build', {
+    state: 'open',
+    issueId: 'i21',
+    sessionId: 's21',
+    why: 'Podium has no way to answer it.',
+    needs: OVERSEER_ANSWER_IN_SESSION,
+  })
 if (scene === 'settled')
   settled = entry(300, 'blocked', 'Which region should the new bucket use?', {
     state: 'answered',
@@ -169,6 +214,7 @@ const screen = new OverseerScreen(
   ME,
 )
 if (scene === 'leaving') screen.startLeaving()
+if (scene === 'terminal') screen.focus(`e${String(count).padStart(2, '0')}`)
 if (scene === 'back-log') screen.setShowLog(true)
 if (settled) screen.focus(settled)
 

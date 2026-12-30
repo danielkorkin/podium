@@ -93,7 +93,7 @@ const WaitingItem = observer(function WaitingItem({
         <View style={styles.body}>
           {entry.why ? <Text style={styles.why}>{entry.why}</Text> : null}
           {entry.needs ? <Text style={styles.why}>{entry.needs}</Text> : null}
-          {sent ? (
+          {entry.onlyInSession ? null : sent ? (
             <Text style={words.quiet} accessibilityLiveRegion="polite">
               Answer sent.
             </Text>
@@ -150,7 +150,7 @@ const WaitingItem = observer(function WaitingItem({
               {screen.away ? <Text style={styles.stays}>Away mode stays on.</Text> : null}
             </>
           )}
-          {issueId !== undefined ? (
+          {issueId !== undefined && !entry.onlyInSession ? (
             <QuietLink label="Open task" onPress={() => actions.openIssue(issueId)} />
           ) : sessionId !== undefined ? (
             <QuietLink label="Open session" onPress={() => actions.openSession(sessionId)} />

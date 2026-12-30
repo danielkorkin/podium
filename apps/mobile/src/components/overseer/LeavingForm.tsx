@@ -1,10 +1,14 @@
 /** LEAVING, on the phone (POD-166): what the person says and changes for this time only, then away
  *  mode goes on in the same edit. The lasting choices are in the desktop's Settings. */
+import type { SessionView } from '@podium/client-core/session-values'
+import { sessionTitle } from '@podium/client-core/values'
 import {
   ACCEPT_HARD_TO_UNDO,
   ALWAYS_WAITS,
   AWAY_CHOICE_LABEL,
   AWAY_KIND_COPY,
+  onlyInSessionLine,
+  PROMPT_KIND_LABEL,
 } from '@podium/client-graph/overseer-copy'
 import type { LeavingDraft, OverseerScreen } from '@podium/client-graph/overseer-screen'
 import {
@@ -47,9 +51,11 @@ type Choosing =
 export const LeavingForm = observer(function LeavingForm({
   screen,
   draft,
+  onSession,
 }: {
   screen: OverseerScreen
   draft: LeavingDraft
+  onSession: (sessionId: string) => void
 }) {
   const [choosing, setChoosing] = useState<Choosing>(null)
   const busy = screen.pending === 'away'
@@ -60,6 +66,19 @@ export const LeavingForm = observer(function LeavingForm({
           The Overseer keeps your agents working and writes down what it does. What you choose here
           holds for this time only.
         </Text>
+        {/* What stays held the whole time away. Its session opens over this form, which stays. */}
+        {screen.onlyInSession.length > 0 ? (
+          <InsetGroup header={onlyInSessionLine(screen.onlyInSession.length)}>
+            {screen.onlyInSession.map((ask) => (
+              <ChoiceRow
+                key={ask.id}
+                label={sessionTitle(screen.sessionOf(ask) as unknown as SessionView)}
+                value={PROMPT_KIND_LABEL[ask.kind]}
+                onPress={() => onSession(ask.sessionId)}
+              />
+            ))}
+          </InsetGroup>
+        ) : null}
         <InsetGroup header="Anything for this time?">
           <TextInput
             accessibilityLabel="Anything for this time?"
