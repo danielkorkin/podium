@@ -9,22 +9,14 @@
  * The occurrences name their monitor, so the engine does not match sources for them: `watched` does,
  * by the engine's rules, and only among the sessions of the subscriber's own person.
  */
-import {
-  type AgentComputingFields,
-  agentActivityAt,
-  asIssueId,
-  isAgentComputing,
-  isAgentConfirmedComputing,
-  isTurnOpen,
-  monitorDurationMs,
-  monitorSetting,
-} from '@podium/model'
+import { agentWorks, asIssueId, monitorDurationMs, monitorSetting } from '@podium/model'
 import { z } from 'zod'
 import type { ApiServices } from '../../../api-services'
-import type { SessionRow, SessionStore, Subscription } from '../../../store'
+import type { SessionStore, Subscription } from '../../../store'
 import type { SessionStatusPersisted } from '../../../store/types'
 import { type JobKindRef, jobKinds } from '../../jobs/kinds'
 import { scheduleJob } from '../../jobs/schedule'
+import { lastActivityMs, type PresentRow, presentRows } from '../../live-readings/session-now'
 import { tellsItsEnd } from '../agent-timer'
 import { NOTICE_KEEP_MS } from '../delivery'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
@@ -33,6 +25,8 @@ import { type ResolvedSubscriber, resolveSubscriber } from '../subscriber'
 const MINUTE = 60_000
 /** A start that takes longer than this is no work under way. */
 const START_TAKES_MS = 10 * MINUTE
+/** An agent silent for longer is not counted as one that works. */
+const WORKS_WITHIN_MS = 15 * MINUTE
 
 /** What no row says: since when too few agents work, and whether that was told. */
 const Clock = z.object({ since: z.number().int(), told: z.boolean() })
@@ -154,15 +148,18 @@ async function watched(
   monitor: Subscription,
   subscriber: ResolvedSubscriber | undefined,
   statuses: readonly SessionStatusPersisted[],
-): Promise<SessionRow[] | undefined> {
+): Promise<PresentRow[] | undefined> {
   const userId = subscriber?.userId
   if (!subscriber || !userId) return undefined
-  const theirs = (await store.sessions.sessionsWithStatuses(statuses)).filter(
-    (row) =>
-      row.ownerUserId === userId &&
-      row.agentKind !== 'shell' &&
-      !row.archived &&
-      row.id !== monitor.subscriberId,
+  const theirs = await presentRows(
+    store,
+    (await store.sessions.sessionsWithStatuses(statuses)).filter(
+      (row) =>
+        row.ownerUserId === userId &&
+        row.agentKind !== 'shell' &&
+        !row.archived &&
+        row.id !== monitor.subscriberId,
+    ),
   )
   const { sourceKind, sourceRef } = monitor
   switch (sourceKind) {
@@ -193,15 +190,7 @@ async function watched(
 // Stuck work
 // ---------------------------------------------------------------------------
 
-/** What the shared rules about a working agent read. */
-const computing = (row: SessionRow): AgentComputingFields => ({
-  status: row.status,
-  archived: row.archived,
-  lastActiveAt: row.lastActiveAt,
-  agentState: row.agentState ?? undefined,
-})
-
-const turnStart = (row: SessionRow): number =>
+const turnStart = (row: PresentRow): number =>
   Date.parse(row.agentState?.turnStartedAt ?? row.agentState?.since ?? '')
 
 /**
@@ -210,19 +199,12 @@ const turnStart = (row: SessionRow): number =>
  */
 type Since = (
   store: SessionStore,
-  rows: readonly SessionRow[],
+  rows: readonly PresentRow[],
 ) => Promise<ReadonlyMap<string, number>>
 
 const SINCE: Readonly<Record<string, Since>> = {
-  'session.quiet': async (store, rows) => {
-    const saved = await store.savedReadings.sessionActivities(rows.map((row) => row.id))
-    return new Map(
-      rows.flatMap((row) => {
-        const at = agentActivityAt(computing(row), saved.get(row.id)?.value.activityAt)
-        return at === undefined ? [] : [[row.id, at] as const]
-      }),
-    )
-  },
+  'session.quiet': async (_store, rows) =>
+    new Map(rows.map((row) => [row.id, lastActivityMs(row)])),
   'session.long_turn': async (_store, rows) => new Map(rows.map((row) => [row.id, turnStart(row)])),
   'session.no_commit': async (store, rows) => {
     const ids = rows.flatMap((row) => row.issueId ?? [])
@@ -246,10 +228,7 @@ async function lookAtSessions({ store, services, monitor, now }: Looking): Promi
   // An agent whose machine is away is not known to work: that is `machine.offline`.
   const connected = await services.machines.connectedSet()
   const working = ((await watched(store, monitor, subscriber, ['live'])) ?? []).filter(
-    (row) =>
-      connected.has(row.machineId) &&
-      isAgentComputing(computing(row)) &&
-      isTurnOpen(row.agentState),
+    (row) => connected.has(row.machineId) && row.agentState?.state === 'working',
   )
   const since = await SINCE[monitor.event]?.(store, working)
   const found: MonitorOccurrence[] = []
@@ -282,15 +261,13 @@ async function lookAtIdle({ store, services, monitor, now, clock }: Looking): Pr
   if (!seen) return { found: [], next: now + MINUTE }
   const rows = seen.filter((row) => !told.has(row.id))
   const connected = await services.machines.connectedSet()
-  const activity = await store.savedReadings.sessionActivities(rows.map((row) => row.id))
-  const works = (row: SessionRow): boolean =>
+  const works = (row: PresentRow): boolean =>
     row.status === 'starting'
-      ? now - Date.parse(row.lastActiveAt) < START_TAKES_MS
-      : isAgentConfirmedComputing(
-          { ...computing(row), reconnecting: !connected.has(row.machineId) },
-          now,
-          activity.get(row.id)?.value.activityAt,
-        )
+      ? now - Date.parse(row.lastResumedAt ?? row.createdAt) < START_TAKES_MS
+      : connected.has(row.machineId) &&
+        row.agentState !== undefined &&
+        agentWorks(row.agentState) &&
+        now - lastActivityMs(row) <= WORKS_WITHIN_MS
   const working = rows.filter(works).length
   if (working >= below) return { found: [], next: now + MINUTE }
   // A turn that began and ended between two looks was work too: what follows it is a new pause.

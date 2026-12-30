@@ -1,6 +1,7 @@
 import '@podium/client-graph/synced-models'
 import { autorun, runInAction } from 'mobx'
 import { afterEach, describe, expect, it } from 'vitest'
+import { reportAgents } from '../live-fixture'
 import { MobxPool } from '../pool'
 import { agentWithCoordinator, type NeedsYou, needsYou } from './needs-you'
 import { sidebarIssueProgress } from './sidebar'
@@ -35,25 +36,25 @@ const agent = (id: string, issueId: string, patch: object = {}) => ({
     agentKind: 'claude-code',
     status: 'live',
     archived: false,
-    lastActiveAt: at(1),
+    activityAt: at(1),
     createdAt: at(600),
     ...patch,
   },
 })
-const idle = (kind: string, since: number) => ({
-  agentState: { phase: 'idle', since: at(since), idle: { kind } },
+const idle = (outcome: 'done' | 'interrupted', since: number) => ({
+  agentState: { state: 'idle', since: at(since), outcome },
 })
 const prompt = (kind: string, since: number) => ({
-  agentState: { phase: 'needs_user', since: at(since), need: { kind } },
+  agentState: { state: 'blocked', since: at(since), need: { kind } },
 })
 const errored = (since: number) => ({
   agentState: {
-    phase: 'errored',
+    state: 'error',
     since: at(since),
     error: { class: 'rate_limit', retryable: true },
   },
 })
-const working = { agentState: { phase: 'working', since: at(1) } }
+const working = { agentState: { state: 'working', since: at(1) } }
 const offer = (since: number) => ({
   offer: { message: 'Ready', createdAt: at(since), actions: [] },
 })
@@ -64,6 +65,7 @@ afterEach(() => {
 })
 function pooled(...rows: object[]): MobxPool {
   const pool = new MobxPool({ selectedIssueId: null, coarseNow: NOW })
+  reportAgents(pool, () => NOW)
   pool.apply({ type: 'replace', rows: rows as never })
   open.push(pool)
   return pool
@@ -87,7 +89,7 @@ describe('what needs you', () => {
       task('t3'),
       task('t4'),
       task('t5'),
-      agent('asks', 't1', idle('question', 10)),
+      agent('asks', 't1', prompt('question', 10)),
       agent('permission', 't2', prompt('permission', 30)),
       agent('failed', 't3', errored(20)),
       agent('offers', 't4', { ...idle('done', 90), ...offer(5) }),
@@ -106,27 +108,26 @@ describe('what needs you', () => {
     expect(read(pool, (needs) => [needs.count, needs.agentCount])).toEqual([4, 4])
   })
 
-  it('approves a plan, though the driver reports it as a question', () => {
-    const plan = { phase: 'needs_user', since: at(5), need: { kind: 'question', plan: true } }
+  it('approves a plan, and answers a question', () => {
     const pool = pooled(
       task('t1'),
       task('t2'),
       agent('asks', 't1', prompt('question', 9)),
-      agent('plans', 't2', { agentState: plan }),
+      agent('plans', 't2', prompt('plan', 5)),
     )
     expect(list(pool)).toEqual(['asks:answer', 'plans:approve'])
   })
 
   it('puts a wait with no known start last, without a start', () => {
     const unknown = {
-      agentState: { phase: 'needs_user', need: { kind: 'permission' } },
-      lastActiveAt: '',
+      agentState: { state: 'blocked', since: '', need: { kind: 'permission' } },
+      activityAt: '',
     }
     const pool = pooled(
       task('t1'),
       agent('undated', 't1', unknown),
       task('t2'),
-      agent('recent', 't2', idle('question', 1)),
+      agent('recent', 't2', prompt('question', 1)),
     )
     expect(read(pool, (needs) => needs.entries.map((entry) => [entry.key, entry.sinceMs]))).toEqual(
       [
@@ -170,11 +171,11 @@ describe('what needs you', () => {
   it('leaves out snoozed agents and closed tasks', () => {
     const pool = pooled(
       task('t'),
-      agent('later', 't', { ...idle('question', 4), snoozedUntil: at(-60) }),
-      agent('untilMessage', 't', { ...idle('question', 4), snoozedUntil: null }),
-      agent('woke', 't', { ...idle('question', 4), snoozedUntil: at(1) }),
+      agent('later', 't', { ...prompt('question', 4), snoozedUntil: at(-60) }),
+      agent('untilMessage', 't', { ...prompt('question', 4), snoozedUntil: null }),
+      agent('woke', 't', { ...prompt('question', 4), snoozedUntil: at(1) }),
       task('over', { stage: 'done', closedReason: 'done' }),
-      agent('stale', 'over', { ...idle('question', 4), ...offer(3) }),
+      agent('stale', 'over', { ...prompt('question', 4), ...offer(3) }),
     )
     expect(list(pool)).toEqual(['woke:answer'])
   })
@@ -191,15 +192,15 @@ describe('under a coordinator', () => {
 
   it('lets only errors and prompts only a person can answer through', () => {
     const quiet = idle('done', 60)
-    expect(list(epic(quiet, idle('question', 5)))).toEqual([])
     expect(list(epic(quiet, { ...idle('done', 5), ...offer(5) }))).toEqual([])
     expect(list(epic(quiet, prompt('permission', 5)))).toEqual(['hand:approve'])
+    expect(list(epic(quiet, prompt('question', 5)))).toEqual(['hand:answer'])
     expect(list(epic(quiet, errored(5)))).toEqual(['hand:failed'])
   })
 
   it('counts a delegate normally once the coordinator has ended', () => {
     const ended = { ...idle('done', 60), status: 'exited' }
-    expect(list(epic(ended, idle('question', 5)))).toEqual(['hand:answer'])
+    expect(list(epic(ended, { ...idle('done', 5), ...offer(5) }))).toEqual(['hand:decide'])
   })
 
   it('lets a decision or needs-a-person task through once nothing blocks it', () => {
@@ -250,7 +251,7 @@ describe('under a coordinator', () => {
       return { entries, child, word, withCoordinator }
     }
     for (const [patch, reason] of [
-      [idle('question', 5), 'answer'],
+      [prompt('question', 5), 'answer'],
       [{ ...idle('done', 5), ...offer(5) }, 'decide'],
       [errored(5), 'failed'],
     ] as const)
@@ -272,14 +273,14 @@ describe('under a coordinator', () => {
           agent('chief', 'top', idle('done', 60)),
           task('epic', { parentId: 'top', coordinatorSessionId: 'lead' }),
           task('child', { parentId: 'epic' }),
-          agent('lead', 'child', idle('question', 5)),
+          agent('lead', 'child', { ...idle('done', 5), ...offer(5) }),
         ),
       ),
     ).toEqual([])
   })
 
   it('counts the coordinator itself', () => {
-    expect(list(epic(idle('question', 5), working))).toEqual(['lead:answer'])
+    expect(list(epic(prompt('question', 5), working))).toEqual(['lead:answer'])
   })
 })
 
@@ -288,8 +289,8 @@ describe('reading the list', () => {
     pooled(
       task('one'),
       task('two', { type: 'decision', updatedAt: at(15) }),
-      agent('short', 'one', idle('question', 10)),
-      agent('long', 'one', idle('approval', 20)),
+      agent('short', 'one', prompt('question', 10)),
+      agent('long', 'one', prompt('plan', 20)),
     )
 
   it('answers a task, an agent, and what opening the task lands on', () => {
@@ -309,7 +310,7 @@ describe('reading the list', () => {
     expect(next({ sessionId: 'long' })).toBe('two')
     expect(next({ sessionId: 'elsewhere', issueId: 'two' })).toBe('short')
     expect(next({ sessionId: 'short' })).toBe('long')
-    const alone = pooled(task('t'), agent('only', 't', idle('question', 1)))
+    const alone = pooled(task('t'), agent('only', 't', prompt('question', 1)))
     expect(read(alone, (needs) => needs.next({ sessionId: 'only' }))).toBeUndefined()
     expect(read(pooled(task('t')), (needs) => needs.next())).toBeUndefined()
   })

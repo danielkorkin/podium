@@ -9,11 +9,10 @@ import type { MobxPool } from '@podium/client-graph/pool'
 import { observer } from '@podium/client-graph/react'
 import { agentNeedsYou, taskNeedsYou } from '@podium/client-graph/worklist/needs-you'
 import {
+  countedWord,
   needsYouLabel,
-  SESSION_WORD_LABEL,
   STOPPED_BY_YOU_LABEL,
   sessionStoppedByYou,
-  TASK_WORD_LABEL,
 } from '@podium/model/browser'
 import { ArrowUpRight, ChevronDown, ChevronRight, ListTree, Lock } from 'lucide-react'
 import {
@@ -255,7 +254,7 @@ export const FlightDeckV6Task = observer(function FlightDeckV6Task({
       </div>
       <div
         className="flight-v6-card"
-        data-word={task.word}
+        data-word={task.shownWord}
         data-open={open}
         data-context={!task.matches}
         data-dependency-highlight={dependencies?.highlighted(task) || undefined}
@@ -316,9 +315,9 @@ export const FlightDeckV6Task = observer(function FlightDeckV6Task({
                     ))}
                   </span>
                 )}
-                <span className="flight-v6-state" data-word={task.word}>
-                  {task.word === 'working' ? (
-                    <WorkingWord label={TASK_WORD_LABEL.working} seed={task.row.displayRef} />
+                <span className="flight-v6-state" data-word={task.shownWord}>
+                  {countedWord(task.standing) === 'working' ? (
+                    <WorkingWord label={task.label} seed={task.row.displayRef} />
                   ) : (
                     taskWordLabel(task)
                   )}
@@ -516,8 +515,16 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
   const nativeId = useId()
   const pool = useWorklistPool()
   const pointed = useSessionHovered(session.sessionId)
+  const [hovered, setHovered] = useState(false)
+  const detail = active || hovered || pointed ? session.agentDetailText : undefined
   const natives = nativeSubagentRows(session)
   const name = sessionDisplayName(session)
+  const title = (
+    <span className="flight-v6-title">
+      {name}
+      {detail && <span className="text-[11px] font-normal text-text-dim"> · {detail}</span>}
+    </span>
+  )
   const seat = task.seat(session.sessionId)
   // The coordinator's card lists its native subagents openly; every other
   // session folds them behind a chip.
@@ -530,6 +537,10 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
       className="flight-v6-session"
       data-selected={active}
       data-pointed={pointed}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setHovered(true)
+      }}
+      onPointerLeave={() => setHovered(false)}
       data-seat={seat}
       data-word={task.sessionState(session.sessionId).word}
       data-tip-anchor={task.isRoot ? undefined : TEAM_FORMS_SESSION_ANCHOR}
@@ -570,7 +581,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
             <SessionEngine session={session} />
             {seat === 'coordinator' ? (
               <span className="flight-full-coordinator-identity">
-                <span className="flight-v6-title">{name}</span>
+                {title}
                 <span className="flight-full-coordinator-caption">
                   <span>Coordinator</span>
                   <span className="flight-v6-ref">{session.displayRef}</span>
@@ -578,7 +589,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
               </span>
             ) : (
               <>
-                <span className="flight-v6-title">{name}</span>
+                {title}
                 <span className="flight-v6-ref">{session.displayRef}</span>
                 {seat !== 'worker' && (
                   <span className="flight-v6-role">
@@ -707,8 +718,8 @@ const SessionState = observer(function SessionState({
   const since = session.stateSinceMs
   return (
     <span className="flight-v6-state" data-word={word}>
-      {word === 'working' ? (
-        <WorkingWord label={SESSION_WORD_LABEL.working} seed={session.sessionId} />
+      {session.workingFact ? (
+        <WorkingWord label={session.standingLabel} seed={session.sessionId} />
       ) : (
         <span>{sessionWordLabel(task, session, pool)}</span>
       )}

@@ -80,6 +80,7 @@ import {
   isMachinePathWithinRoot,
   type MachineId,
   type SessionId,
+  stillAtWork,
 } from '@podium/model'
 import {
   createAdoptingDurableProcess,
@@ -140,6 +141,7 @@ import type { RawData } from 'ws'
 import { type ProvisionedAccountHomeSource, provisionedAccountHome } from './account-home'
 import { createAgentRelayHub, startAgentRelayServer } from './agent-relay'
 import type { AgentStateOwner } from './agent-state'
+import { AgentDetails } from './agent-state/detail'
 import { createBindingReaper } from './binding-reaper'
 import { BindingStore } from './binding-store'
 import { createBrowserOpenManager } from './browser-open'
@@ -675,10 +677,12 @@ export async function createDaemonHostRuntime(args: {
    * A SESSION THIS DAEMON NO LONGER HOLDS TAKES ITS REPORTED VALUES WITH IT: its activity
    * (POD-7679), its context use (POD-8046), its model, mode and colour (POD-8002), its
    * sign-in (POD-8003) and its folder (POD-8004). A report of any that already waits is still
-   * sent. `retain` does the same for every session not held at start.
+   * sent. `retain` does the same for every session not held at start. Its agent state stays: a
+   * resume here goes on from it. Only what the send gate holds of it is let go (POD-9448).
    */
   const sessionValues = {
     drop(sessionId: SessionId): void {
+      args.agentState?.end(sessionId)
       activity.drop(sessionId)
       args.sessionContextUse?.drop(sessionId)
       facts.drop(sessionId)
@@ -1089,7 +1093,9 @@ export async function createDaemonHostRuntime(args: {
   // POD-7671: every terminal title, filtered and reported only when it changed; the report is
   // its one path (POD-8002).
   const titles = createSessionTitles({ report: args.sessionTitleReport })
+  const agentDetails = new AgentDetails()
   const observers = createSessionObservers({
+    agentDetails,
     sessionBinding,
     send,
     facts,
@@ -1106,6 +1112,7 @@ export async function createDaemonHostRuntime(args: {
     // Commits and touched files reach the server only on the driver's runtime event stream.
     onGitActivity: (activity) => terminalRuntime?.observe(activity),
     onState: (observation) => terminalRuntime?.observeState(observation),
+    ...(args.agentState ? { agentState: args.agentState } : {}),
     // POD-7682: the observers accept their own observations against the checkpoints in the
     // daemon database and hand each one to the terminal driver in process.
     onObservation: (observation) =>
@@ -1545,6 +1552,7 @@ export async function createDaemonHostRuntime(args: {
     if (workspaceId) endpoint.searchParams.set('workspace', workspaceId)
     return endpoint.toString()
   }
+  agentDetails.register(topicWatches, send)
   // Concertmaster desktops (POD-7526): none at boot; each starts on demand.
   // Their processes carry the session's ownership stamps, so the session
   // reaper takes them with the session.
@@ -1767,7 +1775,7 @@ export async function createDaemonHostRuntime(args: {
       'session.interrupt',
       sessionInterruptCommand({
         handle: (sessionId) => ctx.agentRuntime?.handleFor(sessionId),
-        state: (sessionId) => agentStateOwner.current(sessionId),
+        state: (sessionId) => agentStateOwner.readAgent(sessionId),
         onStateChange: (listener) => agentStateOwner.onChange(listener),
         shellAbort: async (sessionId) => {
           if ((await bindingStore.read(sessionId))?.agentKind !== 'shell') return undefined
@@ -2169,11 +2177,20 @@ export async function createDaemonHostRuntime(args: {
     conversationGone: claudeConversationGone,
   })
   claudeRuntime = createClaudeSdkSessionRuntime({
+    agentDetail: (id) => agentDetails.open(id),
     send,
     driverSlots: driverSlotsOver(ctx.sessions, args.deliveryJournal),
     ...sessionFrames,
     facts: claudeFacts,
     engine: claudeEngine,
+    ...(args.agentState
+      ? {
+          agentState: {
+            read: args.agentState.readAgent,
+            report: args.agentState.report,
+          },
+        }
+      : {}),
     stageAttachment,
     isSessionWorktree: (workdir, path) => isWorktreeOfSessionRepository(workdir, path),
     annotations: transcriptAnnotations(),
@@ -2624,6 +2641,8 @@ export async function createDaemonHostRuntime(args: {
       picturesActive: (sessionId) => picturesActive(ctx, sessionId),
       send,
       finishParked: async (sessionId) => await hibernation?.finishParked(sessionId),
+      // The last agent state goes before the end that follows it (POD-9448).
+      ending: (sessionId) => args.agentState?.end(sessionId),
       // A session released by a stop, or parked or retired: its values go (POD-7679, POD-7678).
       gone: (sessionId) => sessionValues.drop(sessionId),
     })
@@ -2641,8 +2660,6 @@ export async function createDaemonHostRuntime(args: {
         checkpointOf: (sessionId) => args.observationCheckpoints?.read(sessionId)?.checkpoint,
         deliveriesInFlight: args.deliveriesInFlight ?? (() => new Set<string>()),
         heldDeliveries: (sessionId) => ctx.agentRuntime?.handleFor(sessionId)?.heldDeliveries?.(),
-        workBeyondTurn: async (sessionId) =>
-          await ctx.agentRuntime?.handleFor(sessionId)?.workBeyondTurn?.(),
         sample: () => ({
           hostname: hostname(),
           memory: sampleHostMemory(),
@@ -2668,7 +2685,7 @@ export async function createDaemonHostRuntime(args: {
           settings: args.machineSettings,
           commands: machineCommandKinds,
           rows: () => heldSessionStore.list(),
-          state: (id) => args.agentState?.current(id),
+          state: (id) => args.agentState?.readAgent(id),
           terminals: () =>
             [...ctx.sessions.entries()].flatMap(([id, session]) =>
               session.nativeRequested ? [id] : [],
@@ -2691,13 +2708,15 @@ export async function createDaemonHostRuntime(args: {
                 }
               }),
             ),
-          workBeyondTurn: async (id) => {
+          sessionBusy: async (id) => {
             const handle = ctx.agentRuntime?.handleFor(id)
             const deliveries = handle?.heldDeliveries?.()
             return Boolean(
               activity.current(id)?.busy ||
                 (deliveries ? deliveries.length : args.deliveriesInFlight?.().has(id)) ||
-                (await handle?.workBeyondTurn?.()) ||
+                // A chat's open request ends with its program.
+                (handle?.binding.driver === CLAUDE_SDK_DRIVER_ID &&
+                  (await handle.interactions()).length > 0) ||
                 (await terminalRuntime?.holdsUnsentSend(id)),
             )
           },
@@ -2705,15 +2724,10 @@ export async function createDaemonHostRuntime(args: {
           stop: () => held.stopForSleep((id, label) => endSessionProcess(ctx, id, label)),
           save: createSandboxSave({ stageDir: () => stageDirFor(homedir()), conversations }).save,
         })
-        forgetSleepListener = args.agentState?.onChange((_id, state, replayed) => {
-          if (
-            !replayed &&
-            (state.phase === 'working' ||
-              state.phase === 'compacting' ||
-              state.nativeSubagentCount ||
-              state.awaitingSubagents)
-          )
-            cloudSleep?.reset()
+        forgetSleepListener = args.agentState?.onChange((id, _runtime, replayed) => {
+          if (replayed) return
+          const state = args.agentState?.readAgent(id)
+          if (state && stillAtWork(state)) cloudSleep?.reset()
         })
       }
     }
@@ -2751,6 +2765,7 @@ export async function createDaemonHostRuntime(args: {
         // The held facts as the bind stated them; the size and pictures are read now.
         restateBind: (sessionId, { geometry: _geometry, pictures: _pictures, ...facts }) =>
           sendBind(ctx, { sessionId, ...facts }),
+        restateAgentState: (sessionId) => args.agentState?.restate(sessionId),
         onOutcome: (listener) => held.onOutcome(listener),
         onMissing: (id, check) => held.onMissing(id, check),
         placeConversation: (request) => placeConversationHere(ctx, request),
@@ -2802,7 +2817,7 @@ export async function createDaemonHostRuntime(args: {
       alive: (sessionId) => sessionProcessAlive(sessionId),
       endProcess: (sessionId, durableLabel) => endSessionProcess(ctx, sessionId, durableLabel),
       // An access stop that lets the turn end (POD-7880) waits on this daemon's turn marker.
-      state: (sessionId) => agentStateOwner?.current(sessionId),
+      state: (sessionId) => agentStateOwner?.readAgent(sessionId),
       onStateChange: (listener) => agentStateOwner?.onChange(listener) ?? (() => undefined),
     }),
   )

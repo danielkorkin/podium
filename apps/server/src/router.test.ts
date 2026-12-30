@@ -356,6 +356,20 @@ async function repoCaller({ repos: reported = [] }: { repos?: readonly string[] 
 }
 
 describe('markRead mutations (#124)', () => {
+  /** The session as a client sees it once its agent has finished a turn: only a result is unread. */
+  const finishedView = async (registry: SessionRegistry, sessionId: string) => {
+    const rows = await registry.live.sessions.listSessions(undefined, 'rpc')
+    const views = await clientSessionViews(
+      registry,
+      rows.map((row) => ({
+        ...row,
+        status: 'hibernated' as const,
+        finalTurnFinishedAt: row.createdAt,
+      })),
+    )
+    return views.find((s) => s.sessionId === sessionId)
+  }
+
   it('issues.markRead stamps durable readAt; unread is replica-derived', async () => {
     const { call } = await repoCaller({ repos: ['/r'] })
     const iss = await call.issues.create({ repoPath: '/r', title: 'X', startNow: false })
@@ -369,11 +383,9 @@ describe('markRead mutations (#124)', () => {
       agentKind: 'claude-code',
       cwd: '/p',
     })
-    expect(
-      (await clientSessionViews(registry)).find((s) => s.sessionId === sessionId)?.unread,
-    ).toBe(true)
+    expect((await finishedView(registry, sessionId))?.unread).toBe(true)
     await call.sessions.markRead({ sessionId })
-    const s = (await clientSessionViews(registry)).find((x) => x.sessionId === sessionId)
+    const s = await finishedView(registry, sessionId)
     expect(s?.unread).toBe(false)
     expect(s?.readAt).not.toBeNull()
   })
@@ -393,11 +405,9 @@ describe('markRead mutations (#124)', () => {
       cwd: '/p',
     })
     await call.sessions.markRead({ sessionId })
-    expect(
-      (await clientSessionViews(registry)).find((s) => s.sessionId === sessionId)?.unread,
-    ).toBe(false)
+    expect((await finishedView(registry, sessionId))?.unread).toBe(false)
     await call.sessions.markUnread({ sessionId })
-    const s = (await clientSessionViews(registry)).find((x) => x.sessionId === sessionId)
+    const s = await finishedView(registry, sessionId)
     expect(s?.unread).toBe(true)
     expect(s?.readAt).toBeNull()
   })

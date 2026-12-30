@@ -4,7 +4,6 @@ import type {
   AccountId,
   AgentKind,
   AgentRoute,
-  AgentRuntimeState,
   Attribution,
   ConversationId,
   CredentialId,
@@ -18,6 +17,7 @@ import type {
   PlanMode,
   PlanModeChoice,
   ResumeRef,
+  SessionFinalState,
   SessionId,
   SessionMeta,
   SessionOffer,
@@ -102,9 +102,12 @@ export interface SessionInit {
   conversationBinding?: ConversationBinding
   /** Resolved by process composition; never derived from ambient env here. */
   durableLabel: string
-  lastActiveAt?: string
-  /** Persisted completed working/compacting time; absent for legacy sessions. */
-  workingMsTotal?: number
+  /** The final values and the prompt mark (POD-9451), restored from the row; the last also set at
+   *  birth. */
+  finalActivityAt?: string
+  finalTurnFinishedAt?: string
+  finalState?: SessionFinalState
+  startsWithPrompt?: boolean
   lastResumedAt?: string | null
   status?: 'starting' | 'live' | 'hibernated' | 'exited'
   exitCode?: number
@@ -138,9 +141,6 @@ export interface SessionInit {
   boundDriverCapabilities?: SessionDriverCapabilities
   /** Restored from the row (POD-6764): what a daemon last reported and the
    *  transcript tail last showed, and a move still in flight. */
-  agentState?: AgentRuntimeState
-  /** The stored agent state came from a live report, not from replayed history (POD-7757). */
-  agentStateLive?: boolean
   agentColor?: string
   observedModel?: string
   observedEffort?: string
@@ -252,7 +252,13 @@ export interface SessionDurableState {
   machineId: MachineId
   resume: ResumeRef | undefined
   conversationBinding: ConversationBinding | undefined
-  lastActiveAt: string
+  /** How the session's activity stood when it last stopped, and whether its last start carried a
+   *  prompt (POD-9451). The store writes them with the status (`updateColumns`) and the repository
+   *  takes them over from the row; only a report after the stop moves them here. */
+  finalActivityAt: string
+  finalTurnFinishedAt: string | undefined
+  finalState: SessionFinalState | undefined
+  startsWithPrompt: boolean
   title: string
   titleLocked: boolean
   name: string
@@ -277,9 +283,6 @@ export interface SessionDurableState {
   status: 'starting' | 'live' | 'hibernated' | 'exited'
   exitCode: number | undefined
   spawnFailure: string | undefined
-  agentState: AgentRuntimeState | undefined
-  agentStateLive: boolean
-  workingMsTotal: number | undefined
   agentColor: string | undefined
   observedModel: string | undefined
   observedEffort: string | undefined
@@ -394,7 +397,10 @@ export class Session {
    * unknown, which keeps the pre-POD-2392 refusal exactly as it was.
    */
   conversationBinding: ConversationBinding | undefined
-  lastActiveAt: string
+  finalActivityAt: string
+  finalTurnFinishedAt: string | undefined
+  finalState: SessionFinalState | undefined
+  startsWithPrompt: boolean
   title: string
   /** A real title (the agent's own summary, or the first-prompt fallback) has
    *  been set, so the prompt-title fallback must not re-fire. Stored with the
@@ -450,19 +456,6 @@ export class Session {
   exitCode: number | undefined
   /** Exact daemon diagnosis when a spawn never reached a running process. */
   spawnFailure: string | undefined
-  agentState: AgentRuntimeState | undefined
-  /**
-   * The stored agent state came from a live report, not from history the daemon's observer
-   * folded again (`replayed`). Boot restores a retry loop only for a live state: a server
-   * restart must cause no effect of its own (POD-7757; it was read from the server's copy of
-   * the daemon's checkpoint before). False for a row from before it.
-   */
-  agentStateLive = false
-  /** The working time total the daemon reports with the agent state (POD-7682). PUBLIC
-   *  rather than private since POD-3330 — a durable projection has to answer it from a DRAFT
-   *  as well as from the live object, and the draft is a plain bag. Written only by {@link
-   *  storeAgentState}; the server never adds to it. */
-  workingMsTotal: number | undefined
   /** The agent's `/color` identity accent (a named colour), learned from the
    *  transcript tail. Undefined = no colour (incl. Claude's 'default'/reset). */
   agentColor: string | undefined
@@ -841,7 +834,10 @@ export class Session {
     this.machineId = d.machineId
     this.resumeRef = d.resume
     this.conversationBinding = d.conversationBinding
-    this.lastActiveAt = d.lastActiveAt
+    this.finalActivityAt = d.finalActivityAt
+    this.finalTurnFinishedAt = d.finalTurnFinishedAt
+    this.finalState = d.finalState
+    this.startsWithPrompt = d.startsWithPrompt
     this.title = d.title
     this.titleLocked = d.titleLocked
     this.name = d.name
@@ -858,11 +854,8 @@ export class Session {
     this.status = d.status
     this.exitCode = d.exitCode
     this.spawnFailure = d.spawnFailure
-    this.workingMsTotal = d.workingMsTotal
     this.requestedModel = d.requestedModel
     this.requestedEffort = d.requestedEffort
-    this.agentState = d.agentState
-    this.agentStateLive = d.agentStateLive
     this.agentColor = d.agentColor
     this.observedModel = d.observedModel
     this.observedEffort = d.observedEffort
@@ -906,8 +899,7 @@ export class Session {
 
   /**
    * Mark the session as just resumed/resurrected. Resets the hibernation idle
-   * timer (the eligibility check maxes this with lastActiveAt) WITHOUT touching
-   * lastActiveAt, which is authoritative for recency ordering.
+   * timer. A wake is no activity: the session's times stay as they are.
    */
   markResumed(d: SessionDurableFields = this): void {
     d.stoppedAt = undefined
@@ -984,8 +976,6 @@ export class Session {
     this.configureFields = undefined
     this.attachKinds = undefined
     d.spawnFailure = message.trim().slice(0, 2000) || 'unknown spawn error'
-    d.agentState = undefined
-    d.agentStateLive = false
     // Terminal transition — same stop metadata as onExit.
     d.stoppedAt ??= new Date().toISOString()
     d.stopReason ??= 'exited'
@@ -996,26 +986,6 @@ export class Session {
   }
 
   /** Adopt a live terminal title the agent set (OSC). Replaces the cwd-derived default. */
-  /**
-   * STORE THE AGENT STATE THE DAEMON REPORTED (POD-7682). The daemon owns the state, the working
-   * time total in it included; the server stores the value as told and never adds to it.
-   *
-   * Recency = the phase event-time (state.since), which is the real source-record time
-   * (transcript timestamp), never "now" — but MONOTONIC: a state that carries a stale event-time
-   * (a boot re-seed that read the wrong transcript, issue #94) must not sink the session below
-   * genuinely-older ones.
-   */
-  storeAgentState(
-    state: AgentRuntimeState,
-    d: SessionDurableFields = this,
-    replayed = false,
-  ): void {
-    d.agentState = state
-    d.agentStateLive = !replayed
-    d.workingMsTotal = state.workingMsTotal
-    if (state.since > d.lastActiveAt) d.lastActiveAt = state.since
-  }
-
   /** Adopt a `/color` value from the transcript. Treats Claude's "no colour"
    *  spellings as cleared. Returns true when it actually changed (so the caller
    *  can skip a redundant broadcast). */
@@ -1148,15 +1118,13 @@ export class Session {
 
   setTitle(title: string, d: SessionDurableFields = this): void {
     // A title change is not activity (spinner frames are filtered upstream, but even
-    // a stable rename isn't the agent doing work) — it must not move recency. Agent
-    // activity flows through setAgentState; shells through the busy path.
+    // a stable rename isn't the agent doing work) — it must not move recency.
     d.title = title
   }
 
   markLive(cmd: string, geometry: Geometry | undefined, d: SessionDurableFields = this): void {
     // Reattaching to a surviving PTY is NOT activity — it must not restamp recency
-    // (that reshuffled the whole ordering on every daemon redeploy). The persisted
-    // lastActiveAt is authoritative; genuine activity (agentState/output) advances it.
+    // (that reshuffled the whole ordering on every daemon redeploy).
     d.cmd = cmd
     // 'exited' is included on purpose: a reattach only produces a bind when the
     // daemon found the durable master alive. That means the row was wrongly
@@ -1192,7 +1160,10 @@ export class Session {
       machineId: this.machineId,
       resume: this.resume ? { ...this.resume } : undefined,
       conversationBinding: this.conversationBinding,
-      lastActiveAt: this.lastActiveAt,
+      finalActivityAt: this.finalActivityAt,
+      finalTurnFinishedAt: this.finalTurnFinishedAt,
+      finalState: this.finalState,
+      startsWithPrompt: this.startsWithPrompt,
       title: this.title,
       titleLocked: this.titleLocked,
       name: this.name,
@@ -1210,9 +1181,6 @@ export class Session {
       status: this.status,
       exitCode: this.exitCode,
       spawnFailure: this.spawnFailure,
-      agentState: this.agentState ? structuredClone(this.agentState) : undefined,
-      agentStateLive: this.agentStateLive,
-      workingMsTotal: this.workingMsTotal,
       agentColor: this.agentColor,
       observedModel: this.observedModel,
       observedEffort: this.observedEffort,
@@ -1279,7 +1247,10 @@ export class Session {
     // A rolled-back append never reached the row, so the captured claim is what
     // the row still says.
     this.conversationBinding = state.conversationBinding
-    this.lastActiveAt = state.lastActiveAt
+    this.finalActivityAt = state.finalActivityAt
+    this.finalTurnFinishedAt = state.finalTurnFinishedAt
+    this.finalState = state.finalState
+    this.startsWithPrompt = state.startsWithPrompt
     this.title = state.title
     this.titleLocked = state.titleLocked
     self.name = state.name
@@ -1297,9 +1268,6 @@ export class Session {
     if (!preserve.has('status')) this.status = state.status
     this.exitCode = state.exitCode
     this.spawnFailure = state.spawnFailure
-    this.agentState = state.agentState ? structuredClone(state.agentState) : undefined
-    this.agentStateLive = state.agentStateLive
-    this.workingMsTotal = state.workingMsTotal
     this.agentColor = state.agentColor
     this.observedModel = state.observedModel
     this.observedEffort = state.observedEffort

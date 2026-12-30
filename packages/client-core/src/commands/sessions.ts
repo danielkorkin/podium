@@ -152,9 +152,12 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
     // A move to another machine (POD-6422): a `session.handoff` effect record.
     // The session's pane paints the move from the record until the server's own
     // overlay takes over (`SessionModel.handingOffTo`).
-    handoff: async (sessionId, machineId) => {
+    handoff: async (sessionId, machineId, cloud) => {
       const id = `eff_${randomUUID()}`
-      await rt.write('effectCreate', sessionHandoffEffect({ effectId: id, sessionId, machineId }))
+      await rt.write(
+        'effectCreate',
+        sessionHandoffEffect({ effectId: id, sessionId, machineId, cloud }),
+      )
       return id
     },
     // Another agent or model for this conversation (POD-127): a `session.switch-agent` effect

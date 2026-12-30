@@ -80,6 +80,7 @@ const DERIVED_QUERY_REACH: Readonly<Record<string, Reach>> = {
   'overseer.agents': callerKeyed("the caller's own sessions, a person only"),
   'overseer.prompts': callerKeyed("the prompts of the caller's own sessions, a person only"),
   'overseer.log': callerKeyed("the caller's own run, a person only"),
+  'monitorCommands.approved': callerKeyed('the commands the caller approved'),
   'memory.preview': callerKeyed("the caller's person memory"),
   'memory.search': callerKeyed("the caller's person memory"),
   'memory.export': callerKeyed("the caller's person memory"),

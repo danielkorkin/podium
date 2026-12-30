@@ -1085,6 +1085,8 @@ export class SessionSpawn {
       ...(input.nameSource ? { nameSource: input.nameSource } : {}),
       ...(requestedDriverId ? { requestedDriverId } : {}),
       ...(input.concertmaster ? { concertmaster: true } : {}),
+      // It rides in the run command, where no queued message shows it (POD-9451).
+      ...(input.initialPrompt ? { startsWithPrompt: true } : {}),
     })
     // The row's alone (POD-98): no session object and no record carries it.
     if (input.personWroteFirst) row.personWroteFirst = true

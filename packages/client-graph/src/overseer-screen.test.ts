@@ -4,6 +4,7 @@ import { overseerRowId } from '@podium/model/browser'
 import { autorun } from 'mobx'
 import { afterEach, describe, expect, it } from 'vitest'
 import { session } from '../../sync/src/conformance/collection-server'
+import { reportAgents } from './live-fixture'
 import { nextTimeAt, OverseerScreen, overseerNeeds } from './overseer-screen'
 import { type Device, ISSUE, issueValue, openDevice } from './test-support/device.test.fixture'
 import { attachNotices, openEmptyDevice } from './test-support/empty-device.test.fixture'
@@ -72,6 +73,7 @@ async function opened<D extends Device = Device>(
 ) {
   const device = await open({ world: world(run) })
   disposers.push(() => device.dispose())
+  reportAgents(device.pool, undefined, device.facade as never)
   const submitted: unknown[] = []
   const preferences: Readonly<Record<string, unknown>>[] = []
   const state = { fail: false }
@@ -184,6 +186,7 @@ describe('the overseer in the shared needs-you list', () => {
       },
     })
     disposers.push(() => device.dispose())
+    reportAgents(device.pool, undefined, device.facade as never)
     await attachNotices(device)
     const list = needsYou(device.pool)
     disposers.push(autorun(() => void [list.entries, noticesBesideNeeds(device.pool)]))
@@ -211,7 +214,7 @@ describe('the overseer in the shared needs-you list', () => {
       's-mine',
       session('s-mine', {
         issueId: 'mine',
-        agentState: { phase: 'needs_user', since: at(-10), need: { kind: 'permission' } },
+        agentState: { state: 'blocked', since: at(-10), need: { kind: 'permission' } },
       }),
     )
     await deliver(device)
@@ -242,7 +245,7 @@ describe('the overseer in the shared needs-you list', () => {
       'overseer',
       session('overseer', {
         role: 'overseer',
-        agentState: { phase: 'needs_user', since: at(-10), need: { kind: 'permission' } },
+        agentState: { state: 'blocked', since: at(-10), need: { kind: 'permission' } },
       }),
     )
     await deliver(device)
@@ -302,12 +305,17 @@ describe('the overseer screen', () => {
       await deliver(device)
       return screen.agents.some((agent) => agent.id === 's-mine')
     }
-    const idle = { phase: 'idle', since: at(-10) }
+    const idle = { state: 'idle', since: at(-10) }
     expect(await listed('in_progress', idle)).toBe(true)
     expect(await listed('done', idle)).toBe(false)
-    expect(await listed('done', { phase: 'needs_user', since: at(-10) })).toBe(false)
-    expect(await listed('done', { phase: 'working', since: at(-10) })).toBe(true)
-    expect(await listed('done', { ...idle, awaitingSubagents: true })).toBe(true)
+    expect(await listed('done', { state: 'blocked', since: at(-10) })).toBe(false)
+    expect(await listed('done', { state: 'working', since: at(-10) })).toBe(true)
+    expect(
+      await listed('done', {
+        ...idle,
+        waitingOn: { agents: 1, commands: 0, timers: 0 },
+      }),
+    ).toBe(true)
     expect(await listed('review', idle)).toBe(true)
   })
 

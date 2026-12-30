@@ -227,4 +227,11 @@ describe('the refusal predicate', () => {
       ),
     ).toContain('Answer it in the session’s terminal')
   })
+
+  it('refuses a plan in a terminal, and takes one over the harness’s own protocol', () => {
+    const plan = (answerable: 'keystroke-emulated' | 'structured') =>
+      unsupportedAnswerReason({ kind: 'plan-approval', answerable }, { structuredDelivery: true })
+    expect(plan('keystroke-emulated')).toContain('Answer it at the terminal')
+    expect(plan('structured')).toBeNull()
+  })
 })

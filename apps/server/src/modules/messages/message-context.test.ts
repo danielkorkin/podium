@@ -23,6 +23,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { isMemberCwd, sessionsForIssue } from '../../issue-util'
 import type { SessionStore } from '../../store'
 import { spanOpen } from '../../store/executor/executor'
+import { fixtureNow } from '../../test-support/agent-state-body'
 import { captureLogs } from '../../test-support/capture-logs'
 import { messageTestWriter, messageTestWriters } from '../../test-support/message-writer'
 import { openTestStore } from '../../test-support/open-test-store'
@@ -90,6 +91,7 @@ function serverOn(
     transact: store.transact.bind(store),
     issues: noIssues,
     sessions: {
+      sessionNow: async (sessionId) => fixtureNow(sessions.find((s) => s.sessionId === sessionId)),
       readSessionFactsByIssue: async (worktreePath, issueId) =>
         sessionsForIssue(worktreePath, metasAsFacts(sessions), issueId),
       readSessionFactsByWorktree: async (worktreePath) =>

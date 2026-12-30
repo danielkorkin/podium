@@ -11,6 +11,7 @@ import {
   commandLaunchViews,
   createCommandPalette,
 } from '@podium/client-graph/command-launch-views'
+import { reportAgents } from '@podium/client-graph/live-fixture'
 import type { MobxPool } from '@podium/client-graph/pool'
 import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { asIssueId, asSessionId, asUserId } from '@podium/model/browser'
@@ -289,7 +290,7 @@ for (const scale of [1, 4])
     // heartbeat after the selected session's first unread transition settles.
     await act(async () =>
       fixture.patch('session', 'synthetic-session-11', {
-        lastActiveAt: new Date(Date.now() + 30000).toISOString(),
+        activityAt: new Date(Date.now() + 30000).toISOString(),
       }),
     )
     await act(async () => {})
@@ -298,7 +299,7 @@ for (const scale of [1, 4])
     const order = screen.getAllByRole('option').map((row) => row.textContent)
     await act(async () =>
       fixture.patch('session', 'synthetic-session-11', {
-        lastActiveAt: new Date(Date.now() + 60000).toISOString(),
+        activityAt: new Date(Date.now() + 60000).toISOString(),
       }),
     )
     expect(commits).toBe(before)
@@ -398,6 +399,8 @@ it('goes to the next one who needs me, from the list the bell reads', async () =
       .find((option) => option.getAttribute('data-command-id') === 'action:next-needs-you')
     await act(async () => fireEvent.click(row!))
   }
+  await waitFor(() => expect(pool).not.toBeNull())
+  reportAgents(pool!, undefined, fixture.replica, ['synthetic-session-1', 'synthetic-session-6'])
   await act(async () => {
     for (const [n, minutes] of [
       [1, 5],
@@ -405,13 +408,12 @@ it('goes to the next one who needs me, from the list the bell reads', async () =
     ] as const)
       fixture.patch('session', `synthetic-session-${n}`, {
         agentState: {
-          phase: 'needs_user',
+          state: 'blocked',
           since: new Date(Date.now() - minutes * 60_000).toISOString(),
           need: { kind: 'question' },
         },
       })
   })
-  await waitFor(() => expect(pool).not.toBeNull())
   const order = runInAction(() => needsYou(pool!).entries.map((entry) => entry.sessionId))
   expect(order).toEqual(['synthetic-session-6', 'synthetic-session-1'])
   // The same list opens the palette, in the same order, before anything is typed.

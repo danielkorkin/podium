@@ -280,6 +280,8 @@ const issue = (id: string, over: Issue = {}): Issue => ({
 const session = (id: string, over: Record<string, unknown> = {}): SessionView =>
   ({
     sessionId: id,
+    machineId: 'host',
+    agentState: { state: 'idle', since: '2026-01-01T00:00:00.000Z' },
     agentKind: 'claude-code',
     status: 'live',
     cwd: '/repo',
@@ -287,7 +289,7 @@ const session = (id: string, over: Record<string, unknown> = {}): SessionView =>
     title: id,
     unread: false,
     archived: false,
-    lastActiveAt: '2026-01-01T00:00:00.000Z',
+    activityAt: '2026-01-01T00:00:00.000Z',
     createdAt: '2026-01-01T00:00:00.000Z',
     ...over,
   }) as unknown as SessionView
@@ -420,7 +422,7 @@ beforeEach(() => {
   resetPolledQueryCache()
   harness.listeners.clear()
   harness.repos = []
-  harness.machines = []
+  harness.machines = [{ id: 'host', name: 'Host', online: true }]
   harness.codingHarness = 'claude-code'
   harness.selectedIssueId = 'root'
   harness.paneA = null
@@ -1130,7 +1132,7 @@ describe('flight deck unread (POD-912)', () => {
       workingAgentCount: 0,
       descendantIds: [],
       collapsedSummary: {
-        crew: [session('s1', { unread: true, lastActiveAt: '2026-01-01T00:20:00.000Z' })],
+        crew: [session('s1', { unread: true, turnFinishedAt: '2026-01-01T00:20:00.000Z' })],
       },
     } as unknown as Parameters<typeof deckTaskUnread>[0]
     expect(deckTaskUnread(row, true, new Map())).toBe(true)
@@ -1148,7 +1150,7 @@ describe('flight deck unread (POD-912)', () => {
       workingAgentCount: 0,
       descendantIds: ['t4'],
       collapsedSummary: {
-        crew: [session('s-child', { unread: true, lastActiveAt: '2026-01-01T00:30:00.000Z' })],
+        crew: [session('s-child', { unread: true, turnFinishedAt: '2026-01-01T00:30:00.000Z' })],
       },
     } as unknown as Parameters<typeof deckTaskUnread>[0]
     expect(deckTaskUnread(row, true, new Map([['t4', child]]))).toBe(true)

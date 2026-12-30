@@ -2,60 +2,60 @@
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > clear search details 1`] = `"947da2f5b61e6c730904b9bf6dd3786bd0d2f5756bb5553b3907fb6208887441"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > clear search mission 1`] = `"f284a1ef4ba902eb9a5e60ed43bbd2ff3a5a2bb84afadc24b88e64df14f20955"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > clear search mission 1`] = `"76b05a19e0b21212e0fb3cc782d11c8b6eb1ffc143eb6330669ef68690606c44"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > clear search tasks 1`] = `"2320ea2735deeb29cc5122487d3f1d07ceab2d00ebb17f99f494523ca5d07009"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > clear search tasks 1`] = `"bdc593dcbf471a0d73d25088f04b8082253d46318cb7b8722cb5079e36126738"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck fold details 1`] = `"97ec2c4397aba786dc4463dd5389c53375b9f95a4e2d17561432b1691b65e2e4"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck fold mission 1`] = `"b6771f3b29b003b4ede08dd3d287f77091cf05a82881d309d937733326a6bf45"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck fold mission 1`] = `"338c61bf4c207f670c31ff95fd5b40c340880c631821d73695c5014bfcfa9138"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck fold tasks 1`] = `"0c87b7f9e7e15006cb3a180079337b4153a55ed3d80011bfe8269b79e4e91253"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck mode details 1`] = `"7f0dfecefe048c4cf19343bbfacad4ffa0c30b8e96fbb08ac2330079db2950ce"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck mode mission 1`] = `"b6771f3b29b003b4ede08dd3d287f77091cf05a82881d309d937733326a6bf45"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck mode mission 1`] = `"338c61bf4c207f670c31ff95fd5b40c340880c631821d73695c5014bfcfa9138"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > deck mode tasks 1`] = `"0c87b7f9e7e15006cb3a180079337b4153a55ed3d80011bfe8269b79e4e91253"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > idle clock details 1`] = `"947da2f5b61e6c730904b9bf6dd3786bd0d2f5756bb5553b3907fb6208887441"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > idle clock mission 1`] = `"f284a1ef4ba902eb9a5e60ed43bbd2ff3a5a2bb84afadc24b88e64df14f20955"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > idle clock mission 1`] = `"76b05a19e0b21212e0fb3cc782d11c8b6eb1ffc143eb6330669ef68690606c44"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > idle clock tasks 1`] = `"2791c3f0ee9528ba6002b60331e455912eee7a8255c39315bcd84781b284d11c"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > issue feed details 1`] = `"4d51bce6c1ef8449b5cca30c6687b3482069aa9d5e84ff862e69893e2fedab7e"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > issue feed mission 1`] = `"6bb460ba963fd298b495973f4de211ea7aae383d2ec946ab770e180ffeb10eaf"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > issue feed mission 1`] = `"2c7b078eda05e0e2a922c996d9476526549670ce985b4a677eefacadbc749a0d"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > issue feed tasks 1`] = `"11a667405b033458210474ba3430399e165d8e461587a0dbf3e99b0e2c44c7b6"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > optimistic action details 1`] = `"947da2f5b61e6c730904b9bf6dd3786bd0d2f5756bb5553b3907fb6208887441"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > optimistic action mission 1`] = `"f284a1ef4ba902eb9a5e60ed43bbd2ff3a5a2bb84afadc24b88e64df14f20955"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > optimistic action mission 1`] = `"76b05a19e0b21212e0fb3cc782d11c8b6eb1ffc143eb6330669ef68690606c44"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > optimistic action tasks 1`] = `"2791c3f0ee9528ba6002b60331e455912eee7a8255c39315bcd84781b284d11c"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > search and done details 1`] = `"42ac528331ec9001b96c60bcb525fea551d188c5005b0e0b0a4ef51a18ff3376"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > search and done mission 1`] = `"b6771f3b29b003b4ede08dd3d287f77091cf05a82881d309d937733326a6bf45"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > search and done mission 1`] = `"338c61bf4c207f670c31ff95fd5b40c340880c631821d73695c5014bfcfa9138"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > search and done tasks 1`] = `"7cc0cbcbab09d933ef2c6601519c3ae558d89082b85e31ebc97f062cec847ff2"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > server echo details 1`] = `"947da2f5b61e6c730904b9bf6dd3786bd0d2f5756bb5553b3907fb6208887441"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > server echo mission 1`] = `"f284a1ef4ba902eb9a5e60ed43bbd2ff3a5a2bb84afadc24b88e64df14f20955"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > server echo mission 1`] = `"76b05a19e0b21212e0fb3cc782d11c8b6eb1ffc143eb6330669ef68690606c44"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > server echo tasks 1`] = `"2791c3f0ee9528ba6002b60331e455912eee7a8255c39315bcd84781b284d11c"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > session feed details 1`] = `"97ec2c4397aba786dc4463dd5389c53375b9f95a4e2d17561432b1691b65e2e4"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > session feed mission 1`] = `"b6771f3b29b003b4ede08dd3d287f77091cf05a82881d309d937733326a6bf45"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > session feed mission 1`] = `"338c61bf4c207f670c31ff95fd5b40c340880c631821d73695c5014bfcfa9138"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > session feed tasks 1`] = `"0c87b7f9e7e15006cb3a180079337b4153a55ed3d80011bfe8269b79e4e91253"`;
 
 exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > startup details 1`] = `"42ac528331ec9001b96c60bcb525fea551d188c5005b0e0b0a4ef51a18ff3376"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > startup mission 1`] = `"b6771f3b29b003b4ede08dd3d287f77091cf05a82881d309d937733326a6bf45"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > startup mission 1`] = `"338c61bf4c207f670c31ff95fd5b40c340880c631821d73695c5014bfcfa9138"`;
 
-exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > startup tasks 1`] = `"12f250b850c168a233d974b5be995b23e329831bb0d90a6155a085a2cd48c3ac"`;
+exports[`three mounted phone screens keep cumulative legacy derivations at zero (ON=true) > startup tasks 1`] = `"3ead82cf360c71ac5a4188b4145c6285669fce3c17e4581c737ec3b683e1b0c8"`;

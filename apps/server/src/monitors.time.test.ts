@@ -1,6 +1,6 @@
 /** TIMERS AND STUCK WORK (POD-158): the clock of a monitor, run by hand at a time of the test's own. */
 import {
-  type AgentRuntimeState,
+  type AgentState,
   asIssueId,
   asUserId,
   firstAdminMemberId,
@@ -15,6 +15,7 @@ import { deliverDue } from './modules/monitors/delivery'
 import { MonitorEngine } from './modules/monitors/engine'
 import { MONITOR_CLOCK_JOB } from './modules/monitors/sources/time'
 import type { SessionRow, Subscription } from './store'
+import { saveAgentState } from './test-support/agent-state-body'
 import { attachHostDaemon } from './test-support/host-daemon'
 import { runJobNow } from './test-support/jobs'
 import { addMember } from './test-support/member-machine-fixture'
@@ -27,6 +28,9 @@ afterEach(async () => {
 })
 
 const MINUTE = 60_000
+
+/** A session's row, and what its agent does. The row's final activity stands for its last one. */
+type SeededSession = Partial<SessionRow> & { readonly agentState?: AgentState }
 
 async function fixture() {
   const store = await openTestStore(':memory:')
@@ -47,8 +51,9 @@ async function fixture() {
 
   let made = 0
   /** A session row as a machine left it. */
-  const session = async (over: Partial<SessionRow> = {}): Promise<SessionId> => {
+  const session = async (over: SeededSession = {}): Promise<SessionId> => {
     const id = `sess_t${++made}` as SessionId
+    const { agentState, ...row } = over
     const at = new Date(clock).toISOString()
     await writer.commit({
       write: async (scope) =>
@@ -62,27 +67,28 @@ async function fixture() {
           status: 'live',
           durableLabel: id,
           createdAt: at,
-          lastActiveAt: at,
+          finalActivityAt: at,
           archived: false,
           machineId: store.hostMachine!.id,
-          ...over,
+          ...row,
         } as SessionRow),
     })
+    if (agentState) await saveAgentState(store, id, agentState)
     return id
   }
-  const set = async (id: SessionId, patch: Partial<SessionRow>) => {
+  const set = async (id: SessionId, { agentState, ...patch }: SeededSession) => {
     const row = await store.sessions.getSession(id)
     await writer.commit({
       write: async (scope) => await seedSessionRow(store, scope, { ...row!, ...patch }),
     })
+    if (agentState) await saveAgentState(store, id, agentState)
   }
-  const phase = (kind: AgentRuntimeState['phase'], turnStartedAt = clock): Partial<SessionRow> => ({
-    lastActiveAt: new Date(clock).toISOString(),
+  const phase = (kind: AgentState['state'], turnStartedAt = clock): SeededSession => ({
+    finalActivityAt: new Date(clock).toISOString(),
     agentState: {
-      phase: kind,
+      state: kind,
       since: new Date(clock).toISOString(),
       turnStartedAt: new Date(turnStartedAt).toISOString(),
-      nativeSubagentCount: 0,
     },
   })
   const clockOf = async (monitor: Subscription) =>
@@ -308,7 +314,7 @@ describe('stuck work', () => {
     expect(await f.told(quiet)).toEqual([
       expect.stringContaining(`(${worker}) is working but has shown no activity for 21m`),
     ])
-    await f.set(worker, { lastActiveAt: new Date(f.now()).toISOString() })
+    await f.set(worker, { finalActivityAt: new Date(f.now()).toISOString() })
     await f.look(quiet)
     expect(await f.told(quiet)).toHaveLength(1)
     f.pass(20 * MINUTE)
@@ -323,7 +329,7 @@ describe('stuck work', () => {
     const start = f.now()
     const long = await f.monitor(watcher, { event: 'session.long_turn', filter: { for: '30m' } })
     f.pass(45 * MINUTE)
-    await f.set(worker, f.phase('needs_user', start))
+    await f.set(worker, f.phase('blocked', start))
     await f.look(long)
     expect(await f.told(long)).toEqual([])
     await f.set(worker, f.phase('working', start))

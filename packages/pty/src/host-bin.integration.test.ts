@@ -121,8 +121,10 @@ describe('Rust host resolution (POD-4986)', () => {
   const { root } = useScratchEnv()
   const payload = (): string => join(root(), 'payload', RUST_HOST_BINARY)
 
-  it('requires feature level 4, the Rust screen host with --pipe-env and mcp', () => {
-    expect(HOST_FEATURES).toBe(4)
+  it('requires feature level 5 for spawns and refuses a level 4 override', () => {
+    expect(HOST_FEATURES).toBe(5)
+    process.env.PODIUM_HOST_BIN = fakeHost(join(root(), 'old-rust'), 4)
+    expect(resolveHostBin({ fresh: true })).toBeUndefined()
   })
 
   it('this checkout is a source checkout: the vendored crate hashes', () => {
@@ -221,7 +223,7 @@ describe('the source build (fake crate, fake cargo)', () => {
         `echo "$*" >> ${JSON.stringify(log)}`,
         'sleep 1',
         'mkdir -p "$CARGO_TARGET_DIR/release"',
-        'printf \'#!/bin/sh\\necho "podium-host fake features=4"\\n\' > "$CARGO_TARGET_DIR/release/podium-host"',
+        'printf \'#!/bin/sh\\necho "podium-host fake features=5"\\n\' > "$CARGO_TARGET_DIR/release/podium-host"',
         'chmod 755 "$CARGO_TARGET_DIR/release/podium-host"',
         '',
       ].join('\n'),
@@ -352,7 +354,7 @@ describe('podium-host on Windows', () => {
 })
 
 describe('the vendored crate (real cargo)', () => {
-  it('builds (or reuses) a host that reports feature level 3', () => {
+  it('builds (or reuses) a host that reports feature level 5', () => {
     const r = ensureSourceRustHost()
     expect(r).toBeDefined()
     expect(hostBinFeatures(r?.bin as string)).toBe(HOST_FEATURES)

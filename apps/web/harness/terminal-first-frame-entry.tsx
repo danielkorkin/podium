@@ -37,6 +37,7 @@ const stage = params.get('stage')
 /** The setup of the folder the session works in, which its agent does not wait for (POD-110):
  *  `needs-approval`, `running` or `command-failed`. */
 const setup = params.get('setup')
+const showDetail = params.has('detail')
 const replica = createReplicaFixture()
 const issue = makeIssue({
   id: issueId,
@@ -92,15 +93,15 @@ replica.applySnapshot('issuePanelStates', [
 replica.applySnapshot('sessions', [
   {
     sessionId,
-    title: 'Live geometry',
-    agentKind: 'codex',
+    title: showDetail ? 'Search indexing' : 'Live geometry',
+    agentKind: showDetail ? 'claude-code' : 'codex',
     cwd: '/workspace',
     status: stage ? 'starting' : 'live',
     ...(stage === 'setup' || setup ? { issueId } : {}),
     ...(params.get('mode') === 'chat' ? { driverFamily: 'server', attachKinds: [] } : {}),
     machineId: 'fixture-machine',
     createdAt: new Date().toISOString(),
-    lastActiveAt: new Date().toISOString(),
+    activityAt: new Date().toISOString(),
     origin: { kind: 'spawn' },
     archived: false,
     readAt: null,
@@ -252,6 +253,12 @@ function TerminalWithLateReading() {
         )
       }
       runInAction(() => {
+        if (showDetail)
+          runtime.live.applyTopic(
+            'session.agentDetail',
+            sessionId,
+            knownReading({ line: 'Bash bun run build', tasks: [] }, Date.now()),
+          )
         runtime.live.applyTopic(
           'session.terminalState',
           sessionId,

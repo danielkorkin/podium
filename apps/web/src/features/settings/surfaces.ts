@@ -116,6 +116,8 @@ export const NOT_ON_THIS_SCREEN: Readonly<Record<string, string>> = {
     'Changed by the admin-only Require sign-in control on Access through the instance login command.',
   'deployment.connectEnabled':
     'No control ships for it. It is imported from config.json’s connect.enabled (settings-config-import.ts) or set by the deployment.',
+  sandboxProviderOrder:
+    'The order of sandbox providers on Cloud. It is saved for the whole workspace, so it is not one of that page’s personal settings; an admin drags it there.',
   timeZone:
     'Recorded by the web client from the browser’s own time zone (POD-7719), so a Concertmaster can name times in it; nobody types it.',
   'steward.enabled':

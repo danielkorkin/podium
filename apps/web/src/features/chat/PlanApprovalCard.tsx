@@ -1,6 +1,6 @@
 import { type PendingInteractionCard, planChanges } from '@podium/client-core/values'
 import type { SessionId } from '@podium/model/browser'
-import { ListChecks } from 'lucide-react'
+import { ListChecks, SquareTerminal } from 'lucide-react'
 import { type JSX, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -8,6 +8,7 @@ import { renderMarkdown } from '@/lib/markdown'
 import { useAnswerFocus } from './answer-focus'
 import type { useAnswerSession } from './answer-session'
 import { StableMarkdown } from './ChatBlockView'
+import { useOpenTerminal } from './open-terminal'
 
 const NOT_SENT = 'Could not send that answer. Try again.'
 const nowhere = (): void => {}
@@ -38,6 +39,7 @@ export function PlanApprovalCard({
   const [feedback, setFeedback] = useState('')
   const cardRef = useRef<HTMLElement>(null)
   const answerFocus = useAnswerFocus()
+  const openTerminal = useOpenTerminal()
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -101,10 +103,23 @@ export function PlanApprovalCard({
       </section>
       <footer className="flex flex-none flex-col gap-2 border-t border-hairline-soft px-3.5 py-2.5">
         {card.actions.length === 0 ? (
-          // Answered, and on its way to the agent's machine.
-          <p role="status" className="text-xs text-muted-foreground">
-            {card.note}
-          </p>
+          // Answered, and on its way to the agent's machine; or only its terminal can answer it.
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="status" className="text-xs text-muted-foreground">
+              {card.note}
+            </p>
+            {card.inTerminal && openTerminal && (
+              <Button
+                type="button"
+                data-testid="pending-interaction-open-terminal"
+                className={press}
+                onClick={openTerminal}
+              >
+                <SquareTerminal aria-hidden="true" />
+                Answer in terminal
+              </Button>
+            )}
+          </div>
         ) : changing ? (
           <form
             className="flex flex-col gap-2"

@@ -36,8 +36,11 @@ const CLI_ALIASES: Record<string, string> = {
   start: 'startNow',
 }
 
+/** `--sandbox`, `--size` and `--provider` are the parts of one server field, `cloud`. */
+const CLOUD_FLAGS = ['sandbox', 'size', 'provider']
+
 const mapCliKeys = (keys: Set<string>): Set<string> =>
-  new Set([...keys].map((k) => CLI_ALIASES[k] ?? k))
+  new Set([...keys].map((k) => (CLOUD_FLAGS.includes(k) ? 'cloud' : (CLI_ALIASES[k] ?? k))))
 
 describe('CLI table ↔ server registry FIELD drift (#347)', () => {
   it('update: every server patch field is settable from the CLI, and vice versa', () => {
@@ -96,8 +99,10 @@ describe('CLI table ↔ server registry FIELD drift (#347)', () => {
     serverKeys.add('defaultAgent')
     const cliKeys = mapCliKeys(cliShape('start'))
     //  - machine: the CLI resolves a machine NAME and writes the pin via a separate
-    //    issues.update before starting, so it is deliberately not a start input.
+    //    issues.update before starting, so it is deliberately not a start input. The cloud flags
+    //    go with it.
     cliKeys.delete('machineId')
+    cliKeys.delete('cloud')
     expect([...cliKeys].sort()).toEqual([...serverKeys].sort())
   })
 

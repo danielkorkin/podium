@@ -1,10 +1,11 @@
 import { asSessionId, asUserId, machinePathBasename, OVERSEER_ROLE } from '@podium/model'
 import { overseerHoldsPushes } from '../away/oversight'
 import { type JobKinds, jobKinds } from '../jobs/kinds'
+import { sessionNowOf } from '../live-readings/session-now'
 import { ATTENTION_PUSH } from './attention-push'
 import { NotificationDelivery, type NotificationPushers } from './delivery'
 import { queueNoticeMail } from './mail-job'
-import { agentNeed, claimTold, offerAlreadyTold } from './needs-you'
+import { agentNeed, claimTold } from './needs-you'
 import { DEFAULT_NOTIFICATION_PUSHERS } from './service'
 
 /** One session, no sockets or machine links. Network work is outside every transaction. */
@@ -29,19 +30,17 @@ export function defineAttentionPushJob(
         !session ||
         session.ownerUserId !== ownerUserId ||
         (session.status !== 'starting' && session.status !== 'live') ||
-        !session.agentState ||
-        !session.agentStateLive ||
         // The overseer's own turns are nothing to a person who is away (POD-163).
         session.role === OVERSEER_ROLE
       )
         return 'done'
+      const state = (await sessionNowOf(store, sessionId))?.state
       const name = session.name || session.title || machinePathBasename(session.cwd) || 'agent'
       // The app's own rule (POD-251): what a live coordinator answers, a snoozed agent and a
       // finished task send nothing. A later run of `notify.needs-you` tells it if that changes.
-      const need = await agentNeed(store, sessionId, { name })
+      const need = state && (await agentNeed(store, sessionId, { name, state }))
       if (need?.kind !== 'state' || need.snoozedUntil !== undefined || ctx.signal.aborted)
         return 'done'
-      if (await offerAlreadyTold(store, need)) return 'done'
       // A repeated crash cannot produce an unbounded sequence of irreversible sends.
       if (ctx.attempt > 2) return 'done'
       // Its overseer hears of it instead (POD-163). It is not sent later.
@@ -66,7 +65,7 @@ export function defineAttentionPushJob(
       )
       // Remembered, never asked here: every counted change of state sends.
       await claimTold(store, sessionId, need.event)
-      if (ctx.mail && session.agentState.phase !== 'errored')
+      if (ctx.mail && state?.state === 'blocked')
         return await queueNoticeMail(
           ctx,
           store,

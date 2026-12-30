@@ -2099,8 +2099,8 @@ describe('POD-7034 — every statement under the operator statistics', () => {
     // the change log's covering names index (POD-7981), the machine-link primary key,
     // the conversation machine/epoch index (POD-8013), and the chat history pending
     // partial index (POD-9060), and who created an issue and a cloud machine's task (POD-9313,
-    // POD-9323).
-    expect(completed).toBeLessThan(21)
+    // POD-9323), and one more once both sides of the POD-275 merge were in.
+    expect(completed).toBeLessThan(22)
   })
 
   it(

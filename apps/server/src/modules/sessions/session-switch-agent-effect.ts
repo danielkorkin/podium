@@ -36,6 +36,7 @@ import { afterCommit } from '../../store/executor/executor'
 import type { UsersRepository } from '../../store/users'
 import { standingOf } from '../credentials/health'
 import type { EffectExecutor, EffectOutcome, EffectRunContext } from '../effects/registry'
+import { presentRowOf } from '../live-readings/session-now'
 import { capMessageContext } from '../messages/context-providers'
 import { processGone } from './after-limit-job'
 import { dispatchSessionCommand, prepareSendUploads } from './command-plane'
@@ -101,7 +102,7 @@ export function registerSessionSwitchAgentEffect(deps: SessionSwitchAgentEffectD
 
   const ready = async (record: EffectRow): Promise<boolean> => {
     const sessionId = record.target.id as SessionId
-    const row = await store.sessions.getSession(sessionId)
+    const row = await presentRowOf(store, sessionId)
     // Gone meanwhile: the run says so.
     if (!row || row.deletedAt) return true
     if (!deps.live().machines.linkedHere(row.machineId)) return false
@@ -120,7 +121,7 @@ export function registerSessionSwitchAgentEffect(deps: SessionSwitchAgentEffectD
     principal: UserCommandPrincipal,
     sessionId: SessionId,
   ): Promise<EffectOutcome | undefined> => {
-    const before = await store.sessions.getSession(sessionId)
+    const before = await presentRowOf(store, sessionId)
     if (before && standingOf(before) !== 'not-running') {
       const answer = await services.lifecycleWishes.desire(
         principal,
@@ -294,7 +295,7 @@ export function registerSessionSwitchAgentEffect(deps: SessionSwitchAgentEffectD
 
   const { bus } = deps.live()
   bus.on('machine.connected', poke)
-  bus.on('session.stateRecorded', ({ sessionId }) => {
+  bus.on('session.agentStateSaved', ({ sessionId }) => {
     // In the report's transaction: asked again once the state it reads is saved.
     if (waiting.has(sessionId)) afterCommit(poke, 'switch-agent-turn-ended')
   })

@@ -1,4 +1,4 @@
-import type { AgentRuntimeState } from '@podium/model/browser'
+import type { AgentState } from '@podium/model/browser'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgentErrorActions, agentErrorWays, LimitOfferShownContext } from './agent-error-actions'
@@ -21,9 +21,12 @@ vi.mock('@/features/credentials/session/SessionCredentialChip', () => ({
   SwitchCredentialMenu: ({ trigger }: { trigger: React.ReactElement }) => trigger,
 }))
 
-const errored = (error?: { class: string; retryable: boolean }): AgentRuntimeState =>
-  ({ phase: 'errored', since: '2026-08-05T12:00:00Z', error }) as unknown as AgentRuntimeState
-const session = (state: AgentRuntimeState) =>
+const errored = (error?: { class: string; retryable: boolean }): AgentState => ({
+  state: 'error',
+  since: '2026-08-05T12:00:00Z',
+  error,
+})
+const session = (state: AgentState) =>
   ({
     sessionId: 's1',
     agentKind: 'claude-code',
@@ -49,7 +52,7 @@ describe('the ways on from a stopped agent', () => {
 
   it('offers nothing for an agent that is not stopped, or whose process is gone', () => {
     const none = { retry: false, switchAccount: false }
-    expect(agentErrorWays({ phase: 'working' } as never, 'live')).toEqual(none)
+    expect(agentErrorWays({ state: 'working' } as never, 'live')).toEqual(none)
     expect(agentErrorWays(errored(), 'exited')).toEqual(none)
   })
 

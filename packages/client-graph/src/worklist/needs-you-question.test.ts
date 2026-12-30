@@ -1,6 +1,7 @@
 import '@podium/client-graph/synced-models'
-import { autorun } from 'mobx'
+import { autorun, runInAction } from 'mobx'
 import { afterEach, describe, expect, it } from 'vitest'
+import { reportAgents } from '../live-fixture'
 import { MobxPool } from '../pool'
 import { needsYou } from './needs-you'
 import { firstLine, needsYouQuestion } from './needs-you-question'
@@ -10,7 +11,12 @@ const at = (minutesAgo: number) => new Date(NOW - minutesAgo * 60_000).toISOStri
 let pool: MobxPool | undefined
 afterEach(() => pool?.dispose())
 
-function question(session: object | null, issue: object = {}): string | null | undefined {
+/** `card`: the open request of the agent. A running agent's state does not carry what it asks. */
+function question(
+  session: object | null,
+  issue: object = {},
+  card?: object,
+): string | null | undefined {
   const rows: object[] = [
     {
       kind: 'issue',
@@ -40,13 +46,23 @@ function question(session: object | null, issue: object = {}): string | null | u
         agentKind: 'claude-code',
         status: 'live',
         archived: false,
-        lastActiveAt: at(1),
+        activityAt: at(1),
         createdAt: at(600),
         ...session,
       },
     })
   pool = new MobxPool({ selectedIssueId: null, coarseNow: NOW })
+  reportAgents(pool, () => NOW)
+  if (card)
+    pool.sources.register(['noticeSession'], {
+      read: () => ({ interactions: ['ask'] }),
+      dispose() {},
+    } as never)
   pool.apply({ type: 'replace', rows: rows as never })
+  if (card) {
+    const row = { id: 'ask', sessionId: 'agent', status: 'asked', askedAt: at(4), ...card }
+    runInAction(() => pool?.tables.pendingInteraction.set('ask', row as never))
+  }
   let value: string | null | undefined
   autorun(() => {
     const entry = needsYou(pool!).entries[0]
@@ -58,34 +74,33 @@ function question(session: object | null, issue: object = {}): string | null | u
 describe('needsYouQuestion', () => {
   it('quotes the question an agent asks', () => {
     expect(
-      question({
-        agentState: {
-          phase: 'needs_user',
-          since: at(4),
-          need: {
-            kind: 'question',
-            summary: 'A question',
-            interview: { questions: [{ question: 'Keep the old key?', options: [] }] },
+      question(
+        { agentState: { state: 'blocked', since: at(4), need: { kind: 'question' } } },
+        {},
+        {
+          kind: 'question',
+          answerable: 'structured',
+          payload: {
+            v: 1,
+            questions: [{ question: 'Keep the old key?', multiSelect: false, options: [] }],
           },
         },
-      }),
+      ),
     ).toBe('Keep the old key?')
   })
 
   it('shows the command a permission is for', () => {
     expect(
-      question({
-        agentState: {
-          phase: 'needs_user',
-          since: at(4),
-          need: {
-            kind: 'permission',
-            summary: 'Bash',
-            ask: { toolName: 'Bash', detail: 'pod install' },
-          },
+      question(
+        { agentState: { state: 'blocked', since: at(4), need: { kind: 'permission' } } },
+        {},
+        {
+          kind: 'permission',
+          answerable: 'structured',
+          payload: { v: 1, toolName: 'Bash', inputSummary: 'pod install', canAlwaysAllow: false },
         },
-      }),
-    ).toBe('pod install')
+      ),
+    ).toBe('Bash: pod install')
   })
 
   it('takes the first line of an offer', () => {
@@ -100,7 +115,7 @@ describe('needsYouQuestion', () => {
     const error = { class: 'rate_limit', retryable: true }
     const failed = (extra: object) =>
       question({
-        agentState: { phase: 'errored', since: at(4), error: { ...error, ...extra } },
+        agentState: { state: 'error', since: at(4), error: { ...error, ...extra } },
       })
     expect(failed({ detail: 'Try again in 12 minutes.' })).toBe('Try again in 12 minutes.')
     expect(failed({})).toBe('Rate limited')

@@ -766,6 +766,11 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'Appends a podium_events row in the open transaction; no publication before the commit (POD-161).',
   },
+  'apps/server/src/modules/sessions/daemon-lifecycle.ts#SessionDaemonLifecyclePorts.moveFinalValues':
+    {
+      kind: 'contained',
+      why: "Writes a stopped session's final values through SessionsRepository.moveFinalValues in the report's commit: one read and one UPDATE of its row, whose change is delivered after the commit.",
+    },
   'apps/server/src/modules/issues/service/workflow.ts#IssueGitWorkflowModule.crud': {
     kind: 'contained',
     why: 'Returns the already-composed CRUD collaborator; calling the accessor writes and publishes nothing, and its methods are walked separately.',
@@ -1806,6 +1811,18 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
   },
 
   /* --- pure resolvers and predicates a method hands back ------------------ */
+  'apps/server/src/modules/live-readings/saved-readings.ts#MachineLinks.linkedHere': {
+    kind: 'contained',
+    why: 'Tests membership in the local daemon map, or returns false in a process without links.',
+  },
+  'apps/server/src/modules/live-readings/saved-readings.ts#SavedTable.resting': {
+    kind: 'contained',
+    why: 'Projects the saved value of a stopped session without writing or publishing it.',
+  },
+  'apps/server/src/modules/live-readings/saved-readings.ts#SavedTable.moved': {
+    kind: 'contained',
+    why: 'Returns an unknown state for a reading from the previous machine using only the supplied value.',
+  },
   'apps/server/src/store/issues.ts#IssuesRepository.resolveRepoIdForPath': {
     kind: 'contained',
     why: 'a pure repo-id resolver injected at construction',
@@ -2581,6 +2598,14 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
   'apps/server/src/modules/sessions/session-state/service.ts#SessionStatePorts.primeOwnerMemo': {
     kind: 'contained',
     why: 'Batches ownership rows into the caller-owned read-pass memo and clears stale memo entries inside a write span; it publishes nothing and persists no cache.',
+  },
+  'apps/server/src/modules/messages/service.ts#MessageDeliveryDeps.sessionById': {
+    kind: 'contained',
+    why: 'Reads one session record to address or route a message; it neither enqueues nor delivers a turn.',
+  },
+  'apps/server/src/modules/messages/service.ts#MessageDeliveryDeps.sessionNow': {
+    kind: 'contained',
+    why: "Reads the session's current agent state from its record and the live readings; it writes nothing and publishes nothing.",
   },
   'apps/server/src/modules/messages/service.ts#MessageDeliveryDeps.legacyRowOwner': {
     kind: 'contained',

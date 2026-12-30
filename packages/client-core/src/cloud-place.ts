@@ -9,13 +9,17 @@ import {
   harnessRejection,
   type MachineFacts,
   machineChoices,
+  orderedProviders,
   runAgent,
   type SandboxChoiceOffer,
+  type SandboxProvider,
+  sessionMoveBlocker,
 } from '@podium/model/browser'
 
 export interface CloudCapabilities {
   enabled: boolean
   sizes: readonly CloudMachineSize[]
+  providers?: readonly SandboxProvider[]
   reason?: string
   sandboxChoices?: readonly SandboxChoiceOffer[]
   harnesses?: readonly string[]
@@ -23,6 +27,7 @@ export interface CloudCapabilities {
 }
 export interface LastPlace {
   machineId?: string
+  provider?: string
   size?: CloudMachineSize
   defaultSize?: CloudMachineSize
 }
@@ -32,6 +37,7 @@ export function lastPlace(raw: string | null): LastPlace {
     return {
       machineId: typeof value?.machineId === 'string' ? value.machineId : undefined,
       size: value?.size,
+      provider: typeof value?.provider === 'string' ? value.provider : undefined,
       defaultSize: value?.defaultSize,
     }
   } catch {
@@ -55,18 +61,53 @@ export function cloudSupports(plan: CloudCapabilities, kind: string): boolean {
   )
 }
 
-export function cloudPicker(plan?: CloudCapabilities, last: LastPlace = {}, choice?: CloudPlace) {
+export function providerOptions(
+  providers: readonly SandboxProvider[],
+  size: CloudMachineSize | undefined,
+) {
+  const first = providers[0]
+  if (!first || providers.length < 2) return []
+  return [
+    { value: '', label: 'Automatic', caption: `${first.name} first`, disabled: false },
+    ...providers.map(({ id, name, sizes, state, reason }) => {
+      const unavailable = state === 'unavailable' || state === 'not-configured'
+      const wrongSize = size && !sizes.includes(size)
+      const caption = unavailable
+        ? (reason ?? (state === 'not-configured' ? 'Not configured' : 'Unavailable'))
+        : wrongSize
+          ? `${sizeLabel[size]} unavailable`
+          : state === 'at-capacity'
+            ? 'Full · Start waits for room'
+            : undefined
+      return { value: id, label: name, caption, disabled: unavailable || !!wrongSize }
+    }),
+  ]
+}
+
+export function cloudPicker(
+  plan?: CloudCapabilities,
+  last: LastPlace = {},
+  choice?: CloudPlace,
+  order?: readonly string[],
+) {
   const size = [choice?.size, last.defaultSize, last.size, DEFAULT_CLOUD_SIZE, plan?.sizes[0]].find(
     (s): s is CloudMachineSize => !!s && !!plan?.sizes.includes(s),
   )
   const enabled = !!plan?.enabled && !!size
   const reason = plan?.reason || (plan?.enabled && !size ? 'No sizes available' : undefined)
-  const place = { ...choice, size }
+  const providers = orderedProviders(plan?.providers ?? [], order)
+  const options = providerOptions(providers, size)
+  const wanted = choice ? choice.provider : last.provider
+  const provider = options.find((option) => option.value === wanted && !option.disabled)?.value
+  const place: CloudPlace = { ...choice, size, provider: provider || undefined }
   return {
     enabled,
     reason,
     visible: enabled || !!reason,
     sizes: plan?.sizes ?? [],
+    providers,
+    providerOptions: options,
+    provider: options.find((option) => option.value === provider) ?? options[0],
     offers: (choice: SandboxChoiceOffer) =>
       enabled && (plan?.sandboxChoices?.includes(choice) ?? choice === 'task'),
     place,
@@ -101,6 +142,22 @@ export function sandboxMoveChoices(machines: readonly MachineFacts[], agentKind:
     machines.filter((m) => !m.sandbox),
     runAgent(agentKind),
   ).filter((choice) => choice.listed)
+}
+
+/** Why the agent in a sandbox cannot move to a machine, or undefined. A start that failed can. */
+export function sandboxMoveRefusal(session: {
+  agentKind: string
+  status?: string
+  resumable?: boolean
+  neverBound?: true
+  spawnFailure?: string
+}): string | undefined {
+  if (session.status === 'exited' && session.spawnFailure) return undefined
+  const blocker = sessionMoveBlocker(session)
+  if (blocker === 'no-conversation') return 'Nothing to move yet. Send the agent a message first'
+  if (blocker !== 'harness') return undefined
+  const name = BUNDLED_DESCRIPTORS.find((item) => item.kind === session.agentKind)?.label
+  return `${name ?? 'These'} sessions can't be moved`
 }
 
 export const sandboxSleepWarning =

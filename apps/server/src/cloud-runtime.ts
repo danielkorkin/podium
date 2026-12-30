@@ -125,6 +125,8 @@ export interface CloudMachineCreateRequest {
   purpose: CloudRuntimePurpose
   /** The provider the member asked for; absent: the control plane places it. */
   provider?: string
+  /** Workspace preference for automatic placement, in descending priority. */
+  providers?: string[]
   /** For the operator's view: the task's ref, `POD-12`. */
   labels: { issue?: string }
 }
@@ -293,7 +295,7 @@ export function createHostedCloudRuntimeProvider({
   }
 
   /** A `/v1` call of the machine surface: a refusal is a {@link CloudControlPlaneError}. */
-  async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function call<T>(path: string, init: RequestInit = {}, legacyBody?: string): Promise<T> {
     const response = await send(path, init)
     if (!response.ok) {
       const body = await readHostedCloudErrorBody(response)
@@ -309,6 +311,23 @@ export function createHostedCloudRuntimeProvider({
         (envelope.error === 'no-capacity' || /^[a-z][a-z0-9_]{0,63}$/.test(envelope.error))
           ? envelope.error
           : undefined
+      // Older control planes strictly reject the new field before accepting a
+      // create. Replay only that refusal, once, with the original idempotency key.
+      if (
+        legacyBody &&
+        response.status === 400 &&
+        code === 'invalid_request' &&
+        Array.isArray(envelope.issues) &&
+        envelope.issues.length === 1 &&
+        envelope.issues.some(
+          (issue) =>
+            issue?.code === 'unrecognized_keys' &&
+            Array.isArray(issue.keys) &&
+            issue.keys.length === 1 &&
+            issue.keys[0] === 'providers',
+        )
+      )
+        return call<T>(path, { ...init, body: legacyBody })
       const reason =
         code === 'quota_exceeded' && typeof envelope.reason === 'string'
           ? plainSentence(envelope.reason)
@@ -324,11 +343,15 @@ export function createHostedCloudRuntimeProvider({
     configured: true,
     capabilities: async () => await call<CloudCapabilities>('/v1/capabilities'),
     createMachine: async (body, idempotencyKey) =>
-      await call('/v1/cloud-machines', {
-        method: 'POST',
-        headers: { 'idempotency-key': idempotencyKey },
-        body: JSON.stringify(body),
-      }),
+      await call(
+        '/v1/cloud-machines',
+        {
+          method: 'POST',
+          headers: { 'idempotency-key': idempotencyKey },
+          body: JSON.stringify(body),
+        },
+        body.providers ? JSON.stringify({ ...body, providers: undefined }) : undefined,
+      ),
     requestOperation: async (runtimeId, body, idempotencyKey) =>
       await call(`/v1/runtimes/${encodeURIComponent(runtimeId)}/operations`, {
         method: 'POST',

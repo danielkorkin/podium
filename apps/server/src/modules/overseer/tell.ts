@@ -53,7 +53,7 @@ export async function sessionToTell(
         one.agentKind !== 'shell' &&
         one.status !== 'exited',
     )
-    .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))
+    .sort((a, b) => b.activityAt.localeCompare(a.activityAt))
   const one =
     able.find(({ sessionId }) => sessionId === issue.coordinatorSessionId) ??
     able.find(({ status }) => status !== 'hibernated') ??

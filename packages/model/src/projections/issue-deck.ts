@@ -8,6 +8,10 @@ export interface IssueDeckSession extends IssueTreeSession {
   word: SessionWord
   /** The reader snoozed it, so it asks nothing for now. */
   snoozed?: true
+  /** The word is only the last thing heard: there is no live link to its machine. */
+  stale?: true
+  /** With `stale`: its last activity, for "was working, 12 min ago". */
+  heardAt?: string
 }
 
 export interface IssueDeckBlocker {
@@ -28,6 +32,8 @@ export interface IssueDeckNode {
   assignee?: string
   assigneeName?: string
   word: TaskWord
+  /** Working or Waiting only by sessions that are stale. */
+  stale?: true
   /** Cancelled, duplicate and superseded closes count as done but are hidden. */
   hidden: boolean
   counter: { done: number; total: number }
@@ -43,7 +49,8 @@ export interface IssueDeckProposal extends IssueDeckNode {
 
 export interface IssueDeck {
   root: IssueDeckNode
-  /** Leaf task units, never phase containers. Includes hidden done closes. */
+  /** Leaf task units, never phase containers. Includes hidden done closes.
+   *  A stale task counts as Idle (`countedWord`). */
   counts: TaskWordTally
   proposals: IssueDeckProposal[]
 }

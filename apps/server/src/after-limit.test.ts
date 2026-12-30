@@ -31,6 +31,7 @@ import { defineAfterLimitJob } from './modules/sessions/after-limit-job'
 import { appRouter } from './router'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import type { SessionStore } from './store'
+import { newForm } from './test-support/agent-state-body'
 import { OPERATOR, permissiveFixturePrincipal } from './test-support/capabilities'
 import { reportInventoryToServer } from './test-support/daemon-inventory'
 import { attachHostDaemon } from './test-support/host-daemon'
@@ -442,7 +443,8 @@ describe('the offer’s reads', () => {
       expect(result?.agents).toHaveLength(1)
       return statements
     }
-    expect(await count()).toBe(14)
+    // 14 -> 15: the agent's state is a row of its own beside the session's.
+    expect(await count()).toBe(15)
     for (let n = 0; n < 40; n++) {
       await f.store.credentials.insert({
         ownerUserId: f.admin,
@@ -450,7 +452,7 @@ describe('the offer’s reads', () => {
         type: 'anthropic.api-key',
       })
     }
-    expect(await count()).toBe(14)
+    expect(await count()).toBe(15)
   })
 })
 
@@ -653,8 +655,8 @@ describe('a Claude Code session waits without being asked', () => {
     await waitByDefault(
       f.store,
       f.sessionId,
-      usedUp(at(1), "You've hit your 5-hour limit"),
-      usedUp(at(1)),
+      newForm(usedUp(at(1), "You've hit your 5-hour limit")),
+      newForm(usedUp(at(1))),
       Date.now(),
     )
     expect(await f.job()).toEqual(chosen)
@@ -667,8 +669,8 @@ describe('a Claude Code session waits without being asked', () => {
     await waitByDefault(
       f.store,
       f.sessionId,
-      usedUp(at(1), "You've hit your 5-hour limit"),
-      usedUp(at(1)),
+      newForm(usedUp(at(1), "You've hit your 5-hour limit")),
+      newForm(usedUp(at(1))),
       Date.now(),
     )
     expect(await f.job()).toBeUndefined()
@@ -680,8 +682,8 @@ describe('a Claude Code session waits without being asked', () => {
     await waitByDefault(
       f.store,
       f.sessionId,
-      usedUp(STOPPED, "You've hit your 5-hour limit"),
-      usedUp(),
+      newForm(usedUp(STOPPED, "You've hit your 5-hour limit")),
+      newForm(usedUp()),
       Date.now(),
     )
     expect(await f.job()).toBeUndefined()

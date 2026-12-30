@@ -4,8 +4,9 @@
  * `../reactions.ts` ask for here.
  */
 import { asSessionId, parseInteractionRowId, type SessionId } from '@podium/model'
-import { isAcceptedLiveTerminalEvent, type StewardEvent } from '../../../steward-events'
+import type { StewardEvent } from '../../../steward-events'
 import type { SessionStore } from '../../../store'
+import { SESSION_PHASE_KIND, storedNews } from '../../notify/agent-news'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
 
 /** A session saved long after it was made was copied in (an import), not started. */
@@ -13,13 +14,11 @@ const NEW_FOR_MS = 10 * 60_000
 
 function eventOf(e: StewardEvent): string | undefined {
   if (e.kind === 'session.exited') return 'session.exited'
-  if (e.kind !== 'session.phase') return undefined
-  const p = e.payload as { phase?: string; verdict?: string } | null
-  if ((p?.phase === 'idle' || p?.phase === 'errored') && !isAcceptedLiveTerminalEvent(e))
-    return undefined
-  if (p?.phase === 'idle' && p.verdict === 'done') return 'session.finished'
-  if (p?.phase === 'errored') return 'session.errored'
-  return p?.phase === 'needs_user' ? 'session.waiting' : undefined
+  if (e.kind !== SESSION_PHASE_KIND) return undefined
+  const fact = storedNews(e.payload)?.fact
+  if (fact === 'finished') return 'session.finished'
+  if (fact === 'error') return 'session.errored'
+  return fact === 'blocked' ? 'session.waiting' : undefined
 }
 
 export const sessionSource: MonitorSource = {

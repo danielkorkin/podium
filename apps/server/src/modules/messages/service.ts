@@ -69,6 +69,8 @@ import { NotificationArbiter } from '../../store/notification-facts'
 import { outsideWriteProvenance } from '../../write-provenance'
 import type { IssueService } from '../issues/service'
 import type { JobOutcome } from '../jobs/kinds'
+import type { SessionNow } from '../live-readings/saved-readings'
+import { stateOfSession } from '../live-readings/session-now'
 import type { SessionFacts } from '../sessions/facts'
 import type { InboxPrincipalReference, QueuedRetract } from '../sessions/inbox'
 import { DeliveryBrakes, SPAWN_BUDGET_PER_DAY, WAKE_COOLDOWN_MS } from './brakes'
@@ -296,6 +298,8 @@ export interface MessageDeliveryDeps {
      *  REQUIRED since POD-3857 — the full-list port they used to fall back to is
      *  gone, so a fixture cannot silently reintroduce the pass. */
     sessionById(sessionId: SessionId): Promise<SessionMeta | undefined>
+    /** What a session does now, from rows; undefined when it is gone. */
+    sessionNow(sessionId: SessionId): Promise<Pick<SessionNow, 'state'> | undefined>
     listSessionsForIssue(worktreePath: string | null, issueId: IssueId): Promise<SessionMeta[]>
     /** The member sessions of one issue, as cheap facts [POD-3857], read from
      *  the database where they are not resident (POD-6160). */
@@ -1329,7 +1333,13 @@ export class MessageDeliveryService {
    * or refused: what it answers is the activity.
    */
   private async refuseWithoutActivity(target: SessionMeta): Promise<void> {
-    const since = new Date(lastActivityAt(target)).toISOString()
+    const agentState = stateOfSession(
+      target,
+      (await this.deps.sessions.sessionNow(target.sessionId))?.state,
+    )
+    const since = new Date(
+      lastActivityAt({ createdAt: target.createdAt, agentState }),
+    ).toISOString()
     const sent = await this.deps.messages.namedAgentMessagesSince(
       target.sessionId,
       OVERSEER_SENDER,
@@ -1889,14 +1899,21 @@ export class MessageDeliveryService {
       if (coordinator) {
         target = coordinator
       } else {
-        const live = selectMailNudgeSession(members)
-        target = live
-          ? members.find((s) => s.sessionId === live)
-          : // No live member: a wake picks the most recent parked agent to resurrect.
-            [...members]
-              .filter((s) => s.agentKind !== 'shell')
-              .sort((a, b) => (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? ''))
-              .at(0)
+        const agents = members.filter((s) => s.agentKind !== 'shell')
+        const live = agents.filter((s) => s.status === 'live')
+        // Only a choice between live agents asks when each was last active: a parked one's record
+        // says it. No live member: a wake picks the most recent parked agent to resurrect.
+        const chosen =
+          live.length > 1
+            ? selectMailNudgeSession(
+                (
+                  await sessions.readSessionFactsByIssue(issue.worktreePath ?? null, issue.id)
+                ).filter((s) => live.some((each) => each.sessionId === s.sessionId)),
+              )
+            : live[0]?.sessionId
+        target = chosen
+          ? members.find((s) => s.sessionId === chosen)
+          : agents.sort((a, b) => b.finalActivityAt.localeCompare(a.finalActivityAt)).at(0)
       }
       if (!target && members.length < others.length) {
         // Only other people's sessions work this task (POD-6296): the mail is

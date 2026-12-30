@@ -41,13 +41,12 @@ const required = (store: SessionStore | undefined): SessionStore => {
 const record = (change: ReactionChange) =>
   change.op === 'remove' ? undefined : ((change.value ?? {}) as Record<string, unknown>)
 
-/** A working agent asks nothing new, unless it holds an offer. */
+/** A stopped agent, or one that holds an offer. A running one's turn is {@link lookAfterTurn}'s. */
 function mayAsk(change: ReactionChange): boolean {
   const row = record(change)
   if (!row) return false
   if (row.offer) return true
-  const phase = (row.agentState as { phase?: string } | undefined)?.phase
-  return phase !== 'working' && phase !== 'compacting'
+  return row.status !== 'live' && row.status !== 'starting'
 }
 
 export const needsYouAfterTurn = defineReaction({
@@ -58,7 +57,7 @@ export const needsYouAfterTurn = defineReaction({
     kind: 'session',
     sources: [
       { table: offers, ops: ['i', 'u'], columns: [offers.createdAt] },
-      { table: sessions, ops: ['u'], columns: [sessions.agentStateJson, sessions.status] },
+      { table: sessions, ops: ['u'], columns: [sessions.status] },
     ],
   },
   delayMs: NEEDS_YOU_SETTLE_MS,
@@ -79,6 +78,20 @@ export const needsYouAfterTurn = defineReaction({
     return await look(ctx, store, payloads)
   },
 })
+
+/**
+ * A live report took an agent out of its work: the same look, for the offer or the
+ * review its turn may have ended with. The state is a saved reading and no record, so no reaction
+ * sees it. In the report's transaction.
+ */
+export async function lookAfterTurn(store: SessionStore, sessionId: SessionId): Promise<void> {
+  await scheduleJob(store.database, needsYouAfterTurn.jobKind, {
+    workspaceId: store.workspaceId,
+    key: sessionId,
+    payload: { recordKind: 'session', recordId: sessionId, seq: 0, op: 'upsert', depth: 0 },
+    due: { delayMs: NEEDS_YOU_SETTLE_MS },
+  })
+}
 
 export const needsYouAfterTaskChange = defineReaction({
   id: 'notify.after-task-change',

@@ -312,7 +312,7 @@ export class PreviewComment {
       .sort(
         (a, b) =>
           Number(own.has(b.id)) - Number(own.has(a.id)) ||
-          b.lastActivity.localeCompare(a.lastActivity) ||
+          b.activityAt.localeCompare(a.activityAt) ||
           (a.id < b.id ? -1 : 1),
       )
   }

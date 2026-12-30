@@ -19,12 +19,7 @@ import type {
   OverseerEntryWire,
   OverseerRunWire,
 } from '@podium/model/browser'
-import {
-  AWAY_PROMPT_KINDS,
-  offerPromptId,
-  type SeatSessionFacts,
-  sessionWorkingFact,
-} from '@podium/model/browser'
+import { AWAY_PROMPT_KINDS, agentWorks, offerPromptId } from '@podium/model/browser'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { action, compareShallow, observable, observableRef, runInAction } from 'mobx'
 import { here } from './lookup'
@@ -144,8 +139,7 @@ export function promptsOnlyInSession(pool: MobxPool): readonly PendingInteractio
 
 /** A turn runs, or its subagents do. Its machine being away does not make an idle session work. */
 const turnRuns = (session: SessionModel): boolean =>
-  sessionWorkingFact(session as unknown as SeatSessionFacts, false) ||
-  session.agentState?.awaitingSubagents === true
+  session.status === 'live' && session.agentState !== undefined && agentWorks(session.agentState)
 
 /** What the person chooses while leaving, for this time only. */
 export class LeavingDraft {

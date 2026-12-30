@@ -5,9 +5,8 @@ import type { SessionView } from '@podium/client-core/session-values'
  * here. With nobody working the answer is one quiet line, or nothing when
  * `hideIdle` says something louder is already on screen.
  */
-import { motionPhase, motionTiming } from '@podium/client-core/values'
-import type { SessionModel } from '@podium/client-graph/models'
-import { isFinished } from '@podium/model/browser'
+import { motionTiming } from '@podium/client-core/values'
+import { isFinished, worksNow } from '@podium/model/browser'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
@@ -43,14 +42,8 @@ export const IssueNow = observer(function IssueNow({
   if (typeof total === 'symbol') throw total
   if (total === 0) return null
 
-  const working = sessions.filter(
-    (session) =>
-      ('motion' in session
-        ? isFinished(issue)
-          ? 'done'
-          : (session as SessionModel).motion
-        : motionPhase(session, issue)) === 'working',
-  )
+  // An agent that asks for something can still be computing, so this reads its work, not its word.
+  const working = isFinished(issue) ? [] : sessions.filter((session) => worksNow(session))
   if (working.length === 0) {
     if (hideIdle) return null
     return (

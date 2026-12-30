@@ -14,7 +14,7 @@ import {
   readLastLaunchPicks,
   rememberLaunchPick,
 } from '@podium/client-core/agent-models'
-import { cloudCaption, resources, sizeLabel } from '@podium/client-core/cloud-place'
+import { cloudCaption } from '@podium/client-core/cloud-place'
 import {
   clearFirstTaskDraft,
   type FirstTaskDraft,
@@ -80,9 +80,8 @@ import {
   asMachineId,
   asMutationId,
   asSessionId,
-  CLOUD_MACHINE_SIZES,
   CLOUD_PLACE,
-  type CloudMachineSize,
+  type CloudPlace,
   DEFAULT_HARNESS_AGENT,
   HOST_REPOS,
   machinePathBasename,
@@ -103,6 +102,7 @@ import { useCloudPicker } from '../client/use-cloud-picker'
 import { installingAgentsHint } from '../components/AgentSetupPickerEntry'
 import { PhoneAgentSetupSheet } from '../components/AgentSetupSheet'
 import { AddProjectSheet } from '../components/compose/AddProjectSheet'
+import { CloudFields } from '../components/compose/CloudFields'
 import { ComposeActions } from '../components/compose/ComposeActions'
 import { ComposeBody, ComposeFieldRow } from '../components/compose/ComposeBody'
 import type { ComposeMenuItem } from '../components/compose/ComposeMenu'
@@ -191,8 +191,13 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
   const presetPath = !presetApplied.current ? params.repoPath : undefined
   const selectedRepo = selectedFirstTaskRepository(repoChoices, presetPath ?? draft.repoPath)
   const targetMachines = firstTaskMachines(selectedRepo, machines)
-  const [cloudSize, setCloudSize] = useState<CloudMachineSize>()
-  const picker = useCloudPicker(cloudSize ? { size: cloudSize } : undefined)
+  const [cloudPlace, setCloudPlace] = useState<CloudPlace>()
+  const picker = useCloudPicker(cloudPlace)
+  const chooseCloud = (place: CloudPlace) => {
+    setCloudPlace(place)
+    picker.remember(CLOUD_PLACE, place)
+    write({ machineId: CLOUD_PLACE })
+  }
   const remembered = presetPath ? '' : draft.machineId
   const local = selectedFirstTaskMachine(
     targetMachines,
@@ -810,26 +815,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           })),
         ]}
       />
-      {cloud && picker.place.size ? (
-        <ComposeFieldRow
-          label="Size"
-          value={sizeLabel[picker.place.size]}
-          detail={resources(picker.place.size)}
-          disabled={busy}
-          items={CLOUD_MACHINE_SIZES.map((size) => ({
-            id: size,
-            label: sizeLabel[size],
-            subtitle: resources(size),
-            selected: size === picker.place.size,
-            disabled: !picker.sizes.includes(size),
-            onPress: () => {
-              setCloudSize(size)
-              picker.remember(CLOUD_PLACE, size)
-              write({ machineId: CLOUD_PLACE })
-            },
-          }))}
-        />
-      ) : null}
+      {cloud && <CloudFields picker={picker} busy={busy} chooseCloud={chooseCloud} />}
     </>
   )
   // A reload on this URL leaves no page behind the sheet to go back to.

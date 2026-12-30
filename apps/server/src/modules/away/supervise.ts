@@ -11,9 +11,10 @@
  * The look interrupts a stuck one once and, when that turn is over, tells it to go on; still stuck
  * {@link RESCUE_TAKES_MS} later, it is replaced. A turn that failed is over: that one is told at once.
  */
-import { agentActivityAt, isAgentComputing, type SessionId, usageLimitStop } from '@podium/model'
+import { usageLimitStop } from '@podium/model'
 import type { ApiServices } from '../../api-services'
-import type { SessionRow, SessionStore } from '../../store'
+import type { SessionStore } from '../../store'
+import { lastActivityMs, type PresentRow } from '../live-readings/session-now'
 import { RESET_MARGIN_MS } from '../sessions/after-limit'
 import type { Trouble } from './watch-state'
 
@@ -33,7 +34,7 @@ export type Diagnosis = Pick<Trouble, 'why' | 'stop' | 'until'> & {
 export interface Examined {
   readonly store: SessionStore
   readonly services: Pick<ApiServices, 'afterLimit'>
-  readonly row: SessionRow
+  readonly row: PresentRow
   /** Why a prompt of its own cannot be answered, when one cannot. */
   readonly unanswerable: string | undefined
   /** What the last look found of this session. */
@@ -46,7 +47,7 @@ export async function diagnose(examined: Examined): Promise<Diagnosis | undefine
   const { store, row, unanswerable, before, now } = examined
   const plan = usageLimitStop(row.agentState)
   if (plan) return await judgePlan(examined, plan.since)
-  if (row.agentState?.phase === 'errored') return { kind: 'stuck', why: 'its last turn failed' }
+  if (row.agentState?.state === 'error') return { kind: 'stuck', why: 'its last turn failed' }
   if (unanswerable !== undefined) return { kind: 'stuck', why: unanswerable }
 
   // The message ledger, not the session's queue: what waits for the turn to end is only there.
@@ -56,29 +57,18 @@ export async function diagnose(examined: Examined): Promise<Diagnosis | undefine
     .map((message) => Date.parse(message.createdAt))
   if (waiting.length === 0) return undefined
   const oldest = Math.min(...waiting)
-  const activity = await activityOf(store, row)
+  const activity = lastActivityMs(row)
   const silent = { kind: 'stuck', why: 'messages wait for it and it does nothing' } as const
   // Told to go on: what waited then has reached it, or it works again.
   if (before?.kind === 'stuck') {
     const since = before.toldAt ?? before.at
-    return oldest <= since && !(isAgentComputing(computing(row)) && activity > since)
-      ? silent
-      : undefined
+    return oldest <= since && !(turnRuns(row) && activity > since) ? silent : undefined
   }
   return now - Math.max(oldest, activity) >= SILENT_AFTER_MS ? silent : undefined
 }
 
-const computing = (row: SessionRow) => ({
-  status: row.status,
-  archived: row.archived,
-  lastActiveAt: row.lastActiveAt,
-  agentState: row.agentState ?? undefined,
-})
-
-async function activityOf(store: SessionStore, row: SessionRow): Promise<number> {
-  const saved = await store.savedReadings.sessionActivities([row.id as SessionId])
-  return agentActivityAt(computing(row), saved.get(row.id)?.value.activityAt) ?? 0
-}
+const turnRuns = (row: PresentRow): boolean =>
+  row.status === 'live' && row.agentState?.state === 'working'
 
 /** A span and not a moment: the server does not know the reader's time zone. */
 const spanWords = (ms: number): string => {

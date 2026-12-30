@@ -73,7 +73,8 @@ const TaskSessionRow = observer(function TaskSessionRow({
   const choosing = session.choosingAgent !== undefined
   const agent = choosing ? role : `${issueAgentLabel(session.agentKind)} · ${role}`
   const model = choosing ? 'Auto' : modelName(session.agentKind, readoutModel(view))
-  const { word, wordLabel: label } = session
+  const word = session.standing.stale ? 'unknown' : session.word
+  const label = session.wordLabel
   const route = view.agentRoute ? agentRouteText(view.agentRoute) : undefined
   return (
     <HStack

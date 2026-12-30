@@ -109,6 +109,7 @@ describe('the blob COMPOSES the model schemas — no restatement', () => {
     ['away', model.AwayPreferences],
     ['agentTools', model.AgentToolsPolicy],
     ['sandboxes', model.SandboxPreferences],
+    ['sandboxProviderOrder', model.InstancePreferences.shape.sandboxProviderOrder],
   ]
 
   it('pins EVERY composable member, not a sample', () => {

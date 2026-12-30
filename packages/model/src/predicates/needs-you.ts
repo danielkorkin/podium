@@ -68,11 +68,7 @@ export function seatNeedsYouReason(
   if (!seat.asks) return null
   if (seat.error) return 'failed'
   const state = session.agentState
-  if (session.status !== 'exited') {
-    if (state?.phase === 'needs_user') return needReason(state.need)
-    if (state?.phase === 'idle' && state.idle?.kind === 'question') return 'answer'
-    if (state?.phase === 'idle' && state.idle?.kind === 'approval') return 'approve'
-  }
+  if (session.status !== 'exited' && state?.state === 'blocked') return needReason(state.need)
   if (session.concertmasterAskedAt || interactions.count > 0) return 'answer'
   return offerReason
 }
@@ -82,7 +78,7 @@ export function sessionStoppedByYou(session: SeatSessionFacts): boolean {
   return (
     session.status !== 'exited' &&
     session.archived !== true &&
-    session.agentState?.phase === 'idle' &&
-    session.agentState.idle?.kind === 'interrupted'
+    session.agentState?.state === 'idle' &&
+    session.agentState.outcome === 'interrupted'
   )
 }

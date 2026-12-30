@@ -3,7 +3,8 @@
   "dialect": "sqlite",
   "id": "25487f1f-42bc-496f-8b60-ce4ad0a01680",
   "prevIds": [
-    "2b1ea299-6f03-4de8-9a6c-93a16e2201da"
+    "2b1ea299-6f03-4de8-9a6c-93a16e2201da",
+    "53a1f2c1-dc2d-4db5-9021-f20f87da7ad6"
   ],
   "ddl": [
     {
@@ -664,6 +665,10 @@
     },
     {
       "name": "sync_kind",
+      "entityType": "tables"
+    },
+    {
+      "name": "session_agent_state",
       "entityType": "tables"
     },
     {
@@ -14807,6 +14812,46 @@
       "table": "sessions"
     },
     {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "final_activity_at",
+      "entityType": "columns",
+      "table": "sessions"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "final_turn_finished_at",
+      "entityType": "columns",
+      "table": "sessions"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "final_state_json",
+      "entityType": "columns",
+      "table": "sessions"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "name": "starts_with_prompt",
+      "entityType": "columns",
+      "table": "sessions"
+    },
+    {
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
@@ -17297,6 +17342,196 @@
       "table": "sync_kind"
     },
     {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "session_id",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "state",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "since",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "need_kind",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "outcome",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "error_class",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "error_retryable",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "error_detail",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "waiting_agents",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "waiting_commands",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "waiting_timers",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "turn_started_at",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "turn_finished_at",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "working_ms_total",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "content_json",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "observed_at",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "machine_id",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "saved_at",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "table": "session_agent_state"
+    },
+    {
       "columns": [
         "workspace_id",
         "account_id"
@@ -19631,6 +19866,16 @@
       "name": "sync_capture_guard_pk",
       "table": "sync_capture_guard",
       "entityType": "pks"
+    },
+    {
+      "columns": [
+        "workspace_id",
+        "session_id"
+      ],
+      "nameExplicit": true,
+      "name": "session_agent_state_pk",
+      "entityType": "pks",
+      "table": "session_agent_state"
     },
     {
       "columns": [
@@ -23855,6 +24100,24 @@
       "where": "\"sessions\".\"stopping_json\" IS NOT NULL",
       "origin": "manual",
       "name": "idx_sessions_stopping",
+      "entityType": "indexes",
+      "table": "sessions"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "coalesce(\"final_activity_at\", \"created_at\")",
+          "isExpression": true
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_sessions_final_activity",
       "entityType": "indexes",
       "table": "sessions"
     },

@@ -752,6 +752,7 @@ export const DURABLE_STORES: readonly DurableStore[] = [
   // -- Swept in by POD-8325: stores that landed without an entry ---------------
   { store: 'session_activity', kind: 'drizzle-table', row: 'daemon-observed-runtime' },
   { store: 'session_context_use', kind: 'drizzle-table', row: 'daemon-observed-runtime' },
+  { store: 'session_agent_state', kind: 'drizzle-table', row: 'daemon-observed-runtime' },
   {
     store: 'session_message_hops',
     kind: 'drizzle-table',
@@ -1092,6 +1093,11 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
       file: 'packages/harness/src/inventory/sandbox-setup.ts',
       reason:
         "Puts a person's own agent setup (POD-9347) into their sandbox: copies of files that stay on that person's machine, and written again from there.",
+    },
+    {
+      file: 'apps/web/harness/agent-state-recording.ts',
+      reason:
+        'Creates an output folder for screenshots of synthetic state reports on the sidebar, deck and phone list (POD-9450). The layout harness regenerates them on demand.',
     },
     {
       file: 'apps/web/harness/cloud-settings-shots.ts',

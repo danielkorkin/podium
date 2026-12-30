@@ -1,8 +1,9 @@
 /** Real picker, sandbox controls, progress and power readings on fixed local records.
  * No cloud service, worktree or agent is started by the harness. */
+import { cloudPicker } from '@podium/client-core/cloud-place'
 import '@podium/client-graph/synced-models'
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
-import { liveFixture } from '@podium/client-graph/live-fixture'
+import { reportAgents } from '@podium/client-graph/live-fixture'
 import { requireHere } from '@podium/client-graph/lookup'
 import { MobxPool } from '@podium/client-graph/pool'
 import { sandboxes } from '@podium/client-graph/sandbox-view'
@@ -28,7 +29,7 @@ const params = new URLSearchParams(location.search)
 document.documentElement.setAttribute('data-theme', 'podium')
 document.documentElement.classList.toggle('dark', params.get('theme') !== 'light')
 const pool = fullDevice(new MobxPool({ selectedIssueId: null, coarseNow: Date.now() }))
-const live = liveFixture(pool)
+const live = reportAgents(pool)
 const tasks = ['Export invoices', 'Test the PDF layout']
 const agents = ['Add the export action', 'Check page breaks']
 const createdAt = new Date(Date.now() - 12000).toISOString()
@@ -74,7 +75,7 @@ const rows = cases.map(([label, observed, online, wait], n) => {
     createdAt,
     agentKind: 'codex',
     status: n === 0 ? 'live' : 'starting',
-    agentState: n === 0 ? { phase: 'working', since: createdAt } : undefined,
+    agentState: n === 0 ? { state: 'working', since: createdAt } : undefined,
     startWait: wait,
     startCloneId: wait === 'cloning' ? 'clone' : undefined,
   }
@@ -123,7 +124,7 @@ const rows = cases.map(([label, observed, online, wait], n) => {
                 ...session,
                 issueId: 'child',
                 name: agents[1],
-                agentState: { phase: 'idle', since: createdAt, idle: { kind: 'done' } },
+                agentState: { state: 'idle', since: createdAt, outcome: 'done' },
                 sessionId: 'second',
               } as never,
             },
@@ -184,18 +185,29 @@ function Picker({
 }) {
   const [place, select] = useState<CloudPlace>({ size: 'medium' })
   const picker: CloudPicker = {
-    place,
+    ...cloudPicker(
+      {
+        enabled: !disabled,
+        reason: disabled ? 'Upgrade to use Cloud' : undefined,
+        sizes: ['small', 'medium', 'large'],
+        sandboxChoices: ['task', 'own', 'named', 'parent'],
+        providers: [
+          {
+            id: 'cloudkin',
+            name: 'Cloudkin',
+            sizes: ['small', 'medium', 'large'],
+            state: 'connected',
+          },
+          { id: 'boat', name: 'boat.dev', sizes: ['small', 'medium'], state: 'at-capacity' },
+          { id: 'example', name: 'Example provider', sizes: ['large'], state: 'connected' },
+        ],
+      },
+      {},
+      place,
+    ),
     pool,
     start: undefined,
-    visible: true,
-    enabled: !disabled,
-    preferred: undefined,
-    reason: disabled ? 'Upgrade to use Cloud' : undefined,
-    sizes: ['small', 'medium', 'large'],
     select,
-    supports: () => true,
-    offers: () => true,
-    status: () => ({}),
     machine: () => {},
   }
   return (

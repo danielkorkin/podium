@@ -7,7 +7,7 @@
 import { useRequestClient, useUi } from '@podium/client-core/react'
 import type { MobxPool } from '@podium/client-graph'
 import type { LimitAlternative, LimitOffer } from '@podium/commands'
-import { type AgentRuntimeState, type SessionId, usageLimitStop } from '@podium/model/browser'
+import { type AgentState, type SessionId, usageLimitStop } from '@podium/model/browser'
 import { Hourglass } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, type ReactNode, useCallback, useEffect, useState } from 'react'
@@ -186,7 +186,7 @@ export function LimitOfferNoticeView({
 interface LimitSession {
   readonly sessionId: SessionId
   readonly agentKind?: string
-  readonly agentState?: AgentRuntimeState
+  readonly agentState?: AgentState | undefined
 }
 
 /** The offer on a session's panel, whichever view it shows. Nothing for a session that is not

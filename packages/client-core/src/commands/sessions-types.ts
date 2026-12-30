@@ -1,4 +1,5 @@
 import type {
+  CloudPlace,
   IssueId,
   MutationId,
   Placement,
@@ -107,7 +108,7 @@ export interface SessionsCommands<_TApi extends PodiumClientApi = PodiumClientAp
    * reads its progress (`handoff`, `handingOffTo`) from the record, on every
    * device, and the caller that says how it ended waits for it (`awaitEffect`).
    */
-  handoff: (sessionId: SessionId, machineId: Placement) => Promise<string>
+  handoff: (sessionId: SessionId, machineId: Placement, cloud?: CloudPlace) => Promise<string>
   /**
    * Go on with another agent or model in this conversation (POD-127): a `session.switch-agent`
    * effect record that carries the person's message. Created at once, never queued. Resolves with

@@ -22,13 +22,15 @@ import {
 } from '@podium/client-core/values'
 import { companion, lazy } from '@podium/mobx-helpers'
 import {
+  countedWord,
   counterChildren,
   isFinished,
   leafTasks,
   type NeedsYouReason,
   type SessionWord,
+  standingText,
   TASK_WORD_FILTERS,
-  TASK_WORD_LABEL,
+  type TaskStanding,
   type TaskWord,
   type TaskWordTally,
   tallyTaskWords,
@@ -116,7 +118,7 @@ export class FullDeckTask {
    * reads "Needs you" again as soon as that coordinator has ended.
    */
   @lazy get word(): TaskWord {
-    return this.underCoordinator ? this.row.state.delegated : this.row.word
+    return this.standing.word
   }
   /** An offer here is pending, for the coordinator above; nothing else runs or asks. */
   @lazy get withCoordinator(): boolean {
@@ -127,11 +129,16 @@ export class FullDeckTask {
       this.sessionIds.some((id) => this.sessionState(id).withCoordinator)
     )
   }
+  /** The word a row is drawn with. Stale work looks like nothing in particular: not active. */
+  get shownWord(): TaskWord {
+    return this.standing.stale ? 'unknown' : this.word
+  }
   /** The word as every deck prints it. */
   get label(): string {
-    return this.withCoordinator ? WITH_COORDINATOR_LABEL : TASK_WORD_LABEL[this.word]
+    return this.withCoordinator ? WITH_COORDINATOR_LABEL : standingText(this.standing)
   }
-  /** One of its agents as this deck shows it: neutral when its offer is the coordinator's. */
+  /** One of its agents as this deck shows it: neutral when its offer is the coordinator's, and
+   *  `unknown` for work last heard of before its machine's link was lost ({@link shownWord}). */
   sessionState(sessionId: string): {
     readonly word: SessionWord
     readonly label: string
@@ -142,7 +149,16 @@ export class FullDeckTask {
     const role = this.underCoordinator ? 'delegate' : this.row.roleOf(sessionId)
     return word === 'needs-you' && role === 'delegate' && !session.delegateSeat.asks
       ? { word: 'idle', label: WITH_COORDINATOR_LABEL, withCoordinator: true }
-      : { word, label: session.wordLabel, withCoordinator: false }
+      : {
+          word: session.standing.stale ? 'unknown' : word,
+          label: session.wordLabel,
+          withCoordinator: false,
+        }
+  }
+  /** The word with its stale mark, as this deck shows it. */
+  @lazy get standing(): TaskStanding {
+    const { own, delegated } = this.row.state.standings
+    return this.underCoordinator ? delegated : own
   }
   @lazy get attention(): boolean {
     return wordWantsAttention(this.word)
@@ -212,9 +228,8 @@ export class FullDeckTask {
     readonly done: number
     readonly total: number
   } {
-    const { done, total } = tallyTaskWords(
-      counterChildren(this.id, this.deck.tree),
-      (id) => this.deck.task(id).word,
+    const { done, total } = tallyTaskWords(counterChildren(this.id, this.deck.tree), (id) =>
+      countedWord(this.deck.task(id).standing),
     )
     return { done, total }
   }
@@ -509,7 +524,7 @@ export class FullDeck {
   }
   /** Leaf words for the filters and done line. */
   @lazy({ equals: compareStructural }) get tally(): TaskWordTally {
-    return tallyTaskWords(this.leafIds, (id) => this.task(id).word)
+    return tallyTaskWords(this.leafIds, (id) => countedWord(this.task(id).standing))
   }
   /** The tab counts and the Done toggle's count. */
   @lazy({ equals: compareStructural }) get counts(): FullDeckCounts {
@@ -524,7 +539,7 @@ export class FullDeck {
     return {
       all: buckets.total,
       'needs-you': t.error + t['needs-you'],
-      active: t.error + t['needs-you'] + t.working + t.idle,
+      active: t.error + t['needs-you'] + t.working + t.waiting + t.unknown + t.idle,
       'up-next': t.blocked + t['not-started'],
       done: buckets.done,
     }

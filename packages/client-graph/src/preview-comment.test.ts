@@ -40,7 +40,7 @@ const session = (id: string, over: Record<string, unknown> = {}) => ({
   name: `Agent ${id}`,
   agentKind: 'codex',
   cwd: '/work',
-  lastActivity: '2026-12-28T10:00:00Z',
+  activityAt: '2026-12-28T10:00:00Z',
   ...over,
 })
 const say = (data: unknown, over: { origin?: string; source?: unknown } = {}) =>
@@ -280,8 +280,8 @@ describe('a comment', () => {
   it('goes to the agent last at work, or the one the person chooses', async () => {
     sessions = {
       old: session('old'),
-      new: session('new', { lastActivity: '2026-12-28T11:00:00Z' }),
-      asleep: session('asleep', { status: 'hibernated', lastActivity: '2026-12-28T09:00:00Z' }),
+      new: session('new', { activityAt: '2026-12-28T11:00:00Z' }),
+      asleep: session('asleep', { status: 'hibernated', activityAt: '2026-12-28T09:00:00Z' }),
       shell: session('shell', { onRoster: false }),
       over: session('over', { status: 'exited' }),
     }
@@ -289,7 +289,7 @@ describe('a comment', () => {
     expect(comment.agent?.id).toBe('new')
     await picked()
     // Another one getting busy does not change where it goes.
-    sessions['old'] = session('old', { lastActivity: '2026-12-28T12:00:00Z' })
+    sessions['old'] = session('old', { activityAt: '2026-12-28T12:00:00Z' })
     expect(comment.agent?.id).toBe('new')
     comment.sendTo('asleep')
     comment.write('Make it green')
@@ -299,7 +299,7 @@ describe('a comment', () => {
 
   it('goes to the task’s own agent before others in the checkout', () => {
     sessions = {
-      other: session('other', { lastActivity: '2026-12-28T11:00:00Z' }),
+      other: session('other', { activityAt: '2026-12-28T11:00:00Z' }),
       // Its folder is written another way, so the checkout does not know it.
       mine: session('mine', { cwd: '/private/work', task: 'task' }),
     }

@@ -48,6 +48,7 @@ import {
   isMessagePending,
   OVERSEER_ROLE,
   type SessionId,
+  stillAtWork,
   type UserId,
   usageLimitStop,
 } from '@podium/model'
@@ -65,6 +66,7 @@ import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
 import { closeInteractionsOfSession } from '../interactions/session-ended'
 import type { JobRunContext } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
+import { type PresentRow, presentRowOf, presentRows } from '../live-readings/session-now'
 import { endMonitorsOf } from '../monitors/delivery'
 import { namesIn } from '../overseer/names'
 import { keepUnread, returnKeptWords, sendAgain, sendKeptWords, takeNote } from '../overseer/person'
@@ -89,13 +91,13 @@ import {
 import { awayPolicyFrom } from './policy'
 import {
   ANSWER_ATTEMPTS,
-  type AwayPrompt,
   answeredText,
   answersSent,
   decisionOn,
   firstLine,
   holdPrompt,
   isOwnSession,
+  type OpenPrompt,
   offerMessageId,
   openPrompts,
   ownAnswer,
@@ -219,7 +221,7 @@ export const acceptedOfferBody = (offer: OfferRecord, label: string, prompt: str
 
 /** A session to report, with its whole row. */
 interface Stopped extends Waiting {
-  readonly row: SessionRow
+  readonly row: PresentRow
   /** Of an idle session: since when, in epoch milliseconds. */
   readonly idleSince?: number
 }
@@ -232,30 +234,24 @@ export const isOpenWork = (issue: Pick<IssueRow, 'stage' | 'archived' | 'deleted
 
 /** Why a session does nothing though its work is not finished, or undefined. */
 export function stoppedWithWorkLeft(
-  row: SessionRow,
+  row: PresentRow,
   now: number,
 ): Omit<Stopped, 'row'> | undefined {
   const state = row.agentState
-  if (row.status !== 'live' || !state || state.awaitingSubagents) return undefined
+  // What it left running wakes it again.
+  if (row.status !== 'live' || !state || stillAtWork(state)) return undefined
   if (now - Date.parse(state.since) < IDLE_AFTER_MS) return undefined
   // It continues at the reset (`sessions/after-limit.ts`).
   if (usageLimitStop(state)) return undefined
-  switch (state.phase) {
+  switch (state.state) {
     case 'idle':
       return {
         stop: state.since,
-        why:
-          state.idle?.kind === 'question'
-            ? 'it ended its turn with a question'
-            : state.idle?.kind === 'open_todos'
-              ? 'it is idle with open to-dos'
-              : state.idle?.kind === 'interrupted'
-                ? 'its turn was interrupted'
-                : 'it is idle',
+        why: state.outcome === 'interrupted' ? 'its turn was interrupted' : 'it is idle',
       }
-    case 'errored':
+    case 'error':
       return { stop: state.since, why: 'its last turn failed' }
-    case 'needs_user':
+    case 'blocked':
       return { stop: state.since, why: 'it waits for a person' }
     default:
       return undefined
@@ -312,7 +308,7 @@ interface OverseerNow {
   readonly paused?: true
 }
 interface Place {
-  readonly machineId: SessionRow['machineId']
+  readonly machineId: PresentRow['machineId']
   readonly cwd: string
 }
 
@@ -321,9 +317,9 @@ interface Supervised {
   readonly now: OverseerNow
   readonly trouble?: Trouble
   /** To interrupt, or, once no turn runs, to tell to go on. */
-  readonly rescue?: { readonly row: SessionRow; readonly step: 'interrupt' | 'tell' }
+  readonly rescue?: { readonly row: PresentRow; readonly step: 'interrupt' | 'tell' }
   /** To stop: it did not go on. */
-  readonly stop?: SessionRow
+  readonly stop?: PresentRow
 }
 
 /** What is new to say of an overseer that cannot work. */
@@ -337,9 +333,9 @@ interface Announced {
 
 interface Asked {
   /** To tell the overseer of now, and to remind it of. */
-  readonly fresh: AwayPrompt[]
-  readonly again: AwayPrompt[]
-  readonly toHold: { prompt: AwayPrompt; why: string }[]
+  readonly fresh: OpenPrompt[]
+  readonly again: OpenPrompt[]
+  readonly toHold: { prompt: OpenPrompt; why: string }[]
   /** What it knows after that. */
   readonly prompts: AwayWatch['prompts']
 }
@@ -410,7 +406,7 @@ const digestOf = ({ policy, thisTime, standing, until }: OverseerWords): string 
     .update(JSON.stringify([Object.entries(policy).sort(), thisTime, standing, until]))
     .digest('hex')
 
-const withWhy = (prompts: readonly AwayPrompt[], why: string) =>
+const withWhy = (prompts: readonly OpenPrompt[], why: string) =>
   prompts.map((prompt) => ({ prompt, why }))
 
 export class AwayLook {
@@ -434,8 +430,11 @@ export class AwayLook {
     const former = await this.formerOverseer(now)
     const run = former ? undefined : await this.openRun(now)
     const overseerId = former?.sessionId ?? run?.sessionId
-    const running = (await this.store.sessions.sessionsWithStatuses(['starting', 'live'])).filter(
-      (row) => this.isMine(row),
+    const running = await presentRows(
+      this.store,
+      (await this.store.sessions.sessionsWithStatuses(['starting', 'live'])).filter((row) =>
+        this.isMine(row),
+      ),
     )
     const { rows, prompts, open, asking } = await openPrompts(
       this.store,
@@ -452,8 +451,8 @@ export class AwayLook {
     const held = new Set(kept.map((item) => item.promptId))
     let accepted = 0
     /** What the overseer decides, what waits for the person, and why. */
-    const forOverseer: AwayPrompt[] = []
-    const toHold: { prompt: AwayPrompt; why: string }[] = []
+    const forOverseer: OpenPrompt[] = []
+    const toHold: { prompt: OpenPrompt; why: string }[] = []
     /** The overseer's own prompts, which never wait for the person. */
     const own = new Set<string>()
     let unanswerable: string | undefined
@@ -633,14 +632,14 @@ export class AwayLook {
    */
   private async askOverseer(
     overseer: OverseerNow,
-    prompts: readonly AwayPrompt[],
+    prompts: readonly OpenPrompt[],
     now: number,
   ): Promise<Asked> {
     if (overseer.unable) return { ...NOTHING_ASKED, toHold: withWhy(prompts, overseer.unable) }
     if (overseer.paused) return { ...NOTHING_ASKED, prompts: this.state.prompts }
     if (!overseer.sessionId) return NOTHING_ASKED
     const asked: Asked = { fresh: [], again: [], toHold: [], prompts: {} }
-    const later: AwayPrompt[] = []
+    const later: OpenPrompt[] = []
     for (const prompt of prompts) {
       const known = this.state.prompts[prompt.id]
       if (known === undefined) {
@@ -696,7 +695,7 @@ export class AwayLook {
   /** A prompt of the overseer's own: allowed once or refused. Why it cannot be answered, if so. */
   private async answerOwn(
     ask: InteractionRow,
-    row: SessionRow,
+    row: PresentRow,
     policy: AwayPolicy,
     run: OverseerRunRow | undefined,
     now: number,
@@ -718,7 +717,7 @@ export class AwayLook {
     ask: InteractionRow,
     answer: InteractionAnswer,
     step: { effectId: string; attempt: number },
-    row: SessionRow,
+    row: PresentRow,
     run: OverseerRunRow | undefined,
     now: number,
     kind: 'accepted' | 'noted',
@@ -740,7 +739,7 @@ export class AwayLook {
   private async log(
     run: OverseerRunRow,
     now: number,
-    row: SessionRow,
+    row: PresentRow,
     body: string,
     promptId?: string,
     kind: 'accepted' | 'noted' = 'accepted',
@@ -759,7 +758,7 @@ export class AwayLook {
   }
 
   private async acceptOffer(
-    row: SessionRow,
+    row: PresentRow,
     offer: OfferRecord,
     action: OfferRecord['actions'][number],
     run: OverseerRunRow | undefined,
@@ -824,7 +823,7 @@ export class AwayLook {
    *  last look found of this same session. */
   private async supervise(
     run: OverseerRunRow,
-    running: readonly SessionRow[],
+    running: readonly PresentRow[],
     unanswerable: string | undefined,
     before: Trouble | undefined,
     now: number,
@@ -833,7 +832,7 @@ export class AwayLook {
     if (sessionId === null) return await this.another(run, running, now)
     if (before?.kind === 'gone' && run.starts >= OVERSEER_STARTS)
       return { now: { unable: NO_OVERSEER }, trouble: before }
-    const stored = await this.store.sessions.getSession(sessionId)
+    const stored = await presentRowOf(this.store, sessionId)
     if (stored === undefined && this.isStarting(run, now)) return { now: {} }
     const row = stored && this.isMine(stored) ? stored : undefined
     const found =
@@ -869,7 +868,7 @@ export class AwayLook {
       // A turn that failed is over: an interrupt could only meet the next one.
       return row.status === 'live' &&
         !row.handoffTargetMachineId &&
-        row.agentState?.phase !== 'errored'
+        row.agentState?.state !== 'error'
         ? { now: paused, trouble, rescue: { row, step: 'interrupt' } }
         : { now: paused, trouble: { ...trouble, toldAt: now }, rescue: { row, step: 'tell' } }
     } else if (now - (before.toldAt ?? before.at) < RESCUE_TAKES_MS)
@@ -884,7 +883,7 @@ export class AwayLook {
   /** The next start of the run, or none: three have been, or there is nowhere to start one. */
   private async another(
     run: OverseerRunRow,
-    running: readonly SessionRow[],
+    running: readonly PresentRow[],
     now: number,
   ): Promise<Supervised & { readonly offline?: true }> {
     const gone = (why: string): Supervised => ({
@@ -950,7 +949,7 @@ export class AwayLook {
     if (ended === 'succeeded') await closeInteractionsOfSession(this.store, row.id)
     // The person's switch for it is on: `continue` is typed already, again and again.
     if (
-      isRetryableErrored(row.agentState ?? undefined) &&
+      isRetryableErrored(row.agentState) &&
       (await this.store.settings.getSettingsFor(this.userId)).autoContinue.enabled
     )
       return trouble
@@ -1028,7 +1027,7 @@ export class AwayLook {
    *  of another task's worktree would make it part of that task. Never in the cloud: it would keep
    *  the machine awake, which costs money, or be put to sleep with it. */
   private async overseerPlace(
-    running: readonly SessionRow[],
+    running: readonly PresentRow[],
   ): Promise<Place | 'offline' | undefined> {
     const known = await this.store.repos.listRepos()
     if (known.length === 0) return undefined
@@ -1042,7 +1041,7 @@ export class AwayLook {
     const repos = known.filter(
       (repo) => connected.has(repo.machineId) && !cloud.has(repo.machineId),
     )
-    const byUse = [...running].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))
+    const byUse = [...running].sort((a, b) => b.activityAt.localeCompare(a.activityAt))
     for (const row of byUse) {
       const root = repos
         .filter((repo) => repo.machineId === row.machineId)

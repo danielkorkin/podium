@@ -184,13 +184,7 @@ describe('the card in a chat', () => {
       cwd: '/repo',
       status: 'live',
       title: 'Agent',
-      agentState: {
-        phase: 'errored',
-        since: offer.stop,
-        workingMsTotal: 0,
-        nativeSubagentCount: 0,
-        error,
-      },
+      agentState: { state: 'error', since: offer.stop, turnFinishedAt: offer.stop, error },
     }) as unknown as SessionView
   const usedUp = stopped({ class: 'usage_limit', retryable: false, detail: 'usage limit reached' })
   const chat = (session: SessionView, limitOffer: unknown, continueAfterLimit: unknown) => {

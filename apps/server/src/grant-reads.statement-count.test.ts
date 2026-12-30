@@ -41,6 +41,7 @@ import { SessionRegistry } from './live/relay'
 import { appRouter } from './router'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import type { SessionStore } from './store'
+import { agentStateNow } from './test-support/agent-state-body'
 import { OPERATOR } from './test-support/capabilities'
 import { attachHostDaemon } from './test-support/host-daemon'
 import { reportHandshake, reportToServer } from './test-support/machine-reports'
@@ -210,7 +211,7 @@ describe('grant reads per change, a running session on an issue: pinned at 5 and
             state: idle,
           } as never),
         async (f) =>
-          expect(f.reg.live.sessions.sessions.get(f.sessionId)?.agentState?.phase).toBe('idle'),
+          expect((await agentStateNow(f.reg.sessionStore, f.sessionId))?.state).toBe('idle'),
       ),
       AGENT_STATE,
     )
@@ -250,9 +251,14 @@ const ISSUE_UPDATE = 53
 // POD-7843 (627dc517d6): the mail re-check leaves the counted operation: 27 -> 25.
 // POD-8045 (a97808d0d8): the three projection passes read draft times from SQL: 25 -> 28.
 // Integration row/query changes: 28 -> 39.
+// POD-9448: the state is saved in session_agent_state (one upsert), and a session that is still
+// starting asks once whether a later run has started: 39 -> 41.
+// POD-9453: no write of the session row and so no change log, no capture drain and no record
+// builds for it; the fleet's count reads the saved states of the running sessions in one: 41 -> 31.
 // POD-9031 (7755950996): at a turn's end the server asks the machine which queued rows it still
 // holds, when it was given any: one read of the session's queue. It cannot use the counts the
 // projection passes read: they do not say who holds a row, and they are read before the commit
-// while this runs after it, unawaited: 39 -> 40.
-// POD-251: the turn's end schedules the `notify.after-turn` job, one insert: 40 -> 41.
-const AGENT_STATE = 41
+// while this runs after it, unawaited: 31 -> 32.
+// POD-251: the turn's end schedules the `notify.after-turn` job, one insert: 32 -> 33.
+// The merge with POD-9453: one of the reads above went with the session row's write: 33 -> 32.
+const AGENT_STATE = 32

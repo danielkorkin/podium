@@ -233,7 +233,6 @@ export async function awayFixture() {
             role: 'overseer',
             status: 'live',
             createdAt: now,
-            lastActiveAt: now,
           }),
       )
     },

@@ -2,16 +2,13 @@ import type { SessionView } from '@podium/client-core/session-values'
 import {
   type ChatActivity,
   type ChatRow,
+  chatTailText,
   formatClock,
+  isOfferOnlyAttention,
   toolCallPhrase,
 } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
-import {
-  NEEDS_YOU_LABEL,
-  needsYouLabel,
-  STOPPED_BY_YOU_LABEL,
-  type TranscriptItem,
-} from '@podium/model/browser'
+import type { TranscriptItem } from '@podium/model/browser'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import { useAgeNow } from '@/lib/clock-hooks'
@@ -45,15 +42,6 @@ import { AgentErrorActions } from './agent-error-actions'
  * precision; an idle clock counting "17m 39s → 17m 40s" is motion that says
  * nothing, redrawing 59 times to change one digit the reader was never reading.
  */
-
-/** `chatActivity` speaks in session-state terms ("needs answer") because the
- *  sidebar and the tab strip label sessions, not readers. At the end of the feed
- *  the reader IS the one being addressed, so the phrase says so. */
-const WAITING_LABEL: Record<string, string> = {
-  'needs answer': needsYouLabel('answer'),
-  'needs permission': needsYouLabel('approve'),
-  'plan ready': needsYouLabel('approve'),
-}
 
 type TailMode = 'working' | 'sending' | 'wait' | 'waiting' | 'error' | 'interrupted' | 'note'
 
@@ -149,12 +137,7 @@ export function transcriptTailState(
         return { mode: 'wait', label: 'Waiting on shell', detail: subject, since: item.ts }
       }
       if (unresolved && dependency === 'agent') {
-        const count =
-          session && 'agentNativeSubagentCount' in session
-            ? session.agentNativeSubagentCount
-            : (session?.agentState?.nativeSubagentCount ??
-              session?.agentState?.nativeSubagents?.length ??
-              1)
+        const count = Math.max(1, session?.agentState?.waitingOn?.agents ?? 0)
         return {
           mode: 'wait',
           label: count === 1 ? 'Waiting on 1 agent' : `Waiting on ${count} agents`,
@@ -178,30 +161,10 @@ export function transcriptTailState(
   // NEEDS-YOU IS SAID ONCE (POD-2076). A pending decision is an offer, and the
   // offer card above the composer already says "Needs you · 8h"; a
   // second divider at the foot of the feed saying the same thing was noise.
-  if (activity?.tone === 'attention' && activity.label === 'waiting on decision') return null
-  if (activity?.tone === 'attention') {
-    return {
-      mode: 'waiting',
-      label: WAITING_LABEL[activity.label] ?? NEEDS_YOU_LABEL,
-      since: fallbackSince,
-    }
-  }
-  if (activity?.tone === 'error') {
-    // The badge label IS the phrase now (POD-1601) — it used to be `error:
-    // rate_limit`, so this stripped the prefix and un-snaked the token to get
-    // something readable. `agentBadge` reads the same phrase table every other
-    // surface does, so there is nothing left to undo.
-    return {
-      mode: 'error',
-      label: 'Agent stopped with an error',
-      detail: activity.label,
-      since: fallbackSince,
-    }
-  }
-  if (activity?.label === 'interrupted') {
-    return { mode: 'interrupted', label: STOPPED_BY_YOU_LABEL, since: fallbackSince }
-  }
-  if (activity) return { mode: 'note', label: activity.label, since: fallbackSince }
+  if (activity?.tone === 'attention' && session && isOfferOnlyAttention(session)) return null
+  const text = chatTailText(activity, session)
+  if (text) return { mode: text.mode, label: text.label, detail: text.detail, since: fallbackSince }
+  if (activity) return { mode: 'note', label: activity.label, timerless: true }
   // NOTHING IS THE RIGHT ENDING (POD-993 round 3). There was an `idle` row here —
   // a dot, the word "Idle" and a clock counting since the last activity — and it
   // was the most common state of the tail, because most transcripts most of the

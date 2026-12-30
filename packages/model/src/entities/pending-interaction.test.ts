@@ -15,7 +15,7 @@ describe('whether Podium can answer an ask', () => {
     expect(typed('recovery', { reason: 'cache-miss' })).toBe(false)
     expect(typed('recovery', { reason: 'context-overflow' })).toBe(true)
     expect(typed('recovery', null)).toBe(true)
-    for (const kind of ['question', 'plan-approval', 'elicitation', 'login'] as const)
+    for (const kind of ['question', 'elicitation', 'login'] as const)
       expect(typed(kind), kind).toBe(true)
   })
 })

@@ -9,6 +9,7 @@
  */
 import { OVERSEER_ROLE, type SessionId, type UserId, usageLimitStop } from '@podium/model'
 import type { SessionStore } from '../../store'
+import { presentRowOf } from '../live-readings/session-now'
 import { isAwayNow } from './actor'
 import { troubleOf } from './watch-state'
 
@@ -45,14 +46,14 @@ export async function overseesNow(
 export async function overseerHoldsPushes(store: SessionStore, person: UserId): Promise<boolean> {
   const run = await store.overseer.openRun(person)
   if (!run?.sessionId) return false
-  const session = await store.sessions.getSession(run.sessionId)
+  const session = await presentRowOf(store, run.sessionId)
   return (
     session !== undefined &&
     session.status !== 'exited' &&
     !session.archived &&
     !session.deletedAt &&
-    session.agentState?.phase !== 'errored' &&
-    // A used-up plan can also stand as a menu, in phase `needs_user`.
+    session.agentState?.state !== 'error' &&
+    // A used-up plan can also stand as a menu, as a blocked agent.
     usageLimitStop(session.agentState) === undefined &&
     (await overseesNow(store, {
       sessionId: session.id,

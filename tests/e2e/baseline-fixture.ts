@@ -17,6 +17,7 @@ import {
   type SessionId,
 } from '@podium/model'
 import { inProcessMachinePrincipal } from '../../apps/server/src/live/gateway/daemon-mux'
+import { agentStateNow, newForm } from '../../apps/server/src/test-support/agent-state-body'
 import type { startServer } from '../../apps/server/src/test-support/enrolled-server'
 import { applySessionAgentState } from '../../apps/server/src/test-support/machine-reports'
 import { nameSessionRow } from '../../apps/server/src/test-support/session-name'
@@ -306,13 +307,15 @@ export async function seedBaseline(
     }
     // Let the agent's own hooks report first, then age the state so times look lived-in.
     if (s.says) await new Promise((resolve) => setTimeout(resolve, 900))
-    const reported = registry.live.sessions.sessions.get(sessionId)?.agentState
+    const reported = s.says ? await agentStateNow(registry.sessionStore, sessionId) : undefined
+    const state =
+      reported && reported.state !== 'unknown'
+        ? reported
+        : newForm({ ...s.state, nativeSubagentCount: 0, since: ago(s.minutes) })
     await applySessionAgentState(registry, principal.machine, {
       sessionId,
-      state: {
-        ...(s.says && reported ? reported : { ...s.state, nativeSubagentCount: 0 }),
-        since: ago(s.minutes),
-      },
+      state: { ...state, since: ago(s.minutes) },
+      observedAt: new Date().toISOString(),
     })
     baselineStories.delete(on.cwd)
     if (s.offer)

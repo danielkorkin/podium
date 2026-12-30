@@ -115,8 +115,14 @@ A placement is a machine id or the word `cloud`, with an optional sandbox choice
 - a task that is not started yet stores the wish (the task's placement), so it starts there later.
 
 Optional with `cloud`: `sandbox` (`task`, `own`, `parent` or a sandbox's id), `size` (`small` 2 vCPU 4 GB, `medium` 4/8, `large` 8/16; default `medium`)
-and `provider` (default: automatic). Size is offered in the picker's second line; the provider only
-in Settings and on the CLI.
+and `provider` (default: automatic). When several providers are configured, Provider appears
+beside Size for new sandboxes. A full provider still accepts starts and queues them. The picker
+remembers size and provider. Joining a sandbox uses its existing size and provider.
+
+Admins can drag a provider or press the arrow keys in Settings → Cloud. The synced workspace
+preference `sandboxProviderOrder` takes effect on the next start. Providers missing from the
+configuration are ignored, and new ones follow in operator order. An empty preference uses the
+operator order. Members see this list read-only.
 
 "Auto" stays the person's machines. Auto picks the cloud only when the workspace has cloud
 sandboxes and no usable machine for that agent and repository.
@@ -140,6 +146,11 @@ What the person sees is derived from those rows, never stored twice:
 | Getting the code | the clone is open |
 | Signing in | a login copy this session needs is open |
 | Starting `<agent>` | the run is open |
+
+A sandbox that is up and has not connected for the first time within three minutes has failed
+(`no-connection`): its starts end with "The sandbox started but did not connect to Podium." and
+Retry, on every client. Its runtime is given back, and Retry makes a new one. The reconcile job
+judges it (`judgeFirstConnection`), so the deadline survives a restart.
 
 Targets: sandbox to daemon online under 20 s from a warm host, under 60 s cold; wake under 15 s.
 
@@ -178,7 +189,7 @@ interface SandboxProvider {
   sandbox, so a test deployment never touches another one's sandboxes.
 - The control plane's durable operation worker is the only caller. Steps are recorded, so a crash
   never makes two sandboxes.
-- **Placement** walks the operator's ordered provider list and takes the first with room. A create
+- **Placement** walks the workspace order (§3.2) and takes the first with room. A create
   that fails for capacity moves on to the next one. A sandbox never changes its provider.
 - **Several hosts of our own** are one provider (`cloudkin`) with a host list. It places by free
   memory and disk, and a sandbox stays on its host.
@@ -193,13 +204,36 @@ way for every provider: `exec podium machine-key` prints the public key; it call
 trust root is the provider credential and the ref the control plane got from `create`. The rest is
 cloud-machines.md 5.1 and 5.8. A wake needs no enrollment.
 
+**Any image starts** (POD-9490). A release that raises the daemon wire used to stop every new
+sandbox until the images were rebuilt: the live directory refuses a daemon below the wire window,
+and a machine that never paired cannot update itself.
+
+- The enroll answer names the daemon release this server serves: `daemon: { version, installerUrl }`.
+  When the sandbox's Podium is another version, the control plane installs that one before the join,
+  with the installer the image recipe uses (`<origin>/updates/daemon/install.sh`, signature checked).
+- It does so for any other version, not only another wire. The daemon would update right after the
+  join anyway, and restart in the middle of the code download.
+- The installer runs in a home of its own. Only a complete Podium of the right version is swapped
+  in, by renames, so a cut at any point can be repeated. `~/.podium`, with the machine's key and the
+  managed agents, is not touched.
+- A sandbox that is current runs no further command: its version comes with its key.
+- After two failed installs the sandbox joins with what it has. Within the wire window it updates
+  itself as before; below it, the deadline of 3.3 ends the start.
+- **Not chosen: an update grant for a machine that is enrolled but not paired.** A machine checks a
+  deployment's release with the key it pins when it pairs. Before that every existing image refuses
+  the grant, so it would help only images made after such a change.
+- Left open: a release that switches between a sandbox's enrollment and its first connection. That
+  start ends at the deadline, and Retry works.
+
 ### 3.6 Image
 
 One recipe (`sandbox-image/` in podium-cloud) provisions any Debian or Ubuntu system: the Podium
 daemon of the deployment, every harness Podium can install unattended, git, gh, common toolchains,
 Docker, Chromium, the first-boot unit. Our own hosts bake it into a disk image; boat.dev bakes it
 into a saved snapshot. The recipe has a version; the control plane creates only from the current
-one. The daemon updates itself afterwards like any daemon.
+one. Its Podium may be older than the server's (3.5): that costs a new sandbox one download, so
+images are still rebuilt after a release, but nothing waits for it. The daemon updates itself
+afterwards like any daemon.
 
 ### 3.7 Credentials: any harness, any login
 
@@ -420,6 +454,31 @@ server does not have. A save that fails keeps the sandbox up.
 - Code: `apps/daemon/src/sandbox-work/`, and `saves.ts`, `end.ts` and `return.ts` in
   `apps/server/src/modules/cloud/`.
 
+### 3.10a Moving a chat that has no worktree
+
+A draft sits in the project folder itself. It moves like any other session, both ways (POD-9482).
+The project folder keeps its branch, commit and files on **both** machines; a move never resets one.
+
+| In the source's project folder | On the target |
+| --- | --- |
+| nothing uncommitted, no commit that neither the origin nor the target has | the agent goes on in the project folder there; its task has no worktree |
+| work | a new worktree on a branch of its own, both recorded on the task as after a start. A name somebody else uses gets `-2` |
+
+- **Whose files.** In a sandbox that only this agent uses, everything goes along: files, other local
+  branches with unpushed commits, and each stash as a branch. Any other project folder may hold
+  somebody else's changes. From there go the commits, and of the uncommitted files only those that
+  the agent's own edit tools wrote, read from its conversation. The rest stays, and the result names
+  it (`notice` of the `session.handoff` record; both apps show it until it is dismissed). A file the
+  agent wrote only through a shell command counts as the rest.
+- **What cannot move says so in the menu:** a harness that cannot travel, an agent without a
+  conversation, a folder in no known repository, a repository whose origin is a folder.
+- **Refused before anything is written:** a target whose copy of the repository has a folder as its
+  origin. Nothing says that it is the same repository, and a second clone would not be the folder
+  the person works in.
+- **A full disk** (`disk-full`) ends the move with that sentence. The target checks for 64 MB before
+  the agent is stopped; when space ends later, the agent goes on at the source.
+- Code: `apps/daemon/src/base-checkout-move.ts`, `apps/server/src/modules/sessions/handoff/`.
+
 ### 3.11 Project setup
 
 A project can carry `.podium/setup` (run once after the clone, 20 min limit) and `.podium/resume`
@@ -449,7 +508,7 @@ awake)", with "Put one to sleep". The control plane's quotas are the safety net.
   and agent that would lose it).
 - **Machines settings** do not list task sandboxes among the machines. Settings → Cloud shows them
   in one table (task, state, size, provider, last used), the default size, the sleep time, git
-  connections, and for admins the provider order.
+  connections, and the provider order.
 - **Phone:** the same picker row, chip, and Wake and Sleep.
 
 Words: "Cloud" for the place, "sandbox" for the thing. Never "runtime", "VM" or "provision".
@@ -459,7 +518,9 @@ Words: "Cloud" for the place, "sandbox" for the thing. Never "runtime", "VM" or 
 As cloud-machines.md section 9, plus:
 
 - `POST /v1/cloud-machines` body: `purpose: 'sandbox' | 'machine'`, `provider?: string`,
-  `labels: { issue?: string }`.
+  `providers?: string[]`, `labels: { issue?: string }`. A named provider wins. The list is the
+  workspace preference for automatic placement. Older control planes that explicitly reject
+  that field receive the same request without it under the same idempotency key.
 - `Runtime` gains `provider: string` and `imageVersion: string | null`.
 - `GET /v1/capabilities` gains `providers: { id, name, sizes, available, reason? }[]` and
   `image: { harnesses: string[] }`.

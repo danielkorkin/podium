@@ -62,7 +62,7 @@ import { PressableScale } from './PressableScale'
 
 const WEB = Platform.OS === 'web'
 
-type Picker = 'agent' | 'model' | 'effort' | 'machine' | 'size' | 'sandbox'
+type Picker = 'agent' | 'model' | 'effort' | 'machine' | 'size' | 'provider' | 'sandbox'
 /** A picker value with the caption its native menu row shows beneath it. */
 type CaptionedOption = NativePickerOption & { caption?: string }
 
@@ -100,10 +100,17 @@ export const LaunchConfigurationFields = observer(function LaunchConfigurationFi
   const taskBox = picker.pool && sandboxes(picker.pool).at(issue?.machineId)
   const cloud = choice === undefined ? !!(issue?.cloudPlace || taskBox) : choice !== null
   const selectedId = cloud ? CLOUD_PLACE : value.machineId
-  const sharing = sandboxOptions(picker, picker.pool, picker.place, adding, issue?.parentId)
+  const sharing = sandboxOptions(
+    picker,
+    picker.pool,
+    picker.place,
+    adding,
+    issue?.parentId,
+    issue?.machineId,
+  )
   const pickCloud = (place: CloudPlace) => {
     setChoice(place)
-    picker.remember(CLOUD_PLACE, place.size)
+    picker.remember(CLOUD_PLACE, place)
   }
   const pickMachine = (id: string) => {
     if (id === CLOUD_PLACE) return pickCloud(picker.place)
@@ -381,6 +388,15 @@ export const LaunchConfigurationFields = observer(function LaunchConfigurationFi
         const size = CLOUD_MACHINE_SIZES.find((key) => key === id)
         if (size) pickCloud({ ...picker.place, size })
       },
+    })
+  if (cloud && !sharing.existing && picker.provider)
+    rows.push({
+      key: 'provider',
+      label: 'Provider',
+      selected: picker.provider.value,
+      valueLabel: [picker.provider.label, picker.provider.caption].filter(Boolean).join(' · '),
+      options: picker.providerOptions,
+      select: (id) => pickCloud({ ...picker.place, provider: id || undefined }),
     })
   if (
     cloud &&

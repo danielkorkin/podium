@@ -11,6 +11,7 @@ import type { SessionId, UserId } from '@podium/model'
 import type { ApiServices } from '../../api-services'
 import type { SessionRow, SessionStore } from '../../store'
 import { type JobKind, type JobKinds, type JobRunContext, jobKinds } from '../jobs/kinds'
+import { presentRowOf } from '../live-readings/session-now'
 import {
   AFTER_LIMIT_JOB,
   type AfterLimitChoice,
@@ -74,7 +75,7 @@ async function runChoice(ctx: JobRunContext<AfterLimitChoice>, services: ApiServ
     const next = await lookAgain(store, sessionId, choice, Date.now())
     return await ctx.commit(async () => await leaveNext(store, sessionId, next), 'done')
   }
-  const row = await store.sessions.getSession(sessionId)
+  const row = await presentRowOf(store, sessionId)
   const stop = stopOf(row)
   // It went on, was archived or deleted, or stopped again: that stop has its own offer.
   if (!row?.ownerUserId || stop?.since !== choice.stop) return 'drop'

@@ -28,6 +28,7 @@ import {
   asUserId,
   type HostMetricsWire,
   type MachineId,
+  savedOfAgentState,
   type TranscriptItem,
   type UserId,
 } from '@podium/model'
@@ -53,7 +54,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userClientPrincipal } from '../gateway/client-principal'
 import { type ClientConn, ClientRegistry } from '../gateway/client-registry'
 import { createDaemonTopicIngress } from '../gateway/topic-ingress'
-import { daemonTopicProducer, type TopicProducers, TopicRouting } from '../gateway/topic-routing'
+import {
+  agentDetailProducer,
+  daemonTopicProducer,
+  type TopicProducers,
+  TopicRouting,
+} from '../gateway/topic-routing'
 import { MurmurLabelTopic } from '../modules/concertmaster/labels/murmur-labels'
 import { DesktopTopic } from '../modules/desktop/topic'
 import { CheckoutPortsTopic } from '../modules/hosts/ports-topic'
@@ -64,7 +70,11 @@ import { AccountQuotaTopic, AccountUsageTopic } from '../modules/quota-history/q
 import { type SessionLiveKind, SessionLiveTopics } from '../modules/sessions/live-topics'
 import { Session } from '../modules/sessions/session'
 import { SELF_HOSTED_WORKSPACE_ID } from '../self-hosted-workspace'
-import type { SavedSessionActivityRow, SavedSessionContextUseRow } from '../store/saved-readings'
+import type {
+  SavedSessionActivityRow,
+  SavedSessionAgentStateRow,
+  SavedSessionContextUseRow,
+} from '../store/saved-readings'
 
 export const MACHINE = asMachineId('m-conformance')
 export const OTHER_MACHINE = asMachineId('m-other')
@@ -516,6 +526,7 @@ export async function createTopicWorld(
   // session's machine is attached.
   const savedActivity = new Map<string, SavedSessionActivityRow>()
   const savedContext = new Map<string, SavedSessionContextUseRow>()
+  const savedState = new Map<string, SavedSessionAgentStateRow>()
   let activityReading = 0
   const savedReadings = new SavedReadings({
     repository: {
@@ -533,6 +544,21 @@ export async function createTopicWorld(
         })
         return true
       },
+      saveSessionAgentState: async (sessionId, value, observedAt, machineId) => {
+        savedState.set(sessionId, {
+          sessionId,
+          value,
+          observedAt,
+          machineId,
+          savedAt: 0,
+          session: { status: 'live', machineId: MACHINE, deleted: false },
+          linkHolder: undefined,
+        })
+        return true
+      },
+      sessionAgentStates: async (ids) =>
+        new Map(ids.flatMap((id) => (savedState.has(id) ? [[id, savedState.get(id)!]] : []))),
+      sessionsPresent: async () => [],
       sessionContextUses: async (ids) =>
         new Map(ids.flatMap((id) => (savedContext.has(id) ? [[id, savedContext.get(id)!]] : []))),
       saveSessionActivity: async (sessionId, value, observedAt, machineId) => {
@@ -553,6 +579,12 @@ export async function createTopicWorld(
     links: { linkedHere: () => daemon.connected, holder: undefined },
     publish: (topic, id, value) => topics.publish(topic, id, value),
     defer: (fn) => void Promise.resolve().then(fn),
+  })
+  const agentDetail = agentDetailProducer({
+    machineOf: (id) => (id === SESSION ? MACHINE : undefined),
+    supportsTopics: () => daemon.connected && daemon.topics,
+    send: (_machine, frame) => daemon.receive(frame),
+    publish: (id, value) => topics.publish('session.agentDetail', id, value),
   })
   // POD-7526: a session's desktop, produced by the session's machine.
   const desktopTopic = new DesktopTopic({
@@ -596,6 +628,7 @@ export async function createTopicWorld(
       snapshot: (id) => portsTopic.snapshot(id),
       machineOf: (id) => portsTopic.machineOf(id),
     }),
+    'session.agentDetail': counted('session.agentDetail', agentDetail),
     'session.murmurLabel': counted('session.murmurLabel', {
       start: (id) => murmurTopic.start(id),
       stop: (id) => murmurTopic.stop(id),
@@ -618,6 +651,10 @@ export async function createTopicWorld(
     'session.contextUse': counted(
       'session.contextUse',
       savedReadings.producer('session.contextUse'),
+    ),
+    'session.agentState': counted(
+      'session.agentState',
+      savedReadings.producer('session.agentState'),
     ),
     'machine.condition': counted('machine.condition', {
       snapshot: (id) => conditions.snapshot(asMachineId(id)),
@@ -682,6 +719,7 @@ export async function createTopicWorld(
   const ingress = createDaemonTopicIngress({
     producers,
     sinks: {
+      'session.agentDetail': (_machine, payload, id) => agentDetail.receive(id, payload),
       'checkout.changed': (_machine, payload, id) =>
         topics.publish('checkout.changed', id, payload),
       'checkout.ports': (_machine, payload, id) =>
@@ -713,7 +751,9 @@ export async function createTopicWorld(
                   ? desktopSample(sample)
                   : parseTopicKey(key ?? '')?.kind === 'checkout.ports'
                     ? portsSample(sample)
-                    : sample,
+                    : parseTopicKey(key ?? '')?.kind === 'session.agentDetail'
+                      ? { line: 'Read file-' + sample.memory.availableBytes, tasks: [] }
+                      : sample,
         })
       } else {
         // The pre-topics `hostMetrics` frame: the same sink, the old envelope.
@@ -779,6 +819,15 @@ export async function createTopicWorld(
           MACHINE,
         )
         await savedReadings.changed('session.contextUse', SESSION)
+        const state = activityReading % 2 === 1 ? ('working' as const) : ('idle' as const)
+        await savedReadings.saveReading(
+          'session.agentState',
+          SESSION,
+          savedOfAgentState({ state, since: at }, at),
+          at,
+          MACHINE,
+        )
+        await savedReadings.changed('session.agentState', SESSION)
       },
     },
     preview: {
@@ -958,6 +1007,7 @@ export async function createTopicWorld(
     },
     async detachDaemon() {
       daemon.linkDown()
+      agentDetail.disconnected(daemon.machineId)
       installMetrics(daemon.machineId, undefined)
       conditions.changed(daemon.machineId)
       await settle()

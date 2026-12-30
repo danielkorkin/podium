@@ -38,7 +38,7 @@ import {
   type AgentInventory,
   AgentKind,
   type AgentQuotaWire,
-  type AgentRuntimeState,
+  type AgentState,
   asSessionId,
   type CredentialId,
   CredentialIdField,
@@ -65,6 +65,7 @@ import { listCredentials } from '../credentials/list'
 import { credentialRefusedError } from '../credentials/refusal-error'
 import type { JobKindRef } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
+import { type PresentRow, presentRowOf } from '../live-readings/session-now'
 import { onCommandEnded } from '../machine-commands'
 import type { MessageDeliveryService } from '../messages/service'
 import type { MessageWriter } from '../messages/writer'
@@ -300,8 +301,8 @@ async function workedSince(
 export async function waitByDefault(
   store: SessionStore,
   sessionId: SessionId,
-  prev: AgentRuntimeState | undefined,
-  next: AgentRuntimeState,
+  prev: AgentState | undefined,
+  next: AgentState,
   now: number,
 ): Promise<void> {
   const stop = usageLimitStop(next)
@@ -351,7 +352,7 @@ export async function lookAgain(
   note: Extract<AfterLimitChoice, { do: 'settled' }>,
   now: number,
 ): Promise<NextChoice> {
-  const row = await store.sessions.getSession(sessionId)
+  const row = await presentRowOf(store, sessionId)
   const stop = stopOf(row)
   const worked =
     note.sentAtRev !== undefined && (await workedSince(store, sessionId, note.sentAtRev))
@@ -503,7 +504,7 @@ const canResume = (row: SessionRow): boolean => row.resumeValue !== null
 const isRunning = (row: SessionRow): boolean => row.status === 'live' || row.status === 'starting'
 
 /** The used-up plan a session is stopped on, from its row. */
-export function stopOf(row: SessionRow | undefined): UsageLimitStop | undefined {
+export function stopOf(row: PresentRow | undefined): UsageLimitStop | undefined {
   if (!row || row.deletedAt || row.archived || row.agentKind === 'shell') return undefined
   return usageLimitStop(row.agentState)
 }
@@ -517,7 +518,7 @@ export async function limitOffer(
   sessionId: SessionId,
   now: number,
 ): Promise<LimitOffer | null> {
-  const row = await store.sessions.getSession(sessionId)
+  const row = await presentRowOf(store, sessionId)
   const stop = stopOf(row)
   if (!row?.ownerUserId || !stop) return null
   const owner = row.ownerUserId
@@ -702,7 +703,7 @@ export async function chooseAfterLimit(
     }
     return {}
   }
-  const row = await store.sessions.getSession(sessionId)
+  const row = await presentRowOf(store, sessionId)
   const stop = stopOf(row)
   if (!row?.ownerUserId || stop?.since !== input.stop) {
     throw refused('This session is no longer stopped on that limit.')

@@ -1,13 +1,13 @@
-import { omitGone } from './lookup'
 import { asMachineId } from '@podium/model/browser'
-import { expect, it } from 'vitest'
 import { autorun, Reaction } from 'mobx'
+import { expect, it } from 'vitest'
 import { ARM_CODE, insideArm, measureWork } from '../../../tests/worklist/harness/src/work-meter'
 import { enableDebugNames } from './debug-name'
+import { omitGone } from './lookup'
 import { MobxPool } from './pool'
 import { settingsOwnerFixture } from './settings-owner-fixture'
-import { SettingsSource } from './settings-source'
 import type { SettingsRows } from './settings-schema'
+import { SettingsSource } from './settings-source'
 import type { RowRecord } from './shared/source'
 
 enableDebugNames()
@@ -19,33 +19,75 @@ const stamp = '2026-10-03T12:00:00Z'
  * while standalone worktree rows, external roots and session history grow. */
 function fixture(scale: 1 | 4) {
   const worktrees = Array.from({ length: 128 * scale }, (_, index) => ({
-    path: `/external/worktree-${index}`, branch: 'main',
+    path: `/external/worktree-${index}`,
+    branch: 'main',
   }))
   const repos: SettingsRows['settingsRepository'][] = [
-    { path: '/project', machineId: asMachineId('host'), kind: 'repository', branch: 'main', worktrees },
-    { path: '/other', machineId: asMachineId('host'), kind: 'repository', branch: 'main', worktrees: [] },
-    ...worktrees.map(tree => ({ ...tree, machineId: asMachineId('host'), kind: 'worktree' as const, worktrees: [] })),
+    {
+      path: '/project',
+      machineId: asMachineId('host'),
+      kind: 'repository',
+      branch: 'main',
+      worktrees,
+    },
+    {
+      path: '/other',
+      machineId: asMachineId('host'),
+      kind: 'repository',
+      branch: 'main',
+      worktrees: [],
+    },
+    ...worktrees.map((tree) => ({
+      ...tree,
+      machineId: asMachineId('host'),
+      kind: 'worktree' as const,
+      worktrees: [],
+    })),
   ]
-  const machines: SettingsRows['settingsMachine'][] = [{
-    id: asMachineId('host'), name: 'Host', hostname: 'host', online: true,
-    lastSeenAt: stamp, use: 'granted', availability: { daemon: true, server: false, supervisor: false, epoch: 'test' },
-    serviceAssignment: { server: false, agentExecution: true },
-  }]
+  const machines: SettingsRows['settingsMachine'][] = [
+    {
+      id: asMachineId('host'),
+      name: 'Host',
+      hostname: 'host',
+      online: true,
+      lastSeenAt: stamp,
+      use: 'granted',
+      availability: { daemon: true, server: false, supervisor: false, epoch: 'test' },
+      serviceAssignment: { server: false, agentExecution: true },
+    },
+  ]
   // Repositories and machines are checkout and machine records (POD-6644).
   const settings = settingsOwnerFixture({ repos, machines: machines as never })
   const owner = settings.owner
   const pool = new MobxPool({ selectedIssueId: null, coarseNow: Date.parse(stamp) }, undefined, {
-    load: () => undefined, schedule: () => () => {},
+    load: () => undefined,
+    schedule: () => () => {},
   })
-  pool.sources.register(['settingsCatalog', 'settingsRepository', 'settingsMachine'], new SettingsSource(owner))
-  const session = (id: string, cwd: string, lastActiveAt = old): RowRecord => ({
-    kind: 'session', id, value: { sessionId: id, cwd, lastActiveAt, createdAt: old,
-      agentKind: 'codex', status: 'live', archived: false },
-  } as RowRecord)
-  pool.apply({ type: 'replace', rows: [
-    session('visible', worktrees[0]!.path, stamp),
-    ...worktrees.map((tree, index) => session(`history-${index}`, tree.path)),
-  ] })
+  pool.sources.register(
+    ['settingsCatalog', 'settingsRepository', 'settingsMachine'],
+    new SettingsSource(owner),
+  )
+  const session = (id: string, cwd: string, activityAt = old): RowRecord =>
+    ({
+      kind: 'session',
+      id,
+      value: {
+        sessionId: id,
+        cwd,
+        activityAt,
+        createdAt: old,
+        agentKind: 'codex',
+        status: 'live',
+        archived: false,
+      },
+    }) as RowRecord
+  pool.apply({
+    type: 'replace',
+    rows: [
+      session('visible', worktrees[0]!.path, stamp),
+      ...worktrees.map((tree, index) => session(`history-${index}`, tree.path)),
+    ],
+  })
   // After the replace (which installs the whole pool): my machines (POD-6644).
   settings.seed(pool)
   return { pool, repos, settings, session }
@@ -56,28 +98,49 @@ async function measured(scale: 1 | 4, demand: boolean) {
   // Retain scalar query demand without running a downstream reader on writes.
   // The measured arm is only pool.apply, including its invalidation work.
   let invalidations = 0
-  const observer = new Reaction('probe:activity', () => { invalidations++ })
-  const questions = f.repos.filter(repo => repo.kind === 'repository').map(repo => ({
-    kind: 'commandRootActivity' as const, roots: [repo.path, ...repo.worktrees.map(tree => tree.path)],
-  }))
-  if (demand) observer.track(() => {
-    for (const question of questions) f.pool.queries.activity(question)
+  const observer = new Reaction('probe:activity', () => {
+    invalidations++
   })
+  const questions = f.repos
+    .filter((repo) => repo.kind === 'repository')
+    .map((repo) => ({
+      kind: 'commandRootActivity' as const,
+      roots: [repo.path, ...repo.worktrees.map((tree) => tree.path)],
+    }))
+  if (demand)
+    observer.track(() => {
+      for (const question of questions) f.pool.queries.activity(question)
+    })
   try {
-    const heartbeat = await measureWork(async () => {
-      insideArm(() => f.pool.apply({ type: 'update', rows: [
-        f.session('visible', f.repos[0]!.worktrees[0]!.path, '2026-10-04T12:00:00Z'),
-      ] }))
-    }, { pool: f.pool })
-    expect(omitGone(f.pool.row('session', 'visible'))).toMatchObject({ lastActiveAt: '2026-10-04T12:00:00Z' })
+    const heartbeat = await measureWork(
+      async () => {
+        insideArm(() =>
+          f.pool.apply({
+            type: 'update',
+            rows: [f.session('visible', f.repos[0]!.worktrees[0]!.path, '2026-10-04T12:00:00Z')],
+          }),
+        )
+      },
+      { pool: f.pool },
+    )
+    expect(omitGone(f.pool.row('session', 'visible'))).toMatchObject({
+      activityAt: '2026-10-04T12:00:00Z',
+    })
     expect(f.pool.queries.activity(questions[0]!)).toBe(Date.parse('2026-10-04T12:00:00Z'))
     expect(invalidations).toBe(demand ? 1 : 0)
     return heartbeat.work
-  } finally { observer.dispose(); f.pool.dispose() }
+  } finally {
+    observer.dispose()
+    f.pool.dispose()
+  }
 }
 
-it.each([false, true])('keeps one apply heartbeat flat at 1x/4x (retained demand: %s)', async demand => {
-  const one = await measured(1, demand), four = await measured(4, demand)
+it.each([
+  false,
+  true,
+])('keeps one apply heartbeat flat at 1x/4x (retained demand: %s)', async (demand) => {
+  const one = await measured(1, demand),
+    four = await measured(4, demand)
   console.info('[pool apply heartbeat work]', JSON.stringify({ demand, one, four }))
   expect(four.elementsBy[ARM_CODE]).toBeLessThanOrEqual(one.elementsBy[ARM_CODE]!)
   expect(four.rows).toBe(one.rows)
@@ -85,17 +148,30 @@ it.each([false, true])('keeps one apply heartbeat flat at 1x/4x (retained demand
   expect(four.derivations).toBe(0)
 }, 120_000)
 
-const session = (id: string, cwd: string, patch: object = {}): RowRecord => ({
-  kind: 'session', id,
-  value: { sessionId: id, cwd, createdAt: old, lastActiveAt: stamp,
-    agentKind: 'codex', status: 'live', archived: false, ...patch },
-} as RowRecord)
+const session = (id: string, cwd: string, patch: object = {}): RowRecord =>
+  ({
+    kind: 'session',
+    id,
+    value: {
+      sessionId: id,
+      cwd,
+      createdAt: old,
+      activityAt: stamp,
+      agentKind: 'codex',
+      status: 'live',
+      archived: false,
+      ...patch,
+    },
+  }) as RowRecord
 
 function suppliedPool(rows: RowRecord[]) {
   const pool = new MobxPool({ selectedIssueId: null, coarseNow: Date.parse(stamp) }, undefined, {
-    load: () => undefined, schedule: () => () => {},
+    load: () => undefined,
+    schedule: () => () => {},
   })
-  const apply = (event: Parameters<MobxPool['apply']>[0]) => { pool.apply(event) }
+  const apply = (event: Parameters<MobxPool['apply']>[0]) => {
+    pool.apply(event)
+  }
   apply({ type: 'replace', rows })
   return { pool, apply }
 }
@@ -103,7 +179,12 @@ function suppliedPool(rows: RowRecord[]) {
 it('tracks only addressed activity paths, exact matches and agent membership', () => {
   const f = suppliedPool([session('moving', '/target/child', { agentKind: 'shell' })])
   const base = { kind: 'commandRootActivity' as const, roots: ['/target'] }
-  const values = { within: [] as number[], exact: [] as number[], agents: [] as number[], other: [] as number[] }
+  const values = {
+    within: [] as number[],
+    exact: [] as number[],
+    agents: [] as number[],
+    other: [] as number[],
+  }
   const stops = [
     autorun(() => values.within.push(f.pool.queries.activity(base))),
     autorun(() => values.exact.push(f.pool.queries.activity({ ...base, match: 'exact' }))),
@@ -117,7 +198,12 @@ it('tracks only addressed activity paths, exact matches and agent membership', (
     expect(values.agents).toEqual([0])
     update(session('moving', '/target/child', { agentKind: 'shell', title: 'Renamed' }))
     expect(values.within).toHaveLength(1)
-    update(session('moving', '/target/child', { agentKind: 'shell', lastActiveAt: '2027-01-01T00:00:00Z' }))
+    update(
+      session('moving', '/target/child', {
+        agentKind: 'shell',
+        activityAt: '2027-01-01T00:00:00Z',
+      }),
+    )
     expect(values.within.at(-1)).toBe(Date.parse('2027-01-01T00:00:00Z'))
     expect(values.exact).toEqual([0])
     expect(values.agents).toEqual([0])
@@ -134,13 +220,18 @@ it('tracks only addressed activity paths, exact matches and agent membership', (
     expect(values.within.at(-1)).toBe(Date.parse(stamp))
     update({ kind: 'session', id: 'replacement', value: undefined })
     expect(values.within.at(-1)).toBe(0)
-  } finally { for (const stop of stops) stop(); f.pool.dispose() }
+  } finally {
+    for (const stop of stops) stop()
+    f.pool.dispose()
+  }
 })
 
-it.each(['/repo', '/repo/', '/'])('refreshes open readers of the root %s', root => {
+it.each(['/repo', '/repo/', '/'])('refreshes open readers of the root %s', (root) => {
   const f = suppliedPool([session('one', '/repo/child')])
   const question = { kind: 'commandRootActivity' as const, roots: [root] }
-  const activity: number[] = [], agents: number[] = [], present: boolean[] = []
+  const activity: number[] = [],
+    agents: number[] = [],
+    present: boolean[] = []
   const stops = [
     autorun(() => activity.push(f.pool.queries.activity(question))),
     autorun(() => agents.push(f.pool.queries.activity({ ...question, agentsOnly: true }))),
@@ -148,7 +239,7 @@ it.each(['/repo', '/repo/', '/'])('refreshes open readers of the root %s', root 
   ]
   const later = '2027-01-01T00:00:00Z'
   try {
-    f.apply({ type: 'update', rows: [session('one', '/repo/child', { lastActiveAt: later })] })
+    f.apply({ type: 'update', rows: [session('one', '/repo/child', { activityAt: later })] })
     expect(activity).toEqual([Date.parse(stamp), Date.parse(later)])
     expect(agents).toEqual([Date.parse(stamp), Date.parse(later)])
     f.apply({ type: 'update', rows: [{ kind: 'session', id: 'one', value: undefined }] })
@@ -157,21 +248,34 @@ it.each(['/repo', '/repo/', '/'])('refreshes open readers of the root %s', root 
     f.apply({ type: 'update', rows: [session('one', '/repo/child')] })
     expect(activity.at(-1)).toBe(Date.parse(stamp))
     expect(present).toEqual([true, false, true])
-  } finally { for (const stop of stops) stop(); f.pool.dispose() }
+  } finally {
+    for (const stop of stops) stop()
+    f.pool.dispose()
+  }
 })
 
 it('restores activity subscriptions when a parked session becomes visible', () => {
   const resume = { kind: 'codex-thread', value: 'activity-twins' }
-  const parked = session('parked', '/target/child', { resume, issueId: 'selected', status: 'exited', stoppedAt: old })
+  const parked = session('parked', '/target/child', {
+    resume,
+    issueId: 'selected',
+    status: 'exited',
+    stoppedAt: old,
+  })
   const winner = session('winner', '/other', { resume, issueId: 'selected', status: 'hibernated' })
   const f = suppliedPool([parked, winner])
   const values: number[] = []
-  const stop = autorun(() => values.push(f.pool.queries.activity({ kind: 'commandRootActivity', roots: ['/target'] })))
+  const stop = autorun(() =>
+    values.push(f.pool.queries.activity({ kind: 'commandRootActivity', roots: ['/target'] })),
+  )
   try {
     expect(values).toEqual([0])
     f.apply({ type: 'update', rows: [{ kind: 'session', id: 'winner', value: undefined }] })
     expect(values.at(-1)).toBe(Date.parse(stamp))
     f.apply({ type: 'update', rows: [winner] })
     expect(values.at(-1)).toBe(0)
-  } finally { stop(); f.pool.dispose() }
+  } finally {
+    stop()
+    f.pool.dispose()
+  }
 })

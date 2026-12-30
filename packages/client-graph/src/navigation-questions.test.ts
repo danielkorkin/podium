@@ -40,7 +40,7 @@ const session = (id: string, cwd = '/old', patch: object = {}): RowRecord =>
       archived: true,
       agentKind: 'codex',
       createdAt: old,
-      lastActiveAt: old,
+      activityAt: old,
       ...patch,
     },
   }) as RowRecord
@@ -172,8 +172,8 @@ it('keeps the loading port addressed before the pool import resolves', () => {
   }
 })
 
-it('anchors archived/shell sessions with invalid timestamps and releases addressed path observers', () => {
-  const f = fixture([session('anchor', '/unlisted/sub', { agentKind: 'shell', lastActiveAt: '' })])
+it('anchors an archived shell with an invalid timestamp and releases addressed path observers', () => {
+  const f = fixture([session('anchor', '/unlisted/sub', { agentKind: 'shell', activityAt: '' })])
   let value = false,
     runs = 0
   const stop = autorun(() => {
@@ -192,7 +192,7 @@ it('anchors archived/shell sessions with invalid timestamps and releases address
       rows: [
         session('anchor', '/unlisted/sub', {
           agentKind: 'shell',
-          lastActiveAt: old,
+          activityAt: old,
         }),
       ],
     })
@@ -227,7 +227,7 @@ it('updates folder activity for a nested agent at the filesystem root and a trai
     expect(seen.at(-1)).toEqual([Date.parse(old), Date.parse(old), 0])
     f.publish({
       type: 'update',
-      rows: [session('agent', '/repo/src', { archived: false, lastActiveAt: later })],
+      rows: [session('agent', '/repo/src', { archived: false, activityAt: later })],
     })
     expect(seen.at(-1)).toEqual([Date.parse(later), Date.parse(later), 0])
     f.publish({ type: 'update', rows: [session('agent', '/repository', { archived: false })] })
@@ -256,7 +256,7 @@ it('reports changed topology keys, first sight, eviction and cold collapse swaps
     expect(deltas).toEqual([])
     f.publish({
       type: 'update',
-      rows: [session('a', '/old', { ...twin, status: 'hibernated', lastActiveAt: '2020-01-02' })],
+      rows: [session('a', '/old', { ...twin, status: 'hibernated', activityAt: '2020-01-02' })],
     })
     const changes = deltas.flatMap((delta) => delta.sessions)
     expect(changes).toEqual(
@@ -410,7 +410,7 @@ it('keeps one move, fallback, path lookup and unrelated heartbeat flat at 1x/4x'
               rows: [
                 session('history-0', '/foreign-0', {
                   displayRef: 'POD-2-A',
-                  lastActiveAt: '2020-01-02',
+                  activityAt: '2020-01-02',
                 }),
               ],
             })

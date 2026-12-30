@@ -88,7 +88,7 @@ describe('the stop a session is in', () => {
     const detail = "You've hit your session limit · resets 5am (America/New_York)"
     expect(
       usageLimitStop({
-        phase: 'errored',
+        state: 'error',
         since,
         error: { class: 'rate_limit', retryable: true, detail },
       }),
@@ -96,22 +96,22 @@ describe('the stop a session is in', () => {
   })
   it('is not an overload, a short limit or a plain question', () => {
     const errored = (error: { class: string; retryable: boolean; detail?: string }) =>
-      usageLimitStop({ phase: 'errored', since, error })
+      usageLimitStop({ state: 'error', since, error })
     expect(errored({ class: 'overloaded', retryable: true, detail: 'Overloaded' })).toBeUndefined()
     expect(errored({ class: 'rate_limit', retryable: true, detail: '429' })).toBeUndefined()
     expect(
       usageLimitStop({
-        phase: 'needs_user',
+        state: 'blocked',
         since,
         need: { kind: 'question', summary: 'Which one?' },
       }),
     ).toBeUndefined()
-    expect(usageLimitStop({ phase: 'idle', since })).toBeUndefined()
+    expect(usageLimitStop({ state: 'idle', since })).toBeUndefined()
   })
   it('is Codex’s own menu, marked as one', () => {
     const summary = "You've hit your usage limit (try again at 8:42 PM)"
     expect(
-      usageLimitStop({ phase: 'needs_user', since, need: { kind: 'question', summary } }),
+      usageLimitStop({ state: 'blocked', since, need: { kind: 'question', summary } }),
     ).toEqual({ since, text: summary, menu: true })
   })
 })

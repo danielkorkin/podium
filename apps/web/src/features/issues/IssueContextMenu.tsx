@@ -12,6 +12,8 @@ import { issueWrites } from '@podium/commands/issues-synced'
 import {
   asIssueId,
   CLOUD_PLACE,
+  type CloudPlace,
+  cloudHandoffRejection,
   DEFER_NEXT_MESSAGE,
   type IssueId,
   type IssueStage,
@@ -266,6 +268,14 @@ export const IssueContextMenu = observer(function IssueContextMenu({
       : null
   const handoffSession = handoff && 'session' in handoff ? handoff.session : null
   const cloudTarget = cloudHandoff(handoffSession)
+  const cloudRefused =
+    cloudTarget && handoffSession
+      ? cloudHandoffRejection(
+          handoffSession,
+          reposToViews(targets && targets !== LOADING ? targets.repos : repos),
+          first,
+        )
+      : undefined
   const handoffCandidates =
     handoff && 'availability' in handoff && !handoff.availability.blocker
       ? handoff.availability.candidates
@@ -283,13 +293,18 @@ export const IssueContextMenu = observer(function IssueContextMenu({
   }
 
   // A `session.handoff` effect record (POD-6422); the hook tells how it ended.
-  const handoffTo = (machineId: Placement, machineName: string): void => {
+  const handoffTo = (machineId: Placement, machineName: string, place?: CloudPlace): void => {
     if (!handoffSession) return
     onClose()
-    handOff(handoffSession.sessionId, machineId, {
-      session: sessionDisplayName(handoffSession),
-      machine: machineName,
-    })
+    handOff(
+      handoffSession.sessionId,
+      machineId,
+      {
+        session: sessionDisplayName(handoffSession),
+        machine: machineName,
+      },
+      place,
+    )
   }
 
   // Every one of these is optimistic + outboxed (POD-781). The menu serves the
@@ -640,7 +655,12 @@ export const IssueContextMenu = observer(function IssueContextMenu({
         {entry.id === 'handoff' && cloudTarget && (
           <CloudHandoffItem
             hint={cloudTarget.hint}
-            onSelect={() => handoffTo(CLOUD_PLACE, cloudTarget.label)}
+            refused={
+              cloudRefused && handoffSession
+                ? handoffRejectionText(cloudRefused, handoffSession.agentKind)
+                : undefined
+            }
+            onSelect={(place) => handoffTo(CLOUD_PLACE, cloudTarget.label, place)}
           />
         )}
         {sub === entry.id && submenuItems(entry)}

@@ -303,6 +303,7 @@ export const MACHINE_ID_SITES: readonly string[] = [
   'repos.machine_id',
   'sandbox_saves.machine_id',
   'session_activity.machine_id',
+  'session_agent_state.machine_id',
   'session_context_use.machine_id',
   // Each session's parking facts, kept for its machine (POD-7681).
   'session_parking_facts.machine_id',

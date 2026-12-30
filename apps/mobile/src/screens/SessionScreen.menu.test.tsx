@@ -1,5 +1,5 @@
+import { type SessionFixture as SessionView, storedSession } from '@podium/client-core/demo'
 import type { IssueViewModel } from '@podium/client-core/replica'
-import type { SessionView } from '@podium/client-core/session-values'
 import { chatContextReadStats } from '@podium/client-graph/chat-context'
 import { omitGone } from '@podium/client-graph/lookup'
 import type { MobxPool } from '@podium/client-graph/pool'
@@ -106,20 +106,20 @@ const { useMobilePool, useMobilePoolProjection } = await import('../client/mobil
 
 const vesselId = asIssueId('vessel')
 
-const session = (patch: Partial<SessionView> = {}): SessionView =>
-  ({
+const session = (patch: Partial<SessionView> = {}) =>
+  storedSession({
     agentKind: 'claude-code',
     cwd: '/home/dev/podium',
     status: 'live',
     createdAt: '2026-08-27T10:00:00.000Z',
-    lastActiveAt: '2026-08-27T10:00:00.000Z',
+    activityAt: '2026-08-27T10:00:00.000Z',
     origin: { kind: 'spawn' },
     archived: false,
     title: 'Draft agent',
     issueId: vesselId,
     sessionId: asSessionId('sess_menu'),
     ...patch,
-  }) as unknown as SessionView
+  } as unknown as SessionView)
 
 const vessel = (patch: Partial<IssueViewModel> = {}): IssueViewModel =>
   ({
@@ -453,6 +453,24 @@ describe('addressed phone menu demand', () => {
   })
 })
 
+it('protects End Session and hides Hibernate during a working turn with an offer', async () => {
+  await renderWithMobileStore(<SessionScreen />, {
+    sessions: [
+      session({
+        resumable: true,
+        agentState: { phase: 'working', since: '2026-10-10T10:00:00Z', nativeSubagentCount: 0 },
+        offer: { message: 'Review', actions: [], createdAt: '2026-10-10T10:00:00Z' },
+      }),
+    ],
+    issues: [vessel({ isDraftVessel: false })],
+  })
+  fireEvent.click(await screen.findByLabelText('Session actions'))
+  const end = await screen.findByLabelText('End session')
+  expect(screen.queryByLabelText('Hibernate')).toBeNull()
+  fireEvent.click(end)
+  expect(await screen.findByText('End this session?')).toBeTruthy()
+})
+
 describe('session menu snooze from the acting user home', () => {
   const active = vessel({ isDraftVessel: false, worktreePath: '/tmp/wt/vessel' })
   const personal = (snoozedUntil?: string | null) => ({
@@ -562,6 +580,35 @@ it('names the task and the agent in the web header, never the model', async () =
   expect(screen.queryByText(/haiku/i)).toBeNull()
 })
 
+it('offers size and provider before moving a phone session to Cloud', async () => {
+  const machineId = asMachineId('laptop')
+  await renderWithMobileStore(<SessionScreen />, {
+    api: {
+      cloud: {
+        capabilities: {
+          query: async () => ({
+            enabled: true,
+            sizes: ['medium'],
+            providers: [
+              { id: 'a', name: 'First', sizes: ['medium'], state: 'connected' },
+              { id: 'b', name: 'Second', sizes: ['medium'], state: 'at-capacity' },
+            ],
+          }),
+        },
+      },
+    },
+    sessions: [session({ machineId, harnessHandoff: true, resumable: true })],
+    issues: [vessel({ worktreePath: '/repo/.worktrees/feature' })],
+    machines: [{ id: machineId, name: 'Laptop', online: true } as never],
+  })
+  fireEvent.click(await screen.findByLabelText('Session actions'))
+  fireEvent.click(await screen.findByText('Move to Cloud'))
+  expect(await screen.findByLabelText(/Size, Medium/)).toBeTruthy()
+  fireEvent.click(screen.getByLabelText(/Provider, Automatic/))
+  fireEvent.click(await screen.findByRole('button', { name: 'Second' }))
+  expect(await screen.findByLabelText(/Provider, Second/)).toBeTruthy()
+})
+
 it('offers a running sandbox move and shows a conversation failure on the phone', async () => {
   const machineId = asMachineId('helper')
   const submit = vi.fn(async () => ({
@@ -572,7 +619,7 @@ it('offers a running sandbox move and shows a conversation failure on the phone'
   }))
   const app = await renderWithMobileStore(<SessionScreen />, {
     api: { sync: { submit: { mutate: submit } } },
-    sessions: [session({ machineId, harnessHandoff: true })],
+    sessions: [session({ machineId, harnessHandoff: true, resumable: true })],
     issues: [vessel()],
     machines: [{ id: machineId, name: 'Invoices', online: true } as never],
   })
@@ -618,9 +665,53 @@ it('offers a running sandbox move and shows a conversation failure on the phone'
   await act(async () => app.replica.applySnapshot('effects', []))
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+  // A move that ended well may have left something behind (POD-9482).
+  const notice = '1 uncommitted file stayed on laptop: notes.txt.'
+  const at = new Date().toISOString()
+  act(() =>
+    app.replica.applySnapshot('effects', [
+      {
+        id: 'eff_done',
+        kind: 'session.handoff',
+        target: { kind: 'session', id: 'sess_menu' },
+        input: { machineId },
+        cancelRequested: false,
+        effect: { status: 'succeeded', attempts: 1 },
+        result: { ok: true, notice },
+        createdBy: 'user:test',
+        createdAt: at,
+        updatedAt: at,
+        revision: 1,
+      } as never,
+    ]),
+  )
+  expect(await screen.findByText(notice)).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
   fireEvent.click(await screen.findByLabelText(/Cloud ·/))
   fireEvent.click(await screen.findByLabelText('Move to a machine'))
   expect(await screen.findByText(/Where should .* run/)).toBeTruthy()
+})
+
+it('says why an agent in a sandbox cannot move, instead of a move that fails', async () => {
+  const machineId = asMachineId('helper')
+  const app = await renderWithMobileStore(<SessionScreen />, {
+    sessions: [session({ machineId, harnessHandoff: true, resumable: undefined })],
+    issues: [vessel()],
+    machines: [{ id: machineId, name: 'Invoices', online: true } as never],
+  })
+  act(() =>
+    app.replica.applySnapshot('cloudMachines', [
+      {
+        machineId,
+        purpose: 'sandbox',
+        size: 'medium',
+        powerDesired: 'awake',
+        powerObserved: 'awake',
+      } as never,
+    ]),
+  )
+  fireEvent.click(await screen.findByLabelText(/Cloud ·/))
+  expect(await screen.findByText(/Nothing to move yet/)).toBeTruthy()
 })
 
 it('inspecting a sleeping helper leaves it asleep, and Wake targets its own sandbox', async () => {

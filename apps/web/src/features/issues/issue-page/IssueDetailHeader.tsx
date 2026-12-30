@@ -15,7 +15,7 @@ import type { SessionModel } from '@podium/client-graph/models'
 import { issueCheckout } from '@podium/client-graph/project-github'
 import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import type { IssueId } from '@podium/model/browser'
-import { isFinished, needsYouLabel } from '@podium/model/browser'
+import { isFinished, needsYouLabel, worksNow } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
 import { Fragment, type JSX, useRef, useState } from 'react'
@@ -93,7 +93,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
         : (session as SessionModel).motion
       : motionPhase(session, issue),
   )
-  const working = phases.filter((phase) => phase === 'working').length
+  const working = isFinished(issue) ? 0 : (members ?? []).filter(worksNow).length
   const pool = useWorklistPool()
   const need = pool ? needsYou(pool).forTask(issue.id)[0] : undefined
   const asks = pool ? need !== undefined : issue.needsHuman || phases.includes('waiting')

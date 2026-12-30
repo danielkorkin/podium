@@ -9,6 +9,8 @@ import {
 } from '@podium/client-graph/mission-view'
 import {
   CLOUD_PLACE,
+  type CloudPlace,
+  cloudHandoffRejection,
   handoffAvailability,
   isSnoozed,
   type Placement,
@@ -115,9 +117,11 @@ export function SessionContextMenu({
     [targetsOpen, session.sessionId],
   )
   const targets = useWorklistPoolProjection(readTargets, undefined)
+  const repoViews = reposToViews(targets && targets !== LOADING ? targets.repos : repos)
+  const cloudRefused = cloudHandoffRejection(session, repoViews, issue)
   const { blocker, candidates } = handoffAvailability(
     session,
-    reposToViews(targets && targets !== LOADING ? targets.repos : repos),
+    repoViews,
     targets && targets !== LOADING ? targets.machines : machines,
     issue,
   )
@@ -132,8 +136,13 @@ export function SessionContextMenu({
   // WHERE, and a failure names the target it never reached (the server rolls the
   // session back to where it was).
   // A `session.handoff` effect record (POD-6422); the hook tells how it ended.
-  const handoff = (machineId: Placement, machineName: string): void => {
-    handoffSession(id, machineId, { session: sessionDisplayName(session), machine: machineName })
+  const handoff = (machineId: Placement, machineName: string, place?: CloudPlace): void => {
+    handoffSession(
+      id,
+      machineId,
+      { session: sessionDisplayName(session), machine: machineName },
+      place,
+    )
   }
 
   return (
@@ -207,7 +216,8 @@ export function SessionContextMenu({
                 {cloud && (
                   <CloudHandoffItem
                     hint={cloud.hint}
-                    onSelect={() => handoff(CLOUD_PLACE, cloud.label)}
+                    refused={cloudRefused && handoffRejectionText(cloudRefused, session.agentKind)}
+                    onSelect={(place) => handoff(CLOUD_PLACE, cloud.label, place)}
                   />
                 )}
                 {!cloud && candidates.length === 0 && (

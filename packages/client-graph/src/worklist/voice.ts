@@ -12,7 +12,10 @@ import {
   issueStatusOf,
   type NeedsYouReason,
   needsYouLabel,
+  type SessionStanding,
   STOPPED_BY_YOU_LABEL,
+  standingText,
+  standingTone,
 } from '@podium/model/browser'
 import type { SidebarRowValues } from './sidebar-row'
 
@@ -46,7 +49,17 @@ export interface RowVoice {
   sub: string | null
 }
 
+const toneOf = {
+  error: 'error',
+  attention: 'needs',
+  working: 'working',
+  ready: 'active',
+  neutral: 'idle',
+} as const satisfies Record<ReturnType<typeof standingTone>, RowTone>
+
 export interface RowVoiceInput {
+  /** The agent word for a staffed row. Unstaffed tasks keep their workflow status. */
+  agent?: (SessionStanding & { label?: string }) | undefined
   decision: 'merge' | 'review' | null
   /** Why the row needs you, for its longest wait (`needs-you.ts`); null when it does not. */
   needs: NeedsYouReason | null
@@ -101,6 +114,16 @@ export function rowVoiceState(input: RowVoiceInput): RowVoiceState {
   if (status === 'cancelled' || status === 'duplicate' || status === 'superseded')
     return { tone: 'closed', word: ISSUE_STATUS_LABELS[status], sub: null, fraction: null }
   if (input.needs !== null) return needsYouState(input.needs)
+  // Its agent's own word, except that a turn the person stopped says so.
+  const agent = input.agent
+  const stopped = input.stoppedByYou === true && !input.working && agent?.word === 'idle'
+  if (agent && !stopped && !(input.awaitingFirstPrompt && agent.word === 'unknown'))
+    return {
+      tone: toneOf[standingTone(agent)],
+      word: agent.label ?? standingText(agent),
+      sub: null,
+      fraction: 'detail',
+    }
   if (input.working) return { tone: 'working', word: 'Working', sub: null, fraction: 'detail' }
   if (input.stoppedByYou)
     return { tone: 'idle', word: STOPPED_BY_YOU_LABEL, sub: null, fraction: 'detail' }

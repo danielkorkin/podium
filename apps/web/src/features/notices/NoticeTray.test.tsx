@@ -6,6 +6,7 @@
  * and the server's answer is the feed update a real server would push.
  */
 
+import { reportAgents } from '@podium/client-graph/live-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
 import { asUserId, type NoticeWire, noticeRowId, overseerRowId } from '@podium/model'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -64,6 +65,7 @@ beforeEach(() => {
     load: () => undefined,
     schedule: () => () => {},
   })
+  reportAgents(pool)
   h.pool = pool
   for (const spy of [h.markRead, h.markAll, h.reveal, ...Object.values(h.actions)]) {
     if (typeof spy === 'function' && 'mockClear' in spy) spy.mockClear()
@@ -147,11 +149,11 @@ describe('NoticeTray', () => {
         status: 'live',
         archived: false,
         createdAt: stamp(0),
-        lastActiveAt: stamp(40),
+        activityAt: stamp(40),
         agentState: phase,
       } as never,
     })
-    const asking = { phase: 'needs_user', since: stamp(40), need: { kind: 'question' } }
+    const asking = { state: 'blocked', since: stamp(40), need: { kind: 'question' } }
     pool.apply({
       type: 'replace',
       rows: [task('one'), task('two', { type: 'decision' }), agent(asking)],

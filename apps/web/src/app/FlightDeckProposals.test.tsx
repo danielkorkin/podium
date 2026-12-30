@@ -133,7 +133,7 @@ async function open(extra: Row[] = [], proposalPatch: Row = {}, tips: TipEngine 
           cwd: '/synthetic',
           archived: false,
           createdAt: stamp,
-          lastActiveAt: stamp,
+          activityAt: stamp,
           readAt: stamp,
           agentState: { phase: 'idle' },
         } as never,

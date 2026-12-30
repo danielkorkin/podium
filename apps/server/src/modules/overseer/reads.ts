@@ -12,8 +12,7 @@ import {
   type AwayChoice,
   type AwayPolicy,
   type AwayPromptKind,
-  agentActivityAt,
-  isAgentComputing,
+  agentWorks,
   isIssueClosed,
   type OverseerEntryWire,
   type SessionId,
@@ -25,7 +24,6 @@ import { z } from 'zod'
 import type { ApiServices } from '../../api-services'
 import type { SessionStore } from '../../store'
 import type { OverseerRunRow } from '../../store/overseer'
-import type { SessionRow } from '../../store/types'
 import { AWAY_UNTIL_PREFERENCE, isAwayNow } from '../away/actor'
 import { HOLD_AFTER_MS, isOpenWork, OVERSEER_STARTS, stoppedWithWorkLeft } from '../away/away-mode'
 import {
@@ -40,6 +38,7 @@ import {
 } from '../away/prompts'
 import { overseerEntryWireOf } from '../away/records'
 import { type AwayWatch, awayWatchOf, troubleOf } from '../away/watch-state'
+import { lastActivityMs, type PresentRow, presentRows } from '../live-readings/session-now'
 import { type LogNames, namesIn } from './names'
 
 export interface OverseerReadPorts {
@@ -50,9 +49,12 @@ export interface OverseerReadPorts {
 const iso = (ms: number): string => new Date(ms).toISOString()
 
 /** The person's sessions that run. */
-const runningOf = async (store: SessionStore, person: UserId): Promise<SessionRow[]> =>
-  (await store.sessions.sessionsWithStatuses(['starting', 'live'])).filter((row) =>
-    isOwnSession(row, person),
+const runningOf = async (store: SessionStore, person: UserId): Promise<PresentRow[]> =>
+  await presentRows(
+    store,
+    (await store.sessions.sessionsWithStatuses(['starting', 'live'])).filter((row) =>
+      isOwnSession(row, person),
+    ),
   )
 
 // ---------------------------------------------------------------------------
@@ -165,14 +167,8 @@ export interface OverseenAgent {
 export const OverseerAgentsInput = z.object({ state: z.enum(AGENT_STATES).optional() }).strict()
 
 /** A turn runs, or its subagents do. */
-const turnRuns = (row: SessionRow): boolean => {
-  const agentState = row.agentState ?? undefined
-  return (
-    agentState !== undefined &&
-    (isAgentComputing({ status: row.status, archived: row.archived, agentState }) ||
-      Boolean(agentState.awaitingSubagents))
-  )
-}
+const turnRuns = (row: PresentRow): boolean =>
+  row.status === 'live' && row.agentState !== undefined && agentWorks(row.agentState)
 
 /** Silent this long in its turn, a working agent is stuck: what its starting monitor uses too. */
 const QUIET_AFTER_MS = 20 * 60_000
@@ -193,21 +189,19 @@ export async function overseerAgents(
     const issue = row.issueId ? issues.get(row.issueId) : undefined
     return !issue || !isIssueClosed(issue) || row.status === 'starting' || turnRuns(row)
   })
-  const activity = await store.savedReadings.sessionActivities(rows.map((row) => row.id))
   const connected = await services.machines.connectedSet()
   const prefixOf = await store.repos.prefixResolver()
 
-  const judge = (row: SessionRow): Pick<OverseenAgent, 'state' | 'why' | 'since'> => {
-    const agentState = row.agentState ?? undefined
+  const judge = (row: PresentRow): Pick<OverseenAgent, 'state' | 'why' | 'since'> => {
+    const { agentState } = row
     if (row.status === 'starting')
-      return { state: 'working', why: 'it is starting', since: row.lastActiveAt }
+      return { state: 'working', why: 'it is starting', since: row.activityAt }
     if (!connected.has(row.machineId))
-      return { state: 'stuck', why: 'its machine is not connected', since: row.lastActiveAt }
-    const facts = { status: row.status, archived: row.archived, lastActiveAt: row.lastActiveAt }
-    if (agentState && turnRuns(row)) {
-      const at = agentActivityAt({ ...facts, agentState }, activity.get(row.id)?.value.activityAt)
-      const quiet = at === undefined ? 0 : now - at
-      const since = at === undefined ? {} : { since: iso(at) }
+      return { state: 'stuck', why: 'its machine is not connected', since: row.activityAt }
+    if (turnRuns(row)) {
+      const at = lastActivityMs(row)
+      const quiet = now - at
+      const since = { since: iso(at) }
       return quiet >= QUIET_AFTER_MS
         ? {
             state: 'stuck',
@@ -216,7 +210,7 @@ export async function overseerAgents(
           }
         : { state: 'working', ...since }
     }
-    const since = agentState?.since ?? row.lastActiveAt
+    const since = agentState?.since ?? row.activityAt
     if (usageLimitStop(agentState))
       return { state: 'idle', why: 'its plan is used up; it goes on at the reset', since }
     const stopped = stoppedWithWorkLeft(row, now)
@@ -224,8 +218,8 @@ export async function overseerAgents(
     return {
       state:
         stopped &&
-        (agentState?.phase === 'errored' ||
-          agentState?.phase === 'needs_user' ||
+        (agentState?.state === 'error' ||
+          agentState?.state === 'blocked' ||
           (issue !== undefined && isOpenWork(issue)))
           ? 'stuck'
           : 'idle',

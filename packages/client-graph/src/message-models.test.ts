@@ -622,7 +622,7 @@ it('a session activity change leaves notice membership and label consumers quiet
               cwd: '/repo',
               agentKind: 'codex',
               status: 'live',
-              lastActiveAt: stamp,
+              activityAt: stamp,
             },
           },
         ],

@@ -172,10 +172,8 @@ describe('the notice on a session’s panel', () => {
     sessionId: SESSION,
     agentKind: 'claude-code',
     agentState: {
-      phase: 'errored' as const,
+      state: 'error' as const,
       since: offer.stop,
-      workingMsTotal: 0,
-      nativeSubagentCount: 0,
       error: { class: 'usage_limit', retryable: false, detail: 'usage limit reached' },
     },
   }

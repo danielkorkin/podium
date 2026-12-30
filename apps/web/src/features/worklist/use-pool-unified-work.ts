@@ -13,6 +13,7 @@ import { LOADING } from '@podium/client-graph/loading'
 import { omitGone } from '@podium/client-graph/lookup'
 import { missions } from '@podium/client-graph/mission'
 import { missionView, readMissionActionInputs } from '@podium/client-graph/mission-view'
+import { sessionRow } from '@podium/client-graph/session-row'
 import type { SliceIssue } from '@podium/client-graph/shared/slice-types'
 import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { worklistView } from '@podium/client-graph/worklist/view-model'
@@ -137,7 +138,8 @@ function sessionMembership(
         )
     : pool.tables.session.keys()
   for (const id of candidates) {
-    const session = omitGone(pool.row('session', id)) as SessionView | typeof LOADING | undefined
+    // The fallback pane is ordered by live activity for a running member.
+    const session = sessionRow(pool, id)
     if (session === undefined || session === LOADING || !session.issueId) continue
     const members = byIssue.get(session.issueId)
     if (members) members.push(session)

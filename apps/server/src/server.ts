@@ -2021,6 +2021,14 @@ async function bootServer(
       },
       publicUrl: claimedPublicUrl,
       namesWorkspace: hosted,
+      ...(daemonRelease
+        ? {
+            daemon: {
+              version: daemonRelease.target.version,
+              installerUrl: daemonRelease.installerUrl,
+            },
+          }
+        : {}),
     })
     started.add('cloud.enroll')
   }

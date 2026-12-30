@@ -18,7 +18,9 @@ import {
   START_TAKES_MS,
   stoppedWithWorkLeft,
 } from './modules/away/away-mode'
+import type { PresentRow } from './modules/live-readings/session-now'
 import type { SessionRow } from './store'
+import { newForm } from './test-support/agent-state-body'
 import {
   disposeAwayFixtures,
   awayFixture as fixture,
@@ -514,7 +516,11 @@ describe('who decides a prompt', () => {
 
 describe('what the overseer hears about', () => {
   const row = (agentState: AgentRuntimeState) =>
-    ({ id: 's1', status: 'live' satisfies SessionMeta['status'], agentState }) as SessionRow
+    ({
+      id: 's1',
+      status: 'live' satisfies SessionMeta['status'],
+      agentState: newForm(agentState),
+    }) as PresentRow
   const now = Date.parse(LONG_AGO) + IDLE_AFTER_MS
 
   it('is a stop that lasts, and never a plan that is used up', () => {

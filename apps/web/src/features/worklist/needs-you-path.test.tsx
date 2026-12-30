@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import '@podium/client-graph/synced-models'
+import { reportAgents } from '@podium/client-graph/live-fixture'
 import { MobxPool } from '@podium/client-graph/pool'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { runInAction } from 'mobx'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openNeed } from '@/app/open-need'
 import { TaskWithoutAgent } from '@/app/TaskWithoutAgent'
@@ -67,22 +69,43 @@ const agent = (n: number, asks = true) => ({
     agentKind: 'claude-code',
     status: 'live',
     archived: false,
-    lastActiveAt: at(1),
+    activityAt: at(1),
     createdAt: at(600),
     agentState: asks
       ? {
-          phase: 'needs_user',
+          state: 'blocked',
           since: at(100 - n),
-          need: {
-            kind: 'question',
-            summary: 'A question',
-            interview: { questions: [{ question: `Question ${n}?`, options: [] }] },
-          },
+          need: { kind: 'question' },
         }
-      : { phase: 'working', since: at(1) },
+      : { state: 'working', since: at(1) },
   },
 })
-const load = (...rows: object[]) => act(() => pool.apply({ type: 'replace', rows: rows as never }))
+const load = (...rows: object[]) =>
+  act(() => {
+    pool.apply({ type: 'replace', rows: rows as never })
+    runInAction(() => {
+      for (const row of rows as ReturnType<typeof agent>[]) {
+        if (row.kind !== 'session') continue
+        const n = Number(row.id.split('-')[1])
+        if (row.value.agentState.state === 'blocked')
+          pool.tables.pendingInteraction.set(`ask-${n}`, request(n) as never)
+        else pool.tables.pendingInteraction.delete(`ask-${n}`)
+      }
+    })
+  })
+/** The open request says what the agent asks; its state only that it does. */
+const request = (n: number) => ({
+  id: `ask-${n}`,
+  sessionId: `agent-${n}`,
+  kind: 'question',
+  payload: {
+    v: 1,
+    questions: [{ question: `Question ${n}?`, multiSelect: false, options: [] }],
+  },
+  answerable: 'structured',
+  status: 'asked',
+  askedAt: at(100 - n),
+})
 const asking = (...ns: number[]) => ns.flatMap((n) => [issue(n), agent(n)])
 const names = () =>
   screen
@@ -91,6 +114,12 @@ const names = () =>
 
 beforeEach(() => {
   pool = new MobxPool({ selectedIssueId: null, coarseNow: Date.now() })
+  reportAgents(pool)
+  // Agent n's open request is ask n.
+  pool.sources.register(['noticeSession'], {
+    read: (_entity: string, id: string) => ({ interactions: [id.replace('agent', 'ask')] }),
+    dispose() {},
+  } as never)
   mocks.pool = pool
 })
 afterEach(() => {

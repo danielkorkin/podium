@@ -34,7 +34,7 @@ export const DeckPhaseHeading = observer(function DeckPhaseHeading({
     title: phase.row.title,
     open: phase.open,
     status: phase.row.status,
-    word: phase.word,
+    word: phase.shownWord,
     label: phase.label,
     complete: phase.workComplete,
   }))
@@ -86,7 +86,7 @@ export const DeckTaskRow = observer(function DeckTaskRow({
 }: DeckTaskRowProps) {
   // A cold row's facts are still loading: draw its place, not a throw.
   const facts = settled(() => ({
-    word: task.word,
+    word: task.shownWord,
     label: task.label,
     status: task.row.status,
     title: task.row.title,

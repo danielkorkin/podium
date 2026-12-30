@@ -810,12 +810,11 @@ const SessionConversationBody = observer(function SessionConversationBody({
     : transcriptStatus
   const transcriptQuestion = transcript.pendingQuestion
   const need = conversation.session?.agentNeed
-  const phase = conversation.session?.agentPhase
   const pendingAsk = useMemo(
     () =>
-      pendingAskFromState(need, session.status, phase, transcriptQuestion !== null, currentQuestion)
+      pendingAskFromState(need, session.status, transcriptQuestion !== null, currentQuestion)
         ?.item ?? null,
-    [need, session.status, phase, transcriptQuestion, currentQuestion],
+    [need, session.status, transcriptQuestion, currentQuestion],
   )
   const pendingQuestion = transcriptQuestion ?? pendingAsk
   const askAnswerable = session.status === 'live' || session.status === 'starting'
@@ -889,10 +888,10 @@ const SessionConversationBody = observer(function SessionConversationBody({
     () => ({ httpOrigin: store.httpOrigin, sessionId, cwd: session.cwd }),
     [store.httpOrigin, sessionId, session.cwd],
   )
+  const tailLabel = resumeTimedOut ? undefined : conversation.tailLabel
   const tailState = useMemo(
     () => ({
-      label:
-        activity?.label ?? (conversation.session?.agentPhase === 'idle' ? 'Idle' : session.status),
+      label: tailLabel ?? conversation.session?.standingLabel ?? session.status,
       tone:
         activity?.tone === 'working' || activity?.tone === 'attention' || activity?.tone === 'error'
           ? activity.tone
@@ -900,7 +899,13 @@ const SessionConversationBody = observer(function SessionConversationBody({
       since: conversation.tailSince,
       waking: activity?.transient === 'waking',
     }),
-    [activity, conversation.session?.agentPhase, conversation.tailSince, session.status],
+    [
+      activity,
+      tailLabel,
+      conversation.session?.standingLabel,
+      conversation.tailSince,
+      session.status,
+    ],
   )
   // Flips when the first streamed text starts or the last ends, not per frame.
   const previewText = model.hasPreviewText
@@ -1187,7 +1192,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                   {pendingQuestion ? (
                     <View style={styles.askLayer}>
                       <AskQuestionCard
-                        key={currentQuestion?.id}
+                        key={pendingQuestion.id}
                         interactionId={currentQuestion?.id}
                         awaitingMenu={currentQuestion === undefined}
                         item={pendingQuestion}

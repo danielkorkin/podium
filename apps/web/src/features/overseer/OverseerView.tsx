@@ -324,6 +324,8 @@ function DeckSection({
 
 const WORD_TONE: Readonly<Record<SessionWord, StatusTone>> = {
   working: 'working',
+  waiting: 'idle',
+  unknown: 'idle',
   idle: 'idle',
   'needs-you': 'needs-you',
   error: 'error',

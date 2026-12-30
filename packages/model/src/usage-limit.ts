@@ -8,7 +8,8 @@
  * sentence does.
  */
 
-import type { AgentError, AgentRuntimeState } from './entities/session'
+import type { AgentState } from './entities/agent-state'
+import type { AgentError } from './entities/session'
 
 /** Wording that names a short limit even though it contains the words of a used-up plan. */
 const SHORT_LIMIT = /not your usage limit|per[- ]minute|per[- ]second|temporarily limiting/i
@@ -52,7 +53,7 @@ export function isUsageLimitError(
 
 /** A session that stopped because its plan is used up. */
 export interface UsageLimitStop {
-  /** When it stopped (`AgentRuntimeState.since`): names this stop among a session's stops. */
+  /** When it stopped (`AgentState.since`): names this stop among a session's stops. */
   readonly since: string
   /** The provider's own sentence, where the harness passed it on. */
   readonly text?: string
@@ -62,15 +63,15 @@ export interface UsageLimitStop {
 
 /** The usage-limit stop a session is in now, if it is in one. */
 export function usageLimitStop(
-  state: Pick<AgentRuntimeState, 'phase' | 'since' | 'error' | 'need'> | null | undefined,
+  state: Pick<AgentState, 'state' | 'since' | 'error' | 'need'> | null | undefined,
 ): UsageLimitStop | undefined {
   if (!state) return undefined
-  if (state.phase === 'errored' && isUsageLimitError(state.error)) {
+  if (state.state === 'error' && isUsageLimitError(state.error)) {
     const text = state.error?.detail
     return { since: state.since, ...(text ? { text } : {}), menu: false }
   }
   // Codex's terminal shows a menu when the plan is used up; its question holds the sentence.
-  if (state.phase === 'needs_user') {
+  if (state.state === 'blocked') {
     const text = [
       state.need?.summary,
       ...(state.need?.interview?.questions ?? []).map((q) => q.question),

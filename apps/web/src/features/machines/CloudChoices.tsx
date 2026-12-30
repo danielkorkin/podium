@@ -1,4 +1,4 @@
-import { resources, sizeLabel } from '@podium/client-core/cloud-place'
+import { providerOptions, resources, sizeLabel } from '@podium/client-core/cloud-place'
 import { sandboxOptions } from '@podium/client-graph/sandbox-view'
 import { CLOUD_MACHINE_SIZES, type CloudPlace } from '@podium/model/browser'
 import { Check, Cloud } from 'lucide-react'
@@ -24,6 +24,7 @@ interface Choices {
   onSelect?: (place: CloudPlace) => void
   parentId?: string | null
   adding?: boolean
+  taskMachineId?: string | null
   /** In a start menu the Cloud row opens the list of agents. */
   agents?: ReactNode
   expanded?: boolean
@@ -35,6 +36,7 @@ export const CloudChoices = observer(function CloudChoices({
   onSelect,
   parentId,
   adding,
+  taskMachineId,
   agents,
   expanded,
 }: Choices) {
@@ -58,6 +60,7 @@ export const CloudChoices = observer(function CloudChoices({
       onSelect={select}
       parentId={parentId}
       adding={adding}
+      taskMachineId={taskMachineId}
     />
   )
   if (expanded)
@@ -98,18 +101,24 @@ export const CloudChoices = observer(function CloudChoices({
   )
 })
 
-const SandboxOptions = observer(function SandboxOptions({
+/** The size and the provider of a new sandbox, each one level down. */
+export function PlaceOptions({
   place,
   picker,
+  size = place.size,
   onSelect,
-  parentId,
-  adding,
-}: Choices & { place: CloudPlace; onSelect: (place: CloudPlace) => void }) {
-  const { choices, options, named, selected, joined, selectedLabel, size, existing } =
-    sandboxOptions(picker, picker.pool, place, adding, parentId)
+}: {
+  place: CloudPlace
+  picker: Pick<CloudPicker, 'sizes' | 'providers'>
+  size?: CloudPlace['size']
+  onSelect: (place: CloudPlace) => void
+}) {
+  const providers = providerOptions(picker.providers, size)
+  const selectedProvider =
+    providers.find((option) => option.value === place.provider && !option.disabled) ?? providers[0]
   return (
     <>
-      {size && !existing && (
+      {size && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger
             aria-label={`Size, ${sizeLabel[size]}, ${resources(size)}`}
@@ -124,7 +133,12 @@ const SandboxOptions = observer(function SandboxOptions({
                 key={key}
                 disabled={!picker.sizes.includes(key)}
                 closeOnClick={false}
-                onClick={() => onSelect({ ...place, size: key })}
+                onClick={() => {
+                  const keep = providerOptions(picker.providers, key).some(
+                    (option) => option.value === place.provider && !option.disabled,
+                  )
+                  onSelect({ ...place, size: key, provider: keep ? place.provider : undefined })
+                }}
               >
                 {sizeLabel[key]}
                 <span className={MENU_HINT}>{resources(key)}</span>
@@ -134,6 +148,54 @@ const SandboxOptions = observer(function SandboxOptions({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       )}
+      {selectedProvider && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger
+            className="pl-7"
+            aria-label={['Provider', selectedProvider.label, selectedProvider.caption]
+              .filter(Boolean)
+              .join(', ')}
+          >
+            Provider
+            <span className={`${MENU_HINT} truncate`}>{selectedProvider.label}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-64 max-w-[calc(100vw-24px)]">
+            {providers.map((option) => (
+              <DropdownMenuItem
+                key={option.value}
+                disabled={option.disabled}
+                closeOnClick={false}
+                onClick={() => onSelect({ ...place, provider: option.value || undefined })}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{option.label}</span>
+                  {option.caption && (
+                    <span className="block text-xs text-text-dim">{option.caption}</span>
+                  )}
+                </span>
+                {option === selectedProvider && <Check aria-hidden="true" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+    </>
+  )
+}
+
+const SandboxOptions = observer(function SandboxOptions({
+  place,
+  picker,
+  onSelect,
+  parentId,
+  adding,
+  taskMachineId,
+}: Choices & { place: CloudPlace; onSelect: (place: CloudPlace) => void }) {
+  const { choices, options, named, selected, joined, selectedLabel, size, existing } =
+    sandboxOptions(picker, picker.pool, place, adding, parentId, taskMachineId)
+  return (
+    <>
+      {!existing && <PlaceOptions place={place} picker={picker} size={size} onSelect={onSelect} />}
       {(options.length > 1 || named.length > 0) && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className="pl-7" aria-label={`Sandbox, ${selectedLabel}`}>

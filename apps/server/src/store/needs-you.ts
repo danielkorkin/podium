@@ -17,7 +17,7 @@ import {
   preparedFamily,
   sameWorkspace,
 } from './executor/sync-drizzle'
-import { offerOfRow, parseAgentState } from './sessions'
+import { offerOfRow, parseFinalState } from './sessions'
 import type { OfferRecord, SessionRow } from './types'
 
 const IDS = 500
@@ -50,7 +50,7 @@ const agentFacts = prepared((db, t) =>
       title: t.sessions.title,
       cwd: t.sessions.cwd,
       role: t.sessions.role,
-      agentStateJson: t.sessions.agentStateJson,
+      finalStateJson: t.sessions.finalStateJson,
       offer: {
         message: t.offers.message,
         actions: t.offers.actions,
@@ -132,7 +132,7 @@ export interface AlertTaskRow {
 export interface AlertAgentRow
   extends Pick<
     SessionRow,
-    'issueId' | 'status' | 'archived' | 'name' | 'title' | 'cwd' | 'role' | 'agentState'
+    'issueId' | 'status' | 'archived' | 'name' | 'title' | 'cwd' | 'role' | 'finalState'
   > {
   readonly ownerUserId: UserId
   readonly deletedAt: string | null
@@ -163,11 +163,11 @@ export class NeedsYouReads {
   async agentOf(sessionId: SessionId): Promise<AlertAgentRow | undefined> {
     const row = await agentFacts(this.db).get({ sessionId })
     if (!row) return undefined
-    const { agentStateJson, offer, snoozedAt, snoozedUntil, ...session } = row
+    const { finalStateJson, offer, snoozedAt, snoozedUntil, ...session } = row
     return {
       ...session,
       status: session.status as SessionRow['status'],
-      agentState: parseAgentState(agentStateJson),
+      finalState: parseFinalState(finalStateJson),
       offer: offer ? offerOfRow(offer) : undefined,
       snooze: snoozedAt === null ? undefined : { until: snoozedUntil },
     }

@@ -64,6 +64,7 @@ async function open(path?: string, fault = new TransactionFault(), now: () => st
     issues: {} as IssueService,
     sessions: {
       sessionById: async () => undefined,
+      sessionNow: async () => undefined,
       listSessionsForIssue: async () => [],
       readSessionFactsByIssue: async () => [],
       readSessionFactsByWorktree: async () => [],

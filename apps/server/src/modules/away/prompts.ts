@@ -23,6 +23,12 @@ import type { OfferRecord, SessionRow } from '../../store/types'
 import { describeAsk, resolveAnswerText } from '../interactions/answers'
 import { podiumCanAnswer } from '../interactions/service'
 import {
+  type PresentRow,
+  presentRowOf,
+  presentRows,
+  type SessionPresent,
+} from '../live-readings/session-now'
+import {
   type AwayDecision,
   awayPolicyFrom,
   decideOffer,
@@ -31,9 +37,12 @@ import {
 } from './policy'
 import { recommendedAction, recommendedAnswer } from './recommended'
 
+/** `agentState` is there wherever the prompt is found by {@link openPrompts} or {@link findPrompt}. */
+type PromptRow = SessionRow & Pick<SessionPresent, 'agentState'>
+
 export type AwayPrompt =
-  | { readonly id: string; readonly row: SessionRow; readonly ask: InteractionRow }
-  | { readonly id: string; readonly row: SessionRow; readonly offer: OfferRecord }
+  | { readonly id: string; readonly row: PromptRow; readonly ask: InteractionRow }
+  | { readonly id: string; readonly row: PromptRow; readonly offer: OfferRecord }
 
 export const specOf = (ask: InteractionRow): InteractionAskSpec =>
   ({ kind: ask.kind, payload: ask.payload }) as InteractionAskSpec
@@ -65,7 +74,7 @@ export function decisionOn(prompt: AwayPrompt, policy: AwayPolicy): AwayDecision
 /** Podium's answer to a prompt of the overseer's OWN, which never waits for the person: allowed once
  *  or refused. Undefined when there is no way to give either. */
 export function ownAnswer(
-  row: SessionRow,
+  row: PresentRow,
   ask: InteractionRow,
   policy: AwayPolicy,
 ): { readonly answer: InteractionAnswer; readonly refused: boolean } | undefined {
@@ -118,7 +127,7 @@ function ownWords(
 }
 
 /** What an overseer's own prompt asks, short. */
-export const ownPromptText = (row: SessionRow, ask: InteractionRow): string =>
+export const ownPromptText = (row: PresentRow, ask: InteractionRow): string =>
   typeof ask.payload === 'object' && ask.payload !== null
     ? firstLine(promptText({ id: ask.id, row, ask }), 160)
     : KINDS[ask.kind]
@@ -139,11 +148,13 @@ export function waitsForReset(prompt: AwayPrompt): boolean {
   )
 }
 
+export type OpenPrompt = AwayPrompt & { readonly row: PresentRow }
+
 export interface OpenPrompts {
   /** The person's sessions that run or ask something, by id. */
-  readonly rows: ReadonlyMap<SessionId, SessionRow>
+  readonly rows: ReadonlyMap<SessionId, PresentRow>
   /** What somebody can decide now, prompts first. An offer waits behind a prompt of its session. */
-  readonly prompts: readonly AwayPrompt[]
+  readonly prompts: readonly OpenPrompt[]
   /** The id of everything open, those that cannot be decided now included. */
   readonly open: ReadonlySet<string>
   /** The sessions something is open in. */
@@ -156,7 +167,7 @@ export interface OpenPrompts {
 export async function openPrompts(
   store: SessionStore,
   userId: UserId,
-  running: readonly SessionRow[],
+  running: readonly PresentRow[],
   overseerId?: SessionId | null,
 ): Promise<OpenPrompts> {
   const asks = await store.interactions.listOpenOwnedBy(userId)
@@ -166,10 +177,12 @@ export async function openPrompts(
     ...asks.map((ask) => ask.sessionId),
     ...(Object.keys(offers) as SessionId[]),
   ].filter((id) => !rows.has(id))
-  for (const row of (await store.sessions.getSessions([...new Set(others)])).values())
-    if (isOwnSession(row, userId)) rows.set(row.id, row)
+  const own = [...(await store.sessions.getSessions([...new Set(others)])).values()].filter((row) =>
+    isOwnSession(row, userId),
+  )
+  for (const row of await presentRows(store, own)) rows.set(row.id, row)
 
-  const prompts: AwayPrompt[] = []
+  const prompts: OpenPrompt[] = []
   const open = new Set<string>()
   const asking = new Set<string>()
   for (const ask of asks) {
@@ -203,7 +216,7 @@ export async function findPrompt(
   const ask = ofOffer ? null : await store.interactions.get(id)
   if (!ofOffer && ask?.status !== 'asked') return undefined
   const sessionId = ofOffer ?? (ask?.sessionId as SessionId)
-  const row = await store.sessions.getSession(sessionId)
+  const row = await presentRowOf(store, sessionId)
   if (!row || !isOwnSession(row, userId)) return undefined
   if (ask) return { id, row, ask }
   const offer = (await store.sessions.offersOf([sessionId]))[sessionId]

@@ -58,7 +58,7 @@ async function currentNotice(
       need?.ownerUserId !== user ||
       need.event !== event ||
       need.snoozedUntil !== undefined ||
-      need.event.startsWith('errored:')
+      need.event.startsWith('error:')
     )
       return
     return need.notice

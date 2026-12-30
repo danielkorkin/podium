@@ -77,6 +77,9 @@ import {
   MachineConditionLive,
   SessionActivityLive,
   SessionActivitySaved,
+  SessionAgentDetail,
+  SessionAgentStateLive,
+  SessionAgentStateSaved,
   SessionConditionLive,
   SessionContextUseLive,
   SessionContextUseSaved,
@@ -174,20 +177,14 @@ export const DECK_ARCHIVE_SESSION_WHERE = {
 } as const
 
 /**
- * A session that waits for the user, by saved fields only (design "Asking"):
- * an open offer (the `offers` row), or an agent state that asks for the user
- * (needs the user, errored, or idle on a question or an approval). The agent
- * state is saved on the session row, overridden by its durable observation
- * checkpoint when there is one; the record carries the result.
+ * A session that waits for the user, by saved fields only (design "Asking"): an open offer (the
+ * `offers` row), or a session that stopped while its agent asked for something or had failed (its
+ * final state, POD-9451). A running session is loaded because it runs; what its agent asks for
+ * now is in the activity feed.
  */
 export const ASKING_WHERE = [
   { archived: false, offer: { not: { empty: true } } },
-  { archived: false, 'agentState.phase': { in: ['needs_user', 'errored'] } },
-  {
-    archived: false,
-    'agentState.phase': 'idle',
-    'agentState.idle.kind': { in: ['question', 'approval'] },
-  },
+  { archived: false, 'finalState.state': { in: ['blocked', 'error'] } },
 ] as const
 
 // ---------------------------------------------------------------------------
@@ -206,6 +203,7 @@ const session = defineRecord({
   // last measurement in their own tables outside the change log (POD-8050, POD-8046).
   liveReadings: {
     'session.condition': SessionConditionLive,
+    'session.agentDetail': SessionAgentDetail,
     'session.activity': {
       schema: SessionActivityLive,
       saved: { table: 'session_activity', schema: SessionActivitySaved },
@@ -221,6 +219,11 @@ const session = defineRecord({
       schema: SessionContextUseLive,
       saved: { table: 'session_context_use', schema: SessionContextUseSaved },
       source: { report: 'sessionContextUse', minGapMs: 60_000 },
+    },
+    'session.agentState': {
+      schema: SessionAgentStateLive,
+      saved: { table: 'session_agent_state', schema: SessionAgentStateSaved },
+      source: { report: 'sessionAgentState' },
     },
     'session.terminalState': SessionTerminalStateLive,
     // A Concertmaster's activity label for the call in flight (POD-7528).
@@ -278,8 +281,8 @@ const session = defineRecord({
     },
     recent: {
       part: 'main',
-      where: { lastActiveAt: { newerThan: { days: RECENT_DAYS } }, ...NO_ROLE },
-      why: 'Sessions active in the last N days, by the coarse activity time the record carries.',
+      where: { finalActivityAt: { newerThan: { days: RECENT_DAYS } }, ...NO_ROLE },
+      why: 'Sessions created or last stopped with an activity in the last N days. One that runs is in `live`, whatever this time says.',
     },
     noIssue: {
       part: 'main',
@@ -300,7 +303,7 @@ const session = defineRecord({
         {
           archived: false,
           issueId: { empty: true },
-          lastActiveAt: { newerThan: { days: RECENT_DAYS } },
+          finalActivityAt: { newerThan: { days: RECENT_DAYS } },
           ...NO_ROLE,
         },
       ],

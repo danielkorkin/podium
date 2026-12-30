@@ -140,6 +140,35 @@ describe('PendingInteractionBar', () => {
     expect(container.querySelector('[role="alert"]')).toBeNull()
   })
 
+  it('a plan in a terminal: readable, no verdict to press, and the way to the terminal', () => {
+    rows.push({
+      ...login('ixn_plan'),
+      kind: 'plan-approval',
+      payload: { v: 1, plan: '1. Add a.txt', autoAcceptOffered: false },
+    } as never)
+    const open = vi.fn()
+    const button = () =>
+      container.querySelector<HTMLButtonElement>(
+        '[data-testid="pending-interaction-open-terminal"]',
+      )
+    render()
+    expect(container.textContent).toContain('Add a.txt')
+    expect(container.textContent).toContain('Answer this one in the terminal')
+    expect(container.querySelector('[data-testid^="pending-interaction-action-"]')).toBeNull()
+    // Where no terminal can be shown the card only names it.
+    expect(button()).toBeNull()
+    act(() =>
+      root.render(
+        <OpenTerminalContext.Provider value={open}>
+          <PendingInteractionBar sessionId={'ses_1' as never} />
+        </OpenTerminalContext.Provider>,
+      ),
+    )
+    act(() => button()!.click())
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(answer).not.toHaveBeenCalled()
+  })
+
   it('ignores another session’s ask', () => {
     rows.push({ ...login('ixn_other'), sessionId: 'ses_2' } as PendingInteractionWire)
     render()

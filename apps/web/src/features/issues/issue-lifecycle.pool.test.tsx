@@ -1,3 +1,4 @@
+import { reportAgents } from '@podium/client-graph/live-fixture'
 import '@/test-support/mock-store-action-ports'
 // @vitest-environment happy-dom
 
@@ -43,6 +44,7 @@ function setup() {
     worklist: 'demand',
     schedule: () => () => {},
   })
+  reportAgents(f.pool).online('host', true)
   f.pool.apply({
     type: 'replace',
     rows: [
@@ -52,13 +54,14 @@ function setup() {
         id: 'guard-session',
         value: {
           sessionId: 'guard-session',
+          machineId: 'host',
           issueId: issue.id,
           agentKind: 'codex',
           cwd: '/fixture',
           status: 'live',
-          lastActiveAt: old,
+          activityAt: old,
           createdAt: old,
-          agentState: { phase: 'working', since: old },
+          agentState: { state: 'working', since: old },
         } as never,
       },
     ],
@@ -109,11 +112,12 @@ it('uses current addressed concern counts even when the captured catalog has emp
         id: 'guard-session',
         value: {
           sessionId: 'guard-session',
+          machineId: 'host',
           issueId: issue.id,
           agentKind: 'codex',
           cwd: '/fixture',
           status: 'exited',
-          lastActiveAt: old,
+          activityAt: old,
           createdAt: old,
         } as never,
       },
@@ -159,18 +163,19 @@ it('does not call a legacy roster callback when applying one status', () => {
   expect(f.globalSessions).not.toHaveBeenCalled()
 })
 
-const working = (id: string, issueId: string, phase = 'working') => ({
+const working = (id: string, issueId: string, state = 'working') => ({
   kind: 'session' as const,
   id,
   value: {
     sessionId: id,
+    machineId: 'host',
     issueId,
     agentKind: 'codex',
     cwd: '/fixture',
     status: 'live',
-    lastActiveAt: old,
+    activityAt: old,
     createdAt: old,
-    agentState: { phase, since: old },
+    agentState: { state, since: old },
   } as never,
 })
 

@@ -81,7 +81,7 @@ import {
   splitDropId,
   stripDropId,
 } from './panel-deck'
-import { clearHoveredSession, setHoveredSession } from './session-hover'
+import { clearHoveredSession, setHoveredSession, useSessionHovered } from './session-hover'
 import { REVEAL_IN_DECK_EVENT } from './shell-state'
 import type { FileTab } from './store'
 import { TaskWithoutAgent } from './TaskWithoutAgent'
@@ -1619,6 +1619,19 @@ function TabStatusMark({
   )
 }
 
+function SessionTabLabel({ session }: { session: SessionView }) {
+  const { sessionId } = session
+  const hovered = useSessionHovered(sessionId)
+  const detail = useWorklistPoolProjection(
+    useCallback(
+      (pool: MobxPool) => (hovered ? pool.sessionObject(sessionId).agentDetailText : undefined),
+      [hovered, sessionId],
+    ),
+    undefined,
+  )
+  return <WorkerLabel session={session} detail={detail} />
+}
+
 function SortableTab({
   tab,
   active,
@@ -1782,7 +1795,7 @@ function SortableTab({
               ) : (
                 issueDot
               )}{' '}
-              <WorkerLabel session={tab.session} />
+              <SessionTabLabel session={tab.session} />
               {/* A quiet suffix, not a badge (design 4a): the role is a fact
                   about the tab, not an alert on it. */}
               {coordinator && (

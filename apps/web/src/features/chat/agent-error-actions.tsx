@@ -1,6 +1,6 @@
 import { useRequestClient } from '@podium/client-core/react'
 import { sessionCredentialChoices } from '@podium/client-graph/session-credential-facts'
-import type { AgentRuntimeState, SessionId } from '@podium/model/browser'
+import type { AgentState, SessionId } from '@podium/model/browser'
 import { observer } from 'mobx-react-lite'
 import { createContext, type JSX, useContext, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
@@ -28,11 +28,11 @@ const ACCOUNT_ERRORS: ReadonlySet<string> = new Set([
 
 /** The ways on from a stopped agent, by what stopped it. */
 export function agentErrorWays(
-  state: AgentRuntimeState | undefined,
+  state: AgentState | undefined,
   status: string | undefined,
 ): { retry: boolean; switchAccount: boolean } {
   // Only a running harness can take the retry; a stopped one has its own Resume.
-  if (state?.phase !== 'errored' || (status !== 'live' && status !== 'starting'))
+  if (state?.state !== 'error' || (status !== 'live' && status !== 'starting'))
     return { retry: false, switchAccount: false }
   const account = ACCOUNT_ERRORS.has(state.error?.class ?? '')
   return { retry: state.error?.retryable !== false || !account, switchAccount: account }

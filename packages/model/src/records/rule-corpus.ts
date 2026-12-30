@@ -143,14 +143,14 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       archived: false,
       issueId: 'i1',
       agentKind: 'claude',
-      lastActiveAt: ago(0.04),
+      finalActivityAt: ago(0.04),
     },
     {
       sessionId: 's2',
       status: 'starting',
       archived: false,
       agentKind: 'claude',
-      lastActiveAt: ago(0.01),
+      finalActivityAt: ago(0.01),
     },
     {
       sessionId: 's3',
@@ -159,7 +159,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       issueId: 'i1',
       refIssueId: 'i2',
       agentKind: 'claude',
-      lastActiveAt: ago(30),
+      finalActivityAt: ago(30),
     },
     {
       sessionId: 's4',
@@ -167,7 +167,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       archived: false,
       issueId: 'i2',
       agentKind: HarnessAgent.enum.codex,
-      lastActiveAt: ago(40),
+      finalActivityAt: ago(40),
       offer: { message: 'Ready to land', actions: [], createdAt: ago(40) },
     },
     {
@@ -175,8 +175,8 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       status: 'exited',
       archived: false,
       agentKind: 'claude',
-      lastActiveAt: ago(9),
-      agentState: { phase: 'needs_user', since: ago(9), nativeSubagentCount: 0 },
+      finalActivityAt: ago(9),
+      finalState: { state: 'blocked', since: ago(9), need: { kind: 'permission' } },
     },
     {
       sessionId: 's6',
@@ -185,13 +185,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       issueId: 'i3',
       refIssueId: 'i2',
       agentKind: 'claude',
-      lastActiveAt: ago(2),
-      agentState: {
-        phase: 'idle',
-        since: ago(2),
-        nativeSubagentCount: 0,
-        idle: { kind: 'question' },
-      },
+      finalActivityAt: ago(2),
     },
     {
       sessionId: 's7',
@@ -199,8 +193,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       archived: false,
       issueId: 'i3',
       agentKind: 'claude',
-      lastActiveAt: ago(7),
-      agentState: { phase: 'idle', since: ago(7), nativeSubagentCount: 0, idle: { kind: 'done' } },
+      finalActivityAt: ago(7),
     },
     {
       sessionId: 's8',
@@ -208,15 +201,15 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       archived: true,
       issueId: 'i1',
       agentKind: 'shell',
-      lastActiveAt: ago(1),
-      agentState: { phase: 'errored', since: ago(1), nativeSubagentCount: 0 },
+      finalActivityAt: ago(1),
+      finalState: { state: 'error', since: ago(1) },
     },
     {
       sessionId: 's9',
       status: 'exited',
       archived: true,
       agentKind: 'claude',
-      lastActiveAt: ago(100),
+      finalActivityAt: ago(100),
     },
     {
       sessionId: 's10',
@@ -224,8 +217,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       archived: false,
       issueId: 'i1',
       agentKind: HarnessAgent.enum.codex,
-      lastActiveAt: ago(3),
-      agentState: { phase: 'working', since: ago(3), nativeSubagentCount: 0 },
+      finalActivityAt: ago(3),
     },
     {
       sessionId: 's11',
@@ -233,7 +225,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       archived: false,
       issueId: 'i1',
       agentKind: 'shell',
-      lastActiveAt: ago(3),
+      finalActivityAt: ago(3),
     },
     // No issue, not archived, finished long ago: history, not a sidebar lane.
     {
@@ -241,7 +233,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       status: 'exited',
       archived: false,
       agentKind: 'claude',
-      lastActiveAt: ago(40),
+      finalActivityAt: ago(40),
     },
     // No issue, finished, but active within the week.
     {
@@ -249,7 +241,7 @@ export const CORPUS_RECORDS: Readonly<Record<string, readonly Row[]>> = {
       status: 'exited',
       archived: false,
       agentKind: 'claude',
-      lastActiveAt: ago(2),
+      finalActivityAt: ago(2),
     },
     // The overseer (POD-154), live, active and asking: in no collection but its own `one`.
     {
@@ -409,7 +401,7 @@ const U1 = 'u1' as UserId
 export const CORPUS_CASES: readonly CorpusCase[] = [
   // Sessions
   { rule: 'session.live', expect: ['s1', 's2', 's6', 's7', 's10', 's11'] },
-  { rule: 'session.asking', expect: ['s4', 's5', 's6'] },
+  { rule: 'session.asking', expect: ['s4', 's5'] },
   {
     rule: 'session.recent',
     args: recent,

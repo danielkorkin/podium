@@ -440,9 +440,9 @@ export function isResumeTimeRecovery(reason: RecoveryAskReason): boolean {
  * anywhere but in the session itself. The one rule: the server decides with it what waits for the
  * person, and the apps say before the person leaves what only they can answer.
  *
- * `structured`: the driver takes the answer. By keystrokes, two asks cannot be answered: a
- * permission, whose menu differs from prompt to prompt, and a resume-time recovery, which holds the
- * session in startup.
+ * `structured`: the driver takes the answer. By keystrokes, three asks cannot be answered: a
+ * permission and a plan, whose dialogs differ from prompt to prompt, and a resume-time recovery,
+ * which holds the session in startup.
  */
 export function podiumCanAnswer(ask: {
   readonly kind: InteractionKind
@@ -451,7 +451,7 @@ export function podiumCanAnswer(ask: {
   readonly payload?: unknown
 }): boolean {
   if (ask.answerable === 'structured') return true
-  if (ask.kind === 'permission') return false
+  if (ask.kind === 'permission' || ask.kind === 'plan-approval') return false
   if (ask.kind !== 'recovery') return true
   const reason = (ask.payload as { reason?: RecoveryAskReason } | null | undefined)?.reason
   return reason === undefined || !isResumeTimeRecovery(reason)

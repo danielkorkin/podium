@@ -96,6 +96,6 @@ export function targetsOf(
   if (coordinator) return [coordinator]
   const running = able.filter((s) => s.status !== 'hibernated')
   if (running.length > 0) return running
-  const [latest] = [...able].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))
+  const [latest] = [...able].sort((a, b) => b.activityAt.localeCompare(a.activityAt))
   return latest ? [latest] : []
 }

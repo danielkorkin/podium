@@ -49,9 +49,12 @@ const log = createLogger('pty:host-bin')
  * 2 — the Rust host's screen: WELCOME's features byte and PICTURE (POD-4909).
  * 3 — `create --pipe-env` on Unix: a credential handed to the child on an
  *     inherited pipe instead of an environment variable (POD-7378).
- * 4 — `mcp` on Unix: an MCP command server started on first use (POD-126).
+ * 4 — ambiguous: a build of that level has either `mcp` or OSC 7501, not both, so it is
+ *     never enough on its own.
+ * 5 — both of them. `mcp` on Unix: an MCP command server started on first use (POD-126).
+ *     OSC 7501 in pictures and opt-in support replies (--agent-status).
  */
-export const HOST_FEATURES = 4
+export const HOST_FEATURES = 5
 export const RUST_HOST_BINARY = 'podium-host'
 
 export function hostBinaryName(platform: NodeJS.Platform = process.platform): string {

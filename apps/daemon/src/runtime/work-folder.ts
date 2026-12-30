@@ -13,7 +13,8 @@
  *      folder is gone, or a folder that is not a worktree of the repository: `path-in-use`. It is
  *      never adopted and never touched. An EMPTY folder is not in use: git adds into it;
  *   d. the branch is missing and the plan may create it: `git worktree add -b <branch> <path>
- *      <startPoint>`; a start point that does not exist is `missing-parent-branch`;
+ *      <startPoint>`; a start point that does not exist is `missing-parent-branch`, unless the
+ *      repository has no commit at all: then it gets its first one (`./first-commit.ts`);
  *   e. the branch exists: `git worktree add <path> <branch>` (also when the plan says create:
  *      a branch an earlier attempt left is attached, not made again);
  *   f. the branch is missing and the plan may not create it (no `create`, or `mustExist:
@@ -30,7 +31,12 @@ import { isAbsolute } from 'node:path'
 import { parseGitWorktreeList, sameWorktreePath } from '@podium/model'
 import type { WorkFolderFailureDetail, WorkFolderFailureReason } from '@podium/protocol/daemon'
 import { branchBeingRebased } from '../git/conflict-facts'
-import { type GitLockRetryOptions, gitWithLockRetry, isGitLocked } from '../git/git-lock-retry'
+import {
+  type GitLocked,
+  type GitLockRetryOptions,
+  gitWithLockRetry,
+  isGitLocked,
+} from '../git/git-lock-retry'
 import { cutGitOutput } from '../git/output'
 import {
   REPO_BUSY_TEXT,
@@ -41,6 +47,7 @@ import {
   withWorktreePathLock,
 } from '../git/repo-lock'
 import { type GitResult, type GitRunner, runGit } from '../git/run-git'
+import { makeFirstCommit } from './first-commit'
 
 export interface WorkFolderPlan {
   readonly issueId: string
@@ -230,7 +237,14 @@ async function decide(
   let added: GitResult
   if (!branchExists) {
     // d. A NEW BRANCH FROM ITS START POINT
-    const startPoint = plan.create?.startPoint ?? 'HEAD'
+    let startPoint = plan.create?.startPoint ?? 'HEAD'
+    if (!(await refExists(git, plan.repoPath, `${startPoint}^{commit}`))) {
+      const first = await makeFirstCommit(plan.repoPath, startPoint, git, deps.retry)
+      if (first.state === 'failed') {
+        return gitFailure(first.result, 'Git could not make the first commit', about)
+      }
+      if (first.state === 'made') startPoint = first.ref
+    }
     if (!(await refExists(git, plan.repoPath, `${startPoint}^{commit}`))) {
       return fail('missing-parent-branch', `The start point ${startPoint} does not exist`, {
         ...about,
@@ -254,14 +268,7 @@ async function decide(
     added = await addExisting(plan, git, deps)
   }
   if (added.ok) return { ...adopted, created: true }
-  if (isGitLocked(added)) {
-    return fail(
-      'git-locked',
-      `A git lock file stayed in the repository${added.lockFile ? `: ${added.lockFile}` : ''}`,
-      { ...about, ...(added.lockFile ? { lockFile: added.lockFile } : {}) },
-      added.output,
-    )
-  }
+  if (isGitLocked(added)) return gitFailure(added, 'Git could not add the worktree', about)
   if (/already exists/i.test(added.output)) {
     // g. A RACE WITH AN AGENT'S OWN GIT: adopt what it made when it is this branch.
     const again = await worktreeAt(plan, git)
@@ -279,7 +286,22 @@ async function decide(
       added.output,
     )
   }
-  return fail('git-failed', 'Git could not add the worktree', about, added.output)
+  return gitFailure(added, 'Git could not add the worktree', about)
+}
+
+/** A git step that failed: on a lock file that stayed, or for git's own reason. */
+function gitFailure(
+  res: GitResult | GitLocked<GitResult>,
+  message: string,
+  about: WorkFolderFailureDetail,
+): Failure {
+  if (!isGitLocked(res)) return fail('git-failed', message, about, res.output)
+  return fail(
+    'git-locked',
+    `A git lock file stayed in the repository${res.lockFile ? `: ${res.lockFile}` : ''}`,
+    { ...about, ...(res.lockFile ? { lockFile: res.lockFile } : {}) },
+    res.output,
+  )
 }
 
 async function addExisting(

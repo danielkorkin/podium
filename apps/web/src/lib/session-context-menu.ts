@@ -8,6 +8,7 @@ import {
   type HandoffBlocker,
   type HandoffRejection,
   type MachineFacts,
+  sessionDoing,
 } from '@podium/model/browser'
 
 /**
@@ -44,8 +45,7 @@ export function sessionMenuEligibility(session: SessionView): {
   canMarkRead: boolean
   canMarkUnread: boolean
 } {
-  const phase = session.agentState?.phase
-  const working = phase === 'working' || phase === 'compacting'
+  const working = sessionDoing(session).doing === 'working'
   const status = session.status
   const running = status === 'live' || status === 'starting'
   return {
@@ -70,8 +70,10 @@ export function handoffBlockerText(blocker: HandoffBlocker, agentKind: AgentKind
   switch (blocker) {
     case 'harness':
       return `${panelLabel(agentKind)} sessions can't be handed off`
-    case 'no-worktree':
-      return 'Only sessions in a worktree can be handed off'
+    case 'no-conversation':
+      return 'Nothing to move yet. Send the agent a message first'
+    case 'no-repository':
+      return "Its folder isn't in a repository Podium knows"
     case 'repo-unregistered':
       return "This repo isn't registered on another machine"
     default: {
@@ -120,6 +122,8 @@ export function handoffRejectionText(
       return `no ${panelLabel(agentKind)}`
     case 'repo-missing':
       return 'no clone URL for repo'
+    case 'repo-unrecognised':
+      return 'repo there has a folder as origin'
     default: {
       const exhaustive: never = rejection
       return exhaustive

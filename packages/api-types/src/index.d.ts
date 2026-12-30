@@ -1,6 +1,6 @@
 // Generated from apps/server/src/router.ts. Run bun run api:types. Do not edit.
 import * as _podium_model from '@podium/model';
-import { MachineId, IssueId, UserRole, CloudMachineSize, SandboxChoiceOffer, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, UsageBucketWire, HarnessAgent, AwayPolicy, AwayPromptKind, AwayChoice, OverseerEntryWire, AssistantConnectionId } from '@podium/model';
+import { MachineId, IssueId, UserRole, SandboxProvider, CloudMachineSize, SandboxChoiceOffer, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, EffectRecordWire, RepoId, TranscriptItem, UsageBucketWire, HarnessAgent, AwayPolicy, AwayPromptKind, AwayChoice, OverseerEntryWire, AssistantConnectionId } from '@podium/model';
 import { z } from 'zod';
 import * as TRPC from '@trpc/server';
 import * as Protocol from '@podium/protocol';
@@ -324,6 +324,7 @@ type SessionHistoryState = 'done' | 'none' | 'cannot-join';
 /** What `cloud.capabilities` answers. */
 interface CloudMachineCapabilities {
     readonly enabled: boolean;
+    readonly providers?: readonly SandboxProvider[];
     readonly sizes: readonly CloudMachineSize[];
     /** The agents of the sandbox image: what the cloud can run before any sandbox reported. */
     readonly harnesses: readonly string[];
@@ -892,11 +893,7 @@ interface CloudSettings {
     canSetSleepAfter: boolean;
     admin?: {
         /** null means the control plane could not answer. */
-        providers: {
-            id: string;
-            name: string;
-            state: 'connected' | 'not-configured' | 'at-capacity';
-        }[] | null;
+        providers: SandboxProvider[] | null;
         limits: WorkspaceLimits['cloudMachines'] | null;
     };
 }
@@ -1160,10 +1157,10 @@ interface MemoryPreview {
  * PER-SESSION PHASE HISTORY (POD-1854) — the durable on/off record behind the
  * Flight Deck waterfall's segmented bars.
  *
- * `AgentRuntimeState` is a snapshot: `since` is overwritten on every flip and
+ * `AgentState` is a snapshot: `since` is overwritten on every flip and
  * `workingMsTotal` folds all past stretches into one integer, so "worked,
  * waited for review, worked again" is unreconstructable from `SessionMeta`.
- * The bus, however, already narrates every transition (`session.stateRecorded`
+ * The bus, however, already narrates every transition (`session.agentStateSaved`
  * carries prev AND next), and `podium_events` is subject-indexed. This module
  * mirrors the fleet-level `AgentConcurrencyHistory` recorder one level down:
  * one `session.phase_sample` event per real phase flip, keyed by the session id.
@@ -1178,13 +1175,28 @@ interface MemoryPreview {
 interface SessionPhaseSample {
     /** ISO timestamp of the transition. */
     at: string;
-    phase: AgentPhase;
+    /** What the agent did from then on (`activitySample` reads it): {@link sampled}, or a phase of
+     *  the old detection on a row from before POD-9453. */
+    phase: string;
 }
 interface SessionActivityHistoryResult {
     sampledAt: string;
     /** Missing key = no recorded history for that session (NOT "always idle"). */
     sessions: Record<string, SessionPhaseSample[]>;
 }
+
+/**
+ * THE FLEET'S WORKING-AGENT COUNT AND ITS HISTORY.
+ *
+ * WHERE THE COUNT IS TAKEN (POD-8049, design "Records and realtime" 7.2): only in the machine
+ * process, on its bus events `session.agentStateSaved` and `session.exited`, from the sessions it
+ * holds in memory and what each agent does by its saved reading. One machine-role process holds a workspace's live machine traffic, so its
+ * count is the workspace's. Work follows execution and the machine link, even when an offer is open.
+ *
+ * THE HISTORY READ (`sessions.concurrencyHistory`) NEVER TAKES A SAMPLE. It is served by an api
+ * process, which holds no session and no machine link: a sample there would count zero and save
+ * a wrong row. The read only reads the saved `fleet.agent_concurrency` events.
+ */
 
 interface AgentConcurrencyBucket {
     start: string;
@@ -4993,6 +5005,7 @@ type Output_issues_get = (null) | ({
     sessionSummaries: _podium_model.IssueSessionSummaryEntry[];
     sessions: {
         accountId?: (string & z.BRAND<"AccountId">) | undefined;
+        activityAt: string;
         agentColor?: string | undefined;
         agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
         agentProfileId?: string | undefined;
@@ -5006,88 +5019,7 @@ type Output_issues_get = (null) | ({
             profile: string;
             rule: string;
         };
-        agentState?: undefined | {
-            awaitingSubagents?: boolean | undefined;
-            compactingFrom?: undefined | {
-                awaitingSubagents?: boolean | undefined;
-                error?: undefined | {
-                    class: string;
-                    detail?: string | undefined;
-                    retryable: boolean;
-                };
-                idle?: undefined | {
-                    kind: "approval" | "done" | "interrupted" | "open_todos" | "question";
-                    summary?: string | undefined;
-                };
-                need?: undefined | {
-                    ask?: undefined | {
-                        canAlwaysAllow?: boolean | undefined;
-                        detail?: string | undefined;
-                        toolName: string;
-                    };
-                    interview?: undefined | {
-                        questions: {
-                            header?: string | undefined;
-                            multiSelect?: boolean | undefined;
-                            options: {
-                                description?: string | undefined;
-                                label: string;
-                                preview?: string | undefined;
-                            }[];
-                            question: string;
-                        }[];
-                    };
-                    kind: "permission" | "question";
-                    plan?: boolean | undefined;
-                    summary?: string | undefined;
-                };
-                phase: "errored" | "idle" | "needs_user" | "working";
-            };
-            error?: undefined | {
-                class: string;
-                detail?: string | undefined;
-                retryable: boolean;
-            };
-            idle?: undefined | {
-                kind: "approval" | "done" | "interrupted" | "open_todos" | "question";
-                summary?: string | undefined;
-            };
-            nativeSubagentCount: number;
-            nativeSubagents?: undefined | {
-                id: string;
-                type?: string | undefined;
-            }[];
-            need?: undefined | {
-                ask?: undefined | {
-                    canAlwaysAllow?: boolean | undefined;
-                    detail?: string | undefined;
-                    toolName: string;
-                };
-                interview?: undefined | {
-                    questions: {
-                        header?: string | undefined;
-                        multiSelect?: boolean | undefined;
-                        options: {
-                            description?: string | undefined;
-                            label: string;
-                            preview?: string | undefined;
-                        }[];
-                        question: string;
-                    }[];
-                };
-                kind: "permission" | "question";
-                plan?: boolean | undefined;
-                summary?: string | undefined;
-            };
-            observationGap?: undefined | {
-                reason: "transcript_disabled";
-            };
-            phase: "compacting" | "ended" | "errored" | "idle" | "needs_user" | "unknown" | "working";
-            since: string;
-            stateSource?: "classifier" | "hook" | "poll" | undefined;
-            turnStartedAt?: string | undefined;
-            workingMsTotal?: number | undefined;
-        };
+        agentState?: _podium_model.AgentState;
         archived: boolean;
         attachKinds?: ("client" | "engine")[] | undefined;
         concertmaster?: boolean | undefined;
@@ -5159,6 +5091,39 @@ type Output_issues_get = (null) | ({
         };
         effort?: string | undefined;
         exitCode?: number | undefined;
+        finalActivityAt: string;
+        finalState?: undefined | {
+            error?: undefined | {
+                class: string;
+                detail?: string | undefined;
+                retryable: boolean;
+            };
+            need?: undefined | {
+                ask?: undefined | {
+                    canAlwaysAllow?: boolean | undefined;
+                    detail?: string | undefined;
+                    toolName: string;
+                };
+                interview?: undefined | {
+                    questions: {
+                        header?: string | undefined;
+                        multiSelect?: boolean | undefined;
+                        options: {
+                            description?: string | undefined;
+                            label: string;
+                            preview?: string | undefined;
+                        }[];
+                        question: string;
+                    }[];
+                };
+                kind: "auth" | "permission" | "plan" | "question";
+                plan?: boolean | undefined;
+                summary?: string | undefined;
+            };
+            since: string;
+            state: "blocked" | "error";
+        };
+        finalTurnFinishedAt?: string | undefined;
         force?: boolean | undefined;
         geometryState?: "absent" | "current" | "unknown" | undefined;
         handoffTargetMachineId?: (string & z.BRAND<"MachineId">) | undefined;
@@ -5167,7 +5132,6 @@ type Output_issues_get = (null) | ({
         historyProblem?: "not-sent" | "unreadable" | undefined;
         historyState?: "cannot-join" | "done" | "none" | undefined;
         issueId?: (string & z.BRAND<"IssueId">) | undefined;
-        lastActiveAt: string;
         launchPosture?: undefined | {
             requestedMode: null | string;
             unmet: {
@@ -5229,6 +5193,7 @@ type Output_issues_get = (null) | ({
         spawnedBy?: string | undefined;
         startCloneId?: string | undefined;
         startWait?: "branch-export" | "branch-import" | "branch-tips" | "cloning" | "sandbox" | "setup" | "sign-in" | "signing-in" | "worktree" | undefined;
+        startsWithPrompt?: boolean | undefined;
         status: "exited" | "hibernated" | "live" | "starting";
         stopReason?: "exited" | "forced" | "oom" | "parent" | "self" | undefined;
         stoppedAt?: string | undefined;
@@ -5239,6 +5204,7 @@ type Output_issues_get = (null) | ({
         };
         title: string;
         transcriptAvailable?: boolean | undefined;
+        turnFinishedAt: null | string;
         upstreamStale?: boolean | undefined;
         viaHub?: boolean | undefined;
         workState?: "done" | "icebox" | "implementing" | "planning" | "testing" | undefined;
@@ -9366,6 +9332,7 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             };
             output: {
                 newCwd: string;
+                notice?: string | undefined;
                 ok: true;
             };
             meta: unknown;

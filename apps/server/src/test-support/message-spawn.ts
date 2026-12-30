@@ -106,7 +106,7 @@ export async function spawnFixture(
             exitCode: null,
             durableLabel: `podium-${sessionId}`,
             createdAt: now(),
-            lastActiveAt: now(),
+            finalActivityAt: now(),
             lastResumedAt: null,
             archived: false,
             workState: null,
@@ -127,6 +127,7 @@ export async function spawnFixture(
     issues: { reports: { getMeta: async () => undefined } } as unknown as IssueService,
     sessions: {
       sessionById: async () => undefined,
+      sessionNow: async () => undefined,
       listSessionsForIssue: async () => [],
       readSessionFactsByIssue: async () => [],
       readSessionFactsByWorktree: async () => [],

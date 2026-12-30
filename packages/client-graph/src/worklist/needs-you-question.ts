@@ -47,7 +47,7 @@ export function needsYouQuestion(pool: MobxPool, need: NeedsYouEntry): string | 
     const error = state?.error
     return firstLine(error?.detail) ?? errorPhrase(error?.class, 'sentence')
   }
-  if (session.status !== 'exited' && state?.phase === 'needs_user') {
+  if (session.status !== 'exited' && state?.state === 'blocked') {
     const { need: ask } = state
     return (
       firstLine(ask?.interview?.questions[0]?.question) ??
@@ -56,11 +56,5 @@ export function needsYouQuestion(pool: MobxPool, need: NeedsYouEntry): string | 
       openAsk(pool, need.sessionId)
     )
   }
-  if (
-    session.status !== 'exited' &&
-    state?.phase === 'idle' &&
-    (state.idle?.kind === 'question' || state.idle?.kind === 'approval')
-  )
-    return firstLine(state.idle.summary) ?? firstLine(session.offer?.message)
   return openAsk(pool, need.sessionId) ?? firstLine(session.offer?.message)
 }

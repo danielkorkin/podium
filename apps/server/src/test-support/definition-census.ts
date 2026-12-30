@@ -318,7 +318,6 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   // A flight deck's seat columns, provenance, children and open asks (POD-7431).
   ['apps/server/src/store/sessions.ts:seatFactsOfIssueIds', SIZES],
   ['apps/server/src/store/sessions.ts:seatFactsOfIds', SIZES],
-  ['apps/server/src/store/sessions.ts:agentActivityOfIds', SIZES],
   ['apps/server/src/store/sessions.ts:seatFactsOfResumeValues', SIZES],
   ['apps/server/src/store/issues.ts:liveIssuesStartedBy', SIZES],
   ['apps/server/src/store/issues.ts:liveUnarchivedChildRows', SIZES],
@@ -357,7 +356,9 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/overseer.ts:runsOfIds', SIZES],
   ['apps/server/src/store/overseer.ts:entriesOfIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:byIds', SIZES],
+  ['apps/server/src/store/saved-readings.ts:agentStateByIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:contextByIds', SIZES],
+  ['apps/server/src/store/saved-readings.ts:presentByIds', SIZES],
   ['apps/server/src/store/saved-readings.ts:runningByIds', SIZES],
   ['apps/server/src/store/issue-git-states.ts:pageOf', ['start', 'after']],
   ['apps/server/src/store/issue-panel.ts:todoPage', ['start', 'after']],

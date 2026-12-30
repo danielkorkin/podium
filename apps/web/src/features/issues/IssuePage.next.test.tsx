@@ -65,27 +65,34 @@ const agent = (id: string, issueId: string, over: object = {}): SessionMeta =>
     sessionId: id,
     issueId,
     cwd: '/r',
+    machineId: 'm',
     agentKind: 'claude-code',
     title: id,
     name: id,
     status: 'live',
     archived: false,
     createdAt: STAMP,
-    lastActiveAt: STAMP,
+    activityAt: STAMP,
     readAt: null,
     unread: false,
     ...over,
   }) as unknown as SessionMeta
 const asks = (kind: string) => ({
-  agentState: { phase: 'needs_user', since: STAMP, need: { kind }, nativeSubagentCount: 0 },
+  agentState: { state: 'blocked', since: STAMP, need: { kind } },
 })
-const working = { agentState: { phase: 'working', since: STAMP, nativeSubagentCount: 0 } }
+const working = { agentState: { state: 'working', since: STAMP } }
 
 const onNavigate = vi.fn()
-const show = (issues: Parameters<typeof makeIssue>[0][], sessions: SessionMeta[] = []): void => {
+const show = (
+  issues: Parameters<typeof makeIssue>[0][],
+  sessions: SessionMeta[] = [],
+  pendingInteractions: object[] = [],
+): void => {
   world.current = poolFixtureStore({
     issues: issues.map((over) => makeIssue({ repoPath: '/r', worktreePath: null, ...over })),
     sessions,
+    machines: [{ id: 'm', name: 'm', hostname: 'm', online: true }],
+    pendingInteractions,
   } as unknown as Parameters<typeof poolFixtureStore>[0])
   const all = allIssueViewModels(world.current.replica)
   const issue = all.find((row) => row.id === 'i-1')!
@@ -109,14 +116,24 @@ describe('the block under the title', () => {
   })
 
   it('shows the command to allow, and whose it is under it', () => {
-    const ask = asks('permission')
-    const need = { kind: 'permission', summary: 'rm -rf ios/build && pod install' }
+    // The state says that it waits; what for is on its open request.
     show(
       [{ id: 'i-1', stage: 'in_progress' }],
-      [agent('Reviewer', 'i-1', { agentState: { ...ask.agentState, need } })],
+      [agent('Reviewer', 'i-1', asks('permission'))],
+      [
+        {
+          id: 'ask',
+          sessionId: 'Reviewer',
+          kind: 'permission',
+          payload: { v: 1, toolName: 'Bash', inputSummary: 'pod install', canAlwaysAllow: false },
+          answerable: 'structured',
+          status: 'asked',
+          askedAt: STAMP,
+        },
+      ],
     )
     const [, text, detail] = block().getByTestId('issue-ask').querySelectorAll('p')
-    expect(text?.textContent).toBe('rm -rf ios/build && pod install')
+    expect(text?.textContent).toBe('Bash: pod install')
     expect(detail?.textContent).toBe('Reviewer')
   })
 
@@ -126,10 +143,9 @@ describe('the block under the title', () => {
       [
         agent('Builder', 'i-1', {
           agentState: {
-            phase: 'idle',
+            state: 'idle',
             since: STAMP,
-            idle: { kind: 'done' },
-            nativeSubagentCount: 0,
+            outcome: 'done',
           },
           offer: {
             message: 'Login screen ready to merge\nTests pass.',

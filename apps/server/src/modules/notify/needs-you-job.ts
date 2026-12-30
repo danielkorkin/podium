@@ -74,7 +74,7 @@ export function defineNeedsYouJob(
           ctx.signal.aborted ||
           (await ctx.database.memberWindowPresence.isVisible(store.workspaceId, owner)),
       )
-      if (ctx.mail && !need.event.startsWith('errored:'))
+      if (ctx.mail && !need.event.startsWith('error:'))
         return await queueNoticeMail(
           ctx,
           store,

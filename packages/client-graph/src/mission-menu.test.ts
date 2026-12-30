@@ -76,8 +76,9 @@ function fixture(scale: number, capable = 2) {
       status: 'exited',
       archived: true,
       harnessHandoff: handoff,
+      resumable: true,
       createdAt: stamp,
-      lastActiveAt: stamp,
+      activityAt: stamp,
       unread: false,
     }) as unknown as SessionView
   const rows = [
@@ -475,7 +476,8 @@ it('distinguishes same-path peers and picks the longest containing source while 
   }
   try {
     pool.hydrate()
-    expect(availability([source, peer]).blocker).toBe('no-worktree')
+    // Not reported as a worktree yet: it lies in the project folder, and the machine knows better.
+    expect(availability([source, peer]).blocker).toBeUndefined()
     const owned = { ...source, worktrees: [{ path }] }
     headerEntities(pool).apply([{ kind: 'repository', id: 'source', value: owned }])
     expect(availability([owned, peer]).blocker).toBeUndefined()
@@ -621,6 +623,17 @@ it.each([
       expect(availability()).toEqual([
         { machineId: peerId, rejection: sharedIdentity ? undefined : 'repo-missing' },
       ])
+    }
+    if (!sharedIdentity) {
+      // Its copy there has a folder as origin: nothing says that it is this repository.
+      const originUrl = 'https://example.com/acme/sample.git'
+      entities.apply([
+        { kind: 'repository', id: 'source', value: { ...source, originUrl } },
+        { kind: 'repository', id: 'peer', value: { ...peer, originUrl: '/srv/sample.git' } },
+      ])
+      expect(availability()).toEqual([{ machineId: peerId, rejection: 'repo-unrecognised' }])
+      entities.apply([{ kind: 'repository', id: 'peer', value: { ...peer, originUrl: '/srv/x' } }])
+      expect(availability()).toEqual([{ machineId: peerId, rejection: undefined }])
     }
   } finally {
     menu.stop()

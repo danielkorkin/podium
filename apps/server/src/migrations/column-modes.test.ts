@@ -84,6 +84,8 @@ const BOOLEAN_COLUMNS = [
   'session_activity.active',
   'session_activity.busy',
   // The stored agent state came from a live report, not replayed history (POD-7757).
+  // Whether the agent's error can be retried (POD-9451).
+  'session_agent_state.error_retryable',
   'sessions.agent_state_live',
   'sessions.archived',
   // The materialized asking flag is maintained by the offer/checkpoint triggers.
@@ -94,6 +96,8 @@ const BOOLEAN_COLUMNS = [
   // The session has stored conversation items (POD-9053).
   'sessions.has_transcript',
   'sessions.person_wrote_first',
+  // The last start's run command carried a prompt (POD-9451).
+  'sessions.starts_with_prompt',
   // The server's lock against the prompt-title fallback (POD-7671).
   'sessions.title_locked',
   'subscriptions.deliver_notify',

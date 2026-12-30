@@ -447,7 +447,7 @@ function WaterfallHoverPopup({ children }: { children: ReactNode }): JSX.Element
   )
 }
 
-function WaterfallHoverCard({
+const WaterfallHoverCard = observer(function WaterfallHoverCard({
   session,
   state,
   startMs,
@@ -459,7 +459,7 @@ function WaterfallHoverCard({
   coordinator,
   unread,
 }: {
-  session: SessionView
+  session: WaterfallSessionModel
   state: WaterfallSessionState
   startMs: number
   endMs: number
@@ -490,7 +490,7 @@ function WaterfallHoverCard({
         {ref ? <span className="waterfall-hover-ref">{ref}</span> : null}
       </div>
       <div className="waterfall-hover-line" data-state={state}>
-        {stateLine}
+        {session.word === 'waiting' ? session.standingLabel : stateLine}
         {coordinator ? ' · coordinator' : ''}
         {unread ? ' · unread' : ''}
       </div>
@@ -513,6 +513,9 @@ function WaterfallHoverCard({
           {formatWaterfallDuration(totalWorked)} worked in total
         </div>
       ) : null}
+      {session.agentDetailText && (
+        <div className="waterfall-hover-line break-words">{session.agentDetailText}</div>
+      )}
       {reason ? <div className="waterfall-hover-reason">{reason}</div> : null}
       {workers > 0 ? (
         <div className="waterfall-hover-line waterfall-hover-mono">
@@ -521,7 +524,7 @@ function WaterfallHoverCard({
       ) : null}
     </div>
   )
-}
+})
 
 const WaterfallSessionBar = observer(function WaterfallSessionBar({
   row,
@@ -553,7 +556,7 @@ const WaterfallSessionBar = observer(function WaterfallSessionBar({
   const renameSession = useCommands<Trpc>().sessions.rename
   const startMs = fact.startMs
   const endMs = fact.historyEndMs
-  const phase = fact.phase
+  const agentState = fact.agentState
   const settled = fact.settled
 
   const state = (() => {
@@ -577,7 +580,7 @@ const WaterfallSessionBar = observer(function WaterfallSessionBar({
   useEffect(() => {
     const content = laneRef.current?.querySelector<HTMLElement>('[data-waterfall-bar]')
     if (content && !content.hidden) fact.load()
-  }, [fact, phase, settled, frame, geometry.visible])
+  }, [fact, agentState, settled, frame, geometry.visible])
   const segments = useMemo(() => {
     return foldWaterfallSegments(fact.segments, frame.msPerPx)
   }, [fact.segments, frame.msPerPx])
@@ -1215,7 +1218,7 @@ const WaterfallContent = observer(function WaterfallContent({
       view.followed,
       view.followed?.createdAt,
       view.followed?.stoppedAt,
-      view.followed?.lastActiveAt,
+      view.followed?.activityAt,
       view.followed?.settled,
       trackPx,
     ],

@@ -1,3 +1,4 @@
+import { fixtureNow } from '../../test-support/agent-state-body'
 import { messageTestWriter, messageTestWriters } from '../../test-support/message-writer'
 
 // Spawn-on-wake wiring (#237): the makeSpawnOnWake
@@ -226,6 +227,8 @@ describe('wake → spawn → first prompt (service integration)', () => {
       transact: store.transact.bind(store),
       issues: fakeIssues(),
       sessions: {
+        sessionNow: async (sessionId) =>
+          fixtureNow(sessions.find((s) => s.sessionId === sessionId)),
         readSessionFactsByIssue: async (worktreePath, issueId) =>
           sessionsForIssue(worktreePath, metasAsFacts(sessions), issueId),
         readSessionFactsByWorktree: async (worktreePath) =>
@@ -260,7 +263,7 @@ describe('wake → spawn → first prompt (service integration)', () => {
             agentState: { phase: 'working', since: 't', nativeSubagentCount: 0 },
             spawnedBy: i.spawnedBy,
             issueId: i.issueId,
-          } as SessionMeta)
+          } as unknown as SessionMeta)
           return { sessionId: asSessionId('child1') }
         },
       }),

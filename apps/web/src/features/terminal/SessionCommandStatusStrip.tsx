@@ -42,18 +42,22 @@ export const SessionCommandStatusStrip = observer(function SessionCommandStatusS
       : []
   const own = commandStripView(undefined, session?.commandStatuses ?? [])
   const failure = session?.handoffFailure
+  const said = failure ?? session?.handoffNotice
   return (
     <>
-      {failure && (
+      {said && (
         <div className="flex items-center gap-2 px-4 py-1 text-xs">
-          <span role="alert" className="min-w-0 flex-1 break-words text-destructive">
-            {failure.message}
+          <span
+            role={failure ? 'alert' : 'status'}
+            className={`min-w-0 flex-1 break-words ${failure ? 'text-destructive' : 'text-text-dim'}`}
+          >
+            {said.message}
           </span>
           <button
             type="button"
             data-pressable
             className="shrink-0 rounded-[4px] px-1.5 py-1 text-muted-foreground hover:bg-chip hover:text-text-strong"
-            onClick={() => void commands.dismissEffect(failure.id).catch(failed)}
+            onClick={() => void commands.dismissEffect(said.id).catch(failed)}
           >
             Dismiss
           </button>

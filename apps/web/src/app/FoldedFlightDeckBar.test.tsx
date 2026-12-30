@@ -3,6 +3,7 @@
 import type { SessionView } from '@podium/client-core/session-values'
 import type { IssueNavigationModel } from '@podium/client-core/values'
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
+import { reportAgents } from '@podium/client-graph/live-fixture'
 import { attachMissionTestPreferences } from '@podium/client-graph/mission-screen.test.fixture'
 import { MobxPool } from '@podium/client-graph/pool'
 import { createPoolProjection } from '@podium/client-graph/runtime-pool'
@@ -63,7 +64,7 @@ async function mount(
     updatedAt: stamp,
     readAt: stamp,
   })) as unknown as IssueNavigationModel[]
-  const sessions = (options.crew ?? ['working', 'idle', 'idle']).map((phase, index) => ({
+  const sessions = (options.crew ?? ['working', 'idle', 'idle']).map((state, index) => ({
     sessionId: `seat-${index}`,
     issueId: 'root',
     cwd: '/fixture',
@@ -72,8 +73,8 @@ async function mount(
     status: 'live',
     archived: false,
     createdAt: stamp,
-    lastActiveAt: stamp,
-    agentState: { phase },
+    activityAt: stamp,
+    agentState: { state },
   })) as unknown as SessionView[]
   const pool = fullDevice(
     new MobxPool({ selectedIssueId: 'root', coarseNow: Date.parse(stamp) }, undefined, {
@@ -81,6 +82,7 @@ async function mount(
       worklist: 'demand',
     }),
   )
+  reportAgents(pool)
   attachMissionTestPreferences(pool)
   pool.apply({
     type: 'replace',
@@ -130,7 +132,7 @@ describe('folded Flight Deck', () => {
 
   it('goes from the gold number to the longest wait without opening the deck', async () => {
     const onExpand = vi.fn()
-    await mount(onExpand, { needs: false, crew: ['working', 'errored'] })
+    await mount(onExpand, { needs: false, crew: ['working', 'error'] })
     const jump = await screen.findByTestId('flight-deck-needs-you')
     expect(jump.textContent).toBe('1')
     expect(jump.getAttribute('aria-label')).toBe('1 task needs you. Go to the longest wait')

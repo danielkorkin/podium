@@ -100,7 +100,7 @@ describe('settingsLeafPaths — the instrument, probed first', () => {
 
 describe('the classification is TOTAL over the split shapes', () => {
   it('classifies every leaf of every tier, and the count is non-trivial', () => {
-    // A cardinality a broken walk cannot reach: 53 personal + 36 instance + 1 secret.
+    // A cardinality a broken walk cannot reach: 53 personal + 37 instance + 1 secret.
     // The redesign removed sidebar.groupByRepo and gitWorkflow.mergeStyle;
     // daemonLink.trustedNetworks (credential management §8) added one instance leaf,
     // credentialDefaults (§9) one personal leaf, and RoleBackend.credentialId one per
@@ -126,9 +126,10 @@ describe('the classification is TOTAL over the split shapes', () => {
     // (five), standing instructions and the two choices for one time away (POD-156) eight more;
     // its overseer's push switch and the note for the next one (`away.note`, POD-163) two more;
     // the end of one time away (`away.thisTime.until`, POD-164) one more.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(90)
+    // Automatic sandbox placement (`sandboxProviderOrder`) adds one instance leaf.
+    expect(SETTINGS_CLASSIFICATION.length).toBe(91)
     expect(settingsPathsInTier('personal-preference').length).toBe(53)
-    expect(settingsPathsInTier('instance-preference').length).toBe(36)
+    expect(settingsPathsInTier('instance-preference').length).toBe(37)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()
     expect(classifySettingsPath('gitWorkflow.mergeStyle')).toBeUndefined()

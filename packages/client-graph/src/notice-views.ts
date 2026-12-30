@@ -88,7 +88,7 @@ export class NoticeInteraction implements PendingInteractionCard {
   @lazy get actions() {
     return this.card.actions
   }
-  get inTerminal() {
+  @lazy get inTerminal() {
     return this.card.inTerminal
   }
   @lazy get note() {

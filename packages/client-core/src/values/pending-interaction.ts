@@ -69,7 +69,7 @@ export interface PendingInteractionCard {
   readonly actions: readonly PendingInteractionAction[]
   /** Why there is nothing to press, when there is nothing to press. */
   readonly note?: string
-  /** Only the session's own terminal can answer it, so a shell that has one offers the way there. */
+  /** Its answer is given in the session's terminal: a shell that can open it offers to. */
   readonly inTerminal?: true
   /**
    * WHICH SURFACE OWNS THE RENDER.
@@ -200,12 +200,20 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
         surface: transcriptOwnsIt ? 'transcript' : 'aggregate',
       }
     }
-    case 'plan-approval':
-      return {
+    case 'plan-approval': {
+      const plan = {
         ...base,
         title: 'Plan ready for your approval',
         detail: row.payload.plan.trim() || 'The agent stopped for a verdict on its plan.',
         ...(row.payload.plan.trim() ? { plan: row.payload.plan.trim() } : {}),
+        surface: 'aggregate',
+      } as const
+      // A plan in a terminal is a dialog, and a message cannot reach the agent while it stands.
+      // Like the permission above: say so, and keep the plan readable.
+      if (row.answerable !== 'structured')
+        return { ...plan, actions: [], note: 'Answer this one in the terminal.', inTerminal: true }
+      return {
+        ...plan,
         actions: [
           {
             id: 'approve',
@@ -235,8 +243,8 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
             answer: { kind: 'plan-approval', decision: 'reject' },
           },
         ],
-        surface: 'aggregate',
       }
+    }
     case 'login':
       return {
         ...base,

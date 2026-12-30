@@ -11,12 +11,13 @@ const recentClose = new Date(Date.now() - 60 * 60 * 1000).toISOString()
 function sess(id: string, issueId: string, phase: 'working' | 'idle' | 'question') {
   return {
     sessionId: id,
+    machineId: 'host',
     agentKind: 'claude-code',
     cwd: '/repo',
     title: id,
     status: 'live',
     createdAt: '2026-07-06T12:00:00.000Z',
-    lastActiveAt: '2026-07-06T12:00:00.000Z',
+    activityAt: '2026-07-06T12:00:00.000Z',
     origin: { kind: 'spawn' },
     archived: false,
     issueId,
@@ -25,7 +26,7 @@ function sess(id: string, issueId: string, phase: 'working' | 'idle' | 'question
       phase === 'working'
         ? { phase: 'working', since: '2026-07-06T12:00:00.000Z' }
         : phase === 'question'
-          ? { phase: 'idle', idle: { kind: 'question' }, since: '2026-07-06T12:00:00.000Z' }
+          ? { state: 'blocked', need: { kind: 'question' }, since: '2026-07-06T12:00:00.000Z' }
           : { phase: 'idle', idle: { kind: 'done' } },
   }
 }
@@ -86,7 +87,7 @@ vi.mock('@/app/store', () => {
       sess('s-child', 'child', 'idle'),
       { ...sess('s-draft', 'draft', 'working'), name: 'Push the commits' },
     ],
-    machines: [],
+    machines: [{ id: 'host', name: 'Host', online: true }],
     pins: { panels: [], worktrees: [], repos: [] },
     setPinned: vi.fn(),
     issues: [
@@ -316,8 +317,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
   // as nothing at all). The row now names the decision it is actually asking for.
   it('names the pending decision on review-stage rows, offer or no offer', () => {
     render(<SidebarUnified />)
-    const rowFor = (title: string) =>
-      rowOf(title)
+    const rowFor = (title: string) => rowOf(title)
 
     const merge = rowFor('Review with branch')
     expect(merge.querySelector('[data-phase="waiting"]')).toBeTruthy()

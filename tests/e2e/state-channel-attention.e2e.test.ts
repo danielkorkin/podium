@@ -4,11 +4,18 @@ import {
   reduceAgentState,
   withStateChannelEvent,
 } from '@podium/harness'
-import { asSessionId, asUserId, type SessionId } from '@podium/model'
+import {
+  type AgentState,
+  agentStateFromRuntime,
+  asSessionId,
+  asUserId,
+  type SessionId,
+} from '@podium/model'
 import type { ServerMessage } from '@podium/protocol'
 import { DEFAULT_SETTINGS } from '@podium/runtime'
 import { describe, expect, it, vi } from 'vitest'
 import { EventBus } from '../../apps/server/src/modules/bus'
+import { agentFact } from '../../apps/server/src/modules/notify/agent-news'
 import { NotifyService } from '../../apps/server/src/modules/notify/service'
 
 describe('all-provider owner-scoped needs-attention', () => {
@@ -19,7 +26,7 @@ describe('all-provider owner-scoped needs-attention', () => {
     const otherMessages: ServerMessage[] = []
     const infos = new Map<
       SessionId,
-      { sessionId: SessionId; name: string; cwd: string; agentKind: string }
+      { sessionId: SessionId; name: string; cwd: string; agentKind: string; status: string }
     >()
     const clients = [
       { owner, visible: false, send: (message: ServerMessage) => ownerMessages.push(message) },
@@ -51,7 +58,13 @@ describe('all-provider owner-scoped needs-attention', () => {
       const channel = manifest.stateChannels[0]
       if (!channel) throw new Error(`${kind} has no state channel`)
       expectedSessionIds.push(sessionId)
-      infos.set(sessionId, { sessionId, name: kind, cwd: `/repo/${kind}`, agentKind: kind })
+      infos.set(sessionId, {
+        sessionId,
+        name: kind,
+        cwd: `/repo/${kind}`,
+        agentKind: kind,
+        status: 'live',
+      })
       const previous = reduceAgentState(
         initialAgentState('2026-08-02T09:59:59.000Z'),
         withStateChannelEvent({ kind: 'prompt_submitted' }, channel.source),
@@ -65,11 +78,14 @@ describe('all-provider owner-scoped needs-attention', () => {
         ),
         '2026-08-02T10:00:00.000Z',
       )
-      await bus.emitSettled('session.stateChanged', {
+      const prev = agentStateFromRuntime(previous)
+      const now: AgentState = agentStateFromRuntime(next, prev)
+      await bus.emitSettled('session.agentStateChanged', {
         sessionId,
         ownerUserId: owner,
-        prev: previous,
-        next,
+        prev,
+        next: now,
+        news: agentFact(now),
       })
     }
 
@@ -91,7 +107,13 @@ describe('all-provider owner-scoped needs-attention', () => {
       withStateChannelEvent({ kind: 'needs_user', need: 'question' }, 'hook'),
       '2026-08-02T10:00:01.000Z',
     )
-    await bus.emitSettled('session.stateChanged', { sessionId, prev: undefined, next: state })
+    const unowned = agentStateFromRuntime(state)
+    await bus.emitSettled('session.agentStateChanged', {
+      sessionId,
+      prev: undefined,
+      next: unowned,
+      news: agentFact(unowned),
+    })
     expect(ownerMessages).toHaveLength(expectedSessionIds.length)
     expect(otherMessages).toEqual([])
   })

@@ -216,8 +216,6 @@ async function sessionEnd(
         selectedDriverId: null,
         boundDriverId: null,
         boundDriverCapabilities: null,
-        agentStateJson: null,
-        agentStateLive: false,
         stoppedAt: row.stoppedAt ?? input.now,
         stopReason: row.stopReason === 'oom' ? 'exited' : (row.stopReason ?? 'exited'),
       },

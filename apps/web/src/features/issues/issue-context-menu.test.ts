@@ -58,6 +58,7 @@ const makeSession = (
     agentKind: 'codex',
     cwd: '/a/.worktrees/x',
     machineId: asMachineId('source'),
+    resumable: true,
     harnessHandoff:
       over.harnessHandoff ?? ['claude-code', 'codex'].includes(over.agentKind ?? 'codex'),
     createdAt: 't',
@@ -347,7 +348,7 @@ describe('resolveIssueHandoffSession', () => {
       resolveIssueHandoffSession(issue, [drifted], handoffRepos, handoffMachines)?.session
         .sessionId,
     ).toBe('s1')
-    // Without a worktree of its own the issue cannot anchor the drifted session.
+    // Without a worktree of its own it moves from the project folder (POD-9482).
     expect(
       resolveIssueHandoffSession(
         makeIssue({ memberSessionIds: ['s1'], worktreePath: null }),
@@ -355,7 +356,7 @@ describe('resolveIssueHandoffSession', () => {
         handoffRepos,
         handoffMachines,
       ),
-    ).toBeNull()
+    ).not.toBeNull()
   })
 
   it('looks up SessionView from the store by memberSessionIds', () => {
@@ -487,17 +488,15 @@ describe('issueHandoffAvailability (POD-850)', () => {
     expect('session' in result && result.session.sessionId).toBe('agent')
   })
 
-  it("carries the agent session's own blocker when it cannot move (drifted onto main, no issue worktree)", () => {
-    // POD-779 live shape: the agent's cwd is the main checkout and the issue has no
-    // worktree of its own to anchor on → the session itself is blocked 'no-worktree'.
-    const drifted = makeSession({ sessionId: asSessionId('s1'), cwd: '/a' })
+  it("carries the agent session's own blocker when it cannot move", () => {
+    const drifted = makeSession({ sessionId: asSessionId('s1'), cwd: '/elsewhere' })
     const result = issueHandoffAvailability(
       issueWith(['s1'], { worktreePath: null }),
       [drifted],
       handoffRepos,
       handoffMachines,
     )
-    expect('availability' in result && result.availability.blocker).toBe('no-worktree')
+    expect('availability' in result && result.availability.blocker).toBe('no-repository')
   })
 })
 

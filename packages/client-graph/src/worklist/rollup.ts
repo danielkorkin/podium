@@ -1,5 +1,19 @@
-import { missionTaskBucket, type MissionTaskBucket } from '@podium/client-core/values'
-import { type CoordinatedSeat, coordinatedSeat, coordinatorLive, epicUnderWayAbove, NO_INTERACTIONS, type SeatInteractions, type SeatRole, type SeatSessionFacts, taskOwnAsks } from '@podium/model/browser'
+import { type MissionTaskBucket, missionTaskBucket, motionPhase } from '@podium/client-core/values'
+import {
+  type CoordinatedSeat,
+  coordinatedSeat,
+  coordinatedStanding,
+  coordinatorLive,
+  countsAsWorking,
+  epicUnderWayAbove,
+  NO_INTERACTIONS,
+  type SeatInteractions,
+  type SeatRole,
+  type SeatSessionFacts,
+  sessionStanding,
+  standingMotion,
+  taskOwnAsks,
+} from '@podium/model/browser'
 import { isFinished } from '../shared/predicates'
 /**
  * The row roll-ups: `phase`, `working`, `asking`,
@@ -74,8 +88,8 @@ import { unmergedDeliveryOf } from '../shared/schema'
 import type { SliceIssue, SlicePhase, SliceSession } from '../shared/slice-types'
 import { issueAbandoned } from '../views'
 import {
-  combineSidebarSessions,
   combineSidebarSessionField,
+  combineSidebarSessions,
   delegatedSidebarFacts,
   exceptionSidebarFacts,
   NO_SIDEBAR_SESSIONS,
@@ -86,119 +100,6 @@ import {
   sidebarSessionOrder,
   sortedSidebarSessions,
 } from './sidebar-row'
-
-// ------------------------------------------------------------ session rules
-
-interface AgentStateRead {
-  readonly phase?: unknown
-  readonly since?: string
-  readonly observationGap?: unknown
-  readonly idle?: { readonly kind?: unknown }
-}
-
-function stateOf(session: SliceSession): AgentStateRead | undefined {
-  return (session.agentState ?? undefined) as AgentStateRead | undefined
-}
-
-function idleKindOf(session: SliceSession): unknown {
-  return stateOf(session)?.idle?.kind
-}
-
-/** `idleVerdictAsksHuman` (`model/src/predicates/idle-verdict.ts`). */
-function idleNeedsHuman(kind: unknown): boolean {
-  return kind === 'question' || kind === 'approval'
-}
-
-/** `idleVerdictFinishedTurn` (same file). */
-function idleFinishedTurn(kind: unknown): boolean {
-  return kind === 'done' || kind === 'open_todos'
-}
-
-function busy(session: SliceSession): boolean {
-  return (session as { readonly busy?: unknown }).busy === true
-}
-
-/**
- * `attentionGroup` (`client-core/src/focus.ts:25-60`); `withOffer: false`
- * asks it as if the session had no standing offer (`hasNonOfferNeedsYou`).
- */
-export function attentionGroup(
-  session: SliceSession,
-  withOffer = true,
-): 'needsYou' | 'working' | 'idle' {
-  if (withOffer && session.offer) return 'needsYou'
-  // A Concertmaster's open ask (POD-7536): a non-offer ask.
-  if (session.concertmasterAskedAt) return 'needsYou'
-  const phase = stateOf(session)?.phase
-  if (phase === 'needs_user' || phase === 'errored') return 'needsYou'
-  if (phase === 'idle') return idleNeedsHuman(idleKindOf(session)) ? 'needsYou' : 'idle'
-  if (phase === 'working' || phase === 'compacting') {
-    return session.status === 'exited' || session.status === 'hibernated' ? 'idle' : 'working'
-  }
-  if (session.agentKind === 'shell') return busy(session) ? 'working' : 'idle'
-  return session.status === 'live' || session.status === 'starting' ? 'working' : 'idle'
-}
-
-/** `agentBadge(meta).tone` on an unfinished issue (`session-status.ts:154-230`). */
-function badgeTone(session: SliceSession): string | null {
-  if (session.offer || session.concertmasterAskedAt) return 'attention'
-  const state = stateOf(session)
-  if (state === undefined) return null
-  switch (state.phase) {
-    case 'unknown':
-      return state.observationGap ? 'muted' : null
-    case 'working':
-    case 'compacting':
-      return 'working'
-    case 'idle': {
-      const kind = idleKindOf(session)
-      return kind === 'question' || kind === 'approval' ? 'attention' : 'idle'
-    }
-    case 'needs_user':
-      return 'attention'
-    case 'errored':
-      return 'error'
-    case 'ended':
-      return 'muted'
-    default:
-      return null
-  }
-}
-
-/** `isSessionWorking` = `sessionDotTone(s) === 'working'` (`session-status.ts:361-386, 428`). */
-export function isSessionWorking(session: SliceSession): boolean {
-  if (session.status === 'exited') return false
-  if (session.status === 'starting') return false
-  const tone = badgeTone(session)
-  if (tone !== null) return tone === 'working' && session.status !== 'hibernated'
-  return session.agentKind === 'shell' && busy(session)
-}
-
-/** `hasNonOfferNeedsYou` (`session-status.ts:491-495`). */
-function hasNonOfferNeedsYou(session: SliceSession): boolean {
-  return attentionGroup(session, false) === 'needsYou'
-}
-
-/** `isOfferOnlyAttention` (`session-status.ts:484-486`). */
-export function isOfferOnlyAttention(session: SliceSession): boolean {
-  return Boolean(session.offer) && !hasNonOfferNeedsYou(session)
-}
-
-/**
- * `motionPhase(s, rowIssue)` (`session-status.ts:455-474`), with the row's
- * issue reduced to the one fact it reads: whether the ROW is finished.
- */
-export function motionPhase(session: SliceSession, rowFinished: boolean, executing: () => boolean = () => isSessionWorking(session)): SlicePhase {
-  if (attentionGroup(session) === 'needsYou') {
-    if (!(rowFinished && session.offer && !hasNonOfferNeedsYou(session))) return 'waiting'
-  }
-  const state = stateOf(session)
-  if (state?.phase === 'ended' || (state?.phase === 'idle' && idleFinishedTurn(state.idle?.kind))) {
-    return 'done'
-  }
-  if (executing()) return 'working'
-  return 'queued'
-}
 
 /**
  * A seat's verdict in one role on a coordinated task (POD-2171): the model's
@@ -215,11 +116,13 @@ export interface RoleVerdict {
 }
 
 export function roleVerdictOf(seat: CoordinatedSeat, stateSinceMs: number): RoleVerdict {
+  const standing = coordinatedStanding(seat)
+  const working = countsAsWorking(standing)
   const since = Number.isFinite(stateSinceMs) ? stateSinceMs : null
   return {
-    phase: seat.asks ? 'waiting' : seat.done ? 'done' : seat.working ? 'working' : 'queued',
-    working: seat.working,
-    workingSinceMs: seat.working ? since : null,
+    phase: standingMotion(standing, seat.done),
+    working,
+    workingSinceMs: working ? since : null,
     waitingSinceMs: seat.asks ? (seat.asksSince ?? since) : null,
     errorClass: seat.errorClass,
   }
@@ -249,7 +152,7 @@ export interface SeatVerdict {
   readonly working: boolean
   /**
    * `workingSinceMs` (`time-indicators.tsx:34-43`, the oracle's
-   * `workingSinceOf`): `agentState.since ?? lastActiveAt` while working.
+   * `workingSinceOf`): `agentState.since ?? activityAt` while working.
    */
   readonly workingSinceMs: number | null
   /**
@@ -270,24 +173,28 @@ export function seatVerdictOf(
   session: SliceSession,
   interactions: SeatInteractions = NO_INTERACTIONS,
   taskOpen = true,
-  /** Derived from the machine's LiveStore condition by the caller; rows never carry it. */
-  reconnecting = false,
 ): SeatVerdict {
-  const working = isSessionWorking(session)
-  const stateSince = Date.parse(stateOf(session)?.since ?? session.lastActiveAt)
+  const facts = session as SeatSessionFacts
+  const standing = sessionStanding(facts, {
+    issueClosed: !taskOpen,
+    pendingInteractions: interactions.count,
+  })
+  const working = countsAsWorking(standing)
+  const stateSince = Date.parse(session.agentState?.since ?? session.activityAt)
+  const shown = { ...session, standing }
   const role = (name: SeatRole): RoleVerdict =>
-    roleVerdictOf(coordinatedSeat(session as SeatSessionFacts, name, interactions, taskOpen, reconnecting), stateSince)
+    roleVerdictOf(coordinatedSeat(facts, name, interactions, taskOpen), stateSince)
   const roles = { coordinator: role('coordinator'), delegate: role('delegate') }
   return {
-    open: motionPhase(session, false),
-    finished: motionPhase(session, true),
+    open: motionPhase(shown as SeatSessionFacts),
+    finished: motionPhase(facts, true),
     roles,
     present: coordinatorLive(session),
     working,
     workingSinceMs: working && Number.isFinite(stateSince) ? stateSince : null,
     id: session.sessionId,
-    sidebarFacts: sidebarSessionFacts(session, roles.delegate),
-    sidebarOrder: sidebarSessionOrder(session),
+    sidebarFacts: sidebarSessionFacts(shown, roles.delegate),
+    sidebarOrder: sidebarSessionOrder(shown),
   }
 }
 
@@ -420,18 +327,34 @@ export function withSeat(own: OwnAttention, seat: SeatVerdict): OwnAttention {
  */
 export function asRoleSeat(seat: SeatVerdict, role: SeatRole): SeatVerdict {
   return {
-    get open() { return seat.roles[role].phase },
-    get finished() { return seat.roles[role].phase },
-    get roles() { return seat.roles },
-    get present() { return seat.present },
-    get working() { return seat.roles[role].working },
-    get workingSinceMs() { return seat.roles[role].workingSinceMs },
-    get id() { return seat.id },
+    get open() {
+      return seat.roles[role].phase
+    },
+    get finished() {
+      return seat.roles[role].phase
+    },
+    get roles() {
+      return seat.roles
+    },
+    get present() {
+      return seat.present
+    },
+    get working() {
+      return seat.roles[role].working
+    },
+    get workingSinceMs() {
+      return seat.roles[role].workingSinceMs
+    },
+    get id() {
+      return seat.id
+    },
     get sidebarFacts() {
       const facts = seat.sidebarFacts
       return facts === undefined ? undefined : roleSidebarFacts(facts, seat.roles[role])
     },
-    get sidebarOrder() { return seat.sidebarOrder },
+    get sidebarOrder() {
+      return seat.sidebarOrder
+    },
   }
 }
 
@@ -455,7 +378,8 @@ export function* exceptionSeatsOf(
 ): Iterable<SeatVerdict> {
   for (const id of self.exceptionSeatIds ?? []) {
     const seat = input.seat(id)
-    if (seat !== LOADING && seat !== undefined && seat.roles.delegate.phase === 'waiting') yield seat
+    if (seat !== LOADING && seat !== undefined && seat.roles.delegate.phase === 'waiting')
+      yield seat
   }
 }
 
@@ -471,7 +395,10 @@ function waitingWith(flags: PhaseFlags): PhaseFlags {
  * A cold or unknown coordinator is not live: a session nothing has kept hot
  * has exited or been archived.
  */
-export function liveCoordinatorOf(input: Pick<RollupInputs, 'seat'>, facts: OwnFacts): string | null {
+export function liveCoordinatorOf(
+  input: Pick<RollupInputs, 'seat'>,
+  facts: OwnFacts,
+): string | null {
   const id = facts.state === 'ready' ? facts.coordinatorSessionId : undefined
   if (!id) return null
   const seat = input.seat(id)
@@ -495,22 +422,40 @@ export function asDelegated(part: Aggregate): Aggregate {
       const waiting = counts.delegated
       return { open: waiting, finished: waiting, decisions: 0, delegated: waiting }
     },
-    get sessionIds() { return part.sessionIds },
+    get sessionIds() {
+      return part.sessionIds
+    },
     get sidebarFacts() {
       const facts = part.sidebarFacts
       return facts === undefined ? undefined : delegatedSidebarFacts(facts)
     },
-    get updatedAt() { return part.updatedAt },
-    get order() { return part.order },
+    get updatedAt() {
+      return part.updatedAt
+    },
+    get order() {
+      return part.order
+    },
     decidingAt: undefined,
-    get seated() { return part.seated },
+    get seated() {
+      return part.seated
+    },
     // Its delegates' work, read apart from their suppressed offers.
-    get working() { return part.delegated.working },
+    get working() {
+      return part.delegated.working
+    },
     deciding: false,
-    get open() { return part.delegated },
-    get finished() { return part.delegated },
-    get delegated() { return part.delegated },
-    get pending() { return part.pending },
+    get open() {
+      return part.delegated
+    },
+    get finished() {
+      return part.delegated
+    },
+    get delegated() {
+      return part.delegated
+    },
+    get pending() {
+      return part.pending
+    },
   }
 }
 
@@ -795,9 +740,7 @@ export interface RollupInputs {
   /** A session's cached seat verdict (`LOADING` while its row is cold). */
   seat(id: string): Loaded<SeatVerdict>
   /**
-   * A session's cached ACTIVITY time (`SessionVisibility.activityTimeMs`, POD-8048): the newer of
-   * its record's `lastActiveAt` and its activity reading. An order stamp; unread reads the
-   * record's time (`recordActivityMs`).
+   * A session's cached activity time for order. Unread reads the last finished turn.
    */
   seatActivity(id: string): number | null
   spinOffIds(id: string): readonly string[]
@@ -957,7 +900,9 @@ export function tipPartOf(input: RollupInputs, id: string): Tip {
             finished: node?.ownFacts.finished ?? isFinished(issue),
             activeAt: new Date(
               Math.max(
-                node && 'updatedMs' in node ? node.updatedMs ?? 0 : Date.parse(issue.updatedAt) || 0,
+                node && 'updatedMs' in node
+                  ? (node.updatedMs ?? 0)
+                  : Date.parse(issue.updatedAt) || 0,
                 input.tipActivityAt === undefined
                   ? (node?.seatActivity ?? 0)
                   : Date.parse(input.tipActivityAt(spinOffId) ?? '') || 0,
@@ -999,7 +944,10 @@ export function reviewMovedOn(self: Pick<RollupSelf, 'ownFacts' | 'openOwn' | 't
  */
 export function ownAttentionPartOf(
   input: RollupInputs,
-  self: Pick<RollupSelf, 'present' | 'ownFacts' | 'rosterIds' | 'openOwn' | 'tip' | 'exceptionSeatIds'>,
+  self: Pick<
+    RollupSelf,
+    'present' | 'ownFacts' | 'rosterIds' | 'openOwn' | 'tip' | 'exceptionSeatIds'
+  >,
 ): OwnAttention {
   if (!self.present) return EMPTY_OWN
   const facts = self.ownFacts
@@ -1051,7 +999,12 @@ export function ownAttentionPartOf(
       combineSidebarSessions(combined, seats.get(id)?.sidebarFacts ?? NO_SIDEBAR_SESSIONS),
     NO_SIDEBAR_SESSIONS,
   )
-  const railWaiting = { open: 0, finished: 0, decisions: deciding ? 1 : 0, delegated: facts.requests ? 1 : 0 }
+  const railWaiting = {
+    open: 0,
+    finished: 0,
+    decisions: deciding ? 1 : 0,
+    delegated: facts.requests ? 1 : 0,
+  }
   for (const id of sessionIds) {
     const verdict = seats.get(id) as SeatVerdict
     if (verdict.roles.delegate.phase === 'waiting') railWaiting.delegated += 1
@@ -1061,11 +1014,20 @@ export function ownAttentionPartOf(
   }
   for (const seat of exceptionSeatsOf(input, self)) {
     const asks = coordinator !== null
-    own = { ...own, delegated: waitingWith(own.delegated),
-      ...(asks ? { open: waitingWith(own.open), finished: waitingWith(own.finished) } : {}) }
-    sidebarFacts = combineSidebarSessions(sidebarFacts, exceptionSidebarFacts(seat.sidebarFacts ?? NO_SIDEBAR_SESSIONS, asks))
+    own = {
+      ...own,
+      delegated: waitingWith(own.delegated),
+      ...(asks ? { open: waitingWith(own.open), finished: waitingWith(own.finished) } : {}),
+    }
+    sidebarFacts = combineSidebarSessions(
+      sidebarFacts,
+      exceptionSidebarFacts(seat.sidebarFacts ?? NO_SIDEBAR_SESSIONS, asks),
+    )
     railWaiting.delegated += 1
-    if (asks) { railWaiting.open += 1; railWaiting.finished += 1 }
+    if (asks) {
+      railWaiting.open += 1
+      railWaiting.finished += 1
+    }
   }
   return {
     ...own,
@@ -1133,8 +1095,15 @@ export function aggregatePartOf(
  * session on the task, and a spin-off), asked in that order so a row with
  * no spin-off never reads its sessions.
  */
-function missionUnitState(input: RollupInputs, id: string, issue: ProgressFacts, hasSessions: boolean): UnitState | undefined {
-  const bucket = input.missionBucket ? input.missionBucket(id) : missionTaskBucket(issue, hasSessions, false)
+function missionUnitState(
+  input: RollupInputs,
+  id: string,
+  issue: ProgressFacts,
+  hasSessions: boolean,
+): UnitState | undefined {
+  const bucket = input.missionBucket
+    ? input.missionBucket(id)
+    : missionTaskBucket(issue, hasSessions, false)
   return bucket ?? undefined
 }
 
@@ -1301,7 +1270,10 @@ export interface Attention {
 export function attentionOf(
   input: RollupInputs,
   id: string,
-  self: Pick<RollupSelf, 'present' | 'ownFacts' | 'rosterIds' | 'openOwn' | 'tip' | 'exceptionSeatIds'>,
+  self: Pick<
+    RollupSelf,
+    'present' | 'ownFacts' | 'rosterIds' | 'openOwn' | 'tip' | 'exceptionSeatIds'
+  >,
 ): Attention {
   const ownAttention = ownAttentionPartOf(input, self)
   return { ownAttention, aggregate: aggregatePartOf(input, id, { ownAttention }) }
@@ -1327,26 +1299,52 @@ export function progressOf(
 
 /** Uncached getter views: a model @lazy asks only its own question. The eager
  * part functions above remain the independent rebuild/parity reference. */
-function sidebarFields(read: <K extends keyof SidebarSessionFacts>(key: K) => SidebarSessionFacts[K]): SidebarSessionFacts {
+function sidebarFields(
+  read: <K extends keyof SidebarSessionFacts>(key: K) => SidebarSessionFacts[K],
+): SidebarSessionFacts {
   return {
-    get fleet() { return read('fleet') },
-    get working() { return read('working') },
-    get waitingOpen() { return read('waitingOpen') },
-    get waitingFinished() { return read('waitingFinished') },
-    get workingDelegated() { return read('workingDelegated') },
-    get waitingDelegated() { return read('waitingDelegated') },
-    get errorClassDelegated() { return read('errorClassDelegated') },
-    get doneSince() { return read('doneSince') },
-    get totalMs() { return read('totalMs') },
-    get errorClass() { return read('errorClass') },
-    get allUnstarted() { return read('allUnstarted') },
+    get fleet() {
+      return read('fleet')
+    },
+    get working() {
+      return read('working')
+    },
+    get waitingOpen() {
+      return read('waitingOpen')
+    },
+    get waitingFinished() {
+      return read('waitingFinished')
+    },
+    get workingDelegated() {
+      return read('workingDelegated')
+    },
+    get waitingDelegated() {
+      return read('waitingDelegated')
+    },
+    get errorClassDelegated() {
+      return read('errorClassDelegated')
+    },
+    get doneSince() {
+      return read('doneSince')
+    },
+    get totalMs() {
+      return read('totalMs')
+    },
+    get errorClass() {
+      return read('errorClass')
+    },
+    get allUnstarted() {
+      return read('allUnstarted')
+    },
   }
 }
 
 function sidebarField<K extends keyof SidebarSessionFacts>(
-  key: K, parts: Iterable<SidebarSessionFacts>,
+  key: K,
+  parts: Iterable<SidebarSessionFacts>,
 ): SidebarSessionFacts[K] {
-  let value = NO_SIDEBAR_SESSIONS[key], hasValue = false
+  let value = NO_SIDEBAR_SESSIONS[key],
+    hasValue = false
   for (const facts of parts) {
     if (facts === NO_SIDEBAR_SESSIONS) continue
     value = hasValue ? combineSidebarSessionField(key, value, facts[key]) : facts[key]
@@ -1363,13 +1361,15 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
       if (seat !== LOADING && seat !== undefined) yield seat
     }
   }
-  const coordinator = () => ready() ? liveCoordinatorOf(input, self.ownFacts) : null
+  const coordinator = () => (ready() ? liveCoordinatorOf(input, self.ownFacts) : null)
   /** The seats as this row shows them: under a live coordinator, the others as delegates. */
   function* rowSeats(): Iterable<SeatVerdict> {
     const live = coordinator()
     // An uncoordinated row reads no seat's id here: its working reader stays as narrow as it was.
     if (live === null) yield* seats()
-    else for (const seat of seats()) yield asRoleSeat(seat, seat.id === live ? 'coordinator' : 'delegate')
+    else
+      for (const seat of seats())
+        yield asRoleSeat(seat, seat.id === live ? 'coordinator' : 'delegate')
   }
   /** Exited seats' exceptions (`exceptionSeatsOf`): the delegate flags always, the row's own on a coordinated row. */
   const excepted = () => {
@@ -1381,7 +1381,10 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
     for (const _seat of exceptionSeatsOf(input, self)) count++
     return count
   }
-  const flags = (phase: (seat: SeatVerdict) => SlicePhase, exceptionsAsk: () => boolean): PhaseFlags => {
+  const flags = (
+    phase: (seat: SeatVerdict) => SlicePhase,
+    exceptionsAsk: () => boolean,
+  ): PhaseFlags => {
     return {
       get waiting() {
         if (ready()) for (const seat of rowSeats()) if (phase(seat) === 'waiting') return true
@@ -1408,8 +1411,12 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
     return coordinator() !== null ? count + exceptions() : count
   }
   return {
-    get cold() { return self.present && self.ownFacts.state === 'cold' },
-    get coordinated() { return coordinator() !== null },
+    get cold() {
+      return self.present && self.ownFacts.state === 'cold'
+    },
+    get coordinated() {
+      return coordinator() !== null
+    },
     get seated() {
       if (ready()) for (const _seat of seats()) return true
       return false
@@ -1420,10 +1427,11 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
     },
     get workingSince() {
       let since: number | null = null
-      if (ready()) for (const seat of rowSeats()) {
-        const at = seat.workingSinceMs
-        if (at !== null && (since === null || at < since)) since = at
-      }
+      if (ready())
+        for (const seat of rowSeats()) {
+          const at = seat.workingSinceMs
+          if (at !== null && (since === null || at < since)) since = at
+        }
       return since
     },
     get deciding() {
@@ -1431,8 +1439,10 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
       const facts = self.ownFacts
       if (facts.requests) return true
       if (facts.decision === null || (!facts.finished && self.ownAttention.working)) return false
-      return facts.decision !== 'review' ||
+      return (
+        facts.decision !== 'review' ||
         (!facts.continuedByField && (self.openOwn || !self.tip.found))
+      )
     },
     get pending() {
       if (!self.present) return 0
@@ -1441,42 +1451,79 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
       let pending = 0
       for (const id of self.rosterIds) if (input.seat(id) === LOADING) pending++
       const facts = self.ownFacts
-      if (facts.decision === 'review' && (facts.finished || !self.ownAttention.working) &&
-        !facts.continuedByField && !self.openOwn) pending += self.tip.pending
+      if (
+        facts.decision === 'review' &&
+        (facts.finished || !self.ownAttention.working) &&
+        !facts.continuedByField &&
+        !self.openOwn
+      )
+        pending += self.tip.pending
       return pending
     },
-    get open() { return flags(seat => seat.open, () => coordinator() !== null) },
-    get finished() { return flags(seat => seat.finished, () => coordinator() !== null) },
+    get open() {
+      return flags(
+        (seat) => seat.open,
+        () => coordinator() !== null,
+      )
+    },
+    get finished() {
+      return flags(
+        (seat) => seat.finished,
+        () => coordinator() !== null,
+      )
+    },
     get delegated() {
-      const seats = flags(seat => seat.roles.delegate.phase, () => true)
+      const seats = flags(
+        (seat) => seat.roles.delegate.phase,
+        () => true,
+      )
       return {
-        get waiting() { return (ready() && self.ownFacts.requests === true) || seats.waiting },
-        get working() { return seats.working },
-        get allDone() { return !(ready() && self.ownFacts.requests === true) && seats.allDone },
+        get waiting() {
+          return (ready() && self.ownFacts.requests === true) || seats.waiting
+        },
+        get working() {
+          return seats.working
+        },
+        get allDone() {
+          return !(ready() && self.ownFacts.requests === true) && seats.allDone
+        },
       }
     },
     get sessionIds() {
       if (!ready()) return undefined
       const ids: string[] = []
       for (const seat of seats()) if (seat.id !== undefined) ids.push(seat.id)
-      return sortedSidebarSessions(ids, input.reached ?? (() => false),
-        self.ownFacts.coordinatorSessionId, id => {
+      return sortedSidebarSessions(
+        ids,
+        input.reached ?? (() => false),
+        self.ownFacts.coordinatorSessionId,
+        (id) => {
           const seat = input.seat(id)
           if (seat === undefined || seat === LOADING || seat.sidebarOrder === undefined)
             throw new Error(`Missing roster order: ${id}`)
           return seat.sidebarOrder
-        })
+        },
+      )
     },
-    get firstSessionId() { return ready() ? self.ownAttention.sessionIds?.[0] ?? null : undefined },
+    get firstSessionId() {
+      return ready() ? (self.ownAttention.sessionIds?.[0] ?? null) : undefined
+    },
     get railWaiting() {
       if (!ready()) return undefined
       return {
-        get open() { return railWaiting(false) },
-        get finished() { return railWaiting(true) },
-        get decisions() { return self.ownAttention.deciding ? 1 : 0 },
+        get open() {
+          return railWaiting(false)
+        },
+        get finished() {
+          return railWaiting(true)
+        },
+        get decisions() {
+          return self.ownAttention.deciding ? 1 : 0
+        },
         get delegated() {
           let count = 0
-          for (const seat of seats()) if (seat.id !== undefined && seat.roles.delegate.phase === 'waiting') count++
+          for (const seat of seats())
+            if (seat.id !== undefined && seat.roles.delegate.phase === 'waiting') count++
           return count + exceptions() + (self.ownFacts.requests ? 1 : 0)
         },
       }
@@ -1489,10 +1536,10 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
           const live = coordinator()
           for (const id of self.ownAttention.sessionIds ?? []) {
             const seat = input.seat(id)
-            if (seat !== LOADING && seat !== undefined)
-            {
+            if (seat !== LOADING && seat !== undefined) {
               const role = roleOn(live, id)
-              yield (role === null ? seat : asRoleSeat(seat, role)).sidebarFacts ?? NO_SIDEBAR_SESSIONS
+              yield (role === null ? seat : asRoleSeat(seat, role)).sidebarFacts ??
+                NO_SIDEBAR_SESSIONS
             }
           }
           for (const seat of exceptionSeatsOf(input, self))
@@ -1501,8 +1548,12 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
         return sidebarField(key, facts())
       })
     },
-    get updatedAt() { return ready() ? self.ownFacts.updatedAt : undefined },
-    get order() { return ready() ? self.ownFacts.order : undefined },
+    get updatedAt() {
+      return ready() ? self.ownFacts.updatedAt : undefined
+    },
+    get order() {
+      return ready() ? self.ownFacts.order : undefined
+    },
     get decidingAt() {
       return self.ownAttention.deciding
         ? Date.parse(self.ownFacts.closedAt ?? self.ownFacts.updatedAt ?? '') || undefined
@@ -1517,7 +1568,11 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
  * caller's shallow comparison holds while the children stay the children.
  * Each narrow field then reads its own field of each child, and no other.
  */
-export function childAggregatesOf(input: RollupInputs, id: string, self: Pick<RollupSelf, 'ownAttention'>): Aggregate[] {
+export function childAggregatesOf(
+  input: RollupInputs,
+  id: string,
+  self: Pick<RollupSelf, 'ownAttention'>,
+): Aggregate[] {
   const children: Aggregate[] = []
   if (self.ownAttention.cold) return children
   for (const childId of input.nested(id)) {
@@ -1533,13 +1588,17 @@ export function inNestOrder(children: readonly Aggregate[]): Aggregate[] {
 }
 
 function byNestOrder(a: Pick<Aggregate, 'order'>, b: Pick<Aggregate, 'order'>): number {
-  const x = a.order, y = b.order
+  const x = a.order,
+    y = b.order
   if (x === undefined || y === undefined) return 0
   const keyed = Number(!x.sortKey) - Number(!y.sortKey)
   if (keyed) return keyed
   if (x.sortKey && y.sortKey && x.sortKey !== y.sortKey) return x.sortKey < y.sortKey ? -1 : 1
-  return (Date.parse(y.createdAt) || 0) - (Date.parse(x.createdAt) || 0) ||
-    y.seq - x.seq || x.id.localeCompare(y.id)
+  return (
+    (Date.parse(y.createdAt) || 0) - (Date.parse(x.createdAt) || 0) ||
+    y.seq - x.seq ||
+    x.id.localeCompare(y.id)
+  )
 }
 
 /**
@@ -1563,9 +1622,18 @@ export function aggregateFieldsOver(
     return false
   }
   const flags = (key: 'open' | 'finished' | 'delegated'): PhaseFlags => ({
-    get waiting() { for (const part of parts()) if (part[key].waiting) return true; return false },
-    get working() { for (const part of parts()) if (part[key].working) return true; return false },
-    get allDone() { for (const part of parts()) if (!part[key].allDone) return false; return true },
+    get waiting() {
+      for (const part of parts()) if (part[key].waiting) return true
+      return false
+    },
+    get working() {
+      for (const part of parts()) if (part[key].working) return true
+      return false
+    },
+    get allDone() {
+      for (const part of parts()) if (!part[key].allDone) return false
+      return true
+    },
   })
   const rail = (key: 'open' | 'finished' | 'decisions' | 'delegated') => {
     let total = 0
@@ -1575,24 +1643,49 @@ export function aggregateFieldsOver(
   const orderedParts = (): Aggregate[] => {
     const own = self.ownAttention
     if (own.cold) return [own]
-    const coordinated = own.coordinated, parts: Aggregate[] = [own]
+    const coordinated = own.coordinated,
+      parts: Aggregate[] = [own]
     for (const child of ordered()) parts.push(coordinated ? asDelegated(child) : child)
     return parts
   }
   return {
-    get working() { return any('working') },
-    get deciding() { return any('deciding') },
-    get seated() { return any('seated') },
-    get open() { return flags('open') },
-    get finished() { return flags('finished') },
-    get delegated() { return flags('delegated') },
-    get pending() { let total = 0; for (const part of parts()) total += part.pending; return total },
+    get working() {
+      return any('working')
+    },
+    get deciding() {
+      return any('deciding')
+    },
+    get seated() {
+      return any('seated')
+    },
+    get open() {
+      return flags('open')
+    },
+    get finished() {
+      return flags('finished')
+    },
+    get delegated() {
+      return flags('delegated')
+    },
+    get pending() {
+      let total = 0
+      for (const part of parts()) total += part.pending
+      return total
+    },
     get railWaiting() {
       return {
-        get open() { return rail('open') },
-        get finished() { return rail('finished') },
-        get decisions() { return rail('decisions') },
-        get delegated() { return rail('delegated') },
+        get open() {
+          return rail('open')
+        },
+        get finished() {
+          return rail('finished')
+        },
+        get decisions() {
+          return rail('decisions')
+        },
+        get delegated() {
+          return rail('delegated')
+        },
       }
     },
     get sessionIds() {
@@ -1613,7 +1706,9 @@ export function aggregateFieldsOver(
       for (const part of parts()) if ((part.updatedAt ?? '') > latest) latest = part.updatedAt ?? ''
       return latest
     },
-    get order() { return self.ownAttention.order },
+    get order() {
+      return self.ownAttention.order
+    },
     get decidingAt() {
       let earliest: number | undefined
       for (const part of parts()) {
@@ -1626,7 +1721,9 @@ export function aggregateFieldsOver(
 }
 
 export function unitOwnFields(
-  input: RollupInputs, id: string, self: Pick<RollupSelf, 'openOwn' | 'unitsBelow'> & Partial<Pick<RollupSelf, 'ownFacts'>>,
+  input: RollupInputs,
+  id: string,
+  self: Pick<RollupSelf, 'openOwn' | 'unitsBelow'> & Partial<Pick<RollupSelf, 'ownFacts'>>,
 ): UnitOwn {
   const issue = input.loadedIssue(id)
   if (issue === LOADING) return PENDING_UNIT
@@ -1638,11 +1735,21 @@ export function unitOwnFields(
   const finished = () => self.ownFacts?.finished ?? isFinished(issue)
   return {
     cold: false,
-    get member() { return member() },
-    get unit() { return unit() },
-    get done() { return unit() && finished() },
-    get solo() { return unit() },
-    get staffed() { return staffed() },
+    get member() {
+      return member()
+    },
+    get unit() {
+      return unit()
+    },
+    get done() {
+      return unit() && finished()
+    },
+    get solo() {
+      return unit()
+    },
+    get staffed() {
+      return staffed()
+    },
     get state() {
       return missionUnitState(input, id, issue, self.openOwn)
     },
@@ -1725,9 +1832,15 @@ function unitPartsOf(child: UnitChild | (RollupParts & Partial<UnitParts>)): Uni
   const own = () => ('unitOwn' in child ? child.unitOwn : child.own)
   const below = () => ('unitOwn' in child ? child.unitsBelow : child.below)
   return {
-    get unitCounts() { return unitCountsOf(own(), below) },
-    get unitProgress() { return unitProgressOf(own(), below) },
-    get unitStaffed() { return unitStaffedOf(own(), below) },
+    get unitCounts() {
+      return unitCountsOf(own(), below)
+    },
+    get unitProgress() {
+      return unitProgressOf(own(), below)
+    },
+    get unitStaffed() {
+      return unitStaffedOf(own(), below)
+    },
   }
 }
 
@@ -1754,7 +1867,8 @@ function* unitChildrenOf(
   // asks for cycle-wide staffing; plain counts never acquire those seats.
   const members: { id: string; node: RollupParts }[] = []
   const branches: UnitChild[] = []
-  const seen = new Set<string>([id]), pending = [...childIds]
+  const seen = new Set<string>([id]),
+    pending = [...childIds]
   while (pending.length > 0) {
     const childId = pending.pop()!
     if (seen.has(childId)) continue
@@ -1762,11 +1876,19 @@ function* unitChildrenOf(
     const child = input.rollupNode(childId)
     if (child === undefined) continue
     if (!cycle.has(childId)) {
-      branches.push({ own: child.unitOwn, get below() { return child.unitOwn.cold ? NO_UNITS : child.unitsBelow } })
+      branches.push({
+        own: child.unitOwn,
+        get below() {
+          return child.unitOwn.cold ? NO_UNITS : child.unitsBelow
+        },
+      })
       continue
     }
     const issue = input.loadedIssue(childId)
-    if (issue === LOADING) { branches.push({ own: PENDING_UNIT, below: NO_UNITS }); continue }
+    if (issue === LOADING) {
+      branches.push({ own: PENDING_UNIT, below: NO_UNITS })
+      continue
+    }
     if (issue === undefined) continue
     members.push({ id: childId, node: child })
     pending.push(...input.formalChildren(childId))
@@ -1782,17 +1904,31 @@ function* unitChildrenOf(
     },
   }
   yield* branches
-  for (const member of members) yield {
-    own: unitOwnFields(input, member.id, {
-      get openOwn() { return member.node.openOwn },
-      get ownFacts() { return member.node.ownFacts }, unitsBelow: staffing,
-    }), below: NO_UNITS,
-  }
+  for (const member of members)
+    yield {
+      own: unitOwnFields(input, member.id, {
+        get openOwn() {
+          return member.node.openOwn
+        },
+        get ownFacts() {
+          return member.node.ownFacts
+        },
+        unitsBelow: staffing,
+      }),
+      below: NO_UNITS,
+    }
 }
 
 /** The formal closure's counts: one pass over the children's count records. */
-export function unitCountsBelow(input: RollupInputs, id: string, childIds: readonly string[]): UnitCounts {
-  let members = 0, units = 0, done = 0, pending = 0
+export function unitCountsBelow(
+  input: RollupInputs,
+  id: string,
+  childIds: readonly string[],
+): UnitCounts {
+  let members = 0,
+    units = 0,
+    done = 0,
+    pending = 0
   for (const child of unitChildrenOf(input, id, childIds)) {
     const counts = unitPartsOf(child).unitCounts
     members += counts.members
@@ -1804,7 +1940,11 @@ export function unitCountsBelow(input: RollupInputs, id: string, childIds: reado
 }
 
 /** The formal closure's tasks by state: one pass over the children's progress records. */
-export function unitProgressBelow(input: RollupInputs, id: string, childIds: readonly string[]): UnitProgress {
+export function unitProgressBelow(
+  input: RollupInputs,
+  id: string,
+  childIds: readonly string[],
+): UnitProgress {
   const progress = { ...NO_PROGRESS }
   for (const child of unitChildrenOf(input, id, childIds)) {
     const part = unitPartsOf(child).unitProgress
@@ -1814,7 +1954,12 @@ export function unitProgressBelow(input: RollupInputs, id: string, childIds: rea
 }
 
 /** Whether anything in the formal closure is staffed: the first staffed child's record ends the pass. */
-export function unitStaffedBelow(input: RollupInputs, id: string, childIds: readonly string[]): boolean {
-  for (const child of unitChildrenOf(input, id, childIds)) if (unitPartsOf(child).unitStaffed) return true
+export function unitStaffedBelow(
+  input: RollupInputs,
+  id: string,
+  childIds: readonly string[],
+): boolean {
+  for (const child of unitChildrenOf(input, id, childIds))
+    if (unitPartsOf(child).unitStaffed) return true
   return false
 }

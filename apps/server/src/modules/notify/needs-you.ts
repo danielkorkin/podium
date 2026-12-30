@@ -13,7 +13,8 @@
  * and an agent whose process crashed without reporting an error.
  */
 import {
-  type AgentRuntimeState,
+  type AgentState,
+  agentWorks,
   asIssueId,
   asSessionId,
   coordinatedSeat,
@@ -27,13 +28,13 @@ import {
   type SeatRole,
   type SessionId,
   seatRoleUnder,
-  sessionWorkingFact,
   taskOwnAsks,
   type UserId,
 } from '@podium/model'
 import { type AttentionNotice, attentionNotice } from '../../notify'
 import type { SessionStore } from '../../store'
 import type { AlertTaskRow } from '../../store/needs-you'
+import { readingsOf, sessionNowOf, stateOfSession, withPresent } from '../live-readings/session-now'
 
 const ISSUE = 'issue:'
 /** What an alert is about, as one text: a session's id, or `issue:<id>`. */
@@ -56,8 +57,6 @@ export interface PersonNeed {
   readonly notice: AttentionNotice
   /** Set while the person snoozed the agent: until then (null: until its next message). */
   readonly snoozedUntil?: string | null
-  /** The offer standing beside a question in the agent's own state. */
-  readonly offerEvent?: string
 }
 
 /** These tasks and every task above them, with the live coordinators over each. */
@@ -95,7 +94,7 @@ export async function tasksAbove(store: SessionStore, ids: readonly IssueId[]) {
 export interface AgentNeedOptions {
   readonly now?: number
   /** A state just reported, in place of the saved one. */
-  readonly state?: AgentRuntimeState
+  readonly state?: AgentState
   /** What to call the agent. Default: its own name. */
   readonly name?: string
 }
@@ -113,31 +112,29 @@ export async function agentNeed(
   const { ownerUserId, offer } = session
   const issueId = session.issueId ? asIssueId(session.issueId) : null
   const tree = await tasksAbove(store, issueId ? [issueId] : [])
-  const state = given ?? session.agentState ?? undefined
+  const state = given ?? stateOfSession(session, (await sessionNowOf(store, sessionId))?.state)
   const task = issueId ? tree.tasks.get(issueId) : undefined
   const seat = coordinatedSeat(
     { status: session.status, offer, agentState: state },
     tree.role(sessionId, issueId),
     undefined,
     !task || !isIssueClosed(task),
-    false,
   )
   if (!seat.asks) return undefined
   const name = called ?? (session.name || session.title || machinePathBasename(session.cwd))
   const asked =
-    state && session.status !== 'exited' ? attentionNotice(name || 'agent', undefined, state) : null
+    state && session.status !== 'exited' ? attentionNotice(name || 'agent', state) : null
   const offerEvent = offer ? `offer:${offer.createdAt}` : undefined
   const snoozed = session.snooze && { snoozedUntil: session.snooze.until }
   const snooze = snoozed && isSnoozed(snoozed, now) ? snoozed : {}
   if (asked && state)
     return {
       source: sessionId,
-      event: `${state.phase}:${state.since}`,
+      event: `${state.state}:${state.since}`,
       kind: 'state',
       ownerUserId,
       notice: asked,
       ...snooze,
-      ...(offerEvent ? { offerEvent } : {}),
     }
   if (!offer || !offerEvent) return undefined
   return {
@@ -206,7 +203,11 @@ export async function taskNeed(
   const probe = asSessionId('')
   if (above.length > 0 && tree.role(probe, above[0]?.id) === 'delegate') return undefined
   const running = own.filter((session) => session.status !== 'exited')
-  if (running.some((session) => sessionWorkingFact(session, false))) return undefined
+  const present = await withPresent(
+    readingsOf(store),
+    running.map((session) => ({ ...session, sessionId: session.id })),
+  )
+  if (present.some(({ agentState }) => agentState && agentWorks(agentState))) return undefined
   if (issue.supersededBy || issue.duplicateOf) return undefined
   if (running.length === 0) {
     // The work went on in a task that came out of this one.
@@ -254,17 +255,4 @@ export async function claimTold(
     createdAt: new Date(now).toISOString(),
     expiresAt: new Date(now + TOLD_MS).toISOString(),
   })
-}
-
-/** An offer the person was alerted to makes the question it ends its turn with no news. */
-export async function offerAlreadyTold(store: SessionStore, need: PersonNeed): Promise<boolean> {
-  return (
-    need.offerEvent !== undefined &&
-    need.event.startsWith('idle:') &&
-    (await store.notificationFacts.hasActive(
-      toldKey(need.offerEvent),
-      need.source,
-      new Date().toISOString(),
-    ))
-  )
 }

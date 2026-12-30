@@ -94,6 +94,7 @@ function open(scale: number) {
     title: 'Pool task member',
     cwd: '/synthetic/menu',
     agentKind: 'codex',
+    resumable: true,
     harnessHandoff: true,
     status: 'exited',
     archived: true,
@@ -101,7 +102,8 @@ function open(scale: number) {
     origin: { kind: 'spawn' },
     readAt: null,
     createdAt: stamp,
-    lastActiveAt: stamp,
+    activityAt: stamp,
+    finalActivityAt: stamp,
   })
   const sessions = [
     row('chosen-session', 'chosen-issue'),

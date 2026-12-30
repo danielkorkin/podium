@@ -87,8 +87,9 @@ function meta(over: Partial<SessionViewInput> = {}): SessionView {
     cwd: '/Users/mw/Source/other/podium/.worktrees/issue-779',
     machineId: MAC,
     status: 'live',
+    resumable: true,
     createdAt: '2026-07-01T00:00:00.000Z',
-    lastActiveAt: '2026-07-17T00:00:00.000Z',
+    activityAt: '2026-07-17T00:00:00.000Z',
     origin: { kind: 'spawn' },
     archived: false,
     readAt: null,
@@ -97,10 +98,23 @@ function meta(over: Partial<SessionViewInput> = {}): SessionView {
   } as SessionView
 }
 
-function open(session: SessionView = meta(), cloud = false): void {
+function open(session: SessionView = meta(), cloud = false, providers = false): void {
   render(
     <CloudContext.Provider
-      value={{ last: {}, remember: vi.fn(), capabilities: { enabled: cloud, sizes: ['medium'] } }}
+      value={{
+        last: {},
+        remember: vi.fn(),
+        capabilities: {
+          enabled: cloud,
+          sizes: ['medium'],
+          providers: providers
+            ? [
+                { id: 'one', name: 'First', state: 'connected', sizes: ['medium'] },
+                { id: 'two', name: 'Second', state: 'at-capacity', sizes: ['medium'] },
+              ]
+            : [],
+        },
+      }}
     >
       <SessionContextMenu
         session={session}
@@ -133,6 +147,21 @@ afterEach(() => {
 })
 
 describe('SessionContextMenu handoff (POD-821)', () => {
+  it('sends the selected provider with a cloud move', () => {
+    const cwd = '/repo/.worktrees/change'
+    state.repos = [repoWire(MAC, '/repo', [cwd])]
+    state.machines = [machine(MAC)]
+    open(meta({ cwd }), true, true)
+    fireEvent.click(handoffItem())
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Provider,/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Second/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Cloud/ }))
+    expect(handoffSession).toHaveBeenCalledWith(asSessionId('s'), 'cloud', {
+      provider: 'two',
+      size: 'medium',
+    })
+  })
+
   it('moves a worktree to Cloud even when there is no second machine', () => {
     const cwd = '/repo/.worktrees/change'
     state.repos = [repoWire(MAC, '/repo', [cwd])]
@@ -141,6 +170,17 @@ describe('SessionContextMenu handoff (POD-821)', () => {
     fireEvent.click(handoffItem())
     fireEvent.click(screen.getByRole('menuitem', { name: /^Cloud/ }))
     expect(handoffSession).toHaveBeenCalledWith(asSessionId('s'), 'cloud')
+  })
+
+  it('says why a repository whose origin is a folder cannot go to Cloud', () => {
+    const cwd = '/repo'
+    state.repos = [{ ...repoWire(MAC, cwd, []), originUrl: '/srv/mirrors/podium.git' }]
+    state.machines = [machine(MAC)]
+    open(meta({ cwd }), true)
+    fireEvent.click(handoffItem())
+    const cloud = screen.getByRole('menuitem', { name: /^Cloud/ })
+    expect(cloud.getAttribute('aria-disabled')).toBe('true')
+    expect(cloud.textContent).toContain('no clone URL for repo')
   })
 
   it('hides handoff while the feature is disabled', () => {
@@ -172,11 +212,19 @@ describe('SessionContextMenu handoff (POD-821)', () => {
     expect(item.textContent).toContain("Shell sessions can't be handed off")
   })
 
-  it("names the reason when the session's cwd is not in a worktree", () => {
-    state.repos = [repoWire(MAC, '/Users/mw/Source/other/podium', [])]
+  it('offers the move from the project folder, and names the reason outside every repository', () => {
+    state.repos = [
+      repoWire(MAC, '/Users/mw/Source/other/podium', []),
+      repoWire(LUD, '/home/mgw/podium', []),
+    ]
     state.machines = [machine(MAC), machine(LUD)]
     open(meta({ cwd: '/Users/mw/Source/other/podium' }))
-    expect(handoffItem().textContent).toContain('Only sessions in a worktree can be handed off')
+    fireEvent.click(handoffItem())
+    fireEvent.click(screen.getByRole('menuitem', { name: LUD }))
+    expect(handoffSession).toHaveBeenCalledWith(asSessionId('s'), LUD)
+    cleanup()
+    open(meta({ cwd: '/tmp/scratch' }))
+    expect(handoffItem().textContent).toContain("Its folder isn't in a repository")
   })
 
   it('lists an ineligible machine with why it cannot take the session, not as a target', () => {

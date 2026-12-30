@@ -537,6 +537,8 @@ export const KeepAwakePolicy = z.object({
 })
 export type KeepAwakePolicy = z.infer<typeof KeepAwakePolicy>
 
+export const SandboxProviderOrder = z.array(z.string().min(1).max(64)).max(64)
+
 export const InstancePreferences = z.object({
   hibernation: HibernationPolicy.default({}),
   gitWorkflow: GitWorkflowPolicy.default({}),
@@ -553,5 +555,7 @@ export const InstancePreferences = z.object({
   daemonLink: DaemonLinkPolicy.default({}),
   agentTools: AgentToolsPolicy.default({}),
   keepAwake: KeepAwakePolicy.default({}),
+  /** Workspace-wide automatic placement. Absent or empty follows the operator. */
+  sandboxProviderOrder: SandboxProviderOrder.optional(),
 })
 export type InstancePreferences = z.infer<typeof InstancePreferences>

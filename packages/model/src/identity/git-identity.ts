@@ -102,6 +102,12 @@ export function parseGitHubItemUrl(url: string | null | undefined): GitHubItemRe
   }
 }
 
+/** Whether a git address is a folder: only the computer that has the folder can reach it. */
+export function isFolderOrigin(raw: string | null | undefined): boolean {
+  const text = raw?.trim() ?? ''
+  return /^(?:file:|[/~]|\.{1,2}(?:[\\/]|$)|[A-Za-z]:[\\/]|\\\\)/i.test(text)
+}
+
 /** Hosts that answer ssh under a name of their own; https lives at the plain one. */
 const SSH_ONLY_HOSTS: Readonly<Record<string, string>> = {
   'ssh.github.com': 'github.com',

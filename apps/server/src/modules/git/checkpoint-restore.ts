@@ -42,6 +42,7 @@ import { z } from 'zod'
 import { privateResourceAccess } from '../../private-resources'
 import type { SessionStore } from '../../store'
 import { saveSystemSessionNotice } from '../../system-notices'
+import { presentRows } from '../live-readings/session-now'
 import { defineCommandKind, type RequestedCommand } from '../machine-commands'
 import type { RecordEndAmend } from '../machine-commands/command-status'
 import type { CommandEndedContext, MachineCommandView } from '../machine-commands/kinds'
@@ -136,7 +137,7 @@ async function sessionsIn(
   const found = new Map<string, { id: SessionId; at: string }>()
   for (const root of roots) {
     const nested = inner.filter((path) => isMachinePathWithinRoot(root, path))
-    for (const row of await store.sessions.sessionsUnderPath(root)) {
+    for (const row of await presentRows(store, await store.sessions.sessionsUnderPath(root))) {
       if (
         row.machineId === machineId &&
         row.agentKind !== 'shell' &&
@@ -145,7 +146,7 @@ async function sessionsIn(
         isMachinePathWithinRoot(root, row.cwd) &&
         !nested.some((path) => isMachinePathWithinRoot(path, row.cwd))
       )
-        found.set(row.id, { id: asSessionId(row.id), at: row.lastActiveAt })
+        found.set(row.id, { id: asSessionId(row.id), at: row.activityAt })
     }
   }
   return [...found.values()]

@@ -42,6 +42,8 @@ export interface ConflictPort {
   ask(machineId: string | undefined, cwd: string): Promise<GitConflictAnswer>
 }
 
+type TaskAgent = SessionMeta & { readonly activityAt: string }
+
 export interface ConflictAsk {
   readonly issueId: IssueId
   readonly recordId: string
@@ -52,7 +54,8 @@ export interface ConflictAsk {
   mayRead(id: string): boolean | Promise<boolean>
   /** Whether the person asking may send to this session: it is theirs. */
   maySendTo(sessionId: SessionId): Promise<boolean>
-  members(worktreePath: string, issueId: IssueId): Promise<readonly SessionMeta[]>
+  /** The task's sessions, each with when it was last active. */
+  members(worktreePath: string, issueId: IssueId): Promise<readonly TaskAgent[]>
   session(id: SessionId): Promise<SessionMeta | undefined>
   /** Send it to a session; the reason when that can never arrive. */
   send(to: SessionId, messageId: string, body: string): Promise<{ refused?: string }>
@@ -185,13 +188,12 @@ async function ownAgentOn(
       // A parked one that kept nothing to resume from cannot be woken.
       (session.status !== 'hibernated' || session.resume !== undefined),
   )
-  const own: SessionMeta[] = []
+  const own: TaskAgent[] = []
   for (const session of agents) if (await ask.maySendTo(session.sessionId)) own.push(session)
-  const rank = (session: SessionMeta): number =>
+  const rank = (session: TaskAgent): number =>
     session.sessionId === coordinatorId ? 0 : session.status === 'hibernated' ? 2 : 1
-  return own.sort(
-    (a, b) => rank(a) - rank(b) || (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? ''),
-  )[0]?.sessionId
+  return own.sort((a, b) => rank(a) - rank(b) || b.activityAt.localeCompare(a.activityAt))[0]
+    ?.sessionId
 }
 
 /** Say on the task's conflict records who has it, each against the revision read here. */

@@ -1,5 +1,5 @@
 import {
-  type AgentRuntimeState,
+  type AgentState,
   asIssueId,
   asSessionId,
   asUserId,
@@ -11,6 +11,7 @@ import { ledgerFor } from '../../ledger-composition'
 import type { IssueRow, SessionRow, SessionStore } from '../../store'
 import type { JobRow } from '../../store/jobs'
 import { seedAgentSessions } from '../../test-support/agent-session-rows'
+import { saveAgentState } from '../../test-support/agent-state-body'
 import { issueRowFixture } from '../../test-support/issue-row'
 import { openTestStore } from '../../test-support/open-test-store'
 import { scheduledReactions } from '../../test-support/reactions'
@@ -18,12 +19,15 @@ import { testRecordWritingStores } from '../../test-support/record-writing-store
 import { seedSessionRow } from '../../test-support/session-row-seed'
 import { createJobKinds, type JobKinds, jobKinds } from '../jobs/kinds'
 import { JobRunner } from '../jobs/runner'
+import { sessionNowOf } from '../live-readings/session-now'
 import '../reactions/server-reactions'
-import { ATTENTION_PUSH, scheduleAttentionPush } from './attention-push'
+import { newsPayload, SESSION_PHASE_KIND } from './agent-news'
+import { ATTENTION_PUSH } from './attention-push'
 import { defineAttentionPushJob } from './attention-push-job'
 import { agentNeed, needOf, taskNeed } from './needs-you'
 import { defineNeedsYouJob, NEEDS_YOU } from './needs-you-job'
 import { showAlert } from './show-alert'
+import { tellAgentState } from './tell-agent-state'
 
 const OWNER = firstAdminMemberId()
 const LEAD = asSessionId('lead')
@@ -40,17 +44,10 @@ let runner: JobRunner
 let shown: string[]
 let offAttention: (() => void) | undefined
 
-const idle = (kind: 'question' | 'approval' | 'done', since = at): AgentRuntimeState => ({
-  phase: 'idle',
-  since,
-  nativeSubagentCount: 0,
-  idle: { kind },
-})
-const phase = (name: AgentRuntimeState['phase'], since = at): AgentRuntimeState => ({
-  phase: name,
-  since,
-  nativeSubagentCount: 0,
-})
+const idle = (since = at): AgentState => ({ state: 'idle', since, outcome: 'done' })
+const phase = (state: AgentState['state'], since = at): AgentState => ({ state, since })
+/** It holds its turn at a question only a person can answer. */
+const asks = (since = at): AgentState => ({ state: 'blocked', since, need: { kind: 'question' } })
 
 async function write(run: (scope: ReturnType<typeof fixtureWriteScope>) => Promise<void>) {
   await ledgerFor(store, options)
@@ -62,10 +59,22 @@ async function session(id: typeof LEAD, over: Partial<SessionRow>) {
   if (!row) throw new Error(`no session ${id}`)
   await seedSessionRow(store, fixtureWriteScope(), { ...row, ...over })
 }
-async function report(id: typeof LEAD, next: AgentRuntimeState) {
-  const prev = (await store.sessions.getSession(id))?.agentState ?? undefined
-  await session(id, { status: 'live', agentState: next, agentStateLive: true })
-  await scheduleAttentionPush(store, id, OWNER, prev, next)
+/** A live report of the state: saved, told and recorded in one transaction, as the server does. */
+async function report(id: typeof LEAD, next: AgentState) {
+  const prev = (await sessionNowOf(store, id))?.state
+  await session(id, { status: 'live' })
+  await store.transact(async () => {
+    await saveAgentState(store, id, next)
+    const told = { sessionId: id, ownerUserId: OWNER, status: 'live' as const }
+    const news = await tellAgentState(store, told, prev, next)
+    if (news)
+      await store.events.appendEvent({
+        ts: next.since,
+        kind: SESSION_PHASE_KIND,
+        subject: id,
+        payload: newsPayload(news),
+      })
+  })
 }
 async function issue(id: string, over: Partial<IssueRow> = {}) {
   const before = await store.issues.getIssueLive(id)
@@ -161,8 +170,10 @@ beforeEach(async () => {
   })
   await issue(EPIC)
   await issue(TASK, { parentId: EPIC })
-  await session(LEAD, { status: 'live', issueId: EPIC, agentState: phase('working') })
-  await session(WORKER, { status: 'live', issueId: TASK, agentState: phase('working') })
+  await session(LEAD, { status: 'live', issueId: EPIC })
+  await saveAgentState(store, LEAD, phase('working'))
+  await session(WORKER, { status: 'live', issueId: TASK })
+  await saveAgentState(store, WORKER, phase('working'))
   const kinds: JobKinds = createJobKinds()
   for (const kind of jobKinds.all()) if (kind.kind.startsWith('reaction.')) kinds.define(kind)
   defineAttentionPushJob(kinds, { ntfy })
@@ -193,54 +204,58 @@ describe('an agent under a live coordinator', () => {
     await alerts()
   })
 
-  it.each(['question', 'approval'] as const)('keeps its %s for the coordinator', async (kind) => {
-    await report(WORKER, idle(kind))
+  it('keeps its offer for the coordinator', async () => {
+    await offer(WORKER, 'Ready')
+    await report(WORKER, idle())
     expect(await alerts()).toEqual([])
     expect(await agentNeed(store, WORKER)).toBeUndefined()
   })
 
   it('still alerts on an error and on a prompt only a person can answer', async () => {
-    await report(WORKER, phase('needs_user'))
+    await report(WORKER, phase('blocked'))
     expect(await alerts()).toEqual(['worker needs you'])
-    await report(WORKER, phase('errored', '2026-12-01T10:01:00.000Z'))
+    await report(WORKER, phase('error', '2026-12-01T10:01:00.000Z'))
     expect(await alerts()).toEqual(['worker hit an error'])
   })
 
   it('lets the coordinator itself ask, on whichever task it sits', async () => {
-    await report(LEAD, idle('question'))
-    expect(await alerts()).toEqual(['lead asked you'])
+    await offer(LEAD, 'Merge?')
+    await report(LEAD, idle())
+    expect(await alerts()).toEqual(['lead has an offer for you'])
     await session(LEAD, { issueId: TASK })
-    expect(await agentNeed(store, LEAD)).toMatchObject({ kind: 'state' })
+    expect(await agentNeed(store, LEAD)).toMatchObject({ kind: 'offer' })
   })
 
-  it('sends a held question once when the coordinator ends', async () => {
-    await report(WORKER, idle('question'))
+  it('sends a held offer once when the coordinator ends', async () => {
+    await offer(WORKER, 'Ready')
+    await report(WORKER, idle())
     expect(await alerts()).toEqual([])
     await session(LEAD, { status: 'exited' })
-    expect(await alerts()).toEqual(['worker asked you'])
+    expect(await alerts()).toEqual(['worker has an offer for you'])
     await session(LEAD, { archived: true })
     expect(await alerts()).toEqual([])
   })
 
   it('sends it when the coordinator steps down, and not when another takes over', async () => {
-    await report(WORKER, idle('question'))
+    await offer(WORKER, 'Ready')
+    await report(WORKER, idle())
     await seedAgentSessions(store, ['second'])
     await session(asSessionId('second'), { status: 'live', issueId: EPIC })
     await issue(EPIC, { coordinatorSessionId: asSessionId('second') })
     expect(await alerts()).toEqual([])
     await issue(EPIC, { coordinatorSessionId: null })
-    expect(await alerts()).toEqual(['worker asked you'])
+    expect(await alerts()).toEqual(['worker has an offer for you'])
   })
 
   it('leaves the review of a task below to the coordinator', async () => {
-    await report(WORKER, idle('done'))
+    await report(WORKER, idle())
     await issue(TASK, { stage: 'review' })
     await moved('review', { session: WORKER })
     expect(await alerts()).toEqual([])
   })
 
   it('lets a request only a person can answer through', async () => {
-    await report(WORKER, idle('done'))
+    await report(WORKER, idle())
     await issue(TASK, {
       needsHuman: true,
       humanQuestion: 'Which name?',
@@ -254,7 +269,7 @@ describe('an agent under a live coordinator', () => {
 describe('offers', () => {
   it('alert once with their first line, in browsers too', async () => {
     await offer(WORKER, 'Login ready to merge\nMore text')
-    await report(WORKER, idle('done'))
+    await report(WORKER, idle())
     expect(await alerts()).toEqual(['worker has an offer for you'])
     expect(ntfy.mock.calls[0]?.[1].body).toBe('Login ready to merge')
     await vi.waitFor(() => expect(shown).toEqual([`${WORKER} offer:${at}`]))
@@ -266,21 +281,24 @@ describe('offers', () => {
       expect.objectContaining({ body: 'Login ready to merge' }),
     )
     await report(WORKER, phase('working'))
-    await report(WORKER, idle('done', '2026-12-01T10:05:00.000Z'))
+    await report(WORKER, idle('2026-12-01T10:05:00.000Z'))
     expect(await alerts()).toEqual([])
     await offer(WORKER, 'A second one', '2026-12-01T10:06:00.000Z')
     expect(await alerts()).toEqual(['worker has an offer for you'])
   })
 
-  it('and the question that ends the same turn are one alert', async () => {
+  it('and the end of the same turn are one alert', async () => {
     await offer(WORKER, 'Ready')
-    await report(WORKER, idle('question'))
+    await report(WORKER, idle())
     expect(await alerts()).toHaveLength(1)
     await offer(WORKER, 'Another', '2026-12-01T10:06:00.000Z')
     await report(WORKER, phase('working'))
     expect(await alerts()).toEqual(['worker has an offer for you'])
-    await report(WORKER, idle('question', '2026-12-01T10:07:00.000Z'))
+    await report(WORKER, idle('2026-12-01T10:07:00.000Z'))
     expect(await alerts()).toEqual([])
+    // A prompt that stops the agent is a need of its own.
+    await report(WORKER, asks('2026-12-01T10:08:00.000Z'))
+    expect(await alerts()).toEqual(['worker needs you'])
   })
 })
 
@@ -288,7 +306,7 @@ describe('snoozed agents', () => {
   it('stay quiet, and alert once when a timed snooze ends', async () => {
     const until = Date.now() + 3_600_000
     await snooze(new Date(until).toISOString())
-    await report(WORKER, idle('question'))
+    await report(WORKER, asks())
     expect(await alerts()).toEqual([])
     const [owed] = await store.database.jobs.ofKind(store.workspaceId, NEEDS_YOU.kind)
     expect(owed?.dueAt).toBe(until)
@@ -304,7 +322,7 @@ describe('snoozed agents', () => {
 
   it('say nothing after the snooze is lifted by hand', async () => {
     await snooze(new Date(Date.now() + 3_600_000).toISOString())
-    await report(WORKER, idle('question'))
+    await report(WORKER, asks())
     await alerts()
     await write(async (scope) => await store.sessions.clearSnooze(scope, OWNER, WORKER))
     expect(await alerts()).toEqual([])
@@ -313,14 +331,14 @@ describe('snoozed agents', () => {
 })
 
 describe('tasks no agent asks about', () => {
-  beforeEach(async () => await report(WORKER, idle('done')))
+  beforeEach(async () => await report(WORKER, idle()))
 
   it('alert when an agent moved them to review, once per move', async () => {
     await moved('review', { session: WORKER, user: OWNER })
     await issue(TASK, { stage: 'review' })
     expect(await alerts()).toEqual(['Task is ready for review'])
     await issue(TASK, { title: 'Renamed' })
-    await report(WORKER, idle('done', '2026-12-01T10:09:00.000Z'))
+    await report(WORKER, idle('2026-12-01T10:09:00.000Z'))
     expect(await alerts()).toEqual([])
     await issue(TASK, { stage: 'in_progress' })
     await issue(TASK, { stage: 'review' })
@@ -336,7 +354,7 @@ describe('tasks no agent asks about', () => {
     await report(WORKER, phase('working'))
     expect(await taskNeed(store, TASK)).toBeUndefined()
     await offer(WORKER, 'Merge?')
-    await report(WORKER, idle('done'))
+    await report(WORKER, idle())
     expect(await alerts()).toEqual(['worker has an offer for you'])
   })
 
@@ -353,7 +371,7 @@ describe('tasks no agent asks about', () => {
 
   it('and agents of a finished task ask nothing', async () => {
     await issue(TASK, { stage: 'done', closedReason: 'done' })
-    await report(WORKER, idle('question'))
+    await report(WORKER, asks())
     expect(await alerts()).toEqual([])
     expect(await needOf(store, `issue:${TASK}`)).toBeUndefined()
   })
@@ -376,9 +394,8 @@ describe('a person who is away with an overseer at work', () => {
       role: 'overseer',
       ownerUserId: OWNER,
       status: 'live',
-      agentState: phase('working'),
-      agentStateLive: true,
     })
+    await saveAgentState(store, OVERSEER, phase('working'))
     await write(async () => {
       await store.settings.userPreferences.set(OWNER, 'away.enabled', true, at)
       const run = await store.overseer.openOrGetRun(OWNER, at)
@@ -393,14 +410,14 @@ describe('a person who is away with an overseer at work', () => {
     // Their open browsers are still told, as of any other turn.
     await vi.waitFor(() => expect(shown).toHaveLength(1))
     await back()
-    await session(WORKER, { agentState: idle('done') })
+    await report(WORKER, idle())
     expect(await alerts()).toEqual([])
     await offer(WORKER, 'Another one', '2026-12-01T10:05:00.000Z')
     expect(await alerts()).toEqual(['worker has an offer for you'])
   })
 
   it('is never told that the overseer itself waits', async () => {
-    await session(OVERSEER, { agentState: idle('question') })
+    await saveAgentState(store, OVERSEER, asks())
     expect(await agentNeed(store, OVERSEER)).toBeUndefined()
   })
 })

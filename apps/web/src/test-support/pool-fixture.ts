@@ -1,3 +1,4 @@
+import { joinedSession } from '@podium/client-core/demo'
 import { observableFixtureKeys } from '@podium/client-core/test-support/ui'
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
 // Machines are read as machine models (POD-6644): their classes load with the fixture.
@@ -6,7 +7,7 @@ import { withKeyedInputs } from '@podium/client-core/test-support/keyed-inputs'
 import { headerEntities } from '@podium/client-graph/header-entities'
 import { headerRequests } from '@podium/client-graph/header-requests'
 import { referenceView } from '@podium/client-graph/issue-reference'
-import { liveFixture, seedFixtureMachines } from '@podium/client-graph/live-fixture'
+import { liveFixture, reportAgents, seedFixtureMachines } from '@podium/client-graph/live-fixture'
 import { attachPreferenceSource } from '@podium/client-graph/preference-source'
 import { worklistView } from '@podium/client-graph/worklist/view-model'
 import { asUserId, pinRowId, resolveUserPreferences } from '@podium/model'
@@ -121,6 +122,7 @@ export function syncPoolFixture(
       }),
     )
     seedInstancePreferences(pool)
+    reportAgents(pool)
     const userId = asUserId('fixture-user')
     pool.apply({
       type: 'update',
@@ -138,6 +140,22 @@ export function syncPoolFixture(
       pool.sources.view('test.fixture.preferences', () => keys)
     }
     pool.sources.register(ISSUE_BOARD_ENTITIES, createIssueBoardSource(pool))
+    // The open requests of a fixture that names some, by the session that asks.
+    const asked = (state as { pendingInteractions?: readonly { id: string; sessionId: string }[] })
+      .pendingInteractions
+    if (asked?.length) {
+      pool.sources.register(['noticeSession'], {
+        read: (_entity, id) => ({
+          messages: [],
+          interactions: asked.filter((row) => row.sessionId === id).map((row) => row.id),
+        }),
+        dispose() {},
+      })
+      const table = pool.tables.pendingInteraction
+      runInAction(() => {
+        for (const row of asked) table.set(row.id, row as never)
+      })
+    }
     // POD-3911: the fixture authority supplies the same exit evidence as the live source.
     pool.sources.register(['issueExit'], {
       read: (_entity, id) => ({
@@ -216,7 +234,7 @@ export function syncPoolFixture(
       ...(state.sessions ?? []).map((value) => ({
         kind: 'session' as const,
         id: value.sessionId,
-        value,
+        value: joinedSession(value),
       })),
       ...worktrees
         .filter((tree) => !repoWorktrees.some((row) => row.id === tree.path))

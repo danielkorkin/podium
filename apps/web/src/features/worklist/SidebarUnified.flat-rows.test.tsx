@@ -71,12 +71,13 @@ function sess(
 ): Record<string, unknown> {
   return {
     sessionId: id,
+    machineId: 'host',
     agentKind: 'claude-code',
     cwd: '/repo',
     title: id,
     status: 'live',
     createdAt: '2026-07-06T12:00:00.000Z',
-    lastActiveAt: '2026-07-06T12:00:00.000Z',
+    activityAt: '2026-07-06T12:00:00.000Z',
     origin: { kind: 'spawn' },
     archived: false,
     issueId,
@@ -90,7 +91,7 @@ function sess(
 
 /** A session parked on a question — `motionPhase` reads this as `waiting`. */
 const asking = {
-  agentState: { phase: 'idle', idle: { kind: 'question' }, since: '2026-07-06T12:00:00.000Z' },
+  agentState: { state: 'blocked', need: { kind: 'question' }, since: '2026-07-06T12:00:00.000Z' },
 }
 
 function issue(id: string, title: string, over: Record<string, unknown> = {}) {
@@ -176,7 +177,7 @@ vi.mock('@/app/store', () => {
     uiState: ui,
     repos: [{ path: '/repo', kind: 'repository', branch: 'main', worktrees: [] }],
     sessions: SESSIONS,
-    machines: [],
+    machines: [{ id: 'host', name: 'Host', online: true }],
     pins: { panels: [], worktrees: [], repos: [] },
     setPinned: vi.fn(),
     issues: fixture.issues ?? ISSUES,
