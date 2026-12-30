@@ -58,11 +58,6 @@ export function openNotice(notice: InboxNoticeModel, actions: Actions): void {
       log.warn('could not mark a notice read', { err: error })
     })
   }
-  // About the overseer's session, but what waits is on the Overseer's page (POD-165).
-  if (notice.kind === 'overseer-blocked') {
-    actions.setView('overseer')
-    return
-  }
   const to = noticeDestination(notice)
   switch (to.kind) {
     case 'issue':
@@ -74,6 +69,9 @@ export function openNotice(notice: InboxNoticeModel, actions: Actions): void {
       return
     case 'machine':
       actions.openMachineSettings(to.machineId)
+      return
+    case 'overseer':
+      actions.openOverseer(to.entryId ?? null)
       return
     case 'credential':
       actions.setView('settings')

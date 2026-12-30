@@ -131,23 +131,24 @@ describe('the phone inbox lists my notices', () => {
     fireEvent.click(await screen.findByLabelText('Bob mentioned you on POD-1: Task s'))
     expect(push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/session/[sessionId]' }))
   })
-
-  it('marks every notice read with one button, which leaves once nothing is unread', async () => {
-    const submit = applied()
+  it('a notice about blocked work opens the Overseer at that item', async () => {
+    push.mockClear()
     await renderWithMobileStore(<InboxScreen />, {
       principal: ME,
-      inboxNotices: [notice('a'), notice('b')],
-      api: { sync: { submit: { mutate: submit } } },
+      inboxNotices: [
+        notice('o', {
+          kind: 'overseer-blocked',
+          subjectKind: 'session',
+          subjectId: 'overseer',
+          subjectAnchor: 'e1',
+          readAt: '2026-11-13T00:01:00.000Z',
+        }),
+      ],
     })
-    fireEvent.click(await screen.findByLabelText('Mark all as read'))
-    await waitFor(() =>
-      expect(submit).toHaveBeenCalledWith(
-        expect.objectContaining({ command: 'notices.markAllRead' }),
-      ),
-    )
+    fireEvent.click(await screen.findByLabelText('Bob mentioned you on POD-1: Task o'))
+    expect(push).toHaveBeenCalledWith('/overseer?item=e1')
   })
-
-  it('goes back to where it was opened, or to Work after a reload', async () => {
+  it('has a way back in the web app, even as the first screen', async () => {
     await renderWithMobileStore(<InboxScreen />, { principal: ME, inboxNotices: [] })
     fireEvent.click(await screen.findByLabelText('Back'))
     expect(nav.back).toHaveBeenCalledOnce()

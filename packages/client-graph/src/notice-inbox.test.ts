@@ -96,5 +96,11 @@ it('opens a mention at its comment, a session, a credential, and nothing for an 
     kind: 'machine',
     machineId: 'machine-1',
   })
+  const blocked = { kind: 'overseer-blocked', subjectKind: 'session', subjectId: 'sess_1' }
+  expect(noticeDestination({ ...blocked, subjectAnchor: 'e1' })).toEqual({
+    kind: 'overseer',
+    entryId: 'e1',
+  })
+  expect(noticeDestination(blocked)).toEqual({ kind: 'overseer' })
   expect(noticeDestination({ subjectKind: 'later-kind', subjectId: 'x' })).toEqual({ kind: 'none' })
 })

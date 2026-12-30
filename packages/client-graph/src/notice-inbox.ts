@@ -65,14 +65,22 @@ export type NoticeDestination =
   | { readonly kind: 'session'; readonly sessionId: string }
   | { readonly kind: 'credential'; readonly credentialId: string }
   | { readonly kind: 'machine'; readonly machineId: string }
+  /** The Overseer's place, at the item that waits when the notice names one (POD-166). */
+  | { readonly kind: 'overseer'; readonly entryId?: string }
   | { readonly kind: 'none' }
 
 /** The subject a notice opens; a subject this build does not know opens nothing. */
 export function noticeDestination(notice: {
+  readonly kind?: string
   readonly subjectKind: string
   readonly subjectId: string
   readonly subjectAnchor?: string
 }): NoticeDestination {
+  // About the overseer's session, but what waits is in its place.
+  if (notice.kind === 'overseer-blocked')
+    return notice.subjectAnchor === undefined
+      ? { kind: 'overseer' }
+      : { kind: 'overseer', entryId: notice.subjectAnchor }
   switch (notice.subjectKind) {
     case 'issue':
       return notice.subjectAnchor === undefined

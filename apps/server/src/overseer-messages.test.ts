@@ -138,15 +138,20 @@ describe('what is blocked on the person', () => {
 
   it('pushes once, then what came in between as one, fifteen minutes later', async () => {
     const f = await overseen()
-    await f.does('block', need('A key'))
+    const { item: key } = await f.does('block', need('A key'))
     await f.react()
     expect((await f.push())?.error).toBeUndefined()
     expect(await f.notices()).toMatchObject([
-      { title: 'Needs you: A key', body: 'Only you have it.', subjectId: f.overseer },
+      {
+        title: 'Needs you: A key',
+        body: 'Only you have it.',
+        subjectId: f.overseer,
+        subjectAnchor: key,
+      },
     ])
     const [first] = await f.notices()
 
-    await f.does('block', need('A payment'))
+    const { item: payment } = await f.does('block', need('A payment'))
     await f.does('block', need('A sign-in'))
     await f.react()
     const waiting = (await f.pushJob())!
@@ -156,7 +161,7 @@ describe('what is blocked on the person', () => {
     await f.push()
     const [second, ...more] = await f.notices()
     expect(more).toEqual([])
-    expect(second).toMatchObject({ title: '3 things need you' })
+    expect(second).toMatchObject({ title: '3 things need you', subjectAnchor: payment })
     expect(second!.id).not.toBe(first!.id)
     // The gap runs out with nothing new.
     await f.push()

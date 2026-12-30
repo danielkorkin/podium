@@ -57,6 +57,7 @@ export function useShellActions() {
       closeWorkspaceTab: ui.closeWorkspaceTab,
       setSettingsTab: ui.setSettingsTab,
       openMachineSettings: ui.openMachineSettings,
+      openOverseer: ui.openOverseer,
       decideApproval: commands.automations.decideApproval,
     }),
     [commands, ui, trpc, hub, httpOrigin, deviceState, owner],

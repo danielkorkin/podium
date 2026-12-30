@@ -1,5 +1,12 @@
 /** SETTINGS > OVERSEER (POD-165): away mode, what happens with prompts meanwhile, the standing
  *  instructions, the push, and the commands the person approved for monitors. */
+import {
+  ACCEPT_HARD_TO_UNDO,
+  ALWAYS_WAITS,
+  AWAY_CHOICE_LABEL,
+  AWAY_KIND_COPY,
+  MORE_CAREFUL_WINS,
+} from '@podium/client-graph/overseer-copy'
 import { observer } from '@podium/client-graph/react'
 import { AWAY_CHOICES, AWAY_PROMPT_KINDS, MAX_AWAY_INSTRUCTIONS } from '@podium/model/browser'
 import { submitNow } from '@podium/protocol'
@@ -9,13 +16,6 @@ import { type JSX, useCallback, useEffect, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  ACCEPT_HARD_TO_UNDO,
-  ALWAYS_WAITS,
-  AWAY_CHOICE_LABEL,
-  AWAY_KIND_COPY,
-  MORE_CAREFUL_WINS,
-} from '@/features/overseer/policy-copy'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { SettingsPageSection } from '../settings-anchors'
 import { settingsReceipt } from '../settings-receipt'

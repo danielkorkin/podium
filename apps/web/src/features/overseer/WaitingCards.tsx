@@ -1,6 +1,7 @@
 /** WHAT WAITS FOR THE PERSON on the Overseer's page (POD-165): blocked in gold, held in grey, each
  *  answered here without ending away mode. */
 import type { OverseerEntryModel } from '@podium/client-graph/models'
+import { overseerClock } from '@podium/client-graph/overseer-copy'
 import type { OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { observer } from '@podium/client-graph/react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -8,7 +9,6 @@ import { type JSX, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { OverseerActions } from './OverseerView'
-import { overseerClock } from './overseer-time'
 
 export const WaitingCards = observer(function WaitingCards({
   screen,
@@ -17,14 +17,6 @@ export const WaitingCards = observer(function WaitingCards({
   screen: OverseerScreen
   actions: OverseerActions
 }): JSX.Element {
-  // One card is open: the one the page was opened at, then what was pressed, else the first blocked.
-  const [chosen, setChosen] = useState<string | null | undefined>(undefined)
-  const focused = screen.focusedId
-  useEffect(() => {
-    if (focused !== null) setChosen(focused)
-  }, [focused])
-  const first = screen.waiting[0]
-  const openId = chosen === undefined && first?.kind === 'blocked' ? first.entryId : chosen
   return (
     <section className="overseer-waits" aria-label="Waits for you">
       {screen.waiting.map((entry) => (
@@ -32,8 +24,8 @@ export const WaitingCards = observer(function WaitingCards({
           key={entry.id}
           screen={screen}
           entry={entry}
-          open={entry.entryId === openId}
-          onToggle={() => setChosen(entry.entryId === openId ? null : entry.entryId)}
+          open={entry.entryId === screen.openItemId}
+          onToggle={() => screen.toggleItem(entry.entryId)}
           actions={actions}
         />
       ))}

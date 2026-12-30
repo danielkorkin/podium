@@ -23,6 +23,7 @@ import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { action, compareShallow, observable, observableRef, runInAction } from 'mobx'
 import { here } from './lookup'
 import type { IssueModel, OverseerEntryModel, OverseerRunModel, SessionModel } from './models'
+import { awayLabel } from './overseer-copy'
 import { myPreferences } from './per-user-records'
 import type { MobxPool } from './pool'
 import type { LoaderInstance } from './shared/source'
@@ -147,6 +148,24 @@ export function awayUntilOf(pool: Pick<MobxPool, 'tables' | 'model'>): string | 
   return (away?.enabled && away.thisTime.until) || undefined
 }
 
+/** The quiet words of the Overseer's row; null while the person is here. */
+export function overseerStatus(pool: Pick<MobxPool, 'tables' | 'model'>): string | null {
+  return myPreferences(pool)?.away.enabled === true ? awayLabel(awayUntilOf(pool)) : null
+}
+
+const NONE_LISTED: ReadonlySet<string> = new Set()
+/**
+ * Something is blocked on the person. Read only while away: nobody present loads the runs for a row.
+ *
+ * GOING AWAY: it stands in for the one shared list. Once needsYou(pool) (worklist/needs-you.ts)
+ * lists the overseer's blocked items, remove it from both rows, web and phone, or the person sees
+ * the same item twice.
+ */
+export function overseerBlocked(pool: MobxPool): boolean {
+  const mine = myPreferences(pool)
+  return mine?.away.enabled === true && overseerNeeds(pool, mine.id, NONE_LISTED).length > 0
+}
+
 export interface OverseerScreenDeps {
   readonly pool: OverseerPool
   readonly transport: SyncSubmitTransport
@@ -161,6 +180,8 @@ export class OverseerScreen {
   @observable accessor showLog = false
   /** The entry the page was opened at. */
   @observable accessor focusedId: string | null = null
+  /** The waiting item the person opened; null: none, undefined: they chose nothing yet. */
+  @observable accessor chosenItemId: string | null | undefined = undefined
   @observable accessor message = ''
   /** What became of the last message. */
   @observable accessor messageKept = false
@@ -240,6 +261,17 @@ export class OverseerScreen {
       ...open.filter((entry) => entry.kind === 'held'),
     ]
   }
+  /** The one item that is open: the chosen one, else the first blocked. */
+  @lazy get openItemId(): string | null {
+    if (this.chosenItemId !== undefined) return this.chosenItemId
+    const first = this.waiting[0]
+    return first?.kind === 'blocked' ? first.entryId : null
+  }
+  /** The entry the page was opened at, once it waits for the person no more. */
+  @lazy get focusedSettled(): OverseerEntryModel | undefined {
+    const entry = this.entries.find((one) => one.entryId === this.focusedId)
+    return entry?.waits === false ? entry : undefined
+  }
   /** The overseer's last words about how things stand. */
   @lazy get latest(): OverseerEntryModel | undefined {
     return this.entries.findLast((entry) => entry.kind === 'noted' || entry.kind === 'said')
@@ -300,9 +332,14 @@ export class OverseerScreen {
   @action focus(entryId: string | null): void {
     this.focusedId = entryId
     if (entryId !== null) {
+      this.chosenItemId = entryId
       this.filter = 'all'
       this.chosenRunId = null
     }
+  }
+
+  @action toggleItem(entryId: string): void {
+    this.chosenItemId = this.openItemId === entryId ? null : entryId
   }
 
   @action startLeaving(): void {

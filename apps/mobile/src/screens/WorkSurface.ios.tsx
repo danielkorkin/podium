@@ -84,6 +84,7 @@ import { ListSearchBar, useSearchLaunchTransition } from '../components/list-sea
 import { NativeGroupHeader } from '../components/NativeGroupHeader.ios'
 import { NewWorkButton } from '../components/NewWorkButton'
 import { useUnreadNotices } from '../components/NoticeBell'
+import { OverseerRow } from '../components/OverseerRow'
 import { RevealSwipeActions } from '../components/RevealSwipeActions.ios'
 import { WorkingMark } from '../components/WorkingMark'
 import { useAgeNow } from '../lib/clock-hooks'
@@ -245,6 +246,7 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
               onDisappear(startup.onDisappear),
             ]}
           >
+            <OverseerRow />
             <Section>
               <ListNotices>{props.notices}</ListNotices>
               {subtitle && !nativeSubtitleAvailable ? (

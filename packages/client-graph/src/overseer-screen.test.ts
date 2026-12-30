@@ -113,6 +113,20 @@ describe('the overseer screen', () => {
     expect(screen.log.map((entry) => entry.entryId)).toEqual(['old'])
   })
 
+  it('opens one waiting item: the first blocked, the chosen one, or the one it was opened at', async () => {
+    const { screen } = await opened({})
+    expect(screen.openItemId).toBe('e2')
+    screen.toggleItem('e2')
+    expect(screen.openItemId).toBeNull()
+    screen.toggleItem('e1')
+    expect(screen.openItemId).toBe('e1')
+    screen.focus('e2')
+    expect(screen.openItemId).toBe('e2')
+    expect(screen.focusedSettled).toBeUndefined()
+    screen.focus('e3')
+    expect(screen.focusedSettled?.entryId).toBe('e3')
+  })
+
   it('watches my running agents: none parked or ended, no overseer, no shell, and none on a task that is not mine', async () => {
     const { screen, device } = await opened({})
     disposers.push(autorun(() => void screen.agents))

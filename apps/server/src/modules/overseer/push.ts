@@ -93,7 +93,9 @@ export async function pushBlocked(
 ): Promise<void> {
   const blocked = await blockedOf(store, person)
   const told = new Set(before?.told)
-  if (blocked.every((entry) => told.has(entry.id))) return
+  // Opening the notice leads to the first item it is news of.
+  const news = blocked.find((entry) => !told.has(entry.id))
+  if (news === undefined) return
   const run = await store.overseer.openRun(person)
   const notices = noticesOf(store)
   // The key's open notice makes a second one a no-op: this one says what that one did, and more.
@@ -101,7 +103,7 @@ export async function pushBlocked(
   await notices.emitNotice({
     recipientUserId: person,
     kind: 'overseer-blocked',
-    subject: { kind: 'session', id: run?.sessionId ?? '' },
+    subject: { kind: 'session', id: run?.sessionId ?? '', anchor: news.id },
     ...blockedNotice(blocked),
     dedupeKey: noticeKey(person),
   })

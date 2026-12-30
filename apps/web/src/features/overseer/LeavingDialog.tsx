@@ -1,5 +1,10 @@
 /** LEAVING (POD-165): what the person says and changes for this time only, then away mode goes on
  *  in the same edit. The lasting choices are in Settings. */
+import {
+  ACCEPT_HARD_TO_UNDO,
+  AWAY_CHOICE_LABEL,
+  AWAY_KIND_COPY,
+} from '@podium/client-graph/overseer-copy'
 import type { LeavingDraft, OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { observer } from '@podium/client-graph/react'
 import {
@@ -27,7 +32,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { ACCEPT_HARD_TO_UNDO, AWAY_CHOICE_LABEL, AWAY_KIND_COPY } from './policy-copy'
 
 const CHOICES = AWAY_CHOICES.map((value) => ({ value, label: AWAY_CHOICE_LABEL[value] }))
 

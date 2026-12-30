@@ -25,3 +25,7 @@ export function semanticColor(iosName: string, fallback: string): string {
 export function adaptiveColor(lightValue: string, dark: string): string {
   return light ? lightValue : dark
 }
+/** As on the web: no dynamic colours to fade. */
+export function fadeDynamicColor(): string | null {
+  return null
+}

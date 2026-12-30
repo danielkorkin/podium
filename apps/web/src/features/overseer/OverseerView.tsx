@@ -13,7 +13,17 @@ import type {
   SessionModel,
   SubscriptionModel,
 } from '@podium/client-graph/models'
-import { OverseerScreen } from '@podium/client-graph/overseer-screen'
+import {
+  AWAY_CHOICE_LABEL,
+  AWAY_KIND_COPY,
+  fullTime,
+  OVERSEER_FILTER_LABEL,
+  overseerClock,
+  overseerKindLabel,
+  runDay,
+  span,
+} from '@podium/client-graph/overseer-copy'
+import { OVERSEER_LOG_FILTERS, OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { myPreferences } from '@podium/client-graph/per-user-records'
 import { observer } from '@podium/client-graph/react'
 import { asIssueId, asSessionId, monitorEventOf } from '@podium/model'
@@ -46,8 +56,6 @@ import { cn } from '@/lib/utils'
 import { sessionDisplayName } from '@/lib/WorkerLabel'
 import { LeavingDialog } from './LeavingDialog'
 import { OverseerIcon } from './OverseerIcon'
-import { fullTime, overseerClock, runDay, span } from './overseer-time'
-import { AWAY_CHOICE_LABEL, AWAY_KIND_COPY } from './policy-copy'
 import { WaitingCards } from './WaitingCards'
 
 /** Where the page leads; the harness passes its own. */
@@ -448,12 +456,10 @@ const Sheet = observer(function Sheet({ screen, actions }: Part): JSX.Element {
   )
 })
 
-const FILTER_LABEL = { all: 'All', moved: 'Moved on', decided: 'Decided', noted: 'Noted' } as const
-
 const LogFilter = observer(function LogFilter({ screen }: { screen: OverseerScreen }): JSX.Element {
   return (
     <fieldset className="settings-segmented" aria-label="Show in the log">
-      {(['all', 'moved', 'decided', 'noted'] as const).map((filter) => (
+      {OVERSEER_LOG_FILTERS.map((filter) => (
         <Button
           key={filter}
           size="sm"
@@ -461,7 +467,7 @@ const LogFilter = observer(function LogFilter({ screen }: { screen: OverseerScre
           aria-pressed={screen.filter === filter}
           onClick={() => screen.setFilter(filter)}
         >
-          {FILTER_LABEL[filter]}
+          {OVERSEER_FILTER_LABEL[filter]}
           {filter !== 'all' && screen.ofKind(filter).length > 0 && (
             <span className="overseer-count">{screen.ofKind(filter).length}</span>
           )}
@@ -471,15 +477,15 @@ const LogFilter = observer(function LogFilter({ screen }: { screen: OverseerScre
   )
 })
 
-const KIND: Readonly<Record<string, { label: string; icon: LucideIcon }>> = {
-  accepted: { label: 'Accepted', icon: Check },
-  decided: { label: 'Decided', icon: Check },
-  moved: { label: 'Moved on', icon: ArrowRight },
-  noted: { label: 'Noted', icon: MessageSquare },
-  blocked: { label: 'Blocked', icon: Hand },
-  held: { label: 'Held', icon: Hand },
-  asked: { label: 'You', icon: MessageSquare },
-  said: { label: 'Overseer', icon: MessageSquare },
+const KIND_ICON: Readonly<Record<string, LucideIcon>> = {
+  accepted: Check,
+  decided: Check,
+  moved: ArrowRight,
+  noted: MessageSquare,
+  blocked: Hand,
+  held: Hand,
+  asked: MessageSquare,
+  said: MessageSquare,
 }
 
 const Log = observer(function Log({ screen, actions }: Part): JSX.Element {
@@ -531,15 +537,15 @@ const LogRow = observer(function LogRow({
   actions: OverseerActions
 }): JSX.Element {
   const [why, setWhy] = useState(false)
-  const kind = KIND[entry.kind] ?? { label: entry.kind, icon: MessageSquare }
+  const KindIcon = KIND_ICON[entry.kind] ?? MessageSquare
   return (
     <li className="overseer-entry" data-kind={entry.kind}>
       <time dateTime={entry.createdAt} title={fullTime(entry.createdAt)}>
         {overseerClock(entry.createdAt)}
       </time>
       <span className="overseer-kind">
-        <kind.icon size={13} aria-hidden="true" />
-        {kind.label}
+        <KindIcon size={13} aria-hidden="true" />
+        {overseerKindLabel(entry.kind)}
       </span>
       <div className="overseer-entry-text">
         {entry.kind === 'asked' ? (

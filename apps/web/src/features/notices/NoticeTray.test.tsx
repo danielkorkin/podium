@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
     navigateToSession: vi.fn(),
     setView: vi.fn(),
     openMachineSettings: vi.fn(),
+    openOverseer: vi.fn(),
   },
   markRead: vi.fn(async () => {}),
   markAll: vi.fn(async () => {}),
@@ -271,6 +272,25 @@ describe('NoticeTray', () => {
     fireEvent.click(screen.getByTestId('notice-tray'))
     fireEvent.click(screen.getByTestId('notice-row'))
     expect(h.actions.openMachineSettings).toHaveBeenCalledWith('machine-1')
+  })
+
+  it('opens a notice about blocked work on the Overseer’s page, at that item', () => {
+    pool.apply({
+      type: 'replace',
+      rows: [
+        row('blocked', {
+          kind: 'overseer-blocked',
+          subjectKind: 'session',
+          subjectId: 'overseer',
+          subjectAnchor: 'e1',
+        }),
+      ],
+    })
+    render(<NoticeTray />)
+    fireEvent.click(screen.getByTestId('notice-tray'))
+    fireEvent.click(screen.getByTestId('notice-row'))
+    expect(h.actions.openOverseer).toHaveBeenCalledWith('e1')
+    expect(h.actions.navigateToSession).not.toHaveBeenCalled()
   })
 
   it('"Mark all read" asks the server, and the count clears when the reads arrive', () => {

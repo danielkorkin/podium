@@ -21,6 +21,7 @@ import { ListEmpty } from '../components/list-empty'
 import { listWindow } from '../components/list-window'
 import { NewWorkButton, useOpenNewWork } from '../components/NewWorkButton'
 import { NoticeBell } from '../components/NoticeBell'
+import { OverseerRow } from '../components/OverseerRow'
 import { PressableScale } from '../components/PressableScale'
 import { PullToRefreshBoundary } from '../components/PullToRefreshBoundary'
 import { Screen } from '../components/Screen'
@@ -180,8 +181,13 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
               keyboardShouldPersistTaps="handled"
               contentInsetAdjustmentBehavior="automatic"
               stickySectionHeadersEnabled
-              contentContainerStyle={{ paddingBottom: bottomInset + space.xl }}
-              ListHeaderComponent={<View>{props.notices}</View>}
+              contentContainerStyle={{ paddingBottom: bottomInset + 24 }}
+              ListHeaderComponent={
+                <View>
+                  <OverseerRow />
+                  {props.notices}
+                </View>
+              }
               renderSectionHeader={({ section }) => (
                 <WebGroupHeader
                   section={section.source}
