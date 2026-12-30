@@ -185,11 +185,13 @@ export function Screen({
                 ),
               }
             : {}),
-          ...(right
-            ? { headerRight: () => <View style={styles.actions}>{right}</View> }
+          // Always set, as the back title is: one route can draw a page with a
+          // button and then one without.
+          headerRight: right
+            ? () => <View style={styles.actions}>{right}</View>
             : androidActions
-              ? { headerRight: () => <AndroidHeaderActions actions={androidActions} /> }
-              : {}),
+              ? () => <AndroidHeaderActions actions={androidActions} />
+              : undefined,
           ...(onBack && backAs === 'text' && !nativeDismiss
             ? {
                 headerLeft: () => (

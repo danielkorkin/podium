@@ -274,3 +274,18 @@ it('uses a native Done item for sheet dismissal so UIKit owns its text sizing', 
   fireEvent.click(button)
   expect(done).toHaveBeenCalledOnce()
 })
+
+it('clears the button of the page before it, because the stack merges its options', () => {
+  const view = render(
+    <Screen title="Overseer" right={<Text>I’m leaving</Text>}>
+      <Text>Page</Text>
+    </Screen>,
+  )
+  expect((options.current as { headerRight?: unknown }).headerRight).toBeTypeOf('function')
+  view.rerender(
+    <Screen title="I’m leaving">
+      <Text>Form</Text>
+    </Screen>,
+  )
+  expect(Object.entries(options.current)).toContainEqual(['headerRight', undefined])
+})

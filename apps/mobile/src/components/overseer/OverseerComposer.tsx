@@ -68,6 +68,13 @@ export const OverseerComposer = observer(function OverseerComposer({
   )
 })
 
+/** One line is as tall as the send button, which a phone draws at its smallest touch size. */
+const inputPadding = Platform.select({
+  ios: { paddingTop: 11, paddingBottom: 12 },
+  android: { paddingTop: 13, paddingBottom: 14 },
+  default: { paddingTop: 7, paddingBottom: 7 },
+})
+
 const styles = StyleSheet.create({
   dock: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm },
   field: {
@@ -81,7 +88,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.border,
   },
-  input: { flex: 1, minWidth: 0, maxHeight: 132, paddingTop: 7, paddingBottom: 7 },
+  input: { flex: 1, minWidth: 0, maxHeight: 132, ...inputPadding },
   send: {
     width: 34,
     height: 34,
