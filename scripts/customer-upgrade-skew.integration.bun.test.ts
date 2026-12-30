@@ -314,9 +314,13 @@ async function launchDaemon(
     },
     log: () =>
       `machine ${machineId}; exit=${child.exitCode}; signal=${child.signalCode}\n${log}` +
-      (existsSync(join(stateDir, 'logs', 'daemon.log'))
-        ? `\n${readFileSync(join(stateDir, 'logs', 'daemon.log'), 'utf8').slice(-1500)}`
-        : ''),
+      // A daemon that finds itself without a terminal (a detached run, as in a session the
+      // macOS desktop app started) writes its records to the rotating file, not the console.
+      ['daemon.log', 'daemon.ndjson']
+        .map((name) => join(stateDir, 'logs', name))
+        .filter((path) => existsSync(path))
+        .map((path) => `\n${readFileSync(path, 'utf8').slice(-1500)}`)
+        .join(''),
   }
 }
 

@@ -193,6 +193,10 @@ The command combines four layers:
    named install/update target cannot overwrite the default bundle or command, and that the
    named identity reaches the `install-finish` handoff that configures it.
 
+The lane also runs on macOS, where it skips two Linux-only parts by name: the installer test and
+the two-platform headless cross-build. The first run fetches the pinned old releases when the
+clone lacks them.
+
 The runtime lane also includes `legacy-daemon-rollback.integration.bun.test.ts`.
 It runs two plain-service launcher fixtures concurrently, applies a signed bundle whose
 executable exits before main, and verifies three failed boots, restoration of each retained

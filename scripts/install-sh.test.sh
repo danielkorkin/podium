@@ -11,6 +11,11 @@
 # in apps/cli/src/install-{path,supervision,agents,finish}.test.ts. Asserting it here would
 # only assert the behaviour of the stub below.
 set -euo pipefail
+# install.sh supports Linux only and reads Linux's CA bundle paths, which no PATH stub can supply.
+if [ "$(uname -s)" != "Linux" ]; then
+  echo "SKIP: install.sh supports Linux only; run this test on Linux"
+  exit 0
+fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"

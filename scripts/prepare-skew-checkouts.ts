@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SKEW_DIR = process.env.PODIUM_SKEW_DIR ?? join(dirname(ROOT), 'podium-skew-checkouts')
 
+/** Where the release tags are published, for a clone whose own remotes lack them. */
+const RELEASE_REPOSITORY = 'https://github.com/madeinorbit/podium.git'
+
 /** Pinned by tag AND commit; the lane's wire facts are asserted against these. */
 const CHECKOUTS = [
   { tag: 'v0.1.0', commit: '241dd542e1494c68080d5fd2ef441d7c2e195b12' },
@@ -28,6 +31,38 @@ const git = (args: string[], cwd = ROOT) =>
   execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' })
     .toString()
     .trim()
+
+const hasCommit = (commit: string): boolean => {
+  try {
+    git(['cat-file', '-e', `${commit}^{commit}`])
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Bring a release commit into a clone that never had it. A release can sit off
+ * `main`, so a fork or a branch-only clone lacks its objects. Fetches the
+ * objects alone: no tag, branch or FETCH_HEAD is written, and the worktree added
+ * next keeps them reachable.
+ */
+function fetchRelease(tag: string, commit: string): void {
+  const failures: string[] = []
+  const remotes = git(['remote']).split('\n').filter(Boolean)
+  for (const source of [...remotes, RELEASE_REPOSITORY]) {
+    console.log(`skew: ${commit.slice(0, 12)} is not in this clone; fetching ${tag} from ${source}`)
+    try {
+      git(['fetch', '--no-tags', '--no-write-fetch-head', source, `refs/tags/${tag}`])
+      if (hasCommit(commit)) return
+      failures.push(`${source}: its ${tag} is not ${commit}`)
+    } catch (error) {
+      const stderr = (error as { stderr?: Buffer }).stderr?.toString().trim()
+      failures.push(`${source}: ${stderr || String(error)}`)
+    }
+  }
+  throw new Error(`skew: could not fetch ${tag} (${commit})\n  ${failures.join('\n  ')}`)
+}
 
 for (const { tag, commit } of CHECKOUTS) {
   const dir = join(SKEW_DIR, tag)
@@ -42,8 +77,9 @@ for (const { tag, commit } of CHECKOUTS) {
     )
   }
   // Agent checkouts carry the branch's objects without necessarily carrying
-  // release refs. The immutable commit is still required; an existing tag must
-  // agree with it, but a missing tag needs no network or shared-ref mutation.
+  // release refs. The immutable commit is still required, and fetched when absent;
+  // an existing tag must agree with it, but a missing tag is not created.
+  if (!hasCommit(commit)) fetchRelease(tag, commit)
   const resolved = git(['rev-parse', '--verify', `${commit}^{commit}`])
   if (resolved !== commit)
     throw new Error(`skew: expected release commit ${commit}, got ${resolved}`)

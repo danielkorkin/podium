@@ -804,17 +804,29 @@ describe('long instance durable sockets', () => {
       expect(pinned).toBe(instanceSocketRuntimeDir(instanceId, stateDir))
       pinnedAbducoRoot = pinned
       label = durableSessionLabel(sessionId, instanceId)
-      const expectedSocket = abducoSocketPathname(pinned, label, userInfo().username, hostname())
+      // A macOS hostname can be too long for any abduco root, and abduco refuses it.
+      // There, name the socket by absolute path with a short host, as a master
+      // started before a rename would have: adoption matches any `<label>@` suffix.
+      const nativeSocket = abducoSocketPathname(pinned, label, userInfo().username, hostname())
+      const nativeFits = unixSocketPathFits(nativeSocket)
+      const expectedSocket = nativeFits
+        ? nativeSocket
+        : abducoSocketPathname(pinned, label, userInfo().username, 'mac')
+      if (!nativeFits) mkdirSync(dirname(expectedSocket), { recursive: true, mode: 0o700 })
       expect(Buffer.byteLength(expectedSocket), expectedSocket).toBeLessThanOrEqual(
         sunPathMax() - 1,
       )
 
       // What an older Podium's spawn left running, created the way it did: the
       // abduco binary, under the pinned root.
-      const created = spawnSync(bin, ['-n', label, '/bin/sh', '-c', 'sleep 30'], {
-        env: process.env,
-        encoding: 'utf8',
-      })
+      const created = spawnSync(
+        bin,
+        ['-n', nativeFits ? label : expectedSocket, '/bin/sh', '-c', 'sleep 30'],
+        {
+          env: process.env,
+          encoding: 'utf8',
+        },
+      )
       expect(created.status, created.stderr).toBe(0)
 
       const durable = createDurableProcess()
@@ -2312,13 +2324,15 @@ exec "$CANARY_REAL_CLI" "$@"
     expect(existsSync(join(named.stateDir, 'runtime', 'abduco'))).toBe(false)
     const namedSocketRoot = instanceSocketRuntimeDir('blue', named.stateDir)
     expect(existsSync(namedSocketRoot)).toBe(true)
-    // AND IT FITS, which is the property the old pin failed. Asserted with the
-    // real user and host, because those bytes are in the same budget.
+    // AND IT FITS, which is the property the old pin failed. Asserted with a
+    // container-id-sized host, the size the budget is built for, and not with
+    // this machine's: a long macOS hostname overruns 104 bytes under any root,
+    // which says nothing about the root the instance chose.
     const namedAbducoSocket = abducoSocketPathname(
       namedSocketRoot,
       longestDurableLabelFor('blue'),
       userInfo().username,
-      hostname(),
+      '123456789abc',
     )
     expect(unixSocketPathFits(namedAbducoSocket), namedAbducoSocket).toBe(true)
     // podium-host, which every new session starts on, binds under

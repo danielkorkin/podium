@@ -23,6 +23,7 @@ import { withDevBuildSnapshot } from '../apps/server/src/modules/updates/dev-bui
 import {
   assertSourceMatchesHead,
   createDevBundlePublisher,
+  developmentPlatformTarget,
 } from '../apps/server/src/modules/updates/dev-bundle'
 import type { GrantRecord } from '../apps/server/src/modules/updates/grant-cause'
 import { startLocalUpdateParticipant } from '../apps/server/src/modules/updates/local-participant'
@@ -41,6 +42,8 @@ import { prepareHeadlessCross } from './release'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const INSTANCE_ID = 'update-e2e'
+/** The publisher always mints this host's own bundle, whatever the host is. */
+const HOST_PLATFORM = developmentPlatformTarget()
 const scratchRoots: string[] = []
 
 function scratch(): string {
@@ -134,7 +137,7 @@ describe('named-instance development releases', () => {
           renew: async () => {},
           release: async () => {},
         },
-        platform: 'linux-x86_64',
+        platform: HOST_PLATFORM,
         artifactUrl: (version, platform) =>
           `https://named.test/updates/feed/dev/artifact/${version}/${platform}?token=${encodeURIComponent(artifactToken)}`,
         // An instance with no dev desktop release — the state every existing install is in
@@ -147,7 +150,7 @@ describe('named-instance development releases', () => {
                   version: '0.1.0-edge.20',
                   bridgeVersion: 1,
                   platforms: {
-                    'linux-x86_64': {
+                    [HOST_PLATFORM]: {
                       url: 'https://github.com/madeinorbit/podium/releases/download/edge/Podium.AppImage',
                       signature: 'edge-signature',
                     },
@@ -195,14 +198,12 @@ describe('named-instance development releases', () => {
     const artifactBase = 'https://named.test/updates/feed/dev/'
     const persistedManifest = readFileSync(publisher.feedManifestPath(), 'utf8')
     if (!built) throw new Error('development release did not build')
-    const expectedArtifact = built.artifacts.find(
-      (artifact) => artifact.platform === 'linux-x86_64',
-    )
-    if (!expectedArtifact) throw new Error('development release did not mint linux-x86_64')
+    const expectedArtifact = built.artifacts.find((artifact) => artifact.platform === HOST_PLATFORM)
+    if (!expectedArtifact) throw new Error('development release did not mint ' + HOST_PLATFORM)
 
     const persistedTarget = JSON.parse(persistedManifest) as UpdateTarget
-    const persistedArtifactUrl = persistedTarget.artifacts.headless?.platforms['linux-x86_64']?.url
-    if (!persistedArtifactUrl) throw new Error('published manifest omitted linux-x86_64')
+    const persistedArtifactUrl = persistedTarget.artifacts.headless?.platforms[HOST_PLATFORM]?.url
+    if (!persistedArtifactUrl) throw new Error('published manifest omitted ' + HOST_PLATFORM)
     const publishedUrl = new URL(persistedArtifactUrl)
     const artifactPath = publishedUrl.pathname + publishedUrl.search
     const publishedToken = publishedUrl.searchParams.get('token')
@@ -249,7 +250,7 @@ describe('named-instance development releases', () => {
 
     const unknownPath = `/updates/feed/dev/artifact/${encodeURIComponent(
       built.version + '-unknown',
-    )}/linux-x86_64${publishedUrl.search}`
+    )}/${HOST_PLATFORM}${publishedUrl.search}`
     expect((await routesFor(createPublisher(), restartedToken).request(unknownPath)).status).toBe(
       404,
     )
@@ -524,70 +525,75 @@ describe('named-instance development releases', () => {
   // but is in no part of the KEY, and a commit touching no client input restored the
   // previous commit's dist. The lane now re-stamps after Turbo returns, on a restore as
   // well as a build, so the restored dist names the commit being released.
-  it('builds the clients once for a two-platform release, and restores them', async () => {
-    const summaries = (): string[] =>
-      existsSync(join(ROOT, '.turbo', 'runs')) ? readdirSync(join(ROOT, '.turbo', 'runs')) : []
+  // Headless cross-builds run on Linux only; `prepareHeadlessCross` refuses elsewhere.
+  it.skipIf(process.platform !== 'linux')(
+    'builds the clients once for a two-platform release, and restores them',
+    async () => {
+      const summaries = (): string[] =>
+        existsSync(join(ROOT, '.turbo', 'runs')) ? readdirSync(join(ROOT, '.turbo', 'runs')) : []
 
-    // A THROWAWAY RELEASE SIGNING KEY, because staging refuses an unsigned tarball.
-    // `prepareHeadlessCross` signs with PODIUM_UPDATE_SIGNING_KEY or the gitignored
-    // scripts/.podium-update-dev.key, and neither is present on a checkout that has not
-    // been set up to publish. That is a prerequisite of the RELEASE, not of the claim
-    // this test makes — it counts Turbo run summaries and reads cache status — so the
-    // test mints its own rather than being green only where someone happened to have a
-    // key on disk.
-    const previousSigningKey = process.env.PODIUM_UPDATE_SIGNING_KEY
-    process.env.PODIUM_UPDATE_SIGNING_KEY = generateKeyPairSync('ed25519')
-      .privateKey.export({ type: 'pkcs8', format: 'der' })
-      .toString('base64')
+      // A THROWAWAY RELEASE SIGNING KEY, because staging refuses an unsigned tarball.
+      // `prepareHeadlessCross` signs with PODIUM_UPDATE_SIGNING_KEY or the gitignored
+      // scripts/.podium-update-dev.key, and neither is present on a checkout that has not
+      // been set up to publish. That is a prerequisite of the RELEASE, not of the claim
+      // this test makes — it counts Turbo run summaries and reads cache status — so the
+      // test mints its own rather than being green only where someone happened to have a
+      // key on disk.
+      const previousSigningKey = process.env.PODIUM_UPDATE_SIGNING_KEY
+      process.env.PODIUM_UPDATE_SIGNING_KEY = generateKeyPairSync('ed25519')
+        .privateKey.export({ type: 'pkcs8', format: 'der' })
+        .toString('base64')
 
-    try {
-      // Warm this commit's clients THROUGH THE SAME ENTRY the coordinator uses. The
-      // build is keyed on PODIUM_APP_VERSION among other things, so warming with a bare
-      // `buildClients` would warm a different key and the run below would legitimately
-      // MISS — a green that proved nothing about reuse.
-      await beginFreshClientPackagingSession([])
-      const before = new Set(summaries())
+      try {
+        // Warm this commit's clients THROUGH THE SAME ENTRY the coordinator uses. The
+        // build is keyed on PODIUM_APP_VERSION among other things, so warming with a bare
+        // `buildClients` would warm a different key and the run below would legitimately
+        // MISS — a green that proved nothing about reuse.
+        await beginFreshClientPackagingSession([])
+        const before = new Set(summaries())
 
-      // The ledger's client half, written by this very run (POD-3055). Passing it here
-      // is what makes the record end-to-end evidence rather than a shape a unit test
-      // asserted: the HIT below and the HIT in the file are the same fact, and the file
-      // is the only place it survives this process.
-      const recordDir = join(scratch(), 'record')
-      await prepareHeadlessCross(
-        ['linux-x86_64', 'darwin-aarch64'],
-        join(scratch(), 'release'),
-        new Map(),
-        recordDir,
-      )
+        // The ledger's client half, written by this very run (POD-3055). Passing it here
+        // is what makes the record end-to-end evidence rather than a shape a unit test
+        // asserted: the HIT below and the HIT in the file are the same fact, and the file
+        // is the only place it survives this process.
+        const recordDir = join(scratch(), 'record')
+        await prepareHeadlessCross(
+          ['linux-x86_64', 'darwin-aarch64'],
+          join(scratch(), 'release'),
+          new Map(),
+          recordDir,
+        )
 
-      const written = summaries().filter((name) => !before.has(name))
-      // ONE lane for two platforms. Two would be the regression this milestone removed.
-      expect(written).toHaveLength(1)
+        const written = summaries().filter((name) => !before.has(name))
+        // ONE lane for two platforms. Two would be the regression this milestone removed.
+        expect(written).toHaveLength(1)
 
-      const tasks = readRunSummary(ROOT, join(ROOT, '.turbo', 'runs', written[0] as string))
-      for (const task of CLIENT_BUILD_TASKS) {
-        // Nothing was built: an approval whose clients did not change costs no client build.
-        expect(tasks[task].cache, task).toBe('HIT')
+        const tasks = readRunSummary(ROOT, join(ROOT, '.turbo', 'runs', written[0] as string))
+        for (const task of CLIENT_BUILD_TASKS) {
+          // Nothing was built: an approval whose clients did not change costs no client build.
+          expect(tasks[task].cache, task).toBe('HIT')
+        }
+
+        const client = JSON.parse(readFileSync(join(recordDir, 'client.json'), 'utf8')) as {
+          rootDigest: string
+          sourceCommit: string
+          version: string
+          tasks: Record<string, { hash: string; cache: string }>
+        }
+        expect(client.rootDigest).toMatch(/^[0-9a-f]{64}$/)
+        expect(client.sourceCommit).toBe(git(ROOT, 'rev-parse', '--short=7', 'HEAD'))
+        for (const task of CLIENT_BUILD_TASKS) {
+          // The record says what the run said: same hash, same restore. This is the fact
+          // the next optimisation round reads, months after the run's summary is gone.
+          expect(client.tasks[task], task).toEqual({ hash: tasks[task].hash, cache: 'HIT' })
+        }
+      } finally {
+        if (previousSigningKey === undefined) delete process.env.PODIUM_UPDATE_SIGNING_KEY
+        else process.env.PODIUM_UPDATE_SIGNING_KEY = previousSigningKey
       }
-
-      const client = JSON.parse(readFileSync(join(recordDir, 'client.json'), 'utf8')) as {
-        rootDigest: string
-        sourceCommit: string
-        version: string
-        tasks: Record<string, { hash: string; cache: string }>
-      }
-      expect(client.rootDigest).toMatch(/^[0-9a-f]{64}$/)
-      expect(client.sourceCommit).toBe(git(ROOT, 'rev-parse', '--short=7', 'HEAD'))
-      for (const task of CLIENT_BUILD_TASKS) {
-        // The record says what the run said: same hash, same restore. This is the fact
-        // the next optimisation round reads, months after the run's summary is gone.
-        expect(client.tasks[task], task).toEqual({ hash: tasks[task].hash, cache: 'HIT' })
-      }
-    } finally {
-      if (previousSigningKey === undefined) delete process.env.PODIUM_UPDATE_SIGNING_KEY
-      else process.env.PODIUM_UPDATE_SIGNING_KEY = previousSigningKey
-    }
-  }, 2_400_000)
+    },
+    2_400_000,
+  )
 
   /**
    * THE NO-CLICK PUBLICATION PROOF (POD-2907).
@@ -644,7 +650,7 @@ describe('named-instance development releases', () => {
           },
         ),
       lock: { acquire: async () => true, renew: async () => {}, release: async () => {} },
-      platform: 'linux-x86_64',
+      platform: HOST_PLATFORM,
       artifactUrl: (version, platform) =>
         `https://no-click.test/updates/feed/dev/artifact/${version}/${platform}?token=${encodeURIComponent(artifactToken)}`,
       desktopShellManifest: async (channel) =>
@@ -654,7 +660,7 @@ describe('named-instance development releases', () => {
                 version: '0.1.0-edge.20',
                 bridgeVersion: 1,
                 platforms: {
-                  'linux-x86_64': {
+                  [HOST_PLATFORM]: {
                     url: 'https://github.com/madeinorbit/podium/releases/download/edge/Podium.AppImage',
                     signature: 'edge-signature',
                   },
@@ -720,7 +726,7 @@ describe('named-instance development releases', () => {
             busy: false,
             installKind: 'installed',
             deliveryCaps: ['update.delivery.feed'],
-            platform: 'linux-x86_64',
+            platform: HOST_PLATFORM,
             // POD-3170's projection flag, and the one answer to "is this this
             // server?". Absent is the control: the fleet as it was on the day.
             ...(knowsItsOwnIdentity ? { coordinator: true } : {}),

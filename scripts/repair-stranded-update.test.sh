@@ -5,6 +5,20 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# The repair script supports Linux hosts only, but nothing it does beyond that check needs
+# one. Elsewhere, answer as Linux on the same CPU so its logic is still exercised.
+if [ "$(uname -s)" != "Linux" ]; then
+  REAL_UNAME="$(command -v uname)"
+  mkdir -p "$WORK/linux-bin"
+  cat > "$WORK/linux-bin/uname" <<SH
+#!/bin/sh
+[ "\${1:-}" = "-s" ] && { echo Linux; exit 0; }
+exec "$REAL_UNAME" "\$@"
+SH
+  chmod 755 "$WORK/linux-bin/uname"
+  export PATH="$WORK/linux-bin:$PATH"
+fi
+
 make_install() {
   local destination=$1
   mkdir -p "$destination"
@@ -36,14 +50,14 @@ tar -czf "$ARTIFACT" -C "$WORK/source" headless
 openssl genpkey -algorithm ed25519 -out "$WORK/instance-private.pem" 2>/dev/null
 openssl pkey -in "$WORK/instance-private.pem" -pubout -outform DER \
   -out "$WORK/instance-public.der" 2>/dev/null
-base64 -w0 "$WORK/instance-public.der" > "$WORK/instance-public.b64"
+base64 < "$WORK/instance-public.der" | tr -d '\n' > "$WORK/instance-public.b64"
 openssl pkeyutl -sign -inkey "$WORK/instance-private.pem" -rawin -in "$ARTIFACT" \
   -out "$WORK/signature.raw"
-base64 -w0 "$WORK/signature.raw" > "$ARTIFACT.sig"
+base64 < "$WORK/signature.raw" | tr -d '\n' > "$ARTIFACT.sig"
 
-DIGEST="sha256-$(openssl dgst -sha256 -binary "$ARTIFACT" | base64 -w0)"
+DIGEST="sha256-$(openssl dgst -sha256 -binary "$ARTIFACT" | base64 | tr -d '\n')"
 SIZE="$(wc -c < "$ARTIFACT" | tr -d '[:space:]')"
-FINGERPRINT="SHA256:$(openssl dgst -sha256 -binary "$WORK/instance-public.der" | base64 -w0)"
+FINGERPRINT="SHA256:$(openssl dgst -sha256 -binary "$WORK/instance-public.der" | base64 | tr -d '\n')"
 cat > "$ARTIFACT.meta.json" <<JSON
 {
   "version": "$VERSION",
@@ -79,7 +93,7 @@ mkdir -p "$WRONG_STATE"
 make_install "$WRONG_INSTALL"
 openssl genpkey -algorithm ed25519 -out "$WORK/wrong-private.pem" 2>/dev/null
 openssl pkey -in "$WORK/wrong-private.pem" -pubout -outform DER 2>/dev/null |
-  base64 -w0 > "$WORK/wrong-public.b64"
+  base64 | tr -d '\n' > "$WORK/wrong-public.b64"
 cat > "$WRONG_STATE/daemon.json" <<JSON
 {"machineId":"wrong","updatePubkey":"$(cat "$WORK/wrong-public.b64")"}
 JSON
