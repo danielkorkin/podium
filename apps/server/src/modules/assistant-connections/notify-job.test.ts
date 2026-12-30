@@ -254,6 +254,41 @@ describe('an assistant’s alerts', () => {
     expect(received).toEqual([])
   })
 
+  it('says nothing while the person’s overseer looks after the agents, and not later', async () => {
+    const h = await setup()
+    const agent = await h.agent((await h.task()).id)
+    const overseer = await h.o.reg.live.sessions.createSession({
+      agentKind: 'claude-code',
+      cwd: '/r',
+      role: 'overseer',
+    })
+    const commit = async (write: () => Promise<unknown>) =>
+      await h.services.away.writer.commit({ write })
+    const at = new Date().toISOString()
+    const away = async (on: boolean) =>
+      await commit(
+        async () => await h.store.settings.userPreferences.set(h.admin, 'away.enabled', on, at),
+      )
+    await away(true)
+    await commit(async () => {
+      const run = await h.store.overseer.openOrGetRun(h.admin, at)
+      await h.store.overseer.startSession(run.id, overseer.sessionId, at)
+    })
+    await h.reports(agent, FINISHED)
+    expect(await h.run(agent)).toBe(true)
+    expect(received).toEqual([])
+    // Held, not saved up: back, only what comes next is told.
+    await away(false)
+    expect(await h.job(agent)).toBeUndefined()
+    await h.reports(agent, {
+      ...WORKING,
+      phase: 'errored',
+      error: { class: 'server_error', retryable: true },
+    })
+    await h.run(agent)
+    expect(received.map(({ body }) => body.event)).toEqual(['task.failed'])
+  })
+
   it('refuses a name that leads inside, and does not try again', async () => {
     const h = await setup()
     const agent = await h.agent((await h.task()).id)

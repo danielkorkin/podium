@@ -127,6 +127,7 @@ describe('page visibility comes from the admin viewer', () => {
     const server = { assistantAddress: 'https://api.example/assistant/mcp' }
     expect(rail([], server).personal).toEqual([
       'agents',
+      'overseer',
       'credentials',
       'cloud',
       'connections',

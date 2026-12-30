@@ -259,3 +259,8 @@ appears in no task list.
 - A message that waits for a turn to end is only in the message ledger, not in the session's queue: the
   ten silent minutes are judged from the ledger (`listOpenBoundTo`).
 - The overseer's `session.launch` record publishes its role, and no client paints a launch with one.
+- The overseer never starts on a cloud machine (`cloud_machines`), and may not start an agent in the
+  cloud: it would keep the machine awake at a cost, or be put to sleep with it (POD-261).
+- Nobody changes its agent or model, from the composer or after a used-up plan: that starts another
+  session, which would have neither the role nor its rights (POD-261).
+- An outside assistant's alerts are held as the person's own pushes are (POD-261).

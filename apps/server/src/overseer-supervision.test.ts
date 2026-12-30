@@ -170,6 +170,74 @@ describe('an overseer that ended while no machine is connected', () => {
   })
 })
 
+describe('an overseer and the cloud', () => {
+  it('starts on no cloud machine, though it is connected and used last', async () => {
+    const f = await supervised()
+    await f.store.cloudMachines.insert({
+      machineId: f.machineId,
+      madeForIssueId: null,
+      purpose: 'sandbox',
+      provider: null,
+      size: 'medium',
+      createdByUserId: f.me,
+      createdAt: iso(0),
+    })
+    await f.exits(f.overseer)
+    await f.at(HOUR)
+    expect(await f.run()).toMatchObject({ starts: 1 })
+    expect(await f.trouble()).toMatchObject({ kind: 'gone' })
+    expect((await f.notices())[0]?.body).toContain('No machine with a project of yours')
+  })
+})
+
+describe('the agent and model of an overseer', () => {
+  it('are not changed by its person: its role and rights go to no other session', async () => {
+    const f = await supervised()
+    const next = '5b0f6a52-4c1e-4d4e-9a55-0d6b8f0c1a27'
+    for (const [n, choice] of [
+      [1, { agentKind: 'codex' }],
+      [2, { agentKind: 'claude-code', model: 'opus' }],
+    ] as const) {
+      const id = `eff_0000000${n}-0000-4000-8000-000000000261`
+      const reply = await f.submitAsPerson('effects.create', {
+        id,
+        kind: 'session.switch-agent',
+        target: { kind: 'session', id: f.overseer },
+        input: {
+          ...choice,
+          text: 'Go on',
+          messageId: `msg_0000000${n}-4c1e-4d4e-9a55-0d6b8f0c1a27`,
+          newSessionId: next,
+        },
+      })
+      expect(reply.outcome).toBe('rejected')
+      expect(JSON.stringify(reply)).toContain('The Overseer keeps its agent')
+      expect(await f.store.effects.get(id)).toBeUndefined()
+    }
+    expect(await f.run()).toMatchObject({ sessionId: f.overseer, starts: 1 })
+  })
+
+  it('stay the same when its plan is used up', async () => {
+    const f = await supervised()
+    await f.is('errored', 0, {
+      error: { class: 'usage_limit', retryable: false, detail: 'You have hit your limit' },
+    })
+    const { afterLimit } = f.reg.services
+    const offer = (await afterLimit.offer(f.overseer))!
+    expect(offer.agents).toEqual([])
+    await expect(
+      afterLimit.choose(
+        {
+          sessionId: f.overseer,
+          stop: offer.stop,
+          choice: { kind: 'agent', agentKind: 'codex', credentialId: null },
+        },
+        f.me,
+      ),
+    ).rejects.toThrow('The Overseer keeps its agent')
+  })
+})
+
 describe('a silent overseer', () => {
   it('hangs only when something waits for it and nothing happens', async () => {
     const f = await supervised()
