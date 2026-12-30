@@ -6868,6 +6868,7 @@
         "src/test-support/model-ledger.ts",
         "src/test-support/open-test-store.ts",
         "src/test-support/operator-planner-statistics.ts",
+        "src/test-support/overseer-fixture.ts",
         "src/test-support/park-commands.ts",
         "src/test-support/people-store-slice.ts",
         "src/test-support/pg-slice-tables.ts",
