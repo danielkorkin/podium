@@ -419,8 +419,9 @@ function OpenIssueBulkCloseDialog({
         )}
         {!stopping && summary.flagged.length > 0 && summary.clear > 0 && (
           <p className="text-[11.5px] text-muted-foreground">
-            The other {summary.clear} {summary.clear === 1 ? 'task has' : 'tasks have'} nothing
-            unresolved.
+            {summary.clear === 1
+              ? 'The other task has nothing unresolved.'
+              : `The other ${summary.clear} tasks have nothing unresolved.`}
           </p>
         )}
         <AlertDialogFooter>

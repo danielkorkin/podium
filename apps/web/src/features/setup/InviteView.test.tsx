@@ -60,6 +60,7 @@ test('invalid invites cannot submit; password confirmation catches mistakes', as
     'This invite has expired, was revoked, or has already been used.',
   )
   expect(screen.queryByRole('button', { name: 'Join workspace' })).toBeNull()
+  expect(screen.queryByText(/Set your password/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Go to sign in' }))
   expect(onDone).toHaveBeenCalledOnce()
   result.unmount()

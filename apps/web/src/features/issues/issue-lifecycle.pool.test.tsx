@@ -246,7 +246,7 @@ it('lists the tasks when a batch holds more than working agents', () => {
   expect(list).toContain('Asks')
   // The clean one is counted, not listed.
   expect(list).not.toContain('Tidy')
-  expect(screen.getByText(/The other 1 task has nothing unresolved/)).toBeTruthy()
+  expect(screen.getByText(/The other task has nothing unresolved/)).toBeTruthy()
   expect(screen.getByText(/An agent is still working on these tasks/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Close 3 anyway' })).toBeTruthy()
 })

@@ -132,9 +132,11 @@ export function InviteView({
     <SetupPage
       title={reset ? 'Reset your password' : 'Join this workspace'}
       description={
-        reset
-          ? 'Choose a new password. This link works once.'
-          : 'Set your password to accept the invitation.'
+        !ready && error
+          ? undefined
+          : reset
+            ? 'Choose a new password. This link works once.'
+            : 'Set your password to accept the invitation.'
       }
     >
       {!ready && !error && <LoadingState inline label="Checking the link…" />}
