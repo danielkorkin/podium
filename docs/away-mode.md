@@ -116,8 +116,15 @@ An agent may read `podium away status` and nothing more.
 
 ### On the phone
 
-<!-- POD-166: say here how to reach the Overseer and answer it in the phone app, once it is merged. -->
-What is blocked on you reaches your phone as a notification; see below.
+**Overseer** is the first row of Work in the phone app. It says **Away**, or **Away until 18:00**, and
+**Needs you** while something is blocked on you. Its screen puts what waits for you first: pick an
+option or write your own answer, then press **Send answer**. Away mode stays on. Below it are the log
+and a box to write to the Overseer. You leave and come back there too, with **I’m leaving** and
+**I’m back**. Lasting choices, standing instructions and approved commands are changed in the web or
+desktop app.
+
+What is blocked on you also reaches your phone as a notification. The notification does not open the
+item itself: open the app and go to **Overseer**, or tap the notice in the inbox, which opens the item.
 
 ## Notifications
 
