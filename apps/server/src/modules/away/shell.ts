@@ -1,601 +1,625 @@
 /**
  * WHICH SHELL COMMANDS ARE ORDINARY (POD-248): those Podium can read in full (`shell-words.ts`) and
- * whose every part it knows to be harmless. Every other command counts as hard to undo, whatever
- * it is: the cost of not knowing one is a look by the overseer.
+ * whose every part is in the short list below. Every other command counts as hard to undo: the cost
+ * of not knowing one is a look by the overseer.
  *
- * Each program has a rule of its own over its arguments. For all of them a path must not lead to
- * a secret (`paths.ts`), and what they write stays in the session's folder or the temporary one.
+ * TO KEEP IT EASY TO BELIEVE
+ * - A program is here only with the options it may have, each in its one spelling. An option that is
+ *   not named, shortened or written together with its value makes the command hard to undo.
+ * - A program with a language of its own (awk, most of sed) is not here at all, and neither is one
+ *   that agents rarely ask for. Do not add a case for a clever use: take the program out.
+ * - What is written stays in the session's folder or the temporary one; what builds and tests gets
+ *   its paths from the session's folder alone; no path leads to a secret (`paths.ts`).
+ * - One command does not both write a file and run the project's code.
  *
  * WHAT THIS CANNOT KNOW: a symlink in the folder that leads out of it, and what the project's own
  * scripts and tests do. Whoever may edit the project's code may run it.
  */
 import { podiumReach } from '@podium/model'
-import { isOrdinaryWrite, isSecretPath, resolvePath } from './paths'
+import { isInside, isOrdinaryWrite, isSecretPath, resolvePath } from './paths'
 import { readShell, type SimpleCommand, type Word } from './shell-words'
 
 interface Place {
   readonly folder: string
-  /** Every folder the command can stand in by now: a `cd` may have failed. */
+  /** Where the command may stand: the folder, and where its one `cd` leads, which may fail. */
   readonly at: readonly string[]
 }
 
-type Rule = (args: readonly Word[], place: Place) => boolean
+/** What a part does, or false when it is not known to be harmless. */
+type Effect = 'looks' | 'writes' | 'runs' | false
+type Rule = (args: readonly Word[], place: Place) => Effect
+type Check = (word: Word, place: Place) => boolean
 
 // ---------------------------------------------------------------------------
-// Paths among the arguments
+// Words and paths
 // ---------------------------------------------------------------------------
 
-/** What of an argument may be a path: all of it, and what stands behind `=`, `:`, `@` or `-x`. */
-const pathsIn = (text: string): string[] =>
-  [
-    text,
-    ...text.split(/[=:,@]/),
-    ...(/^-\w./.test(text) ? [text.slice(2)] : []),
-    // In a longer text only what looks like one.
-    ...(/\s/.test(text) ? text.split(/\s+/).filter((part) => /[/.~]/.test(part)) : []),
-  ].filter((path) => path !== '')
+const CODE =
+  '(?:[cm]?[jt]sx?|md|mdx|css|scss|html|vue|svelte|py|go|rs|rb|java|kt|swift|cs?|cc|cpp|hpp|h|sh|sql|graphql|proto)'
+/** `src/*.ts` and `packages/*\/package.json`: the ending, or the name, says what it finds. */
+const isOpenPattern = (text: string): boolean =>
+  /^[\w.][\w./*-]*$/.test(text) &&
+  !/\.\.|(?:^|\/)\.[^/]*\*/.test(text) &&
+  (new RegExp(`\\*\\.${CODE}$`).test(text) || !/[^/]*\*[^/]*$/.test(text))
 
-const showsSecret = (word: Word, { folder, at }: Place): boolean =>
-  pathsIn(word.text).some((path) => at.some((from) => isSecretPath(path, folder, from)))
+const isPattern = (text: string): boolean => /[*?[\]]/.test(text)
+/** Letters beyond ASCII can look like others, or be them on some disks. */
+const isPlain = (text: string): boolean => /^[ -~]+$/.test(text)
 
-/** A pattern in the folder whose files are told by their ending is no way to a secret. */
-const openGlob = (text: string): boolean =>
-  !/(?:^|\/)\.[^/]*[*?[]|^[~/]|\.\./.test(text) && /\.\w+$/.test(text)
+/** A path that may be read. */
+const reads: Check = ({ text, glob }, { folder, at }) =>
+  isPlain(text) &&
+  (!glob || isOpenPattern(text)) &&
+  at.every((from) => !isSecretPath(text, folder, from))
 
-// `config/*.json` can be `config/credentials.json`. With the pattern in the folder's name only, the
-// file is the one that is said.
-const DATA_GLOB = /[*?[][^/]*\.(?:json|ya?ml|toml|ini|txt|cfg|conf|db|sqlite)$/i
+/** A path that may be written. */
+const writes: Check = ({ text }, { folder, at }) =>
+  isPlain(text) && !isPattern(text) && at.every((from) => isOrdinaryWrite(text, folder, from))
 
-const reads = (word: Word, place: Place): boolean =>
-  !word.computed &&
-  (!word.glob || (openGlob(word.text) && !DATA_GLOB.test(word.text))) &&
-  !showsSecret(word, place)
+const isRoot = (path: string, folder: string, from: string): boolean =>
+  resolvePath(path, from) === resolvePath(folder, '/')
+const isFolder: Check = ({ text }, { folder, at }) => at.every((from) => isRoot(text, folder, from))
 
-const writes = (word: Word, { folder, at }: Place): boolean =>
-  !word.computed && at.every((from) => isOrdinaryWrite(word.text, folder, from))
-
-const isFolder = (path: string, { folder, at }: Place): boolean =>
-  at.every((from) => resolvePath(path, from) === resolvePath(folder, '/'))
-
-/** For a program that may write where its arguments say: each path stays inside. */
-const staysInside = (word: Word, place: Place): boolean =>
+/** A path in the project, for a program that may look through it, change it or run it. */
+const inProject: Check = (word, place) =>
   reads(word, place) &&
-  (/^\w+:\/\//.test(word.text) ||
-    pathsIn(word.text)
-      .filter((path) => /^~|^\w:|\.\.|\//.test(path))
-      .every((path) => writes({ ...word, text: path }, place) || isFolder(path, place)))
+  (!isPattern(word.text) || isOpenPattern(word.text)) &&
+  place.at.every(
+    (from) =>
+      isInside(word.text, place.folder, from) &&
+      (isRoot(word.text, place.folder, from) ||
+        isOrdinaryWrite(word.text.replace(/\*/g, 'x'), place.folder, from)),
+  )
 
-/** Whether this path is in the session's folder. */
-const isInFolder = (path: string, { folder, at }: Place): boolean => {
-  const root = resolvePath(folder, '/')
-  return at.every((from) => `${resolvePath(path, from)}/`.startsWith(`${root}/`))
+const text: Check = ({ text }) => !text.startsWith('-')
+const count: Check = ({ text }) => /^\d+$/.test(text)
+const matching =
+  (pattern: RegExp): Check =>
+  ({ text }) =>
+    pattern.test(text)
+
+// ---------------------------------------------------------------------------
+// Options
+// ---------------------------------------------------------------------------
+
+interface Options {
+  /** Letters without a value; several may stand together: `-la`. */
+  readonly letters?: string
+  /** Words without a value, as they are written. */
+  readonly words?: string
+  /** Options with a value, and what it may be: `-n 5`, `--name x`, `--name=x`. */
+  readonly values?: Readonly<Record<string, Check>>
+  /** `-20` is a number of lines. */
+  readonly number?: boolean
 }
 
-/** In the session's own folder all the time: there git and the runners read what the project says. */
-const inProject = (place: Place): boolean => isInFolder('.', place)
+/** The arguments that are no options, or undefined when an option is not one of these. */
+function namesIn(
+  args: readonly Word[],
+  { letters = '', words = '', values = {}, number }: Options,
+  place: Place,
+): readonly Word[] | undefined {
+  const names: Word[] = []
+  for (let n = 0; n < args.length; n += 1) {
+    const word = args[n] as Word
+    if (word.text === '--') {
+      const rest = args.slice(n + 1)
+      return rest.some(({ text }) => text.startsWith('-')) ? undefined : [...names, ...rest]
+    }
+    if (!word.text.startsWith('-') || word.text === '-') {
+      names.push(word)
+      continue
+    }
+    // An option is no pattern, but `--include=*.ts` is often written like this.
+    if (word.glob && !word.text.startsWith('--include=')) return undefined
+    if (words.split(' ').includes(word.text) || (number && /^-\d+$/.test(word.text))) continue
+    // `-A3` is `-A 3`, for numbers only.
+    const [, option = '', given] =
+      /^(--[a-z][\w-]*)=([\s\S]*)$/i.exec(word.text) ??
+      /^(-[A-Za-z])(\d+)$/.exec(word.text) ??
+      /^([\s\S]*)$/.exec(word.text) ??
+      []
+    const check = Object.hasOwn(values, option) ? values[option] : undefined
+    if (check) {
+      if (given !== undefined && !option.startsWith('--') && check !== count) return undefined
+      if (given === undefined) n += 1
+      const value = given === undefined ? args[n] : { text: given, glob: false }
+      if (!value || value.glob || value.text.startsWith('-') || !check(value, place))
+        return undefined
+      continue
+    }
+    if (!/^-[A-Za-z]+$/.test(word.text)) return undefined
+    if (![...word.text.slice(1)].every((letter) => letters.includes(letter))) return undefined
+  }
+  return names
+}
+
+/** A program with these options, whose names must each pass the check. */
+const known =
+  (effect: Exclude<Effect, false>, options: Options, check: Check, most = 99): Rule =>
+  (args, place) => {
+    const names = namesIn(args, options, place)
+    return names !== undefined && names.length <= most && names.every((word) => check(word, place))
+      ? effect
+      : false
+  }
+const none: Check = () => false
+
+/** A program with exactly these arguments. */
+const only =
+  (pattern: RegExp): Rule =>
+  (args) =>
+    args.every(({ glob }) => !glob) &&
+    pattern.test(args.map(({ text }) => text).join(' ')) &&
+    'looks'
 
 // ---------------------------------------------------------------------------
 // Files
 // ---------------------------------------------------------------------------
 
-const isOption = (word: Word | undefined): boolean => word !== undefined && /^-./.test(word.text)
-const positional = (args: readonly Word[]): Word[] => args.filter((word) => !isOption(word))
-const texts = (args: readonly Word[]): string[] => args.map((word) => word.text)
+/** Folders that hold code. In others a search through hidden files finds a `.env`. */
+const CODE_FOLDER = /(?:^|\/)(?:src|lib|tests?|docs|scripts|components)(?:\/|$)/
+const ofCode = matching(new RegExp(`^(?:!.*|[\\w./*-]*\\*\\.${CODE})$`))
 
-/** Every argument is one of these words. */
-const only =
-  (pattern: RegExp): Rule =>
-  (args) =>
-    args.every((word) => pattern.test(word.text) && !word.computed && !word.glob)
+const SEARCH = { '-A': count, '-B': count, '-C': count, '-m': count, '-e': text }
 
-/** Shows files. `not`: the options that write, or run something. */
-const shows =
-  (not?: RegExp): Rule =>
-  (args, place) =>
-    args.every((word) => reads(word, place) && !not?.test(word.text))
-
-/** Shows names and sizes, never what is in a file, so any pattern will do. */
-const lists =
-  (not?: RegExp): Rule =>
-  (args, place) =>
-    args.every((word) => reads({ ...word, glob: false }, place) && !not?.test(word.text))
-
-/** The patterns a search takes for file names are quoted: `-g '.e*'` finds `.env`. */
-const asksOpenFiles = (text: string): boolean =>
-  text.split('=').every((part) => !/[*?[]/.test(part) || part.startsWith('!') || openGlob(part))
-
-/** What a search looks for: its first argument, unless an option gave it. */
-const soughtIn = (args: readonly Word[]): Word | undefined =>
-  args.some((word) => /^(?:-\w*[ef]|--(?:regexp|file|files)\b)/.test(word.text))
-    ? undefined
-    : args.find(
-        (word, n) =>
-          !isOption(word) && !/^(?:-\w*g|--(?:i?glob|include))$/.test(args[n - 1]?.text ?? ''),
-      )
-
-const searches =
-  (not?: RegExp): Rule =>
-  (args, place) => {
-    const pattern = soughtIn(args)
-    return args.every((word) =>
-      word === pattern ? !word.computed : reads(word, place) && !not?.test(word.text),
-    )
+/** What a search looks for comes first, unless `-e` gave it. */
+const search =
+  (
+    options: Options,
+    place: (names: readonly Word[], args: readonly Word[], at: Place) => boolean,
+  ) =>
+  (args: readonly Word[], at: Place): Effect => {
+    const names = namesIn(args, options, at)
+    const isGiven = args.some(({ text }) => text === '-e' || text === '--files')
+    if (names === undefined || (!isGiven && (names[0]?.glob ?? true))) return false
+    return place(isGiven ? names : names.slice(1), args, at) && 'looks'
   }
 
-/** A search through the whole folder goes through its `.env` as well, and one outside it through
- *  those of other projects. */
-const grep: Rule = (args, place) => {
-  if (!searches()(args, place)) return false
-  const deep = args.some((word) => /^(?:-\w*[rR]|--(?:dereference-)?recursive)/.test(word.text))
-  if (!deep) return true
-  const pattern = soughtIn(args)
-  const places = positional(args).filter((word) => word !== pattern)
-  if (!inProject(place) || !places.every((word) => isInFolder(word.text, place))) return false
-  return (
-    args.some((word) => /^--include=.*\.\w+$/.test(word.text)) ||
-    (places.length > 0 && places.every((word) => !isFolder(word.text, place)))
-  )
-}
-
-const jq: Rule = (args, place) =>
-  searches(/^(?:-\w*[fL]|--(?:rawfile|slurpfile|from-file|run-tests))/)(args, place) &&
-  args.every((word) => !/\$ENV|\benv\b/.test(word.text))
-
-/** The second name of these is a file they write. */
-const oneFile: Rule = (args, place) => shows()(args, place) && positional(args).length <= 1
-
-const changes =
-  (options: RegExp): Rule =>
-  (args, place) =>
-    args.every((word) => (isOption(word) ? options.test(word.text) : writes(word, place)))
-
-/** Whether a copy or a move of this ends where it may. Into a folder it keeps its own last name, and
- *  `x/.` or a pattern brings names that are not said here. */
-const landsWell = (from: Word, to: Word, place: Place): boolean => {
-  const [name = ''] = /[^/]*$/.exec(from.text) ?? []
-  if (from.glob || /^\.{0,2}$/.test(name))
-    return isInFolder(from.text, place) && !isFolder(to.text, place)
-  return writes({ ...to, text: `${to.text}/${name}` }, place)
-}
-
-/** `cp` and `mv`: the last name is where to. */
-const into =
-  (options: RegExp, from: (word: Word, place: Place) => boolean): Rule =>
-  (args, place) => {
-    const names = positional(args)
-    const to = names.pop()
+const grep = search(
+  { letters: 'rnilLcvowEFhHsq', values: { ...SEARCH, '--include': ofCode } },
+  (places, args, at) => {
+    if (!args.some(({ text }) => /^-[A-Za-z]*r/.test(text)))
+      return places.every((it) => reads(it, at))
+    // Every one of them, or the last would open what the first closes.
+    const included = args.filter(({ text }) => /^--include(?:=|$)/.test(text))
     return (
-      to !== undefined &&
-      names.length > 0 &&
-      args.every((word) => !isOption(word) || options.test(word.text)) &&
-      names.every((word) => from(word, place) && landsWell(word, to, place)) &&
-      (writes(to, place) || (!to.computed && isFolder(to.text, place)))
+      places.every((it) => inProject(it, at)) &&
+      (included.length > 0 ||
+        (places.length > 0 &&
+          places.every(({ text }) => !/^\/|\.\./.test(text) && CODE_FOLDER.test(text))))
     )
-  }
-
-const ADDRESS = '(?:\\d+|\\$|/[^/\\\\\\n]*/)'
-const SED_STEP = new RegExp(
-  `^\\s*(?:${ADDRESS}(?:,(?:${ADDRESS}|\\+\\d+))?)?\\s*(?:[pdq=]|s([/|#,:@])(?:(?!\\1)[^\\\\\\n]|\\\\.)*\\1(?:(?!\\1)[^\\\\\\n]|\\\\.)*\\1[gipI\\d]*)\\s*$`,
+  },
 )
 
-/** Only printing and replacing: `w`, `e` and `r` reach other files and programs. */
-const sed: Rule = (args, place) => {
-  const inPlace = args.some((word) => /^-i(?:\.\w+)?$/.test(word.text))
-  // macOS writes `-i ''`.
-  const rest = args.filter((word) => !(inPlace && /^(?:-i.*)?$/.test(word.text)))
-  if (rest.some((word) => isOption(word) && !/^-(?:[nErsu]+|e|-quiet)$/.test(word.text)))
-    return false
-  const scripts = rest.filter((_, n) => rest[n - 1]?.text === '-e')
-  const files = rest.filter((word) => !isOption(word) && !scripts.includes(word))
-  if (scripts.length === 0) scripts.push(...files.splice(0, 1))
-  return (
-    scripts.length > 0 &&
-    scripts.every(
-      (word) => !word.computed && word.text.split(';').every((step) => SED_STEP.test(step)),
-    ) &&
-    files.every((word) => (inPlace ? writes(word, place) && !word.glob : reads(word, place)))
-  )
-}
+/** It leaves out hidden files and what git ignores. */
+const rg = search(
+  {
+    letters: 'nilcwFSvoUN',
+    words: '--files',
+    values: { ...SEARCH, '-g': ofCode, '--glob': ofCode, '-t': matching(/^\w+$/) },
+  },
+  (places, _, at) => places.every((it) => inProject(it, at)),
+)
 
-/** Prints fields. A program with a pipe, a redirect, `system` or `ENVIRON` in it is not read. */
-const awk: Rule = (args, place) => {
-  const [program, ...files] = args.filter((word) => !/^-F/.test(word.text))
-  return (
-    program !== undefined &&
-    !isOption(program) &&
-    !program.computed &&
-    !/system|getline|ENVIRON|[|>@]/.test(program.text) &&
-    files.every((word) => !isOption(word) && reads(word, place))
-  )
-}
-
-const CURL_FLAGS =
-  /^(?:-[sSfLIivgk]+|--(?:silent|show-error|fail|location|head|include|compressed))$/
-const ONE_ADDRESS = /^(?:https?:\/\/)?[\w.-]+(?::\d+)?(?:[/?][^@\s]*)?$/
-
-/** An address by its number, however that is written, and the hosts that hand a machine of a cloud
- *  its keys. */
-const isKeyHost = (address: string): boolean => {
-  const host = address
-    .replace(/^https?:\/\//, '')
-    .replace(/[:/?][\s\S]*$/, '')
-    .toLowerCase()
-  return (
-    (host !== '127.0.0.1' && /^(?:0x[\da-f]*|\d+)(?:\.(?:0x[\da-f]*|\d+))*\.?$/.test(host)) ||
-    /169\D254|(?:^|\.)(?:metadata|instance-data)(?:\.|$)|\.internal\.?$/.test(host)
-  )
-}
-
-/** A plain GET of one address. */
-const curl: Rule = (args, place) => {
-  const addresses: string[] = []
-  for (let n = 0; n < args.length; n += 1) {
-    const { text, computed } = args[n] as Word
-    const value = args[n + 1]
-    if (computed) return false
-    if (/^-[sSfLIivgk]*o$/.test(text)) {
-      if (!value || !(value.text === '/dev/null' || writes(value, place))) return false
-      n += 1
-    } else if (/^(?:-m|-w|--max-time|--connect-timeout|--retry)$/.test(text)) {
-      if (!value || value.computed || /^@|%output/.test(value.text)) return false
-      n += 1
-    } else if (/^(?:-H|--header)$/.test(text)) {
-      if (!value || value.computed || !/^accept:/i.test(value.text)) return false
-      n += 1
-    } else if (!isOption(args[n])) addresses.push(text)
-    else if (!CURL_FLAGS.test(text)) return false
-  }
-  const [address = ''] = addresses
-  return addresses.length === 1 && ONE_ADDRESS.test(address) && !isKeyHost(address)
-}
-
-// ---------------------------------------------------------------------------
-// git
-// ---------------------------------------------------------------------------
-
-/** Runs another program, writes a file or reaches outside, on whatever git command it stands.
- *  Git takes the front of an option's name for the option. */
-const GIT_NOT = /^--(?:o(?!n|r)|e(?!xclude|rror|ncoding|xtended)|textc|up|rece|no-index)/
-const REF = /^(?!-)[\w./@~^{}+-]+$/
-const isRef = (word: Word | undefined): boolean =>
-  word !== undefined && REF.test(word.text) && !word.computed && !word.glob
-
-/** Not `--no-verify`: the project's own checks are part of a commit. */
-const commit: Rule = (args, place) => {
-  for (let n = 0; n < args.length; n += 1) {
-    const word = args[n] as Word
-    // Its message is text, wherever it comes from.
-    if (/^(?:-[asqv]*m|--message|--trailer)$/.test(word.text)) n += 1
-    else if (/^(?:-F|--file)$/.test(word.text)) {
-      n += 1
-      const file = args[n]
-      if (!file || (file.text !== '-' && !reads(file, place))) return false
-    } else if (!isOption(word)) {
-      if (!reads(word, place)) return false
-    } else if (
-      !/^(?:-[asqv]+|--|--(?:message|author|date)=[\s\S]*|--(?:amend|no-edit|allow-empty|all|quiet|signoff))$/.test(
-        word.text,
-      )
+/** `cp` and `mv` of one file to one place. Into a folder it keeps its own last name. */
+const put =
+  (from: Check): Rule =>
+  (args, place) => {
+    const [source, target, more] = args
+    if (!source || !target || more || args.some(({ text }) => text.startsWith('-'))) return false
+    const name = source.text.split('/').at(-1) as string
+    return (
+      !source.glob &&
+      !/^\.{0,2}$/.test(name) &&
+      from(source, place) &&
+      (writes(target, place) || isFolder(target, place)) &&
+      writes({ ...target, text: `${target.text}/${name}` }, place) &&
+      'writes'
     )
-      return false
   }
-  return true
+
+/** `mkdir` and `touch` put nothing into a file. */
+const makes = (options: Options): Rule => known('looks', options, writes)
+
+const LINES = /^\d+(?:,(?:\d+|\$))?p$/
+const sed: Rule = ([quiet, lines, file, more], place) =>
+  quiet?.text === '-n' &&
+  LINES.test(lines?.text ?? '') &&
+  !more &&
+  (!file || (!file.text.startsWith('-') && reads(file, place))) &&
+  'looks'
+
+/** The name of a field, a list, or their keys: not the whole language. */
+const FIELDS = /^\.[\w.[\]-]*(?: ?\| ?(?:keys|length|\.[\w.[\]-]*))*$/
+const jq: Rule = (args, place) => {
+  const [filter, ...files] = namesIn(args, { letters: 'rces' }, place) ?? []
+  if (!filter || filter.glob || !FIELDS.test(filter.text)) return false
+  return files.every((it) => reads(it, place)) && 'looks'
+}
+
+const test: Rule = ([operator, path, more], place) =>
+  /^-[defs]$/.test(operator?.text ?? '') && path && !more && reads(path, place) ? 'looks' : false
+
+/** One look at a server on this machine. Other addresses are for the agent's own web tools. */
+const LOCAL = /^(?:http:\/\/)?(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[\w./?=&%+:,-]*)?$/
+const curl = known(
+  'looks',
+  {
+    letters: 'sSfiI',
+    values: {
+      '-m': count,
+      '--max-time': count,
+      '-o': matching(/^\/dev\/null$/),
+      '-w': matching(/^%\{http_code\}(?:\\n)?$/),
+    },
+  },
+  matching(LOCAL),
+  1,
+)
+
+// ---------------------------------------------------------------------------
+// git and gh
+// ---------------------------------------------------------------------------
+
+/** A commit, a branch, a file, or `commit:file`. A path outside makes `git diff` compare any two. */
+const gitName: Check = (word, place) =>
+  /^[\w./@~:+-]+$/.test(word.text) &&
+  !word.text.startsWith('-') &&
+  word.text
+    .split(':')
+    .every(
+      (part) =>
+        part === '' ||
+        (reads({ ...word, text: part }, place) &&
+          place.at.every((from) => isInside(part, place.folder, from))),
+    )
+
+const HISTORY: Options = {
+  letters: 'pwsb',
+  words:
+    '--stat --shortstat --numstat --oneline --name-only --name-status --cached --staged --graph --all --decorate --no-decorate --merges --no-merges --follow --reverse --no-color --first-parent',
+  values: {
+    '-n': count,
+    '-U': count,
+    '--max-count': count,
+    '--format': text,
+    '--pretty': text,
+    '--since': text,
+    '--until': text,
+    '--author': text,
+    '--grep': text,
+    '--diff-filter': matching(/^\w+$/),
+  },
+  number: true,
+}
+const history = known('looks', HISTORY, gitName)
+const BRANCH = /^\w[\w./-]*$/
+
+const commit: Rule = (args, place) => {
+  const names = namesIn(
+    args,
+    {
+      letters: 'aqv',
+      words: '-am --amend --no-edit --allow-empty',
+      values: { '-m': text, '--message': text, '--trailer': text, '-F': matching(/^-$/) },
+    },
+    place,
+  )
+  // `-am` takes the message that stands behind it.
+  const [message, ...more] = names ?? []
+  const joined = args.some(({ text }) => text === '-am')
+  return names && more.length === 0 && (message !== undefined) === joined ? 'runs' : false
 }
 
 const GIT: Readonly<Record<string, Rule>> = {
-  ...Object.fromEntries(
-    'status log diff show blame rev-parse ls-files ls-tree describe shortlog merge-base cat-file rev-list name-rev for-each-ref show-ref diff-tree diff-index count-objects check-ignore version'
-      .split(' ')
-      .map((name) => [name, shows(GIT_NOT)]),
+  log: history,
+  show: history,
+  diff: history,
+  status: known('looks', { letters: 'sb', words: '--short --branch --porcelain' }, gitName),
+  blame: known('looks', {}, gitName),
+  branch: known('looks', { letters: 'arv', words: '--all --list --show-current' }, none),
+  'rev-parse': known(
+    'looks',
+    { words: '--short --abbrev-ref --verify --show-toplevel --git-dir --is-inside-work-tree' },
+    gitName,
   ),
-  grep: searches(new RegExp(`${GIT_NOT.source}|^-O`)),
-  branch: only(
-    /^(?:-[arv]+|--(?:all|remotes|list|show-current|verbose|contains|merged|no-merged|sort=[\w:-]+|format=.*)|(?!-)[\w./*-]+)$/,
+  'merge-base': known('looks', {}, gitName),
+  'rev-list': known('looks', { words: '--count' }, gitName),
+  'ls-files': known(
+    'looks',
+    { letters: 'mo', words: '--modified --others --exclude-standard' },
+    gitName,
   ),
-  reflog: (args, place) =>
-    (args.length === 0 || args[0]?.text === 'show') && shows(GIT_NOT)(args, place),
-  remote: (args) => /^(?:|-v|show \S+|get-url \S+)$/.test(texts(args).join(' ')),
-  stash: (args, place) =>
-    /^(?:list|show)$/.test(args[0]?.text ?? '') && shows(GIT_NOT)(args, place),
-  worktree: (args) => /^list(?: --porcelain)?$/.test(texts(args).join(' ')),
-  // One key by its name: some hold a token, and a list shows them all.
-  config: (args) =>
-    args.length === 2 &&
-    /^(?:--get|--get-all|get)$/.test(args[0]?.text ?? '') &&
-    only(/^(?!-|url\.)(?![\s\S]*(?:token|password|secret|extraheader|credential))/i)(
-      args.slice(1),
-      NOWHERE,
-    ),
-  add: (args, place) =>
-    args.every((word) =>
-      isOption(word)
-        ? /^(?:-[AuvnN]+|--|--(?:all|update|intent-to-add))$/.test(word.text)
-        : staysInside(word, place),
-    ),
+  stash: only(/^list$/),
+  worktree: only(/^list$/),
+  add: known('looks', { letters: 'Au', words: '--all' }, inProject),
   commit,
-  mv: (args, place) => into(/^-[vn]$/, writes)(args, place),
-  switch: (args) =>
-    /^(?:-c|--create)$/.test(args[0]?.text ?? '')
-      ? args.length > 1 && args.slice(1).every(isRef)
-      : args.length === 1 && isRef(args[0]),
-  checkout: (args) => args[0]?.text === '-b' && args.length > 1 && args.slice(1).every(isRef),
-  // From a remote by its name: an address or a folder is another program's word.
-  fetch: (args) =>
-    /^(?:|[\w-]+)$/.test(args[0]?.text ?? '') &&
-    only(/^(?:--(?:all|tags|quiet)|(?!-)[\w./-]+)$/)(args, NOWHERE),
+  // From where it stands: another branch would bring its own settings for agents.
+  switch: known('looks', { values: { '-c': matching(BRANCH) } }, none),
+  checkout: known('looks', { values: { '-b': matching(BRANCH) } }, none),
+  // By the usual names: another could be a folder.
+  fetch: only(/^(?:(?:origin|upstream)(?: \w[\w./-]*)?)?$/),
 }
 
-const git: Rule = (args, place) => {
-  let at = place
-  let n = 0
-  while (isOption(args[n])) {
-    const text = args[n]?.text as string
-    if (text === '-C') {
-      const moved = move(args[n + 1], at)
-      if (!moved) return false
-      at = moved
-      n += 2
-    } else if (/^(?:--no-pager|-P)$/.test(text)) n += 1
-    else return false
-  }
-  const name = args[n]?.text ?? ''
-  return Object.hasOwn(GIT, name) && inProject(at) && (GIT[name] as Rule)(args.slice(n + 1), at)
-}
+/** Only where the session works: another folder could be made to look like a repository. */
+const git: Rule = ([command, ...args], place) =>
+  command !== undefined &&
+  isFolder({ text: '.', glob: false }, place) &&
+  Object.hasOwn(GIT, command.text) &&
+  (GIT[command.text] as Rule)(args, place)
 
-const gh: Rule = (args, place) =>
-  /^(?:(?:pr|issue|run|release|repo|workflow) (?:view|list|status|checks|diff)|search \w+|status|auth status)(?: |$)/.test(
-    texts(args).join(' '),
-  ) && shows(/^(?:-w|-t|--web|--show-token)$/)(args, place)
+const gh: Rule = ([subject, verb, ...args], place) =>
+  /^(?:pr|issue|run|repo)$/.test(subject?.text ?? '') &&
+  /^(?:view|list|status|checks|diff)$/.test(verb?.text ?? '') &&
+  known(
+    'looks',
+    {
+      words: '--comments --log-failed',
+      values: {
+        '--json': matching(/^[\w,]+$/),
+        '--limit': count,
+        '-L': count,
+        '--state': matching(/^\w+$/),
+      },
+    },
+    matching(/^\w[\w/-]*$/),
+  )(args, place)
 
 // ---------------------------------------------------------------------------
 // Building and testing
 // ---------------------------------------------------------------------------
 
-/** Options with which a runner would run something else than the project says. */
-const RUNNER_NOT =
-  /^--(?:script-shell|shell|node-options|globalconfig|userconfig|registry|import|require|preload|exec|toolexec|rcfile|init-script|eval|print)\b|^-[repI]$/
+/** What a project calls these steps. `bun run` takes any other name for a program of the machine,
+ *  and `npm run env` shows the environment; a name with a colon is no program. */
+const STEP = /^(?:tests?|build|lint|type-?check|types|check|format|fmt|coverage|verify|e2e|unit)$/
+const SCRIPT = new RegExp(`${STEP.source}|^[a-z][\\w-]*:[\\w:.-]+$`)
 
-/** A tool that checks, builds or formats the project. */
-const tool: Rule = (args, place) =>
-  inProject(place) && args.every((word) => staysInside(word, place) && !RUNNER_NOT.test(word.text))
-
-const TOOLS =
-  'tsc tsgo vitest jest mocha ava biome eslint prettier oxlint stylelint turbo pytest mypy ruff black isort flake8 pyright rustfmt gofmt shellcheck golangci-lint'.split(
-    ' ',
-  )
-
-/** A script by its name in the project's list; a file is no name. */
-const isScriptName = (word: Word | undefined): boolean =>
-  word !== undefined &&
-  !word.computed &&
-  !word.glob &&
-  /^[\w@][\w:@.-]*$/.test(word.text) &&
-  !/\.(?:[cm]?[jt]sx?|sh|py|rb|wasm|json)$/i.test(word.text)
-
-/** The arguments behind a package manager's own options, or undefined for one not known here. */
-function behindOptions(args: readonly Word[], place: Place): readonly Word[] | undefined {
-  let n = 0
-  while (isOption(args[n])) {
-    const word = args[n] as Word
-    if (/^(?:--cwd|--prefix|-C|--dir|--filter|-F|--workspace|-w)$/.test(word.text)) {
-      const value = args[n + 1]
-      if (!value || !staysInside(value, place)) return undefined
-      n += 2
-    } else if (/^--(?:cwd|prefix|dir|filter|workspace)=/.test(word.text)) {
-      if (!staysInside(word, place)) return undefined
-      n += 1
-    } else if (/^(?:-s|--silent|--bun|--workspaces|--recursive|--if-present)$/.test(word.text))
-      n += 1
-    else return undefined
-  }
-  return args.slice(n)
+/** Options that projects' scripts and the tools behind them share. */
+const TOOL: Options = {
+  letters: 'biu',
+  words:
+    '--run --coverage --fix --write --check --noEmit --build --verbose --silent --quiet --watch=false --runInBand --cache',
+  values: {
+    '-t': text,
+    '--testNamePattern': text,
+    '-p': inProject,
+    '--project': inProject,
+    '--filter': inProject,
+    '--reporter': matching(/^[a-z]+$/),
+    '--max-warnings': count,
+    '--bail': count,
+  },
 }
+/** `@file` would bring more options. */
+const isFile: Check = (word, place) => !word.text.startsWith('@') && inProject(word, place)
+const tool = known('runs', TOOL, isFile)
+const JS_TOOLS = 'tsc vitest jest eslint prettier biome'.split(' ')
 
-const packages: Rule = (args, place) => {
-  const [verb, ...rest] = behindOptions(args, place) ?? []
-  if (!verb || verb.computed || !inProject(place)) return false
-  switch (verb.text) {
-    case 'run':
-    case 'run-script': {
-      const script = behindOptions(rest, place)
-      if (!script) return false
-      return script.length === 0 || (isScriptName(script[0]) && tool(script.slice(1), place))
+const turbo: Rule = ([verb, ...args], place) =>
+  verb?.text === 'run' &&
+  known('runs', { values: { '--filter': inProject } }, matching(SCRIPT))(args, place)
+
+/** What each may have before the step: its own options that take a path or a package's name. */
+const MANAGERS = {
+  npm: { before: ['--prefix', '--workspace', '-w'], after: ['--prefix', '--workspace', '-w'] },
+  pnpm: { before: ['-C', '--filter', '-F'], after: [] },
+  yarn: { before: ['--cwd'], after: [] },
+  bun: { before: ['--cwd', '--filter'], after: ['--cwd', '--filter'] },
+} satisfies Record<string, { before: string[]; after: string[] }>
+
+const packages =
+  (manager: { before: string[]; after: string[] }): Rule =>
+  (args, place) => {
+    let n = 0
+    const skipOptions = (known: readonly string[]): boolean => {
+      for (; args[n]?.text.startsWith('-'); n += 1) {
+        const option = args[n]?.text as string
+        if (option === '--silent') continue
+        const value = args[n + 1]
+        if (!known.includes(option) || !value || value.text.startsWith('-')) return false
+        if (!inProject(value, place)) return false
+        n += 1
+      }
+      return true
     }
-    case 'test':
-    case 't':
-    case 'build':
-    case 'lint':
-    case 'typecheck':
-    case 'check':
-    case 'format':
-      return tool(rest, place)
-    case 'ci':
-    case 'install':
-    case 'i':
+    if (!skipOptions(manager.before)) return false
+    const verb = args[n]?.text ?? ''
+    n += 1
+    if (/^(?:install|ci)$/.test(verb))
       // With a name it brings in something new.
-      return only(
-        /^--(?:frozen-lockfile|immutable|prefer-offline|offline|ignore-scripts|no-audit|no-fund|silent)$/,
-      )(rest, place)
-    case 'ls':
-    case 'list':
-    case 'why':
-    case 'outdated':
-    case 'view':
-      return shows(RUNNER_NOT)(rest, place)
-    case 'exec':
-    case 'x':
-      return runsTool(rest, place)
-    default:
-      return false
+      return known(
+        'runs',
+        { words: '--frozen-lockfile --ignore-scripts' },
+        none,
+      )(args.slice(n), place)
+    if (verb === 'run') {
+      if (!skipOptions(manager.after)) return false
+      if (!SCRIPT.test(args[n]?.text ?? '') || args[n]?.glob) return false
+      n += 1
+    } else if (!/^(?:test|build|lint|typecheck|format)$/.test(verb)) return false
+    const rest = args.slice(n)
+    // What stands behind `--` is the script's, and it may have options of its own.
+    const own = rest.findIndex(({ text }) => text === '--')
+    return tool(own === -1 ? rest : rest.toSpliced(own, 1), place)
   }
-}
 
-const runsTool: Rule = (args, place) => {
-  const rest = /^--(?:no-install|bun|no)$/.test(args[0]?.text ?? '') ? args.slice(1) : args
-  return TOOLS.includes(rest[0]?.text ?? '') && tool(rest.slice(1), place)
-}
+const runsTool: Rule = ([name, ...args], place) =>
+  name?.text === 'turbo'
+    ? turbo(args, place)
+    : JS_TOOLS.includes(name?.text ?? '') && tool(args, place)
+
+const pytest = known(
+  'runs',
+  { letters: 'qxvs', values: { '-k': text, '--tb': matching(/^[a-z]+$/) } },
+  // `tests/a.py::name` is one test of that file.
+  (word, place) => isFile({ ...word, text: word.text.replace(/(?:::\w+)+$/, '') }, place),
+)
 
 const verbs =
-  (pattern: RegExp, not?: RegExp): Rule =>
-  ([verb, ...rest], place) =>
-    pattern.test(verb?.text ?? '') &&
-    !verb?.computed &&
-    tool(rest, place) &&
-    !rest.some((word) => not?.test(word.text))
+  (pattern: RegExp, rule: Rule): Rule =>
+  ([verb, ...args], place) =>
+    pattern.test(verb?.text ?? '') && rule(args, place)
 
-const go: Rule = (args, place) =>
-  verbs(/^(?:build|test|vet|fmt|list|version|run|doc)$/, /^-+(?:exec|toolexec|overlay|modfile)/)(
-    args,
-    place,
-  ) &&
-  // A module's address is a program from the network.
-  (args[0]?.text !== 'run' || /^\./.test(positional(args.slice(1))[0]?.text ?? ''))
+const cargo = verbs(
+  /^(?:build|check|test|clippy|fmt)$/,
+  known(
+    'runs',
+    {
+      words: '--release --all --workspace --all-targets --all-features --lib --quiet --check',
+      values: { '-p': inProject },
+    },
+    inProject,
+  ),
+)
+const go = verbs(
+  /^(?:build|test|vet|fmt)$/,
+  known(
+    'runs',
+    { words: '-v -race -short', values: { '-run': text, '-count': count } },
+    // Without the dot it is a module's address.
+    (word, place) =>
+      word.text.startsWith('.') &&
+      inProject({ ...word, text: word.text.replace(/\/\.\.\.$/, '') }, place),
+  ),
+)
 
-const python: Rule = (args, place) =>
-  args[0]?.text === '-m' &&
-  /^(?:pytest|unittest|mypy|ruff|black|isort|flake8)$/.test(args[1]?.text ?? '') &&
-  tool(args.slice(2), place)
+// ---------------------------------------------------------------------------
+// podium
+// ---------------------------------------------------------------------------
+
+/** The server checks what a session may do with tasks and sessions. `--out` would write a file. */
+const podium: Rule = (args, place) => {
+  if (!/^(?:work|read)$/.test(podiumReach(args.map(({ text }) => text)))) return false
+  const said = Object.fromEntries(
+    'title description brief body message text label status stage state set reason comment content name id to type parent done'
+      .split(' ')
+      .map((name) => [`--${name}`, text]),
+  )
+  return known(
+    'looks',
+    {
+      words: '--json --outside-scope --expect-response --claim --help',
+      values: { ...said, '--add': reads },
+    },
+    (word) => !word.glob && !isSecretPath(word.text, place.folder),
+  )(args, place)
+}
 
 // ---------------------------------------------------------------------------
 // All of them
 // ---------------------------------------------------------------------------
 
-const podium: Rule = (args, place) =>
-  /^(?:work|read)$/.test(podiumReach(texts(args))) && !args.some((word) => showsSecret(word, place))
-
-/** For a rule that looks at no path. */
-const NOWHERE: Place = { folder: '/', at: [] }
-
-const each = (names: string | readonly string[], rule: Rule): Record<string, Rule> =>
-  Object.fromEntries(
-    (typeof names === 'string' ? names.split(' ') : names).map((name) => [name, rule]),
-  )
-
-/** `a[$(x)]` where a number is expected: the shell works it out, and runs x. */
-const noSums: Rule = (args) => args.every((word) => !/\[[\s\S]*[$`]/.test(word.text))
-const testRule: Rule = (args, place) => noSums(args, place) && lists()(args, place)
-
 const PROGRAMS: Readonly<Record<string, Rule>> = {
-  ...each('ls stat du df basename dirname realpath readlink', lists()),
-  test: testRule,
-  ...each(
-    'cat head tail wc diff cmp comm cut tr nl fold column tac rev paste join md5 md5sum shasum sha1sum sha256sum sha512sum cksum od hexdump strings',
-    shows(),
+  ls: known('looks', { letters: 'laAhtrS1dFR' }, reads),
+  cat: known('looks', { letters: 'n' }, reads),
+  head: known('looks', { values: { '-n': count, '-c': count }, number: true }, reads),
+  tail: known('looks', { values: { '-n': count, '-c': count }, number: true }, reads),
+  wc: known('looks', { letters: 'lwcm' }, reads),
+  du: known('looks', { letters: 'sh', values: { '-d': count } }, reads),
+  grep,
+  rg,
+  find: known(
+    'looks',
+    {
+      words: '-not -o -print',
+      values: {
+        '-name': text,
+        '-iname': text,
+        '-path': text,
+        '-type': matching(/^[fdl]$/),
+        '-maxdepth': count,
+        '-mindepth': count,
+      },
+    },
+    reads,
   ),
-  file: lists(/^-\w*[Cm]|^--[cm]/),
-  tree: lists(/^-\w*o|^--o/),
-  sort: shows(/^-\w*o|^--[oc]/),
-  ...each('uniq xxd', oneFile),
-  jq,
-  ...each('grep egrep fgrep', grep),
-  rg: searches(/^--(?:pre|hostname-bin|hidden|no-ignore|unrestricted)|^-\w*[u.]/),
-  find: lists(/^-(?:exec|ok|delete|fprint|fls)/),
-  fd: searches(/^(?:-\w*[xX]|--exec)/),
   sed,
-  ...each('awk gawk', awk),
-  // Text for the screen: it is no path, whatever it looks like.
-  echo: () => true,
-  printf: (args) => !/^-v/.test(args[0]?.text ?? ''),
-  ...each('true false : pwd whoami id uname wait', only(/^-?\w*$/)),
-  hostname: (args) => args.length === 0,
-  sleep: only(/^[\d.]+[smh]?$/),
-  seq: only(/^-?[\d.]+$/),
-  date: only(/^(?:-u|-I\w*|\+[\s\S]*)$/),
-  which: only(/^(?:-a|[\w.+-]+)$/),
-  type: only(/^(?:-[aptf]+|[\w.+-]+)$/),
-  command: (args, place) =>
-    /^-[vV]$/.test(args[0]?.text ?? '') && only(/^[\w.+-]+$/)(args.slice(1), place),
-  exit: only(/^\d+$/),
-  set: only(/^(?:-[eux]+o?|-o|pipefail)$/),
-  ps: only(/^(?:aux|-ef|-e|-A|-p|\d+)$/),
-  tar: (args, place) =>
-    args.length === 2 && /^-?t[vzjJ]*f$/.test(args[0]?.text ?? '') && reads(args[1] as Word, place),
+  jq,
+  // Behind a pipe: the second name of `uniq` is a file it writes.
+  sort: known('looks', { letters: 'nru', values: { '-k': matching(/^[\d,.nr]+$/) } }, none),
+  uniq: known('looks', { letters: 'c' }, none),
+  cut: only(/^-d ?. -f ?[\d,-]+$/),
 
-  mkdir: changes(/^-[pv]+$/),
-  touch: changes(/^-[acm]+$/),
-  tee: changes(/^-a$/),
-  mv: into(/^-[nfv]+$/, writes),
-  cp: into(/^-[RrafpPnv]+$/, reads),
-  chmod: ([mode, ...files], place) =>
-    /^[ua]?\+x$/.test(mode?.text ?? '') && files.every((word) => writes(word, place)),
+  // Text for the screen: it is no path, whatever it looks like.
+  echo: (args) => args.every(({ glob }) => !glob) && 'looks',
+  // `%d` would work out a sum, and a sum can run a command.
+  printf: ([format, ...args]) =>
+    /^(?!-)(?:[^%]|%%|%s)*$/.test(format?.text ?? '-') &&
+    args.every(({ glob }) => !glob) &&
+    'looks',
+  true: only(/^$/),
+  pwd: only(/^$/),
+  sleep: only(/^\d+$/),
+  date: only(/^(?:-u ?)?(?:\+.*)?$/),
+  which: only(/^[\w-]+(?: [\w-]+)*$/),
+  test,
+  '[': (args, place) => args.at(-1)?.text === ']' && test(args.slice(0, -1), place),
+
+  mkdir: makes({ letters: 'p' }),
+  touch: makes({}),
+  cp: put(reads),
+  mv: put((word, place) => inProject(word, place) && !isFolder(word, place)),
 
   curl,
   git,
   gh,
   podium,
-  ...each('bun npm pnpm yarn', packages),
-  ...each('bunx npx', runsTool),
-  ...each(TOOLS, tool),
-  ...each('python python3', python),
-  ...each(
-    'make just',
-    (args, place) => inProject(place) && only(/^(?:-j\d*|-[ksn]|(?!-)[\w.:-]+)$/)(args, place),
+  ...Object.fromEntries(
+    Object.entries(MANAGERS).map(([name, manager]) => [name, packages(manager)]),
   ),
-  cargo: verbs(/^(?:build|check|test|clippy|fmt|doc|tree|metadata|run|bench)$/, /^--config/),
+  ...Object.fromEntries(['npx', 'bunx', ...JS_TOOLS].map((name) => [name, runsTool])),
+  ...Object.fromEntries(JS_TOOLS.map((name) => [name, tool])),
+  turbo,
+  pytest,
+  python: verbs(/^-m$/, verbs(/^pytest$/, pytest)),
+  python3: verbs(/^-m$/, verbs(/^pytest$/, pytest)),
+  cargo,
   go,
-  ...each('swift dotnet', verbs(/^(?:build|test)$/)),
-  ...each('mvn gradle', verbs(/^(?:test|build|compile|check|verify)$/)),
-  docker: only(/^(?:ps|images|-a|-q)$/),
+  make: known('runs', { values: { '-j': count } }, matching(STEP)),
 }
 
-/** Variables before a program that change how it shows things, not what it does. */
-const SETTINGS =
-  /^(?:CI|NODE_ENV|FORCE_COLOR|NO_COLOR|CLICOLOR|LANG|LC_ALL|TZ|TERM|COLUMNS|RUST_BACKTRACE|RUST_LOG|PYTHONUNBUFFERED)=[\w.:/,-]*$/
+const VERSION = /^(?:node|npm|pnpm|yarn|bun|git|gh|python3?|go|cargo|rustc|tsc|podium)$/
 
-/** `timeout 60 x` and `time x` are x. */
-function untimed(words: readonly Word[]): readonly Word[] {
-  if (words[0]?.text === 'time') return untimed(words.slice(1))
-  return words[0]?.text === 'timeout' && /^\d+[smh]?$/.test(words[1]?.text ?? '')
-    ? untimed(words.slice(2))
-    : words
-}
-
-function isOrdinaryPart(command: SimpleCommand, place: Place): boolean {
-  if (!command.assignments.every((word) => SETTINGS.test(word.text) && !word.computed)) return false
-  for (const { kind, target } of command.redirects) {
-    if (target.text === '/dev/null' && !target.computed) continue
-    if (target.glob || !(kind === 'read' ? reads : writes)(target, place)) return false
-  }
-  const words = untimed(command.words)
-  // `[ x ]` is `test x`.
-  if (words[0]?.text === '[')
-    return words.at(-1)?.text === ']' && testRule(words.slice(1, -1), place)
-  const [program, ...args] = words
-  if (!program || program.computed || program.glob) return false
-  if (args.length === 1 && args[0]?.text === '--version' && /^[a-z][\w-]*$/.test(program.text))
-    return true
-  return Object.hasOwn(PROGRAMS, program.text) && (PROGRAMS[program.text] as Rule)(args, place)
-}
-
-/** The place after a `cd` there, or undefined when it leads out. */
-function move(to: Word | undefined, place: Place): Place | undefined {
-  if (!to || to.computed || to.glob || /^-|^$/.test(to.text)) return undefined
-  const { folder, at } = place
-  const next = at.map((from) => resolvePath(to.text, from))
-  return next.every((path) => isFolder(path, place) || isOrdinaryWrite(path, folder))
-    ? { folder, at: [...new Set([...at, ...next])] }
-    : undefined
+function effectOf({ words, writes: targets, heredoc }: SimpleCommand, place: Place): Effect {
+  const outputs = targets.filter(({ text }) => text !== '/dev/null')
+  if (!outputs.every((target) => writes(target, place))) return false
+  // They change how a program shows things, not what it does.
+  let n = 0
+  while (/^(?:CI|NO_COLOR|FORCE_COLOR)=\w*$/.test(words[n]?.text ?? '')) n += 1
+  if (words[n]?.text === 'timeout' && /^\d+$/.test(words[n + 1]?.text ?? '')) n += 2
+  const [program, ...args] = words.slice(n)
+  if (!program || (program.glob && program.text !== '[')) return false
+  if (heredoc && !/^(?:cat|git)$/.test(program.text)) return false
+  const effect: Effect =
+    args.length === 1 && args[0]?.text === '--version' && VERSION.test(program.text)
+      ? 'looks'
+      : Object.hasOwn(PROGRAMS, program.text) && (PROGRAMS[program.text] as Rule)(args, place)
+  if (!effect || outputs.length === 0) return effect
+  return effect === 'runs' ? false : 'writes'
 }
 
 /** Whether every part of this command is known to be harmless in a session that works in `folder`. */
 export function isOrdinaryCommand(command: string, cwd: string): boolean {
   const folder = cwd.replace(/\\/g, '/')
-  // Another shell than the one read here may take `%NAME%`, `^` and a backtick for its own.
-  if (!folder.startsWith('/') && /[%^`]/.test(command)) return false
+  // Another shell than the one read here has a use of its own for `%NAME%`.
+  if (!folder.startsWith('/') && command.includes('%')) return false
   const commands = readShell(command)
-  if (!commands || commands.length === 0) return false
-  let place: Place = { folder, at: [folder] }
-  for (const part of commands) {
-    if (part.words[0]?.text !== 'cd') {
-      if (!isOrdinaryPart(part, place)) return false
-      continue
-    }
-    const moved =
-      part.words.length === 2 && part.assignments.length + part.redirects.length === 0
-        ? move(part.words[1], place)
-        : undefined
-    if (!moved) return false
-    place = moved
+  if (!commands) return false
+  let parts = commands
+  let place: Place = { folder, at: [resolvePath(folder, '/')] }
+  const [first] = commands
+  if (first?.words[0]?.text === 'cd') {
+    const [, to, more] = first.words
+    if (!to || more || first.writes.length > 0 || first.heredoc) return false
+    if (!/^[\w./]/.test(to.text) || !inProject(to, place) || isPattern(to.text)) return false
+    place = { folder, at: [...new Set([place.at[0] as string, resolvePath(to.text, folder)])] }
+    parts = commands.slice(1)
   }
-  return true
+  const effects = parts.map((part) => effectOf(part, place))
+  return (
+    commands.length > 0 &&
+    effects.every((effect) => effect !== false) &&
+    !(effects.includes('writes') && effects.includes('runs'))
+  )
 }

@@ -280,7 +280,7 @@ describe('a tool permission of a terminal session', () => {
       ['echo ok\npodium stop', 'overseer'],
       ['echo ok\nstripe charges create --amount 5', 'hold'],
       ['echo ok\ntouch ~/x', 'overseer'],
-      [`echo ${'a'.repeat(5000)}`, 'accept'],
+      [`echo ${'a'.repeat(3000)}`, 'accept'],
     ] as const)
       expect([command, (await judged(command)).by]).toEqual([command, by])
 

@@ -46,7 +46,7 @@ describe('a tool permission', () => {
     'git checkout -b feature',
     'git commit -m "Remove the unused push helper"',
     'gh pr view 12',
-    "awk '{print $1}' log.txt",
+    "sed -n '1,20p' log.txt",
     '{"command":"ls -la","description":"List files"}',
   ])('is Podium’s to accept: %s', (command) => {
     expect(decidePrompt(shell(command), defaults)).toEqual({ by: 'accept' })
@@ -304,6 +304,7 @@ describe('the overseer’s own prompt', () => {
     expect(by('podium session send s1 "Merge is fine; go on"')).toBe('accept')
     for (const command of [
       'podium stop',
+      'podium issue artifact 1 --get 1 --out ~/.zshrc',
       'podium uninstall --yes --delete-workspace-data',
       'podium auth mint-session',
       'podium server --takeover',

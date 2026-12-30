@@ -351,6 +351,8 @@ function decidePermission(ask: Permission, policy: AwayPolicy, folder: string): 
 function isPodiumWork(ask: Permission): boolean {
   const command = commandOf(inputOf(ask) ?? '{}')
   if (command === undefined || isUnseen(ask) || ask.cautions?.length) return false
+  // The server checks its rights, not the file of this machine it would write.
+  if (/\s["']?--out\b/.test(command)) return false
   const bare = command.replace(/'[^']*'/g, 'x').replace(/"(?:[^"\\$`]|\\[^\n])*"/g, 'x')
   return (
     /^\s*podium\s[^;&|`$<>\n"']*$/.test(bare) &&

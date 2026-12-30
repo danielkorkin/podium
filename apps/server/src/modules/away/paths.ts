@@ -4,10 +4,26 @@
  * leaves the folder cannot be seen from the server.
  */
 
-/** The words of a path are compared in lower case: on many disks `.SSH` is `.ssh`. */
-const partsOf = (path: string): string[] => path.toLowerCase().split('/').filter(Boolean)
+/** One spelling for all that a disk may take for the same name: `.SSH`, `.\u017fsh` and one with a
+ *  character that shows as nothing are `.ssh`; Windows leaves out dots and spaces at the end. */
+const fold = (path: string): string =>
+  path
+    .normalize('NFKC')
+    .replace(/\p{Cf}/gu, '')
+    .toUpperCase()
+    .toLowerCase()
+
+const partsOf = (path: string): string[] =>
+  fold(path)
+    .split('/')
+    .map((part) => part.replace(/(?<=[^.\s])[.\s]+$/, ''))
+    .filter(Boolean)
 
 const slashes = (path: string): string => path.replace(/\\/g, '/')
+
+/** On Unix a backslash is part of a name, and would make another path of this one here. */
+const isMisread = (path: string, folder: string): boolean =>
+  path.includes('\\') && folder.startsWith('/')
 
 const isAbsolute = (path: string): boolean => /^(?:\/|~|[A-Za-z]:)/.test(path)
 
@@ -36,6 +52,13 @@ const rootOf = (folder: string): string | undefined => {
   return root === '/' || /^~$/.test(root) ? undefined : root
 }
 
+/** Whether this path is the session's folder or in it; not the one for temporary files. */
+export const isInside = (path: string, folder: string, from = folder): boolean => {
+  const root = rootOf(folder)
+  const at = resolvePath(slashes(path), slashes(from))
+  return root !== undefined && !isMisread(path, folder) && `${at}/`.startsWith(`${root}/`)
+}
+
 /** The path below the session's folder (`''` for the folder itself) or below the system's folder
  *  for temporary files; undefined when it is in neither. */
 function inside(path: string, folder: string): string | undefined {
@@ -50,14 +73,15 @@ function inside(path: string, folder: string): string | undefined {
 }
 
 /** Folders and files that say what an agent may do, or that run by themselves: whoever writes one
- *  gives rights that last. */
+ *  gives rights that last. `CLAUDE.md` and CI workflows are not among them: they are the project's
+ *  and show in its diff, and a workflow runs only after a push. */
 const RIGHTS_FOLDERS = new Set(
   '.git .claude .codex .cursor .gemini .grok .opencode .agents .podium .husky .vscode .idea .devcontainer launchagents launchdaemons .ssh .gnupg .aws .kube .docker'.split(
     ' ',
   ),
 )
 const RIGHTS_FILES =
-  /^(?:\.mcp\.json|\.claude\.json|opencode\.jsonc?|\.envrc|\.gitconfig|\.gitmodules|\.npmrc|\.yarnrc(?:\.yml)?|\.netrc|\.z(?:shrc|shenv|profile|login|logout)|\.bash(?:rc|_profile|_login|_logout|_aliases)|\.profile|\.inputrc|config\.fish|crontab)$/
+  /^(?:claude\.local\.md|\.mcp\.json|\.claude\.json|opencode\.jsonc?|\.envrc|\.gitconfig|\.gitmodules|\.npmrc|\.yarnrc(?:\.yml)?|\.netrc|\.z(?:shrc|shenv|profile|login|logout)|\.bash(?:rc|_profile|_login|_logout|_aliases)|\.profile|\.inputrc|config\.fish|crontab)$/
 
 /** Whether a change of this file gives lasting rights. */
 export function givesRights(path: string): boolean {
@@ -69,13 +93,18 @@ export function givesRights(path: string): boolean {
 /** Whether writing this path is ordinary: inside the folder or the temporary one, and neither a
  *  secret nor a file that gives rights. */
 export function isOrdinaryWrite(path: string, folder: string, from = folder): boolean {
+  if (isMisread(path, folder)) return false
   const at = resolvePath(slashes(path), slashes(from))
   const rest = inside(at, folder)
+  // This file makes a folder a git repository, whose settings may name programs.
+  if (partsOf(at).at(-1) === 'head') return false
+  // Outside the project an agent's instructions are nobody's to see.
+  if (/(?:^|\/)(?:claude|agents)\.md$/.test(fold(at)) && !isInside(at, folder)) return false
   return rest !== undefined && rest !== '' && !givesRights(rest) && !isSecretName(partsOf(rest))
 }
 
 const SECRET_FOLDERS = new Set(
-  '.ssh .gnupg .aws .azure .kube .docker .password-store .1password keychains gcloud .podium'.split(
+  '.ssh .gnupg .aws .azure .kube .docker .password-store .1password keychains gcloud keyrings .podium'.split(
     ' ',
   ),
 )
@@ -84,7 +113,7 @@ const SECRET_FILES = [
   /\.(?:env|pem|key|p8|p12|pfx|jks|keystore|kdbx|ppk|keychain(?:-db)?)$/,
   /^id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?$/,
   /^\.?(?:netrc|npmrc|pypirc|pgpass|htpasswd|git-credentials|vault-token|claude\.json)$/,
-  /^(?:.*[.\-_])?(?:credentials?|secrets?|tokens?|passwords?|auth|cookies|hook-secret)(?:\.(?:json|ya?ml|toml|ini|txt|cfg|conf|db|sqlite))?$/,
+  /^(?:.*[.\-_])?(?:credentials?|secrets?|tokens?|passwords?|auth|cookies|hook-secret)(?:\.(?:json|ya?ml|toml|ini|txt|csv|cfg|conf|db|sqlite))?$/,
   /^service[-_]account.*\.json$/,
 ]
 /** Folders of a project's code carry these names. */
@@ -110,17 +139,26 @@ const CLOSED =
 /** Whether reading this path may show a secret. Outside the folder every hidden place counts,
  *  and a person's `Library`: agents, browsers and Podium keep their state there. */
 export function isSecretPath(path: string, folder: string, from = folder): boolean {
-  const at = resolvePath(slashes(path), slashes(from))
+  if (isMisread(path, folder)) return true
+  // macOS has its disk under this name as well.
+  const at = resolvePath(slashes(path), slashes(from)).replace(
+    /^\/system\/volumes\/data(?=\/)/i,
+    '',
+  )
   const rest = inside(at, folder)
-  if (rest !== undefined) return isSecretName(partsOf(rest)) && !CODE_FOLDER.test(rest)
-  const lower = at.toLowerCase()
+  if (rest !== undefined) {
+    const parts = partsOf(rest)
+    // Git keeps the address of a remote, sometimes with a token in it.
+    return (isSecretName(parts) && !CODE_FOLDER.test(rest)) || parts.includes('.git')
+  }
+  const lower = fold(at)
   const parts = partsOf(at)
   return (
     WHOLE.test(lower) ||
     CLOSED.test(lower) ||
     isSecretName(parts) ||
     parts.some((part) => part.startsWith('.') && !OPEN_DOT_FOLDERS.has(part)) ||
-    /^(?:~|\/users\/[^/]+)\/library(?:\/|$)/.test(lower) ||
+    /(?:^~|\/users\/[^/]+)\/library(?:\/|$)/.test(lower) ||
     /\/appdata\//.test(lower)
   )
 }

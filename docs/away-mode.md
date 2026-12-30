@@ -59,11 +59,25 @@ may still refuse.
 
 ### Commands are judged by their wording
 
-Podium does not know what a command does; it reads the words. `git push`, `rm` and `deploy.sh` count as
-hard to undo, and so does a command Podium cannot read in full. **A script with a harmless name counts
-as an ordinary permission, whatever it does:** `./nightly.sh` is allowed even when it deploys. The words
-for payments and sign-ins can be missed in the same way. If your project has such scripts, let the
-Overseer decide tool permissions, or hold them.
+Podium accepts a shell command when it can read all of it and knows every part to be harmless:
+
+- reading and searching files, and git commands that only read, start a branch or make a local commit;
+- the project's own tests, builds and linters by their usual names (`npm test`, `bun run build`, `make`);
+- making, copying and moving single files inside the session's folder, or into the system's temporary
+  folder.
+
+The list is short on purpose, and so are the options it knows. The rest goes by your choice for steps that
+are hard to undo: `git push`, `rm`, a script called directly (`./nightly.sh`), a new package, a download, a
+program or option Podium does not know, a loop, or one command that writes a file and also runs the
+project's code. So does anything that asks to run outside the agent's sandbox, writes outside the folder or
+reads a secret such as `.env` or `~/.ssh`. Asking about a harmless command costs one look: expect that for
+about half of them.
+
+A change to an agent's settings, hooks or MCP servers, to git's hooks or to a shell's start files is
+hard to undo with any tool, because it would last beyond that one call.
+
+**A script or a test may still do more than its name says**, and a link inside the folder can lead out of
+it. If your project has such, let the Overseer decide tool permissions, or hold them.
 
 Lasting choices are in Settings → Overseer, or `podium away policy permissions=overseer`.
 
