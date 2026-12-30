@@ -1,9 +1,13 @@
 /** LEAVING (POD-165): what the person says and changes for this time only, then away mode goes on
  *  in the same edit. The lasting choices are in Settings. */
+import type { SessionView } from '@podium/client-core/session-values'
+import type { SessionModel } from '@podium/client-graph/models'
 import {
   ACCEPT_HARD_TO_UNDO,
   AWAY_CHOICE_LABEL,
   AWAY_KIND_COPY,
+  onlyInSessionLine,
+  PROMPT_KIND_LABEL,
 } from '@podium/client-graph/overseer-copy'
 import type { LeavingDraft, OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { observer } from '@podium/client-graph/react'
@@ -24,6 +28,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { ListRow } from '@/components/ui/list-row'
 import {
   Select,
   SelectContent,
@@ -31,18 +36,53 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { InlineError, Notice } from '@/components/ui/states'
 import { Textarea } from '@/components/ui/textarea'
+import { sessionDisplayName } from '@/lib/WorkerLabel'
 
 const CHOICES = AWAY_CHOICES.map((value) => ({ value, label: AWAY_CHOICE_LABEL[value] }))
+
+/** What stays held the whole time away, because nobody but the person can answer it. */
+const OnlyInSession = observer(function OnlyInSession({
+  screen,
+  onOpen,
+}: {
+  screen: OverseerScreen
+  onOpen: (sessionId: string) => void
+}): JSX.Element | null {
+  const { onlyInSession } = screen
+  if (onlyInSession.length === 0) return null
+  return (
+    <Notice tone="warning" title={onlyInSessionLine(onlyInSession.length)}>
+      <div className="-mx-2 max-h-32 overflow-y-auto">
+        {onlyInSession.map((ask) => {
+          const session = screen.sessionOf(ask)
+          const name = sessionDisplayName(session as SessionModel & SessionView)
+          return (
+            <ListRow
+              key={ask.id}
+              title={name}
+              subtitle={PROMPT_KIND_LABEL[ask.kind]}
+              trailing="Open"
+              onClick={() => onOpen(session.id)}
+            />
+          )
+        })}
+      </div>
+    </Notice>
+  )
+})
 
 export const LeavingDialog = observer(function LeavingDialog({
   screen,
   draft,
   onSettings,
+  onSession,
 }: {
   screen: OverseerScreen
   draft: LeavingDraft
   onSettings: () => void
+  onSession: (sessionId: string) => void
 }): JSX.Element {
   const busy = screen.pending === 'away'
   return (
@@ -55,6 +95,13 @@ export const LeavingDialog = observer(function LeavingDialog({
             time only.
           </DialogDescription>
         </DialogHeader>
+        <OnlyInSession
+          screen={screen}
+          onOpen={(sessionId) => {
+            screen.cancelLeaving()
+            onSession(sessionId)
+          }}
+        />
         <div>
           <label htmlFor="overseer-this-time">Anything for this time?</label>
           <Textarea
@@ -69,16 +116,17 @@ export const LeavingDialog = observer(function LeavingDialog({
         <div>
           <p className="overseer-leaving-head">
             Standing instructions
-            <button
-              type="button"
-              className="overseer-link ml-auto"
+            <Button
+              size="xs"
+              variant="ghost"
+              className="-mr-2 ml-auto"
               onClick={() => {
                 screen.cancelLeaving()
                 onSettings()
               }}
             >
               Edit
-            </button>
+            </Button>
           </p>
           <p className="overseer-faint line-clamp-2">{screen.standingInstructions || 'None.'}</p>
         </div>
@@ -106,7 +154,7 @@ export const LeavingDialog = observer(function LeavingDialog({
             </div>
           ))}
           {draft.policy.hardToUndo === 'accept' && (
-            <p className="overseer-warn">{ACCEPT_HARD_TO_UNDO}</p>
+            <p className="type-secondary text-pretty text-warning">{ACCEPT_HARD_TO_UNDO}</p>
           )}
         </div>
         <div className="overseer-choice">
@@ -119,11 +167,7 @@ export const LeavingDialog = observer(function LeavingDialog({
             onChange={(event) => draft.setUntil(event.target.value)}
           />
         </div>
-        {screen.problem?.about === 'away' && (
-          <p role="alert" className="overseer-problem">
-            {screen.problem.message}
-          </p>
-        )}
+        {screen.problem?.about === 'away' && <InlineError>{screen.problem.message}</InlineError>}
         <DialogFooter className="items-center">
           <p className="overseer-faint mr-auto">
             Your phone hears from it only when work is blocked on you.

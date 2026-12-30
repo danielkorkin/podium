@@ -27,7 +27,7 @@ import { OVERSEER_LOG_FILTERS, OverseerScreen } from '@podium/client-graph/overs
 import { myPreferences } from '@podium/client-graph/per-user-records'
 import { observer } from '@podium/client-graph/react'
 import { asIssueId, asSessionId, monitorEventOf } from '@podium/model'
-import { AWAY_PROMPT_KINDS, SESSION_WORD_LABEL } from '@podium/model/browser'
+import { AWAY_PROMPT_KINDS, SESSION_WORD_LABEL, type SessionWord } from '@podium/model/browser'
 import type { SyncSubmitTransport } from '@podium/protocol'
 import {
   ArrowRight,
@@ -46,7 +46,12 @@ import {
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
+import { type StatusTone, StatusWord } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { ListRow } from '@/components/ui/list-row'
+import { SegmentedControl } from '@/components/ui/segmented'
+import { EmptyState, InlineError, LoadingState } from '@/components/ui/states'
 import { Textarea } from '@/components/ui/textarea'
 import { StableMarkdown } from '@/features/chat/ChatBlockView'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
@@ -72,7 +77,7 @@ const ownerOf = (pool: Parameters<typeof myPreferences>[0]): string | undefined 
 export function OverseerView(): JSX.Element {
   const owner = useWorklistPoolProjection(ownerOf, undefined)
   return owner === undefined ? (
-    <p className="overseer-empty flex-1">Loading…</p>
+    <LoadingState className="flex-1" />
   ) : (
     <OverseerHost key={owner} owner={owner} />
   )
@@ -129,13 +134,13 @@ export const OverseerPage = observer(function OverseerPage({ screen, actions }: 
       : 'You are here, away mode is off.'
   return (
     <section className="flex min-w-0 flex-1 flex-col overflow-hidden" aria-label="Overseer">
-      <div className="flex items-center justify-between gap-3 border-border border-b px-4 py-3 md:px-[22px] md:py-3.5">
+      <div className="flex items-center justify-between gap-3 border-border border-b px-4 py-3 md:px-6">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 font-medium text-base text-foreground">
+          <h2 className="flex items-center gap-2 type-title font-semibold text-text-strong">
             <OverseerIcon size={16} className="text-text-dim" />
             Overseer
           </h2>
-          <p className="truncate text-[12px] text-muted-foreground">{line}</p>
+          <p className="truncate type-secondary text-muted-foreground">{line}</p>
         </div>
         {state === 'away' ? (
           <Button
@@ -161,9 +166,7 @@ export const OverseerPage = observer(function OverseerPage({ screen, actions }: 
         )}
       </div>
       {screen.problem?.about === 'away' && (
-        <p role="alert" className="overseer-problem px-4 pt-2 md:px-[22px]">
-          {screen.problem.message}
-        </p>
+        <InlineError className="px-4 pt-2 md:px-6">{screen.problem.message}</InlineError>
       )}
       <div className="overseer-body" data-state={state}>
         <div className="overseer-columns">
@@ -172,7 +175,12 @@ export const OverseerPage = observer(function OverseerPage({ screen, actions }: 
         </div>
       </div>
       {screen.leaving && (
-        <LeavingDialog screen={screen} draft={screen.leaving} onSettings={actions.openSettings} />
+        <LeavingDialog
+          screen={screen}
+          draft={screen.leaving}
+          onSettings={actions.openSettings}
+          onSession={actions.openSession}
+        />
       )}
     </section>
   )
@@ -225,13 +233,14 @@ const AwayDeck = observer(function AwayDeck({ screen, actions }: Part): JSX.Elem
         ))}
       </DeckSection>
       {sessionId !== undefined && (
-        <button
-          type="button"
-          className="overseer-link mt-5 self-start"
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-6 self-start"
           onClick={() => actions.openSession(sessionId)}
         >
           Open its transcript
-        </button>
+        </Button>
       )}
     </>
   )
@@ -268,18 +277,14 @@ const HereDeck = observer(function HereDeck({ screen, actions }: Part): JSX.Elem
       {earlier.length > 0 && (
         <DeckSection title="Earlier">
           {earlier.map((one) => (
-            <button
-              type="button"
+            <ListRow
               key={one.id}
-              className="overseer-row"
-              aria-current={one === run || undefined}
+              className="-mx-2"
+              title={runDay(one.startedAt)}
+              trailing={one.endedAt && span(one.startedAt, one.endedAt)}
+              selected={one === run}
               onClick={() => screen.chooseRun(one.runId)}
-            >
-              <span className="min-w-0 flex-1 truncate">{runDay(one.startedAt)}</span>
-              <span className="overseer-faint">
-                {one.endedAt ? span(one.startedAt, one.endedAt) : ''}
-              </span>
-            </button>
+            />
           ))}
         </DeckSection>
       )}
@@ -306,14 +311,22 @@ function DeckSection({
         {title}
         {count ? <span className="overseer-count">{count}</span> : null}
         {action && (
-          <button type="button" className="overseer-link ml-auto" onClick={onAction}>
+          <Button size="xs" variant="ghost" className="-mr-2 ml-auto" onClick={onAction}>
             {action}
-          </button>
+          </Button>
         )}
       </h3>
       {children}
     </section>
   )
+}
+
+const WORD_TONE: Readonly<Record<SessionWord, StatusTone>> = {
+  working: 'working',
+  idle: 'idle',
+  'needs-you': 'needs-you',
+  error: 'error',
+  done: 'done',
 }
 
 const AgentRow = observer(function AgentRow({
@@ -327,21 +340,27 @@ const AgentRow = observer(function AgentRow({
 }): JSX.Element {
   const Icon = agentIconFor(session.agentKind)
   return (
-    <button type="button" className="overseer-row" onClick={() => onOpen(session.id)}>
-      <span
-        className={cn(
-          'flex size-[17px] flex-none items-center justify-center rounded-[5px] border',
-          agentFleetTileTint(session.agentKind),
-        )}
-      >
-        {Icon ? <Icon size={11} strokeWidth={1.8} aria-hidden="true" /> : '✳'}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{sessionDisplayName(session)}</span>
-      <span className="overseer-word" data-word={session.word}>
-        {SESSION_WORD_LABEL[session.word]}
-      </span>
-      <span className="overseer-ref">{screen.taskRefOf(session)}</span>
-    </button>
+    <ListRow
+      className="-mx-2"
+      leading={
+        <span
+          className={cn(
+            'flex size-4 flex-none items-center justify-center rounded-sm border',
+            agentFleetTileTint(session.agentKind),
+          )}
+        >
+          {Icon ? <Icon size={11} strokeWidth={1.8} aria-hidden="true" /> : '✳'}
+        </span>
+      }
+      title={sessionDisplayName(session)}
+      trailing={
+        <>
+          <StatusWord tone={WORD_TONE[session.word]}>{SESSION_WORD_LABEL[session.word]}</StatusWord>
+          <span className="overseer-ref">{screen.taskRefOf(session)}</span>
+        </>
+      }
+      onClick={() => onOpen(session.id)}
+    />
   )
 })
 
@@ -371,8 +390,8 @@ const MonitorRow = observer(function MonitorRow({
   // The catalogue's help goes on about options after its first sentence.
   const title = event?.entry.title.split(/\.(?:\s|$)/)[0] ?? monitor.event
   return (
-    <div className="overseer-row" data-off={!monitor.enabled || undefined}>
-      <Icon size={14} aria-hidden="true" className="flex-none text-text-dim" />
+    <div className="overseer-monitor" data-off={!monitor.enabled || undefined}>
+      <Icon size={14} aria-hidden="true" className="mt-0.5 flex-none text-text-dim" />
       <span className="min-w-0 flex-1">
         {title}
         {detail && (
@@ -410,6 +429,11 @@ const Words = observer(function Words({
   )
 })
 
+const PARTS = [
+  { value: 'summary', label: 'Summary' },
+  { value: 'log', label: 'Full log' },
+] as const
+
 const Sheet = observer(function Sheet({ screen, actions }: Part): JSX.Element {
   const { state, run, showLog } = screen
   const over = state !== 'away' && run !== undefined
@@ -418,24 +442,13 @@ const Sheet = observer(function Sheet({ screen, actions }: Part): JSX.Element {
       {over ? (
         <header className="overseer-sheet-head">
           <h3>{state === 'back' && screen.chosenRunId === null ? 'Welcome back' : 'Handover'}</h3>
-          <fieldset className="settings-segmented" aria-label="What to show">
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={!showLog}
-              onClick={() => screen.setShowLog(false)}
-            >
-              Summary
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={showLog}
-              onClick={() => screen.setShowLog(true)}
-            >
-              Full log
-            </Button>
-          </fieldset>
+          <SegmentedControl
+            size="sm"
+            label="What to show"
+            value={showLog ? 'log' : 'summary'}
+            onValueChange={(part) => screen.setShowLog(part === 'log')}
+            options={PARTS}
+          />
         </header>
       ) : (
         <header className="overseer-sheet-head">
@@ -458,22 +471,17 @@ const Sheet = observer(function Sheet({ screen, actions }: Part): JSX.Element {
 
 const LogFilter = observer(function LogFilter({ screen }: { screen: OverseerScreen }): JSX.Element {
   return (
-    <fieldset className="settings-segmented" aria-label="Show in the log">
-      {OVERSEER_LOG_FILTERS.map((filter) => (
-        <Button
-          key={filter}
-          size="sm"
-          variant="ghost"
-          aria-pressed={screen.filter === filter}
-          onClick={() => screen.setFilter(filter)}
-        >
-          {OVERSEER_FILTER_LABEL[filter]}
-          {filter !== 'all' && screen.ofKind(filter).length > 0 && (
-            <span className="overseer-count">{screen.ofKind(filter).length}</span>
-          )}
-        </Button>
-      ))}
-    </fieldset>
+    <SegmentedControl
+      size="sm"
+      label="Show in the log"
+      value={screen.filter}
+      onValueChange={(filter) => screen.setFilter(filter)}
+      options={OVERSEER_LOG_FILTERS.map((filter) => {
+        const count = filter === 'all' ? 0 : screen.ofKind(filter).length
+        const label = OVERSEER_FILTER_LABEL[filter]
+        return { value: filter, label: count > 0 ? `${label} ${count}` : label }
+      })}
+    />
   )
 })
 
@@ -508,9 +516,11 @@ const Log = observer(function Log({ screen, actions }: Part): JSX.Element {
       }}
     >
       {log.length === 0 ? (
-        <p className="overseer-empty">
-          {!screen.entriesHeld ? 'Loading…' : screen.filter === 'all' ? 'Nothing yet.' : 'None.'}
-        </p>
+        screen.entriesHeld ? (
+          <EmptyState title={screen.filter === 'all' ? 'Nothing yet.' : 'None.'} />
+        ) : (
+          <LoadingState />
+        )
       ) : (
         <ol className="overseer-log">
           {log.map((entry) => (
@@ -558,14 +568,15 @@ const LogRow = observer(function LogRow({
         )}
         {entry.answer && <p className="overseer-faint">You answered: {entry.answer}</p>}
         {entry.why && (
-          <button
-            type="button"
-            className="overseer-link"
+          <Button
+            size="xs"
+            variant="ghost"
+            className="-ml-2"
             aria-expanded={why}
             onClick={() => setWhy(!why)}
           >
             Why
-          </button>
+          </Button>
         )}
         {why && <p className="overseer-why">{entry.why}</p>}
       </div>
@@ -575,7 +586,7 @@ const LogRow = observer(function LogRow({
 
 const Handover = observer(function Handover({ screen, actions }: Part): JSX.Element {
   const { run } = screen
-  if (run === undefined) return <p className="overseer-empty">Nothing yet.</p>
+  if (run === undefined) return <EmptyState title="Nothing yet." />
   const decided = [...screen.ofKind('decided'), ...screen.ofKind('accepted')]
   const moved = screen.ofKind('moved')
   return (
@@ -657,20 +668,16 @@ const Composer = observer(function Composer({ screen }: { screen: OverseerScreen
             send()
           }}
         />
-        <Button
+        <IconButton
           type="submit"
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Send"
+          label="Send"
           disabled={screen.message.trim() === '' || screen.pending !== null}
         >
           <ArrowUp aria-hidden="true" />
-        </Button>
+        </IconButton>
       </div>
       {screen.problem?.about === 'write' ? (
-        <p role="alert" className="overseer-problem mt-1.5">
-          {screen.problem.message}
-        </p>
+        <InlineError className="mt-1.5">{screen.problem.message}</InlineError>
       ) : (
         screen.messageKept && (
           <p role="status" className="overseer-faint mt-1.5">

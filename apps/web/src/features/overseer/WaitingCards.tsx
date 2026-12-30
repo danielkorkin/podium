@@ -6,8 +6,10 @@ import type { OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { observer } from '@podium/client-graph/react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { type JSX, useEffect, useRef, useState } from 'react'
+import { StatusWord } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { InlineError } from '@/components/ui/states'
 import type { OverseerActions } from './OverseerView'
 
 export const WaitingCards = observer(function WaitingCards({
@@ -62,11 +64,16 @@ const WaitingCard = observer(function WaitingCard({
   const taskId = onlyInSession ? undefined : entry.issueId
   return (
     <div ref={card} className="overseer-card" data-kind={entry.kind} data-open={open || undefined}>
-      <button type="button" className="overseer-card-head" aria-expanded={open} onClick={onToggle}>
-        <span className="overseer-card-dot" aria-hidden="true" />
-        <span className="overseer-card-label">
+      <button
+        type="button"
+        data-pressable
+        className="overseer-card-head"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <StatusWord tone={blocked ? 'needs-you' : 'waiting'} className="flex-none">
           {blocked ? `Blocked on you since ${overseerClock(entry.createdAt)}` : 'Held for you'}
-        </span>
+        </StatusWord>
         {!open && <span className="overseer-card-title">{entry.body}</span>}
         <Chevron size={14} aria-hidden="true" className="ml-auto flex-none text-text-dim" />
       </button>
@@ -125,20 +132,14 @@ const WaitingCard = observer(function WaitingCard({
               />
               <Button
                 type="submit"
-                size="sm"
                 variant={blocked && options.length === 0 ? 'default' : 'outline'}
-                className="h-8"
                 disabled={busy || text.trim() === ''}
               >
                 Answer
               </Button>
             </form>
           )}
-          {problem && (
-            <p role="alert" className="overseer-problem">
-              {problem}
-            </p>
-          )}
+          {problem && <InlineError className="mt-2">{problem}</InlineError>}
         </div>
       )}
     </div>

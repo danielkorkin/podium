@@ -48,12 +48,8 @@ const mounted = async (away: boolean, kind: string, state = 'open') => {
 }
 
 describe('the Overseer row', () => {
-  it.each([
-    ['blocked', 'open', 'OverseerNeeds you'],
-    ['blocked', 'answered', 'OverseerAway'],
-    ['held', 'open', 'OverseerAway'],
-  ])('says "Needs you" in place of "Away" only while something is blocked: %s, %s', async (kind, state, text) => {
-    expect((await mounted(true, kind, state)).text).toBe(text)
+  it('says only that away mode is on: what is blocked is in the needs-you list', async () => {
+    expect((await mounted(true, 'blocked')).text).toBe('OverseerAway')
   })
 
   it('says nothing while the person is here, and loads no runs for it', async () => {

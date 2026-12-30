@@ -15,6 +15,7 @@ import type { PodiumSettings } from '@podium/runtime'
 import { type JSX, useCallback, useEffect, useState } from 'react'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { InlineError, LoadingState } from '@/components/ui/states'
 import { Textarea } from '@/components/ui/textarea'
 import { useSettingsTrpc } from '@/features/settings/stable-access'
 import { SettingsPageSection } from '../settings-anchors'
@@ -194,12 +195,12 @@ export function ApprovedCommandsSection(): JSX.Element {
       hint="Commands you let a monitor run on a machine of yours, again and again. Withdrawing one pauses its monitors."
     >
       {error && (
-        <p className="settings-list-note settings-prose text-destructive" role="alert">
-          {error}
-        </p>
+        <div className="settings-list-note">
+          <InlineError>{error}</InlineError>
+        </div>
       )}
       {approved === null
-        ? !error && <p className="settings-list-note settings-prose">Loading…</p>
+        ? !error && <LoadingState inline className="settings-list-note" />
         : approved.length === 0 && (
             <p className="settings-list-note settings-prose">You have not approved any.</p>
           )}
