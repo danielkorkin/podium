@@ -189,13 +189,15 @@ handover follows.
 
 ## 6. The place in the app
 
-The user chose option A of the concept (POD-152): a fixed Overseer row at the top of the sidebar, above
+The user chose option A of the concept (POD-152): a fixed Overseer row in the sidebar, directly under
 New task, that opens a full page, and the same row at the top of Work on the phone. Policy choices made
 while leaving apply to that run only; Settings holds the lasting ones. While the person is present, what
 they write is kept as a note for the next overseer. Fixed here: the overseer's sessions are left out of the task
-list, the board, search and session counts, and are never shown with a number. The place shows the
-state, what waits for you, the log, the monitors and the agents, and lets you write to it. The
-transcript is one step deeper. Settings hold the policy, standing instructions and push.
+list, the board, search and session counts, and are never shown with a number. What is blocked on
+the person shows in the needs-you list; until that shared list has it, the row says "Needs you". Held
+items show only in the place. The place shows the state, what waits for you, the log, the monitors and
+the agents, and lets you write to it. The transcript is one step deeper. Settings hold the policy,
+standing instructions and push.
 
 ## 7. Order of work and files
 
@@ -224,8 +226,9 @@ hold is accepted; a held item reaches the phone and its answer reaches the agent
 still on; the overseer's rights end with the run; the handover matches the log; and the overseer
 appears in no task list.
 
-## Open
+## Settled while building
 
-- `pr.changed` and `ci.changed` need a machine signed in to GitHub. POD-159 settles whether the
-  existing GitHub reads can carry them; if not they ship later and the catalogue leaves them out.
-- `machine.low`: which readings are stored and which are only live. POD-160 settles it.
+- `pr.changed` and `ci.changed` ship (POD-221). The task's machine reads them with its own `gh`, once a
+  minute and only while a monitor needs it. Podium holds no GitHub credential.
+- `machine.low` covers disk and memory (POD-160). Neither is stored, so the machine is asked every five
+  minutes. A Mac's memory is left out: its reading always looks full.

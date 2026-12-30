@@ -1,78 +1,147 @@
 # Away mode
 
-Away mode lets your agents work on while nobody is there to answer them. Turn it on under
-Settings → Agents → Session behaviour, or with “Turn on away mode” in the command palette. It stays on
-until you turn it off: there, or with **I’m back** in the bar at the bottom of the window. It is
-personal, and acts only on your own sessions.
+Away mode lets your agents work on while nobody is there to answer them. Podium answers their simple
+prompts, and an agent called the **Overseer** looks after the rest. It is personal, acts only on your
+own sessions, and uses tokens for as long as it is on.
+
+## Leave and come back
+
+Open **Overseer** in the sidebar, directly under **New task**, and press **I’m leaving**. Before you go
+you can write what matters this time, change who decides what, and set a time at which away mode ends.
+What you choose there holds for this time only.
+
+You can also turn it on with the switch in Settings → Overseer, with “Turn on away mode” in the command
+palette, or in a terminal:
+
+```
+podium away on --until 18:00 --instructions "finish open work first" --policy offers=hold
+```
+
+You are back when you press **I’m back**, on the Overseer page or in the bar at the bottom of the
+window, or run `podium away off`.
+
+**The end time.** Without one, away mode stays on until you turn it off. With one it ends by itself,
+back or not: from that moment nothing more is accepted and the Overseer has no rights. On the page you
+give a time of day; `--until` also takes `3h` or a date and time, at most 30 days ahead.
+`podium away on --until none` takes the end away.
 
 ## Who answers a prompt
 
-Every 15 seconds Podium looks at your sessions, prompts and offers from before you left included. For
-each kind there are three choices: Podium **accepts** the recommended option, the overseer agent
-**decides**, or it **waits** for you. The defaults:
+Every 15 seconds Podium looks at what waits in your sessions, prompts and offers from before you left
+included. For each kind you choose: Podium **accepts** the recommended option, the Overseer
+**decides**, or it is **held** for you.
 
-| Waiting | Who | What happens |
+| Kind | Unless you change it | What accepting means |
 |---|---|---|
-| A question with options | Podium | Takes the option marked “(Recommended)”, or the first one if none is marked |
-| A plan | Podium | Approves it |
-| A tool permission | Podium | Allows it once, never always |
-| An offer's buttons | Podium | Takes the first one that needs no text from you |
-| **A step that is hard to undo**: a permission or an offer that merges, pushes, publishes, deploys or deletes | Overseer | It looks at the work, then agrees, refuses or leaves it to you |
-| A question without options, a form, a turn that failed | Overseer | It answers, or leaves it to you |
-| **A payment or a sign-in** | You | Always waits, whatever you choose |
+| Questions | Accept | The option marked “(Recommended)”, or the first one |
+| Plans | Accept | The plan is approved |
+| Tool permissions | Accept | Allowed once, never for good |
+| Other offers | Accept | The first button that needs no text from you |
+| **Hard to undo**: a permission or an offer that merges, pushes, publishes, deploys or deletes | Overseer decides | The same, with nobody looking |
 
-When a prompt is of two kinds, the more careful choice counts. Podium tells the kinds apart by their
-words, so it is sometimes wrong; what it cannot read counts as hard to undo.
+- **When two kinds apply, the more careful choice counts.** A permission to push is a tool permission
+  and hard to undo.
+- **Payments and sign-ins always wait for you**, whatever you choose.
+- **What has nothing to accept**, such as a question without options, goes to the Overseer, unless you
+  hold that kind.
+- **What the Overseer leaves undecided is held.** It is reminded after 10 minutes and has 10 more.
+  Nothing is accepted because time ran out.
+- **A prompt that only the session's terminal can answer is held.**
 
-The overseer is reminded after 10 minutes. After 10 more, or when there is no overseer, the prompt is
-held for you: it waits quietly and comes first in the handover. Nothing is accepted because time ran
-out.
+Nobody answers the menu of a used-up plan (the session waits for the reset), a Concertmaster's
+questions, or Podium's own requests for your approval.
 
-Podium accepts at most five prompts at a time. Its answers and the overseer's are recorded as theirs,
-never as yours. An accepted offer reaches the agent as a message from `away-mode` or from the overseer,
-so an agent that needs your own approval may still refuse.
+Answers are recorded as Podium's or the Overseer's, never as yours. An agent that needs your own word
+may still refuse.
 
-Some prompts nobody answers for you:
+### Commands are judged by their wording
 
-- those that appear only in an agent's terminal, which Podium cannot press safely;
-- the menu of a used-up plan: the session waits for the reset;
-- a Concertmaster's questions, and Podium's own approvals of gated operations.
+Podium does not know what a command does; it reads the words. `git push`, `rm` and `deploy.sh` count as
+hard to undo, and so does a command Podium cannot read in full. **A script with a harmless name counts
+as an ordinary permission, whatever it does:** `./nightly.sh` is allowed even when it deploys. The words
+for payments and sign-ins can be missed in the same way. If your project has such scripts, let the
+Overseer decide tool permissions, or hold them.
 
-## The overseer
+Lasting choices are in Settings → Overseer, or `podium away policy permissions=overseer`.
 
-Podium starts one agent, your default one, as your overseer. It has no task of its own, so it does
-not appear among your tasks or in their counts. It hears about sessions that have been stopped for 90
-seconds while their task is in planning or in progress, and about the prompts it decides.
-It reads them, tells the agent the next step, or works around the problem. When agents run out of work
-it starts ready tasks you already accepted. One session is reported to it at most every 10 minutes, so
-a session that keeps stopping does not loop. Sessions without a task get their prompts answered but
-are not reported.
+## What the Overseer does
 
-What it may do is enforced by the server, not only written in its instructions:
+It hears when a session of yours finishes, fails, waits, ends or goes silent for 20 minutes, when nobody
+works any more, when a task reaches review, and when a plan is used up or a machine is offline. It reads
+the session, tells the agent the next step, or gives it other work. When agents run out of work it
+starts ready tasks assigned to you. After two messages that an agent did nothing about, Podium refuses a
+third.
+
+It runs your default agent, but it is not a task: it has no number and is not in your task list or counts. Each time away gets a new
+Overseer, which is given your standing instructions (Settings → Overseer), those for this time, and what
+the last one left. If it ends, Podium starts another, three in all.
+
+The server enforces what it may do:
 
 | It can | It cannot |
 |---|---|
-| Read, message, continue and stop your own sessions | Reach another member's sessions |
-| Read the tasks you can see | Create, close, archive or delete a task, or accept a proposal |
-| Comment on your tasks, change their stage and start them | Approve gated operations |
-| Decide prompts and offers left to it | Answer one that waits for you, or allow a tool for always |
-| Start an agent on a task that exists | Change your settings, or act once you are back |
+| Read, message, continue and stop your sessions | Reach another member's sessions |
+| Comment on your tasks, change their stage, start them | Create, close, archive or delete a task, or accept a proposal |
+| Answer the prompts left to it | Answer what is held for you, or allow a tool for good |
+| Start an agent on a task that exists | Approve gated operations or commands for monitors |
+| Watch all of your work | Change your settings, or act once you are back |
 
-An agent it starts gets only the rights of the task it works on. Podium refuses the overseer's own
-tool prompts for steps that are hard to undo. The overseer is also told not to edit code, merge,
-publish or spend money itself, to answer prompts only through Podium, and never to write that you
-approved something; those are instructions, not a technical barrier.
+It is also told not to edit code, merge, push, publish or spend money itself. That is an instruction,
+not a barrier: it is an agent with a terminal. Podium does refuse its own tool prompts for steps that
+are hard to undo.
 
-Each time away is one run with a new overseer. It is given what the last one left for it, and Podium
-logs each prompt and offer that is accepted, decided or held. If the overseer ends, Podium starts another, three times in all
-in one run, and gives it the log so far.
+## Answer without coming back
 
-When you turn away mode off, the overseer loses its rights at once. Within 15 seconds Podium asks it
-for a handover: what moved on, what it decided for you and what still waits for you. It has three
-minutes to write it, then its session is parked. If none comes, Podium writes one from the log. The
-last 30 runs are kept, and only you can see them.
+The Overseer page shows its log, the agents it watches and what waits for you. Away mode stays on while
+you use it.
 
-Away mode uses tokens for as long as it is on.
+- **Blocked** means an agent cannot go on without you. The Overseer's row in the sidebar then says
+  **Needs you**.
+- **Held** means a prompt is kept for you. It waits quietly.
+
+Press an answer on the card, or write your own. An answer to a prompt goes to the agent that asked;
+anything else goes to the Overseer as your words. You can also write to the Overseer in the box below
+the log, and it replies in the log. What you write while away mode is off is kept for the next time.
+
+In a terminal:
+
+```
+podium away status                   whether it is on, until when, how much waits
+podium away log                      what waits for you, with its ids, and what happened
+podium away answer <item> "2"        an option's number, or your own words
+podium away tell "leave the docs task for me"
+```
+
+An agent may read `podium away status` and nothing more.
+
+## Notifications
+
+While the Overseer works, the usual phone notifications about your agents, that one finished or waits
+for you, are not sent, and not sent later either. Only what is blocked is: at most once every 15
+minutes, with everything new in one notification. Turn that off with **Tell me when work is blocked on
+me** in Settings → Overseer. If no Overseer is at work, because it has not started yet, failed or ended, the
+usual notifications come as you set them.
+
+## The handover
+
+When away mode ends, the Overseer loses its rights at once and is asked for a handover: what moved on,
+what it decided for you and what waits for you. It has three minutes; after that Podium writes one from
+the log and says so. Read it on the Overseer page, with the full log beside it, or in `podium away log`.
+The last 30 times away are kept, and only you can see them.
+
+## Approved commands
+
+An agent, the Overseer included, can ask Podium to run a command again and again and tell it when the
+result changes. It is an [agent's monitor](agents/monitors.md#commands) and has nothing to do with the
+choices above: only you can approve it, also while you are away.
+
+- You approve one machine, folder, command and interval, exactly. Any change asks again.
+- If the command runs a script, later changes to that script run without asking.
+- **Your approval stays until you withdraw it**, also when the agent, its monitor or your time away is
+  over. A new monitor with exactly the same four then runs without asking.
+
+See and withdraw approvals in Settings → Overseer → Approved commands. Withdrawing one pauses its
+monitors.
 
 ## Related
 

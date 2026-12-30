@@ -166,6 +166,7 @@ or move the date and say why in the same commit.
 - [testing.md](docs/agents/testing.md): every test lane, when to run it, caches, the shared-host lease.
 - [podium-issues.md](docs/agents/podium-issues.md): the `podium issue` CLI and the full landing write-up.
 - [delegating.md](docs/agents/delegating.md): spawning agents, placement, naming, locks.
+- [monitors.md](docs/agents/monitors.md): being told when something happens, instead of polling; the overseer's commands.
 - [frontend-data.md](docs/agents/frontend-data.md): client data models in the MobX pool.
 - [server-data.md](docs/agents/server-data.md): server reads, writes and caches; statement-count and query-plan checks.
 - [command-status.md](docs/agents/command-status.md): declaring a machine command's status, reasons, cancellation and tests.
