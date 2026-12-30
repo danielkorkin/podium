@@ -1,3 +1,4 @@
+import { OVERSEER_ANSWER_IN_SESSION } from '@podium/model'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AwayCliError, type AwayClient, awayCliMain, parseUntil, runAwayCli } from './away-cli'
 import { resolvePlan } from './cli'
@@ -166,6 +167,24 @@ describe('podium away', () => {
     expect(shown).toContain('e1  blocked: A key\n  why: It is secret\n  1) Yes  2) No')
     expect(shown).toContain('All done.')
     expect(await runAwayCli(['log'], client().value)).toBe('You have not been away yet.')
+  })
+
+  it('says what an overseer from before the update does, and where a terminal’s prompt is', async () => {
+    const former = client({ ...present, away: true, overseer: 'from before the update' }).value
+    expect(await runAwayCli(['status'], former)).toContain('it works until this time away ends')
+    expect(await runAwayCli(['log'], former)).toContain('has no log')
+    const item = {
+      entryId: 'e1',
+      kind: 'held',
+      body: 'Tool permission: Bash: ls',
+      createdAt: '2026-12-29T18:00:00.000Z',
+      sessionId: 'ses_1',
+      needs: OVERSEER_ANSWER_IN_SESSION,
+    }
+    const log = { items: [item], entries: [] }
+    expect(await runAwayCli(['log'], client(present, {}, log).value)).toContain(
+      `(session ses_1)\n  ${OVERSEER_ANSWER_IN_SESSION}`,
+    )
   })
 })
 

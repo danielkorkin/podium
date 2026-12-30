@@ -1390,8 +1390,9 @@ interface CodexServerAiMarker {
  */
 
 /** `none`: the person is present. `stuck`: it hangs, and Podium replaces it if it does not go on.
- *  `gone`: there will be no other. */
-type OverseerPresence = 'none' | 'starting' | 'working' | 'stuck' | 'waiting for its plan' | 'handing over' | 'gone';
+ *  `gone`: there will be no other. `from before the update`: one without a run or a log, which works
+ *  until this time away ends. */
+type OverseerPresence = 'none' | 'starting' | 'working' | 'stuck' | 'waiting for its plan' | 'handing over' | 'gone' | 'from before the update';
 interface AwayStatus {
     readonly person: UserId;
     readonly away: boolean;

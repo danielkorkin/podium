@@ -146,6 +146,9 @@ describe('a prompt of the overseer’s own', () => {
     expect(await f.desired()).toBe('stopped')
     expect((await f.launchInput(run.sessionId!)).initialPrompt).toContain('You replace an overseer')
     expect(await f.lines()).toHaveLength(1)
+    // What the former one asked is closed, and what it still asks is nobody's to answer.
+    expect((await f.store.interactions.get('ixn_dialog'))?.status).toBe('expired')
+    await f.ask(f.overseer, 'ixn_late', permission('git push'), 'keystroke-emulated')
     expect((await f.notices()).map((one) => one.id)).toEqual([notice!.id])
 
     // The new one works: the notice goes.
@@ -153,6 +156,7 @@ describe('a prompt of the overseer’s own', () => {
     await f.at(RESCUE_TAKES_MS + 2 * LOOK_EVERY_MS)
     expect(await f.notices()).toEqual([])
     expect(await f.holds()).toBe(true)
+    expect(await f.store.overseer.openItems(run)).toEqual([])
   })
 })
 

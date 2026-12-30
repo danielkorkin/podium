@@ -46,7 +46,7 @@ const WaitingCard = observer(function WaitingCard({
   onToggle: () => void
   actions: OverseerActions
 }): JSX.Element {
-  const options = entry.options ?? []
+  const options = entry.onlyInSession ? [] : (entry.options ?? [])
   const [typing, setTyping] = useState(false)
   const [text, setText] = useState('')
   const card = useRef<HTMLDivElement>(null)
@@ -58,7 +58,8 @@ const WaitingCard = observer(function WaitingCard({
   const busy = screen.pending !== null
   const problem = screen.problem?.about === entry.entryId ? screen.problem.message : null
   const Chevron = open ? ChevronDown : ChevronRight
-  const { issueId, sessionId } = entry
+  const { onlyInSession, sessionId } = entry
+  const taskId = onlyInSession ? undefined : entry.issueId
   return (
     <div ref={card} className="overseer-card" data-kind={entry.kind} data-open={open || undefined}>
       <button type="button" className="overseer-card-head" aria-expanded={open} onClick={onToggle}>
@@ -92,22 +93,22 @@ const WaitingCard = observer(function WaitingCard({
                 Other answer
               </Button>
             )}
-            {(issueId ?? sessionId) !== undefined && (
+            {(taskId ?? sessionId) !== undefined && (
               <Button
                 size="sm"
-                variant="ghost"
+                variant={onlyInSession ? 'outline' : 'ghost'}
                 className="ml-auto"
                 onClick={() =>
-                  issueId !== undefined
-                    ? actions.openIssue(issueId)
+                  taskId !== undefined
+                    ? actions.openIssue(taskId)
                     : actions.openSession(sessionId as string)
                 }
               >
-                {issueId !== undefined ? 'Open task' : 'Open session'}
+                {taskId !== undefined ? 'Open task' : 'Open session'}
               </Button>
             )}
           </div>
-          {(typing || options.length === 0) && (
+          {!onlyInSession && (typing || options.length === 0) && (
             <form
               className="mt-2 flex gap-2"
               onSubmit={(event) => {

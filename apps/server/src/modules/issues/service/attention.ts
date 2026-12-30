@@ -8,7 +8,7 @@ import type {
   SessionId,
   UserId,
 } from '@podium/model'
-import { DRAFT_ISSUE_TITLE, MONITOR_ACTIVE_MAX } from '@podium/model'
+import { asSessionId, DRAFT_ISSUE_TITLE, MONITOR_ACTIVE_MAX } from '@podium/model'
 import {
   attributionOf,
   type CommandPrincipal,
@@ -20,6 +20,7 @@ import { isMemberCwd } from '../../../issue-util'
 import type { IssueRow, Subscription } from '../../../store'
 import type { SubscriptionPageCursor } from '../../../store/events'
 import { afterCommit } from '../../../store/executor/executor'
+import { agentMonitorEnd } from '../../monitors/agent-timer'
 import { isExpired } from '../../monitors/engine'
 import { monitorStarted } from '../../monitors/sources'
 import type { IssueCollaborator, IssueStore } from './core'
@@ -695,7 +696,10 @@ export class IssueAttentionModule {
     const { result } = await writer.commit({
       write: async () => {
         const before = enabled ? await events.getSubscription(id) : undefined
-        if (before && !before.enabled) await this.assertMonitorRoom(before)
+        if (before && !before.enabled) {
+          await this.assertMonitorRoom(before)
+          await this.endAgentTimer(before)
+        }
         if (!(await events.setSubscriptionEnabled(id, enabled))) return undefined
         const sub = await events.getSubscription(id)
         if (sub && before && !before.enabled) await monitorStarted(this.store.deps.store, sub)
@@ -703,6 +707,17 @@ export class IssueAttentionModule {
       },
     })
     return { updated: result !== undefined }
+  }
+
+  /** An agent's repeating timer from before such a timer had to end gets its end now (POD-247). */
+  private async endAgentTimer(sub: Subscription): Promise<void> {
+    if (!sub.createdBySessionId || sub.expiresAt) return
+    const { sessions, events } = this.store.deps.store
+    // The overseer's end with its run.
+    if ((await sessions.getSession(asSessionId(sub.createdBySessionId)))?.role) return
+    const end = agentMonitorEnd(sub, undefined, Date.parse(this.store.now()))
+    if (!end.ok) throw new IssueRefusal(end.message)
+    if (end.value) await events.setSubscriptionEnd(sub.id, end.value)
   }
 
   async subscriptionGet(id: string): Promise<Subscription | undefined> {

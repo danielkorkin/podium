@@ -15,24 +15,29 @@ export class MonitorCliError extends Error {}
 
 const GLOBALS = { booleans: ['json', 'help', 'outside-scope'] }
 
-function helpText(): string {
+const summaryOf = (command: (typeof MONITOR_COMMANDS)[number], agent: boolean): string =>
+  [command.summary, ...(agent || !command.personSummary ? [] : [command.personSummary])].join(' ')
+
+function helpText(agent: boolean): string {
   return [
     'podium monitor <command> [arguments]',
     '',
     'Ask to be told when something happens. Every command takes --json.',
     '',
-    ...MONITOR_COMMANDS.map((c) => `  ${c.name}\n      ${c.summary}`),
+    ...MONITOR_COMMANDS.map((c) => `  ${c.name}\n      ${summaryOf(c, agent)}`),
   ].join('\n')
 }
 
 export async function runMonitorCli(
   argv: string[],
   client: IssueTrpc,
+  /** An agent's session asks: its help leaves out what only a person may do. */
+  agent = false,
 ): Promise<IssueCommandResult> {
   const [name, ...rest] = argv
-  if (!name || name === 'help' || name.startsWith('-')) return { text: helpText() }
+  if (!name || name === 'help' || name.startsWith('-')) return { text: helpText(agent) }
   const command = MONITOR_COMMANDS.find((c) => c.name === name)
-  if (!command) throw new MonitorCliError(`unknown command: ${name}\n\n${helpText()}`)
+  if (!command) throw new MonitorCliError(`unknown command: ${name}\n\n${helpText(agent)}`)
   const { args, positionals, occurrences } = withUnknownFlagAs(
     (m) => new MonitorCliError(m),
     () =>
@@ -40,7 +45,7 @@ export async function runMonitorCli(
         usage: `podium monitor ${name}`,
       }),
   )
-  if (args.help) return { text: `podium monitor ${name}\n    ${command.summary}` }
+  if (args.help) return { text: `podium monitor ${name}\n    ${summaryOf(command, agent)}` }
   const {
     json: _json,
     help: _help,
@@ -75,7 +80,7 @@ export async function monitorCliMain(argv: string[]): Promise<void> {
     const client = relay
       ? makeRelayIssueClient(relay, { outsideScope: argv.includes('--outside-scope') })
       : operatorIssueClient()
-    const { text, data } = await runMonitorCli(argv, client)
+    const { text, data } = await runMonitorCli(argv, client, Boolean(relay))
     console.log(json ? JSON.stringify({ ...named, ok: true, data: data ?? null, text }) : text)
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)

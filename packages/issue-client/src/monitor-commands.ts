@@ -248,7 +248,9 @@ export const MONITOR_COMMANDS: IssueCommand[] = [
   {
     name: 'add',
     summary:
-      'Ask to be told: add <event> --on mine|children|subtree|issue:<ref>|session:<id>|repo|machine:<name>|plan [--where key=value]… [--every 30m] [--group 2m] [--once] [--until <time or span>] [--wake] [--note "…"]. Notices are gathered for 20 seconds; --group sets another time. --wake wakes you when you sleep; without it a notice waits for your next turn. The command.* events take --run "<command>" [--machine <name>] [--folder <path>], and start once your person approves exactly that. A person adds --for session:<id>|issue:<ref>, and --notify for a phone notification.',
+      'Ask to be told: add <event> --on mine|children|subtree|issue:<ref>|session:<id>|repo|machine:<name>|plan [--where key=value]… [--every 30m] [--group 2m] [--once] [--until <time or span>] [--wake] [--note "…"]. Notices are gathered for 20 seconds; --group sets another time. --wake wakes you when you sleep; without it a notice waits for your next turn. The command.* events take --run "<command>" [--machine <name>] [--folder <path>], and start once your person approves exactly that. A repeating timer that wakes you ends after 24 hours at most, or with your task, and says so.',
+    personSummary:
+      'Name one of your sessions or tasks with --for session:<id>|issue:<ref>. --notify sends a phone notification.',
     args: z.strictObject({
       event: z.string().min(1),
       on: z.string().min(1).optional(),
@@ -295,7 +297,12 @@ export const MONITOR_COMMANDS: IssueCommand[] = [
         entry.family === 'command'
           ? `\nIt runs once your person approves the command in Podium; see: podium monitor show ${monitor.id}`
           : ''
-      return { text: `watching ${monitorText(monitor)}${waits}`, data: monitor }
+      // The server gives an agent's repeating timer an end that was not asked for.
+      const ends =
+        event === 'timer.every' && monitor.createdBySessionId && monitor.expiresAt
+          ? `\nIt ends at ${monitor.expiresAt}, or when your task is finished. One last notice says so.`
+          : ''
+      return { text: `watching ${monitorText(monitor)}${ends}${waits}`, data: monitor }
     },
   },
   {

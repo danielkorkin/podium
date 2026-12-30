@@ -20,8 +20,9 @@ import { type MonitorNoticeRow, TEST_OCCURRENCE } from '../../store/monitors'
 import type { JobOutcome } from '../jobs/kinds'
 import type { MessageDeliveryService } from '../messages/service'
 import type { SessionFacts } from '../sessions/facts'
+import { tellsItsEnd } from './agent-timer'
 import { isExpired } from './engine'
-import { PAUSED_OCCURRENCE } from './occurrence'
+import { ENDED_OCCURRENCE, ENDED_WITH_TASK, PAUSED_OCCURRENCE } from './occurrence'
 import { watchRefusal } from './rights'
 import {
   type ResolvedSubscriber,
@@ -92,7 +93,9 @@ export async function deliverDue(
     }
     const sent = subscriber ? await sendTo(deps, subscriber, told) : new Set<MonitorNoticeRow>()
     for (const { notice, monitor } of told) {
-      if (!monitor.deliverNotify || subscriber?.userId === undefined) continue
+      // The phone is the person's to ask for: an agent's old monitor that did rings it no more.
+      if (!monitor.deliverNotify || monitor.createdBySessionId || subscriber?.userId === undefined)
+        continue
       sent.add(notice)
       await store.events.appendEvent({
         ts: iso,
@@ -122,12 +125,18 @@ export async function deliverDue(
         monitors.delete(monitor.id)
       }
   }
-  // A monitor that is over goes, once what it saved before its end is sent.
-  const over = [...monitors.values()].filter((m) => isExpired(m, now))
+  // A monitor that is over goes, once what it saved before its end is sent. One that tells of its
+  // end goes with that notice, which its clock saves.
+  const ended = new Set(
+    rows.flatMap((n) => (n.occurrence.startsWith(ENDED_OCCURRENCE) ? [n.monitorId] : [])),
+  )
+  const over = [...monitors.values()].filter(
+    (m) => ended.has(m.id) || (isExpired(m, now) && !(m.enabled && tellsItsEnd(m))),
+  )
   const waiting = over.length ? await store.monitorNotices.windows([who.subscriberId]) : undefined
   for (const monitor of over) if (!waiting?.has(monitor.id)) await deps.removeMonitor(monitor.id)
   const ends = [...monitors.values()].flatMap((m) =>
-    m.expiresAt && !isExpired(m, now) ? [Date.parse(m.expiresAt)] : [],
+    m.expiresAt && !isExpired(m, now) && !ended.has(m.id) ? [Date.parse(m.expiresAt)] : [],
   )
   await store.monitorNotices.prune(who.subscriberId, new Date(now - NOTICE_KEEP_MS).toISOString())
   return { outcome: await nextRun(deps, who.subscriberId, rows.length === limit, ends), pushes }
@@ -172,7 +181,11 @@ async function sendTo(
         kind: 'notification',
         urgency: 'next-turn',
         // `wait` stays with a sleeping session until its next turn; `wake` starts one.
-        lifecycle: its.some(({ monitor }) => monitor.wake) ? 'wake' : 'wait',
+        lifecycle: its.some(
+          ({ monitor, notice }) => monitor.wake && notice.occurrence !== ENDED_WITH_TASK,
+        )
+          ? 'wake'
+          : 'wait',
         body: noticeBody(its),
       },
     )

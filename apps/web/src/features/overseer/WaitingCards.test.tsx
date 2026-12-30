@@ -46,6 +46,17 @@ describe('what waits for the person (POD-165)', () => {
     expect(actions.openIssue).toHaveBeenCalledWith('i1')
   })
 
+  it('offers only the session for what can be answered only there', () => {
+    const model = overseer([
+      entry('e1', 'blocked', { onlyInSession: true, issueId: 'i1', sessionId: 's1' }),
+    ])
+    render(<WaitingCards screen={model} actions={actions} />)
+    expect(screen.queryByLabelText('Your answer')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open task' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open session' }))
+    expect(actions.openSession).toHaveBeenCalledWith('s1')
+  })
+
   it('keeps held items closed, and opens the one the page was opened at', () => {
     const model = overseer([entry('e1', 'held'), entry('e2', 'held')])
     render(<WaitingCards screen={model} actions={actions} />)

@@ -1647,13 +1647,16 @@ export function unsupportedAnswerReason(
   }
   if (row.kind === 'permission') {
     return (
-      'answering a permission prompt by keystroke is not shipped (POD-707): the native menu’s ' +
-      'ordinals vary per ask, so a denial can approve, and the always-allow rows must never be ' +
-      'pressed programmatically. Answer it at the terminal.'
+      'Podium cannot answer this permission prompt: the menu in the terminal differs from prompt ' +
+      'to prompt, so a refusal could approve. Answer it in the session’s terminal.'
     )
   }
   return null
 }
+
+/** Whether Podium can answer this prompt, so that a person or the overseer may be offered answers. */
+export const podiumCanAnswer = (row: Parameters<typeof unsupportedAnswerReason>[0]): boolean =>
+  unsupportedAnswerReason(row, { structuredDelivery: true }) === null
 
 /**
  * The typed answer → the string the delivery gate takes.

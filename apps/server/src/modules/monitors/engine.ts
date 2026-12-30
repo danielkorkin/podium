@@ -12,6 +12,7 @@ import {
   asIssueId,
   asSessionId,
   type IssueId,
+  isIssueClosed,
   MONITOR_GROUP_MS,
   MONITOR_HOURLY_NOTICES,
   type MonitorFacts,
@@ -24,8 +25,9 @@ import type { IssueRow, Subscription } from '../../store'
 import { type NewMonitorNotice, TEST_OCCURRENCE } from '../../store/monitors'
 import { scheduleJob } from '../jobs/schedule'
 import type { SessionFacts } from '../sessions/facts'
+import { tellsItsEnd } from './agent-timer'
 import { deliveryKey, MONITOR_DELIVERY_JOB } from './delivery-job-ref'
-import type { MonitorOccurrence } from './occurrence'
+import { ENDED_OCCURRENCE, ENDED_WITH_TASK, type MonitorOccurrence } from './occurrence'
 import { canBeTold, type SubscriberReads } from './subscriber'
 
 const HOUR_MS = 60 * 60_000
@@ -90,18 +92,52 @@ export class MonitorEngine {
     return session && canBeTold(session) ? monitor : undefined
   }
 
+  /** A monitor that has just ended and says so (`agent-timer.ts`), and why. One whose session has
+   *  exited says it when that session runs again. */
+  async ending(
+    monitorId: string,
+  ): Promise<{ monitor: Subscription; why: 'time' | 'task' } | undefined> {
+    const monitor = await this.deps.store.events.getSubscription(monitorId)
+    if (!monitor?.enabled || !tellsItsEnd(monitor)) return undefined
+    const [session] = await this.deps.sessionsByIds([asSessionId(monitor.subscriberId)])
+    if (!session || !canBeTold(session)) return undefined
+    const issue = session.issueId ? await this.deps.issue(session.issueId) : undefined
+    if (issue && isIssueClosed(issue)) return { monitor, why: 'task' }
+    return isExpired(monitor, this.deps.now()) ? { monitor, why: 'time' } : undefined
+  }
+
+  /** The last notice of a monitor. In the caller's transaction. */
+  async tellEnd(monitor: Subscription, why: 'time' | 'task'): Promise<void> {
+    const again = `podium monitor add timer.every --every ${monitor.filter?.every} --wake`
+    await this.sendNow(
+      monitor,
+      why === 'task' ? ENDED_WITH_TASK : `${ENDED_OCCURRENCE}time`,
+      why === 'task'
+        ? 'this timer has ended, because your task is finished'
+        : `this timer has ended and does not come again. If you still need it: ${again}`,
+    )
+  }
+
   /** Send a sample notice of `monitor` now, the way a real one comes. In the caller's transaction. */
   async test(monitor: Subscription): Promise<void> {
+    await this.sendNow(
+      monitor,
+      `${TEST_OCCURRENCE}${randomUUID()}`,
+      'this is a test; nothing happened',
+    )
+  }
+
+  private async sendNow(monitor: Subscription, occurrence: string, text: string): Promise<void> {
     const { store } = this.deps
     const now = this.deps.now()
     const at = new Date(now).toISOString()
     await store.monitorNotices.add({
       monitorId: monitor.id,
-      occurrence: `${TEST_OCCURRENCE}${randomUUID()}`,
+      occurrence,
       subscriberKind: monitor.subscriberKind,
       subscriberId: monitor.subscriberId,
       event: monitor.event,
-      text: 'this is a test; nothing happened',
+      text,
       privateToUserId: null,
       sessionId: null,
       issueId: null,

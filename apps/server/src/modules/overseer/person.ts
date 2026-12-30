@@ -24,12 +24,12 @@ import { derivedEffectId, derivedMessageId } from '../../message-ids'
 import type { SessionStore } from '../../store'
 import type { OverseerEntryRow, OverseerRunRow } from '../../store/overseer'
 import { isAwayNow } from '../away/actor'
-import { answerFrom, choicesOfSpec } from '../away/prompts'
+import { answerFrom, choicesOfSpec, firstLine } from '../away/prompts'
 import { overseerEntryWireOf } from '../away/records'
 import { troubleOf } from '../away/watch-state'
 import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
 import { resolveAnswerText } from '../interactions/answers'
-import { unsupportedAnswerReason } from '../interactions/service'
+import { podiumCanAnswer } from '../interactions/service'
 import { SyncWriteRefused } from '../sync-write/entry'
 
 /** What the person wrote while no run was open, for the next overseer; empty or absent: nothing. */
@@ -252,8 +252,13 @@ async function answerPrompt(
   }
   const ask = await store.interactions.get(promptId)
   if (!ask) throw conflict(GONE)
-  const cannot = unsupportedAnswerReason(ask, { structuredDelivery: true })
-  if (cannot) throw conflict(cannot)
+  if (!podiumCanAnswer(ask)) {
+    const session = await store.sessions.getSession(ask.sessionId)
+    const name = firstLine(session?.name || session?.title || '', 80)
+    throw conflict(
+      `it can be answered only in the session itself: ${name ? `“${name}” (${ask.sessionId})` : ask.sessionId}`,
+    )
+  }
   const spec = { kind: ask.kind, payload: ask.payload } as InteractionAskSpec
   // An option of the item, as `holdPrompt` wrote it, or the words every client may use.
   const lists = choicesOfSpec(spec)

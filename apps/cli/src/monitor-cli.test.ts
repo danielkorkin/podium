@@ -53,6 +53,24 @@ describe('podium monitor', () => {
     ])
   })
 
+  it('leaves what only a person may do out of an agent’s help', async () => {
+    const help = async (agent: boolean) =>
+      (await runMonitorCli(['add', '--help'], client().trpc, agent)).text
+    expect(await help(false)).toContain('--notify')
+    expect(await help(true)).not.toMatch(/--notify|phone/)
+    expect((await runMonitorCli([], client().trpc, true)).text).not.toContain('--notify')
+  })
+
+  it('says when an agent’s waking timer ends', async () => {
+    const c = client()
+    const expiresAt = '2026-01-02T00:00:00.000Z'
+    c.add.mockResolvedValueOnce(
+      row({ event: 'timer.every', wake: true, createdBySessionId: 'ses_1', expiresAt }),
+    )
+    const added = await runMonitorCli(['add', 'timer.every', '--every', '30m', '--wake'], c.trpc)
+    expect(added.text).toContain(`It ends at ${expiresAt}`)
+  })
+
   it('adds a monitor from its flags, a filter given twice taking either value', async () => {
     const c = client()
     const argv =

@@ -46,7 +46,9 @@ included. For each kind you choose: Podium **accepts** the recommended option, t
   hold that kind.
 - **What the Overseer leaves undecided is held.** It is reminded after 10 minutes and has 10 more.
   Nothing is accepted because time ran out.
-- **A prompt that only the session's terminal can answer is held.**
+- **A prompt that only the session's terminal can answer is held**, whatever you chose. The card then
+  offers no answers, only **Open session**. The tool permissions of an agent in its own terminal, such
+  as Claude Code's, are of this kind.
 
 Nobody answers the menu of a used-up plan (the session waits for the reset), a Concertmaster's
 questions, or Podium's own requests for your approval.
@@ -114,6 +116,8 @@ Press an answer on the card, or write your own. An answer to a prompt goes to th
 anything else goes to the Overseer as your words. You can also write to the Overseer in the box below
 the log, and it replies in the log. What you write while away mode is off is kept for the next time.
 
+What an Overseer itself asks is never on this list, and its open prompts are closed when it ends.
+
 In a terminal:
 
 ```
@@ -124,6 +128,9 @@ podium away tell "leave the docs task for me"
 ```
 
 An agent may read `podium away status` and nothing more.
+
+An Overseer that was at work when Podium was updated from a version without this page goes on until your
+time away ends. `podium away status` says so, and that time has no log.
 
 ### On the phone
 

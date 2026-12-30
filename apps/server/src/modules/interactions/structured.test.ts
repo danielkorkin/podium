@@ -225,6 +225,6 @@ describe('the refusal predicate', () => {
         { kind: 'permission', answerable: 'keystroke-emulated' },
         { structuredDelivery: true },
       ),
-    ).toContain('POD-707')
+    ).toContain('Answer it in the session’s terminal')
   })
 })

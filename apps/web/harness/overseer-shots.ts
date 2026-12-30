@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test'
 const out = process.argv[2] ?? '/tmp/overseer-shots'
 const base = process.env.HARNESS_URL ?? 'http://localhost:55665'
 const SHOTS: readonly (readonly [name: string, path: string, width: number, height: number])[] = [
-  ...['present', 'leaving', 'away', 'blocked', 'starting', 'back'].map(
+  ...['present', 'leaving', 'away', 'blocked', 'terminal', 'starting', 'back'].map(
     (scene) => [scene, `overseer.html?scene=${scene}`, 1140, 860] as const,
   ),
   ['back-log', 'overseer.html?scene=back&log', 1140, 860],

@@ -20,6 +20,7 @@ Don't poll another task or session: add a monitor and end your turn. Podium tell
 | An agent is long in one turn, or commits nothing | `session.long_turn`, `session.no_commit` |
 | Too few agents work | `work.idle --on subtree --where below=2` |
 | Look again later | `timer.every --every 30m --once --wake --note "is the build done?"` |
+| Look again and again | `timer.every --every 30m --until 3h --wake` |
 | A fixed time comes | `timer.at --where at=2027-01-31T18:00Z --wake` |
 | Tests that Podium ran failed | `issue.tests:failed --on issue:POD-12` |
 | A task landed, or a branch moved | `issue.landed --on subtree`, `branch.moved --where branch=main` |
@@ -59,6 +60,11 @@ sessions.
 - Your monitors stop when your session exits and go on from then when it runs again. A parked session's
   stay on. They go when the session is deleted.
 - `timer.every` takes 5 minutes or more, a command 1 minute or more.
+- **A `timer.every` that wakes you always ends**: at `--until`, at most 24 hours ahead, and after 24 hours
+  without one. `add` says when. It also ends when your task is closed or done. One last notice says that
+  it ended and how to ask again. With `--once` it ends after its one notice instead.
+- **You cannot send a phone notification.** `--notify` is a person's, for their own monitors. Tell your
+  person in the normal way; the overseer has `podium overseer block`.
 - `branch.moved` follows only the branches that open tasks land on, in your machine's checkout.
 - `issue.landed` and `issue.tests` tell of merges and test runs that Podium made, not of `git merge` or a
   test command in a shell.

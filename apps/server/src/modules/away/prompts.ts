@@ -7,6 +7,7 @@
 import {
   type AwayPolicy,
   isUsageLimitText,
+  OVERSEER_ANSWER_IN_SESSION,
   type SessionId,
   type UserId,
   usageLimitStop,
@@ -19,7 +20,7 @@ import type { InteractionRow } from '../../store/interactions'
 import type { OverseerRunRow } from '../../store/overseer'
 import type { OfferRecord, SessionRow } from '../../store/types'
 import { describeAsk, resolveAnswerText } from '../interactions/answers'
-import { unsupportedAnswerReason } from '../interactions/service'
+import { podiumCanAnswer } from '../interactions/service'
 import {
   type AwayDecision,
   awayPolicyFrom,
@@ -126,9 +127,7 @@ export const ownPromptText = (row: SessionRow, ask: InteractionRow): string =>
     : KINDS[ask.kind]
 
 const onlyInTerminal = (ask: InteractionRow): AwayDecision | undefined =>
-  unsupportedAnswerReason(ask, { structuredDelivery: true }) === null
-    ? undefined
-    : { by: 'hold', why: 'It can only be answered in the session’s terminal.' }
+  podiumCanAnswer(ask) ? undefined : { by: 'hold', why: 'Podium has no way to answer it.' }
 
 /** The menu of a used-up plan: its rows can buy credits, and the session goes on at the reset
  *  (`sessions/after-limit.ts`). Nobody answers it for the person. */
@@ -155,7 +154,8 @@ export interface OpenPrompts {
 }
 
 /** Every open prompt and offer of this person's sessions. A parked session's offer waits as well.
- *  `running`: their sessions that run. The offers of `overseerId` and of an overseer are none. */
+ *  `running`: their sessions that run. What an overseer asks is never the person's: the prompts of
+ *  `overseerId` are here for Podium to answer, those of an earlier one and all offers are not. */
 export async function openPrompts(
   store: SessionStore,
   userId: UserId,
@@ -177,7 +177,7 @@ export async function openPrompts(
   const asking = new Set<string>()
   for (const ask of asks) {
     const row = rows.get(ask.sessionId)
-    if (!row) continue
+    if (!row || (row.role && row.id !== overseerId)) continue
     const prompt = { id: ask.id, row, ask }
     open.add(ask.id)
     asking.add(row.id)
@@ -281,7 +281,8 @@ export function promptText(prompt: AwayPrompt): string {
   return `${KINDS[spec.kind]}: ${onOneLine(describeAsk(spec), 600)}`
 }
 
-/** The answers there are, numbered from 1 as `--option` takes them; one list per question. */
+/** The answers there are, numbered from 1 as `--option` takes them; one list per question. None for
+ *  a prompt that nothing but its terminal can answer. */
 export function choicesOf(prompt: AwayPrompt): readonly (readonly string[])[] {
   if ('offer' in prompt)
     return [
@@ -289,7 +290,7 @@ export function choicesOf(prompt: AwayPrompt): readonly (readonly string[])[] {
         action.input ? `${action.label} (in your own words)` : action.label,
       ),
     ]
-  return choicesOfSpec(specOf(prompt.ask))
+  return podiumCanAnswer(prompt.ask) ? choicesOfSpec(specOf(prompt.ask)) : []
 }
 
 /** {@link choicesOf} for a prompt's own content. */
@@ -475,7 +476,10 @@ export async function holdPrompt(
       state: 'open',
       body: promptText(prompt),
       why,
-      needs: 'Your answer.',
+      needs:
+        'offer' in prompt || podiumCanAnswer(prompt.ask)
+          ? 'Your answer.'
+          : OVERSEER_ANSWER_IN_SESSION,
       // Several questions have no one list of answers.
       options: options.length === 1 ? (options[0] ?? null) : null,
       sessionId: prompt.row.id,

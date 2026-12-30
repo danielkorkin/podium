@@ -83,6 +83,13 @@ export const OverseerEntryWire = z.object({
 })
 export type OverseerEntryWire = z.infer<typeof OverseerEntryWire>
 
+/** What an entry needs when Podium has no way to answer its prompt: no answer can be given anywhere
+ *  but in the session itself. */
+export const OVERSEER_ANSWER_IN_SESSION = 'You can answer it only in the session itself.'
+
+export const isAnsweredInSession = (entry: Pick<OverseerEntryWire, 'needs'>): boolean =>
+  entry.needs === OVERSEER_ANSWER_IN_SESSION
+
 /** A run's or an entry's id: its time first, so ids in order are times in order. */
 export function overseerId(at: string, unique: string): string {
   return `${at}_${unique}`

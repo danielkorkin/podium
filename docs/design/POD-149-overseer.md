@@ -237,6 +237,12 @@ appears in no task list.
   minute and only while a monitor needs it. Podium holds no GitHub credential.
 - `machine.low` covers disk and memory (POD-160). Neither is stored, so the machine is asked every five
   minutes. A Mac's memory is left out: its reading always looks full.
+- A prompt Podium cannot answer (`podiumCanAnswer`) is held without options, and its item says that only
+  the session itself can answer it (`OVERSEER_ANSWER_IN_SESSION`); web and phone read
+  `OverseerEntryModel.onlyInSession` (POD-247).
+- An agent's `timer.every` with `--wake` has an end of at most 24 hours, set by the server, and ends with
+  its task; only a person's monitor may push (POD-247).
+- When an overseer ends or is replaced its open prompts are closed, and none is ever listed (POD-247).
 - The overseer's own prompts never become items (POD-247). Podium allows them once or refuses them; one
   it cannot answer, such as a permission dialog drawn by Claude's own terminal, makes the overseer stuck.
 - What the overseer was last told of the person's instructions, policy and end is kept as a digest in the

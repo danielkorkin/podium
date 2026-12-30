@@ -34,6 +34,7 @@ import { operatorIssueClient, workspaceExitCode } from './operator-client'
 import {
   type Away,
   awayLines,
+  BEFORE_UPDATE,
   entryLine,
   itemLines,
   type LogEntry,
@@ -240,7 +241,13 @@ export async function runAwayCli(argv: string[], client: AwayClient): Promise<st
       words()
       const since = args.since === undefined ? {} : { since: String(args.since) }
       const log = (await client.overseer.log.query(since)) as Log | null
-      if (!log) return shown(null, 'You have not been away yet.')
+      if (!log)
+        return shown(
+          null,
+          (await status()).overseer === BEFORE_UPDATE
+            ? 'This time away has no log: its overseer is from before the update and works until you are back.'
+            : 'You have not been away yet.',
+        )
       return shown(
         log,
         [

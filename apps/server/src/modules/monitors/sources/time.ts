@@ -25,6 +25,7 @@ import type { SessionRow, SessionStore, Subscription } from '../../../store'
 import type { SessionStatusPersisted } from '../../../store/types'
 import { type JobKindRef, jobKinds } from '../../jobs/kinds'
 import { scheduleJob } from '../../jobs/schedule'
+import { tellsItsEnd } from '../agent-timer'
 import { NOTICE_KEEP_MS } from '../delivery'
 import type { MonitorOccurrence, MonitorSource } from '../occurrence'
 import { type ResolvedSubscriber, resolveSubscriber } from '../subscriber'
@@ -88,6 +89,12 @@ function beatOf(monitor: Subscription, now: number): { beat: number; at: number;
   return { beat, at: start + beat * every, next: start + (beat + 1) * every }
 }
 
+/** Its next beat, or the end it has to tell of when that comes first. */
+const nextBeatOf = (monitor: Subscription, now: number): number => {
+  const { next } = beatOf(monitor, now)
+  return tellsItsEnd(monitor) ? Math.min(next, Date.parse(monitor.expiresAt as string)) : next
+}
+
 const timeOf = (monitor: Subscription): number => Date.parse(monitorSetting(monitor, 'at') ?? '')
 
 async function lookAtTime({ store, monitor, now }: Looking): Promise<Look> {
@@ -115,7 +122,7 @@ async function lookAtTime({ store, monitor, now }: Looking): Promise<Look> {
 }
 
 async function lookAtBeat({ monitor, now }: Looking): Promise<Look> {
-  const { beat, at, next } = beatOf(monitor, now)
+  const { beat, at } = beatOf(monitor, now)
   const facts = { name: `The timer that comes every ${monitorSetting(monitor, 'every')}` }
   // Beats that passed while the server was down are one.
   return {
@@ -130,7 +137,7 @@ async function lookAtBeat({ monitor, now }: Looking): Promise<Look> {
           },
         ]
       : [],
-    next,
+    next: nextBeatOf(monitor, now),
   }
 }
 
@@ -356,6 +363,9 @@ export const MONITOR_CLOCK_JOB_KIND = jobKinds.define({
     const services = await ctx.services?.()
     if (!store || !services) throw new Error(`${ctx.kind} runs where a workspace's services are`)
     const { engine, delivery } = services.monitors
+    const ending = await engine.ending(ctx.key)
+    if (ending)
+      return await ctx.commit(async () => await engine.tellEnd(ending.monitor, ending.why), 'done')
     const monitor = await engine.active(ctx.key)
     const look = monitor && LOOKS[monitor.event]
     if (!look) return 'done'
@@ -379,7 +389,7 @@ export const timeSource: MonitorSource = {
   started: async (store, monitor) => {
     const now = Date.now()
     let at = now
-    if (monitor.event === 'timer.every') at = beatOf(monitor, now).next
+    if (monitor.event === 'timer.every') at = nextBeatOf(monitor, now)
     if (monitor.event === 'timer.at') {
       at = timeOf(monitor)
       // It passed while its session was away. One that had passed when it was added is due at once.

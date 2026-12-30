@@ -2,7 +2,7 @@
  * WHAT `podium away` AND `podium overseer` SHOW (POD-164), on real rows, and a time away that ends by
  * itself: its rights, its handover and its log.
  */
-import { asUserId } from '@podium/model'
+import { asUserId, OVERSEER_ANSWER_IN_SESSION } from '@podium/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AWAY_UNTIL_PREFERENCE } from './modules/away/actor'
 import { HANDOVER_TAKES_MS } from './modules/away/away-mode'
@@ -185,6 +185,27 @@ describe('what a person sees', () => {
     }
   })
 
+  it('offers no answer to a prompt only its terminal can answer, and says where it is', async () => {
+    const f = await awayFixture()
+    const mine = await f.session('idle')
+    await f.ask(mine, 'ixn_1', permission('git status'), 'keystroke-emulated')
+    await f.away(true)
+    await f.look()
+    const [item] = (await personLog(f.store, f.me, {}))!.items
+    expect(item).toMatchObject({ kind: 'held', needs: OVERSEER_ANSWER_IN_SESSION })
+    expect(item?.options).toBeUndefined()
+    const sent = await f.submitAsPerson('overseer.answerItem', {
+      item: item!.entryId,
+      answer: 'Allow once',
+    })
+    const said = JSON.stringify(sent)
+    expect(said).toContain('only in the session itself')
+    expect(said).toContain(mine)
+    expect(said).not.toMatch(/POD-\d/)
+    // It waits as before.
+    expect((await personLog(f.store, f.me, {}))!.items).toHaveLength(1)
+  })
+
   it('tells the overseer the option, not its number', async () => {
     const f = await overseen()
     const left = await f.submit(f.overseer, 'overseer.block', {
@@ -196,6 +217,25 @@ describe('what a person sees', () => {
     await f.submitAsPerson('overseer.answerItem', { item, answer: '2' })
     const mail = await f.store.messages.listMessagesFor({ kind: 'session', id: f.overseer })
     expect(mail.some((one) => one.body === 'About “Which domain?”: example.org')).toBe(true)
+  })
+})
+
+describe('an overseer from before the update', () => {
+  it('is said to be one, for as long as it is there', async () => {
+    const f = await awayFixture()
+    const former = await f.session('working', true)
+    await f.away(true)
+    const presence = async () => (await awayStatus(f.store, f.me)).overseer
+    expect(await presence()).toBe('starting')
+    const { issueId } = (await f.store.sessions.getSession(former))!
+    await f.knows({
+      overseer: { sessionId: former, issueId: issueId!, starts: 1, startedAt: Date.now() },
+      reports: {},
+      prompts: {},
+    })
+    expect(await presence()).toBe('from before the update')
+    await f.exits(former)
+    expect(await presence()).toBe('starting')
   })
 })
 

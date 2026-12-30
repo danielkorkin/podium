@@ -38,7 +38,7 @@ import type {
   PinWire,
   TabOrderWire,
 } from '@podium/model'
-import { CHOOSING_AGENT_STAGE, isBuiltinHarnessKind } from '@podium/model'
+import { CHOOSING_AGENT_STAGE, isAnsweredInSession, isBuiltinHarnessKind } from '@podium/model'
 import {
   type ContextAvailability,
   type ContextCapability,
@@ -3003,6 +3003,10 @@ export class OverseerEntryModel extends EntityModel {
   /** It still waits for me. */
   @lazy get waits(): boolean {
     return this.state === 'open'
+  }
+  /** No answer can be given here: a screen offers only to open its session. */
+  @lazy get onlyInSession(): boolean {
+    return isAnsweredInSession(this)
   }
 }
 export interface OverseerEntryModel extends Readonly<OverseerEntryWire> {}

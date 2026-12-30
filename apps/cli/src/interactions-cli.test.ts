@@ -154,18 +154,18 @@ describe('podium interactions answer', () => {
   })
 
   it('surfaces the not-yet-supported refusal on a permission ask', async () => {
-    // POD-707. The operator has to be told to go to the terminal, not left
+    // The operator has to be told to go to the terminal, not left
     // believing the agent was unblocked.
     const { trpc } = client({
       answer: () => ({
         ok: false,
         reason: 'not-yet-supported',
-        detail: 'answering a permission prompt by keystroke is not shipped (POD-707)',
+        detail: 'Answer it in the session’s terminal.',
       }),
     })
     const r = await runInteractionsCommand(['answer', 'ixn_1', 'allow'], trpc)
     expect(r.exitCode).toBe(1)
-    expect(r.text).toContain('POD-707')
+    expect(r.text).toContain('in the session’s terminal')
   })
 
   it('joins an unquoted multi-word answer', async () => {

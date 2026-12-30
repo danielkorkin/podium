@@ -108,6 +108,8 @@ export interface IssueCommandResult {
 export interface IssueCommand {
   name: string
   summary: string
+  /** What only a person may do with it: no part of an agent's help. */
+  personSummary?: string
   args: z.ZodType
   /** Positional argv words mapped to these arg keys in order (flags still win),
    *  so `podium issue start 10` ≡ `podium issue start --id 10`. */
@@ -1626,10 +1628,10 @@ export const ISSUE_COMMANDS: IssueCommand[] = [
   {
     // Event subscriptions (Phase B): THIS agent asks to be told when an event fires.
     // subscription add <event> --source-kind relationship|issue|session --source-ref <ref>
-    //   [--nudge] [--notify] · subscription list · subscription remove <id>.
+    //   [--nudge] · subscription list · subscription remove <id>.
     name: 'subscription',
     summary:
-      'Subscribe THIS agent to events: subscription add <event> --source-kind relationship|issue|session --source-ref <ref> [--nudge] [--notify] · subscription list · subscription remove <id>. Events: issue.closed, issue.stage_changed:review, session.finished/errored/waiting, issue.mail (receive other people’s mail to that task as input; without it their task mail is only in the task’s mailbox). Relationship refs: my-children, my-subtree.',
+      'Subscribe THIS agent to events: subscription add <event> --source-kind relationship|issue|session --source-ref <ref> [--nudge] · subscription list · subscription remove <id>. Events: issue.closed, issue.stage_changed:review, session.finished/errored/waiting, issue.mail (receive other people’s mail to that task as input; without it their task mail is only in the task’s mailbox). Relationship refs: my-children, my-subtree.',
     args: z.strictObject({
       sub: z.enum(['add', 'remove', 'list']),
       ref: z.string().optional(),

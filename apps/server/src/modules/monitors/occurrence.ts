@@ -9,6 +9,11 @@ import type { SessionStore, Subscription } from '../../store'
  */
 export const PAUSED_OCCURRENCE = 'paused:'
 
+/** Starts the key of the last notice of a monitor that tells of its end; sent, it takes the monitor with it. */
+export const ENDED_OCCURRENCE = 'ended:'
+/** That end, when the agent's task was finished: no reason to wake the agent. */
+export const ENDED_WITH_TASK = `${ENDED_OCCURRENCE}task`
+
 /** One thing that happened, once. */
 export interface MonitorOccurrence {
   /** The catalogue name, without a `:<value>` suffix. */

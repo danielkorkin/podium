@@ -59,6 +59,7 @@ import type { InteractionRow } from '../../store/interactions'
 import type { OverseerEntryRow, OverseerRunRow } from '../../store/overseer'
 import type { IssueRow, OfferRecord } from '../../store/types'
 import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
+import { closeInteractionsOfSession } from '../interactions/session-ended'
 import type { JobRunContext } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
 import { endMonitorsOf } from '../monitors/delivery'
@@ -882,7 +883,6 @@ export class AwayLook {
     if (works) await overseerWorks(this.store, this.userId)
     let unheard: string[] = []
     if (stop) {
-      if (trouble?.kind === 'gone') await endMonitorsOf(this.services.monitors.delivery, stop.id)
       // What waits for it ends here: a message left open would wake it again.
       unheard = (await this.store.messages.listOpenBoundTo([stop.id]))
         .filter((message) => message.fromKind === 'operator')
@@ -892,6 +892,7 @@ export class AwayLook {
           await this.services.messages.failMessagesToRemovedSessions(scope, [stop.id]),
       })
       await this.store.sync.deleteQueuedMessagesForSession(stop.id)
+      await this.dismiss(stop.id)
       await this.wish(stop.id, 'stopped')
     }
     if (rescue && trouble) {
@@ -912,6 +913,12 @@ export class AwayLook {
       await this.tellOverseer(rescue.id, `stuck\u0000${now}`, stuckBody(trouble.why))
     }
     return unheard
+  }
+
+  /** An overseer that is done watches nothing and asks nobody anything any more. */
+  private async dismiss(sessionId: string): Promise<void> {
+    await endMonitorsOf(this.services.monitors.delivery, sessionId)
+    await closeInteractionsOfSession(this.store, sessionId as SessionId)
   }
 
   /** Stop or park a session, as Podium. */
@@ -969,7 +976,7 @@ export class AwayLook {
     )
     if (started === undefined) return undefined
     // The one it replaces is gone for good, and its monitors with it.
-    if (run.sessionId) await endMonitorsOf(this.services.monitors.delivery, run.sessionId)
+    if (run.sessionId) await this.dismiss(run.sessionId)
     await spawnThroughLaunchRecord(this.services.effects, this.services.away.writer, {
       sessionId,
       ownerUserId: this.userId,
@@ -1123,7 +1130,7 @@ export class AwayLook {
         'log',
       )
     await this.store.overseer.endRun(run.id, new Date(now).toISOString())
-    if (run.sessionId) await endMonitorsOf(this.services.monitors.delivery, run.sessionId)
+    if (run.sessionId) await this.dismiss(run.sessionId)
     const session = run.sessionId ? await this.store.sessions.getSession(run.sessionId) : undefined
     if (session === undefined || session.status === 'exited') return
     if (session.lifecycle?.desired === 'stopped') return

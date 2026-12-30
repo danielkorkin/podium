@@ -21,7 +21,7 @@
 
 import { readFileSync } from 'node:fs'
 import { makeRelayIssueClient } from '@podium/issue-client'
-import type { AwayPolicy, AwayPromptKind } from '@podium/model'
+import { type AwayPolicy, type AwayPromptKind, isAnsweredInSession } from '@podium/model'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { resolveAgentRelay } from '@podium/runtime/config'
 import { declareFlags, flagTable, parseFlags, withUnknownFlagAs } from './argv'
@@ -70,6 +70,7 @@ export interface LogEntry {
   readonly state?: string
   readonly answer?: string
   readonly why?: string
+  readonly needs?: string
   readonly options?: readonly string[]
   readonly sessionId?: string
 }
@@ -124,6 +125,7 @@ export const itemLines = (item: LogEntry): string[] => [
   ...(item.options?.length
     ? [`  ${item.options.map((option, n) => `${n + 1}) ${option}`).join('  ')}`]
     : []),
+  ...(isAnsweredInSession(item) ? [`  ${item.needs}`] : []),
 ]
 
 /** A moment where the reader is, with its zone. */
@@ -151,13 +153,20 @@ export const policyLine = ({ policy, thisTimePolicy }: Away): string =>
     .map((kind) => `${KINDS[kind]}=${policy[kind]}${thisTimePolicy[kind] ? ' (this time)' : ''}`)
     .join('  ')
 
+/** The overseer of a time away that began before Podium had runs and a log. */
+export const BEFORE_UPDATE = 'from before the update'
+
 /** The first lines of either status. */
 export const awayLines = (status: Away): string[] => [
   status.away
     ? `away mode: on${status.since ? ` since ${shownTime(status.since)}` : ''}, ${status.until ? `until ${shownTime(status.until)}` : 'until turned off'}`
     : 'away mode: off',
   `prompts: ${policyLine(status)}`,
-  ...(status.overseer === 'none' ? [] : [`overseer: ${status.overseer}`]),
+  ...(status.overseer === 'none'
+    ? []
+    : [
+        `overseer: ${status.overseer}${status.overseer === BEFORE_UPDATE ? '; it works until this time away ends' : ''}`,
+      ]),
 ]
 
 const ago = (iso: string, now = Date.now()): string => {

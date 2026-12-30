@@ -38,9 +38,10 @@ import { attributionOf, onBehalfOfUser } from '../../command-principal'
 import { checkIssueAccess, issueAuthTarget } from '../../issue-authz'
 import type { IssueMessageRow, Subscription } from '../../store'
 import { withReadScope } from '../../store/executor/read-scope'
-import { guardConnectionCommand } from '../assistant-connections/guard'
+import { overseesNow } from '../away/oversight'
 import { CONCERTMASTER_ASK_USER_REFUSAL } from '../concertmaster/briefing'
 import { checkMonitor, ownSourceRef } from '../monitors/add'
+import { agentMonitorEnd } from '../monitors/agent-timer'
 import { commandStateOf, revokeMonitorCommand } from '../monitors/sources/command'
 import { personOf } from '../project-commands/sync-write'
 import { artifactEffectCommitOf } from './artifact-effect-record'
@@ -2135,8 +2136,16 @@ const defs = {
       // (design §4.1, POD-6288). Agents always subscribe THEMSELVES, so an
       // agent-supplied subscriber is ignored, not an error.
       const human = personHuman(ctx)
-      const checked = checkMonitor(input, Date.now())
+      const now = Date.now()
+      const checked = checkMonitor(input, now)
       if (!checked.ok) throw new TRPCError(checked)
+      // The phone is the person's: an agent reports, and only the overseer's `block` may ring it.
+      if (human === undefined && input.deliver?.notify)
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message:
+            'only a person may have a monitor notify their phone. Leave --notify out, and tell your person in the normal way when it happens',
+        })
       let subscriber: { kind: 'session' | 'issue'; id: string }
       if (human !== undefined && input.subscriber) {
         subscriber = await ownSubscriberOrRefuse(ctx, input.subscriber, human)
@@ -2172,6 +2181,21 @@ const defs = {
         if (!own.ok) throw new TRPCError(own)
         sourceRef = own.value
       }
+      let { expiresAt } = checked.value
+      if (human === undefined) {
+        const { store } = monitorsOf(ctx).reads
+        const row = agent ? await store.sessions.getSession(agent) : undefined
+        const oversees =
+          row != null &&
+          (await overseesNow(store, {
+            sessionId: row.id,
+            role: row.role,
+            ownerUserId: row.ownerUserId,
+          }))
+        const end = oversees ? undefined : agentMonitorEnd(input, expiresAt, now)
+        if (end && !end.ok) throw new TRPCError(end)
+        if (end) expiresAt = end.value
+      }
       return await ctx.attention.subscriptionAdd(ctx.writer, {
         subscriberKind: subscriber.kind,
         subscriberId: subscriber.id,
@@ -2184,7 +2208,8 @@ const defs = {
         ...(input.once ? { once: true } : {}),
         ...(input.groupMs === undefined ? {} : { groupMs: input.groupMs }),
         ...(input.wake ? { wake: true } : {}),
-        ...checked.value,
+        ...(expiresAt ? { expiresAt } : {}),
+        ...(checked.value.note ? { note: checked.value.note } : {}),
         ...(agent ? { createdBySessionId: agent } : {}),
       })
     },

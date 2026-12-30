@@ -510,7 +510,7 @@ describe('InteractionService — answering', () => {
     const outcome = await answerAs(svc, id, 'allow')
     expect(outcome.ok).toBe(false)
     expect(outcome.ok === false && outcome.reason).toBe('not-yet-supported')
-    expect(outcome.detail).toContain('POD-707')
+    expect(outcome.detail).toContain('Answer it in the session’s terminal')
     expect(delivered).toEqual([])
     expect((await svc.listOpen()).map((i) => i.id)).toEqual([id])
     expect(await svc.get(id)).toMatchObject({ status: 'asked' })

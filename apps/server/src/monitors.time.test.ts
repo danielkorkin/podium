@@ -193,6 +193,91 @@ describe('timers', () => {
     expect((await f.clockOf(timer))?.dueAt).toBe(start + 70 * MINUTE)
   })
 
+  it('ends an agent’s waking timer at its end, with one last notice', async () => {
+    const f = await fixture()
+    const watcher = await f.session()
+    const start = f.now()
+    const timer = await f.monitor(watcher, {
+      ...TIMER,
+      event: 'timer.every',
+      filter: { every: '10m' },
+      wake: true,
+      createdBySessionId: watcher,
+      expiresAt: new Date(start + 15 * MINUTE).toISOString(),
+    })
+    f.pass(11 * MINUTE)
+    await f.look(timer)
+    expect(await f.told(timer)).toHaveLength(1)
+    // The end comes before the next beat.
+    expect((await f.clockOf(timer))?.dueAt).toBe(start + 15 * MINUTE)
+    await f.deliver(watcher)
+    f.pass(5 * MINUTE)
+    // The job that sends comes first: the monitor waits for its last word.
+    await f.deliver(watcher)
+    expect(await f.store.events.getSubscription(timer.id)).toBeDefined()
+    await f.look(timer)
+    await f.deliver(watcher)
+    expect(await f.store.events.getSubscription(timer.id)).toBeUndefined()
+    expect(await f.clockOf(timer)).toBeUndefined()
+    const mail = await f.store.messages.listMessagesFor({ kind: 'session', id: watcher })
+    const last = mail.filter((m) => m.body.includes('has ended'))
+    expect(last).toHaveLength(1)
+    expect(last[0]).toMatchObject({ lifecycle: 'wake' })
+    expect(last[0]?.body).toContain('podium monitor add timer.every --every 10m --wake')
+  })
+
+  it('ends it with the agent’s task, and does not wake the agent for that', async () => {
+    const f = await fixture()
+    const task = await f.task('Mine')
+    const watcher = await f.session({ issueId: asIssueId(task.id) })
+    const over = {
+      ...TIMER,
+      event: 'timer.every',
+      filter: { every: '10m' },
+      wake: true,
+      expiresAt: new Date(f.now() + 600 * MINUTE).toISOString(),
+    }
+    const timer = await f.monitor(watcher, { ...over, createdBySessionId: watcher })
+    const persons = await f.monitor(watcher, over)
+    await f.services.issues.crud.close(f.services.away.writer, task.id)
+    f.pass(11 * MINUTE)
+    // Closing stopped the session: nobody is there to tell.
+    await f.look(timer)
+    expect(await f.told(timer)).toEqual([])
+    await f.set(watcher, { status: 'live' })
+    const { timeSource } = await import('./modules/monitors/sources/time')
+    for (const one of [timer, persons]) {
+      await timeSource.started?.(f.store, one)
+      await f.look(one)
+    }
+    expect(await f.told(timer)).toEqual([expect.stringContaining('your task is finished')])
+    // A person's own keeps its rule.
+    expect(await f.told(persons)).toEqual([expect.stringContaining('is due')])
+    expect(await f.clockOf(timer)).toBeUndefined()
+    await f.remove(persons)
+    await f.deliver(watcher)
+    expect(await f.store.events.getSubscription(timer.id)).toBeUndefined()
+    const mail = await f.store.messages.listMessagesFor({ kind: 'session', id: watcher })
+    expect(mail.map((m) => m.lifecycle)).toEqual(['wait'])
+  })
+
+  it('gives one from before the rule its end when it is resumed', async () => {
+    const f = await fixture()
+    const watcher = await f.session()
+    const old = { ...TIMER, event: 'timer.every', filter: { every: '10m' }, wake: true }
+    const timer = await f.monitor(watcher, { ...old, createdBySessionId: watcher })
+    const persons = await f.monitor(watcher, old)
+    expect(timer.expiresAt).toBeUndefined()
+    for (const one of [timer, persons]) {
+      await f.enable(one, false)
+      await f.enable(one, true)
+    }
+    const end = (await f.store.events.getSubscription(timer.id))?.expiresAt
+    expect(Date.parse(end ?? '') - Date.now()).toBeGreaterThan(23 * 60 * MINUTE)
+    expect(Date.parse(end ?? '') - Date.now()).toBeLessThanOrEqual(24 * 60 * MINUTE)
+    expect((await f.store.events.getSubscription(persons.id))?.expiresAt).toBeUndefined()
+  })
+
   it('does not tell later of a time that passed while its session was away', async () => {
     const f = await fixture()
     const watcher = await f.session()

@@ -1,11 +1,11 @@
 // The Overseer's page (POD-165) in every state, its sidebar row, and the approval popup for a
 // command monitor. The real view model and models over rows of invented content.
-// /harness/overseer.html?theme=light|dark&scene=present|leaving|away|blocked|starting|back|row|approval
+// /harness/overseer.html?theme=light|dark&scene=present|leaving|away|blocked|terminal|starting|back|row|approval
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import { referenceView } from '@podium/client-graph/issue-reference'
 import { OverseerScreen } from '@podium/client-graph/overseer-screen'
-import { subscriptionRowId } from '@podium/model'
+import { OVERSEER_ANSWER_IN_SESSION, subscriptionRowId } from '@podium/model'
 import { overseerRowId } from '@podium/model/browser'
 import { reaction } from 'mobx'
 import type { JSX } from 'react'
@@ -26,7 +26,7 @@ document.documentElement.classList.toggle('dark', params.get('theme') === 'dark'
 
 const ME = 'demo'
 setKnownRefPrefixes(['KEL'])
-const away = ['away', 'blocked', 'starting'].includes(scene)
+const away = ['away', 'blocked', 'terminal', 'starting'].includes(scene)
 const start = new Date()
 start.setDate(start.getDate() - 1)
 start.setHours(22, 40, 0, 0)
@@ -140,6 +140,14 @@ if (scene !== 'away') {
     options: ['Keep read access for 7 days', 'Lock right away'],
   })
 }
+if (scene === 'terminal')
+  entry(490, 'held', 'Tool permission: Bash: bun run build', {
+    state: 'open',
+    issueId: 'i21',
+    sessionId: 's21',
+    why: 'Podium has no way to answer it.',
+    needs: OVERSEER_ANSWER_IN_SESSION,
+  })
 const monitor = (id: string, event: string, value: object = {}) =>
   put('subscription', subscriptionRowId('session', 'overseer', id), {
     id: subscriptionRowId('session', 'overseer', id),
@@ -201,6 +209,7 @@ const screen = new OverseerScreen(
   ME,
 )
 if (scene === 'leaving') screen.startLeaving()
+if (scene === 'terminal') screen.focus(`e${count}`)
 if (params.has('log')) screen.setShowLog(true)
 const nothing = () => {}
 // The app's shell keeps every task chip live (RefMiniviewHost); the page is drawn without it here.

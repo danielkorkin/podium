@@ -58,7 +58,8 @@ const runningOf = async (store: SessionStore, person: UserId): Promise<SessionRo
 // ---------------------------------------------------------------------------
 
 /** `none`: the person is present. `stuck`: it hangs, and Podium replaces it if it does not go on.
- *  `gone`: there will be no other. */
+ *  `gone`: there will be no other. `from before the update`: one without a run or a log, which works
+ *  until this time away ends. */
 export type OverseerPresence =
   | 'none'
   | 'starting'
@@ -67,6 +68,7 @@ export type OverseerPresence =
   | 'waiting for its plan'
   | 'handing over'
   | 'gone'
+  | 'from before the update'
 
 export interface AwayStatus {
   readonly person: UserId
@@ -86,10 +88,18 @@ export interface AwayStatus {
 
 async function presenceOf(
   store: SessionStore,
+  person: UserId,
   away: boolean,
   run: OverseerRunRow | undefined,
 ): Promise<OverseerPresence> {
-  if (run === undefined) return away ? 'starting' : 'none'
+  if (run === undefined) {
+    if (!away) return 'none'
+    const former = (await awayWatchOf(store, person))?.overseer
+    const session = former && (await store.sessions.getSession(former.sessionId))
+    return session && session.status !== 'exited' && !session.deletedAt
+      ? 'from before the update'
+      : 'starting'
+  }
   if (run.handoverAskedAt !== null || !away) return 'handing over'
   const trouble = await troubleOf(store, run.ownerUserId, run.id)
   if (trouble) return trouble.kind === 'plan' ? 'waiting for its plan' : trouble.kind
@@ -119,7 +129,7 @@ async function awayAnd(store: SessionStore, person: UserId) {
     ...(away && typeof until === 'string' && until ? { until } : {}),
     policy: await awayPolicyOf(store, person),
     thisTimePolicy: typeof thisTime === 'object' && thisTime !== null ? thisTime : {},
-    overseer: await presenceOf(store, away, run),
+    overseer: await presenceOf(store, person, away, run),
     waiting: items.length,
   }
   return { status, run, items, chosen }

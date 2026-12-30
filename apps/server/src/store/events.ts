@@ -969,6 +969,15 @@ const setSubscriptionEnabledById = prepared((db, t) =>
   ).prepare(),
 )
 
+const setSubscriptionEndById = prepared((db, t) =>
+  captureWrite(
+    db
+      .update(t.subscriptions)
+      .set({ expiresAt: sql.placeholder('expiresAt') })
+      .where(inWorkspace(t.subscriptions, eq(t.subscriptions.id, param(t.subscriptions.id, 'id')))),
+  ).prepare(),
+)
+
 /** Subscriptions by id, for building `subscription` records by id (POD-6763). */
 const subscriptionsOfIds = preparedFamily((db, t, size: number) =>
   db
@@ -1859,6 +1868,10 @@ export class EventsRepository {
   async setSubscriptionEnabled(id: string, enabled: boolean): Promise<boolean> {
     const r = await setSubscriptionEnabledById(this.db).run({ id, enabled })
     return r.changes > 0
+  }
+
+  async setSubscriptionEnd(id: string, expiresAt: string): Promise<void> {
+    await setSubscriptionEndById(this.db).run({ id, expiresAt })
   }
 
   /** {@link getSubscription} for many ids, one read per 500 (POD-6763). */

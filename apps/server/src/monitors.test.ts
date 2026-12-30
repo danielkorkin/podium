@@ -580,6 +580,70 @@ describe('monitors: brakes', () => {
 })
 
 describe('monitors: rights', () => {
+  it('ends an agent’s waking timer within a day, and a person’s only when they say so', async () => {
+    const f = await fixture()
+    const home = await f.task('Home')
+    const watcher = await f.session(home.id)
+    const agent = f.agent(watcher, home.id)
+    const timer = {
+      event: 'timer.every',
+      source: { kind: 'none' as const, ref: '' },
+      filter: { every: '30m' },
+      wake: true,
+    }
+    const inHours = (hours: number) => new Date(Date.now() + hours * 60 * MINUTE).toISOString()
+    const given = await agent.issues.subscriptionAdd(timer)
+    const ahead = Date.parse(given.expiresAt ?? '') - Date.now()
+    expect(ahead).toBeGreaterThan(23 * 60 * MINUTE)
+    expect(ahead).toBeLessThanOrEqual(24 * 60 * MINUTE)
+    const two = inHours(2)
+    expect((await agent.issues.subscriptionAdd({ ...timer, expiresAt: two })).expiresAt).toBe(two)
+    await expect(
+      agent.issues.subscriptionAdd({ ...timer, expiresAt: inHours(48) }),
+    ).rejects.toThrow(/at most 24 hours/)
+    await expect(
+      agent.issues.subscriptionAdd({ ...timer, filter: { every: '30h' } }),
+    ).rejects.toThrow(/before it comes once/)
+    // It ends by itself, or wakes nobody.
+    for (const over of [{ once: true }, { wake: false }])
+      expect((await agent.issues.subscriptionAdd({ ...timer, ...over })).expiresAt).toBeUndefined()
+    const subscriber = { kind: 'session' as const, id: watcher }
+    expect(
+      (await f.person.issues.subscriptionAdd({ ...timer, subscriber })).expiresAt,
+    ).toBeUndefined()
+  })
+
+  it('rings the phone for a person only, an agent’s old monitor included', async () => {
+    const f = await fixture()
+    const [home, target] = [await f.task('Home'), await f.task('Target', undefined)]
+    const watcher = await f.session(home.id)
+    const wanted = {
+      event: 'issue.closed',
+      source: { kind: 'issue' as const, ref: home.id },
+      deliver: { notify: true },
+    }
+    await expect(f.agent(watcher, home.id).issues.subscriptionAdd(wanted)).rejects.toThrow(
+      /only a person.*tell your person/,
+    )
+    const subscriber = { kind: 'session' as const, id: watcher }
+    expect(await f.person.issues.subscriptionAdd({ ...wanted, subscriber })).toMatchObject({
+      deliverNotify: true,
+    })
+    await f.monitor(watcher, {
+      event: 'issue.closed',
+      sourceKind: 'issue',
+      sourceRef: target.id,
+      deliverNotify: true,
+      createdBySessionId: watcher,
+    })
+    await f.services.issues.crud.close(f.writer, target.id)
+    await f.poll()
+    f.pass(MINUTE)
+    await f.deliver(watcher)
+    expect(await f.mail(watcher)).toHaveLength(1)
+    expect(f.pushed).toEqual([])
+  })
+
   it('lets a person watch all of their own work, and no agent yet', async () => {
     const f = await fixture()
     const home = await f.task('Home')
