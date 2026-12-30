@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event'
 import { autorun } from 'mobx'
 import { createRef } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 import { fixtureRuntimeRender } from '@/test-support/fixture-runtime-render'
 import { FlightDeckFullCoordinator } from './FlightDeckFullSeats'
 import {
@@ -537,7 +538,7 @@ it('opens Error and Needs you by default and keeps empty leaves free of fold con
   const capture = process.env['PODIUM_V6_REVIEW_HTML']
   if (capture) {
     fireEvent.click(within(f.agent()).getByRole('button', { name: /1 native/ }))
-    const css = readFileSync('src/styles.css', 'utf8').split('/* Full flight deck v6.')[1]
+    const css = readAppStyles().split('/* Full flight deck v6.')[1]
     const tokens = readFileSync('src/index.css', 'utf8')
       .split('[data-theme="podium"].dark {')[1]
       ?.split('}')[0]

@@ -237,7 +237,7 @@ export function JsonFilePanel({
         <span
           id={saveFeedbackId}
           role={doc.saveFeedback?.kind === 'error' ? 'alert' : 'status'}
-          className={`w-20 truncate text-right text-[10px] ${
+          className={`w-20 truncate text-right text-[11px] ${
             doc.saveFeedback?.kind === 'error' ? 'text-destructive' : 'text-success'
           }`}
           title={doc.saveFeedback?.message}
@@ -275,7 +275,7 @@ export function JsonFilePanel({
       {doc.status === 'error' ? (
         <FileReadError doc={doc} />
       ) : doc.status === 'loading' ? (
-        <div className="p-4 text-sm text-muted-foreground/60">Loading…</div>
+        <div className="p-4 text-sm text-text-dim">Loading…</div>
       ) : (
         <>
           <JsonStrip fault={json.fault} shape={json.shape} size={size} onGoToFault={goToFault} />
@@ -347,7 +347,7 @@ function JsonStrip({
           </button>
         </>
       )}
-      <span className="ml-auto flex-none text-muted-foreground/60">{size}</span>
+      <span className="ml-auto flex-none text-text-dim">{size}</span>
     </div>
   )
 }

@@ -127,7 +127,7 @@ function ThemeCards(): JSX.Element {
 /** Fixed swatches preview both palettes even when the surrounding theme changes. */
 function ThemePreview({ mode, selected }: { mode: ThemeMode; selected: boolean }): JSX.Element {
   const outline = selected
-    ? 'ring-2 ring-primary'
+    ? 'ring-2 ring-foreground'
     : 'ring-1 ring-border group-hover:ring-border-strong'
   if (mode === 'system')
     return (
@@ -152,14 +152,14 @@ function ThemePreview({ mode, selected }: { mode: ThemeMode; selected: boolean }
       <span
         className={`flex flex-col gap-[5px] px-[7px] py-[9px] ${dark ? 'bg-[#191a1e]' : 'bg-[#f4f3f0]'}`}
       >
-        <span className={`h-[5px] rounded ${line}`} />
-        <span className={`h-[5px] rounded ${line}`} />
-        <span className={`h-[5px] rounded ${line}`} />
+        <span className={`h-[5px] rounded-sm ${line}`} />
+        <span className={`h-[5px] rounded-sm ${line}`} />
+        <span className={`h-[5px] rounded-sm ${line}`} />
       </span>
       <span className={`flex flex-col gap-[5px] p-[9px] ${dark ? 'bg-[#23262d]' : 'bg-white'}`}>
-        <span className="h-[5px] w-2/5 rounded bg-[#d9b477]" />
-        <span className={`h-[5px] rounded ${line}`} />
-        <span className={`h-[5px] w-[70%] rounded ${line}`} />
+        <span className="h-[5px] w-2/5 rounded-sm bg-[#d9b477]" />
+        <span className={`h-[5px] rounded-sm ${line}`} />
+        <span className={`h-[5px] w-[70%] rounded-sm ${line}`} />
       </span>
     </span>
   )
@@ -231,7 +231,7 @@ function TerminalAppearanceRows(): JSX.Element {
           <input
             type="color"
             aria-label="Terminal background color"
-            className="size-6 cursor-pointer rounded border border-border bg-transparent p-0"
+            className="size-6 cursor-pointer rounded-sm border border-border bg-transparent p-0"
             value={background}
             onChange={(event) => {
               const next = event.target.value

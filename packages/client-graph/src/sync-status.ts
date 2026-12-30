@@ -83,9 +83,9 @@ export function syncReviewCount(signals: Pick<SyncSignals, 'refused' | 'undelive
   return signals.refused + signals.undelivered
 }
 
-/** "1 needs review", "3 need review". */
+/** "1 change not saved", "3 changes not saved": my own edits, not an agent's work. */
 export function reviewWords(count: number): string {
-  return `${count} ${count === 1 ? 'needs' : 'need'} review`
+  return `${count} ${count === 1 ? 'change' : 'changes'} not saved`
 }
 
 /**

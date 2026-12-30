@@ -7,6 +7,9 @@ import { closeSetupAgents, setupAgentsRequest } from '@/features/setup-agents/op
 
 const create = vi.fn(async () => ({}))
 const update = vi.fn(async () => ({}))
+vi.mock('@/features/workflows/target-picker', () => ({
+  TargetName: ({ kind, id }: { kind: string; id: string }) => `${kind} named ${id}`,
+}))
 vi.mock('@/app/header-data', () => ({ usePoolMachine: () => undefined }))
 vi.mock('@/features/issues/use-agent-fleet-options', () => ({
   useAgentFleet: () => ({
@@ -69,6 +72,19 @@ afterEach(() => {
   cleanup()
   closeSetupAgents()
   vi.clearAllMocks()
+})
+
+it('offers only what can run: no reactive kind and no word about it', () => {
+  render(
+    <NewAutomationDialog
+      trpc={{ automations: { create: { mutate: create }, update: { mutate: update } } } as never}
+      automation={null}
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  )
+  expect(screen.queryByRole('tab')).toBeNull()
+  expect(screen.queryByText(/reactive|not yet|coming soon/i)).toBeNull()
 })
 
 describe('NewAutomationDialog edit mode', () => {
@@ -171,7 +187,7 @@ describe('NewAutomationDialog edit mode', () => {
     const runAtInput = screen.getByLabelText('Run at') as HTMLInputElement
     expect(new Date(runAtInput.value).toISOString()).toBe(runAt)
     expect(screen.queryByLabelText('Cron expression')).toBeNull()
-    expect(screen.getByText('Explicit session target: sess_sleeping')).toBeTruthy()
+    expect(screen.getByText(/Continues the session “session named sess_sleeping”/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 

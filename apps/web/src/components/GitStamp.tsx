@@ -50,13 +50,13 @@ export function GitStamp({
   const showBranch = m.branch !== null
 
   if (m.kind === 'loading') {
-    // First probe in flight: shimmer skeleton in the same footprint so the
+    // First probe in flight: the branch in dim ink in the same footprint so the
     // header doesn't jump when the real stamp lands.
     return (
       <span
         data-testid="git-stamp-loading"
         title={m.title}
-        className={`inline-flex animate-pulse items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground/60 ${
+        className={`inline-flex items-center gap-1.5 font-mono text-[11px] text-text-dim ${
           density === 'chip'
             ? 'rounded-[6px] border surface-hairline-35 bg-background/50 px-2 py-1'
             : ''
@@ -72,7 +72,7 @@ export function GitStamp({
   const dot = (
     <span
       data-testid={`git-stamp-dot-${m.dot}`}
-      className={`size-[7px] flex-none rounded-full ${m.refreshing ? 'animate-pulse' : ''}`}
+      className={`size-[7px] flex-none rounded-full ${m.refreshing ? 'opacity-60' : ''}`}
       style={
         m.dot === 'clean'
           ? { background: 'var(--live)', border: '1px solid var(--live)' }
@@ -103,7 +103,7 @@ export function GitStamp({
         </span>
       )}
       {m.unpushed && <span className="text-warning">⇡</span>}
-      {m.note && <span className="text-muted-foreground/70">{m.note}</span>}
+      {m.note && <span className="text-text-dim">{m.note}</span>}
     </>
   )
 
@@ -112,7 +112,7 @@ export function GitStamp({
       <GitBranch
         size={density === 'panel' ? 13 : 11}
         aria-hidden="true"
-        className="flex-none text-muted-foreground/70"
+        className="flex-none text-text-faint"
       />
       {showBranch && (
         <span
@@ -137,7 +137,7 @@ export function GitStamp({
         data-density="chip"
         title={`${m.title} — open Git panel`}
         onClick={onClick}
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border surface-hairline-35 bg-background/50 px-2 py-1 font-mono text-[10.5px] leading-none transition-colors hover:surface-hairline-60 ${className}`}
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border surface-hairline-35 bg-background/50 px-2 py-1 font-mono text-[11px] leading-none transition-colors hover:surface-hairline-60 ${className}`}
       >
         {body}
       </button>
@@ -150,10 +150,10 @@ export function GitStamp({
       title={m.title}
       className={`inline-flex items-center gap-1.5 font-mono ${
         density === 'footer'
-          ? 'text-[10px]'
+          ? 'text-[11px]'
           : density === 'panel'
             ? 'flex-wrap text-[12.5px] leading-[1.35]'
-            : 'text-[10.5px]'
+            : 'text-[11px]'
       } ${density === 'panel' ? '' : 'leading-none'} ${className}`}
     >
       {body}

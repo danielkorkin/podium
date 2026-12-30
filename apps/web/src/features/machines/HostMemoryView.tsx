@@ -7,7 +7,6 @@ import type { IssueId, MachineId } from '@podium/model/browser'
 import { machinePathBasename } from '@podium/model/browser'
 import type { HostMemoryBreakdown as Breakdown } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
-import { Loader2 } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 import { usePoolHeaderMetrics, usePoolPanelMetric } from '@/app/header-data'
@@ -16,6 +15,7 @@ import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useIssueActionOutcome } from '@/features/issues/issue-action-ending'
 import { useClock } from '@/lib/clock-hooks'
@@ -191,7 +191,7 @@ function MemoryPanel({
   return (
     <>
       {data && (
-        <div className="px-3.5 pt-2.5 text-[11px] uppercase tracking-[0.04em] text-muted-foreground/70">
+        <div className="px-3.5 pt-2.5 text-[11px] uppercase tracking-[0.04em] text-text-dim">
           {data.hostname.toUpperCase()}
         </div>
       )}
@@ -203,13 +203,9 @@ function MemoryPanel({
           </div>
         </div>
       )}
-      {error && (
-        <div className="text-xs text-muted-foreground/70">
-          Could not load the breakdown: {error}
-        </div>
-      )}
+      {error && <div className="text-xs text-text-dim">Could not load the breakdown: {error}</div>}
       {!error && !data && (
-        <div className="text-xs text-muted-foreground/70">Loading the per-process breakdown…</div>
+        <div className="text-xs text-text-dim">Loading the per-process breakdown…</div>
       )}
       {data && (
         <BreakdownBody
@@ -270,7 +266,7 @@ function HibernationNote({
       <button
         data-pressable
         type="button"
-        className="cursor-pointer self-start border-0 bg-transparent p-0 text-left text-primary underline underline-offset-2 hover:no-underline"
+        className="cursor-pointer self-start border-0 bg-transparent p-0 text-left text-info underline underline-offset-2 hover:no-underline"
         onClick={onOpenSettings}
       >
         Idle sessions settings
@@ -302,18 +298,18 @@ function BreakdownBody({
         <span className="text-muted-foreground">{mem.pct}%</span>
       </div>
       <div className="flex h-1.5 overflow-hidden rounded-[3px] bg-secondary" role="presentation">
-        <span className="h-full bg-primary" style={{ width: seg(agentBytes) }} />
+        <span className="h-full bg-text-strong" style={{ width: seg(agentBytes) }} />
         <span className="h-full bg-success" style={{ width: seg(projectBytes) }} />
         <span className="h-full bg-border" style={{ width: seg(data.otherBytes) }} />
       </div>
       <div className="-mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-        <LegendSwatch className="bg-primary" label="Agents" />
+        <LegendSwatch className="bg-text-strong" label="Agents" />
         <LegendSwatch className="bg-success" label="Project processes" />
         <LegendSwatch className="bg-border" label="Other" />
       </div>
       {hibernationNote}
       {!data.supported && (
-        <div className="text-xs text-muted-foreground/70">
+        <div className="text-xs text-text-dim">
           This host can't attribute memory per process (no /proc) — totals only.
         </div>
       )}
@@ -366,11 +362,7 @@ function Section({
       <div className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground">
         {label}
       </div>
-      {children.length > 0 ? (
-        children
-      ) : (
-        <div className="text-xs text-muted-foreground/70">{empty}</div>
-      )}
+      {children.length > 0 ? children : <div className="text-xs text-text-dim">{empty}</div>}
     </div>
   )
 }
@@ -398,7 +390,7 @@ function Row({
     >
       <span className="overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
       {detail && (
-        <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-muted-foreground/70">
+        <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-text-dim">
           {detail}
         </span>
       )}
@@ -537,11 +529,11 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
       )}
       {!inventory ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+          <Spinner size={12} />
           <span>Reading git worktrees…</span>
         </div>
       ) : remaining.length === 0 && held.length === 0 && orphans.length === 0 ? (
-        <div className="text-xs text-muted-foreground/70">Nothing reclaimable on this machine.</div>
+        <div className="text-xs text-text-dim">Nothing reclaimable on this machine.</div>
       ) : (
         <>
           <div className="flex items-center justify-between gap-2">
@@ -584,16 +576,16 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
                 >
                   {c.title}
                 </label>
-                <span className="flex-none text-[11px] text-muted-foreground/70">
+                <span className="flex-none text-[11px] text-text-dim">
                   {c.protectedReason ?? (c.present ? 'on disk' : 'record only')}
                 </span>
-                <span className="flex-none text-[11px] text-muted-foreground/70 tabular-nums">
+                <span className="flex-none text-[11px] text-text-dim tabular-nums">
                   {ageDays(c.closedAt)}d
                 </span>
                 <button
                   data-pressable
                   type="button"
-                  className="flex-none cursor-pointer border-0 bg-transparent p-0 text-[11px] text-primary underline underline-offset-2 disabled:opacity-50 hover:no-underline"
+                  className="flex-none cursor-pointer border-0 bg-transparent p-0 text-[11px] text-info underline underline-offset-2 disabled:opacity-50 hover:no-underline"
                   disabled={busy || Boolean(c.protectedReason)}
                   aria-label={`Free ${c.title}`}
                   onClick={() => setConfirming([c.issueId])}
@@ -607,7 +599,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
       )}
       {busy && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+          <Spinner size={12} />
           <span>Freeing…</span>
         </div>
       )}
@@ -635,7 +627,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
           <div className="text-[11px] font-semibold tracking-[0.08em] text-warning uppercase">
             Unowned worktrees · {orphans.length}
           </div>
-          <p className="m-0 text-[11px] text-muted-foreground/70">
+          <p className="m-0 text-[11px] text-text-dim">
             Git reports these directories, but no issue claims them. They are never freed
             automatically.
           </p>
@@ -645,13 +637,11 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
                 <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
                   {machinePathBasename(orphan.path)}
                 </span>
-                <span className="text-[11px] text-muted-foreground/70">
-                  {orphan.branch ?? 'detached'}
-                </span>
+                <span className="text-[11px] text-text-dim">{orphan.branch ?? 'detached'}</span>
                 <button
                   data-pressable
                   type="button"
-                  className="text-[11px] text-primary underline underline-offset-2 hover:no-underline"
+                  className="text-[11px] text-info underline underline-offset-2 hover:no-underline"
                   onClick={() =>
                     setReviewingOrphan((current) => (current === orphan.path ? null : orphan.path))
                   }
@@ -667,7 +657,7 @@ function ReclaimPanel({ machineId }: { machineId?: MachineId }): JSX.Element {
         </div>
       )}
       {lifecycle && (
-        <p className="m-0 text-[11px] text-muted-foreground/70">
+        <p className="m-0 text-[11px] text-text-dim">
           Worktree GC: {lifecycle.worktreeGc.mode === 'off' ? 'off' : lifecycle.worktreeGc.mode} ·
           after {lifecycle.worktreeGc.afterDays} days
         </p>

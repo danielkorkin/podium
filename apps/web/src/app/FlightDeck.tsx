@@ -417,7 +417,7 @@ export function WhereTheWorkWent({
               type="button"
               data-testid="flight-departure"
               data-departure-issue={departure.issue.id}
-              className="flex min-h-[26px] w-full items-center gap-2 rounded-md pr-2 pl-1 text-left text-text-faint hover:bg-muted hover:text-text-dim"
+              className="flex min-h-[26px] w-full items-center gap-2 rounded-md pr-2 pl-1 text-left text-text-dim hover:bg-muted hover:text-text-dim"
               title={`${issueDisplayRef(departure.issue)} runs on its own · ${departure.state.label}`}
               onClick={() => onOpen(departure.issue)}
             >
@@ -723,7 +723,7 @@ export function ReviewSignpost({
     <SignpostBox
       testId="flight-review"
       icon={<Eye size={12} aria-hidden="true" />}
-      headline="Waiting for your review."
+      headline="Needs you · review"
       detail={`${hadAgent ? 'Its agent has stopped.' : 'No agent is on it.'} Check the work, then close the task or add an agent to continue.`}
       actions={
         <>
@@ -1119,7 +1119,7 @@ const DeckArchive = observer(function DeckArchive({
         type="button"
         data-testid="flight-archived-toggle"
         aria-expanded={archivedOpen}
-        className="shell-type-micro flex min-h-6 w-full items-center gap-1.5 rounded-md text-left font-mono text-text-faint hover:text-text-dim"
+        className="shell-type-micro flex min-h-6 w-full items-center gap-1.5 rounded-md text-left font-mono text-text-dim hover:text-text-dim"
         onClick={() => screen.setArchivedOpen(!archivedOpen)}
       >
         <Archive size={11} aria-hidden className="flex-none" />
@@ -1506,7 +1506,7 @@ export const FlightDeckContent = observer(function FlightDeckContent({
       <Button
         variant="ghost"
         size="icon-sm"
-        className="deck-eyebrow-chevron size-6 flex-none text-text-faint"
+        className="deck-eyebrow-chevron size-6 flex-none text-text-dim"
         aria-label="Collapse Flight Deck"
         title="Collapse Flight Deck"
         onClick={onCollapse}

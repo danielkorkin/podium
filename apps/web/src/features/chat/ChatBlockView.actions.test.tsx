@@ -1,11 +1,11 @@
 import './test-support/no-message-attachments'
-import { asSessionId, type TranscriptItem } from '@podium/model'
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { asSessionId, type TranscriptItem } from '@podium/model'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuoteInput } from '@/lib/quote/quote-sinks'
+import { readAppStyles } from '@/test-support/app-styles'
 import { ChatBlockView } from './ChatBlockView'
 
 // PER-MESSAGE ACTIONS (POD-376). Measured before this: zero buttons on zero
@@ -161,10 +161,7 @@ describe('per-message actions', () => {
 describe('the message foot’s two registers, in the stylesheet', () => {
   // Rules only: this file explains itself at length, and the prose names the
   // very selectors these assertions are about.
-  const css = readFileSync(resolve(import.meta.dirname, '../../styles.css'), 'utf8').replace(
-    /\/\*[\s\S]*?\*\//g,
-    '',
-  )
+  const css = readAppStyles().replace(/\/\*[\s\S]*?\*\//g, '')
   const block = (selector: string): string =>
     css.slice(css.indexOf(`\n${selector} {`)).split('}')[0] ?? ''
 

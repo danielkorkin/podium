@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // POD-3911: exercise the real pool after the provider-free action fixture.
 import '@/test-support/mock-pool-fixture'
@@ -37,7 +38,7 @@ vi.mock('@/app/store', () => {
     ({
       trpc: (api ??= {
         settings: {
-          get: { query: vi.fn(async () => ({ gitWorkflow: { } })) },
+          get: { query: vi.fn(async () => ({ gitWorkflow: {} })) },
         },
         issues: {
           events: { query: vi.fn(async () => []) },
@@ -130,6 +131,7 @@ describe('IssuePage agent-saved data', () => {
   it('renders long-form fields, checkpoints, panel data, lifecycle metadata, blockers, and mail', async () => {
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
 
     const longForm = screen.getByTestId('long-form-fields')
@@ -164,6 +166,7 @@ describe('IssuePage agent-saved data', () => {
   it('persists long-form edits and opens file artifacts', async () => {
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
 
     fireEvent.click(screen.getByText('All saved fields are visible.'))
@@ -216,6 +219,7 @@ describe('IssuePage agent-saved data', () => {
         onBack={vi.fn()}
         onNavigate={vi.fn()}
       />,
+      { wrapper: ConfirmProvider },
     )
 
     const status = within(screen.getByTestId('status-strip'))

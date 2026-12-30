@@ -95,10 +95,10 @@ export function PlanModeMenu({
                   aria-hidden="true"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12.5px] font-semibold text-text-strong">
+                  <span className="block type-primary font-semibold text-text-strong">
                     {choice.title}
                   </span>
-                  <span className="mt-0.5 block text-[11.5px] leading-[1.45] text-text-dim">
+                  <span className="mt-0.5 block type-secondary leading-[1.45] text-text-dim">
                     {choice.description}
                   </span>
                 </span>

@@ -21,8 +21,8 @@
  *    (its review or merge decision, a decision-type issue, an explicit
  *    needs-human flag). One known difference, kept on purpose: an open review
  *    alone asks on the sidebar row but not in the deck's task word, which asks
- *    for the offer posted with it (a deck rule for every task). A delegate's offer, its textual question, plan
- *    approval or interrupt, and a descendant task's own requests are for the
+ *    for the offer posted with it (a deck rule for every task). A delegate's offer, its textual question or plan
+ *    approval, and a descendant task's own requests are for the
  *    coordinator. A descendant's own requests stay on that descendant's row.
  *  - WORK rolls up from the whole sub-tree, read apart from any ask: a working
  *    delegate makes the task read Working while the coordinator idles, even if
@@ -42,7 +42,7 @@
  */
 
 import type { IdleVerdict } from '../entities/session'
-import { idleVerdictFinishedTurn, idleVerdictNeedsHuman } from './idle-verdict'
+import { idleVerdictAsksHuman, idleVerdictFinishedTurn } from './idle-verdict'
 
 /** The session facts the seat facts read; a stored row, a wire view and a model all fit. */
 export interface SeatSessionFacts {
@@ -95,10 +95,9 @@ export interface SeatAttention {
   readonly humanOnly: boolean
   /**
    * Any other request to a human: a standing offer (it outlives the process),
-   * or a stopped turn whose idle verdict needs the human (a question, plan
-   * approval, or an interrupt) while the process can still take the answer. A
-   * coordinator can answer these by mail, and an interrupt was the human's own
-   * act.
+   * or a stopped turn whose idle verdict asks the human (a question or a plan
+   * approval) while the process can still take the answer. A coordinator can
+   * answer these by mail. An interrupt asks nothing: it was the human's own act.
    */
   readonly ask: boolean
 }
@@ -157,7 +156,7 @@ export function seatAttention(session: SeatSessionFacts, pendingInteractions = 0
       Boolean(session.offer) ||
       (alive &&
         phase === 'idle' &&
-        idleVerdictNeedsHuman(session.agentState?.idle?.kind ?? undefined)),
+        idleVerdictAsksHuman(session.agentState?.idle?.kind ?? undefined)),
   }
 }
 

@@ -12,7 +12,7 @@ import { Cloud } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
-import { MENU_ITEM, MENU_SUBTEXT } from '@/lib/menu-surface'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
 
 export const CloudContext = createContext<{
@@ -117,20 +117,11 @@ export function useCloudHandoff() {
   }
 }
 
-/** Keep the login sentence legible in either handoff submenu. */
+/** The Cloud row of a handoff submenu, with the login sentence under it. */
 export function CloudHandoffItem({ hint, onSelect }: { hint?: string; onSelect: () => void }) {
   return (
-    <button
-      data-pressable
-      type="button"
-      role="menuitem"
-      className={`${MENU_ITEM} flex-col items-stretch gap-0.5`}
-      onClick={onSelect}
-    >
-      <span className="flex items-center gap-2">
-        <Cloud size={14} aria-hidden="true" /> Cloud · own sandbox
-      </span>
-      {hint && <span className={`${MENU_SUBTEXT} whitespace-normal`}>{hint}</span>}
-    </button>
+    <DropdownMenuItem description={hint} onClick={onSelect}>
+      <Cloud size={14} aria-hidden="true" /> Cloud · own sandbox
+    </DropdownMenuItem>
   )
 }

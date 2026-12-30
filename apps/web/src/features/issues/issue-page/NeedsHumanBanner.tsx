@@ -1,4 +1,3 @@
-import { issueObserver as observer } from './issue-observer'
 /**
  * THE NEEDS-HUMAN BANNER — a question that belongs to a PERSON (POD-646).
  *
@@ -21,11 +20,13 @@ import { issueObserver as observer } from './issue-observer'
  * shown when the attribution pair is absent — an older row genuinely knows only the
  * actor half, and showing one honest half beats fabricating the other.
  */
+import { needsYouLabel } from '@podium/model/browser'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { Button } from '@/components/ui/button'
 import type { IssuePageCommands } from '../issue-page-commands'
 import { AttributionPair } from './AttributionPair'
+import { issueObserver as observer } from './issue-observer'
 
 export const NeedsHumanBanner = observer(function NeedsHumanBanner({
   issue,
@@ -44,10 +45,10 @@ export const NeedsHumanBanner = observer(function NeedsHumanBanner({
       data-testid="needs-human"
     >
       <p className="font-medium text-[12px] text-amber-600 uppercase tracking-wide dark:text-amber-400">
-        Needs human
+        {needsYouLabel(issue.asked?.question ? 'answer' : 'decide')}
       </p>
       <p className="break-words text-[13px] text-foreground">
-        {asked?.question || 'Needs a human decision'}
+        {asked?.question || 'This task needs your decision'}
       </p>
       <NeedsHumanAsker issue={issue} />
       <Button

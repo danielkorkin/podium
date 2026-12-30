@@ -32,12 +32,14 @@
  *    data. {@link crossesOwnerBoundary} is the whole rule, and it is a pure
  *    function precisely so that claim is testable rather than asserted.
  */
+
 import type { IssueEdge } from '@podium/client-core/values'
 import type { IssueId } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
 import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/lib/hooks/use-confirm'
 import { PropertyMenu, type PropertyOption } from '@/lib/PropertyMenu'
 import { cn } from '@/lib/utils'
 import { edgeIssue, IssueEdgeLink } from './issue-edges'
@@ -73,7 +75,7 @@ export function crossesOwnerBoundary(
 /** The confirm copy for a cross-owner move. Exported for the same reason as the
  *  note: the test reads what ships. */
 export function crossOwnerConfirmMessage(target: IssueViewModel): string {
-  return `Move this issue under ${issueDisplayRef(target)}, which belongs to a different owner? Agents scoped to that subtree will be able to see this issue.`
+  return `${issueDisplayRef(target)} belongs to a different owner. Agents scoped to that subtree will be able to see this issue.`
 }
 
 export const IssueParentRow = observer(function IssueParentRow({
@@ -105,6 +107,7 @@ export const IssueParentRow = observer(function IssueParentRow({
   onNavigate: (id: IssueId) => void
 }): JSX.Element {
   const parent = edgeIssue(parentEdge)
+  const confirm = useConfirm()
   const hasParentRef = Boolean(issue.parentId) && parentEdge.render !== 'hidden'
 
   const select = (value: string): void => {
@@ -114,7 +117,15 @@ export const IssueParentRow = observer(function IssueParentRow({
     }
     const target = matesById.get(value)
     if (target && crossesOwnerBoundary(issue, target)) {
-      if (!window.confirm(crossOwnerConfirmMessage(target))) return
+      void confirm({
+        title: `Move under ${issueDisplayRef(target)}?`,
+        description: crossOwnerConfirmMessage(target),
+        confirmLabel: 'Move',
+        destructive: false,
+      }).then((ok) => {
+        if (ok) onSetParent(value as IssueId)
+      })
+      return
     }
     onSetParent(value as IssueId)
   }
@@ -156,14 +167,14 @@ export const IssueParentRow = observer(function IssueParentRow({
                 className={cn(
                   'h-7 shrink-0 gap-1 px-2 font-normal',
                   parent
-                    ? 'text-[13px] text-text-faint'
+                    ? 'text-[13px] text-text-dim'
                     : // EMPTY IS A PLACEHOLDER, NOT A VALUE (POD-1224). This read
                       // at the value tier — 13px in `muted-foreground`, across the
                       // full cell — so the loudest word in the band was the one
                       // saying there is nothing here. It now speaks at the same
                       // 12.5px faint the empty Relations band does, so the rail
                       // has ONE voice for "nothing set".
-                      'w-full justify-start text-[12.5px] text-text-faint',
+                      'w-full justify-start text-[12.5px] text-text-dim',
                 )}
               >
                 {parent ? 'Change' : 'None'}

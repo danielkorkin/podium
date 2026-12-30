@@ -340,15 +340,23 @@ describe('acceptance 4: sharing', () => {
     const view = mine({ label: 'My plan', type: 'anthropic.claude-token' })
     openDetail(view, deps)
     fireEvent.click(flow().getByRole('button', { name: 'Share…' }))
-    const who = flow().getByLabelText('Share with') as HTMLSelectElement
+    const pick = (label: string, option: string) => {
+      fireEvent.click(flow().getByRole('combobox', { name: label }))
+      const item = screen.getByRole('option', { name: option })
+      fireEvent.pointerDown(item)
+      fireEvent.click(item)
+    }
+    fireEvent.click(flow().getByRole('combobox', { name: 'Share with' }))
     // The grantee is a member or everyone; never me.
-    expect([...who.options].map((option) => option.textContent)).toEqual([
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Everyone in this workspace',
       'Ana',
       'Chen',
     ])
-    fireEvent.change(who, { target: { value: 'user:ana' } })
-    fireEvent.change(flow().getByLabelText('They may'), { target: { value: 'manage' } })
+    const ana = screen.getByRole('option', { name: 'Ana' })
+    fireEvent.pointerDown(ana)
+    fireEvent.click(ana)
+    pick('They may', 'Use, rename, renew, share and remove it')
     const share = flow().getByRole('button', { name: 'Share' })
     await tick(CREDENTIAL_SHARE_DISCLOSURE)
     expect(share).toHaveProperty('disabled', true)

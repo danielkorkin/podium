@@ -28,6 +28,7 @@ import {
   type SeatRole,
   type TaskWord,
   type TaskWords,
+  taskOwnAsks,
 } from '@podium/model'
 import type { GitRepositoryWire, MachineFacts } from '@podium/model/browser'
 import {
@@ -351,13 +352,15 @@ const ownCount = (name: Count) => (row: MissionDeckIssueModel) => {
     return crew.filter((session) => row.view.pool.sessionObject(session.sessionId).open).length
   if (name === 'working') return crew.filter((session) => row.works(session.sessionId)).length
   if (name === 'waiting') return crew.filter((session) => row.asks(session)).length
-  // As a delegate to a coordinated ancestor: its work and exceptions, none of the row's own requests.
+  // As a delegate to a coordinated ancestor: its work, its exceptions and the task's own requests.
   if (name === 'workingDelegated')
     return crew.filter((session) => row.works(session.sessionId, 'delegate')).length
   if (name === 'waitingDelegated')
     return crew.filter((session) => row.asks(session, 'delegate')).length
   if (name === 'needsYouDelegated')
-    return Number(crew.some((session) => row.asks(session, 'delegate')))
+    return Number(
+      taskOwnAsks(row.rulesIssue!) || crew.some((session) => row.asks(session, 'delegate')),
+    )
   return Number(
     row.coordinated
       ? issueNeedsHuman(row.rulesIssue!, crew, undefined, (session) => row.asks(session))
@@ -1935,6 +1938,7 @@ export class MissionViewReader {
       unmetDependency: this.waiting(issue).length > 0,
       coordinated: this.coordinated(issue),
       pendingInteractions: (id) => this.pool.sessionObject(id).openInteractions.count,
+      roleAbove: (id) => this.pool.sessionObject(id).roleAbove,
     })
   }
   /** POD-2171: the issue's coordinator seat is held by a live session, which may sit on an ancestor. */
@@ -2250,8 +2254,8 @@ export class MissionViewReader {
       return {
         kind: 'review',
         text: sessions.length
-          ? 'Waiting for your review · agent stopped'
-          : 'Waiting for your review · no agent on it',
+          ? 'Needs you · review · agent stopped'
+          : 'Needs you · review · no agent on it',
         attention: false,
       }
     if (issue.stage === 'planning' || issue.stage === 'backlog')

@@ -238,9 +238,9 @@ function AuditSkeleton(): JSX.Element {
             key={index}
             leading={<span className="block size-full rounded-lg bg-muted" aria-hidden="true" />}
             title={
-              <span className="block h-3 w-48 max-w-full rounded bg-muted" aria-hidden="true" />
+              <span className="block h-3 w-48 max-w-full rounded-sm bg-muted" aria-hidden="true" />
             }
-            trailing={<span className="block h-3 w-10 rounded bg-muted" aria-hidden="true" />}
+            trailing={<span className="block h-3 w-10 rounded-sm bg-muted" aria-hidden="true" />}
           />
         ))}
       </Section>

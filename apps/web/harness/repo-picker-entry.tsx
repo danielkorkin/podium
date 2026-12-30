@@ -29,7 +29,8 @@ document.documentElement.classList.toggle('dark', params.get('theme') !== 'light
 createRoot(document.getElementById('root') as HTMLElement).render(
   <div style={{ width: 760, height: 720, display: 'flex', background: 'var(--card)' }}>
     <RepoPickerModal
-      embedded
+      embedded={!params.has('dialog')}
+      onRenameFolder={async () => {}}
       onClose={() => {}}
       onPick={noop}
       onScan={noop}

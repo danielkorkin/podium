@@ -286,11 +286,7 @@ describe('UsageView loading', () => {
     pushUsage(null)
     await act(async () => {})
 
-    expect(
-      screen.getByText(
-        "Couldn't read usage from the daemon. It appears here as soon as the daemon answers.",
-      ),
-    ).toBeTruthy()
+    expect(screen.getByText(/Podium on this machine isn’t answering/)).toBeTruthy()
     // Nothing to retry: the next pushed value fills the sheet.
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 
@@ -303,12 +299,12 @@ describe('UsageView loading', () => {
     render(<UsageView onClose={() => {}} />)
     pushUsage({ buckets: [bucket()] })
     await act(async () => {})
-    expect(screen.queryByText(/LAST READ/)).toBeNull()
+    expect(screen.queryByText(/Last read/)).toBeNull()
 
     act(() => live.lost(Date.now()))
 
     expect(screen.getByText('claude-opus-5')).toBeTruthy()
-    expect(screen.getByText(/^LAST READ \d\d:\d\d$/)).toBeTruthy()
-    expect(screen.getByText(/^[A-Z]{3} \d\d – [A-Z]{3} \d\d · ROLLING$/)).toBeTruthy()
+    expect(screen.getByText(/^Last read \d\d:\d\d$/)).toBeTruthy()
+    expect(screen.getByText(/^[A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+$/)).toBeTruthy()
   })
 })

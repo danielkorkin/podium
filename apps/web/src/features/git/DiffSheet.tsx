@@ -7,6 +7,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppSheet } from '@/app/AppSheet'
 import type { Trpc } from '@/app/trpc'
+import { Spinner } from '@/components/ui/spinner'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
 import { DiffLines } from './DiffLines'
@@ -140,11 +141,7 @@ export function DiffSheet({
               disabled={refreshing}
               onClick={onRefresh}
             >
-              <RefreshCw
-                size={14}
-                className={refreshing ? 'animate-spin' : ''}
-                aria-hidden="true"
-              />
+              {refreshing ? <Spinner size={14} /> : <RefreshCw size={14} aria-hidden="true" />}
             </button>
           )}
         </span>

@@ -7,7 +7,7 @@ import {
 import { LOADING } from '@podium/client-graph'
 import type { WorklistIssue } from '@podium/client-graph/worklist/issue'
 import type { SidebarRowValues, SidebarTiming } from '@podium/client-graph/worklist/sidebar-row'
-import { issueStatusLabel } from '@podium/model/browser'
+import { issueStatusLabel, needsYouLabel } from '@podium/model/browser'
 
 /** The real row's displayed extension of ROW_DISPLAYED_FIELDS. Placement
  * keys, the raw roster and menu-only records do not repaint a flat mission. */
@@ -96,15 +96,15 @@ function formatIssueStatus(value: WorklistIssue | SidebarRowValues): string {
       working > 0
         ? `${working} working`
         : waiting > 0
-          ? `${waiting} waiting`
+          ? `${waiting} idle`
           : todo > 0
             ? `${todo} to do`
             : null
     return next ? `${progress} · ${next}` : progress
   }
   if (value.decision === 'merge')
-    return value.mergeCommits > 0 ? `ready to merge · ${value.mergeCommits}` : 'ready to merge'
-  if (value.decision === 'review') return 'needs review'
+    return `${needsYouLabel('approve').toLowerCase()} · ready to merge${value.mergeCommits > 0 ? ` · ${value.mergeCommits}` : ''}`
+  if (value.decision === 'review') return needsYouLabel('review').toLowerCase()
   if (value.continuation) return `${value.continuation.kind} · ${value.continuation.ref}`
   if (value.issue.blocked) return 'blocked'
   return issueStatusLabel(navigationIssue(value.issue)).toLowerCase()

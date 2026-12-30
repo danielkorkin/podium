@@ -305,7 +305,7 @@ function FoldedWorkRowInner({
           <NotSavedMark kind="issue" id={issue.id} />
           <span
             className={cn(
-              'work-row-meta flex-none font-mono tabular-nums text-text-faint',
+              'work-row-meta flex-none font-mono tabular-nums text-text-dim',
               onArchive && 'group-hover/closed:invisible group-focus-within/closed:invisible',
             )}
           >
@@ -321,7 +321,7 @@ function FoldedWorkRowInner({
             <span style={{ color: rowToneInk(voice.tone) }}>{voice.word}</span>
             <FoldMarker issue={issue} lane={lane} />
           </span>
-          <span className="work-row-ref flex-none font-mono tabular-nums text-text-faint">
+          <span className="work-row-ref flex-none font-mono tabular-nums text-text-dim">
             <span className="sr-only">{issueDisplayRef(issue)}</span>
             <span aria-hidden="true">{issueRefText(issue.seq)}</span>
           </span>
@@ -369,7 +369,7 @@ const FoldMarker = observer(function FoldMarker({
       : marker === 'merged'
         ? 'merged'
         : null
-  return sub ? <span className="text-text-faint">· {sub}</span> : null
+  return sub ? <span className="text-text-dim">· {sub}</span> : null
 })
 function FoldAge({ stamp }: { stamp: string }) {
   return (

@@ -1103,10 +1103,11 @@ describe('RefCard details strip', () => {
       },
     } as RefIssueLike)
     const text = container.textContent ?? ''
-    expect(text).toContain('Subissues')
+    // The epic's one progress count (POD-222), not its agent's own to-do list.
+    expect(text).toContain('Tasks2/4 done')
     expect(text).not.toContain('Agent status')
     expect(text).not.toContain('Card now shows')
-    expect(text).not.toContain('Tasks')
+    expect(text).not.toContain('0/1')
     expect(text).not.toContain('Artifacts')
   })
 })

@@ -8,7 +8,7 @@ import {
 } from '@podium/client-core/values'
 import type { HeaderAggregate } from '@podium/client-graph/header-views'
 import type { HostMetricsWire, MachineFacts, MachineId } from '@podium/model/browser'
-import { isMachineOfflineForLiveTerminal } from '@podium/model/browser'
+import { isMachineOfflineForLiveTerminal, needsYouCountLabel } from '@podium/model/browser'
 import { CircleArrowUp, Coffee, MemoryStick, Thermometer } from 'lucide-react'
 import type { JSX } from 'react'
 import { memo, Suspense, useState } from 'react'
@@ -103,7 +103,7 @@ export function HostIndicators({ compact = false }: { compact?: boolean }): JSX.
                   onClick={() => setInfo({ tab: 'memory', machineId: host.machineId })}
                 >
                   {showHostname && (
-                    <span className="max-w-[9ch] overflow-hidden text-ellipsis text-muted-foreground/70">
+                    <span className="max-w-[9ch] overflow-hidden text-ellipsis text-text-dim">
                       {host.hostname}
                     </span>
                   )}
@@ -196,7 +196,7 @@ const HeaderMachineChip = memo(function HeaderMachineChip({
   const agentTitleParts = [
     agents.title,
     phases.working > 0 || phases.idle > 0 || phases.waiting > 0
-      ? `${phases.working} working, ${phases.idle} idle, ${phases.waiting} waiting on you`
+      ? `${phases.working} working, ${phases.idle} idle, ${needsYouCountLabel(phases.waiting)}`
       : null,
   ].filter(Boolean)
   const aria = [

@@ -461,14 +461,12 @@ describe('IssueCompactControls', () => {
 
 describe('IssueDecisionBand', () => {
   it('names the decision when the issue needs a human', () => {
-    render(
-      <IssueDecisionBand
-        issue={makeIssue({ needsHuman: true, humanQuestion: 'Merge or send back?' })}
-      />,
-    )
+    const issue = makeIssue({ needsHuman: true, humanQuestion: 'Merge or send back?' })
+    mockIssues = [issue]
+    render(<IssueDecisionBand issue={issue} />)
 
     const band = screen.getByTestId('dock-decision-band')
-    expect(band.textContent).toContain('Needs you')
+    expect(band.textContent).toContain('Needs you · answer')
     expect(band.textContent).toContain('Merge or send back?')
   })
 

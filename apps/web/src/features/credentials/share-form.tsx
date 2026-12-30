@@ -11,10 +11,19 @@ import { asUserId, type CredentialShare, type CredentialView } from '@podium/mod
 import { type FormEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
 import { type CredentialDeps, errorText } from './credentials-deps'
 
 const EVERYONE = 'all-members'
+const VERBS = { use: 'Use it', manage: 'Use, rename, renew, share and remove it' } as const
 
 export function granteeText(share: CredentialShare, deps: CredentialDeps): string {
   return share.grantee === 'all-members'
@@ -71,40 +80,51 @@ export function ShareForm({
   return (
     <form
       aria-label={`Share ${view.label}`}
-      className="mt-2 mb-4 flex flex-col gap-3 border-l-2 border-border-strong py-2 pl-4"
+      className="mt-2 mb-4 flex flex-col gap-3 rounded-lg border border-border bg-wash p-3"
       onSubmit={(e) => void submit(e)}
     >
-      <label className="settings-label flex flex-col gap-1" htmlFor={`${id}-who`}>
-        Share with
-        <select
-          id={`${id}-who`}
-          className="h-8 max-w-72 rounded-md border border-border bg-background px-2 settings-prose"
+      <div className="flex max-w-72 flex-col gap-1.5">
+        <Label htmlFor={`${id}-who`}>Share with</Label>
+        <Select
+          items={{
+            [EVERYONE]: 'Everyone in this workspace',
+            ...Object.fromEntries(people.map((person) => [person.id, person.name])),
+          }}
           value={grantee}
           disabled={pending}
-          onChange={(event) => setGrantee(event.target.value)}
+          onValueChange={(next) => next && setGrantee(next)}
         >
-          <option value={EVERYONE}>Everyone in this workspace</option>
-          {people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          <SelectTrigger id={`${id}-who`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={EVERYONE}>Everyone in this workspace</SelectItem>
+            {people.map((person) => (
+              <SelectItem key={person.id} value={person.id}>
+                {person.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       {!everyone && (
-        <label className="settings-label flex flex-col gap-1" htmlFor={`${id}-verb`}>
-          They may
-          <select
-            id={`${id}-verb`}
-            className="h-8 max-w-72 rounded-md border border-border bg-background px-2 settings-prose"
+        <div className="flex max-w-72 flex-col gap-1.5">
+          <Label htmlFor={`${id}-verb`}>They may</Label>
+          <Select
+            items={VERBS}
             value={verb}
             disabled={pending}
-            onChange={(event) => setVerb(event.target.value as 'use' | 'manage')}
+            onValueChange={(next) => next && setVerb(next)}
           >
-            <option value="use">Use it</option>
-            <option value="manage">Use, rename, renew, share and remove it</option>
-          </select>
-        </label>
+            <SelectTrigger id={`${id}-verb`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="use">{VERBS.use}</SelectItem>
+              <SelectItem value="manage">{VERBS.manage}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       )}
       <label className="settings-prose flex items-start gap-2" htmlFor={`${id}-disclosure`}>
         <Checkbox

@@ -372,7 +372,7 @@ describe('ChatComposer, non-compact (the main chat)', () => {
     expect(well().className).not.toContain('focus-within:border-primary')
     expect(well().className).not.toContain('prompt-well')
     expect(ta.className).toContain('max-h-[150px]')
-    expect(ta.className).toContain('placeholder:text-text-faint')
+    expect(ta.className).toContain('placeholder:text-text-dim')
     expect(ta.className).not.toContain('prompt-input')
     expect(container.querySelector('.prompt-mark')).toBeNull()
     expect(ta.className).toContain('caret-foreground')

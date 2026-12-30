@@ -1,8 +1,25 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Button } from './button'
+import { Checkbox } from './checkbox'
+import { Switch } from './switch'
 
 afterEach(cleanup)
+
+describe('Shared controls and keyboard focus', () => {
+  // The focus outline comes from the [data-pressable] rule in @layer components.
+  // `outline-none` is a utility, so one on the control erases it (POD-209).
+  it.each([
+    ['button', <Button key="b">Run</Button>],
+    ['switch', <Switch key="s" aria-label="Wrap lines" />],
+    ['checkbox', <Checkbox key="c" aria-label="Select" />],
+  ] as const)('%s keeps the shared focus outline', (role, control) => {
+    render(control)
+    const element = screen.getByRole(role)
+    expect(element.hasAttribute('data-pressable')).toBe(true)
+    expect(element.classList.contains('outline-none')).toBe(false)
+  })
+})
 
 describe('Button interaction feedback', () => {
   it('opts into the shared pressable contract', () => {

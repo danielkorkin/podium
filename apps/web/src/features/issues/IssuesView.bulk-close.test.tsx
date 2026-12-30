@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // @vitest-environment happy-dom
 
@@ -103,7 +104,7 @@ afterEach(() => {
 
 describe('board bulk close guard (POD-1126)', () => {
   it('asks before closing a selection, naming the tasks that still hold work', () => {
-    render(<IssuesView />)
+    render(<IssuesView />, { wrapper: ConfirmProvider })
     selectBoth()
     fireEvent.click(screen.getByRole('button', { name: /bulk done \(2\)/ }))
 
@@ -117,7 +118,7 @@ describe('board bulk close guard (POD-1126)', () => {
   })
 
   it('closes every selected task with the picked ending once confirmed', () => {
-    render(<IssuesView />)
+    render(<IssuesView />, { wrapper: ConfirmProvider })
     selectBoth()
     fireEvent.click(screen.getByRole('button', { name: /bulk done/ }))
     fireEvent.click(screen.getByRole('button', { name: /Close 2 anyway/ }))
@@ -129,7 +130,7 @@ describe('board bulk close guard (POD-1126)', () => {
   })
 
   it('closes nothing when the guard is declined', () => {
-    render(<IssuesView />)
+    render(<IssuesView />, { wrapper: ConfirmProvider })
     selectBoth()
     fireEvent.click(screen.getByRole('button', { name: /bulk done/ }))
     fireEvent.click(screen.getByRole('button', { name: /Keep open/ }))
@@ -142,7 +143,7 @@ describe('board bulk close guard (POD-1126)', () => {
   // name. The batch above keeps its dialog either way — its headline carries a
   // count of what is about to close.
   it('closes a lone tidy task on the press, with no guard in between', () => {
-    render(<IssuesView />)
+    render(<IssuesView />, { wrapper: ConfirmProvider })
     fireEvent.click(screen.getByRole('button', { name: 'Select POD-2' }))
     fireEvent.click(screen.getByRole('button', { name: /bulk done \(1\)/ }))
 
@@ -151,7 +152,7 @@ describe('board bulk close guard (POD-1126)', () => {
   })
 
   it('still asks about a lone task that holds work', () => {
-    render(<IssuesView />)
+    render(<IssuesView />, { wrapper: ConfirmProvider })
     fireEvent.click(screen.getByRole('button', { name: 'Select POD-1' }))
     fireEvent.click(screen.getByRole('button', { name: /bulk done \(1\)/ }))
 
@@ -160,7 +161,7 @@ describe('board bulk close guard (POD-1126)', () => {
   })
 
   it('leaves the reversible lane arm immediate', () => {
-    render(<IssuesView />)
+    render(<IssuesView />, { wrapper: ConfirmProvider })
     selectBoth()
     fireEvent.click(screen.getByRole('button', { name: /bulk review/ }))
 

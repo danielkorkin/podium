@@ -1681,22 +1681,20 @@
     {
       "schema": "AppleBundleId",
       "variant": "minimal",
-      "wire": "",
+      "wire": "com.example.app",
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "",
-      "parseError": "<root>: a bundle ID looks like com.example.app"
+      "encoded": "\"com.example.app\""
     },
     {
       "schema": "AppleBundleId",
       "variant": "full",
-      "wire": "",
+      "wire": "com.example.app",
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "",
-      "parseError": "<root>: a bundle ID looks like com.example.app"
+      "encoded": "\"com.example.app\""
     },
     {
       "schema": "ApplePushEnvironment",
@@ -14986,26 +14984,25 @@
       "schema": "RegisterPushDeviceRequest",
       "variant": "minimal",
       "wire": {
-        "bundleId": "bundleId",
+        "bundleId": "com.example.app",
         "environment": "sandbox"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "",
-      "parseError": "bundleId: a bundle ID looks like com.example.app"
+      "encoded": "{\"bundleId\":\"com.example.app\",\"environment\":\"sandbox\"}"
     },
     {
       "schema": "RegisterPushDeviceRequest",
       "variant": "full",
       "wire": {
-        "bundleId": "bundleId",
+        "bundleId": "com.example.app",
         "environment": "sandbox",
-        "deviceToken": "deviceToken",
-        "startToken": "startToken",
+        "deviceToken": "abababababababababababababababababababababababababababababababab",
+        "startToken": "abababababababababababababababababababababababababababababababab",
         "activity": {
           "id": "activity.id",
-          "token": "activity.token",
+          "token": "abababababababababababababababababababababababababababababababab",
           "startedAt": "2026-01-02T03:04:05.000Z"
         },
         "private": true
@@ -15013,8 +15010,7 @@
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "",
-      "parseError": "bundleId: a bundle ID looks like com.example.app; deviceToken: a push token is hexadecimal; startToken: a push token is hexadecimal; activity.token: a push token is hexadecimal"
+      "encoded": "{\"bundleId\":\"com.example.app\",\"environment\":\"sandbox\",\"deviceToken\":\"abababababababababababababababababababababababababababababababab\",\"startToken\":\"abababababababababababababababababababababababababababababababab\",\"activity\":{\"id\":\"activity.id\",\"token\":\"abababababababababababababababababababababababababababababababab\",\"startedAt\":\"2026-01-02T03:04:05.000Z\"},\"private\":true}"
     },
     {
       "schema": "ReplicatedProvenance",

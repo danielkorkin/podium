@@ -228,7 +228,7 @@ export const IssueProperties = observer(function IssueProperties({
             {issue.labels.map((label) => (
               <span
                 key={label}
-                className="ml-1.5 inline-flex items-center gap-1 rounded-[4px] bg-primary/10 py-px pr-1 pl-1.5 text-[11px] text-primary"
+                className="ml-1.5 inline-flex items-center gap-1 rounded-sm bg-secondary py-px pr-1 pl-1.5 type-micro text-secondary-foreground"
               >
                 {label}
                 <button
@@ -260,7 +260,7 @@ export const IssueProperties = observer(function IssueProperties({
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  className="h-7 gap-1 px-1.5 text-[12px] text-text-faint"
+                  className="h-7 gap-1 px-1.5 text-[12px] text-text-dim"
                 >
                   <Plus size={12} aria-hidden="true" /> Add
                 </Button>

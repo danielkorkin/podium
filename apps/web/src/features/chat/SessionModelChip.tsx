@@ -50,7 +50,7 @@ export type ModelChipSession = Pick<
 >
 
 const CHIP =
-  'inline-flex h-7 min-w-0 max-w-full items-center rounded-[7px] text-[12px] leading-none text-text-faint'
+  'inline-flex h-7 min-w-0 max-w-full items-center rounded-[7px] text-[12px] leading-none text-text-dim'
 
 /**
  * A SESSION'S MODEL · EFFORT CHIP (POD-6264): `Opus 5.5 · High`, in the chat

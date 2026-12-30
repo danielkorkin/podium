@@ -165,7 +165,7 @@ const BaseBranchNote = observer(function BaseBranchNote({
   const base = newTaskBase(repo?.defaultParentBranch, podiumDefault)
   return (
     <span
-      className="flex min-w-0 items-center gap-[5px] pl-1 text-[11.5px] text-text-faint"
+      className="flex min-w-0 items-center gap-[5px] pl-1 text-[11.5px] text-text-dim"
       title={BASE_BRANCH_TITLE[base.source]}
       data-testid="new-task-base-branch"
       data-source={base.source}
@@ -243,7 +243,7 @@ function MachineMenu({
         </DropdownMenuItem>
         {/* Auto names its pick above; this says what the pick is FOR. It is
             agent-specific, so it re-reads whenever the agent changes. */}
-        <p className="px-[5px] pt-[3px] pb-[6px] font-mono text-[10.5px] leading-[1.45] text-text-faint">
+        <p className="px-[5px] pt-[3px] pb-[6px] font-mono text-[11px] leading-[1.45] text-text-dim">
           picks an online host that can run {agentName}
         </p>
         <hr className={MENU_RULE} />
@@ -574,7 +574,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
         </span>
       ) : pinnedMachine || cloud ? null : (
         <span className="flex items-center gap-[5px] font-mono text-[11px] text-text-dim">
-          <span aria-hidden="true" className="text-text-faint">
+          <span aria-hidden="true" className="text-text-dim">
             ·
           </span>
           {autoMachine ? (
@@ -647,7 +647,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
           {podiumDefaultBranch !== undefined && (
             <BaseBranchNote repoId={repoView?.repoId} podiumDefault={podiumDefaultBranch} />
           )}
-          <span className="ml-auto font-mono text-[10px] text-text-faint">esc</span>
+          <span className="ml-auto font-mono text-[11px] text-text-dim">esc</span>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </Button>
@@ -724,14 +724,14 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
               Start work now
             </Label>
             {!startNow && (
-              <span className="font-mono text-[11px] text-text-faint">
+              <span className="font-mono text-[11px] text-text-dim">
                 {picker.enabled
                   ? 'Choose where to run later'
                   : 'off — agent, model and machine are chosen when you start it'}
               </span>
             )}
             <span
-              className="ml-auto font-mono text-[10px] text-text-faint"
+              className="ml-auto font-mono text-[11px] text-text-dim"
               role="img"
               aria-label="Alt S"
             >
@@ -800,7 +800,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
                 <PlanModeMenu
                   value={planMode}
                   onChange={setPlanMode}
-                  className="h-[26px] rounded-[7px] bg-[var(--well-floor)] px-2.5 text-[12px] leading-none text-text-dim shadow-[inset_0_0_0_1px_var(--hairline-bar)] hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring"
+                  className="h-[26px] rounded-md bg-[var(--well-floor)] px-2.5 text-[12px] leading-none text-text-dim shadow-[inset_0_0_0_1px_var(--hairline-bar)] hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring"
                 />
               )}
               <MachineMenu
@@ -829,7 +829,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
             Create more
           </Label>
           <span
-            className="hidden font-mono text-[10.5px] text-text-faint sm:inline"
+            className="ml-auto hidden font-mono text-[11px] text-text-dim sm:inline"
             role="img"
             aria-label={modChord('↵') === '⌘↵' ? 'Command Enter' : 'Control Enter'}
           >

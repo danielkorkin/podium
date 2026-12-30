@@ -113,7 +113,7 @@ function RunModeRow({
         <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-text-strong group-data-disabled/run:text-text-faint">
           {title}
           {badge && (
-            <span className="rounded-[4px] bg-primary/18 px-1 py-px text-[10px] font-medium text-text-strong group-data-disabled/run:bg-transparent group-data-disabled/run:text-text-faint">
+            <span className="rounded-[4px] bg-primary/18 px-1 py-px text-[11px] font-medium text-text-strong group-data-disabled/run:bg-transparent group-data-disabled/run:text-text-faint">
               {badge}
             </span>
           )}

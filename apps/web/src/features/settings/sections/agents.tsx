@@ -17,6 +17,7 @@ import { ChevronDown } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented'
 import {
   credentialModelSource,
   loginModelSource,
@@ -232,20 +233,13 @@ export const AgentRoleFields = observer(function AgentRoleFields({
         readOnly={effortOptions.length ? undefined : true}
       >
         {effortOptions.length ? (
-          <fieldset aria-label="Effort" className="settings-segmented">
-            {effortOptions.map((option) => (
-              <Button
-                key={option.value}
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-pressed={(backend.effort || AUTO) === option.value}
-                onClick={() => void onChange({ ...backend, effort: option.value })}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </fieldset>
+          <SegmentedControl
+            size="sm"
+            label="Effort"
+            value={backend.effort || AUTO}
+            options={effortOptions}
+            onValueChange={(effort) => void onChange({ ...backend, effort })}
+          />
         ) : null}
       </Row>
     </>

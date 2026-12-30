@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // POD-3911: use the real seeded pool after the action fixture's hand-mock.
 import '@/test-support/mock-pool-fixture'
@@ -117,6 +118,7 @@ describe('IssuePage agent start controls', () => {
     const issue = unstarted({ defaultModel: 'reported-sonnet', defaultEffort: 'high' })
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
 
     const agentButton = screen.getAllByRole('button', { name: 'Agent' }).at(0)
@@ -154,6 +156,7 @@ describe('IssuePage agent start controls', () => {
     const issue = unstarted(over)
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
 
     // POD-3911: assert a resident page, replacing a vacuous empty-fixture check.
@@ -171,6 +174,7 @@ describe('IssuePage agent start controls', () => {
     const issue = unstarted({ defaultEffort: 'high' })
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
 
     const modelButton = screen.getAllByRole('button', { name: 'Model' }).at(0)
@@ -202,6 +206,7 @@ describe('IssuePage agent start controls', () => {
     if (option === 'Workstation') delete issue.machineId
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
     fireEvent.click(screen.getAllByRole('button', { name })[0]!)
     fireEvent.click(await screen.findByRole('menuitem', { name: option }))
@@ -217,6 +222,7 @@ describe('IssuePage agent start controls', () => {
     const issue = unstarted()
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
     // POD-3911: no static model list or effort ladder under an Auto model.
     const effort = screen.getAllByRole('button', { name: 'Effort' })[0] as HTMLButtonElement
@@ -244,6 +250,7 @@ describe('IssuePage agent start controls', () => {
     const issue = unstarted()
     render(
       <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+      { wrapper: ConfirmProvider },
     )
 
     const startButton = screen.getAllByRole('button', { name: 'Start work' }).at(0)

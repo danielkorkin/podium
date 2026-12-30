@@ -97,9 +97,9 @@ describe('syncReviewCount', () => {
     expect(syncReviewCount({ refused: 2, undelivered: 3 })).toBe(5)
     expect(syncReviewCount({ refused: 0, undelivered: 0 })).toBe(0)
   })
-  it('agrees the verb with the count', () => {
-    expect(reviewWords(1)).toBe('1 needs review')
-    expect(reviewWords(2)).toBe('2 need review')
+  it('says what was not saved, agreeing with the count', () => {
+    expect(reviewWords(1)).toBe('1 change not saved')
+    expect(reviewWords(2)).toBe('2 changes not saved')
   })
 })
 

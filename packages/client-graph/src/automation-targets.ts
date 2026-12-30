@@ -261,7 +261,7 @@ export function createAutomationTargets(pool: MobxPool) {
   function target(id: string): AutomationTarget | undefined {
     return memo<AutomationTarget | undefined>(`target:${id}`, () => {
       if (id === GLOBAL)
-        return { value: GLOBAL, label: 'Global (home directory)', availability: 'available' }
+        return { value: GLOBAL, label: 'Home folder, no project', availability: 'available' }
       if (id.startsWith(SAVED)) {
         const value = id.slice(SAVED.length),
           availability = savedState(value)

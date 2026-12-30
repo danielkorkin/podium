@@ -7,6 +7,7 @@ import {
 import type { CredentialView } from '@podium/model'
 import { BadgeCheck, KeyRound, Users } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
+import { Badge } from '@/components/ui/badge'
 import { EntityRow } from '@/features/settings/sections/shared'
 import type { CredentialDeps } from './credentials-deps'
 import { FoundLoginActions, FoundLoginStatus } from './found-login-controls'
@@ -46,9 +47,7 @@ export const CredentialRow = observer(function CredentialRow({
       title={view.label}
       pills={
         <>
-          <span className="settings-micro rounded-full bg-chip px-2 py-0.5">
-            {typeTitle(view.type)}
-          </span>
+          <Badge variant="outline">{typeTitle(view.type)}</Badge>
           {identity && (
             <span className="settings-micro min-w-0 max-w-full break-words font-mono">
               {identity}

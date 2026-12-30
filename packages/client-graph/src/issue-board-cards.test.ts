@@ -239,12 +239,17 @@ it('answers every board card field like the old card graph on nested, archived, 
           dependents: [old.issue.dependents, [...model.dependents]],
           fleet: [fleet.map((seat) => seat.sessionId), model.presentMembers.map((seat) => seat.id)],
           working: [working, model.confirmedWorkingAgents],
-          progress: [old.progress, model.taskProgress],
+          // The old card counted parents too; the one epic count is of tasks (POD-222).
+          progress: [old.progress?.liveAgents, model.taskProgress?.liveAgents],
           stageCounts: [old.stageCounts, [...card.stageCounts]],
           slots: [
             rankedTaskStateSlots(old.issue as unknown as RankedTaskIssue, {
               workingAgents: working,
-              progress: old.progress,
+              progress: old.progress && {
+                ...old.progress,
+                done: model.taskProgress?.done ?? 0,
+                total: model.taskProgress?.total ?? 0,
+              },
             }),
             rankedTaskStateSlots(model as unknown as RankedTaskIssue, {
               workingAgents: model.confirmedWorkingAgents,
@@ -309,7 +314,7 @@ it('answers every board card field like the old card graph on nested, archived, 
     string,
     { progress: unknown; working: number; unread: boolean; stages: number; fleet: number }
   >
-  expect(pairs.root!.progress).toEqual({ total: 6, done: 2, liveAgents: 4 })
+  expect(pairs.root!.progress).toEqual({ total: 4, done: 2, liveAgents: 4 })
   expect(pairs.root!.working).toBe(1)
   expect(pairs.root!.stages).toBeGreaterThan(1)
   expect(pairs.c1!.unread).toBe(false)

@@ -111,7 +111,7 @@ export function WorkSearchField({
           placeholder="Filter tasks"
           aria-label="Filter tasks"
           data-testid="work-search-input"
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-text-faint"
+          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-text-dim"
         />
         {filtering && (
           <button
@@ -120,7 +120,7 @@ export function WorkSearchField({
             aria-label="Clear filter"
             title="Clear filter"
             data-testid="work-search-clear"
-            className="flex size-4 flex-none items-center justify-center rounded-sm text-text-faint hover:bg-accent hover:text-foreground"
+            className="flex size-4 flex-none items-center justify-center rounded-sm text-text-dim hover:bg-accent hover:text-foreground"
             onClick={() => {
               setQuery('')
               inputRef.current?.focus()
@@ -133,7 +133,7 @@ export function WorkSearchField({
         {/* The chord hint and the result count are ONE slot, because they are the
             same fact at two moments: what the field can do, then what it did. */}
         <span
-          className="shell-type-micro mono-timer flex-none text-text-faint"
+          className="shell-type-micro mono-timer flex-none text-text-dim"
           data-testid="work-search-count"
         >
           {filtering ? `${hits}/${total}` : modChord('F')}
@@ -151,7 +151,7 @@ export function WorkFilterEmpty(): JSX.Element {
       data-testid="work-filter-empty"
       className="flex flex-none flex-col items-center gap-1.5 px-5 py-[46px]"
     >
-      <span className="font-mono text-[11px] text-text-faint">no matches</span>
+      <span className="font-mono text-[11px] text-text-dim">no matches</span>
       <span className="text-center text-[11.5px]/[1.5] text-muted-foreground">
         Nothing here matches that filter.
       </span>
@@ -168,7 +168,7 @@ export function WorkFilterFootnote({ total }: { total: number }): JSX.Element {
       data-testid="work-filter-footnote"
       className="flex flex-none items-center gap-[9px] px-[13px] pt-4"
     >
-      <span className="font-mono text-[10px] text-muted-foreground">
+      <span className="font-mono text-[11px] text-muted-foreground">
         searching {total} {total === 1 ? 'task' : 'tasks'}
       </span>
       <span className="h-px flex-1 bg-hairline-soft" aria-hidden="true" />

@@ -21,6 +21,7 @@ import { createQueryResult } from './query-result'
 import { sessionSeats } from './session-seats'
 import { isFinished } from './shared/predicates'
 import type { SliceIssue, SliceSession } from './shared/slice-types'
+import { needsYou } from './worklist/needs-you'
 import { isSessionWorking, LOADING } from './worklist/rollup'
 import { sidebarIssueProgress } from './worklist/sidebar'
 
@@ -219,8 +220,7 @@ function createHeaderViews(pool: MobxPool) {
     if (ids === LOADING) return FOLDED_LOADING
     const seats = sessionSeats(pool)
     const sessions = new Map<string, SessionModel>()
-    let loading = false,
-      needs = 0
+    let loading = false
     // Placement can hide a provenance branch behind an archived owner.
     // Keep formal edges when their parent is in the mission; otherwise graft
     // under the starter's owner, falling back to the selected mission root.
@@ -269,8 +269,6 @@ function createHeaderViews(pool: MobxPool) {
       }
       if (!value || value.archived || value.deletedAt) return
       visible.add(id)
-      let asking = false,
-        staffed = false
       for (const sid of present(id)) {
         const resident = pool.resident('session', sid)
         if (resident === 'loading') {
@@ -281,15 +279,7 @@ function createHeaderViews(pool: MobxPool) {
         const member = pool.sessionObject(sid)
         if (member.archived || member.agentKind === 'shell') continue
         sessions.set(sid, member)
-        staffed ||= member.open
-        asking ||= member.attention
       }
-      const vacated = !staffed && pool.graph.size('issue', id, 'spinOffs') > 0
-      if (
-        !isFinished(value) &&
-        (asking || value.needsHuman || (value.stage === 'review' && !vacated))
-      )
-        needs++
       for (const child of pool.graph.many('issue', id, 'children')) collect(child)
       for (const child of grafts.get(id) ?? []) collect(child)
     }
@@ -312,7 +302,8 @@ function createHeaderViews(pool: MobxPool) {
       progress: progress && progress !== LOADING ? progress : NO_PROGRESS,
       live: crew.length,
       working: crew.filter((member) => member.executing).length,
-      needs,
+      // The shared list, for the tasks of this mission.
+      needs: needsYou(pool).entries.filter((entry) => visible.has(entry.issueId)).length,
       loading,
     }
   }

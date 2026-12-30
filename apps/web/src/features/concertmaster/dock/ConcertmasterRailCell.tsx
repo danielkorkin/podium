@@ -38,7 +38,8 @@ export const ConcertmasterRailCell = observer(function ConcertmasterRailCell({
     isConcertmasterSession(pool, here(pool.model('session', sessionId)))
   // Reading the conversation holds it, so the count is true while the cell shows.
   if (pool && isConcertmaster && sessionId) concertmasterConversationHeld(pool, sessionId)
-  const asks = pool && isConcertmaster && sessionId ? openConcertmasterAskIds(pool, sessionId).length : 0
+  const asks =
+    pool && isConcertmaster && sessionId ? openConcertmasterAskIds(pool, sessionId).length : 0
   if (!isConcertmaster && !open) return null
   const label =
     asks > 0
@@ -59,7 +60,7 @@ export const ConcertmasterRailCell = observer(function ConcertmasterRailCell({
       <Music2 size={17} strokeWidth={1.7} aria-hidden="true" />
       {asks > 0 && (
         <span
-          className="absolute -top-1 -right-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[8px] leading-[14px] font-semibold tabular-nums text-primary-foreground"
+          className="absolute -top-1 -right-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono type-badge leading-[14px] font-semibold tabular-nums text-primary-foreground"
           aria-hidden="true"
           data-testid="concertmaster-rail-count"
         >

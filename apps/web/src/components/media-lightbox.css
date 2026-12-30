@@ -52,7 +52,7 @@
 .media-lightbox-description {
   margin: 3px 0 0;
   color: var(--muted-foreground);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 16px;
 }
 .media-lightbox-actions {
@@ -219,7 +219,7 @@
   gap: 16px;
   margin-top: 3px;
   color: var(--muted-foreground);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 18px;
 }
 .media-lightbox-hint > span {
@@ -232,7 +232,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 16px;
 }
 .media-lightbox-unavailable {
@@ -279,7 +279,7 @@
     gap: 7px;
   }
   .media-lightbox-count {
-    font-size: 10.5px;
+    font-size: var(--shell-type-micro);
   }
   .media-lightbox-zoom {
     padding: 0 10px;

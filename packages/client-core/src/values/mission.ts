@@ -4,6 +4,8 @@ import {
   isDecisionIssue,
   isFinished as issueClosed,
   leafTasks,
+  needsYouCountLabel,
+  type SeatRole,
   seatWords,
   sessionWorkingFact,
   TASK_WORD_LABEL,
@@ -211,7 +213,7 @@ export function tallyMissionBuckets<T>(
 }
 
 export function missionProgressLabel(progress: MissionProgress): string {
-  return `${progress.done} of ${progress.total} tasks done, ${progress.working} working, ${progress.waiting} waiting, ${progress.todo} to do`
+  return `${progress.done} of ${progress.total} tasks done, ${progress.working} working, ${progress.waiting} idle, ${progress.todo} to do`
 }
 
 /**
@@ -407,9 +409,8 @@ export function issueNeedsHuman(
   // too — this is the rule that holds even when a race beats it, and the one
   // that quiets the offers already sitting in the store from before it.
   if (issueClosed(issue)) return false
-  if (issue.needsHuman === true) return true
-  // An open decision is the user's to answer (POD-6106, D2/D6).
-  if (isDecisionIssue(issue)) return true
+  // The task's own request (POD-6106, D2/D6): nothing to decide while it is blocked.
+  if (issue.blocked !== true && (issue.needsHuman === true || isDecisionIssue(issue))) return true
   if (sessions.some(sessionAsks)) return true
   // An empty review whose session hopscotched is a signpost, not a review item.
   if (issue.stage === 'review' && isVacatedOrigin(issue, sessions, byId)) return false
@@ -1705,10 +1706,8 @@ export function operationalState(
     return { state: 'retired', label: 'Agent retired' }
   if (active.length === 0 && issue.ready) return { state: 'ready', label: 'Ready to run' }
   if (active.some((session) => motionPhase(session) === 'waiting'))
-    return { state: 'needs-you', label: 'Waiting on you' }
-  return active.length > 0
-    ? { state: 'idle', label: 'Standing by' }
-    : { state: 'ready', label: 'Ready' }
+    return { state: 'needs-you', label: 'Needs you' }
+  return active.length > 0 ? { state: 'idle', label: 'Idle' } : { state: 'ready', label: 'Ready' }
 }
 
 // ---------------------------------------------------------------------------
@@ -1767,6 +1766,8 @@ export function deckIssueState(
     coordinated?: boolean
     /** Open pending interactions addressed to a session (a seat fact, `seatAttention`). */
     pendingInteractions?: (sessionId: string) => number
+    /** A session's role under the live coordinators above it (`seatRoleUnder`); a delegate when unread. */
+    roleAbove?: (sessionId: string) => SeatRole
   } = {},
 ): DeckIssueState {
   const closed = issueClosed(issue)
@@ -1789,6 +1790,7 @@ export function deckIssueState(
         { issueClosed: closed },
         session.sessionId === issue.coordinatorSessionId,
         context.pendingInteractions?.(session.sessionId) ?? 0,
+        context.roleAbove?.(session.sessionId),
       ),
     ),
     children: context.children,
@@ -1866,7 +1868,7 @@ export function deckViewEmptyLine(mode: FlightDeckMode, waiting = 0): string | n
   // line is the only thing on screen at that moment, so it is where the count
   // belongs — and it points at the tab that has them.
   if (waiting > 0) {
-    return `No agent is working — ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting on you.`
+    return `No agent is working — ${needsYouCountLabel(waiting)}.`
   }
   return 'No agent in this mission is working right now.'
 }
@@ -2187,8 +2189,8 @@ export function presenceNote(
   if (issue.stage === 'review') {
     // An issue another session moved to review never had an agent of its own to stop (POD-2313).
     const text = sessions.length
-      ? 'Waiting for your review · agent stopped'
-      : 'Waiting for your review · no agent on it'
+      ? 'Needs you · review · agent stopped'
+      : 'Needs you · review · no agent on it'
     return { kind: 'review', text, attention: false }
   }
   if (issue.stage === 'planning' || issue.stage === 'backlog') {

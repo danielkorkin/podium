@@ -76,7 +76,7 @@ export const IssueTextHistory = observer(function IssueTextHistory({
         type="button"
         variant="ghost"
         size="sm"
-        className="h-6 self-start px-1.5 text-[11.5px] text-text-faint"
+        className="h-6 self-start px-1.5 text-[11.5px] text-text-dim"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         data-testid={`${field}-history-toggle`}
@@ -86,7 +86,7 @@ export const IssueTextHistory = observer(function IssueTextHistory({
       {open && (
         <ol className="flex flex-col gap-1.5 border-border/60 border-l pl-3">
           {history.loading && revisions.length === 0 && (
-            <li className="text-[12px] text-text-faint">Loading history…</li>
+            <li className="text-[12px] text-text-dim">Loading history…</li>
           )}
           {history.error && (
             <li role="alert" className="text-[12px] text-destructive">
@@ -94,7 +94,7 @@ export const IssueTextHistory = observer(function IssueTextHistory({
             </li>
           )}
           {!history.loading && !history.error && revisions.length === 0 && (
-            <li className="text-[12px] text-text-faint">No earlier versions.</li>
+            <li className="text-[12px] text-text-dim">No earlier versions.</li>
           )}
           {revisions.map((revision) => (
             <li
@@ -107,7 +107,7 @@ export const IssueTextHistory = observer(function IssueTextHistory({
                   {revisionLine(revision, (id) => roster?.nameOf(id))}
                 </span>
                 <span
-                  className="flex-none font-mono shell-type-micro text-text-faint tabular-nums"
+                  className="flex-none font-mono shell-type-micro text-text-dim tabular-nums"
                   title={eventStamp(revision.createdAt)}
                 >
                   <IssueAge stamp={revision.createdAt} />
@@ -126,7 +126,7 @@ export const IssueTextHistory = observer(function IssueTextHistory({
                   </Button>
                 )}
               </div>
-              <p className="line-clamp-3 whitespace-pre-wrap break-words text-[12px] text-text-faint">
+              <p className="line-clamp-3 whitespace-pre-wrap break-words text-[12px] text-text-dim">
                 {revision.body || '(empty)'}
               </p>
             </li>

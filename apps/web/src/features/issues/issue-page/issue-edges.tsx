@@ -1,5 +1,3 @@
-import { omitGone } from '@podium/client-graph/lookup'
-import { issueObserver as observer } from './issue-observer'
 /**
  * CROSS-BOUNDARY ISSUE EDGES ON THE DETAIL PAGE (POD-646).
  *
@@ -57,13 +55,15 @@ import { issueObserver as observer } from './issue-observer'
  */
 import type { CrossBoundaryPolicy, IssueEdge } from '@podium/client-core/values'
 import { type ReferentExit, resolveIssueEdge } from '@podium/client-core/values'
-import { formatLong, issueDisplayRef } from '@podium/protocol'
+import type { PageIssue } from '@podium/client-graph/issue-page'
+import { omitGone } from '@podium/client-graph/lookup'
 import type { IssueId } from '@podium/model/browser'
+import { formatLong, issueDisplayRef } from '@podium/protocol'
 import { createContext, type JSX, type ReactNode, useContext, useMemo } from 'react'
 import type { IssueViewModel } from '@/app/store'
-import { issueRefLong } from '../issue-card'
 import { useWorklistPool } from '@/app/store-worklist-pool'
-import type { PageIssue } from '@podium/client-graph/issue-page'
+import { issueRefLong } from '../issue-card'
+import { issueObserver as observer } from './issue-observer'
 
 /**
  * THE SHIPPED CHOICE: an invisible issue is shown as an OPAQUE reference.
@@ -210,7 +210,7 @@ export const IssueEdgeLink = observer(function IssueEdgeLink({
       </button>
       {target.archived && (
         <span
-          className="flex-none font-mono text-[10px] text-muted-foreground uppercase tracking-[0.04em]"
+          className="flex-none font-mono text-[11px] text-muted-foreground uppercase tracking-[0.04em]"
           data-testid="issue-edge-archived"
         >
           archived

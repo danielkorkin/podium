@@ -32,7 +32,7 @@ function Row({ asking = false }: { asking?: boolean }): JSX.Element {
       idLabel="POD-844"
       label="QR server pairing on mobile with a long title"
       statusLine={
-        asking ? <><WorkingMark size={12} className="mr-1" />Waiting on you</> : 'Working'
+        asking ? <><WorkingMark size={12} className="mr-1" />Needs you</> : 'Working'
       }
       hex={undefined}
       phase={asking ? 'waiting' : 'working'}

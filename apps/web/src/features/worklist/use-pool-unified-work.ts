@@ -1,13 +1,20 @@
 import { beginSwitch } from '@podium/client-core/perf'
 import { useClientRuntime } from '@podium/client-core/react'
 import type { SessionView } from '@podium/client-core/session-values'
-import { allTabIds, rememberedTab, taskOpenSeat, workspaceKeyFor } from '@podium/client-core/values'
+import {
+  allTabIds,
+  rememberedTab,
+  taskOpenSeat,
+  waitingSeat,
+  workspaceKeyFor,
+} from '@podium/client-core/values'
 import type { MobxPool } from '@podium/client-graph'
 import { LOADING } from '@podium/client-graph/loading'
 import { omitGone } from '@podium/client-graph/lookup'
 import { missions } from '@podium/client-graph/mission'
 import { missionView, readMissionActionInputs } from '@podium/client-graph/mission-view'
 import type { SliceIssue } from '@podium/client-graph/shared/slice-types'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { worklistView } from '@podium/client-graph/worklist/view-model'
 import { allowImperativeRead } from '@podium/mobx-helpers'
 import {
@@ -243,20 +250,27 @@ export function createPoolWorkActions(
     }
     // The order is `taskOpenSeat`, shared with the phone (POD-2432); a saved
     // layout is its first step, restored whole rather than as one tab.
+    // An agent that needs me comes first, in a saved layout too, unless the tab
+    // it would restore is itself one that waits.
+    const lastTab = rememberedTab(layout)
+    const waiting = needsYou(pool).waitingAgents(id)
+    const asking = waitingSeat({ members: [...members.values()], remembered: lastTab, waiting })
     const target =
       paneSession ??
       (restoreLayout
-        ? null
+        ? asking === lastTab
+          ? null
+          : asking
         : taskOpenSeat({
             members: [...members.values()],
             remembered: null,
+            waiting,
             taskCoordinatorSessionId: coordinatorOf(id),
             rootCoordinatorSessionId: coordinatorOf(rootId),
           }))
     // A task click restores its whole layout. Opening a fallback session here
     // would replace its saved artifact selection or move focus between panes.
-    const remembered = rememberedTab(layout)
-    trace(target ?? (remembered ? asSessionId(remembered) : null), asIssueId(id))
+    trace(target ?? (lastTab ? asSessionId(lastTab) : null), asIssueId(id))
     batch(() => {
       const worklist = worklistView(pool)
       const wasFolded = worklist.wasFoldedBeforeSelection(rootId)

@@ -15,7 +15,7 @@ export function PlanLimitsRow({ plan }: { plan: WorkspacePlanLimits }) {
         label="Plan and limits"
         description="Usage in this workspace, including pending invitations."
       >
-        <div className="space-y-2 text-sm" data-testid="plan-and-limits">
+        <div className="space-y-2 type-primary" data-testid="plan-and-limits">
           {plan.limits.members !== undefined && (
             <p>
               Members{' '}

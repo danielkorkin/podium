@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-pool-store-handle'
 import '@/test-support/mock-pool-fixture'
 import '@/test-support/mock-command-launch'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { issueSearch } from '@podium/client-graph/issue-search'
 import type { SessionMeta, UnbrandIds } from '@podium/model'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -91,9 +90,10 @@ vi.mock('@/lib/hooks/use-session-guard', () => ({
   useSessionGuard: () => ({ guardedDelete: vi.fn(), guardedEnd: vi.fn(), guardedArchive: vi.fn() }),
 }))
 
+import { readAppStyles } from '@/test-support/app-styles'
 import { CommandPalette } from './CommandPalette'
 
-const styles = readFileSync(resolve(import.meta.dirname, '../styles.css'), 'utf8')
+const styles = readAppStyles()
 
 function makeSession(over: Partial<UnbrandIds<SessionMeta>> & { sessionId: string }): SessionMeta {
   return {
@@ -128,7 +128,7 @@ afterEach(() => {
 
 describe('CommandPalette', () => {
   it('uses an untransformed viewport stage to center the card', () => {
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     const stage = screen.getByLabelText('Command palette')
     const stageRule = styles.match(/\.cmdk-panel\s*\{(?<body>[^}]*)\}/)?.groups?.body
     const drop = styles.match(/@keyframes cmdk-drop\s*\{(?<body>[\s\S]*?)\n\}/)?.groups?.body
@@ -145,7 +145,7 @@ describe('CommandPalette', () => {
   })
 
   it('mounts — every module it pulls in initialises', () => {
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     expect(screen.getByLabelText('Command palette')).toBeTruthy()
     expect(screen.getByRole('combobox')).toBeTruthy()
   })
@@ -156,7 +156,7 @@ describe('CommandPalette', () => {
       makeSession({ sessionId: 's2', name: 'newer agent', lastActiveAt: '2026-08-09T00:00:00Z' }),
     ]
     fixture.issues = [makeIssue({ id: 'i1', title: 'Merge lock lease expiry' })]
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
 
     expect(groups()).toEqual(['Recent', 'Actions'])
     // The raw indexes are answers to a query and are not offered before one.
@@ -176,7 +176,7 @@ describe('CommandPalette', () => {
       makeIssue({ id: 'i1', title: 'login page polish' }),
       makeIssue({ id: 'i2', title: 'fix login bug' }),
     ]
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'login' } })
 
     const labels = groups()
@@ -187,7 +187,7 @@ describe('CommandPalette', () => {
 
   it('marks exactly one row as the thing Enter will run', () => {
     fixture.issues = [makeIssue({ id: 'i1', title: 'Merge lock lease expiry' })]
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     const selected = screen
       .getAllByRole('option')
       .filter((o) => o.getAttribute('aria-selected') === 'true')
@@ -200,7 +200,7 @@ describe('CommandPalette', () => {
       makeIssue({ id: 'i1', title: 'login page polish' }),
       makeIssue({ id: 'i2', title: 'login bug' }),
     ]
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: 'l' } })
     const rows = screen.getAllByRole('option')
@@ -218,7 +218,7 @@ describe('CommandPalette', () => {
 
   it('resets selection when result identities change with the same query and count', () => {
     fixture.enabledFeatures.add('workflows')
-    const mounted = render(<CommandPalette />)
+    const mounted = render(<CommandPalette />, { wrapper: ConfirmProvider })
     const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: 'go to' } })
     const order = screen.getAllByRole('option').map((row) => row.getAttribute('data-command-id'))
@@ -241,7 +241,7 @@ describe('CommandPalette', () => {
   })
 
   it('teaches its own keys in the footer, and what Escape does right now', () => {
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     expect(screen.getByText('close')).toBeTruthy()
     expect(screen.getByText('run')).toBeTruthy()
   })
@@ -260,7 +260,7 @@ describe('CommandPalette', () => {
       makeIssue({ id: 'child-done', parentId: 'i1', stage: 'done' }),
     ]
     fixture.store.openIssueId = 'i1'
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'set status done' } })
 
     const row = screen
@@ -283,7 +283,7 @@ describe('CommandPalette', () => {
   it('closes a tidy task on the row press, with no guard in between', () => {
     fixture.issues = [makeIssue({ id: 'i1', title: 'Merge lock lease expiry' })]
     fixture.store.openIssueId = 'i1'
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'set status done' } })
 
     const row = screen
@@ -301,7 +301,7 @@ describe('CommandPalette', () => {
 describe('the active project on GitHub', () => {
   const rows = (originUrl: string | undefined): string[] => {
     fixture.store.repos = [{ path: '/r/widgets', machineId: 'm1', originUrl, worktrees: [] }]
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'widgets' } })
     return screen.getAllByRole('option').map((entry) => entry.textContent ?? '')
   }
@@ -331,7 +331,7 @@ describe('the active project on GitHub', () => {
 describe('settings page commands', () => {
   it('has one entry per page, including Notifications without its old flag', () => {
     fixture.adminSections = ['people', 'access', 'machines', 'instance', 'audit']
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Settings ·' } })
     const entries = screen
       .getAllByRole('option')
@@ -344,7 +344,7 @@ describe('settings page commands', () => {
   })
 
   it('offers members Machines, Projects, Members and Updates, with no admin pages', () => {
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Settings ·' } })
     const entries = screen
       .getAllByRole('option')
@@ -361,7 +361,7 @@ describe('settings page commands', () => {
 describe('palette device/server issue identities', () => {
   it('finds an absent archived issue by its server body match and keeps the shared model', async () => {
     fixture.issues = [makeIssue({ id: 'local-search', title: 'Needle local' })]
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     const pool = syncPoolFixture({
       ...fixture.store,
       issues: fixture.issues,
@@ -399,7 +399,7 @@ describe('palette device/server issue identities', () => {
 
   it('shows device matches when the server is unavailable', async () => {
     fixture.issues = [makeIssue({ id: 'local-search', title: 'Needle offline' })]
-    render(<CommandPalette />)
+    render(<CommandPalette />, { wrapper: ConfirmProvider })
     const pool = syncPoolFixture({
       ...fixture.store,
       issues: fixture.issues,

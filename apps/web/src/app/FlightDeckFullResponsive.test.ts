@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 
-const css = readFileSync('src/styles.css', 'utf8')
+const css = readAppStyles()
 const section = css.split('/* Full alone sheds')[1]!
 // Other surfaces have their own viewport queries after the next section divider.
 const full = section.slice(section.indexOf('*/') + 2).split(/^\/\* -{10,}$/m)[0]!

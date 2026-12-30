@@ -70,7 +70,7 @@ export function AboutPodium({ open, onClose, version }: AboutPodiumProps): JSX.E
               {version ?? pageBuildVersion()}
               {nativeDesktopBridge()?.staging && ' · Staging'}
             </p>
-            <p className="mt-1 text-[11px] text-text-faint">© {new Date().getFullYear()}</p>
+            <p className="mt-1 text-[11px] text-text-dim">© {new Date().getFullYear()}</p>
           </div>
         </div>
       </DialogContent>

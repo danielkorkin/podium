@@ -5,8 +5,16 @@ import { LOADING } from '@podium/client-graph/loading'
 import type { FullDeck, FullDeckTask } from '@podium/client-graph/mission-full-deck'
 import { settled } from '@podium/client-graph/mission-view'
 import type { SessionModel } from '@podium/client-graph/models'
+import type { MobxPool } from '@podium/client-graph/pool'
 import { observer } from '@podium/client-graph/react'
-import { SESSION_WORD_LABEL, TASK_WORD_LABEL } from '@podium/model/browser'
+import { agentNeedsYou, taskNeedsYou } from '@podium/client-graph/worklist/needs-you'
+import {
+  needsYouLabel,
+  SESSION_WORD_LABEL,
+  STOPPED_BY_YOU_LABEL,
+  sessionStoppedByYou,
+  TASK_WORD_LABEL,
+} from '@podium/model/browser'
 import { ArrowUpRight, ChevronDown, ChevronRight, ListTree, Lock } from 'lucide-react'
 import {
   type CSSProperties,
@@ -38,6 +46,7 @@ import {
   useFlightDeckWindow,
 } from './flight-deck-window'
 import { useSessionHovered } from './session-hover'
+import { useWorklistPool } from './store-worklist-pool'
 import { TEAM_FORMS_SESSION_ANCHOR } from './TeamFormsTip'
 
 const STRIP_HEIGHT = 32
@@ -126,7 +135,7 @@ export const FlightDeckV6Rows = observer(function FlightDeckV6Rows({
       key: deckTaskKey(task.id),
       size: STRIP_HEIGHT,
       get text() {
-        return `${task.row.displayRef} ${task.row.title} ${TASK_WORD_LABEL[task.word]}`
+        return `${task.row.displayRef} ${task.row.title} ${task.label}`
       },
     })
     if (task.open && task.sessionIds.length > 0) {
@@ -138,7 +147,7 @@ export const FlightDeckV6Rows = observer(function FlightDeckV6Rows({
           get text() {
             const session = task.deck.screen.reader.rawSession(id)
             return session && session !== LOADING
-              ? `${session.displayRef ?? ''} ${sessionDisplayName(session)} ${SESSION_WORD_LABEL[session.word]}`
+              ? `${session.displayRef ?? ''} ${sessionDisplayName(session)} ${task.sessionState(id).label}`
               : ''
           },
         })
@@ -310,7 +319,7 @@ export const FlightDeckV6Task = observer(function FlightDeckV6Task({
                   {task.word === 'working' ? (
                     <WorkingWord label={TASK_WORD_LABEL.working} seed={task.row.displayRef} />
                   ) : (
-                    TASK_WORD_LABEL[task.word]
+                    taskWordLabel(task)
                   )}
                 </span>
               </TaskBody>
@@ -322,7 +331,7 @@ export const FlightDeckV6Task = observer(function FlightDeckV6Task({
               key: stripKey,
               size: STRIP_HEIGHT,
               get text() {
-                return `${task.row.displayRef} ${task.row.title} ${TASK_WORD_LABEL[task.word]}`
+                return `${task.row.displayRef} ${task.row.title} ${task.label}`
               },
             }}
             window={window!}
@@ -504,6 +513,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
   const [editing, setEditing] = useState(false)
   const [nativeOpen, setNativeOpen] = useState(false)
   const nativeId = useId()
+  const pool = useWorklistPool()
   const pointed = useSessionHovered(session.sessionId)
   const natives = nativeSubagentRows(session)
   const name = sessionDisplayName(session)
@@ -520,7 +530,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
       data-selected={active}
       data-pointed={pointed}
       data-seat={seat}
-      data-word={session.word}
+      data-word={task.sessionState(session.sessionId).word}
       data-tip-anchor={task.isRoot ? undefined : TEAM_FORMS_SESSION_ANCHOR}
     >
       <div className="flight-v6-session-line">
@@ -539,7 +549,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
             className="flight-v6-session-open deck-agent"
             data-pressable
             aria-pressed={active}
-            title={[name, session.displayRef, seat, SESSION_WORD_LABEL[session.word]]
+            title={[name, session.displayRef, seat, sessionWordLabel(task, session, pool)]
               .filter(Boolean)
               .join(' · ')}
             onClick={() => onOpen(false)}
@@ -578,7 +588,7 @@ export const FlightDeckV6Session = observer(function FlightDeckV6Session({
             )}
             {natives.length > 0 && !nativesInline && <span className="flight-v6-native-slot" />}
             <SandboxChip sessionId={session.sessionId} compact />
-            <SessionState session={session} />
+            <SessionState task={task} session={session} />
             {seat === 'coordinator' && (
               <ArrowUpRight size={14} className="flight-full-conversation-arrow" aria-hidden />
             )}
@@ -662,21 +672,44 @@ function WorkingWord({ label, seed }: { label: string; seed: string }) {
   )
 }
 
+/** The state word, and for one that needs you the reason, from the shared list. */
+function taskWordLabel(task: FullDeckTask): string {
+  const { word } = task
+  if (word !== 'needs-you' && word !== 'error') return task.label
+  const reason = taskNeedsYou(task.deck.screen.pool, task.id)
+  return reason === null ? task.label : needsYouLabel(reason)
+}
+
+function sessionWordLabel(
+  task: FullDeckTask,
+  session: SessionModel & SessionView,
+  pool: MobxPool | null,
+): string {
+  const { word, label } = task.sessionState(session.sessionId)
+  if (session.word === 'idle' && sessionStoppedByYou(session)) return STOPPED_BY_YOU_LABEL
+  if (word !== 'needs-you' && word !== 'error') return label
+  const reason = pool ? agentNeedsYou(pool, session.sessionId) : null
+  return reason === null ? label : needsYouLabel(reason)
+}
+
 /** Only this small timer subscribes to the shared clock. Working deliberately
  * omits the accumulated base: D5 shows this turn, Done shows the total. */
 const SessionState = observer(function SessionState({
+  task,
   session,
 }: {
+  task: FullDeckTask
   session: SessionModel & SessionView
 }) {
-  const word = session.word
+  const pool = useWorklistPool()
+  const { word } = task.sessionState(session.sessionId)
   const since = session.stateSinceMs
   return (
     <span className="flight-v6-state" data-word={word}>
       {word === 'working' ? (
         <WorkingWord label={SESSION_WORD_LABEL.working} seed={session.sessionId} />
       ) : (
-        <span>{SESSION_WORD_LABEL[word]}</span>
+        <span>{sessionWordLabel(task, session, pool)}</span>
       )}
       {word === 'working' && Number.isFinite(since) && since > 0 && (
         <PhaseTimer phase="working" sinceMs={since} size={10} showSpinner={false} mutedWorking />

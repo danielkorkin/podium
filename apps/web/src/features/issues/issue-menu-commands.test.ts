@@ -157,7 +157,7 @@ describe('shared issue menu command execution', () => {
     })
     if (!data) throw new Error('fixture did not produce menu data')
     const { deps, actions } = commandDeps()
-    const confirm = vi.fn(() => false)
+    const confirm = vi.fn(async () => false)
     deps.confirm = confirm
     const archive = issueMenuEntries(data).find((entry) => entry.id === 'archive')
     if (!archive || archive.kind !== 'action') throw new Error('expected an archive fixture')
@@ -165,7 +165,12 @@ describe('shared issue menu command execution', () => {
     await runIssueMenuCommand(data, archive, undefined, deps)
 
     expect(confirm).toHaveBeenCalledWith(
-      'Archive this task? This affects 3 tasks. They leave active views, and any running agents are stopped.',
+      expect.objectContaining({
+        title: 'Archive this task?',
+        description: expect.stringContaining(
+          'This affects 3 tasks. They leave active views, and any running agents are stopped.',
+        ),
+      }),
     )
     expect(actions.updateIssue).not.toHaveBeenCalled()
   })
@@ -182,7 +187,7 @@ describe('shared issue menu command execution', () => {
     })
     if (!data) throw new Error('fixture did not produce menu data')
     const { deps, actions } = commandDeps()
-    const confirm = vi.fn(() => false)
+    const confirm = vi.fn(async () => false)
     deps.confirm = confirm
     const archive = issueMenuEntries(data).find((entry) => entry.id === 'archive')
     if (!archive || archive.kind !== 'action') throw new Error('expected an archive fixture')
@@ -190,7 +195,12 @@ describe('shared issue menu command execution', () => {
     await runIssueMenuCommand(data, archive, undefined, deps)
 
     expect(confirm).toHaveBeenCalledWith(
-      'Archive this task? This affects 1 task and 2 agents. They leave active views, and any running agents are stopped.',
+      expect.objectContaining({
+        title: 'Archive this task?',
+        description: expect.stringContaining(
+          'This affects 1 task and 2 agents. They leave active views, and any running agents are stopped.',
+        ),
+      }),
     )
     expect(actions.updateIssue).not.toHaveBeenCalled()
   })
@@ -205,7 +215,7 @@ describe('shared issue menu command execution', () => {
     })
     if (!data) throw new Error('fixture did not produce menu data')
     const { deps, actions } = commandDeps()
-    const confirm = vi.fn(() => false)
+    const confirm = vi.fn(async () => false)
     deps.confirm = confirm
     const archive = issueMenuEntries(data).find((entry) => entry.id === 'archive')
     if (!archive || archive.kind !== 'action') throw new Error('expected an archive fixture')

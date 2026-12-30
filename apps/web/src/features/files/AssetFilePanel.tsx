@@ -107,7 +107,7 @@ export function AssetFilePanel({
             <button
               type="button"
               data-pressable
-              className="h-6 min-w-11 rounded px-1 text-[10px] tabular-nums text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="h-6 min-w-11 rounded px-1 text-[11px] tabular-nums text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               onClick={setActualSize}
               aria-label="Show image at actual size"
               title="Actual size"
@@ -153,7 +153,7 @@ export function AssetFilePanel({
           }}
         >
           {dimensions && (
-            <span className="pointer-events-none absolute top-2 right-2 z-10 rounded bg-background/85 px-1.5 py-1 font-mono text-[10px] tabular-nums text-muted-foreground shadow-sm backdrop-blur-sm">
+            <span className="pointer-events-none absolute top-2 right-2 z-10 rounded bg-background/85 px-1.5 py-1 font-mono text-[11px] tabular-nums text-muted-foreground shadow-sm backdrop-blur-sm">
               {dimensions.width} × {dimensions.height}
             </span>
           )}

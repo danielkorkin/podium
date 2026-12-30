@@ -56,8 +56,16 @@ import type { WorkflowRecords } from './workflow-views'
  */
 export type WorkflowRow = Readonly<WorkflowWire>
 export type WorkflowRevisionRow = Readonly<WorkflowRevisionWire>
-/** A binding, with its feed id (`workflowBindingRowId`). */
-export type WorkflowBindingRow = Readonly<WorkflowBindingWire> & { readonly id: string }
+/** A binding, with its feed id (`workflowBindingRowId`) and, when this principal
+ *  holds it, the revision it names. */
+export type WorkflowBindingRow = Readonly<WorkflowBindingWire> & {
+  readonly id: string
+  readonly revision?:
+    | (Pick<WorkflowRevisionWire, 'version' | 'workflowId'> & {
+        readonly workflow?: Pick<WorkflowWire, 'name'> | undefined
+      })
+    | undefined
+}
 /** A profile, with the name of its machine when it is known. */
 export type AgentProfileRow = Readonly<AgentProfileWire> & { readonly machineName: string | null }
 /** A run, with its revision when this principal holds it. */

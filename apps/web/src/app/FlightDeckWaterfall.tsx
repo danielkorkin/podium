@@ -1,6 +1,5 @@
-import { useCommands } from '@podium/client-core/react'
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
-import { useRequestClient } from '@podium/client-core/react'
+import { useCommands, useRequestClient } from '@podium/client-core/react'
 import type { SessionView } from '@podium/client-core/session-values'
 import {
   FLIGHT_DECK_WATERFALL_ROW_ZOOM_KEY,
@@ -249,7 +248,8 @@ function WaterfallLoading({ issueId }: { issueId?: string }): JSX.Element {
 function issueFuture(row: FlightDeckRow): WaterfallFuture | null {
   const issue = row.issue
   const question = issue.asked?.question?.trim()
-  if (question) return { label: 'Needs you', detail: question, state: 'attention' }
+  if (question && !issue.blocked)
+    return { label: 'Needs you', detail: question, state: 'attention' }
   const blocked = issue.blockedByNotes?.map((note) => note.trim()).find(Boolean)
   if (blocked) return { label: 'Blocked', detail: blocked, state: 'blocked' }
   const dependency = issue.dependencyNote?.trim()
@@ -265,7 +265,7 @@ function sessionReason(row: FlightDeckRow, session: SessionView): string | null 
   const runtime = session.agentState?.need?.summary?.trim()
   if (runtime) return runtime
   if (!sessionAsksOnIssue(row.issue, session)) return null
-  return row.issue.asked?.question?.trim() || 'Waiting for operator'
+  return row.issue.asked?.question?.trim() || 'Needs you'
 }
 
 const WaterfallAxis = memo(function WaterfallAxis({
@@ -474,7 +474,7 @@ function WaterfallHoverCard({
         ? 'Working now'
         : state === 'attention'
           ? 'Needs you'
-          : 'Live, standing by'
+          : 'Idle'
   const totalWorked = summary.workingMs > 0 ? summary.workingMs : session.agentState?.workingMsTotal
   return (
     <div className="waterfall-hover-card">
@@ -497,7 +497,7 @@ function WaterfallHoverCard({
         <div className="waterfall-hover-line waterfall-hover-mono">
           {summary.workingStretches} work stretch{summary.workingStretches === 1 ? '' : 'es'} ·{' '}
           {formatWaterfallDuration(summary.workingMs)} working
-          {summary.idleMs > 60_000 ? ` · ${formatWaterfallDuration(summary.idleMs)} waiting` : ''}
+          {summary.idleMs > 60_000 ? ` · ${formatWaterfallDuration(summary.idleMs)} idle` : ''}
           {summary.attentionMs > 60_000
             ? ` · ${formatWaterfallDuration(summary.attentionMs)} on you`
             : ''}
@@ -822,7 +822,7 @@ const WaterfallSessionBar = observer(function WaterfallSessionBar({
                   {worker.type}
                   {!worker.anonymous ? ` · ${worker.id.slice(0, 8)}` : ''}
                 </span>
-                <span>{worker.working ? 'working' : 'waiting'}</span>
+                <span>{worker.working ? 'working' : 'idle'}</span>
               </button>
             )
           })}

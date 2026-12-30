@@ -12,6 +12,7 @@ import {
   parseAskQuestions,
 } from '@podium/client-core/values'
 import { parseCodexQuestionReplies } from '@podium/harness/browser'
+import { needsYouLabel } from '@podium/model/browser'
 import { CircleHelp, SquareTerminal } from 'lucide-react'
 import type { JSX, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -102,7 +103,7 @@ function previewIndex(q: AskQuestion, peek: number | null, chosen: number): numb
 function OptionPreviewWell({ label, text }: { label: string; text: string }): JSX.Element {
   return (
     <div className="min-w-0" data-testid="ask-preview">
-      <div className="mb-1 truncate font-mono shell-type-micro font-medium tracking-[0.12em] text-muted-foreground/70 uppercase">
+      <div className="mb-1 truncate font-mono shell-type-micro font-medium tracking-[0.12em] text-text-dim uppercase">
         Preview · {label}
       </div>
       <div className="ask-preview">
@@ -482,7 +483,7 @@ export function AskUserQuestionCard({
             )}
           >
             <CircleHelp size={11} aria-hidden="true" />
-            {readOnly ? 'Question · not answered' : 'Needs your input'}
+            {readOnly ? 'Question · not answered' : needsYouLabel('answer')}
           </span>
           {/* A multi-question card spends its headers on the rail below. A lone
               question has no rail, so its header — the <=12-char subject the
@@ -515,7 +516,7 @@ export function AskUserQuestionCard({
             </span>
           )}
           {submitState === 'idle' && !awaitingMenu && questions.length > 1 && (
-            <span className="ml-auto font-mono shell-type-micro tracking-[0.06em] text-muted-foreground/70 tabular-nums">
+            <span className="ml-auto font-mono shell-type-micro tracking-[0.06em] text-text-dim tabular-nums">
               {currentIndex + 1} / {questions.length}
             </span>
           )}
@@ -539,7 +540,7 @@ export function AskUserQuestionCard({
                     ? 'border-input bg-chip text-foreground'
                     : answered(qi)
                       ? 'text-muted-foreground hover:bg-foreground/[0.04]'
-                      : 'text-muted-foreground/60 hover:bg-foreground/[0.04] hover:text-foreground',
+                      : 'text-text-dim hover:bg-foreground/[0.04] hover:text-foreground',
                 )}
               >
                 {answered(qi) && (
@@ -576,7 +577,7 @@ export function AskUserQuestionCard({
           return (
             <div key={`${tabName(q, qi)}-${qi}`} className={readOnly && i > 0 ? 'mt-3.5' : ''}>
               {readOnly && q.header && (
-                <div className="mt-2 font-mono shell-type-micro font-medium tracking-[0.08em] text-muted-foreground/70 uppercase">
+                <div className="mt-2 font-mono shell-type-micro font-medium tracking-[0.08em] text-text-dim uppercase">
                   {q.header}
                 </div>
               )}
@@ -641,7 +642,7 @@ export function AskUserQuestionCard({
                                 readOnly
                                   ? chosen
                                     ? 'text-foreground'
-                                    : 'text-muted-foreground/60'
+                                    : 'text-text-dim'
                                   : chosen
                                     ? 'bg-primary text-primary-foreground'
                                     : primaryAction
@@ -761,7 +762,7 @@ export function AskUserQuestionCard({
                     onKeyDown={(e) => onCustomKeyDown(e, qi)}
                     className={cn(
                       'h-[28px] w-full rounded-[7px] border border-border bg-transparent px-2.5',
-                      'text-[12.5px] text-foreground placeholder:text-muted-foreground/60',
+                      'text-[12.5px] text-foreground placeholder:text-text-dim',
                       'outline-none transition-colors focus:border-foreground/30',
                       locked && 'cursor-default opacity-40',
                     )}
@@ -797,7 +798,7 @@ export function AskUserQuestionCard({
                 Skip
               </button>
             )}
-            <span className="font-mono shell-type-micro tracking-[0.05em] text-muted-foreground/70">
+            <span className="font-mono shell-type-micro tracking-[0.05em] text-text-dim">
               {questions.length > 1 && remaining > 0 ? `${remaining} left · ` : ''}
               {(current?.options.length ?? 0) > 0 &&
                 `${current?.multiSelect ? 'digits toggle' : 'digits choose'} · `}
@@ -819,7 +820,7 @@ export function AskUserQuestionCard({
                 Skip
               </button>
             )}
-            <span className="font-mono shell-type-micro tracking-[0.05em] text-muted-foreground/70">
+            <span className="font-mono shell-type-micro tracking-[0.05em] text-text-dim">
               digits choose · ↑↓ move · ↵ free text{canSkip && ' · esc skip'}
             </span>
           </div>

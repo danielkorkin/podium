@@ -55,7 +55,7 @@ export function ActivationShell({
           <div className="flex size-10 flex-none items-center justify-center rounded-[11px] bg-[#2b2f37] text-[#d9b477] shadow-[inset_0_0_0_1px_#3a4049] [&_svg]:size-[21px]">
             {icon ?? <Sparkles aria-hidden="true" />}
           </div>
-          <p className="mt-[22px] font-mono text-[10px] leading-none font-semibold tracking-[0.22em] text-attention uppercase">
+          <p className="mt-[22px] font-mono text-[11px] leading-none font-semibold tracking-[0.22em] text-attention uppercase">
             {eyebrow}
           </p>
           <h1

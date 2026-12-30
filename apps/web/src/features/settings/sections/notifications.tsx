@@ -12,7 +12,7 @@ const emailLabels = {
   mention: 'Mentions',
   'credential-attention': 'Credentials that need attention',
   'concertmaster-ask': 'Concertmaster questions',
-  'agent-attention': 'Agents waiting for you',
+  'agent-attention': 'Agents that need you',
 }
 
 export const NotificationsSection = observer(function NotificationsSection({

@@ -1136,6 +1136,11 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
         'Stages verified release artifact bytes in a temporary download for the installer. Disposable delivery input, not an entity store or the authority for an update operation.',
     },
     {
+      file: 'apps/web/harness/controls-shots.ts',
+      reason:
+        'Writes pictures of the shared controls (POD-210) to the output folder the caller names; review evidence, not live application state.',
+    },
+    {
       file: 'apps/web/harness/hosted-move-shots.ts',
       reason:
         'Writes screenshots of the stubbed hosted-move surfaces to a review directory; review evidence, not live application state or an entity store.',

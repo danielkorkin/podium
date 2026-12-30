@@ -83,9 +83,10 @@ describe('found-login row actions', () => {
     fixture.present = false
     const f = setup()
     const page = render(f.row())
-    fireEvent.change(screen.getByLabelText('Found Codex login machine'), {
-      target: { value: 'laptop' },
-    })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Found Codex login machine' }))
+    const laptop = screen.getByRole('option', { name: 'Laptop' })
+    fireEvent.pointerDown(laptop)
+    fireEvent.click(laptop)
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
     await waitFor(() =>
       expect(f.login).toHaveBeenCalledWith({ harness: 'codex', machineId: 'laptop' }),

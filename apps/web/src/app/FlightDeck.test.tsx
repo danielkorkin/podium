@@ -18,6 +18,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { DockIssueProvider } from '@/features/issues/dock-issue'
 import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import { resetPolledQueryCache } from '@/lib/use-polled-query'
+import { readAppStyles } from '@/test-support/app-styles'
 import { fixtureSnapshot as selectFixtureSnapshot } from '@/test-support/fixture-snapshot'
 import { fixtureStoreSnapshot } from '@/test-support/fixture-store'
 import { syncPoolFixture } from '@/test-support/pool-fixture'
@@ -784,7 +785,7 @@ describe('Full mission header', () => {
     await waitFor(() =>
       expect(
         screen.getByTestId('mission-gauge-track').parentElement?.getAttribute('aria-label'),
-      ).toBe('1 of 2 tasks done, 0 working, 0 waiting, 1 to do'),
+      ).toBe('1 of 2 tasks done, 0 working, 0 idle, 1 to do'),
     )
     expect(screen.getByRole('button', { name: /^All 2$/ })).toBeTruthy()
     // Done work shows by default (POD-6245); the done line appears once it is hidden.
@@ -817,7 +818,7 @@ describe('Full mission header', () => {
     await deck()
     expect(
       screen.getByTestId('mission-gauge-track').parentElement?.getAttribute('aria-label'),
-    ).toBe('1 of 4 tasks done, 1 working, 0 waiting, 2 to do')
+    ).toBe('1 of 4 tasks done, 1 working, 0 idle, 2 to do')
     captureHeader('Four bands · shared live leaf totals')
   })
 
@@ -827,7 +828,7 @@ describe('Full mission header', () => {
     await deck()
     expect(
       screen.getByTestId('mission-gauge-track').parentElement?.getAttribute('aria-label'),
-    ).toBe('0 of 1 tasks done, 0 working, 0 waiting, 1 to do')
+    ).toBe('0 of 1 tasks done, 0 working, 0 idle, 1 to do')
   })
 
   it('keeps the cost floor and existing Add agent action without the crew chip', async () => {
@@ -883,7 +884,7 @@ function captureHeader(title: string) {
 afterAll(() => {
   const path = process.env['PODIUM_FULL_HEADER_REVIEW_HTML']
   if (!path) return
-  const sourceCss = readFileSync('src/styles.css', 'utf8')
+  const sourceCss = readAppStyles()
   const css = sourceCss.split('/* Full mission header (v6).')[1]?.split('/* ── THE RUNNING')[0]
   const hatch = sourceCss.match(/\.gauge-hatch\s*\{[^}]+\}/)?.[0] ?? ''
   const tokens = readFileSync('src/index.css', 'utf8')
@@ -1253,7 +1254,7 @@ describe('flight deck sections (POD-710 §4.3, §4.4)', () => {
     await deck()
 
     const card = screen.getByTestId('flight-review')
-    expect(card.textContent).toContain('Waiting for your review.')
+    expect(card.textContent).toContain('Needs you · review')
     expect(card.textContent).toContain('No agent is on it.')
     expect(screen.queryByText(/session ended/)).toBeNull()
 
@@ -1906,7 +1907,7 @@ describe('flight deck spine geometry (POD-1226)', () => {
     })
     await deck()
     const row = document.querySelector<HTMLElement>('[data-flight-session="s1"]')!
-    expect(row.querySelector('[data-word="needs-you"]')?.textContent).toBe('Needs you')
+    expect(row.querySelector('[data-word="needs-you"]')?.textContent).toBe('Needs you · approve')
     expect(row.className).not.toContain('inset_2px')
   })
 
@@ -2245,7 +2246,7 @@ function captureSeats(title: string, node: HTMLElement) {
 afterAll(() => {
   const path = process.env['PODIUM_FULL_SEATS_REVIEW_HTML']
   if (!path) return
-  const css = readFileSync('src/styles.css', 'utf8').split('/* Full flight deck v6.')[1]
+  const css = readAppStyles().split('/* Full flight deck v6.')[1]
   const tokens = readFileSync('src/index.css', 'utf8')
     .split('[data-theme="podium"].dark {')[1]
     ?.split('}')[0]

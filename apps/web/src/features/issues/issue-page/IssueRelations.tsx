@@ -149,7 +149,7 @@ export const IssueRelations = observer(function IssueRelations({
                 variant="ghost"
                 size="sm"
                 disabled={busy}
-                className="h-7 gap-1 px-2 text-[12px] text-text-faint"
+                className="h-7 gap-1 px-2 text-[12px] text-text-dim"
               >
                 <Plus size={12} aria-hidden="true" /> Add relation
               </Button>
@@ -196,7 +196,7 @@ const RelationRow = observer(function RelationRow({
         aria-label={`Remove relation ${entry.type} ${entry.id}`}
         title="Remove relation"
         disabled={busy}
-        className="shrink-0 rounded-sm text-muted-foreground/60 opacity-0 hover:text-foreground disabled:opacity-50 group-hover:opacity-100"
+        className="shrink-0 rounded-sm text-text-dim opacity-0 hover:text-foreground disabled:opacity-50 group-focus-within:opacity-100 group-hover:opacity-100"
         onClick={() => commands.removeRelation(entry)}
       >
         <X size={12} aria-hidden="true" />

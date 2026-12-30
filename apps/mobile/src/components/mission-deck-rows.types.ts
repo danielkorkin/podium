@@ -48,10 +48,13 @@ export type DeckSeatRowProps = {
 export type DeckPhaseHeadingProps = { phase: FullDeckTask }
 
 /** The task's word, with the unmet-dependency count on a blocked one. */
-export function taskWordText(word: TaskWord, blockers: number): string {
-  return word === 'blocked' && blockers > 0
-    ? `${TASK_WORD_LABEL.blocked} · ${blockers}`
-    : TASK_WORD_LABEL[word]
+export function taskWordText(
+  task: { readonly word: TaskWord; readonly label: string },
+  blockers: number,
+): string {
+  return task.word === 'blocked' && task.label === TASK_WORD_LABEL.blocked && blockers > 0
+    ? `${task.label} · ${blockers}`
+    : task.label
 }
 
 /** The coordinator seat reads "Coordinator"; everyone else by their name. */

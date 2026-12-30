@@ -35,10 +35,10 @@ export function WaitingForServer({ className }: { className?: string }): JSX.Ele
         role="status"
       >
         <span className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground uppercase tracking-wider">
-          <span className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden="true" />
+          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
           Reconnecting
         </span>
-        <p className="max-w-[38ch] text-muted-foreground/80 text-sm leading-relaxed">
+        <p className="max-w-[38ch] type-primary text-muted-foreground leading-relaxed">
           Podium’s server is restarting, so this could not be fetched yet. It will open on its own
           as soon as the server is back — nothing has been lost.
         </p>

@@ -237,7 +237,7 @@ function ReportTakeover(): JSX.Element {
             and capped this block short of the Install id card below it. */}
         <pre
           data-testid="telemetry-report"
-          className="w-full overflow-x-auto rounded-[9px] border border-border bg-muted p-4 font-mono text-[12.5px] text-muted-foreground leading-[1.6]"
+          className="w-full overflow-x-auto rounded-lg border border-border bg-muted p-4 font-mono type-secondary text-muted-foreground"
         >
           {preview ? JSON.stringify(preview, null, 2) : example || 'Loading…'}
         </pre>

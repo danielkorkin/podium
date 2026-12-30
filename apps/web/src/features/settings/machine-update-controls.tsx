@@ -377,7 +377,7 @@ export const MachineUpdateControls = observer(function MachineUpdateControls({
           // is asserted verbatim elsewhere, and a nested node would answer to it.
           <span className="settings-micro flex-none">{targetLabel}</span>
         ) : (
-          <Badge variant="warning" className="h-4 flex-none px-1.5 text-[11px]">
+          <Badge variant="warning" size="sm">
             {targetLabel}
           </Badge>
         ))}

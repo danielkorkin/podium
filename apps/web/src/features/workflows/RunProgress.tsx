@@ -28,18 +28,23 @@
  */
 import { currentStepOf, runAdvances, runAttribution } from '@podium/client-core/values'
 import { type WorkflowRights, workflowCommands } from '@podium/client-core/workflow-commands'
+import { formatTime } from '@podium/client-graph/cron-format'
 import {
   useRunHistory,
   type WorkflowRunRow,
   type WorkflowsSource,
 } from '@podium/client-graph/use-workflows'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
-import { Check } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, ListChecks, TriangleAlert } from 'lucide-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { EmptyState, InlineError, LoadingState } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
 import { useWorkflowSubject } from './readers'
-import { CommandButton, Empty, OpaqueReference, statusClass } from './workflow-ui'
+import { TargetName } from './target-picker'
+import { CommandButton, OpaqueReference, StatusBadge } from './workflow-ui'
 
 export function RunProgress({
   source,
@@ -49,28 +54,33 @@ export function RunProgress({
   rights: WorkflowRights
 }): JSX.Element {
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto p-5">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Workflow progress</h2>
-            <p className="text-xs text-muted-foreground">
-              Independent from issue stage. Checkpoints record evidence and return what comes next.
+    <section className="min-h-0 flex-1 overflow-y-auto p-4 md:p-[22px]">
+      <div className="mx-auto max-w-3xl">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div className="min-w-0">
+            <h2 className="type-title font-semibold text-text-strong">Progress</h2>
+            <p className="mt-0.5 type-secondary text-pretty text-muted-foreground">
+              Every task or session that is following a workflow, and the step it has reached.
             </p>
           </div>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the shared Checkbox is the control */}
+          <label className="flex items-center gap-2 type-secondary text-muted-foreground">
+            <Checkbox
               checked={source.showHistory}
-              onChange={(e) => source.setShowHistory(e.target.checked)}
+              onCheckedChange={(checked) => source.setShowHistory(checked === true)}
             />
-            Show completed
+            Show finished
           </label>
         </div>
         {source.runs.length === 0 ? (
-          <Empty>No active workflow runs.</Empty>
+          <EmptyState
+            icon={<ListChecks />}
+            title={source.showHistory ? 'No workflow has run yet' : 'No workflow is running'}
+          >
+            One appears here when an agent starts on something that has a workflow.
+          </EmptyState>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-3">
             {source.runs.map((run) => (
               <RunCard key={run.id} run={run} source={source} rights={rights} />
             ))}
@@ -99,140 +109,178 @@ function RunCard({
   // A moved run carries a new steps list: that re-asks.
   const history = useRunHistory(run.id, historyOpen, run.steps)
   const attribution = history.events ? runAttribution({ history: [...history.events] }) : []
+  const workflow = source.workflows.find((row) => row.id === run.workflowId)?.name
 
   return (
-    <article className="rounded-lg border bg-card p-4" data-run-id={run.id}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold">
+    <article className="rounded-lg border border-border bg-card" data-run-id={run.id}>
+      <div className="flex items-start justify-between gap-3 px-3 pt-3">
+        <div className="min-w-0">
+          <h3 className="truncate type-primary font-medium text-text-strong">
             {subject === LOADING ? (
-              <span role="status">
-                Loading {run.subjectKind} · {run.subjectId}…
-              </span>
+              <LoadingState inline />
             ) : subject.state === 'present' ? (
-              <>
-                {run.subjectKind} · {run.subjectId}
-              </>
+              <TargetName kind={run.subjectKind} id={run.subjectId} />
             ) : (
-              <OpaqueReference id={run.subjectId} kind={run.subjectKind} />
+              <OpaqueReference
+                id={run.subjectId}
+                kind={run.subjectKind === 'issue' ? 'task' : 'session'}
+              />
             )}
           </h3>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {run.id} · revision {run.revision?.version ?? run.revisionId} · coordinator{' '}
-            {run.coordinatorSessionId}
+          <p className="mt-0.5 type-secondary text-muted-foreground">
+            {workflow ?? 'A workflow you can’t open'}
+            {run.revision ? `, version ${run.revision.version}` : ''} · started{' '}
+            {formatTime(run.startedAt)}
           </p>
         </div>
-        <span className={cn('rounded-full px-2 py-1 text-[11px]', statusClass(run.status))}>
-          {run.status}
-        </span>
+        <StatusBadge status={run.status} />
       </div>
 
       {run.steps.length === 0 ? (
-        <p className="mt-4 text-xs text-muted-foreground">
-          Prompt-only workflow; the coordinator checkpoints the run as a whole.
+        <p className="px-3 pt-3 type-secondary text-muted-foreground">
+          This workflow has no steps: the agent reports on the whole of it.
         </p>
       ) : (
-        <ol className="mt-4 space-y-2">
-          {run.steps.map((step) => (
-            <li key={step.stepId} className="rounded-md bg-muted/35 p-3">
-              <div className="flex items-center gap-2">
+        <ol className="flex flex-col px-3 pt-2">
+          {run.steps.map((step) => {
+            const active = step.status === 'active' || step.status === 'blocked'
+            return (
+              <li key={step.stepId} className="flex items-start gap-2.5 py-1.5">
                 <span
                   className={cn(
-                    'flex size-5 items-center justify-center rounded-full text-[10px]',
-                    statusClass(step.status),
+                    'mt-px flex size-5 flex-none items-center justify-center rounded-full border type-badge tabular-nums',
+                    step.status === 'complete'
+                      ? 'border-transparent bg-success/12 text-success'
+                      : active
+                        ? 'border-foreground text-foreground'
+                        : 'border-border-strong text-muted-foreground',
                   )}
                 >
-                  {step.status === 'complete' ? <Check size={12} /> : step.position + 1}
+                  {step.status === 'complete' ? (
+                    <Check size={12} aria-label="Done" />
+                  ) : (
+                    step.position + 1
+                  )}
                 </span>
-                <span className="text-xs font-medium">{step.title}</span>
-                <span className="ml-auto text-[10px] text-muted-foreground">
-                  {step.assignedSessionId ? `assigned ${step.assignedSessionId}` : 'unassigned'} ·
-                  attempt {step.attempt}
-                </span>
-              </div>
-              {step.summary && <p className="mt-2 text-xs text-muted-foreground">{step.summary}</p>}
-              {step.warnings.map((warning) => (
-                <p key={warning} className="mt-1 text-[11px] text-amber-600">
-                  Warning: {warning}
-                </p>
-              ))}
-            </li>
-          ))}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span
+                      className={cn(
+                        'type-primary',
+                        active ? 'font-medium text-text-strong' : 'text-foreground',
+                      )}
+                    >
+                      {step.title}
+                    </span>
+                    <span className="type-secondary text-muted-foreground">
+                      {step.assignedSessionId ? (
+                        <TargetName kind="session" id={step.assignedSessionId} />
+                      ) : step.status === 'complete' || step.status === 'skipped' ? (
+                        ''
+                      ) : (
+                        'Nobody on it yet'
+                      )}
+                      {step.status === 'blocked' ? ' · blocked' : ''}
+                      {step.status === 'skipped' ? 'Skipped' : ''}
+                      {step.attempt > 1 ? ` · try ${step.attempt}` : ''}
+                    </span>
+                  </div>
+                  {step.summary && (
+                    <p className="type-secondary text-pretty text-muted-foreground">
+                      {step.summary}
+                    </p>
+                  )}
+                  {step.warnings.map((warning) => (
+                    <p
+                      key={warning}
+                      className="mt-0.5 flex items-start gap-1.5 type-secondary text-warning"
+                    >
+                      <TriangleAlert size={12} aria-label="Warning" className="mt-0.5 flex-none" />
+                      <span className="min-w-0 text-pretty">{warning}</span>
+                    </p>
+                  ))}
+                </div>
+              </li>
+            )
+          })}
         </ol>
       )}
 
-      <div className="mt-3 border-t pt-3">
-        <button
-          data-pressable
-          type="button"
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border px-1.5 py-1.5">
+        <Button
+          variant="ghost"
+          size="xs"
           aria-expanded={historyOpen}
           onClick={() => setHistoryOpen((open) => !open)}
-          className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
         >
+          {historyOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
           Run history
-        </button>
-        {historyOpen && history.loading && attribution.length === 0 && (
-          <p role="status" className="mt-1.5 text-[11px] text-muted-foreground">
-            Loading history…
-          </p>
-        )}
-        {historyOpen && history.error && (
-          <p role="alert" className="mt-1.5 text-[11px] text-destructive">
-            {history.error}
-          </p>
-        )}
-        {historyOpen && attribution.length > 0 && (
-          <ul className="mt-1.5 space-y-1">
-            {attribution.map((row) => (
-              <li
-                key={`${row.kind}:${row.at}`}
-                data-attribution={row.kind}
-                className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-muted-foreground"
-              >
-                <span className="font-medium text-foreground">{row.kind}</span>
-                <span>
-                  by {row.actorKind}
-                  {row.actorId ? ` ${row.actorId}` : ''}
-                </span>
-                {/* THE PAIR. A null human is stated, never filled in. */}
-                <span data-on-behalf-of={row.onBehalfOf ?? ''}>
-                  {row.delegated ? `on behalf of ${row.onBehalfOf}` : 'no delegating human'}
-                </span>
-                <span className="ml-auto tabular-nums">{row.at}</span>
-              </li>
-            ))}
-          </ul>
+        </Button>
+        {current && (advances.skip || advances.retry) && (
+          <div className="flex gap-1.5">
+            {advances.skip && (
+              <CommandButton
+                size="xs"
+                variant="ghost"
+                command={workflowCommands.skip}
+                rights={rights}
+                dispatch={source.dispatch}
+                input={() => ({
+                  runId: run.id,
+                  stepId: current.stepId,
+                  reason: 'Skipped by operator',
+                })}
+              />
+            )}
+            {advances.retry && (
+              <CommandButton
+                size="xs"
+                variant="outline"
+                command={workflowCommands.retry}
+                rights={rights}
+                dispatch={source.dispatch}
+                input={() => ({ runId: run.id, stepId: current.stepId })}
+              />
+            )}
+          </div>
         )}
       </div>
-
-      {current && (advances.skip || advances.retry) && (
-        <div className="mt-3 flex justify-end gap-2">
-          {advances.skip && (
-            <CommandButton
-              size="sm"
-              variant="outline"
-              command={workflowCommands.skip}
-              rights={rights}
-              dispatch={source.dispatch}
-              input={() => ({
-                runId: run.id,
-                stepId: current.stepId,
-                reason: 'Skipped by operator',
-              })}
-            />
+      {historyOpen && (
+        <div className="px-3 pb-3">
+          {history.loading && attribution.length === 0 && (
+            <LoadingState inline label="Loading history…" />
           )}
-          {advances.retry && (
-            <CommandButton
-              size="sm"
-              variant="outline"
-              command={workflowCommands.retry}
-              rights={rights}
-              dispatch={source.dispatch}
-              input={() => ({ runId: run.id, stepId: current.stepId })}
-            />
+          {history.error && <InlineError>{history.error}</InlineError>}
+          {attribution.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {attribution.map((row) => (
+                <li
+                  key={`${row.kind}:${row.at}`}
+                  data-attribution={row.kind}
+                  className="flex flex-wrap items-baseline gap-x-2 type-secondary text-muted-foreground"
+                >
+                  <span className="text-foreground">{eventWord(row.kind)}</span>
+                  <span>
+                    by {row.actorKind}
+                    {row.actorId ? ` ${row.actorId}` : ''}
+                  </span>
+                  {/* THE PAIR. A null human is stated, never filled in. */}
+                  <span data-on-behalf-of={row.onBehalfOf ?? ''}>
+                    {row.delegated ? `on behalf of ${row.onBehalfOf}` : 'no delegating human'}
+                  </span>
+                  <span className="ml-auto tabular-nums">{formatTime(row.at)}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
     </article>
   )
+}
+
+/** `workflow.step_skipped` as a person says it: "Step skipped". */
+function eventWord(kind: string): string {
+  const words = kind.replace(/^workflow\./, '').replaceAll('_', ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }

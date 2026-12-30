@@ -54,6 +54,7 @@ export function useWorkflowEditDraft(head: WorkflowEditBase) {
   return {
     instructions: draft.instructions,
     steps: draft.steps,
+    dirty,
     hasNewVersion: head.revisionId !== draft.base.revisionId && dirty,
     setInstructions(instructions: string) {
       setDraft((current) => ({ ...current, instructions }))

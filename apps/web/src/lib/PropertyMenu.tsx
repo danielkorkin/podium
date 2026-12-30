@@ -99,7 +99,7 @@ function PropertyMenuChoices({
           autoFocus
           value={query}
           placeholder={placeholder}
-          className="h-[26px] rounded-md border-hairline-soft bg-background text-[11.5px] placeholder:text-text-faint focus-visible:border-hairline-soft focus-visible:ring-2 focus-visible:ring-ring/40 md:text-[11.5px]"
+          className="h-[26px] rounded-md border-hairline-soft bg-background text-[11.5px] placeholder:text-text-dim focus-visible:border-hairline-soft focus-visible:ring-2 focus-visible:ring-ring/40 md:text-[11.5px]"
           onChange={(e) => {
             if (suppliedQuery === undefined) setLocalQuery(e.target.value)
             onQueryChange?.(e.target.value)
@@ -121,7 +121,7 @@ function PropertyMenuChoices({
               {o.icon}
               <span className="min-w-0 flex-1 truncate">{o.label}</span>
               {selectedValue === o.value && (
-                <Check className="ml-auto size-3 flex-none text-text-faint" aria-hidden="true" />
+                <Check className="ml-auto size-3 flex-none text-text-dim" aria-hidden="true" />
               )}
             </DropdownMenuItem>
           ))}
@@ -133,7 +133,7 @@ function PropertyMenuChoices({
         </DropdownMenuItem>
       )}
       {footnote ? (
-        <p className="px-2 pt-1.5 pb-1 text-[10.5px] leading-snug text-text-faint">{footnote}</p>
+        <p className="px-2 pt-1.5 pb-1 text-[11px] leading-snug text-text-dim">{footnote}</p>
       ) : null}
     </DropdownMenuContent>
   )

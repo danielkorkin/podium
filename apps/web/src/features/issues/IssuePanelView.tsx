@@ -81,7 +81,7 @@ const PanelSection = observer(function PanelSection({
       <div className="flex items-baseline gap-2 text-[11.5px]">
         <span className="font-semibold text-muted-foreground">{title}</span>
         {count !== undefined && count > 0 && (
-          <span className="text-text-faint tabular-nums">{count}</span>
+          <span className="text-text-dim tabular-nums">{count}</span>
         )}
         <span className="flex-1" />
         {action}
@@ -162,7 +162,7 @@ const LinkRow = observer(function LinkRow({
       className="flex h-[26px] w-full min-w-0 items-center gap-2 rounded-[5px] text-left text-[12.5px] hover:bg-accent/40"
     >
       {label !== undefined && (
-        <span className="w-[78px] flex-none truncate text-[11px] text-text-faint">{label}</span>
+        <span className="w-[78px] flex-none truncate text-[11px] text-text-dim">{label}</span>
       )}
       <IssueStatusPicker
         issue={issue}
@@ -173,19 +173,19 @@ const LinkRow = observer(function LinkRow({
       <span className={cn('min-w-0 flex-1 truncate', closed ? 'text-text-dim' : 'text-foreground')}>
         {title}
         {issue.archived && (
-          <span className="ml-1.5 font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+          <span className="ml-1.5 font-mono text-[11px] tracking-[0.04em] text-text-dim uppercase">
             archived
           </span>
         )}
       </span>
       <span
         className={cn(
-          'flex-none font-mono text-[10.5px]',
+          'flex-none font-mono text-[11px]',
           trailingTone === 'error'
             ? 'font-semibold text-destructive'
             : trailingTone === 'attention'
               ? 'font-semibold text-attention'
-              : 'text-text-faint',
+              : 'text-text-dim',
         )}
         title={trailing ? undefined : issueIdTitle(issue)}
       >
@@ -358,7 +358,7 @@ const CommentsPart = observer(function CommentsPart({
           <div key={comment.id} className="flex gap-[9px]" data-testid="dock-comment-row">
             <span
               className={cn(
-                'flex size-[22px] flex-none items-center justify-center rounded-full text-[10px] font-semibold',
+                'flex size-[22px] flex-none items-center justify-center rounded-full type-badge font-semibold',
                 machine ? 'bg-live/15 text-live' : 'bg-muted text-muted-foreground',
               )}
               aria-hidden="true"
@@ -368,7 +368,7 @@ const CommentsPart = observer(function CommentsPart({
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex gap-1.5 text-[11.5px]">
                 <span className="font-semibold text-foreground">{name}</span>
-                <span className="text-text-faint">
+                <span className="text-text-dim">
                   <IssueAge stamp={comment.ts} />
                 </span>
               </div>
@@ -405,7 +405,7 @@ const CommentsPart = observer(function CommentsPart({
         />
         {active && (
           <div className="mt-1.5 flex items-center justify-end gap-2">
-            <span className="font-mono text-[10.5px] text-text-faint">{modChord('↵')}</span>
+            <span className="font-mono text-[11px] text-text-dim">{modChord('↵')}</span>
             <Button type="button" size="sm" disabled={busy || !body.trim()} onClick={post}>
               {busy ? 'Posting…' : 'Post'}
             </Button>
@@ -614,7 +614,7 @@ const ArtifactsPart = observer(function ArtifactsPart({
       >
         <Icon size={13} className="flex-none text-text-faint" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{a.title ?? basename(a.path)}</span>
-        <span className="flex-none font-mono text-[10.5px] text-text-faint">
+        <span className="flex-none font-mono text-[11px] text-text-dim">
           {shortDate(a.addedAt)}
         </span>
       </button>
@@ -739,7 +739,7 @@ const ArtifactsPart = observer(function ArtifactsPart({
                     would claim it needs the operator now. */}
                 <span className="size-1 flex-none translate-y-[-2px] rounded-full bg-text-faint" />
                 <span className="min-w-0 flex-1">{d.text}</span>
-                <span className="flex-none font-mono text-[10.5px] text-text-faint">
+                <span className="flex-none font-mono text-[11px] text-text-dim">
                   {shortDate(d.addedAt)}
                 </span>
               </div>
@@ -1049,7 +1049,7 @@ export const IssuePanelBody = observer(function IssuePanelBody({
                 data-testid="dock-current-update"
                 data-part="Current update"
               >
-                <span className="text-[11px] text-text-faint">
+                <span className="text-[11px] text-text-dim">
                   Agent status
                   {notesAt && notesAt !== LOADING ? (
                     <>
@@ -1104,10 +1104,10 @@ export const IssuePanelBody = observer(function IssuePanelBody({
                         />
                       ) : (
                         <div key={id} className="flex h-[26px] items-center gap-2 text-[12.5px]">
-                          <span className="w-[78px] flex-none truncate text-[11px] text-text-faint">
+                          <span className="w-[78px] flex-none truncate text-[11px] text-text-dim">
                             {label}
                           </span>
-                          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-text-faint">
+                          <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-text-dim">
                             {id}
                           </span>
                         </div>

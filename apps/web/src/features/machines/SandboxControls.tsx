@@ -54,7 +54,7 @@ export const SandboxMark = observer(function SandboxMark({
   return (
     <span
       className={cn(
-        'inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-foreground/80',
+        'inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-text-dim',
         compact && 'ml-1 align-middle',
         box.state === 'Failed' && 'text-destructive',
       )}
@@ -129,7 +129,7 @@ export const SandboxControls = observer(function SandboxControls({
     )
   if (cloud.powerDesired === 'deleted')
     return (
-      <span role="status" className="text-xs text-foreground/80">
+      <span role="status" className="text-xs text-text-dim">
         {box.progress(session)?.label}
       </span>
     )
@@ -147,19 +147,19 @@ export const SandboxControls = observer(function SandboxControls({
             <ChevronDown size={11} className="text-text-faint" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-64">
-            <p className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-foreground/80">
+            <p className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-text-dim">
               <span className="truncate">{box.machine.name}</span>
               <span className="shrink-0">
                 {[sizeLabel[cloud.size], box.providerName].filter(Boolean).join(' · ')}
               </span>
             </p>
             {sandboxNotices(cloud, Date.now()).map((notice) => (
-              <p key={notice} className="break-words px-2 pb-1 text-xs text-foreground/80">
+              <p key={notice} className="break-words px-2 pb-1 text-xs text-text-dim">
                 {notice}
               </p>
             ))}
             {box.count > 1 && (
-              <div className="max-h-44 overflow-y-auto px-2 pb-1 text-xs text-foreground/80">
+              <div className="max-h-44 overflow-y-auto px-2 pb-1 text-xs text-text-dim">
                 <p className="mb-1 font-medium">{box.occupancy}</p>
                 <ul>
                   {box.tasks.map((task) => (
@@ -224,7 +224,7 @@ export const SandboxControls = observer(function SandboxControls({
       {box.saveFailure && (
         <span
           role="alert"
-          className="flex min-w-0 items-start gap-1.5 text-xs text-foreground/80 [overflow-wrap:anywhere]"
+          className="flex min-w-0 items-start gap-1.5 text-xs text-text-dim [overflow-wrap:anywhere]"
         >
           <AlertCircle size={13} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
           {box.saveFailure}
@@ -324,7 +324,7 @@ export const SandboxControls = observer(function SandboxControls({
             {dialog === 'sleep' && sleeper && (
               <>
                 <DialogDescription>{sandboxSleepWarning}</DialogDescription>
-                <ul className="max-h-44 space-y-1 overflow-y-auto break-words text-xs text-foreground/80">
+                <ul className="max-h-44 space-y-1 overflow-y-auto break-words text-xs text-text-dim">
                   {sleeper.interruptedBySleep.map((agent) => (
                     <li key={agent.id}>
                       {agent.agentKind === 'shell' ? 'Open terminal' : 'Working'} ·{' '}
@@ -393,7 +393,7 @@ function MoveTargets({
         </Button>
       ))}
       {!choices.length && (
-        <p className="text-xs text-foreground/80">Pair a machine to run this agent.</p>
+        <p className="text-xs text-text-dim">Pair a machine to run this agent.</p>
       )}
     </div>
   )
@@ -421,7 +421,7 @@ const DeleteDetails = observer(function DeleteDetails({
     <>
       <DialogTitle>{view.title}</DialogTitle>
       <DialogDescription>{sandboxDeleteDescription}</DialogDescription>
-      <ul className="max-h-44 space-y-1 overflow-y-auto break-words text-xs text-foreground/80">
+      <ul className="max-h-44 space-y-1 overflow-y-auto break-words text-xs text-text-dim">
         {rosterEntries('Task', view.tasks)}
         {rosterEntries('Agent', view.agents)}
       </ul>
@@ -439,7 +439,7 @@ const DeleteDetails = observer(function DeleteDetails({
           {!!work?.length && (
             <div className="text-xs">
               <p className="font-medium">{view.workLabel}</p>
-              <ul className="mt-1 max-h-36 space-y-1 overflow-y-auto break-words text-foreground/80">
+              <ul className="mt-1 max-h-36 space-y-1 overflow-y-auto break-words text-text-dim">
                 {rosterEntries('', work)}
               </ul>
             </div>

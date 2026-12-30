@@ -1,6 +1,7 @@
 /**
  * Shared row primitives and account/provider labels for settings pages.
  */
+
 import { SETTINGS_PATH_TIERS, settingsTierForPath } from '@podium/model/browser'
 import type { HarnessDescriptorWire } from '@podium/protocol'
 import type { ApiProvider, HarnessAgent, PodiumSettings } from '@podium/runtime'
@@ -21,6 +22,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented'
 import {
   Select,
   SelectContent,
@@ -217,7 +219,7 @@ function displayValue(value: unknown): ReactNode {
 
 export function ThisDeviceTag() {
   return (
-    <span className="settings-micro rounded border border-hairline-soft px-1.5 py-0.5 whitespace-nowrap">
+    <span className="settings-micro rounded-sm border border-hairline-soft px-1.5 py-0.5 whitespace-nowrap">
       This device
     </span>
   )
@@ -413,21 +415,14 @@ export function SegmentedRow<T extends string>({
       pending={change.pending || props.pending}
       readOnlyValue={options.find((o) => o.value === value)?.label ?? value}
     >
-      <fieldset aria-label={props.label} className="settings-segmented">
-        {options.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-pressed={value === option.value}
-            disabled={option.disabled || change.pending}
-            onClick={() => void change.run(option.value, value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </fieldset>
+      <SegmentedControl
+        size="sm"
+        label={props.label}
+        value={value}
+        options={options}
+        disabled={change.pending}
+        onValueChange={(next) => void change.run(next, value)}
+      />
     </Row>
   )
 }
@@ -611,7 +606,7 @@ export function SecretRow({
       {identity}
       {fingerprint && (
         <span
-          className="rounded bg-chip px-1.5 py-0.5 font-mono"
+          className="rounded-sm bg-chip px-1.5 py-0.5 font-mono"
           title="Server fingerprint for telling keys apart; it contains no part of the token."
           data-testid="secret-fingerprint"
         >
@@ -779,7 +774,7 @@ export function ConfirmInline({
   const ready = (!hasPassword || password.length > 0) && (!acknowledgement || acknowledged)
   return (
     <form
-      className="mt-2 mb-4 border-l-2 border-border-strong py-2 pl-4"
+      className="mt-2 mb-4 rounded-lg border border-border bg-wash p-3"
       aria-label={actionLabel}
       onSubmit={(event) => {
         event.preventDefault()

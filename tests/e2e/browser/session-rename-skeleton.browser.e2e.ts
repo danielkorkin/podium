@@ -35,6 +35,7 @@ import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
 import { join } from 'node:path'
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { HttpBootstrapSource } from '@podium/client-core/sync-stream'
+import { LOCAL_DEVICE_SIGN_IN_COOKIE } from '@podium/protocol'
 import { openApp, RELAY } from './_harness'
 
 /**
@@ -75,9 +76,10 @@ async function login(
   const response = await request.post(`${HTTP}/auth/login`, { data: { email: userId, password } })
   if (!response.ok())
     throw new Error(`login ${userId} -> ${response.status()}: ${await response.text()}`)
-  const cookie = response.headers()['set-cookie']?.match(/podium_session=([^;]+)/)?.[1]
-  if (!cookie) throw new Error(`login ${userId} returned no podium_session cookie`)
-  return cookie
+  const { cookies } = await request.storageState()
+  const cookie = cookies.find((row) => row.name === LOCAL_DEVICE_SIGN_IN_COOKIE)
+  if (!cookie) throw new Error(`login ${userId} returned no ${LOCAL_DEVICE_SIGN_IN_COOKIE} cookie`)
+  return cookie.value
 }
 
 test.skip(
@@ -177,26 +179,6 @@ async function renameViaUi(page: Page, sessionId: string, to: string): Promise<v
   await editor.press('Enter')
 }
 
-/** The same real editor, reached through the work-list row so the recovery
- * journey does not need a live terminal panel. */
-async function renameViaSidebar(page: Page, sessionId: string, to: string): Promise<void> {
-  const row = sidebar(page).locator(`[data-session="${sessionId}"]`)
-  await row.waitFor({ state: 'visible', timeout: 45_000 })
-  const editor = row.locator('input[type="text"]').first()
-  const primary = row.locator(':scope > button[data-pressable]')
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    await primary.dblclick()
-    const opened = await editor
-      .waitFor({ state: 'visible', timeout: 5_000 })
-      .then(() => true)
-      .catch(() => false)
-    if (opened) break
-    if (attempt === 1) throw new Error(`sidebar rename editor never opened for ${sessionId}`)
-  }
-  await editor.fill(to)
-  await editor.press('Enter')
-}
-
 /** Wait until this client has RENDERED `expected` in its work list. */
 async function expectConverged(page: Page, expected: string): Promise<void> {
   await expect
@@ -214,6 +196,8 @@ async function expectGone(page: Page, absent: string): Promise<void> {
 /** The label `openApp`'s empty-state spawn gives a fresh session. */
 const FRESH_SESSION = 'New Claude session'
 
+/** `member:entity:id` for every cached row. The stored principal is a JSON pair
+ *  of the server's identity and the member. */
 async function kernelEntityKeys(page: Page): Promise<string[]> {
   return page.evaluate(
     () =>
@@ -228,7 +212,10 @@ async function kernelEntityKeys(page: Page): Promise<string[]> {
           rows.onsuccess = () => {
             const keys = (
               rows.result as Array<{ principal: string; entity: string; entityId: string }>
-            ).map((row) => `${row.principal}:${row.entity}:${row.entityId}`)
+            ).map((row) => {
+              const [, member] = JSON.parse(row.principal) as [string, string]
+              return `${member}:${row.entity}:${row.entityId}`
+            })
             db.close()
             resolve(keys)
           }
@@ -363,7 +350,7 @@ test('kernel Outbox dead-letter retry, edit, and discard after a live apply refu
   const ownerToken = await login(ownerContext.request, owner, OWNER_PASSWORD)
   await ownerContext.addCookies([
     {
-      name: 'podium_session',
+      name: LOCAL_DEVICE_SIGN_IN_COOKIE,
       value: ownerToken,
       url: HTTP,
       httpOnly: true,
@@ -372,7 +359,8 @@ test('kernel Outbox dead-letter retry, edit, and discard after a live apply refu
   ])
 
   const invitation = await ownerContext.request.post(`${HTTP}/auth/members/invite`, {
-    data: { email: memberEmail, role: 'member' },
+    // An admin, because only admins may delete and restore a task (see THE REFUSAL).
+    data: { email: memberEmail, role: 'admin', current: OWNER_PASSWORD },
   })
   if (!invitation.ok())
     throw new Error(`invite member -> ${invitation.status()}: ${await invitation.text()}`)
@@ -389,14 +377,15 @@ test('kernel Outbox dead-letter retry, edit, and discard after a live apply refu
   const { userId: member } = (await account.json()) as { userId: string }
 
   const repos = await rpc<string[]>(ownerContext.request, 'repos.list', undefined, 'get')
-  const repoPath = repos[0]
+  // The harness's own small repo, not this checkout.
+  const repoPath = repos.find((repo) => repo.includes('zz-podium-e2e-repo-')) ?? repos[0]
   if (!repoPath) throw new Error('harness registered no repo')
   const memberContext = await browser.newContext({ baseURL: HTTP })
   try {
     const memberToken = await login(memberContext.request, memberEmail, memberPassword)
     await memberContext.addCookies([
       {
-        name: 'podium_session',
+        name: LOCAL_DEVICE_SIGN_IN_COOKIE,
         value: memberToken,
         url: HTTP,
         httpOnly: true,
@@ -409,8 +398,6 @@ test('kernel Outbox dead-letter retry, edit, and discard after a live apply refu
       title: `Phase 3 outbox ${Date.now()}`,
       startNow: false,
     })
-    const grant = { id: issue.id, grantee: member, verb: 'write' }
-    await rpc(ownerContext.request, 'issues.share', grant)
     const machines = await rpc<Array<{ id: string }>>(
       ownerContext.request,
       'machines.list',
@@ -423,6 +410,7 @@ test('kernel Outbox dead-letter retry, edit, and discard after a live apply refu
       id: machineId,
       grantee: member,
       verb: 'use',
+      acknowledgeSharedMachine: true,
     })
     await expect
       .poll(async () =>
@@ -431,44 +419,45 @@ test('kernel Outbox dead-letter retry, edit, and discard after a live apply refu
           .includes(machineId),
       )
       .toBe(true)
-    await rpc(ownerContext.request, 'issues.start', { id: issue.id, agentKind: 'claude' })
-    await rpc(ownerContext.request, 'issues.addSession', { id: issue.id, agentKind: 'claude' })
-
-    let sessionId: string | undefined
+    // Sessions are private to the person who starts them, so the member starts
+    // the one they will rename. A shell: the agent logins on this machine are the
+    // owner's, and a member may not start an agent on them.
+    await rpc(memberContext.request, 'issues.update', {
+      id: issue.id,
+      patch: { stage: 'in_progress' },
+    })
+    const { sessionId } = await rpc<{ sessionId: string }>(
+      memberContext.request,
+      'sessions.create',
+      { cwd: repoPath, issueId: issue.id, agentKind: 'shell' },
+    )
     await expect
-      .poll(async () => {
-        const sessions = await rpc<Array<{ sessionId: string; issueId?: string }>>(
-          memberContext.request,
-          'sessions.list',
-          undefined,
-          'get',
-        )
-        const issueSessions = sessions.filter((session) => session.issueId === issue.id)
-        sessionId = issueSessions[0]?.sessionId
-        return issueSessions.length >= 2 ? sessionId : undefined
-      })
-      .not.toBeUndefined()
-    if (!sessionId) throw new Error('shared issue agent did not appear for grantee')
+      .poll(
+        async () =>
+          (
+            await rpc<Array<{ sessionId: string }>>(
+              memberContext.request,
+              'sessions.list',
+              undefined,
+              'get',
+            )
+          ).some((session) => session.sessionId === sessionId),
+        { timeout: 30_000 },
+      )
+      .toBe(true)
 
     const source = new HttpBootstrapSource({
       origin: HTTP,
       streamingFetch: {
-        fetch: async (url) => {
-          const response = await memberContext.request.get(url, {
-            headers: { 'accept-encoding': 'identity' },
-          })
-          return new Response(await response.body(), {
-            status: response.status(),
-            headers: response.headers(),
-          })
-        },
+        fetch,
+        headers: () => ({ cookie: `${LOCAL_DEVICE_SIGN_IN_COOKIE}=${memberToken}` }),
       },
     })
     const memberSlice: Array<{ entity: string; entityId: string }> = []
     for await (const chunk of source.bootstrap()) memberSlice.push(...chunk.changes)
     expect(memberSlice).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ entity: 'issue', entityId: issue.id }),
+        expect.objectContaining({ entity: 'issueProjection', entityId: issue.id }),
         expect.objectContaining({ entity: 'session', entityId: sessionId }),
       ]),
     )
@@ -480,78 +469,100 @@ test('kernel Outbox dead-letter retry, edit, and discard after a live apply refu
     await expect
       .poll(() => kernelEntityKeys(memberPage), { timeout: 30_000 })
       .toEqual(
-        expect.arrayContaining([`${member}:issue:${issue.id}`, `${member}:session:${sessionId}`]),
+        expect.arrayContaining([
+          `${member}:issueProjection:${issue.id}`,
+          `${member}:session:${sessionId}`,
+        ]),
       )
     await expectConverged(memberPage, 'Phase 3 outbox')
-    await memberPage
-      .locator('[data-issue-row="' + issue.id + '"]')
-      .getByRole('button', { name: /^Expand / })
-      .click()
-    const chip = memberPage.getByTestId('outbox-recovery-chip')
+    const review = memberPage.getByTestId('outbox-recovery-list')
+    const reviewCount = memberPage.getByTestId('sync-item')
 
+    // THE REFUSAL. No grant decides a session write any more: tasks are open to
+    // every member and a session answers to its owner alone. What still takes a
+    // session away while its owner's page is open is deleting its task. The
+    // member does that from their other device (their own request context, not
+    // the page), because a person's delete removes only their own sessions.
+    // Apply then finds no session this principal owns, and restoring the task
+    // makes the same write valid again.
     const restore = async (): Promise<void> => {
-      await rpc(ownerContext.request, 'issues.share', grant)
+      await rpc(memberContext.request, 'issues.restore', { id: issue.id })
+      await expect.poll(serverName).not.toBeUndefined()
+    }
+    // A shell has no row to click in the sidebar or the flight deck, and a restored
+    // one has exited, so each round opens it by its session link. The page then
+    // stays open from the rename to the recovery.
+    const openSession = async (): Promise<void> => {
+      const params = new URLSearchParams({ server: RELAY, e2e: '1', pane: sessionId })
+      await memberPage.goto(`/workspace?${params}`)
+      await workspaceTab(memberPage, sessionId).waitFor({ state: 'visible', timeout: 45_000 })
+    }
+    const openReview = async (name: string): Promise<void> => {
+      if (!(await review.isVisible())) await reviewCount.click()
+      await expect(review).toBeVisible()
+      await expect(review).toContainText('Couldn’t save this change')
+      await expect(review).toContainText(name)
+    }
+    const expectRecovered = async (): Promise<void> => {
+      await expect(review).toBeHidden({ timeout: 30_000 })
+      await expect.poll(() => kernelOutboxStates(memberPage)).not.toContain('dead-letter')
     }
     const serverName = async (): Promise<string | undefined> => {
       const sessions = await rpc<Array<{ sessionId: string; name?: string }>>(
-        ownerContext.request,
+        memberContext.request,
         'sessions.list',
         undefined,
         'get',
       )
-      return sessions.find((session) => session.sessionId === sessionId)?.name
+      const session = sessions.find((candidate) => candidate.sessionId === sessionId)
+      return session && (session.name ?? '')
     }
-    const parkRevokedGrant = async (name: string): Promise<void> => {
-      const renameTransport = '**/trpc/sessions.rename*'
-      await memberPage.route(renameTransport, (route) => route.abort('internetdisconnected'))
-      await renameViaSidebar(memberPage, sessionId, name)
-      await expect(sidebar(memberPage).locator('[data-session="' + sessionId + '"]')).toContainText(
-        name,
-      )
+    const parkRefusedRename = async (name: string): Promise<void> => {
+      await openSession()
+      const submit = /\/trpc\/[^?]*sync\.submit/
+      await memberPage.route(submit, (route) => route.abort('internetdisconnected'))
+      await renameViaUi(memberPage, sessionId, name)
+      await expect(workspaceTab(memberPage, sessionId)).toContainText(name)
       await expect.poll(() => kernelOutboxStates(memberPage)).toContain('queued')
-      await rpc(ownerContext.request, 'issues.unshare', grant)
-      await memberPage.unroute(renameTransport)
+      await rpc(memberContext.request, 'issues.delete', { id: issue.id })
+      await expect.poll(serverName).toBeUndefined()
+      await memberPage.unroute(submit)
       await memberPage.evaluate(() => window.dispatchEvent(new Event('online')))
       await expect
         .poll(() => kernelOutboxStates(memberPage), { timeout: 60_000 })
         .toContain('dead-letter')
-      await expect(chip).toBeVisible({ timeout: 60_000 })
+      await expect(reviewCount).toBeVisible({ timeout: 60_000 })
     }
 
     const retried = `phase3-retry-${Date.now()}`
-    await parkRevokedGrant(retried)
-    await chip.click()
-    await expect(
-      memberPage.getByRole('dialog', { name: 'Couldn’t save this change' }),
-    ).toBeVisible()
-    await phase3Shot(memberPage, '01-live-authorization-dead-letter')
+    await parkRefusedRename(retried)
+    await openReview(retried)
+    await phase3Shot(memberPage, '01-live-refusal-dead-letter')
     await restore()
     await memberPage.getByTestId('outbox-retry').click()
-    await expect(chip).toBeHidden({ timeout: 30_000 })
+    await expectRecovered()
     await expect.poll(serverName).toBe(retried)
 
     const originalEdit = `phase3-edit-original-${Date.now()}`
     const edited = `phase3-edit-recovered-${Date.now()}`
-    await parkRevokedGrant(originalEdit)
-    await chip.click()
-    await expect(
-      memberPage.getByRole('dialog', { name: 'Couldn’t save this change' }),
-    ).toBeVisible()
+    await parkRefusedRename(originalEdit)
+    await openReview(originalEdit)
     await memberPage.getByRole('button', { name: 'Edit', exact: true }).click()
     await memberPage.getByRole('textbox', { name: 'Your text' }).fill(edited)
     await phase3Shot(memberPage, '02-edit-recovery-before-send')
     await restore()
-    await memberPage.getByRole('button', { name: 'Save and send', exact: true }).click()
-    await expect(chip).toBeHidden({ timeout: 30_000 })
+    await memberPage.getByRole('button', { name: 'Send updated', exact: true }).click()
+    await expectRecovered()
     await expect.poll(serverName).toBe(edited)
 
     const discarded = `phase3-discard-${Date.now()}`
-    await parkRevokedGrant(discarded)
-    await chip.click()
+    await parkRefusedRename(discarded)
+    await openReview(discarded)
     await phase3Shot(memberPage, '03-discard-recovery-before-cancel')
     await memberPage.getByRole('button', { name: 'Discard', exact: true }).click()
-    await expect(chip).toBeHidden({ timeout: 30_000 })
-    expect(await serverName()).not.toBe(discarded)
+    await expectRecovered()
+    await restore()
+    expect(await serverName()).toBe(edited)
   } finally {
     await memberContext.close()
   }

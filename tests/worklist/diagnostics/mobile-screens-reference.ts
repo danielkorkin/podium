@@ -32,6 +32,7 @@ import {
   coordinatorLive,
   leafTasks,
   sessionWorkingFact,
+  taskOwnAsks,
 } from '@podium/model/browser'
 import { expect } from 'vitest'
 import type { MobileScreenInput } from './mobile-screens-snapshot'
@@ -162,7 +163,7 @@ function referenceProgress(source: ReferenceState, rootId?: string) {
 }
 
 /** Delegate requests stay with their live coordinator; only delegate exceptions
- * reach a coordinated ancestor. Derive that role policy from source records. */
+ * and a task's own unblocked request reach a coordinated ancestor. Derive that role policy from source records. */
 function referenceDeck(
   source: ReferenceState,
   issues: Issue[],
@@ -245,7 +246,9 @@ function referenceDeck(
             : verdict(session).asks
         const waiting = child.sessions.filter(asks).length
         actionableCount += Number(
-          delegated ? waiting > 0 : issueNeedsHuman(child.issue, child.sessions, byId, asks),
+          delegated
+            ? taskOwnAsks(child.issue) || waiting > 0
+            : issueNeedsHuman(child.issue, child.sessions, byId, asks),
         )
         waitingAgentCount += waiting
         workingAgentCount += child.sessions.filter((session) =>
@@ -573,12 +576,23 @@ export function expectMobileScreens(
     const working = confirmedWorkingAgentCountsByIssue(issues, sessions, source.coarseNow)
     // These pure record counts belong to the publication, independent of the
     // selected mission or board options. Mission-only comparisons need none.
+    const byId = new Map(issues.map((issue) => [issue.id as string, issue]))
+    const sessionsOf = new Map<string, typeof sessions>()
+    for (const session of sessions) {
+      const id = String(session.issueId)
+      sessionsOf.set(id, [...(sessionsOf.get(id) ?? []), session])
+    }
     totals = {
       working,
       progress: taskProgressMap(
         issues.filter((issue) => !issue.archived && !issue.deletedAt && !issue.isDraftVessel),
         issues.map((issue) => issue.id),
         working,
+        new Set(
+          issues
+            .filter((issue) => isVacatedOrigin(issue, sessionsOf.get(issue.id) ?? [], byId))
+            .map((issue) => issue.id),
+        ),
       ),
     }
     boardFacts.set(source, totals)

@@ -35,10 +35,12 @@ import { observer } from '@podium/client-graph/react'
 import { now } from '@podium/mobx-helpers'
 import { MEMORY_SETTINGS } from '@podium/model/browser'
 import type { SyncSubmitTransport } from '@podium/protocol'
-import { ChevronRight, Pin } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pin } from 'lucide-react'
 import { type JSX, useEffect, useState } from 'react'
 import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -46,8 +48,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { InlineError, LoadingState } from '@/components/ui/states'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+
+const EMPTY_SHELF = 'Nothing of this kind yet. Agents add facts as they work with you.'
 
 const HOUR_MS = 3_600_000
 
@@ -67,7 +74,7 @@ const ownerOf = (pool: Parameters<typeof myPreferences>[0]): string | undefined 
 export function MemorySection(): JSX.Element {
   const owner = useWorklistPoolProjection(ownerOf, undefined)
   return owner === undefined ? (
-    <p className="memory-empty">Loading…</p>
+    <LoadingState label="Loading memory…" />
   ) : (
     <MemoryScreenHost owner={owner} />
   )
@@ -189,16 +196,21 @@ const PreviewSection = observer(function PreviewSection({
         <p className="memory-hint">Nothing yet: agents save facts about you as they learn them.</p>
       ) : (
         <>
-          <button
+          <Button
             type="button"
-            data-pressable
-            className="memory-disclosure"
+            variant="ghost"
+            size="xs"
+            className="-ml-2 self-start"
             aria-expanded={screen.previewOpen}
             onClick={() => screen.togglePreview()}
           >
-            <ChevronRight size={13} aria-hidden="true" />
+            {screen.previewOpen ? (
+              <ChevronDown aria-hidden="true" />
+            ) : (
+              <ChevronRight aria-hidden="true" />
+            )}
             Preview the memory section
-          </button>
+          </Button>
           {screen.previewOpen && (
             <pre className="memory-preview" data-testid="memory-preview">
               {answer?.text ?? 'Loading…'}
@@ -207,9 +219,7 @@ const PreviewSection = observer(function PreviewSection({
         </>
       )}
       {screen.preview.error !== null && (
-        <p className="memory-problem" role="alert">
-          {screen.preview.error}
-        </p>
+        <InlineError className="col-span-full">{screen.preview.error}</InlineError>
       )}
     </section>
   )
@@ -236,7 +246,7 @@ const RecentSection = observer(function RecentSection({
       </h3>
       {recent.length === 0 ? (
         <p className="memory-hint">
-          {screen.held ? 'Nothing new in the last two weeks.' : 'Loading…'}
+          {screen.held ? 'Nothing new in the last two weeks.' : <LoadingState inline />}
         </p>
       ) : (
         <ul className="memory-list">
@@ -249,25 +259,25 @@ const RecentSection = observer(function RecentSection({
                 </span>
               </div>
               <div className="memory-actions">
-                <button
+                <Button
                   type="button"
-                  data-pressable
-                  className="memory-action"
+                  variant="ghost"
+                  size="xs"
                   disabled={screen.isPending('memory.revert', fact.factId)}
                   onClick={() => void screen.undo(fact)}
                 >
                   Undo
-                </button>
+                </Button>
                 {fact.tier !== 'profile' && (
-                  <button
+                  <Button
                     type="button"
-                    data-pressable
-                    className="memory-action"
+                    variant="ghost"
+                    size="xs"
                     disabled={screen.isPending('memory.pin', fact.factId)}
                     onClick={() => void screen.pin(fact, true)}
                   >
                     Pin
-                  </button>
+                  </Button>
                 )}
               </div>
               <RowProblem screen={screen} factId={fact.factId} />
@@ -288,11 +298,7 @@ const RowProblem = observer(function RowProblem({
 }): JSX.Element | null {
   const problem = screen.problem
   if (problem === null || problem.factId !== factId) return null
-  return (
-    <p className="memory-problem" role="alert">
-      {problem.message}
-    </p>
-  )
+  return <InlineError className="col-span-full">{problem.message}</InlineError>
 })
 
 const AllFacts = observer(function AllFacts({
@@ -314,9 +320,9 @@ const AllFacts = observer(function AllFacts({
         <h3 className="memory-section-head" id="memory-all-head">
           All facts
         </h3>
-        <input
+        <Input
           type="search"
-          className="memory-search"
+          className="h-7 w-44 memory-search"
           placeholder="Search…"
           aria-label="Search facts"
           value={screen.query}
@@ -341,34 +347,35 @@ const AllFacts = observer(function AllFacts({
           </SelectContent>
         </Select>
       </div>
-      <div className="memory-tabs" role="tablist" aria-label="Facts by kind">
-        {MEMORY_SHELVES.map((shelf) => (
-          <button
-            key={shelf.id}
-            type="button"
-            role="tab"
-            data-pressable
-            className="memory-tab"
-            aria-selected={screen.shelf === shelf.id}
-            onClick={() => screen.setShelf(shelf.id)}
-          >
-            {shelf.label}
-            {counts[shelf.id] > 0 && <span className="memory-count">{counts[shelf.id]}</span>}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={screen.shelf}
+        onValueChange={(value) => screen.setShelf(value as typeof screen.shelf)}
+      >
+        <TabsList variant="line" aria-label="Facts by kind" className="-ml-2">
+          {MEMORY_SHELVES.map((shelf) => (
+            <TabsTrigger key={shelf.id} value={shelf.id} className="flex-none">
+              {shelf.label}
+              {counts[shelf.id] > 0 && <span className="memory-count">{counts[shelf.id]}</span>}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {listed.length === 0 ? (
         <p className="memory-hint">
-          {!screen.held
-            ? 'Loading…'
-            : screen.searching
-              ? screen.search.loading
-                ? 'Searching…'
-                : 'No facts here match.'
-              : 'No facts here.'}
+          {!screen.held ? (
+            <LoadingState inline />
+          ) : screen.searching ? (
+            screen.search.loading ? (
+              <LoadingState inline label="Searching…" />
+            ) : (
+              'No facts here match.'
+            )
+          ) : (
+            EMPTY_SHELF
+          )}
         </p>
       ) : (
-        <ul className="memory-list" role="tabpanel">
+        <ul className="memory-list">
           {listed.map((fact) => (
             <FactRow
               key={fact.id}
@@ -380,9 +387,7 @@ const AllFacts = observer(function AllFacts({
         </ul>
       )}
       {screen.problem !== null && screen.problem.factId === null && (
-        <p className="memory-problem" role="alert">
-          {screen.problem.message}
-        </p>
+        <InlineError className="col-span-full">{screen.problem.message}</InlineError>
       )}
     </section>
   )
@@ -393,7 +398,7 @@ const Fading = observer(function Fading({ fact }: { fact: MemoryFactModel }): JS
   if (fact.fadesAtMs === undefined || fact.isHistory) return null
   const left = fact.retention
   return (
-    <span className="memory-fading" title={`Retention ${Math.round(left * 100)}%`}>
+    <span className="memory-fading">
       <span className="memory-fading-bar" aria-hidden="true">
         <span style={{ width: `${Math.round(left * 100)}%` }} />
       </span>
@@ -442,7 +447,7 @@ const FactRow = observer(function FactRow({
       </button>
       {editing !== null && (
         <div className="memory-editor">
-          <textarea
+          <Textarea
             aria-label="Fact"
             value={editing.text}
             maxLength={MEMORY_SETTINGS.factMaxCharacters}
@@ -451,29 +456,24 @@ const FactRow = observer(function FactRow({
             }}
           />
           <div className="memory-actions">
-            <button
+            <Button
               type="button"
-              data-pressable
-              className="memory-action is-primary"
+              variant="outline"
+              size="xs"
               disabled={!editing.isDirty || screen.isPending('memory.edit', fact.factId)}
               onClick={() => void screen.saveEdit()}
             >
               Save
-            </button>
-            <button
-              type="button"
-              data-pressable
-              className="memory-action"
-              onClick={() => screen.cancelEdit()}
-            >
+            </Button>
+            <Button type="button" variant="ghost" size="xs" onClick={() => screen.cancelEdit()}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {correcting && (
         <div className="memory-editor">
-          <textarea
+          <Textarea
             aria-label="Correction"
             value={screen.correctionText}
             maxLength={MEMORY_SETTINGS.factMaxCharacters}
@@ -483,10 +483,10 @@ const FactRow = observer(function FactRow({
             The old fact is kept under History; agents see only this one.
           </p>
           <div className="memory-actions">
-            <button
+            <Button
               type="button"
-              data-pressable
-              className="memory-action is-primary"
+              variant="outline"
+              size="xs"
               disabled={
                 screen.correctionText.trim() === fact.text ||
                 screen.isPending('memory.correct', fact.factId)
@@ -494,15 +494,10 @@ const FactRow = observer(function FactRow({
               onClick={() => void screen.saveCorrection()}
             >
               Correct
-            </button>
-            <button
-              type="button"
-              data-pressable
-              className="memory-action"
-              onClick={() => screen.cancelCorrect()}
-            >
+            </Button>
+            <Button type="button" variant="ghost" size="xs" onClick={() => screen.cancelCorrect()}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -510,51 +505,51 @@ const FactRow = observer(function FactRow({
         <div className="memory-actions memory-row-actions">
           {!fact.isHistory && (
             <>
-              <button
+              <Button
                 type="button"
-                data-pressable
-                className="memory-action"
+                variant="ghost"
+                size="xs"
                 onClick={() => screen.startEdit(fact)}
               >
                 Edit
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                data-pressable
-                className="memory-action"
+                variant="ghost"
+                size="xs"
                 disabled={screen.isPending('memory.pin', fact.factId)}
                 onClick={() => void screen.pin(fact, !fact.pinned)}
               >
                 {fact.pinned ? 'Unpin' : 'Pin'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                data-pressable
-                className="memory-action"
+                variant="ghost"
+                size="xs"
                 onClick={() => screen.startCorrect(fact)}
               >
                 Correct
-              </button>
+              </Button>
             </>
           )}
-          <button
+          <Button
             type="button"
-            data-pressable
-            className="memory-action is-danger"
+            variant="destructive"
+            size="xs"
             disabled={screen.isPending('memory.remove', fact.factId)}
             onClick={() => void screen.forget(fact)}
           >
             Forget
-          </button>
+          </Button>
           {learnedIn !== undefined && (
-            <button
+            <Button
               type="button"
-              data-pressable
-              className="memory-action"
+              variant="ghost"
+              size="xs"
               onClick={() => onShowWhereLearned(learnedIn)}
             >
               Show where learned
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -572,25 +567,25 @@ const Footer = observer(function Footer({ screen }: { screen: MemoryScreen }): J
     else download(`podium-memory-${day}.md`, 'text/markdown', text)
   }
   return (
-    <footer className="memory-footer">
-      <button
+    <footer className="memory-footer [&>button:first-child]:-ml-2">
+      <Button
         type="button"
-        data-pressable
-        className="memory-action"
+        variant="ghost"
+        size="xs"
         disabled={screen.pending === 'export:json'}
         onClick={() => void exportAs('json')}
       >
         Export JSON
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        data-pressable
-        className="memory-action"
+        variant="ghost"
+        size="xs"
         disabled={screen.pending === 'export:md'}
         onClick={() => void exportAs('md')}
       >
         Export Markdown
-      </button>
+      </Button>
       <div className="memory-switch">
         <span id="memory-switch-label">Memory</span>
         <Switch

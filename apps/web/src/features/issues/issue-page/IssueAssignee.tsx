@@ -76,7 +76,7 @@ export const IssueAssignee = observer(function IssueAssignee({
       )}
       {legacy && (
         <span
-          className="block truncate text-[11px] text-text-faint"
+          className="block truncate text-[11px] text-text-dim"
           data-testid="assignee-legacy"
           title="The task's assignee before members: a label only, not an accountable person"
         >

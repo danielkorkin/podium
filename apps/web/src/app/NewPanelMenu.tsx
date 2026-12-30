@@ -383,7 +383,7 @@ const NewPanelMenuBody = observer(function NewPanelMenuBody({
                  */}
                 <TooltipTrigger render={<span className="block pointer-events-auto" />}>
                   <DropdownMenuItem disabled>
-                    <Circle className={`${MACHINE_DOT} text-text-faint`} aria-hidden="true" />
+                    <Circle className={`${MACHINE_DOT} text-text-dim`} aria-hidden="true" />
                     <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
                       {machine.name}
                     </span>

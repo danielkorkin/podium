@@ -1,6 +1,6 @@
 import { relativeTime } from '@podium/client-core/focus'
 import type { SessionModel } from '@podium/client-graph'
-import type { SessionOffer } from '@podium/model/browser'
+import { NEEDS_YOU_LABEL, type SessionOffer } from '@podium/model/browser'
 import { ChevronDown, Pencil, X } from 'lucide-react'
 import { type JSX, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTipAnchorVisible, useTipMoment, useTipUnseen } from '@/features/tips'
@@ -156,7 +156,7 @@ function OfferAge({ since }: { since: string }): JSX.Element | null {
 
 /**
  * Agent action offer. THE ONE PLACE "NEEDS YOU" IS SAID
- * (POD-2076): a card whose header reads "Needs your decision · 8h", then the
+ * (POD-2076): a card whose header reads "Needs you · 8h", then the
  * headline, the body, the evidence, and every action in one row — the
  * recommendation filled, the alternatives outlined. The chevron collapses the
  * card to its header and headline.
@@ -396,7 +396,7 @@ export function OfferBar({
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) send()
               if (event.key === 'Escape') setPending(null)
             }}
-            className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground/30"
+            className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-text-dim focus:border-foreground/30"
           />
           <div className="flex gap-1.5">
             <button
@@ -457,7 +457,7 @@ export function OfferBar({
         >
           <span className="offer-card-eyebrow">
             <span className="offer-card-dot" aria-hidden="true" />
-            Needs your decision
+            {NEEDS_YOU_LABEL}
             <OfferAge since={offer.createdAt} />
           </span>
           <span className="offer-fold-title">{headline}</span>

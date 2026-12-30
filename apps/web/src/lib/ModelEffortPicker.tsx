@@ -93,7 +93,7 @@ const PickerButton = forwardRef<HTMLButtonElement, PickerProps>(
         {...(props as ComponentProps<'button'>)}
       >
         {/* The Settings pickers' glyph, a step quieter than the value it names. */}
-        <span className="flex flex-none [&>svg]:text-text-faint">{icon}</span>
+        <span className="flex flex-none [&>svg]:text-text-dim">{icon}</span>
         <span className="min-w-0 truncate">{label}</span>
         {!props.disabled && (
           <ChevronDown size={12} aria-hidden="true" className="-ml-0.5 flex-none opacity-70" />

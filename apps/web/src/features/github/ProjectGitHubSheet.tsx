@@ -12,7 +12,7 @@ import type { JSX, RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { AppSheet } from '@/app/AppSheet'
 import { useWorklistPool } from '@/app/store-worklist-pool'
-import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { useAgeNow } from '@/lib/clock-hooks'
 import { useCheckoutSignal } from '@/lib/use-checkout-signal'
 import { BranchList } from './BranchList'
@@ -184,19 +184,13 @@ function Segments<Value extends string>({
   onChange: (value: Value) => void
 }): JSX.Element {
   return (
-    <fieldset aria-label={label} className="settings-segmented">
-      {values.map((option) => (
-        <Button
-          key={option}
-          size="sm"
-          variant="ghost"
-          aria-pressed={option === value}
-          onClick={() => onChange(option)}
-        >
-          {text(option)}
-        </Button>
-      ))}
-    </fieldset>
+    <SegmentedControl
+      size="sm"
+      label={label}
+      value={value}
+      options={values.map((option) => ({ value: option, label: text(option) }))}
+      onValueChange={onChange}
+    />
   )
 }
 const sentence = (word: string): string => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`

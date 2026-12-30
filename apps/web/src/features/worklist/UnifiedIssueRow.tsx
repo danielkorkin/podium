@@ -267,7 +267,12 @@ function UnifiedIssueRowInner({
   // column is already spoken for by the tuck chip.
   const voice = rowVoice({
     decision,
-    phase,
+    needs: model
+      ? (model.needs.all[0]?.reason ?? null)
+      : decision === 'merge'
+        ? 'approve'
+        : (decision ?? (phase === 'waiting' ? 'decide' : null)),
+    stoppedByYou: model?.needs.stoppedByYou,
     working,
     awaitingFirstPrompt: model?.awaitingFirstPrompt,
     showsChildProgress: model?.showsChildProgress ?? progress.total > 0,
@@ -373,7 +378,7 @@ function UnifiedIssueRowInner({
               issueBranch={issue.branch}
               git={issue.gitState}
               density="stamp"
-              className="flex-none text-text-faint"
+              className="flex-none text-text-dim"
             />
           )
         }
@@ -415,7 +420,7 @@ function UnifiedIssueRowInner({
               </span>
             )}
             {issue.audience === 'agent' && (
-              <span className="flex-none text-text-faint" data-testid="internal-issue-badge">
+              <span className="flex-none text-text-dim" data-testid="internal-issue-badge">
                 · internal
               </span>
             )}
@@ -439,7 +444,7 @@ const OwnerBadge = observer(function OwnerBadge({ memberId }: { memberId: string
   const name = memberDisplayName(useMemberRoster(), memberId)
   return (
     <span
-      className="flex-none truncate text-text-faint"
+      className="flex-none truncate text-text-dim"
       data-testid="owner-badge"
       title={`Assigned to ${name}`}
     >

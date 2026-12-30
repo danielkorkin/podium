@@ -17,6 +17,7 @@ import { issueSearch } from '@podium/client-graph/issue-search'
 import { here } from '@podium/client-graph/lookup'
 import { IssueModel } from '@podium/client-graph/models'
 import { projectCheckout, projectGitHubEntries } from '@podium/client-graph/project-github'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import { machinePathBasename } from '@podium/model'
 import type { AgentKind, IssueId, SessionId } from '@podium/model/browser'
 import { isSnoozed, snoozeUntil1h, snoozeUntilTomorrow5am } from '@podium/model/browser'
@@ -25,6 +26,7 @@ import {
   AlarmClockOff,
   ArchiveRestore,
   BarChart3,
+  Bell,
   Bot,
   Brain,
   CalendarClock,
@@ -50,6 +52,7 @@ import {
   Trash2,
   Workflow,
 } from 'lucide-react'
+import { runInAction } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -64,6 +67,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Kbd } from '@/components/ui/kbd'
 import { openProjectGitHub, type ProjectGitHubTab } from '@/features/github/open-project-github'
 import { STAGE_LABELS } from '@/features/issues/issue-card'
 import {
@@ -81,6 +85,7 @@ import { SETTINGS_TABS } from '@/features/settings/page-definitions'
 import { adminSectionOf, pageServed } from '@/features/settings/surfaces'
 import { openPodiumRepo } from '@/features/tips/github-star-link'
 import { agentIconFor } from '@/lib/agent-tone'
+import { useConfirm } from '@/lib/hooks/use-confirm'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { AgentStatusGlyph, WorkingMark } from '@/lib/motion'
 import { useMyAwayMode, useMyCodingHarness } from '@/lib/my-preferences'
@@ -111,6 +116,7 @@ import {
   type PaletteIcon,
 } from './command-palette'
 import { CommandPlaceHint, CommandPlaceTitle } from './command-place-labels'
+import { openNeed } from './open-need'
 import { RIGHT_PANELS } from './RightDock'
 import {
   CLOSE_RIGHT_PANEL,
@@ -276,6 +282,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
   onRequestClose: (issue: IssueNavigationModel, reason: IssueCloseReason) => void
 }): JSX.Element {
   const { repos, machines, paneA, openIssueId, selectedIssueId, issues, spawnTargets } = data
+  const confirm = useConfirm()
   const sessionAtPress = useCommandSessionLookup()
   const {
     trpc,
@@ -291,6 +298,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
     restoreIssue,
     markSessionRead,
     markSessionUnread,
+    navigateToSession,
     setPane,
     setView,
     setSettingsTab,
@@ -526,6 +534,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
           setIssueLabels,
           restoreIssue,
           startIssueSession,
+          confirm,
           setOpenIssueId: (id) => setOpenIssueId(id as IssueId),
           setView: (view) => setView(view),
           // Closing goes to the shared guard, not straight to the store action
@@ -650,6 +659,25 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
         run: () => navigator.clipboard?.writeText(id).catch(() => {}),
       })
     }
+
+    // ── Actions: what needs me ────────────────────────────────────────────
+    add({
+      id: 'action:next-needs-you',
+      group: 'action',
+      label: 'Next one who needs me',
+      keywords: ['needs you', 'waiting', 'attention', 'jump', 'answer', 'review', 'failed'],
+      icon: Bell,
+      run: () => {
+        // Read when it runs: the list may have moved since the palette opened.
+        const next =
+          pool &&
+          runInAction(() =>
+            needsYou(pool).next({ sessionId: paneA, issueId: openIssueId ?? selectedIssueId }),
+          )
+        if (next) openNeed(next, { navigateToSession, setOpenIssueId })
+        else toast('Nothing else needs you')
+      },
+    })
 
     // ── Actions: create ───────────────────────────────────────────────────
     add({
@@ -1060,11 +1088,11 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
             footer all day now lives — stated once, while it is useful. */}
           <div className="cmdk-foot">
             <span className="cmdk-keys">
-              <kbd>↑↓</kbd>
+              <Kbd>↑↓</Kbd>
               <span>move</span>
-              <kbd>↵</kbd>
+              <Kbd>↵</Kbd>
               <span>run</span>
-              <kbd>esc</kbd>
+              <Kbd>esc</Kbd>
               <span>{query ? 'clear' : 'close'}</span>
             </span>
             <span className="cmdk-count">

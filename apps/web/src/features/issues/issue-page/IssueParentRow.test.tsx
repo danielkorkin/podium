@@ -18,6 +18,7 @@ import type { UserId } from '@podium/model'
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import { makeIssue } from '@/lib/test-issue'
 import {
   crossesOwnerBoundary,
@@ -33,18 +34,7 @@ vi.mock('@/app/store', () => ({
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  Reflect.deleteProperty(window, 'confirm')
 })
-
-/** happy-dom ships no `window.confirm`, so there is nothing to spy ON — the
- *  stub is installed rather than wrapped. Named here because a bare
- *  `vi.spyOn(window, 'confirm')` fails with "can only spy on a function",
- *  which reads like a test-runner problem and is actually a missing global. */
-const stubConfirm = (answer: boolean) => {
-  const fn = vi.fn(() => answer)
-  Object.defineProperty(window, 'confirm', { value: fn, configurable: true, writable: true })
-  return fn
-}
 
 const PENDING_EDGE: IssueEdge<ReturnType<typeof makeIssue>> = {
   resolution: { state: 'pending' },
@@ -97,6 +87,7 @@ describe('the parent row', () => {
         onSetParent={onSetParent}
         onNavigate={vi.fn()}
       />,
+      { wrapper: ConfirmProvider },
     )
     return onSetParent
   }
@@ -108,32 +99,41 @@ describe('the parent row', () => {
   })
 
   it('confirms — and can be cancelled — when the move crosses a known owner boundary', async () => {
-    const confirm = stubConfirm(false)
     const onSetParent = renderRow({ id: 'i-1', owner: 'alice' }, [
       { id: 'i-epic', seq: 9, title: 'Bobs epic', owner: 'bob' },
     ])
     await userEvent.click(screen.getByRole('button', { name: 'Set parent' }))
     await userEvent.click(await screen.findByText('Bobs epic'))
 
-    expect(confirm).toHaveBeenCalledWith(
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain(
       crossOwnerConfirmMessage(makeIssue({ id: 'i-epic', seq: 9, title: 'Bobs epic' })),
     )
     // Cancelled means NOT moved — the confirm has to be able to stop the write.
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onSetParent).not.toHaveBeenCalled()
   })
 
+  it('moves once the owner boundary is confirmed', async () => {
+    const onSetParent = renderRow({ id: 'i-1', owner: 'alice' }, [
+      { id: 'i-epic', seq: 9, title: 'Bobs epic', owner: 'bob' },
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Set parent' }))
+    await userEvent.click(await screen.findByText('Bobs epic'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Move' }))
+    expect(onSetParent).toHaveBeenCalledWith('i-epic')
+  })
+
   it('does NOT confirm when the owners are unknown — the single-user case', async () => {
-    const confirm = stubConfirm(true)
     const onSetParent = renderRow({ id: 'i-1' }, [{ id: 'i-epic', seq: 9, title: 'An epic' }])
     await userEvent.click(screen.getByRole('button', { name: 'Set parent' }))
     await userEvent.click(await screen.findByText('An epic'))
 
-    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(onSetParent).toHaveBeenCalledWith('i-epic')
   })
 
   it('does not confirm when clearing the parent', async () => {
-    const confirm = stubConfirm(true)
     const onSetParent = renderRow({ id: 'i-1', owner: 'alice', parentId: 'i-epic' }, [
       { id: 'i-epic', seq: 9, title: 'Bobs epic', owner: 'bob' },
     ])
@@ -145,7 +145,7 @@ describe('the parent row', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Set parent' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'No parent' }))
 
-    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(onSetParent).toHaveBeenCalledWith(null)
   })
 })

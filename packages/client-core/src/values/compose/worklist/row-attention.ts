@@ -227,7 +227,7 @@ function childTaskStatusLine(row: UnifiedIssueRow): string | null {
   const progress = `${done}/${total} ${noun} done`
   if (done === total) return progress
   const next =
-    working > 0 ? `${working} working` : waiting > 0 ? `${waiting} waiting` : todo > 0 ? `${todo} to do` : null
+    working > 0 ? `${working} working` : waiting > 0 ? `${waiting} idle` : todo > 0 ? `${todo} to do` : null
   return next ? `${progress} · ${next}` : progress
 }
 

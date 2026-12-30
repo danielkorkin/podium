@@ -162,7 +162,13 @@ export function IssuesKanban(props: IssuesKanbanProps): JSX.Element {
       if (!stage) return null
       return {
         stage,
-        index: dropIndexRef.current({ id: issue.id, stage: stage as IssueBoardStage, filter: filterRef.current, ordering: orderingRef.current, showAgentTasks: agentsRef.current }),
+        index: dropIndexRef.current({
+          id: issue.id,
+          stage: stage as IssueBoardStage,
+          filter: filterRef.current,
+          ordering: orderingRef.current,
+          showAgentTasks: agentsRef.current,
+        }),
       }
     }
 
@@ -484,13 +490,13 @@ const IssueColumn = memo(function IssueColumn({
       >
         <StageGlyph stage={stage} size={13} />
         <h3 className="font-semibold text-[12px] text-foreground">{label}</h3>
-        <span className="font-mono text-[10px] text-text-dim tabular-nums">
+        <span className="font-mono text-[11px] text-text-dim tabular-nums">
           {count === 'loading' ? (unavailable ? '–' : '…') : count}
         </span>
         <button
           data-pressable
           type="button"
-          className="ml-auto grid size-[24px] place-items-center rounded-[6px] text-text-faint opacity-55 transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover/col:opacity-100"
+          className="ml-auto grid size-[24px] place-items-center rounded-[6px] text-text-dim opacity-55 transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover/col:opacity-100"
           title={`New task in ${label}`}
           aria-label={`New task in ${label}`}
           onClick={createInStage}
@@ -514,7 +520,7 @@ const IssueColumn = memo(function IssueColumn({
         onScroll={(event) => onScrollTop?.(stage, event.currentTarget.scrollTop)}
       >
         {unavailable && !over ? (
-          <p className="pt-1 pb-4 text-[12px] text-text-faint" data-testid="column-unavailable">
+          <p className="pt-1 pb-4 text-[12px] text-text-dim" data-testid="column-unavailable">
             Not available
           </p>
         ) : issueIds.length === 0 && !over ? (
@@ -579,7 +585,7 @@ function EmptyColumn({ label, onCreate }: { label: string; onCreate: () => void 
     // edge the cards would have used, so an empty column reads as the same
     // column with nothing in it rather than as a different layout.
     <div className="flex flex-col items-start gap-2.5 pt-1 pb-4">
-      <p className="text-[12px] text-text-faint">Nothing in {label}.</p>
+      <p className="text-[12px] text-text-dim">Nothing in {label}.</p>
       <button
         data-pressable
         type="button"

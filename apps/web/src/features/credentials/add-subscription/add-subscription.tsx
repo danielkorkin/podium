@@ -14,6 +14,15 @@ import { BUNDLED_DESCRIPTORS } from '@podium/harness/browser'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Radio, RadioGroup } from '@/components/ui/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { settingsReceipt } from '@/features/settings/settings-receipt'
 import { type CredentialDeps, errorText } from '../credentials-deps'
 
@@ -320,21 +329,20 @@ export function AddSubscription({
         machine, next to any you already have there.
       </p>
       {!initialType && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="settings-label mb-1">Subscription</legend>
-          {SUBSCRIPTION_KINDS.map((k) => (
-            <label key={k.type} className="settings-prose flex items-center gap-2">
-              <input
-                type="radio"
-                name={`${id}-type`}
-                value={k.type}
-                checked={type === k.type}
-                onChange={() => setType(k.type)}
-              />
-              {k.title}, signed in through {k.program}
-            </label>
-          ))}
-        </fieldset>
+        <div className="flex flex-col gap-2">
+          <span id={`${id}-type`} className="settings-label">
+            Subscription
+          </span>
+          <RadioGroup aria-labelledby={`${id}-type`} value={type} onValueChange={setType}>
+            {SUBSCRIPTION_KINDS.map((k) => (
+              // biome-ignore lint/a11y/noLabelWithoutControl: the shared Radio is the control
+              <label key={k.type} className="settings-prose flex items-center gap-2">
+                <Radio value={k.type} />
+                {k.title}, signed in through {k.program}
+              </label>
+            ))}
+          </RadioGroup>
+        </div>
       )}
       {machines.length === 0 ? (
         <p className="settings-prose text-destructive" role="alert">
@@ -342,22 +350,26 @@ export function AddSubscription({
           again.
         </p>
       ) : (
-        <label className="settings-label flex flex-col gap-1" htmlFor={`${id}-machine`}>
-          Machine
-          <select
-            id={`${id}-machine`}
-            className="settings-prose rounded-md border bg-background px-2 py-1.5"
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-machine`}>Machine</Label>
+          <Select
+            items={Object.fromEntries(machines.map((machine) => [machine.id, machine.name]))}
             value={machineId}
             disabled={pending}
-            onChange={(event) => setMachineId(event.target.value)}
+            onValueChange={(next) => next && setMachineId(next)}
           >
-            {machines.map((machine) => (
-              <option key={machine.id} value={machine.id}>
-                {machine.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            <SelectTrigger id={`${id}-machine`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {machines.map((machine) => (
+                <SelectItem key={machine.id} value={machine.id}>
+                  {machine.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
       {!credentialId && (
         <label className="settings-label flex flex-col gap-1" htmlFor={`${id}-label`}>

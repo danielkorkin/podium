@@ -27,6 +27,7 @@ const deps = {
   setIssueLabels: vi.fn(async () => {}),
   restoreIssue: vi.fn(async () => {}),
   startIssueSession: vi.fn(),
+  confirm: vi.fn(async () => true),
   setOpenIssueId: vi.fn(),
   setView: vi.fn(),
 }

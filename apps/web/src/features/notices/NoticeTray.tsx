@@ -1,13 +1,15 @@
 /**
  * THE NOTICE TRAY (POD-6881, credential management spec §13): a bell in the
- * web and desktop header with the number of notices I have not read, and a
- * list behind it. Opening a notice marks it read and goes to what it is
+ * web and desktop header with the number of things that need me and notices I
+ * have not read, and a list behind it. What needs me comes first, from the one
+ * shared list (`needsYou`), longest wait first. Opening a notice marks it read and goes to what it is
  * about; "Mark all read" clears the count. The rows are my synced
  * `inboxNotice` records, so a notice raised, read or resolved anywhere moves
  * this without a request.
  */
 
 import { Popover } from '@base-ui/react/popover'
+import type { SessionView } from '@podium/client-core/session-values'
 import { here } from '@podium/client-graph/lookup'
 import type { InboxNoticeModel } from '@podium/client-graph/models'
 import {
@@ -18,8 +20,10 @@ import {
   unreadNoticeCount,
 } from '@podium/client-graph/notice-inbox'
 import { observer } from '@podium/client-graph/react'
+import { type NeedsYouEntry, needsYou } from '@podium/client-graph/worklist/needs-you'
+import { sidebarView } from '@podium/client-graph/worklist/sidebar'
 import { createLogger } from '@podium/logger'
-import { asIssueId } from '@podium/model/browser'
+import { asIssueId, needsYouCountLabel, needsYouLabel } from '@podium/model/browser'
 import {
   AtSign,
   Bell,
@@ -33,10 +37,12 @@ import {
 } from 'lucide-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { openNeed } from '@/app/open-need'
 import { useShellActions } from '@/app/shell-data'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { CardAge } from '@/features/issues/CardAge'
 import { cn } from '@/lib/utils'
+import { sessionDisplayName } from '@/lib/WorkerLabel'
 import { revealComment } from './reveal-comment'
 
 const log = createLogger('web:notices')
@@ -77,7 +83,13 @@ export const NoticeTray = observer(function NoticeTray(): JSX.Element {
   const actions = useShellActions()
   const [open, setOpen] = useState(false)
   const unread = pool ? unreadNoticeCount(pool) : 0
-  const label = unread === 0 ? 'Notices' : `Notices, ${unread} unread`
+  const needs = pool ? needsYou(pool).count : 0
+  const count = unread + needs
+  const label = [
+    'Notices',
+    ...(needs > 0 ? [needsYouCountLabel(needs)] : []),
+    ...(unread > 0 ? [`${unread} unread`] : []),
+  ].join(', ')
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -92,9 +104,9 @@ export const NoticeTray = observer(function NoticeTray(): JSX.Element {
         title={label}
       >
         <Bell size={16} aria-hidden="true" />
-        {unread > 0 && (
+        {count > 0 && (
           <span className="notice-count" data-testid="notice-count" aria-hidden="true">
-            {countLabel(unread)}
+            {countLabel(count)}
           </span>
         )}
       </Popover.Trigger>
@@ -138,19 +150,71 @@ const NoticeList = observer(function NoticeList({
   onOpened: () => void
 }): JSX.Element {
   const ids = inboxNoticeIds(pool)
-  if (ids.length === 0) {
+  const needs = needsYou(pool).entries
+  if (ids.length === 0 && needs.length === 0) {
     return (
       <p className="notice-empty" data-testid="notice-empty">
-        Nothing needs you.
+        {/* Before the first download lands, an empty list says nothing yet. */}
+        {sidebarView(pool).loading ? 'Loading…' : 'Nothing needs you.'}
       </p>
     )
   }
   return (
     <ul className="notice-list">
+      {needs.map((need) => (
+        <NeedRow key={need.key} pool={pool} need={need} actions={actions} onOpened={onOpened} />
+      ))}
       {ids.map((id) => (
         <NoticeRow key={id} pool={pool} id={id} actions={actions} onOpened={onOpened} />
       ))}
     </ul>
+  )
+})
+
+/** An agent or a task that needs me, from the list every screen reads. */
+const NeedRow = observer(function NeedRow({
+  pool,
+  need,
+  actions,
+  onOpened,
+}: {
+  pool: Pool
+  need: NeedsYouEntry
+  actions: Actions
+  onOpened: () => void
+}): JSX.Element {
+  const issue = pool.issueObject(need.issueId)
+  const agent =
+    need.sessionId === null
+      ? null
+      : sessionDisplayName(pool.sessionObject(need.sessionId) as unknown as SessionView)
+  return (
+    <li>
+      <button
+        type="button"
+        data-pressable
+        className="notice-row"
+        data-testid="need-row"
+        data-unread="true"
+        onClick={() => {
+          openNeed(need, actions)
+          onOpened()
+        }}
+      >
+        <CircleHelp size={14} aria-hidden="true" className="notice-row-icon" />
+        <span className="notice-row-text">
+          <span className="notice-row-title">{needsYouLabel(need.reason)}</span>
+          <span className="notice-row-body">
+            {agent === null ? issue.title : `${agent} · ${issue.title}`}
+          </span>
+        </span>
+        {need.sinceMs > 0 && (
+          <span className="notice-row-age">
+            <CardAge stamp={new Date(need.sinceMs).toISOString()} />
+          </span>
+        )}
+      </button>
+    </li>
   )
 })
 

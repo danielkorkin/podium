@@ -35,7 +35,7 @@ const serializeIssueId = (issueId: string | null): string | null => issueId
 
 /** Line 2's real voice for each state the legend names. */
 const LEGEND: readonly { tone: RowTone; word: string; weight: string }[] = [
-  { tone: 'needs', word: 'Waiting on you', weight: 'font-semibold' },
+  { tone: 'needs', word: 'Needs you', weight: 'font-semibold' },
   { tone: 'working', word: 'Working', weight: 'font-medium' },
   { tone: 'done', word: 'Done', weight: 'font-normal' },
 ]

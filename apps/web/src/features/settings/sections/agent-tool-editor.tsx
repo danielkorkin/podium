@@ -6,6 +6,7 @@ import { type FormEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmInline, Row, Section } from './shared'
@@ -153,20 +154,16 @@ export function AgentToolEditor({
                 : 'Each session runs this command on its own machine, so it must be installed there.'
             }
           >
-            <fieldset aria-label="How agents reach it" className="settings-segmented">
-              {(['stdio', 'http'] as const).map((option) => (
-                <Button
-                  key={option}
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  aria-pressed={kind === option}
-                  onClick={() => setKind(option)}
-                >
-                  {option === 'stdio' ? 'Command' : 'Web address'}
-                </Button>
-              ))}
-            </fieldset>
+            <SegmentedControl
+              size="sm"
+              label="How agents reach it"
+              value={kind}
+              options={[
+                { value: 'stdio', label: 'Command' },
+                { value: 'http', label: 'Web address' },
+              ]}
+              onValueChange={setKind}
+            />
           </Row>
           {kind === 'http' ? (
             <Row label="Address">

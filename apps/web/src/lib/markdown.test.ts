@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { readAppStyles } from '@/test-support/app-styles'
 import {
   linkifyCodePaths,
   linkifyRefs,
@@ -12,10 +11,7 @@ import {
 import { setKnownRefPrefixes } from './markdown-references'
 import { renderMarkdownUnsafe } from './markdown-renderer'
 
-const stylesPath = ['src/styles.css', 'apps/web/src/styles.css']
-  .map((path) => resolve(process.cwd(), path))
-  .find(existsSync)
-const styles = readFileSync(stylesPath ?? 'src/styles.css', 'utf8')
+const styles = readAppStyles()
 
 describe('renderMarkdown', () => {
   it('colourizes add/del/hunk lines in a diff code block', () => {
@@ -191,7 +187,7 @@ describe('linkifyRefs (#474)', () => {
     const rule = styles.slice(start, end)
 
     expect(start, `${selector} not found in styles.css`).toBeGreaterThan(-1)
-    expect(rule).toContain('--ref-accent: var(--info)')
+    expect(rule).toContain('--ref-accent: var(--info-ink)')
     expect(rule).not.toContain('var(--issue')
   })
 

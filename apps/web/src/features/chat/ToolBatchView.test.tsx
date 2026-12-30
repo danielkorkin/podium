@@ -1,16 +1,15 @@
 import '@/test-support/mock-core-store-handle'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { TranscriptGraph, type TranscriptToolRun } from '@podium/client-core/conversation'
 import { asSessionId, type TranscriptItem } from '@podium/model'
 import { waitFor } from '@testing-library/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildChatRows, pairToolResults, type ToolBatchRow } from './chat'
-import { ToolBatchView } from './ToolBatchView'
+import { readAppStyles } from '@/test-support/app-styles'
 
 // react-dom's act() needs this flag to drive effects/lazy flushes without warnings.
+import { buildChatRows, pairToolResults, type ToolBatchRow } from './chat'
+import { ToolBatchView } from './ToolBatchView'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 // The diff sheet reads through the store, and this suite mounts a work line
@@ -156,7 +155,7 @@ afterEach(() => {
 
 describe('ToolBatchView — the work line', () => {
   it('sheds secondary chrome progressively when its own inline size contracts', () => {
-    const css = readFileSync(resolve(import.meta.dirname, '../../styles.css'), 'utf8')
+    const css = readAppStyles()
     const workLine = css.match(/\.work-line \{(?<body>[^}]*)\}/)?.groups?.body ?? ''
     const elapsedRung = css.indexOf('@container work-line (max-width: 280px)')
     const countRung = css.indexOf('@container work-line (max-width: 120px)')

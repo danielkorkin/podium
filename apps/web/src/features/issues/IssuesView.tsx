@@ -30,6 +30,7 @@ import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { throughRestarts } from '@/lib/chunk-recovery'
+import { useConfirm } from '@/lib/hooks/use-confirm'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { lazy } from '@/lib/lazy-surface'
 import { useMemberRoster } from '@/lib/member-roster'
@@ -406,7 +407,8 @@ export function IssuesView(): JSX.Element {
   }
   const bulkPriority = (priority: number): void =>
     runMut(Promise.all(selectedIds.map((id) => updateIssue(id, { priority }))))
-  const bulkDelete = (): void => {
+  const confirm = useConfirm()
+  const bulkDelete = async (): Promise<void> => {
     if (selectedIds.length === 0) return
     const targets = issues.filter((issue) => selectedIds.includes(issue.id))
     const sessions = new Set(targets.flatMap((issue) => issue.memberSessionIds)).size
@@ -414,12 +416,12 @@ export function IssuesView(): JSX.Element {
     const sessionText = targets.some((issue) => issue.sessionsUnknown === true)
       ? 'their sessions'
       : `${sessions} session${sessions === 1 ? '' : 's'}`
-    if (
-      !window.confirm(
-        `Delete ${targets.length} task${targets.length > 1 ? 's' : ''} and ${sessionText}? Tasks and sessions can be restored; running processes will be stopped.`,
-      )
-    )
-      return
+    const ok = await confirm({
+      title: `Delete ${targets.length} task${targets.length > 1 ? 's' : ''}?`,
+      description: `This also deletes ${sessionText}. Tasks and sessions can be restored; running processes will be stopped.`,
+      confirmLabel: 'Delete',
+    })
+    if (!ok) return
     runMut(Promise.all(selectedIds.map((id) => deleteIssue(id))))
     setKeyState((state) => ({ ...state, selected: [] }))
   }
@@ -494,9 +496,7 @@ export function IssuesView(): JSX.Element {
           the state it describes is not permanent chrome. */}
       {view.chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-border border-b px-4 py-2 md:px-[22px]">
-          <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/70">
-            Filtered
-          </span>
+          <span className="text-[11px] uppercase tracking-[0.12em] text-text-dim">Filtered</span>
           {view.chips.map((chip) => (
             <button
               data-pressable

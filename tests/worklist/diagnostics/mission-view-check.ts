@@ -4,7 +4,7 @@ import { isFinished } from '@podium/client-graph/shared/predicates'
 import type { ReferenceState as Store } from './reference-state'
 import type { PodiumClientApi } from '@podium/client-core/api'
 import type { SessionView } from '@podium/client-core/session-values'
-import { asIssueId, coordinatorLive } from '@podium/model/browser'
+import { asIssueId, coordinatorLive, type SeatRole, seatRoleUnder } from '@podium/model/browser'
 
 import { allIssueViewModels } from './reference/issue-view-models'
 import {
@@ -143,6 +143,18 @@ function legacyDeckStates(rows: readonly FlightDeckRow[], byId: ReadonlyMap<stri
   const sessionById = new Map(sessions.map(session => [session.sessionId as string, session]))
   const coordinated = (issue: IssueNavigationModel) =>
     issue.coordinatorSessionId != null && coordinatorLive(sessionById.get(issue.coordinatorSessionId))
+  // POD-222: an agent that holds the only live seat over its task is not its own delegate.
+  const roleAbove = (sessionId: string): SeatRole => {
+    const leads: string[] = [], seen = new Set<string>()
+    let id = sessionById.get(sessionId)?.issueId as string | null | undefined
+    while (id && !seen.has(id)) {
+      seen.add(id)
+      const issue = byId.get(id)
+      if (issue?.coordinatorSessionId && coordinated(issue)) leads.push(issue.coordinatorSessionId)
+      id = issue?.parentId
+    }
+    return leads.length === 0 ? 'delegate' : seatRoleUnder(sessionId, leads)
+  }
   const children = new Map<string, string[]>(), path: string[] = []
   for (const row of rows) {
     path.length = row.depth
@@ -153,7 +165,7 @@ function legacyDeckStates(rows: readonly FlightDeckRow[], byId: ReadonlyMap<stri
   const states = new Map<string, DeckIssueState>()
   for (const row of [...rows].reverse()) {
     const words = (children.get(row.issue.id) ?? []).map(id => ({ word: states.get(id)!.state, delegated: states.get(id)!.delegated }))
-    states.set(row.issue.id, deckIssueState(row.issue, row.sessions, { byId, children: words, coordinated: coordinated(row.issue) }))
+    states.set(row.issue.id, deckIssueState(row.issue, row.sessions, { byId, children: words, coordinated: coordinated(row.issue), roleAbove }))
   }
   return states
 }

@@ -1,19 +1,36 @@
-
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 import type * as React from 'react'
-import { createContext, useContext } from 'react'
-import { MENU_HINT, MENU_ITEM, MENU_PANEL, MENU_RULE, MENU_SECTION_LABEL } from '@/lib/menu-surface'
+import { createContext, isValidElement, useContext } from 'react'
+import {
+  MENU_HINT,
+  MENU_ITEM,
+  MENU_PANEL,
+  MENU_RULE,
+  MENU_SECTION_LABEL,
+  MENU_SUBTEXT,
+} from '@/lib/menu-surface'
 import { cn } from '@/lib/utils'
+import { Shortcut } from './kbd'
 
 /** Every row shape below — item, sub-trigger, checkbox, radio — is the house row
  *  plus what Base UI needs on top of it: its focus/disabled data attributes and
  *  the glyph rules. */
-const ROW = `${MENU_ITEM} select-none focus:bg-hairline-soft focus:text-text-strong data-inset:pl-[27px] data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5`
+const ROW = `${MENU_ITEM} select-none data-highlighted:bg-wash data-highlighted:text-text-strong data-inset:pl-[27px] data-disabled:cursor-default data-disabled:text-text-dim data-disabled:opacity-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5`
 
 /** A submenu trigger's held state — open, pointer gone, still the live row. */
 const ROW_HELD =
-  'data-popup-open:bg-hairline-soft data-popup-open:text-text-strong data-open:bg-hairline-soft data-open:text-text-strong'
+  'data-popup-open:bg-wash data-popup-open:text-text-strong data-open:bg-wash data-open:text-text-strong'
+
+/** The words in a row. Base UI matches typing against the row's raw text, and a row
+ *  written `<Icon /> Rename` starts with a space, so typing never found it. */
+function rowText(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(rowText).join('')
+  if (isValidElement<{ children?: React.ReactNode }>(node)) return rowText(node.props.children)
+  return ''
+}
+const rowLabel = (node: React.ReactNode): string | undefined => rowText(node).trim() || undefined
 
 // Portaled menus keep the ownership of the transient surface that opened them.
 export const DropdownMenuOwner = createContext<string | undefined>(undefined)
@@ -47,7 +64,7 @@ function DropdownMenuContent({
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
-        className="isolate z-50 outline-none"
+        className="isolate z-(--layer-menu) outline-none"
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -58,10 +75,12 @@ function DropdownMenuContent({
           data-slot="dropdown-menu-content"
           data-overlay-owner={owner}
           className={cn(
-            `z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto duration-100 outline-none ${MENU_PANEL}`,
+            `z-(--layer-menu) max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto duration-(--motion-press) outline-none ${MENU_PANEL}`,
             'data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95',
             className,
           )}
+          // Base UI names a menu after its trigger, which would beat an `aria-label`.
+          {...(props['aria-label'] ? { 'aria-labelledby': undefined } : null)}
           {...props}
         />
       </MenuPrimitive.Positioner>
@@ -100,13 +119,21 @@ function DropdownMenuItem({
   className,
   inset,
   variant = 'default',
+  description,
+  shortcut,
+  children,
   ...props
 }: MenuPrimitive.Item.Props & {
   inset?: boolean
   variant?: 'default' | 'destructive'
+  /** A second line. On a disabled item, why it is disabled. */
+  description?: React.ReactNode
+  /** `mod+k`; drawn at the end of the row. */
+  shortcut?: string
 }) {
   return (
     <MenuPrimitive.Item
+      label={rowLabel(children)}
       data-slot="dropdown-menu-item"
       data-pressable
       data-inset={inset}
@@ -115,11 +142,21 @@ function DropdownMenuItem({
         // Destructive stays a tint plus red ink, never a solid red slab
         // (DESIGN.md) — and the ink has to survive both lit states, or the row
         // stops reading as destructive exactly when the pointer is on it.
-        `group/dropdown-menu-item relative ${ROW} data-[variant=destructive]:text-destructive data-[variant=destructive]:hover:bg-destructive/10 data-[variant=destructive]:hover:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:text-destructive`,
+        `group/dropdown-menu-item relative ${ROW} data-[variant=destructive]:text-destructive data-[variant=destructive]:hover:bg-destructive/10 data-[variant=destructive]:hover:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive/10 data-[variant=destructive]:data-highlighted:text-destructive data-[variant=destructive]:*:[svg]:text-destructive`,
         className,
       )}
       {...props}
-    />
+    >
+      {description ? (
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-2">{children}</span>
+          <span className={MENU_SUBTEXT}>{description}</span>
+        </span>
+      ) : (
+        children
+      )}
+      {shortcut && <Shortcut keys={shortcut} className="ml-auto pl-3" />}
+    </MenuPrimitive.Item>
   )
 }
 
@@ -137,6 +174,7 @@ function DropdownMenuSubTrigger({
 }) {
   return (
     <MenuPrimitive.SubmenuTrigger
+      label={rowLabel(children)}
       data-slot="dropdown-menu-sub-trigger"
       data-pressable
       data-inset={inset}
@@ -147,7 +185,7 @@ function DropdownMenuSubTrigger({
       {/* The "there is more this way" mark, not a glyph on the text column:
           smaller than 14px and in the faint ink, so it stays an affordance
           rather than competing with the row's own icon. */}
-      <ChevronRightIcon className="ml-auto size-3 text-text-faint" />
+      <ChevronRightIcon className="ml-auto size-3 text-text-dim" />
     </MenuPrimitive.SubmenuTrigger>
   )
 }
@@ -164,7 +202,7 @@ function DropdownMenuSubContent({
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        'w-auto min-w-[96px] duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+        'w-auto min-w-[96px] duration-(--motion-press) data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
         className,
       )}
       align={align}
@@ -187,6 +225,7 @@ function DropdownMenuCheckboxItem({
 }) {
   return (
     <MenuPrimitive.CheckboxItem
+      label={rowLabel(children)}
       data-slot="dropdown-menu-checkbox-item"
       data-pressable
       data-inset={inset}
@@ -221,6 +260,7 @@ function DropdownMenuRadioItem({
 }) {
   return (
     <MenuPrimitive.RadioItem
+      label={rowLabel(children)}
       data-slot="dropdown-menu-radio-item"
       data-pressable
       data-inset={inset}

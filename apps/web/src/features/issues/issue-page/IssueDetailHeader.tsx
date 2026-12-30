@@ -13,8 +13,9 @@ import type { SessionView } from '@podium/client-core/session-values'
 import { motionPhase } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
 import { issueCheckout } from '@podium/client-graph/project-github'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import type { IssueId } from '@podium/model/browser'
-import { isFinished } from '@podium/model/browser'
+import { isFinished, needsYouLabel } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
 import { Fragment, type JSX, useState } from 'react'
@@ -33,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { copyToClipboard } from '@/lib/clipboard'
+import { useConfirm } from '@/lib/hooks/use-confirm'
 import { WorkingMark } from '@/lib/motion'
 import { issueRefLong } from '../issue-card'
 import type { IssuePageCommands } from '../issue-page-commands'
@@ -88,7 +90,9 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
       : motionPhase(session, issue),
   )
   const working = phases.filter((phase) => phase === 'working').length
-  const needsYou = issue.needsHuman || phases.includes('waiting')
+  const pool = useWorklistPool()
+  const need = pool ? needsYou(pool).forTask(issue.id)[0] : undefined
+  const asks = pool ? need !== undefined : issue.needsHuman || phases.includes('waiting')
   return (
     <header className="flex h-10 flex-none items-center gap-2 border-hairline-bar border-b bg-bar px-3">
       <ScreenRefreshMark refreshing={page?.views.row(issue.id).refreshing ?? false} />
@@ -104,7 +108,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
           text and nothing else. */}
       <div className="flex min-w-0 items-baseline gap-2 leading-none">
         <span className="text-[11.5px] text-text-dim">{repoName}</span>
-        <span className="text-[11.5px] text-text-faint">›</span>
+        <span className="text-[11.5px] text-text-dim">›</span>
         {parent && (
           <>
             <button
@@ -117,7 +121,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
               {issueDisplayRef(parent)}
               {parent.archived ? ' · archived' : ''}
             </button>
-            <span className="text-[11.5px] text-text-faint">›</span>
+            <span className="text-[11.5px] text-text-dim">›</span>
           </>
         )}
         <button
@@ -135,7 +139,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
 
       {/* TRANSIENT URGENCY ONLY (POD-635). This band is always on screen, so it
           carries the two facts that decide whether this task is your next move:
-          is it waiting on you, and is anything computing.
+          does it need you, and is anything computing.
 
           It used to carry the git chip too — branch, merge axis, dirty count —
           while the rail's Branch section carried the same three, three hundred
@@ -143,12 +147,12 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
           is that one git fact is never restated in two places, and the band
           repeating what the rail already said is what made the top of the page
           read as an instrument cluster rather than the start of a document. */}
-      {(needsYou || working > 0) && (
+      {(asks || working > 0) && (
         <div className="ml-1 flex min-w-0 items-center gap-2.5 self-center border-hairline-bar border-l py-1 pl-2.5">
-          {needsYou && (
+          {asks && (
             <span className="flex flex-none items-center gap-1.5 text-[11px] leading-none text-attention">
               <span className="size-[5px] rounded-full bg-attention" aria-hidden="true" />
-              needs you
+              {needsYouLabel(need?.reason)}
             </span>
           )}
           {working > 0 && (
@@ -213,6 +217,7 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const [targetQuery, setTargetQuery] = useState('')
+  const confirm = useConfirm()
   const pool = useWorklistPool()
   const page = useIssuePageContext()
   const catalog = useIssuePageCatalog(
@@ -231,30 +236,32 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
     commands.flagForHuman(question || undefined)
   }
 
-  const handleDelete = (): void => {
+  const handleDelete = async (): Promise<void> => {
     const sessionCount = (issue.memberSessionIds ?? []).length
-    const message = `Delete "${issueRefLong(issue)}" and ${sessionCount} session${sessionCount === 1 ? '' : 's'}? The task and sessions can be restored; running processes will be stopped.`
-    if (!window.confirm(message)) return
+    const ok = await confirm({
+      title: 'Delete this task?',
+      description: `"${issueRefLong(issue)}" and ${sessionCount} session${sessionCount === 1 ? '' : 's'}. The task and sessions can be restored; running processes will be stopped.`,
+      confirmLabel: 'Delete',
+    })
+    if (!ok) return
     commands.deleteIssue(onDeleted)
   }
 
-  const handleArchive = (): void => {
+  const handleArchive = async (): Promise<void> => {
     if (issue.archived) {
       commands.toggleArchived()
       return
     }
     const subtree = issue.childCount > 0
-    if (!isFinished(issue)) {
-      const ok = window.confirm(
-        subtree
-          ? 'Archive this open issue and every sub-task beneath it? They will leave active views.'
-          : 'Archive this open issue? It will leave active views.',
-      )
-      if (!ok) return
-    } else if (subtree) {
-      const ok = window.confirm(
-        'Archive this issue and every sub-task beneath it? They will leave active views.',
-      )
+    const open = !isFinished(issue)
+    if (open || subtree) {
+      const ok = await confirm({
+        title: open ? 'Archive this open task?' : 'Archive this task?',
+        description: subtree
+          ? 'It and every sub-task beneath it will leave active views.'
+          : 'It will leave active views.',
+        confirmLabel: 'Archive',
+      })
       if (!ok) return
     }
     commands.toggleArchived()
@@ -270,7 +277,7 @@ export const IssueOverflowMenu = observer(function IssueOverflowMenu({
     'open-pull-request': () => openLinked(issue.prUrl),
     'open-github-issue': () => openLinked(issue.githubIssueUrl),
     'toggle-pin': commands.togglePinned,
-    'toggle-archive': handleArchive,
+    'toggle-archive': () => void handleArchive(),
     'flag-human': flagForHuman,
     // Submenu entries fire per target, not on the trigger.
     supersede: () => {},

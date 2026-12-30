@@ -42,7 +42,7 @@ export function StartupWorkspaceGate({ children }: { children: ReactNode }) {
         )}
         {waiting && (
           <div
-            className="flex min-w-0 flex-1 items-center justify-center text-text-faint"
+            className="flex min-w-0 flex-1 items-center justify-center text-text-dim"
             role="status"
           >
             Opening workspace…

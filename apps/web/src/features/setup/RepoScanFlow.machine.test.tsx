@@ -429,7 +429,9 @@ describe('RepoScanFlow machine selection', () => {
     fireEvent.contextMenu(await screen.findByRole('button', { name: 'Open folder myrepo' }))
     expect(await screen.findByRole('menuitem', { name: 'Use repository' })).toBeTruthy()
     // Escape belongs to the menu here, not to the dialog underneath it.
-    fireEvent.keyDown(window, { key: 'Escape' })
+    const menu = screen.getByRole('menu')
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true))
+    fireEvent.keyDown(document.activeElement ?? menu, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     expect(screen.getByRole('dialog')).toBeTruthy()
 

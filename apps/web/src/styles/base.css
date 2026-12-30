@@ -1,0 +1,247 @@
+:root {
+  /* Safe-area insets — iOS notch / Dynamic Island / home indicator. Non-zero ONLY
+     in installed-PWA standalone mode (viewport-fit=cover). Any surface reaching a
+     screen edge must pad itself by these. (Theme color tokens live in index.css.) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* Shell chrome geometry (POD-365). One source for the command bar, the status
+     strip and the gap a sheet leaves around itself, so the three stay in step. */
+  --topbar-h: 48px;
+  --status-strip-h: 28px;
+  --sheet-gap: 14px;
+  --sheet-max: 1180px;
+  /* The backdrop also covers background cards, so only the sheet receives
+     pointers until it closes. The whole order is --layer-* in index.css. */
+  --z-background-card: var(--layer-card);
+  --z-sheet-backdrop: var(--layer-sheet);
+  --z-sheet: calc(var(--layer-sheet) + 1);
+  /* The single horizontal datum every column header aligns to. Three columns
+     used to sit at 88 / 74 / 78px, so no line ran across the window. */
+  --section-bar-h: 36px;
+  /* The stage's tab strip, hairline included (POD-2078, design 4a/5a). */
+  --tab-strip-h: 42px;
+  /* DOCUMENT SCALE, outside the four shell roles [POD-788] — the source editor
+     is content, not chrome, and it is read the way the transcript is read. It
+     was set at 13px on CodeMirror's stock 1.4 leading, which is a diff viewer's
+     density asked to do an hour of reading. 15px matches --shell-type-reading
+     (the shell's own answer to "set for reading, not for fitting") and 1.7
+     leading is a full step above the shell's 1.67 body: code lines are ragged,
+     so the eye needs more air to find the next line's start, and the indent
+     guides only read as columns when the rows are far enough apart to see
+     through. Compact density steps to 14/1.6 rather than following the shell's
+     14/22, which would be tighter than the terminal's 1.7. */
+  --code-type: 15px;
+  --code-leading: 1.7;
+}
+html[data-density="compact"] {
+  --code-type: 14px;
+  --code-leading: 1.6;
+}
+.shell-type-reading {
+  font-size: var(--shell-type-reading);
+  line-height: var(--shell-leading-reading);
+}
+.shell-type-primary {
+  font-size: var(--shell-type-primary);
+  line-height: var(--shell-leading-primary);
+}
+.shell-type-secondary {
+  font-size: var(--shell-type-secondary);
+  line-height: var(--shell-leading-secondary);
+}
+.shell-type-micro {
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+}
+.shell-type-column-title {
+  font-size: var(--shell-type-column-title);
+  line-height: var(--shell-leading-column-title);
+  letter-spacing: -0.015em;
+}
+/* The calm sidebar's two carve tones (POD-2074): the filter/switch well and
+   the row/folder hover, both the ink at a whisper so they follow the theme. */
+:root {
+  --work-well: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  --work-row-hover-bg: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+.closed-lane-card {
+  container: closed-lane-card / inline-size;
+}
+/* The Closed lane's raised archive chip follows the theme's ink. */
+.closed-lane-archive {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text-strong) 6%, transparent);
+}
+@container closed-lane-card (max-width: 250px) {
+  .closed-lane-content {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .closed-lane-content > button {
+    align-self: flex-start;
+  }
+}
+/* THE CALM WORK ROW (POD-2074). Two lines on an inset, rounded surface: the
+   design's `padding:8px 12px 8px 22px; border-radius:8px` with a 4px gap
+   between title and status. No rule between rows and no tint: the rows part by
+   air, and the one raised white row is the selection. The 22px left inset is
+   where the manual-sort grip appears on hover. */
+.shell-work-row {
+  --work-row-pad: 8px;
+  --work-row-hover: var(--work-row-hover-bg);
+  padding: var(--work-row-pad) 12px var(--work-row-pad) 22px;
+  border-radius: 8px;
+}
+.shell-work-row[data-selected="true"] {
+  background: var(--chip);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 1px 3px rgb(29 28 25 / 0.07);
+}
+html[data-density="compact"] .shell-work-row {
+  --work-row-pad: 6px;
+}
+.shell-work-row-title {
+  font-size: var(--shell-type-primary);
+  line-height: 17px;
+}
+html[data-density="compact"] .shell-work-row-title {
+  line-height: 16px;
+}
+.shell-work-row-status {
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.work-row-ref,
+.work-row-meta {
+  font-size: var(--shell-type-micro);
+  line-height: 14px;
+}
+/* The status dot: the design's `S` map, on tokens so dark mode follows.
+   Bisque fills and bronze rims the needs-you dot; the hollow rings are
+   inset shadows so every dot keeps one 6px box. */
+/* The git stamp joins line 2 as one more `· fact`; the dot is drawn only when
+   the stamp has something to say, so a clean branch leaves no stray mark. */
+.work-row-facts > [data-density="stamp"]::before {
+  content: "· ";
+}
+/* The facts are one sans run that ends in an ellipsis before the #id
+   (fidelity review P2-2): inline children, so the clip lands on a glyph
+   boundary with "…" instead of mid-word, and the design's sub-line voice
+   rather than the stamp's mono. */
+.work-row-facts > *,
+.work-row-facts > [data-density="stamp"] > * {
+  display: inline;
+}
+.work-row-facts > * + * {
+  margin-left: 5px;
+}
+.work-row-facts > [data-density="stamp"] {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.work-row-facts > [data-density="stamp"] > * + *::before {
+  content: " · ";
+}
+/* The list's top edge fades once it has scrolled, instead of cutting a row
+   in half under the Open/Snoozed/Closed control (fidelity review). A mask
+   on the scroller, driven by its own scroll timeline: no listener, and at
+   rest the fade is zero so the first row is untouched. Browsers without
+   scroll timelines keep today's hard edge. */
+@property --work-scroll-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes work-scroll-fade {
+  to {
+    --work-scroll-fade: 14px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .work-scroll {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--work-scroll-fade));
+    animation: work-scroll-fade linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 24px;
+  }
+}
+.work-row-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+}
+.work-row-dot[data-tone="needs"] {
+  background: var(--primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--attention) 55%, var(--primary));
+}
+.work-row-dot[data-tone="active"] {
+  box-shadow: inset 0 0 0 1.5px var(--live);
+}
+.work-row-dot[data-tone="idle"],
+.work-row-dot[data-tone="draft"] {
+  box-shadow: inset 0 0 0 1.5px var(--text-faint);
+}
+.work-row-dot[data-tone="settled"] {
+  background: color-mix(in srgb, var(--text-faint) 60%, transparent);
+}
+.work-row-dot[data-tone="error"] {
+  background: var(--destructive);
+}
+/* THE SPAWN CHIP'S GROUND, AND THE ONE HOVER THE FILTER CANNOT DRAW (POD-1253).
+
+   `data-pressable` says hover with `filter: brightness(1.08)` (index.css), which
+   can only ever BRIGHTEN. That was fine while this control was a `--secondary`
+   grey. It is `--chip` now, and `--chip` is #ffffff in light mode — so
+   the brightest thing on screen got a brightening filter and the control had no
+   hover feedback at all in light mode. The artboard hovers the other way:
+   #faf9f7 under a #ffffff rest, and #282c33 under #23262d in the dark board.
+   Both move TOWARD the foreground, which is what the mix below spells once for
+   both themes — measured at 3% it lands within two values of each.
+
+   It lives here rather than in a `hover:` utility because styles.css is
+   UNLAYERED and `[data-pressable]` sits in `@layer components`: this rule wins
+   wherever it disagrees, which is the only way `filter: none` can call the
+   brightness off. The press keeps its own darkening, restated because standing
+   the filter down on hover would otherwise take `:active` with it. */
+.shell-spawn-chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 3%, var(--chip));
+  filter: none;
+}
+.shell-spawn-chip:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+html {
+  /* Match the app background so overscroll/keyboard gutters are themed, never white. */
+  background: var(--background);
+}
+html,
+body {
+  overscroll-behavior: none;
+}
+/* WKWebView otherwise keeps the document itself as an elastic scroll surface,
+   even though every visible shell screen already fits and clips the viewport.
+   Lock only the native document: nested feeds, panels and terminals retain
+   their own overflow behavior, while two-axis trackpad gestures can no longer
+   pull the whole app away from the window edge. */
+html[data-podium-desktop="true"],
+html[data-podium-desktop="true"] body {
+  overflow: hidden;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  /* Never let a flex parent squeeze the dot into an oval when the row is tight. */
+  flex: 0 0 auto;
+  min-width: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}

@@ -118,13 +118,13 @@
   height: 16px;
 }
 .pgh-tone-open {
-  color: var(--success);
+  color: var(--success-ink);
 }
 .pgh-tone-done {
-  color: var(--info);
+  color: var(--info-ink);
 }
 .pgh-tone-bad {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .pgh-tone-wait {
   color: var(--warning);
@@ -419,10 +419,10 @@
   font-variant-numeric: tabular-nums;
 }
 .pgh-add {
-  color: var(--success);
+  color: var(--success-ink);
 }
 .pgh-del {
-  color: var(--destructive);
+  color: var(--destructive-ink);
 }
 .pgh-more,
 .pgh-remote-toggle {

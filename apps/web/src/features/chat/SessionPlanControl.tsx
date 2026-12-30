@@ -61,7 +61,7 @@ export const SessionPlanControl = observer(function SessionPlanControl({
       value={pending ?? session.planMode ?? 'off'}
       pending={pending !== undefined}
       onChange={(next) => void pick(next)}
-      className="h-7 rounded-[7px] px-2 text-[12px] leading-none text-text-dim transition-colors duration-150 hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-text-strong motion-reduce:transition-none"
+      className="h-7 rounded-md px-2 text-[12px] leading-none text-text-dim transition-colors duration-150 hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-text-strong motion-reduce:transition-none"
     />
   )
 })

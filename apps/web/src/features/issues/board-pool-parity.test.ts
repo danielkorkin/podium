@@ -19,7 +19,7 @@ import {
   ISSUE_BOARD_SOURCE_KEY,
 } from '@podium/client-graph/issue-board-schema'
 import { createIssueBoardSource } from '@podium/client-graph/issue-board-source'
-import { ISSUE_BOARD_STAGES, ISSUE_STAGES, isFinished } from '@podium/model/browser'
+import { ISSUE_BOARD_STAGES, ISSUE_STAGES, isFinished, issueAbandoned } from '@podium/model/browser'
 import { expect, it } from 'vitest'
 import {
   inBoardCheck,
@@ -34,6 +34,8 @@ import { DEFAULT_DISPLAY } from './issues-display'
 type Truth = {
   stored: ReadonlyMap<string, object>
   rows: ReadonlyMap<string, IssueViewModel>
+  /** Tasks with a spin-off and no open agent: their work moved to it. */
+  movedOn: ReadonlySet<string>
 }
 
 // Expected values come from server projections and the independent stateless
@@ -250,13 +252,29 @@ function expectBoard(pool: MobxPool, options: BoardOptions, truth: Truth) {
         if (seen.has(row.id)) continue
         seen.add(row.id)
         if (row.archived || row.deletedAt || row.isDraftVessel) continue
+        // A proposal is not taken on yet, nor is anything filed under it.
+        if (row.stage === 'proposed') continue
         descendants.push(row)
         pending.push(...[...truth.rows.values()].filter((child) => child.parentId === row.id))
       }
-      if (descendants.length)
+      // The one epic count is of tasks: a task with tasks below it is not counted itself.
+      // Phases only group; an abandoned task is not work done or left.
+      const members = descendants.filter((row) => row.type !== 'phase')
+      const above = new Set<string>()
+      for (const row of members)
+        for (
+          let at = row.parentId;
+          at && at !== id && !above.has(at);
+          at = truth.rows.get(at)?.parentId
+        )
+          above.add(at)
+      const leaves = members.filter(
+        (row) => !above.has(row.id) && !issueAbandoned(row) && !truth.movedOn.has(row.id),
+      )
+      if (leaves.length)
         expect(progress, `${id}.progress`).toMatchObject({
-          total: descendants.length,
-          done: descendants.filter(isFinished).length,
+          total: leaves.length,
+          done: leaves.filter(isFinished).length,
         })
       else expect(progress, `${id}.progress`).toBeNull()
     }
@@ -271,6 +289,18 @@ it('covers board model fields, filters, columns, nested positions and progress f
   })
   const projections = replica.rows('issueProjections')
   const composed = issueViewModelsFromReplica(replica)
+  const sessions = dedupeSessions(
+    sessionViews(replica.rows('sessions'), {
+      userId: 'board-check',
+      userStatesLoaded: true,
+      userStates: replica.rows('sessionUserStates'),
+      repos: replica.rows('repos'),
+      machines: replica.rows('machines'),
+    }),
+  )
+  const staffed = new Set(
+    sessions.filter((row) => !row.archived && row.status !== 'exited').map((row) => row.issueId),
+  )
   const truth: Truth = {
     stored: new Map(projections.map((row) => [row.id, row])),
     rows: new Map(
@@ -288,16 +318,14 @@ it('covers board model fields, filters, columns, nested positions and progress f
         ]
       }),
     ),
+    movedOn: new Set(
+      [...composed.values()]
+        .flatMap((row) => row.deps ?? [])
+        .filter((dep) => dep.type === 'discovered-from')
+        .map((dep) => dep.id)
+        .filter((id) => !staffed.has(id)),
+    ),
   }
-  const sessions = dedupeSessions(
-    sessionViews(replica.rows('sessions'), {
-      userId: 'board-check',
-      userStatesLoaded: true,
-      userStates: replica.rows('sessionUserStates'),
-      repos: replica.rows('repos'),
-      machines: replica.rows('machines'),
-    }),
-  )
   const state = {
     sessions,
     repos: corpus.repos,

@@ -1,5 +1,4 @@
 import './test-support/no-message-attachments'
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ThoughtDisclosure } from '@podium/client-core/conversation'
 import { type ThoughtHost, ThoughtHostContext } from '@podium/client-core/react'
@@ -8,13 +7,14 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { QuoteInput } from '@/lib/quote/quote-sinks'
-import { ChatBlockView } from './ChatBlockView'
-import { keepLineTop, ThoughtLine } from './ThoughtLine'
+import { readAppStyles } from '@/test-support/app-styles'
 
 // THE THOUGHT LINE (POD-9063): finished thinking is one quiet line, "Thought
 // for 12s", that opens its text below on a click. Opening never moves the
 // line, the choice lives on the conversation, and the answer's own quote,
 // copy and selection never take the thinking along.
+import { ChatBlockView } from './ChatBlockView'
+import { keepLineTop, ThoughtLine } from './ThoughtLine'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let host: HTMLDivElement
@@ -254,7 +254,7 @@ it('keeps thinking out of the answer: no quote or copy of its own text, never se
   expect(written).toEqual(['Fixed.'])
   // A drag across the answer and the thought leaves the thought out.
   expect(line().classList.contains('thought-line')).toBe(true)
-  const css = readFileSync(resolve(__dirname, '../../styles.css'), 'utf8')
+  const css = readAppStyles()
   const rule = css.slice(
     css.indexOf('.thought-line {'),
     css.indexOf('}', css.indexOf('.thought-line {')),

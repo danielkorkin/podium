@@ -1,0 +1,5224 @@
+/* ---- worker label ---- */
+/* Layout lives in Tailwind on the WorkerLabel element now (kind icon + name);
+   the `.worker-label` / `.worker-name` class names are kept only as hooks for the
+   `.dot.parked + .worker-label .worker-name` rule below (hibernated row look). */
+
+@keyframes conn-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ── Transcript / document layout ───────────────────────────────────────────
+   Each message row is a flex container: a narrow left-rail column (3px wide +
+   12px gap) and a body column. Rails are only shown for user messages (--info)
+   and the final answer (--live, matching the minimap). Intermediate assistant narration and
+   tool rows get a transparent/none rail so they all share the same column
+   alignment without visual noise.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* THE BEAT. 11px each side = a 22px gap between two adjacent blocks, which is
+   the rhythm the document is set on. It has been 12 (24px, read as air between
+   separate messages rather than as spacing inside one answer) and then 8 (16px,
+   which at the restored 13.5/23 narration was under a line of leading and let
+   consecutive blocks run together into one slab). 22px is a line of the document
+   plus its own paragraph space: adjacent blocks separate without the exchange
+   losing its grouping, and it still leaves the `open` seam room to be visibly
+   larger than it.
+
+   THE PANE IS THE MEASURE (POD-747). There used to be two nested caps here — a
+   44em one on the row and a 62ch one on the prose inside it — and the result was
+   a document with three different right edges: a work line stopping at 704px, a
+   paragraph at 704, an answer at 620, inside a pane 992 wide, with the rest of
+   the pane (the composer, the offer, the hibernation strip, the tail's rule)
+   running the full width underneath them. A measure that only some of the column
+   obeys does not read as typography; it reads as a layout that failed to fill.
+
+   So the row takes the pane, and the operator sets the measure by sizing the
+   pane — which is the honest instrument behaviour here, because this column is
+   one of several the shell already lets them drag. The caps are gone rather than
+   retuned: a single cap would put the dead margin back the moment the pane is
+   wider than it, which is exactly the state this replaces. */
+/* THE CHAT'S OWN ROLE NAMES (POD-993 round 2).
+   The delivered design names a dozen surfaces the transcript needs and the
+   window's token set does not have one name for: the ground a card sits on is
+   not the same token in both modes, nor is the face of a fanned deck, and a
+   shelf floated over the feed has no token at all. Naming the ROLES once here
+   and binding each to the palette keeps two properties that matter — the chat
+   still follows the theme (both modes, no literal hexes in
+   the rules), and retuning any one surface is one line rather than forty.
+
+   Only the two carve/shadow inks are literal, because they are ground-agnostic:
+   dark mode has a dark ground and light mode a light ground, and a
+   shadow is black either way.
+
+   ONE DEVIATION FROM THE DELIVERED DESIGN, RECORDED HERE. The design sets its
+   mono micro register at three sizes — 9.5, 10 and 10.5px — for counts, clocks,
+   badges and eyebrows. This app has a stated type floor at 10.5px
+   (`--shell-type-micro`, enforced by app/type-floor.test.ts), so every one of
+   those lands on the floor instead. It costs a half-point of hierarchy inside a
+   register nobody resolves by size anyway, and it keeps the smallest text in the
+   busiest surface in the product legible, which is what the floor is for. */
+:root {
+  /* 41rem is the 74ch measure at the answer's 16px Geist setting. The cap lives
+     on the scroller, whose inherited shell size is smaller, so spelling it as
+     `74ch` here would resolve against the wrong font and produce a 12px column. */
+  --chat-reading-measure: 41rem;
+  --chat-face: var(--tabstrip);
+  --chat-rule: var(--border);
+  --quiet-ink: var(--text-dim);
+  --quiet-ink-hover: var(--muted-foreground);
+  --quiet-who: var(--muted-foreground);
+  --quiet-mark: color-mix(in oklab, var(--text-faint) 70%, var(--chat-face));
+  --quiet-mark-hover: var(--text-dim);
+  --quiet-well: color-mix(in oklab, var(--ink) 4%, transparent);
+  --chat-rim: var(--border-strong);
+  --chat-bubble: var(--engraved);
+  --chat-bubble-rim: var(--border-strong);
+  --chat-chip: var(--muted);
+  --chat-lit: var(--well-lit);
+  --chat-carve: rgb(0 0 0 / 0.06);
+  --chat-shadow: rgb(0 0 0 / 0.22);
+  --chat-shelf: color-mix(in srgb, var(--card) 84%, transparent);
+  --chat-mail: color-mix(in srgb, var(--live) 32%, transparent);
+  --chat-mail-bg: color-mix(in srgb, var(--live) 3.5%, transparent);
+}
+.dark {
+  /* On a dark ground the plain hairline disappears against the tab-strip face a
+     work line is drawn on — the two are four steps apart — so the rule is mixed
+     one notch toward the strong border. On paper the hairline already reads,
+     and mixing would make a grid out of the document. */
+  --chat-rule: color-mix(in oklab, var(--border) 72%, var(--border-strong));
+  --quiet-well: rgb(0 0 0 / 0.24);
+  /* One step OFF the sheet in each direction: on a dark ground the card lifts,
+     on a light one it settles. Same role, opposite arithmetic. */
+  --chat-bubble: var(--accent);
+  --chat-chip: var(--chip);
+  --chat-carve: rgb(0 0 0 / 0.45);
+  --chat-shadow: rgb(0 0 0 / 0.55);
+  --chat-mail: color-mix(in srgb, var(--live) 40%, transparent);
+  --chat-mail-bg: color-mix(in srgb, var(--live) 5%, transparent);
+}
+
+/* Transcript layout rules: a change here needs `bun run test:chat-scroll` on an agents VM (docs/agents/testing.md). */
+/* THE BEAT, RESET TO THE DELIVERED DESIGN (POD-993 round 2). 11px each side,
+   then 13, were both tuned against a feed where every row carried the same
+   padding and the only structural signal was how much of it there was. The
+   design separates the two questions instead: the BEAT is what sits between two
+   rows of one turn (12px), the SEAM is what sits between turns (21px), and the
+   objects that are not prose — a run of tool calls, a burst of mail — carry
+   their own margin on top of the beat because they are solids in the document
+   and need air prose does not. So the row's own padding drops to 6px each side
+   and the structure is expressed where it belongs: on the seam and on the
+   solids. The ratio the design depends on (seam ≈ 1.75× beat) is unchanged. */
+.transcript-row {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* Keep the existing seam after the operator's bubble. Other process starts
+   share prose's ordinary beat, including a stretch after an answer. The
+   window marks a prompt row itself, so the seam holds while the prompt above
+   is an unmounted shell; otherwise the start row is 4 px shorter until the
+   prompt mounts, and the change moves everything below it. */
+:where(
+    [data-transcript-row]:has(> .transcript-row[data-operator-prompt="true"])
+      + [data-transcript-row],
+    [data-transcript-row][data-transcript-operator] + [data-transcript-row]
+  )
+  > .transcript-process-start {
+  padding-top: 10px;
+}
+/* Narration shares prose's full ink; activity uses the quiet register. */
+.transcript-process-row > .transcript-body > .chat-md {
+  font-size: 14.5px;
+  line-height: 23px;
+  color: var(--foreground);
+}
+
+/* Flat Field (POD-159): the rails are gone — agent output lies flat on the
+   chassis and only user-facing surfaces get elevation. The rail element stays
+   in the DOM (several row renderers emit it as an alignment spacer) but is
+   collapsed to zero width so every voice shares the same left edge. */
+.transcript-rail {
+  flex: 0 0 0px;
+  width: 0;
+  overflow: hidden;
+}
+.transcript-rail--user,
+.transcript-rail--answer,
+.transcript-rail--none {
+  background-color: transparent;
+}
+
+/* THE OPERATOR'S TURN IS A CHAT ENTRY (POD-993).
+   The brief-and-hairline above is superseded, and the reason is the one thing a
+   two-voice document cannot state with type alone: WHICH SIDE SPOKE. POD-725's
+   flat brief was the quietest register in the feed, which was right about weight
+   and wrong about identity — scanning a long transcript, every row began at the
+   same left edge and the only thing separating the human's words from the
+   agent's was a 9px eyebrow. The turn now reads RIGHT, in its own tinted card at
+   a measure, and side does the identifying: no colour spent, no vertical space
+   taken, legible at a glance from across the room.
+
+   What is deliberately NOT copied from the chat products this borrows from: the
+   agent keeps the full column and the flat ground (a field of alternating
+   bubbles is the look DESIGN.md §1 rejects, and it halves the reading measure of
+   the thing you actually came to read), the radius stays on the system's own
+   7–10px scale rather than a pill, and the card is a TINT over the sheet, never
+   a fill — the same rule every other surface in the window obeys.
+
+   --transcript-ground is the surface the card lies on, needed by the pinned
+   clamp's fade. It is the SHEET, not the app background: the stage is a card,
+   and a fade to --background would have ended in a visible band. */
+.transcript-you {
+  --transcript-ground: var(--card);
+  --transcript-you-bg: var(--transcript-ground);
+  /* The measure the card is allowed to take, and the width below which it stops
+     indenting — see the container query under the bubble. A hard 640px ceiling
+     as well as the 72% share: past that the card is no longer a chat entry, it
+     is a second document column set at a different measure to the one beside it. */
+  --transcript-you-measure: min(640px, 72%);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  /* NO GAP. The foot carries its own 6px margin-top, the same one it carries
+     under every other voice; a gap here would stack with it and put the human's
+     metadata twice as far from its words as the agent's is from theirs. */
+  gap: 0;
+}
+/* A REAL SURFACE, LIT FROM ABOVE. The tint-over-sheet of round one was the
+   right instinct at the wrong strength: at 4.5% of the foreground the card read
+   as a slightly discoloured patch of ground rather than as an object, and its
+   border had to carry the whole of the identification. The card now takes the
+   theme's own one-step-off-the-sheet ground and a single hairline of light
+   along its top edge — the same one resting elevation every other surface in
+   the window is built from (DESIGN.md §4), and no second shadow beneath it.
+   The corner that points at the speaker is the one that is not round. */
+.transcript-you-bubble {
+  position: relative;
+  box-sizing: border-box;
+  max-width: var(--transcript-you-measure);
+  min-width: 0;
+  padding: 11px 15px 12px;
+  border: 1px solid var(--chat-bubble-rim);
+  border-radius: 14px 14px 5px 14px;
+  background: var(--chat-bubble);
+  box-shadow: inset 0 1px 0 var(--chat-lit);
+}
+/* NARROW PANES DO NOT INDENT. Under ~520px of column the indent is no longer a
+   side, it is a ragged offcut: three words per line against a margin of nothing.
+   The card keeps its ground and its radius and takes the width. */
+@container (max-width: 520px) {
+  .transcript-you-bubble {
+    max-width: 100%;
+  }
+}
+/* The reading size of the document, in the human's voice: same measure as the
+   narration beside it, at the strongest ink, because a brief is short and is the
+   thing every line under it is answering. */
+.transcript-you .chat-md {
+  color: var(--text-strong);
+  font-weight: 400;
+  font-size: 14.5px;
+  line-height: 23px;
+}
+.transcript-you-body {
+  min-width: 0;
+}
+
+/* ── THE PINNED BRIEF (POD-993 round 2) ─────────────────────────────────────
+   The shelf drawn OVER the feed once the brief has scrolled off the top. Not a
+   sticky row: see PinnedBrief.tsx for why the pin had to leave the flow, and
+   `usePinnedBrief` in use-transcript-scroll.ts for how it is chosen.
+
+   The layer is inert to the pointer and the shelf inside it is not, so the feed
+   keeps its full scroll surface everywhere the shelf is not actually drawn. Its
+   inline padding is the SAME expression the scroller uses, and it stops short of
+   the reading rail by the rail's own width — so the shelf's edges land exactly
+   on the column's, at every pane width, with no second number to keep in step.
+
+   The rail's width is subtracted INSIDE the expression, and that is not belt and
+   braces: a percentage in `padding` resolves against the CONTAINING BLOCK, which
+   for both the scroller and this layer is the box that holds the feed AND the
+   rail. Without the subtraction the measure comes out 24px narrow — harmlessly,
+   because both sides make the same mistake, but the number in the rule would
+   stop being the number on screen. */
+.brief-shelf-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: var(--chat-rail-w, 0px);
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 11px max(32px, calc((100% - var(--chat-reading-measure) - var(--chat-rail-w, 0px)) / 2))
+    0;
+  /* The 11px above the shelf is sheet, not a window onto the feed: without
+     this a transcript line scrolled under the header showed half-cut between
+     the header and the card (fidelity review). */
+  background: linear-gradient(to bottom, var(--card) 11px, transparent 11px);
+  pointer-events: none;
+  animation: brief-shelf-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.brief-shelf {
+  box-sizing: border-box;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  width: 100%;
+  /* Equal above and below (POD-1290): the commonest brief is ONE line, and a
+     one-line brief in an 11px/12px frame sits visibly high of centre — there
+     is no descender row or second line to spend the extra pixel on. */
+  padding: 11px 14px;
+  border: 1px solid var(--chat-bubble-rim);
+  border-radius: 13px;
+  /* OPAQUE (POD-993 round 3). It was translucent over a blur, on the argument
+     that a thing occluding the feed should say so. In use that argument loses:
+     the shelf carries WORDS, the reader is reading them, and text over a moving
+     blur of other text is harder to read than text on a surface — the honesty
+     was paid for by the one thing the shelf exists to do. It is the sheet's own
+     ground now, lifted by the one drop shadow this system reserves for what will
+     disappear. */
+  background: var(--card);
+  box-shadow: 0 14px 30px -18px var(--chat-shadow);
+  pointer-events: auto;
+  /* Clicking the shelf scrolls the feed back to the prompt it carries. */
+  cursor: pointer;
+  /* THE BRIEF'S LINE BOX, PUBLISHED WHERE THE SIDE COLUMN CAN SEE IT (POD-1213).
+     The time stamps the words but lives in a different column from them, and the
+     two were only ever aligned at their TOPS — a 23px line box beside an 11px
+     one, which on a one-line brief drew the time five pixels above the sentence
+     and read as a slip. `1lh` cannot be read across siblings, so the setting the
+     text is in is published here and the time takes its line box from it: same
+     height, same top, so the two are centred on each other at any setting. The
+     compact value mirrors `html[data-density="compact"] .chat-md`. */
+  --brief-lh: 23px;
+}
+html[data-density="compact"] .brief-shelf {
+  --brief-lh: 21px;
+}
+/* THREE LINES, THEN THE CONTROL (POD-993 round 3). It clamped to two and faded
+   the third, which meant almost every brief arrived cut — two lines is under a
+   sentence at this measure, so the toggle was doing work on messages that had
+   almost nothing hidden. Three lines holds an ordinary brief whole, and the
+   control appears for the ones that genuinely run past it (see `overflows` in
+   PinnedBrief: it is measured, not assumed).
+
+   Still a mask rather than a painted gradient: masking the TEXT needs no
+   knowledge of what is behind it, and survives the shelf's ground changing. */
+.brief-shelf-text.chat-md {
+  flex: 1;
+  min-width: 0;
+  /* THREE LINES, AND THE NUMBER LIVES HERE (round 8). The shut height used to be
+     written inline on every render from a JS constant — 69px, three lines of the
+     23px below. Two things were wrong with that, and both showed.
+
+     The stylesheet could not see it. `html[data-density="compact"]` sets
+     .chat-md to 13px/21px and outranks this rule, so in compact density the
+     shelf clamped a 21px setting at 69px: three lines and a six-pixel sliver of
+     a fourth, fading into nothing.
+
+     And it made one measured number do two jobs — how tall does this open to,
+     AND is anything hidden — which is a question whose answer kept changing the
+     box the answer was read from. `1lh` is this element's own line box, so the
+     clamp is three of ITS lines at any density and the shut state needs no
+     JavaScript at all; PinnedBrief now writes a height only while OPEN, and
+     reads `--brief-lines` back rather than restating it. */
+  --brief-lines: 3;
+  max-height: calc(var(--brief-lines) * 1lh);
+  overflow: hidden;
+  font-size: 14.5px;
+  line-height: 23px;
+  color: var(--foreground);
+  text-wrap: pretty;
+  /* THE EXPAND IS A MOVE, NOT A CUT. "Show full" used to swap the clamp for a
+     taller one between two frames: the shelf was one height and then it was
+     another, and everything under it — the feed it overlays — jumped by the
+     difference with nothing to say why. On the design's own curve it reads as
+     the shelf making room, which is what it is. Height is the only property
+     that can carry this, so it is the one that animates; the distance is
+     measured, so the easing is spent on the text and not on empty space. */
+  transition: max-height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* The fade is only for a brief that is ACTUALLY cut — a two-line message inside
+   a three-line clamp must not have its last line dimmed for nothing. It starts
+   one line short of the clamp, off the same `--brief-lines`, so the last line is
+   the one that fades however many lines the shelf is set to hold and whatever
+   density the shell is in. (46px was that distance for a 23px setting only.) */
+.brief-shelf[data-clipped="true"] .brief-shelf-text {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc((var(--brief-lines) - 1) * 1lh),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc((var(--brief-lines) - 1) * 1lh),
+    transparent 100%
+  );
+}
+/* Open, the height comes from the inline measurement; this only releases the
+   overflow so a brief past the cap can be scrolled. `auto` is deliberately not
+   set until the transition would be over — a scrollbar appearing mid-animation
+   reflows the text it is animating. */
+.brief-shelf[data-open="true"] .brief-shelf-text {
+  overflow-y: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.brief-shelf-text > :first-child {
+  margin-top: 0;
+}
+.brief-shelf-text > :last-child {
+  margin-bottom: 0;
+}
+/* The gap between the time and the control is the CONTROL'S margin, not the
+   column's `gap` — an idle toggle has to be able to give its row back (see
+   below), and a gap belongs to the column, which would hold the space open
+   under a toggle that is no longer occupying any. */
+.brief-shelf-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.brief-shelf-time {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  /* On the brief's line, not above it — see `--brief-lh` on `.brief-shelf`. */
+  line-height: var(--brief-lh);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.brief-shelf-toggle {
+  margin-top: 7px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim, var(--muted-foreground));
+  transition: color 160ms ease;
+}
+.brief-shelf-toggle:hover {
+  color: var(--text-strong);
+}
+/* A brief with nothing hidden still RESERVES the control's box — see the note in
+   PinnedBrief. Taking it out of the flow narrows and widens the text beside it,
+   and a brief sitting on the three-line boundary then oscillates between cut and
+   not-cut forever. Invisible and unreachable, but still occupying its space.
+
+   Its WIDTH, that is. The loop turns on the width of the text column and on
+   nothing else, so the height is free to go — and it has to, because a column
+   holding an invisible second row is taller than a one-line brief, which left
+   the shelf standing 54px around 23px of words with the slack all underneath
+   (POD-1213). A zero-height item still contributes its width to the column. */
+.brief-shelf-toggle[data-idle="true"] {
+  visibility: hidden;
+  pointer-events: none;
+  height: 0;
+  margin-top: 0;
+}
+@keyframes brief-shelf-in {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brief-shelf-layer {
+    animation: none;
+  }
+  .brief-shelf-toggle,
+  .brief-shelf-text.chat-md {
+    transition: none;
+  }
+}
+
+/* THE BRIEF IS NEVER CUT (POD-747). There was a clamp here — 2.95em, one line
+   and three quarters of the brief's own 22.95px setting — so a two-line prompt
+   arrived pre-truncated behind a fade with a "Read more" for the four words it
+   was hiding. Raising the cap only moves the line at which the same thing
+   happens, so there is no cap: a brief is the one thing in the feed the reader
+   wrote themselves, and hiding part of it to buy space in their own conversation
+   was never a trade worth making. The ellipsis, the fade, the toggle and the
+   height math all went with it, and the class is a plain wrapper now.
+
+   Nor is there a scroll bound, which was the next thing tried: a brief sliced
+   off mid-sentence at the edge of a scroll box reads as truncated whatever the
+   scrollbar says, and it takes the hairline that ends the brief out of view with
+   it. What the cap was protecting — a pasted wall of text blanketing the feed
+   while it is pinned — is handled in ChatBlockView instead, by NOT PINNING a
+   brief too tall to pin. See `usePinnable`. */
+
+/* The final answer is a typographic step, not an attention state. Yellow is
+   withheld until the operator is actually asked to act. */
+.transcript-answer {
+  padding-top: 0;
+}
+/* Narration remains compact enough to read as progress. The conclusion is the
+   document a reader came for, so it steps to 16px with relaxed leading while
+   staying on the same column and palette. The opening sentence takes strong ink
+   to make the landing scannable without inventing another surface. */
+.transcript-body > .chat-md {
+  font-size: 14.5px;
+  line-height: 23px;
+  color: var(--foreground);
+}
+.transcript-answer > .chat-md {
+  font-size: 15px;
+  line-height: 25px;
+  text-wrap: wrap;
+}
+/* A list in an answer is the answer's substance, not an aside, so its items get
+   the document's own air and a smaller, quieter dot than the browser's default.
+
+   Sized through `::marker` rather than by hiding the marker and drawing a
+   ::before, which is the obvious way to hit an exact 4px disc and is wrong:
+   `list-style: none` strips list semantics in Safari/VoiceOver, so the reader
+   who most needs to be told "three items" stops being told. A 0.72em disc is
+   within a pixel of the design's, and the list stays a list. Flex is out for the
+   same reason — a flex container blocks `display: list-item` on its children and
+   the markers vanish with it — so the rhythm is per-item margin. */
+.transcript-answer > .chat-md > :is(ul, ol) {
+  margin-block: 1em;
+}
+.transcript-answer > .chat-md > :is(ul, ol) > li {
+  margin-block: 0.45em;
+}
+.transcript-answer > .chat-md > :is(ul, ol) > li:last-child {
+  margin-bottom: 0;
+}
+.transcript-answer > .chat-md > ul > li::marker {
+  font-size: 0.72em;
+  color: var(--text-dim, var(--muted-foreground));
+}
+/* The dock's answer eyebrow. The stage transcript dropped it
+   (POD-2076); the narrow dock keeps it. */
+.transcript-answer-label {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim, var(--muted-foreground));
+  margin-bottom: 6px;
+}
+
+/* WHEN (POD-701). A transcript that never says when anything happened cannot
+   answer the question a reader most often brings to it — "is this from just now
+   or from before lunch?". The clock rides the right end of a row's own label,
+   inside the 52px lane the hover actions already reserve, so it costs no height
+   and never collides. Machine voice at DESIGN.md's timer spec: Geist Mono 9px,
+   tabular so the digits do not shift width as the minute turns, Dim ink. */
+.chat-clk {
+  margin-left: auto;
+  padding-left: 10px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  color: color-mix(in oklab, var(--text-dim, var(--muted-foreground)) 82%, transparent);
+}
+.transcript-row:hover .chat-clk {
+  color: var(--text-dim, var(--muted-foreground));
+}
+
+/* THE DAY MARK. Clocks alone are ambiguous the moment a session outlives a
+   day — 09:14 above 23:51 reads as going backwards. One divider at each date
+   boundary resolves every clock beneath it, and it borrows the "Churned for"
+   shape already in the feed rather than introducing a second kind of seam. */
+.transcript-daymark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 26px 0 6px;
+}
+.transcript-daymark::before,
+.transcript-daymark::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in oklab, var(--border) 62%, transparent);
+}
+.transcript-daymark-label {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
+}
+/* The first mark sits at the top of the mounted window, where the air above it
+   would only pad the scrollport. */
+.feed-column > .transcript-daymark:first-child {
+  margin-top: 2px;
+}
+
+/* Muted one-line tool rows: mono machine voice, verdict glyph, right-aligned
+   magnitude. Boxless — activity recedes, verdicts remain legible. */
+/* ONE LINE PER CALL (POD-993 round 3). The unfolded run is a LIST: a verdict, a
+   tool, a target, on a 1.75 leading so twelve of them read as a column rather
+   than a wall. The tool name holds its own 42px column so the targets share one
+   left edge, and the target takes what is left and ellipses. */
+.tool-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  /* A step up from DESIGN.md's 10.5px mono (POD-2286): the list is now the only
+     structure an opened run has, so its lines carry a 24px rhythm. */
+  font-size: 11.5px;
+  line-height: 24px;
+  color: var(--text-dim, var(--muted-foreground));
+}
+.tool-glyph {
+  flex: none;
+  width: 7px;
+  text-align: center;
+  font-size: var(--shell-type-micro);
+  color: var(--text-faint);
+}
+/* The tool's name is the one thing in the row at full ink: it is what a reader
+   scans down the column for. */
+.tool-name {
+  flex: none;
+  min-width: 42px;
+  color: var(--text-faint, var(--muted-foreground));
+}
+.tool-glyph--ok {
+  color: var(--text-faint);
+}
+.tool-glyph--err {
+  color: var(--destructive-ink);
+}
+.tool-fail-line {
+  margin: 1px 0 2px 21px;
+  padding: 2px 9px;
+  border-left: 2px solid var(--border);
+  color: color-mix(in oklab, var(--destructive) 75%, var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-result-full {
+  max-height: 280px;
+  margin: 2px 0 10px;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--quiet-well);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tool-block[data-verdict="err"] .tool-result-full {
+  background: color-mix(in oklab, var(--destructive) 6%, transparent);
+}
+
+/* File-edit unfold (same box as .tool-result-full). Blue adds / red removes —
+   the git sheet's vocabulary, without its gutters. */
+.tool-edit-diff {
+  max-height: 280px;
+  margin: 4px 0 5px 21px;
+  overflow: auto;
+  padding: 4px 0 5px;
+  border: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
+  border-left: 2px solid var(--hairline-soft, var(--border));
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in oklab, var(--background) 88%, black);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1.45;
+}
+.tool-edit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 1px 9px 4px;
+  color: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.04em;
+}
+.tool-edit-mag {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.tool-edit-line {
+  display: flex;
+  align-items: stretch;
+  min-width: min-content;
+  padding: 0 9px;
+  white-space: pre;
+}
+.tool-edit-line--add {
+  background: color-mix(in oklab, var(--live, var(--info)) 13%, transparent);
+}
+.tool-edit-line--del {
+  background: color-mix(in oklab, var(--destructive) 10.5%, transparent);
+}
+.tool-edit-line--hunk,
+.tool-edit-line--note {
+  padding: 2px 9px;
+  color: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+  white-space: nowrap;
+}
+.tool-edit-sign {
+  flex: none;
+  width: 12px;
+  color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  user-select: none;
+}
+.tool-edit-line--add .tool-edit-sign {
+  color: var(--live, var(--info));
+}
+.tool-edit-line--del .tool-edit-sign {
+  color: var(--destructive-ink);
+}
+.tool-edit-code {
+  min-width: 0;
+  color: var(--foreground);
+}
+
+/* ── POD-376 header ──────────────────────────────────────────────────────────
+   THE READING RAIL, FIND, THE TRANSCRIPT MAP, THE TODO BRIDGE (POD-413).
+
+   The chat's header row is gone. What it carried moved into the gutter the
+   minimap already owned (the rail) and behind ⌘F (find). One row of vertical
+   space returned to every conversation for 7px of width — and the gutter, which
+   used to be an unlabelled barcode, now carries the controls as well as the map.
+
+   Everything below is carved, never floated (DESIGN.md, the Carved Rule): the
+   rail is a recess in the chassis, its buttons are flush until touched, and the
+   two things that DO float — the find bar and the map flyout — are the two that
+   are transient by definition. */
+
+:root {
+  /* One number, so the rail, the map's marks and find's right edge cannot
+     disagree about where the gutter starts. */
+  --chat-rail-w: 24px;
+}
+
+.chat-rail {
+  display: flex;
+  flex: 0 0 var(--chat-rail-w);
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px 2px 4px 0;
+}
+.chat-rail-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+}
+.chat-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  border-radius: 4px;
+  color: color-mix(in oklab, var(--muted-foreground) 62%, transparent);
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.chat-rail-btn:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+.chat-rail-btn--on {
+  background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  color: var(--foreground);
+}
+
+/* ── The transcript map ───────────────────────────────────────────────────── */
+
+.minimap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* A 7px RAIL, NOT A 22px PANEL (POD-993 round 3). The map filled the whole
+   gutter, which made it a second column of colour beside the reading one; the
+   design draws it as a thin track centred in the gutter, with the bands stepping
+   in from its right edge and the viewport box sitting just OUTSIDE it. At that
+   width the map is a margin annotation — glanceable, never a thing you read. */
+.minimap-track {
+  position: relative;
+  /* Fixed width, full height: a row flex-child stretches vertically by default,
+     which is what makes the track span the column. */
+  flex: 0 0 7px;
+  overflow: visible;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+  cursor: pointer;
+  touch-action: none;
+}
+/* The bands, marks and viewport box are painted on this canvas (POD-9097: on
+   WebKit, boxes changing beside the feed after a tail write let the scroll
+   offset fall short of the tail). It reaches 8px past the track on every side,
+   where the marks, the viewport box and the active glow overhang. The rules
+   below still define how each looks: the canvas reads them from hidden
+   swatches. */
+.minimap-canvas {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  pointer-events: none;
+}
+.minimap-swatches {
+  display: none;
+}
+.minimap-tick {
+  position: absolute;
+  inset-inline: 0;
+  min-height: 2px;
+  border-radius: 1px;
+  pointer-events: none;
+}
+/* The four bands, in priority of attention — encoded in WIDTH as well as hue,
+   because the old map's two blues (--info and --live) were a barcode partly for
+   being two blues. Your prompts and the final answer run the full column; agent
+   prose and machine work step inward, so the rhythm of a session reads as a
+   shape before any colour is decoded. The flyout's swatch reuses these exact
+   classes, which is what makes the hover legend a legend: the colour you are
+   pointing at and the colour beside the word come from one rule.
+
+   Passive bands stay in the identity/neutral ramp. Search is the overlay and
+   operator action remains the only reason to spend Superade yellow.
+
+   Drawn from the TEXT RAMP rather than from --foreground at an alpha (POD-725).
+   An alpha of the body ink is calibrated to exactly one ground: at 32% it is a
+   quiet band on navy and a solid grey slab on paper, which turned the map into
+   the loudest column in the pane. --text-dim and --text-faint are already tuned
+   per theme to be exactly this legible, which is what the map wants — the shape
+   of a session, not a barcode.
+
+   FOUR RUNGS, NOT FOUR GREYS (POD-747). Staying inside the ramp was right; the
+   spacing inside it was not. `you` mixed only 55% of the issue hue into
+   --text-dim, which lands within a few points of --text-dim itself, and `answer`
+   WAS --text-dim — so the two bands a reader actually scrubs for were the same
+   colour, and `agent` and `work` were two more near-identical faints under them.
+   Measured on the dark theme the whole map spanned rgb(111,117,128) to
+   rgb(132,138,148): four rungs inside eight points of lightness.
+
+   The ladder now uses the ramp's real span, and it is weighted the way a map
+   wants rather than the way the ramp is ordered: narration and machine work are
+   MOST of a transcript, so they are the quiet field, and the two landmarks a
+   reader actually scrubs for stand out of it. Each rung still carries its width,
+   so the shape survives with no colour at all:
+
+     answer   the strongest neutral, near-white. Where an exchange concludes —
+              the brightest thing on the map because it is what you came for.
+              Full width.
+     you      neutral ink lifted toward strong text. Where an exchange BEGINS.
+              Full width.
+     agent    narration. Faint, stepped in 2px.
+     work     machine activity. Faintest, stepped in 4px.
+
+   Weighting it the other way — which is what "you > answer > agent > work" in
+   ramp order produced — filled two thirds of the column with a light grey field
+   and left the landmarks with nowhere to stand. */
+.minimap-tick--you {
+  inset-inline: 0;
+  background: color-mix(in oklab, var(--neutral) 80%, var(--text-strong, var(--foreground)));
+}
+.minimap-tick--answer {
+  inset-inline: 0;
+  background: color-mix(in oklab, var(--text-strong, var(--foreground)) 78%, transparent);
+}
+/* A LANDMARK NEEDS A DASH, NOT A HAIRLINE (POD-1218). Height is a ratio of
+   scrollHeight, and the two rows a reader scrubs for are the SHORTEST in a long
+   transcript: a typed line inside forty screens of work is a fraction of a
+   percent, which at the shared 2px floor is a mark you can only find if you
+   already know where it is. 4px on a 7px track is a legible dash and still an
+   annotation. The floor is what makes overlap possible at all, which is why the
+   component paints these two last (Minimap.tsx). */
+.minimap-tick--you,
+.minimap-tick--answer {
+  min-height: 4px;
+}
+.minimap-tick--agent {
+  inset-inline: 0 2px;
+  background: color-mix(in oklab, var(--text-faint) 82%, transparent);
+}
+.minimap-tick--work {
+  inset-inline: 0 4px;
+  background: color-mix(in oklab, var(--text-faint) 42%, transparent);
+}
+/* A ring, not a brightness filter: brightening works on navy and does nothing to
+   a near-black band on paper, so the hover cue used to vanish in Daylight. */
+.minimap-tick--hover {
+  box-shadow: 0 0 0 1px var(--background);
+  filter: brightness(1.25) saturate(1.15);
+}
+/* A search hit rides the right edge rather than repainting the band, so "what
+   is this" and "is it a match" stay two separate questions with two answers. */
+.minimap-mark {
+  position: absolute;
+  right: -2px;
+  width: 2px;
+  min-height: 3px;
+  border-radius: 1px;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--neutral) 62%, transparent);
+}
+.minimap-mark--active {
+  width: 3px;
+  background: color-mix(in oklab, var(--neutral) 78%, var(--foreground));
+  box-shadow: 0 0 6px color-mix(in oklab, var(--neutral) 38%, transparent);
+}
+/* Where you ARE, over a map whose bands now carry the issue hue themselves — so
+   the viewport frame goes neutral and bright rather than tinted, or "you are
+   here" and "this is your prompt" would be the same colour on the same column. */
+.minimap-view {
+  position: absolute;
+  inset-inline: -2px;
+  pointer-events: none;
+  border: 1px solid color-mix(in oklab, var(--text-strong, var(--foreground)) 30%, transparent);
+  border-radius: 3px;
+}
+
+/* The legend, delivered on hover and tied to the band under the pointer. */
+.minimap-flyout {
+  position: absolute;
+  right: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(46ch, 60vw);
+  padding: 4px 8px;
+  transform: translateY(-50%);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--popover, var(--card));
+  box-shadow: 0 8px 22px var(--carve-popover-far, rgb(0 0 0 / 0.4));
+  pointer-events: none;
+  white-space: nowrap;
+}
+.minimap-swatch {
+  flex: none;
+  width: 3px;
+  height: 12px;
+  border-radius: 1px;
+}
+.minimap-flyout-kind {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.minimap-flyout-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--foreground);
+}
+
+/* ── Find in transcript ──────────────────────────────────────────────────── */
+
+/* z-10 is load-bearing, not a round number. The bar parks at the TOP of the
+   scrollport, which is exactly where the pinned brief's shelf draws itself, so
+   it has to clear everything that floats in this container: the shelf
+   (`.brief-shelf-layer`, z-5) and jump-to-bottom (z-[4], ChatView). Anything at
+   5 or below renders UNDER the shelf at the one moment the bar matters. The
+   rail's popover and the map's flyout sit above this again at 20 — they overhang
+   the feed from the gutter and must clear the bar too. [POD-413, flagged by
+   POD-411; re-checked against the shelf in POD-993] */
+.chat-find {
+  position: absolute;
+  top: 8px;
+  right: calc(var(--chat-rail-w) + 8px);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover, var(--card));
+  box-shadow: 0 10px 26px var(--carve-popover-far, rgb(0 0 0 / 0.45));
+}
+.chat-find-input {
+  width: 190px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--foreground);
+  outline: none;
+}
+.chat-find-input::placeholder {
+  color: var(--muted-foreground);
+}
+.chat-find-count {
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.chat-find-step {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--muted-foreground);
+}
+.chat-find-step:hover:not(:disabled) {
+  color: var(--foreground);
+}
+@media (max-width: 640px) {
+  .chat-find-input {
+    width: 120px;
+  }
+}
+
+/* ── Model provenance, in the pane header ────────────────────────────────── */
+
+/* The model token is a READOUT, not a setting: the harness owns model selection
+   and Podium reports what it observed (AgentPanel.modelToken). A value we have
+   only REQUESTED — spawn selection, nothing seen in the transcript yet — carries
+   a dotted rule, the long-standing typographic mark for provisional. Observed
+   values are written plainly, because they are simply true. */
+/* The session header's location line (POD-2076): branch (or working
+   directory) in muted mono, the first thing on the quiet header row. */
+.pane-branch {
+  display: inline-flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim, var(--muted-foreground));
+  font-size: 11px;
+  transition: color 120ms ease;
+}
+button.pane-branch {
+  cursor: pointer;
+}
+button.pane-branch:hover {
+  color: var(--text-strong, var(--foreground));
+}
+.model-token[data-provenance="requested"] button > span.truncate,
+.model-token[data-provenance="requested"] .model-token-text {
+  border-bottom: 1px dotted color-mix(in oklab, currentColor 55%, transparent);
+  opacity: 0.8;
+}
+/* A model or effort change still on its way (POD-6523): the menus already show
+   what was asked for, wearing the same provisional mark until it is answered. */
+/* The value only: the selector's glyph and chevron keep their own ink. */
+.model-chip[data-pending="true"] button > span.truncate {
+  border-bottom: 1px dotted color-mix(in oklab, currentColor 55%, transparent);
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-rail-btn {
+    transition: none;
+  }
+}
+
+/* ── "Asked you" (POD-376) ───────────────────────────────────────────────────
+   A tool call that stopped and addressed the operator, on a harness whose
+   parser gives us no structured questions to build a card from. It is the one
+   kind of tool activity that is ABOUT the reader, so it carries the warning
+   keyline rather than receding like the rest of the machine voice. */
+.asked-you {
+  position: relative;
+  border-left: 2px solid color-mix(in oklab, var(--warning) 70%, transparent);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in oklab, var(--warning) 5%, transparent);
+  padding: 8px 12px 6px;
+}
+.asked-you-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--warning);
+}
+.asked-you-tool {
+  margin-left: auto;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  font-weight: 400;
+  color: color-mix(in oklab, var(--muted-foreground) 75%, transparent);
+}
+.asked-you-body {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--foreground);
+}
+
+/* Interruption is one neutral stop event. A rejected call immediately above it
+   keeps the red detail; the divider itself never pretends the operator needs to
+   act on the action they just took. */
+.transcript-interrupt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 5px;
+  color: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.transcript-interrupt-rule {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--hairline-soft, var(--border));
+}
+.transcript-interrupt-stop {
+  color: var(--text-dim, var(--muted-foreground));
+}
+.transcript-interrupt .chat-clk {
+  margin-left: 0;
+  color: var(--text-dim, var(--muted-foreground));
+}
+
+/* File notices stay below prose in one dim line (POD-2179, POD-2276).
+   Their work-line wrapper shares quiet-row spacing; their appearance is
+   independent of mail's expandable box. */
+.file-change-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 22px;
+  padding: 2px 0;
+  text-align: left;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.file-change-row:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.file-change-row > svg {
+  flex: none;
+}
+.file-change-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.file-change-time {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.file-change-rule {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 1px;
+  background: var(--hairline-soft, var(--chat-rule));
+}
+
+/* Notes use the same lines as commands, with bodies disclosed on demand. */
+.mail-members {
+  display: contents;
+}
+.mail-item {
+  min-width: 0;
+}
+.mail-item-detail {
+  margin-bottom: 12px;
+}
+.mail-item-route {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--quiet-mark);
+}
+.mail-item-arrow {
+  padding: 0 6px;
+}
+.mail-item-body.chat-md {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 21px;
+  color: var(--muted-foreground);
+}
+.mail-item-note {
+  display: block;
+  margin-top: 7px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--quiet-mark);
+}
+.mail-item-retry {
+  margin-top: 7px;
+  padding: 2px 7px;
+  border: 1px solid var(--chat-rule);
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.mail-item-retry:hover {
+  color: var(--foreground);
+}
+.quiet-ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: var(--muted-foreground);
+}
+.quiet-ask-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline: 4.5px 0.5px;
+  border-radius: 50%;
+  background: var(--attention);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--attention) 16%, transparent);
+}
+.quiet-ask-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  cursor: pointer;
+}
+.quiet-ask-text b {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.quiet-ask-reply {
+  flex: none;
+  margin-left: auto;
+  padding: 4px 2px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--attention);
+}
+.quiet-ask-reply:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quiet-ask :is(button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* THE ISSUE OUTCOME (POD-2151): the last row of a transcript whose session its
+   issue's closing stopped. A landing is the one ending with a colour, as a
+   low-dose success wash; any other close keeps the neutral ramp. */
+.issue-outcome-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1px 10px;
+  margin-block: 4px 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--hairline-soft, var(--border));
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+.issue-outcome-card[data-outcome="landed"] {
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+  background: color-mix(in srgb, var(--success) 8%, transparent);
+}
+.issue-outcome-mark {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.issue-outcome-card[data-outcome="landed"] .issue-outcome-mark {
+  background: var(--success);
+  color: var(--background);
+}
+.issue-outcome-title {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.issue-outcome-time {
+  justify-self: end;
+  color: var(--text-dim, var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.issue-outcome-sub {
+  grid-column: 2 / -1;
+  font-size: 12px;
+}
+.issue-outcome-sub code {
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+/* Tuck and archive (POD-2251) sit under the time, beside the sub-line. */
+.issue-outcome-actions {
+  display: flex;
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
+  gap: 2px;
+  margin-inline-end: -6px;
+}
+.issue-outcome-card:has(.issue-outcome-actions) .issue-outcome-sub {
+  grid-column: 2;
+}
+/* A close has no sub-line: the actions share the title's row. */
+.issue-outcome-card:not(:has(.issue-outcome-sub)) .issue-outcome-actions {
+  grid-column: 2;
+  grid-row: 1;
+  margin-inline-end: 4px;
+}
+.issue-outcome-card:has(.issue-outcome-actions) .issue-outcome-title {
+  grid-area: 1 / 2;
+}
+.issue-outcome-card:has(.issue-outcome-actions) .issue-outcome-time {
+  grid-area: 1 / 3;
+}
+/* A close without a sub-line stays one line tall. */
+.issue-outcome-card:not(:has(.issue-outcome-sub)) .issue-outcome-mark {
+  grid-row: auto;
+}
+
+.compaction-note-head {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease-out;
+}
+.compaction-note-head:hover {
+  color: var(--foreground);
+}
+.compaction-note-head:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.compaction-note-head > svg {
+  flex: none;
+}
+.compaction-note-label {
+  font-size: 12px;
+  font-weight: 500;
+}
+.compaction-note-head--static {
+  cursor: default;
+}
+.compaction-note-head--static:hover {
+  color: var(--muted-foreground);
+}
+.compaction-note-detail {
+  overflow: hidden;
+  color: var(--text-dim, var(--muted-foreground));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compaction-note-action {
+  margin-left: 5px;
+  color: var(--text-dim, var(--muted-foreground));
+  font-size: 11px;
+}
+.compaction-note-chevron {
+  transition: transform 120ms ease-out;
+}
+.compaction-note-head[aria-expanded="true"] .compaction-note-chevron {
+  transform: rotate(90deg);
+}
+.compaction-note-rule {
+  flex: 1;
+  min-width: 8px;
+  height: 1px;
+  margin-inline: 3px;
+  background: var(--hairline-soft, var(--border));
+}
+.compaction-note-body {
+  margin-top: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--hairline-soft, var(--border));
+  color: var(--muted-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .compaction-note-head,
+  .compaction-note-chevron {
+    transition: none;
+  }
+}
+
+.machine-context-head {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: baseline;
+  gap: 7px;
+  padding-block: 3px;
+  color: var(--muted-foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.machine-context-chevron {
+  flex: none;
+  color: color-mix(in oklab, var(--muted-foreground) 48%, transparent);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+}
+.machine-context-kind,
+.machine-context-time {
+  flex: none;
+  color: color-mix(in oklab, var(--muted-foreground) 58%, transparent);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.machine-context-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.machine-context-time {
+  margin-left: auto;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.machine-context-body {
+  max-height: 280px;
+  margin: 4px 0 0 20px;
+  overflow: auto;
+  padding: 7px 9px;
+  border-left: 1px solid var(--hairline-soft, var(--border));
+  background: color-mix(in oklab, var(--background) 88%, black);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A shell command reads as the code it is, not as prose about it (POD-376). */
+.tool-cmd {
+  color: color-mix(in oklab, var(--foreground) 88%, transparent);
+}
+.tool-subject {
+  color: var(--text-dim, var(--muted-foreground));
+}
+/* A row that opens a diff says so under the pointer — the only affordance on a
+   line this quiet, and it costs nothing until the pointer is on it. */
+.tool-row:hover .tool-subject,
+.tool-row:hover .tool-name {
+  color: var(--text-strong, var(--foreground));
+}
+
+/* A Codex script's calls, one line each, between its row and its output. */
+.tool-script-calls {
+  margin: 2px 0 0 21px;
+  padding: 0;
+  list-style: none;
+}
+
+/* The agent's description of a command, demoted beneath the command itself. */
+.tool-aside {
+  margin: 0 0 1px 21px;
+  font-size: var(--shell-type-micro);
+  color: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What a call returned, one line, inside an already-unfolded run. Quiet enough
+   to skim past and specific enough to answer "did that work?" without a click. */
+.tool-out {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 1px 0 2px 21px;
+  padding: 2px 9px;
+  border-left: 2px solid color-mix(in oklab, var(--border) 60%, transparent);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+  min-width: 0;
+}
+.tool-out-line {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tool-out-more {
+  flex: none;
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.04em;
+  color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+}
+
+/* ── The work line (POD-364) ─────────────────────────────────────────────────
+   A run of tool calls is ONE progress object: while the agent works the row
+   mutates in place (spinner, the call in flight, a counting timer, a ticking
+   count); when it settles the glyph becomes a verdict and the phrase becomes
+   the past-tense summary. */
+/* Query the full pane, before the scroller's reading-measure padding. */
+[data-feed-container] {
+  container: feed / inline-size;
+}
+.work-line {
+  position: relative;
+  container-type: inline-size;
+  container-name: work-line;
+  margin: 2px 0;
+}
+/* The row below is not looked at: the feed marks a row with what the next row
+   shows at its top edge (transcript-row-face.ts). A :has(+ …) look-ahead cost
+   WebKit about a second per commit at a deep window (POD-9198). */
+[data-transcript-row][data-next-work-line]:has(> .transcript-row > .transcript-body > .work-line)
+  > .transcript-row {
+  padding-bottom: 0;
+}
+[data-transcript-row][data-next-work-line]:has(> .transcript-row > .transcript-body > .work-line)
+  > .transcript-row
+  > .transcript-body
+  > .work-line {
+  margin-bottom: 0;
+}
+[data-transcript-row]:has(> .transcript-row > .transcript-body > .work-line)
+  + [data-transcript-row]
+  > .transcript-row:has(> .transcript-body > .work-line) {
+  padding-top: 0;
+}
+[data-transcript-row]:has(> .transcript-row > .transcript-body > .work-line)
+  + [data-transcript-row]
+  > .transcript-row
+  > .transcript-body
+  > .work-line {
+  margin-top: 2px;
+}
+[data-transcript-row][data-next-quiet-ask] > .transcript-row:has(> .transcript-body > .work-line) {
+  padding-bottom: 0;
+}
+[data-transcript-row][data-next-quiet-ask] > .transcript-row > .transcript-body > .work-line {
+  margin-bottom: 0;
+}
+[data-transcript-row]:has(> .transcript-row > .transcript-body > .work-line)
+  + [data-transcript-row]
+  > .transcript-row:has(.quiet-ask) {
+  padding-top: 0;
+}
+.work-line-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--quiet-ink);
+  transition: color 160ms ease;
+}
+.work-line-row:hover,
+.work-line[data-open="true"] > .work-line-row {
+  color: var(--quiet-ink-hover);
+}
+.work-line-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.work-line-glyph {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  color: var(--quiet-mark);
+  transition: color 160ms ease;
+}
+.work-line-row:hover .work-line-glyph,
+.work-line[data-open="true"] > .work-line-row .work-line-glyph {
+  color: var(--quiet-mark-hover);
+}
+.work-line[data-state="live"] > .work-line-row .work-line-glyph {
+  color: var(--live);
+}
+.work-line[data-verdict="err"] > .work-line-row .work-line-glyph,
+.work-line-glyph--err {
+  color: var(--destructive-ink);
+}
+.work-line-phrase {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 30px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+.work-line-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: inherit;
+}
+.work-line-who {
+  font-weight: 500;
+  color: var(--quiet-who);
+}
+.work-line-row:hover .work-line-who,
+.work-line[data-open="true"] > .work-line-row .work-line-who {
+  color: var(--foreground);
+}
+.work-line-fail {
+  flex: none;
+  color: var(--destructive-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+.work-line-time {
+  flex: none;
+  line-height: 30px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet-mark);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.work-line-chev {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: -4px;
+  color: var(--quiet-mark);
+  transform: rotate(0deg);
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.work-line[data-open="true"] > .work-line-row .work-line-chev {
+  transform: rotate(90deg);
+}
+.work-line-row:is(:hover, :focus-visible) .work-line-time,
+.work-line[data-open="true"] > .work-line-row .work-line-time,
+.work-line:is([data-state="live"], [data-state="wait"]) > .work-line-row .work-line-time {
+  opacity: 1;
+}
+.work-line-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 6px 7px;
+  padding-left: 18px;
+  border-left: 1px solid var(--chat-rule);
+  animation: work-line-unfold 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.work-line-list .work-line {
+  margin: 0;
+}
+
+/* THE AGENT'S FINISHED THINKING (POD-9063): one quiet line that opens below
+   itself. Never part of a selection of the answer around it — the opened text
+   carries its own copy action instead. */
+/* One line of a height known before paint: it appears in the same commit as
+   the first page's rows while the reader pages up, so a late font or a wrap
+   must not change it (POD-9008's scroll hold sees one change). */
+.thinking-note {
+  box-sizing: content-box;
+  height: 18px;
+  margin: 6px 0 10px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--quiet-mark);
+  text-align: center;
+}
+/* Why older messages are missing (POD-9195): the same line, read rather than glanced at, so it
+   shows its whole sentence and takes the dim ink. */
+.thinking-note.is-wrapping {
+  height: auto;
+  white-space: normal;
+  text-wrap: balance;
+  color: var(--text-dim, var(--muted-foreground));
+}
+.thought-line {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.thought-line-still {
+  cursor: default;
+}
+/* The running time of a thought still being written (POD-9068). */
+.thought-line-time {
+  margin-left: 8px;
+  font-size: 11px;
+}
+.thought-body {
+  position: relative;
+  margin: 0 0 6px 7px;
+  padding: 0 30px 0 18px;
+  border-left: 1px solid var(--chat-rule);
+}
+.thought-body-kind {
+  font-size: 11.5px;
+  line-height: 18px;
+  color: var(--quiet-mark);
+}
+/* The copy action rides the text's first line instead of a row of its own. */
+.thought-copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.chat-md.thought-md > :first-child {
+  margin-top: 0;
+}
+.chat-md.thought-md {
+  font-size: 13px;
+  line-height: 21px;
+  color: var(--quiet-ink-hover);
+}
+
+/* POD-2304: a turn starts closed, so nothing ever folds away under the reader. */
+.turn-line-row > .transcript-body {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+/* Ask rows keep their place outside the line even when hidden member shells
+   sit between the two owners in the window. */
+.turn-line-row[data-has-ask] {
+  padding-bottom: 0;
+}
+.turn-line-row[data-has-ask] > .transcript-body > .work-line {
+  margin-bottom: 0;
+}
+.turn-external-ask > .transcript-row {
+  padding-top: 0;
+}
+.turn-external-ask .quiet-ask {
+  margin-top: 2px;
+}
+.turn-line[data-state="live"] > .work-line-row {
+  color: var(--quiet-ink-hover);
+}
+.tl-mark {
+  display: grid;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--quiet-mark);
+}
+.tl-mark > span {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  transition: opacity 200ms;
+}
+.tl-spin {
+  color: var(--live);
+  opacity: 0;
+}
+.turn-line[data-state="live"] .tl-spin {
+  opacity: 1;
+}
+.turn-line[data-state="live"] .tl-stack {
+  opacity: 0;
+}
+.turn-line[data-state="failed"] .tl-stack {
+  color: var(--destructive-ink);
+}
+.tl-phrase {
+  position: relative;
+  height: 30px;
+}
+.tl-current {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-phrase > .leaving {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: tl-leave 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.tl-meta {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  margin-left: auto;
+  font: 11.5px / 30px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet-mark);
+  opacity: 0;
+  transition: opacity 160ms;
+}
+.turn-line:is([data-state="live"], [data-state="paused"], [data-open="true"])
+  > .work-line-row
+  .tl-meta,
+.turn-line > .work-line-row:is(:hover, :focus-visible) .tl-meta,
+.tl-meta:has(.tl-hits) {
+  opacity: 1;
+}
+.tl-now {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--quiet-ink);
+}
+.tl-now:empty {
+  display: none;
+}
+.tl-counts {
+  color: var(--quiet-mark-hover);
+}
+.tl-phrase-hit {
+  color: var(--foreground);
+  background: var(--syntax-match);
+  border-radius: 2px;
+}
+.tl-bad {
+  color: color-mix(in oklab, var(--destructive) 85%, var(--quiet-ink));
+}
+.tl-hits {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--syntax-match);
+  font-size: 11px;
+  line-height: 18px;
+}
+.turn-entry {
+  position: relative;
+  min-width: 0;
+}
+.turn-entry .tool-block > .work-line-row > .work-line-time {
+  margin-left: auto;
+}
+.tl-say {
+  padding: 4px 0 5px;
+  font-size: 13.5px;
+  line-height: 21px;
+  color: var(--muted-foreground);
+}
+.tl-say .chat-md {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.tl-say .chat-md > :first-child {
+  margin-top: 0;
+}
+.tl-say .chat-md > :last-child {
+  margin-bottom: 0;
+}
+.tl-say .quiet-time {
+  top: -1px;
+  line-height: 30px;
+}
+.turn-entry.is-new {
+  animation: tl-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.turn-entry-context .transcript-row {
+  display: block;
+  padding: 0;
+}
+.turn-entry-context .transcript-rail {
+  display: none;
+}
+.turn-entry-context .transcript-body {
+  padding: 0;
+}
+.turn-single-detail > .turn-entry > .work-line > .work-line-row,
+.turn-single-detail .quiet-time {
+  display: none;
+}
+.turn-single-detail {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+.tl-answer {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tl-answer > div {
+  min-height: 0;
+  min-width: 0;
+  /* Clip the height reveal without creating a horizontal scroller that pans
+     the prose when its gutter action receives keyboard focus. */
+  overflow-y: clip;
+}
+.tl-answer.is-new .chat-md {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 220ms 60ms,
+    transform 220ms 60ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@starting-style {
+  .tl-answer.is-new {
+    grid-template-rows: 0fr;
+  }
+  .tl-answer.is-new .chat-md {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.feed-tail-slot--inline {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+@keyframes tl-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes tl-leave {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+@container feed (max-width: 519px) {
+  .tl-counts,
+  .tl-now {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-mark > span,
+  .tl-meta,
+  .tl-answer,
+  .tl-answer.is-new .chat-md,
+  .turn-entry.is-new,
+  .tl-phrase > .leaving,
+  .turn-line .work-line-chev,
+  .turn-line .work-line-list {
+    transition: none;
+    animation: none;
+    transform: none;
+  }
+}
+.work-line-members .work-line {
+  margin: 0;
+}
+.quiet-time {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: calc(100% + 39px);
+  width: 40px;
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet-mark);
+}
+@container feed (min-width: 784px) {
+  .work-line-list--timed .quiet-time {
+    display: block;
+  }
+}
+@container feed (max-width: 420px) {
+  .work-line-list {
+    padding-left: 14px;
+  }
+  .tool-result-full {
+    padding: 10px 12px;
+    border-radius: 8px;
+    white-space: pre;
+  }
+  .work-line-row > .work-line-chev ~ .work-line-time {
+    display: none;
+  }
+  .quiet-ask {
+    gap: 10px;
+  }
+}
+/* Preserve the existing narrow-pane ladder. */
+@container work-line (max-width: 280px) {
+  .work-line-time,
+  .file-change-time {
+    display: none;
+  }
+}
+@container work-line (max-width: 120px) {
+  .work-line-row {
+    gap: 7px;
+    padding-inline: 8px;
+  }
+}
+@container work-line (max-width: 92px) {
+  .work-line-chev {
+    display: none;
+  }
+}
+@media (hover: none) {
+  .work-line[data-open="true"] > .work-line-row .work-line-time {
+    opacity: 1;
+  }
+}
+@keyframes work-line-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* ── POD-423 work line ───────────────────────────────────────────────────────
+   Two things the fold still cost a reader: seeing WHICH calls it holds, and
+   noticing WHEN a live run finished. */
+
+/* THE SETTLE. A run resolving from live to done used to swap silently — spinner
+   to verdict, live blue to dim — in the same frame as everything else on the
+   row. One morph marks the moment and then the row is still, per the motion
+   grammar. The colour transitions are unconditional (they only ever run on a
+   state change; a resting row has nothing to transition), while the glyph's
+   one-shot is gated on `data-settle` so painting a transcript of a hundred
+   finished runs replays none of them. */
+.work-line-phrase,
+.work-line-time,
+.work-line-glyph {
+  transition:
+    color 320ms ease,
+    opacity 160ms ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work-line[data-settle="true"] .work-line-glyph {
+    animation: work-line-settle 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes work-line-settle {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A CALL LANDING (POD-1158). Calls two through twelve of a run would
+   otherwise change the folded row between two frames with nothing to mark it,
+   so the row settles 3px — a one-shot morph, over in 260ms. Gated on
+   `data-push`, which `usePushFlash` sets only when the count GROWS and never on
+   mount, so painting a transcript of finished runs replays none of them. */
+@media (prefers-reduced-motion: no-preference) {
+  .work-line[data-push="true"] .work-line-row {
+    animation: work-line-push 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes work-line-push {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* The folded run's hover preview is gone (POD-993 round 7) — unfolding answers
+   "which calls" and needs no positioner, no collision boundary and no height
+   cap against a feed it floats over. Its short-form text moved to the unfolded
+   rows; see `.tool-subject` and ToolBlock. */
+
+@media (prefers-reduced-motion: reduce) {
+  .work-line-chev,
+  .work-line-row,
+  .work-line-phrase,
+  .work-line-time,
+  .work-line-glyph {
+    transition: none;
+  }
+  .work-line-list {
+    animation: none;
+  }
+}
+
+/* ── POD-376 feed ────────────────────────────────────────────────────────────
+   Composition, one level above the tokens: turn structure, per-message actions,
+   and the tail that ends the transcript. Nothing here re-skins anything — Flat
+   Field, the Carved Rule and the Signal Rule are already implemented and
+   correct, and the gap was that the feed had no composition at all.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* TURN STRUCTURE. Thirty-one blocks used to render at one uniform 24px gap, so
+   a one-line aside and a four-minute thirteen-call run were spaced identically
+   and an exchange had no start or end. The air now goes BETWEEN exchanges and
+   comes out of the middle of them:
+
+     open   the operator's prompt — the seam a reader's eye looks for.
+     bind   machine activity, pulled up under the prose that produced it.
+     ·      everything else keeps the original beat.
+
+   Which row is which is decided in TranscriptFeed, where the whole sequence is
+   visible. Margin, not padding, on the opener, so the seam collapses against a
+   neighbouring margin instead of stacking with it.
+
+   THE SEAM, RETUNED TO THE DELIVERED DESIGN (POD-993 round 2). It was 34 on top
+   of the beat, and the beat was 11, then 13 — 56px, then 60, between exchanges.
+   That was sized for a feed where the ONLY thing marking a turn boundary was the
+   emptiness; with the operator's turn now a card on its own side, the boundary
+   is already unmistakable and the air was doing a job nothing needed doing. The
+   design puts 21px between turns against 12px inside one: still visibly larger,
+   still resolvable at a glance without a rule or a box, and it puts roughly a
+   third more of the conversation on screen.
+
+   `bind` no longer tightens. The rows it marks — a run of tool calls, a burst of
+   mail — carry their own margin, which is WIDER than the beat rather than
+   narrower, because they are solids in the document and prose has to clear their
+   edges. Letting those margins be the whole statement, rather than fighting a
+   negative one, is why `bind` has NO RULE of its own at this density: it IS the
+   ordinary beat, and a rule restating the beat would read as a lever that does
+   nothing. The class stays in the DOM because the narrow dock still tightens
+   with it. */
+.transcript-turn-open {
+  margin-top: 9px;
+}
+
+/* ---------------------------------------------------------------------------
+   THE COLD TRANSCRIPT (POD-700) — the feed while its first read is in flight.
+
+   See TranscriptCold.tsx for the three rules. What this file owns is that the
+   slots are the FEED'S OWN geometry, not a generic skeleton: every metric below
+   is read off the real rows a few hundred lines up (`.transcript-you`,
+   `.transcript-you-bubble`, `.transcript-answer-label`, `.transcript-turn-open`),
+   so the layout the cold pass holds is the layout that lands in it.
+
+   Each run takes the INK OF THE THING IT STANDS FOR, mixed from an inherited
+   `color` rather than named: the answer's prose is Foreground so its slots carry
+   the page's weight, its label is Muted so that slot recedes. POD-394 recorded
+   why — one flat value for every slot reads as a single texture and inverts the
+   hierarchy the filled surface has. Inheriting also means Daylight needs no
+   second palette and a future ink change moves both feeds together.
+
+   The 2.5px run radius is the tab square's documented sub-component value, not
+   the component scale: 4.8px on a 7px bar is a pill. */
+.transcript-cold {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  /* Bottom-anchored by TranscriptFeed's auto-margin spacer, and never taller
+     than the scrollport: the extra exchanges are CLIPPED at the top, so the cold
+     pass fills the pane without inventing a scrollbar over content that does not
+     exist yet. */
+  max-height: 100%;
+  overflow: hidden;
+  /* The one thing unknowable before the read is how much sits ABOVE. The fade
+     says so and claims no count — the oldest exchange leaves rather than stopping
+     at a hard edge, which would read as the top of the conversation. */
+  /* Prefixed alongside the standard property, as `.code-copy` and `.ref-icon`
+     already do — the Tauri wrapper renders on WebKitGTK. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 18%);
+  mask-image: linear-gradient(to bottom, transparent, black 18%);
+  /* Resolve in at 180ms. `both` holds opacity 0 through the delay, so a read that
+     beats it — the warm-miss p50 is 188ms — never blinks anything on screen, and
+     no JS timer or extra state exists to get out of step with the read. */
+  animation: transcript-cold-in 160ms ease-out 180ms both;
+}
+@keyframes transcript-cold-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The exchanges are pinned to the BOTTOM of the clipped block, so what falls off
+   is the oldest, under the fade — the same end the real feed loses first. */
+.transcript-cold-stack {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.transcript-cold-turn + .transcript-cold-turn {
+  margin-top: 34px; /* `.transcript-turn-open`'s own seam. */
+}
+/* The mono label above each half of the exchange, at the real label's box and
+   its Muted ink. */
+.transcript-cold-label {
+  /* Block, not the span default: an inline box drops width/height and the label
+     collapses, taking the air between the prompt and its answer with it. */
+  display: block;
+  height: 9px;
+  width: 84px;
+  margin-bottom: 6px;
+  border-radius: 2.5px;
+  color: var(--muted-foreground);
+  background: color-mix(in oklab, currentColor 34%, transparent);
+}
+.transcript-cold-label--answer {
+  width: 62px;
+  margin-top: 16px;
+  margin-bottom: 7px;
+}
+/* The operator's prompt is a CARVED BOX in this feed, not a run of text, so the
+   cold pass carves it too — same radius, padding, border and inset as
+   `.transcript-you`. Reproducing the container is what stops the read landing
+   with a jump. */
+.transcript-cold-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 15px;
+  border: 1px solid
+    color-mix(in srgb, var(--neutral) calc(32 * var(--surface-line-scale, 1%)), var(--border));
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--background) 82%, black);
+  box-shadow:
+    inset 0 3px 7px -2px var(--carve-engraved),
+    inset 0 -1px 0 color-mix(in oklab, var(--border) 45%, transparent);
+  color: var(--foreground);
+}
+/* The answer's prose, at the feed's reading ink. */
+.transcript-cold-answer {
+  color: var(--text-strong, var(--foreground));
+}
+/* A prose run. Height is the reading leading's INK, not the whole line box, so a
+   stack of them has the rhythm of text rather than of a table. */
+.transcript-cold-line {
+  display: block;
+  height: 7px;
+  border-radius: 2.5px;
+  background: color-mix(in oklab, currentColor 26%, transparent);
+}
+.transcript-cold-answer .transcript-cold-line + .transcript-cold-line {
+  margin-top: calc(var(--shell-leading-reading) - 7px);
+}
+/* Deterministic, uneven widths. A conversation does not wrap at one measure, and
+   equal bars are the tell that turns a cold pass into a loading graphic. Keyed by
+   position so the four exchanges never repeat one silhouette. */
+.transcript-cold-prompt .transcript-cold-line:nth-child(1) {
+  width: 84%;
+}
+.transcript-cold-prompt .transcript-cold-line:nth-child(2) {
+  width: 41%;
+}
+.transcript-cold-turn:nth-child(even) .transcript-cold-prompt .transcript-cold-line:nth-child(1) {
+  width: 62%;
+}
+.transcript-cold-answer .transcript-cold-line:nth-child(1) {
+  width: 96%;
+}
+.transcript-cold-answer .transcript-cold-line:nth-child(2) {
+  width: 88%;
+}
+.transcript-cold-answer .transcript-cold-line:nth-child(3) {
+  width: 93%;
+}
+.transcript-cold-answer .transcript-cold-line:nth-child(4) {
+  width: 71%;
+}
+.transcript-cold-answer .transcript-cold-line:nth-child(5) {
+  width: 46%;
+}
+.transcript-cold-turn:nth-child(even) .transcript-cold-answer .transcript-cold-line:nth-child(1) {
+  width: 89%;
+}
+.transcript-cold-turn:nth-child(even) .transcript-cold-answer .transcript-cold-line:nth-child(3) {
+  width: 54%;
+}
+/* The admission, and only once the read has earned it. Under 1.2s the shape has
+   already answered "something is coming", and a line that blinks in and out reads
+   as a fault; past it, the read is slow enough to name. Machine voice, Dim ink. */
+.transcript-cold-note {
+  flex: none;
+  margin-top: 18px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+  color: var(--text-dim, var(--muted-foreground));
+  animation: transcript-cold-in 200ms ease-out 1200ms both;
+}
+.transcript-cold-note.is-compact {
+  margin-top: 14px;
+}
+.chat-compact .transcript-cold-prompt {
+  padding: 10px 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The DELAYS are the state machine and stay; only the fades go. */
+  .transcript-cold,
+  .transcript-cold-note {
+    animation-duration: 1ms;
+  }
+}
+
+/* Loading, empty and paging share one quiet machine-voice object. They occupy
+   the reading column without looking like chat bubbles or generic web spinners. */
+.transcript-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(420px, 100%);
+  margin: 28px auto;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--foreground) 2.5%, transparent);
+  color: var(--muted-foreground);
+}
+.transcript-placeholder-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--hairline-soft, var(--border));
+  border-radius: 6px;
+  color: var(--text-dim, var(--muted-foreground));
+  background: color-mix(in oklab, var(--foreground) 3%, transparent);
+}
+.transcript-placeholder-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+.transcript-placeholder-copy strong {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.transcript-placeholder-copy span {
+  color: var(--text-dim, var(--muted-foreground));
+  font-size: var(--shell-type-micro);
+}
+/* ── STANDBY: the transcript that has not started (POD-701, redrawn POD-746) ─
+   A card in the middle of the pane — icon box, title, lede, a three-row
+   coordinate table, a closing instruction — was six objects saying one thing,
+   floated in a void. What is left is the question, set at the column title and
+   asked WHERE THE ANSWER GETS TYPED: bottom-anchored onto the composer, so the
+   eye runs question → cursor with nothing between them. The caret hangs in the
+   margin so the question and its coordinates share one left edge, and it is
+   Attention ink because this is the pane's one thing waiting on the operator.
+   It holds still after one authored moment. */
+.transcript-standby {
+  flex: none;
+  width: 100%;
+  padding-bottom: 2px;
+  animation: transcript-standby-in 260ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+/* Hanging caret: the block is indented by the caret's own column, so the
+   question, the note and the coordinates all start on the same axis and only
+   the mark sits outside it. */
+.transcript-standby.is-asking {
+  padding-left: 18px;
+}
+/* Flex on the BASELINE, not absolute positioning: the caret is a smaller font
+   in the same line, and only a baseline join makes the two read as one line of
+   type rather than as a glyph parked beside a heading. */
+.transcript-standby-ask {
+  display: flex;
+  align-items: baseline;
+  font-weight: 600;
+  color: var(--text-strong, var(--foreground));
+  text-wrap: pretty;
+}
+.transcript-standby-caret {
+  flex: none;
+  width: 18px;
+  margin-left: -18px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--attention);
+}
+/* GHOST MARK (POD-1006): the harness's logo as the ground the question sits on.
+   In FLOW, not absolutely positioned into the empty scrollport above — the feed
+   is the scroll container, and anything overflowing past its start edge is
+   clipped and unreachable. Occupying real space keeps the block bottom-anchored
+   on the composer and the mark whole at every pane height.
+   Ink, not a colour: the brand fills (`--claude` and the rest) are dropped for
+   the surrounding text ink, which is what stops five harnesses turning the pane
+   into a colour chart and what lets one opacity read correctly on paper and in
+   the dark. It takes the container's one authored moment rather than an
+   animation of its own — it is ground, and ground does not arrive. */
+.transcript-standby-ghost {
+  display: block;
+  margin-bottom: 10px;
+  line-height: 0;
+  color: var(--text-strong, var(--foreground));
+  opacity: 0.05;
+  pointer-events: none;
+}
+.transcript-standby-ghost svg {
+  width: 96px;
+  height: 96px;
+}
+.transcript-standby-note {
+  margin-top: 4px;
+  max-width: 52ch;
+  font-size: var(--shell-type-secondary);
+  line-height: var(--shell-leading-secondary);
+  text-wrap: pretty;
+  color: var(--muted-foreground);
+}
+/* Machine voice, one line: who answers and from where. Settles after the
+   question rather than with it — the same delayed one-shot the cold pass uses,
+   so the pane resolves in a reading order instead of all at once. */
+.transcript-standby-where {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+  /* Dim, not Faint: the folder is the fact that stops an operator prompting the
+     wrong worktree, so it has to be READ, not merely present. */
+  color: var(--text-dim, var(--muted-foreground));
+  animation: transcript-standby-in 260ms cubic-bezier(0.22, 0.8, 0.28, 1) 70ms both;
+}
+.transcript-standby-where > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.transcript-standby-sep {
+  padding: 0 7px;
+  color: color-mix(in oklab, var(--text-dim, var(--muted-foreground)) 55%, transparent);
+}
+@keyframes transcript-standby-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transcript-standby,
+  .transcript-standby-where {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+}
+/* The narrow dock (§2.5) runs the same object with its own air. */
+.chat-compact .transcript-standby.is-asking {
+  padding-left: 16px;
+}
+.chat-compact .transcript-standby-caret {
+  width: 16px;
+  margin-left: -16px;
+}
+/* The dock is half a pane wide; the mark comes down with it rather than eating
+   the air the question needs. */
+.chat-compact .transcript-standby-ghost svg {
+  width: 64px;
+  height: 64px;
+}
+
+.transcript-pager {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  margin: 4px auto 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.transcript-pager:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  color: var(--foreground);
+}
+.transcript-pager span {
+  color: var(--text-dim, var(--muted-foreground));
+  font-weight: 400;
+}
+.transcript-pager:disabled {
+  cursor: default;
+}
+/* The delivery caption inside a card's foot: mono, micro, dim — it says what
+   is happening to this turn and then gets out of the way. */
+.transcript-delivery {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1;
+}
+.transcript-delivery--error {
+  color: var(--destructive-ink);
+}
+/* THE QUEUED CARD (POD-993). Same geometry and same side as a settled turn, so
+   the operator reads it as their own message — but a DASHED rim over no fill at
+   all, because its place in the conversation is reserved rather than taken. No
+   hover warm-up and no lit top edge: it is not a surface yet. Its words sit at
+   Muted, one step back from the Strong a delivered card gets, and step forward
+   the moment it lands. */
+.transcript-you-bubble--queued {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+.transcript-you-bubble--queued .chat-md {
+  color: var(--muted-foreground);
+}
+.transcript-pending {
+  transition: none;
+}
+.transcript-pending--failed {
+  opacity: 0.72;
+}
+.transcript-search-hit {
+  border-radius: 6px;
+  outline: 1px solid color-mix(in oklab, var(--neutral) 68%, var(--foreground));
+  outline-offset: 4px;
+  background: color-mix(in oklab, var(--neutral) 5%, transparent);
+}
+
+/* Timeline is a compact return brief, built on the linked concept from POD-1842.
+   The shared rail makes current and future state one continuous account instead
+   of a stack of unrelated task cards. */
+.handoff-view {
+  container-type: inline-size;
+  padding: 0 18px 52px 22px;
+}
+.handoff-return-brief {
+  padding: 13px 0 14px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+.handoff-return-brief-head,
+.handoff-section-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.handoff-return-brief-head h3,
+.handoff-section-head h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.handoff-return-brief-head h3 {
+  font-size: 12px;
+}
+.handoff-return-brief-head > span,
+.handoff-section-head > span {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 400;
+  line-height: 1;
+  text-align: right;
+}
+.handoff-return-copy {
+  max-width: 70ch;
+  margin-top: 7px;
+  color: var(--muted-foreground);
+}
+.handoff-return-brief > .handoff-empty {
+  margin-top: 7px;
+}
+.handoff-return-copy .handoff-markdown {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.handoff-section {
+  padding-top: 15px;
+}
+.handoff-section-head {
+  margin-bottom: 9px;
+}
+.handoff-markdown > :first-child {
+  margin-top: 0;
+}
+.handoff-markdown > :last-child {
+  margin-bottom: 0;
+}
+.handoff-markdown p + p,
+.handoff-markdown p + ul,
+.handoff-markdown p + ol,
+.handoff-markdown ul + p,
+.handoff-markdown ol + p {
+  margin-top: 0.55em;
+}
+.handoff-markdown ul,
+.handoff-markdown ol {
+  padding-inline-start: 1.25em;
+}
+.handoff-transcript-card {
+  width: 100%;
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--tabstrip);
+  color: inherit;
+  text-align: left;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+.handoff-transcript-card:hover {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--foreground) 2.5%, var(--tabstrip));
+}
+.handoff-transcript-card:focus-visible,
+.handoff-entry:focus-visible,
+.handoff-error button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.handoff-transcript-card .handoff-markdown {
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.handoff-transcript-card--answer {
+  border-color: color-mix(in srgb, var(--info) 46%, var(--border));
+  background: color-mix(in srgb, var(--info) 13%, var(--card));
+}
+.handoff-transcript-card--answer:hover {
+  border-color: color-mix(in srgb, var(--info) 68%, var(--border));
+  background: color-mix(in srgb, var(--info) 17%, var(--card));
+}
+.handoff-transcript-card--answer .handoff-markdown {
+  color: color-mix(in srgb, var(--info) 16%, var(--foreground));
+  font-size: var(--shell-type-micro);
+}
+.handoff-transcript-card--answer .handoff-markdown > p:first-child {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.handoff-transcript-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-top: 7px;
+  color: var(--text-dim);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1.35;
+}
+.handoff-transcript-meta > span + span::before {
+  content: "\00b7";
+  margin-inline: 5px;
+}
+.handoff-transcript-card--answer .handoff-transcript-meta {
+  color: color-mix(in srgb, var(--info-ink) 50%, var(--text-dim));
+}
+.handoff-transcript-fresh {
+  color: var(--info-ink);
+}
+.handoff-now-divider {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  color: color-mix(in srgb, var(--info) 52%, var(--foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.handoff-now-divider::before,
+.handoff-now-divider::after {
+  height: 1px;
+  background: color-mix(in srgb, var(--info) 52%, transparent);
+  content: "";
+}
+.handoff-now-divider::before {
+  width: 60px;
+}
+.handoff-now-divider::after {
+  flex: 1;
+}
+.handoff-events {
+  position: relative;
+}
+.handoff-events::before {
+  position: absolute;
+  top: 7px;
+  bottom: 8px;
+  left: 69px;
+  width: 1px;
+  background: var(--hairline-soft);
+  content: "";
+}
+.handoff-section--future .handoff-events::before {
+  background: repeating-linear-gradient(to bottom, var(--border) 0 3px, transparent 3px 7px);
+}
+.handoff-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px 11px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: start;
+  width: 100%;
+  padding: 0 0 16px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.handoff-entry:last-child {
+  padding-bottom: 2px;
+}
+.handoff-entry:hover {
+  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+}
+.handoff-entry-time {
+  padding-top: 3px;
+  color: var(--text-dim);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1.35;
+  text-align: right;
+  text-transform: lowercase;
+}
+.handoff-entry-node {
+  position: relative;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  margin: 5px 0 0 2px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  box-shadow: 0 0 0 3px var(--card);
+}
+.handoff-entry-node--working {
+  background: var(--motion-working);
+}
+.handoff-entry-node--review {
+  background: var(--info);
+}
+.handoff-entry-node--attention {
+  background: var(--attention);
+}
+.handoff-entry-node--done {
+  background: var(--success);
+}
+.handoff-entry-node--future {
+  border: 1px solid var(--text-dim);
+  background: var(--card);
+}
+.handoff-entry-copy {
+  min-width: 0;
+}
+.handoff-entry-title,
+.handoff-entry-body,
+.handoff-entry-meta {
+  display: block;
+}
+.handoff-entry-title {
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 590;
+  line-height: 1.35;
+}
+.handoff-entry-title > span {
+  color: color-mix(in srgb, var(--info) 42%, var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  font-weight: 400;
+}
+.handoff-entry-body {
+  margin-top: 3px;
+  color: var(--text-dim);
+  font-size: var(--shell-type-micro);
+  line-height: 1.45;
+}
+.handoff-entry-meta {
+  margin-top: 5px;
+  color: var(--text-dim);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1.35;
+}
+.handoff-entry-badge {
+  min-height: 19px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-dim);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 17px;
+  white-space: nowrap;
+}
+.handoff-entry-badge--working {
+  border-color: color-mix(in srgb, var(--motion-working) 38%, var(--border));
+  color: color-mix(in srgb, var(--motion-working) 58%, var(--foreground));
+}
+.handoff-entry-badge--review {
+  border-color: color-mix(in srgb, var(--info) 45%, var(--border));
+  color: color-mix(in srgb, var(--info) 60%, var(--foreground));
+}
+.handoff-entry-badge--attention {
+  border-color: color-mix(in srgb, var(--attention) 42%, var(--border));
+  color: var(--attention);
+}
+.handoff-entry-badge--future {
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+.handoff-empty {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--shell-type-micro);
+  line-height: 1.5;
+}
+.handoff-status-summary {
+  margin: -2px 0 10px 74px;
+  color: var(--text-dim);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1.4;
+}
+.handoff-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--destructive) 38%, var(--border));
+  border-radius: var(--radius-row);
+  color: var(--destructive-ink);
+}
+.handoff-error p {
+  margin: 0;
+  font-size: var(--shell-type-micro);
+}
+.handoff-error button {
+  min-height: 26px;
+  padding-inline: 8px;
+  border: 1px solid color-mix(in srgb, var(--destructive) 40%, var(--border));
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+}
+.handoff-proposals {
+  margin-top: 25px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline-soft);
+}
+.handoff-proposals > section {
+  margin-top: 0;
+  padding-right: 0;
+  padding-left: 0 !important;
+}
+.handoff-proposals .deck-strip {
+  min-height: 29px !important;
+}
+.handoff-events > .mt-1 {
+  margin: 2px 0 0 74px;
+}
+@container (max-width: 430px) {
+  .handoff-section-head {
+    align-items: flex-start;
+  }
+  .handoff-events::before {
+    left: 53px;
+  }
+  .handoff-entry {
+    grid-template-columns: 40px 9px minmax(0, 1fr);
+    gap: 7px;
+  }
+  .handoff-entry-node {
+    margin-left: 1px;
+  }
+  .handoff-entry-badge {
+    grid-column: 3;
+    justify-self: start;
+    margin-top: -10px;
+  }
+  .handoff-status-summary,
+  .handoff-events > .mt-1 {
+    margin-left: 56px;
+  }
+  .handoff-now-divider::before {
+    width: 28px;
+  }
+}
+/* The narrow dock runs the same grammar at its own scale (§2.5). Specificity
+   has to match `.chat-compact .transcript-row`, which would otherwise win. */
+.chat-compact .transcript-turn-open {
+  margin-top: 15px;
+}
+.chat-compact .transcript-turn-bind {
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+.chat-compact .transcript-process-start {
+  padding-top: 7px;
+}
+/* The narrow column is half the width, so the answer takes a smaller step up
+   than it does at full width — 14 against a 13px body. The lead-sentence step
+   the wide answer takes is dropped here rather than scaled: at this measure two
+   sizes inside one paragraph block is noise, not hierarchy. */
+.chat-compact .transcript-answer .chat-md {
+  font-size: 14px;
+  line-height: 22px;
+}
+.chat-compact .transcript-answer > .chat-md > p:first-child {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* THE FOOT (POD-993) — when, copy, quote, on the speaker's own side.
+   See ChatBlockView for why the floating chip and the eyebrow collapsed into one
+   in-flow line. It is always rendered and always the same height, so nothing
+   reflows under the pointer; what changes is ink. Rest is DIM, not invisible:
+   the clock is information, and the row would otherwise have to be hunted with a
+   mouse to answer "when was this".
+
+   TWO REGISTERS, ONE CURVE (round 2). The clock and the buttons are not the same
+   kind of thing and no longer fade as one. The CLOCK is information: it rests at
+   40% — legible without a pointer — and comes to full ink when the row is under
+   one. The BUTTONS are an action: they rest at NOTHING and two pixels low, and
+   rise into place on hover or keyboard focus. A transcript that shows a copy and
+   a quote glyph under every paragraph is a transcript wearing its toolbar, and
+   the reveal is what buys the column back its quiet.
+
+   Both move on the same 280ms cubic-bezier(.22,1,.36,1) in both directions,
+   because this is one gesture with two parts and staggering them would read as a
+   fault rather than as polish. */
+.msg-foot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 21px;
+  margin-top: 6px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1;
+  color: var(--text-dim);
+}
+.msg-foot[data-side="right"] {
+  justify-content: flex-end;
+  padding-right: 2px;
+}
+/* Reserve a separate column for controls so they cannot cover words or links,
+   including while transparent. This keeps the vertical prose beat unchanged. */
+.transcript-prose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  column-gap: 12px;
+}
+.transcript-prose > :not(.msg-foot) {
+  grid-column: 1;
+}
+.transcript-prose > .msg-foot {
+  grid-column: 2;
+  /* Span the compact answer's label and prose without stretching its label. */
+  grid-row: 1 / span 2;
+  align-self: start;
+  margin-top: 0;
+}
+.msg-narrow-actions {
+  display: none;
+}
+.msg-menu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 240px;
+  padding: 4px 8px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+/* The existing 32px gutter fits one menu trigger. Full-width narrow prose
+   keeps its 12px beat, with no transparent controls covering words or links. */
+@container feed (max-width: 519px) {
+  .transcript-prose {
+    display: block;
+  }
+  .transcript-prose > .msg-foot {
+    display: none;
+  }
+  .transcript-prose > .msg-narrow-actions {
+    display: block;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: calc(100% + 5px);
+    opacity: 0;
+  }
+  .transcript-row:hover .msg-narrow-actions,
+  .msg-narrow-actions:focus-within {
+    opacity: 1;
+  }
+  /* The compact feed has a 14px gutter. Reserve the remaining 12px beside
+     prose so the 21px trigger stays inside the pane without covering text. */
+  [data-feed-container][data-compact] .transcript-prose > :is(.chat-md, .transcript-answer-label) {
+    padding-inline-end: 12px;
+  }
+  [data-feed-container][data-compact] .transcript-prose > .msg-narrow-actions {
+    inset-inline-start: calc(100% - 10px);
+  }
+}
+@media (hover: none) {
+  .transcript-prose > .msg-narrow-actions {
+    opacity: 1;
+  }
+}
+/* Wide panes have room for the controls beside the reading column. */
+@container feed (min-width: 900px) {
+  .transcript-prose {
+    display: block;
+  }
+  .transcript-prose > .msg-foot {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: calc(100% + 12px);
+    width: max-content;
+  }
+}
+/* NOT EVERYTHING IN THE FOOT IS METADATA, AND THE REST MUST NOT FADE WITH IT.
+   Two things ride here that are not "when and take-a-copy":
+
+     the DELIVERY CAPTION — "pending · sends after this turn", "blocked · …",
+       "not delivered" —
+       which is the state of a message that has NOT landed, together with the ✕
+       that is the way out of it. A failed send drawn at 40% and legible only
+       under the pointer is a failure the operator can miss entirely.
+     the ATTRIBUTION MARK — who acted and on whose behalf (doc §3.1.3 A3), which
+       is permanent provenance, not a hover affordance.
+
+   The first cut of this said so with `.msg-foot:has(> …) { opacity: 1 }` — the
+   fade lived on the FOOT, and the exemption lifted it for the whole row. On this
+   shell most agent answers carry an attribution mark, so in practice the clock
+   almost never rested: it sat at rgb(111,117,128) where the design has
+   rgb(65,70,78), which is the "different contrast for the timestamp" that was
+   reported, and it was invisible to a reading of the CSS because both agree on
+   the ink and disagree only on what is multiplying it.
+
+   So the fade sits on the CLOCK, which is the only thing in here that is
+   ambient. A caption or a mark is then simply full ink by never having been
+   dimmed, and needs no exemption to undo. */
+/* NO CLOCK AT REST (POD-2076): a per-block time under every paragraph is the
+   noise the calm transcript removes. It still answers "when" under the
+   pointer or keyboard focus, with the copy and quote actions. */
+.msg-foot .chat-clk {
+  opacity: 0;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.transcript-row:hover .msg-foot .chat-clk,
+.msg-foot:focus-within .chat-clk {
+  opacity: 1;
+}
+.msg-tools {
+  display: flex;
+  gap: 3px;
+  opacity: 0;
+  transform: translateY(2px);
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.transcript-row:hover .msg-tools,
+.msg-foot:focus-within .msg-tools {
+  opacity: 1;
+  transform: none;
+}
+.msg-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+  color: var(--text-dim, var(--muted-foreground));
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+.msg-action:hover {
+  background: var(--chat-chip);
+  color: var(--text-strong, var(--foreground));
+}
+/* Inside the foot the clock is one item in a row, not a right-aligned tail —
+   the auto margin the old label rows wanted would strand it against the icons —
+   and it takes the foot's own register rather than the label micro size.
+
+   IT ALSO KEEPS ITS OWN INK ON HOVER. Row labels elsewhere darken their clock
+   from Faint to Dim under the pointer (`.transcript-row:hover .chat-clk`), and
+   that selector outranks a plain `.msg-foot .chat-clk` — so a foot clock was
+   arriving at a DIFFERENT colour from the design's, which moves only opacity.
+   Here the reveal is the foot's 40%→100%, one gesture; a second colour step
+   inside it reads as two things happening. `:where()` keeps this at the same
+   specificity it would have had, and the `.transcript-row` prefix wins the tie
+   on order. */
+.msg-foot .chat-clk,
+.transcript-row:hover .msg-foot :where(.chat-clk) {
+  margin-left: 0;
+  padding: 0;
+  letter-spacing: 0;
+  color: inherit;
+}
+/* Retract (POD-993): the queued turn's own control. It reads as an action, not
+   as an error - the operator is changing their mind, not recovering from one -
+   so it lives with the other icons and only takes destructive ink on hover. */
+.msg-action--retract:hover {
+  background: color-mix(in oklab, var(--destructive) 14%, transparent);
+  color: var(--destructive-ink);
+}
+
+/* THE PANE STATE BAR (POD-747) — the strip over a transcript whose process is
+   not running: hibernated, exited, crashed.
+
+   It used to be a tinted slab: `bg-primary/10` with `text-primary` and a
+   primary-bordered button, which put a band of Superade Yellow across the top of
+   the pane for a session that is asking nothing of anyone. Hibernation is a
+   STATE, not a request, and The Signal Rule reserves yellow for the thing that
+   needs you — so the bar spends none of it.
+
+   What it is instead: the same object as the status strip that closes the bottom
+   of the window. `--bar` ground, one hairline seam, machine voice at the mono
+   micro size, `--status-strip-h` tall so the transcript is framed top and bottom
+   by chrome of one height. The state's own word is the only thing in strong ink;
+   its glyph carries the tone. A fault (exited, crashed) takes the warning ink on
+   those two elements ONLY — never as a fill, because a filled red or amber slab
+   is the enterprise-console look this system opens by rejecting. */
+.pane-state-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--status-strip-h);
+  padding: 0 8px 0 11px;
+  border-bottom: 1px solid var(--hairline-soft, var(--border));
+  background: var(--bar, var(--background));
+  color: var(--text-dim, var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+}
+.pane-state-bar-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--text-faint, var(--muted-foreground));
+}
+.pane-state-bar-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+/* The state's own word, and nothing else, steps up to strong ink — "Hibernated"
+   and "Exited" are what the reader is scanning for; the sentence after them is
+   the consequence and stays where the rest of the machine voice lives. */
+.pane-state-bar-word {
+  color: var(--text-strong, var(--foreground));
+}
+/* Waking is the one lifecycle state that resolves by itself, so it carries a
+   quiet loop instead of a static mark. A low-dose `--live` wash crosses the
+   existing chrome while the glyph tilts toward the same semantic moving color;
+   the bar's footprint, surface, copy and emphasis stay unchanged. */
+.pane-state-bar-waking {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.pane-state-bar-waking::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 -24%;
+  width: 22%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--live, var(--info)) 7%, transparent),
+    transparent
+  );
+  content: "";
+  filter: blur(2px);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pane-state-bar-waking::before {
+    animation: pane-state-wake-wash 4.2s cubic-bezier(0.46, 0, 0.54, 1) infinite;
+  }
+  .pane-state-bar-waking .pane-state-bar-mark {
+    animation: pane-state-wake-mark 4.2s ease-in-out infinite;
+  }
+}
+@keyframes pane-state-wake-wash {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(565%);
+  }
+}
+@keyframes pane-state-wake-mark {
+  0%,
+  100% {
+    color: var(--text-faint, var(--muted-foreground));
+    transform: rotate(-5deg);
+  }
+  50% {
+    color: var(--live, var(--info));
+    transform: rotate(5deg);
+  }
+}
+.pane-state-bar[data-tone="fault"] .pane-state-bar-mark,
+.pane-state-bar[data-tone="fault"] .pane-state-bar-word {
+  color: var(--warning, var(--destructive));
+}
+/* A fault line can carry the daemon's diagnosis and run to two lines; the
+   control must not drift down with it. */
+.pane-state-bar[data-tone="fault"] {
+  align-items: flex-start;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.pane-state-bar[data-tone="fault"] .pane-state-bar-mark {
+  margin-top: 2px;
+}
+/* A landing is the one ending worth a colour (POD-2151): its check takes the
+   success ink, on the glyph only, like a fault's warning ink. */
+.pane-state-bar[data-outcome="landed"] .pane-state-bar-mark {
+  color: var(--success-ink);
+}
+
+/* THE TAIL — where the transcript ENDS, in three weights. One shape (mark,
+   phrase, mono figure, rule running out to the right edge); what changes is
+   what the state deserves. See TranscriptTail.tsx for the reasoning.
+
+   THE SLOT IT STANDS IN NEVER CHANGES SIZE (POD-1290 follow-up). The tallest
+   variant is the waiting keyline: 13px above, a 19.5px line in a 5px+5px
+   keyline box, 8px below — 50.5px. Every appearance, disappearance and phase
+   morph happens inside this constant box, so the end of a pinned feed stops
+   moving when the tail does; the working row's ~11px of slack underneath
+   reads as the end padding it effectively is. */
+.feed-tail-slot {
+  min-height: 51px;
+}
+.feed-tail {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 13px 0 5px;
+  /* The sending → working hand-off no longer remounts the row (see
+     TranscriptTail), so the two tones are a fade rather than a cut. Colour only:
+     the box is fixed by .feed-tail-slot and nothing here may move. */
+  transition: color 240ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .feed-tail {
+    transition: none;
+  }
+}
+.feed-tail-body {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+/* The feed gives the tetrahedron a full 24px square; compact rows keep their
+   smaller marks. Reserve its width so it cannot crowd the label. */
+.feed-tail-mark {
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+}
+.feed-tail[data-tail="working"] .feed-tail-mark,
+.feed-tail[data-tail="sending"] .feed-tail-mark {
+  width: 24px;
+}
+.feed-tail-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.feed-tail-label {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+.feed-tail-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim, var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Machine voice, tabular — the figure must not change width as it counts. */
+.feed-tail-figure {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.feed-tail-rule {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--chat-rule);
+}
+/* Working: the live hue, and the one place in the feed licensed to move. */
+.feed-tail[data-tail="working"] {
+  color: var(--live, var(--info));
+}
+/* THE HAND-OFF (POD-993): the beat between pressing send and the agent's first
+   frame. It takes the working mark — something IS in flight — one tone quieter,
+   and no figure: transport is not computation and there is nothing honest to
+   count yet. */
+.feed-tail[data-tail="sending"] {
+  color: color-mix(in oklab, var(--live, var(--info)) 62%, var(--muted-foreground));
+}
+.feed-tail[data-tail="sending"] .feed-tail-label {
+  color: var(--muted-foreground);
+}
+/* External dependencies are named but still. The diamond shares the live hue
+   so the wait remains tied to active work without borrowing attention yellow. */
+.feed-tail[data-tail="wait"] {
+  color: var(--muted-foreground);
+}
+.feed-tail[data-tail="wait"] .feed-tail-wait {
+  color: var(--live, var(--info));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.feed-tail[data-tail="wait"] .feed-tail-label {
+  color: var(--foreground);
+  font-weight: 600;
+}
+/* Waiting on you: the brightest of the three and the only one with a keyline —
+   the same warning-keyline object "Asked you" already uses, because it is the
+   same news. Stillness is what makes it read as needing you, so it holds
+   perfectly still once it has arrived. */
+.feed-tail[data-tail="waiting"] {
+  color: var(--attention, var(--warning));
+  padding-bottom: 8px;
+}
+.feed-tail[data-tail="waiting"] .feed-tail-body {
+  padding: 5px 11px 5px 8px;
+  border-left: 2px solid currentColor;
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in oklab, currentColor 10%, transparent);
+}
+.feed-tail[data-tail="waiting"] .feed-tail-label {
+  font-weight: 600;
+}
+.feed-tail[data-tail="note"] {
+  color: var(--muted-foreground);
+}
+.feed-tail[data-tail="interrupted"] {
+  color: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
+}
+.feed-tail-stop {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.feed-tail[data-tail="error"] {
+  color: var(--destructive-ink);
+  padding-bottom: 8px;
+}
+.feed-tail[data-tail="error"] .feed-tail-body {
+  padding: 6px 10px 6px 8px;
+  border-left: 2px solid currentColor;
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in oklab, currentColor 5%, transparent);
+}
+.feed-tail[data-tail="error"] .feed-tail-label {
+  font-weight: 600;
+}
+.chat-compact .feed-tail {
+  padding: 9px 0 4px;
+}
+/* One one-shot morph per phase change (the row is keyed on its state, so it
+   remounts and replays), then total stillness. */
+@media (prefers-reduced-motion: no-preference) {
+  .feed-tail {
+    animation: feed-tail-arrive 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes feed-tail-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A landed row may animate its paint, never its layout. Height animation made
+   the end of the document move on every frame and forced the scroll follower to
+   chase it. `use-feed-arrivals` already excludes initial history, paging and
+   large backfills, so the small opacity/transform lift runs only for genuinely
+   new rows and leaves scroll geometry stable in every engine. */
+@media (prefers-reduced-motion: no-preference) {
+  .transcript-placeholder,
+  .transcript-arrive {
+    animation: transcript-arrive 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* THE CARD ARRIVES AS A CARD (POD-993 round 2). A row of prose slides up six
+     pixels; the operator's turn is an OBJECT, so it comes in from a little
+     further down and a hair under size, the way a thing being placed does. It is
+     the difference between "text appeared" and "your message landed", and it is
+     the whole of what makes pressing send feel like sending. */
+  .transcript-arrive-bubble {
+    animation: transcript-arrive-bubble 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes transcript-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes transcript-arrive-bubble {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.986);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* THE STREAMING CARET. An answer being written now looks like one that finished
+   an hour ago; the caret says which. It does NOT blink: the braille spinner and
+   its timer are the system's only perpetual motion (DESIGN.md §5), and a caret
+   at the end of text that is itself growing already moves — the tokens push it
+   along, so the motion is the content's, not a loop's. It exists only while the
+   overlay does, which is only mid-turn. */
+.chat-md--streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 0.95em;
+  margin-left: 2px;
+  border-radius: 1px;
+  background: var(--live, var(--info));
+  vertical-align: text-bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transcript-placeholder,
+  .transcript-arrive,
+  .transcript-arrive-bubble {
+    animation: none;
+  }
+  .msg-foot .chat-clk,
+  .msg-tools,
+  .msg-action {
+    transition: none;
+  }
+}
+
+/* The main content column. Positioned so the per-message actions can overlay
+   its top-right corner without ever entering the flow (POD-376). */
+.transcript-body {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Small label row above the message content */
+.transcript-header {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.transcript-role {
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  opacity: 0.75;
+}
+.transcript-role--system {
+  opacity: 0.5;
+}
+.transcript-role--answer {
+  color: var(--muted-foreground);
+  opacity: 0.72;
+}
+.transcript-meta {
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+  color: var(--muted-foreground);
+  opacity: 0.6;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* THE TERMINAL'S TWO ELEMENTS (POD-3239 B3).
+
+   `.term-viewport` is THE BOX: it is what gets measured, it is what clips, and
+   it carries the inset — so the measurable area already excludes it and the grid
+   cannot be over-reported by the padding's worth of columns and rows. It also
+   paints the terminal background, which is what surrounds the host when the box
+   is larger than the pty's grid.
+
+   `.term` is the HOST, sized by xterm to cols x cell. It must not stretch: a
+   stretched host is a host whose size is the layout's opinion rather than the
+   pty's, which is the thing this issue removes. `block` + `width: max-content`
+   keeps it at its own content size at the box's top-left.
+
+   The inset used to live on `.term > .xterm` because FitAddon measures the HOST
+   and only subtracts padding from `.xterm`. Nothing measures the host any more —
+   `proposeFitIn` measures this box — so the inset belongs where it reads. */
+.term-viewport {
+  position: relative;
+  overflow: hidden;
+  padding: 12px 13px 20px;
+}
+.term {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+}
+
+/* Native-pane offer dock (POD-178): the offer sits BELOW the terminal on its
+   own surface — never painted on the PTY background — and animates in by
+   reclaiming height from the terminal (grid-rows) with a slight rise. The
+   reverse plays when the offer is consumed. */
+.offer-dock {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.offer-dock--open {
+  grid-template-rows: 1fr;
+}
+.offer-dock-clip {
+  overflow: hidden;
+  min-height: 0;
+}
+.offer-dock-inner {
+  padding: 8px 13px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+  transform: translateY(12px);
+  opacity: 0;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease-out;
+}
+.offer-dock--open .offer-dock-inner {
+  transform: none;
+  opacity: 1;
+}
+
+/* FOLDED AGENT OFFER (POD-984). The resting offer is a decision row, not a
+   card: one hairline, one headline, and one yellow recommendation. It is an
+   inline-size container because the native dock and chat column can be
+   narrow inside a wide desktop viewport; their own width, not the window's,
+   decides when the primary action takes a second row. */
+.offer-fold-root {
+  container-type: inline-size;
+  border-top: 1px solid var(--hairline-soft);
+  /* The seam belongs to the dock and stays full-bleed; the CONTENT keeps a
+     gutter inside it (POD-1462). Without this the signal badge sits flush
+     against the tint band's own left edge the moment the fold opens — and the
+     dismiss/disclosure pair sits flush against the right one — so the row's
+     two ends read as clipped rather than as inset. 12px on both, which is the
+     row inset DESIGN.md's 4px grid already spends elsewhere. */
+  padding-inline: 12px;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+.offer-fold-root--expanded {
+  background: color-mix(in srgb, var(--attention) 2.6%, transparent);
+}
+.offer-fold-root--leaving {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+}
+.offer-fold-title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-strong, var(--foreground));
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+}
+.offer-fold-primary {
+  min-height: 30px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--primary-rim);
+  border-radius: 7px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    opacity 100ms ease,
+    transform 100ms ease;
+}
+.offer-fold-primary:hover {
+  opacity: 0.85;
+}
+.offer-fold-primary:active {
+  transform: translateY(1px);
+}
+.offer-fold-primary:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+/* THE ALTERNATIVES (POD-1462). Everything in the open fold that sends a turn is
+   a control, and before this only the recommendation looked like one: the other
+   actions were bare text sitting under the evidence strip, where they read as
+   captions for the thumbnails above them rather than as the two other things
+   you could do. They are the same object as the primary now — same geometry,
+   same label mechanics — one tier quieter, because the Signal Rule leaves
+   exactly one yellow in this region and the recommendation already has it. */
+.offer-fold-action {
+  /* Same height as the recommendation (POD-2076): one row of equals, told
+     apart by fill alone — bisque for the recommendation, an outline for each
+     alternative. Press, focus ring, disabled and the transition are the shared
+     `[data-pressable]` contract's — nothing is restated here. */
+  min-height: 30px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+.offer-fold-action:hover {
+  background: var(--secondary);
+  color: var(--text-strong);
+}
+/* The feedback field's own send. It commits the alternative the operator
+   already chose, so it takes the yellow as ink and rim rather than as a fill:
+   a second solid yellow while the recommendation is still on screen would
+   leave the region with two primaries. */
+.offer-fold-action--commit {
+  border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--foreground);
+}
+.offer-fold-action--commit:hover {
+  border-color: color-mix(in srgb, var(--primary) 72%, transparent);
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--text-strong);
+}
+/* Backing out of the feedback field is not a third option — it undoes a click.
+   No box until the pointer is on it. */
+.offer-fold-action--ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.offer-fold-action--ghost:hover {
+  border-color: transparent;
+  background: var(--secondary);
+}
+/* The "this one asks you to type" mark. Optically lighter than the label it
+   trails, and it rides the button's own colour transition. */
+.offer-fold-action-pencil {
+  flex: none;
+  opacity: 0.6;
+}
+.offer-fold-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.offer-fold-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.offer-fold-icon:hover {
+  background: var(--secondary);
+  color: var(--text-strong);
+}
+.offer-fold-icon:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.offer-fold-chevron svg {
+  transition: transform 180ms ease;
+}
+.offer-fold-root--expanded .offer-fold-chevron svg {
+  transform: rotate(180deg);
+}
+/* IN-FLOW FOLD. The reveal is a plain grid-rows growth, which is the right
+   shape where the offer is one card in a scrolling list (the issue dock) and
+   there is nothing above it to disturb. Inside a lifting host the same fold is
+   sized in pixels instead — see `--lifted` below. */
+.offer-fold-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--offer-lift-motion, 240ms ease-out),
+    opacity 160ms ease;
+}
+.offer-fold-root--expanded .offer-fold-detail {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.offer-fold-detail-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.offer-fold-detail-body {
+  /* Left 31px = the badge (22) plus its gap (9), so every line of the detail
+     hangs under the headline rather than under the signal. Right clears the
+     dismiss/disclosure column. Both are measured from the gutter the root now
+     holds, so the right value is 12px smaller than the 40px it replaces. */
+  padding: 2px 28px 15px 31px;
+}
+/* A URL an agent wrote into the offer body. Same info tint and underline as a
+   transcript link (`.chat-md a`) so the two read as one kind of thing; the
+   anchor itself is what routes the click to the OS browser in the desktop
+   shell (apps/desktop/src-tauri/src/bootstrap.rs, opener_shim_script). */
+.offer-fold-link {
+  color: var(--info-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  /* The fold's detail sits in a compact bar; a long URL has to be allowed to
+     break rather than push the body into a horizontal scroll. */
+  overflow-wrap: anywhere;
+}
+
+.offer-fold-undo {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-dim);
+  font-size: 11px;
+  opacity: 1;
+  transition: opacity 500ms ease;
+}
+.offer-fold-undo--leaving {
+  opacity: 0;
+}
+
+/* THE DECISION CARD (POD-2076) — design 4a. The one place "needs you" is said:
+   a bronze-dotted header with the wait, the headline, the body, the evidence
+   row, then every action in one row. It sits on the sheet as a faintly warm
+   card with a hairline edge; nothing in it is tinted but the dot and the
+   recommendation. */
+.offer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--attention) 1.6%, var(--card));
+}
+.offer-card.offer-fold-root--expanded {
+  background: color-mix(in srgb, var(--attention) 1.6%, var(--card));
+}
+.offer-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.offer-card-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.offer-card-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--attention);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.offer-card-age {
+  margin-left: -4px;
+  font-variant-numeric: tabular-nums;
+}
+.offer-card-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary-rim);
+}
+.offer-card .offer-fold-controls {
+  margin: -4px -6px 0 0;
+}
+/* Dismiss is a way out, not a peer of the chevron: it waits for the pointer. */
+.offer-card-dismiss {
+  opacity: 0;
+  transition:
+    opacity 140ms ease,
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.offer-card:hover .offer-card-dismiss,
+.offer-card-dismiss:focus-visible {
+  opacity: 1;
+}
+.offer-card[data-collapsed="true"] .offer-fold-chevron svg {
+  transform: rotate(-90deg);
+}
+.offer-card-body {
+  max-height: 30vh;
+  overflow-y: auto;
+  margin-top: -6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+.offer-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* THE EVIDENCE ROW (POD-2111). The offer's artifacts as equal tiles between
+   its text and its actions: a fixed-size preview over a one-line caption, so
+   the card's height is settled before a single image loads and the row reads
+   as one strip whatever mix of kinds it holds. The tile size lives in custom
+   properties because OfferArtifactStrip reads `--offer-tile-w` back to decide
+   how many tiles fit; the row clips rather than scrolls, and the component
+   turns the last slot that fits into "+N". */
+.offer-evidence {
+  --offer-tile-w: 148px;
+  --offer-tile-h: 92px;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+/* The card is the container (`.offer-fold-root`): a narrow dock gets smaller
+   tiles so it can still show more than one before the "+N". */
+@container (max-width: 520px) {
+  .offer-evidence {
+    --offer-tile-w: 112px;
+    --offer-tile-h: 70px;
+  }
+}
+.offer-evidence-tile {
+  flex: none;
+  width: var(--offer-tile-w);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.offer-evidence-tile--media {
+  cursor: zoom-in;
+}
+.offer-evidence-preview {
+  position: relative;
+  height: var(--offer-tile-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--well-floor);
+  transition: border-color 120ms ease;
+}
+.offer-evidence-tile:hover .offer-evidence-preview {
+  border-color: color-mix(in srgb, var(--primary) 60%, var(--border-strong));
+}
+.offer-evidence-preview > img,
+.offer-evidence-preview > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.offer-evidence-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.offer-evidence-play > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+/* A file with no picture says what it is instead: kind icon over its type. */
+.offer-evidence-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+}
+.offer-evidence-kind-label {
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.offer-evidence-more {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.offer-evidence-caption {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 120ms ease;
+}
+.offer-evidence-tile:hover .offer-evidence-caption {
+  color: var(--text-strong);
+}
+/* The fold under the card (feedback, errors) hangs flush with the
+   card's own text rather than under a signal badge that no longer exists. */
+.offer-card .offer-fold-detail-body {
+  padding: 0;
+}
+.offer-card.offer-fold-root--expanded .offer-fold-detail-body {
+  padding-bottom: 2px;
+}
+.offer-card:not(.offer-fold-root--expanded) .offer-fold-detail {
+  margin-top: -12px;
+}
+
+/* LIFTED FOLD (POD-1068). Opening the fold grows the surface the offer sits on
+   — the native dock, the chat composer — upwards. In plain flex those pixels
+   come out of whatever is above, and re-gridding a live PTY makes the TUI
+   repaint its whole frame; a transcript loses its scroll anchor the same way.
+
+   So the height is not taken, it is PUSHED. Three derivations of ONE number:
+
+     seat    margin-top: -lift   hands the flex solver back exactly the pixels
+                                 the fold just added, so the region above is
+                                 never re-measured — not once, at any frame
+     region  translateY(-lift)   moves that region instead, as a composited
+                                 transform: its border box never changes, so no
+                                 ResizeObserver fires and no PTY is winched
+     fold    height: lift        the reveal itself
+
+   They stay in lockstep because they all transition the same distance with the
+   same curve. `--offer-lift` is written straight onto the panel root by
+   `offer-lift.ts`, so opening a fold costs the React tree nothing.
+
+   Outside a lifting host (`[data-offer-lift]` absent — the issue dock, the
+   chat column) every one of these rules resolves to zero and the fold
+   falls back to the in-flow reveal above. */
+:root {
+  /* Ease-out: the pane leaves fast and settles under the header. */
+  --offer-lift-motion: 240ms ease-out;
+}
+/* The seat reads its OWN copy of the number, not the panel's: chat mode keeps
+   the native dock mounted at zero height so it can animate away, and a seat
+   that is showing no fold must not pay a margin for one. */
+.offer-lift-seat {
+  margin-top: calc(-1 * var(--offer-seat-lift, 0px));
+  transition: margin-top var(--offer-lift-motion);
+}
+[data-offer-lift] .offer-lift-region,
+[data-offer-lift] .offer-lift-rise {
+  transform: translateY(calc(-1 * var(--offer-lift, 0px)));
+  transition: transform var(--offer-lift-motion);
+}
+/* The clip IS the header's underside: the surface is cut exactly where the
+   header covers it, so however far the pane rides up it can never paint over
+   the tab strip. `--rise` alone is for strips too short to survive a clip. */
+[data-offer-lift] .offer-lift-region {
+  clip-path: inset(var(--offer-lift, 0px) 0 0 0);
+  transition:
+    transform var(--offer-lift-motion),
+    clip-path var(--offer-lift-motion);
+}
+/* The one thing that says "under, not behind": the header drops a shadow onto
+   the surface the moment it starts carrying one. Cast in the resting state too
+   (transparent) so the colour has something to interpolate from. */
+.offer-lift-header {
+  box-shadow: 0 6px 14px -8px transparent;
+  transition: box-shadow var(--offer-lift-motion);
+}
+[data-offer-lift="on"] .offer-lift-header {
+  box-shadow: 0 6px 14px -8px var(--carve-popover-far, rgb(0 0 0 / 0.55));
+}
+/* Sized in pixels rather than revealed in place, because the lift above and
+   the fold below have to be the SAME number to the pixel. */
+.offer-fold-root--lifted .offer-fold-detail {
+  display: block;
+  height: var(--offer-lift, 0px);
+  overflow: hidden;
+  transition:
+    height var(--offer-lift-motion),
+    opacity 160ms ease;
+}
+.offer-fold-root--lifted .offer-fold-detail-clip {
+  height: 100%;
+}
+/* Taller than the host would give: the pane above keeps its last strip and the
+   detail reads on inside its own scroll instead of pushing it off screen. */
+.offer-fold-detail-clip--capped {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@keyframes offer-feedback-reveal {
+  from {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    max-height: 160px;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The input action grows the offer smoothly instead of snapping the chat
+   composer or native dock to its taller layout. */
+.offer-feedback {
+  max-height: 160px;
+  overflow: hidden;
+  animation: offer-feedback-reveal 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .offer-dock,
+  .offer-dock-inner,
+  .offer-fold-root,
+  .offer-fold-detail,
+  .offer-fold-root--lifted .offer-fold-detail,
+  .offer-fold-chevron svg,
+  .offer-fold-undo,
+  .offer-lift-seat,
+  .offer-lift-header,
+  [data-offer-lift] .offer-lift-region,
+  [data-offer-lift] .offer-lift-rise {
+    transition: none;
+  }
+  .offer-feedback {
+    animation: none;
+  }
+}
+
+/* ── Chat markdown body ──────────────────────────────────────────────────── */
+
+/* The feed's four registers used to live inside three pixels — prose 14, prompt
+   13.5, work line 13, tool row 11 — so every distinction had to be carried by a
+   box. The band is 16 / 14.5 / 11.5 / 10.5: the ANSWER is the only
+   thing that is bigger, intermediate narration steps back a half point, and
+   machine voice steps down to DESIGN.md's mono size. Net reading load falls.
+
+   THE BAND, RESTORED (POD-747). Narration was wired to `--shell-type-reading`,
+   and when POD-725 raised that role to 15/25 for the flight deck's column the
+   feed came with it — so narration and the ANSWER both arrived at 15/25 and the
+   one typographic step this document has (the conclusion is a point and a half
+   above the working-out that led to it) silently closed. Narration is stated
+   here instead of borrowed, because the feed's band is a four-rung ladder of its
+   own and only one of its rungs is a shell role. It shares the brief's 13.5 and
+   its 1.7 leading, so the quiet registers sit on one rhythm and the answer is
+   the only thing that steps. */
+.chat-md {
+  font-size: 13.5px;
+  line-height: 23px;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+html[data-density="compact"] .chat-md {
+  font-size: 13px;
+  line-height: 21px;
+}
+/* Paragraph and heading margins space the inside of a message. The row owns
+   the gap outside it, including the answer's larger paragraph margins. */
+.chat-md > :first-child,
+.transcript-answer > .chat-md > :first-child {
+  margin-top: 0;
+}
+.chat-md > :last-child,
+.transcript-answer > .chat-md > :last-child {
+  margin-bottom: 0;
+}
+/* A turn is paragraphs, not a wall. 0.55em put barely half a line between two
+   thoughts, so a four-paragraph answer read as one block of text; 0.85em is
+   about two thirds of a line — enough that the eye finds the next paragraph's
+   first word without the feed growing visibly longer (POD-701). */
+.chat-md p {
+  margin: 0.85em 0;
+}
+/* A heading inside an answer is a step of INK and WEIGHT, barely one of size:
+   the design sets "What I'd build" at 16/25 against 15/25 body, on the same
+   leading grid, in the strong ink. A larger jump turns one answer into a
+   document with sections, which is not what a turn in a conversation is. */
+.chat-md h1,
+.chat-md h2,
+.chat-md h3,
+.chat-md h4,
+.chat-md h5,
+.chat-md h6 {
+  /* The strong ink, not body ink: with the answer itself now set in --foreground
+     (POD-725), a heading sharing that colour was a step of weight alone. */
+  color: var(--text-strong);
+  /* More air above a heading than below it: a heading belongs to what follows. */
+  margin: 1.5em 0 0.45em;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.008em;
+}
+.chat-md h1 {
+  font-size: 1.13em;
+}
+.chat-md h2 {
+  font-size: 1.07em;
+}
+.chat-md h3 {
+  font-size: 1em;
+}
+/* Below h3 the ladder runs out of size, so it steps on the other axis — weight
+   and ink — rather than inventing sub-1em headings that read as small print. */
+.chat-md h4 {
+  font-size: 1em;
+  font-weight: 640;
+}
+.chat-md h5,
+.chat-md h6 {
+  font-size: 0.95em;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  letter-spacing: 0.01em;
+}
+/* The final answer is the reading document inside the conversation. It gets a
+   real section ladder and more deliberate paragraph rhythm; process narration
+   keeps the tighter scale above so status updates do not compete with the
+   conclusion. */
+.transcript-answer > .chat-md p {
+  margin-block: 1em;
+}
+.transcript-answer > .chat-md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.8em 0 0.55em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.transcript-answer > .chat-md h1 {
+  font-size: 1.35em;
+}
+.transcript-answer > .chat-md h2 {
+  font-size: 1.2em;
+}
+.transcript-answer > .chat-md h3 {
+  font-size: 1.08em;
+}
+.transcript-answer > .chat-md h4 {
+  font-size: 1em;
+}
+/* The design's numbered points lead with a bold fragment that carries the strong
+   ink and then continue in body ink on the same line, so a list of proposals
+   scans as headlines without becoming a list of headings. */
+.chat-md strong,
+.chat-md b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.chat-md ul,
+.chat-md ol {
+  padding-left: 1.5em;
+  margin: 0.75em 0;
+}
+/* An ordered list's marker box is `outside`, so it has to fit in the padding —
+   and 1.5em fits "9." and not "10." (POD-747). Agents write ten-, twelve- and
+   twenty-step plans constantly, and past the ninth item the numbers were
+   crowding into the text or clipping at the column edge. 2.3em holds two digits
+   with the same optical gap one digit gets; tabular figures keep the run of
+   markers on one vertical edge instead of drifting right as the digits widen. */
+.chat-md ol {
+  padding-left: 2.3em;
+}
+.chat-md ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}
+/* A list is the continuation of the sentence that introduces it, not a new
+   block after it: 0.85em of paragraph air above a list detaches it from its own
+   lead-in, which is exactly the sentence a reader needs it attached to. */
+.chat-md p + :is(ul, ol) {
+  margin-top: 0.3em;
+}
+/* Tailwind's preflight strips list markers globally, and nothing put them back
+   here — so every list an agent wrote arrived as unmarked indented lines and an
+   ordered plan lost its numbers (POD-701). The markers are the structure. */
+.chat-md ul {
+  list-style: disc outside;
+}
+.chat-md ol {
+  list-style: decimal outside;
+}
+.chat-md ul ul {
+  list-style-type: circle;
+}
+.chat-md ul ul ul {
+  list-style-type: square;
+}
+.chat-md li::marker {
+  color: var(--text-dim, var(--muted-foreground));
+}
+/* A list is one unit: tight inside, paragraph-sized air around it. */
+.chat-md li {
+  margin: 0.3em 0;
+}
+.chat-md li > :is(ul, ol) {
+  margin: 0.3em 0 0.15em;
+}
+.chat-md li > p {
+  margin: 0 0 0.45em;
+}
+.chat-md li > :last-child {
+  margin-bottom: 0;
+}
+/* A task item's checkbox IS its marker — hang it in the marker slot so checked
+   and bulleted items share one text edge. */
+.chat-md li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.5em;
+}
+.chat-md li > input[type="checkbox"] {
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.55em;
+  vertical-align: -0.06em;
+  accent-color: var(--info);
+}
+.chat-md dl {
+  margin: 0.75em 0;
+}
+.chat-md dt {
+  font-weight: 600;
+}
+.chat-md dd {
+  margin: 0 0 0.4em 1.5em;
+  color: var(--muted-foreground);
+}
+/* A rule is a section break in prose, so it takes section-sized air and stays a
+   hairline — never a 2px slab across the reading column. */
+.chat-md hr {
+  height: 0;
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
+}
+/* Code blocks: window-bar chrome + subtle background */
+.chat-md pre {
+  position: relative;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 30px 13px 11px;
+  overflow-x: auto;
+  font-size: 12px;
+  margin: 10px 0;
+}
+/* Fake three-dot window bar */
+.chat-md pre::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+  box-shadow:
+    13px 0 0 var(--border),
+    26px 0 0 var(--border);
+}
+/* Inline code is a CHANGE OF VOICE, not a chip (POD-725). It wore a fill, a
+   border and a radius, so a sentence naming three symbols came out as three
+   little buttons and the prose stopped being prose. Mono at the design's 13px
+   against 15px body, with independent teal ink to distinguish symbols from
+   bold prose and blue links on both grounds. */
+.chat-md code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.87em;
+  color: var(--code-inline);
+}
+.chat-md pre code {
+  color: var(--text-strong);
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 1em;
+}
+/* Unified-diff colouring (renderDiff in markdown.ts) — line-level add/del/hunk,
+   so a patch reads natively outside the terminal. */
+.chat-md pre.chat-diff code {
+  display: block;
+  line-height: 1.45;
+}
+.chat-md .diff-add {
+  display: block;
+  color: #22c55e;
+  background: rgb(34 197 94 / 0.08);
+}
+.chat-md .diff-del {
+  display: block;
+  color: #ef4444;
+  background: rgb(239 68 68 / 0.08);
+}
+.chat-md .diff-hunk {
+  display: block;
+  color: #06b6d4;
+}
+
+/* ---------------------------------------------------------------------------
+   Option preview (POD-708) — the mockup an AskUserQuestion option carries.
+
+   A well, not a card: the same engraved recipe as the You bubble, so the
+   evidence reads as carved into the question rather than floated beside it.
+   Everything here defends the drawing. Box glyphs are hand-aligned at a fixed
+   pitch, so the text may never wrap (`pre`, scroll instead), may never be
+   letter-spaced, and may never have adjacent characters fused by a ligature —
+   any of the three turns a diagram into rubble. Line-height is unitless and
+   tight for the same reason: vertical box runs must meet across rows.
+   --------------------------------------------------------------------------- */
+.ask-preview {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+  padding: 9px 11px;
+  box-shadow:
+    inset 0 3px 7px -2px var(--carve-engraved),
+    inset 0 -1px 0 color-mix(in oklab, var(--border) 45%, transparent);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.ask-preview pre {
+  margin: 0;
+  white-space: pre;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--shell-type-micro);
+  line-height: 1.34;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+  tab-size: 2;
+  color: var(--muted-foreground);
+}
+
+/* Copy button added to every sanitized code block (addCodeCopyButtons in markdown.ts).
+   Icon is a CSS mask (an inline lucide "copy" SVG) so it never depends on DOMPurify
+   keeping inline SVG markup. Hover-revealed, top-right, inside the pre's window bar. */
+.chat-md pre > .code-copy,
+.markdown-preview pre > .code-copy {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background-color: var(--card);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    color 0.12s ease,
+    background-color 0.12s ease;
+}
+.chat-md pre > .code-copy::after,
+.markdown-preview pre > .code-copy::after {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 13px;
+  background-color: currentColor;
+  -webkit-mask: var(--copy-mask) center / contain no-repeat;
+  mask: var(--copy-mask) center / contain no-repeat;
+  --copy-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20width='14'%20height='14'%20x='8'%20y='8'%20rx='2'/%3E%3Cpath%20d='M4%2016c-1.1%200-2-.9-2-2V4c0-1.1.9-2%202-2h10c1.1%200%202%20.9%202%202'/%3E%3C/svg%3E");
+}
+.chat-md pre:hover > .code-copy,
+.markdown-preview pre:hover > .code-copy,
+.chat-md pre > .code-copy:focus-visible,
+.markdown-preview pre > .code-copy:focus-visible {
+  opacity: 1;
+}
+.chat-md pre > .code-copy:hover,
+.markdown-preview pre > .code-copy:hover {
+  color: var(--foreground);
+  background-color: var(--accent);
+}
+.chat-md a {
+  color: var(--info-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.file-link {
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+a.ref-link {
+  --ref-accent: var(--info-ink);
+  color: var(--ref-accent);
+  text-decoration: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  font-weight: 500;
+  white-space: nowrap;
+  padding: 0px 4px 1px 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ref-accent) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ref-accent) 28%, transparent);
+}
+a.ref-link:hover {
+  background: color-mix(in srgb, var(--ref-accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--ref-accent) 45%, transparent);
+  text-decoration: none;
+}
+/* Kind icon: currentColor through an SVG mask (same technique as .code-copy),
+   so it follows the accent in both themes. Default (and issues): circle-dot. */
+a.ref-link::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 3px;
+  vertical-align: -1.5px;
+  background-color: currentColor;
+  -webkit-mask: var(--ref-icon-mask) center / contain no-repeat;
+  mask: var(--ref-icon-mask) center / contain no-repeat;
+  /* lucide circle-dot */
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Ccircle%20cx='12'%20cy='12'%20r='2'%20fill='black'/%3E%3C/svg%3E");
+}
+/* Resolved issue refs replace the old generic dot with the issue's LIVE stage.
+   The geometry follows StatusGlyph, including each distinct closed outcome. */
+a.ref-link--issue[data-issue-status]::before {
+  background-color: var(--ref-status-color, currentColor);
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2014%2014'%20fill='none'%20stroke='black'%20stroke-width='1.6'%3E%3Ccircle%20cx='7'%20cy='7'%20r='6'/%3E%3C/svg%3E");
+}
+a.ref-link--issue[data-issue-status="proposed"] {
+  --ref-status-color: var(--proposal);
+}
+a.ref-link--issue[data-issue-status="backlog"] {
+  --ref-status-color: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
+}
+a.ref-link--issue[data-issue-status="backlog"]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2014%2014'%20fill='none'%20stroke='black'%20stroke-width='1.6'%20stroke-dasharray='2.2%202.2'%3E%3Ccircle%20cx='7'%20cy='7'%20r='6'/%3E%3C/svg%3E");
+}
+a.ref-link--issue[data-issue-status="planning"] {
+  --ref-status-color: var(--muted-foreground);
+}
+a.ref-link--issue[data-issue-status="in_progress"] {
+  --ref-status-color: rgb(59 130 246);
+}
+a.ref-link--issue[data-issue-status="in_progress"]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2014%2014'%3E%3Ccircle%20cx='7'%20cy='7'%20r='6'%20fill='none'%20stroke='black'%20stroke-width='1.6'/%3E%3Cpath%20d='M7%207L7%203.8A3.2%203.2%200%200%201%209.77%208.6Z'/%3E%3C/svg%3E");
+}
+a.ref-link--issue[data-issue-status="review"] {
+  --ref-status-color: rgb(14 165 233);
+}
+a.ref-link--issue[data-issue-status="review"]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2014%2014'%3E%3Ccircle%20cx='7'%20cy='7'%20r='6'%20fill='none'%20stroke='black'%20stroke-width='1.6'/%3E%3Cpath%20d='M7%207L7%203.8A3.2%203.2%200%201%201%204.23%208.6Z'/%3E%3C/svg%3E");
+}
+a.ref-link--issue[data-issue-status="done"] {
+  --ref-status-color: var(--success);
+}
+a.ref-link--issue[data-issue-status="done"]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cdefs%3E%3Cmask%20id%3D%22m%22%3E%3Crect%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M4.5%207.2%206.3%209l3.2-3.6%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%226%22%20fill%3D%22black%22%20mask%3D%22url%28%23m%29%22%2F%3E%3C%2Fsvg%3E");
+}
+/* Closed outcomes share the muted status colour and keep distinct marks. */
+a.ref-link--issue:is(
+  [data-issue-status="cancelled"],
+  [data-issue-status="duplicate"],
+  [data-issue-status="superseded"]
+) {
+  --ref-status-color: var(--muted-foreground);
+}
+a.ref-link--issue[data-issue-status="cancelled"]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cdefs%3E%3Cmask%20id%3D%22m%22%3E%3Crect%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M5%205l4%204M9%205l-4%204%22%20stroke%3D%22black%22%20stroke-width%3D%221.55%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%226%22%20fill%3D%22black%22%20mask%3D%22url%28%23m%29%22%2F%3E%3C%2Fsvg%3E");
+}
+a.ref-link--issue[data-issue-status="duplicate"]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cdefs%3E%3Cmask%20id%3D%22m%22%3E%3Crect%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M4.3%209.1V5.2a.95.95%200%200%201%20.95-.95h3.9%22%20stroke%3D%22black%22%20stroke-width%3D%221.25%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%225.9%22%20y%3D%225.9%22%20width%3D%224.1%22%20height%3D%224.1%22%20rx%3D%221.05%22%20fill%3D%22black%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%226%22%20fill%3D%22black%22%20mask%3D%22url%28%23m%29%22%2F%3E%3C%2Fsvg%3E");
+}
+a.ref-link--issue[data-issue-status="superseded"]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cdefs%3E%3Cmask%20id%3D%22m%22%3E%3Crect%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M4.4%207h4.5M7.1%205.2%208.9%207l-1.8%201.8%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%226%22%20fill%3D%22black%22%20mask%3D%22url%28%23m%29%22%2F%3E%3C%2Fsvg%3E");
+}
+
+a.ref-link--issue:not([data-issue-status]),
+a.ref-link--issue[data-issue-status=""] {
+  --ref-accent: var(--muted-foreground);
+}
+/* …and it says so, rather than only going quiet: a ring carrying a question
+   mark, matching `UnknownRefGlyph`. The old fallback here was the generic
+   circle-dot, which is the shape a ref wears when nothing is known about its
+   KIND — a reader had only the grey to tell "not received yet" from a muted
+   stage, and backlog is muted too. */
+a.ref-link--issue:not([data-issue-status])::before,
+a.ref-link--issue[data-issue-status=""]::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2014%2014'%20fill='none'%20stroke='black'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='7'%20cy='7'%20r='6'%20stroke-width='1.6'/%3E%3Cpath%20d='M5.3%205.0a1.75%201.75%200%200%201%203.4%200.58c0%201.17-1.75%201.75-1.75%201.75'%20stroke-width='1.5'/%3E%3Ccircle%20cx='7'%20cy='9.7'%20r='0.85'%20fill='black'%20stroke='none'/%3E%3C/svg%3E");
+}
+/* Availability is independent of workflow stage. Archived refs retain their
+   stage glyph but quiet the chip; deleted and unavailable refs use the unknown
+   glyph above, with deletion carrying a restrained destructive tint. */
+a.ref-link--issue[data-issue-availability="archived"] {
+  --ref-accent: var(--muted-foreground);
+}
+a.ref-link--issue[data-issue-availability="deleted"] {
+  --ref-accent: color-mix(in srgb, var(--destructive) 65%, var(--muted-foreground));
+}
+a.ref-link--issue[data-issue-availability="unavailable"] {
+  --ref-accent: var(--muted-foreground);
+}
+/* Session refs (POD-13-A / POD-DRAFT-3): lucide terminal. */
+a.ref-link--session::before {
+  --ref-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20x2='20'%20y1='19'%20y2='19'/%3E%3C/svg%3E");
+}
+.chat-md blockquote {
+  border-left: 2px solid color-mix(in oklab, var(--border) 85%, var(--foreground));
+  margin: 1em 0;
+  padding-left: 13px;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.chat-md blockquote > :is(p, ul, ol):first-child {
+  margin-top: 0;
+}
+.chat-md blockquote > :is(p, ul, ol):last-child {
+  margin-bottom: 0;
+}
+/* A markdown table can be wider than the reading column, and a table that
+   overflows its pane pushes the whole feed sideways. It scrolls inside itself
+   instead — the one place in the chat body licensed to have its own scrollport,
+   for the same reason a code block has one. */
+.chat-md table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin: 1em 0;
+}
+/* COLUMNS SIZE BY THEIR WORDS, NOT BY THEIR LETTERS (POD-7564). `.chat-md`
+   breaks anywhere so a long path never pushes the feed sideways, but a table
+   cell that inherits that has a minimum width of ONE GLYPH. Auto layout then
+   paid the long columns first and left a row-label column one letter wide
+   ("S / o / c / k / et / s"). A cell breaks only between words, so its floor
+   is its longest word, and a cell that still cannot fit makes the table
+   scroll, never crush. Headers wrap like any other cell: a nowrap header
+   claimed its whole sentence as one unbreakable line and starved the rest. */
+.chat-md th,
+.chat-md td {
+  border: 1px solid var(--border);
+  padding: 5px 10px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  /* A floor for many-column tables: past the pane they scroll, and a prose
+     column at its bare longest word would stack one word per line. */
+  min-width: 5em;
+}
+/* Code is the exception: a path or hash is one "word" as long as the pane,
+   and as a floor it took the table's whole width and crushed the prose
+   column beside it. It may break anywhere; the column floor keeps it legible. */
+.chat-md :is(th, td) code {
+  overflow-wrap: anywhere;
+}
+.chat-md th {
+  background: var(--muted);
+  font-weight: 600;
+  text-wrap: balance;
+}
+/* An empty corner cell makes the first column row labels (a comparison
+   table). They read as headings for their row, and get a wider floor so a
+   label like "Sockets per app and per machine" sets as a phrase. */
+.chat-md table:has(> thead > tr > th:first-child:empty) td:first-child {
+  min-width: 8em;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+/* Firefox-snoozed-tab look: hibernated panels read as parked, not dead. Keyed on
+   the `.parked` marker (not the dot colour) so the dot can keep showing the last
+   agent state — a hibernated agent waiting on you still reads as needs-attention.
+   Adjacent-sibling on the worker label covers every row type (sidebar, tab strip,
+   mobile picker/menu) uniformly. */
+/* ITALIC MEANS ONE THING: "this tab is temporary" (POD-725). It used to mean
+   two — a preview tab, and any hibernated session — so a permanent tab on a
+   parked session read as temporary and the preview idiom stopped carrying
+   information. Hibernation keeps the dim and the parked dot, which is the pair
+   that already distinguished it before italic was borrowed. */
+.dot.parked + .worker-label .worker-name {
+  opacity: 0.55;
+}
+
+/* Rendered markdown preview (.md panels) — a READING surface, not chrome, and the
+   one place in the app that deliberately steps off the 12px instrument scale. Set
+   the way iA Writer sets a document: a measured column of ~88 characters, generous
+   leading, a full blank line between paragraphs, and rules instead of boxes. Scoped
+   so it never touches chat/markdown surfaces. Theme tokens throughout; no signal
+   hues (The Signal Rule) — a document is never asking anything of the operator. */
+.markdown-preview {
+  /* The single knob: how wide the text column may run — ~88 characters of Geist
+     at the size below. Expressed in em so it tracks font-size (`ch` measures the
+     "0" glyph, which is far wider than the average letter in a proportional face
+     and lands the column near 110 characters). */
+  --md-measure: 44.2em;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--foreground);
+  /* Percentage side padding collapses gracefully in split mode without a
+     container query — it resolves against the pane, not the viewport. */
+  padding: 2.25rem clamp(1rem, 5%, 2rem) 4rem;
+}
+/* The measure lives on the per-block wrapper, not the scroller, so the column
+   centres while the scrollbar stays pinned to the panel edge. `.md-block` has no
+   padding or border, so child margins still collapse through it — the vertical
+   rhythm below is written assuming that. */
+.markdown-preview > .md-block {
+  max-width: var(--md-measure);
+  margin-inline: auto;
+  scroll-margin-top: 0;
+}
+/* Tables use the pane instead of the prose measure. If their columns need more
+   room, scroll this block sideways without moving the rest of the document. */
+.markdown-preview > .md-block:has(> table) {
+  max-width: none;
+  overflow-x: auto;
+}
+.markdown-preview > .md-block:first-child > :first-child {
+  margin-top: 0;
+}
+.markdown-preview > .md-block:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-preview p {
+  margin: 0 0 1.05em;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+/* Headings tighten their own leading and take their air from ABOVE — the gap
+   before a section is what makes a long document scannable. */
+.markdown-preview :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.markdown-preview h1 {
+  font-size: 1.6em;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  margin: 1.8em 0 0.55em;
+}
+.markdown-preview h2 {
+  font-size: 1.25em;
+  font-weight: 650;
+  letter-spacing: -0.008em;
+  margin: 2em 0 0.5em;
+}
+.markdown-preview h3 {
+  font-size: 1.06em;
+  font-weight: 650;
+  margin: 1.7em 0 0.45em;
+}
+.markdown-preview h4 {
+  font-size: 1em;
+  font-weight: 650;
+  margin: 1.5em 0 0.4em;
+}
+.markdown-preview :is(h5, h6) {
+  font-size: 0.95em;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  margin: 1.4em 0 0.35em;
+}
+.markdown-preview strong {
+  font-weight: 640;
+}
+
+/* Lists stay internally tight and take paragraph-sized air as a whole, so a list
+   reads as one unit rather than a stack of stranded lines. */
+.markdown-preview ul,
+.markdown-preview ol {
+  margin: 0 0 1.05em;
+  padding-left: 1.4em;
+}
+/* Tailwind's preflight strips list markers globally; a document needs them back. */
+.markdown-preview ul {
+  list-style: disc outside;
+}
+.markdown-preview ol {
+  list-style: decimal outside;
+}
+.markdown-preview ul ul {
+  list-style-type: circle;
+}
+.markdown-preview ul ul ul {
+  list-style-type: square;
+}
+.markdown-preview li {
+  margin: 0.35em 0;
+  overflow-wrap: break-word;
+}
+.markdown-preview li::marker {
+  color: var(--muted-foreground);
+}
+/* A task item's checkbox IS its marker — hang it in the marker slot so checked
+   and bulleted items share one text edge. */
+.markdown-preview li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.4em;
+}
+.markdown-preview li > :is(ul, ol) {
+  margin: 0.35em 0 0.15em;
+}
+.markdown-preview li > p {
+  margin: 0 0 0.5em;
+}
+.markdown-preview li > p:last-child {
+  margin-bottom: 0;
+}
+
+/* :not(.ref-link) so ref chips keep their own chip treatment — a bare
+   `.markdown-preview a` ties on specificity and would force an underline back on. */
+.markdown-preview a:not(.ref-link) {
+  color: var(--attention);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: color-mix(in srgb, var(--primary) 45%, transparent);
+}
+.markdown-preview a:not(.ref-link):hover {
+  text-decoration-color: currentColor;
+}
+
+.markdown-preview code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.86em;
+}
+.markdown-preview :not(pre) > code {
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
+  padding: 0.12em 0.36em;
+  border-radius: 4px;
+  overflow-wrap: break-word;
+}
+.markdown-preview pre {
+  position: relative;
+  background: var(--muted);
+  padding: 0.9em 1.05em;
+  border-radius: 6px;
+  overflow: auto;
+  margin: 1.5em 0;
+  line-height: 1.6;
+}
+.markdown-preview blockquote {
+  border-left: 2px solid var(--border);
+  padding-left: 1.1em;
+  color: var(--muted-foreground);
+  margin: 1.5em 0;
+}
+.markdown-preview blockquote > :last-child {
+  margin-bottom: 0;
+}
+.markdown-preview hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 2.6em 0;
+}
+
+/* Horizontal rules only, flush left — a grid of boxes reads as a spreadsheet;
+   ruled rows read as part of the document. */
+.markdown-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5em 0;
+  font-size: 0.95em;
+  line-height: 1.55;
+}
+.markdown-preview :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  min-width: 12rem;
+  padding: 0.5em 0.75em;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown-preview :is(th, td):first-child {
+  padding-left: 0;
+}
+.markdown-preview th {
+  font-weight: 600;
+  color: var(--muted-foreground);
+  border-bottom-color: var(--border);
+}
+.markdown-preview tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdown-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 5px;
+  margin: 0.4em 0;
+}
+.markdown-preview input[type="checkbox"] {
+  margin-right: 0.45em;
+  vertical-align: -0.08em;
+  accent-color: var(--muted-foreground);
+}
+
+/* Calm reading lifts a Markdown document out of the workspace without
+   replacing it (POD-2322). The document gets a full-height column at reading
+   width and a reading step of its own (18.5px/1.7 against the panel's 15/1.75),
+   so it reads as a different mode rather than the same preview in a box. The
+   shell stays behind it as place-memory, dimmed and blurred enough that its
+   live data cannot compete with the prose.
+
+   On a window wide enough for the margins to hold something (1100px), the left
+   one carries the document's outline and the right one the time left. They sit
+   on the scrim, which is dark in both themes, so their ink is a fixed light
+   rather than a theme token. Narrower, they drop out and a hairline under the
+   header carries the progress instead. */
+.calm-reader-layer {
+  --calm-column: 48rem;
+  --calm-margin-gap: 2rem;
+  --calm-margin-ink: rgb(255 255 255 / 70%);
+  --calm-margin-strong: #ffffff;
+  --calm-margin-track: rgb(255 255 255 / 18%);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  background: color-mix(in oklab, black 62%, transparent);
+  backdrop-filter: blur(7px) saturate(0.4);
+  outline: none;
+  animation: calm-reader-fade 180ms ease-out both;
+}
+
+.calm-reader-sheet {
+  display: flex;
+  width: min(100%, var(--calm-column));
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--background) 97%, var(--muted));
+  border-inline: 1px solid color-mix(in oklab, var(--border) 78%, transparent);
+  box-shadow: 0 0 120px rgb(0 0 0 / 40%);
+  animation: calm-reader-arrive 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.calm-reader-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.55rem 0.35rem 0.9rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 68%, transparent);
+  color: var(--muted-foreground);
+}
+
+.calm-reader-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.calm-reader-heading svg {
+  color: color-mix(in oklab, var(--foreground) 58%, var(--muted-foreground));
+}
+
+.calm-reader-path {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--shell-type-micro);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calm-reader-header > :nth-child(3) {
+  justify-self: end;
+}
+
+.calm-reader-hairline {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: var(--calm-progress, 0%);
+  height: 2px;
+  background: color-mix(in oklab, var(--primary) 80%, transparent);
+}
+
+/* The measure lives on `.md-block` and is written in em, so it tracks the
+   larger size: 35em is about 68 characters of Geist here. */
+.calm-reader-document {
+  --md-measure: 35em;
+  font-size: 18.5px;
+  line-height: 1.7;
+  padding: clamp(2.5rem, 7vh, 3.5rem) clamp(1.25rem, 7%, 3.75rem) 30vh;
+}
+
+/* Focused on open, and a heading on an outline jump, so the keyboard pages on
+   from there. Neither is a control the reader chose, so neither draws a ring;
+   the outline's own highlight shows where the jump landed. */
+.calm-reader-document:focus,
+.calm-reader-document :is(h2, h3):focus {
+  outline: none;
+}
+
+.calm-reader-document h1 {
+  font-size: 1.85em;
+  letter-spacing: -0.02em;
+}
+
+/* ── The margins ─────────────────────────────────── */
+.calm-reader-outline,
+.calm-reader-progress {
+  position: absolute;
+  top: 6.25rem;
+  display: none;
+}
+
+.calm-reader-outline {
+  right: calc(50% + var(--calm-column) / 2 + var(--calm-margin-gap));
+  width: min(15rem, calc(50% - var(--calm-column) / 2 - var(--calm-margin-gap) * 1.5));
+  max-height: calc(100% - 8.25rem);
+  overflow-y: auto;
+  scrollbar-width: none;
+  text-align: right;
+}
+
+.calm-reader-margin-label {
+  display: block;
+  padding: 0 0.7rem 0.5rem;
+  color: var(--calm-margin-ink);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--shell-type-micro);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.calm-reader-outline button {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.7rem;
+  color: var(--calm-margin-ink);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: right;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  border-radius: 6px;
+  transition: color 160ms ease;
+}
+
+.calm-reader-outline button[data-level="3"] {
+  padding-right: 1.4rem;
+  font-size: 12px;
+}
+
+.calm-reader-outline button:hover {
+  color: var(--calm-margin-strong);
+}
+
+.calm-reader-outline button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.calm-reader-outline button[aria-current="location"] {
+  color: var(--calm-margin-strong);
+  font-weight: 550;
+  border-radius: 0;
+  box-shadow: inset -2px 0 0 var(--primary);
+}
+
+.calm-reader-progress {
+  left: calc(50% + var(--calm-column) / 2 + var(--calm-margin-gap));
+  flex-direction: column;
+  gap: 0.6rem;
+  color: var(--calm-margin-ink);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calm-reader-track {
+  position: relative;
+  width: 2px;
+  height: 11rem;
+  border-radius: 2px;
+  background: var(--calm-margin-track);
+}
+
+.calm-reader-track::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--calm-progress, 0%);
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.calm-reader-time {
+  color: var(--calm-margin-strong);
+  font-size: 12px;
+}
+
+@media (min-width: 1100px) {
+  .calm-reader-outline {
+    display: block;
+  }
+  .calm-reader-progress {
+    display: flex;
+  }
+  .calm-reader-hairline {
+    display: none;
+  }
+}
+
+@keyframes calm-reader-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes calm-reader-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .calm-reader-sheet {
+    border: 0;
+  }
+  .calm-reader-header {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr) max-content;
+  }
+  .calm-reader-document {
+    font-size: 17px;
+    padding-top: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calm-reader-layer,
+  .calm-reader-sheet {
+    animation: none;
+  }
+  .calm-reader-outline button {
+    transition: none;
+  }
+}

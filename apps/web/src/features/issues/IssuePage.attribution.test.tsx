@@ -1,3 +1,4 @@
+import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import '@/test-support/mock-core-store-handle'
 // POD-3911: exercise the real pool after the provider-free action fixture.
 import '@/test-support/mock-pool-fixture'
@@ -78,7 +79,10 @@ const show = (over: Parameters<typeof makeIssue>[0]) => {
     sessions: [],
   })
   const issue = allIssueViewModels(world.current.replica)[0]!
-  render(<IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />)
+  render(
+    <IssuePage issue={issue} orderedIds={[issue.id]} onBack={vi.fn()} onNavigate={vi.fn()} />,
+    { wrapper: ConfirmProvider },
+  )
 }
 
 describe('the needs-human banner asks for a PERSON', () => {

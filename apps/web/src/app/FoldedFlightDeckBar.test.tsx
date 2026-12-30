@@ -104,11 +104,11 @@ describe('folded Flight Deck', () => {
     expect(count.textContent).toBe('1/5')
     // The gauge's full sentence survives on the count's label and tooltip.
     // Both in-progress children have no crew: the root's crew belongs to the root,
-    // so the task state words correctly classify those children as waiting.
+    // so the task state words correctly classify those children as idle.
     expect(count.getAttribute('aria-label')).toContain(
-      '1 of 5 tasks done, 0 working, 2 waiting, 2 to do',
+      '1 of 5 tasks done, 0 working, 2 idle, 2 to do',
     )
-    expect(count.getAttribute('title')).toBe('1 of 5 tasks done, 0 working, 2 waiting, 2 to do')
+    expect(count.getAttribute('title')).toBe('1 of 5 tasks done, 0 working, 2 idle, 2 to do')
 
     // No identity chip, tick gauge or foot stacks on the closed rail.
     expect(screen.queryByTestId('issue-id-square')).toBeNull()
@@ -121,11 +121,11 @@ describe('folded Flight Deck', () => {
     expect(onExpand).toHaveBeenCalledTimes(2)
   })
 
-  it('reports a zero-agent review root as waiting', async () => {
+  it('reports a zero-agent review root as idle', async () => {
     await mount(vi.fn(), { stages: [], stage: 'review', crew: [] })
 
     const count = screen.getByTestId('flight-deck-gauge')
-    expect(count.getAttribute('aria-label')).toContain('1 waiting')
+    expect(count.getAttribute('aria-label')).toContain('1 idle')
     expect(count.getAttribute('aria-label')).not.toContain('underway')
   })
 

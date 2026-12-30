@@ -70,6 +70,7 @@ import {
   E2E_IDENTITY_MACHINE_ID,
   E2E_LONG_IDENTITY_EMAIL,
 } from './account-identity-fixture'
+import { baselineStories, createBaselineRepos, seedBaseline } from './baseline-fixture'
 import { writeCodexStartupFixture } from './codex-fixture'
 import {
   applyHarnessEnv,
@@ -170,6 +171,16 @@ function resolveHarnessParentBranch(repoRoot: string): string {
 reapStaleHarnessDirs()
 const { stateDir, env: harnessChildEnv } = applyHarnessEnv(PORT)
 
+/**
+ * PODIUM_E2E_BASELINE=1 replaces this repo and the scratch repo with invented projects and
+ * agents in every state, for design review. PODIUM_E2E_BASELINE_EMPTY=1 registers nothing.
+ */
+const BASELINE = process.env.PODIUM_E2E_BASELINE === '1'
+const BASELINE_EMPTY = process.env.PODIUM_E2E_BASELINE_EMPTY === '1'
+const BASELINE_REPOS = BASELINE
+  ? createBaselineRepos(process.env.PODIUM_E2E_BASELINE_ROOT ?? join(stateDir, '..', 'src'))
+  : []
+
 // Keep the scratch repo inside this run's owned root. Its basename stays stable
 // so existing sidebar assertions can identify it, while the parent path is unique.
 const SCRATCH_REPO = harnessScratchRepo(PORT)
@@ -211,7 +222,10 @@ const E2E_FEATURES = {
 }
 writeFileSync(
   join(stateDir, 'config.json'),
-  JSON.stringify({ mode: 'all-in-one', features: E2E_FEATURES }),
+  JSON.stringify({
+    ...(process.env.PODIUM_E2E_BASELINE_SETUP === '1' ? {} : { mode: 'all-in-one' }),
+    features: E2E_FEATURES,
+  }),
 )
 
 // shell -> real shell (wide output for reflow tests); everything else -> keyecho jig.
@@ -344,6 +358,17 @@ const launch = (kind: AgentKind, requested: LaunchOptions): LaunchSpec => {
     }
     return withHarnessChildEnv(spec)
   }
+  if (BASELINE) {
+    const agent = fileURLToPath(new URL('./baseline-agent.ts', import.meta.url))
+    const spec = agentLaunchCommand(kind, requested)
+    const told = baselineStories.get(requested.cwd ?? '')
+    return withHarnessChildEnv({
+      ...spec,
+      cmd: process.execPath,
+      args: [agent, ...spec.args],
+      ...(told ? { env: { ...spec.env, PODIUM_BASELINE_STORY: told } } : {}),
+    })
+  }
   // A launch-time fixture, so the phone never has to type or refit to create
   // scrollback or repair an idle terminal after returning (POD-8806).
   if (requested.initialPrompt === TERMINAL_REOPEN_PROMPT) {
@@ -389,7 +414,9 @@ const startHarnessServer = async (): Promise<Awaited<ReturnType<typeof startServ
   await machines.changeAssignment(machineId, { server: true, agentExecution: true }, 'e2e-harness')
   const store = started.registry.sessionStore
   await store.machines.setMachineOwner(machineId, await firstAdminMemberId(store))
-  for (const path of [REPO_ROOT, SCRATCH_REPO]) await store.repos.addRepo(path, machineId)
+  const registered = BASELINE ? BASELINE_REPOS : BASELINE_EMPTY ? [] : [REPO_ROOT, SCRATCH_REPO]
+  for (const path of registered) await store.repos.addRepo(path, machineId)
+  if (BASELINE || BASELINE_EMPTY) await store.machines.renameMachine(machineId, 'studio')
   // issues.create with startNow cuts the session worktree from the settings'
   // defaultParentBranch ('main'). A lane checkout is detached with no `main`
   // ref, so that cut fails with `fatal: invalid reference: main`. Seed the
@@ -399,7 +426,7 @@ const startHarnessServer = async (): Promise<Awaited<ReturnType<typeof startServ
     ...settings,
     gitWorkflow: {
       ...settings.gitWorkflow,
-      defaultParentBranch: resolveHarnessParentBranch(REPO_ROOT),
+      defaultParentBranch: BASELINE ? 'main' : resolveHarnessParentBranch(REPO_ROOT),
     },
   })
   if (!REAL_AGENTS) {
@@ -635,6 +662,7 @@ const daemonOptions: Parameters<typeof startDaemon>[0] = {
   workerClient: inlineWorkerClient(),
 }
 let daemon = await startDaemon(daemonOptions)
+if (BASELINE) await seedBaseline(server, hostMachineId(), stateDir, BASELINE_REPOS)
 const QUEUE_POSITION_ISSUE_TITLE = 'POD-2920 A1b production queue'
 if (process.env.PODIUM_E2E_QUEUE_POSITION === '1') {
   const issue = await server.registry.services.issues.crud.create(

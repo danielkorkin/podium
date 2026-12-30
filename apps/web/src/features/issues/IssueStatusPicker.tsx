@@ -292,7 +292,7 @@ export function IssueStatusMenuContent({
             <StatusGlyph status={entry.status} size={12} decorative />
             <span className="min-w-0 flex-1 truncate">{entry.label}</span>
             {current === entry.value && (
-              <Check className="ml-auto size-3 flex-none text-text-faint" aria-hidden="true" />
+              <Check className="ml-auto size-3 flex-none text-text-dim" aria-hidden="true" />
             )}
           </DropdownMenuItem>
         </Fragment>

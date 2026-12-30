@@ -175,7 +175,7 @@ export const RightDock = observer(function RightDock({
             (active ? (
               <WorktreeFileTree key={active.cwd} root={active.cwd} machineId={active.machineId} />
             ) : (
-              <div className="p-3 text-xs text-muted-foreground/70">No active session.</div>
+              <div className="p-3 text-xs text-text-dim">No active session.</div>
             ))}
           {tab === 'git' &&
             (active ? (
@@ -187,7 +187,7 @@ export const RightDock = observer(function RightDock({
                 issue={shown(dock?.gitIssue)}
               />
             ) : (
-              <div className="p-3 text-xs text-muted-foreground/70">No active session.</div>
+              <div className="p-3 text-xs text-text-dim">No active session.</div>
             ))}
           {tab === 'mail' &&
             (active ? (
@@ -197,7 +197,7 @@ export const RightDock = observer(function RightDock({
                 issueId={shown(dock?.mailIssueId)}
               />
             ) : (
-              <div className="p-3 text-xs text-muted-foreground/70">No active session.</div>
+              <div className="p-3 text-xs text-text-dim">No active session.</div>
             ))}
           {tab === 'issue' &&
             (active ? (
@@ -219,7 +219,7 @@ export const RightDock = observer(function RightDock({
             (active ? (
               <DockShellPanel key={active.cwd} cwd={active.cwd} machineId={active.machineId} />
             ) : (
-              <div className="p-3 text-xs text-muted-foreground/70">No active worktree.</div>
+              <div className="p-3 text-xs text-text-dim">No active worktree.</div>
             ))}
         </Suspense>
       </div>

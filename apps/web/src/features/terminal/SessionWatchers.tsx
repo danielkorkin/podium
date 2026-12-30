@@ -1,5 +1,3 @@
-
-
 import { useCurrentPrincipal, usePresenceRoom } from '@podium/client-core/react'
 import type { SessionId } from '@podium/model/browser'
 import { Bot, Users } from 'lucide-react'
@@ -54,9 +52,7 @@ export function SessionWatchers({ sessionId, view, className }: SessionWatchersP
         <Users
           size={12}
           aria-hidden="true"
-          className={cn(
-            presence.status === 'unknown' ? 'text-(--text-faint)' : 'text-(--label)',
-          )}
+          className={cn(presence.status === 'unknown' ? 'text-text-dim' : 'text-(--label)')}
         />
       ) : (
         <span className="inline-flex items-center">

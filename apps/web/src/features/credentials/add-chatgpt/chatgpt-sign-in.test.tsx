@@ -64,7 +64,7 @@ describe('Sign in with ChatGPT', () => {
   it('waiting: a machine of mine listens; the page opens and the screen waits for it', async () => {
     const commands = fakeServer({ via: 'machine' })
     const { openUrl } = show(commands)
-    expect((screen.getByRole('radio', { name: /On Desk/ }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole('radio', { name: /On Desk/ }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }))
     expect(await screen.findByText(/Waiting for you to finish signing in to ChatGPT/)).toBeTruthy()
     expect(commands.chatgptSignInStart.mutate).toHaveBeenCalledWith({ machineId: 'machine:desk' })
@@ -117,8 +117,8 @@ describe('Sign in with ChatGPT', () => {
     const commands = fakeServer({ via: 'paste' })
     show(commands, [])
     expect(
-      (screen.getByRole('radio', { name: /paste the address/ }) as HTMLInputElement).checked,
-    ).toBe(true)
+      screen.getByRole('radio', { name: /paste the address/ }).getAttribute('aria-checked'),
+    ).toBe('true')
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'My ChatGPT' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }))
     const field = await screen.findByLabelText('Address from the browser')

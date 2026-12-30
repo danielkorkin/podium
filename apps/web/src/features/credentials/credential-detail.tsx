@@ -197,7 +197,7 @@ export const CredentialDetail = observer(function CredentialDetail({
           </Row>
         )}
         {renewing && signInAgain && (
-          <div className="mt-2 mb-4 border-l-2 border-border-strong py-2 pl-4">
+          <div className="mt-2 mb-4 rounded-lg border border-border bg-wash p-3">
             <ChatgptSignInSection
               deps={deps}
               credentialId={view.id}
@@ -207,7 +207,7 @@ export const CredentialDetail = observer(function CredentialDetail({
           </div>
         )}
         {renewing && renewable && isCredentialTypeId(view.type) && (
-          <div className="mt-2 mb-4 border-l-2 border-border-strong py-2 pl-4">
+          <div className="mt-2 mb-4 rounded-lg border border-border bg-wash p-3">
             <PasteForm
               mode={{ kind: 'renew', credentialId: view.id, type: view.type, label: view.label }}
               deps={deps}

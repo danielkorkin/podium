@@ -114,6 +114,71 @@ describe('NoticeTray', () => {
     expect(screen.getByTestId('notice-empty').textContent).toBe('Nothing needs you.')
   })
 
+  it('lists what needs me first, longest wait first, and never says nothing does meanwhile', () => {
+    const stamp = (minute: number) => `2026-11-12T23:${String(minute).padStart(2, '0')}:00.000Z`
+    const task = (id: string, patch: object = {}) => ({
+      kind: 'issue' as const,
+      id,
+      value: {
+        id,
+        seq: 1,
+        title: `Task ${id}`,
+        stage: 'in_progress',
+        audience: 'human',
+        repoPath: '/synthetic',
+        deps: [],
+        createdAt: stamp(0),
+        updatedAt: stamp(30),
+        ...patch,
+      } as never,
+    })
+    const agent = (phase: object) => ({
+      kind: 'session' as const,
+      id: 'agent',
+      value: {
+        sessionId: 'agent',
+        issueId: 'one',
+        title: 'Builder',
+        cwd: '/synthetic',
+        agentKind: 'claude-code',
+        status: 'live',
+        archived: false,
+        createdAt: stamp(0),
+        lastActiveAt: stamp(40),
+        agentState: phase,
+      } as never,
+    })
+    const asking = { phase: 'needs_user', since: stamp(40), need: { kind: 'question' } }
+    pool.apply({
+      type: 'replace',
+      rows: [task('one'), task('two', { type: 'decision' }), agent(asking)],
+    })
+    render(<NoticeTray />)
+    expect(count()).toBe('2')
+    expect(screen.getByTestId('notice-tray').getAttribute('aria-label')).toBe('Notices, 2 need you')
+    fireEvent.click(screen.getByTestId('notice-tray'))
+    expect(screen.queryByTestId('notice-empty')).toBeNull()
+    expect(screen.getAllByTestId('need-row').map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Needs you · decide'),
+      expect.stringContaining('Needs you · answer'),
+    ])
+
+    // Its row goes to the agent; a task that waits by itself opens its page.
+    fireEvent.click(screen.getAllByTestId('need-row')[1]!)
+    expect(h.actions.navigateToSession).toHaveBeenCalledWith('agent')
+    fireEvent.click(screen.getByTestId('notice-tray'))
+    fireEvent.click(screen.getAllByTestId('need-row')[0]!)
+    expect(h.actions.setOpenIssueId).toHaveBeenCalledWith('two')
+
+    act(() => {
+      pool.apply({
+        type: 'replace',
+        rows: [task('one'), agent({ phase: 'working', since: stamp(41) })],
+      })
+    })
+    expect(count()).toBeNull()
+  })
+
   it('opening a notice marks it read and goes to its task at the comment', async () => {
     pool.apply({ type: 'replace', rows: [row('a')] })
     render(<NoticeTray />)

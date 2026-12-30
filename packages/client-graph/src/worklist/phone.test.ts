@@ -188,7 +188,7 @@ describe('phone Work list desktop parity', () => {
 
   it('searches the current row word and finds matching tasks in other lanes without mixing them in', () => {
     const { phone } = fixture()
-    phone.setQuery('needs review')
+    phone.setQuery('needs you · review')
     expect(rows(phone)).toEqual(['pinned-ask'])
     phone.setQuery('nap')
     expect(rows(phone)).toEqual([])
@@ -326,7 +326,7 @@ it('uses the board title/ref matcher for both roots and children, retaining stat
   expect(rows(phone)).toContain('live')
   phone.setQuery('child title')
   expect(rows(phone)).toContain('beta-live')
-  phone.setQuery('needs review')
+  phone.setQuery('needs you · review')
   expect(rows(phone)).toContain('pinned-ask')
 })
 

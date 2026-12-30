@@ -29,9 +29,9 @@ const TONE_INK: Record<RowTone, string> = {
   idle: 'var(--muted-foreground)',
   settled: 'var(--muted-foreground)',
   done: 'var(--text-dim)',
-  closed: 'var(--text-faint)',
+  closed: 'var(--text-dim)',
   draft: 'var(--text-dim)',
-  error: 'var(--destructive)',
+  error: 'var(--destructive-ink)',
 }
 
 /** The tuck chip's box, shared by the chip and the meta slot it reserves. */
@@ -172,7 +172,7 @@ export function WorkRowShell({
   const reduceMotion = useReducedMotion()
   const ref = (
     <span
-      className="work-row-ref relative flex-none font-mono tabular-nums text-text-faint"
+      className="work-row-ref relative flex-none font-mono tabular-nums text-text-dim"
       data-testid="row-id-number"
     >
       {idLabel}
@@ -197,7 +197,7 @@ export function WorkRowShell({
         {onGripDown && (
           // Manual-sort grip (POD-168): the row's left inset, visible on hover.
           <span
-            className="shell-type-micro absolute inset-y-0 left-1 z-[1] flex w-2.5 cursor-grab select-none items-center justify-center text-transparent transition-colors duration-150 group-hover/row:text-text-faint"
+            className="shell-type-micro absolute inset-y-0 left-1 z-[1] flex w-2.5 cursor-grab select-none items-center justify-center text-transparent transition-colors duration-150 group-hover/row:text-text-dim"
             style={{ touchAction: 'none' }}
             data-testid="row-grip"
             aria-hidden="true"
@@ -241,7 +241,7 @@ export function WorkRowShell({
               )}
               <span
                 className={cn(
-                  'work-row-meta flex flex-none justify-end text-right font-mono tabular-nums text-text-faint',
+                  'work-row-meta flex flex-none justify-end text-right font-mono tabular-nums text-text-dim',
                   onTuck && 'invisible',
                 )}
                 data-testid="row-meta-column"
@@ -284,10 +284,10 @@ export function WorkRowShell({
                   {statusLine}
                 </span>
                 {statusTime && (
-                  <span className="flex flex-none items-center text-text-faint">{statusTime}</span>
+                  <span className="flex flex-none items-center text-text-dim">{statusTime}</span>
                 )}
                 {(gitStamp || statusExtra) && (
-                  <span className="work-row-facts min-w-0 flex-1 overflow-hidden text-ellipsis text-text-faint">
+                  <span className="work-row-facts min-w-0 flex-1 overflow-hidden text-ellipsis text-text-dim">
                     {gitStamp}
                     {statusExtra}
                   </span>

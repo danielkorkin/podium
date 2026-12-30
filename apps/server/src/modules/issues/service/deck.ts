@@ -11,9 +11,11 @@ import {
   leafTasks,
   resumeKey,
   rollUpTaskWords,
+  type SeatRole,
   type SeatWords,
   type SessionId,
   type SessionMeta,
+  seatRoleUnder,
   seatWords,
   type TaskWord,
   tallyTaskWords,
@@ -321,6 +323,24 @@ export async function readDecks(
   const seats = new Map<IssueId, IssueDeckSession[]>()
   const seatWordsOf = new Map<SessionId, SeatWords>()
   const connected = await store.deps.connectedMachines?.()
+  // The coordinator may sit on an ancestor or on a sub-task, so its liveness is
+  // read from every session's facts, not one row's seats. Only a boolean leaves.
+  const liveCoordinator = (id: IssueId): SessionId | null => {
+    const coordinator = rows.get(id)?.coordinatorSessionId
+    return coordinator != null && coordinatorLive(facts.get(coordinator)) ? coordinator : null
+  }
+  // POD-222: an agent that coordinates a task above the one it sits on is not
+  // its own delegate, so its asks reach the person (`seatRoleUnder`).
+  const roleAbove = (sessionId: SessionId, on: IssueId): SeatRole => {
+    const coordinators: SessionId[] = []
+    const seen = new Set<IssueId>()
+    for (let id: IssueId | null = on; id && !seen.has(id); id = rows.get(id)?.parentId ?? null) {
+      seen.add(id)
+      const live = liveCoordinator(id)
+      if (live) coordinators.push(live)
+    }
+    return coordinators.length > 0 ? seatRoleUnder(sessionId, coordinators) : 'delegate'
+  }
   for (const s of kept.values()) {
     if (!s.issueId || !admitted.has(s.issueId) || s.archived || s.agentKind === 'shell') continue
     const row = rows.get(s.issueId)
@@ -331,6 +351,8 @@ export async function readDecks(
       { ...s, reconnecting: isSessionReconnecting(s.status, machineOnline) },
       { issueClosed: store.isClosed(row), pendingInteractions: pending.get(s.sessionId) ?? 0 },
       coordinator,
+      undefined,
+      roleAbove(s.sessionId, s.issueId),
     )
     seatWordsOf.set(s.sessionId, words)
     const session: IssueDeckSession = {
@@ -374,12 +396,7 @@ export async function readDecks(
     children: workChildren,
     sessions: (id: IssueId) =>
       (seats.get(id) ?? []).map((s) => deckEntry(seatWordsOf, s.sessionId, 'seat words')),
-    // POD-2171: the coordinator may sit on an ancestor, so its liveness is read
-    // from every session's facts, not this row's seats. Only a boolean leaves.
-    coordinated: (id: IssueId) => {
-      const coordinator = rows.get(id)?.coordinatorSessionId
-      return coordinator != null && coordinatorLive(facts.get(coordinator))
-    },
+    coordinated: (id: IssueId) => liveCoordinator(id) !== null,
   }
   const words = new Map<IssueId, TaskWord>()
   for (const id of [...rootIds, ...proposalIds]) {

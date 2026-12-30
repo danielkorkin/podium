@@ -7,6 +7,7 @@ import { observer } from '@podium/client-graph/react'
 import type { AutomationId } from '@podium/model'
 import { machinePathBasename } from '@podium/model'
 import {
+  CalendarClock,
   ChevronDown,
   ChevronRight,
   CircleCheck,
@@ -18,14 +19,18 @@ import {
   SkipForward,
   Trash2,
 } from 'lucide-react'
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { useAutomationRunSession } from '@/app/automation-readers'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { EmptyState, InlineError, LoadingState } from '@/components/ui/states'
 import { Switch } from '@/components/ui/switch'
+import { TargetName } from '@/features/workflows/target-picker'
+import { useConfirm } from '@/lib/hooks/use-confirm'
 import { issueAgentLabel } from '@/lib/issue-agents'
 import { cn } from '@/lib/utils'
 import type { Automation, AutomationRun } from './AutomationsView'
@@ -65,9 +70,9 @@ function cardRights(a: Automation): {
 }
 
 /** Where the automation's session spawns: a repo, or the home directory. */
-function targetLabel(a: Automation): string {
-  if (a.targetSessionId) return `Session ${a.targetSessionId}`
-  return a.repoPath ? machinePathBasename(a.repoPath) : 'Global (home directory)'
+function targetLabel(a: Automation): ReactNode {
+  if (a.targetSessionId) return <TargetName kind="session" id={a.targetSessionId} />
+  return a.repoPath ? machinePathBasename(a.repoPath) : 'Home folder, no project'
 }
 
 const OUTCOME_LABELS: Record<AutomationRun['outcome'], string> = {
@@ -91,6 +96,7 @@ export function ScheduledSection({
   loading = false,
   error,
   onEdit,
+  onCreate,
   onError,
 }: {
   trpc: Trpc
@@ -98,8 +104,10 @@ export function ScheduledSection({
   loading?: boolean
   error: string
   onEdit: (automation: Automation) => void
+  onCreate: () => void
   onError: (message: string) => void
 }): JSX.Element {
+  const confirm = useConfirm()
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const mutate = (id: AutomationId, run: () => Promise<unknown>): void => {
@@ -112,30 +120,33 @@ export function ScheduledSection({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="flex items-center gap-1.5 font-medium text-[13px] text-foreground">
-          <Clock size={14} aria-hidden="true" /> Scheduled
+      <div>
+        <h3 className="flex items-center gap-1.5 type-primary font-medium text-text-strong">
+          <Clock size={14} aria-hidden="true" className="text-muted-foreground" /> Scheduled
         </h3>
-        <p className="text-[12px] text-muted-foreground">
-          Recurring and one-time agent tasks. Each run starts a fresh session or resumes one,
-          according to its configured session mode.
+        <p className="type-secondary text-pretty text-muted-foreground">
+          An agent starts at the time you pick, once or again and again.
         </p>
       </div>
 
-      {error && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-[12px] text-red-500">
-          {error}
-        </div>
-      )}
+      {error && <InlineError>{error}</InlineError>}
 
       {loading ? (
-        <p role="status" className="text-[12px] text-muted-foreground">
-          Loading scheduled automations…
-        </p>
+        <LoadingState size="sm" label="Loading scheduled automations…" />
       ) : automations.length === 0 ? (
-        <div className="rounded-md border border-border border-dashed bg-card px-3 py-4 text-center text-[12px] text-muted-foreground">
-          No scheduled automations yet. Create one with “New automation”.
-        </div>
+        <EmptyState
+          size="sm"
+          icon={<CalendarClock />}
+          title="No scheduled automations yet."
+          className="rounded-lg border border-border"
+          action={
+            <Button type="button" size="sm" variant="outline" onClick={onCreate}>
+              Schedule one
+            </Button>
+          }
+        >
+          For example: run all tests every night and file a task for each failure.
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-2">
           {automations.map((a) => (
@@ -147,23 +158,19 @@ export function ScheduledSection({
               onToggle={(enabled) =>
                 mutate(a.id, () => automationWrites(trpc).setEnabled.mutate({ id: a.id, enabled }))
               }
-              onRemove={() =>
-                mutate(a.id, () => automationWrites(trpc).remove.mutate({ id: a.id }))
-              }
+              onRemove={async () => {
+                const sure = await confirm({
+                  title: `Delete “${a.name}”?`,
+                  description: 'It won’t run again. Sessions it already started stay.',
+                  confirmLabel: 'Delete',
+                  destructive: true,
+                })
+                if (sure) mutate(a.id, () => automationWrites(trpc).remove.mutate({ id: a.id }))
+              }}
             />
           ))}
         </div>
       )}
-
-      <div className="mt-1 rounded-md border border-border bg-muted/40 px-3 py-2.5">
-        <div className="mb-1 font-medium text-[11px] text-muted-foreground uppercase tracking-wide">
-          Reactive automations
-        </div>
-        <p className="text-[12px] text-muted-foreground">
-          Event-triggered tasks (on merge to main, on a new issue…) are designed but not yet wired
-          to a runner. The composer shows the shape; creating one is disabled.
-        </p>
-      </div>
     </div>
   )
 }
@@ -190,7 +197,7 @@ const AutomationCard = observer(function AutomationCard({
     ? `Completed: ${formatTime(a.lastRunAt)}`
     : a.enabled
       ? `Next run: ${formatTime(a.nextRunAt)}`
-      : 'Disabled'
+      : 'Off'
   const modeSummary = a.targetSessionId
     ? 'Wake targeted session'
     : a.sessionMode === 'resume'
@@ -199,18 +206,13 @@ const AutomationCard = observer(function AutomationCard({
         ? 'Fresh session'
         : 'Fresh session per run'
   return (
-    <div
-      className={cn(
-        'rounded-md border border-border bg-card transition-colors',
-        !a.enabled && 'opacity-80',
-      )}
-    >
+    <div className="rounded-lg border border-border bg-card">
       <div className="flex items-center gap-3 px-3 py-2.5">
-        <button
-          data-pressable
-          type="button"
-          className="-ml-1 flex size-6 flex-none items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          aria-label={`${expanded ? 'Collapse' : 'Expand'} ${a.name} runs`}
+        <IconButton
+          size="xs"
+          className="-ml-1 text-muted-foreground"
+          label={`${expanded ? 'Collapse' : 'Expand'} ${a.name} runs`}
+          hint={expanded ? 'Hide runs' : 'Show runs'}
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >
@@ -219,10 +221,10 @@ const AutomationCard = observer(function AutomationCard({
           ) : (
             <ChevronRight size={14} aria-hidden="true" />
           )}
-        </button>
+        </IconButton>
         <span
           className={cn(
-            'flex size-8 flex-none items-center justify-center rounded-md bg-muted/60',
+            'flex size-8 flex-none items-center justify-center rounded-md bg-wash',
             a.enabled ? 'text-foreground' : 'text-muted-foreground',
           )}
         >
@@ -236,47 +238,50 @@ const AutomationCard = observer(function AutomationCard({
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users get the chevron button (aria-expanded), which this only duplicates for the mouse */}
         <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setExpanded((v) => !v)}>
           <div className="flex items-center gap-2">
-            <span className="truncate font-medium text-[13px] text-foreground">{a.name}</span>
-            <Badge variant="outline" className="font-normal">
+            <span
+              className={cn(
+                'truncate type-primary font-medium',
+                a.enabled ? 'text-text-strong' : 'text-muted-foreground',
+              )}
+            >
+              {a.name}
+            </span>
+            <Badge variant="outline" size="sm">
               {a.scheduleKind === 'once' ? 'One-off' : 'Recurring'}
             </Badge>
           </div>
-          <div className="truncate text-[12px] text-muted-foreground">
-            {scheduleSummary} — {targetLabel(a)}
+          <div className="truncate type-secondary text-muted-foreground">
+            {scheduleSummary} · {targetLabel(a)}
           </div>
-          <div className="truncate text-[11px] text-muted-foreground/70">
+          <div className="truncate type-secondary text-text-dim">
             {statusSummary} · {issueAgentLabel(a.agentKind)}
             {a.model !== 'auto' ? ` · ${a.model}` : ''} · {modeSummary}
           </div>
         </div>
-        <button
-          data-pressable
-          type="button"
-          className="flex size-7 flex-none items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-          aria-label={`Edit ${a.name}`}
-          title={rights.edit.allowed ? undefined : rights.edit.message}
-          disabled={busy || !rights.edit.allowed}
-          onClick={onEdit}
-        >
-          <Pencil size={14} aria-hidden="true" />
-        </button>
         <Switch
           checked={a.enabled}
           disabled={busy || completedOneOff || !rights.toggle.allowed}
           onCheckedChange={onToggle}
           aria-label={`${a.enabled ? 'Disable' : 'Enable'} ${a.name}`}
         />
-        <button
-          data-pressable
-          type="button"
-          className="flex size-7 flex-none items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-red-500 disabled:opacity-50"
-          aria-label={`Delete ${a.name}`}
-          title={rights.remove.allowed ? undefined : rights.remove.message}
-          disabled={busy || !rights.remove.allowed}
-          onClick={onRemove}
-        >
-          <Trash2 size={14} aria-hidden="true" />
-        </button>
+        <div className="flex flex-none items-center gap-0.5 text-muted-foreground">
+          <IconButton
+            label={`Edit ${a.name}`}
+            hint={rights.edit.allowed ? 'Edit' : rights.edit.message}
+            disabled={busy || !rights.edit.allowed}
+            onClick={onEdit}
+          >
+            <Pencil size={14} aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            label={`Delete ${a.name}`}
+            hint={rights.remove.allowed ? 'Delete' : rights.remove.message}
+            disabled={busy || !rights.remove.allowed}
+            onClick={onRemove}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+          </IconButton>
+        </div>
       </div>
       {expanded && <RunHistory automation={a} />}
     </div>
@@ -304,30 +309,15 @@ const RunHistory = observer(function RunHistory({
   const lastRun = runs[0]
   return (
     <div className="border-border border-t px-3 py-2">
-      <div className="mb-1 font-medium text-[11px] text-muted-foreground uppercase tracking-wide">
-        Recent runs
-      </div>
+      <div className="mb-1 type-secondary font-medium text-foreground">Recent runs</div>
       {history.error ? (
-        <div className="flex items-center gap-2 py-1 text-[12px] text-red-500">
-          <span role="alert" className="min-w-0 flex-1 truncate">
-            {history.error}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-6 flex-none px-2 text-[11px]"
-            onClick={() => void history.refresh()}
-          >
-            Try again
-          </Button>
-        </div>
+        <InlineError onRetry={() => void history.refresh()} className="py-1">
+          {history.error}
+        </InlineError>
       ) : history.pending && runs.length === 0 ? (
-        <div role="status" className="py-1 text-[12px] text-muted-foreground/70">
-          Loading runs…
-        </div>
+        <LoadingState inline label="Loading runs…" className="py-1" />
       ) : runs.length === 0 ? (
-        <div className="py-1 text-[12px] text-muted-foreground/70">No runs yet</div>
+        <div className="py-1 type-secondary text-muted-foreground">No runs yet</div>
       ) : (
         <ul className="flex flex-col">
           {runs.map((r) => (
@@ -336,7 +326,7 @@ const RunHistory = observer(function RunHistory({
         </ul>
       )}
       {lastRun?.detail && (
-        <p className="mt-1 truncate text-[11px] text-muted-foreground/70">{lastRun.detail}</p>
+        <p className="mt-1 type-secondary text-pretty text-muted-foreground">{lastRun.detail}</p>
       )}
     </div>
   )
@@ -354,18 +344,12 @@ const RunRow = observer(function RunRow({ run }: { run: AutomationRun }): JSX.El
   }
 
   return (
-    <li className="flex items-center gap-2 py-1 text-[12px]">
+    <li className="flex items-center gap-2 py-1 type-secondary">
       <RunOutcomeIcon outcome={run.outcome} />
       <span className="w-28 flex-none text-muted-foreground">{formatTime(run.firedAt)}</span>
       <span className="min-w-0 flex-1 truncate text-foreground">{OUTCOME_LABELS[run.outcome]}</span>
       {session && (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-6 flex-none px-2 text-[11px]"
-          onClick={open}
-        >
+        <Button type="button" size="xs" variant="ghost" className="flex-none" onClick={open}>
           Open session
         </Button>
       )}
@@ -377,7 +361,7 @@ function RunOutcomeIcon({ outcome }: { outcome: AutomationRun['outcome'] }): JSX
   if (outcome === 'spawned')
     return <CircleCheck size={14} aria-label="Spawned" className="flex-none text-success" />
   if (outcome === 'error')
-    return <CircleX size={14} aria-label="Failed" className="flex-none text-red-500" />
+    return <CircleX size={14} aria-label="Failed" className="flex-none text-destructive" />
   return (
     <SkipForward
       size={14}

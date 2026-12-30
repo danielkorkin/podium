@@ -38,7 +38,7 @@ export const BodyPending = observer(function BodyPending({
       aria-busy={!offline}
       aria-label={offline ? `The ${what} is not available offline` : `Loading the ${what}`}
       data-body-pending={offline ? 'offline' : 'loading'}
-      className={cn('text-[12.5px] text-muted-foreground/60', className)}
+      className={cn('text-[12.5px] text-text-dim', className)}
     >
       {offline ? 'Not available offline' : 'Loading…'}
     </p>
@@ -63,7 +63,7 @@ export function NotAvailable({
       role="status"
       aria-label={`${what[0]?.toUpperCase() ?? ''}${what.slice(1)}: not available`}
       data-body-pending="unavailable"
-      className={cn('text-[12.5px] text-muted-foreground/60', className)}
+      className={cn('text-[12.5px] text-text-dim', className)}
     >
       Not available
     </p>

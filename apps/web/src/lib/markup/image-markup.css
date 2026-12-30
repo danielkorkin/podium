@@ -121,7 +121,7 @@
 }
 .image-markup-error {
   margin: 0 0 8px;
-  color: var(--destructive);
+  color: var(--destructive-ink);
   font-size: 12px;
 }
 .image-markup-bar {

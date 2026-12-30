@@ -24,6 +24,7 @@ import {
   AgentToolServerId,
   AgentToolServerName,
   AgentToolVariable,
+  AppleBundleId,
   AssistantConnectionId,
   CidrRange,
   ContextComposition,
@@ -49,6 +50,7 @@ import {
   NewEffectId,
   NewIssueId,
   NewSessionId,
+  RegisterPushDeviceRequest,
   SavedPromptText,
   SessionConditionLive,
 } from '@podium/model'
@@ -112,6 +114,9 @@ export const SAMPLE_OVERRIDES = new Map<z.ZodTypeAny, SampleOverride>([
   [MessageId, () => 'msg_0190f2a4-7c1e-7d3a-9b5e-2f6c8d4a1e70'],
   // `cred_` + a UUID (credential management, plan Task 1): same reason.
   [CredentialId, () => 'cred_0190f2a4-7c1e-7d3a-9b5e-2f6c8d4a1e71'],
+  // A phone's push registration: Apple's tokens are hex, and their schema is private to its file.
+  [AppleBundleId, () => 'com.example.app'],
+  [RegisterPushDeviceRequest.shape.deviceToken.unwrap().unwrap(), () => 'ab'.repeat(32)],
   // A home's credential segment (credential management §10, Task 8): `cred_`
   // and a directory-safe tail; the path-derived "credentialId" fails it.
   [HomeCredentialId, () => 'cred_0190f2a4-7c1e-7d3a-9b5e-2f6c8d4a1e71'],

@@ -480,7 +480,7 @@ function ClaimRequest({
                 : 'Confirm that the phone shows these exact words:'}
             </p>
             <fieldset
-              className="mt-2 border-0 p-0 font-mono text-[18px] font-semibold tracking-tight text-foreground"
+              className="mt-2 border-0 p-0 font-mono type-title font-semibold tracking-tight text-foreground"
               aria-label={`Verification phrase: ${stage.phrase.join(' ')}`}
             >
               {stage.phrase.join(' · ')}

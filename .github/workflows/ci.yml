@@ -232,6 +232,8 @@ jobs:
       # address. Same cheap text-scan class as the NUL check, so it shares the job.
       - name: no e-mail addresses in committed evidence or fixtures
         run: bun run lint:public-emails
+      - name: no new off-scale sizes or colours in the web styles
+        run: bun run lint:web-style-tokens
 
   typecheck:
     runs-on: ubuntu-latest

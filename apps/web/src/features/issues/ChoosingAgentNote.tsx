@@ -1,13 +1,13 @@
 import { useCommands } from '@podium/client-core/react'
 import type { EffectModel } from '@podium/client-graph/models'
 import type { IssueId, SessionId } from '@podium/model/browser'
-import { LoaderCircle } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, useState } from 'react'
 import { toast } from 'sonner'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 
 /** A start of this task is waiting while my written rules are read (POD-12); it can be cancelled. */
 export const ChoosingAgentNote = observer(function ChoosingAgentNote({
@@ -63,7 +63,7 @@ const ChoosingAgent = observer(function ChoosingAgent({
       data-testid={words.id}
       className={`flex items-center gap-2 text-[12px] text-muted-foreground ${className}`}
     >
-      <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
+      <Spinner size={12} />
       <span role="status" className="min-w-0 flex-1">
         {cancelling ? words.cancelling : words.waiting}
       </span>

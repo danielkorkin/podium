@@ -1,5 +1,6 @@
-import { AlertCircle, LoaderCircle } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
+import { Spinner } from '@/components/ui/spinner'
 
 export function SetupError({ children }: { children: ReactNode }): JSX.Element {
   return (
@@ -27,10 +28,7 @@ export function SetupBusyOverlay({
         aria-live="polite"
         className="flex w-full max-w-[456px] items-start gap-[15px] rounded-[13px] bg-muted px-[22px] py-5 shadow-popover ring-1 ring-border-strong"
       >
-        <LoaderCircle
-          className="mt-0.5 size-[22px] flex-none animate-spin text-ring motion-reduce:animate-none"
-          aria-hidden="true"
-        />
+        <Spinner size={24} className="mt-0.5 flex-none" />
         <div>
           <p className="text-[15px] leading-[1.2] font-semibold text-foreground">{title}</p>
           <p className="mt-[7px] text-[13px] leading-[1.55] text-muted-foreground">{detail}</p>

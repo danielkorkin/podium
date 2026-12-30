@@ -168,7 +168,7 @@ describe('SessionContextMenu handoff (POD-821)', () => {
     open(meta({ agentKind: 'shell' }))
     const item = handoffItem()
     expect(item).toBeTruthy()
-    expect((item as HTMLButtonElement).disabled).toBe(true)
+    expect(item?.getAttribute('aria-disabled')).toBe('true')
     expect(item.textContent).toContain("Shell sessions can't be handed off")
   })
 
@@ -191,7 +191,7 @@ describe('SessionContextMenu handoff (POD-821)', () => {
     fireEvent.click(handoffItem())
     const row = screen.getByRole('menuitem', { name: /ludovico/ })
     expect(row.textContent).toContain('offline')
-    expect((row as HTMLButtonElement).disabled).toBe(true)
+    expect(row?.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(row)
     expect(handoffSession).not.toHaveBeenCalled()
   })

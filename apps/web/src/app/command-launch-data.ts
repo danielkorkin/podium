@@ -45,6 +45,7 @@ export function useCommandLaunchActions() {
       restoreIssue: commands.issues.restore,
       markSessionRead: commands.sessions.markRead,
       markSessionUnread: commands.sessions.markUnread,
+      navigateToSession: ui.navigateToSession,
       setPane: ui.setPane,
       setView: ui.setView,
       setSettingsTab: ui.setSettingsTab,

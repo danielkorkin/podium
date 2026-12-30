@@ -1,11 +1,11 @@
-import { childProgressOf } from '@podium/client-graph/lookup'
 import {
   ISSUE_STAGE_LABELS,
   rankedTaskStateSlots,
   taskAheadCount,
   taskStateWord,
 } from '@podium/client-core/values'
-import type { IssueStage } from '@podium/model/browser'
+import { epicProgressOf } from '@podium/client-graph/lookup'
+import type { IssueStage, NeedsYouReason } from '@podium/model/browser'
 import { issueDisplayRef } from '@podium/protocol'
 import type { IssueViewModel } from '@/app/store'
 import type { EpicProgress, IssuesDisplay } from './issues-display'
@@ -33,7 +33,7 @@ export function issueCardModel(issue: IssueViewModel): {
   dueLabel?: string
   estimateLabel?: string
 } {
-  const children = childProgressOf(issue)
+  const progress = epicProgressOf(issue)
   const dueLabel = issue.dueAt
     ? new Date(issue.dueAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : undefined
@@ -44,9 +44,7 @@ export function issueCardModel(issue: IssueViewModel): {
     needsHuman: issue.needsHuman,
     seqLabel: issueDisplayRef(issue),
     ...(issue.assignee ? { assignee: issue.assignee } : {}),
-    ...(children && children.childCount > 0
-      ? { subProgress: { done: children.childDoneCount, total: children.childCount } }
-      : {}),
+    ...(progress ? { subProgress: progress } : {}),
     isBlocked: issue.blocked,
     isBlocking: issue.dependents.some((d) => d.type === 'blocked-by'),
     ...(issue.sessionsUnknown ? {} : { sessionCount: issue.sessionSummary?.total ?? 0 }),
@@ -93,7 +91,7 @@ export function issueCardModel(issue: IssueViewModel): {
 /** One atom of the state line, in the shape the renderer needs. */
 export type CardStateSlot =
   | { kind: 'deleted' }
-  | { kind: 'needs-human' }
+  | { kind: 'needs-human'; reason: NeedsYouReason | null }
   | { kind: 'blocked' }
   | { kind: 'blocking' }
   | { kind: 'live'; count: number }
@@ -125,16 +123,21 @@ export function issueCardStateSlots(
     stageCounts,
     progress,
     workingAgents,
+    needs,
   }: {
     badges: IssuesDisplay['badges']
     stageCounts?: readonly { stage: IssueStage; count: number }[]
     progress?: EpicProgress | null
     /** Canonical count resolved from the member session rows. */
     workingAgents: number
+    /** Why it needs you, from the shared list. */
+    needs?: NeedsYouReason | null
   },
 ): CardStateSlot[] {
   const model = issueCardModel(issue)
-  const slots: CardStateSlot[] = [...rankedTaskStateSlots(issue, { workingAgents, progress })]
+  const slots: CardStateSlot[] = [
+    ...rankedTaskStateSlots(issue, { workingAgents, progress, needs }),
+  ]
   if (stageCounts && stageCounts.length > 0) slots.push({ kind: 'stages', counts: stageCounts })
 
   if (badges.labels && model.labels.length > 0) {

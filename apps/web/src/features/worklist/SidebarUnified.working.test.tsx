@@ -246,7 +246,7 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     expect(waitingRow.querySelector('.pod-mark')).toBeTruthy()
     const status = waitingRow.querySelector('[data-testid="row-lifecycle-status"]')
     // The spinner carries live agent activity; the words say the ask.
-    expect(status?.textContent).toContain('Waiting on you')
+    expect(status?.textContent).toContain('Needs you · answer')
     expect(status?.textContent).not.toContain('agents')
     // A waiting row with nothing running stays perfectly still.
     const merge = screen
@@ -305,10 +305,10 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     // POD-293 / POD-1057: a decision row states its ask in words, and those
     // words are the row's whole amber voice — there is no pill and no square
     // dot beside them saying the same thing in a second vocabulary.
-    expect(row.querySelector('[aria-label="1 waiting on you"]')).toBeNull()
+    expect(row.querySelector('[aria-label="1 needs you"]')).toBeNull()
     expect(row.querySelector('[data-testid="need-count"]')).toBeNull()
     const chip = row.querySelector('[data-testid="awaiting-merge-status"]') as HTMLElement
-    expect(chip.textContent).toBe('Ready to merge')
+    expect(chip.textContent).toBe('Needs you · approve')
     const status = row.querySelector('[data-testid="row-lifecycle-status"]') as HTMLElement
     expect(status.textContent).not.toMatch(/commit|·\s*\d/)
     // POD-293: the ask is the row's one bronze voice as a plain weighted word —
@@ -332,9 +332,9 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     const merge = rowFor('Review with branch')
     expect(merge.querySelector('[data-phase="waiting"]')).toBeTruthy()
     // The decision word is the row's one amber voice (POD-293) — no count pill.
-    expect(merge.querySelector('[aria-label="1 waiting on you"]')).toBeNull()
+    expect(merge.querySelector('[aria-label="1 needs you"]')).toBeNull()
     const mergeChip = merge.querySelector('[data-decision="merge"]') as HTMLElement
-    expect(mergeChip.textContent).toBe('Ready to merge')
+    expect(mergeChip.textContent).toBe('Needs you · approve')
     expect(merge.querySelector('[data-testid="row-lifecycle-status"]')?.textContent).not.toMatch(
       /commit|·\s*\d/,
     )
@@ -342,6 +342,6 @@ describe('SidebarUnified per-row working grammar (#41)', () => {
     const review = rowFor('Review without branch')
     expect(review.querySelector('[data-phase="waiting"]')).toBeTruthy()
     const reviewChip = review.querySelector('[data-decision="review"]') as HTMLElement
-    expect(reviewChip.textContent).toBe('Needs review')
+    expect(reviewChip.textContent).toBe('Needs you · review')
   })
 })

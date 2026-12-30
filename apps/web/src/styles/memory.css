@@ -1,0 +1,217 @@
+/* ── Settings > Memory (POD-7748, person memory design §10) ─────────────────
+   One column of sections: what a Concertmaster gets, recently learned, all
+   facts, and the footer with export and the switch. Settings scrolls it. At phone width the rows
+   stack their actions under the text and the footer wraps. */
+.memory-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.memory-empty {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--shell-type-primary);
+}
+.memory-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.memory-section[hidden] {
+  display: none;
+}
+.memory-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--shell-type-primary);
+  font-weight: 500;
+}
+.memory-hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--shell-type-secondary);
+  font-weight: 400;
+}
+.memory-size {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.memory-size[data-over] {
+  color: var(--destructive-ink);
+}
+.memory-preview {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  padding: 10px 12px;
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: var(--shell-type-secondary);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.memory-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.memory-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  border-top: 1px solid var(--hairline-soft);
+  padding: 8px 0;
+}
+.memory-row:first-child {
+  border-top: 0;
+}
+.memory-row.is-selected {
+  background: var(--accent);
+  border-radius: var(--radius-row);
+  margin: 0 -8px;
+  padding: 8px;
+}
+.memory-row-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.memory-row-select {
+  grid-column: 1 / -1;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.memory-text {
+  color: var(--foreground);
+  font-size: var(--shell-type-primary);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.memory-said {
+  margin-right: 5px;
+  color: var(--muted-foreground);
+  font-size: var(--shell-type-secondary);
+}
+.memory-pin {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
+  color: var(--muted-foreground);
+}
+.memory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--text-dim);
+  font-size: var(--shell-type-secondary);
+}
+.memory-fading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.memory-fading-bar {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--hairline-soft);
+}
+.memory-fading-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--muted-foreground);
+}
+.memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.memory-row-actions,
+.memory-editor {
+  grid-column: 1 / -1;
+}
+.memory-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.memory-all-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.memory-all-bar .memory-section-head {
+  margin-right: auto;
+}
+.memory-search {
+  width: 180px;
+}
+.memory-scope {
+  min-width: 140px;
+}
+.memory-count {
+  color: var(--text-dim);
+  font-size: var(--shell-type-micro);
+  font-variant-numeric: tabular-nums;
+}
+.memory-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  border-top: 1px solid var(--hairline-soft);
+  padding-top: 12px;
+}
+.memory-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--foreground);
+  font-size: var(--shell-type-primary);
+}
+.memory-switch-state {
+  min-width: 2ch;
+  color: var(--muted-foreground);
+}
+@media (max-width: 520px) {
+  .memory-search {
+    flex: 1 1 100%;
+    width: auto;
+    order: 3;
+  }
+  .memory-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .memory-switch {
+    margin-left: 0;
+  }
+}

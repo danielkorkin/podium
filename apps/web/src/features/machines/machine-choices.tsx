@@ -100,7 +100,7 @@ export { machineOptionLabel } from '@podium/model'
 /** The footnote under a picker. Renders nothing when nothing was excluded. */
 export function MachineExclusionNote({ note }: { note: string | undefined }): JSX.Element | null {
   if (!note) return null
-  return <p className="text-xs text-muted-foreground/70">{note}</p>
+  return <p className="text-xs text-text-dim">{note}</p>
 }
 
 /**
@@ -121,7 +121,7 @@ export function MachineEmptyStateNotice({
 }): JSX.Element | null {
   if (!state) return null
   return (
-    <div className={className ?? 'flex flex-col gap-1 p-3 text-xs text-muted-foreground/70'}>
+    <div className={className ?? 'flex flex-col gap-1 p-3 text-xs text-text-dim'}>
       <p className="font-medium text-foreground/80">{state.title}</p>
       {state.detail ? <p>{state.detail}</p> : null}
       {state.remedy ? <p>{state.remedy}</p> : null}

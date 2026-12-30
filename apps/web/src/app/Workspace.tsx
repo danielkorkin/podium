@@ -37,10 +37,15 @@ import {
   useRef,
   useState,
 } from 'react'
-import { createPortal } from 'react-dom'
 import type { Trpc } from '@/app/trpc'
 import { lazyScreen } from '@/components/LazyScreen'
 import { Button } from '@/components/ui/button'
+import {
+  ContextMenu,
+  type ContextMenuAnchor,
+  ContextMenuSection,
+} from '@/components/ui/context-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { isArtifactsTab, useArtifactCount } from '@/features/files/artifacts-tab'
 import { FileTypeIcon } from '@/features/files/file-icon'
 import { FIRST_ARTIFACT_NEW_PANEL_ANCHOR } from '@/features/issues/first-artifact-tip'
@@ -50,9 +55,7 @@ import { MemberMachineStep, useNeedsMemberMachine } from '@/features/setup/Membe
 import { AgentPanelBoundary } from '@/features/terminal/AgentPanelBoundary'
 import { useWarmSet } from '@/features/terminal/use-warm-set'
 import { useNewTaskOverlayOpen } from '@/features/worklist/new-task-overlay'
-import { MENU_ITEM, MENU_ITEM_DISABLED, MENU_PANEL, MENU_RULE } from '@/lib/menu-surface'
 import { AgentStatusGlyph } from '@/lib/motion'
-import type { ContextMenuAnchor } from '@/lib/session-context-menu'
 import { cn } from '@/lib/utils'
 import { SessionNameEditor, sessionDisplayName, WorkerLabel } from '@/lib/WorkerLabel'
 import { useRuntimeUiValue } from './model-inputs'
@@ -1175,7 +1178,7 @@ function OrphanWorkspace({
       <AgentPanelBoundary sessionId={orphan.sessionId} active />
     </div>
   ) : (
-    <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground/70">
+    <div className="flex flex-1 items-center justify-center text-xs text-text-dim">
       Select a worktree.
     </div>
   )
@@ -1569,7 +1572,7 @@ function DropZone({
 /** The dragged tab, rendered over everything so it survives leaving its strip. */
 function TabGhost({ tab }: { tab: WTab }): JSX.Element {
   return (
-    <div className="pointer-events-none flex max-w-[220px] cursor-grabbing items-center gap-1.5 rounded-[3px] border border-border-strong bg-chip px-2 py-1 text-[10.5px] whitespace-nowrap text-text-strong shadow-popover">
+    <div className="pointer-events-none flex max-w-[220px] cursor-grabbing items-center gap-1.5 rounded-[3px] border border-border-strong bg-chip px-2 py-1 text-[11px] whitespace-nowrap text-text-strong shadow-popover">
       {tab.kind === 'session' ? <WorkerLabel session={tab.session} /> : <FileTabLabel tab={tab} />}
     </div>
   )
@@ -1766,8 +1769,10 @@ function SortableTab({
         data-pressable
         type="button"
         className={cn(
-          'mr-[6px] h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-text-faint hover:bg-secondary hover:text-foreground',
-          active ? 'inline-flex' : 'hidden group-hover:inline-flex',
+          'mr-[6px] h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-text-dim hover:bg-secondary hover:text-foreground',
+          active
+            ? 'inline-flex'
+            : 'hidden group-hover:inline-flex group-has-[:focus-visible]:inline-flex',
         )}
         title="Close tab"
         aria-label="Close tab"
@@ -1832,141 +1837,45 @@ function TabContextMenu({
   onKeepOpen: () => void
   onSplit?: (axis: SplitAxis) => void
 }): JSX.Element {
-  const ref = useRef<HTMLDivElement | null>(null)
-  const [pos, setPos] = useState<ContextMenuAnchor>(anchor)
-
-  // Clamp into the viewport once the menu has measured its real size, so a
-  // right-click near the bottom/right edge doesn't open a clipped menu.
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    setPos({
-      x: Math.max(8, Math.min(anchor.x, window.innerWidth - r.width - 8)),
-      y: Math.max(8, Math.min(anchor.y, window.innerHeight - r.height - 8)),
-    })
-  }, [anchor])
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent): void => {
-      if (!ref.current?.contains(e.target as Node)) onClose()
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('mousedown', onDown, true)
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('scroll', onClose, true)
-    window.addEventListener('resize', onClose)
-    return () => {
-      window.removeEventListener('mousedown', onDown, true)
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('scroll', onClose, true)
-      window.removeEventListener('resize', onClose)
-    }
-  }, [onClose])
-
-  const run = (fn: () => void): void => {
-    fn()
-    onClose()
-  }
-
-  return createPortal(
-    <div
-      ref={ref}
-      role="menu"
-      aria-label="Tab actions"
-      className={`fixed z-[60] min-w-[168px] ${MENU_PANEL}`}
-      style={{ left: pos.x, top: pos.y }}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <button
-        data-pressable
-        type="button"
-        role="menuitem"
-        className={MENU_ITEM}
-        onClick={() => run(onCloseTab)}
-      >
+  return (
+    <ContextMenu anchor={anchor} onClose={onClose} label="Tab actions" className="min-w-[168px]">
+      <DropdownMenuItem onClick={onCloseTab}>
         <X size={14} aria-hidden="true" /> Close tab
-      </button>
-      <button
-        data-pressable
-        type="button"
-        role="menuitem"
-        className={MENU_ITEM}
-        onClick={() => run(onCloseOthers)}
-      >
-        Close Others
-      </button>
-      <button
-        data-pressable
-        type="button"
-        role="menuitem"
-        className={MENU_ITEM}
-        onClick={() => run(onCloseAll)}
-      >
-        Close All
-      </button>
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={onCloseOthers}>Close Others</DropdownMenuItem>
+      <DropdownMenuItem onClick={onCloseAll}>Close All</DropdownMenuItem>
       {/* "Keep Open" states what it does to a temporary tab; on a tab that is
           already permanent it is inert rather than absent, so the menu doesn't
           change shape under the cursor. */}
-      <button
-        data-pressable
-        type="button"
-        role="menuitem"
-        disabled={!preview}
-        className={preview ? MENU_ITEM : MENU_ITEM_DISABLED}
-        onClick={() => run(onKeepOpen)}
-      >
+      <DropdownMenuItem disabled={!preview} onClick={onKeepOpen}>
         Keep Open
-      </button>
+      </DropdownMenuItem>
       {onSplit && (
-        <>
-          <hr className={MENU_RULE} />
-          <button
-            data-pressable
-            type="button"
-            role="menuitem"
-            className={MENU_ITEM}
-            onClick={() => run(() => onSplit('row'))}
-          >
+        <ContextMenuSection>
+          <DropdownMenuItem onClick={() => onSplit('row')}>
             <SquareSplitHorizontal size={14} aria-hidden="true" /> Split Right
-          </button>
-          <button
-            data-pressable
-            type="button"
-            role="menuitem"
-            className={MENU_ITEM}
-            onClick={() => run(() => onSplit('column'))}
-          >
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onSplit('column')}>
             <SquareSplitVertical size={14} aria-hidden="true" /> Split Down
-          </button>
-        </>
+          </DropdownMenuItem>
+        </ContextMenuSection>
       )}
       {/* The one item on this menu that is ABOUT the session rather than the
           view — and it is navigation, not lifecycle, which is exactly why it is
           allowed here. Under its own rule, last, so the view actions above it
           stay one uninterrupted group. */}
       {sessionId && (
-        <>
-          <hr className={MENU_RULE} />
-          <button
-            data-pressable
-            type="button"
-            role="menuitem"
-            className={MENU_ITEM}
+        <ContextMenuSection>
+          <DropdownMenuItem
             onClick={() =>
-              run(() =>
-                window.dispatchEvent(new CustomEvent(REVEAL_IN_DECK_EVENT, { detail: sessionId })),
-              )
+              window.dispatchEvent(new CustomEvent(REVEAL_IN_DECK_EVENT, { detail: sessionId }))
             }
           >
             <Crosshair size={14} aria-hidden="true" /> Reveal in flight deck
-          </button>
-        </>
+          </DropdownMenuItem>
+        </ContextMenuSection>
       )}
-    </div>,
-    document.body,
+    </ContextMenu>
   )
 }
 
@@ -2020,7 +1929,7 @@ function Empty({
           </button>
         }
       />
-      <p className="mt-3 font-mono text-[11px] text-text-faint">agent · shell · file</p>
+      <p className="mt-3 font-mono text-[11px] text-text-dim">agent · shell · file</p>
     </div>
   )
 }
@@ -2058,7 +1967,7 @@ function GhostTabs(): JSX.Element {
 
 function PanePicker({ tabs, onPick }: { tabs: WTab[]; onPick: (id: string) => void }): JSX.Element {
   return (
-    <div className="m-auto flex flex-col items-center gap-2 text-[13px] text-muted-foreground/70">
+    <div className="m-auto flex flex-col items-center gap-2 text-[13px] text-text-dim">
       <div>Pick a panel for this pane:</div>
       {tabs.map((t) => (
         <Button key={t.id} variant="secondary" size="sm" onClick={() => onPick(t.id)}>

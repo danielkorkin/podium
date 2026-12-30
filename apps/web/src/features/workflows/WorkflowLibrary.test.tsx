@@ -3,7 +3,18 @@ import type { WorkflowsSource } from '@podium/client-graph/use-workflows'
 import type { WorkflowDetailWire } from '@podium/protocol'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { TargetKind } from './targets'
 import { WorkflowLibrary } from './WorkflowLibrary'
+
+/** The picker's own reads are targets.test.tsx's job: here it is a plain choice. */
+vi.mock('./target-picker', () => ({
+  TargetName: ({ kind, id }: { kind: TargetKind; id: string }) => `${kind} named ${id}`,
+  TargetPicker: ({ id, onChange }: { id?: string; onChange: (id: string) => void }) => (
+    <button type="button" id={id} onClick={() => onChange('picked')}>
+      Pick
+    </button>
+  ),
+}))
 
 afterEach(cleanup)
 
@@ -99,7 +110,7 @@ describe('workflow editor version conflicts', () => {
     expect(view.instructions.value).toBe('My instructions')
     expect(view.steps.value).toBe(mine)
     expect(screen.getByRole('status').textContent).toContain('Version 2 was saved meanwhile')
-    expect(screen.queryByRole('button', { name: 'Create revision' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save new version' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save mine as the next version' }))
 
     await waitFor(() =>
@@ -189,5 +200,99 @@ describe('workflow editor version conflicts', () => {
     expect(view.instructions.value).toBe('Another workflow')
     expect(view.steps.value).toBe('[]')
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('who follows a workflow', () => {
+  const published = (): WorkflowDetailWire => {
+    const next = detail(1)
+    next.revisions[0]!.publishedAt = '2026-10-09T01:00:00.000Z'
+    return next
+  }
+  const giveTo = async (choice: string) => {
+    fireEvent.click(screen.getByRole('combobox', { name: 'Give this workflow to' }))
+    const option = await screen.findByRole('option', { name: choice })
+    fireEvent.pointerDown(option)
+    fireEvent.click(option)
+  }
+
+  it('gives it to a picked task, never to a typed id', async () => {
+    const view = editor()
+    const assign = screen.getByRole('button', { name: 'Use this workflow' })
+    expect(assign.hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByRole('textbox', { name: /ID/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Task' }))
+    fireEvent.click(assign)
+    await waitFor(() =>
+      expect(view.dispatch).toHaveBeenCalledWith(workflowCommands.assign, {
+        targetKind: 'issue',
+        targetId: 'picked',
+        revisionId: 'workflow-rev-1',
+      }),
+    )
+  })
+
+  it('asks for a published version before it becomes a default for everything', async () => {
+    const view = editor()
+    await giveTo('Everything')
+    const assign = screen.getByRole('button', { name: 'Use this workflow' })
+    expect(assign.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText(/Publish version 1 first/)).toBeTruthy()
+    view.update(published())
+    expect(assign.hasAttribute('disabled')).toBe(false)
+    expect(screen.queryByText(/Publish version 1 first/)).toBeNull()
+  })
+
+  it('lists what follows one by name', () => {
+    render(
+      <WorkflowLibrary
+        source={{
+          ...source(published()),
+          bindings: [
+            {
+              id: 'issue:iss-1',
+              targetKind: 'issue',
+              targetId: 'iss-1',
+              revisionId: 'workflow-rev-1',
+              updatedAt: '2026-10-09T00:00:00.000Z',
+              revision: { version: 1, workflowId: 'workflow', workflow: { name: 'Workflow' } },
+            },
+          ],
+        }}
+        rights={OPERATOR_WORKFLOW_RIGHTS}
+      />,
+    )
+    expect(screen.getByText('issue named iss-1')).toBeTruthy()
+    expect(screen.getByText('Workflow, version 1')).toBeTruthy()
+  })
+})
+
+describe('a first workflow', () => {
+  it('starts from one example, which fills the form in', async () => {
+    const dispatch = vi.fn<WorkflowsSource['dispatch']>().mockResolvedValue(true)
+    render(
+      <WorkflowLibrary
+        source={{ ...source(detail(1), dispatch), workflows: [], detail: null, selectedId: null }}
+        rights={OPERATOR_WORKFLOW_RIGHTS}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'New workflow' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill it in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
+    await waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
+    expect(dispatch.mock.calls[0]?.[1]).toMatchObject({
+      name: 'Bug fix with a test first',
+      scope: 'global',
+      steps: [{ id: 'reproduce' }, { id: 'fix' }, { id: 'review' }],
+    })
+  })
+
+  it('says which step is wrong instead of sending it', () => {
+    const view = editor()
+    fireEvent.change(view.steps, { target: { value: '[{"id":"a","title":"A"},{"id":"b"}]' } })
+    expect(screen.getByText('Step 2 needs a valid “title”.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save new version' }).hasAttribute('disabled')).toBe(
+      true,
+    )
   })
 })

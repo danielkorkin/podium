@@ -184,7 +184,7 @@ export function HandoverPane({
           beside it — how long the move has been on screen. */}
       <span className="mt-[19px] flex items-baseline gap-[8px]">
         <span className="label-mono text-(--handover-label)">Elapsed</span>
-        <span className="mono-timer text-[10px] text-(--handover-dim)">
+        <span className="mono-timer text-[11px] text-(--handover-dim)">
           <HandoverElapsed startedAt={startedAt} running={!arrived} />
         </span>
       </span>

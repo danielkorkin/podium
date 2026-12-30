@@ -35,17 +35,17 @@ export const CheckpointsSection = observer(function CheckpointsSection({
   const { list, checkpoints } = view
   return (
     <div className="flex-none border-b border-border pb-1.5" data-testid="checkpoints">
-      <div className="px-3 pt-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+      <div className="px-3 pt-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-text-dim">
         Checkpoints
       </div>
-      <div className="px-3 pb-1.5 text-[10.5px] leading-snug text-muted-foreground/60">
+      <div className="px-3 pb-1.5 text-[11px] leading-snug text-text-dim">
         Your files at each agent turn. Restoring changes files only, not the conversation.
       </div>
       <RestoreOutcome view={view} />
       {list.error ? (
         <div className="px-3 pb-2 text-[11px] text-destructive">{list.error}</div>
       ) : list.answer && checkpoints.length === 0 ? (
-        <div className="px-3 pb-2 text-[11px] text-muted-foreground/70">
+        <div className="px-3 pb-2 text-[11px] text-text-dim">
           None yet. The first is saved at the next agent turn.
         </div>
       ) : null}
@@ -98,21 +98,21 @@ const CheckpointRow = observer(function CheckpointRow({
         <ChevronRight
           size={11}
           aria-hidden="true"
-          className={`flex-none text-muted-foreground/50 transition-transform group-hover:text-muted-foreground ${
+          className={`flex-none text-text-faint transition-transform group-hover:text-muted-foreground ${
             open ? 'rotate-90' : ''
           }`}
         />
         <span className="flex-none text-secondary-foreground">{checkpointLabel(checkpoint)}</span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground/70">{who}</span>
+        <span className="min-w-0 flex-1 truncate text-text-dim">{who}</span>
         {!!checkpoint.changed && (
           <span
-            className="flex-none text-[10px] text-muted-foreground/70"
+            className="flex-none text-[11px] text-text-dim"
             title="Files changed since the checkpoint before it"
           >
             {files(checkpoint.changed)}
           </span>
         )}
-        <span className="flex-none text-[10px] text-muted-foreground/60">
+        <span className="flex-none text-[11px] text-text-dim">
           {relativeTime(checkpoint.at, now)}
         </span>
       </button>
@@ -137,7 +137,7 @@ const CheckpointChanges = observer(function CheckpointChanges({
       data-testid={`checkpoint-files-${checkpoint.id}`}
     >
       {checkpoint.approximate && (
-        <p className="py-1 pr-3 text-[10.5px] leading-snug text-muted-foreground/80">
+        <p className="py-1 pr-3 text-[11px] leading-snug text-muted-foreground/80">
           The agent was already editing when this was saved, so it may hold some of that turn’s
           changes.
         </p>
@@ -145,18 +145,14 @@ const CheckpointChanges = observer(function CheckpointChanges({
       {error ? (
         <div className="py-1 text-[11px] text-destructive">{error}</div>
       ) : !answer ? (
-        <div className="py-1 text-[11px] text-muted-foreground/70">Comparing…</div>
+        <div className="py-1 text-[11px] text-text-dim">Comparing…</div>
       ) : answer.gone ? (
-        <div className="py-1 text-[11px] text-muted-foreground/70">
-          This checkpoint is no longer kept.
-        </div>
+        <div className="py-1 text-[11px] text-text-dim">This checkpoint is no longer kept.</div>
       ) : answer.total === 0 ? (
-        <div className="py-1 text-[11px] text-muted-foreground/70">
-          The files are the same as now.
-        </div>
+        <div className="py-1 text-[11px] text-text-dim">The files are the same as now.</div>
       ) : (
         <>
-          <div className="py-1 text-[10.5px] text-muted-foreground/80">
+          <div className="py-1 text-[11px] text-muted-foreground/80">
             Restoring would change {files(answer.total)}:
           </div>
           <ul>
@@ -171,7 +167,7 @@ const CheckpointChanges = observer(function CheckpointChanges({
                 >
                   <span
                     className={`w-[2.5ch] flex-none font-semibold ${
-                      file.status === 'D' ? 'text-destructive' : 'text-muted-foreground/70'
+                      file.status === 'D' ? 'text-destructive' : 'text-text-dim'
                     }`}
                   >
                     {file.status}
@@ -190,7 +186,7 @@ const CheckpointChanges = observer(function CheckpointChanges({
             ))}
           </ul>
           {answer.total > answer.files.length && (
-            <div className="py-1 text-[10.5px] text-muted-foreground/70">
+            <div className="py-1 text-[11px] text-text-dim">
               and {files(answer.total - answer.files.length)} more
             </div>
           )}
@@ -205,7 +201,7 @@ const CheckpointChanges = observer(function CheckpointChanges({
               Restore all files…
             </Button>
             {blocked && (
-              <span className="text-[10.5px] leading-snug text-muted-foreground/80">{blocked}</span>
+              <span className="text-[11px] leading-snug text-muted-foreground/80">{blocked}</span>
             )}
           </div>
         </>

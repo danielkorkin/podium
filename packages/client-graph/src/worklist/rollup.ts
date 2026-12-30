@@ -104,9 +104,9 @@ function idleKindOf(session: SliceSession): unknown {
   return stateOf(session)?.idle?.kind
 }
 
-/** `idleVerdictNeedsHuman` (`model/src/predicates/idle-verdict.ts`). */
+/** `idleVerdictAsksHuman` (`model/src/predicates/idle-verdict.ts`). */
 function idleNeedsHuman(kind: unknown): boolean {
-  return kind === 'question' || kind === 'approval' || kind === 'interrupted'
+  return kind === 'question' || kind === 'approval'
 }
 
 /** `idleVerdictFinishedTurn` (same file). */
@@ -482,8 +482,9 @@ export function liveCoordinatorOf(input: Pick<RollupInputs, 'seat'>, facts: OwnF
  * THE COORDINATED RULE'S ONE STEP (POD-2171, `seat-attention.ts`):
  * what a nest child shows a parent whose coordinator is live. Its work, seats,
  * activity and exceptions pass; its asks do not. Its seats read as delegates,
- * its decision is the coordinator's to take, and its waiting counts and timer
- * keep only exceptions. A view over the child, so a live reader still reads
+ * its review or merge is the coordinator's to take, and its waiting counts and
+ * timer keep only exceptions and the task's own requests (an unblocked decision,
+ * needs-human), which only a person can answer (POD-222). A view over the child, so a live reader still reads
  * only the fields it asks for.
  */
 export function asDelegated(part: Aggregate): Aggregate {
@@ -994,8 +995,12 @@ export function ownAttentionPartOf(
       }
     }
   }
-  // A coordinated row's own explicit requests ask as its decision does (POD-2171).
-  if (coordinator !== null && facts.requests) deciding = true
+  // A row's own explicit requests ask as its decision does, and only a person
+  // can answer them, so they pass a live coordinator above it too (POD-222).
+  if (facts.requests) {
+    deciding = true
+    own = { ...own, delegated: waitingWith(own.delegated) }
+  }
   const orderFor = (id: string): SidebarSessionOrder =>
     (seats.get(id) as SeatVerdict).sidebarOrder as SidebarSessionOrder
   const sessionIds = sortedSidebarSessions(
@@ -1009,7 +1014,7 @@ export function ownAttentionPartOf(
       combineSidebarSessions(combined, seats.get(id)?.sidebarFacts ?? NO_SIDEBAR_SESSIONS),
     NO_SIDEBAR_SESSIONS,
   )
-  const railWaiting = { open: 0, finished: 0, decisions: deciding ? 1 : 0, delegated: 0 }
+  const railWaiting = { open: 0, finished: 0, decisions: deciding ? 1 : 0, delegated: facts.requests ? 1 : 0 }
   for (const id of sessionIds) {
     const verdict = seats.get(id) as SeatVerdict
     if (verdict.roles.delegate.phase === 'waiting') railWaiting.delegated += 1
@@ -1387,7 +1392,7 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
     get deciding() {
       if (!ready()) return false
       const facts = self.ownFacts
-      if (facts.requests && self.ownAttention.coordinated) return true
+      if (facts.requests) return true
       if (facts.decision === null || (!facts.finished && self.ownAttention.working)) return false
       return facts.decision !== 'review' ||
         (!facts.continuedByField && (self.openOwn || !self.tip.found))
@@ -1405,7 +1410,14 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
     },
     get open() { return flags(seat => seat.open, () => coordinator() !== null) },
     get finished() { return flags(seat => seat.finished, () => coordinator() !== null) },
-    get delegated() { return flags(seat => seat.roles.delegate.phase, () => true) },
+    get delegated() {
+      const seats = flags(seat => seat.roles.delegate.phase, () => true)
+      return {
+        get waiting() { return (ready() && self.ownFacts.requests === true) || seats.waiting },
+        get working() { return seats.working },
+        get allDone() { return !(ready() && self.ownFacts.requests === true) && seats.allDone },
+      }
+    },
     get sessionIds() {
       if (!ready()) return undefined
       const ids: string[] = []
@@ -1428,7 +1440,7 @@ export function ownAttentionFields(input: RollupInputs, self: RollupSelf): OwnAt
         get delegated() {
           let count = 0
           for (const seat of seats()) if (seat.id !== undefined && seat.roles.delegate.phase === 'waiting') count++
-          return count + exceptions()
+          return count + exceptions() + (self.ownFacts.requests ? 1 : 0)
         },
       }
     },

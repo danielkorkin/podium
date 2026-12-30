@@ -25,11 +25,15 @@ import {
   counterChildren,
   isFinished,
   leafTasks,
+  SESSION_WORD_LABEL,
+  type SessionWord,
   TASK_WORD_FILTERS,
+  TASK_WORD_LABEL,
   type TaskWord,
   type TaskWordTally,
   tallyTaskWords,
   taskHidden,
+  WITH_COORDINATOR_LABEL,
   type WordTree,
   wordWantsAttention,
 } from '@podium/model/browser'
@@ -85,9 +89,50 @@ export class FullDeckTask {
     const type = this.entity.type
     return type === 'phase' ? 'phase' : type === 'decision' ? 'decision' : 'task'
   }
-  /** The task word (D6), rolled up from its crew and its sub-issues. */
+  /** A live coordinator runs a task above this one. */
+  @lazy get underCoordinator(): boolean {
+    const id = this.parentId
+    if (id === null) return false
+    const parent = this.deck.task(id)
+    return parent.row.coordinated || parent.underCoordinator
+  }
+  /**
+   * The task word (D6), rolled up from its crew and its sub-issues.
+   *
+   * POD-222 replaces POD-2171's rule that a sub-task keeps its agents' asks on
+   * its own row: the bell and the sidebar leave those to the live coordinator,
+   * so a deck that still said "Needs you" counted work nobody wants from you.
+   * The row says {@link WITH_COORDINATOR_LABEL} instead ({@link label}), and
+   * reads "Needs you" again as soon as that coordinator has ended.
+   */
   @lazy get word(): TaskWord {
-    return this.row.word
+    return this.underCoordinator ? this.row.state.delegated : this.row.word
+  }
+  /** An offer here is pending, for the coordinator above; nothing else runs or asks. */
+  @lazy get withCoordinator(): boolean {
+    const { word } = this
+    if (word !== 'idle' && word !== 'blocked' && word !== 'not-started') return false
+    return (
+      this.row.word === 'needs-you' ||
+      this.sessionIds.some((id) => this.sessionState(id).withCoordinator)
+    )
+  }
+  /** The word as every deck prints it. */
+  get label(): string {
+    return this.withCoordinator ? WITH_COORDINATOR_LABEL : TASK_WORD_LABEL[this.word]
+  }
+  /** One of its agents as this deck shows it: neutral when its offer is the coordinator's. */
+  sessionState(sessionId: string): {
+    readonly word: SessionWord
+    readonly label: string
+    readonly withCoordinator: boolean
+  } {
+    const session = this.deck.screen.pool.sessionObject(sessionId)
+    const { word } = session
+    const role = this.underCoordinator ? 'delegate' : this.row.roleOf(sessionId)
+    return word === 'needs-you' && role === 'delegate' && !session.delegateSeat.asks
+      ? { word: 'idle', label: WITH_COORDINATOR_LABEL, withCoordinator: true }
+      : { word, label: SESSION_WORD_LABEL[word], withCoordinator: false }
   }
   @lazy get attention(): boolean {
     return wordWantsAttention(this.word)

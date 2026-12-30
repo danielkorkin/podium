@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { MachinePresenceText } from '@/components/machine-presence'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { type FailureReason, MachineFailureReason } from '@/features/updates/MachineFailureReason'
 import { UpdateSpaceNotice } from '@/features/updates/UpdateSpaceNotice'
 import { copyToClipboard } from '@/lib/clipboard'
@@ -190,7 +191,7 @@ const MachineUpdates = observer(function MachineUpdates({
               machine.state === 'current' ? (
                 <span className="settings-micro">Current</span>
               ) : (
-                <Badge variant="warning">Update waiting</Badge>
+                <Badge variant="outline">Update waiting</Badge>
               )
             }
           />
@@ -526,28 +527,19 @@ const ServerUpdates = observer(function ServerUpdates(): JSX.Element {
           {channel === null ? (
             <span className="settings-micro">Loading…</span>
           ) : (
-            <fieldset
-              aria-label="Update channel"
-              className="settings-segmented"
-              disabled={envForced || channelBusy}
-            >
-              {options.map((option) => (
-                <Button
-                  key={option.value}
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  aria-pressed={channel === option.value}
-                  disabled={envForced}
-                  onClick={() => void choose(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                size="sm"
+                label="Update channel"
+                value={channel}
+                options={options}
+                disabled={envForced || channelBusy}
+                onValueChange={(next) => void choose(next)}
+              />
               {!developing && channel === 'dev' && (
-                <span className="settings-micro self-center px-2">Development</span>
+                <span className="settings-micro">Development</span>
               )}
-            </fieldset>
+            </div>
           )}
         </Row>
         {envForced && (
@@ -900,7 +892,7 @@ const UpdateMachineRow = observer(function UpdateMachineRow({
               (skew.label === 'Failed' ? (
                 <Badge variant="destructive">Failed</Badge>
               ) : waiting || skew.label === 'Update available' ? (
-                <Badge variant="warning">Update waiting</Badge>
+                <Badge variant="outline">Update waiting</Badge>
               ) : target ? (
                 <span className="settings-micro">Current</span>
               ) : (

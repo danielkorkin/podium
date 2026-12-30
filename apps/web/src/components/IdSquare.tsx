@@ -74,7 +74,7 @@ export function IdSquare({
   // at two thirds of the number — 6.5px — which is below anything the shell can
   // legibly render and well under the 8.1px POD-446 already called unreadable.
   // Both marks share the same font size; prefixColor distinguishes the prefix.
-  const numberSize = size >= 30 ? 10.5 : Math.round((size / 30) * 105) / 10
+  const numberSize = size >= 30 ? 11 : Math.round((size / 30) * 105) / 10
   const prefixSize = numberSize
   // Written as longhands, not a `border` shorthand: a `var()` inside a shorthand
   // is only resolved at computed-value time, so the shorthand can't be read back.
@@ -91,7 +91,7 @@ export function IdSquare({
     color: selected ? 'var(--text-strong)' : 'var(--muted-foreground)',
     opacity: resting && !selected ? 0.65 : 1,
   }
-  const prefixColor = 'var(--text-faint)'
+  const prefixColor = 'var(--text-dim)'
 
   return (
     <Mark

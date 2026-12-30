@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/spinner'
 import { issueObserver as observer } from './issue-observer'
 
 /**
@@ -99,7 +100,7 @@ export const MailSection = observer(function MailSection({
               aria-hidden="true"
               className={cn('flex-none', m.status === 'unread' ? 'text-attention' : 'opacity-50')}
             />
-            <span className="min-w-0 truncate font-mono text-[10px] text-muted-foreground">
+            <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
               {m.fromAuthor}
             </span>
             {m.status === 'unread' && (
@@ -116,7 +117,7 @@ export const MailSection = observer(function MailSection({
               </span>
             )}
             <span
-              className="ml-auto flex-none font-mono shell-type-micro text-text-faint tabular-nums"
+              className="ml-auto flex-none font-mono shell-type-micro text-text-dim tabular-nums"
               title={eventStamp(m.createdAt)}
             >
               <IssueAge stamp={m.createdAt} />
@@ -165,7 +166,7 @@ const ActivityEvent = observer(function ActivityEvent({
     <div
       className={cn(
         'relative flex items-center gap-2 border-border/45 border-l py-1 pl-4 text-[12px]',
-        minor ? 'text-text-faint' : 'text-muted-foreground',
+        minor ? 'text-text-dim' : 'text-muted-foreground',
       )}
       data-testid="activity-event"
     >
@@ -230,7 +231,7 @@ const ActivityRollupRow = observer(function ActivityRollupRow({
   return (
     <>
       <div
-        className="relative flex items-center gap-2 border-border/45 border-l py-1 pl-4 text-[12px] text-text-faint"
+        className="relative flex items-center gap-2 border-border/45 border-l py-1 pl-4 text-[12px] text-text-dim"
         data-testid="activity-rollup"
       >
         <span
@@ -315,7 +316,7 @@ const ActivityComment = observer(function ActivityComment({
       <div className="mb-1 flex items-center gap-2">
         <span className="font-medium text-[11.5px] text-foreground">{author}</span>
         {editedAt && (
-          <span className="text-[11px] text-text-faint" data-testid="comment-edited">
+          <span className="text-[11px] text-text-dim" data-testid="comment-edited">
             edited
             {editedBy ? ` by ${personName(editedBy, (id) => roster?.nameOf(id))}` : ''}
           </span>
@@ -326,7 +327,7 @@ const ActivityComment = observer(function ActivityComment({
             variant="ghost"
             size="sm"
             disabled={busy}
-            className="h-5 px-1.5 text-[11px] text-text-faint opacity-0 focus-visible:opacity-100 group-hover/comment:opacity-100"
+            className="h-5 px-1.5 text-[11px] text-text-dim opacity-0 focus-visible:opacity-100 group-hover/comment:opacity-100"
             onClick={() => setDraft(body)}
             data-testid="comment-edit"
           >
@@ -334,7 +335,7 @@ const ActivityComment = observer(function ActivityComment({
           </Button>
         )}
         <span
-          className="ml-auto shrink-0 font-mono shell-type-micro text-text-faint tabular-nums"
+          className="ml-auto shrink-0 font-mono shell-type-micro text-text-dim tabular-nums"
           title={eventStamp(ts)}
         >
           {eventClock(ts)}
@@ -423,7 +424,7 @@ const EarlierActivity = observer(function EarlierActivity({
 }): JSX.Element | null {
   if (!history.hasEarlier && !history.error) return null
   return (
-    <div className="mb-2 flex items-center gap-2 text-[12px] text-text-faint">
+    <div className="mb-2 flex items-center gap-2 text-[12px] text-text-dim">
       <Button
         type="button"
         variant="ghost"
@@ -476,7 +477,7 @@ const AssistantRefresh = observer(function AssistantRefresh({
       disabled={busy || refreshing}
       onClick={onRefresh}
     >
-      <RefreshCw size={13} aria-hidden="true" className={refreshing ? 'animate-spin' : undefined} />
+      {refreshing ? <Spinner size={14} /> : <RefreshCw size={13} aria-hidden="true" />}
     </Button>
   )
 })
@@ -524,7 +525,7 @@ export const IssueActivitySection = observer(function IssueActivitySection({
               <span className={MACHINE_LABEL}>Assistant</span>
               {issue.notesUpdatedAt && issue.notesUpdatedAt !== LOADING && (
                 <span
-                  className="font-mono shell-type-micro text-text-faint tabular-nums"
+                  className="font-mono shell-type-micro text-text-dim tabular-nums"
                   title={eventStamp(issue.notesUpdatedAt)}
                 >
                   <IssueAge stamp={issue.notesUpdatedAt} />
@@ -561,7 +562,7 @@ export const IssueActivitySection = observer(function IssueActivitySection({
       )}
 
       {days.length === 0 && (
-        <p className="py-1 text-[12px] text-text-faint">
+        <p className="py-1 text-[12px] text-text-dim">
           Nothing has happened on this task yet. Comments and state changes land here.
         </p>
       )}
@@ -654,7 +655,7 @@ export const CommentComposer = observer(function CommentComposer({
             Post
           </Button>
         ) : (
-          <span className="mb-2 select-none font-mono shell-type-micro text-text-faint">
+          <span className="mb-2 select-none font-mono shell-type-micro text-text-dim">
             {modChord('↵')}
           </span>
         )}

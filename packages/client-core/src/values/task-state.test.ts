@@ -21,14 +21,19 @@ describe('rankedTaskStateSlots', () => {
       childDoneCount: 2,
     })
     expect(rankedTaskStateSlots(value, { workingAgents: 2 }).map((slot) => slot.kind)).toEqual([
-      'needs-human',
       'blocked',
       'blocking',
       'live',
       'merge',
       'subtree',
     ])
-    expect(taskStateWord(value, 2)).toEqual({ text: 'needs you', tone: 'attention' })
+    // Nothing to decide while it is blocked, so its own flag does not ask yet.
+    expect(taskStateWord(value, 2)).toEqual({ text: 'blocked', tone: 'alert' })
+    const ready = { ...value, blocked: false }
+    expect(taskStateWord(ready, 2)).toEqual({ text: 'Needs you', tone: 'attention' })
+    // The shared list answers when it is read: the reason, or nothing.
+    expect(taskStateWord(value, 2, null, 'failed')?.text).toBe('Needs you · failed')
+    expect(taskStateWord(ready, 2, null, null)?.text).toBe('blocking')
   })
 
   it('suppresses the merge axis on shared workspaces', () => {

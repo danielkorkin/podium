@@ -4,11 +4,13 @@
  * why, for a break-glass grant), and ends one at once. A server with no staff list (self-hosted)
  * answers 404 and the section is not shown.
  */
+
 import { ShieldCheck } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented'
 import { memberRequest } from '@/features/setup/member-api'
 import { workspaceFetch } from '@/lib/workspace-request'
 import type { MembersPage } from './members-data'
@@ -144,35 +146,26 @@ export const SupportAccess = observer(function SupportAccess({
             sentence={
               <>
                 Let Podium support read this workspace for
-                <fieldset aria-label="How long" className="settings-segmented mt-2">
-                  {answer.hours.map((option) => (
-                    <Button
-                      key={option}
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-pressed={hours === option}
-                      onClick={() => setHours(option)}
-                    >
-                      {option} hours
-                    </Button>
-                  ))}
-                </fieldset>
+                <SegmentedControl
+                  size="sm"
+                  label="How long"
+                  className="mt-2"
+                  value={String(hours)}
+                  options={answer.hours.map((option) => ({
+                    value: String(option),
+                    label: `${option} hours`,
+                  }))}
+                  onValueChange={(next) => setHours(Number(next))}
+                />
                 {staff.length > 1 && (
-                  <fieldset aria-label="Who" className="settings-segmented mt-2">
-                    {staff.map((entry) => (
-                      <Button
-                        key={entry.accountId}
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-pressed={chosen === entry.accountId}
-                        onClick={() => setAccountId(entry.accountId)}
-                      >
-                        {entry.label}
-                      </Button>
-                    ))}
-                  </fieldset>
+                  <SegmentedControl
+                    size="sm"
+                    label="Who"
+                    className="mt-2"
+                    value={chosen ?? ''}
+                    options={staff.map((entry) => ({ value: entry.accountId, label: entry.label }))}
+                    onValueChange={setAccountId}
+                  />
                 )}
               </>
             }

@@ -161,9 +161,9 @@ function MissionCostBreakdown({ view }: { view: TaskCostView }): JSX.Element {
           {/* A running session means the figure is real and still moving. Two
               words carry that tense for the whole panel, so no row has to hedge
               itself and nothing has to animate to say it. */}
-          {view.provisional && <span className="text-[10.5px] text-text-faint">so far</span>}
+          {view.provisional && <span className="text-[11px] text-text-dim">so far</span>}
         </div>
-        <p className="mt-1 text-[10.5px] leading-snug text-text-dim">{COST_HEDGE}</p>
+        <p className="mt-1 text-[11px] leading-snug text-text-dim">{COST_HEDGE}</p>
       </div>
 
       <div>
@@ -205,7 +205,7 @@ function MissionCostBreakdown({ view }: { view: TaskCostView }): JSX.Element {
             />
           </>
         ) : (
-          <div className="mt-0.5 text-[11px] text-text-faint">No sub-tasks</div>
+          <div className="mt-0.5 text-[11px] text-text-dim">No sub-tasks</div>
         )}
       </div>
 
@@ -223,7 +223,7 @@ function MissionCostBreakdown({ view }: { view: TaskCostView }): JSX.Element {
       )}
 
       <div className="flex flex-col gap-1 border-t border-hairline-soft pt-2">
-        <div className="flex items-baseline gap-2 font-mono text-[10.5px] tabular-nums text-text-faint">
+        <div className="flex items-baseline gap-2 font-mono text-[11px] tabular-nums text-text-dim">
           {/* NEVER "0 sessions" UNDER A LIVE FIGURE. `sessionCount` counts the
               rollup, but a task whose whole figure is its descendants' can
               still arrive here with nothing of its own to count, and a zero
@@ -254,7 +254,7 @@ function MissionCostBreakdown({ view }: { view: TaskCostView }): JSX.Element {
         {attribution && (
           <div className="flex items-baseline gap-2 text-[11px]">
             <span className="text-text-dim">Attribution</span>
-            <span className="ml-auto font-mono text-text-faint">≥ floor · {attribution}</span>
+            <span className="ml-auto font-mono text-text-dim">≥ floor · {attribution}</span>
           </div>
         )}
       </div>

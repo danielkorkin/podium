@@ -1,6 +1,22 @@
 import type { IssueViewModel } from '@podium/client-core/replica'
 import { isFinished } from '@podium/model/browser'
 
+/** The needs-you list over hand-made issues: only a task's own flag can ask. */
+export function fixtureNeeds(
+  lookup: (id: string) => { needsHuman?: boolean; blocked?: boolean } | undefined,
+) {
+  return {
+    forTask(id: string) {
+      const issue = lookup(id)
+      return issue?.needsHuman && !issue.blocked
+        ? [{ key: id, issueId: id, sessionId: null, reason: 'decide', sinceMs: 0 }]
+        : []
+    },
+    forAgent: () => undefined,
+    waitingAgents: () => [],
+  }
+}
+
 /** A hand-made pool for board screen tests: `row` answers the board's own
  * questions, and each fixture issue stands in for its shared model with the
  * card fields at rest (no workers, no subtree rollup, no present sessions). */
@@ -8,7 +24,7 @@ export function fakeBoardPool(
   row: (entity: string, key: string) => unknown,
   lookup: (id: string) => IssueViewModel | undefined,
 ) {
-  const views = new Map<string, unknown>()
+  const views = new Map<string, unknown>([['worklist.needsYou', fixtureNeeds(lookup)]])
   const models = new WeakMap<IssueViewModel, object>()
   const unknown = new Map<string, object>()
   return {

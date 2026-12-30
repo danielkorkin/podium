@@ -40,7 +40,7 @@ test('workflow library: creates, revises, publishes, and persists a workflow', a
       },
     ]),
   )
-  await page.getByRole('button', { name: 'Create revision 1' }).click()
+  await page.getByRole('button', { name: 'Create workflow' }).click()
 
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('revision 1 · candidate', { exact: true })).toBeVisible()
@@ -48,8 +48,8 @@ test('workflow library: creates, revises, publishes, and persists a workflow', a
   await page
     .getByLabel('Instructions (Markdown)')
     .fill('Research first, then implement and review.')
-  await page.getByRole('button', { name: 'Create revision', exact: true }).click()
-  await expect(page.getByText('Created a new immutable revision.')).toBeVisible({
+  await page.getByRole('button', { name: 'Save new version', exact: true }).click()
+  await expect(page.getByText('Saved a new version.')).toBeVisible({
     timeout: 15_000,
   })
   await expect(page.getByText('revision 2 · candidate', { exact: true })).toBeVisible()
@@ -57,7 +57,7 @@ test('workflow library: creates, revises, publishes, and persists a workflow', a
   await expect(page.getByText(/^v2 · wfr_/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(page.getByText('Published this revision.')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Published this version.')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('revision 2 · published', { exact: true })).toBeVisible()
 
   await page.reload()

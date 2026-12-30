@@ -84,14 +84,14 @@ export function CapabilityAgentItem({
           {status.description && (
             <span
               aria-hidden="true"
-              className="block whitespace-normal text-xs font-normal text-foreground/80"
+              className="block whitespace-normal text-xs font-normal text-text-dim"
             >
               {status.description}
             </span>
           )}
         </span>
         {hint && <span className={MENU_HINT}>{hint}</span>}
-        {selected && <Check className="size-3 flex-none text-text-faint" aria-hidden="true" />}
+        {selected && <Check className="size-3 flex-none text-text-dim" aria-hidden="true" />}
       </DropdownMenuItem>
     </CapabilityTooltip>
   )

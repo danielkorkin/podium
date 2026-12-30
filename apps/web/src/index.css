@@ -30,6 +30,17 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-proposal: var(--proposal);
+
+  /* INK IS NOT FILL. `text-destructive` and `bg-destructive` read different
+     tokens: a red dark enough to be a fill is too dark to be a sentence on the
+     dark card, and the bisque fill cannot be text on paper at all. Tailwind
+     resolves `text-*` from --text-color-* first, so call sites keep one name.
+     In plain CSS, write `color: var(--destructive-ink)`. */
+  --text-color-primary: var(--attention);
+  --text-color-destructive: var(--destructive-ink);
+  --text-color-success: var(--success-ink);
+  --text-color-info: var(--info-ink);
   /* Podium semantic extras (agent/host state) — not in the stock shadcn set. */
   --color-success: var(--success);
   /* Success as a FILL, and the ink that survives on it. `--success` is tuned to
@@ -69,9 +80,17 @@
 
   /* Text ramp beyond foreground/muted-foreground:
      strong (selected titles, headers) > foreground (body) > muted-foreground
-     (secondary) > dim (status sub-lines, timestamps, placeholders) > faint
-     (micro labels, hints); --label is the mono section-label grey. */
+     (secondary) > dim (status sub-lines, timestamps, placeholders, hints).
+     Dim is the quietest ink a word may wear: 4.5:1 on every surface it lands
+     on. Faint is for icons and marks only, 3:1. Do not fade text with an
+     opacity (`text-muted-foreground/70`); step down to dim. --label is the mono
+     section-label grey. */
   --color-text-strong: var(--text-strong);
+  /* Washes: what a row, a menu item or a quiet button wears under the pointer,
+     and while it is the live one. Ink at a whisper, so they show on any surface,
+     white included. */
+  --color-wash: var(--wash);
+  --color-wash-strong: var(--wash-strong);
   --color-text-dim: var(--text-dim);
   --color-text-faint: var(--text-faint);
   --color-label: var(--label);
@@ -97,22 +116,22 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-
-  /* Named redesign radii — the handoff's workhorse values (7/9/10px) never fall
-     out of the derived --radius scale, so they're explicit. row: ID squares,
-     sidebar rows, rail cells, tabs; composer: the compact composer field;
-     tray: the widest step — popovers and menu surfaces (a SCALE NAME, not a
-     feature; the Tray it was first cut for is gone from web). */
-  --radius-row: 7px;
-  --radius-composer: 9px;
-  --radius-tray: 10px;
+  /* RADIUS, four steps, the same in both themes. sm: marks, keycaps, checkboxes.
+     md: controls. lg: rows, menus, wells. xl: cards, dialogs, the stage.
+     Pills and dots are `rounded-full`. The larger Tailwind steps stop at xl. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: var(--radius-xl);
+  --radius-3xl: var(--radius-xl);
+  --radius-4xl: var(--radius-xl);
+  /* Old names, kept until the screens that use them migrate. */
+  --radius-row: var(--radius-lg);
+  --radius-composer: var(--radius-lg);
+  --radius-tray: var(--radius-lg);
+  /* The one curve: quick to start, soft to land. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --carve-engraved: rgb(0 0 0 / 0.85);
   --carve-drop: rgb(0 0 0 / 0.9);
   --carve-popover-far: rgb(0 0 0 / 0.65);
@@ -122,14 +141,6 @@
      popovers silently retunes the stage's elevation. Same value per theme as
      the popover ink had before that split. */
   --carve-sheet-far: rgb(0 0 0 / 0.65);
-  --shadow-engraved:
-    inset 3px 0 6px -3px var(--carve-engraved),
-    inset -3px 0 6px -3px var(--carve-engraved),
-    inset 0 3px 6px -3px var(--carve-engraved);
-  --shadow-engraved-bar:
-    inset 2px 0 5px -2px var(--carve-engraved),
-    inset -2px 0 5px -2px var(--carve-engraved);
-  --shadow-bar-drop: 0 5px 10px -5px var(--carve-drop);
   --shadow-popover:
     0 14px 34px var(--carve-popover-far),
     0 2px 8px var(--carve-popover-near);
@@ -167,6 +178,91 @@
   --well-cell-lip: rgb(0 0 0 / 0.35);
 }
 
+/* ── Theme-independent scales ────────────────────────────────────────────────
+   Shell geometry (bar heights, sheet size) is in styles/base.css.
+   `scripts/check-web-style-tokens.ts` stops new values outside these scales;
+   DESIGN.md says what each step is for. */
+:root {
+  /* The persistent shell has four semantic type roles. Components choose a
+     role by meaning instead of inventing a local size; terminal output and
+     document content intentionally keep their own scales. */
+  /* 15/25 is the design's document setting (POD-725). It was 14.5/23, half a
+     point and two pixels of leading short, and the transcript is the only place
+     in the shell where the reading role does real work — a document has to be
+     set for reading, not for fitting. Compact density keeps 14/22. */
+  --shell-type-reading: 15px;
+  --shell-leading-reading: 25px;
+  --shell-type-primary: 13px;
+  --shell-leading-primary: 18px;
+  --shell-type-secondary: 12px;
+  --shell-leading-secondary: 16px;
+  /* The floor: no text the operator reads is smaller, in either density. */
+  --shell-type-micro: 11px;
+  --shell-leading-micro: 14px;
+  /* A count inside a small pill. Not text: never a word. */
+  --shell-type-badge: 10px;
+  /* The name of the one record a page is about. One per page. */
+  --shell-type-subject: 22px;
+  /* A fifth role, above reading: the one title per column that names what you
+     are looking at — today the flight deck's mission title (POD-725). It sits
+     outside the four shell roles because it is not shell chrome and not body
+     copy; it is the column's headline, and the design sets it two full points
+     above anything else in that column. */
+  --shell-type-column-title: 17px;
+  --shell-leading-column-title: 1.3;
+
+  /* Space. The name is the pixel value. Tailwind's 0.5, 1, 1.5, 2, 3, 4, 6, 8. */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+
+  /* Control heights. Nothing clickable is shorter than the first. */
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 32px;
+
+  /* Motion. Press answers a finger, state changes a colour or an icon,
+     structure opens or closes space. Curve: --motion-ease-out. */
+  --motion-press: 100ms;
+  --motion-state: 150ms;
+  --motion-structure: 220ms;
+
+  /* Overlay layers, lowest first. Inside a component use small local numbers;
+     anything that leaves its own box names one of these. A dialog shares the
+     popover layer, and its own menus open above it. */
+  --layer-card: 30;
+  --layer-sheet: 40;
+  --layer-popover: 50;
+  --layer-menu: 60;
+  --layer-tip: 70;
+  --layer-lightbox: 80;
+  --layer-toast: 90;
+  --layer-system: 100;
+
+  /* Ink at a whisper: hovered, then selected or pressed. */
+  --wash: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --wash-strong: color-mix(in srgb, var(--foreground) 12%, transparent);
+
+  /* The one focus indicator. */
+  --focus-ring: 2px solid var(--ring);
+}
+html[data-density="compact"] {
+  --shell-type-reading: 14px;
+  --shell-leading-reading: 22px;
+  --shell-type-primary: 12.5px;
+  --shell-leading-primary: 17px;
+  --shell-type-secondary: 11px;
+  --shell-leading-secondary: 15px;
+  --shell-type-micro: 11px;
+  --shell-leading-micro: 14px;
+  --shell-type-column-title: 16px;
+}
+
 /* ── Podium theme — light ("Paper") [POD-725] ─────────────────────────────────────
    The light theme is warm paper, not cool office glass. Three rules:
 
@@ -201,9 +297,10 @@
    bisque, at half the chroma, does not. Ochre #8a6200 stays on as --warning
    only — bisque is the material, the saturated warm is the alarm. */
 [data-theme="podium"] {
-  /* 8px — the design's chip/pill radius. The named radii (--radius-row 7,
-     --radius-composer 9, --radius-tray 10) already match and are unchanged. */
-  --radius: 0.5rem;
+  /* Native selects, date fields, radios and scrollbars follow the theme. */
+  color-scheme: light;
+  /* shadcn's base radius; the same in both themes. Use the steps above. */
+  --radius: var(--radius-lg);
 
   /* The one ink. Every neutral and carve alpha below is this. */
   --ink: #1d1c19;
@@ -223,9 +320,16 @@
   --accent: #eceae4;
   --accent-foreground: #1d1c19;
   --destructive: #c81e2b;
+  /* Inks: the same meanings as text, 4.5:1 on every surface and on their tints. */
+  --destructive-ink: #b81824;
+  --success-ink: #1d4ed8;
+  --info-ink: #1f52dc;
+  /* A task an agent proposed and nobody has accepted. Muted plum: its own hue,
+     so it is not a state, and quiet, because nothing is waiting on it. */
+  --proposal: #7c4d92;
   --border: #e6e5e0;
   --input: #e2e0d9;
-  --ring: #b08c4e;
+  --ring: #96743a;
   /* Podium has no green: success reads in its blue, as in the dark variant.
      TWO blues, though, not one. They were briefly the same value, which broke
      the mission gauge — its done and running bands sit adjacent in one meter and
@@ -254,7 +358,7 @@
   --sidebar-accent: #eceae4;
   --sidebar-accent-foreground: #1d1c19;
   --sidebar-border: #e6e5e0;
-  --sidebar-ring: #b08c4e;
+  --sidebar-ring: #96743a;
 
   /* Surface tiers. Ordering inverts the dark ramp (rule 3): the rail is the
      DEEPEST chrome and the card the brightest, with the command bar and status
@@ -273,13 +377,14 @@
   --hairline-bar: #e6e5e0;
   --border-strong: #e2e0d9;
 
-  /* The text ramp, --ink at 100 / 82 / 68 / 48 / 40%. Ratios vs --background:
-     14.9 · 9.9 · 6.2 · 3.2 · 2.6 (micro hints only). --foreground is ink/82%
-     and --muted-foreground ink/68%. */
+  /* The text ramp. Ratios vs --background: 15.1 · 10.7 · 5.8 · 5.2 · 3.4.
+     Dim and label hold 4.5:1 on the darkest surface (--rail, 4.9) and on a
+     selected flight deck row (4.6). Faint is icons and marks, never words.
+     theme-tokens.test.ts computes all of these. */
   --text-strong: #1d1c19;
-  --text-dim: #8f8d85;
-  --text-faint: #a3a199;
-  --label: #8f8d85;
+  --text-dim: #67655d;
+  --text-faint: #85837b;
+  --label: #67655d;
 
   /* Bronze — the accent hue as ink (5.2:1). Bisque fills, bronze writes. */
   --attention: #7a6134;
@@ -340,6 +445,10 @@
   /* Rows use the same neutral contrast dose in both appearances (POD-1456).
      Wide surfaces keep a lighter dose on paper. */
   --surface-row-tint-scale: 1%;
+  /* How [data-pressable] answers the pointer. White cannot get brighter, so
+     paper darkens where ink lightens. */
+  --pressable-hover: brightness(0.96);
+  --pressable-selected: none;
 }
 
 /* ── Podium theme — dark ("Dark Ink") [POD-737] ───────────────────────────────────
@@ -369,7 +478,7 @@
    live rings, meters) and #2a62f0 the settled fill behind them. Still no green;
    red stays reserved for alerts and destructive. */
 [data-theme="podium"].dark {
-  --radius: 0.375rem;
+  color-scheme: dark;
   --background: #16171a;
   --foreground: #d7dae0;
   --card: #23262d;
@@ -385,6 +494,10 @@
   --accent: #2a2d33;
   --accent-foreground: #f2f3f5;
   --destructive: #e5303f;
+  --destructive-ink: #ff7d85;
+  --success-ink: #6f9dff;
+  --info-ink: #6f9dff;
+  --proposal: #bf9fd0;
   --border: #26292f;
   --input: #2a2d33;
   --ring: #d9b477;
@@ -419,13 +532,12 @@
   --hairline-bar: #26292f;
   --border-strong: #3a3f48;
 
-  /* The text ramp. Ratios vs --background: 16.5 · 13.1 · 8.1 · 6.5 · 5.3 · 3.9.
-     Shell-secondary text must remain readable on the #16171a ground — the tier
-     under --label is where metadata lives, so it holds above 5:1 and only the
-     faint tier (timestamps, micro-hints) drops to the mock's #6f7580. */
+  /* The text ramp. Ratios vs --background: 16.1 · 12.8 · 7.9 · 6.3 · 4.2.
+     Dim and label hold 4.5:1 on the brightest surface too (--secondary, 4.7).
+     Faint is icons and marks, never words. */
   --text-strong: #f2f3f5;
-  --text-dim: #848a94;
-  --text-faint: #6f7580;
+  --text-dim: #949aa4;
+  --text-faint: #757b86;
   --label: #949aa4;
   /* Same value as --primary (rule 3): bisque writes at 9.9:1 as well as it
      fills, so the two tokens no longer diverge on this ground. */
@@ -473,6 +585,8 @@
      Spelled out rather than left to the fallback so the row's dose in both
      appearances is one grep away. */
   --surface-row-tint-scale: 1%;
+  --pressable-hover: brightness(1.08);
+  --pressable-selected: brightness(1.08);
   --ghost-1: color-mix(in srgb, var(--foreground) 12%, transparent);
   --ghost-2: color-mix(in srgb, var(--foreground) 9%, transparent);
   --ghost-3: color-mix(in srgb, var(--foreground) 5.5%, transparent);
@@ -643,20 +757,47 @@
   border-color: var(--primary-rim, transparent);
 }
 
-/* ── Mono micro-typography ────────────────────────────────────────────────────
-   The handoff's letter-spaced mono label style (section labels like WORK /
-   FILES, micro labels like CURRENT FOCUS) — tokenized so components stop
-   re-inventing it. Type scale reference (from the mocks): shell base 12px ·
-   row titles 11.5–12px/500 (selected 600) · section headers 12px/600 strong ·
-   sub-lines 10px · chat body 11.5px/1.5 · role labels 9px/600/.07em · timers
-   Geist Mono 9px · terminal Geist Mono 10.5px/1.7 · badge counts 9px/700. */
+/* ── Type roles as utilities ─────────────────────────────────────────────────
+   Size and leading together, following density. Pick by meaning: micro labels
+   and annotates, secondary supports, primary is the row or the control, reading
+   is prose, title names a column, subject names the one record a page is about.
+   Badge is for a count inside a small pill and nothing else.
+   `shell-type-*` (styles/base.css) are the same roles outside the layers, so
+   they beat a utility on the same element; new code uses these. `cn()` knows
+   them as font sizes, so a later size replaces an earlier one. */
+@utility type-badge {
+  font-size: var(--shell-type-badge);
+  line-height: 14px;
+}
+@utility type-micro {
+  font-size: var(--shell-type-micro);
+  line-height: var(--shell-leading-micro);
+}
+@utility type-secondary {
+  font-size: var(--shell-type-secondary);
+  line-height: var(--shell-leading-secondary);
+}
+@utility type-primary {
+  font-size: var(--shell-type-primary);
+  line-height: var(--shell-leading-primary);
+}
+@utility type-reading {
+  font-size: var(--shell-type-reading);
+  line-height: var(--shell-leading-reading);
+}
+@utility type-title {
+  font-size: var(--shell-type-column-title);
+  line-height: var(--shell-leading-column-title);
+}
+@utility type-subject {
+  font-size: var(--shell-type-subject);
+  line-height: 1.2;
+}
+
+/* ── Mono micro-typography ───────────────────────────────────────────────────
+   The letter-spaced mono label (section labels like WORK / FILES). */
 /* The section label rides the shell's micro role rather than a size of its own
-   (POD-783). It was 8.5px, which is a rung and a half under the 10.5px floor
-   POD-450 set and — uppercase, tracked to .12em, in mono — is the hardest
-   combination on the ramp to read small. Reading it from the token also means
-   it follows the density switch, which a hardcoded size never did.
-   `label-mono-micro` (8px) went with it: nothing used it, and leaving a
-   sub-floor utility lying around is an invitation. */
+   (POD-783). It also follows the density switch that way. */
 @utility label-mono {
   font-family: var(--font-mono);
   font-size: var(--shell-type-micro);
@@ -672,7 +813,7 @@
 
 @layer components {
   .input {
-    @apply w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40;
+    @apply w-full rounded-md border border-input bg-background px-2.5 py-2 type-primary outline-none focus:border-ring focus:ring-3 focus:ring-ring/50;
   }
 
   /* One feedback contract for semantic controls that cannot use the shared
@@ -682,16 +823,16 @@
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     transition:
-      color 120ms ease,
-      background-color 120ms ease,
-      border-color 120ms ease,
-      box-shadow 120ms ease,
-      filter 80ms ease,
-      opacity 120ms ease,
-      transform 80ms ease;
+      color var(--motion-state) var(--motion-ease-out),
+      background-color var(--motion-state) var(--motion-ease-out),
+      border-color var(--motion-state) var(--motion-ease-out),
+      box-shadow var(--motion-state) var(--motion-ease-out),
+      filter var(--motion-press) var(--motion-ease-out),
+      opacity var(--motion-state) var(--motion-ease-out),
+      transform var(--motion-press) var(--motion-ease-out);
   }
   [data-pressable]:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--ring) 75%, transparent);
+    outline: var(--focus-ring);
     outline-offset: 2px;
   }
   [data-pressable]:where(:disabled, [aria-disabled='true'], [data-disabled]) {
@@ -710,31 +851,40 @@
       [data-checked],
       [data-active]
     ) {
-    filter: brightness(1.08);
+    filter: var(--pressable-selected);
   }
   [data-pressable]:where(
       :not(:disabled):not([aria-disabled='true']):not([data-disabled])
     ):active {
-    filter: brightness(0.92);
     transform: translateY(1px) scale(0.99);
   }
 
-  /* Row actions revealed on pointer hover are equally available when keyboard
-     focus enters the row. `data-hover-reveal` is also forced visible on touch. */
-  :where(.group, [class*='group/'], [data-hover-group]):focus-within [data-hover-reveal] {
-    display: flex;
-    visibility: visible;
-    pointer-events: auto;
-    opacity: 1;
-  }
+}
+
+/* A row action hidden until hover must show itself once the keyboard reaches it.
+   Unlayered on purpose: the control hides with an `opacity-0` utility, and a
+   utility beats anything in @layer components. Only the focused control is
+   revealed here; a row that wants its actions visible as soon as focus enters it
+   says so with `group-focus-within:` on the control, so a focused row never
+   reveals the actions of every other row in an outer group. */
+[data-hover-reveal]:focus-visible {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
 }
 
 @media (hover: hover) and (pointer: fine) {
   [data-pressable]:where(
       :not(:disabled):not([aria-disabled='true']):not([data-disabled])
     ):hover {
-    filter: brightness(1.08);
+    filter: var(--pressable-hover);
   }
+}
+/* After the hover rule, because a pressed control is hovered too. */
+[data-pressable]:where(
+    :not(:disabled):not([aria-disabled='true']):not([data-disabled])
+  ):active {
+  filter: brightness(0.9);
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -746,8 +896,26 @@
   }
 }
 
+/* Reduced motion: every state still shows, nothing travels. The overlays are
+   named here once because their enter and leave animations come from utilities. */
 @media (prefers-reduced-motion: reduce) {
   [data-pressable] {
+    transition: none;
+  }
+  [data-pressable]:active {
+    transform: none;
+  }
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-slot="switch-thumb"],
+  [data-slot="loading-state"],
+  [data-slot="spinner"] {
+    animation: none;
     transition: none;
   }
 }
@@ -779,6 +947,11 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Embedded pages keep their own scheme. Inheriting ours would give a page that
+     declares none an opaque white canvas, and could flip its dark-mode queries. */
+  iframe {
+    color-scheme: normal;
   }
   /* Tailwind v4's Preflight drops the native pointer cursor on buttons. Restore it
      app-wide for anything that reads as clickable, so we never have to repeat

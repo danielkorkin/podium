@@ -9,7 +9,7 @@ import {
   taskStateWord,
 } from '@podium/client-core/values'
 import { clearCompanions, companion, keyedComputed, lazy } from '@podium/mobx-helpers'
-import { asIssueId } from '@podium/model/browser'
+import { asIssueId, type NeedsYouReason } from '@podium/model/browser'
 import { issueRefText } from '@podium/protocol'
 import { compareStructural } from 'mobx'
 import { ISSUE_STUBS } from './collections'
@@ -302,7 +302,10 @@ export function seatsHeld(pool: MobxPool, issueId: string): boolean {
  * of which the policy holds. LOADING while any of it is on its way: the row
  * draws without its word, and asks nothing of its own.
  */
-export function subTaskStateWord(child: PageIssue): Loaded<TaskStateWord | null> {
+export function subTaskStateWord(
+  child: PageIssue,
+  needs?: NeedsYouReason | null,
+): Loaded<TaskStateWord | null> {
   try {
     const dependents = child.heldDependents
     if (dependents === LOADING) return LOADING
@@ -317,6 +320,8 @@ export function subTaskStateWord(child: PageIssue): Loaded<TaskStateWord | null>
         childDoneCount: child.childDoneCount,
       },
       child.confirmedWorkingAgents,
+      child.taskProgress,
+      needs,
     )
   } catch (error) {
     if (error === LOADING) return LOADING

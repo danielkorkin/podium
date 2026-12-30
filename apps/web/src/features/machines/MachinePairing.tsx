@@ -260,7 +260,7 @@ export function PairingCodeDisplay({
           <span
             className={cn(
               'settings-micro uppercase tracking-wide',
-              guidedVps && 'font-mono text-[10px] tracking-[0.16em] text-[#8a9099]',
+              guidedVps && 'font-mono text-[11px] tracking-[0.16em] text-[#8a9099]',
             )}
           >
             {guidedVps ? 'Connection address' : 'Server URL this code points at'}
@@ -296,7 +296,7 @@ export function PairingCodeDisplay({
         <span
           className={cn(
             'settings-micro uppercase tracking-wide',
-            guidedVps && 'font-mono text-[10px] tracking-[0.16em] text-[#8a9099]',
+            guidedVps && 'font-mono text-[11px] tracking-[0.16em] text-[#8a9099]',
           )}
         >
           {guidedVps ? 'Secure pairing code' : 'Pairing code'}
@@ -422,7 +422,7 @@ export function PairingCodeDisplay({
           <span
             className={cn(
               'settings-micro uppercase tracking-wide',
-              guidedVps && 'font-mono text-[10px] tracking-[0.16em] text-[#8a9099]',
+              guidedVps && 'font-mono text-[11px] tracking-[0.16em] text-[#8a9099]',
             )}
           >
             {guidedVps ? 'Command to run on the VPS' : 'Command to run on the other machine'}

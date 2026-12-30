@@ -48,7 +48,7 @@ const StartupSection = observer(function StartupSection({
       className="relative flex min-w-0 flex-col border-b border-hairline-bar pt-1 pb-1.5"
       data-testid="project-group"
     >
-      <div className="shell-type-micro flex min-h-8 items-center px-4 text-text-faint">{label}</div>
+      <div className="shell-type-micro flex min-h-8 items-center px-4 text-text-dim">{label}</div>
       {section.ids.map((id) => (
         <StartupRow key={id} pool={pool} id={id} />
       ))}
@@ -63,7 +63,7 @@ const StartupRow = observer(function StartupRow({ pool, id }: { pool: MobxPool; 
     <WorkRowShell
       idLabel={issue.displayRef}
       label={issue.title}
-      statusLine={<span className="text-text-faint">Loading activity…</span>}
+      statusLine={<span className="text-text-dim">Loading activity…</span>}
       statusMark={<span aria-hidden="true" className="h-1.5 w-1.5" />}
       tone="idle"
       phase="queued"

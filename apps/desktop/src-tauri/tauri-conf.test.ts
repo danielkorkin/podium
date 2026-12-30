@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readAppStyles } from '../../web/src/test-support/app-styles'
 
 const conf = JSON.parse(readFileSync(join(__dirname, 'tauri.conf.json'), 'utf8'))
 const defaultCapability = JSON.parse(
@@ -15,7 +16,7 @@ const repairPermission = readFileSync(
   'utf8',
 )
 const cargoSource = readFileSync(join(__dirname, 'Cargo.toml'), 'utf8')
-const webStyles = readFileSync(join(__dirname, '../../web/src/styles.css'), 'utf8')
+const webStyles = readAppStyles()
 const webMainSource = readFileSync(join(__dirname, '../../web/src/app/main.tsx'), 'utf8')
 const htmlFilePanelSource = readFileSync(
   join(__dirname, '../../web/src/features/files/HtmlFilePanel.tsx'),

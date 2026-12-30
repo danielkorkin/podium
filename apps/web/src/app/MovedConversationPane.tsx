@@ -135,7 +135,7 @@ const MovedConversation = observer(function MovedConversation({
             </Button>
           )}
         </div>
-        <p className="mt-3 text-[12px] text-text-faint @max-[480px]:text-center">
+        <p className="mt-3 text-[12px] text-text-dim @max-[480px]:text-center">
           Tucking away keeps this note.
         </p>
       </div>
@@ -147,7 +147,7 @@ const MovedConversation = observer(function MovedConversation({
 function PaneSection({ label, children }: { label: string; children: ReactNode }): JSX.Element {
   return (
     <section className="mt-6">
-      <h3 className="shell-type-micro mb-2 font-mono tracking-[0.1em] text-text-faint uppercase">
+      <h3 className="shell-type-micro mb-2 font-mono tracking-[0.1em] text-text-dim uppercase">
         {label}
       </h3>
       {children}

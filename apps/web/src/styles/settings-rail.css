@@ -1,0 +1,141 @@
+/* ── The settings rail (POD-395) ───────────────────────────────────────────
+   Seventeen destinations in three visibility classes. It was 220px holding a
+   95px longest label — more than twice as wide as anything in it — and the
+   three classes did not read as three: a group's mono label sat ~5px under the
+   last row of the PREVIOUS group and ~8px above the first row of its own, so it
+   captioned the wrong block. (Its 18px top margin collapsed straight through
+   the wrapper div and never rendered; the spacing now lives on the wrapper,
+   which cannot collapse because the seam gives it a border.) */
+.settings-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--settings-rail-w);
+  padding: 16px 10px 24px;
+  border-right: 1px solid var(--border);
+  background: var(--bar);
+  overflow-y: auto;
+}
+/* A class is one block: seam, its name, then its rows. The seam is the same
+   device the pane uses between sections — the rail separates classes the way
+   the page separates sections, so the two columns rhyme.
+
+   The gap is bigger than the gap between rows inside a class by more than a
+   hair (16 vs 2), because that ratio is the only thing telling a reader the
+   seventeen destinations are three groups and not one long list. */
+.settings-rail-section + .settings-rail-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline-soft);
+}
+.settings-rail-group {
+  margin: 0 0 8px;
+  /* Aligned with the rows' TEXT, not with their hover cell: an eyebrow that
+     hangs a pixel off its own column is the tell that a nav was assembled
+     rather than set. */
+  padding: 0 11px;
+}
+/* The rail lists destinations; the pane is the content. It stays one step
+   under the pane's prose so the nav never reads as loud as the page — the
+   ranking POD-395 established, carried up onto the reading tier. */
+.settings-rail-item {
+  display: block;
+  width: 100%;
+  padding: 6px 11px;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  font-size: var(--shell-type-primary);
+  line-height: 1.45;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
+}
+.settings-rail-item + .settings-rail-item {
+  margin-top: 2px;
+}
+.settings-rail-item:hover {
+  background: color-mix(in oklab, var(--accent) 60%, transparent);
+  color: var(--foreground);
+}
+.settings-rail-item[aria-current="page"] {
+  background: var(--chip);
+  color: var(--text-strong);
+  font-weight: 500;
+}
+/* Keyboard users get the same ring the rest of the shell uses; the rail had
+   only a hover state, so tabbing through it was invisible. */
+.settings-rail-item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.settings-pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.settings-pane-scroll {
+  flex: 1;
+  min-height: 0;
+  /* Breathing room after the last row; settings save on change. */
+  padding: 28px var(--settings-pane-pad) 48px;
+  overflow-y: auto;
+}
+/* The measure constrains the TEXT, never the pane — that inversion is what made
+   the old layout read as a documentation site. POD-365 wrote the rule and
+   POD-395 finished applying it: a 780px cap on this element WAS the pane
+   inversion, one level down. It stopped the rows short of the pane edge, which
+   put a dead gutter to the right of every control and a second dead gutter
+   between a 44ch description and the control it described. The cap now lives on
+   `.settings-prose`, where "the text" actually is.
+
+   What is left here is not a measure but the FORM's own width — prose + gutter
+   + control — and the sheet is sized from the same variable, so on the sheet's
+   own width the two are equal and this cap never bites. It bites only when
+   something else opens the sheet wider (a future utility sharing the tier),
+   and then it keeps the controls where the eye learned to find them instead of
+   letting them drift to a far edge. */
+.settings-measure {
+  max-width: var(--settings-form-w);
+}
+.settings-section-enter {
+  animation: settings-section-in var(--motion-state) var(--motion-ease-out);
+}
+/* A refused close, said once. One shot, ~260ms, then total stillness — the
+   shell's motion grammar has no pulses and no repeats, and a bar that keeps
+   shaking is a bar you stop reading. */
+.settings-bar-nudge {
+  animation: settings-bar-nudge var(--motion-structure) cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes settings-bar-nudge {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  60% {
+    transform: translate3d(3px, 0, 0);
+  }
+}
+@keyframes settings-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-overlay,
+  .settings-section-enter,
+  /* The nudge goes; the ring and the message that carry the same news stay,
+     so the refusal is never left unexplained. */
+  .settings-bar-nudge {
+    animation: none;
+  }
+}

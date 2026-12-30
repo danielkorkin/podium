@@ -260,6 +260,18 @@ export const POLICY_RELATION_READERS: readonly PolicyRelationReader[] = [
       '@lazy get originRef(): string | null { return originRefPartOf(this.host.inputs, this.id) }',
     ),
   ),
+  ...['IssueModel@*.descendantTaskProgress', 'IssueModel.descendantTaskProgress'].flatMap((name) =>
+    reader(
+      name,
+      ['issue.spinOffs'],
+      {
+        ...EDGES,
+        why: "Whether a counted task's work moved to a spin-off (vacated), as the sidebar's count asks. An open spin-off is held with its edge; one closed long ago no longer says the work moved.",
+      },
+      'models.ts',
+      'private get descendantTaskProgress(): TaskProgress | null {',
+    ),
+  ),
   // -------------------------------------------------------------- header
   ...reader(
     'header.foldedMission:*',

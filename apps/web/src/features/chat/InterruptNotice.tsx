@@ -1,10 +1,11 @@
 import { useCommands } from '@podium/client-core/react'
 import type { SessionModel } from '@podium/client-graph/models'
 import { asSessionId } from '@podium/model/browser'
-import { CircleAlert, LoaderCircle } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
 import type { Trpc } from '@/app/trpc'
+import { Spinner } from '@/components/ui/spinner'
 
 /**
  * A STOP, AS ITS RECORD SAYS (POD-6397). Pressing Stop writes a
@@ -39,7 +40,7 @@ export const InterruptNotice = observer(function InterruptNotice({
         role={interrupting ? 'status' : 'alert'}
       >
         {interrupting ? (
-          <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" />
+          <Spinner className="shrink-0" />
         ) : (
           <CircleAlert size={14} className="shrink-0 text-destructive" aria-hidden="true" />
         )}

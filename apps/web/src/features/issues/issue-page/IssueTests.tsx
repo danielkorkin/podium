@@ -8,7 +8,6 @@
 
 import { useCommands } from '@podium/client-core/react'
 import { type IssueTestsView, issueTestsView } from '@podium/client-graph/issue-tests'
-import { LoaderCircle } from 'lucide-react'
 import type { JSX } from 'react'
 import { Suspense, useState } from 'react'
 import { toast } from 'sonner'
@@ -16,6 +15,7 @@ import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
 import { cn } from '@/lib/utils'
@@ -134,9 +134,7 @@ export const IssueTests = observer(function IssueTests({
           role="status"
           className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground"
         >
-          {record?.inFlight && (
-            <LoaderCircle size={12} className="flex-none animate-spin" aria-hidden="true" />
-          )}
+          {record?.inFlight && <Spinner size={12} className="flex-none" />}
           {view.command.line}
         </p>
       )}

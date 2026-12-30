@@ -55,7 +55,7 @@ function EntryRow({
       variant="ghost"
       size="sm"
       className={`h-7 w-full justify-start gap-1.5 px-2 text-left font-normal ${
-        dot ? 'text-muted-foreground/60' : 'text-foreground'
+        dot ? 'text-text-dim' : 'text-foreground'
       }`}
       style={{ paddingLeft: `${depth * 14 + 8}px` }}
       title={entry.isDir ? entry.name : `${entry.name} — double-click to keep the tab open`}
@@ -152,7 +152,7 @@ function SearchResultRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs leading-4">{name}</span>
         {dir && (
-          <span className="block truncate font-mono text-[10px] leading-3 text-muted-foreground/70">
+          <span className="block truncate font-mono text-[11px] leading-3 text-text-dim">
             {dir}
           </span>
         )}
@@ -238,7 +238,7 @@ export const WorktreeFileTree = observer(function WorktreeFileTree({
       return [
         <div
           key={`${dir}:loading`}
-          className="px-2 py-1 text-xs text-muted-foreground/70"
+          className="px-2 py-1 text-xs text-text-dim"
           style={{ paddingLeft: `${depth * 14 + 8}px` }}
         >
           Loading…
@@ -249,7 +249,7 @@ export const WorktreeFileTree = observer(function WorktreeFileTree({
       return [
         <div
           key={`${dir}:empty`}
-          className="px-2 py-1 text-xs text-muted-foreground/70"
+          className="px-2 py-1 text-xs text-text-dim"
           style={{ paddingLeft: `${depth * 14 + 8}px` }}
         >
           Empty.
@@ -298,7 +298,7 @@ export const WorktreeFileTree = observer(function WorktreeFileTree({
           </div>
           {/* Full directory path; leading side truncates so the tail stays readable. */}
           <div
-            className="overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-muted-foreground/70"
+            className="overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-text-dim"
             style={{ direction: 'rtl', textAlign: 'left' }}
           >
             <bdi>{root}</bdi>
@@ -397,11 +397,11 @@ export const WorktreeFileTree = observer(function WorktreeFileTree({
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5" aria-busy={searching}>
         {query.trim() ? (
           searching ? (
-            <div className="px-2 py-2 text-xs text-muted-foreground/70">Searching…</div>
+            <div className="px-2 py-2 text-xs text-text-dim">Searching…</div>
           ) : searchError ? (
             <div className="px-2 py-2 text-xs text-destructive">File search is unavailable.</div>
           ) : searchPaths.length === 0 ? (
-            <div className="px-2 py-2 text-xs text-muted-foreground/70">No matching files.</div>
+            <div className="px-2 py-2 text-xs text-text-dim">No matching files.</div>
           ) : (
             <div id={searchListId} role="listbox" aria-label="Matching files">
               {searchPaths.map((path, index) => (

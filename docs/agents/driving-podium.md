@@ -288,3 +288,22 @@ not enough.
 1. `cd tests/e2e && npx playwright test --project=chromium-desktop` to confirm the harness builds + runs.
 2. Add a `*.browser.e2e.ts` spec using `_harness.ts` (or self-navigate as in `clickable-files.browser.e2e.ts`).
 3. `--repeat-each=4` to prove it isn't flaky before claiming done.
+
+## A seeded instance for design review
+
+`PODIUM_E2E_BASELINE=1` fills the e2e harness with three invented projects, an epic with phases,
+and agents that are working, asking, failed and finished. No model is called: a stand-in agent
+answers prompts, so you can start a task, answer a question and accept an offer by hand.
+
+```sh
+bun run build
+HOME=/tmp/baseline/home PORT=8831 PODIUM_E2E_RUN_ID=baseline PODIUM_DEVELOPMENT=1 \
+  PODIUM_E2E_BASELINE=1 PODIUM_E2E_BASELINE_ROOT=/tmp/baseline/src \
+  bun --preload ./tests/e2e/baseline-hostname.ts --conditions=@podium/source tests/e2e/serve-harness.ts
+```
+
+- `HOME` must be a throwaway folder under `/tmp`; the fixture refuses any other. Create it first.
+- The preload replaces this machine's name, so screenshots are safe to share. Terminals still show
+  the shell's own prompt: set a neutral `PROMPT` in that `HOME`'s `.zshrc`.
+- `PODIUM_E2E_BASELINE_EMPTY=1` starts with no projects. Add `PODIUM_E2E_BASELINE_SETUP=1` for the
+  first-run install question, or `PODIUM_PASSWORD` for the sign-in page.
