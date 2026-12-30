@@ -7,6 +7,7 @@
  * @podium/client-core viewmodels.
  */
 export { AgentStatusGlyph } from './AgentStatusGlyph'
+export { FoldSpace } from './FoldSpace'
 export { PhaseTimer } from './PhaseTimer'
 export { StatusBadge, type StatusBadgeKind } from './StatusBadge'
 export { useArrivals } from './useArrivals'

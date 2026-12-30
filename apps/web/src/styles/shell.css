@@ -1919,9 +1919,22 @@ button.sync-item:focus-visible,
 }
 /* A comment a notice opened, held out for a moment. */
 [data-comment-id][data-revealed] {
-  outline: 2px solid var(--ring);
   outline-offset: 2px;
-  transition: outline-color var(--motion-state) var(--motion-ease-out);
+  animation: comment-revealed var(--motion-hold) var(--motion-ease-out);
+}
+@keyframes comment-revealed {
+  0%,
+  90% {
+    outline: 2px solid var(--ring);
+  }
+  100% {
+    outline: 2px solid transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-comment-id][data-revealed] {
+    animation-timing-function: step-end;
+  }
 }
 .sync-panel {
   width: min(360px, calc(100vw - 16px));
@@ -2173,19 +2186,6 @@ button.sync-item:focus-visible,
   letter-spacing: normal;
   white-space: normal;
   user-select: text;
-  transform-origin: var(--transform-origin);
-  animation: mobile-handoff-sheet-in var(--motion-structure) var(--motion-ease-out);
-}
-@keyframes mobile-handoff-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.985);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mobile-handoff-sheet {
-    animation: none;
-  }
 }
 .mobile-handoff-sheet-head {
   display: flex;
@@ -3110,6 +3110,24 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
 }
 /* Cold-start splash (AppShell LoadingScreen): the wordmark as ASCII art
    (AsciiLoader) over the themed background. */
+/* One pass of light over the wordmark at start. The mask rests on its solid part,
+   so without the animation the wordmark is simply there. */
+.wordmark-pass {
+  mask-image: linear-gradient(100deg, #000 45%, rgb(0 0 0 / 0.35) 55%);
+  mask-size: 250% 100%;
+  mask-position: 0 0;
+  animation: wordmark-pass var(--motion-hold) var(--motion-ease-out);
+}
+@keyframes wordmark-pass {
+  from {
+    mask-position: 100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wordmark-pass {
+    animation: none;
+  }
+}
 .app-loading {
   /* Same subtraction as .desktop-shell: #root has already padded this down. */
   height: calc(
@@ -3280,12 +3298,6 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
     transform: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sync-loader,
-  .sync-loader-tide-a,
-  .sync-loader-tide-b,
-  .sync-loader-charge-fill,
-  }
 /* Key accessory bars (terminal keys / submit row): these belonged to the
    retired responsive mobile shell [POD-102]. AgentPanel still renders the DOM;
    these base rules keep it hidden until that markup is stripped too. */

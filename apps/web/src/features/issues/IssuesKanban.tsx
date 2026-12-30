@@ -42,6 +42,7 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { EmptyState } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
+import { CardMovesContext, createCardMoves, useCardMotion } from './board-card-motion'
 import type { ColumnChoice } from './board-columns'
 import { useBoardColumn, useBoardColumnCount, useBoardDropIndex } from './board-pool-data'
 import { BoardIssueCard, IssueCard } from './IssueCard'
@@ -93,6 +94,8 @@ function sameDropTarget(a: DragState['over'], b: DragState['over']): boolean {
 }
 
 const NOOP = (): void => {}
+/** `px-3 pt-3` on the column's scroller, which is what card positions count from. */
+const COLUMN_GUTTER = 12
 
 export function IssuesKanban(props: IssuesKanbanProps): JSX.Element {
   const now = props.now ?? 0
@@ -104,6 +107,7 @@ export function IssuesKanban(props: IssuesKanbanProps): JSX.Element {
   const agentsRef = useRef(props.showAgentTasks ?? false)
   agentsRef.current = props.showAgentTasks ?? false
 
+  const [cardMoves] = useState(createCardMoves)
   const [drag, setDrag] = useState<DragState | null>(null)
   const proxyRef = useRef<HTMLDivElement | null>(null)
   const proxyPointRef = useRef<DragPoint>({ x: 0, y: 0 })
@@ -132,164 +136,172 @@ export function IssuesKanban(props: IssuesKanbanProps): JSX.Element {
 
   /** Begin a press. It only becomes a drag once the pointer passes the
    *  threshold, so a plain click still opens the issue. */
-  const onDragStart = useCallback((event: ReactPointerEvent, issue: IssueViewModel): void => {
-    // Primary button only, and never from a nested control (those stop
-    // propagation themselves).
-    if (event.button !== 0) return
-    activeCleanupRef.current?.()
-    const handle = event.currentTarget as HTMLElement
-    const pointerId = event.pointerId
-    const card = handle.getBoundingClientRect()
-    const origin = { x: event.clientX, y: event.clientY }
-    const grab = { x: event.clientX - card.left, y: event.clientY - card.top }
-    let armed = false
-    let finished = false
-    let frame: number | null = null
-    let latest = origin
-    let currentOver: DragState['over'] = null
+  const onDragStart = useCallback(
+    (event: ReactPointerEvent, issue: IssueViewModel): void => {
+      // Primary button only, and never from a nested control (those stop
+      // propagation themselves).
+      if (event.button !== 0) return
+      activeCleanupRef.current?.()
+      const handle = event.currentTarget as HTMLElement
+      const pointerId = event.pointerId
+      const card = handle.getBoundingClientRect()
+      const origin = { x: event.clientX, y: event.clientY }
+      const grab = { x: event.clientX - card.left, y: event.clientY - card.top }
+      let armed = false
+      let finished = false
+      let frame: number | null = null
+      let latest = origin
+      let currentOver: DragState['over'] = null
 
-    /** Capture is taken when the press BECOMES a drag, never on the press
-     *  itself. Pointer capture retargets the compatibility mouse events too, so
-     *  capturing here would make `click` fire on this wrapper instead of the
-     *  card's own <button> — and the button is where `onOpen` lives, so every
-     *  plain click on a card silently did nothing (POD-1087). A drag needs the
-     *  capture; a click must never pay for it. */
-    const capture = (): void => {
-      try {
-        handle.setPointerCapture(pointerId)
-      } catch {
-        // A disappearing handle can race pointer capture. Window listeners are
-        // still the lifecycle backstop, including in DOM test environments.
+      /** Capture is taken when the press BECOMES a drag, never on the press
+       *  itself. Pointer capture retargets the compatibility mouse events too, so
+       *  capturing here would make `click` fire on this wrapper instead of the
+       *  card's own <button> — and the button is where `onOpen` lives, so every
+       *  plain click on a card silently did nothing (POD-1087). A drag needs the
+       *  capture; a click must never pay for it. */
+      const capture = (): void => {
+        try {
+          handle.setPointerCapture(pointerId)
+        } catch {
+          // A disappearing handle can race pointer capture. Window listeners are
+          // still the lifecycle backstop, including in DOM test environments.
+        }
       }
-    }
 
-    const resolveOver = (x: number, y: number): DragState['over'] => {
-      const under = document.elementFromPoint(x, y)
-      const column = under?.closest('[data-kanban-column]')
-      const stage = dropTargetStage(column?.getAttribute('data-kanban-column') ?? '')
-      if (!stage) return null
-      return {
-        stage,
-        index: dropIndexRef.current({
-          id: issue.id,
-          stage: stage as IssueBoardStage,
-          filter: filterRef.current,
-          ordering: orderingRef.current,
-          showAgentTasks: agentsRef.current,
-        }),
+      const resolveOver = (x: number, y: number): DragState['over'] => {
+        const under = document.elementFromPoint(x, y)
+        const column = under?.closest('[data-kanban-column]')
+        const stage = dropTargetStage(column?.getAttribute('data-kanban-column') ?? '')
+        if (!stage) return null
+        return {
+          stage,
+          index: dropIndexRef.current({
+            id: issue.id,
+            stage: stage as IssueBoardStage,
+            filter: filterRef.current,
+            ordering: orderingRef.current,
+            showAgentTasks: agentsRef.current,
+          }),
+        }
       }
-    }
 
-    const moveProxy = (point: DragPoint): void => {
-      proxyPointRef.current = point
-      if (proxyRef.current) {
-        proxyRef.current.style.transform = `translate3d(${point.x - grab.x}px, ${point.y - grab.y}px, 0) rotate(-1.2deg) scale(1.02)`
+      const moveProxy = (point: DragPoint): void => {
+        proxyPointRef.current = point
+        if (proxyRef.current) {
+          proxyRef.current.style.transform = `translate3d(${point.x - grab.x}px, ${point.y - grab.y}px, 0) rotate(-1.2deg) scale(1.02)`
+        }
       }
-    }
 
-    const publishOver = (over: DragState['over']): void => {
-      if (sameDropTarget(currentOver, over)) return
-      currentOver = over
-      setDrag((value) => {
-        if (!value || value.issue.id !== issue.id) return value
-        return { ...value, over }
-      })
-    }
-
-    const hitTest = (): void => {
-      frame = null
-      publishOver(resolveOver(latest.x, latest.y))
-    }
-
-    const requestHitTest = (): void => {
-      if (frame === null) frame = window.requestAnimationFrame(hitTest)
-    }
-
-    const stopSelection = (selectionEvent: Event): void => selectionEvent.preventDefault()
-
-    function cleanup(): void {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onCancel)
-      handle.removeEventListener('lostpointercapture', onLostCapture)
-      window.removeEventListener('selectstart', stopSelection)
-      if (frame !== null) window.cancelAnimationFrame(frame)
-      frame = null
-      document.body.style.cursor = ''
-      try {
-        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
-      } catch {
-        // Capture may already have been released by the browser on pointerup.
+      const publishOver = (over: DragState['over']): void => {
+        if (sameDropTarget(currentOver, over)) return
+        currentOver = over
+        setDrag((value) => {
+          if (!value || value.issue.id !== issue.id) return value
+          return { ...value, over }
+        })
       }
-      if (activeCleanupRef.current === cancelActive) activeCleanupRef.current = null
-    }
 
-    function finish(cancelled: boolean, point?: DragPoint): void {
-      if (finished) return
-      finished = true
-      if (armed && point && !cancelled) {
-        latest = point
-        currentOver = resolveOver(point.x, point.y)
+      const hitTest = (): void => {
+        frame = null
+        publishOver(resolveOver(latest.x, latest.y))
       }
-      cleanup()
-      if (mountedRef.current) setDrag(null)
-      if (!armed || cancelled) return
 
-      // The pointerup-generated click follows this handler. Consume only
-      // that click so a successful drag does not also open its card.
-      suppressClickRef.current = true
-      if (suppressClickTimerRef.current !== null) {
-        window.clearTimeout(suppressClickTimerRef.current)
+      const requestHitTest = (): void => {
+        if (frame === null) frame = window.requestAnimationFrame(hitTest)
       }
-      suppressClickTimerRef.current = window.setTimeout(() => {
-        suppressClickRef.current = false
-        suppressClickTimerRef.current = null
-      }, 0)
 
-      if (currentOver && currentOver.stage !== issue.stage) {
-        onMoveIssueRef.current(issue.id, currentOver.stage)
+      const stopSelection = (selectionEvent: Event): void => selectionEvent.preventDefault()
+
+      function cleanup(): void {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onCancel)
+        handle.removeEventListener('lostpointercapture', onLostCapture)
+        window.removeEventListener('selectstart', stopSelection)
+        if (frame !== null) window.cancelAnimationFrame(frame)
+        frame = null
+        document.body.style.cursor = ''
+        try {
+          if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
+        } catch {
+          // Capture may already have been released by the browser on pointerup.
+        }
+        if (activeCleanupRef.current === cancelActive) activeCleanupRef.current = null
       }
-    }
 
-    function onMove(move: PointerEvent): void {
-      if (move.pointerId !== pointerId) return
-      if (!armed) {
-        if (!passedDragThreshold(move.clientX - origin.x, move.clientY - origin.y)) return
-        armed = true
-        capture()
-        document.body.style.cursor = 'grabbing'
-        window.addEventListener('selectstart', stopSelection)
-        setDrag({ issue, grab, width: card.width, over: null })
+      function finish(cancelled: boolean, point?: DragPoint): void {
+        if (finished) return
+        finished = true
+        if (armed && point && !cancelled) {
+          latest = point
+          currentOver = resolveOver(point.x, point.y)
+        }
+        cleanup()
+        if (mountedRef.current) setDrag(null)
+        if (!armed || cancelled) return
+
+        // The pointerup-generated click follows this handler. Consume only
+        // that click so a successful drag does not also open its card.
+        suppressClickRef.current = true
+        if (suppressClickTimerRef.current !== null) {
+          window.clearTimeout(suppressClickTimerRef.current)
+        }
+        suppressClickTimerRef.current = window.setTimeout(() => {
+          suppressClickRef.current = false
+          suppressClickTimerRef.current = null
+        }, 0)
+
+        if (currentOver && currentOver.stage !== issue.stage) {
+          // The card settles from the hand, not from the column it left.
+          cardMoves.leave(issue.id, {
+            x: latest.x - grab.x - COLUMN_GUTTER,
+            y: latest.y - grab.y - COLUMN_GUTTER,
+          })
+          onMoveIssueRef.current(issue.id, currentOver.stage)
+        }
       }
-      move.preventDefault()
-      latest = { x: move.clientX, y: move.clientY }
-      moveProxy(latest)
-      requestHitTest()
-    }
 
-    function onUp(up: PointerEvent): void {
-      if (up.pointerId !== pointerId) return
-      finish(false, { x: up.clientX, y: up.clientY })
-    }
+      function onMove(move: PointerEvent): void {
+        if (move.pointerId !== pointerId) return
+        if (!armed) {
+          if (!passedDragThreshold(move.clientX - origin.x, move.clientY - origin.y)) return
+          armed = true
+          capture()
+          document.body.style.cursor = 'grabbing'
+          window.addEventListener('selectstart', stopSelection)
+          setDrag({ issue, grab, width: card.width, over: null })
+        }
+        move.preventDefault()
+        latest = { x: move.clientX, y: move.clientY }
+        moveProxy(latest)
+        requestHitTest()
+      }
 
-    function onCancel(cancel: PointerEvent): void {
-      if (cancel.pointerId === pointerId) finish(true)
-    }
+      function onUp(up: PointerEvent): void {
+        if (up.pointerId !== pointerId) return
+        finish(false, { x: up.clientX, y: up.clientY })
+      }
 
-    function onLostCapture(lost: PointerEvent): void {
-      if (lost.pointerId === pointerId) finish(true)
-    }
+      function onCancel(cancel: PointerEvent): void {
+        if (cancel.pointerId === pointerId) finish(true)
+      }
 
-    function cancelActive(): void {
-      finish(true)
-    }
+      function onLostCapture(lost: PointerEvent): void {
+        if (lost.pointerId === pointerId) finish(true)
+      }
 
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onCancel)
-    handle.addEventListener('lostpointercapture', onLostCapture)
-    activeCleanupRef.current = cancelActive
-  }, [])
+      function cancelActive(): void {
+        finish(true)
+      }
+
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onCancel)
+      handle.addEventListener('lostpointercapture', onLostCapture)
+      activeCleanupRef.current = cancelActive
+    },
+    [cardMoves],
+  )
 
   const selectedIds = useMemo(() => new Set(props.selected), [props.selected])
   const boardRef = useRef<HTMLDivElement | null>(null)
@@ -307,64 +319,66 @@ export function IssuesKanban(props: IssuesKanbanProps): JSX.Element {
   }, [])
 
   return (
-    <div
-      ref={boardRef}
-      className="flex min-h-0 flex-1 overflow-x-auto"
-      data-testid="issues-board"
-      onClickCapture={(event) => {
-        if (!suppressClickRef.current) return
-        event.preventDefault()
-        event.stopPropagation()
-      }}
-    >
-      {props.columns.map(({ stage, ids }) =>
-        props.folded?.has(stage) ? (
-          <FoldedColumn
-            key={stage}
-            stage={stage}
-            ids={ids}
-            filter={props.filter}
-            ordering={props.ordering}
-            showAgentTasks={props.showAgentTasks ?? false}
-            over={drag?.over?.stage === stage}
-            onFold={props.onFold && toggleFold}
-          />
-        ) : (
-          <IssueColumn
-            key={stage}
-            stage={stage}
-            ids={ids}
-            filter={props.filter}
-            ordering={props.ordering}
+    <CardMovesContext value={cardMoves}>
+      <div
+        ref={boardRef}
+        className="flex min-h-0 flex-1 overflow-x-auto"
+        data-testid="issues-board"
+        onClickCapture={(event) => {
+          if (!suppressClickRef.current) return
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+      >
+        {props.columns.map(({ stage, ids }) =>
+          props.folded?.has(stage) ? (
+            <FoldedColumn
+              key={stage}
+              stage={stage}
+              ids={ids}
+              filter={props.filter}
+              ordering={props.ordering}
+              showAgentTasks={props.showAgentTasks ?? false}
+              over={drag?.over?.stage === stage}
+              onFold={props.onFold && toggleFold}
+            />
+          ) : (
+            <IssueColumn
+              key={stage}
+              stage={stage}
+              ids={ids}
+              filter={props.filter}
+              ordering={props.ordering}
+              badges={props.badges}
+              showAgentTasks={props.showAgentTasks ?? false}
+              now={now}
+              drop={drag?.over?.stage === stage ? drag.over : null}
+              draggedIssueId={drag?.issue.id ?? null}
+              onOpen={props.onOpen}
+              onApprove={props.onApprove}
+              onCreateIn={props.onCreateIn}
+              focusId={props.focusId}
+              selectedIds={selectedIds}
+              onToggleSelect={props.onToggleSelect}
+              onContextMenu={props.onContextMenu}
+              onDragStart={onDragStart}
+              onFold={props.onFold && toggleFold}
+              initialScrollTop={props.scrollTops?.[stage] ?? 0}
+              onScrollTop={props.onScrollTop}
+            />
+          ),
+        )}
+        {drag && (
+          <DragProxy
+            drag={drag}
+            point={proxyPointRef.current}
+            proxyRef={proxyRef}
             badges={props.badges}
-            showAgentTasks={props.showAgentTasks ?? false}
             now={now}
-            drop={drag?.over?.stage === stage ? drag.over : null}
-            draggedIssueId={drag?.issue.id ?? null}
-            onOpen={props.onOpen}
-            onApprove={props.onApprove}
-            onCreateIn={props.onCreateIn}
-            focusId={props.focusId}
-            selectedIds={selectedIds}
-            onToggleSelect={props.onToggleSelect}
-            onContextMenu={props.onContextMenu}
-            onDragStart={onDragStart}
-            onFold={props.onFold && toggleFold}
-            initialScrollTop={props.scrollTops?.[stage] ?? 0}
-            onScrollTop={props.onScrollTop}
           />
-        ),
-      )}
-      {drag && (
-        <DragProxy
-          drag={drag}
-          point={proxyPointRef.current}
-          proxyRef={proxyRef}
-          badges={props.badges}
-          now={now}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </CardMovesContext>
   )
 }
 
@@ -429,6 +443,14 @@ function DropLine(): JSX.Element {
       aria-hidden="true"
     />
   )
+}
+
+/** One name per combination of what the board shows, for as long as it shows it. */
+function useListName(...parts: readonly unknown[]): string {
+  const last = useRef({ parts, name: 0 })
+  if (parts.some((part, index) => part !== last.current.parts[index]))
+    last.current = { parts, name: last.current.name + 1 }
+  return String(last.current.name)
 }
 
 const IssueColumn = memo(function IssueColumn({
@@ -499,6 +521,12 @@ const IssueColumn = memo(function IssueColumn({
     estimateSize: 92,
     gap: 10,
     pinnedKeys: [focusId, draggedIssueId],
+  })
+  useCardMotion({
+    ids: issueIds,
+    items: virtual.items,
+    list: useListName(filter, ordering, showAgentTasks),
+    scroll: scrollRef,
   })
 
   const label = STAGE_LABELS[stage]

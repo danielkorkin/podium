@@ -32,7 +32,9 @@ export function HealthPopover({
       <Popover.Trigger render={trigger} openOnHover delay={80} />
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="end" sideOffset={6} className="isolate z-50">
-          <Popover.Popup className={cn('health-popover', popupClassName)}>{children}</Popover.Popup>
+          <Popover.Popup className={cn('popup-motion health-popover', popupClassName)}>
+            {children}
+          </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>

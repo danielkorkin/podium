@@ -1,9 +1,9 @@
-import type { Trpc } from '@/app/trpc'
-import { useRequestClient, useHttpOrigin } from '@podium/client-core/react'
 import { Popover } from '@base-ui/react/popover'
+import { useHttpOrigin, useRequestClient } from '@podium/client-core/react'
 import { Smartphone, X } from 'lucide-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import type { Trpc } from '@/app/trpc'
 import { DeferredMobileHandoffQr } from './DeferredMobileHandoffQr'
 import { useFocusedHandoffSessionId, useHasFirstTask, useMobileHandoffUrl } from './mobile-handoff'
 
@@ -44,7 +44,7 @@ export function MobileHandoffChip(): JSX.Element | null {
       <Popover.Portal>
         <Popover.Positioner side="top" align="end" sideOffset={8} className="isolate z-50">
           <Popover.Popup
-            className="mobile-handoff-sheet"
+            className="popup-motion mobile-handoff-sheet"
             data-testid="mobile-handoff-sheet"
             // A pointer-opened sheet leaves focus on the chip: pulling it onto
             // the × paints a keyboard focus ring nobody asked for, on the one

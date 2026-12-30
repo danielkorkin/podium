@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { ASCII_COVERAGE } from './podium-ascii'
 
 /* ── ASCII wordmark ─────────────────────────────────────────────────────────
    The PODIUM wordmark ships as a precomputed 96×22 coverage grid (one hex
    nibble per cell — see scripts/generate-login-ascii.ts). Rendering maps
-   coverage onto a density ramp. It stands still: only an agent at work moves.
+   coverage onto a density ramp. Light passes over it once when Podium starts,
+   then it stands still: only an agent at work keeps moving.
 
    It lives here rather than in `LoginGate` because it is the identity of every
    screen Podium shows BEFORE (or instead of) the app: the login screen, the
@@ -27,9 +28,20 @@ function asciiWordmark(): string {
 }
 const ASCII_WORDMARK = asciiWordmark()
 
+/* The boot gates each mount their own wordmark, so the pass is timed from the
+   first one: a later mount joins it, or finds it over. */
+let firstShownAt: number | undefined
+function sinceFirstShown(): number {
+  const now = performance.now()
+  firstShownAt ??= now
+  return now - firstShownAt
+}
+
 export function AsciiWordmark({ color }: { color: string }): ReactNode {
+  const [elapsed] = useState(sinceFirstShown)
   return (
     <pre
+      className="wordmark-pass"
       role="img"
       aria-label="Podium"
       style={{
@@ -42,6 +54,7 @@ export function AsciiWordmark({ color }: { color: string }): ReactNode {
         whiteSpace: 'pre',
         userSelect: 'none',
         color,
+        animationDelay: `${-elapsed}ms`,
         transition: 'color var(--motion-state) var(--motion-ease-out)',
       }}
     >

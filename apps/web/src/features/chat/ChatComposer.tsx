@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { AtMentionMenu } from '@/lib/at-mention/AtMentionMenu'
 import { useAtMenu, useAtTrigger } from '@/lib/at-mention/useAtMention'
 import { useFileMentions } from '@/lib/at-mention/useFileMentions'
+import { FoldSpace } from '@/lib/motion'
 import {
   healTokens,
   type TokenRange,
@@ -610,17 +611,19 @@ export const ChatComposer = observer(function ChatComposer({
           actions, shown only while an offer exists for this session. The
           message sits above compact buttons; a click sends the button's
           predefined prompt as a normal turn (and clears the offer). */}
-      {!replying && offer && (
-        <div className="mb-2">
-          <OfferBar
-            offer={offer}
-            disabled={!deliverable}
-            onAction={onOfferAction}
-            onDismiss={onOfferDismiss}
-            {...(session ? { session } : {})}
-          />
-        </div>
-      )}
+      <FoldSpace owner={session?.sessionId}>
+        {!replying && offer && (
+          <div className="mb-2">
+            <OfferBar
+              offer={offer}
+              disabled={!deliverable}
+              onAction={onOfferAction}
+              onDismiss={onOfferDismiss}
+              {...(session ? { session } : {})}
+            />
+          </div>
+        )}
+      </FoldSpace>
       <div role="status" className="sr-only">
         {transcriptAnnouncement}
       </div>

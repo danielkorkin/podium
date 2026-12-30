@@ -859,6 +859,26 @@ html[data-density="compact"] {
 
 }
 
+/* A panel that opens from a button grows out of it and goes back faster than it
+   came. Base UI sets both attributes and waits for the end before it unmounts; it
+   takes focus and keys from the first frame. Menus do the same with utilities. */
+.popup-motion {
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--motion-state) var(--motion-ease-out),
+    scale var(--motion-state) var(--motion-ease-out);
+}
+.popup-motion:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.97;
+}
+.popup-motion[data-ending-style] {
+  transition-duration: var(--motion-press);
+}
+.popup-motion[data-instant] {
+  transition: none;
+}
+
 /* A row action hidden until hover must show itself once the keyboard reaches it.
    Unlayered on purpose: the control hides with an `opacity-0` utility, and a
    utility beats anything in @layer components. Only the focused control is

@@ -12,11 +12,11 @@ export function revealComment(commentId: string, root: ParentNode = document): v
   const look = (): void => {
     const card = root.querySelector<HTMLElement>(`[data-comment-id="${CSS.escape(commentId)}"]`)
     if (card !== null) {
-      card.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      // At once: the page has only just opened, so there is no place to travel
+      // from, and the mark's time starts with the comment in view.
+      card.scrollIntoView({ block: 'center' })
       card.dataset.revealed = 'true'
-      setTimeout(() => {
-        delete card.dataset.revealed
-      }, 2000)
+      card.addEventListener('animationend', () => delete card.dataset.revealed, { once: true })
       return
     }
     tries += 1

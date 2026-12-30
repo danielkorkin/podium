@@ -39,6 +39,7 @@ import { lazy } from '@/lib/lazy-surface'
 import { memberDisplayName, useMemberRoster } from '@/lib/member-roster'
 import { PhaseTimer, WorkingMark } from '@/lib/motion'
 import { MurmurBot } from '@/lib/motion/MurmurBot'
+import { MOTION_HOLD_MS } from '@/lib/motion/tokens'
 import type { ContextMenuAnchor } from '@/lib/session-context-menu'
 import { SessionNameEditor } from '@/lib/WorkerLabel'
 import { type PoolIssueDisplay, rowVoice, worklistIssueStatus } from './pool-row-data'
@@ -66,7 +67,7 @@ function flashLineage(issueId: IssueId): void {
   el.classList.remove('morph-lineage')
   void el.offsetWidth
   el.classList.add('morph-lineage')
-  window.setTimeout(() => el.classList.remove('morph-lineage'), 1700)
+  window.setTimeout(() => el.classList.remove('morph-lineage'), MOTION_HOLD_MS)
 }
 
 /**

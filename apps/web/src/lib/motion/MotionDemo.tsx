@@ -1,10 +1,8 @@
 import type { MotionPhase } from '@podium/client-core/values'
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { cn } from '@/lib/utils'
 import { PhaseTimer } from './PhaseTimer'
 import { StatusBadge, type StatusBadgeKind } from './StatusBadge'
-import { usePhaseMorph } from './usePhaseMorph'
 
 const PHASE_LABEL: Record<MotionPhase, string> = {
   queued: 'QUEUED',
@@ -22,7 +20,6 @@ export function MotionDemo(): JSX.Element {
   const [phase, setPhase] = useState<MotionPhase>('queued')
   const [sinceMs, setSinceMs] = useState(() => Date.now())
   const [revision, setRevision] = useState(0)
-  const morph = usePhaseMorph(phase)
 
   const transition = (next: MotionPhase): void => {
     setSinceMs(Date.now())
@@ -59,10 +56,7 @@ export function MotionDemo(): JSX.Element {
         <div
           data-testid="motion-row"
           data-phase={phase}
-          className={cn(
-            'phase-surface flex items-center gap-3 rounded-lg border p-3',
-            morph === 'waiting' && 'morph-row-flash',
-          )}
+          className="phase-surface flex items-center gap-3 rounded-lg border p-3"
           style={{
             background:
               phase === 'waiting'
@@ -81,10 +75,7 @@ export function MotionDemo(): JSX.Element {
         >
           <span
             data-testid="motion-square"
-            className={cn(
-              'phase-surface relative flex size-[32px] flex-none flex-col items-center justify-center rounded-lg border font-mono shell-type-micro font-semibold leading-tight',
-              morph === 'working' && 'morph-ignite',
-            )}
+            className="phase-surface relative flex size-[32px] flex-none flex-col items-center justify-center rounded-lg border font-mono shell-type-micro font-semibold leading-tight"
             style={{
               background: phase === 'queued' ? 'var(--secondary)' : '#8b5cf6',
               borderColor: phase === 'queued' ? 'var(--text-dim)' : '#8b5cf6',

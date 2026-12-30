@@ -57,7 +57,7 @@ export const FirstFlightsBadge = observer(function FirstFlightsBadge() {
             className="tip-positioner"
           >
             <Popover.Popup
-              className="flights-guide"
+              className="popup-motion flights-guide"
               initialFocus={(type) => (type === 'keyboard' ? undefined : false)}
             >
               <div className="tip-eyebrow">

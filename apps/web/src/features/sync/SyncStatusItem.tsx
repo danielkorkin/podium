@@ -84,7 +84,7 @@ export function SyncStatusItem({
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner side="top" align="end" sideOffset={7} className="isolate z-50">
-              <Popover.Popup className="sync-panel" data-testid="sync-panel">
+              <Popover.Popup className="popup-motion sync-panel" data-testid="sync-panel">
                 <SyncPanel
                   signals={signals}
                   percent={percent}

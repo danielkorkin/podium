@@ -18,6 +18,7 @@ import { TranscriptFeedBoundary } from '@/features/chat/TranscriptFeedBoundary'
 import { NextNeedLine } from '@/features/worklist/NextNeedLine'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
+import { FoldSpace } from '@/lib/motion'
 import {
   type ComposerSink,
   markQuoteSinkFocused,
@@ -727,17 +728,21 @@ const InteractionGate = observer(function InteractionGate({
   compact: boolean
   limitOfferShown: boolean
 }) {
-  return chat.view.blocked ? (
-    <Suspense fallback={null}>
-      <PendingInteractionBar
-        sessionId={sessionId}
-        compact={compact}
-        limitOfferShown={limitOfferShown}
-        cwd={chat.view.cwd}
-        openFile={chat.openFile}
-      />
-    </Suspense>
-  ) : null
+  return (
+    <FoldSpace owner={sessionId}>
+      {chat.view.blocked ? (
+        <Suspense fallback={null}>
+          <PendingInteractionBar
+            sessionId={sessionId}
+            compact={compact}
+            limitOfferShown={limitOfferShown}
+            cwd={chat.view.cwd}
+            openFile={chat.openFile}
+          />
+        </Suspense>
+      ) : null}
+    </FoldSpace>
+  )
 })
 const ReadingRail = observer(function ReadingRail({
   chat,

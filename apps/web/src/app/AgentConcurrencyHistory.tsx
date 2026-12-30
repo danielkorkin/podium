@@ -1,7 +1,11 @@
-import { observer } from 'mobx-react-lite'
 import { Popover } from '@base-ui/react/popover'
+import { observer } from 'mobx-react-lite'
 import { type JSX, useMemo, useState } from 'react'
-import { usePoolConcurrencyHistory, usePoolWorkingSessionIds, usePoolHeaderSession } from './header-data'
+import {
+  usePoolConcurrencyHistory,
+  usePoolHeaderSession,
+  usePoolWorkingSessionIds,
+} from './header-data'
 import { StatusMetric } from './StatusMetric'
 import { shareAgentConcurrency } from './status-share'
 
@@ -47,7 +51,10 @@ export function AgentConcurrencyHistory({ working }: { working: number }): JSX.E
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Positioner side="top" align="start" sideOffset={7} className="isolate z-50">
-                <Popover.Popup className="status-strip-roster" data-testid="status-strip-roster">
+                <Popover.Popup
+                  className="popup-motion status-strip-roster"
+                  data-testid="status-strip-roster"
+                >
                   <Popover.Title className="status-strip-roster-title">
                     Agents working now
                   </Popover.Title>
@@ -85,7 +92,9 @@ function WorkingRoster() {
   const ids = usePoolWorkingSessionIds()
   return (
     <ul className="status-strip-roster-list">
-      {ids.map(id => <WorkingSessionRow key={id} id={id} />)}
+      {ids.map((id) => (
+        <WorkingSessionRow key={id} id={id} />
+      ))}
     </ul>
   )
 }

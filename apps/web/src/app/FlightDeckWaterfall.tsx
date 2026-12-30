@@ -58,6 +58,7 @@ import {
 import { Tooltip, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { IssueStatusPicker } from '@/features/issues/IssueStatusPicker'
 import { useBoundedVirtualList } from '@/features/issues/use-bounded-virtual-list'
+import { MOTION_HOLD_MS } from '@/lib/motion/tokens'
 import { PoolSessionContextMenu } from '@/lib/PoolSessionContextMenu'
 import type { ContextMenuAnchor } from '@/lib/session-context-menu'
 import { usePersistedUiState } from '@/lib/use-persisted-ui-state'
@@ -95,6 +96,11 @@ import {
   WaterfallView,
 } from './waterfall-view'
 
+const bringIntoView = (element: Element): void =>
+  element.scrollIntoView({
+    block: 'nearest',
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  })
 const WATERFALL_ROW_ZOOM_MIN = 0.72
 const WATERFALL_ROW_ZOOM_MAX = 1.55
 const WATERFALL_ROW_ZOOM_STEP = 0.08
@@ -1521,10 +1527,10 @@ const WaterfallContent = observer(function WaterfallContent({
       const bar = rootRef.current?.querySelector(
         `[data-flight-session="${CSS.escape(activeSessionId)}"]`,
       )
-      bar?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      if (bar) bringIntoView(bar)
     }, 30)
     setFlashSessionId(activeSessionId)
-    const flashTimer = setTimeout(() => setFlashSessionId(null), 1_600)
+    const flashTimer = setTimeout(() => setFlashSessionId(null), MOTION_HOLD_MS)
     return () => {
       clearTimeout(timer)
       clearTimeout(flashTimer)
@@ -1536,7 +1542,7 @@ const WaterfallContent = observer(function WaterfallContent({
     const row = rootRef.current?.querySelector(
       `[data-flight-issue="${CSS.escape(focusedIssueId)}"]`,
     )
-    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    if (row) bringIntoView(row)
   }, [focusedIssueId])
 
   const rowMetrics = waterfallRowMetrics(rowZoom)

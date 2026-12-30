@@ -361,7 +361,7 @@ const AnchoredTip = observer(function AnchoredTip({
             >
               <Popover.Popup
                 ref={popup}
-                className="tip-card"
+                className="popup-motion tip-card"
                 aria-labelledby="tip-title"
                 aria-describedby="tip-body"
                 aria-keyshortcuts="F6"

@@ -129,6 +129,7 @@ export function Combobox({
             data-slot="combobox-content"
             aria-label={label}
             className={cn(
+              'popup-motion',
               MENU_PANEL,
               'flex max-h-[min(20rem,var(--available-height))] w-(--anchor-width) min-w-[min(24rem,var(--available-width))] flex-col',
             )}

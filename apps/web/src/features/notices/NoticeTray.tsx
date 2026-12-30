@@ -124,7 +124,7 @@ export const NoticeTray = observer(function NoticeTray(): JSX.Element {
           sideOffset={6}
           className="isolate z-(--layer-popover)"
         >
-          <Popover.Popup className="notice-panel" data-testid="notice-panel">
+          <Popover.Popup className="popup-motion notice-panel" data-testid="notice-panel">
             {pool && <NoticeList pool={pool} actions={actions} onOpened={() => setOpen(false)} />}
           </Popover.Popup>
         </Popover.Positioner>

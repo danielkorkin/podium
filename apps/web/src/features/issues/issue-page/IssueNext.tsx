@@ -28,7 +28,7 @@ import { useOperatorFocus } from '@/app/operator-focus'
 import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
-import { PhaseTimer } from '@/lib/motion'
+import { FoldSpace, PhaseTimer } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { sessionDisplayName } from '@/lib/WorkerLabel'
 import type { IssueCloseReason } from '../issue-lifecycle'
@@ -91,80 +91,86 @@ export const IssueNext = observer(function IssueNext({
     workBegun && !over && !asking && roster === 0 && (issue.sessionSummary?.total ?? 0) === 0
 
   return (
-    <div className="mb-9 flex flex-col gap-3 empty:hidden" data-testid="issue-next">
-      {(asking || parked) && (
-        <section
-          aria-label={asking ? 'Needs you' : 'Question for later'}
-          className={cn(
-            'divide-y rounded-lg border',
-            asking
-              ? 'divide-attention/20 border-attention/40 bg-attention/[0.07]'
-              : 'border-border',
-          )}
-        >
-          <NeedsHumanBanner
-            issue={issue}
-            busy={busy || !mayEdit}
-            parked={parked}
-            commands={commands}
-          />
-          {asks.slice(0, SHOWN).map((entry, index) => (
-            <AskRow
-              key={entry.key}
-              entry={entry}
+    <div data-testid="issue-next">
+      <FoldSpace owner={issue.id} resizes>
+        {(asking || parked) && (
+          <section
+            aria-label={asking ? 'Needs you' : 'Question for later'}
+            className={cn(
+              'mb-3 divide-y rounded-lg border',
+              asking
+                ? 'divide-attention/20 border-attention/40 bg-attention/[0.07]'
+                : 'border-border',
+            )}
+          >
+            <NeedsHumanBanner
               issue={issue}
-              first={index === 0 && (!issue.needsHuman || parked)}
-              onOpenAgent={navigateToSession}
-              onNavigate={onNavigate}
-              ownAction={(variant) =>
-                entry.reason === 'approve' ? (
-                  <Button type="button" variant={variant} size="sm" onClick={openInWork}>
-                    Open in Work
-                  </Button>
-                ) : mayEdit ? (
-                  <Button
-                    type="button"
-                    variant={variant}
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => onRequestClose('done')}
-                  >
-                    Mark done
-                  </Button>
-                ) : null
-              }
+              busy={busy || !mayEdit}
+              parked={parked}
+              commands={commands}
             />
-          ))}
-          {asks.length > SHOWN && (
-            <p className="px-4 py-2 type-secondary text-muted-foreground">
-              {asks.length - SHOWN} more below this task
-            </p>
-          )}
-        </section>
-      )}
+            {asks.slice(0, SHOWN).map((entry, index) => (
+              <AskRow
+                key={entry.key}
+                entry={entry}
+                issue={issue}
+                first={index === 0 && (!issue.needsHuman || parked)}
+                onOpenAgent={navigateToSession}
+                onNavigate={onNavigate}
+                ownAction={(variant) =>
+                  entry.reason === 'approve' ? (
+                    <Button type="button" variant={variant} size="sm" onClick={openInWork}>
+                      Open in Work
+                    </Button>
+                  ) : mayEdit ? (
+                    <Button
+                      type="button"
+                      variant={variant}
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => onRequestClose('done')}
+                    >
+                      Mark done
+                    </Button>
+                  ) : null
+                }
+              />
+            ))}
+            {asks.length > SHOWN && (
+              <p className="px-4 py-2 type-secondary text-muted-foreground">
+                {asks.length - SHOWN} more below this task
+              </p>
+            )}
+          </section>
+        )}
+      </FoldSpace>
 
-      <IssueNow issue={issue} onOpenSession={navigateToSession} hideIdle={asking} />
+      <div
+        className={cn('mb-9 flex flex-col gap-3', asking || parked ? 'empty:mb-6' : 'empty:hidden')}
+      >
+        <IssueNow issue={issue} onOpenSession={navigateToSession} hideIdle={asking} />
 
-      {empty && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 type-primary text-muted-foreground">
-          <p>No agent is on this task.</p>
-          <Button type="button" variant="outline" size="sm" onClick={openInWork}>
-            Open in Work
-          </Button>
-        </div>
-      )}
+        {empty && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 type-primary text-muted-foreground">
+            <p>No agent is on this task.</p>
+            <Button type="button" variant="outline" size="sm" onClick={openInWork}>
+              Open in Work
+            </Button>
+          </div>
+        )}
 
-      {launchable && (
-        <div className="max-w-[26rem]">
-          <LaunchBox
-            issue={issue}
-            busy={busy}
-            commands={commands}
-            machines={machines}
-            quiet={asking}
-          />
-        </div>
-      )}
+        {launchable && (
+          <div className="max-w-[26rem]">
+            <LaunchBox
+              issue={issue}
+              busy={busy}
+              commands={commands}
+              machines={machines}
+              quiet={asking}
+            />
+          </div>
+        )}
+      </div>
     </div>
   )
 })

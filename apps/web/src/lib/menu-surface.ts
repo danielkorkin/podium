@@ -8,7 +8,7 @@ const PANEL =
 export const MENU_PANEL = `${PANEL} p-[6px]`
 
 /** A read-only hover card using the menu shell with padding for stacked text. */
-export const MENU_HOVER_CARD = `${PANEL} px-[11px] py-[8px]`
+export const MENU_HOVER_CARD = `popup-motion ${PANEL} px-[11px] py-[8px]`
 
 /** Menu heading with an optional trailing task reference. */
 export const MENU_HEADER =
