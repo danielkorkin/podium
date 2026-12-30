@@ -40,6 +40,8 @@ const KNOWN_SUB_FLOOR = new Set<string>()
  * a word set in it belongs at the floor instead.
  */
 const BADGE_FILES = [
+  // The shared count badge: its `count` size is a number and nothing else.
+  'components/ui/badge.tsx',
   'features/concertmaster/dock/ConcertmasterRailCell.tsx',
   'features/issues/IssuePanelView.tsx',
   'features/issues/IssuesFilters.tsx',
