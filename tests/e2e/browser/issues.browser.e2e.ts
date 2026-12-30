@@ -263,6 +263,29 @@ test('New task from a column files the task there, and an unfinished one is kept
   ).toBeVisible({ timeout: 15_000 })
 })
 
+test('a row that arrives in the sidebar rests unshaded with Reduce Motion on', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openShell(page)
+  await page.getByTestId('topbar-nav-issues').click({ timeout: 15_000 })
+  const board = page.getByRole('region', { name: 'Tasks' })
+  await openBoardColumn(page, 'Planning')
+  await board.getByRole('button', { name: 'New task in Planning' }).click()
+  const box = page.getByTestId('new-task-overlay')
+  const title = `E2E arrived ${Date.now()}`
+  await box.getByRole('textbox', { name: 'What do you want to work on?' }).fill(title)
+  await box.getByRole('button', { name: 'Save to Planning' }).click({ timeout: 15_000 })
+
+  // Only the wash's fade hides it, and Reduce Motion drops the fade.
+  const arrived = page.locator('aside').first().locator('.row-arrive').filter({ hasText: title })
+  await expect(arrived).toBeVisible({ timeout: 15_000 })
+  const wash = await arrived
+    .locator('> *')
+    .first()
+    .evaluate((row) => getComputedStyle(row, '::before').opacity)
+  expect(wash).toBe('0')
+})
+
 test('a task saved for later opens on its start controls', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openShell(page)
