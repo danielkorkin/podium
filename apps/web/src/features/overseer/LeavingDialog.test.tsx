@@ -20,15 +20,22 @@ function leaving(asks: object[]) {
   })) as never
   const cancel = vi.spyOn(model, 'cancelLeaving').mockImplementation(() => {})
   const leave = vi.spyOn(model, 'leave').mockResolvedValue(undefined as never)
-  const onSession = vi.fn()
-  const draft = new LeavingDraft({
+  const actions = {
+    openSession: vi.fn(),
+    openTerminal: vi.fn(),
+    openIssue: vi.fn(),
+    openFile: vi.fn(),
+    openSettings: vi.fn(),
+  }
+  model.inTerminal = (one) => one.kind === 'permission'
+  model.leaving = new LeavingDraft({
     plans: 'accept',
     questions: 'accept',
     permissions: 'accept',
     hardToUndo: 'hold',
   } as never)
-  render(<LeavingDialog screen={model} draft={draft} onSettings={vi.fn()} onSession={onSession} />)
-  return { held, cancel, leave, onSession }
+  render(<LeavingDialog screen={model} actions={actions} />)
+  return { held, cancel, leave, actions }
 }
 const LINE = /can only be answered/
 
@@ -39,11 +46,18 @@ describe('leaving says what only the person can answer (POD-250)', () => {
   })
 
   it('says one, and opens its session in place of leaving', () => {
-    const { cancel, onSession } = leaving([ask('a')])
+    const { cancel, actions } = leaving([ask('a', 'login')])
     screen.getByText('1 prompt can only be answered in its own session')
     fireEvent.click(screen.getByRole('button', { name: /Agent s-a/ }))
     expect(cancel).toHaveBeenCalled()
-    expect(onSession).toHaveBeenCalledWith('s-a')
+    expect(actions.openSession).toHaveBeenCalledWith('s-a')
+    expect(actions.openTerminal).not.toHaveBeenCalled()
+  })
+
+  it('opens the terminal for a prompt that is answered there', () => {
+    const { actions } = leaving([ask('a')])
+    fireEvent.click(screen.getByRole('button', { name: /Agent s-a/ }))
+    expect(actions.openTerminal).toHaveBeenCalledWith('s-a')
   })
 
   it('counts several, follows one that is answered meanwhile, and never blocks leaving', () => {

@@ -1,6 +1,6 @@
 /** THE OVERSEER'S ROW IN THE SIDEBAR (POD-165): a place, not a task. No number and no count. It says
- *  that away mode is on. What is blocked on the person is in the shared needs-you list behind the
- *  bell (`needsYou`), and not said here a second time. */
+ *  that away mode is on. What is blocked on the person is in the shared needs-you list (`needsYou`),
+ *  right below and behind the bell, and not said here a second time. */
 import { useUi, useUiValue } from '@podium/client-core/react'
 import { overseerStatus } from '@podium/client-graph/overseer-screen'
 import type { JSX } from 'react'

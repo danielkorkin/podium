@@ -148,6 +148,7 @@ if (scene === 'terminal')
     state: 'open',
     issueId: 'i21',
     sessionId: 's21',
+    promptId: 'a3',
     why: 'Podium has no way to answer it.',
     needs: OVERSEER_ANSWER_IN_SESSION,
   })
@@ -202,6 +203,8 @@ const ask = (id: string, seq: number, kind: string) => ({
 })
 if (scene === 'leaving' && !params.has('none'))
   await showPrompts(pool, [ask('a1', 23, 'permission'), ask('a2', 21, 'recovery')] as never)
+
+if (scene === 'terminal') await showPrompts(pool, [ask('a3', 21, 'permission')] as never)
 
 const screen = new OverseerScreen(
   {
@@ -269,6 +272,7 @@ function Scene(): JSX.Element {
         screen={screen}
         actions={{
           openSession: nothing,
+          openTerminal: nothing,
           openIssue: nothing,
           openFile: nothing,
           openSettings: nothing,

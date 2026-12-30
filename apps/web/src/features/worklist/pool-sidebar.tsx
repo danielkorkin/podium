@@ -270,8 +270,9 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
         lane={lane}
         counts={count.counts}
         onLane={setLane}
-      />
-      <OverseerRowSlot />
+      >
+        <OverseerRow />
+      </SidebarHead>
       {/* The group and the list share one pointer: while it is over either, no
           row of the group moves, so neither does the list under it. */}
       <div

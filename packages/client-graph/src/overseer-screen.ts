@@ -10,6 +10,7 @@
  * away mode; leaving and coming back are edits of the person's preferences. The policy of one time
  * away is written in the SAME edit that turns it on.
  */
+import { sessionHasTerminal } from '@podium/client-core/values'
 import { lazy, now } from '@podium/mobx-helpers'
 import type {
   AwayChoice,
@@ -24,6 +25,7 @@ import { action, compareShallow, observable, observableRef, runInAction } from '
 import { here } from './lookup'
 import type { PendingInteractionModel } from './message-models'
 import type { IssueModel, OverseerEntryModel, OverseerRunModel, SessionModel } from './models'
+import { pendingInteractionCard } from './notice-card'
 import { awayLabel } from './overseer-copy'
 import { myPreferences } from './per-user-records'
 import type { MobxPool } from './pool'
@@ -312,6 +314,18 @@ export class OverseerScreen {
   /** The session a prompt is in. */
   sessionOf(ask: PendingInteractionModel): SessionModel {
     return this.deps.pool.sessionObject(ask.sessionId)
+  }
+  /** Its session's terminal is where a prompt is answered, by the rule of the chat's own card. */
+  inTerminal(ask: PendingInteractionModel): boolean {
+    return (
+      pendingInteractionCard(ask).inTerminal === true && sessionHasTerminal(this.sessionOf(ask))
+    )
+  }
+  /** The same for an item that waits here. */
+  entryInTerminal(entry: OverseerEntryModel): boolean {
+    if (!entry.onlyInSession || entry.promptId === undefined) return false
+    const ask = here(this.deps.pool.model('pendingInteraction', entry.promptId))
+    return ask !== undefined && this.inTerminal(ask)
   }
   /** The overseer's last words about how things stand. */
   @lazy get latest(): OverseerEntryModel | undefined {

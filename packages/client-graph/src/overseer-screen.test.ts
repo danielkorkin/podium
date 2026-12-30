@@ -9,6 +9,7 @@ import { type Device, ISSUE, issueValue, openDevice } from './test-support/devic
 import { attachNotices, openEmptyDevice } from './test-support/empty-device.test.fixture'
 import { DEVICE_USER } from './test-support/screen-budgets.test.fixture'
 import { needsYou, noticesBesideNeeds } from './worklist/needs-you'
+import { needsYouQuestion, needsYouTitle } from './worklist/needs-you-question'
 
 const disposers: (() => void)[] = []
 afterEach(() => {
@@ -216,6 +217,36 @@ describe('the overseer in the shared needs-you list', () => {
     await deliver(device)
     expect(needsYou(device.pool).entries.map((entry) => entry.sessionId)).toEqual(['s-mine'])
     expect(overseers()).toEqual([])
+  })
+
+  it('says what answers an item as an agent’s own ask does (POD-269)', async () => {
+    const { device, list } = await listed(true)
+    const reasonOf = async (more: object) => {
+      putEntry(device.server, 'e9', { kind: 'blocked', state: 'open', ...more })
+      await deliver(device)
+      return list.entries.find((entry) => entry.overseerEntryId === 'e9')?.reason
+    }
+    expect(await reasonOf({ options: ['Yes', 'No'] })).toBe('decide')
+    expect(await reasonOf({ promptId: 'offer:s-gone:2026' })).toBe('decide')
+    device.server.put('pendingInteraction', 'p9', askOf('p9', 's-gone'))
+    expect(await reasonOf({ promptId: 'p9' })).toBe('approve')
+    const item = list.entries.find((entry) => entry.overseerEntryId === 'e9')
+    expect(item && needsYouTitle(device.pool, item)).toBe('Overseer')
+    expect(item && needsYouQuestion(device.pool, item)).toBe('e9')
+  })
+
+  it('never says that the overseer’s own session needs me (POD-269)', async () => {
+    const { device } = await listed(true)
+    device.server.put(
+      'session',
+      'overseer',
+      session('overseer', {
+        role: 'overseer',
+        agentState: { phase: 'needs_user', since: at(-10), need: { kind: 'permission' } },
+      }),
+    )
+    await deliver(device)
+    expect(device.pool.sessionObject('overseer').word).not.toBe('needs-you')
   })
 
   it('has nothing of the overseer’s while I am here', async () => {

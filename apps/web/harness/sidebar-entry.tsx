@@ -7,7 +7,8 @@
  *  (POD-7536) and the seventh's as a working one, the feature on: their rows
  *  draw the face and the Concertmaster's words (POD-7705); ?cachedReadings=1 is a cold start
  *  offline with a disk cache of saved readings for three running agents (POD-8047): their
- *  tasks order by the cached times and show their ages, none of them busy. */
+ *  tasks order by the cached times and show their ages, none of them busy; ?overseer=1 is a
+ *  person away with one blocked item in the needs-you group (POD-269). */
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider, useCommands } from '@podium/client-core/react'
 import { loadRecordDeclarations } from '@podium/client-core/records'
@@ -18,7 +19,7 @@ import {
   instancePreferencesRecordOf,
   resolveInstancePreferences,
 } from '@podium/model'
-import { asUserId } from '@podium/model/browser'
+import { asUserId, overseerRowId } from '@podium/model/browser'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { OperatorFocusProvider } from '@/app/operator-focus'
@@ -92,6 +93,41 @@ if (params.get('concertmaster')) {
     value: { ...preferences, id: INSTANCE_PREFERENCES_ROW_ID },
     provenance: { seq: 1 },
   } as never)
+}
+if (params.get('overseer')) {
+  // Away, with one item the overseer cannot decide: it waits in the group beside an agent's own ask.
+  const put = (entity: string, entityId: string, value: object) =>
+    synthetic.records.set(`${entity}:${entityId}`, {
+      entity,
+      entityId,
+      value,
+      provenance: { seq: 1 },
+    } as never)
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+  const owner = 'operator'
+  put('userPreferences', owner, { userId: owner, 'away.enabled': true })
+  put('overseerRun', overseerRowId(owner, 'run'), {
+    runId: 'run',
+    ownerUserId: owner,
+    startedAt: ago(300),
+    starts: 1,
+  })
+  put('overseerEntry', overseerRowId(owner, 'item'), {
+    entryId: 'item',
+    runId: 'run',
+    ownerUserId: owner,
+    kind: 'blocked',
+    state: 'open',
+    body: 'Should expired trials keep read access?',
+    options: ['Keep it for 7 days', 'Lock right away'],
+    createdAt: ago(40),
+  })
+  const asking = synthetic.records.get('session:synthetic-session-1')
+  if (asking)
+    put('session', 'synthetic-session-1', {
+      ...(asking.value as object),
+      agentState: { phase: 'needs_user', since: ago(7), need: { kind: 'permission' } },
+    })
 }
 /** POD-8047: the replica's reading cache as a cold start reads it, observed minutes ago. */
 const readingCache = params.get('cachedReadings')

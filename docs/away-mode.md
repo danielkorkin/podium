@@ -49,7 +49,8 @@ included. For each kind you choose: Podium **accepts** the recommended option, t
 - **What the Overseer leaves undecided is held.** It is reminded after 10 minutes and has 10 more.
   Nothing is accepted because time ran out.
 - **A prompt that only the session's terminal can answer is held**, whatever you chose. The card then
-  offers no answers, only **Open session**. The tool permissions of an agent in its own terminal, such
+  offers no answers, only **Answer in terminal** (**Open session** on the phone, or where the terminal is not
+  the place). The tool permissions of an agent in its own terminal, such
   as Claude Code's, are of this kind.
 
 Nobody answers the menu of a used-up plan (the session waits for the reset), a Concertmaster's
@@ -112,8 +113,9 @@ waits for you.
 The Overseer page shows its log, the agents it watches and what waits for you. Away mode stays on while
 you use it.
 
-- **Blocked** means an agent cannot go on without you. It is in the list of what needs you, behind the
-  bell at the top, and opens the Overseer's page at that item.
+- **Blocked** means an agent cannot go on without you. It is in the list of what needs you, at the
+  top of the sidebar and behind the bell, counts in “needs you” in the top bar, and opens the
+  Overseer's page at that item.
 - **Held** means a prompt is kept for you. It waits quietly.
 
 Press an answer on the card, or write your own. An answer to a prompt goes to the agent that asked;

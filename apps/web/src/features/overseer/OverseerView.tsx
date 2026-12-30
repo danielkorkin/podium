@@ -48,6 +48,7 @@ import { useWorklistPool, useWorklistPoolProjection } from '@/app/store-worklist
 import type { Trpc } from '@/app/trpc'
 import { type StatusTone, StatusWord } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/ui/hint'
 import { IconButton } from '@/components/ui/icon-button'
 import { ListRow } from '@/components/ui/list-row'
 import { SegmentedControl } from '@/components/ui/segmented'
@@ -56,6 +57,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { StableMarkdown } from '@/features/chat/ChatBlockView'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
 import { renderMarkdown } from '@/lib/markdown'
+import { FoldSpace } from '@/lib/motion'
 import { useKnownRefPrefixesVersion } from '@/lib/use-known-ref-prefixes'
 import { cn } from '@/lib/utils'
 import { sessionDisplayName } from '@/lib/WorkerLabel'
@@ -66,6 +68,8 @@ import { WaitingCards } from './WaitingCards'
 /** Where the page leads; the harness passes its own. */
 export interface OverseerActions {
   openSession(sessionId: string): void
+  /** The session at its terminal, for a prompt only the terminal can answer. */
+  openTerminal(sessionId: string): void
   openIssue(issueId: string): void
   openFile(sessionId: string, path: string): void
   openSettings(): void
@@ -104,7 +108,11 @@ const OverseerHost = observer(function OverseerHost({
   useEffect(() => screen?.focus(focus), [screen, focus])
   const actions = useMemo<OverseerActions>(
     () => ({
-      openSession: (id) => void ui.navigateToSession(asSessionId(id)),
+      openSession: (id) => ui.navigateToSession(id),
+      openTerminal: (id) => {
+        ui.setPanelMode(asSessionId(id), 'native')
+        ui.navigateToSession(id)
+      },
       openIssue: (id) => ui.setOpenIssueId(asIssueId(id)),
       openFile: (id, path) => ui.openFile(asSessionId(id), path),
       openSettings: () => ui.setSettingsTab('overseer'),
@@ -174,14 +182,7 @@ export const OverseerPage = observer(function OverseerPage({ screen, actions }: 
           <Sheet screen={screen} actions={actions} />
         </div>
       </div>
-      {screen.leaving && (
-        <LeavingDialog
-          screen={screen}
-          draft={screen.leaving}
-          onSettings={actions.openSettings}
-          onSession={actions.openSession}
-        />
-      )}
+      <LeavingDialog screen={screen} actions={actions} />
     </section>
   )
 })
@@ -395,9 +396,9 @@ const MonitorRow = observer(function MonitorRow({
       <span className="min-w-0 flex-1">
         {title}
         {detail && (
-          <span className="overseer-detail" title={detail}>
-            {detail}
-          </span>
+          <Hint label={detail}>
+            <span className="overseer-detail">{detail}</span>
+          </Hint>
         )}
       </span>
       {!monitor.enabled && <span className="overseer-faint">Paused</span>}
@@ -462,7 +463,7 @@ const Sheet = observer(function Sheet({ screen, actions }: Part): JSX.Element {
         <Log screen={screen} actions={actions} />
       )}
       <div className="overseer-dock">
-        {screen.waiting.length > 0 && <WaitingCards screen={screen} actions={actions} />}
+        <WaitingCards screen={screen} actions={actions} />
         <Composer screen={screen} />
       </div>
     </div>
@@ -550,9 +551,9 @@ const LogRow = observer(function LogRow({
   const KindIcon = KIND_ICON[entry.kind] ?? MessageSquare
   return (
     <li className="overseer-entry" data-kind={entry.kind}>
-      <time dateTime={entry.createdAt} title={fullTime(entry.createdAt)}>
-        {overseerClock(entry.createdAt)}
-      </time>
+      <Hint label={fullTime(entry.createdAt)}>
+        <time dateTime={entry.createdAt}>{overseerClock(entry.createdAt)}</time>
+      </Hint>
       <span className="overseer-kind">
         <KindIcon size={13} aria-hidden="true" />
         {overseerKindLabel(entry.kind)}
@@ -578,7 +579,7 @@ const LogRow = observer(function LogRow({
             Why
           </Button>
         )}
-        {why && <p className="overseer-why">{entry.why}</p>}
+        <FoldSpace>{why && <p className="overseer-why">{entry.why}</p>}</FoldSpace>
       </div>
     </li>
   )

@@ -324,10 +324,12 @@ describe('NoticeTray', () => {
       ],
     })
     render(<NoticeTray />)
-    expect(count()).toBe('1')
+    // It counts in "needs you" beside the bell; the bell counts unread notices only.
+    expect(count()).toBeNull()
     fireEvent.click(screen.getByTestId('notice-tray'))
     expect(screen.queryByTestId('notice-row')).toBeNull()
-    fireEvent.click(screen.getByText('Which price?'))
+    screen.getByText('Needs you · answer')
+    fireEvent.click(screen.getByText('Overseer · Which price?'))
     expect(h.actions.openOverseer).toHaveBeenCalledWith('e1')
   })
 

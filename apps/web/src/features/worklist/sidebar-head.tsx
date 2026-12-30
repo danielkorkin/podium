@@ -1,5 +1,5 @@
 import { Plus, Search } from 'lucide-react'
-import { type JSX, useEffect, useRef } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef } from 'react'
 import { ScreenRefreshMark } from '@/components/ScreenRefreshMark'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -19,12 +19,15 @@ export function SidebarHead({
   lane,
   counts,
   onLane,
+  children,
 }: {
   filter: WorkFilter
   refreshing: boolean
   lane: WorkLane
   counts: Readonly<Record<WorkLane, number>>
   onLane: (lane: WorkLane) => void
+  /** What keeps its place right under the controls, whichever lane is listed. */
+  children?: ReactNode
 }): JSX.Element {
   // Owned here, not by the button, so the chord answers while search is open.
   const { startNewTask } = useNewTask({ bindChord: true })
@@ -83,6 +86,7 @@ export function SidebarHead({
           <ScreenRefreshMark refreshing={refreshing} />
         </span>
       </div>
+      {children}
       {lane !== 'open' && (
         <LaneLine lane={lane} count={counts[lane]} onBack={() => onLane('open')} />
       )}
