@@ -101,6 +101,8 @@ export function useCardMotion({
           // The column clips its cards, so past its own width there is nothing to see.
           const x = Math.max(-box.width, Math.min(box.width, point.x - box.left))
           slide(row?.firstElementChild, x, Math.abs(x) < box.width ? point.y - box.top - y : 0)
+          // Over the neighbours that make room for it, not under them.
+          row?.animate?.([{ zIndex: 1 }, { zIndex: 1 }], MOTION_STRUCTURE_MS)
         })
     }
   })

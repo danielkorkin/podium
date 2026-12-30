@@ -875,9 +875,6 @@ html[data-density="compact"] {
 .popup-motion[data-ending-style] {
   transition-duration: var(--motion-press);
 }
-.popup-motion[data-instant] {
-  transition: none;
-}
 
 /* A row action hidden until hover must show itself once the keyboard reaches it.
    Unlayered on purpose: the control hides with an `opacity-0` utility, and a
