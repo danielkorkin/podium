@@ -1,7 +1,7 @@
 import type { PoolBoardData } from '@podium/client-graph/issue-board-schema'
 import { observer } from '@podium/client-graph/react'
 import { taskNeedsYou } from '@podium/client-graph/worklist/needs-you'
-import { type IssueId, type IssueStage, needsYouLabel } from '@podium/model/browser'
+import { type IssueId, type IssueStage, isFinished, needsYouLabel } from '@podium/model/browser'
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import {
   type JSX,

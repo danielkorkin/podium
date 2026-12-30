@@ -26,7 +26,12 @@
  *    are pinned through their boundary render, and no trip down a long column
  *    grows the component tree for the rest of the board's lifetime.
  */
-import type { IssueBoardStage, IssueId, IssueStage } from '@podium/model/browser'
+import {
+  type IssueBoardStage,
+  type IssueId,
+  type IssueStage,
+  isFinished,
+} from '@podium/model/browser'
 import { ChevronsRightLeft, Plus } from 'lucide-react'
 import type {
   JSX,
