@@ -732,7 +732,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
                 <PlanModeMenu
                   value={planMode}
                   onChange={setPlanMode}
-                  className="h-[26px] rounded-[7px] bg-[var(--well-floor)] px-2.5 text-[12px] leading-none text-text-dim shadow-[inset_0_0_0_1px_var(--hairline-bar)] hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring"
+                  className="h-[26px] rounded-md bg-[var(--well-floor)] px-2.5 text-[12px] leading-none text-text-dim shadow-[inset_0_0_0_1px_var(--hairline-bar)] hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring"
                 />
               )}
               <MachineMenu

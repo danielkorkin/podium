@@ -67,7 +67,7 @@ export function PlanApprovalCard({
       aria-labelledby={titleId}
       data-testid="pending-interaction"
       data-kind={card.kind}
-      className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-primary/35 bg-card shadow-sm"
+      className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-primary/35 bg-card shadow-sm"
     >
       <header className="flex flex-none items-center gap-2 border-b border-hairline-soft bg-primary/[0.07] px-3.5 py-2.5">
         <ListChecks size={15} aria-hidden="true" className="flex-none text-primary" />
