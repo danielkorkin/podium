@@ -153,6 +153,7 @@ export function overseerStatus(pool: Pick<MobxPool, 'tables' | 'model'>): string
   return myPreferences(pool)?.away.enabled === true ? awayLabel(awayUntilOf(pool)) : null
 }
 
+// side-state: declaration: always empty; the row has no list beside it
 const NONE_LISTED: ReadonlySet<string> = new Set()
 /**
  * Something is blocked on the person. Read only while away: nobody present loads the runs for a row.
