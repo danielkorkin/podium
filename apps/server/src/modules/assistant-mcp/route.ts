@@ -142,7 +142,8 @@ export interface AssistantEndpointDeps {
 interface AdmittedCall {
   readonly token: VerifiedAssistantToken
   readonly line: AuditFacts
-  finish(outcome: string, response: Response): Response
+  /** Writes the request's log line and hands the response back. Nothing waits for it. */
+  audited(outcome: string, response: Response): Response
 }
 
 // ---------------------------------------------------------------------------
@@ -420,38 +421,38 @@ export class AssistantEndpoint {
   async workspaceOfToken(request: Request): Promise<TokenNamedWorkspace | Response> {
     const startedAt = this.now()
     const line: AuditFacts = {}
-    const finish = (outcome: string, response: Response): Response => {
+    const audited = (outcome: string, response: Response): Response => {
       this.audit({ ...line, outcome, status: response.status, ms: this.now() - startedAt })
       return response
     }
     try {
-      return await this.admit(request, line, finish)
+      return await this.admit(request, line, audited)
     } catch (error) {
       // The keys or the counters cannot be read: nothing is known of the token.
       log.warn('an assistant’s token could not be checked', { err: error })
-      return finish('unavailable', tryAgain(null, NOT_NOW, 'unavailable', 5))
+      return audited('unavailable', tryAgain(null, NOT_NOW, 'unavailable', 5))
     }
   }
 
   private async admit(
     request: Request,
     line: AuditFacts,
-    finish: AdmittedCall['finish'],
+    audited: AdmittedCall['audited'],
   ): Promise<TokenNamedWorkspace | Response> {
     const { address, limits } = this
     const host = request.headers.get('host') ?? new URL(request.url).host
     if (!validateHostHeader(host, [new URL(address.origin).hostname, ...LOOPBACK_HOSTNAMES]).ok)
-      return finish('refused:host', forbidden('This server does not answer for that host.'))
+      return audited('refused:host', forbidden('This server does not answer for that host.'))
     // Assistants call from their servers. A web page of another origin has no business here.
     const origin = request.headers.get('origin')
     if (origin !== null && origin !== address.origin && !this.deps.allowedOrigins?.has(origin))
-      return finish('refused:origin', forbidden('Requests from this origin are not allowed.'))
+      return audited('refused:origin', forbidden('Requests from this origin are not allowed.'))
 
     const bearer = bearerToken(request.headers.get('authorization'))
     if (bearer === undefined) {
       // How every client finds the sign-in server: not a failed attempt.
       const error = new OAuthError(OAuthErrorCode.InvalidToken, 'Missing access token')
-      return finish('unauthorized:no-token', this.challenge(error))
+      return audited('unauthorized:no-token', this.challenge(error))
     }
     const checked = await checkAssistantToken(bearer, address, this.keys, this.now())
     if (!checked.ok) {
@@ -463,9 +464,9 @@ export class AssistantEndpoint {
           limits.madeUpTokens,
           this.now(),
         )
-        if (!budget.ok) return finish('rate-limited:address', tooMany(budget))
+        if (!budget.ok) return audited('rate-limited:address', tooMany(budget))
       }
-      return finish(`unauthorized:${checked.error.code}`, this.challenge(checked.error))
+      return audited(`unauthorized:${checked.error.code}`, this.challenge(checked.error))
     }
     const { token } = checked
     line.workspace = token.workspaceId
@@ -474,7 +475,7 @@ export class AssistantEndpoint {
     if (request.method !== 'POST') {
       // Without sessions there is no stream to GET and nothing to DELETE.
       const headers = { allow: 'POST', 'cache-control': 'no-store' }
-      return finish('refused:method', new Response(null, { status: 405, headers }))
+      return audited('refused:method', new Response(null, { status: 405, headers }))
     }
     const budget = await takeBudget(
       this.deps.countedLimits,
@@ -483,20 +484,20 @@ export class AssistantEndpoint {
       limits.perConnection,
       this.now(),
     )
-    if (!budget.ok) return finish('rate-limited:connection', tooMany(budget))
-    this.admitted.set(request, { token, line, finish })
+    if (!budget.ok) return audited('rate-limited:connection', tooMany(budget))
+    this.admitted.set(request, { token, line, audited })
     return {
       workspaceId: token.workspaceId,
       refused: (code) => {
         // The workspace is gone, and every connection with it.
         if (code === 'workspace_not_served' || code === 'workspace_deleted')
-          return finish(`refused:${code}`, this.connectionEnded())
+          return audited(`refused:${code}`, this.connectionEnded())
         if (code === 'workspace_suspended')
-          return finish(
+          return audited(
             `refused:${code}`,
             tryAgain(null, 'This Podium workspace is suspended. Try again later.', code, 300),
           )
-        return finish(`refused:${code}`, tryAgain(null, NOT_NOW, code, 5))
+        return audited(`refused:${code}`, tryAgain(null, NOT_NOW, code, 5))
       },
     }
   }
@@ -513,18 +514,18 @@ export class AssistantEndpoint {
       try {
         parsed = JSON.parse(body)
       } catch {
-        return call.finish('refused:parse', jsonRpcError(null, -32700, 'Parse error', 400))
+        return call.audited('refused:parse', jsonRpcError(null, -32700, 'Parse error', 400))
       }
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         const text = 'Send one JSON-RPC message; batches are not supported.'
-        return call.finish('refused:message', jsonRpcError(null, -32600, text, 400))
+        return call.audited('refused:message', jsonRpcError(null, -32600, text, 400))
       }
       const message = parsed as Record<string, unknown>
       facts = factsOf(message, request)
       return await this.answer(request, message, facts, call)
     } catch (error) {
       log.warn('an assistant’s request failed', { err: error })
-      return call.finish('unavailable', tryAgain(facts?.id ?? null, NOT_NOW, 'unavailable', 5))
+      return call.audited('unavailable', tryAgain(facts?.id ?? null, NOT_NOW, 'unavailable', 5))
     }
   }
 
@@ -534,7 +535,7 @@ export class AssistantEndpoint {
     facts: MessageFacts,
     call: AdmittedCall,
   ): Promise<Response> {
-    const { line, token, finish } = call
+    const { line, token, audited } = call
     const { method, protocolVersion } = facts
     // A name nobody registered is somebody's text.
     const tool = this.tools.find((each) => each.name === facts.tool)?.name
@@ -554,13 +555,13 @@ export class AssistantEndpoint {
     if (!resolved.ok) {
       const { reason, message: sentence } = resolved
       if (reason === 'revoked' || reason === 'member-disabled')
-        return finish(`refused:${reason}`, this.connectionEnded())
+        return audited(`refused:${reason}`, this.connectionEnded())
       // A notification has no id to answer: refuse it at the HTTP level.
       const status = facts.id === null ? 403 : 200
       const answer = jsonRpcError(facts.id, ASSISTANT_REFUSED, sentence, status, {
         data: { reason },
       })
-      return finish(`refused:${reason}`, answer)
+      return audited(`refused:${reason}`, answer)
     }
     const { principal, connection } = resolved
     line.member = principal.onBehalfOf
@@ -616,7 +617,7 @@ export class AssistantEndpoint {
     return whenBodyEnds(response, (outcome) => {
       const named = plainName(facts.args.task)
       if (line.task === undefined && named) line.task = named
-      finish(response.status >= 400 ? `error:http-${response.status}` : outcome, response)
+      audited(response.status >= 400 ? `error:http-${response.status}` : outcome, response)
     })
   }
 
