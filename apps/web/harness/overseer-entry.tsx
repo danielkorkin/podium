@@ -11,6 +11,8 @@ import { reaction } from 'mobx'
 import type { JSX } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ApprovalDialog } from '@/app/ApprovalDialog'
+import { TriggersSection } from '@/features/automations/TriggersSection'
+import { NoticeTray } from '@/features/notices/NoticeTray'
 import { OverseerRowView } from '@/features/overseer/OverseerRow'
 import { OverseerPage } from '@/features/overseer/OverseerView'
 import { bindIssueRefAnchors } from '@/lib/issue-chip-liveness'
@@ -26,7 +28,7 @@ document.documentElement.classList.toggle('dark', params.get('theme') === 'dark'
 
 const ME = 'demo'
 setKnownRefPrefixes(['KEL'])
-const away = ['away', 'blocked', 'terminal', 'starting'].includes(scene)
+const away = ['away', 'bell', 'blocked', 'terminal', 'starting'].includes(scene)
 const start = new Date()
 start.setDate(start.getDate() - 1)
 start.setHours(22, 40, 0, 0)
@@ -172,6 +174,31 @@ monitor('m4', 'command.failed', {
   enabled: false,
 })
 
+const ask = (id: string, seq: number, kind: string) =>
+  put('pendingInteraction', id, {
+    id,
+    sessionId: `s${seq}`,
+    kind,
+    payload: { reason: 'trust-prompt' },
+    answerable: 'keystroke-emulated',
+    status: 'asked',
+    askedAt: at(-seq),
+  })
+if (scene === 'leaving' && !params.has('none')) {
+  ask('ask-1', 23, 'permission')
+  ask('ask-2', 21, 'recovery')
+  for (const [seq, id] of [
+    [23, 'ask-1'],
+    [21, 'ask-2'],
+  ] as const)
+    put('noticeSession', `s${seq}`, { messages: [], interactions: [id] })
+  put('noticeCatalog', 'catalog', {
+    messages: [],
+    interactions: ['ask-1', 'ask-2'],
+    deadLetters: [],
+  })
+}
+
 const saved = pool.row('userPreferences', ME) as unknown as { away: object }
 put('userPreferences', ME, {
   ...saved,
@@ -229,13 +256,24 @@ function Scene(): JSX.Element {
         <ApprovalDialog />
       </main>
     )
+  if (scene === 'bell')
+    return (
+      <main className="flex justify-end p-2" style={{ height: 420 }}>
+        <NoticeTray />
+      </main>
+    )
+  if (scene === 'triggers')
+    return (
+      <main className="p-4">
+        <TriggersSection trpc={{} as never} />
+      </main>
+    )
   if (scene === 'row')
     return (
       <main className="bg-sidebar pb-3" style={{ width: 300 }}>
         <OverseerRowView current={false} status={null} onOpen={nothing} />
         <OverseerRowView current={false} status="Away" onOpen={nothing} />
         <OverseerRowView current status="Away until 18:00" onOpen={nothing} />
-        <OverseerRowView current={false} needsYou status="Away" onOpen={nothing} />
       </main>
     )
   return (

@@ -13,7 +13,11 @@ const SHOTS: readonly (readonly [name: string, path: string, width: number, heig
   ['blocked-narrow', 'overseer.html?scene=blocked', 700, 860],
   ['blocked-narrow-scrolled', 'overseer.html?scene=blocked', 700, 860],
   ['back-narrow-scrolled', 'overseer.html?scene=back', 700, 860],
-  ['row', 'overseer.html?scene=row', 300, 180],
+  ['leaving-none', 'overseer.html?scene=leaving&none', 1140, 860],
+  ['row', 'overseer.html?scene=row', 300, 140],
+  ['bell', 'overseer.html?scene=bell', 480, 420],
+  ['trigger-events', 'overseer.html?scene=triggers', 760, 720],
+  ['trigger-time', 'overseer.html?scene=triggers', 760, 720],
   ['approval', 'overseer.html?scene=approval', 480, 420],
   ['settings', 'settings-frame.html?page=overseer', 1140, 1500],
 ]
@@ -29,6 +33,13 @@ const shoot = async (theme: string, [name, path, width, height]: (typeof SHOTS)[
     timeout: name === SHOTS[0]?.[0] ? 60_000 : 20_000,
   })
   await page.waitForTimeout(500)
+  if (name === 'bell') await page.getByTestId('notice-tray').click()
+  if (name.startsWith('trigger-')) {
+    await page.getByRole('button', { name: 'New trigger' }).click()
+    await page.getByRole('combobox', { name: 'When this happens' }).click()
+    if (name === 'trigger-time') await page.getByRole('option', { name: /One time comes/ }).click()
+    await page.waitForTimeout(300)
+  }
   if (name.endsWith('-scrolled'))
     await page.evaluate(() => document.querySelector('.overseer-columns')?.scrollTo(0, 9999))
   await page.screenshot({ path: `${out}/${name}-${theme}.png` })
