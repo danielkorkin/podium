@@ -1858,6 +1858,7 @@ describe('Claude causal daemon emission', () => {
               payloadFingerprint: 'later-prompt',
               origin: 'human' as const,
               hasAssistantOutputAfter: false,
+              promptId: null,
             },
           ],
         }
