@@ -17,6 +17,7 @@ import { IssuesView } from './IssuesView'
 const closeIssue = vi.fn(async () => {})
 const updateIssue = vi.fn(async () => {})
 const deleteIssue = vi.fn(async () => {})
+const setOpenIssueId = vi.fn()
 
 /** The real bar opens a Base UI menu to reach the terminal picks. This test is
  *  about what the HOST does with the pick, so the bar is reduced to the pick
@@ -80,7 +81,7 @@ vi.mock('@/app/store', () => {
   // file, so a store captured at factory time would close over undefined spies.
   const store = () => ({
     openIssueId: null,
-    setOpenIssueId: vi.fn(),
+    setOpenIssueId,
     trpc: { issues: { promote: { mutate: vi.fn(async () => {}) } } },
     updateIssue,
     setIssueLabels: vi.fn(async () => {}),
@@ -107,6 +108,7 @@ afterEach(() => {
   closeIssue.mockClear()
   updateIssue.mockClear()
   deleteIssue.mockClear()
+  setOpenIssueId.mockClear()
 })
 
 describe('board bulk close guard (POD-1126)', () => {
@@ -174,6 +176,77 @@ describe('board bulk close guard (POD-1126)', () => {
       ['a', { stage: 'review' }],
       ['b', { stage: 'review' }],
     ])
+  })
+})
+
+/** Drag a card by its handle and let it go over a stage's column. */
+function dropOn(id: string, stage: string): void {
+  const handle = document.querySelector(`[data-issue-id="${id}"]`)?.parentElement as HTMLElement
+  // happy-dom has no pointer capture.
+  Object.assign(handle, { setPointerCapture: () => {}, hasPointerCapture: () => false })
+  const column = document.querySelector(`[data-kanban-column="${stage}"]`)
+  const at = vi.spyOn(document, 'elementFromPoint').mockReturnValue(column)
+  const send = (target: Element | Window, type: string, x: number): void => {
+    fireEvent(
+      target,
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: x,
+        pointerId: 7,
+      }),
+    )
+  }
+  send(handle, 'pointerdown', 10)
+  send(window, 'pointermove', 60)
+  send(window, 'pointerup', 60)
+  at.mockRestore()
+}
+
+describe('every way to Done on the board asks alike (POD-219)', () => {
+  it('asks when a card with a working agent is dropped on Done, and leaves it there on cancel', () => {
+    render(<IssuesView />, { wrapper: ConfirmProvider })
+    dropOn('a', 'done')
+
+    expect(screen.getByText(/An agent is still working on this/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(closeIssue).not.toHaveBeenCalled()
+    expect(updateIssue).not.toHaveBeenCalled()
+    const column = document.querySelector('[data-kanban-column="in_progress"]')
+    expect(column?.querySelector('[data-issue-id="a"]')).toBeTruthy()
+  })
+
+  it('closes a tidy card on the drop, and moves one between open columns as before', () => {
+    render(<IssuesView />, { wrapper: ConfirmProvider })
+    dropOn('b', 'done')
+    dropOn('a', 'planning')
+
+    expect(closeIssue.mock.calls).toEqual([['b', 'done']])
+    expect(updateIssue.mock.calls).toEqual([['a', { stage: 'planning' }]])
+  })
+
+  it('asks when Done is picked from the s menu', async () => {
+    render(<IssuesView />, { wrapper: ConfirmProvider })
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    fireEvent.keyDown(window, { key: 's' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Done/ }))
+
+    expect(await screen.findByText(/An agent is still working on this/)).toBeTruthy()
+    expect(closeIssue).not.toHaveBeenCalled()
+    expect(updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('does not open the task with the Enter a menu already used', () => {
+    render(<IssuesView />, { wrapper: ConfirmProvider })
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    enter.preventDefault()
+    fireEvent(window, enter)
+    expect(setOpenIssueId).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(window, { key: 'Enter' })
+    expect(setOpenIssueId).toHaveBeenCalledWith('a')
   })
 })
 

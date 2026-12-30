@@ -9,6 +9,7 @@ import {
   asUserId,
   type IssueId,
   type IssueStage,
+  issueStatusValue,
   parseIssueStatusValue,
 } from '@podium/model/browser'
 import { Plus, Rows3, SquareKanban, X } from 'lucide-react'
@@ -260,10 +261,6 @@ export function IssuesView(): JSX.Element {
     setError('')
     promise.catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
   }, [])
-  const moveIssue = useCallback(
-    (id: IssueId, stage: IssueStage): void => runMut(updateIssue(id, { stage })),
-    [runMut, updateIssue],
-  )
   const approveIssue = useCallback(
     (id: IssueId): void => runMut(issueWrites(trpc).promote.mutate({ id })),
     [runMut, trpc],
@@ -345,6 +342,8 @@ export function IssuesView(): JSX.Element {
           element.isContentEditable)
       )
         return
+      // The Enter that picked from a menu has closed that menu by the time it gets here.
+      if (event.defaultPrevented) return
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
       // Bindings come from `board-shortcuts.ts`, which the `?` sheet also reads
       // (POD-591) — so a key the board answers is a key the sheet lists, by
@@ -466,6 +465,12 @@ export function IssuesView(): JSX.Element {
       runMut(updateIssue(id, { stage: intent.stage }))
     },
     [closeIssue, readIssue, needsCloseGuard, runMut, updateIssue],
+  )
+  // A dropped card and the `s` key end a task the same way as every other pick: the
+  // card stays in its column until the close is certain, and Undo is offered.
+  const moveIssue = useCallback(
+    (id: IssueId, stage: IssueStage): void => rowStatus(id, issueStatusValue(stage)),
+    [rowStatus],
   )
   const bulkCloseTargets = useMemo(
     () =>
