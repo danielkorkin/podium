@@ -94,7 +94,9 @@ const DELIVERY: Record<Subscription['delivery'], string> = {
 }
 
 function SourceText({ sub }: { sub: Subscription }): JSX.Element {
-  if (sub.sourceKind !== 'relationship')
+  const ofSession =
+    sub.event.startsWith('session.') || monitorEventOf(sub.event)?.entry.family === 'session'
+  if (sub.sourceKind === 'issue' || sub.sourceKind === 'session')
     return (
       <>
         “<TargetName kind={sub.sourceKind} id={sub.sourceRef} />”

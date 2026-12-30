@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider } from '@podium/client-core/react'
-import { asUserId, subscriptionRowId } from '@podium/model/browser'
+import { asUserId, type SubscriptionWire, subscriptionRowId } from '@podium/model/browser'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +27,7 @@ const subscription = (index: number, sessionId = 'synthetic-session-0') => ({
   createdAt: `2026-10-01T00:00:${String(index % 60).padStart(2, '0')}.000Z`,
 })
 
-function setup(subs: ReturnType<typeof subscription>[]) {
+function setup(subs: SubscriptionWire[]) {
   const fixture = createAutomationsFixture()
   for (const sub of subs) {
     const id = subscriptionRowId(sub.subscriberKind, sub.subscriberId, sub.id)
@@ -83,6 +83,37 @@ describe('TriggersSection', () => {
     expect(screen.queryByText(/coming soon/i)).toBeNull()
     // The records arrive on the feed: the old paged request is never made.
     expect(list).not.toHaveBeenCalled()
+    expect(fatal).not.toHaveBeenCalled()
+  })
+
+  it('reads what a monitor watches in words, without its codes (POD-155)', async () => {
+    const mine = { sourceKind: 'mine' as const, sourceRef: 'triggers-test' }
+    const { fatal, Wrapper } = setup([
+      { ...subscription(0), ...mine },
+      { ...subscription(1), ...mine, event: 'prompt.opened' },
+      { ...subscription(2), ...mine, event: 'issue.stage_changed:done' },
+      {
+        ...subscription(3),
+        event: 'timer.every',
+        sourceKind: 'none',
+        sourceRef: '',
+        filter: { every: '30m' },
+      },
+    ])
+    render(
+      <Wrapper>
+        <TriggersSection trpc={{} as Trpc} />
+      </Wrapper>,
+    )
+    await waitFor(() => expect(screen.getAllByRole('switch')).toHaveLength(4), { timeout: 5_000 })
+    screen.getByText(/^When a task of yours is closed, tell “/)
+    screen.getByText(
+      /^When this happens to a session of yours: A session asked a question or for a permission, tell “/,
+    )
+    screen.getByText(
+      /^When this happens to a task of yours: A task moved to another stage \(done\), tell “/,
+    )
+    screen.getByText(/^When this happens: A time span passes, again and again \(30m\), tell “/)
     expect(fatal).not.toHaveBeenCalled()
   })
 })
