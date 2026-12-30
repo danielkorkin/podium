@@ -150,6 +150,16 @@ describe('StatusStrip issue reference', () => {
       screen.getByLabelText('Done task POD-473: Footer issue status reference').dataset.issueStage,
     ).toBe('done')
   })
+
+  it('names no task while the board or another view shows none', () => {
+    fixture.issue = makeIssue({ id: asIssueId('iss_footer'), seq: 473, displayRef: 'POD-473' })
+    const view = render(<StatusStrip view="workspace" />)
+    expect(screen.getByLabelText(/POD-473/)).toBeTruthy()
+    for (const other of ['issues', 'automations', 'workflows'] as const) {
+      view.rerender(<StatusStrip view={other} />)
+      expect(screen.queryByLabelText(/POD-473/)).toBeNull()
+    }
+  })
 })
 
 describe('StatusStrip agent concurrency history', () => {

@@ -13,7 +13,7 @@ import {
   parseIssueStatusValue,
 } from '@podium/model/browser'
 import { Plus, Rows3, SquareKanban, X } from 'lucide-react'
-import type { JSX, MouseEvent as ReactMouseEvent } from 'react'
+import type { JSX, FocusEvent as ReactFocusEvent, MouseEvent as ReactMouseEvent } from 'react'
 import {
   memo,
   Suspense,
@@ -25,6 +25,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 import type { IssueViewModel } from '@/app/store'
 import { ToolbarSlot } from '@/app/ToolbarSlot'
 import type { Trpc } from '@/app/trpc'
@@ -105,6 +106,16 @@ const LAYOUT_OPTIONS: Segment<IssuesLayout>[] = [
 
 const ResponsiveIssueList = memo(IssueListView)
 const ResponsiveIssuesKanban = memo(IssuesKanban)
+
+/** The card or list row an element belongs to: the card's own button, or a
+ *  control drawn over it, such as its checkbox. */
+function cardAt(element: Element | null): HTMLElement | null {
+  return (
+    element?.closest<HTMLElement>('[data-issue-id]') ??
+    element?.closest('li')?.querySelector<HTMLElement>('[data-issue-id]') ??
+    null
+  )
+}
 
 /**
  * Issues is a composer, not a second view-model. The published issue projection
@@ -329,6 +340,22 @@ export function IssuesView(): JSX.Element {
   const dispatchKey = useCallback((action: IssuesKeyAction): void => {
     setKeyState((state) => issuesKeyReduce(state, action, navRef.current))
   }, [])
+  // ONE CURSOR (POD-263): the card with keyboard focus is the card the keys act
+  // on. Focus from a pointer press waits for the next key instead, because the
+  // cursor scrolls its card into view and would move it from under the press.
+  const pressedCardRef = useRef<HTMLElement | null>(null)
+  const moveCursor = useCallback((id: IssueId): void => {
+    setKeyState((state) => (state.focusId === id ? state : { ...state, focusId: id }))
+  }, [])
+  const onCardFocus = useCallback(
+    (event: ReactFocusEvent): void => {
+      const card = cardAt(event.target)
+      const byKeyboard = event.target.matches(':focus-visible')
+      pressedCardRef.current = byKeyboard ? null : card
+      if (card && byKeyboard) moveCursor(card.dataset.issueId as IssueId)
+    },
+    [moveCursor],
+  )
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -354,13 +381,26 @@ export function IssuesView(): JSX.Element {
       // construction rather than by two people remembering.
       const bound = boardKeyAction(event.key)
       if (!bound) return
+      const pressed = pressedCardRef.current
+      pressedCardRef.current = null
+      if (pressed && pressed === cardAt(element))
+        flushSync(() => moveCursor(pressed.dataset.issueId as IssueId))
       switch (bound.kind) {
         case 'nav':
           // Escape is the one binding that must NOT preventDefault: it is also
           // how the browser leaves full screen and how a native wrapper cancels.
           if (event.key !== 'Escape') event.preventDefault()
-          if (bound.action.kind === 'toggleSelect' && !focusRef.current) return
-          dispatchKey(bound.action)
+          if (bound.action.kind === 'toggleSelect') {
+            if (focusRef.current) dispatchKey(bound.action)
+            return
+          }
+          // The keys move focus with the cursor, and clearing one clears both.
+          flushSync(() => dispatchKey(bound.action))
+          if (focusRef.current)
+            document
+              .querySelector<HTMLElement>(`[data-issue-id="${focusRef.current}"]`)
+              ?.focus({ preventScroll: true })
+          else if (cardAt(element)) element?.blur()
           return
         case 'create':
           event.preventDefault()
@@ -387,7 +427,7 @@ export function IssuesView(): JSX.Element {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatchKey, newTaskOpen, openIssueId, setOpenIssueId])
+  }, [dispatchKey, moveCursor, newTaskOpen, openIssueId, setOpenIssueId])
 
   useEffect(() => {
     if (!focusId) return
@@ -538,6 +578,7 @@ export function IssuesView(): JSX.Element {
       ref={setSectionEl}
       className="flex min-w-0 flex-1 flex-col overflow-hidden"
       aria-label="Tasks"
+      onFocusCapture={onCardFocus}
     >
       {/* Tasks' controls live in the command bar's dynamic centre (POD-365).
           They pass the slot's test — their scope is the whole mode and no column

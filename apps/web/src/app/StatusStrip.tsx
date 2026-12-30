@@ -1,3 +1,4 @@
+import type { MainView } from '@podium/client-core/ui-state'
 import { issueReferenceModel } from '@podium/client-core/values'
 import { asIssueId, type IssueStage } from '@podium/model/browser'
 import { observer } from 'mobx-react-lite'
@@ -11,7 +12,7 @@ import { useUpdates } from '@/features/updates/updates-panel-context'
 import type { SyncProgressStore } from '@/lib/sync-progress'
 import { AgentConcurrencyHistory } from './AgentConcurrencyHistory'
 import { AwayStatusItem } from './AwayStatusItem'
-import { useHeaderSelectedIssue, useHeaderWorkingCount } from './header-data'
+import { useHeaderShownIssue, useHeaderWorkingCount } from './header-data'
 import { StatusPerformanceStats } from './StatusPerformanceStats'
 
 /**
@@ -26,8 +27,8 @@ import { StatusPerformanceStats } from './StatusPerformanceStats'
  *
  *   · how many agents are computing right now (fleet-wide; nothing else states
  *     it at window scope — the sidebar shows only rows you can see),
- *   · which task the shell is pointed at, which is the one fact that says what
- *     this WINDOW is about,
+ *   · which task the main view shows, which is the one fact that says what
+ *     this WINDOW is about, and nothing while it shows no single task (POD-263),
  *   · the fleet's recent API-equivalent token burn, whose trace makes sudden
  *     changes visible without opening analytics,
  *   · sync, and only while it has something to say: one item for the link,
@@ -48,8 +49,11 @@ import { StatusPerformanceStats } from './StatusPerformanceStats'
  */
 export function StatusStrip({
   syncProgress,
+  view = 'workspace',
 }: {
   syncProgress?: SyncProgressStore
+  /** The main view on screen, under any sheet. */
+  view?: MainView
 } = {}): JSX.Element {
   // The update affordance (POD-2102). It passes the same test as the rest of
   // the strip: window-scoped, stated nowhere else, and present only while it is
@@ -78,7 +82,7 @@ export function StatusStrip({
       )}
       <AwayStatusItem />
       {PHONE_APP_IN_STORES && <MobileHandoffChip />}
-      <SelectedHeaderIssue />
+      <ShownIssue view={view} />
     </footer>
   )
 }
@@ -87,8 +91,8 @@ function WorkingHistory() {
   return <AgentConcurrencyHistory working={useHeaderWorkingCount()} />
 }
 
-const SelectedHeaderIssue = observer(function SelectedHeaderIssue() {
-  const issue = useHeaderSelectedIssue()
+const ShownIssue = observer(function ShownIssue({ view }: { view: MainView }) {
+  const issue = useHeaderShownIssue(view)
   if (typeof issue === 'symbol')
     return (
       <span className="status-strip-issue" role="status">

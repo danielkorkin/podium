@@ -175,7 +175,16 @@ export class HeaderModel {
 
   @lazy
   get selectedIssue(): IssueModel | typeof LOADING | undefined {
-    const id = worklistView(this.pool).selectedId
+    return this.shown(worklistView(this.pool).selectedId)
+  }
+
+  /** The task whose page is open on Tasks; undefined on the board itself. */
+  @lazy
+  get openIssue(): IssueModel | typeof LOADING | undefined {
+    return this.shown(this.pool.ui?.openIssueId ?? null)
+  }
+
+  private shown(id: string | null): IssueModel | typeof LOADING | undefined {
     if (!id) return undefined
     const value = omitGone(this.pool.row('issue', id))
     if (value === LOADING) return LOADING

@@ -415,6 +415,7 @@ html[data-density="compact"] .brief-shelf {
   color: var(--text-dim);
 }
 .brief-shelf-toggle {
+  position: relative;
   margin-top: 7px;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--shell-type-micro);
@@ -423,6 +424,12 @@ html[data-density="compact"] .brief-shelf {
   text-transform: uppercase;
   color: var(--text-dim, var(--muted-foreground));
   transition: color var(--motion-state) var(--motion-ease-out);
+}
+/* The words are 11px tall; what can be pressed is 25. */
+.brief-shelf-toggle::before {
+  position: absolute;
+  inset: -7px 0;
+  content: "";
 }
 .brief-shelf-toggle:hover {
   color: var(--text-strong);
@@ -462,6 +469,9 @@ html[data-density="compact"] .brief-shelf {
     height: 24px;
     margin-top: 0;
     border-radius: var(--radius-sm);
+  }
+  .brief-shelf-toggle::before {
+    content: none;
   }
   .brief-shelf-toggle:hover {
     background: var(--wash);
@@ -1092,7 +1102,14 @@ html[data-density="compact"] .brief-shelf {
   transition: color var(--motion-press) var(--motion-ease-out);
 }
 button.pane-branch {
+  position: relative;
   cursor: pointer;
+}
+/* One 17px line; what can be pressed is 25. */
+button.pane-branch::before {
+  position: absolute;
+  inset: -4px 0;
+  content: "";
 }
 button.pane-branch:hover {
   color: var(--text-strong, var(--foreground));

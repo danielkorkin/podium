@@ -2,9 +2,10 @@ import type { PendingInteractionAction, PendingInteractionCard } from '@podium/c
 import type { SessionId } from '@podium/model/browser'
 import { OctagonAlert, ShieldAlert, SquareTerminal } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
-import { type JSX, useId, useState } from 'react'
+import { type JSX, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useAnswerFocus } from './answer-focus'
 import { useAnswerSession } from './answer-session'
 import { useOpenTerminal } from './open-terminal'
 import { PlanApprovalCard } from './PlanApprovalCard'
@@ -114,6 +115,8 @@ const InteractionPrompt = observer(function InteractionPrompt({
   const openTerminal = useOpenTerminal()
   const inTerminal = !pointsToOffer && card.inTerminal === true && openTerminal !== undefined
   const promptId = useId()
+  const cardRef = useRef<HTMLElement>(null)
+  const answerFocus = useAnswerFocus()
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -121,17 +124,21 @@ const InteractionPrompt = observer(function InteractionPrompt({
     if (sending !== null) return
     setSending(action.id)
     setError(null)
+    const section = cardRef.current
+    let delivered = false
     try {
       const sent = await answerSession(sessionId, {
         via: 'interaction',
         interactionId: card.id,
         answer: action.answer,
       })
+      delivered = sent.ok
       if (!sent.ok) setError(sent.reason ?? 'Could not send that answer. Try again.')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not send that answer. Try again.')
     } finally {
       setSending(null)
+      answerFocus(section, delivered)
     }
   }
 
@@ -140,9 +147,12 @@ const InteractionPrompt = observer(function InteractionPrompt({
   return (
     <section
       aria-labelledby={promptId}
+      ref={cardRef}
+      tabIndex={-1}
+      data-answer-card="request"
       data-testid="pending-interaction"
       data-kind={card.kind}
-      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2.5 rounded-lg border border-attention/40 bg-attention/[0.06] px-3.5 py-3 [overflow-wrap:anywhere]"
+      className="focus-visible:-outline-offset-2 focus-visible:[outline:var(--focus-ring)] flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2.5 rounded-lg border border-attention/40 bg-attention/[0.06] px-3.5 py-3 [overflow-wrap:anywhere]"
     >
       <div className="min-w-0 flex-[1_1_17rem]" aria-live="polite">
         <div className="flex items-center gap-1.5 type-secondary font-medium text-attention">

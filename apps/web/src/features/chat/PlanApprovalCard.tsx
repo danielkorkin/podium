@@ -5,6 +5,7 @@ import { type JSX, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { renderMarkdown } from '@/lib/markdown'
+import { useAnswerFocus } from './answer-focus'
 import type { useAnswerSession } from './answer-session'
 import { StableMarkdown } from './ChatBlockView'
 
@@ -35,6 +36,8 @@ export function PlanApprovalCard({
   const field = useRef<HTMLTextAreaElement>(null)
   const [changing, setChanging] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const cardRef = useRef<HTMLElement>(null)
+  const answerFocus = useAnswerFocus()
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -45,17 +48,21 @@ export function PlanApprovalCard({
     if (sending !== null) return
     setSending(id)
     setError(null)
+    const section = cardRef.current
+    let delivered = false
     try {
       const sent = await answerSession(sessionId, {
         via: 'interaction',
         interactionId: card.id,
         answer: answer as never,
       })
+      delivered = sent.ok
       if (!sent.ok) setError(sent.reason ?? NOT_SENT)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : NOT_SENT)
     } finally {
       setSending(null)
+      answerFocus(section, delivered)
     }
   }
   const approvals = card.actions.filter((action) => action.id !== 'reject')
@@ -65,9 +72,12 @@ export function PlanApprovalCard({
   return (
     <section
       aria-labelledby={titleId}
+      ref={cardRef}
+      tabIndex={-1}
+      data-answer-card="request"
       data-testid="pending-interaction"
       data-kind={card.kind}
-      className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-primary/35 bg-card shadow-sm"
+      className="focus-visible:-outline-offset-2 focus-visible:[outline:var(--focus-ring)] flex min-h-0 flex-col overflow-hidden rounded-lg border border-primary/35 bg-card shadow-sm"
     >
       <header className="flex flex-none items-center gap-2 border-b border-hairline-soft bg-primary/[0.07] px-3.5 py-2.5">
         <ListChecks size={15} aria-hidden="true" className="flex-none text-primary" />

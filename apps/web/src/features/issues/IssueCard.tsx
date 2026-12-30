@@ -284,7 +284,8 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
           // under the cursor. Selected hover steps up instead.
           !selected && 'hover:surface-mix-11 hover:surface-hairline-42',
           selected && 'surface-mix-20 surface-hairline-55 hover:surface-mix-26',
-          focused && 'ring-2 ring-[var(--neutral)]/60',
+          // The cursor's mark while focus is elsewhere; the focus ring replaces it.
+          focused && 'ring-2 ring-[var(--neutral)]/60 focus-visible:ring-0',
         )}
         title={issueIdTitle(issue)}
         onClick={(event) => (event.shiftKey ? onToggleSelect(issue.id) : onOpen(issue.id))}

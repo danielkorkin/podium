@@ -28,6 +28,7 @@ import {
 import { findTokens, placeToken, serializeDraft, tokenAround } from '@/lib/quote/quote-tokens'
 import { cn } from '@/lib/utils'
 import { LimitOfferShownContext } from './agent-error-actions'
+import { AnswerFocusContext, useAnswerFocusTarget } from './answer-focus'
 import { AskAnythingTip, appendExample, askAnythingAnchor } from './ask-anything-tip'
 import { ChatComposer } from './ChatComposer'
 import { ChatRail } from './ChatRail'
@@ -391,6 +392,7 @@ const ConversationChatView = observer(function ConversationChatView({
     quoteDraftRef.current?.(quote)
   }, [])
   const surfaceRef = useRef<HTMLDivElement | null>(null)
+  const answerFocus = useAnswerFocusTarget(surfaceRef, chat.taRef, chat.isMobile)
   // FIND. Opened from the rail's search button and nowhere else: ⌘F belongs to
   // the sidebar's task filter now (POD-1093, `useWorkFilter`), which is the one
   // chord in the product and cannot be shared — two window listeners on it meant
@@ -482,23 +484,25 @@ const ConversationChatView = observer(function ConversationChatView({
             scrolled-off prompt AGAIN at the bottom, just before the composer's
             live region — the desktop-only repeat the phone never showed. */}
         {!compact && !curated && <ChatPinnedBrief chat={chat} sessionId={sessionId} />}
-        <Suspense fallback={null}>
-          {curated ? (
-            // A Concertmaster (POD-7211): its curated conversation takes the
-            // transcript's place, with no reading rail, find or pinned brief.
-            <ConcertmasterFeed chat={chat} sessionId={sessionId} compact={compact} />
-          ) : (
-            <LimitOfferShownContext value={limitOfferShown}>
-              <ConversationTranscript
-                chat={chat}
-                sessionId={sessionId}
-                onQuote={quoteIntoDraft}
-                outcome={outcome}
-                resumeTimedOut={resumeTimedOut}
-              />
-            </LimitOfferShownContext>
-          )}
-        </Suspense>
+        <AnswerFocusContext value={answerFocus}>
+          <Suspense fallback={null}>
+            {curated ? (
+              // A Concertmaster (POD-7211): its curated conversation takes the
+              // transcript's place, with no reading rail, find or pinned brief.
+              <ConcertmasterFeed chat={chat} sessionId={sessionId} compact={compact} />
+            ) : (
+              <LimitOfferShownContext value={limitOfferShown}>
+                <ConversationTranscript
+                  chat={chat}
+                  sessionId={sessionId}
+                  onQuote={quoteIntoDraft}
+                  outcome={outcome}
+                  resumeTimedOut={resumeTimedOut}
+                />
+              </LimitOfferShownContext>
+            )}
+          </Suspense>
+        </AnswerFocusContext>
         {/* The reading rail. Its map covers the RENDERED window (visibleRows), so
             its bands line up with the scrollable content. For a very long
             transcript that means it reflects the loaded/visible tail, not the
@@ -533,12 +537,14 @@ const ConversationChatView = observer(function ConversationChatView({
           something. `fallback={null}` because the bar's own empty state is
           nothing: a one-frame gap before a card appears reads as the card
           appearing, while a spinner over the composer would not. */}
-      <InteractionGate
-        chat={chat}
-        sessionId={sessionId}
-        compact={compact}
-        limitOfferShown={limitOfferShown}
-      />
+      <AnswerFocusContext value={answerFocus}>
+        <InteractionGate
+          chat={chat}
+          sessionId={sessionId}
+          compact={compact}
+          limitOfferShown={limitOfferShown}
+        />
+      </AnswerFocusContext>
       {/* Host attachment is state so this leaf re-arms wherever it sits in the
           tree; issue deltas still render only the leaf and mutate attributes. */}
       <IssueChipLiveness root={issueLivenessRoot} />

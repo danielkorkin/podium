@@ -38,8 +38,15 @@ export function useHeaderStatus() {
 }
 
 const readSelectedIssue = (pool: MobxPool) => headerModel(pool).selectedIssue
-export function useHeaderSelectedIssue() {
-  return useWorklistPoolProjection(readSelectedIssue, undefined)
+const readOpenIssue = (pool: MobxPool) => headerModel(pool).openIssue
+const readNoIssue = () => undefined
+/** The task the main view is showing: Work's selection, or the page open on
+ *  Tasks. The board, Workflows and Automations show no single task. */
+export function useHeaderShownIssue(view: ScreenState['view']) {
+  return useWorklistPoolProjection(
+    view === 'workspace' ? readSelectedIssue : view === 'issues' ? readOpenIssue : readNoIssue,
+    undefined,
+  )
 }
 const readWorkingIds = (pool: MobxPool) => headerView(pool).workingIds()
 const EMPTY_IDS: readonly string[] = []

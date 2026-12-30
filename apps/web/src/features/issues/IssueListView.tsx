@@ -224,7 +224,13 @@ function VirtualStageRows({
                     className={cn(
                       'flex w-full items-center gap-2.5 border-hairline-soft border-b px-4 py-2 text-left',
                       'transition-colors',
-                      focusId === issue.id && 'ring-1 ring-[var(--neutral)]/60 ring-inset',
+                      // A row fills the list's width, so its focus ring is drawn inside it.
+                      'focus-visible:-outline-offset-2',
+                      // Pressing a control inside the row must not shrink the row: the
+                      // control would slide out from under the pointer mid-click.
+                      'has-[[role=button]:active]:transform-none',
+                      focusId === issue.id &&
+                        'ring-1 ring-[var(--neutral)]/60 ring-inset focus-visible:ring-0',
                       !isSelected && 'hover:surface-mix-6',
                       isSelected && 'surface-mix-20 hover:surface-mix-26',
                     )}
@@ -251,7 +257,7 @@ function VirtualStageRows({
                               event.currentTarget.click()
                             }
                           }}
-                          className="grid size-4 flex-none place-items-center rounded-[3px] text-text-dim hover:bg-muted hover:text-foreground"
+                          className="relative grid size-4 flex-none place-items-center before:absolute before:-inset-1 before:content-[''] rounded-[3px] text-text-dim hover:bg-muted hover:text-foreground"
                           aria-expanded={expanded}
                           aria-label={
                             expanded ? `Collapse ${issue.title}` : `Expand ${issue.title}`

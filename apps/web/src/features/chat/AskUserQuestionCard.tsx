@@ -18,6 +18,7 @@ import type { JSX, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useAnswerFocus } from './answer-focus'
 import type { ChatBlock } from './chat'
 import { useOpenTerminal } from './open-terminal'
 
@@ -189,6 +190,8 @@ export function AskUserQuestionCard({
   // the focus ring is on one. Browsing only — it never becomes an answer.
   const [peek, setPeek] = useState<number | null>(null)
   const optionsRef = useRef<HTMLDivElement | null>(null)
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const answerFocus = useAnswerFocus()
   // Set whenever WE move the step. Focus follows the card to the new question so
   // the keyboard route survives the advance — but never on mount, which would
   // steal focus from the composer the moment a question arrives.
@@ -266,6 +269,7 @@ export function AskUserQuestionCard({
   ) => {
     const choices = buildChoices(nextPicks, nextCustom)
     if (!choices) return
+    const card = cardRef.current
     setSubmitState('sending')
     try {
       await onAnswer(
@@ -279,21 +283,26 @@ export function AskUserQuestionCard({
             }
           : { choices, ...(interactionId ? { interactionId, question: item.toolInputJson } : {}) },
       )
+      answerFocus(card, true)
     } catch {
       setSubmitState('failed')
+      answerFocus(card, false)
     }
   }
 
   const skip = async () => {
     if (locked || !canSkip) return
+    const card = cardRef.current
     setSubmitState('sending')
     try {
       await onAnswer({
         skip: true,
         ...(interactionId ? { interactionId, question: item.toolInputJson } : {}),
       })
+      answerFocus(card, true)
     } catch {
       setSubmitState('failed')
+      answerFocus(card, false)
     }
   }
 
@@ -459,6 +468,8 @@ export function AskUserQuestionCard({
     <div className={cn(cls)} data-block={index}>
       <div className="transcript-rail transcript-rail--none" aria-hidden="true" />
       <div
+        ref={cardRef}
+        data-answer-card={readOnly ? undefined : 'menu'}
         data-testid={readOnly ? 'ask-readonly' : 'ask-live'}
         aria-busy={submitState === 'sending' || undefined}
         className={cn(

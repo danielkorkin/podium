@@ -118,12 +118,14 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
             <button
               data-pressable
               type="button"
-              className="max-w-[160px] truncate font-mono text-[11px] text-text-dim tabular-nums leading-none hover:text-foreground"
+              className="relative max-w-[160px] font-mono text-[11px] text-text-dim tabular-nums leading-none before:absolute before:-inset-y-[7px] before:inset-x-0 before:content-[''] hover:text-foreground"
               title={`${issueDisplayRef(parent)} · ${'authoredTitle' in parent ? parent.authoredTitle : parent.title}${parent.archived ? ' · archived' : ''}`}
               onClick={() => onNavigate(parent.id)}
             >
-              {issueDisplayRef(parent)}
-              {parent.archived ? ' · archived' : ''}
+              <span className="block truncate">
+                {issueDisplayRef(parent)}
+                {parent.archived ? ' · archived' : ''}
+              </span>
             </button>
             <span className="text-[11.5px] text-text-dim">›</span>
           </>
@@ -131,7 +133,7 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
         <button
           data-pressable
           type="button"
-          className="cursor-pointer rounded font-mono text-[11px] text-foreground tabular-nums leading-none hover:text-primary"
+          className="relative cursor-pointer rounded font-mono text-[11px] text-foreground tabular-nums leading-none before:absolute before:-inset-y-[7px] before:inset-x-0 before:content-[''] hover:text-primary"
           title={`${issueDisplayRef(issue)} · ${'authoredTitle' in issue ? issue.authoredTitle : issue.title} — click to copy "${issueDisplayRef(issue)}"`}
           onClick={() =>
             copyToClipboard(issueDisplayRef(issue), `Copied ${issueDisplayRef(issue)}`)

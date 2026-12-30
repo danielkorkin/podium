@@ -1,7 +1,7 @@
 import { here, omitGone, requireHere } from './lookup'
 import type { SessionView } from '@podium/client-core/session-values'
 import { CONFIRMED_AGENT_ACTIVITY_MAX_AGE_MS } from '@podium/model/browser'
-import { autorun } from 'mobx'
+import { autorun, observable, runInAction } from 'mobx'
 import { describe, expect, it, vi } from 'vitest'
 import { headerModel } from './header-companion'
 import { headerEntities } from './header-entities'
@@ -100,6 +100,23 @@ describe('header display answers', () => {
       expect(title).toBe('New selected title')
       expect(runs).toEqual({ selection: 1, count: 1, title: 2, other: 1 })
     } finally { for (const stop of stops) stop(); f.pool.dispose() }
+  })
+
+  it('names the task open on Tasks, not the one selected in Work (POD-263)', () => {
+    const f = fixture()
+    const ui = observable({ selectedIssueId: 'one', openIssueId: null as string | null,
+      setSelectedIssueId() {} })
+    f.pool.bindUi(ui as never)
+    let shown: unknown
+    const stop = autorun(() => { shown = displayedIssue(headerModel(f.pool).openIssue) })
+    try {
+      expect(shown).toBeUndefined()
+      runInAction(() => { ui.openIssueId = 'two' })
+      expect(shown).toMatchObject({ id: 'two' })
+      runInAction(() => { ui.openIssueId = null })
+      expect(shown).toBeUndefined()
+      expect(displayedIssue(headerModel(f.pool).selectedIssue)).toMatchObject({ id: 'one' })
+    } finally { stop(); f.pool.dispose() }
   })
 
   it('compares old and new displayed values on the same changing fixtures', () => {

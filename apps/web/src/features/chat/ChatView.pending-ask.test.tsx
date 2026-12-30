@@ -300,6 +300,74 @@ it('answers a headless Codex tool confirmation in chat without a transcript ques
   expect(occurrences(message)).toBe(0)
 })
 
+describe('focus after an answer (POD-263)', () => {
+  const composer = (): HTMLTextAreaElement =>
+    container.querySelector('textarea') as HTMLTextAreaElement
+  /** Real browsers drop focus from a button the moment it is disabled. */
+  const press = async (button: HTMLButtonElement | undefined): Promise<void> => {
+    await act(async () => {
+      button?.focus()
+      button?.click()
+      button?.blur()
+    })
+    await flush()
+  }
+
+  it('goes to the message box, where digits are text again', async () => {
+    storeInteractions = [reportedAsk('ask-1')]
+    await show(waiting(), [])
+    // A question on screen never takes digits typed in the message box.
+    composer().focus()
+    fireEvent.keyDown(composer(), { key: '2' })
+    expect(answerMutate).not.toHaveBeenCalled()
+
+    await press(optionButtons()[0])
+    expect(answerMutate).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(composer())
+    fireEvent.keyDown(composer(), { key: '1' })
+    expect(answerMutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes to the next request when one is waiting', async () => {
+    const permission = PendingInteractionWire.parse({
+      ...reportedAsk('next'),
+      kind: 'permission',
+      answerable: 'structured',
+      payload: { v: 1, toolName: 'Bash', inputSummary: 'bun test', canAlwaysAllow: false },
+    })
+    storeInteractions = [reportedAsk('ask-1'), permission]
+    await show(waiting(), [])
+    await act(async () => vi.dynamicImportSettled())
+    await press(optionButtons()[0])
+    const next = container.querySelector('[data-testid="pending-interaction"]')
+    expect(next).not.toBeNull()
+    expect(document.activeElement).toBe(next)
+  })
+
+  it('goes back to the card when the answer was refused', async () => {
+    storeInteractions = [reportedAsk('ask-1')]
+    await show(waiting(), [])
+    answerMutate.mockRejectedValueOnce(new Error('offline'))
+    await press(optionButtons()[0])
+    await flush()
+    expect(document.activeElement).toBe(optionButtons()[0])
+  })
+
+  it('stays where the operator has put it since', async () => {
+    storeInteractions = [reportedAsk('ask-1')]
+    await show(waiting(), [])
+    const elsewhere = document.body.appendChild(document.createElement('input'))
+    let deliver = (_id: string): void => {}
+    answerMutate.mockReturnValueOnce(new Promise((resolve) => (deliver = resolve)))
+    await press(optionButtons()[0])
+    elsewhere.focus()
+    await act(async () => deliver('eff_answer'))
+    await flush()
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+})
+
 describe('a pending question the transcript does not carry', () => {
   it.each(
     [

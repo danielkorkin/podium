@@ -1207,7 +1207,7 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
               <RightRail rightPanel={visibleRightPanel} onPanelChange={setRightPanel} />
             )}
           </div>
-          {!startup && <StatusStrip syncProgress={syncProgress} />}
+          {!startup && <StatusStrip syncProgress={syncProgress} view={baseView} />}
         </div>
         {/* The utility tier (POD-365): an inset sheet over a live shell. The mode
           underneath stays mounted, so closing is instant and the chrome never
