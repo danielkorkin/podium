@@ -54,6 +54,16 @@ export const InteractionAnswerability = z.enum(['structured', 'keystroke-emulate
 export type InteractionAnswerability = z.infer<typeof InteractionAnswerability>
 
 /**
+ * A PERMISSION ANSWERED THROUGH THE PROGRAM'S OWN HOOK (POD-248): the id of the ask whose hook the
+ * daemon keeps waiting, minted once per hook. It is `structured` only while that hook waits. Once
+ * the wait ended without a decision (a limit, a restart) the same ask can be answered in the
+ * terminal only, and it never becomes `structured` again under another hook.
+ */
+const PERMISSION_HOOK_ASK = 'permission-hook:'
+export const permissionHookAskId = (unique: string): string => `${PERMISSION_HOOK_ASK}${unique}`
+export const isPermissionHookAsk = (id: string): boolean => id.startsWith(PERMISSION_HOOK_ASK)
+
+/**
  * DOES A TRANSCRIPT CARD EXIST BEHIND THIS ASK?
  *
  * One predicate, in the contract, because the server's delivery route and both

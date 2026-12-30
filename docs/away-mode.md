@@ -48,10 +48,8 @@ included. For each kind you choose: Podium **accepts** the recommended option, t
   hold that kind.
 - **What the Overseer leaves undecided is held.** It is reminded after 10 minutes and has 10 more.
   Nothing is accepted because time ran out.
-- **A prompt that only the session's terminal can answer is held**, whatever you chose. The card then
-  offers no answers, only **Answer in terminal** (**Open session** on the phone, or where the terminal is not
-  the place). The tool permissions of an agent in its own terminal, such
-  as Claude Code's, are of this kind.
+- **A prompt that only the session's terminal can answer is held.** See
+  [Claude Code in a terminal](#claude-code-in-a-terminal).
 
 Nobody answers the menu of a used-up plan (the session waits for the reset), a Concertmaster's
 questions, or Podium's own requests for your approval.
@@ -68,6 +66,20 @@ for payments and sign-ins can be missed in the same way. If your project has suc
 Overseer decide tool permissions, or hold them.
 
 Lasting choices are in Settings → Overseer, or `podium away policy permissions=overseer`.
+
+### Claude Code in a terminal
+
+Podium answers the tool permissions of a Claude Code session in a terminal through Claude Code's own
+permission hook; it presses no keys. The prompt stays on screen meanwhile, and whoever answers first
+decides. An answer is for that one call: it never adds a rule and never changes the command.
+
+These wait in the terminal, and are held for you:
+
+- a permission asked **before you left**, or by a session **started before Podium was updated**;
+- one that was waiting when Podium **restarted on that machine**, or that waited for a week;
+- the tool permissions of other agents that run in a terminal, such as Codex.
+
+Podium gives no answer when it cannot reach its server. Nothing is allowed because something failed.
 
 ## What the Overseer does
 

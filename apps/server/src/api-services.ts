@@ -85,6 +85,7 @@ import type { SignInStatesOf } from './modules/assistant-connections/sign-ins'
 import { placeAutomation } from './modules/automations/placement'
 import { automationPromptSender, recordAutomationLaunchPrompt } from './modules/automations/prompt'
 import { AutomationsService } from './modules/automations/service'
+import { isAwayNow } from './modules/away/actor'
 import type { AwayPorts } from './modules/away/away-mode'
 import { registerOverseerHandover } from './modules/away/handover-sync-write'
 import { registerOverseerPrompts } from './modules/away/prompt-sync-write'
@@ -2322,6 +2323,10 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     mayAnswerSession: async (caller, sessionId) =>
       await sessionPrincipals.mayReachSession(caller.capability, sessionId),
     isConcertmaster,
+    personAway: async (sessionId) => {
+      const owner = (await store.sessions.getSession(sessionId))?.ownerUserId
+      return owner ? await isAwayNow(store, owner, now()) : false
+    },
     stopIssueSessions: async (writer, input) => await issueSessionRows.stopIssue(writer, input),
   })
 

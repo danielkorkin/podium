@@ -161,6 +161,12 @@ export type TerminalRecovered = TerminalLaunched
  */
 export interface TerminalHostPorts {
   boundaryContext?: TerminalMailBoundaryContext
+  /**
+   * Whether Podium decides this session's permission prompts NOW: its person is away (POD-248).
+   * The server's word, asked per prompt. Absent, false, late or failed: the program's own dialog
+   * stands alone, as with the person present.
+   */
+  podiumDecidesPermissions?(sessionId: SessionId): Promise<boolean>
   /** Per-writer bookkeeping and diagnostics; never a receipt veto. */
   foreignWrites?: TerminalForeignWrites
   /** Pending typed sends in the existing daemon binding record. The floor is

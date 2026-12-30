@@ -62,13 +62,15 @@ import type {
   SessionId,
   TranscriptItem,
 } from '@podium/model'
+import { isPermissionHookAsk } from '@podium/model/pending-interaction'
 import type { AgentObservation } from '@podium/protocol'
 import type { DaemonMessage, MachineDiagnosticReport } from '@podium/protocol/daemon'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ClaudeCausalObserver,
   claudeTranscriptSegmentId,
 } from '../../../adapters/claude-code/state-provider.js'
+import { permissionHoldUrl } from '../../../adapters/shared/permission-hold.js'
 import { compareProviderCursor } from '../../../observer.js'
 import {
   harnessInterrupt,
@@ -113,6 +115,7 @@ function testProfileFor(agentKind: AgentKind): TerminalHarnessProfile | undefine
     composerReadiness: manifest.capabilities.composerReadiness,
     acceptCorrelation: terminal.acceptCorrelation,
     interactionsFromHooks: terminal.interactionsFromHooks === true,
+    ...(terminal.permissionHook ? { permissionHook: terminal.permissionHook } : {}),
     transcriptTimestamps: terminal.transcriptTimestamps,
     exitLosesUnrecorded: terminal.exitLosesUnrecorded === true,
     lifecycleFromState: terminal.lifecycleFromState === true,
@@ -7925,5 +7928,314 @@ describe('the driver-local prefix hands over to the provider segment (POD-9169, 
     }
     const asked = events.find((event) => event.t === 'interaction')
     expect(asked).toMatchObject({ ev: { ev: 'asked', interaction: { kind: 'question' } } })
+  })
+})
+
+/** Claude's own permission hook, kept waiting for Podium's decision (POD-248), over real HTTP. */
+describe("permissions answered through the program's hook", () => {
+  const PUSH = {
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'Bash',
+    tool_input: { command: 'git push origin main', description: 'Push' },
+    permission_suggestions: [{ type: 'addRules' }],
+  }
+  const ALLOW = { kind: 'permission', decision: 'allow-once' } as const
+  const DENY = { kind: 'permission', decision: 'deny' } as const
+  const allowed = {
+    hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } },
+  }
+  const closers: Array<() => Promise<void>> = []
+  afterEach(async () => {
+    for (const close of closers.splice(0)) await close()
+  })
+
+  async function setUp(away: TerminalHostPorts['podiumDecidesPermissions'] = async () => true) {
+    const world = makeWorld()
+    world.host.podiumDecidesPermissions = away
+    // The virtual clock runs every timer at once; the week a hook may wait is fired by hand.
+    const limits: Array<() => void> = []
+    const setTimer = world.host.setTimer.bind(world.host)
+    world.host.setTimer = (fn, ms) => {
+      if (ms < 24 * 60 * 60_000) return setTimer(fn, ms)
+      limits.push(fn)
+      return setTimer(() => {}, 0)
+    }
+    const ingest = await startHookIngest({
+      port: 0,
+      onPayload: world.runtime.onHookPayload,
+      respondTo: world.runtime.respondToHook,
+      holdPermission: world.runtime.holdPermission,
+    })
+    closers.push(async () => await ingest.close())
+    const open = async () => {
+      const session = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)
+      const id = session.binding.sessionId
+      const post = (payload: object = PUSH, options: { marked?: boolean } = {}) => {
+        const abort = new AbortController()
+        const url = ingest.endpointFor(id)
+        const body = fetch(options.marked === false ? url : permissionHoldUrl(url), {
+          method: 'POST',
+          body: JSON.stringify(payload),
+          signal: abort.signal,
+        }).then(async (res) => (await res.json()) as Record<string, unknown>)
+        body.catch(() => {})
+        return { body, personAnswers: () => abort.abort() }
+      }
+      /** The state the observers fold from the same hook. */
+      const dialog = (ask?: { toolName: string; detail?: string }) =>
+        world.observe(id, {
+          transitionKind: 'needs_user',
+          nextPhase: 'needs_user',
+          state: {
+            phase: 'needs_user',
+            since: new Date(world.now()).toISOString(),
+            nativeSubagentCount: 0,
+            need: {
+              kind: 'permission',
+              summary: ask?.toolName ?? 'Claude needs your permission',
+              ...(ask ? { ask } : {}),
+            },
+          },
+        })
+      const held = async (count = 1) =>
+        await vi.waitFor(async () => {
+          const asks = (await session.interactions()).filter((ask) => isPermissionHookAsk(ask.id))
+          expect(asks).toHaveLength(count)
+          return asks
+        })
+      return { session, id, post, dialog, held }
+    }
+    const events = () =>
+      world.frames.flatMap((frame) =>
+        frame.type === 'runtimeEvent' && frame.event.t === 'interaction' ? [frame.event.ev] : [],
+      )
+    return { world, ingest, limits, open, events }
+  }
+
+  it('allows exactly this call, with no rule and no changed input', async () => {
+    const { open, events } = await setUp()
+    const s = await open()
+    s.dialog({ toolName: 'Bash', detail: 'git push origin main' })
+    const hook = s.post()
+    const [ask] = await s.held()
+    // The dialog's own ask, which nobody but the terminal answers, gave way to this one.
+    expect(await s.session.interactions()).toEqual([
+      expect.objectContaining({
+        kind: 'permission',
+        source: 'protocol',
+        answerable: 'structured',
+        payload: {
+          v: 1,
+          toolName: 'Bash',
+          inputSummary: 'git push origin main',
+          canAlwaysAllow: false,
+        },
+      }),
+    ])
+    expect(await s.session.answer(ask!.id, ALLOW)).toEqual({ ok: true })
+    expect(await hook.body).toEqual(allowed)
+    expect(events().at(-1)).toMatchObject({ ev: 'answered', id: ask!.id, answeredBy: 'policy' })
+  })
+
+  it('refuses with a short message, and never answers "always"', async () => {
+    const { open } = await setUp()
+    const s = await open()
+    const hook = s.post()
+    const [ask] = await s.held()
+    expect(
+      await s.session.answer(ask!.id, { kind: 'permission', decision: 'allow-always' }),
+    ).toMatchObject({ ok: false, reason: 'not-yet-supported' })
+    expect(await s.session.answer(ask!.id, '1')).toMatchObject({ ok: false })
+    // A wrong answer decided nothing: the hook still waits.
+    expect(await s.session.answer(ask!.id, { ...DENY, feedback: 'Not today.' })).toEqual({
+      ok: true,
+    })
+    expect(await hook.body).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PermissionRequest',
+        decision: { behavior: 'deny', message: expect.stringMatching(/refused.*Not today\.$/s) },
+      },
+    })
+  })
+
+  it('answers at once with no decision while the person is there', async () => {
+    const away = vi.fn(async () => false)
+    const { open, events } = await setUp(away)
+    const s = await open()
+    s.dialog({ toolName: 'Bash', detail: 'git push origin main' })
+    expect(await s.post().body).toEqual({})
+    expect(away).toHaveBeenCalledOnce()
+    // The ask of today, untouched.
+    expect(events()).toHaveLength(1)
+    expect(await s.session.interactions()).toEqual([
+      expect.objectContaining({ source: 'hook', answerable: 'keystroke-emulated' }),
+    ])
+  })
+
+  it.each([
+    ['fails', async () => Promise.reject(new Error('server lost'))],
+    ['never answers', () => new Promise<boolean>(() => {})],
+  ])('gives no decision when the server %s', async (_name, away) => {
+    const { open } = await setUp(away)
+    const s = await open()
+    expect(await s.post().body).toEqual({})
+    expect(await s.session.interactions()).toEqual([])
+  })
+
+  it('never holds an agent started before this, nor a tool that asks the person', async () => {
+    const away = vi.fn(async () => true)
+    const { open } = await setUp(away)
+    const s = await open()
+    expect(await s.post(PUSH, { marked: false }).body).toEqual({})
+    for (const tool_name of ['AskUserQuestion', 'ExitPlanMode'])
+      expect(await s.post({ ...PUSH, tool_name }).body).toEqual({})
+    expect(await s.post({ hook_event_name: 'PreToolUse', tool_name: 'Bash' }).body).toEqual({})
+    expect(away).not.toHaveBeenCalled()
+  })
+
+  it('takes one answer, whoever is first', async () => {
+    const { open, events } = await setUp()
+    const s = await open()
+    const first = s.post()
+    const [ask] = await s.held()
+    first.personAnswers()
+    await vi.waitFor(async () => expect(await s.session.interactions()).toEqual([]))
+    expect(events().at(-1)).toMatchObject({ ev: 'answered', id: ask!.id, answeredBy: 'human' })
+    expect(await s.session.answer(ask!.id, ALLOW)).toEqual({
+      ok: false,
+      reason: 'already-answered',
+    })
+
+    // The same call asked again is a new request: the used id does nothing to it.
+    const again = s.post()
+    const [next] = await s.held()
+    expect(next!.id).not.toBe(ask!.id)
+    expect(await s.session.answer(ask!.id, ALLOW)).toMatchObject({ ok: false })
+    expect(await s.held()).toHaveLength(1)
+    expect(await s.session.answer(next!.id, DENY)).toEqual({ ok: true })
+    expect(await s.session.answer(next!.id, ALLOW)).toEqual({
+      ok: false,
+      reason: 'already-answered',
+    })
+    expect(await again.body).toMatchObject({
+      hookSpecificOutput: { decision: { behavior: 'deny' } },
+    })
+  })
+
+  it('answers each of two waiting calls on its own', async () => {
+    const { open } = await setUp()
+    const s = await open()
+    const push = s.post()
+    await s.held()
+    const remove = s.post({ ...PUSH, tool_input: { command: 'rm -r out' } })
+    const asks = await s.held(2)
+    const removal = asks.find(
+      (ask) => (ask.payload as { inputSummary?: string }).inputSummary === 'rm -r out',
+    )
+    expect(await s.session.answer(removal!.id, ALLOW)).toEqual({ ok: true })
+    expect(await remove.body).toEqual(allowed)
+    const [left] = await s.held()
+    expect(left!.payload).toMatchObject({ inputSummary: 'git push origin main' })
+    await s.session.answer(left!.id, DENY)
+    expect(await push.body).toMatchObject({
+      hookSpecificOutput: { decision: { behavior: 'deny' } },
+    })
+  })
+
+  it('gives another session no way to its request', async () => {
+    const { open } = await setUp()
+    const mine = await open()
+    const other = await open()
+    const hook = mine.post()
+    const [ask] = await mine.held()
+    expect(await other.session.answer(ask!.id, ALLOW)).toMatchObject({ ok: false })
+    // A forged post, on either session, opens a request of its own and decides nothing.
+    const forged = mine.post({ ...PUSH, id: ask!.id, decision: { behavior: 'allow' } })
+    await mine.held(2)
+    forged.personAnswers()
+    const [still] = await mine.held()
+    expect(still!.id).toBe(ask!.id)
+    await mine.session.answer(ask!.id, DENY)
+    expect(await hook.body).toMatchObject({
+      hookSpecificOutput: { decision: { behavior: 'deny' } },
+    })
+  })
+
+  it('keeps waiting while the session works and asks elsewhere', async () => {
+    const { world, open } = await setUp()
+    const s = await open()
+    const hook = s.post()
+    const [ask] = await s.held()
+    // Its own observation, late, and the notification that names no tool: no second ask.
+    s.dialog({ toolName: 'Bash', detail: 'git push origin main' })
+    s.dialog()
+    expect(await s.session.interactions()).toEqual([ask])
+    // Another agent of the session has a dialog of its own, and then works on.
+    s.dialog({ toolName: 'Write', detail: '/tmp/a' })
+    expect(await s.session.interactions()).toHaveLength(2)
+    world.observe(s.id, { priorPhase: 'needs_user', nextPhase: 'working' })
+    expect(await s.session.interactions()).toEqual([ask])
+    expect(await s.session.answer(ask!.id, ALLOW)).toEqual({ ok: true })
+    expect(await hook.body).toEqual(allowed)
+  })
+
+  it('leaves the ask to the terminal when the wait is over', async () => {
+    const { world, limits, open, events } = await setUp()
+    const s = await open()
+    const hook = s.post()
+    const [ask] = await s.held()
+    limits.at(-1)!()
+    expect(await hook.body).toEqual({})
+    expect(events().at(-1)).toMatchObject({
+      ev: 'asked',
+      interaction: { id: ask!.id, source: 'hook', answerable: 'keystroke-emulated' },
+    })
+    expect(await s.session.answer(ask!.id, ALLOW)).toMatchObject({
+      ok: false,
+      reason: 'not-yet-supported',
+    })
+    expect(world.written).toEqual([])
+    world.observe(s.id, { priorPhase: 'needs_user', nextPhase: 'working' })
+    expect(await s.session.interactions()).toEqual([])
+  })
+
+  it('gives no decision when the daemon stops, and none to a hook of the last daemon', async () => {
+    const { world, ingest, open } = await setUp()
+    const s = await open()
+    const stopped = s.post()
+    const [ask] = await s.held()
+    await ingest.close()
+    expect(await stopped.body).toEqual({})
+    expect(await s.session.answer(ask!.id, ALLOW)).toMatchObject({
+      ok: false,
+      reason: 'not-yet-supported',
+    })
+    world.runtime.control.restartSupervisor()
+    const adopted = await world.runtime.driverFor('claude-code', CLAUDE).adopt(s.session.binding)
+    expect(await adopted.answer(ask!.id, ALLOW)).toMatchObject({
+      ok: false,
+      reason: 'not-yet-supported',
+    })
+  })
+
+  it('says again which hooks wait after a reattach in the same daemon', async () => {
+    const { world, open, events } = await setUp()
+    const s = await open()
+    const hook = s.post()
+    const [ask] = await s.held()
+    world.runtime.register(
+      {
+        sessionId: s.id,
+        agentKind: 'claude-code',
+        cwd: SPEC.workdir,
+        resume: null,
+        rebind: true,
+        terminal: world.transportFor(s.id),
+      },
+      CLAUDE,
+    )
+    expect(events().at(-1)).toMatchObject({ ev: 'asked', interaction: { id: ask!.id } })
+    expect(await s.session.answer(ask!.id, ALLOW)).toEqual({ ok: true })
+    expect(await hook.body).toEqual(allowed)
   })
 })

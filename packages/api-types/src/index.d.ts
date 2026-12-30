@@ -5358,12 +5358,14 @@ type Output_issues_seat = ({
     coordinates: boolean;
     human?: string;
     kind: "top";
+    personAway?: true | undefined;
     text: string;
 }) | ({
     askUserRefusal?: string | undefined;
     coordinates: boolean;
     coordinator: SeatCoordinator;
     kind: "below";
+    personAway?: true | undefined;
     text: string;
 });
 type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{

@@ -182,6 +182,19 @@ const enrichInteraction = prepared((db, t) =>
   ).prepare(),
 )
 
+const retargetInteraction = prepared((db, t) =>
+  captureWrite(
+    db
+      .update(t.pendingInteractions)
+      .set({
+        answerable: sql.placeholder('answerable'),
+        source: sql.placeholder('source'),
+      })
+      .where(inWorkspace(t.pendingInteractions, idIs(t), eq(t.pendingInteractions.status, 'asked')))
+      .returning(),
+  ).prepare(),
+)
+
 const interactionById = prepared((db, t) =>
   db
     .select()
@@ -674,6 +687,19 @@ export class InteractionsRepository {
     const rows = await this.write(
       async () =>
         await enrichInteraction(this.db).all({ id, payloadJson: JSON.stringify(payload) }),
+    )
+    return rows.length > 0
+  }
+
+  /** An open ask's way of being answered changed (POD-248): its hook waits again, or no longer. */
+  async retarget(id: string, to: Pick<InteractionRow, 'answerable' | 'source'>): Promise<boolean> {
+    const rows = await this.write(
+      async () =>
+        await retargetInteraction(this.db).all({
+          id,
+          answerable: to.answerable,
+          source: to.source,
+        }),
     )
     return rows.length > 0
   }

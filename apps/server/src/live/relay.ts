@@ -3569,6 +3569,8 @@ export class SessionRegistry {
     sessionsSvc.interactionResolved = async (msg) => {
       await interactions.onInteractionResolved(msg, liveAnswers)
     }
+    sessionsSvc.interactionDriverAdopted = async (sessionId) =>
+      await interactions.onDriverAdopted(sessionId)
     /**
      * A RUNTIME EVENT THE BOARD PROJECTION SET ASIDE (POD-7763), told to the
      * person the session's machine runs for (its owner when the machine has

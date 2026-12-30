@@ -2072,7 +2072,8 @@ const defs = {
   }),
   /** The calling session's seat (POD-6108): whether it may talk to the user
    *  (questions, offers) or which coordinator it asks instead. Read by `podium
-   *  issue seat` and by the daemon when it gates a harness's ask-the-user tool. */
+   *  issue seat` and by the daemon when it gates a harness's ask-the-user tool,
+   *  and before it lets a permission hook wait (`personAway`, POD-248). */
   seat: def('seat', {
     kind: 'query',
     handler: async (ctx) => {
@@ -2105,6 +2106,7 @@ const defs = {
           : concertmaster
             ? { askUserRefusal: CONCERTMASTER_ASK_USER_REFUSAL }
             : {}),
+        ...((await ctx.deps.personAway?.(sessionId)) ? { personAway: true as const } : {}),
       }
     },
   }),

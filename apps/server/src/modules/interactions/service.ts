@@ -60,7 +60,7 @@ import type {
   QuestionSelection,
   RecoveryAskReason,
 } from '@podium/protocol'
-import { hasTranscriptCard, isResumeTimeRecovery } from '@podium/protocol'
+import { hasTranscriptCard, isPermissionHookAsk, isResumeTimeRecovery } from '@podium/protocol'
 import type { TurnEvent } from '@podium/protocol/daemon'
 import { TRPCError } from '@trpc/server'
 import { afterCommit } from '../../store/executor/executor'
@@ -639,7 +639,9 @@ export class InteractionService {
       // own ask is not this path's to close or supersede.
       const owns = (row: InteractionRow): boolean =>
         STATE_DERIVED_SOURCES.has(row.source) &&
-        !(driverOwned && (row.kind === 'question' || row.kind === 'permission'))
+        // A permission whose hook ended with its daemon is not known to the driver any more.
+        (isPermissionHookAsk(row.id) ||
+          !(driverOwned && (row.kind === 'question' || row.kind === 'permission')))
       if (!ask) {
         // SUPERSEDED, not expired: the overwhelmingly common cause is a person
         // answering at the terminal, which is a resolution. A list that
@@ -919,6 +921,9 @@ export class InteractionService {
         const row = await this.deps.store.get(existing.id)
         if (row) this.announce(row)
       }
+      // A permission's hook stopped waiting, or a reattached driver says it still waits (POD-248).
+      if (isPermissionHookAsk(interaction.id) && existing.answerable !== interaction.answerable)
+        await this.retarget(existing.id, interaction)
       return
     }
     await this.ask({
@@ -939,12 +944,36 @@ export class InteractionService {
             input.sessionId,
             'superseded',
             'the driver observed a replacement menu',
-            (row) => row.kind === 'question' || row.kind === 'permission',
+            // A held permission hook waits on whatever menu another agent of the session opens.
+            (row) =>
+              (row.kind === 'question' || row.kind === 'permission') &&
+              !(isPermissionHookAsk(row.id) && row.answerable === 'structured'),
           )
         }
         return true
       },
     })
+  }
+
+  private async retarget(
+    id: string,
+    to: Pick<InteractionRow, 'answerable' | 'source'>,
+  ): Promise<void> {
+    if (!(await this.deps.store.retarget(id, to))) return
+    const row = await this.deps.store.get(id)
+    if (row) this.announce(row)
+  }
+
+  /**
+   * A daemon took this session's process over (POD-248). The permission hooks the last one kept
+   * waiting ended with it, with no decision: each dialog stands, and only the terminal answers
+   * it. A daemon that merely reattached says right after this which hooks still wait.
+   */
+  async onDriverAdopted(sessionId: SessionId): Promise<void> {
+    for (const row of await this.deps.store.listOpen(sessionId)) {
+      if (isPermissionHookAsk(row.id) && row.answerable === 'structured')
+        await this.retarget(row.id, PERMISSION_IN_TERMINAL)
+    }
   }
 
   private async applyInteractionResolved(input: {
@@ -1223,6 +1252,18 @@ export class InteractionService {
         }
       }
       answer = input.answer
+      // Its hook decides one call (POD-248), and a rule that lasts is never written for a person.
+      if (
+        isPermissionHookAsk(row.id) &&
+        answer.kind === 'permission' &&
+        answer.decision === 'allow-always'
+      ) {
+        return {
+          ok: false,
+          reason: 'unknown-interaction',
+          detail: 'this permission can be allowed once or refused',
+        }
+      }
     } else {
       const resolved = resolveAnswerText(spec, input.text ?? '')
       if (!resolved.ok)
@@ -1657,6 +1698,20 @@ export function unsupportedAnswerReason(
 /** Whether Podium can answer this prompt, so that a person or the overseer may be offered answers. */
 export const podiumCanAnswer = (row: Parameters<typeof unsupportedAnswerReason>[0]): boolean =>
   unsupportedAnswerReason(row, { structuredDelivery: true }) === null
+
+/**
+ * CAN PODIUM ANSWER THIS PROMPT (POD-248)? The one test of it: true for a question it can press, a
+ * request a protocol holds open, and a tool permission whose hook waits for the answer. False:
+ * only the session's terminal can, so it is held for the person.
+ */
+export const podiumCanAnswer = (ask: Parameters<typeof unsupportedAnswerReason>[0]): boolean =>
+  unsupportedAnswerReason(ask, { structuredDelivery: true }) === null
+
+/** What a permission becomes when its hook no longer waits: the terminal's own dialog. */
+export const PERMISSION_IN_TERMINAL = {
+  answerable: 'keystroke-emulated',
+  source: 'hook',
+} as const satisfies Pick<InteractionRow, 'answerable' | 'source'>
 
 /**
  * The typed answer → the string the delivery gate takes.

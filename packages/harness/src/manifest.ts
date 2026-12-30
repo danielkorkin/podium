@@ -2094,6 +2094,15 @@ export interface TerminalAcceptCorrelations {
  */
 export type TranscriptTimestampFidelity = { resolutionMs: number } | 'absent'
 
+/** A permission hook that decides the call it was posted for (POD-248), *run* on the program. */
+export interface TerminalPermissionHook {
+  /** The permission this hook post asks for, or undefined when it asks for none. The same words
+   *  as the ask its observation raises. */
+  request(payload: unknown): { toolName: string; inputSummary?: string } | undefined
+  /** The hook's response body: this one call allowed or refused, and nothing that lasts. */
+  response(decision: { behavior: 'allow' } | { behavior: 'deny'; message: string }): string
+}
+
 /** Today's stack, named. There is no new mechanism here — `launch()` above is
  *  still the spawn — but the family needs an id and needs to say what it can
  *  prove about a send. */
@@ -2110,6 +2119,9 @@ export interface TerminalRuntimeSpec {
   /** Permission and question observations come from native interaction hooks.
    * A submit hook used for receipt correlation does not imply this. */
   interactionsFromHooks?: boolean
+  /** The harness's permission hook can answer the prompt itself (POD-248). Absent: only the
+   *  terminal can. */
+  permissionHook?: TerminalPermissionHook
   /** Whether the transcript the echo proof reads says when each entry was
    *  written. REQUIRED: every harness answers from its real files, not its
    *  reader, because a reader that accepts a `timestamp` field proves nothing

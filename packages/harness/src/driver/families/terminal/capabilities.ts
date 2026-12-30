@@ -99,6 +99,8 @@ export function terminalCapabilities(input: TerminalCapabilityInput): DriverCapa
       // Answering is keystrokes into a native menu either way: even a
       // hook-SOURCED ask on Claude is answered by typing digits, and a keystroke
       // cannot prove which menu it acted on.
+      // The exception says so on the ask itself: a permission whose hook waits for Podium's
+      // decision is `structured` (`TerminalPermissionHook`).
       answerable: 'keystroke-emulated',
       /**
        * TRUE ON BOTH SOURCES, INCLUDING THE HOOK ONE — reverted from a per-source

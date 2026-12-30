@@ -18,12 +18,16 @@
  */
 import { randomUUID } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { createServer, type RequestListener } from 'node:http'
+import { createServer, type RequestListener, type ServerResponse } from 'node:http'
 import { dirname } from 'node:path'
 import type { SessionId } from '@podium/model'
 import { asSessionId } from '@podium/model'
 import type { MachineDiagnosticReport } from '@podium/protocol/daemon'
 import { listenUserSocket, type UserSocketServer } from '@podium/runtime/user-socket'
+import {
+  PERMISSION_HOLD_PARAM,
+  PERMISSION_HOLD_VALUE,
+} from '../../../adapters/shared/permission-hold.js'
 import type {
   HarnessInstrumentation,
   InstalledInstrumentation,
@@ -164,6 +168,14 @@ async function listenHookSocket(
   }
 }
 
+/** The one HTTP exchange of a hook that is kept waiting (POD-248). */
+export interface HeldHookReply {
+  /** The harness ended the exchange itself: a person answered at the terminal, or it is gone. */
+  readonly closed: AbortSignal
+  /** Answer the hook, once. False when nothing was sent: it was answered, closed or cut off. */
+  send(body: string): boolean
+}
+
 export async function startHookIngest(opts: {
   onPayload: (sessionId: SessionId, payload: unknown) => void
   /** Optional durable write that must finish before HTTP 200 acknowledges the hook. */
@@ -197,10 +209,48 @@ export async function startHookIngest(opts: {
     payload: unknown,
     signal: AbortSignal,
   ) => Promise<string | null>
+  /**
+   * A permission hook the harness lets wait (`permissionHoldUrl`, POD-248), instead of the
+   * bounded responders. The response goes out when the holder sends it, `'{}'` (no decision)
+   * when the holder throws or this ingest closes. Absent: answered at once like any hook.
+   */
+  holdPermission?: (sessionId: SessionId, payload: unknown, reply: HeldHookReply) => Promise<void>
   /** Max time for driver context and legacy responders together before falling back to `'{}'`. Default 3000. */
   respondTimeoutMs?: number
 }): Promise<HookIngest> {
   const callbacks = new Map<string, { sessionId: SessionId; onPayload(payload: unknown): void }>()
+  /** Ends every held hook with no decision. */
+  const heldEnds = new Set<() => void>()
+  const holdOpen = (res: ServerResponse, hold: (reply: HeldHookReply) => Promise<void>): void => {
+    const closed = new AbortController()
+    let settled = false
+    const send = (body: string): boolean => {
+      if (settled) return false
+      settled = true
+      heldEnds.delete(end)
+      if (res.destroyed || res.writableEnded) return false
+      try {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(body)
+        return true
+      } catch {
+        return false
+      }
+    }
+    const end = (): void => {
+      send('{}')
+    }
+    heldEnds.add(end)
+    res.on('close', () => {
+      if (settled) return
+      settled = true
+      heldEnds.delete(end)
+      closed.abort()
+    })
+    void Promise.resolve()
+      .then(async () => await hold({ closed: closed.signal, send }))
+      .catch(end)
+  }
   const onRequest: RequestListener = (req, res) => {
     let url: URL
     try {
@@ -290,6 +340,14 @@ export async function startHookIngest(opts: {
           opts.onPayload(sessionId, payload)
         } catch {
           // observer must never throw into the response path
+        }
+        const holdPermission = opts.holdPermission
+        if (
+          holdPermission &&
+          url.searchParams.get(PERMISSION_HOLD_PARAM) === PERMISSION_HOLD_VALUE
+        ) {
+          holdOpen(res, async (reply) => await holdPermission(sessionId, payload, reply))
+          return
         }
         const respondTo = opts.respondTo
         if (!respondTo && !opts.boundaryContext) {
@@ -397,6 +455,7 @@ export async function startHookIngest(opts: {
     },
     close: async () => {
       callbacks.clear()
+      for (const end of [...heldEnds]) end()
       await Promise.all([
         new Promise<void>((resolve) => server.close(() => resolve())),
         socketServer?.close(),

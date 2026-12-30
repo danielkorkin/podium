@@ -70,6 +70,7 @@ export function terminalProfileFor(agentKind: AgentKind): TerminalHarnessProfile
     composerReadiness: manifest.capabilities.composerReadiness,
     acceptCorrelation: terminal.acceptCorrelation,
     interactionsFromHooks: terminal.interactionsFromHooks === true,
+    ...(terminal.permissionHook ? { permissionHook: terminal.permissionHook } : {}),
     transcriptTimestamps: terminal.transcriptTimestamps,
     exitLosesUnrecorded: terminal.exitLosesUnrecorded === true,
     lifecycleFromState: terminal.lifecycleFromState === true,

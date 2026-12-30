@@ -209,6 +209,8 @@ export interface RuntimeEventGatePorts {
    * Awaited on the same terms as {@link turn}.
    */
   interaction?(input: { sessionId: SessionId; ev: InteractionEvent }): Promise<void>
+  /** A daemon took the session's process over (POD-248). On the same terms. */
+  adopted?(sessionId: SessionId): Promise<void>
   /**
    * Contract-only browser opens. The daemon's BrowserOpenManager still owns
    * the pending capability and executes the loopback callback; this port is
@@ -1162,6 +1164,7 @@ export class RuntimeEventGate {
     if (event.t === 'turn') {
       await ports.turn?.({ sessionId, ev: event.ev, at: event.at })
     }
+    if (event.t === 'process' && event.ev.ev === 'adopted') await ports.adopted?.(sessionId)
     if (event.t === 'interaction') {
       await ports.interaction?.({ sessionId, ev: event.ev })
     }

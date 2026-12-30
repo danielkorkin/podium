@@ -1193,6 +1193,11 @@ export async function createDaemonHostRuntime(args: {
       : undefined
     return typeof refusal === 'string' ? refusal : null
   }
+  /** Whether the session's person is away now (POD-248). An older server never says so. */
+  const podiumDecidesPermissions = async (sessionId: SessionId): Promise<boolean> => {
+    const seat = await agentRelayHub.relay({ sessionId, router: 'issues', proc: 'seat', input: {} })
+    return seat.ok && (seat.result as { personAway?: unknown } | undefined)?.personAway === true
+  }
   const respondTo = composeResponders(
     async (sessionId, payload, signal) =>
       askUserHookResponse(askUserGate, sessionId, payload, signal),
@@ -1209,6 +1214,10 @@ export async function createDaemonHostRuntime(args: {
       return operation ? boundaryHookResponse(operation, payload, signal) : null
     },
     respondTo,
+    holdPermission: async (sessionId, payload, reply) => {
+      if (terminalRuntime) await terminalRuntime.holdPermission(sessionId, payload, reply)
+      else reply.send('{}')
+    },
     beforeAck: async (sessionId, payload) => {
       const fields =
         payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined
@@ -1987,6 +1996,7 @@ export async function createDaemonHostRuntime(args: {
   const contractHost = {
     ...daemonRuntimeHost(ctx, send, stageAttachment),
     boundaryContext: mailContext.pendingContext,
+    podiumDecidesPermissions,
     onInterruptRequested: (sessionId: SessionId) => observers.onInterruptRequested(sessionId),
   }
   terminalRuntime = createTerminalRuntime(

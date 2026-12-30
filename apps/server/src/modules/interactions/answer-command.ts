@@ -56,6 +56,7 @@ import type {
   InteractionAnsweredBy,
   InteractionAnswerOutcome,
 } from '@podium/protocol'
+import { isPermissionHookAsk } from '@podium/protocol'
 import { SessionAnswerCommandBody, SessionAnswerCommandResult } from '@podium/protocol/daemon'
 import type { SessionStore } from '../../store'
 import type { InteractionRow } from '../../store/interactions'
@@ -73,6 +74,7 @@ import {
 import type { InboxPrincipalReference } from '../sessions/inbox'
 import { sessionPartition } from '../sessions/run-command'
 import { driverInteractionId } from './identity'
+import { PERMISSION_IN_TERMINAL } from './service'
 
 const log = createLogger('server:session-answer')
 
@@ -234,7 +236,10 @@ async function reopenUnlessPast(
   // A fresh ask with the same fingerprint is the question now; the partial unique index refuses
   // a second open one.
   if (await store.interactions.openByFingerprint(row.sessionId, row.fingerprint)) return false
-  return await store.interactions.reopenOrdered(row.id, body.answeredAt)
+  if (!(await store.interactions.reopenOrdered(row.id, body.answeredAt))) return false
+  // Its hook took no answer, so it waits no longer: the terminal's dialog stands (POD-248).
+  if (isPermissionHookAsk(row.id)) await store.interactions.retarget(row.id, PERMISSION_IN_TERMINAL)
+  return true
 }
 
 /**
@@ -285,14 +290,19 @@ export async function settleAnswer(
     )
     return
   }
-  if (UNPROVEN.has(refusal)) {
+  if (UNPROVEN.has(refusal) && !isPermissionHookAsk(row.id)) {
     await unverified()
     return
   }
   // NOT PROVEN EITHER WAY: the machine restarted under it, the start limit passed, it was
   // cancelled, or the mechanism failed. The answer may have landed, so it is never applied again;
   // a default answer that may not have landed hands the question back to a person.
-  if (body.answeredBy === 'policy' && (await reopenUnlessPast(store, row, body))) {
+  // So is a permission whose hook was lost under the answer: nothing can answer that hook again,
+  // and its dialog may still stand.
+  if (
+    (body.answeredBy === 'policy' || isPermissionHookAsk(row.id)) &&
+    (await reopenUnlessPast(store, row, body))
+  ) {
     log.info('a default answer could not be confirmed; the question goes back to a person', {
       id: row.id,
       state: command.state,

@@ -16,6 +16,7 @@ import {
   type AgentInterview,
   type AgentInterviewOption,
   type AgentInterviewQuestion,
+  type AgentPermissionAsk,
   isUsageLimitError,
 } from '@podium/model'
 import type { DeterministicAgentState } from '../../agent-state/deterministic.js'
@@ -27,14 +28,19 @@ import type {
   InstrumentationDestination,
 } from '../../manifest.js'
 import type { TranscriptClassifier } from '../../observer.js'
+import { PERMISSION_HOOK_TIMEOUT_SECONDS, permissionHoldUrl } from '../shared/permission-hold.js'
 import { claudeStatusLineOverlay } from './context-statusline.js'
 import { claudeSkillSettings } from './skills.js'
 import { claudeToolSwitchSettings } from './tool-switches.js'
 
-// Observation only: every hook replies 200 {} immediately (see the daemon's
-// ingest server), so injecting these can never block or steer the agent.
-function httpHook(url: string): { hooks: { type: 'http'; url: string }[] } {
-  return { hooks: [{ type: 'http', url }] }
+// Observation only: every hook but one replies at once (see the daemon's ingest server), so
+// injecting these can never block or steer the agent. The one is PermissionRequest: while its
+// person is away the daemon may keep it waiting for Podium's decision (POD-248).
+function httpHook(
+  url: string,
+  timeout?: number,
+): { hooks: { type: 'http'; url: string; timeout?: number }[] } {
+  return { hooks: [{ type: 'http', url, ...(timeout ? { timeout } : {}) }] }
 }
 
 export function claudeHookSettings(endpointUrl: string, opts?: { seedTheme?: boolean }): string {
@@ -73,7 +79,9 @@ export function claudeHookSettings(endpointUrl: string, opts?: { seedTheme?: boo
         // AskUserQuestion → needs_user and every other tool → activity (working).
         PreToolUse: [h],
         PostToolUse: [h],
-        PermissionRequest: [h],
+        PermissionRequest: [
+          httpHook(permissionHoldUrl(endpointUrl), PERMISSION_HOOK_TIMEOUT_SECONDS),
+        ],
         // idle_prompt etc. are redundant with Stop; permission prompts are the signal.
         Notification: [{ matcher: 'permission_prompt', ...h }],
         Stop: [h],
@@ -179,6 +187,18 @@ function permissionDetail(toolInput: unknown): string | undefined {
  */
 function offersAlwaysAllow(suggestions: unknown): boolean {
   return Array.isArray(suggestions) && suggestions.length > 0
+}
+
+/** What a PermissionRequest payload asks consent for. */
+export function permissionAskOf(p: Record<string, unknown>): AgentPermissionAsk | undefined {
+  const toolName = str(p.tool_name)
+  if (toolName === undefined) return undefined
+  const detail = permissionDetail(p.tool_input)
+  return {
+    toolName,
+    ...(detail ? { detail } : {}),
+    ...(offersAlwaysAllow(p.permission_suggestions) ? { canAlwaysAllow: true } : {}),
+  }
 }
 
 /** The interview tool. Claude Code routes it through the permission channel too. */
@@ -316,14 +336,7 @@ export async function translateClaudeHookPayload(payload: unknown): Promise<Agen
       // wanted approval when the agent was only asking them a question.
       if (p.tool_name === ASK_USER_QUESTION) return interviewEvent(p.tool_input)
       const summary = str(p.tool_name)
-      const detail = permissionDetail(p.tool_input)
-      const ask = summary
-        ? {
-            toolName: summary,
-            ...(detail ? { detail } : {}),
-            ...(offersAlwaysAllow(p.permission_suggestions) ? { canAlwaysAllow: true } : {}),
-          }
-        : undefined
+      const ask = permissionAskOf(p)
       return [
         {
           kind: 'needs_user',

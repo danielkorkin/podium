@@ -18,6 +18,7 @@ import type {
   TerminalRecover,
   TerminalTransport,
 } from './host-ports.js'
+import type { HeldHookReply } from './instrumentation.js'
 import { respondToMailBoundary } from './mail-boundary.js'
 /**
  * THE TERMINAL DRIVER — today's PTY stack behind the Agent Runtime contract
@@ -80,6 +81,11 @@ import type {
   TranscriptItem,
 } from '@podium/model'
 import { asSessionId, isProofOnlyItem, isUsageLimitError, transcriptItemRefOf } from '@podium/model'
+import {
+  isPermissionHookAsk,
+  PermissionAnswer,
+  permissionHookAskId,
+} from '@podium/model/pending-interaction'
 import type { AgentObservation, ObservationProvenance, ProviderCursor } from '@podium/protocol'
 import {
   type DaemonMessage,
@@ -87,6 +93,7 @@ import {
   isRuntimeFineEvent,
   type RuntimeHistoryPage,
 } from '@podium/protocol/daemon'
+import { PERMISSION_HOLD_MAX_MS } from '../../../adapters/shared/permission-hold.js'
 import type {
   AgentStateEvent,
   ObservedAgentState,
@@ -96,6 +103,7 @@ import type {
   TranscriptTimestampFidelity,
 } from '../../../index.js'
 import { podiumFrameId } from '../../../index.js'
+import type { TerminalPermissionHook } from '../../../manifest.js'
 import { decodeCursor } from '../../../store/cursor-codec.js'
 import type {
   AcceptPort,
@@ -111,6 +119,7 @@ import type {
   EventStreamStart,
   InteractionAnswerOutcome,
   InteractionAskSpec,
+  InteractionEvent,
   PendingInteraction,
   QuestionPrompt,
   QuestionSelection,
@@ -151,6 +160,7 @@ import {
   textWithAttachmentPaths,
 } from '../../host.js'
 import { ReadOnGate, type ReadOnOutcome, type ReadOnStart, readOnOnce } from '../../read-on.js'
+import { isAskUserTool } from '../ask-user-gate.js'
 
 const log = createLogger('harness:terminal-driver')
 
@@ -196,6 +206,14 @@ const PENDING_FRAME_LIMIT = 256
 /** How many of the newest history items the exit check reads (POD-4887). A
  *  send whose start lies further back is left unproven, never disproved. */
 const EXIT_HISTORY_READ_LIMIT = 500
+
+/** The bound on asking the server whether Podium decides a permission. After it, no decision. */
+const PERMISSION_GATE_DEADLINE_MS = 2_500
+
+/** What the model reads for a call refused through its permission hook. */
+const PERMISSION_REFUSED =
+  'This tool call was refused through Podium. Do not look for another way to do the same thing; continue without it.'
+const PERMISSION_FEEDBACK_MAX = 1_000
 
 /** POD-4834: idle submit hooks arrive at +33..358 ms (Grok +42..270).
  * One second allows local hook transport jitter, while excluding the measured
@@ -408,6 +426,12 @@ interface DriverSession {
   >
   answerScript?: { cancel(detail: string): void }
   answered: Set<string>
+  /**
+   * The permission hooks kept waiting (POD-248), by their ask's one-time id. Each ask answers its
+   * own hook's connection and nothing else, so it stays open whatever else the session does:
+   * other agents of the session work and ask while it waits.
+   */
+  heldPermissions: Map<string, HeldPermission>
   /** The open ask a screen-classified wait opened, if any (POD-4632). */
   screenAskId?: string
   lease: SessionLease | null
@@ -492,6 +516,8 @@ export interface TerminalHarnessProfile {
   acceptCorrelation?: TerminalAcceptCorrelations
   /** Native permission/question hooks, independent of submit receipt hooks. */
   interactionsFromHooks?: boolean
+  /** The harness's permission hook can answer the prompt (POD-248). */
+  permissionHook?: TerminalPermissionHook
   /** Whether transcript entries say when they were written — the echo proof's
    *  floor across segments. Manifest-owned; see `TranscriptTimestampFidelity`. */
   transcriptTimestamps: TranscriptTimestampFidelity
@@ -680,6 +706,11 @@ export interface TerminalRuntime {
     payload: unknown,
     signal?: AbortSignal,
   ): Promise<string | null>
+  /**
+   * A permission hook its harness lets wait (POD-248): held for Podium's decision while the
+   * session's person is away, else answered at once with no decision.
+   */
+  holdPermission(sessionId: SessionId, payload: unknown, reply: HeldHookReply): Promise<void>
   /**
    * THE SUPERVISOR OBSERVED A KERNEL OOM KILL in this session's scope
    * (POD-2413).
@@ -1013,8 +1044,9 @@ export function createTerminalRuntime(
       answerable: 'keystroke-emulated',
     }
     if (session.interactions.has(interaction.id) || session.answered.has(interaction.id)) return
-    closeOpenInteractions(session, interaction.askedAt, null)
-    openAsk(session, interaction, observation.providerCursor)
+    if (shownByHeldPermission(session, interaction)) return
+    closeOpenInteractions(session, interaction.askedAt, observation.provenance, null)
+    openAsk(session, interaction, observation.provenance, observation.providerCursor)
     if (
       interaction.kind === 'question' &&
       interaction.payload.questions.every((q) => q.options.length === 0)
@@ -1219,6 +1251,8 @@ export function createTerminalRuntime(
   ): void {
     session.answerScript?.cancel('the menu was resolved or replaced')
     for (const id of [...session.interactions.keys()]) {
+      // Only its own hook ends a held permission.
+      if (session.heldPermissions.has(id)) continue
       session.interactions.delete(id)
       session.interactionOwners.delete(id)
       session.answered.add(id)
@@ -1235,6 +1269,171 @@ export function createTerminalRuntime(
         'live',
       )
     }
+  }
+
+  // -- permissions answered through the harness's own hook (POD-248) ----------
+
+  /** The server's word, bounded; no word in time is a no. */
+  async function podiumDecides(sessionId: SessionId): Promise<boolean> {
+    let timer: TimerHandle | undefined
+    try {
+      return await Promise.race([
+        host.podiumDecidesPermissions?.(sessionId) ?? false,
+        new Promise<false>((resolve) => {
+          timer = host.setTimer(() => resolve(false), PERMISSION_GATE_DEADLINE_MS)
+        }),
+      ])
+    } catch {
+      return false
+    } finally {
+      if (timer !== undefined) host.clearTimer(timer)
+    }
+  }
+
+  /** The observation of a permission whose hook is held adds nothing: that ask is open already.
+   *  So does the notification that follows it, which names no tool. */
+  function shownByHeldPermission(session: DriverSession, ask: PendingInteraction): boolean {
+    if (ask.kind !== 'permission' || session.heldPermissions.size === 0) return false
+    const need = session.state?.need
+    if (need?.kind === 'permission' && !need.ask) return true
+    return [...session.heldPermissions.keys()].some((id) =>
+      samePermission(session.interactions.get(id), ask),
+    )
+  }
+
+  async function holdPermission(
+    sessionId: SessionId,
+    payload: unknown,
+    reply: HeldHookReply,
+  ): Promise<void> {
+    const session = sessions.get(sessionId)
+    const hook = profiles.get(sessionId)?.permissionHook
+    const asked = hook?.request(payload)
+    if (
+      !session ||
+      !hook ||
+      !asked ||
+      isAskUserTool(asked.toolName) ||
+      !(await podiumDecides(sessionId)) ||
+      // Answered or gone while the server was asked.
+      reply.closed.aborted ||
+      session.disposed ||
+      sessions.get(sessionId) !== session
+    ) {
+      reply.send('{}')
+      return
+    }
+    const at = new Date(host.now()).toISOString()
+    const id = permissionHookAskId(randomUUID())
+    const interaction: PendingInteraction = {
+      id,
+      sessionId,
+      kind: 'permission',
+      // Never "always": the hook decides this one call.
+      payload: { v: 1, ...asked, canAlwaysAllow: false },
+      askedAt: at,
+      source: 'protocol',
+      answerable: 'structured',
+    }
+    // The dialog's own ask, answerable in the terminal only, gives way to this one.
+    for (const [shownId, shown] of session.interactions) {
+      if (session.heldPermissions.has(shownId) || !samePermission(shown, interaction)) continue
+      settleAsk(session, shownId, { ev: 'expired', id: shownId, at })
+    }
+    const personAnswered = (): void => {
+      if (!endHold(session, id)) return
+      const at = new Date(host.now()).toISOString()
+      settleAsk(session, id, { ev: 'answered', id, answeredBy: 'human', at })
+    }
+    session.heldPermissions.set(id, {
+      reply,
+      hook,
+      limit: host.setTimer(() => {
+        if (!endHold(session, id)) return
+        reply.send('{}')
+        // The dialog stands and only the terminal answers it from here.
+        openAsk(
+          session,
+          { ...interaction, source: 'hook', answerable: 'keystroke-emulated' },
+          'live',
+        )
+      }, PERMISSION_HOLD_MAX_MS),
+      stopWatching: () => reply.closed.removeEventListener('abort', personAnswered),
+    })
+    reply.closed.addEventListener('abort', personAnswered, { once: true })
+    openAsk(session, interaction, 'live')
+  }
+
+  /** The hook waits no longer. False when it did not. */
+  function endHold(session: DriverSession, id: string): boolean {
+    const held = session.heldPermissions.get(id)
+    if (!held) return false
+    session.heldPermissions.delete(id)
+    held.stopWatching()
+    host.clearTimer(held.limit)
+    return true
+  }
+
+  /** The session's record goes: every waiting hook ends with no decision, its dialog stands. */
+  function releaseHeldPermissions(session: DriverSession): void {
+    for (const [id, held] of [...session.heldPermissions]) {
+      endHold(session, id)
+      held.reply.send('{}')
+    }
+  }
+
+  function settleAsk(
+    session: DriverSession,
+    id: string,
+    ev: Extract<InteractionEvent, { ev: 'answered' | 'expired' }>,
+  ): void {
+    session.interactions.delete(id)
+    session.interactionOwners.delete(id)
+    session.answered.add(id)
+    emit(session, { t: 'interaction', ev }, ev.at, 'live')
+  }
+
+  /** Answer a held permission: this call, on the connection that asked for it. */
+  function answerHeldPermission(
+    session: DriverSession,
+    id: string,
+    held: HeldPermission,
+    given: unknown,
+    answeredBy: 'policy' | 'agent' | 'human',
+  ): InteractionAnswerOutcome {
+    const answer = PermissionAnswer.safeParse(given).data
+    if (answer?.decision !== 'allow-once' && answer?.decision !== 'deny')
+      return {
+        ok: false,
+        reason: 'not-yet-supported',
+        detail: 'this permission can be allowed once or refused',
+      }
+    const feedback = answer.feedback?.trim().slice(0, PERMISSION_FEEDBACK_MAX)
+    const sent = held.reply.send(
+      held.hook.response(
+        answer.decision === 'allow-once'
+          ? { behavior: 'allow' }
+          : {
+              behavior: 'deny',
+              message: feedback ? `${PERMISSION_REFUSED} ${feedback}` : PERMISSION_REFUSED,
+            },
+      ),
+    )
+    if (!sent) {
+      // The harness closed it: its close event says so and settles the ask. Otherwise this
+      // daemon is shutting down, and the dialog stands.
+      return held.reply.closed.aborted
+        ? { ok: false, reason: 'already-answered' }
+        : { ok: false, reason: 'not-yet-supported', detail: PERMISSION_HOOK_GONE }
+    }
+    endHold(session, id)
+    settleAsk(session, id, {
+      ev: 'answered',
+      id,
+      answeredBy,
+      at: new Date(host.now()).toISOString(),
+    })
+    return { ok: true }
   }
 
   // -- the outbound-frame tap ----------------------------------------------
@@ -2811,6 +3010,11 @@ export function createTerminalRuntime(
         new Date(host.now()).toISOString(),
         'live',
       )
+      // The consumer reads an adoption as a new process, which holds no hook. These still wait.
+      for (const id of existing.heldPermissions.keys()) {
+        const interaction = existing.interactions.get(id)
+        if (interaction) openAsk(existing, interaction, 'live')
+      }
       return existing
     }
     // A rebind of a process this daemon has already observed picks its stream up
@@ -2849,6 +3053,7 @@ export function createTerminalRuntime(
       interactions: new Map(),
       interactionOwners: new Map(),
       answered: new Set(),
+      heldPermissions: new Map(),
       lease: null,
       metadata: new Map(),
       observedStatePhase: undefined,
@@ -3279,6 +3484,19 @@ export function createTerminalRuntime(
         // IDEMPOTENT: a second answer is a typed error, never a second script
         // typed into a menu that is no longer there.
         if (session.answered.has(interactionId)) return { ok: false, reason: 'already-answered' }
+        const held = session.heldPermissions.get(interactionId)
+        if (held) {
+          return answerHeldPermission(
+            session,
+            interactionId,
+            held,
+            answer,
+            answeredByFor(answerOptions?.principal),
+          )
+        }
+        // Its hook waits no longer (a limit, a daemon restart): the terminal's dialog stands.
+        if (isPermissionHookAsk(interactionId))
+          return { ok: false, reason: 'not-yet-supported', detail: PERMISSION_HOOK_GONE }
         const interaction = session.interactions.get(interactionId)
         if (!interaction) return { ok: false, reason: 'unknown-interaction' }
         const owner = session.interactionOwners.get(interactionId)
@@ -3579,6 +3797,7 @@ export function createTerminalRuntime(
     const session = sessions.get(sessionId)
     if (session) {
       session.answerScript?.cancel('the driver was disposed')
+      releaseHeldPermissions(session)
       contextFor(session).dispose()
       session.disposed = true
       session.injection.dispose()
@@ -3620,6 +3839,7 @@ export function createTerminalRuntime(
       // which is what `adopt()` then has to find.
       for (const session of [...sessions.values()]) {
         session.answerScript?.cancel('the driver was disposed')
+        releaseHeldPermissions(session)
         contextFor(session).dispose()
         session.disposed = true
         session.injection.dispose()
@@ -3811,6 +4031,7 @@ export function createTerminalRuntime(
       if (session) contextFor(session).invalidate('reset')
     },
     onHookPayload,
+    holdPermission,
     async respondToHook(sessionId, payload, signal) {
       const session = sessions.get(sessionId)
       if (!session) return null
@@ -4025,6 +4246,26 @@ function capabilitiesFor(profile: TerminalHarnessProfile | undefined): DriverCap
   })
   capabilityCache.set(resolved, built)
   return built
+}
+
+const PERMISSION_HOOK_GONE = 'its hook no longer waits for an answer; the terminal still asks'
+
+/** One permission hook that waits. */
+interface HeldPermission {
+  readonly reply: HeldHookReply
+  readonly hook: TerminalPermissionHook
+  readonly limit: TimerHandle
+  stopWatching(): void
+}
+
+/** The same tool with the same words: two views of one dialog. */
+function samePermission(a: PendingInteraction | undefined, b: PendingInteraction): boolean {
+  return (
+    a?.kind === 'permission' &&
+    b.kind === 'permission' &&
+    a.payload.toolName === b.payload.toolName &&
+    a.payload.inputSummary === b.payload.inputSummary
+  )
 }
 
 function answeredByFor(principal: ActingPrincipal | undefined): 'policy' | 'agent' | 'human' {

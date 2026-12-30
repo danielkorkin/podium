@@ -379,6 +379,9 @@ export class SessionLifecycle {
    * is where they reach the aggregate.
    */
   interactionResolved?: (msg: { sessionId: SessionId; ev: InteractionEvent }) => Promise<void>
+  /** A daemon took a session's process over (POD-248), late-bound like its siblings: the
+   *  permission hooks the last one held have ended. Safe to repeat. */
+  interactionDriverAdopted?: (sessionId: SessionId) => Promise<void>
   /**
    * A RUNTIME EVENT THE BOARD PROJECTION SET ASIDE (POD-7763), late-bound like
    * its siblings: the composition root tells the operator through the notice

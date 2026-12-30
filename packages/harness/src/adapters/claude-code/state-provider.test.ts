@@ -101,7 +101,12 @@ describe('claude-code instrumentation', () => {
       const groups = settings.hooks[event]
       expect(groups, `missing hooks for ${event}`).toBeDefined()
       for (const g of groups ?? []) {
-        expect(g.hooks).toEqual([{ type: 'http', url: URL }])
+        // The permission hook alone may be kept waiting for an answer (POD-248).
+        expect(g.hooks).toEqual([
+          event === 'PermissionRequest'
+            ? { type: 'http', url: `${URL}?hold=permission`, timeout: 608_400 }
+            : { type: 'http', url: URL },
+        ])
       }
     }
     // PreToolUse watches every tool (no matcher) so a tool starting reads as
