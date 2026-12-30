@@ -125,12 +125,6 @@ const CHILDREN: Reads = {
   why: 'A row nests the children the policy holds. Each held issue comes with its parent chain, so a walk down from any row reaches every held descendant. A child closed and unchanged for N days is not shown; counts and progress over all history come from the stubs.',
 }
 
-/** The sub-tasks a phone search looks through to name a row's hit. */
-const SEARCHED: Reads = {
-  ...CHILDREN,
-  why: "A row names a matching sub-task the policy holds. The server's search covers all history: a hit no row names is listed as its own result, and a hold per searched row would load every row's children.",
-}
-
 /** The incoming dependency edges of the issues a list shows. */
 const EDGES: Reads = {
   bound: [...ISSUE_BOUNDS, 'issueProjection > issueDep.ofIssue'],

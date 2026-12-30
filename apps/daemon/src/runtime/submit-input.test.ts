@@ -52,7 +52,8 @@ describe('submit recovery input evidence', () => {
         ),
       )
       await expect(host.readInputCover?.(sessionId)).resolves.toBe('closable-menu')
-      await expect(host.dialogOpen?.(sessionId)).resolves.toBe(false)
+      // Its Enter picks a row, so it is a dialog too: a send closes it before the box is read.
+      await expect(host.dialogOpen?.(sessionId)).resolves.toBe(true)
       screen.write(
         Buffer.from(
           `\x1b[2J\x1b[H${'─'.repeat(80)}\r\n Trust this folder?\r\n ❯ No, exit\r\n   Yes, I trust this folder\r\n enter to confirm · esc to cancel`,

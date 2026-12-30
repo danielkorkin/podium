@@ -308,7 +308,7 @@ describe('appRouter', () => {
     expect(read).toHaveBeenCalledWith(
       { sessionId, direction: 'before', limit: 100 },
       { kind: 'user', id: expect.any(String) },
-      { positions: true },
+      { positions: true, thread: true },
     )
     expect(
       daemon.filter((m) => m.type === 'machineQuery' && m.kind.startsWith('transcript.')),

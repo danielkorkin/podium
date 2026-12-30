@@ -1301,6 +1301,11 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
         'Reads a saved pack into a temporary folder it removes, and has git write the person’s repository and worktrees (POD-9333).',
     },
     {
+      file: 'apps/daemon/src/machine-commands/project-hooks.ts',
+      reason:
+        "Writes the last log of a sandbox's setup or resume script under project-logs, for a person to read on that machine; the next run overwrites it, nothing reads it back as state, and the command's effect record carries the outcome.",
+    },
+    {
       file: 'apps/daemon/src/machine-commands/peek.ts',
       reason:
         'Stages a peek snapshot package in a private temporary folder and uploads it as a command file; the staging is removed after, and the server stores the bytes.',
