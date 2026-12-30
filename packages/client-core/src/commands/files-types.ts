@@ -52,7 +52,7 @@ export interface FilesCommands<TApi extends PodiumClientApi = PodiumClientApi> {
    *  compare the working tree with that commit, so committed and uncommitted work together. */
   commitOf: (args: GitCheckoutArgs & { ref: string }) => Promise<GitReadAnswer>
   /** How many commits `to` has that `from` does not. */
-  commitCount: (args: GitCheckoutArgs & { from: string; to: string }) => Promise<GitReadAnswer>
+  countCommits: (args: GitCheckoutArgs & { from: string; to: string }) => Promise<GitReadAnswer>
   mergeBase: (args: GitCheckoutArgs & { sha: string }) => Promise<GitReadAnswer>
   sinceFiles: (args: GitCheckoutArgs & { sha: string }) => Promise<GitReadAnswer>
   /** `from`: the file's old name, when it was renamed. */

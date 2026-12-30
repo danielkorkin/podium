@@ -144,7 +144,7 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
     commitFiles: (args) => gitRead('commitFiles', args),
     commitDiffFile: (args) => gitRead('commitDiffFile', args),
     commitOf: (args) => gitRead('revParseVerify', args),
-    commitCount: (args) => gitRead('revListCount', args),
+    countCommits: (args) => gitRead('revListCount', args),
     mergeBase: (args) => gitRead('mergeBase', args),
     sinceFiles: (args) => gitRead('sinceFiles', args),
     sinceDiffFile: (args) => gitRead('sinceDiffFile', args),
@@ -198,7 +198,7 @@ export function createFilesCommands<TApi extends PodiumClientApi>(
     commitDiffFile: reportCommandFailure(commands.commitDiffFile, report),
     // The panel says in place why the comparison failed, so these raise no notice.
     commitOf: commands.commitOf,
-    commitCount: commands.commitCount,
+    countCommits: commands.countCommits,
     mergeBase: commands.mergeBase,
     sinceFiles: commands.sinceFiles,
     sinceDiffFile: commands.sinceDiffFile,

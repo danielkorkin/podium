@@ -28,7 +28,7 @@ const SHA = 'c'.repeat(40)
 const BASE = 'd'.repeat(40)
 const ports = (over: Partial<TaskChangesPorts> = {}): TaskChangesPorts => ({
   commitOf: vi.fn(async () => ok(SHA)),
-  commitCount: vi.fn(async () => ok('3')),
+  countCommits: vi.fn(async () => ok('3')),
   mergeBase: vi.fn(async () => ok(BASE)),
   sinceFiles: vi.fn(async () => ok(LIST)),
   sinceLog: vi.fn(async () => ok(`eeeeeee\t${'e'.repeat(40)}\t2026-08-18T09:00:00Z\tAda\tSubject`)),
@@ -91,7 +91,7 @@ describe('the comparison with the parent branch', () => {
     expect(reads.mergeBase).toHaveBeenCalledWith({ root: '/w', sha: SHA })
     expect(reads.sinceFiles).toHaveBeenCalledWith({ root: '/w', sha: BASE })
     expect(reads.sinceLog).toHaveBeenCalledWith({ root: '/w', sha: BASE })
-    expect(reads.commitCount).toHaveBeenCalledWith({ root: '/w', from: BASE, to: SHA })
+    expect(reads.countCommits).toHaveBeenCalledWith({ root: '/w', from: BASE, to: SHA })
   })
 
   it('asks git nothing without a parent branch', async () => {

@@ -404,15 +404,22 @@ export async function readDecks(
         ) ||
         a.sessionId.localeCompare(b.sessionId),
     )
-  // The tasks above the deck, for a deck opened on a sub-task: whether a decision
-  // waiting in backlog sits in an epic under way (`taskOwnAsks`).
+  // The tasks above the decks, for a deck opened on a sub-task: whether a decision
+  // waiting in backlog sits in an epic under way (`taskOwnAsks`). One read a level for
+  // all roots together.
   const above = new Map<IssueId, IssueRow>()
   const rowOf = (id: IssueId) => rows.get(id) ?? above.get(id)
-  for (let next = root.parentId; next && !rowOf(next); ) {
-    const row: IssueRow | undefined = (await store.rowsByIds([next])).get(next)
-    if (!row || row.deletedAt || !(await mayRead(row))) break
-    above.set(row.id, row)
-    next = row.parentId
+  const unread = (from: readonly IssueRow[]): IssueId[] => [
+    ...new Set(from.flatMap(({ parentId }) => (parentId && !rowOf(parentId) ? [parentId] : []))),
+  ]
+  for (let next = unread(roots); next.length > 0; ) {
+    const level: IssueRow[] = []
+    for (const row of (await store.rowsByIds(next)).values()) {
+      if (row.deletedAt || !(await mayRead(row))) continue
+      above.set(row.id, row)
+      level.push(row)
+    }
+    next = unread(level)
   }
   // A review nobody sits on, whose work went on in a task started from it, is a
   // signpost and asks nothing (`taskReviewAsks`).

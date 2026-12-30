@@ -122,7 +122,7 @@ export function IssueListView({
                   parent's foreign-stage children ride under it visually but must
                   not inflate the header ("Backlog · 5" with 2 in-progress kids). */}
               <span className="font-mono text-[11px] text-text-dim tabular-nums">{count}</span>
-              {stage !== 'done' && (
+              {!isFinished({ stage }) && (
                 <IconButton
                   label={`New task in ${STAGE_LABELS[stage]}`}
                   size="xs"

@@ -112,7 +112,7 @@ describe('file commands ask the scoped machine', () => {
     const sha = 'abcdef1234'
     await f.commands.commitOf({ ...at, ref: 'main' })
     await f.commands.mergeBase({ ...at, sha })
-    await f.commands.commitCount({ ...at, from: sha, to: 'fedcba4321' })
+    await f.commands.countCommits({ ...at, from: sha, to: 'fedcba4321' })
     await f.commands.sinceFiles({ ...at, sha })
     await f.commands.sinceLog({ ...at, sha })
     await f.commands.sinceDiffFile({ ...at, sha, path: 'b.ts', from: 'a.ts' })

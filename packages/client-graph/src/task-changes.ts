@@ -23,7 +23,7 @@ interface GitArgs {
 export interface TaskChangesPorts {
   refreshSignal?: AnswerSignal
   commitOf(input: GitArgs & { ref: string }): Promise<GitResult>
-  commitCount(input: GitArgs & { from: string; to: string }): Promise<GitResult>
+  countCommits(input: GitArgs & { from: string; to: string }): Promise<GitResult>
   mergeBase(input: GitArgs & { sha: string }): Promise<GitResult>
   sinceFiles(input: GitArgs & { sha: string }): Promise<GitResult>
   sinceLog(input: GitArgs & { sha: string }): Promise<GitResult>
@@ -171,7 +171,7 @@ export async function readTaskChanges(
   const [files, log, behind] = await Promise.all([
     ports.sinceFiles({ ...args, sha: base }),
     ports.sinceLog({ ...args, sha: base }),
-    ports.commitCount({ ...args, from: base, to: sha }),
+    ports.countCommits({ ...args, from: base, to: sha }),
   ])
   if (!files.ok) throw new Error(files.output || 'git could not compare this task.')
   if (!log.ok) throw new Error(log.output || 'git could not list the commits of this task.')

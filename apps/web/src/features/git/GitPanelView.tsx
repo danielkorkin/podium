@@ -422,7 +422,7 @@ export const GitPanelView = observer(function GitPanelView({
     diff: gitDiffFile,
     read: readFileScoped,
     commitOf,
-    commitCount,
+    countCommits,
     mergeBase,
     sinceFiles,
     sinceLog,
@@ -453,12 +453,22 @@ export const GitPanelView = observer(function GitPanelView({
       new TaskChanges({ root: cwd, ...(machineId === undefined ? {} : { machineId }) }, parent, {
         refreshSignal,
         commitOf,
-        commitCount,
+        countCommits,
         mergeBase,
         sinceFiles,
         sinceLog,
       }),
-    [cwd, machineId, parent, refreshSignal, commitOf, commitCount, mergeBase, sinceFiles, sinceLog],
+    [
+      cwd,
+      machineId,
+      parent,
+      refreshSignal,
+      commitOf,
+      countCommits,
+      mergeBase,
+      sinceFiles,
+      sinceLog,
+    ],
   )
   // Only a task has a parent to compare with, and only once the checkout itself answered.
   const comparable = issue !== undefined && status !== null && blocked === null

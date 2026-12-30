@@ -176,7 +176,7 @@ export function fixtureRoot<T extends object>(owner: T): T & ClientRuntime {
       get commitOf() {
         return read(access(), 'gitCommitOf')
       },
-      get commitCount() {
+      get countCommits() {
         return read(access(), 'gitCommitCount')
       },
       get mergeBase() {

@@ -1,3 +1,4 @@
+import { issueAgentKind } from '@podium/client-core/agent-models'
 import { beginSwitch, isSwitchTraced, markSwitch } from '@podium/client-core/perf'
 import {
   useChatSends,

@@ -184,6 +184,7 @@ export function repoOpCommand(op: RepoOp, args: Record<string, string> = {}): Re
           ...(path ? [path] : []),
         ],
       }
+    }
     case 'mergeBase': {
       // The commit HEAD and the parent have in common (POD-223). No common commit is
       // exit 1 with no output.

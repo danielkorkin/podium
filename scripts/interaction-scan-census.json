@@ -37508,24 +37508,6 @@
       "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input",
       "rule": "spread",
-      "tokens": "13ef17782b6405cf4b9b35419df4cd34bf4a649ee723ae92cf63b01ff4197cee",
-      "gate": [],
-      "origin": [
-        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
-      ],
-      "fingerprint": "c4a49cc3f375c121d8a42946668551d4d8b81f18b4b532612d1af6a603350ea7",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor 93175f76f015524f389d0030ddc127c35c904483acc338349bfe2fdb2a050c03. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 6ad79b113c018db26de67bea87ca9cb490dc6bab1f0c99a243ae5d42ec0a87aa. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged. POD-120: the launch carries the plan mode, one more conditional field in this input; the collection bound and classification are unchanged. Predecessor ab2c7e0f7577716007b27a7c7fbf0ec04cd051e61e057792a29498196ebff16f.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
       "tokens": "c36f044d6c976258d93d4a4e5cfc3a13c0a64dad9affc0927804ba3cc3ac606d",
       "gate": [],
       "origin": [
@@ -43615,15 +43597,15 @@
       "tokens": "39d73f543d1022a0afed70757e7c9f527691928eceba0804978c8014c0105a8d",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "4b1bd71c2c1d2ab51dd4c9423554f5392c679db238c38ef65541d2cc6468bfe8",
+      "fingerprint": "ef4054d075e1c55be2b173730f6b339aa7932f5cffb51e68d40159a54004c5ef",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-9331",
       "trigger": "A draft start constructs its session.launch input.",
       "bound": "One SpawnTarget with a single machine ID or a Cloud placement.",
-      "reason": "launchPlacement reads only the two placement fields and returns at most those two keys. It never enumerates sessions or tasks. Merging upstream's launchPlacement with the agent rules moved the origin; predecessor ff78afb2.",
+      "reason": "launchPlacement reads only the two placement fields and returns at most those two keys. It never enumerates sessions or tasks. Merging upstream's launchPlacement with the agent rules moved the origin; predecessor ff78afb2. POD-199: the polish's optional priority sits in the same input, which moves the origin; the bound is unchanged. Predecessor 4b1bd71c2c1d2ab51dd4c9423554f5392c679db238c38ef65541d2cc6468bfe8.",
       "guard": "spawn-agent.test.ts checks the exact placement payload for a draft. The census fingerprints the helper body."
     },
     {
@@ -43633,15 +43615,15 @@
       "tokens": "a66ffc4cea1028d00703e4ecdd1713b104ea4aa4b337446b0d2e7b9bb9a6f5ea",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "cda83c888d5ffd73a87cf03ff0c8b131a8dd86918d0025cacc75bb357a5823db",
+      "fingerprint": "7fbd6bd1619720a492b05173481bfc71c49ab22bb500b3916b9749ce8ab61c9f",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of draftLaunchEffect",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c740114ce0ab6fde80d17ce190f961e77fad376123a73ae28e20070e5a6a4a25. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. POD-9331 spreads the placement for one draft from launchPlacement. The spread adds at most machineId and cloud. The existing upstream classification stays in place. Merging upstream's launchPlacement with the agent rules moved the origin; predecessor 0e82b062.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c740114ce0ab6fde80d17ce190f961e77fad376123a73ae28e20070e5a6a4a25. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. POD-9331 spreads the placement for one draft from launchPlacement. The spread adds at most machineId and cloud. The existing upstream classification stays in place. Merging upstream's launchPlacement with the agent rules moved the origin; predecessor 0e82b062. POD-199: the polish's optional priority sits in the same input, which moves the origin; the bound is unchanged. Predecessor cda83c888d5ffd73a87cf03ff0c8b131a8dd86918d0025cacc75bb357a5823db.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {

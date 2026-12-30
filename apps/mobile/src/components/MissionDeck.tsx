@@ -413,7 +413,10 @@ const Filters = observer(function Filters({ full }: { full: FullDeck }) {
               <Text style={[styles.webSegmentLabel, on && styles.webSegmentLabelOn]}>
                 {FILTER_LABEL[filter]}{' '}
                 <Text
-                  style={[styles.webSegmentCount, filter === 'needs-you' && count > 0 && needsTone]}
+                  style={[
+                    styles.webSegmentCount,
+                    filter === 'needs-you' && count > 0 && styles.needsText,
+                  ]}
                 >
                   {count}
                 </Text>
