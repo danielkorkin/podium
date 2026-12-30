@@ -176,13 +176,11 @@ describe('the sidebar', () => {
     expect(sections.bands.flatMap((band) => band.rowIds)).toContain('E')
     const epic = shown.model.row('E')
     if (epic === undefined || epic === LOADING) throw new Error('the epic row is not shown')
-    // Progress counts all history (POD-8803), so E and P, the rows with
-    // sub-tasks, each load their tree once. Leaves and every other field ask for nothing.
-    expect([...opened.requestedKeys()].sort()).toEqual([treeKey('E'), treeKey('P')])
+    // The children and spin-offs the policy holds; the ones closed long ago are not read.
+    expect(epic.childIds).toEqual(['C1', 'C3'])
+    expect(epic.spinOffIds).toEqual(['S1'])
     expect(epic.progress).toMatchObject({ total: 3, done: 2 })
-    // The tree brings the whole branch and the edges into it, old ones included.
-    expect(epic.childIds).toEqual(['C1', 'C2', 'C3'])
-    expect(epic.spinOffIds).toEqual(['S1', 'S2'])
+    expect(opened.requestedKeys()).toEqual([])
   })
 })
 
@@ -345,8 +343,7 @@ describe('the header and navigation', () => {
       },
     )
     await opened.untilIdle()
-    // The summary's progress counts all history (POD-8803): C2 closed long ago is in it.
-    expect(opened.requestedKeys()).toEqual([treeKey('E')])
-    expect(shown.model.header.folded().progress).toMatchObject({ total: 3, done: 2 })
+    expect(headerView(opened.pool).folded().progress).toMatchObject({ total: 3, done: 2 })
+    expect(opened.requestedKeys()).toEqual([])
   })
 })

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { WorkspaceIdentity } from '@podium/identity'
 import { createLogger } from '@podium/logger'
 import {
+  addressLimitKey,
   asMachineId,
   asUserId,
   asWorkspaceId,
@@ -169,9 +170,12 @@ import { memberLinks } from './member-links'
 import { registerMemberRoutes } from './member-routes'
 import { processMetrics } from './metrics'
 import { registerMobilePairingRoutes } from './mobile-pairing-route'
+import { bindAssistantAlerts } from './modules/assistant-connections/notify-parts'
+import { pluginAssistantConnections } from './modules/assistant-connections/platform-port'
 import { registerChatBodyReadRoute } from './modules/chat-bodies/read-route'
 import { registerChatBodyUploadRoute } from './modules/chat-bodies/upload-route'
 import { registerMachineUploadRoute } from './modules/chat-history/upload-route'
+import { registerCloudEnrollRoute } from './modules/cloud/enroll-route'
 import {
   cloudCallbackTokens,
   registerOperationEndedRoute,
@@ -1023,6 +1027,9 @@ async function bootServer(
     mode: opts.mode,
     hostMachine: opts.hostMachine,
     noticeEmail: !!opts.mail,
+    // What people give their assistant (POD-9279): public, like the endpoint's own metadata.
+    assistantAddress: opts.plugins?.find((plugin) => plugin.assistantEndpoint)?.assistantEndpoint
+      ?.resource,
   })
   // WORKSPACES LOADED ON DEMAND (POD-8102): a hosted process names no workspace at start; its
   // data host loads one on its first request, its live host on its first admitted link. A
@@ -1220,7 +1227,7 @@ async function bootServer(
   const daemonRelease = opts.daemonRelease
     ? await openPrebuiltDaemonRelease(opts.daemonRelease, {
         sourceDigest: serverBuildSourceDigest(),
-        publicUrl: claimedPublicUrl(),
+        publicUrl: opts.daemonRelease.origin ?? claimedPublicUrl(),
       })
     : undefined
   // Every channel on this deployment follows its running build. Public release polling
@@ -1725,8 +1732,32 @@ async function bootServer(
   const factsOf = asMachineChild
     ? readRelayFacts
     : connectionFactsOf({ trustedProxyHops, hostMachine, allowedOrigins })
+  // THE ASSISTANT ENDPOINT (POD-9276, modules/assistant-mcp): in every hosted process with the
+  // `api` role, when a plugin names its address and sign-in server. Its token names the
+  // workspace, so the edge asks it before it binds the request.
+  const assistantConfig =
+    hosted && runs.api
+      ? (opts.plugins ?? []).find((plugin) => plugin.assistantEndpoint)?.assistantEndpoint
+      : undefined
+  const assistantEndpoint =
+    assistantConfig && admission
+      ? // Loaded only here: a server without the endpoint carries no MCP library.
+        new (await import('./modules/assistant-mcp/route')).AssistantEndpoint({
+          config: assistantConfig,
+          countedLimits: database.countedLimits,
+          workspaceOf: (request) => workspaceOf<DataComposition>(request),
+          callerAddress: (request) => addressLimitKey(admission.addressOf(request)),
+          allowedOrigins,
+          version: appVersion,
+        })
+      : undefined
+  // An assistant's alerts (POD-9406): Settings asks here, the job wherever lane `worker` runs.
+  bindAssistantAlerts(database, opts.plugins)
   const workspaceEdge = createWorkspaceEdge<DataComposition>({
     mode: capabilities.mode,
+    ...(assistantEndpoint
+      ? { tokenWorkspace: (request: Request) => assistantEndpoint.workspaceOfToken(request) }
+      : {}),
     ...(runs.api ? { httpRequests: workspaceLimits.httpRequests } : {}),
     pluginEntryPoints: (opts.plugins ?? []).flatMap((plugin) => plugin.entryPoints ?? []),
     // THE SLUG AT THE API EDGE (POD-9106): a hosted api process asks the hosted edition.
@@ -1976,6 +2007,23 @@ async function bootServer(
       },
     })
     started.add('cloud.operation-ended')
+    // A cloud machine's enrollment (POD-9344, modules/cloud/enroll-route.ts): the same caller.
+    registerCloudEnrollRoute(app, {
+      tokens: cloudCallbackTokenList,
+      admitted: async (id) => (await database.workspaceLifecycle.admission(id)) === true,
+      withPairing: async (id, body) => {
+        const held = await dataHost.acquire(id, 'request')
+        try {
+          const { pairing } = held.workspace.services.machines
+          return pairing === undefined ? undefined : await body(held.workspace.store, pairing)
+        } finally {
+          held.release()
+        }
+      },
+      publicUrl: claimedPublicUrl,
+      namesWorkspace: hosted,
+    })
+    started.add('cloud.enroll')
   }
   // THE INSTALLATION'S OWN ANSWERS (POD-8091): parts of the process, not of a workspace, and
   // only where the process is an installation. A hosted process has none: it does not register
@@ -2513,7 +2561,7 @@ async function bootServer(
       identity: data.identity.workspace,
       memberOfRequest,
       controlPlaneAvailable: () => controlPlaneAvailable(readiness()),
-      memberOfAccount: (accountId) => data.store.users.findMemberByAccount(accountId),
+      memberOfAccount: (accountId) => data.store.users.activeMemberOfAccount(accountId),
       originPolicy,
       isLocalRequest: isHostLocal,
       // Browser sign-in precedes the public readiness gate.
@@ -2607,8 +2655,9 @@ async function bootServer(
     return {
       identity: data.identity.workspace,
       memberOfRequest,
-      memberOfAccount: (accountId) => data.store.users.findMemberByAccount(accountId),
+      memberOfAccount: (accountId) => data.store.users.activeMemberOfAccount(accountId),
       originPolicy,
+      mode: capabilities.mode,
       serverIdentity: () => ({
         publicUrl: resolvePublicUrl(loadConfig(), process.env),
         instanceId,
@@ -2758,6 +2807,11 @@ async function bootServer(
         await sessionOfActingOwner(workspaceOf<DataComposition>(request).store, token),
     },
   )
+  // Outside assistants, by an access token of the hosted sign-in server; never `/mcp`'s tools.
+  if (assistantEndpoint) {
+    assistantEndpoint.register(app)
+    started.add('assistant.endpoint')
+  }
   /**
    * The host-local first-run bootstrap, which acts as the earliest admin
    * before anyone can sign in. Never on a server whose mode has no default
@@ -2940,6 +2994,8 @@ async function bootServer(
     },
     // POD-9040: the platform's revoke or expiry of an import grant brings its job due now.
     ...(importGrants ? { workspaceImports: { schedule: scheduleImport } } : {}),
+    // POD-9275: the platform's sign-in server names a workspace; this process loads its data.
+    assistantConnections: pluginAssistantConnections(dataHost),
   })
   // A HOSTED IMPORT OF A MOVED WORKSPACE (POD-9040, modules/workspace-import): the source
   // server's routes, with the `api` role, where a plugin answers for import grants; unbound (the
@@ -3439,6 +3495,12 @@ async function bootServer(
         const { bindWorkspacePurge } = await import('./modules/workspace-purge/purge-job')
         if (jobsClosing) return
         bindWorkspacePurge(database, { plugins: opts.plugins ?? [] })
+        // An ended assistant connection's platform hook (POD-9275), as the child binds it.
+        const { bindAssistantConnectionEnded } = await import(
+          './modules/assistant-connections/ended-job'
+        )
+        if (jobsClosing) return
+        bindAssistantConnectionEnded(database, { plugins: opts.plugins ?? [] })
         // A hosted import's job (POD-9040), when a plugin answers for import grants.
         const { bindWorkspaceImportOf } = await import('./modules/workspace-import/job')
         if (jobsClosing) return

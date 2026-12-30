@@ -1066,6 +1066,37 @@ describe('send receipts', () => {
   })
 
   it.each([
+    [true, 0],
+    [false, 2],
+  ])('holds the first send until a starting program draws its input box (draws one: %s)', async (drawsInputBox, early) => {
+    const world = makeWorld({ macrotaskTimers: true })
+    let drawn = false
+    world.host.drawsInputBox = () => drawsInputBox
+    world.host.readInput = async () => (drawn ? '' : undefined)
+    const handle = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)
+    const sessionId = handle.binding.sessionId
+    world.ready(sessionId)
+    const writes: string[] = []
+    let beforeBox = -1
+    world.setTerminal(
+      sessionId,
+      fakeTransport((data) => {
+        const bytes = Buffer.from(data, 'base64').toString('utf8')
+        writes.push(bytes)
+        if (bytes === '\r' && drawn) world.echo(sessionId, 'the first message')
+      }),
+    )
+    world.host.setTimer(() => {
+      beforeBox = writes.length
+      drawn = true
+    }, 1_000)
+    await handle.send({ text: 'the first message' }, { origin: 'human', delivery: 'when-ready' })
+    expect(beforeBox).toBe(early)
+    expect(writes.filter((write) => pastedText(write) !== undefined)).toHaveLength(1)
+    world.runtime.dispose()
+  })
+
+  it.each([
     'claude-code',
     'codex',
     'grok',
@@ -4192,6 +4223,60 @@ describe('observation translation', () => {
             .slice(3),
         ).toEqual(['history-1998']),
       )
+    })
+
+    describe('the first window of a session that came back (POD-9259)', () => {
+      const resumed = async (history: TranscriptItem[]) => {
+        const world = makeWorld({ readItems: async () => [...history] })
+        const session = await world.runtime
+          .driverFor('grok', GROK)
+          .resume({ kind: 'grok-session', value: 'native-grok' }, { ...SPEC, harness: 'grok' })
+        const window = (items: readonly TranscriptItem[]) =>
+          world.runtime.observe({
+            type: 'transcriptDelta',
+            sessionId: session.binding.sessionId,
+            items: [...items],
+            reset: true,
+          })
+        return { world, session, window }
+      }
+      const sent = (world: World) => completeItems(world).map((item) => item.id)
+
+      it('sends the first turn of a session whose source was empty when it came back', async () => {
+        const history: TranscriptItem[] = []
+        const { world, session, window } = await resumed(history)
+        await session.readOn?.({ kind: 'start' })
+        history.push(historyItem(0), historyItem(1))
+        window(history)
+        expect(sent(world)).toEqual(['history-0', 'history-1'])
+        // The turn's end finds nothing left to send.
+        turnEnd(world, session.binding.sessionId)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        expect(sent(world)).toEqual(['history-0', 'history-1'])
+      })
+
+      it('sends what was written between the read-on and the window, and no history', async () => {
+        const history = Array.from({ length: 4 }, (_, n) => historyItem(n))
+        const { world, session, window } = await resumed(history)
+        await session.readOn?.({ kind: 'after', key: 'history-2' })
+        history.push(historyItem(4), historyItem(5))
+        window(history)
+        expect(sent(world)).toEqual(['history-3', 'history-4', 'history-5'])
+      })
+
+      it('sends it after the read-on when the window comes while the read-on runs', async () => {
+        const history = Array.from({ length: 4 }, (_, n) => historyItem(n))
+        const { world, session, window } = await resumed(history)
+        const reading = session.readOn?.({ kind: 'after', key: 'history-2' })
+        window([...history, historyItem(4)])
+        world.runtime.observe({
+          type: 'transcriptDelta',
+          sessionId: session.binding.sessionId,
+          items: [historyItem(5)],
+        })
+        await reading
+        expect(sent(world)).toEqual(['history-3', 'history-4', 'history-5'])
+      })
     })
 
     it('re-emits a streamed record the store rewrote, and nothing older that it never streamed', async () => {

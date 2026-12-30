@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import type { Geometry } from '@podium/model'
 import {
   abducoHasSession,
@@ -14,10 +13,11 @@ import {
   type HostDurableAttachment,
   type HostRetention,
   hostHasSession,
-  hostSocketPath,
+  hostSocketExists,
   killHostSession,
   listLiveHostLabels,
   liveHostSocket,
+  readHostOutput,
   spawnHostAgent,
   waitForHostSocket,
 } from './host.js'
@@ -108,6 +108,9 @@ export interface DurableAdapter {
    * this generation must refuse loudly, not read along silently.
    */
   attachHeadless(opts: HeadlessAttachOptions): Promise<HostDurableAttachment>
+  /** What the program wrote, as far back as the host keeps it, read without touching the writer
+   *  lease. `undefined` when it cannot be read; absent where the host keeps no output. */
+  readOutput?(label: string): Promise<Buffer | undefined>
   attach(opts: DurableAttachOptions): Promise<DurableReattach>
   /**
    * Deliberate takeover (POD-4434): take the writer lease for `label` even
@@ -242,6 +245,7 @@ export function hostDurableAdapter(): DurableAdapter {
           fromSeq: opts.fromSeq ?? 'tail',
         }),
       ),
+    readOutput: (label) => readHostOutput(label),
     async attach(opts) {
       const attachment: HostDurableAttachment = attachHostAgent({
         label: opts.label,
@@ -279,7 +283,7 @@ export function hostDurableAdapter(): DurableAdapter {
     waitForSocket: (label, env, opts) => waitForHostSocket(label, env, opts),
     // A file check, not a STATUS: this runs where nothing can await. A stale file
     // only costs a harmless reclaim of a host that is already gone.
-    hasMasterSync: (label, env) => existsSync(hostSocketPath(label, env)),
+    hasMasterSync: (label, env) => hostSocketExists(label, env),
     attachCommand: (target) => `podium-host attach ${target}`,
   }
 }

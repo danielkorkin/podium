@@ -1,10 +1,16 @@
+import { useClientRuntime } from '@podium/client-core/react'
 import { asSessionId } from '@podium/model'
 import { act, cleanup, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithMobileStore } from '../client/test-support'
 import type { PickedFile } from '../lib/composer-media'
 import { openNativePicker } from '../lib/composer-picker-errors'
-import { type ComposerAttachmentsApi, useComposerAttachments } from './useComposerAttachments'
+import {
+  type ComposerAttachmentsApi,
+  heldChipsOf,
+  useComposerAttachments,
+} from './useComposerAttachments'
 
 afterEach(cleanup)
 
@@ -52,6 +58,8 @@ describe('composer attachment session boundary', () => {
       filename: 'chat.png',
       mimeType: 'image/png',
       dataBase64: 'bytes:chat.png',
+      // Asked for in a chat too: its start may still be on the way to the server.
+      pending: true,
     })
     expect(compose?.ready()[0]?.ref?.id).toBe('held-new-task')
   })
@@ -88,6 +96,109 @@ describe('composer attachment session boundary', () => {
     act(() => api?.accept([picked('one.png')]))
     await waitFor(() => expect(api?.attachments[0]?.state).toBe('ready'))
     expect(api?.ready()).toEqual([{ ref, previewUri: 'file:///one.png', name: 'one.png' }])
+  })
+
+  /** A chat that can be left and opened again within one signed-in app. */
+  function chatApp(uploadImage: ReturnType<typeof vi.fn>, id = 'session:left') {
+    const app: {
+      api?: ComposerAttachmentsApi
+      show?: (open: boolean) => void
+      runtime?: ReturnType<typeof useClientRuntime>
+    } = {}
+    function Chat() {
+      app.api = useComposerAttachments(asSessionId(id))
+      return null
+    }
+    function App() {
+      const [open, setOpen] = useState(true)
+      app.show = setOpen
+      app.runtime = useClientRuntime()
+      return open ? <Chat /> : null
+    }
+    return {
+      app,
+      mount: () =>
+        renderWithMobileStore(<App />, {
+          api: { sessions: { uploadImage: { mutate: uploadImage } } },
+        }),
+      held: () => [...heldChipsOf(app.runtime as object).keys()],
+    }
+  }
+
+  it("keeps a chat's files when the person leaves it and comes back (web)", async () => {
+    let finish: ((answer: { path: string }) => void) | undefined
+    const uploadImage = vi.fn(
+      () =>
+        new Promise<{ path: string }>((resolve) => {
+          finish = resolve
+        }),
+    )
+    const { app, mount } = chatApp(uploadImage)
+    await mount()
+    act(() => app.api?.accept([picked('one.png')]))
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledOnce())
+    act(() => app.show?.(false))
+    // The upload ends while another screen is up.
+    await act(async () => finish?.({ path: '/uploads/one.png' }))
+    act(() => app.show?.(true))
+    expect(app.api?.ready()).toEqual([
+      { path: '/uploads/one.png', previewUri: 'file:///one.png', name: 'one.png' },
+    ])
+  })
+
+  it('leaves nothing behind for a chat that holds no files (web)', async () => {
+    const { app, mount, held } = chatApp(vi.fn(async () => ({ path: '/uploads/one.png' })))
+    await mount()
+    act(() => app.show?.(false))
+    expect(held()).toEqual([])
+    act(() => app.show?.(true))
+    act(() => app.api?.accept([picked('one.png')]))
+    await waitFor(() => expect(app.api?.attachments[0]?.state).toBe('ready'))
+    act(() => app.show?.(false))
+    expect(held()).toEqual(['session:left'])
+    act(() => app.show?.(true))
+    // Sent: the composer clears its chips.
+    act(() => app.api?.clear())
+    act(() => app.show?.(false))
+    expect(held()).toEqual([])
+  })
+
+  it("never shows one person's files to the next one signed in (web)", async () => {
+    const upload = vi.fn(async () => ({ path: '/uploads/one.png' }))
+    const first = chatApp(upload)
+    const page = await first.mount()
+    act(() => first.app.api?.accept([picked('one.png')]))
+    await waitFor(() => expect(first.app.api?.attachments).toHaveLength(1))
+    // Signing out retires the runtime; the next person gets another.
+    page.unmount()
+    const next = chatApp(upload)
+    await next.mount()
+    expect(next.app.runtime).not.toBe(first.app.runtime)
+    expect(next.app.api?.attachments).toEqual([])
+    expect(next.held()).toEqual(['session:left'])
+  })
+
+  it('uploads a refused file again on request (web)', async () => {
+    const uploadImage = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('The connection dropped.'))
+      .mockResolvedValueOnce({ path: '/uploads/one.png' })
+    let api: ComposerAttachmentsApi | undefined
+    function Harness() {
+      api = useComposerAttachments(asSessionId('session:retry'))
+      return null
+    }
+    await renderWithMobileStore(<Harness />, {
+      api: { sessions: { uploadImage: { mutate: uploadImage } } },
+    })
+    act(() => api?.accept([picked('one.png')]))
+    await waitFor(() => expect(api?.attachments[0]?.state).toBe('failed'))
+    const id = api?.attachments[0]?.id ?? ''
+    expect(api?.retry?.has(id)).toBe(true)
+    act(() => api?.retry?.run(id))
+    await waitFor(() => expect(api?.attachments[0]?.state).toBe('ready'))
+    expect(api?.attachments[0]?.error).toBeUndefined()
+    expect(api?.retry?.has(id)).toBe(false)
   })
 
   it('shares one target and serializes uploads across overlapping picker batches', async () => {
@@ -195,6 +306,56 @@ describe('composer attachment session boundary', () => {
     await waitFor(() => expect(pickMedia).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(2))
     expect(peakReads).toBe(1)
+  })
+
+  it('opens the browser dialog inside the tap while an earlier upload still runs', async () => {
+    // A browser opens a file dialog only during the tap. Opened later, from the queue, it never
+    // appeared and never answered, so every later attachment waited behind it.
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+    const choose = async (name: string) => {
+      const input = [...document.querySelectorAll('input[type=file]')].at(-1) as HTMLInputElement
+      Object.defineProperty(input, 'files', {
+        value: [new File([name], name, { type: 'text/plain' })],
+      })
+      await act(async () => {
+        input.dispatchEvent(new Event('change'))
+      })
+    }
+    let releaseFirstUpload: (() => void) | undefined
+    const uploadImage = vi.fn(async ({ filename }: { filename: string }) => {
+      if (filename === '1.txt')
+        await new Promise<void>((resolve) => {
+          releaseFirstUpload = resolve
+        })
+      return { path: `/uploads/${filename}` }
+    })
+    let api: ComposerAttachmentsApi | undefined
+    function Harness() {
+      api = useComposerAttachments(asSessionId('session:existing'))
+      return null
+    }
+    await renderWithMobileStore(<Harness />, {
+      api: { sessions: { uploadImage: { mutate: uploadImage } } },
+    })
+    try {
+      act(() => api?.pick?.())
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+      await choose('1.txt')
+      await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1))
+
+      act(() => api?.pick?.())
+      expect(click).toHaveBeenCalledTimes(2)
+      await choose('2.txt')
+      // Its bytes still wait for the first upload.
+      expect(uploadImage).toHaveBeenCalledTimes(1)
+      await act(async () => releaseFirstUpload?.())
+      await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(2))
+      await waitFor(() =>
+        expect(api?.attachments.map((file) => file.state)).toEqual(['ready', 'ready']),
+      )
+    } finally {
+      click.mockRestore()
+    }
   })
 
   it('keeps native picker cancellation empty and surfaces denial without creating a session', async () => {

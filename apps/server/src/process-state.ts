@@ -189,6 +189,24 @@ export const PROCESS_STATE: readonly ProcessStateEntry[] = [
     'the purge plugin wiring of a database; holds services, no rows',
   ),
   nothing(
+    `${S}modules/assistant-connections/ended-job.ts`,
+    'parts',
+    'a StoreDatabase, weakly',
+    "the plugins told of an ended assistant connection, one database's wiring; holds services, no rows",
+  ),
+  nothing(
+    `${S}modules/assistant-connections/notify-parts.ts`,
+    'parts',
+    'a StoreDatabase, weakly',
+    "what the plugins say of an assistant's alerts, one database's wiring; holds services, no rows",
+  ),
+  nothing(
+    `${S}modules/assistant-mcp/wait-tool.ts`,
+    'waiting',
+    'workspace id',
+    "how many of this process's requests wait for tasks, per workspace; an entry goes with its last wait",
+  ),
+  nothing(
     `${S}modules/workspace-import/job.ts`,
     'parts',
     'a StoreDatabase, weakly',
@@ -426,6 +444,13 @@ export const PROCESS_STATE: readonly ProcessStateEntry[] = [
     'requestHolds',
     'a Request, weakly',
     "the release of a request's hold; goes with the request",
+  ),
+  scoped(
+    `${S}workspace-edge.ts`,
+    'artifactPathSlugs',
+    'a Request, weakly',
+    CASE.edge,
+    'the slug its artifact path named, resolved to the workspace it is bound to; goes with the request',
   ),
   // --- The store and its executor ---
   nothing(
@@ -723,6 +748,12 @@ export const PROCESS_STATE: readonly ProcessStateEntry[] = [
     'handlers',
     WEAK_STORE,
     "a store's message ends for released rows, reached only with that store",
+  ),
+  nothing(
+    `${S}modules/assistant-connections/hand-over-check.ts`,
+    'replyChecks',
+    WEAK_STORE,
+    "a store's check of what an assistant asked of a machine, reached only with that store",
   ),
   nothing(
     `${S}modules/sessions/deliver-command.ts`,

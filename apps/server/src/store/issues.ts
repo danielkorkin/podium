@@ -15,6 +15,7 @@ import { createLogger } from '@podium/logger'
 import {
   Attribution,
   asIssueId,
+  CloudPlace,
   type IssueId,
   IssueStage,
   IssueUserState,
@@ -96,6 +97,10 @@ import {
   liveChildrenOf,
   perChunk,
   sortScopeOf,
+  type TaskListingInput,
+  type TaskListingKeyset,
+  taskListing,
+  taskListingValues,
 } from './issue-listings'
 import { IssueOverlapsRepository } from './issue-overlaps'
 import { IssuePanelRepository } from './issue-panel'
@@ -222,6 +227,28 @@ const liveIssuesStartedBy = preparedFamily((db, t, size: number) =>
     )
     .prepare(),
 )
+
+/** What one actor asked for in one repository, newest first (POD-9313): a retry's lookup. */
+const briefsFiledBy = prepared((db, t) => {
+  const { id, brief, stage, closedReason, createdAt } = bareColumns(t.issues)
+  const { defaultAgent, defaultModel, defaultEffort, agentProfileId, machineId } = bareColumns(
+    t.issues,
+  )
+  const choice = { defaultAgent, defaultModel, defaultEffort, agentProfileId, machineId }
+  return db
+    .select({ id, brief, stage, closedReason, createdAt, ...choice })
+    .from(throughIndex(db, t.issues, 'idx_issues_created_by'))
+    .where(
+      inWorkspace(
+        t.issues,
+        eq(t.issues.createdByActor, param(t.issues.createdByActor, 'actor')),
+        eq(t.issues.repoId, param(t.issues.repoId, 'repoId')),
+        isNull(t.issues.deletedAt),
+      ),
+    )
+    .orderBy(desc(t.issues.createdAt), desc(t.issues.id))
+    .prepare()
+})
 
 /**
  * What the sharing rules read of an issue (POD-7153): the execution pointers
@@ -457,6 +484,31 @@ const liveWorktreesOnMachines = preparedFamily((db, t, size: number) =>
         inListOf(t.issues.machineId, size, 'machineIds'),
       ),
     )
+    .prepare(),
+)
+
+/** The tasks placed on one machine that are not deleted (POD-9333): who uses a sandbox. */
+const placedOnMachine = prepared((db, t) =>
+  db
+    .select({
+      id: t.issues.id,
+      seq: t.issues.seq,
+      title: t.issues.title,
+      stage: t.issues.stage,
+      closedReason: t.issues.closedReason,
+      archived: t.issues.archived,
+      repoPath: t.issues.repoPath,
+      worktreePath: t.issues.worktreePath,
+    })
+    .from(t.issues)
+    .where(
+      inWorkspace(
+        t.issues,
+        eq(t.issues.machineId, param(t.issues.machineId, 'machineId')),
+        isNull(t.issues.deletedAt),
+      ),
+    )
+    .orderBy(asc(t.issues.seq))
     .prepare(),
 )
 
@@ -1450,6 +1502,8 @@ const UPSERT_ISSUE_SET_COLUMNS = [
   'defaultEffort',
   'agentProfileId',
   'machineId',
+  'cloudPlaceJson',
+  'subtaskSandbox',
   'linearId',
   'linearIdentifier',
   'linearUrl',
@@ -1630,6 +1684,20 @@ function byRepoPathThenSeq<T extends { repoPath: string; seq: number }>(rows: It
 
 /** One row of the label vocabulary (POD-6106). `id` is server-local. */
 export type LabelRow = typeof labels.$inferSelect
+
+/** One task as a retry's lookup reads it ({@link IssuesRepository.filedBy}). */
+export interface FiledIssue {
+  readonly id: IssueId
+  readonly brief: string | null
+  readonly stage: string
+  readonly closedReason: string | null
+  readonly createdAt: string
+  readonly defaultAgent: string | null
+  readonly defaultModel: string | null
+  readonly defaultEffort: string | null
+  readonly agentProfileId: string | null
+  readonly machineId: MachineId | null
+}
 
 export class IssuesRepository {
   readonly panel: IssuePanelRepository
@@ -1976,6 +2044,8 @@ export class IssuesRepository {
       defaultEffort: row.defaultEffort,
       agentProfileId: row.agentProfileId ?? null,
       machineId: row.machineId ?? null,
+      cloudPlaceJson: row.cloudPlace ? JSON.stringify(row.cloudPlace) : null,
+      subtaskSandbox: row.subtaskSandbox ?? null,
       linearId: row.linearId,
       linearIdentifier: row.linearIdentifier,
       linearUrl: row.linearUrl,
@@ -2082,7 +2152,14 @@ export class IssuesRepository {
     )
     // On a skipped upsert, the draft returned to the caller carries the same
     // revision as the stored row.
-    if (written.changes === 0 && current) row.revision = current.revision ?? undefined
+    if (current && written.changes === 0) row.revision = current.revision ?? undefined
+  }
+
+  /**
+   * The tasks placed on `machineId` that are not deleted, open or closed.
+   */
+  async placedOn(machineId: MachineId) {
+    return await placedOnMachine(this.db).all({ machineId })
   }
 
   /**
@@ -2414,6 +2491,32 @@ export class IssuesRepository {
       async (size, values) => await liveUnarchivedChildRows(this.db, size).all(values),
     )
     return sortListing(await this.mapQuarantined(raw), 'path-seq')
+  }
+
+  /** What this actor filed in this repository, newest first, deleted ones left out. */
+  async filedBy(actor: string, repoId: RepoId): Promise<FiledIssue[]> {
+    return await briefsFiledBy(this.db).all({ actor, repoId })
+  }
+
+  /** Tasks of these repositories for an assistant's list (POD-9313): see {@link taskListing}. */
+  async listTasksOf(
+    input: TaskListingInput,
+  ): Promise<{ row: IssueRow; after: TaskListingKeyset }[]> {
+    if (input.repoIds.length === 0) return []
+    const { key, values } = taskListingValues(input)
+    const found = await taskListing(this.db, key).all(values)
+    const placeOf = new Map<string, (typeof found)[number]>(found.map((each) => [each.id, each]))
+    return (await this.mapQuarantined(found)).map((row) => {
+      const place = placeOf.get(row.id)
+      return {
+        row,
+        after: {
+          rank: Number(place?.rank ?? 0),
+          activeAt: place?.activeAt ?? row.updatedAt,
+          id: row.id,
+        },
+      }
+    })
   }
 
   /** The live, unarchived issues started by these sessions, in the boot map's
@@ -3537,6 +3640,8 @@ export function issueFromRow(r: typeof issues.$inferSelect): IssueRow {
     defaultEffort: r.defaultEffort,
     agentProfileId: r.agentProfileId,
     machineId: r.machineId,
+    cloudPlace: r.cloudPlaceJson ? CloudPlace.parse(JSON.parse(r.cloudPlaceJson)) : null,
+    subtaskSandbox: r.subtaskSandbox,
     linearId: r.linearId,
     linearIdentifier: r.linearIdentifier,
     linearUrl: r.linearUrl,

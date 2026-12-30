@@ -23,7 +23,7 @@ import { homedir, hostname, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { SessionId } from '@podium/model'
 import { refuseLiveStateDir } from './live-state-guard'
-import { sunPathMax, unixSocketPathBytes, unixSocketPathFits } from './unix-socket.js'
+import { sunPathMax, unixSocketPathBytes, unixSocketPathFits } from './unix-socket'
 
 export const DEFAULT_INSTANCE_ID = 'default'
 export const INSTANCE_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
@@ -284,19 +284,16 @@ export function assertUnixSocketPath(
   purpose: string,
   platform: NodeJS.Platform = process.platform,
 ): void {
-  // A Windows endpoint is a named pipe, which has no sun_path.
   if (platform === 'win32' || unixSocketPathFits(path, platform)) return
-  const bytes = unixSocketPathBytes(path)
-  const max = sunPathMax(platform)
-  const system = platform === 'darwin' ? 'macOS' : 'Linux'
+  const limit = sunPathMax(platform)
   throw new Error(
-    `Podium instance '${instanceId}' cannot create ${purpose}: the ${bytes}-byte socket path exceeds ${system} sun_path (${max} bytes including the terminator; ${max - 1} pathname bytes usable): ${path}`,
+    `Podium instance '${instanceId}' cannot create ${purpose}: the ${unixSocketPathBytes(path)}-byte socket path exceeds ${platform === 'darwin' ? 'macOS' : 'Linux'} sun_path (${limit} bytes including the terminator; ${limit - 1} pathname bytes usable): ${path}`,
   )
 }
 
 /**
- * Short deterministic root for named-instance Unix sockets whose legacy
- * state-owned path cannot fit. The state root participates in the key so two
+ * Short deterministic root for an instance's Unix sockets whose state-owned
+ * path cannot fit. The state root participates in the key so two
  * intentionally separate deployments using the same id do not share sockets.
  */
 export function instanceSocketRuntimeDir(

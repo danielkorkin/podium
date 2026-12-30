@@ -6,6 +6,7 @@ import {
   type EpicStatus,
   type IssueComment,
   type IssueCount,
+  type IssueDeckNode,
   type IssueGitState,
   type IssueGraph,
   type IssueId,
@@ -22,6 +23,7 @@ import {
   isLabelColorSlot,
   isReadyIssueStage,
   issueOverlayOf,
+  type MachineId,
   machinePathKey,
   type OrphanIssue,
   type RepoId,
@@ -40,14 +42,18 @@ import {
   otherRefRule,
   selfRefRule,
 } from '@podium/protocol'
+import { connectionOfActor } from '../../../command-principal'
 import { jaccard, tokenize } from '../../../issue-similarity'
 import { sessionsForIssue } from '../../../issue-util'
 import type { IssueRow, SessionStore, StoredIssueUserState } from '../../../store'
+import { connectionName } from '../../../store/assistant-connections'
 import { withReadBatch } from '../../../store/executor/read-batch'
 import type {
   IssueListingInput,
   IssueListingKeyset,
   IssueListingShape,
+  TaskListingInput,
+  TaskListingKeyset,
 } from '../../../store/issue-listings'
 import type { SessionFacts } from '../../sessions/facts'
 import { deepestOwner, soleOwner } from '../folder-owner'
@@ -59,7 +65,7 @@ import {
   resolveAssigneeScope,
 } from './assignee-filter'
 import type { IssueStore } from './core'
-import { readDeck } from './deck'
+import { readDeck, readDecks } from './deck'
 import { countContextAwarePendingMail } from './mail-pending'
 import { IssueNotFound } from './not-found'
 import { IssueRefusal } from './refusal'
@@ -673,6 +679,35 @@ export class IssueReportsModule {
         names: async (ids) => await assigneeNames(this.store.deps.store.users, ids),
       },
     )
+  }
+
+  /**
+   * Tasks of the named repositories with the word their decks give them (POD-9313): an outside
+   * assistant's list. One statement finds them; the decks of all of them are one read.
+   */
+  async taskListing(
+    input: Omit<TaskListingInput, 'member'>,
+    member: UserId,
+  ): Promise<{ row: IssueRow; node: IssueDeckNode; after: TaskListingKeyset }[]> {
+    const found = await this.store.deps.store.issues.listTasksOf({ ...input, member })
+    const decks = await readDecks(
+      this.store,
+      found.map(({ row }) => row),
+      // Tasks are shared with every member (POD-6288); the sessions on them are the member's own.
+      () => true,
+      async (row) => await this.niceRef(row),
+      member,
+    )
+    const nodes = new Map<string, IssueDeckNode>()
+    const learn = (node: IssueDeckNode): void => {
+      nodes.set(node.id, node)
+      node.children.forEach(learn)
+    }
+    for (const deck of decks) for (const node of [deck.root, ...deck.proposals]) learn(node)
+    return found.flatMap(({ row, after }) => {
+      const node = nodes.get(row.id)
+      return node ? [{ row, node, after }] : []
+    })
   }
 
   /** The children of these parents the reader sees, in the boot map's order. */
@@ -1440,6 +1475,20 @@ export class IssueReportsModule {
     return (await this.store.row(await this.store.resolveRef(id))) ?? null
   }
 
+  /**
+   * The repository a new issue at `repoPath` would be filed in, when it is one registered in
+   * this workspace now; `undefined` for a path no registered repository contains (POD-9275).
+   */
+  async registeredRepoIdOf(
+    repoPath: string,
+    machineId?: MachineId | null,
+  ): Promise<RepoId | undefined> {
+    const repos = this.store.deps.store.repos
+    const id = (await repos.issueRepoIdResolver())(repoPath, machineId)
+    if (id === null) return undefined
+    return (await repos.listRepos()).some((repo) => repo.repoId === id) ? id : undefined
+  }
+
   /** Session-free existence check for server-side issue references. */
   async has(id: string): Promise<boolean> {
     return (await this.store.row(await this.store.resolveRef(id))) !== undefined
@@ -1540,6 +1589,17 @@ export class IssueReportsModule {
         id === sessionId
           ? self?.ownerUserId
           : (await this.store.deps.readSessionFactsById(id))?.ownerUserId,
+      assistant: async (task) => {
+        // Who started the agent first, then who created its task. Only one that acts for
+        // this session's own human, and only while it is connected.
+        for (const actor of new Set([self?.spawnedBy, task?.createdByActor])) {
+          const id = connectionOfActor(actor)
+          const connection = id && (await this.store.deps.store.assistantConnections.get(id))
+          if (connection && !connection.revokedAt && connection.memberId === self?.ownerUserId)
+            return connectionName(connection)
+        }
+        return undefined
+      },
     })
     if (seat.kind !== 'top' || !self?.ownerUserId) return seat
     const users = this.store.deps.store.users

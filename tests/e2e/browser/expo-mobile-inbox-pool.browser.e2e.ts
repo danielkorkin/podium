@@ -75,7 +75,8 @@ test('seeded proposals, live health and addressed references survive the pool-on
       report(`console: ${message.text()}`)
   })
   page.on('request', (request) => {
-    if (/\/runtime-pool-[^/]*\.js$/.test(new URL(request.url()).pathname))
+    // The pool's own code is in the app's bundle; attaching one asks for this file.
+    if (/\/mobile-screens-[^/]*\.js$/.test(new URL(request.url()).pathname))
       poolChunks.push(request.url())
   })
 
@@ -116,7 +117,7 @@ test('seeded proposals, live health and addressed references survive the pool-on
   await expect(page.getByText('Memory', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('No visible machines', { exact: true })).toHaveCount(0)
   await page.screenshot({ path: resolve(artifacts, 'pulse.png') })
-  await page.goto(`/mobile/settings?server=${RELAY}`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`/mobile/settings/version?server=${RELAY}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('Sync cursor')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByLabel('MobX pilot', { exact: true })).toHaveCount(0)
   expect(errors).toEqual([])

@@ -45,6 +45,7 @@ import {
   type ContextOccupancy,
   type ContextReason,
   type ContextSummary,
+  cloudSleepState,
   contextUsagePercentOf,
   type DriverContextWire,
   driverContextFor,
@@ -1542,6 +1543,7 @@ export class SessionModel extends EntityModel {
     const machine = this.host.model('machine', this.machineId)
     if (machine === LOADING) return undefined
     if (isGone(machine) || machine.revokedAt) return 'machine-gone'
+    if (machine.isSandbox && !machine.online) return undefined
     if (this.historyProblem) return this.historyProblem as SessionOlderMessages
     if (!machine.onlineKnown) return undefined
     return isMachineOfflineForLiveTerminal(machine) ? 'machine-offline' : 'loading'
@@ -1760,6 +1762,14 @@ export class SessionModel extends EntityModel {
     }
     return latest
   }
+  /** A failed move is visible on the source, including a move requested from another device. */
+  @lazy({ equals: compareStructural }) get handoffFailure():
+    | { id: string; message: string }
+    | undefined {
+    const move = this.handoff
+    const message = move?.error?.message
+    return move?.unsuccessful && message ? { id: move.id, message } : undefined
+  }
   /** The machine a move still on its way is taking this session to: from the
    *  press, before the server paints its own overlay (`handoffTarget`). */
   @lazy get handingOffTo(): string | undefined {
@@ -1792,6 +1802,16 @@ export class SessionModel extends EntityModel {
   @lazy get status(): SessionView['status'] {
     return this.storedField('status') as SessionView['status']
   }
+  /** A parked cloud conversation stays writable. The machine's power row
+   * supplies the label even while its daemon has no live connection. */
+  @lazy get cloudSleepState() {
+    const machine = this.machineId ? here(this.host.model('machine', this.machineId)) : undefined
+    return (
+      machine &&
+      cloudSleepState(machine.cloud, machine.online && machine.availability?.daemon !== false)
+    )
+  }
+
   /**
    * Running, and its machine is known to be offline right now (ADR 12 D1,
    * POD-6646): a condition read from this user's LiveStore, never a stored
@@ -1800,9 +1820,11 @@ export class SessionModel extends EntityModel {
    */
   @lazy get reconnecting(): boolean {
     const machineId = this.machineId
-    return isSessionReconnecting(
-      this.status,
-      machineId ? this.host.live?.onlineOf(machineId) : undefined,
+    return (
+      isSessionReconnecting(
+        this.status,
+        machineId ? this.host.live?.onlineOf(machineId) : undefined,
+      ) && !this.cloudSleepState
     )
   }
 
@@ -2700,6 +2722,9 @@ export interface IssueModel
         | 'githubIssueUrl'
         | 'prUrl'
         | 'prAutoFix'
+        | 'machineId'
+        | 'cloudPlace'
+        | 'subtaskSandbox'
       >
     >,
     Readonly<Omit<SliceIssue, 'title' | 'stage' | 'readAt' | 'description' | 'gitState'>>,

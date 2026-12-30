@@ -10,6 +10,7 @@ import { observer } from 'mobx-react-lite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,11 +24,15 @@ import type { MobileTrpc } from '../client/trpc'
 import { Icon } from '../components/Icon'
 import { Check, Inbox, Play, RotateCcw, SkipForward, X } from '../components/icons'
 import { PressableScale } from '../components/PressableScale'
-import { Screen } from '../components/Screen'
+import { HeaderButton, Screen } from '../components/Screen'
 import { ScreeningCard } from '../components/ScreeningCard'
 import { EmptyState } from '../components/ui'
 import { applyScreeningDecision, type ScreeningOutcome, screeningTally } from '../lib/screening'
-import { color, font, leading, mono, monoLabel, radius, sans, space } from '../theme/theme'
+import { color, font, gutter, leading, mono, monoLabel, radius, sans, space } from '../theme/theme'
+
+const WEB = Platform.OS === 'web'
+/** Past this many cards one segment each is thinner than its own gap. */
+const MAX_SEGMENTS = 24
 
 interface Failure {
   id: string
@@ -61,7 +66,9 @@ export const ProposalScreeningScreen = observer(function ProposalScreeningScreen
   const { close: closeIssue } = useCommands<MobileTrpc>().issues,
     { startIssueSession } = useCommands<MobileTrpc>().sessions
   const insets = useSafeAreaInsets()
-  const expanded = useWindowDimensions().fontScale >= 1.6
+  // A small phone cannot show a long proposal whole. On web the card grows and
+  // the deck scrolls; a sideways drag is still the skip.
+  const expanded = useWindowDimensions().fontScale >= 1.6 || WEB
   const CardStack = expanded ? ScrollView : View
   const deck = useMemo(() => (pool ? new ProposalScreening(pool, text) : null), [pool, text])
   useEffect(() => deck?.open(), [deck])
@@ -153,6 +160,19 @@ export const ProposalScreeningScreen = observer(function ProposalScreeningScreen
     else router.replace('/issues')
   }, [router])
 
+  const previousId = deck?.order[deck.index - 1]
+  const undoSkip =
+    WEB && deck && previousId && outcomes[previousId] === 'skipped'
+      ? () => {
+          setOutcomes((o) => {
+            const next = { ...o }
+            delete next[previousId]
+            return next
+          })
+          deck.back()
+        }
+      : undefined
+
   const tally = useMemo(() => screeningTally(Object.values(outcomes)), [outcomes])
   const skipped = useMemo(
     () => deck?.order.slice(0, deck.index).filter((id) => outcomes[id] === 'skipped') ?? [],
@@ -188,7 +208,9 @@ export const ProposalScreeningScreen = observer(function ProposalScreeningScreen
           </View>
           <Text style={styles.summaryTitle}>Screening done</Text>
           <Text style={styles.summaryBody}>
-            {`${tally.total} proposal${tally.total === 1 ? '' : 's'} decided`}
+            {WEB
+              ? `You went through ${tally.total} proposal${tally.total === 1 ? '' : 's'}.`
+              : `${tally.total} proposal${tally.total === 1 ? '' : 's'} decided`}
           </Text>
           <View style={styles.tally}>
             <Text style={styles.tallyItem}>{`${tally.accepted} started`}</Text>
@@ -236,18 +258,29 @@ export const ProposalScreeningScreen = observer(function ProposalScreeningScreen
 
     return (
       <View style={styles.deck}>
-        <View style={styles.progress}>
-          {deck.order.map((id, i) => (
+        {WEB && deck.order.length > MAX_SEGMENTS ? (
+          <View style={[styles.progress, styles.progressTrack]}>
             <View
-              key={id}
               style={[
-                styles.progressSeg,
-                i < deck.index && styles.progressSegDone,
-                i === deck.index && styles.progressSegCurrent,
+                styles.progressFill,
+                { width: `${((deck.index + 1) / deck.order.length) * 100}%` },
               ]}
             />
-          ))}
-        </View>
+          </View>
+        ) : (
+          <View style={styles.progress}>
+            {deck.order.map((id, i) => (
+              <View
+                key={id}
+                style={[
+                  styles.progressSeg,
+                  i < deck.index && styles.progressSegDone,
+                  i === deck.index && styles.progressSegCurrent,
+                ]}
+              />
+            ))}
+          </View>
+        )}
         <CardStack
           key={current.id}
           style={styles.stack}
@@ -267,7 +300,9 @@ export const ProposalScreeningScreen = observer(function ProposalScreeningScreen
             />
           </View>
         </CardStack>
-        <Text style={styles.hint}>Swipe to skip · tap Start or Decline to decide</Text>
+        <Text style={styles.hint}>
+          {WEB ? 'Swipe the card to skip it' : 'Swipe to skip · tap Start or Decline to decide'}
+        </Text>
       </View>
     )
   })()
@@ -280,10 +315,17 @@ export const ProposalScreeningScreen = observer(function ProposalScreeningScreen
           ? undefined
           : current && current !== LOADING
             ? `${deck.index + 1} of ${deck.total === LOADING ? deck.order.length : Math.max(deck.total, deck.order.length)} · ${repoName(current)}`
-            : `${tally.total} decided`
+            : `${tally.total} ${WEB ? 'seen' : 'decided'}`
       }
       onBack={() => leave()}
       backLabel="Back to Tasks"
+      right={
+        undoSkip ? (
+          <HeaderButton label="Undo skip" onPress={undoSkip}>
+            <Icon as={RotateCcw} size={18} color={color.text} />
+          </HeaderButton>
+        ) : undefined
+      }
     >
       <View style={styles.body}>
         {body}
@@ -419,7 +461,7 @@ const styles = StyleSheet.create({
   },
   deck: {
     flex: 1,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: gutter,
     paddingTop: space.sm,
     gap: space.sm,
   },
@@ -428,6 +470,8 @@ const styles = StyleSheet.create({
     gap: 3,
     height: 3,
   },
+  progressTrack: { borderRadius: radius.full, backgroundColor: color.hairline, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: color.accent },
   progressSeg: {
     flex: 1,
     borderRadius: radius.full,
@@ -439,12 +483,10 @@ const styles = StyleSheet.create({
   progressSegCurrent: {
     backgroundColor: color.accent,
   },
-  stack: {
-    // Top-anchored: the ID square and title hold the same spot from card to
-    // card, so screening is a rhythm instead of a re-read.
-    flex: 1,
-    justifyContent: 'flex-start',
-  },
+  // Top-anchored: the ID square and title hold the same spot from card to card,
+  // so screening is a rhythm instead of a re-read. No child layout here: this is
+  // a ScrollView where the card scrolls, and a development build refuses it.
+  stack: { flex: 1 },
   cardWrap: {
     maxHeight: '100%',
   },
@@ -463,9 +505,9 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   hint: {
-    ...mono(400),
-    color: color.textMicro,
-    fontSize: font.micro,
+    ...(WEB ? sans(400) : mono(400)),
+    color: WEB ? color.textFaint : color.textMicro,
+    fontSize: WEB ? font.tiny : font.micro,
     textAlign: 'center',
   },
   pending: {
@@ -505,8 +547,8 @@ const styles = StyleSheet.create({
     lineHeight: leading(font.micro),
   },
   failureBtn: {
-    width: 28,
-    height: 28,
+    width: WEB ? 44 : 28,
+    height: WEB ? 44 : 28,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -515,7 +557,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: space.sm,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: gutter,
     paddingTop: space.sm + 2,
   },
   action: {
@@ -534,7 +576,8 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     ...sans(600),
-    fontSize: font.body,
+    // Three buttons share a 320px bar.
+    fontSize: WEB ? font.small : font.body,
   },
   summary: {
     flex: 1,
@@ -582,6 +625,7 @@ const styles = StyleSheet.create({
   },
   summaryActions: {
     flexDirection: 'row',
+    ...(WEB ? { flexWrap: 'wrap' as const, justifyContent: 'center' as const } : {}),
     gap: space.sm,
     marginTop: space.lg,
   },

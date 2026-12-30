@@ -523,6 +523,18 @@ it('pages from the chat to its deck and swaps the chat to a seat or task picked 
   )
   expect(onDeckPage()).toBe(false)
 
+  // The shell opens in the folder of the conversation on screen.
+  navigation.push.mockImplementationOnce(() => {})
+  await act(async () => fireEvent.click(screen.getByLabelText('Mission actions')))
+  await act(async () =>
+    fireEvent.click(
+      within(screen.getByTestId('mission-actions-sheet')).getByRole('button', {
+        name: 'Open Shell',
+      }),
+    ),
+  )
+  expect(navigation.push).toHaveBeenLastCalledWith('/session/child-lead/shell')
+
   // Launching an agent opens the native form sheet route over this chat, so
   // UIKit keeps the transcript in place under its dimming.
   await act(async () => fireEvent.click(screen.getByLabelText('Mission actions')))
@@ -579,9 +591,12 @@ it('web keeps an explicit chat-to-deck URL push and returns to the selected conv
   )
   await waitFor(() => expect(screen.getByTestId('deck-seat')).toBeTruthy())
   fireEvent.click(screen.getByLabelText('Screen proposals'))
-  expect(navigation.replace).toHaveBeenCalledWith('/screen-proposed')
+  expect(navigation.push).toHaveBeenLastCalledWith('/screen-proposed')
+  await act(async () => navigation.back())
+  await waitFor(() => expect(screen.getByTestId('deck-task')).toBeTruthy())
   fireEvent.click(screen.getByTestId('deck-task'))
-  expect(navigation.replace).toHaveBeenCalledWith('/inspect/child')
+  // Pushed, not replaced: Back from the task returns to the deck.
+  expect(navigation.push).toHaveBeenLastCalledWith('/inspect/child')
 })
 
 it('keeps a remembered child helper when opening that task from the deck', async () => {

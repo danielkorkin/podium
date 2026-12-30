@@ -35,18 +35,22 @@
  * executor is registered only by the machine process (`live/effect-executors.ts`).
  */
 
+import { createHash } from 'node:crypto'
 import { type DraftIssueArtifactInput, sessionCommandPlaneInputs } from '@podium/commands'
 import {
   asMachineId,
   asUserId,
+  CLOUD_PLACE,
   credentialRefusalCode,
+  type IssueId,
+  isMachinePathWithinRoot,
   type MachineId,
   type SessionId,
   type UserId,
 } from '@podium/model'
 import type { ApiServices } from '../../api-services'
 import { isClientRefusal } from '../../client-error-diagnostics'
-import { userCommandPrincipal } from '../../command-principal'
+import { connectionOfActor, userCommandPrincipal } from '../../command-principal'
 import type { LiveServices, MachineServices } from '../../live/live-services'
 import { sessionCommandCtx } from '../../live/session-command-ctx'
 import { checkMachineUse, ownershipSnapshotFromMachines } from '../../machine-access'
@@ -54,6 +58,9 @@ import { asSystemWrite } from '../../plain-command-scope'
 import type { SessionStore } from '../../store'
 import type { EffectRow } from '../../store/effects'
 import type { UsersRepository } from '../../store/users'
+import { codeSourceOf, type OwnCheckout, planOwnCheckout } from '../cloud/own-checkout'
+import type { PreparedSandbox } from '../cloud/placement'
+import { sandboxFailureSentence } from '../cloud/sandbox-starts'
 import { credentialRefusalIn } from '../credentials/refusal-error'
 import type { EffectExecutor, EffectOutcome, EffectRunContext } from '../effects/registry'
 import { type StartWatch, startCancelled, startWatchOf } from '../effects/start-watch'
@@ -95,6 +102,13 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
     if (record.createdBy === null) return undefined
     const user = await deps.users.get(record.createdBy)
     if (!user || user.disabledAt) return undefined
+    // Started by an outside assistant (POD-9275): it must still be connected.
+    const connection = connectionOfActor(record.actor)
+    if (
+      connection !== undefined &&
+      !(await deps.services.assistantConnections.resolvePrincipal(connection)).ok
+    )
+      return undefined
     return user
   }
 
@@ -124,8 +138,122 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
     return delegated === undefined || delegated.has(machineId)
   }
 
-  const run = async (launch: EffectRunContext<SessionLaunchInput>): Promise<EffectOutcome> => {
+  /**
+   * THE CLOUD IS A PLACE LIKE A MACHINE (POD-9344): the sandbox is found or made here, and the
+   * start is then an ordinary one pinned to it. A sandbox made here has an id made from the
+   * record's, so a start that fails, or that a stopped server never finished, takes it away.
+   */
+  const runPlaced = async (
+    launch: EffectRunContext<SessionLaunchInput>,
+  ): Promise<EffectOutcome> => {
     const { record, input } = launch
+    if (input.machineId !== CLOUD_PLACE) {
+      const failed = await deps.services.sandboxes.failureOf(input.machineId)
+      return failed === undefined
+        ? await run(launch, { ...input, machineId: input.machineId })
+        : refused(sandboxFailureSentence(failed))
+    }
+    const sessionId = record.target.id as SessionId
+    if (await sessionExists(sessionId)) {
+      return { status: 'succeeded', result: { sessionId, output: 'already started' } }
+    }
+    const { store, services } = deps
+    const writer = await writerOf(record)
+    if (!writer) return refused(NO_LONGER_ALLOWED)
+    const issue =
+      input.issueId === undefined ? undefined : await services.issues.reports.getMeta(input.issueId)
+    const repo = issue
+      ? await codeSourceOf(store, issue)
+      : (await store.repos.listRepos())
+          .filter((candidate) => isMachinePathWithinRoot(candidate.path, input.cwd))
+          .sort((a, b) => b.path.length - a.path.length)[0]
+    const { cloud, ...rest } = input
+    const owner = asUserId(input.spawnAgent?.ownerUserId ?? writer.id)
+    let sandbox: PreparedSandbox
+    let own: OwnCheckout | undefined
+    try {
+      sandbox = await services.sandboxes.place({
+        by: 'agent',
+        owner,
+        place: cloud ?? {},
+        ...(input.agentKind === undefined ? {} : { agent: input.agentKind }),
+        repo: repo ?? { originUrl: null, repoId: null },
+        newId: sandboxIdOf(record),
+        ...(issue
+          ? {
+              task: {
+                id: issue.id as IssueId,
+                ref: await services.issues.reports.niceRef(issue),
+                machineId: issue.machineId ?? null,
+                place: issue.cloudPlace ?? null,
+                started: issue.worktreePath !== null || issue.branch !== null,
+              },
+            }
+          : {}),
+      })
+      if (sandbox.own && issue) {
+        own = await planOwnCheckout(store, {
+          issue,
+          sandboxId: sandbox.machineId,
+          owner,
+          sessionId,
+          agent: input.spawnAgent?.name ?? input.agentKind ?? 'agent',
+          connected: new Set(await store.machineLinks.machineIds()),
+        })
+      }
+    } catch (error) {
+      return launchFailed(error)
+    }
+    let outcome: EffectOutcome
+    try {
+      if (sandbox.isNew) await store.transact(async () => await sandbox.create())
+      outcome = await run(launch, { ...rest, machineId: sandbox.machineId }, own)
+    } catch (error) {
+      outcome = launchFailed(error)
+    }
+    if (outcome.status !== 'succeeded') {
+      if (sandbox.isNew) await services.sandboxes.discard(sandbox.machineId)
+      return outcome
+    }
+    if (sandbox.warning !== undefined) {
+      const { warning } = sandbox
+      if (issue) {
+        await asSystemWrite(
+          async () =>
+            await services.issues.gitWorkflow.noteCrowded(issue.id, {
+              machineId: sandbox.machineId,
+              warning,
+            }),
+        )
+      }
+      outcome = {
+        ...outcome,
+        result: { ...(outcome.result as object), warning: sandbox.warning },
+      }
+    }
+    // An agent beside its task never moves the task.
+    if (own !== undefined) return outcome
+    // The task is in this sandbox from now on: the next agent on it finds it there.
+    const row = await store.sessions.getSession(sessionId)
+    const task = row?.issueId ? await store.issues.getIssue(row.issueId) : undefined
+    if (task && !task.worktreePath && task.machineId !== sandbox.machineId) {
+      await asSystemWrite(
+        async () =>
+          await services.issues.crud.update(deps.live().sessions.serverWriter, task.id, {
+            machineId: sandbox.machineId,
+            cloudPlace: cloud ?? {},
+          }),
+      )
+    }
+    return outcome
+  }
+
+  const run = async (
+    launch: EffectRunContext<SessionLaunchInput>,
+    input: SessionLaunchInput & { machineId?: MachineId | undefined },
+    own?: OwnCheckout,
+  ): Promise<EffectOutcome> => {
+    const { record } = launch
     const startWatch = startWatchOf(launch)
     const sessionId = record.target.id as SessionId
     if (await sessionExists(sessionId)) {
@@ -151,7 +279,7 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
       try {
         return {
           status: 'succeeded',
-          result: await spawnAgentNow(parts(), sessionId, input, input.spawnAgent, startWatch),
+          result: await spawnAgentNow(parts(), sessionId, input, input.spawnAgent, startWatch, own),
         }
       } catch (error) {
         return startCancelled(error, startWatch) ?? launchFailed(error)
@@ -194,9 +322,10 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
       })
       const result: SessionSpawnResult = await createSessionNow(
         ctx,
-        parsed,
+        { ...parsed, machineId: input.machineId },
         startWatch,
         record.actor !== null && record.actor === record.createdBy,
+        own,
       )
       // Attached to the draft now: the held copies have done their job.
       for (const held of draftArtifactUploads ?? []) {
@@ -236,7 +365,7 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
     }
     // An issue's session always names its machine: the issue's start placed it.
     const issueWorktree = input.spawnAgent?.issueSession?.issueWorktree
-    const machineId = input.machineId
+    const machineId = input.machineId === CLOUD_PLACE ? undefined : input.machineId
     if (
       issueWorktree !== undefined &&
       machineId !== undefined &&
@@ -264,11 +393,20 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
     kind: SESSION_LAUNCH_KIND,
     // An issue's session was placed by the issue's start (POD-8068, POD-8400): its run is a
     // `session.run` that waits for the machine itself, so it starts the row at once.
-    ready: (_record, input) =>
-      input.spawnAgent?.issueSession !== undefined || reachable(input.machineId),
-    run: async (ctx) => await settleSpawn(ctx.record, ctx.input, await run(ctx)),
-    recover: async (ctx) =>
-      await settleSpawn(ctx.record, ctx.input, await recoverLaunch(ctx.record, ctx.input)),
+    // So is a start in a sandbox (POD-9344): the sandbox is found or made by the run, and
+    // everything for it waits in rows until its daemon connects.
+    ready: async (_record, input) =>
+      input.spawnAgent?.issueSession !== undefined ||
+      input.machineId === CLOUD_PLACE ||
+      reachable(input.machineId) ||
+      (await deps.services.sandboxes.isSandbox(input.machineId)),
+    run: async (ctx) => await settleSpawn(ctx.record, ctx.input, await runPlaced(ctx)),
+    recover: async (ctx) => {
+      const outcome = await recoverLaunch(ctx.record, ctx.input)
+      if (outcome.status === 'failed' && ctx.input.machineId === CLOUD_PLACE)
+        await deps.services.sandboxes.discard(sandboxIdOf(ctx.record))
+      return await settleSpawn(ctx.record, ctx.input, outcome)
+    },
   }
   effects.executors.register(executor)
 
@@ -320,9 +458,11 @@ export function registerSessionLaunchEffect(deps: SessionLaunchEffectDeps): void
 async function spawnAgentNow(
   { services, live }: MachineServices,
   sessionId: SessionId,
-  input: SessionLaunchInput,
+  input: SessionLaunchInput & { machineId?: MachineId | undefined },
   spawn: NonNullable<SessionLaunchInput['spawnAgent']>,
   startWatch: StartWatch,
+  /** The agent's own checkout beside its task's worktree (POD-9345). */
+  own?: OwnCheckout,
 ): Promise<SessionSpawnResult> {
   const issue = spawn.issueSession
   return await live.sessions.createSession({
@@ -341,6 +481,12 @@ async function spawnAgentNow(
     ...(input.title !== undefined ? { title: input.title } : {}),
     spawnedBy: spawn.spawnedBy,
     ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
+    // An agent spawned into a sandbox that may not have the repository yet (POD-9344).
+    ...(issue === undefined &&
+    own === undefined &&
+    (await services.sandboxes.isSandbox(input.machineId))
+      ? { planTarget: true as const }
+      : {}),
     ...(spawn.name !== undefined ? { name: spawn.name } : {}),
     ...(spawn.workflowRunId !== undefined ? { workflowRunId: spawn.workflowRunId } : {}),
     ...(spawn.workflowStepId !== undefined ? { workflowStepId: spawn.workflowStepId } : {}),
@@ -357,6 +503,8 @@ async function spawnAgentNow(
           launchSelection: issue.launchSelection,
           ...(issue.workFolder !== undefined ? { workFolder: issue.workFolder } : {}),
           ...(issue.issueWorktree !== undefined ? { issueWorktree: issue.issueWorktree } : {}),
+          ...(issue.clone !== undefined ? { clone: issue.clone } : {}),
+          ...(issue.ownBranch !== undefined ? { ownBranch: issue.ownBranch } : {}),
           ...(issue.transfer !== undefined
             ? {
                 transfer: {
@@ -370,6 +518,7 @@ async function spawnAgentNow(
             : {}),
         }
       : {}),
+    ...own,
     // A WAKE'S SPAWN (POD-8388): the message that woke it is the session's first turn, queued in
     // the start's own commit with the row and its run, as a spawn's task is. One it cannot take
     // fails the start, and with it the message.
@@ -390,6 +539,20 @@ async function spawnAgentNow(
         }
       : {}),
   })
+}
+
+/** The machine id of the sandbox a launch makes: the same for the same record. */
+function sandboxIdOf(record: Pick<EffectRow, 'id'>): MachineId {
+  const hex = createHash('sha256').update(`sandbox:${record.id}`).digest('hex')
+  return asMachineId(
+    [
+      hex.slice(0, 8),
+      hex.slice(8, 12),
+      hex.slice(12, 16),
+      hex.slice(16, 20),
+      hex.slice(20, 32),
+    ].join('-'),
+  )
 }
 
 const refused = (message: string): EffectOutcome => ({

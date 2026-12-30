@@ -319,6 +319,40 @@ const clearMemberAccount = prepared((db, t) =>
     .prepare(),
 )
 
+/** What the member rows ask of the memberships themselves. */
+export type BoundMemberships = Pick<
+  MembershipOperations,
+  'firstTwoActiveMembers' | 'accountOfActiveMember' | 'activeMemberOfAccount'
+>
+
+/** The memberships could not be read now: neither a yes nor a no. Try again later. */
+export class MembershipUnavailable extends Error {
+  constructor(options?: ErrorOptions) {
+    super('The workspace memberships could not be read; try again later.', options)
+    this.name = 'MembershipUnavailable'
+  }
+}
+
+/** For a store no identity was opened on (tests, scripts): its member rows are the memberships. */
+export function memberRowsAsMemberships(
+  users: Pick<UsersRepository, 'recordMembers' | 'get' | 'findMemberByAccount'>,
+): BoundMemberships {
+  return {
+    async firstTwoActiveMembers() {
+      return (await users.recordMembers())
+        .flatMap(({ id, role }) => (role === 'support' ? [] : [{ id, role }]))
+        .slice(0, 2)
+    },
+    async accountOfActiveMember(memberId) {
+      const row = await users.get(asUserId(memberId))
+      return row && (row.accountId ?? `account-of:${row.id}`)
+    },
+    async activeMemberOfAccount(accountId) {
+      return (await users.findMemberByAccount(accountId))?.id
+    },
+  }
+}
+
 export interface UserAccountRow {
   id: string
   displayName: string
@@ -706,10 +740,10 @@ export class UsersRepository {
     })
   }
 
-  private memberships?: Pick<MembershipOperations, 'firstTwoActiveMembers'>
+  private memberships?: BoundMemberships
 
   /** Bound when identity opens. Hosted memberships can live in another database. */
-  setMemberships(memberships: Pick<MembershipOperations, 'firstTwoActiveMembers'>): void {
+  setMemberships(memberships: BoundMemberships): void {
     this.memberships = memberships
   }
 
@@ -718,9 +752,46 @@ export class UsersRepository {
     return this.memberships !== undefined
   }
 
-  private activeMembers() {
+  private boundMemberships(): BoundMemberships {
     if (!this.memberships) throw new Error('Memberships have not been bound to this workspace')
-    return this.memberships.firstTwoActiveMembers()
+    return this.memberships
+  }
+
+  private activeMembers() {
+    return this.boundMemberships().firstTwoActiveMembers()
+  }
+
+  /**
+   * The account of a member whose membership is active NOW, read where memberships are kept
+   * (POD-9295). On hosted Podium the rows here follow it by background jobs, so {@link get} can
+   * still name a member who was removed a moment ago. `undefined`: no active membership. A
+   * source that cannot be read is no answer: it throws {@link MembershipUnavailable}, and the
+   * caller tries again later.
+   */
+  async accountOfActiveMember(userId: UserId): Promise<string | undefined> {
+    const memberships = this.boundMemberships()
+    try {
+      return await memberships.accountOfActiveMember(userId)
+    } catch (error) {
+      throw new MembershipUnavailable({ cause: error })
+    }
+  }
+
+  /**
+   * The member an account is in this workspace NOW, as its row says: found where memberships are
+   * kept, since a row can miss its account (a workspace moved from another server, POD-9311) or
+   * still name one whose membership ended. `undefined`: no active membership, or its member row
+   * is not written yet. A source that cannot be read throws {@link MembershipUnavailable}.
+   */
+  async activeMemberOfAccount(accountId: string): Promise<UserAccountRow | undefined> {
+    const memberships = this.boundMemberships()
+    let memberId: string | undefined
+    try {
+      memberId = await memberships.activeMemberOfAccount(accountId)
+    } catch (error) {
+      throw new MembershipUnavailable({ cause: error })
+    }
+    return memberId === undefined ? undefined : await this.get(asUserId(memberId))
   }
 
   /** The sole active member of the directory, or undefined for zero or several. */
@@ -762,6 +833,10 @@ export class UsersRepository {
     write: (change) => this.writeMemberRow(change),
     exists: async (memberId) =>
       (await accountById(this.db).get({ id: asUserId(memberId) })) !== undefined,
+    unlinked: async () =>
+      (await this.listIncludingDisabled())
+        .filter((row) => row.accountId == null && row.disabledAt === null)
+        .map((row) => row.id),
   }
 
   /**
@@ -778,7 +853,9 @@ export class UsersRepository {
    * and deletes the member's incoming grants, as removing a member always did.
    *
    * `membership_version` makes it safe to apply a membership twice, or an
-   * older one after a newer one: such a change does nothing.
+   * older one after a newer one: such a change does nothing. `relink` is the one exception: the
+   * current membership of an active row that names no account, whose version can be another
+   * server's (POD-9311).
    */
   private async writeMemberRow(change: MemberWrite): Promise<void> {
     // A member's role and disabled state feed the machine access records: the
@@ -792,7 +869,9 @@ export class UsersRepository {
     await this.createOrJoinTransaction(async () => {
       const memberId = asUserId(change.memberId)
       const existing = await accountById(this.db).get({ id: memberId })
-      if (existing && change.version <= existing.membershipVersion) return
+      if (change.relink) {
+        if (!existing || existing.disabledAt !== null || existing.cloudAccountId !== null) return
+      } else if (existing && change.version <= existing.membershipVersion) return
       if (change.state === 'invited') {
         if (existing) {
           await stampMemberVersion(this.db).run({ id: memberId, version: change.version })
@@ -827,6 +906,8 @@ export class UsersRepository {
           else accountId = null
         }
       }
+      // Another active member holds the account: there is nothing to link.
+      if (change.relink && accountId === null) return
 
       if (!existing) {
         // No member exists before a membership is active.

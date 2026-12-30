@@ -96,6 +96,14 @@ export const READY_QUIET_MS = 600
 /** Ceiling on waiting for quiet — a chatty session still gets its queue. */
 export const READY_MAX_MS = 6_000
 export const READY_POLL_MS = 200
+/**
+ * How long after its start a program that draws an input box is given to draw
+ * it. Claude keeps what is typed before that and puts it in the box when it
+ * comes up, with the Enter turned into a line break: the text then sits there
+ * unsent (measured on 2.1.352). Quiet output does not say the box is up: a
+ * slow machine is quiet while the program loads.
+ */
+export const INPUT_BOX_WAIT_MS = 30_000
 export const QUEUE_DRAIN_DEADLINE_MS = 25_000
 export const QUEUE_MESSAGE_SPACING_MS = 400
 
@@ -164,7 +172,16 @@ export interface InputHeldNotice {
   ours: boolean
   /** A menu is in the way, not text (POD-20). */
   menu?: true
+  /** A dialog stands where the box would be (POD-9245). */
+  dialog?: boolean
   waitedMs: number
+}
+/** What a send found where it wanted to type: text, or a dialog in the box's place. */
+interface HeldInput {
+  draft: string
+  ours: boolean
+  dialog?: boolean
+  menu?: true
 }
 /** Unconfirmed sends remembered as possibly still sitting in the box. */
 const UNSUBMITTED_MEMORY = 16
@@ -340,6 +357,17 @@ export interface TerminalInjectionPorts {
   stoppedOnUsageLimit?(): boolean
   /** When a person last pressed a key in the terminal; undefined when none was seen. */
   personTypedAtMs?(): number | undefined
+  /**
+   * Whether a dialog on the current screen would take what is typed (POD-9245):
+   * its Enter picks a row, and the message is lost. Absent where the screen
+   * cannot tell.
+   */
+  dialogOpen?(): Promise<boolean>
+  /**
+   * Whether the program draws an input box `readInput` can find and started
+   * within {@link INPUT_BOX_WAIT_MS}: a missing box is then one still to come.
+   */
+  inputBoxPending?(): boolean
   /** A send waits on, or gave up on, a box holding text (POD-9033). */
   inputHeld?(notice: InputHeldNotice): void
   /** Foreign writes while the host owns the writer lease; undefined otherwise. */
@@ -560,6 +588,8 @@ export function createTerminalInjection(
   }
   const readInput = async (): Promise<string | undefined> =>
     ports.readInput?.().catch(() => undefined)
+  const dialogOpen = async (): Promise<boolean> =>
+    (await ports.dialogOpen?.().catch(() => false)) ?? false
   const ownsInput = (submission: InputSubmission): boolean =>
     submission.startedEmpty &&
     submission.generation === pasteGeneration &&
@@ -661,7 +691,8 @@ export function createTerminalInjection(
    * otherwise the text it holds — never type on top of it. Without input
    * evidence the existing path stands.
    */
-  async function flushInputBox(): Promise<{ draft: string; ours: boolean } | undefined> {
+  async function flushInputBox(): Promise<HeldInput | undefined> {
+    if (ports.dialogOpen && (await dialogOpen())) return { draft: '', ours: false, dialog: true }
     if (!ports.readInput) return undefined
     const draft = await readInput()
     if (draft === undefined || draft.trim() === '') return undefined
@@ -677,6 +708,15 @@ export function createTerminalInjection(
     return { draft, ours: true }
   }
 
+  /** Nothing is typed into a program that is still starting: wait for its input
+   *  box, or for a dialog in its place, which the check after this one answers. */
+  async function awaitInputBox(signal: AbortSignal | undefined): Promise<void> {
+    while (ports.inputBoxPending?.() && ports.running() && !signal?.aborted) {
+      if ((await readInput()) !== undefined || (await dialogOpen())) return
+      await sleep(READY_POLL_MS)
+    }
+  }
+
   /** Rows waiting on the box, by turn id: the text they saw, and since when. */
   const heldRows = new Map<string, { draft: string; since: number }>()
 
@@ -684,10 +724,7 @@ export function createTerminalInjection(
   const HELD_BY_MENU = { draft: '', ours: false, menu: true } as const
 
   /** The answer for a send the box would not take: wait, or past the ceiling give up. */
-  function holdOnInput(
-    held: { draft: string; ours: boolean; menu?: true },
-    turnId: string | undefined,
-  ): TurnReceipt {
+  function holdOnInput(held: HeldInput, turnId: string | undefined): TurnReceipt {
     const key = turnId ?? ''
     const now = ports.now()
     const seen = heldRows.get(key)
@@ -700,6 +737,7 @@ export function createTerminalInjection(
       draftLength: held.draft.length,
       ours: held.ours,
       ...(held.menu ? { menu: held.menu } : {}),
+      ...(held.dialog ? { dialog: true } : {}),
       waitedMs: now - row.since,
     }
     if (row !== seen) ports.inputHeld?.({ kind: 'waiting', ...notice })
@@ -708,7 +746,11 @@ export function createTerminalInjection(
         outcome: 'refused',
         refusal: {
           reason: 'busy',
-          detail: held.menu ? MENU_IN_THE_WAY : 'the input box holds text that was not submitted',
+          detail: held.menu
+            ? MENU_IN_THE_WAY
+            : held.dialog
+              ? 'the agent has a dialog open'
+              : 'the input box holds text that was not submitted',
         },
       }
     }
@@ -722,9 +764,11 @@ export function createTerminalInjection(
         cause: 'not-accepting-input',
         detail: held.menu
           ? MENU_IN_THE_WAY
-          : held.ours
-            ? "the agent's input box holds earlier text that would not submit"
-            : "the agent's input box holds text somebody typed there",
+          : held.dialog
+            ? 'the agent has a dialog open that must be answered in its terminal'
+            : held.ours
+              ? "the agent's input box holds earlier text that would not submit"
+              : "the agent's input box holds text somebody typed there",
       },
     }
   }
@@ -832,6 +876,8 @@ export function createTerminalInjection(
         // not authorize a blind CR after we had an identifiable input box.
         if (inputSubmission?.inputWasKnown) continue
       }
+      // A dialog that opened after the typing would take this Enter (POD-9245).
+      if (nudging && ports.dialogOpen && (await dialogOpen())) continue
       // Hosts without input evidence retain their existing idle-only ladder.
       if (nudging) {
         retriesLeft -= 1
@@ -862,7 +908,8 @@ export function createTerminalInjection(
     // BEFORE ANY WATCH IS ARMED: the Enter for text already in the box makes
     // a prompt entry, which is those sends', never this one's (POD-9033).
     // Synchronous without input evidence: the paste goes out as before.
-    if (ports.readInput) {
+    if (ports.inputBoxPending?.()) await awaitInputBox(options.signal)
+    if (ports.readInput || ports.dialogOpen) {
       const held = await flushInputBox()
       if (held) return holdOnInput(held, options.turnId)
       heldRows.clear()
@@ -959,11 +1006,18 @@ export function createTerminalInjection(
       // the agent's prompt, to be sent along with whatever the operator types
       // next. An abort after this point ends the wait for proof below, never
       // the submit itself.
+      // The one exception is a dialog that opened since: it swallowed the text
+      // or stands over it, and the Enter would answer it (POD-9245).
+      const submit = (): void => {
+        if (!ports.running()) return
+        submitted()
+        ports.write('\r', 'message')
+      }
       setTimer(() => {
-        if (ports.running()) {
-          submitted()
-          ports.write('\r', 'message')
-        }
+        if (!ports.dialogOpen) return submit()
+        void dialogOpen().then((open) => {
+          if (!open && !disposed) submit()
+        })
       }, SUBMIT_CR_DELAY_MS)
 
       const verificationStartedAt = ports.now()

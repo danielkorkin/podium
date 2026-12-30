@@ -207,6 +207,7 @@ vi.mock('../components/Screen', () => ({
   ),
 }))
 vi.mock('../components/LaunchPlaceholders', () => ({
+  ListControlsSkeleton: () => null,
   BootstrapCrossfade: ({ resolved, children }: { resolved: boolean; children: ReactNode }) => (
     <div data-resolved={resolved}>{children}</div>
   ),
@@ -586,9 +587,8 @@ it('three mounted phone screens keep cumulative legacy derivations at zero (ON=t
     fireEvent.click(screen.getByLabelText('Filter and display'))
   })
   await act(async () => {
-    fireEvent.click(screen.getByRole('switch', { name: 'Show done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show done' }))
     fireEvent.click(screen.getByLabelText('Close sheet'))
-    fireEvent.click(screen.getByLabelText('Search tasks'))
   })
   await act(async () => {
     fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: root.title } })
@@ -664,7 +664,8 @@ it('three mounted phone screens keep cumulative legacy derivations at zero (ON=t
   void beforeClock
   await checkpoint('idle clock')
   await act(async () => {
-    fireEvent.click(screen.getByLabelText('Close task search'))
+    // The Work screen may be mounted beside Tasks; clear the Tasks field.
+    fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: '' } })
   })
   await checkpoint('clear search')
   const before = state.runtime

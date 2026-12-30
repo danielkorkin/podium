@@ -16,7 +16,8 @@
  * - A RESUME that succeeded: the process's folder as `cwd`, `WHERE machine_id = <the command's
  *   machine>`. One that failed before the daemon held it, with no newer run: the status it had
  *   before the hand-over (`hibernated` or `exited`), `WHERE status = 'starting'`. A RESTART that
- *   did not succeed: `live` (nothing was touched) or `hibernated` (the old process stopped).
+ *   did not succeed: `live` (nothing was touched, and the observer generation taken for the new
+ *   process goes back, POD-9264) or `hibernated` (the old process stopped).
  * - The desired state's revision this run served is acknowledged (`observed_revision`, and the
  *   failure when the row is not running), `WHERE revision = <that revision>`.
  * - An issue's planned worktree (`wish.issueWorktree`, a resume's `setup.issueWorktree`): the
@@ -43,7 +44,7 @@
  * process, the background worker) leaves the row right, and client apps read it through Sync.
  */
 import { createLogger, describeError } from '@podium/logger'
-import type { IssueId, SessionId } from '@podium/model'
+import { asIssueId, type IssueId, type SessionId } from '@podium/model'
 import { sessionRunStatus } from '@podium/protocol/command-status'
 import {
   type IssueWorktreeWrite,
@@ -58,6 +59,7 @@ import { afterCommit } from '../../store/executor/executor'
 import type { SessionColumnPatch } from '../../store/sessions'
 import { NO_LIFECYCLE, type SessionRow } from '../../store/types'
 import { outsideWriteProvenance, withWriteProvenance } from '../../write-provenance'
+import { scheduleAssistantAlert } from '../assistant-connections/notify-refs'
 import {
   applyIssueWorktreeEnd,
   isWorkFolderReason,
@@ -307,10 +309,11 @@ async function writeEnd(
   if (issueWrite) {
     const repoPath =
       body.wish.firstStart?.workFolder?.repoPath ?? body.setup?.workFolder?.repoPath ?? ''
+    const end = worktreeEndOf(command, result, repoPath)
     await applyIssueWorktreeEnd(store, {
       command,
       write: issueWrite,
-      end: worktreeEndOf(command, result, repoPath),
+      end,
       otherOpenSessions: await otherOpenSessions(store, issueWrite.issueId, sessionId),
       now,
     })
@@ -336,8 +339,40 @@ async function writeEnd(
         path: planned.path,
       })
     }
+    if (issueWrite.issueStart === true && end.kind !== 'unknown') {
+      // The sessions that joined the task while its first start waited for the code (POD-9344).
+      const { continueAfterIssueRun } = await import('./clone-start')
+      await continueAfterIssueRun(
+        store,
+        scope,
+        {
+          id: sessionId,
+          issueId: asIssueId(issueWrite.issueId),
+          machineId: command.machineId,
+        },
+        command.id,
+        end.kind === 'made'
+          ? { worktreePath: end.path, repoPath: end.repoPath }
+          : { failed: failure ?? "Couldn't start: the task's worktree was not made" },
+        now,
+      )
+    }
   }
   if (!row || row.deletedAt) return false
+  if (command.state === 'succeeded' && result.workFolder) {
+    // An agent with a branch of its own (POD-9345): its checkout is where this run made it.
+    const { path, branch, commit } = result.workFolder
+    const repoPath =
+      body.wish.firstStart?.workFolder?.repoPath ?? body.setup?.workFolder?.repoPath ?? ''
+    const { agentCheckoutMade } = await import('../cloud/agent-branches')
+    await agentCheckoutMade(store, sessionId, {
+      machineId: command.machineId,
+      repoPath,
+      path,
+      branch,
+      commit,
+    })
+  }
   await settlePlacedMove(store, scope, row, command, body)
   // The first run of a session kept on a move's target that ends well used the move's binding
   // (POD-8072): the column clears, only for that move (an older run never clears a newer one).
@@ -379,6 +414,11 @@ async function writeEnd(
       ...(end.status !== undefined ? { status: 'starting' as const } : {}),
     })
     if (written.kind === 'updated') status = written.row.status
+    const taken = body.setup?.spawn.observationGeneration
+    if (written.kind === 'updated' && end.status === 'live' && taken !== undefined) {
+      // The restart touched nothing: the old process runs on under the generation before.
+      await store.observationCheckpoints.returnGeneration(sessionId, taken)
+    }
   }
   if (end.startFailed === true && status === 'exited') {
     // The failed start's exit, as a `start-failed` report records it.
@@ -388,8 +428,32 @@ async function writeEnd(
       subject: sessionId,
       payload: { code: -1, ...(row.spawnedBy ? { spawnedBy: row.spawnedBy } : {}) },
     })
+    // The bot that started the task hears that its agent never ran (POD-9406).
+    await scheduleAssistantAlert(store, sessionId, undefined, {
+      status: 'exited',
+      exitCode: -1,
+      stoppedAt: now,
+    })
   }
-  await acknowledge(store, scope, row, status, failure, body.wish.revision)
+  // A move launches without another lifecycle edit. Once its target actually
+  // starts, a settled failure to start on the old machine no longer applies.
+  const lifecycle = row.lifecycle
+  if (
+    adopted?.role === 'target' &&
+    command.state === 'succeeded' &&
+    lifecycle?.failure &&
+    (lifecycle.desired === null || lifecycle.desired === 'running') &&
+    lifecycle.observedRevision === lifecycle.revision
+  ) {
+    await store.sessions.updateColumns(
+      scope,
+      sessionId,
+      { lifecycleFailure: null },
+      { machineId: command.machineId, revision: lifecycle.revision },
+    )
+  } else {
+    await acknowledge(store, scope, row, status, failure, body.wish.revision)
+  }
   if (status !== 'starting' && status !== 'live') {
     // The run did not leave the session running: a closed issue's worktree it was asked for may
     // be unused again (POD-7674). Asked here, after the row is as the end leaves it.

@@ -5,7 +5,7 @@
  * list are `move.end-to-end.test.ts`.
  */
 import type { SessionRunCommandBody } from '@podium/protocol/daemon'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asSystemWrite } from '../../../plain-command-scope'
 import {
   EFFECT,
@@ -20,9 +20,11 @@ import {
   TGT,
 } from '../../../test-support/session-move'
 import { commandEndedContext } from '../../machine-commands'
+import { loginWaitId } from '../../machines/sandbox-login-refs'
+import { failLoginWaits, holdRunForLogin, releaseStartWaits } from '../login-start'
 import { runCommandId } from '../run-command'
 import { createRunCommand } from '../run-request'
-import { cancelMove, moveLegId } from './move'
+import { cancelMove, moveLegId, occupiedWorktreePaths } from './move'
 import { openMove } from './move-open'
 
 let h: MoveHarness
@@ -122,6 +124,86 @@ describe('a move between two machines', () => {
       result: { ok: true, newCwd: TARGET_CWD },
     })
     expect(await h.fileRows(id)).toBe(0)
+  })
+
+  it('into a sandbox: the launch waits for the login, and a login that fails keeps it there', async () => {
+    // Nothing of the person's is signed in to Claude Code: the sandbox waits for a sign-in.
+    await h.store.cloudMachines.insert({
+      machineId: TGT,
+      size: 'medium',
+      purpose: 'sandbox',
+      provider: null,
+      madeForIssueId: null,
+      createdByUserId: h.admin,
+      createdAt: new Date().toISOString(),
+    })
+    const signedOut = (await h.store.machines.getMachine(TGT))?.inventory
+    await h.store.machines.setMachineInventory(
+      TGT,
+      JSON.stringify({
+        ...signedOut,
+        agents: (signedOut?.agents ?? []).map((agent) => ({ ...agent, login: { state: 'out' } })),
+      }),
+    )
+    const id = await throughImport()
+    await report(SRC, moveLegId(id, { leg: 'commit-source' }), { state: 'succeeded' })
+    await report(TGT, moveLegId(id, { leg: 'commit-target' }), { state: 'succeeded' })
+    const launchId = runCommandId.forTransition(SESSION, `adopt:${id}:target-launch`)
+    expect(await h.store.machineMoves.get(id)).toMatchObject({ outcome: 'done' })
+    const setup = (await row()).startWaitsOn
+    if (!setup?.startsWith('project-setup:')) throw new Error('move did not wait for project setup')
+    expect(await command(launchId)).toBeUndefined()
+    await report(TGT, setup, { state: 'succeeded', result: { ran: false, failed: false, log: '' } })
+    const waiting = await row()
+    expect(waiting).toMatchObject({
+      machineId: TGT,
+      startWaitsOn: loginWaitId('sign-in', TGT, 'claude-code'),
+    })
+    expect(await command(launchId)).toBeUndefined()
+
+    await failLoginWaits(h.store, [waiting], 'the login did not come')
+    expect(await row()).toMatchObject({ status: 'hibernated', machineId: TGT, adoptMoveId: id })
+
+    // Asked for again and signed in: the run carries the move's binding.
+    await asSystemWrite(
+      async () =>
+        await commandEndedContext(h.store)
+          .ledger.writes.system('sessions.lifecycle')
+          .commit({
+            write: async (scope) =>
+              await holdRunForLogin(h.store, scope, await row(), {
+                id: runCommandId.fresh(SESSION, 'again'),
+                wish: { origin: 'request' },
+              }),
+          }),
+    )
+    await releaseStartWaits(h.store, TGT, [await row()])
+    const run = await command(runCommandId.fresh(SESSION, 'again'))
+    expect((run?.body as SessionRunCommandBody).wish.adoptedBinding).toMatchObject({
+      transferId: id,
+      role: 'target',
+    })
+  })
+
+  it('tells the target only of the folders that may be in the way, on a machine with thousands', async () => {
+    const at = (id: string, cwd: string, more = {}) => ({
+      ...{ id, cwd, machineId: TGT, status: 'hibernated', deletedAt: null },
+      ...more,
+    })
+    const rows = [
+      ...Array.from({ length: 5_000 }, (_, n) => at(`ses_${n}`, `/src/app/.worktrees/other-${n}`)),
+      at('ses_same', '/linked/app/.worktrees/issue-42/apps/web'),
+      at('ses_twice', '/linked/app/.worktrees/issue-42/apps/web'),
+      at('ses_longer_name', '/src/app/.worktrees/issue-420'),
+      at('ses_over', '/src/app/.worktrees/issue-42', { status: 'exited' }),
+      at(SESSION, '/src/app/.worktrees/issue-42'),
+    ]
+    const sessions = vi.spyOn(h.store.sessions, 'sessionsOnMachine').mockResolvedValue(rows as never)
+    const target = { sessionId: SESSION, worktreeName: '.worktrees/issue-42' }
+    expect(await occupiedWorktreePaths(h.store, TGT, target)).toEqual([
+      '/linked/app/.worktrees/issue-42/apps/web',
+    ])
+    sessions.mockRestore()
   })
 
   it('refuses every start of the session while the move is open', async () => {

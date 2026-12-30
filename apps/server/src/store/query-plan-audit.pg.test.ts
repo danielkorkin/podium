@@ -133,6 +133,7 @@ const SMALL_TABLES: ReadonlyMap<string, string> = new Map([
   ['credential_secrets', 'Only the newest secret version of each person-configured credential.'],
   ['automations', 'Schedules people define by hand; a handful per person.'],
   ['machines', 'The fleet: one row per enrolled machine.'],
+  ['cloud_machines', 'The cloud part of the fleet: one row per cloud machine.'],
   [
     'machine_links',
     "One row per machine with a live daemon link, deleted when the link ends (POD-8030): the fleet's size.",
@@ -214,6 +215,18 @@ const MIN_MAX_SEEK =
   "entry at that end of the workspace's index range (a Limit 1 over the index), so it reads " +
   'one entry; the plan names only the workspace (POD-7024).'
 const ALLOWLIST: ReadonlyMap<string, string> = new Map([
+  [
+    'apps/server/src/store/cloud-machines.ts:previousStart',
+    "One task's matching sandboxes in the workspace fleet, newest first. Each candidate checks for a separate checkout by the agent_branches machine index.",
+  ],
+  [
+    'apps/server/src/store/cloud-machines.ts:oldestUnused',
+    "The provider's sleeping, saved disks in the workspace fleet, ordered by when they went unused. Checks by machine exclude current tasks, sessions and incomplete saves. Only open moves can claim a target.",
+  ],
+  [
+    'apps/server/src/store/machine-moves.ts:incoming',
+    "Whether a move towards this machine is still open: reads the workspace's open moves through machine_moves_open_session, which holds no ended move, and stops at the first. A handful at most: one per session being moved right now; on so few rows Postgres scans the table.",
+  ],
   [
     'apps/server/src/store/workspace-package.ts:pageRows',
     "The workspace package exporter/importer's bounded keyset page (POD-9039): at most PACKAGE_PAGE (500) rows of one workspace in its primary-key order, first page or after the last key. Only an explicit export/import runs it; the workspace prefix is the page's own range.",
@@ -325,6 +338,12 @@ const ALLOWLIST: ReadonlyMap<string, string> = new Map([
     "The ChatGPT sign-in attempt expiry job's next due time (POD-7999): ORDER BY delete_at LIMIT 1 " +
       'along idx_chatgpt_sign_in_attempts_delete (workspace_id, delete_at) reads the first entry ' +
       'of the workspace, in index order, and stops; no sort.',
+  ],
+  [
+    'apps/server/src/store/machine-pairing-codes.ts:savedCodes',
+    "The unused codes of one cloud machine's enrollment (POD-9344): the workspace's saved pairing " +
+      'codes, at most ten minutes of them at five mints a minute and member, read along the ' +
+      'expiry index when the control plane enrolls a machine it made.',
   ],
   [
     'apps/server/src/store/machine-pairing-codes.ts:earliestExpiry',
@@ -636,8 +655,16 @@ const WHOLE_TABLE_READS: ReadonlyMap<string, string> = new Map([
     'A keyset page of stored git observations joined to live issues, bounded by requested page size. The first page walks the observation primary key.',
   ],
   [
+    'apps/server/src/store/assistant-connections.ts:connectionWithHome',
+    'The one-time job that lifts the tasks of older assistant connections out of their home issue (POD-9313), until 2027-03: one row per run, from a table with a handful of rows per workspace, never on a request.',
+  ],
+  [
     'apps/server/src/store/issue-listings.ts:issueListing',
     "Whole-table read (POD-6172): an unpaged issue listing reads every issue in its scope (one repository by its index, or all of them) and sorts it; it replaces the issue map's scan of every issue (POD-6191), and paging with a cursor bounds it.",
+  ],
+  [
+    'apps/server/src/store/issue-listings.ts:taskListing',
+    "An outside assistant's task list, read for one request of its person, never at server startup or per write (POD-9313, POD-9404): the tasks of the repositories they allowed, by the repository index, sorted by what needs them and by the last activity of a task or its agents, which no index holds. Each task costs seeks in its own sessions. Bounded by those repositories' open tasks, closed ones only when asked for.",
   ],
   [
     'apps/server/src/store/issue-listings.ts:issueCountGroups',
@@ -871,6 +898,14 @@ const HINT_SHAPES: ReadonlyMap<string, HintShape> = new Map<string, HintShape>([
       values: [`'session:s1'`, WS_LITERAL, `'machine-1'`, `'waiting'`],
       reason:
         "The two backlogs a creation is checked against (POD-7907): one machine's waiting commands and those in one partition, counted in one statement. On the seed no row is 'waiting' and the generic plan takes idx_machine_commands_state_ended, whose (workspace, state) key reads the waiting commands of every machine. For the 'waiting' state itself, where ended commands are the history, Postgres reads the (workspace, machine, state) range of idx_machine_commands_machine_state, as SQLite is told to: at most the machine's cap of rows.",
+    },
+  ],
+  [
+    'apps/server/src/store/machine-commands.ts:anyOpen [undefined]',
+    {
+      alsoReads: 'idx_machine_commands_seq',
+      reason:
+        "Whether a sandbox still has a command to carry out, asked before it sleeps. For a machine with few commands, as every one on the seed, Postgres walks them by number in idx_machine_commands_seq, whose key also starts (workspace_id, machine_id). For a machine with a long history it reads the open states' range of idx_machine_commands_machine_state, as SQLite is told to (measured on a hosted database, thousands of ended commands: 14 pages, 0.3 ms).",
     },
   ],
   ...(

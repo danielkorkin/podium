@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, rm, stat } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import {
@@ -66,13 +66,16 @@ import {
   startHookIngest,
   type TerminalRuntime,
 } from '@podium/harness/driver/host'
-import { defaultHarnessesDir, managedInstallsReader } from '@podium/harness/inventory'
+import {
+  defaultHarnessesDir,
+  managedInstallsReader,
+  waitForSandboxSetup,
+} from '@podium/harness/inventory'
 import { createLogger, resolveLevel, setNamespaceFloor } from '@podium/logger'
 import {
   type AgentKind,
   asMachineId,
   asSessionId,
-  asUserId,
   isMachinePathWithinRoot,
   type MachineId,
   type SessionId,
@@ -80,7 +83,6 @@ import {
 import {
   createAdoptingDurableProcess,
   createDurableProcess,
-  durableProcessFor,
   isHostAvailable,
   resolveHostBin,
   sweepStaleDurableBindTemps,
@@ -132,6 +134,7 @@ import {
 import { requestParentHandover, requestParentSwap } from '@podium/runtime/parent-control'
 import { PARENT_HAS_SERVER_ENV } from '@podium/runtime/parent-process'
 import { fetchArtifact, PODIUM_UPDATE_PUBKEY } from '@podium/runtime/update-delivery'
+import { gitCredentialSocketPath } from '@podium/runtime/user-socket'
 import type { RawData } from 'ws'
 import { type ProvisionedAccountHomeSource, provisionedAccountHome } from './account-home'
 import { createAgentRelayHub, startAgentRelayServer } from './agent-relay'
@@ -152,6 +155,7 @@ import {
   checkpointRestoreCommand,
   withCheckpointCleanup,
 } from './checkpoints/restore-command'
+import { createCloudSleep } from './cloud-sleep'
 import { type AccessMarker, SessionAccessStore } from './control/access'
 import type { DaemonContext, DurableBackend } from './control/context'
 import { credentialPorts } from './control/credentials'
@@ -168,6 +172,7 @@ import {
 import {
   forwardPicture,
   onSessionSize,
+  picturesActive,
   recoverHeldSession,
   relayClientFrame,
   reportLaunchTerms,
@@ -194,7 +199,7 @@ import { createFrameGuard, type FrameGuard } from './frame-guards'
 import { createFrameSink } from './frame-sink'
 import { createGrantRunner } from './grant-apply'
 import { exportConversationViaDriver } from './handoff-driver-bridge'
-import { sweepHandoffStage, transcriptForExport } from './handoff-package'
+import { stageDirFor, sweepHandoffStage, transcriptExpectedAt } from './handoff-package'
 import {
   managementAccountFor,
   managementQuotaFetcher,
@@ -208,7 +213,12 @@ import { createHibernation, type Hibernation } from './hibernation'
 import { endSessionProcess } from './hibernation/end-process'
 import { probeCodexLaunchHookTrust } from './homes/codex-hook-probe'
 import { CodexHookTrust } from './homes/codex-hook-trust'
-import { placeConversationHere } from './homes/conversation'
+import {
+  conversationGone,
+  conversationHomes,
+  conversationOnDisk,
+  placeConversationHere,
+} from './homes/conversation'
 import { snapshotHomeFacts } from './homes/own-login'
 import { PodiumHomes, personFolderOf } from './homes/podium-home'
 import { homeQuotaReader } from './homes/probes'
@@ -228,8 +238,10 @@ import { dumpLoopTotals, reportLongTick, startLoopAttribution } from './loop-att
 import { ChatgptCallbackRelay, chatgptListenCommand } from './machine-commands/chatgpt-listen'
 import { registerHomeEnsureCommandKind } from './machine-commands/home-ensure'
 import type { CommandKinds } from './machine-commands/kinds'
+import { projectHookCommand } from './machine-commands/project-hooks'
 import { registerRemovalCommandKinds } from './machine-commands/removals'
 import type { MachineCommandRunner } from './machine-commands/runner'
+import { podiumCommand } from './machine-commands/uninstall'
 import { uploadPlaceCommand } from './machine-commands/upload-place'
 import { MachineModels } from './machine-models'
 import { MachineQueryRunner, machineQueryKinds } from './machine-queries'
@@ -286,6 +298,7 @@ import { sessionParkCommand } from './runtime/session-park-command'
 import { sessionRemoveCommand } from './runtime/session-remove-command'
 import { sessionRunCommand } from './runtime/session-run-command'
 import { SessionStartMaterialClient } from './runtime/session-start-material'
+import { createSessionWorkMonitor } from './runtime/session-work'
 import { testsRunCommand } from './runtime/tests-run-command'
 import {
   codexAppServerVersionProbe,
@@ -298,6 +311,10 @@ import { worktreeEnsureCommand } from './runtime/worktree-ensure-command'
 import { worktreeFreeCommand } from './runtime/worktree-free-command'
 import { worktreeRemoveCommand } from './runtime/worktree-remove-command'
 import { worktreeSetupCommand } from './runtime/worktree-setup-command'
+import { SandboxGitCalls } from './sandbox-git/calls'
+import { SandboxGit, useSandboxGit } from './sandbox-git/sandbox-git'
+import { sandboxRestoreKind } from './sandbox-work/restore'
+import { createSandboxSave } from './sandbox-work/save'
 import { createSessionClientScope } from './session/clients.js'
 import { driverSlotsOver } from './session/driver-slots.js'
 import { createSessionEngineScope } from './session/engines.js'
@@ -517,6 +534,8 @@ export async function createDaemonHostRuntime(args: {
   topicsAccepted?: () => boolean
   /** The live link accepted chat-history.problem.v1 (POD-9195). */
   historyProblemsAccepted?: () => boolean
+  /** The live link's server answers a cloud sandbox's git calls (POD-9341). */
+  gitCallsAccepted?: () => boolean
   retryHandshake?: () => void
   /** Settings held by the daemon (POD-7689), when the daemon database is open. Features
    *  register their handlers on it through the context; the caller starts it. */
@@ -627,6 +646,8 @@ export async function createDaemonHostRuntime(args: {
   }
   /** The daemon's hibernation decider (POD-7681), built with the held sessions. */
   let hibernation: Hibernation | undefined
+  let cloudSleep: ReturnType<typeof createCloudSleep> | undefined
+  let forgetSleepListener: (() => void) | undefined
   /**
    * THE KEEPER OF EACH SESSION'S TERMINAL ACTIVITY (POD-7679, POD-8054): the input, output,
    * activity and submit times, active and busy; a flag or a submit set at once, moved times once a
@@ -1672,6 +1693,7 @@ export async function createDaemonHostRuntime(args: {
       context: () => ({
         homeDir: ctx.homeDir,
         settingsDir: ctx.settingsDir,
+        ...(cloudSleep ? { cloudSleepCheck: cloudSleep.check } : {}),
         refreshInventory: (request, signal) => refreshInventory(ctx, request, signal),
         ...(args.refreshCheckouts ? { refreshCheckouts: args.refreshCheckouts } : {}),
         sessions: ctx.sessions,
@@ -2101,6 +2123,17 @@ export async function createDaemonHostRuntime(args: {
    * like every other server family (POD-4612): journal adopt, reap and bind
    * go through the same generic arms.
    */
+  const claudeConversationGone = (input: {
+    sessionId: SessionId
+    workdir: string
+    resumeValue: string
+  }): Promise<string | undefined> =>
+    conversationGone(ctx, {
+      sessionId: input.sessionId,
+      agentKind: claudeSdkHarnessKind,
+      cwd: input.workdir,
+      resume: { kind: 'claude-session', value: input.resumeValue },
+    })
   const claudeEngine = createClaudeEngineHost({
     facts: claudeFacts,
     engines: sessionEngines.ownerFor<ClaudeEngineJournalEntry>(claudeFacts.journalNamespace),
@@ -2114,6 +2147,7 @@ export async function createDaemonHostRuntime(args: {
     // The issue prime, from the same source the terminal family primes from,
     // delivered in band at the engine's own boundaries (POD-5814).
     boundaryContextSource: primeSource,
+    conversationGone: claudeConversationGone,
   })
   claudeRuntime = createClaudeSdkSessionRuntime({
     send,
@@ -2127,8 +2161,12 @@ export async function createDaemonHostRuntime(args: {
     transcript: {
       readHistory: contractHost.readHistory,
       archiveTranscript: contractHost.archiveTranscript,
+      // The home the archive searches.
+      expectedPath: (input) =>
+        transcriptExpectedAt({ ...input, home: ctx.homeDir ?? process.env.HOME ?? '' }),
       readFileBytes: (path) => contractHost.readArchiveBytes(path),
     },
+    conversationGone: claudeConversationGone,
   })
   /**
    * THE SERVER-FAMILY RUNTIME (POD-1761 W5), built the same way and for the same
@@ -2454,14 +2492,8 @@ export async function createDaemonHostRuntime(args: {
           hasMore: slice.hasMore,
         }
       },
-      archiveTranscript: (input) =>
-        transcriptForExport({
-          agentKind: input.agentKind,
-          cwd: input.cwd,
-          resumeValue: input.resumeValue,
-          home: ctx.homeDir ?? process.env.HOME ?? '',
-        }),
-      readFileBytes: async (path) => new Uint8Array(await readFile(path)),
+      archiveTranscript: contractHost.archiveTranscript,
+      readFileBytes: contractHost.readArchiveBytes,
       now: () => Date.now(),
     },
     driverSlotsOver(ctx.sessions, args.deliveryJournal),
@@ -2495,6 +2527,25 @@ export async function createDaemonHostRuntime(args: {
     problemsAccepted: () => args.historyProblemsAccepted?.() === true,
   })
   ctx.chatHistoryCalls = chatHistoryCalls
+  // Git in a cloud sandbox (POD-9341): idle until the server says this machine is one.
+  const sandboxGitCalls = new SandboxGitCalls({
+    send,
+    accepted: () => args.gitCallsAccepted?.() === true,
+  })
+  ctx.sandboxGitCalls = sandboxGitCalls
+  const sandboxGit =
+    process.platform === 'win32'
+      ? undefined
+      : new SandboxGit({
+          calls: sandboxGitCalls,
+          folder: join(stateDir(), 'sandbox-git'),
+          socketPath: gitCredentialSocketPath(),
+          podium: podiumCommand(),
+        })
+  useSandboxGit(sandboxGit)
+  const unregisterSandboxGit = args.machineSettings
+    ? sandboxGit?.register(args.machineSettings, () => machineId)
+    : undefined
   const chatHistory =
     args.runtimeEventsPending && args.machineUploadUrl
       ? new ChatHistoryBackfill({
@@ -2551,6 +2602,7 @@ export async function createDaemonHostRuntime(args: {
       labelFor: (sessionId) => ctx.durableLabelFor(sessionId),
       access: ctx.access,
       recover: (msg) => recoverHeldSession(ctx, msg),
+      picturesActive: (sessionId) => picturesActive(ctx, sessionId),
       send,
       finishParked: async (sessionId) => await hibernation?.finishParked(sessionId),
       // A session released by a stop, or parked or retired: its values go (POD-7679, POD-7678).
@@ -2569,6 +2621,9 @@ export async function createDaemonHostRuntime(args: {
         ...(args.agentState ? { agentState: args.agentState } : {}),
         checkpointOf: (sessionId) => args.observationCheckpoints?.read(sessionId)?.checkpoint,
         deliveriesInFlight: args.deliveriesInFlight ?? (() => new Set<string>()),
+        heldDeliveries: (sessionId) => ctx.agentRuntime?.handleFor(sessionId)?.heldDeliveries?.(),
+        workBeyondTurn: async (sessionId) =>
+          await ctx.agentRuntime?.handleFor(sessionId)?.workBeyondTurn?.(),
         sample: () => ({
           hostname: hostname(),
           memory: sampleHostMemory(),
@@ -2579,13 +2634,81 @@ export async function createDaemonHostRuntime(args: {
         endProcess: (sessionId) => endSessionProcess(ctx, sessionId),
         inputHeld: async (sessionId) =>
           (await terminalRuntime?.holdsUnsentSend(sessionId)) ?? false,
+        resumable: (session) =>
+          conversationOnDisk(ctx, { ...session, agentKind: session.agentKind as AgentKind }),
         ...(clientTerminals ? { clientTerminals } : {}),
       })
       ctx.hibernation = hibernation
+      const { machineCommands, machineCommandKinds, discoveryReports, heldSessionStore } = args
+      if (machineCommands && machineCommandKinds && discoveryReports) {
+        const conversations = conversationHomes(ctx)
+        const sessionWork = createSessionWorkMonitor(ctx.instanceUuid, harnessesDir)
+        machineCommandKinds.register('sandbox.restore', sandboxRestoreKind({ conversations }))
+        cloudSleep = createCloudSleep({
+          machineId,
+          settings: args.machineSettings,
+          commands: machineCommandKinds,
+          rows: () => heldSessionStore.list(),
+          state: (id) => args.agentState?.current(id),
+          terminals: () =>
+            [...ctx.sessions.entries()].flatMap(([id, session]) =>
+              session.nativeRequested ? [id] : [],
+            ),
+          viewer: () => desktops.hasViewer() || ctx.agentRuntime?.hasPreviewViewer?.() === true,
+          commandRunning: () => machineCommands.hasWork(),
+          commandRevision: () => machineCommands.activityRevision,
+          backgroundWork: () =>
+            sessionWork(
+              [...ctx.sessions.entries()].map(([sessionId, session]) => {
+                const context = session.harnessContext
+                return {
+                  sessionId,
+                  terminal: session.terminal?.pid,
+                  engine: session.driver?.binding.process.pid,
+                  harness: context && {
+                    executable: context.installation.executable,
+                    home: context.harnessHome?.dir ?? context.roots.state,
+                  },
+                }
+              }),
+            ),
+          workBeyondTurn: async (id) => {
+            const handle = ctx.agentRuntime?.handleFor(id)
+            const deliveries = handle?.heldDeliveries?.()
+            return Boolean(
+              activity.current(id)?.busy ||
+                (deliveries ? deliveries.length : args.deliveriesInFlight?.().has(id)) ||
+                (await handle?.workBeyondTurn?.()) ||
+                (await terminalRuntime?.holdsUnsentSend(id)),
+            )
+          },
+          report: (idle) => discoveryReports.kinds.idleSleepDue.report(idle),
+          stop: () => held.stopForSleep((id, label) => endSessionProcess(ctx, id, label)),
+          save: createSandboxSave({ stageDir: () => stageDirFor(homedir()), conversations }).save,
+        })
+        forgetSleepListener = args.agentState?.onChange((_id, state, replayed) => {
+          if (
+            !replayed &&
+            (state.phase === 'working' ||
+              state.phase === 'compacting' ||
+              state.nativeSubagentCount ||
+              state.awaitingSubagents)
+          )
+            cloudSleep?.reset()
+        })
+      }
     }
     // Making a parked session run again is one machine command this daemon runs (POD-7680).
     const startMaterial = new SessionStartMaterialClient({ send })
     ctx.sessionStartMaterial = startMaterial
+    args.machineCommandKinds?.register(
+      'cloud.projectSetup',
+      projectHookCommand('setup', startMaterial, stateDir()),
+    )
+    args.machineCommandKinds?.register(
+      'cloud.projectResume',
+      projectHookCommand('resume', startMaterial, stateDir()),
+    )
     // Listening for a ChatGPT sign-in's return (POD-8189): its relay waits for the server's
     // acknowledgement and sends again on every new link.
     const chatgptCallbacks = new ChatgptCallbackRelay({ send })
@@ -2598,6 +2721,8 @@ export async function createDaemonHostRuntime(args: {
     args.machineCommandKinds?.register(
       'session.run',
       sessionRunCommand({
+        waitForSandboxSetup: (version, signal) =>
+          waitForSandboxSetup(credentialPorts(ctx), version, signal),
         ensureWorkFolder: async (plan) => {
           const made = await ensureWorkFolder(plan)
           if (made.ok && made.created) await args.refreshCheckouts?.()
@@ -2608,7 +2733,9 @@ export async function createDaemonHostRuntime(args: {
         restateBind: (sessionId, { geometry: _geometry, pictures: _pictures, ...facts }) =>
           sendBind(ctx, { sessionId, ...facts }),
         onOutcome: (listener) => held.onOutcome(listener),
+        onMissing: (id, check) => held.onMissing(id, check),
         placeConversation: (request) => placeConversationHere(ctx, request),
+        conversationGone: (session) => conversationGone(ctx, session),
         startMaterial: (request, signal) => startMaterial.fetch(request, signal),
         settleSkills: (posture, start, signal) =>
           settleSkills(
@@ -2632,7 +2759,7 @@ export async function createDaemonHostRuntime(args: {
           const phase = args.agentState?.current(sessionId)?.phase
           return phase === 'working' || phase === 'compacting'
         },
-        alive: (sessionId) => sessionProcessAlive(sessionId),
+        alive: (sessionId, label) => sessionProcessAlive(sessionId, label),
         release: (sessionId) => held.release(sessionId),
         endProcess: (sessionId, durableLabel) => endSessionProcess(ctx, sessionId, durableLabel),
         sawTransition: async (sessionId, transitionId) =>
@@ -2724,6 +2851,7 @@ export async function createDaemonHostRuntime(args: {
     admitsTargetClaim: (input) => ctx.bindingStore.admitsTargetClaim(input),
     exportConversation: (sessionId, expected) =>
       exportConversationViaDriver(ctx, sessionId, expected),
+    archiveTranscript: contractHost.archiveTranscript,
     exportCwd: (sessionId, root) => exportCwd(ctx, sessionId, root),
     supportsHarness: (agentKind) => harnessSupportsHandoff(agentKind),
     ...(args.refreshCheckouts ? { refreshCheckouts: args.refreshCheckouts } : {}),
@@ -2919,7 +3047,7 @@ export async function createDaemonHostRuntime(args: {
   let currentBindingFacts: BindingConfirmations | undefined
   /** Whether a process of session `id` still runs: its terminal, its
    *  driver's handle, its journalled server process, or its durable host. */
-  const sessionProcessAlive = async (id: SessionId): Promise<boolean> => {
+  const sessionProcessAlive = async (id: SessionId, label?: string): Promise<boolean> => {
     // A headless session's running turn answers through its driver
     // handle below, like every other contract session.
     if (sessions.get(id)?.terminal?.kind === 'headed') return true
@@ -2935,7 +3063,9 @@ export async function createDaemonHostRuntime(args: {
         if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return true
       }
     }
-    return (await durable?.has(sessions.get(id)?.label ?? ctx.durableLabelFor(id))) ?? false
+    return (
+      (await durable?.has(label ?? sessions.get(id)?.label ?? ctx.durableLabelFor(id))) ?? false
+    )
   }
   bindingStore.setSourceProcessProbe(sessionProcessAlive)
   // Quarantined bindings are cleaned up on the daemon's own timer, link or no
@@ -3011,6 +3141,9 @@ export async function createDaemonHostRuntime(args: {
     ctx.chatgptCallbacks?.linkUp()
     // The history backfill's open calls go again, and a pass starts if none runs (POD-9060).
     ctx.chatHistoryCalls?.linkUp()
+    // A git that waits for its login asks again, and the commit identity is read anew (POD-9341).
+    sandboxGitCalls.linkUp()
+    sandboxGit?.linkUp()
     void chatHistory?.linkUp()
     // Tool output bodies waiting since before this link go now (POD-9059).
     void chatBodies?.linkUp()
@@ -3092,7 +3225,13 @@ export async function createDaemonHostRuntime(args: {
     metricsSampling.close()
     hibernation?.close()
     keepAwake?.close()
+    cloudSleep?.close()
+    forgetSleepListener?.()
     chatHistory?.close()
+    unregisterSandboxGit?.()
+    sandboxGitCalls.close()
+    useSandboxGit(undefined)
+    await sandboxGit?.close().catch(() => {})
     chatBodies?.close()
     activity.close()
     if (uploadsGcTimer) clearInterval(uploadsGcTimer)

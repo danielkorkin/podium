@@ -23,6 +23,7 @@ import {
 } from '@podium/protocol/daemon'
 import { fixtureWriteScope } from '@podium/sync/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { spawnPromptMessageId } from '../../message-ids'
 import { reportToServer } from '../../test-support/machine-reports'
 import { openParkCommands } from '../../test-support/park-commands'
 import { seedRows } from '../../test-support/seed-rows'
@@ -150,6 +151,61 @@ describe('a resume is one session.run command', () => {
     const command = await nextRunCommand(o.daemon, id)
     expect((command.body as SessionRunCommandBody).setup).toBeDefined()
     expect(await statusOf(o, id)).toBe('starting')
+  })
+
+  it.each([
+    'sleep-run',
+    'lost-terminal',
+  ])('restores a sandbox task before its first conversation on %s', async (wake) => {
+    const o = await makeOracle({ runSessionRuns: false })
+    await o.store.cloudMachines.insert({
+      machineId: o.machineId,
+      size: 'medium',
+      purpose: 'sandbox',
+      provider: null,
+      madeForIssueId: null,
+      createdByUserId: await firstAdminMemberId(o.store),
+      createdAt: new Date().toISOString(),
+    })
+    const { sessionId: id } = await o.reg.live.sessions.createSession({
+      agentKind: 'opencode',
+      machineId: o.machineId,
+      cwd: '/p',
+      initialPrompt: 'do the task',
+    })
+    const first = await nextRunCommand(o.daemon, id)
+    // The creation prompt reached the old TUI but was never observed in
+    // history. Its ledger row survives the unconfirmed delivery.
+    const promptId = spawnPromptMessageId(id)
+    expect(await o.store.sync.listQueuedMessages(id)).toMatchObject([
+      { id: promptId, text: 'do the task' },
+    ])
+    await o.store.sync.deleteQueuedMessage(promptId)
+    await o.store.messages.markUnknown(fixtureWriteScope(), promptId, id)
+    await completeRun(o.reg, o.machineId, o.daemon, first)
+    await waitFor(async () => (await statusOf(o, id)) === 'live', 'the first process to bind')
+    o.daemon.length = 0
+    if (wake === 'sleep-run') {
+      await createRunCommand(o.store, {
+        id: `session-run:${id}:sleep:1`,
+        sessionId: id,
+        machineId: o.machineId,
+        cwd: '/p',
+        wish: { origin: 'request' },
+      })
+    } else {
+      await reportToServer(o.reg, o.machineId, 'sessionEnded', {
+        sessionId: id,
+        end: { kind: 'recovery-failed', reason: 'session not found' },
+      })
+    }
+    const body = (await nextRunCommand(o.daemon, id)).body as SessionRunCommandBody
+    expect(body.setup?.spawn.agentKind).toBe('opencode')
+    expect(body.setup?.attachOnly).toBeUndefined()
+    expect(body.setup?.spawn.resume).toBeUndefined()
+    expect(await o.store.sync.listQueuedMessages(id)).toMatchObject([
+      { id: promptId, sourceMessageId: promptId, text: 'do the task', attempts: 0 },
+    ])
   })
 
   it('a failure before the daemon held the session puts the row back as it was', async () => {

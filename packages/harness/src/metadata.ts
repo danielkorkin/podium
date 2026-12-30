@@ -133,6 +133,8 @@ export {
   harnessPremintsHeadlessResumeId,
   harnessRequiresExclusiveInteractiveResume,
   harnessResumeKind,
+  harnessSandboxCopy,
+  harnessSandboxLogin,
   harnessSupportsCredentialPropagation,
   harnessSupportsEffort,
   harnessSupportsHandoff,
@@ -146,7 +148,6 @@ export {
   isServerFamilyResumeKind,
   transcriptRecordMapperFor,
 } from './registry.js'
-
 export {
   isCommandWrapperText,
   isGenericClaudeTitle,
@@ -154,3 +155,4 @@ export {
   stableSessionTitle,
   stripSpinnerFrame,
 } from './session-title'
+export { matchesRelocatedConversation } from './store/file-chain.js'

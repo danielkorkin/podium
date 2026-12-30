@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { asWorkspaceId } from '@podium/model'
 import type { SQL } from 'drizzle-orm'
 import { AgentProfilesRepository } from '../store/agent-profiles'
+import { AssistantConnectionsRepository } from '../store/assistant-connections'
 import { CheckoutsRepository } from '../store/checkouts'
 import { CloudMachinesRepository } from '../store/cloud-machines'
 import { CredentialsRepository } from '../store/credentials'
@@ -72,6 +73,7 @@ export interface PeopleStoreSlice {
   readonly settingsAudit: SettingsAuditRepository
   readonly agentProfiles: AgentProfilesRepository
   readonly savedPrompts: SavedPromptsRepository
+  readonly assistantConnections: AssistantConnectionsRepository
   readonly identityUpgrade: IdentityUpgradeRepository
   /** The sessions repository, for the session rows the group's reads resolve. */
   readonly sessions: SessionsRepository
@@ -128,6 +130,7 @@ function repositoriesOver(queries: SliceStore['queries'], tableWrites: TableWrit
     settingsAudit: new SettingsAuditRepository(queries),
     agentProfiles: new AgentProfilesRepository(queries),
     savedPrompts: new SavedPromptsRepository(queries),
+    assistantConnections: new AssistantConnectionsRepository(queries),
     identityUpgrade: new IdentityUpgradeRepository(queries),
     sessions: new SessionsRepository(queries),
   }
@@ -177,6 +180,7 @@ function sliceOver(slice: SliceStore): PeopleStoreSlice {
     settingsAudit: drained(repositories.settingsAudit),
     agentProfiles: drained(repositories.agentProfiles),
     savedPrompts: drained(repositories.savedPrompts),
+    assistantConnections: drained(repositories.assistantConnections),
     identityUpgrade: drained(repositories.identityUpgrade),
     sessions: drained(repositories.sessions),
     tableWrites,

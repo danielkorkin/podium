@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@podium/model'
@@ -154,7 +154,7 @@ describe('Unix socket byte budget', () => {
   it('names the instance and both limits of the platform when a socket still cannot fit', () => {
     const path = `/tmp/${'x'.repeat(104)}`
     expect(() => assertUnixSocketPath(path, 'blue', 'a test socket', 'linux')).toThrow(
-      /instance 'blue'.*109-byte.*Linux sun_path \(108 bytes.*107 pathname bytes/,
+      /instance 'blue'.*109-byte.*Linux.*108 bytes.*107 pathname bytes/,
     )
     const fitsLinuxOnly = 'x'.repeat(104)
     expect(() =>
@@ -164,6 +164,16 @@ describe('Unix socket byte budget', () => {
       /instance 'blue'.*104-byte.*macOS sun_path \(104 bytes.*103 pathname bytes/,
     )
     expect(() => assertUnixSocketPath(path, 'blue', 'a test pipe', 'win32')).not.toThrow()
+  })
+
+  it('holds macOS to its own limit of 103 bytes, and Windows to none', () => {
+    const at = (bytes: number) => `/tmp/${'x'.repeat(bytes - 5)}`
+    const check = (bytes: number, platform: NodeJS.Platform) => () =>
+      assertUnixSocketPath(at(bytes), 'blue', 'a test socket', platform)
+    expect(check(103, 'darwin')).not.toThrow()
+    expect(check(104, 'darwin')).toThrow(/104-byte.*macOS.*104 bytes.*103 pathname bytes/)
+    expect(check(107, 'linux')).not.toThrow()
+    expect(check(300, 'win32')).not.toThrow()
   })
 })
 

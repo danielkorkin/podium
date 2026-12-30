@@ -673,6 +673,12 @@ export const IMPLIED_JOB_CASES = {
     where: `(history_state IS NULL OR history_state = 'none') AND deleted_at IS NULL`,
     key: `''`,
   },
+  // Tasks still under an assistant's old home issue (POD-9313).
+  'assistant-connections.lift-home-tasks': {
+    from: 'assistant_connections',
+    where: `home_issue_id <> '' AND home_retired_at IS NULL`,
+    key: `''`,
+  },
   'issues.finish-landing': {
     from: 'issues',
     where: 'landed_at IS NOT NULL AND deleted_at IS NULL AND closed_at IS NULL',
@@ -817,6 +823,12 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
   'machines.diagnostic': 'asked for by a person, for a connected machine',
   'credentials.chatgpt-renew':
     'asked for by the login keeper when a session needs a fresh ChatGPT login',
+  'assistant-connections.ended':
+    "tells the SOURCE's platform to delete an ended assistant connection's tokens; no token comes along, and every moved connection is made again by a new sign-in",
+  'assistant-connections.alert':
+    'tells an assistant about a turn at the moment it ends; old turns are not told again, and every moved connection is made again by a new sign-in',
+  'assistant-connections.recheck-replies':
+    "takes back an assistant's replies a machine of the SOURCE holds; every moved connection is made again by a new sign-in, and a reply still queued is checked again before it is handed over",
   'members.access-follow-up': "follows a change of a member's access, made on the new home",
   'notify.attention-push': 'a notice at the moment of an event; old events are not notified again',
   'apple-push.alert-retry':
@@ -829,6 +841,18 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
   // not: so nothing is scheduled. The cost is a wait saved before the move, which is not kept.
   'sessions.after-limit':
     "sends one 'continue' or starts one session, so only one home may hold it; the choice is only in the source's job row, which stays there and does not run while the source is suspended. On the new home the session shows its stop and the offer again, to choose anew",
+  'cloud-sandbox-end':
+    'looks who still uses a sandbox (POD-9333); the new home asks for every sandbox in its own reconcile',
+  'cloud-sandbox-return-told':
+    'tells once that a deleted sandbox came back (POD-9333); its saves travel, and its next return tells again',
+  'cloud.agent-branch-told':
+    "tells about an agent's own branch (POD-9345); the branch and its save travel, and its next step tells again",
+  'machines.sandbox-login':
+    "the copy of a login in one sandbox (POD-9336); a session's start there asks for it, and the job row then renews it",
+  'machines.setup-refresh':
+    "reads a member's own agent setup again (POD-9347) when their machine connects or their switch changes, both made on the new home",
+  'machines.setup-install':
+    "writes a member's agent setup into one sandbox (POD-9347), asked for when that sandbox connects to the new home",
   // Nothing in a package for them to do.
   'secrets.seal': 'the exporter refuses a secret in plain text, so an import has none to seal',
   'vault.rewrap': "the importer wraps the vault key with this server's current key itself",

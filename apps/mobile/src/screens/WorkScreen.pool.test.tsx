@@ -14,6 +14,7 @@ import {
   rowKey,
 } from '@podium/client-core/replica'
 import type { ClientRuntime } from '@podium/client-core/runtime-root'
+import { LOADING } from '@podium/client-graph/loading'
 import type { MobxPool } from '@podium/client-graph/pool'
 import { worklistView } from '@podium/client-graph/worklist/view-model'
 import { asIssueId, asSessionId, isSortKey, issueDepId, sortKeyBetween } from '@podium/model'
@@ -42,6 +43,7 @@ const state = vi.hoisted(() => ({
 const router = vi.hoisted(() => ({
   push: vi.fn(),
   back: vi.fn(),
+  canGoBack: () => true,
   replace: vi.fn(),
   setParams: vi.fn(),
 }))
@@ -182,6 +184,8 @@ vi.mock('../components/Screen', () => ({
   ),
 }))
 vi.mock('../components/LaunchPlaceholders', () => ({
+  ListControlsSkeleton: () => null,
+  TasksSkeleton: () => null,
   BootstrapCrossfade: ({ resolved, children }: { resolved: boolean; children: ReactNode }) => (
     <div data-resolved={resolved}>{children}</div>
   ),
@@ -516,6 +520,16 @@ function output(container: HTMLElement) {
 }
 /** Native paint can request inputs beyond the list's placement inputs.
  * Settle the real batched loader before comparing display or publication. */
+/** The notices attach after the first screen is up, and each session and row
+ * then reads its own once. A busy machine let that land inside a metered click,
+ * which charged the click for the rest of the app's start. */
+async function startupSettled() {
+  await waitFor(
+    () => expect(state.pool!.row('noticeSession', 'phone-click-session-0')).not.toBe(LOADING),
+    { timeout: 30_000 },
+  )
+  await drainNativeLoads()
+}
 async function drainNativeLoads() {
   for (let turn = 0; turn < 100; turn++) {
     let loaded = 0
@@ -576,7 +590,7 @@ describe('mobile WorkScreen pool consumer', () => {
         ...corpus,
         sessions: [...corpus.sessions, ...history],
       })
-      await drainNativeLoads()
+      await startupSettled()
       const pool = state.pool!
       let rowReads = 0
       let archivedReads = 0
@@ -648,7 +662,7 @@ describe('mobile WorkScreen pool consumer', () => {
       let rowReads = 0
       const corpus = clickCorpus(scale)
       const { view } = await mount(scale, corpus)
-      await drainNativeLoads()
+      await startupSettled()
       const pool = state.pool!
       const originalRow = pool.row
       const original = originalRow.bind(pool)
@@ -731,7 +745,7 @@ describe('mobile WorkScreen pool consumer', () => {
         expect(screen.getByLabelText(/^Project, /)).toBeTruthy()
         await click(
           'close launch choices',
-          () => fireEvent.click(screen.getByLabelText('Cancel')),
+          () => fireEvent.click(screen.getByLabelText('Close')),
           () => waitFor(() => expect(screen.queryByTestId('compose-body')).toBeNull()),
         )
       } finally {

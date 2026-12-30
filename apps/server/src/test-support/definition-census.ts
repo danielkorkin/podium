@@ -202,6 +202,7 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/workflows.ts:runsOfIds', SIZES],
   ['apps/server/src/store/workflows.ts:stepsOfRuns', SIZES],
   ['apps/server/src/store/workflows.ts:assignedSessionsOfRuns', SIZES],
+  ['apps/server/src/store/events.ts:relocateCheckpoints', SIZES],
   ['apps/server/src/store/events.ts:subscriptionsOfIds', SIZES],
   ['apps/server/src/store/checkouts.ts:checkoutsOfMachines', SIZES],
   ['apps/server/src/store/cloud-machines.ts:byMachines', SIZES],
@@ -281,6 +282,17 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/checkouts.ts:insertLost', [1, 4, 512]],
   ['apps/server/src/store/checkouts.ts:deleteLost', [1, 4, 512]],
   ['apps/server/src/store/users.ts:accountsByIds', SIZES],
+  ['apps/server/src/store/assistant-connections.ts:connectionNames', SIZES],
+  [
+    'apps/server/src/store/issue-listings.ts:taskListing',
+    [
+      '1,open,plain',
+      '4,open,createdBy+text+updatedSince+after',
+      '4,closed,after',
+      '4,any,updatedSince+after',
+      '512,closed,createdBy',
+    ],
+  ],
   ['apps/server/src/store/issues.ts:worktreeOwnersOf', SIZES],
   ['apps/server/src/store/issues.ts:liveWorktreesOnMachines', SIZES],
   ['apps/server/src/store/issues.ts:issueClosureRowsOf', SIZES],
@@ -299,6 +311,7 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   // A flight deck's seat columns, provenance, children and open asks (POD-7431).
   ['apps/server/src/store/sessions.ts:seatFactsOfIssueIds', SIZES],
   ['apps/server/src/store/sessions.ts:seatFactsOfIds', SIZES],
+  ['apps/server/src/store/sessions.ts:agentActivityOfIds', SIZES],
   ['apps/server/src/store/sessions.ts:seatFactsOfResumeValues', SIZES],
   ['apps/server/src/store/issues.ts:liveIssuesStartedBy', SIZES],
   ['apps/server/src/store/issues.ts:liveUnarchivedChildRows', SIZES],
@@ -438,6 +451,7 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/messages.ts:waitingAddressPage', ['start', 'after']],
   ['apps/server/src/store/messages.ts:wakeCooldownsOf', SIZES],
   ['apps/server/src/store/messages.ts:pendingDeliveredToPage', ['start', 'after']],
+  ['apps/server/src/store/messages.ts:delegationInStatusPage', ['start', 'after']],
   ['packages/sync/src/adapters/sqlite/sync-repository.ts:insertChangeRows', SIZES],
   ['packages/sync/src/adapters/sqlite/sync-repository.ts:upsertAccessMoves', SIZES],
   // POD-7766: the visibility heal's last move of every member held by a process.

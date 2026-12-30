@@ -571,7 +571,7 @@ export function createOpencodeEngineHost(deps: OpencodeEngineHostDeps): Opencode
     label: string,
     session: EngineAttachment,
   ): Promise<HeldEngine | undefined> {
-    let welcome
+    let welcome: Awaited<EngineAttachment['ready']>
     try {
       welcome = await session.ready
     } catch (err) {

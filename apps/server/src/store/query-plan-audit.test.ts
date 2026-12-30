@@ -149,6 +149,7 @@ const SMALL_TABLES: ReadonlyMap<string, string> = new Map([
   ],
   ['automations', 'Schedules people define by hand; a handful per person.'],
   ['machines', 'The fleet: one row per enrolled machine.'],
+  ['cloud_machines', 'The cloud part of the fleet: one row per cloud machine.'],
   [
     'machine_links',
     "One row per machine with a live daemon link, deleted when the link ends (POD-8030): the fleet's size.",
@@ -214,6 +215,18 @@ const MIN_MAX_SEEK =
   'reads the one entry at that end of the workspace (measured on a million rows: 4 µs a call, ' +
   'against 43 ms for a read of the whole workspace). The plan names only the workspace (POD-7024).'
 const ALLOWLIST: ReadonlyMap<string, string> = new Map([
+  [
+    'apps/server/src/store/cloud-machines.ts:previousStart',
+    "One task's matching sandboxes in the workspace fleet, newest first. Each candidate checks for a separate checkout by the agent_branches machine index.",
+  ],
+  [
+    'apps/server/src/store/cloud-machines.ts:oldestUnused',
+    "The provider's sleeping, saved disks in the workspace fleet, ordered by when they went unused. Checks by machine exclude current tasks, sessions and incomplete saves. Only open moves can claim a target.",
+  ],
+  [
+    'apps/server/src/store/machine-moves.ts:incoming',
+    "Whether a move towards this machine is still open: reads the workspace's open moves through machine_moves_open_session, which holds no ended move, and stops at the first. A handful at most: one per session being moved right now.",
+  ],
   [
     'apps/server/src/store/workspace-package.ts:pageRows',
     "The workspace package exporter/importer's bounded keyset page (POD-9039): at most PACKAGE_PAGE (500) rows of one workspace in its primary-key order, first page or after the last key. Only an explicit export/import runs it; the workspace prefix is the page's own range.",
@@ -318,6 +331,12 @@ const ALLOWLIST: ReadonlyMap<string, string> = new Map([
     "The ChatGPT sign-in attempt expiry job's next due time (POD-7999): ORDER BY delete_at LIMIT 1 " +
       'along idx_chatgpt_sign_in_attempts_delete (workspace_id, delete_at) reads the first entry ' +
       'of the workspace, in index order, and stops; no sort.',
+  ],
+  [
+    'apps/server/src/store/machine-pairing-codes.ts:savedCodes',
+    "The unused codes of one cloud machine's enrollment (POD-9344): the workspace's saved pairing " +
+      'codes, at most ten minutes of them at five mints a minute and member, read along the ' +
+      'expiry index when the control plane enrolls a machine it made.',
   ],
   [
     'apps/server/src/store/machine-pairing-codes.ts:earliestExpiry',
@@ -617,8 +636,16 @@ const WHOLE_TABLE_READS: ReadonlyMap<string, string> = new Map([
     "The cloudMachine record builder streams the workspace's cloud machines during client bootstrap, and the reconcile job reads them every five minutes in a workspace that has one (POD-8516). A handful of rows per member; server startup never reads them.",
   ],
   [
+    'apps/server/src/store/assistant-connections.ts:connectionWithHome',
+    'The one-time job that lifts the tasks of older assistant connections out of their home issue (POD-9313), until 2027-03: one row per run, from a table with a handful of rows per workspace, never on a request.',
+  ],
+  [
     'apps/server/src/store/issue-listings.ts:issueListing',
     "Whole-table read (POD-6172): an unpaged issue listing reads every issue in its scope (one repository by its index, or all of them) and sorts it; it replaces the issue map's scan of every issue (POD-6191), and paging with a cursor bounds it.",
+  ],
+  [
+    'apps/server/src/store/issue-listings.ts:taskListing',
+    "An outside assistant's task list, read for one request of its person, never at server startup or per write (POD-9313, POD-9404): the tasks of the repositories they allowed, by the repository index, sorted by what needs them and by the last activity of a task or its agents, which no index holds. Each task costs seeks in its own sessions. Bounded by those repositories' open tasks, closed ones only when asked for.",
   ],
   [
     'apps/server/src/store/issue-listings.ts:issueCountGroups',
@@ -2068,8 +2095,9 @@ describe('POD-7034 — every statement under the operator statistics', () => {
     // Only the indexes dev/mw added after the capture are completed (POD-7118), and
     // the change log's covering names index (POD-7981), the machine-link primary key,
     // the conversation machine/epoch index (POD-8013), and the chat history pending
-    // partial index (POD-9060).
-    expect(completed).toBeLessThan(19)
+    // partial index (POD-9060), and who created an issue and a cloud machine's task (POD-9313,
+    // POD-9323).
+    expect(completed).toBeLessThan(21)
   })
 
   it(

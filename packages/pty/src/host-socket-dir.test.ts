@@ -159,7 +159,7 @@ describe.skipIf(process.platform === 'win32')('a socket path too long for its ro
         rows: 24,
         env: { PODIUM_INSTANCE: 'staging' },
       }),
-    ).rejects.toThrow(/refusing to put a session socket/)
+    ).rejects.toThrow(/is not a private directory of this user/)
   })
 
   it('does not move an explicit PODIUM_HOST_SOCKET_DIR', () => {
@@ -167,6 +167,51 @@ describe.skipIf(process.platform === 'win32')('a socket path too long for its ro
     const dir = join(root, 'e'.repeat(60))
     expect(hostSocketPath(label, { ...e, PODIUM_HOST_SOCKET_DIR: dir })).toBe(
       join(dir, 'staging', `${label}.sock`),
+    )
+  })
+})
+
+/**
+ * POD-9269: a socket that is too long below the state directory gets a short directory of its
+ * own; one that fits is where it always was. macOS has no user runtime directory and the lower
+ * limit, 103 bytes. The bindings themselves: `host-long-instance.integration.test.ts`.
+ */
+describe('a host socket path that is too long for the platform', () => {
+  const saved = process.env.XDG_RUNTIME_DIR
+  afterEach(() => {
+    if (saved === undefined) delete process.env.XDG_RUNTIME_DIR
+    else process.env.XDG_RUNTIME_DIR = saved
+  })
+  const env = { PODIUM_INSTANCE: 'blue' }
+  /** A label whose path below the preferred directory has exactly `bytes` bytes. */
+  const labelFor = (bytes: number) =>
+    'l'.repeat(bytes - Buffer.byteLength(join(hostSocketDir(env), '.sock')))
+
+  it.each([
+    ['linux', 107],
+    ['darwin', 103],
+  ] as const)('on %s stays up to %i bytes and moves alone past that', (platform, limit) => {
+    process.env.XDG_RUNTIME_DIR = '/run/user/1000'
+    const fits = labelFor(limit)
+    expect(hostSocketPath(fits, env, platform)).toBe(join(hostSocketDir(env), `${fits}.sock`))
+    const long = labelFor(limit + 1)
+    const moved = hostSocketPath(long, env, platform)
+    expect(moved).toMatch(/^\/tmp\/pd-[A-Za-z0-9_-]{10}\/hosts\/l+\.sock$/)
+  })
+
+  it('fits the longest label of any instance on both platforms', () => {
+    for (const id of ['blue', 'i'.repeat(17), 'i'.repeat(32)]) {
+      process.env.XDG_RUNTIME_DIR = `/tmp/${'deep/'.repeat(20)}`
+      const label = longestDurableLabelFor(durableInstanceComponent(id))
+      const path = hostSocketPath(label, { PODIUM_INSTANCE: id }, 'darwin')
+      expect(unixSocketPathFits(path, 'darwin'), path).toBe(true)
+    }
+  })
+
+  it('leaves an explicit PODIUM_HOST_SOCKET_DIR alone', () => {
+    const root = `/tmp/${'d'.repeat(100)}`
+    expect(hostSocketPath('x', { ...env, PODIUM_HOST_SOCKET_DIR: root }, 'darwin')).toBe(
+      `${root}/blue/x.sock`,
     )
   })
 })

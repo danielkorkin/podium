@@ -22,22 +22,35 @@
  *      ends `failed` `clone` with git's last 32 KB. On success the origin and the head are read
  *      from the clone's own config. The marker goes last.
  *
+ * IN A CLOUD SANDBOX (`sandbox: true`, POD-9341) the clone always goes over https with git's logins
+ * from Podium: a `git@` or `ssh://` address is turned into its https form, a GitHub repository is
+ * cloned by its address, and nothing needs to be signed in. A clone that failed because no source
+ * had a login ends `failed` `no-git-access`, its `error` the sentence that names what to connect.
+ *
  * AFTER A DAEMON RESTART (`onRestart: { check }`), one of three answers, and a folder this command
  * did not make is never removed:
  *  - a complete clone of the repository at the folder → `succeeded` with its result;
  *  - this command's marker is there and the folder is partial → the folder the command made is
  *    removed, then the marker, and it ends `failed` `interrupted` (the person asks again);
  *  - no folder (with or without the marker) → `failed` `not-started`: nothing was made.
+ * In a sandbox nobody is there to ask again, and a new one restarts within its first seconds to
+ * update itself: there, the last two clone again from the start instead, up to three times.
+ * There a managed clone also grows under a name of its own beside the folder and takes the
+ * folder's name when it is whole. A fresh cloud disk refuses files for some seconds in a folder
+ * made again under the name of one just removed, and the git of the daemon before may still run.
  * A folder that is there with no marker and is not a clone of the repository is the answer (b)
  * of the run that crashed: `failed` `exists`, untouched.
  */
 import { type ChildProcess, spawn } from 'node:child_process'
-import { lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
-import { normalizeOriginUrl } from '@podium/model'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { httpsOriginUrl, normalizeOriginUrl } from '@podium/model'
 import type { GitHubCliStatusWire } from '@podium/protocol'
 import {
+  MACHINE_COMMAND_PROGRESS_MIN_GAP_MS,
   MANAGED_CLONES_FOLDER,
   RepoCloneCommandBody,
   type RepoCloneCommandResult,
@@ -47,6 +60,7 @@ import { cutGitOutput } from '../git/output'
 import { RepoBusyError, type RepoLockOptions, withWorktreePathLock } from '../git/repo-lock'
 import { type GitRunner, runGit } from '../git/run-git'
 import { githubCliStatus } from '../github-cli'
+import { currentSandboxGit, type SandboxGit } from '../sandbox-git/sandbox-git'
 import {
   type CommandCheckOutcome,
   type CommandKindDefinition,
@@ -77,7 +91,11 @@ export interface CloneChildResult {
 export type CloneSpawn = (
   file: string,
   argv: readonly string[],
-  options: { readonly cwd: string; readonly signal: AbortSignal },
+  options: {
+    readonly cwd: string
+    readonly signal: AbortSignal
+    readonly onStderr?: (chunk: string) => void
+  },
 ) => Promise<CloneChildResult>
 
 export interface RepoCloneCommandDeps {
@@ -87,6 +105,8 @@ export interface RepoCloneCommandDeps {
   readonly homeDir?: () => string
   /** The clone's own limit; 30 minutes. */
   readonly limitMs?: number
+  /** How long a sandbox waits before each clone after a restart ({@link AGAIN}). */
+  readonly againMs?: number
   /** A signal that aborts after `ms`: `AbortSignal.timeout` by default (a test's clock). */
   readonly limit?: (ms: number) => AbortSignal
   /** The programs: `git` and `gh` on the PATH by default. */
@@ -97,14 +117,28 @@ export interface RepoCloneCommandDeps {
   readonly spawnClone?: CloneSpawn
   /** The git that reads the folder (origin, head, status). */
   readonly git?: GitRunner
+  /** This machine's git as a cloud sandbox's (POD-9341). */
+  readonly sandboxGit?: () => SandboxClone | undefined
   /** The folder lock's wait (60 s). */
   readonly lock?: RepoLockOptions
 }
+
+/** How often a sandbox clones after a restart that cut its clone off. */
+const AGAIN = 3
+
+/** What a clone in a cloud sandbox needs of its git set-up (`sandbox-git/sandbox-git.ts`). */
+export type SandboxClone = Pick<SandboxGit, 'cloneAddress' | 'configPath' | 'refusalFor'>
+
+/** The address a sandbox clones: a GitHub repository by its https address. */
+const sandboxOrigin = (repository: RepoCloneCommandBody['repository']): string =>
+  'github' in repository ? `https://github.com/${repository.github}.git` : repository.originUrl
 
 /** A marker: this command made (or was about to make) `destination`. */
 interface CloneMarker {
   readonly commandId: string
   readonly destination: string
+  /** Where the clone grows, when that is not `destination` itself. */
+  readonly growsAt?: string
   readonly existedBefore: false
 }
 
@@ -129,6 +163,13 @@ const githubKey = (repository: string): string => `github.com/${repository}`.toL
 
 /** Whether `origin` (a clone's `remote.origin.url`) is the body's repository. */
 export function sameRepository(body: RepoCloneCommandBody, origin: string): boolean {
+  if (body.sandbox && 'originUrl' in body.repository) {
+    // A sandbox's clone holds the https form of the address it was asked for.
+    const asked = httpsOriginUrl(body.repository.originUrl)
+    if (asked !== undefined) {
+      return normalizeOriginUrl(httpsOriginUrl(origin)) === normalizeOriginUrl(asked)
+    }
+  }
   const found = normalizeOriginUrl(origin)
   if (found === '') return false
   if ('github' in body.repository) return found.toLowerCase() === githubKey(body.repository.github)
@@ -171,7 +212,7 @@ export const spawnCloneChild: CloneSpawn = (file, argv, options) =>
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
         windowsHide: true,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
+        env: { ...process.env, LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
       })
     } catch (error) {
       resolve({ code: null, output: error instanceof Error ? error.message : String(error) })
@@ -183,7 +224,10 @@ export const spawnCloneChild: CloneSpawn = (file, argv, options) =>
       if (output.length > OUTPUT_KEEP_BYTES) output = output.slice(-OUTPUT_KEEP_BYTES)
     }
     child.stdout?.on('data', keep)
-    child.stderr?.on('data', keep)
+    child.stderr?.on('data', (chunk: Buffer) => {
+      keep(chunk)
+      options.onStderr?.(chunk.toString('utf8'))
+    })
     const onAbort = () => killGroup(child)
     options.signal.addEventListener('abort', onAbort, { once: true })
     let settled = false
@@ -197,18 +241,49 @@ export const spawnCloneChild: CloneSpawn = (file, argv, options) =>
     child.on('close', (code) => finish(code))
   })
 
+/** Git redraws progress with CR, sometimes across pipe reads. Only a fixed step and its
+ * percentage leave this process. Sample after five seconds, then at the link's own cadence. */
+function cloneProgress(context: CommandRunContext) {
+  let partial = ''
+  let stage = 'waiting'
+  let percent: number | undefined
+  const report = () => {
+    context.progress(stage, percent)
+    timer = setTimeout(report, MACHINE_COMMAND_PROGRESS_MIN_GAP_MS)
+  }
+  let timer = setTimeout(report, 5000)
+  return {
+    onStderr(chunk: string) {
+      const lines = (partial + chunk).split(/[\r\n]/)
+      partial = lines.pop()?.slice(-256) ?? ''
+      for (const line of lines) {
+        const match =
+          /^(?:remote: )?(Counting objects|Compressing objects|Receiving objects|Resolving deltas|Updating files):\s*(\d{1,2}|100)%/.exec(
+            line,
+          )
+        if (!match?.[1]) continue
+        stage = match[1].slice(0, match[1].indexOf(' ')).toLowerCase()
+        percent = Number(match[2])
+      }
+    },
+    close: () => clearTimeout(timer),
+  }
+}
+
 export function repoCloneCommand(
   deps: RepoCloneCommandDeps = {},
 ): CommandKindDefinition<RepoCloneCommandBody> {
   const markersDir = () => join((deps.stateDir ?? stateDir)(), COMMAND_MARKERS_FOLDER)
   const home = deps.homeDir ?? defaultHome
   const limitMs = deps.limitMs ?? REPO_CLONE_LIMIT_MS
+  const againMs = deps.againMs ?? 3_000
   const limitSignal = deps.limit ?? ((ms: number) => AbortSignal.timeout(ms))
   const gitBin = deps.bins?.git ?? 'git'
   const ghBin = deps.bins?.gh ?? 'gh'
   const signedIn = deps.githubStatus ?? (() => githubCliStatus())
   const spawnClone = deps.spawnClone ?? spawnCloneChild
   const git = deps.git ?? runGit
+  const sandboxGit = deps.sandboxGit ?? currentSandboxGit
 
   const markerPath = (commandId: string) => join(markersDir(), markerName(commandId))
 
@@ -221,9 +296,18 @@ export function repoCloneCommand(
     }
   }
 
-  const writeMarker = async (commandId: string, destination: string): Promise<void> => {
+  const writeMarker = async (
+    commandId: string,
+    destination: string,
+    growsAt: string,
+  ): Promise<void> => {
     await mkdir(markersDir(), { recursive: true, mode: 0o700 })
-    const marker: CloneMarker = { commandId, destination, existedBefore: false }
+    const marker: CloneMarker = {
+      commandId,
+      destination,
+      ...(growsAt === destination ? {} : { growsAt }),
+      existedBefore: false,
+    }
     await writeFile(markerPath(commandId), `${JSON.stringify(marker)}\n`, { mode: 0o600 })
   }
 
@@ -279,6 +363,36 @@ export function repoCloneCommand(
     ...(result === undefined ? {} : { result }),
   })
 
+  /** Whether the clone grows under a name of its own first: see the header. */
+  const growsApart = (body: RepoCloneCommandBody): boolean =>
+    body.sandbox === true && 'managed' in body.destination
+
+  /** A name beside `path` that nothing had before. */
+  const unusedName = (path: string): string => `${path}.unfinished-${randomUUID().slice(0, 8)}`
+
+  /** Best effort: what a clone left under a name nobody reads. */
+  const discard = async (path: string): Promise<void> => {
+    await rm(path, { recursive: true, force: true }).catch(() => undefined)
+  }
+
+  /**
+   * A clone that never finished, in the folder only Podium names in a sandbox: gone, so another can
+   * take its place. Git writes the index last; a repository that has one was used, and stays. An
+   * empty folder holds nothing to keep.
+   */
+  const clearUnfinished = async (path: string): Promise<boolean> => {
+    const names = await readdir(path).catch(() => undefined)
+    if (names === undefined) return false
+    if (names.length > 0) {
+      if (!names.includes('.git') || (await present(join(path, '.git', 'index')))) return false
+    }
+    // Moved first: what may still write to it, or delete it, no longer meets the next clone.
+    const aside = unusedName(path)
+    await rename(path, aside)
+    await discard(aside)
+    return true
+  }
+
   /** The folder as it is, judged before anything is made: (a), (b), or `undefined` to go on. */
   const judgeExisting = async (
     body: RepoCloneCommandBody,
@@ -298,9 +412,16 @@ export function repoCloneCommand(
     path: string,
     context: CommandRunContext,
   ): Promise<CommandRunOutcome> => {
-    const existing = await judgeExisting(body, path)
+    let existing = await judgeExisting(body, path)
+    const apart = growsApart(body)
+    if (existing?.state === 'failed' && apart) {
+      if (await clearUnfinished(path)) existing = undefined
+    }
     if (existing !== undefined) return existing
-    if ('github' in body.repository) {
+    // In a cloud sandbox git asks Podium for each login (POD-9341): over https, never `gh`'s own.
+    const sandbox = body.sandbox ? sandboxGit() : undefined
+    const address = await sandbox?.cloneAddress(sandboxOrigin(body.repository))
+    if ('github' in body.repository && sandbox === undefined) {
       const status = await signedIn()
       if (status.state !== 'ready') {
         return failed('not-signed-in', {
@@ -314,10 +435,11 @@ export function repoCloneCommand(
     if (context.signal.aborted) return { state: 'cancelled' }
     const parent = dirname(path)
     await mkdir(parent, { recursive: true, mode: 0o700 })
+    let growsAt = apart ? unusedName(path) : path
     // The marker first: a restart from here on finds it, and nothing else names the folder ours.
-    await writeMarker(context.commandId, path)
+    await writeMarker(context.commandId, path, growsAt)
     try {
-      await mkdir(path, { mode: 0o700 })
+      await mkdir(growsAt, { mode: 0o700 })
     } catch (error) {
       await removeMarker(context.commandId)
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return failed('exists', { path })
@@ -325,13 +447,65 @@ export function repoCloneCommand(
     }
     const limit = limitSignal(limitMs)
     const stop = AbortSignal.any([context.signal, limit])
-    const [file, argv] =
-      'github' in body.repository
-        ? [ghBin, ['repo', 'clone', body.repository.github, path]]
-        : [gitBin, ['clone', '--', body.repository.originUrl, path]]
-    const ran = await spawnClone(file, argv, { cwd: parent, signal: stop })
+    const startedAt = Date.now()
+    const options = { cwd: parent, signal: stop }
+    let ran: CloneChildResult
+    if (sandbox && address) {
+      // Keep every remote ref and the commit graph for branch transfer. Git fetches the
+      // checkout's blobs in one batch, then uses the sandbox's global helper on demand.
+      let filter = true
+      let branch = body.checkoutBranch
+      const progress = cloneProgress(context)
+      try {
+        for (;;) {
+          ran = await spawnClone(
+            gitBin,
+            [
+              '-c',
+              `include.path=${sandbox.configPath}`,
+              'clone',
+              '--progress',
+              ...(filter ? ['--filter=blob:none'] : []),
+              ...(branch ? ['--branch', branch] : []),
+              '--',
+              address,
+              growsAt,
+            ],
+            { ...options, onStderr: progress.onStderr },
+          )
+          if (ran.code === 0 || stop.aborted || sandbox.refusalFor(address, startedAt)) break
+          // A server without filter support ordinarily warns and sends a full pack. Retry
+          // only an explicit refusal, or a parent that exists solely on the sending machine.
+          if (branch && /Remote branch .* not found in upstream origin/i.test(ran.output)) {
+            branch = undefined
+          } else if (
+            filter &&
+            /filter.*(?:not supported|not allowed|denied|disabled)|(?:invalid|unsupported|unknown) filter|unknown option .filter/i.test(
+              ran.output,
+            )
+          ) {
+            filter = false
+          } else break
+          if (apart) {
+            // Git emptied the folder it failed in: the next one gets a name of its own too.
+            await discard(growsAt)
+            growsAt = unusedName(path)
+            await writeMarker(context.commandId, path, growsAt)
+            await mkdir(growsAt, { mode: 0o700 })
+          }
+        }
+      } finally {
+        progress.close()
+      }
+    } else {
+      ran =
+        'github' in body.repository
+          ? await spawnClone(ghBin, ['repo', 'clone', body.repository.github, growsAt], options)
+          : await spawnClone(gitBin, ['clone', '--', body.repository.originUrl, growsAt], options)
+    }
     const removeMade = async () => {
-      await rm(path, { recursive: true, force: true })
+      if (apart) await discard(growsAt)
+      else await rm(growsAt, { recursive: true, force: true })
       await removeMarker(context.commandId)
     }
     if (context.signal.aborted) {
@@ -344,7 +518,23 @@ export function repoCloneCommand(
     }
     if (ran.code !== 0) {
       await removeMade()
+      const refusal = address && sandbox?.refusalFor(address, startedAt)
+      if (refusal) {
+        return failed('no-git-access', {
+          path,
+          error: refusal.slice(0, ERROR_MAX),
+          ...cutGitOutput(ran.output),
+        })
+      }
       return failed('clone', { path, ...cutGitOutput(ran.output) })
+    }
+    if (growsAt !== path) {
+      try {
+        await rename(growsAt, path)
+      } catch (error) {
+        await removeMade()
+        throw error
+      }
     }
     const clone = await completeClone(path)
     await removeMarker(context.commandId)
@@ -383,6 +573,22 @@ export function repoCloneCommand(
     }
   }
 
+  /**
+   * The clone from the start, in a sandbox that restarted. The daemon before this one may still be
+   * ending its own clone, and removes that folder by its name: so not at once, and not only once.
+   */
+  const again = async (
+    body: RepoCloneCommandBody,
+    context: CommandRunContext,
+  ): Promise<CommandRunOutcome> => {
+    for (let attempt = 1; ; attempt++) {
+      await sleep(againMs, undefined, { signal: context.signal }).catch(() => undefined)
+      const outcome = await run(body, context)
+      const cutOff = outcome.state === 'failed' && ['clone', 'exists'].includes(outcome.reason)
+      if (!cutOff || attempt === AGAIN) return outcome
+    }
+  }
+
   /** A clone found `running` at a daemon start: see the header. */
   const check = async (
     body: RepoCloneCommandBody,
@@ -390,21 +596,23 @@ export function repoCloneCommand(
   ): Promise<CommandCheckOutcome> => {
     const path = cloneDestination(body, home())
     const marker = await readMarker(context.commandId)
+    if (marker?.growsAt !== undefined && marker.destination === path) await discard(marker.growsAt)
     if (!(await present(path))) {
       await removeMarker(context.commandId)
-      return failed('not-started', { path })
+      return body.sandbox ? await again(body, context) : failed('not-started', { path })
     }
     const clone = await completeClone(path)
     if (clone !== undefined && sameRepository(body, clone.originUrl)) {
       await removeMarker(context.commandId)
       return succeededWith(path, clone, marker === undefined)
     }
-    if (marker !== undefined && marker.destination === path) {
+    if (marker !== undefined && marker.growsAt === undefined && marker.destination === path) {
       await rm(path, { recursive: true, force: true })
       await removeMarker(context.commandId)
-      return failed('interrupted', { path })
+      return body.sandbox ? await again(body, context) : failed('interrupted', { path })
     }
-    return failed('exists', { path })
+    // In the folder only Podium names, what never finished or is empty still makes way.
+    return growsApart(body) ? await again(body, context) : failed('exists', { path })
   }
 
   return { schema: RepoCloneCommandBody, run, onRestart: { check } }

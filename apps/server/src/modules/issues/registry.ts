@@ -29,14 +29,16 @@ import {
   isPersonCapability,
   issueAllowedActions,
   parseGitHubItemUrl,
+  placeFields,
   SHARED_MACHINE_ACCOUNT_WARNING,
 } from '@podium/model'
 import { TRPCError } from '@trpc/server'
 import type { z } from 'zod'
-import { attributionOf, onBehalfOfUser } from '../../command-principal'
+import { attributionOf, connectionAgentIdentity, onBehalfOfUser } from '../../command-principal'
 import { checkIssueAccess } from '../../issue-authz'
 import type { IssueMessageRow } from '../../store'
 import { withReadScope } from '../../store/executor/read-scope'
+import { guardConnectionCommand } from '../assistant-connections/guard'
 import { CONCERTMASTER_ASK_USER_REFUSAL } from '../concertmaster/briefing'
 import { artifactEffectCommitOf } from './artifact-effect-record'
 import type { IssueCaller, IssueCommandAccess, IssueCommandCtx } from './command-ctx'
@@ -47,6 +49,15 @@ import { IssueNotFound } from './service/not-found'
 import type { IssueCommandResult } from './service/reads'
 import { IssueRefusal } from './service/refusal'
 import { becameCoordinatorText, seatRefusal, seatText } from './service/seat'
+
+/** Where the command's input places the task (POD-9344), as its row says it. */
+function placeOf(input: Parameters<typeof placeFields>[0]): ReturnType<typeof placeFields> {
+  try {
+    return placeFields(input)
+  } catch (error) {
+    throw new IssueRefusal(error instanceof Error ? error.message : String(error))
+  }
+}
 
 /**
  * THE ISSUE COMMAND TABLE: every issue command's handler, joined to its L1
@@ -319,6 +330,7 @@ async function workMachineGate(
   const row = await ctx.reports.getMeta(id)
   if (!row) return {}
   const machineId = await ctx.gitWorkflow.workMachine(row.id, human)
+  if (machineId === undefined) return {}
   const standing = await ctx.deps.machineStanding(principal, machineId)
   const theirs = row.ownerUserId !== human
   const elsewhere = standing.custodian !== null && standing.custodian !== human
@@ -1006,7 +1018,9 @@ const defs = {
       //    opted onto the board only when the agent passes audience: 'human'.
       //
       // Top-level agent discoveries are human-facing proposals. Stage, audience,
-      // and start behavior are forced at this authenticated boundary.
+      // and start behavior are forced at this authenticated boundary. A task an
+      // outside assistant files is no discovery: its person asked for it there, so
+      // it is an ordinary task in its own project (POD-9313).
       const isOperator = isPersonCapability(ctx.caller.capability)
       const origin: 'human' | 'agent' = isOperator ? 'human' : 'agent'
       // B3: a parentId is validated BEFORE anything persists.
@@ -1043,10 +1057,12 @@ const defs = {
       // proposal subtree) stay inert — never auto-started, never board-facing.
       const underProposed =
         parent != null && !isOperator && (await ctx.hierarchy.inProposedSubtree(parent.id))
-      const isAgentTopLevel = origin === 'agent' && !input.parentId
+      const isTopLevel = !input.parentId
+      const isAgentTopLevel =
+        origin === 'agent' && isTopLevel && ctx.caller.principal?.kind !== 'connection'
       const audience: 'human' | 'agent' = isOperator
         ? 'human'
-        : isAgentTopLevel
+        : isTopLevel
           ? 'human'
           : underProposed
             ? 'agent'
@@ -1074,7 +1090,13 @@ const defs = {
         // THE ASSIGNEE OF A NEW TASK (POD-6287): the creating human, or for an
         // agent its delegating human. A person may name another member; an
         // agent naming anyone but its own human is refused like a reassignment.
-        const { assignee, ...fields } = input
+        const { assignee, machineId, cloud, ...said } = input
+        const place = placeOf({ machineId, cloud })
+        const fields = {
+          ...said,
+          ...(place.machineId ? { machineId: place.machineId } : {}),
+          ...(place.cloudPlace ? { cloudPlace: place.cloudPlace } : {}),
+        }
         const named =
           assignee === undefined ||
           (personHuman(ctx) === undefined &&
@@ -1184,7 +1206,8 @@ const defs = {
           }
           // `assignee` is a REASSIGNMENT, not a free-text field (POD-6287): it
           // moves the owner, with the reassignment's rules.
-          const { assignee, ...patch } = p
+          const { assignee, machineId, cloud, ...said } = p
+          const patch = { ...said, ...placeOf({ machineId, cloud }) }
           const owner = assignee === undefined ? undefined : await assigneeNamed(ctx, assignee)
           const viewer = ctx.markerUser()
           return await ctx.crud.update(input.id, patch, {
@@ -1367,6 +1390,7 @@ const defs = {
           ...(input.forceUnknownModel ? { forceUnknownModel: true } : {}),
           ...(input.credential ? { credential: input.credential } : {}),
           rules: { ...ctx.deps.startWatch, modelCall: ctx.deps.complete },
+          ...(input.prompt ? { initialPrompt: input.prompt } : {}),
         }),
       )
     },
@@ -1610,7 +1634,12 @@ const defs = {
                 actor: actorAgent(asAgentIdentityId(principal.agentSessionId)),
                 onBehalfOf: principal.onBehalfOf,
               }
-            : { actor: actorSystem(principal.job), onBehalfOf: null }
+            : principal.kind === 'connection'
+              ? {
+                  actor: actorAgent(connectionAgentIdentity(principal.connectionId)),
+                  onBehalfOf: principal.onBehalfOf,
+                }
+              : { actor: actorSystem(principal.job), onBehalfOf: null }
       return await ctx.attention.setNeedsHuman(input.id, input.question ?? null, {
         ...(input.options ? { options: input.options } : {}),
         ...(askedBy ? { askedBy } : {}),
@@ -2150,6 +2179,12 @@ export async function guardIssueCommand(
   def: Pick<AnyIssueCommandDef, 'action' | 'target'>,
   rawInput: unknown,
 ): Promise<void> {
+  // An outside assistant (POD-9275) has a guard of its own: reads bounded to its projects
+  // too, no `--outside-scope`, and its member's current rights on top.
+  if (caller.principal?.kind === 'connection') {
+    await guardConnectionCommand(caller.principal, reports, name, def, rawInput)
+    return
+  }
   // Target extraction: only for constrained caps writing an existing target
   // issue. A member's own scope (a person's, or a legacy persisted `all`)
   // reaches every task (design §4.1, POD-6288), so its target decides nothing.

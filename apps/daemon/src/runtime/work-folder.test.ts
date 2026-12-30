@@ -105,6 +105,7 @@ describe('ensureWorkFolder, every decision', () => {
       workFolder: wt('issue-7-x'),
       branch: 'issue/7-x',
       created: false,
+      commit: expect.stringMatching(/^[0-9a-f]{40}$/),
     })
     expect(listedAt(wt('issue-7-x'))).toEqual(['issue/7-x'])
   })
@@ -190,6 +191,7 @@ describe('ensureWorkFolder, every decision', () => {
       workFolder: wt('issue-7-x'),
       branch: 'issue/7-x',
       created: true,
+      commit: expect.stringMatching(/^[0-9a-f]{40}$/),
     })
     expect(listedAt(wt('issue-7-x'))).toEqual(['issue/7-x'])
     expect(git(repo, 'rev-parse', 'issue/7-x')).toBe(first)
@@ -252,6 +254,7 @@ describe('ensureWorkFolder, every decision', () => {
       workFolder: wt('issue-7-x'),
       branch: 'issue/7-x',
       created: false,
+      commit: expect.stringMatching(/^[0-9a-f]{40}$/),
     })
   })
 

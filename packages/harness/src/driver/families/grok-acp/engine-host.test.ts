@@ -27,6 +27,7 @@ import {
 import { createMemoryAttachmentStager, createMemoryDriverSlots } from '../../testing/index.js'
 import type {
   EngineAttachment,
+  EngineChannelLoss,
   EngineProcessOwner,
   EngineSupervisor,
   SessionEngineOwner,
@@ -97,10 +98,12 @@ describe('headless engine lifecycle (POD-4433)', () => {
     written: string[]
     dataListeners: Array<(seq: bigint, data: Buffer) => void>
     exits: Array<(code: number, signal: number) => void>
+    losses: Array<(loss: EngineChannelLoss) => void>
   } {
     const written: string[] = []
     const dataListeners: Array<(seq: bigint, data: Buffer) => void> = []
     const exits: Array<(code: number, signal: number) => void> = []
+    const losses: Array<(loss: EngineChannelLoss) => void> = []
     const session: EngineAttachment = {
       ready: Promise.resolve({
         lease: input.lease ?? true,
@@ -115,6 +118,10 @@ describe('headless engine lifecycle (POD-4433)', () => {
           exits.push(cb)
           return () => {}
         },
+        onLost: (cb: (loss: EngineChannelLoss) => void) => {
+          losses.push(cb)
+          return () => {}
+        },
         write: async (data: Uint8Array) => {
           written.push(Buffer.from(data).toString('utf8'))
           return data.byteLength
@@ -123,7 +130,7 @@ describe('headless engine lifecycle (POD-4433)', () => {
       },
       dispose: () => {},
     }
-    return { session, written, dataListeners, exits }
+    return { session, written, dataListeners, exits, losses }
   }
 
   /**
@@ -220,6 +227,30 @@ describe('headless engine lifecycle (POD-4433)', () => {
     expect(endpoint.engineExit?.()).toEqual({ code: 1, signal: 0 })
   })
 
+  it.each([
+    true,
+    false,
+  ])('a lost channel closes the session; input uncertain: %s (POD-9253)', async (inputUncertain) => {
+    const rig = fakeEngineSession()
+    const ports = fakePorts({ startEngine: async () => rig.session })
+    const destroyed: string[] = []
+    ports.engines.destroyEngine = async (label) => void destroyed.push(label)
+    const endpoint = await engineHost({ ...ports }).launch({
+      sessionId: SESSION,
+      workdir: '/tmp',
+      ...testSessionTerms(),
+      harnessContext: CONTEXT,
+    })
+    const closed = new Promise<void>((resolve) => {
+      endpoint.transport.onLine({ line: () => {}, closed: resolve })
+    })
+    for (const fire of rig.losses) fire({ detail: 'dropped', inputUncertain })
+    await closed
+    expect(endpoint.alive()).toBe(false)
+    // Only an engine that may hold half a line ends; the other is adopted.
+    expect(destroyed).toEqual(inputUncertain ? [grokAcpProcessKey(FACTS, SESSION)] : [])
+  })
+
   it('a writer lease held elsewhere refuses loudly', async () => {
     const { session } = fakeEngineSession({ lease: false })
     const host = engineHost({
@@ -295,14 +326,25 @@ describe('readHistory — the Store read over updates.jsonl', () => {
     resume: { kind: 'grok-session' as const, value: GROK_SESSION },
   })
 
-  it('reads the user turn and assistant reply from disk', async () => {
+  it('reads history, native updates and archive from the selected Grok home', async () => {
     // THE PRODUCTION READER, against a real file: the driver's history
     // delegates here, so this is the half the conformance suite cannot see
     // (that suite supplies its own readHistory over the fake's frames).
     const home = mkdtempSync(join(tmpdir(), 'pod-4782-gk-hist-'))
     try {
       writeUpdates(await updatesPathFor(home))
-      const host = engineHost({ homeDir: home })
+      const host = engineHost({
+        harnessContextFor: async () =>
+          testHarnessContext({
+            kind: 'grok',
+            home: join(home, 'personal'),
+            env: { GROK_HOME: join(home, '.grok') },
+          }),
+      })
+      const input = { sessionId: SESSION, grokSessionId: GROK_SESSION, workdir: CWD }
+      const updates = await host.readNativeUpdates?.({ ...input, offset: 0 })
+      expect(new TextDecoder().decode(updates?.bytes)).toContain('hello from disk')
+      expect(await host.readArchive?.(input)).toHaveLength(1)
       const page = await host.readHistory(sessionFor(), { limit: 50 })
       expect(page.items.map((item) => [item.role, item.text])).toEqual([
         ['user', 'hello from disk'],

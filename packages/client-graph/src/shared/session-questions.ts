@@ -1,14 +1,14 @@
 import { attentionGroup } from '@podium/client-core/focus'
 import type { SessionView } from '@podium/client-core/session-values'
 import { type IssueCloseMemberCounts, isSessionWorking } from '@podium/client-core/values'
-import { machinePathAncestors, machinePathKey, machinePathSeparator } from '@podium/model/browser'
+import { machinePathAncestors, machinePathKey } from '@podium/model/browser'
 import {
   createBucketWriter,
   createKeyedAnswer,
   createKeyedAnswerBuilder,
   type KeyedAnswer,
 } from '../query-result'
-import type { SessionActivityQuestion } from './session-activity'
+import { type SessionActivityQuestion, sessionActivityRoots } from './session-activity'
 import { sessionReferenceKey } from './session-reference'
 
 type Row = Readonly<Record<string, unknown>>
@@ -175,22 +175,6 @@ const compareReference = (a: ReferenceSession, b: ReferenceSession) =>
   a.order < b.order ? -1 : a.order > b.order ? 1 : a.id.localeCompare(b.id)
 const compareSetupAgent = (a: SetupAgent, b: SetupAgent) =>
   a.at > b.at ? -1 : a.at < b.at ? 1 : a.setupOrder - b.setupOrder || a.id.localeCompare(b.id)
-/** Every root key that holds a session in `cwd`: the folder itself and its
- * ancestors, a POSIX ancestor both with and without its trailing slash. The index
- * files under these keys and the pool notifies the same ones, so a root that finds
- * a session is also told when that session changes. */
-export function sessionRootKeys(cwd: string): string[] {
-  if (machinePathSeparator(cwd) === '\\') return machinePathAncestors(machinePathKey(cwd))
-  const out = new Set([cwd])
-  for (let at = cwd.indexOf('/'); at >= 0; at = cwd.indexOf('/', at + 1)) {
-    if (at > 0) out.add(cwd.slice(0, at))
-    out.add(cwd.slice(0, at + 1))
-  }
-  return [...out]
-}
-function paths(cwd: string): string[] {
-  return [`exact:${machinePathKey(cwd)}`, ...sessionRootKeys(cwd).map((root) => `within:${root}`)]
-}
 function same(a: SessionQuestionFacts | undefined, b: SessionQuestionFacts | undefined): boolean {
   return (
     a === b ||
@@ -307,7 +291,10 @@ export function createSessionQuestions(
   }
   function activityPaths(value: SessionQuestionFacts): string[] {
     activityPathsBuilt++
-    const cwdPaths = paths(value.cwd)
+    const cwdPaths = [
+      `exact:${machinePathKey(value.cwd)}`,
+      ...sessionActivityRoots(value.cwd).map((path) => `within:${path}`),
+    ]
     const keys = cwdPaths.map((path) => `activity:${path}`)
     return value.agentKind === 'shell'
       ? keys

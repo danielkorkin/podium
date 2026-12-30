@@ -159,6 +159,16 @@ function sampledInput(name: string, fixtures: ApiAloneFixtures, forSync = false)
   if (extra && name === 'workflows.get') return { id: extra.workflowId }
   if (extra && name === 'workflows.status') return { runId: extra.workflowRuns.adopt }
   if (extra && name === 'agentProfiles.show') return { ref: extra.records.profileId }
+  if (extra && name === 'assistantConnections.update')
+    return { id: extra.records.assistantConnectionId, repos: [] }
+  if (extra && ['assistantConnections.alerts', 'assistantConnections.testAlerts'].includes(name))
+    return { id: extra.records.assistantConnectionId }
+  if (extra && name === 'assistantConnections.setAlerts')
+    return { id: extra.records.assistantConnectionId, url: null }
+  if (extra && name === 'assistantConnections.names')
+    return { ids: [extra.records.assistantConnectionId] }
+  if (extra && name === 'assistantConnections.revoke')
+    return { id: extra.records.assistantConnectionId }
   if (extra && name === 'credentials.rename')
     return { credentialId: extra.credentialId, label: 'Surface renamed credential' }
   if (extra && name === 'credentials.share')

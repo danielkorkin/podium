@@ -275,6 +275,9 @@ export async function seedCloudMachine(
       const at = new Date().toISOString()
       await store.cloudMachines.insert({
         machineId,
+        madeForIssueId: null,
+        purpose: 'machine',
+        provider: null,
         size: 'small',
         createdByUserId: user,
         createdAt: at,

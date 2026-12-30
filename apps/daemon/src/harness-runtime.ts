@@ -13,6 +13,7 @@ import {
   type CommandEnvironment,
   createCommandEnvironment,
 } from '@podium/runtime/command-environment'
+import { createLimiter } from './reattach-gates'
 
 export interface HarnessRuntimeOptions {
   machineHome?: string
@@ -42,7 +43,12 @@ export class DaemonHarnessRuntime {
   /** The newest shell environment, there before the wave that probes with it ends. */
   private environment: Promise<CommandEnvironment> | undefined
 
+  private readonly probeGate: ReturnType<typeof createLimiter> | undefined
+
   constructor(private readonly options: HarnessRuntimeOptions = {}) {
+    // All seven CLIs ship on a sandbox's two CPUs. Share two slots across inventory
+    // waves so each process gets time to answer, including during a busy wake.
+    if ((options.env ?? process.env).PODIUM_CLOUD_MACHINE === '1') this.probeGate = createLimiter(2)
     this.authoritative = this.install(this.build(this.generation), this.revision)
   }
 
@@ -92,6 +98,7 @@ export class DaemonHarnessRuntime {
     const next = previous.then((snapshot) =>
       buildResolvedInventory({
         commandEnvironment: snapshot.commandEnvironment,
+        ...(this.probeGate ? { probeGate: this.probeGate } : {}),
         ...(this.options.loginExec ? { loginExec: this.options.loginExec } : {}),
         ...(this.options.machineHome ? { machineHome: this.options.machineHome } : {}),
         ...(this.options.credentialHome ? { credentialHome: this.options.credentialHome } : {}),
@@ -159,6 +166,7 @@ export class DaemonHarnessRuntime {
     const commandEnvironment = await this.environment
     return buildResolvedInventory({
       commandEnvironment,
+      ...(this.probeGate ? { probeGate: this.probeGate } : {}),
       ...(this.options.machineHome ? { machineHome: this.options.machineHome } : {}),
       ...(this.options.credentialHome ? { credentialHome: this.options.credentialHome } : {}),
       ...(this.options.exec ? { exec: this.options.exec } : {}),

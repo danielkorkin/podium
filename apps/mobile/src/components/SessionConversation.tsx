@@ -31,6 +31,7 @@ import {
 import { here } from '@podium/client-graph/lookup'
 import { currentMessageRecord, ingestMessageRecords } from '@podium/client-graph/message-models'
 import type { SessionModel } from '@podium/client-graph/models'
+import { sandboxes } from '@podium/client-graph/sandbox-view'
 import { offeredPrompts, unfilledPlaces } from '@podium/client-graph/saved-prompts'
 import {
   asMutationId,
@@ -43,7 +44,7 @@ import { sessionInterruptStatus } from '@podium/protocol/command-status'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import { observer } from 'mobx-react-lite'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useMobilePool } from '../client/mobile-pool'
 import { useProjectionFocus } from '../client/projection-focus'
@@ -66,7 +67,7 @@ import { MobileChatViewModel } from '../lib/chat-view-model'
 import { interruptSession } from '../lib/interrupt-session'
 import { MobileConversation } from '../lib/mobile-conversation'
 import { type AgentSwitch, useAgentSwitch } from '../lib/use-agent-switch'
-import { color, font, leading, sans, space } from '../theme/theme'
+import { color, space } from '../theme/theme'
 import { AgentSwitchNoticeLine } from './AgentSwitchNoticeLine'
 import { type AskQuestionAnswer, AskQuestionCard } from './AskQuestionCard'
 import { ChoosingAgentNote, SETUP_NOTE } from './ChoosingAgentNote'
@@ -87,6 +88,8 @@ import { OpenTerminalContext } from './open-terminal'
 import { type LimitOfferPlace, PendingInteractionBand } from './PendingInteractionBand'
 import { PullToRefreshBoundary } from './PullToRefreshBoundary'
 import { type LocalPendingTurn, pendingTurnOf } from './pending-delivery'
+import { sandboxComposerPlaceholder } from './SandboxChip'
+import { SandboxHeader } from './SandboxControls'
 import { SavedPromptsSheet } from './SavedPromptsSheet'
 import type { TakeSecret } from './SecretSheet'
 import { SessionActionCard } from './SessionActionCard'
@@ -542,6 +545,10 @@ const SessionConversationBody = observer(function SessionConversationBody({
     else setPeekIssue(referencedIssue)
   }, [requestedRef, referencedIssue, onOpenTerminalRef])
   const machine = useSessionContextMachine(session.machineId)
+  const sandbox = pool && sandboxes(pool).forDisplay(session.machineId)
+  const sandboxLine = sandbox?.progress(model.session)
+  const sleep =
+    sandbox?.state === 'Deleted' ? 'deleted' : sandbox ? model.session?.cloudSleepState : undefined
   const sessionId = session.sessionId
   // A start or a resume for a machine that is not connected waits for it (POD-7680, POD-7758);
   // unknown reads online.
@@ -565,9 +572,9 @@ const SessionConversationBody = observer(function SessionConversationBody({
   // never name the banner; an absent or empty home reads 'This machine'.
   // Unknown (no live row) reads as no banner — never a fabricated offline.
   const offlineMachineName = useMemo(() => {
-    if (!machine || !isMachineOfflineForLiveTerminal(machine)) return null
+    if (sandbox || !machine || !isMachineOfflineForLiveTerminal(machine)) return null
     return homeName || 'This machine'
-  }, [machine, homeName])
+  }, [machine, homeName, sandbox])
   const currentQuestion = useSessionContextQuestion(sessionId)
   const answerSession = useAnswerSession()
   /**
@@ -776,7 +783,9 @@ const SessionConversationBody = observer(function SessionConversationBody({
   const hasTranscript = session.transcriptAvailable ?? defaultChatCapable(session.agentKind)
   const composer = conversation.composer
   const readOnly = session.status === 'hibernated' || session.status === 'exited'
-  const composerHidden = session.status === 'exited' || (readOnly && !hasTranscript)
+  const wakingByMessage = !!sleep && composer.deliverable
+  const composerHidden =
+    !wakingByMessage && (session.status === 'exited' || (readOnly && !hasTranscript))
   if (composerHidden || Platform.OS === 'web' || composerHeight !== null)
     transcriptLayout.current = true
   // Resuming an exited session adds its composer without remounting the feed.
@@ -888,13 +897,10 @@ const SessionConversationBody = observer(function SessionConversationBody({
         activity?.tone === 'working' || activity?.tone === 'attention' || activity?.tone === 'error'
           ? activity.tone
           : ('idle' as const),
-      // A fresh send has no turn clock yet. Interrupted turns are settled.
-      since:
-        activity?.transient === 'just-sent' || activity?.label === 'interrupted'
-          ? undefined
-          : conversation.session?.agentSince,
+      since: conversation.tailSince,
+      waking: activity?.transient === 'waking',
     }),
-    [activity, conversation.session?.agentPhase, conversation.session?.agentSince, session.status],
+    [activity, conversation.session?.agentPhase, conversation.tailSince, session.status],
   )
   // Flips when the first streamed text starts or the last ends, not per frame.
   const previewText = model.hasPreviewText
@@ -943,6 +949,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
       ) : undefined,
     [offer, issue, session.lastInputAt, acceptOffer, dismissOfferRow, openOfferEvidence],
   )
+  const sandboxHeader = useContext(SandboxHeader)
   const startRecovery = (
     <>
       <PhoneInstallCurrentHarness sessionId={session.sessionId} firstPrompt={initialPendingText} />
@@ -994,7 +1001,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
           style={styles.flex}
           onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
         >
-          {!hasTranscript && !resumeFailed ? (
+          {!hasTranscript && !resumeFailed && !sandboxLine ? (
             <MobileSessionLifecycle
               startRecovery={startRecovery}
               session={session}
@@ -1010,7 +1017,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
               onDismiss={(id) => void store.dismissEffect(id)}
             />
           ) : null}
-          {transition && (
+          {transition && !(sandboxLine && SANDBOX_SAID.has(transition.kind)) && (
             <MobileLifecycleTransition
               sessionId={sessionId}
               transition={transition}
@@ -1023,7 +1030,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
             target={sessionId}
             attach={composerHidden || conversation.reply.active ? undefined : attachments.accept}
           >
-            {readOnly && !hasTranscript ? null : (
+            {readOnly && !hasTranscript && !wakingByMessage ? null : (
               <BootstrapCrossfade
                 // Cached history is ready before the composer reports its height.
                 // Keep that layout gate on the list alone, never on the skeleton.
@@ -1091,7 +1098,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                         onSearchChange={searchTranscript}
                         onRefPress={setRequestedRef}
                         footer={
-                          readOnly && !resumeFailed ? (
+                          readOnly && !resumeFailed && !sandboxLine ? (
                             <>
                               {footerNode}
                               <MobileSessionLifecycle
@@ -1132,6 +1139,7 @@ const SessionConversationBody = observer(function SessionConversationBody({
                 </View>
               ) : null}
               <View style={styles.commands}>
+                {sandboxHeader}
                 <SessionCommandStatus key={sessionId} sessionId={sessionId} />
               </View>
               {offlineMachineName ? (
@@ -1141,7 +1149,9 @@ const SessionConversationBody = observer(function SessionConversationBody({
                   accessibilityRole="alert"
                 >
                   <Text style={lifecycleBarStyles.offlineText}>
-                    {`machine '${offlineMachineName}' is offline — showing last known transcript.`}
+                    {Platform.OS === 'web'
+                      ? `${offlineMachineName} is offline. This is the last known transcript.`
+                      : `machine '${offlineMachineName}' is offline — showing last known transcript.`}
                   </Text>
                 </View>
               ) : null}
@@ -1195,9 +1205,12 @@ const SessionConversationBody = observer(function SessionConversationBody({
                   placeholder={
                     resumeTimedOut
                       ? 'Message the agent…'
-                      : session.status === 'hibernated'
-                        ? 'Message to wake it'
-                        : composer.placeholder
+                      : sandboxComposerPlaceholder(
+                          composer.deliverable ? sleep : undefined,
+                          session.status === 'hibernated'
+                            ? 'Message to wake it'
+                            : composer.placeholder,
+                        )
                   }
                   onSend={send}
                   caption={composerCaption}
@@ -1225,6 +1238,16 @@ const SessionConversationBody = observer(function SessionConversationBody({
     </OpenTerminalContext.Provider>
   )
 })
+
+/** What a sandbox's own progress line already says, so the transition strip stays quiet. */
+const SANDBOX_SAID: ReadonlySet<string> = new Set([
+  'starting',
+  'waiting-for-machine',
+  'cloning',
+  'branch-transfer',
+  'signing-in',
+  'needs-sign-in',
+])
 
 const styles = StyleSheet.create({
   storedPending: { flex: 1 },
@@ -1289,6 +1312,7 @@ const MobileInterruptStuck = observer(function MobileInterruptStuck({
         accessibilityRole="button"
         testID="interrupt-kill"
         hitSlop={8}
+        style={lifecycleBarStyles.target}
       >
         <TouchSlop hitSlop={8} />
         <Text style={lifecycleBarStyles.transitionAction}>Kill</Text>
@@ -1299,6 +1323,7 @@ const MobileInterruptStuck = observer(function MobileInterruptStuck({
           accessibilityRole="button"
           testID="interrupt-dismiss"
           hitSlop={8}
+          style={lifecycleBarStyles.target}
         >
           <TouchSlop hitSlop={8} />
           <Text style={lifecycleBarStyles.transitionAction}>Dismiss</Text>

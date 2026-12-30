@@ -32,6 +32,7 @@ import {
   resolveRouterAddresses,
 } from './admission-refusals'
 import { clientAuthGuard, registerAuthRoute } from './auth-route'
+import { edgeWorkspaceBinding, registerArtifactRoute } from './file-artifact-route'
 import { admitClientUpgrade } from './gateway/client-upgrade'
 import {
   connectionFactsOf,
@@ -96,7 +97,10 @@ function samplePath(entry: EntryPoint): string {
 const ROUTED = WORKSPACE_ENTRY_POINTS.filter(
   (entry) => entry.transport === 'http' || entry.transport === 'socket',
 )
-const BOUND_ENTRIES = ROUTED.filter((entry) => entry.binding !== 'unbound')
+/** Bound by a selector. A `token` row reads none: its route names the workspace. */
+const BOUND_ENTRIES = ROUTED.filter(
+  (entry) => entry.binding !== 'unbound' && entry.binding !== 'token',
+)
 const HTTP_BOUND = BOUND_ENTRIES.filter((entry) => entry.transport === 'http')
 const SOCKETS = BOUND_ENTRIES.filter((entry) => entry.transport === 'socket')
 
@@ -997,6 +1001,55 @@ describe('hosted edge, two workspaces in one database', () => {
     expect(asked).toEqual([])
   })
 
+  it('opens an artifact link that names its workspace by slug, as the web app builds it (POD-9421)', async () => {
+    const bytes = (body: string) => ({
+      readStream: async () => ({
+        body: new Response(body).body as ReadableStream<Uint8Array>,
+        size: body.length,
+        contentType: 'text/html',
+        etag: 'page',
+      }),
+    })
+    const slugs = createWorkspaceEdge({
+      mode: 'hosted',
+      host: fixedHost([servedA, servedB]),
+      // `old-acme` is a former slug of A, as the slug history resolves it.
+      resolveSlug: async (slug) =>
+        slug === 'beta'
+          ? servedB.id
+          : slug === 'acme' || slug === 'old-acme'
+            ? servedA.id
+            : undefined,
+    })
+    const hono = new Hono()
+    hono.use('*', slugs.middleware)
+    registerArtifactRoute(
+      hono,
+      (id) => bytes(id === servedA.id ? 'page of A' : 'page of B'),
+      edgeWorkspaceBinding('hosted'),
+    )
+    const open = (workspace: string, headers: Record<string, string> = {}, query = '') =>
+      hono.request(
+        `${ORIGIN}/files/artifact/workspace/${workspace}/iss_1/art_1/page.html${query}`,
+        { headers: { cookie: aliceCookie, ...headers } },
+      )
+    for (const slug of ['acme', 'old-acme']) {
+      const opened = await open(slug)
+      expect(opened.status, slug).toBe(200)
+      expect(await opened.text()).toBe('page of A')
+    }
+    // The same workspace named twice is one workspace.
+    expect((await open('acme', { 'Podium-Workspace-Id': servedA.id })).status).toBe(200)
+    expect((await open('acme', {}, '?workspace=old-acme')).status).toBe(200)
+    // Another workspace's slug and an unknown one answer alike; two workspaces conflict.
+    for (const slug of ['beta', 'nobody']) {
+      const refused = await open(slug)
+      expect(refused.status, slug).toBe(404)
+      expect(await refused.json()).toEqual({ error: 'workspace_not_found' })
+    }
+    expect((await open('beta', { 'Podium-Workspace-Id': servedA.id })).status).toBe(400)
+  })
+
   it('a process without the slug lookup refuses a slug header 400', async () => {
     const refused = await edge.bind(
       new Request(`${ORIGIN}/live/where`, { headers: { 'Podium-Workspace': 'beta' } }),
@@ -1616,6 +1669,72 @@ describe('hosted edge, two workspaces in one database', () => {
       expect((await call('ws_b', SESSION_TOKEN.ws_b)).status).toBe(200)
       expect((await call('ws_a', SESSION_TOKEN.ws_b)).status).toBe(401)
     })
+  })
+})
+
+describe('a `token` entry point (POD-9276)', () => {
+  const served = (id: string): ServedWorkspace => ({
+    id: testWorkspaceId(id),
+    slug: null,
+    memberOfRequest: Object.assign(
+      async (): Promise<never> => {
+        throw new Error('the edge read a sign-in')
+      },
+      { factsOf: () => ({ scheme: 'https' as const, sameMachine: false, clientAddress: null }) },
+    ),
+  })
+  const naming = (workspaceId: WorkspaceId) => async () => ({
+    workspaceId,
+    refused: (code: string) => new Response(code, { status: 418 }),
+  })
+  const request = () =>
+    new Request(`${ORIGIN}/assistant/mcp?workspace=ws_other&workspace=ws_third`, {
+      method: 'POST',
+      headers: { 'Podium-Workspace-Id': 'ws_other', 'Podium-Workspace': 'other' },
+    })
+
+  it('binds the workspace the route names, and reads no selector and no sign-in', async () => {
+    const [mine, other] = [served('ws_mine'), served('ws_other')]
+    const edge = createWorkspaceEdge({
+      mode: 'hosted',
+      host: fixedHost([mine, other]),
+      tokenWorkspace: naming(mine.id),
+    })
+    const asked = request()
+    expect(await edge.bind(asked)).toMatchObject({ kind: 'bound', workspace: { id: mine.id } })
+    expect(boundWorkspaceOf(asked)).toBe(mine.id)
+  })
+
+  it('answers what the route answers, for a bad token and for a workspace not held', async () => {
+    const host = fixedHost([served('ws_mine')])
+    const refusing = createWorkspaceEdge({
+      mode: 'hosted',
+      host,
+      tokenWorkspace: async () => new Response('sign in', { status: 401 }),
+    })
+    const app = new Hono()
+    app.use('*', async (c, next) => await refusing.middleware(c, next))
+    app.all('*', (c) => c.text('reached'))
+    expect((await app.fetch(request())).status).toBe(401)
+    const gone = createWorkspaceEdge({
+      mode: 'hosted',
+      host,
+      tokenWorkspace: naming(testWorkspaceId('ws_gone')),
+    })
+    const answer = await gone.bind(request())
+    if (answer.kind !== 'answered' || !(answer.answer instanceof Response))
+      throw new Error('not answered by the route')
+    expect(await answer.answer.text()).toBe('workspace_not_served')
+  })
+
+  it('is not found on a server without the route, hosted or not', async () => {
+    for (const mode of ['hosted', 'self-hosted'] as const) {
+      const edge = createWorkspaceEdge({ mode, host: fixedHost([served('ws_mine')]) })
+      expect(await edge.bind(request())).toMatchObject({
+        kind: 'refused',
+        refusal: { status: 404, body: { error: 'not_found' } },
+      })
+    }
   })
 })
 

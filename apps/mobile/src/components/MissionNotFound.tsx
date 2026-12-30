@@ -1,4 +1,7 @@
+import { useRouter } from 'expo-router'
+import { Platform } from 'react-native'
 import { useConnected } from '../client/hooks'
+import { ProblemPage } from './ProblemPage'
 import { EmptyState } from './ui'
 
 /**
@@ -9,6 +12,19 @@ import { EmptyState } from './ui'
  */
 export function MissionNotFound({ fill }: { fill?: boolean }) {
   const connected = useConnected()
+  const router = useRouter()
+  if (Platform.OS === 'web')
+    return (
+      <ProblemPage
+        title={connected ? 'Mission not found' : 'Not available offline'}
+        detail={
+          connected
+            ? 'It may have been deleted, or you do not have access to it.'
+            : 'This phone has not loaded this mission yet. It opens once the connection is back.'
+        }
+        primary={{ label: 'Go to Work', onPress: () => router.replace('/work') }}
+      />
+    )
   return connected ? (
     <EmptyState fill={fill} title="Mission not found." />
   ) : (

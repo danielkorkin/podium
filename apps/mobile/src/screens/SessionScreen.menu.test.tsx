@@ -9,15 +9,16 @@ import type { MobxPool } from '@podium/client-graph/pool'
  * A draft vessel's chat is reached straight from its Work row (the row IS its
  * agent), and this screen's menu is SESSION-scoped — archive, work state,
  * snooze all manage a session's lifecycle. A draft has no lifecycle to manage:
- * its menu is exactly one destructive Delete (of the draft issue) plus the
- * sheet's standard Cancel. An active session keeps the session-scoped verbs,
+ * its menu is a shell in its folder and one destructive Delete (of the draft
+ * issue), plus the sheet's standard Cancel. An active session keeps the session-scoped verbs,
  * including transcript search.
  */
 
-import { asIssueId, asSessionId, asUserId } from '@podium/model'
+import { asIssueId, asMachineId, asSessionId, asUserId } from '@podium/model'
 import { act, cleanup, configure, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Platform } from 'react-native'
+import { afterAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 afterEach(cleanup)
 // Cold graph imports can exceed the default one-second attachment wait.
@@ -29,6 +30,7 @@ beforeEach(() => {
 })
 
 const routerReplace = vi.fn()
+const routerPush = vi.fn()
 
 vi.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
@@ -39,7 +41,7 @@ vi.mock('expo-haptics', () => ({
 }))
 vi.mock('expo-router', () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push: routerPush,
     back: vi.fn(),
     replace: routerReplace,
     dismissTo: vi.fn(),
@@ -185,21 +187,23 @@ function vesselDeletedAt(seen: { deletedAt: string | null | undefined }) {
 }
 
 describe('the draft chat menu', () => {
-  it('is exactly destructive Delete plus Cancel', async () => {
+  it('is a shell in its folder, destructive Delete, and Cancel', async () => {
     await openMenu(vessel())
 
+    expect(screen.getByLabelText('Open shell')).toBeTruthy()
     expect(screen.getByLabelText('Delete…')).toBeTruthy()
     expect(screen.getByLabelText('Cancel')).toBeTruthy()
     for (const gone of [
-      'Find in Transcript',
+      'Find in transcript',
       'Pin',
       'Unpin',
-      'Next Session',
+      'Next session',
       'Archive',
       'Unarchive',
-      'Work State…',
+      'Work state…',
       'Snooze…',
-      'Kill Session',
+      'End session',
+      'Delete session…',
     ]) {
       expect(screen.queryByLabelText(gone)).toBeNull()
     }
@@ -249,12 +253,28 @@ describe('the active-session chat menu', () => {
   it('keeps transcript search and the session verbs', async () => {
     await openMenu(vessel({ isDraftVessel: false, worktreePath: '/tmp/wt/vessel' }))
 
-    expect(screen.getByLabelText('Find in Transcript')).toBeTruthy()
+    expect(screen.getByLabelText('Find in transcript')).toBeTruthy()
     expect(screen.queryByLabelText('Delete…')).toBeNull()
-    expect(screen.getByLabelText('Next Session')).toBeTruthy()
+    expect(screen.getByLabelText('Next session')).toBeTruthy()
     expect(screen.getByLabelText('Archive')).toBeTruthy()
-    expect(screen.getByLabelText('Work State…')).toBeTruthy()
-    expect(screen.getByLabelText('Kill Session')).toBeTruthy()
+    expect(screen.getByLabelText('Work state…')).toBeTruthy()
+    expect(screen.getByLabelText('End session')).toBeTruthy()
+  })
+
+  it('asks before it deletes a session, and names what is lost', async () => {
+    await openMenu(vessel({ isDraftVessel: false, worktreePath: '/tmp/wt/vessel' }))
+    expect(screen.queryByLabelText(/kill session/i)).toBeNull()
+    fireEvent.click(screen.getByLabelText('Delete session…'))
+    expect(await screen.findByText('Delete this session?')).toBeTruthy()
+    expect(screen.getByText(/transcript are removed for good/)).toBeTruthy()
+    // Nothing is deleted yet: the session is still on the screen.
+    expect(screen.getByLabelText('Session actions')).toBeTruthy()
+  })
+
+  it('opens the shell in the folder of the session', async () => {
+    await openMenu(vessel({ isDraftVessel: false, worktreePath: '/tmp/wt/vessel' }))
+    fireEvent.click(screen.getByLabelText('Open shell'))
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/session/sess_menu/shell'))
   })
 })
 
@@ -310,10 +330,10 @@ describe('addressed phone menu demand', () => {
     })
     expect(next).not.toHaveBeenCalled()
     fireEvent.click(screen.getByLabelText('Session actions'))
-    await screen.findByLabelText('Next Session')
+    await screen.findByLabelText('Next session')
     expect(next).not.toHaveBeenCalled()
     rows.mockClear()
-    fireEvent.click(screen.getByLabelText('Next Session'))
+    fireEvent.click(screen.getByLabelText('Next session'))
     await waitFor(() =>
       expect(routerReplace).toHaveBeenCalledWith({
         pathname: '/session/[sessionId]',
@@ -455,20 +475,20 @@ describe('session menu snooze from the acting user home', () => {
     const stored = replica.rows('sessions')[0]
     fireEvent.click(await screen.findByLabelText('Session actions'))
     fireEvent.click(await screen.findByLabelText('Snooze…'))
-    expect(await screen.findByLabelText('Clear Snooze')).toBeTruthy()
+    expect(await screen.findByLabelText('Clear snooze')).toBeTruthy()
     await act(async () => {
       replica.applyChanges('sessionUserStates', [personal()], [])
     })
-    await waitFor(() => expect(screen.queryByLabelText('Clear Snooze')).toBeNull())
+    await waitFor(() => expect(screen.queryByLabelText('Clear snooze')).toBeNull())
     await act(async () => {
       replica.applyChanges('sessionUserStates', [personal(null)], [])
     })
-    fireEvent.click(await screen.findByLabelText('Clear Snooze'))
+    fireEvent.click(await screen.findByLabelText('Clear snooze'))
     await waitFor(() => expect(clear).toHaveBeenCalled())
     fireEvent.click(await screen.findByLabelText('Session actions'))
     fireEvent.click(await screen.findByLabelText('Snooze…'))
-    expect(await screen.findByLabelText('Until Next Message')).toBeTruthy()
-    await waitFor(() => expect(screen.queryByLabelText('Clear Snooze')).toBeNull())
+    expect(await screen.findByLabelText('Until next message')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByLabelText('Clear snooze')).toBeNull())
     expect(replica.rows('sessions')[0]).toBe(stored)
   })
 
@@ -480,8 +500,8 @@ describe('session menu snooze from the acting user home', () => {
     })
     fireEvent.click(await screen.findByLabelText('Session actions'))
     fireEvent.click(await screen.findByLabelText('Snooze…'))
-    expect(await screen.findByLabelText('Until Next Message')).toBeTruthy()
-    expect(screen.queryByLabelText('Clear Snooze')).toBeNull()
+    expect(await screen.findByLabelText('Until next message')).toBeTruthy()
+    expect(screen.queryByLabelText('Clear snooze')).toBeNull()
   })
 
   it('ignores a stale snooze until the acting user home arrives', async () => {
@@ -491,12 +511,12 @@ describe('session menu snooze from the acting user home', () => {
     })
     fireEvent.click(await screen.findByLabelText('Session actions'))
     fireEvent.click(await screen.findByLabelText('Snooze…'))
-    expect(await screen.findByLabelText('Until Next Message')).toBeTruthy()
-    expect(screen.queryByLabelText('Clear Snooze')).toBeNull()
+    expect(await screen.findByLabelText('Until next message')).toBeTruthy()
+    expect(screen.queryByLabelText('Clear snooze')).toBeNull()
     await act(async () => {
       replica.applyChanges('sessionUserStates', [personal(null)], [])
     })
-    expect(await screen.findByLabelText('Clear Snooze')).toBeTruthy()
+    expect(await screen.findByLabelText('Clear snooze')).toBeTruthy()
   })
 })
 
@@ -513,6 +533,12 @@ it.each([
   observedModel,
   expected,
 }) => {
+  // Only the iOS header names the model; on the web the composer does.
+  const os = Platform.OS
+  Platform.OS = 'ios'
+  onTestFinished(() => {
+    Platform.OS = os
+  })
   await renderWithMobileStore(<SessionScreen />, {
     sessions: [session({ model: 'claude-haiku-4-5', requestedModel, observedModel })],
     issues: [vessel()],
@@ -520,4 +546,111 @@ it.each([
   expect(await screen.findByText(new RegExp(expected, 'i'))).toBeTruthy()
   expect(screen.queryByText(/haiku/i)).toBeNull()
   expect(screen.queryByText(/claude-/i)).toBeNull()
+})
+
+it('names the task and the agent in the web header, never the model', async () => {
+  await renderWithMobileStore(<SessionScreen />, {
+    sessions: [session({ model: 'claude-haiku-4-5' })],
+    issues: [vessel()],
+  })
+  expect(await screen.findByText('#7 · Claude Code')).toBeTruthy()
+  expect(screen.queryByText(/haiku/i)).toBeNull()
+})
+
+it('offers a running sandbox move and shows a conversation failure on the phone', async () => {
+  const machineId = asMachineId('helper')
+  const submit = vi.fn(async () => ({
+    outcome: 'applied',
+    result: { dismissed: true },
+    receipt: { feedId: 'f', epoch: 'e', seq: 0 },
+    replayed: false,
+  }))
+  const app = await renderWithMobileStore(<SessionScreen />, {
+    api: { sync: { submit: { mutate: submit } } },
+    sessions: [session({ machineId, harnessHandoff: true })],
+    issues: [vessel()],
+    machines: [{ id: machineId, name: 'Invoices', online: true } as never],
+  })
+  const message =
+    "Podium couldn't find the saved conversation on Invoices, so the session stayed there."
+  act(() => {
+    app.replica.applySnapshot('cloudMachines', [
+      {
+        machineId,
+        purpose: 'sandbox',
+        size: 'medium',
+        powerDesired: 'awake',
+        powerObserved: 'awake',
+      } as never,
+    ])
+    const now = new Date().toISOString()
+    app.replica.applySnapshot('effects', [
+      {
+        id: 'eff_move',
+        kind: 'session.handoff',
+        target: { kind: 'session', id: 'sess_menu' },
+        input: { machineId: 'laptop' },
+        cancelRequested: false,
+        effect: {
+          status: 'failed',
+          attempts: 1,
+          error: { code: 'export-missing-transcript', message },
+        },
+        createdBy: 'user:test',
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+      } as never,
+    ])
+  })
+  expect((await screen.findByRole('alert')).textContent).toBe(message)
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  await waitFor(() =>
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ command: 'effects.dismiss', input: { id: 'eff_move' } }),
+    ),
+  )
+  await act(async () => app.replica.applySnapshot('effects', []))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+  fireEvent.click(await screen.findByLabelText(/Cloud ·/))
+  fireEvent.click(await screen.findByLabelText('Move to a machine'))
+  expect(await screen.findByText(/Where should .* run/)).toBeTruthy()
+})
+
+it('inspecting a sleeping helper leaves it asleep, and Wake targets its own sandbox', async () => {
+  const machineId = asMachineId('helper')
+  const submit = vi.fn(async () => ({
+    outcome: 'applied',
+    result: {},
+    receipt: { feedId: 'f', epoch: 'e', seq: 0 },
+    replayed: false,
+  }))
+  const app = await renderWithMobileStore(<SessionScreen />, {
+    sessions: [session({ machineId })],
+    issues: [vessel({ machineId: asMachineId('primary') })],
+    machines: [{ id: machineId, name: 'Invoices', online: false } as never],
+    api: { sync: { submit: { mutate: submit } } },
+  })
+  act(() =>
+    app.replica.applySnapshot('cloudMachines', [
+      {
+        machineId,
+        purpose: 'sandbox',
+        size: 'medium',
+        powerDesired: 'asleep',
+        powerObserved: 'asleep',
+      } as never,
+    ]),
+  )
+  await screen.findByLabelText('Cloud · Asleep')
+  fireEvent.click(await screen.findByLabelText('Session actions'))
+  const wake = await screen.findByText('Wake')
+  expect(submit).not.toHaveBeenCalled()
+  fireEvent.click(wake)
+  await waitFor(() =>
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ command: 'cloud.wake', input: { machineId } }),
+    ),
+  )
 })

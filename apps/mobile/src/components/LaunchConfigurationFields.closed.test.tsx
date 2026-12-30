@@ -24,6 +24,10 @@ vi.mock('react-native', async (original) => ({
   ...(await original<object>()),
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: state.fontScale }),
 }))
+vi.mock('../client/use-cloud-picker', async () => {
+  const { cloudPicker } = await import('@podium/client-core/cloud-place')
+  return { useCloudPicker: () => ({ ...cloudPicker(), remember: vi.fn() }) }
+})
 vi.mock('../client/use-launch-inputs', () => ({
   useLaunchInputs: () => ({ repo: reposToViews(state.repos)[0], machines: state.machines }),
 }))
@@ -240,7 +244,11 @@ it.each([
     vi.spyOn(menus, 'ComposeMenu').mockImplementation(({ children }) => children(undefined))
   }
   vi.spyOn(icons, 'Icon').mockImplementation(({ as, size }) => (
-    <span data-testid="picker-indicator" data-symbol={as.ios} data-size={size} />
+    <span
+      data-testid="picker-indicator"
+      data-symbol={typeof as === 'string' ? as : as.ios}
+      data-size={size}
+    />
   ))
   const machineId = asMachineId('launch-machine')
   const machineName = 'MBP-Cofo.local with a long machine name'
@@ -270,7 +278,8 @@ it.each([
     expect(getComputedStyle(row).flexDirection).toBe('row')
     const indicator = within(row).getByTestId('picker-indicator')
     expect(indicator.dataset.symbol).toBe('chevron.up.chevron.down')
-    expect(indicator.dataset.size).toBe('11')
+    // The web's Material glyph has thinner arms than SF's: 16px reads as 11pt does.
+    expect(indicator.dataset.size).toBe('16')
     // Every indicator sits in a slot; only the inert Effort slot dims, like a
     // disabled SwiftUI picker.
     const slot = indicator.parentElement
@@ -290,7 +299,7 @@ it.each([
       const row = screen.getByLabelText(name)
       expect(getComputedStyle(row).flexDirection).toBe(scale > 1 ? 'column' : 'row')
       const indicator = within(row).getByTestId('picker-indicator')
-      expect(Number(indicator.dataset.size)).toBeCloseTo(11 * scale)
+      expect(Number(indicator.dataset.size)).toBeCloseTo(16 * scale)
     }
     const machine = within(screen.getByLabelText(`Machine, ${machineName}`)).getByText(machineName)
     expect(getComputedStyle(machine).textAlign).toBe(scale > 1 ? 'left' : 'right')

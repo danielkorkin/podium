@@ -67,6 +67,7 @@ vi.mock('expo-router', () => ({
       seams.back()
       seams.close?.()
     },
+    canGoBack: () => true,
   }),
   useLocalSearchParams: () => seams.params,
 }))
@@ -113,13 +114,6 @@ vi.mock('../components/compose/ComposeSheetHeader', () => ({
       <button type="button" onClick={props.onCancel}>
         Cancel
       </button>
-      <button type="button" disabled={!props.canStart} onClick={props.onStart}>
-        Start Task
-      </button>
-      <button type="button" disabled={!props.canSave} onClick={props.onSave}>
-        Save to Backlog
-      </button>
-      {props.saveReason}
     </header>
   ),
 }))
@@ -274,11 +268,9 @@ function machine(patch: Partial<MachineWire> = {}): MachineWire {
   } as unknown as MachineWire
 }
 const prompt = () => screen.getByRole('textbox', { name: 'Task prompt' }) as HTMLTextAreaElement
-async function ready() {
+async function ready(name = 'Start') {
   await waitFor(() =>
-    expect((screen.getByRole('button', { name: 'Start Task' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    ),
+    expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(false),
   )
 }
 const catalogQuery = (
@@ -379,7 +371,7 @@ describe('native New Task sheet logic', () => {
     const create = vi.fn(async (input: { sessionId: string }) => ({ sessionId: input.sessionId }))
     await mount({ api: { sync: launchApi(create) } })
     await ready()
-    const send = screen.getByRole('button', { name: 'Start Task' }) as HTMLButtonElement
+    const send = screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement
     expect(send.disabled).toBe(false)
     expect(screen.queryByRole('textbox', { name: 'Task prompt' })).toBeNull()
     fireEvent.click(send)
@@ -396,9 +388,7 @@ describe('native New Task sheet logic', () => {
     const app = await mount({ repos: [], machines: [] })
     const input = prompt()
     fireEvent.change(input, { target: { value: 'Typed before discovery finished' } })
-    expect((screen.getByRole('button', { name: 'Start Task' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    )
+    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true)
     // Projects and machines arrive as their synced records (POD-6644).
     await act(async () => {
       app.setRepos([repository()])
@@ -471,9 +461,9 @@ describe('native New Task sheet logic', () => {
     const input = prompt()
     fireEvent.change(input, { target: { value: 'Keep this unsent draft' } })
     fireEvent.click(screen.getByRole('button', { name: /^Project, / }))
-    const choices = within(screen.getByRole('menu', { name: 'Project' })).getAllByRole(
-      'menuitemradio',
-    )
+    const choices = within(screen.getByRole('menu', { name: 'Project' }))
+      .getAllByRole('menuitemradio')
+      .filter((choice) => choice.textContent !== 'Add a project…')
     expect(choices).toHaveLength(3)
     expect(new Set(choices.map((choice) => choice.textContent)).size).toBe(3)
     const other = choices.find((choice) => choice.textContent?.includes('github.com/another/pipp'))
@@ -510,9 +500,9 @@ describe('native New Task sheet logic', () => {
     })
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /^Project, / }))
-    const choices = within(screen.getByRole('menu', { name: 'Project' })).getAllByRole(
-      'menuitemradio',
-    )
+    const choices = within(screen.getByRole('menu', { name: 'Project' }))
+      .getAllByRole('menuitemradio')
+      .filter((choice) => choice.textContent !== 'Add a project…')
     expect(choices).toHaveLength(2)
     expect(choices.map((choice) => choice.textContent)).toEqual(
       expect.arrayContaining([
@@ -721,7 +711,7 @@ describe('native New Task sheet logic', () => {
       api: { sync: launchApi(create), issues: { create: { mutate: file } } },
     })
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(create.mock.calls[0]?.[0]).toMatchObject({
       cwd: '/repo/podium',
@@ -739,13 +729,78 @@ describe('native New Task sheet logic', () => {
     })
   })
 
+  it.each([
+    'Start',
+    'Save to backlog',
+  ])('sends Cloud with its size and no host pin on %s', async (label) => {
+    const start = vi.fn()
+    const save = vi.fn(async () => ({ id: 'iss_saved' }))
+    const { runtime } = await mount({
+      api: {
+        cloud: {
+          capabilities: {
+            query: async () => ({
+              enabled: true,
+              sizes: ['medium', 'large'],
+              image: { harnesses: ['codex'] },
+            }),
+          },
+        },
+        issues: { create: { mutate: save } },
+        sync: launchApi(start, { 'issues.create': save }),
+      },
+    })
+    await ready()
+    const placeKey = 'podium.launch.place'
+    act(() => runtime.deviceState.set(placeKey, JSON.stringify({ defaultSize: 'medium' })))
+    fireEvent.click(screen.getByRole('button', { name: /Machine, Studio/ }))
+    const choices = within(screen.getByRole('menu', { name: 'Machine' })).getAllByRole(
+      'menuitemradio',
+    )
+    expect(choices[0]?.textContent).toContain('Cloud')
+    fireEvent.click(choices[0]!)
+    fireEvent.click(screen.getByRole('button', { name: /Size, Medium/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Large/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Agent,/ }))
+    expect(screen.queryByRole('menuitemradio', { name: /Claude Code/ })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Codex.*login/ }))
+    fireEvent.change(prompt(), { target: { value: 'Check the invoice' } })
+    await ready(label)
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(JSON.parse(runtime.deviceState.get(placeKey) ?? '{}')).toEqual({
+      machineId: 'cloud',
+      defaultSize: 'medium',
+      size: 'large',
+    })
+    const placement = { machineId: 'cloud', cloud: { size: 'large' } }
+    if (label === 'Start') {
+      await waitFor(() =>
+        expect(start).toHaveBeenCalledWith(
+          expect.objectContaining({
+            ...placement,
+            agentKind: 'codex',
+            initialPrompt: 'Check the invoice',
+          }),
+        ),
+      )
+      expect(seams.replace.mock.calls[0]?.[0]).toMatchObject({ pathname: '/session/[sessionId]' })
+    } else {
+      await waitFor(() =>
+        expect(save).toHaveBeenCalledWith(
+          expect.objectContaining({ ...placement, startNow: false }),
+        ),
+      )
+      expect(start).not.toHaveBeenCalled()
+    }
+  })
+
   it('starts a written prompt through the desktop draft-session procedure and opens its chat', async () => {
     const create = vi.fn(async (input: { sessionId: string }) => ({ sessionId: input.sessionId }))
     await mount({ api: { sync: launchApi(create) } })
     await ready()
     fireEvent.change(prompt(), { target: { value: 'Fix the jump\n\nKeep context.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(create.mock.calls[0]?.[0]).toMatchObject({
       initialPrompt: 'Fix the jump\n\nKeep context.',
@@ -1010,10 +1065,10 @@ describe('native New Task sheet logic', () => {
     fireEvent.change(prompt(), { target: { value: '\n  Fix the jump  \n\nKeep exact context. ' } })
     await waitFor(() =>
       expect(
-        (screen.getByRole('button', { name: 'Save to Backlog' }) as HTMLButtonElement).disabled,
+        (screen.getByRole('button', { name: 'Save to backlog' }) as HTMLButtonElement).disabled,
       ).toBe(false),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Save to Backlog' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save to backlog' }))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(create.mock.calls[0]?.[0]).toMatchObject({
       title: 'Fix the jump',
@@ -1033,7 +1088,7 @@ describe('native New Task sheet logic', () => {
     await mount({ api: { issues: { create: { mutate: create } } } })
     await ready()
     fireEvent.change(prompt(), { target: { value: 'Keep one backlog task' } })
-    const save = () => screen.getByRole('button', { name: 'Save to Backlog' }) as HTMLButtonElement
+    const save = () => screen.getByRole('button', { name: 'Save to backlog' }) as HTMLButtonElement
     await waitFor(() => expect(save().disabled).toBe(false))
     fireEvent.click(save())
     await waitFor(() => expect(screen.getByText(/Connection interrupted/)).toBeTruthy())
@@ -1050,7 +1105,7 @@ describe('native New Task sheet logic', () => {
     fireEvent.click(screen.getByRole('button', { name: /Agent, Claude Code/ }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Shell' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Agent, Shell' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open shell' }))
     await waitFor(() => expect(create.mock.calls[0]?.[0]).toMatchObject({ agentKind: 'shell' }))
     expect(seams.replace.mock.calls[0]?.[0]).toMatchObject({
       pathname: '/session/[sessionId]/terminal',
@@ -1086,13 +1141,15 @@ describe('native New Task sheet logic', () => {
     fireEvent.click(screen.getByRole('button', { name: /Agent, Claude Code/ }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Shell' }))
     await waitFor(() =>
-      expect(screen.getByText('This agent cannot accept file attachments.')).toBeTruthy(),
+      expect(
+        screen.getByText('A shell cannot take files. Remove them, or pick an agent.'),
+      ).toBeTruthy(),
     )
-    expect((screen.getByRole('button', { name: 'Start Task' }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole('button', { name: 'Open shell' }) as HTMLButtonElement).disabled).toBe(
       true,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Remove shot.png' }))
-    await ready()
+    await ready('Open shell')
     expect(prompt().value).toBe('Keep the attached file')
   })
 
@@ -1109,7 +1166,7 @@ describe('native New Task sheet logic', () => {
       expect(screen.getByRole('button', { name: 'Project, second' })).toBeTruthy(),
     )
     expect(screen.getByRole('button', { name: 'Machine, Remote' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() =>
       expect(create.mock.calls[0]?.[0]).toMatchObject({ cwd: '/repo/second', machineId: 'remote' }),
     )
@@ -1125,6 +1182,7 @@ describe('native New Task sheet logic', () => {
       within(screen.getByRole('menu', { name: 'Project' }))
         .getAllByRole('menuitemradio')
         .map((item) => item.firstElementChild?.textContent)
+        .filter((name) => name !== 'Add a project…')
     fireEvent.click(projectButton())
     expect(names()).toEqual(['alpha', 'beta'])
     repos = [...repos, repository('/repo/gamma')]
@@ -1138,7 +1196,7 @@ describe('native New Task sheet logic', () => {
     expect(names()).toEqual(['alpha', 'beta', 'gamma'])
     fireEvent.click(screen.getByRole('menuitemradio', { name: /^gamma/ }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Project, gamma' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(create.mock.calls[0]?.[0]).toMatchObject({ cwd: '/repo/gamma' }))
   })
 
@@ -1165,6 +1223,7 @@ describe('native New Task sheet logic', () => {
       within(screen.getByRole('menu', { name: 'Project' }))
         .getAllByRole('menuitemradio')
         .map((item) => item.firstElementChild?.textContent)
+        .filter((name) => name !== 'Add a project…')
     fireEvent.click(projectButton())
     expect(names()).toEqual(['alpha', 'beta'])
     await act(async () => {
@@ -1258,26 +1317,24 @@ describe('native New Task sheet logic', () => {
         'Claude Code is not signed in on Studio. It opens in its terminal, where you can sign in.',
       ),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     expect(seams.replace.mock.calls[0]?.[0]).toMatchObject({
       pathname: '/session/[sessionId]/terminal',
     })
   })
 
-  it('shows desktop permission copy and permits Save while Start is blocked', async () => {
+  it('names the machine it may not use and permits Save while Start is blocked', async () => {
     await mount({ machines: [machine({ use: 'denied' })] })
     fireEvent.change(prompt(), { target: { value: 'File this for later' } })
     expect(
       screen.getByText(
-        'You do not have access to run work on this machine. Ask its owner for access, or pick another machine.',
+        'You do not have access to run work on Studio. Ask its owner, or pick another machine.',
       ),
     ).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Start Task' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    )
+    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true)
     await waitFor(() =>
       expect(
-        (screen.getByRole('button', { name: 'Save to Backlog' }) as HTMLButtonElement).disabled,
+        (screen.getByRole('button', { name: 'Save to backlog' }) as HTMLButtonElement).disabled,
       ).toBe(false),
     )
   })
@@ -1304,13 +1361,11 @@ describe('native New Task sheet logic', () => {
             finishRead = resolve
           }),
       )
-      fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     })
     expect(create).not.toHaveBeenCalled()
     expect(seams.attachments?.uploading).toBe(true)
-    expect((screen.getByRole('button', { name: 'Start Task' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    )
+    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true)
     await waitFor(() => expect(finishRead).toBeTypeOf('function'))
     await act(async () =>
       finishRead?.([
@@ -1323,7 +1378,7 @@ describe('native New Task sheet logic', () => {
       ]),
     )
     await waitFor(() => expect(seams.attachments?.attachments[0]?.state).toBe('ready'))
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(create.mock.calls[0]?.[0]).toMatchObject({ attachments: [ref] }))
   })
 
@@ -1354,19 +1409,19 @@ describe('native New Task sheet logic', () => {
     await waitFor(() => expect(seams.attachments?.attachments[0]?.state).toBe('ready'))
     expect(upload.mock.calls[0]?.[0]).toMatchObject({ pending: true })
     expect(
-      (screen.getByRole('button', { name: 'Save to Backlog' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('button', { name: 'Save to backlog' }) as HTMLButtonElement).disabled,
     ).toBe(true)
-    expect(screen.getByText('Attachments go with Start')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    expect(screen.getByText(/^Files go to the agent when you start/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(create.mock.calls[0]?.[0]).toMatchObject({ attachments: [ref] }))
   })
 
   it('inserts the coordinator prompt once and treats Return as a newline', async () => {
     await mount()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Try adding a coordinator prompt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a coordinator prompt' }))
     await waitFor(() => expect(prompt().value).toBe(COORDINATOR_PROMPT))
-    expect(screen.queryByRole('button', { name: 'Try adding a coordinator prompt' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add a coordinator prompt' })).toBeNull()
     fireEvent.keyDown(prompt(), { key: 'Enter' })
     expect(seams.replace).not.toHaveBeenCalled()
     fireEvent.keyDown(prompt(), { key: 'Enter', metaKey: true })

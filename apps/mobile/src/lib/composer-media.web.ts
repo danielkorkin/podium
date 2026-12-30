@@ -15,35 +15,60 @@
  *
  * See `./composer-media.ts` for the native half.
  */
-import type { PickedFile } from './composer-media-types'
+import {
+  type AttachmentReadSource,
+  MAX_ATTACHMENTS_PER_PICK,
+  readAttachmentsSequentially,
+} from './composer-media-limits'
+import type { MediaPickKind, PickedFile } from './composer-media-types'
 
 export type { PickedFile } from './composer-media-types'
 
-async function readFile(file: File): Promise<PickedFile> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
+const readDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result ?? ''))
-    reader.onerror = () => reject(new Error('could not read the file'))
+    reader.onerror = () => reject(new Error('the browser refused it'))
     reader.readAsDataURL(file)
   })
-  const dataBase64 = dataUrl.includes(',') ? (dataUrl.split(',')[1] ?? '') : dataUrl
-  return {
-    name: file.name || 'pasted-file',
-    mimeType: file.type || 'application/octet-stream',
-    dataBase64,
-    previewUri: file.type.startsWith('image/') ? dataUrl : '',
-    size: file.size,
-  }
-}
 
+/**
+ * Reads the files one after another under the native app's limits. The size is
+ * checked before any byte is read: a phone page that loads a large video into
+ * memory is a page the browser reloads. A refused or unreadable file keeps a
+ * chip that says why.
+ */
 async function readAll(files: readonly File[]): Promise<PickedFile[]> {
-  const read = await Promise.allSettled(files.map(readFile))
-  return read.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+  const kept = files.slice(0, MAX_ATTACHMENTS_PER_PICK)
+  const urls = new Map<AttachmentReadSource, string>()
+  const sources = files.map(
+    (file): AttachmentReadSource => ({
+      uri: '',
+      name: file.name || 'pasted-file',
+      mimeType: file.type || 'application/octet-stream',
+      previewUri: '',
+      size: file.size,
+    }),
+  )
+  const read = await readAttachmentsSequentially(sources, {
+    sizeOf: async (source) => source.size,
+    base64Of: async (source) => {
+      const url = await readDataUrl(kept[sources.indexOf(source)] as File)
+      urls.set(source, url)
+      return url.includes(',') ? (url.split(',')[1] ?? '') : url
+    },
+  })
+  return read.map((file, index) => {
+    const source = sources[index]
+    const url = source && urls.get(source)
+    return url && file.mimeType.startsWith('image/') ? { ...file, previewUri: url } : file
+  })
 }
 
 export const canPickFiles = true
 
-function pickWebFiles(options?: { accept?: string; capture?: string }): Promise<PickedFile[]> {
+/** Opens the browser's file dialog; answers the chosen files, not yet read. */
+function chooseWebFiles(options?: { accept?: string; capture?: string }): Promise<File[]> {
   if (typeof document === 'undefined') return Promise.resolve([])
   return new Promise((resolve) => {
     const input = document.createElement('input')
@@ -52,12 +77,10 @@ function pickWebFiles(options?: { accept?: string; capture?: string }): Promise<
     if (options?.accept) input.accept = options.accept
     if (options?.capture) input.setAttribute('capture', options.capture)
     input.style.display = 'none'
-    // `change` never fires on cancel in any browser, so the promise would hang
-    // on a dismissed dialog; `cancel` is the modern signal and the focus
-    // fallback catches the rest.
+    // `change` never fires on a dismissed dialog; `cancel` does.
     const finish = (files: FileList | null) => {
       input.remove()
-      void readAll(files ? Array.from(files) : []).then(resolve)
+      resolve(files ? Array.from(files) : [])
     }
     input.addEventListener('change', () => finish(input.files), { once: true })
     input.addEventListener('cancel', () => finish(null), { once: true })
@@ -66,10 +89,22 @@ function pickWebFiles(options?: { accept?: string; capture?: string }): Promise<
   })
 }
 
-export const pickFiles = () => pickWebFiles()
-export const pickDocuments = pickFiles
-export const pickPhotos = () => pickWebFiles({ accept: 'image/*' })
-export const takePhoto = () => pickWebFiles({ accept: 'image/*', capture: 'environment' })
+const DIALOGS = {
+  files: undefined,
+  documents: undefined,
+  photos: { accept: 'image/*' },
+  camera: { accept: 'image/*', capture: 'environment' },
+}
+
+/**
+ * Open a picker now and hand back the read. A browser opens a file dialog only during the tap:
+ * asked later, from behind a running upload, it opens nothing and never answers. The bytes are
+ * still read only when the returned source's turn comes.
+ */
+export function startPick(kind: MediaPickKind): () => Promise<PickedFile[]> {
+  const chosen = chooseWebFiles(DIALOGS[kind])
+  return async () => readAll(await chosen)
+}
 
 /** True when this transfer carries FILES rather than only text. Copied prose
  *  arrives as `'string'` items and must fall through to the field untouched —

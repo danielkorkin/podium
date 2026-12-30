@@ -1,5 +1,6 @@
 import type { Reading, SessionFeedActivity } from '@podium/client-core/live'
 import { lastValue } from '@podium/client-core/live'
+import { machinePathAncestors, machinePathKey, machinePathSeparator } from '@podium/model/browser'
 
 /** Scalar history question. Storage can answer the same maximum without
  * exposing session rows or a history map to its caller. */
@@ -10,6 +11,18 @@ export interface SessionActivityQuestion {
   /** Setup usage excludes shells; ordinary launch recency includes them. */
   agentsOnly?: boolean
   excluded?: readonly string[] | ReadonlySet<string>
+}
+
+/** The same folder keys must be filed and notified. POSIX identity is literal,
+ * but both /repo and /repo/ contain /repo/src, and / contains absolute paths. */
+export function sessionActivityRoots(cwd: string): string[] {
+  if (machinePathSeparator(cwd) === '\\') return machinePathAncestors(machinePathKey(cwd))
+  const roots = new Set([cwd])
+  for (let at = cwd.indexOf('/'); at >= 0; at = cwd.indexOf('/', at + 1)) {
+    if (at > 0) roots.add(cwd.slice(0, at))
+    roots.add(cwd.slice(0, at + 1))
+  }
+  return [...roots]
 }
 
 /**

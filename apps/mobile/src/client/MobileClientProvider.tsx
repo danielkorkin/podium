@@ -1,5 +1,6 @@
 import {
   createDemoReplica,
+  DEMO_MACHINES,
   DEMO_PRINCIPAL,
   DEMO_TRANSCRIPTS,
   demoEnabled,
@@ -47,6 +48,7 @@ import { mobileWorkspace } from './workspace-access'
 
 import { profileServerIdentity, watchAccountSwitch } from '@podium/client-core/accounts'
 import type { PodiumClientApi } from '@podium/client-core/api'
+import { knownReading } from '@podium/client-core/live'
 import {
   browserWakeSource,
   createFeedRelay,
@@ -98,6 +100,7 @@ export { BOOT_STALL_MS, STORE_REFRESH_NOTICE } from '@podium/client-core/replica
 
 import { setClockWakeSource } from '@podium/mobx-helpers'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { autorun, runInAction } from 'mobx'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { BootSplash } from '../components/BootSplash'
@@ -471,6 +474,29 @@ function DemoSlicePublisher({ replica }: { replica: ReturnType<typeof createDemo
       publishDemoSlice(replica)
     }
   }, [pool, replica])
+  // Online is a live reading, not a record. The demo has no socket, so its feed
+  // answers every machine unknown; this answers in its place, each time.
+  useEffect(() => {
+    if (!pool) return
+    return autorun(() => {
+      const live = pool.live
+      if (!live) return
+      for (const { id, online, lastSeenAt } of DEMO_MACHINES) {
+        if (live.onlineOf(id) !== undefined) continue
+        const availability = { epoch: 'demo', server: false, daemon: online, supervisor: online }
+        runInAction(() =>
+          live.applyTopic(
+            'machine.condition',
+            id,
+            knownReading({ online, since: null, lastSeenAt, availability }, Date.now()),
+          ),
+        )
+        // Read what was just written: MobX watches a key that did not exist only
+        // for appearing, so the feed's later reset of its value went unseen.
+        live.onlineOf(id)
+      }
+    })
+  }, [pool])
   return null
 }
 
@@ -487,8 +513,25 @@ const DEMO_SHELL: MobileShell = {
 function demoTrpc(): MobileTrpc {
   const noop = async () => {}
   return {
-    repos: { list: { query: async () => ['/home/dev/src/podium'] } },
+    repos: {
+      list: { query: async () => ['/home/dev/src/podium'] },
+      add: { mutate: noop },
+    },
+    discovery: {
+      refreshRepos: { mutate: async () => ({ diagnostics: [] }) },
+      scanMachine: {
+        mutate: async () => ({
+          diagnostics: [],
+          repos: [
+            { path: '/home/dev/src/podium', status: 'registered', alsoOn: [] },
+            { path: '/home/dev/src/marketing-site', status: 'candidate', alsoOn: [] },
+          ],
+        }),
+      },
+    },
     sessions: {
+      // Every demo session is in the replica: an id that is not does not exist.
+      resolve: { query: async () => ({ kind: 'absent' }) },
       transcriptRead: {
         query: async ({ sessionId }: { sessionId: SessionId }) => ({
           items: DEMO_TRANSCRIPTS[sessionId] ?? [],

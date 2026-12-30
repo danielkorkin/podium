@@ -8,9 +8,10 @@
  * The request arrives parsed with the kind's shared shape; the runner (`runner.ts`) applies the
  * time limit, measures the answer and sends it. A HANDLER MUST NOT CHANGE THE MACHINE: a query
  * may run twice, or after its asker has gone. Anything that changes the machine is a machine
- * command (`../machine-commands/`). The exceptions are the two that carry a secret, `login.install`
- * (POD-8027) and `session.secret`: a command is saved and a secret must never be, and a repeat of
- * either is harmless. Throw {@link QueryFailure} for an outcome a person should
+ * command (`../machine-commands/`). The exceptions are the ones that carry a secret, `login.install`
+ * (POD-8027), its sandbox twin `login.sandbox-install` (POD-9336) and `session.secret`: a command
+ * is saved and a secret must never be, and a repeat of any of them is harmless. Throw
+ * {@link QueryFailure} for an outcome a person should
  * read ("No such folder"); any other throw is answered `failed` with its message too.
  *
  * A LIVE CONTROL KIND (POD-8123, `machineControlKind`: `desktop.act`, `preview.connect`,
@@ -48,6 +49,12 @@ export interface QueryRunContext {
   ) => Promise<{ changed: boolean }>
   /** Live machine services, supplied by this daemon's runner, never by the registry. */
   readonly sessions: DaemonContext['sessions']
+  readonly cloudSleepCheck?: () => Promise<{
+    working: boolean
+    terminalOpen: boolean
+    workingSessionIds: string[]
+    terminalSessionIds: string[]
+  }>
   readonly agentRuntime?: DaemonContext['agentRuntime']
   readonly workerClient: DaemonContext['workerClient']
   readonly harnessInstalls?: DaemonContext['harnessInstalls']

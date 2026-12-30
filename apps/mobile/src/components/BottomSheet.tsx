@@ -4,16 +4,19 @@ import { Dimensions, Platform, Pressable, ScrollView, StyleSheet, View } from 'r
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, {
   cancelAnimation,
+  Easing,
   Extrapolation,
   interpolate,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight'
+import { SHEET_MAX_WIDTH } from '../lib/app-width'
 import { useDismissOnRootLeave } from '../navigation/use-dismiss-on-root-leave'
 import { alpha } from '../theme/mix'
 import { color, elevation, radius, space, spring } from '../theme/theme'
@@ -61,8 +64,22 @@ const FLICK_VELOCITY = 500
 /** Fallback travel before the first layout measurement lands (fit mode). */
 const ASSUMED_FIT_HEIGHT = 320
 
+const web = Platform.OS === 'web'
+
 const SHEET_SPRING = {
   ...spring.snappy,
+  reduceMotion: ReduceMotion.System,
+}
+
+/**
+ * The website closes on a clock (POD-9238). A pressed row runs once its sheet is
+ * gone, and a spring's tail runs on for most of a second after the sheet looks
+ * gone, so the press felt dead. The end is a timer, not the animation's callback:
+ * that one waits for frames a busy page may not draw.
+ */
+const WEB_CLOSE = {
+  duration: 180,
+  easing: Easing.out(Easing.cubic),
   reduceMotion: ReduceMotion.System,
 }
 
@@ -149,10 +166,22 @@ export function BottomSheet({
   const [mounted, setMounted] = useState(false)
 
   const commitAtLarge = useCallback((next: boolean) => setAtLarge(next), [])
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const keepOpen = useCallback(() => {
+    clearTimeout(closeTimer.current)
+    closeTimer.current = undefined
+  }, [])
+  useEffect(() => keepOpen, [keepOpen])
   const finishClose = useCallback(() => {
+    keepOpen()
     setMounted(false)
     onClose()
-  }, [onClose])
+  }, [keepOpen, onClose])
+  const finishRef = useRef(finishClose)
+  finishRef.current = finishClose
+  const closeOnClock = useCallback(() => {
+    closeTimer.current ??= setTimeout(() => finishRef.current(), WEB_CLOSE.duration + 10)
+  }, [])
   useDismissOnRootLeave(finishClose, mounted)
 
   const settleOnUI = useCallback(
@@ -163,16 +192,20 @@ export function BottomSheet({
       if (to !== 'closed') detent.set(to)
       scheduleOnRN(commitAtLarge, mode !== 'detented' || to === 'large')
       if (changed) scheduleOnRN(impactLight)
-      y.set(
-        withSpring(target, { ...SHEET_SPRING, velocity }, (finished) => {
-          'worklet'
-          if (finished && to === 'closed') {
-            scheduleOnRN(finishClose)
-          }
-        }),
-      )
+      if (web && to === 'closed') {
+        y.set(withTiming(target, WEB_CLOSE))
+        scheduleOnRN(closeOnClock)
+        return
+      }
+      const settled = (finished?: boolean) => {
+        'worklet'
+        if (finished && to === 'closed') {
+          scheduleOnRN(finishClose)
+        }
+      }
+      y.set(withSpring(target, { ...SHEET_SPRING, velocity }, settled))
     },
-    [closed, commitAtLarge, detent, finishClose, mode, rest, y],
+    [closed, closeOnClock, commitAtLarge, detent, finishClose, mode, rest, y],
   )
 
   const settle = useCallback(
@@ -191,6 +224,7 @@ export function BottomSheet({
       if (mounted) settle('closed')
       return
     }
+    keepOpen()
     setMounted(true)
     const initialDetent = mode === 'detented' ? openAt : 'large'
     detent.set(initialDetent)
@@ -368,11 +402,18 @@ export function BottomSheet({
       </View>
     </GestureDetector>
   ) : (
-    <View style={contentStyle}>{children}</View>
+    <View style={[web && styles.webFitBody, contentStyle]}>{children}</View>
   )
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={() => settle('closed')}>
+    <Modal
+      transparent
+      visible
+      animationType="none"
+      onRequestClose={() => settle('closed')}
+      // The browser's dialog carries the name; on a phone app the sheet does.
+      {...(web && accessibilityLabel ? { accessibilityLabel } : {})}
+    >
       <Animated.View
         testID={testID ? `${testID}-backdrop` : undefined}
         style={[styles.backdrop, backdropStyle]}
@@ -380,14 +421,17 @@ export function BottomSheet({
       />
       <Pressable
         accessibilityLabel="Close"
+        {...(web ? { dataSet: { focusRing: 'none' } } : {})}
         style={StyleSheet.absoluteFill}
         onPress={() => settle('closed')}
       />
       <Animated.View
         testID={testID}
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={web ? undefined : accessibilityLabel}
         style={[
           styles.sheet,
+          web && styles.webSheet,
+          web && mode === 'fit' && { maxHeight: screenH - top },
           grouped && styles.grouped,
           elevation.raised,
           mode === 'detented'
@@ -411,9 +455,9 @@ export function BottomSheet({
       >
         <GestureDetector gesture={pan} touchAction="none" userSelect="none">
           <View
-            {...(mode === 'detented' ? { accessibilityRole: 'adjustable' as const } : {})}
+            {...(mode === 'detented' && !web ? { accessibilityRole: 'adjustable' as const } : {})}
             accessibilityLabel={
-              mode === 'detented'
+              mode === 'detented' && !web
                 ? atLarge
                   ? 'Collapse the sheet'
                   : 'Expand the sheet'
@@ -433,9 +477,22 @@ export function BottomSheet({
             }}
             style={styles.dragRegion}
           >
-            <View style={styles.grabberBox}>
-              <View style={styles.grabber} />
-            </View>
+            {/* A browser has no "adjustable": there the grabber is the button. */}
+            {web && mode === 'detented' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={atLarge ? 'Collapse the sheet' : 'Expand the sheet'}
+                aria-expanded={atLarge}
+                onPress={() => settle(atLarge ? 'medium' : 'large')}
+                style={styles.grabberBox}
+              >
+                <View style={styles.grabber} />
+              </Pressable>
+            ) : (
+              <View style={styles.grabberBox}>
+                <View style={styles.grabber} />
+              </View>
+            )}
             {head}
           </View>
         </GestureDetector>
@@ -479,6 +536,10 @@ const styles = {
       borderTopColor: color.borderStrong,
       overflow: 'hidden',
     },
+    // A wide window gets a centred sheet, not one across the whole glass.
+    webSheet: { width: '100%', maxWidth: SHEET_MAX_WIDTH, marginHorizontal: 'auto' },
+    // With the keyboard up a form can be taller than what is left: it scrolls.
+    webFitBody: { flexShrink: 1, minHeight: 0, ...({ overflowY: 'auto' } as object) },
     grouped: { backgroundColor: color.groupedBg },
     // A drag must never leave a trail of selected text behind it.
     dragRegion: Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : {},

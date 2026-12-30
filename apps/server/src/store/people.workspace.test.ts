@@ -29,7 +29,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { asCredentialId, asMachineId, asUserId } from '@podium/model'
+import { asAssistantConnectionId, asCredentialId, asMachineId, asUserId } from '@podium/model'
 import {
   createMachineCredential,
   machinePublicKeyWire,
@@ -412,6 +412,82 @@ describe('reads answer only their own workspace', () => {
     }
   })
 
+  it('assistant connections (POD-9275)', async () => {
+    const [a, b] = await twoSeeded()
+    for (const [store, tag] of pairs(a, b)) {
+      const connections = store.assistantConnections
+      const own = { id: SHARED.connection, clientName: `${tag} assistant` }
+      expect(await connections.get(SHARED.connection)).toMatchObject(own)
+      expect(await connections.liveOfClient(user(), SHARED.client)).toMatchObject(own)
+      expect(await connections.liveOfMember(user())).toMatchObject([own])
+      expect(await connections.withLegacyHome()).toMatchObject({ ...own, legacyHome: SHARED.home })
+      expect(await connections.namesAmong([SHARED.connection])).toEqual(
+        new Map([[SHARED.connection, own.clientName]]),
+      )
+      onlyOwn(await connections.liveOfMember(user()), tag)
+    }
+    // The same id, member and client in both: A's writes change A's row alone.
+    const before = await rowsOf(a, 'b')
+    const defaults = { machineId: asMachineId('m'), agent: 'codex', model: 'gpt', effort: 'high' }
+    const policy = {
+      id: SHARED.connection,
+      memberId: user(),
+      nickname: 'Robin’s bot',
+      defaults,
+      repos: [],
+      agentProfileId: 'p',
+      allTasks: true,
+      pausedAt: AT,
+    }
+    expect(await a.assistantConnections.setPolicy(policy)).toBe(true)
+    await a.assistantConnections.noteUse(SHARED.connection, LATER, AT)
+    expect(await a.assistantConnections.end(SHARED.connection, LATER)).toBe(true)
+    expect(await a.assistantConnections.end(SHARED.connection, AT)).toBe(false)
+    // A name of its member's own is what it is called, also once it ended.
+    expect(await a.assistantConnections.namesAmong([SHARED.connection])).toEqual(
+      new Map([[SHARED.connection, 'Robin’s bot']]),
+    )
+    expect(await a.assistantConnections.get(SHARED.connection)).toMatchObject({
+      clientName: 'a assistant',
+      nickname: 'Robin’s bot',
+      repos: [],
+      agentProfileId: 'p',
+      defaults,
+      allTasks: true,
+      pausedAt: AT,
+      lastUsedAt: LATER,
+      revokedAt: LATER,
+    })
+    await a.assistantConnections.retireHome(SHARED.connection, LATER, null)
+    expect(await a.assistantConnections.withLegacyHome()).toBeUndefined()
+    expect(await a.assistantConnections.setPolicy(policy)).toBe(false)
+    expect(await a.assistantConnections.liveOfClient(user(), SHARED.client)).toBeUndefined()
+    // A task keeps naming the assistant that created it after the connection ended.
+    expect((await a.assistantConnections.namesAmong([SHARED.connection])).size).toBe(1)
+    expect(await rowsOf(a, 'b')).toEqual(before)
+    // An ended row frees its client's place; a second live one is refused.
+    const next = {
+      id: asAssistantConnectionId('connection-2'),
+      memberId: user(),
+      clientId: SHARED.client,
+      clientName: 'a assistant again',
+      nickname: null,
+      defaults: { machineId: null, agent: null, model: null, effort: null },
+      repos: null,
+      agentProfileId: null,
+      createdAt: LATER,
+      lastUsedAt: null,
+      revokedAt: null,
+      allTasks: false,
+      pausedAt: null,
+      legacyHome: null,
+    }
+    await a.assistantConnections.insert(next)
+    await expect(
+      a.assistantConnections.insert({ ...next, id: asAssistantConnectionId('connection-3') }),
+    ).rejects.toThrow()
+  })
+
   it('the audit trail, agent profiles and the fleet channel', async () => {
     const [a, b] = await twoSeeded()
     // A profile only each workspace holds.
@@ -606,6 +682,21 @@ describe('writes in one workspace leave the other unchanged', () => {
       }),
     ).toBe(false)
     expect(await a.agentProfiles.delete(O.profile)).toBe(false)
+
+    // Assistant connections.
+    const policy = {
+      id: O.connection,
+      memberId: O.user(),
+      nickname: null,
+      defaults: { machineId: null, agent: null, model: null, effort: null },
+      repos: [],
+      agentProfileId: null,
+      allTasks: true,
+      pausedAt: AT,
+    }
+    expect(await a.assistantConnections.setPolicy(policy)).toBe(false)
+    expect(await a.assistantConnections.end(O.connection, LATER)).toBe(false)
+    await a.assistantConnections.noteUse(O.connection, LATER, AT)
 
     expect(await rowsOf(a, 'b')).toEqual(before)
     expect(await b.signInCarryOver.periodEnd()).toBe('b-period-end')

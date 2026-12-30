@@ -53,6 +53,7 @@ import type {
   AgentObservationAck,
   AgentToolOffWire,
   ObservationInputOrigin,
+  ProviderCursor,
   ProviderRebindAck,
   SharedMcpServer,
   ToolMount,
@@ -268,6 +269,15 @@ const isClaudeInterruptProbe = (payload: unknown): payload is ClaudeInterruptPro
 const MAX_EARLY_SCREEN_BYTES = 256 * 1024
 
 /**
+ * Whether two cursors are the same position: the same segment and components. The predecessor is
+ * how a position was reached, not where it is: the first bootstrap after a transcript changed
+ * names one, and every later bootstrap of the same segment does not (POD-9290).
+ */
+function samePosition(a: ProviderCursor, b: ProviderCursor): boolean {
+  return a.segmentId === b.segmentId && isDeepStrictEqual(a.components, b.components)
+}
+
+/**
  * All per-session observation state the daemon holds: agent-state trackers
  * (hook/observer events folded by the reducer), live transcript tails, and one
  * harness observation per session. The host is GENERIC (#249): everything
@@ -418,6 +428,12 @@ export function createSessionObservers(deps: SessionObserversDeps) {
   const pendingClaudeOrigins = new Map<string, ObservationInputOrigin[]>()
   const MAX_PENDING_CLAUDE_ORIGINS = 64
   const claudeStarting = new Map<string, unknown[]>()
+  /**
+   * The stored state each session's observer last started over from (POD-9290). A start over is a
+   * file search, a transcript read and a verdict with no pause between them, so one that is
+   * refused again from the same state would run for ever at half the daemon's main thread.
+   */
+  const claudeStartedOverFrom = new Map<SessionId, string>()
   /** What a fresh Claude spawn is assumed to be before its first hook — read
    *  by `trackedState` only, never folded into the tracker (POD-4663). */
   const freshBootIdle = new Map<SessionId, AgentRuntimeState>()
@@ -1145,7 +1161,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
         msg.rejectionReason === 'duplicate_transition' &&
         msg.acceptedCursor !== undefined &&
         msg.acceptedCursor !== null &&
-        isDeepStrictEqual(msg.acceptedCursor, pending.providerCursor)
+        samePosition(msg.acceptedCursor, pending.providerCursor)
       if (msg.result === 'rejected' && !duplicateLive) {
         const checkpoint = authoritativeClaudeCheckpoint(msg.sessionId, causal, msg)
         if (checkpoint) rebootClaudeFromCheckpoint(msg.sessionId, causal, checkpoint)
@@ -1176,13 +1192,23 @@ export function createSessionObservers(deps: SessionObserversDeps) {
       msg.rejectionReason === 'duplicate_transition' &&
       msg.acceptedCursor !== undefined &&
       msg.acceptedCursor !== null &&
-      isDeepStrictEqual(msg.acceptedCursor, causal.bootstrapCursor)
+      samePosition(msg.acceptedCursor, causal.bootstrapCursor)
     if (msg.result === 'rejected' && !reconciledBootstrap && !duplicateBootstrap) {
       const checkpoint = authoritativeClaudeCheckpoint(msg.sessionId, causal, msg)
-      if (checkpoint) rebootClaudeFromCheckpoint(msg.sessionId, causal, checkpoint)
-      else requestClaudeAuthorityRecovery(msg.sessionId, causal, msg.transitionId)
-      return
-    }
+      const from = `${lease.observerGeneration}:${checkpoint?.lastTransitionId ?? 'none'}`
+      if (claudeStartedOverFrom.get(msg.sessionId) !== from) {
+        claudeStartedOverFrom.set(msg.sessionId, from)
+        if (checkpoint) rebootClaudeFromCheckpoint(msg.sessionId, causal, checkpoint)
+        else requestClaudeAuthorityRecovery(msg.sessionId, causal, msg.transitionId)
+        return
+      }
+      // Refused twice from one state: go on from what is stored, and let the next hook decide.
+      log.warn('observation refused again after a start over; going on from the stored state', {
+        sessionId: msg.sessionId,
+        reason: msg.rejectionReason,
+        transcriptPath: causal.transcriptPath,
+      })
+    } else claudeStartedOverFrom.delete(msg.sessionId)
     causal.observer.acknowledgeCursor(msg.acceptedCursor)
     if (msg.acceptedCursor !== undefined && msg.acceptedCursor !== null) {
       causal.acceptedCursor = msg.acceptedCursor
@@ -2401,6 +2427,14 @@ export function createSessionObservers(deps: SessionObserversDeps) {
   const readInputCover = async (sessionId: SessionId) =>
     (await screenObservers.get(sessionId)?.read())?.inputCover
 
+  /** Whether a dialog on the current screen would take what is typed (POD-9245). */
+  const dialogOpen = async (sessionId: SessionId): Promise<boolean> =>
+    (await screenObservers.get(sessionId)?.read())?.dialogOpen ?? false
+
+  /** Whether this session's screen is read and its harness draws an input box. */
+  const drawsInputBox = (sessionId: SessionId): boolean =>
+    screenObservers.has(sessionId) && trackers.get(sessionId)?.provider.drawsInputBox === true
+
   /** Tear down every observer + tail + tracker one session holds (exit/kill path). */
   const clearSession = (sessionId: SessionId): void => {
     cancelPendingIdleEmit(sessionId)
@@ -2421,6 +2455,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
     claudeStarting.delete(sessionId)
     pendingClaudeOrigins.delete(sessionId)
     lookStates.delete(sessionId)
+    claudeStartedOverFrom.delete(sessionId)
     stopTranscriptTail(sessionId)
   }
 
@@ -2449,6 +2484,8 @@ export function createSessionObservers(deps: SessionObserversDeps) {
     trackedState,
     readInput,
     readInputCover,
+    dialogOpen,
+    drawsInputBox,
     onInterruptRequested,
     recordInputOrigin,
     titleSeen,

@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@podium/model'
 import { openDatabase } from '@podium/runtime/sqlite'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { manifestFor } from '../../../registry.js'
 import { isDriverRefusal } from '../../errors.js'
 import type { TestEngineSpawn } from '../../testing/binding-records.js'
@@ -28,12 +28,10 @@ import {
 } from '../../testing/harness-context.js'
 import type {
   EngineAttachment,
-  EngineProcessOwner,
   EngineSupervisor,
   SessionEngineOwner,
 } from '../engine-supervision.js'
 import { EngineBindUnrecoverable } from '../engine-supervision.js'
-import { createOpencodeClient } from './client.js'
 import { opencode2Flavor, opencodeFlavor } from './engine-facts.js'
 import {
   createOpencodeEngineHost,

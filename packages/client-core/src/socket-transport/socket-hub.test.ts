@@ -13,6 +13,7 @@ import {
   HelloMessage,
   MIN_CLIENT_WIRE_VERSION,
   type ServerMessage,
+  TerminalInputReceipts,
   versionSupport,
 } from '@podium/protocol'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -669,6 +670,68 @@ describe('SessionConnection (hub-backed)', () => {
       expect(states.at(-1)).toBe(true)
     })
 
+    // A resize is answered with a picture of the screen, drawn as terminal bytes.
+    // Of a PTY that has printed nothing it is a picture of an empty grid.
+    describe('a frame counts by what it draws', () => {
+      const seenAfter = (...frames: (string | Uint8Array)[]): boolean => {
+        const { sock, hub } = setup()
+        hub.connect()
+        sock.open()
+        const conn = hub.attach(asSessionId('s1'))
+        attach(sock, false)
+        frames.forEach((frame, seq) => {
+          const bytes = typeof frame === 'string' ? new TextEncoder().encode(frame) : frame
+          conn._ingestBinaryOutput({ epoch: 0, seq } as never, bytes)
+        })
+        return conn.state().outputSeen
+      }
+      const emptyGrid = `\x1bc\x1b[!p\x1b[?25h\x1b]0;claude\x07\x1b]2;title\x1b\\\x1b(B\x1b[0m\x1b[39;49m\x1b[2J\x1b[H${`${' '.repeat(68)}\r\n`.repeat(43)}\x1b[1;1H`
+
+      it.each([
+        ['an empty grid with a title, clears and cursor moves', emptyGrid],
+        [
+          'a foreground colour over blank cells',
+          '\x1b[31m   \x1b[38;5;44m  \x1b[38;2;7;41;100m  \x1b[0m',
+        ],
+        ['a device control string', '\x1bP1$r0m\x1b\\'],
+      ])('%s is no output', (_name, frame) => {
+        expect(seenAfter(frame)).toBe(false)
+      })
+
+      it.each([
+        ['text in the picture', `${emptyGrid}$ `],
+        ['text outside latin1', '\x1b[H日本'],
+        ['a drawn frame', '\x1b[H┌──┐'],
+        ['a coloured blank area', '\x1b[1;44m   \x1b[0m'],
+        ['a 256-colour background after a foreground', '\x1b[38;5;7;48;5;236m\x1b[K'],
+        ['a background with colon parameters', '\x1b[48:2::20:30:40m '],
+        ['reverse video', '\x1b[7m  \x1b[27m'],
+      ])('%s is output', (_name, frame) => {
+        expect(seenAfter(frame)).toBe(true)
+      })
+
+      it('sees text wherever the frames cut a control sequence', () => {
+        const whole = new TextEncoder().encode('\x1b]0;t\x07\x1b[31mhi\x1bP1$r0m\x1b\\')
+        for (let cut = 0; cut <= whole.length; cut++) {
+          expect(seenAfter(whole.slice(0, cut), whole.slice(cut)), `cut at ${cut}`).toBe(true)
+        }
+      })
+
+      it('reads no more frames once output was seen', () => {
+        const { sock, hub } = setup()
+        hub.connect()
+        sock.open()
+        const conn = hub.attach(asSessionId('s1'))
+        attach(sock, false)
+        conn._ingestBinaryOutput({ epoch: 0, seq: 0 } as never, new TextEncoder().encode('$ '))
+        const later = new TextEncoder().encode('more')
+        const read = vi.fn(Uint8Array.prototype[Symbol.iterator])
+        Object.defineProperty(later, Symbol.iterator, { value: read })
+        conn._ingestBinaryOutput({ epoch: 0, seq: 1 } as never, later)
+        expect(read).not.toHaveBeenCalled()
+      })
+    })
+
     it('assumes output against a server too old to report it', () => {
       const { sock, hub } = setup()
       hub.connect()
@@ -1106,6 +1169,57 @@ describe('reattach + offline input queue', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('echoes 85 keys within 1.5 s over a 250 ms terminal round trip', () => {
+    vi.useFakeTimers()
+    const sock = new BinaryInputSocket()
+    const hub = new SocketHub({ url: 'ws://x', makeSocket: () => sock })
+    const id = asSessionId('s1')
+    const decoder = new TextDecoder()
+    let visible = ''
+    const conn = hub.attach(id, {
+      onFrame: (bytes) => {
+        visible += decoder.decode(bytes)
+      },
+    })
+    hub.connect()
+    sock.open()
+    sock.recv({
+      type: 'welcome',
+      kindTokens: {},
+      clientId: 'c0',
+      caps: [CAP_TERMINAL_INPUT_BINARY_V1],
+    })
+    inputAttached(sock)
+
+    // The server forwards to a distant daemon. Only a native write echoes bytes,
+    // and both the output and the receipt travel the return leg.
+    const daemon = new TerminalInputReceipts()
+    let seq = 0
+    sock.sendBinary = (frame) => {
+      const { metadata, payload } = decodeBinaryEnvelope(frame, ClientPtyInputMetadata)
+      const { sessionId, input } = metadata
+      setTimeout(() => {
+        const outcome = daemon.receive(input, () => {
+          const data = b64Bytes(...payload)
+          setTimeout(() => {
+            sock.recv({ type: 'outputFrame', sessionId, epoch: 1, seq: ++seq, data })
+          }, 125)
+          return true
+        })
+        setTimeout(() => sock.recv({ type: 'terminalInputResult', sessionId, input, outcome }), 125)
+      }, 125)
+    }
+
+    const typed = '0123456789abcdef '.repeat(5)
+    for (const key of typed) {
+      conn.sendInput(key)
+      vi.advanceTimersByTime(8)
+    }
+    vi.advanceTimersByTime(1500 - typed.length * 8)
+    hub.dispose()
+    expect(visible).toBe(typed)
   })
 
   it('re-attaches without a stream cursor after rendering frames', () => {
@@ -1830,4 +1944,139 @@ it('keeps receipt input through reconnect until the new attached controller ackn
   vi.advanceTimersByTime(1000)
   expect(sockets[1]!.parsed().filter((msg) => msg.type === 'input')).toHaveLength(1)
   hub.dispose()
+})
+
+/**
+ * TYPING INTO A TERMINAL ANOTHER DEVICE CONTROLS (POD-9256).
+ *
+ * The mount claims control and types in the same tick. The hub used to judge the
+ * input by the controller it still knew, dropped it and called the terminal
+ * unreachable for good, while the server was granting the claim.
+ */
+describe('input typed behind a control claim (POD-9256)', () => {
+  const id = asSessionId('s1')
+  const geometry = { cols: 65, rows: 40 }
+  const claim = { geometry, visible: true, mode: 'native' as const, claimControl: true }
+  const inputs = (socket: FakeSocket) => socket.parsed().filter((msg) => msg.type === 'input')
+  const control = (socket: FakeSocket, controllerId: string | null) =>
+    socket.recv({ type: 'controllerChanged', sessionId: id, controllerId, geometry })
+  const answer = (socket: FakeSocket, outcome: 'accepted' | 'rejected') =>
+    socket.recv({
+      type: 'terminalInputResult',
+      sessionId: id,
+      input: inputs(socket).at(-1)!.input as { stream: string; seq: number },
+      outcome,
+    })
+  const spectating = () => {
+    const { sock, hub } = setup()
+    hub.connect()
+    sock.open()
+    sock.recv({ type: 'welcome', kindTokens: {}, clientId: 'c0' })
+    const outcomes: string[] = []
+    const conn = hub.attach(id, { onOutcome: (outcome) => outcomes.push(outcome) })
+    inputAttached(sock, 'other')
+    return { sock, hub, conn, outcomes }
+  }
+
+  it.each([
+    'viewportRequest',
+    'requestControl',
+  ] as const)('sends the input right behind a %s claim and never calls the terminal unreachable', (kind) => {
+    const { sock, hub, conn, outcomes } = spectating()
+    if (kind === 'viewportRequest') conn.sendViewportRequest(claim)
+    else conn.requestControl()
+    conn.sendInput('ls\r')
+    const types = sock.parsed().map((msg) => msg.type)
+    expect(types.indexOf('input')).toBeGreaterThan(types.indexOf(kind))
+    control(sock, 'c0')
+    answer(sock, 'accepted')
+    expect(inputs(sock)).toHaveLength(1)
+    expect(conn.state()).toMatchObject({ role: 'controller', outcome: null })
+    expect(outcomes).toEqual([])
+    hub.dispose()
+  })
+
+  it('keeps input typed before the attach is answered, and claims again behind it', () => {
+    const { sock, hub } = setup()
+    hub.connect()
+    sock.open()
+    sock.recv({ type: 'welcome', kindTokens: {}, clientId: 'c0' })
+    const conn = hub.attach(id)
+    conn.sendViewportRequest(claim)
+    conn.sendInput('ls\r')
+    expect(inputs(sock)).toHaveLength(0)
+    inputAttached(sock, 'other')
+    const types = sock.parsed().map((msg) => msg.type)
+    expect(types.slice(-2)).toEqual(['requestControl', 'input'])
+    expect(conn.state().outcome).toBeNull()
+    hub.dispose()
+  })
+
+  it.each([
+    'accepted',
+    'rejected',
+  ] as const)('drops waiting input when another device takes control before a late %s receipt', (outcome) => {
+    const { sock, hub, conn } = spectating()
+    conn.sendInput('x')
+    expect(inputs(sock)).toHaveLength(0)
+    expect(conn.state()).toMatchObject({ role: 'spectator', outcome: null })
+
+    conn.requestControl()
+    control(sock, 'c0')
+    conn.sendInput('y')
+    conn.sendInput('a')
+    conn.sendInput('b')
+    control(sock, 'other')
+    answer(sock, outcome)
+    expect(conn.state()).toMatchObject({ role: 'spectator', outcome: null })
+    control(sock, 'c0')
+    expect(inputs(sock)).toHaveLength(1)
+    hub.dispose()
+  })
+
+  it('says so when the server refuses the claim and the input behind it', () => {
+    const { sock, hub, conn, outcomes } = spectating()
+    conn.sendViewportRequest(claim)
+    conn.sendInput('x')
+    answer(sock, 'rejected')
+    expect(outcomes).toEqual(['unreachable'])
+    expect(conn.state().outcome).toBe('unreachable')
+    // The claim is spent: nothing more is sent on its strength.
+    conn.sendInput('y')
+    expect(inputs(sock)).toHaveLength(1)
+    hub.dispose()
+  })
+
+  it.each([
+    'output',
+    'control',
+    'an accepted input',
+  ] as const)('a terminal that refused input is reachable again on %s', (proof) => {
+    const { sock, hub, conn } = spectating()
+    control(sock, 'c0')
+    conn.sendInput('x')
+    answer(sock, 'rejected')
+    expect(conn.state().outcome).toBe('unreachable')
+    if (proof === 'output')
+      sock.recv({ type: 'outputFrame', sessionId: id, seq: 1, epoch: 1, data: b64('$ ') })
+    else if (proof === 'control') control(sock, 'c0')
+    else {
+      conn.sendInput('y')
+      answer(sock, 'accepted')
+    }
+    expect(conn.state().outcome).toBeNull()
+    hub.dispose()
+  })
+
+  it.each([
+    'unauthorized',
+    'unsupported',
+  ] as const)('output never clears the server refusal %s', (outcome) => {
+    const { sock, hub, conn } = spectating()
+    sock.recv({ type: 'terminalOutcome', sessionId: id, outcome })
+    sock.recv({ type: 'outputFrame', sessionId: id, seq: 1, epoch: 1, data: b64('$ ') })
+    control(sock, 'other')
+    expect(conn.state().outcome).toBe(outcome)
+    hub.dispose()
+  })
 })

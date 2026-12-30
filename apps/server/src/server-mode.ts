@@ -24,6 +24,8 @@ export const SERVER_MODES: readonly ServerMode[] = ['self-hosted', 'hosted']
 export interface ServerCapabilities {
   readonly mode: ServerMode
   readonly noticeEmail?: true
+  /** The address assistants connect to (POD-9279). Absent: this server has no sign-in for them. */
+  readonly assistantAddress?: string
   /**
    * The server belongs to a fleet machine of its own (POD-7225). A hosted
    * server never has one; a self-hosted server has one unless its root says
@@ -98,6 +100,7 @@ export interface ServerCapabilities {
 export function serverCapabilities(
   input: {
     noticeEmail?: boolean
+    assistantAddress?: string | undefined
     mode?: ServerMode | undefined
     hostMachine?: false | undefined
   } = {},
@@ -108,6 +111,7 @@ export function serverCapabilities(
     return {
       mode,
       ...(input.noticeEmail ? { noticeEmail: true as const } : {}),
+      ...(input.assistantAddress ? { assistantAddress: input.assistantAddress } : {}),
       hostMachine: false,
       sameMachineTrust: false,
       controlSocket: false,

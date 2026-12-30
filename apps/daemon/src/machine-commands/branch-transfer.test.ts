@@ -19,7 +19,7 @@ import {
   BranchTipsCommandResult,
   type BranchTransferFacts,
 } from '@podium/protocol/daemon'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type BranchTransferDeps, branchTransferKinds } from './branch-transfer'
 import type { CommandRunContext, CommandRunOutcome } from './kinds'
 
@@ -40,6 +40,7 @@ const temp = (name: string) => {
   return path
 }
 afterEach(() => {
+  vi.unstubAllEnvs()
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
@@ -298,6 +299,79 @@ describe('branch transfer kinds', () => {
     expect(git(target, 'cat-file', '-t', s.tip)).toBe('commit')
   })
 
+  it('replays a thin pack when its promisor fails twice and then serves the base blob', async () => {
+    const { repo } = source()
+    git(repo, 'config', 'uploadpack.allowFilter', 'true')
+    git(repo, 'config', 'uploadpack.allowAnySHA1InWant', 'true')
+    const content = Array.from({ length: 2048 }, (_, n) => `line ${n}\n`).join('')
+    writeFileSync(join(repo, 'large'), content)
+    git(repo, 'add', 'large')
+    git(repo, 'commit', '-qm', 'base')
+    const base = git(repo, 'rev-parse', 'HEAD')
+    const root = temp('partial')
+    const target = join(root, 'target')
+    git(
+      root,
+      'clone',
+      '-q',
+      '--no-local',
+      '--no-checkout',
+      '--single-branch',
+      '--filter=blob:none',
+      repo,
+      target,
+    )
+    writeFileSync(join(repo, 'large'), `${content}change\n`)
+    git(repo, 'commit', '-qam', 'change')
+    const tip = git(repo, 'rev-parse', 'HEAD')
+    // Count only requests to the promisor, after the clone. The third is a real fetch.
+    const serve = join(root, 'serve')
+    writeFileSync(
+      serve,
+      `#!/bin/sh
+echo attempt >> "$0.calls"
+[ "$(wc -l < "$0.calls")" -ge 3 ] || exit 1
+exec git-upload-pack "$@"
+`,
+      { mode: 0o755 },
+    )
+    git(target, 'config', 'remote.origin.uploadpack', serve)
+    const transfer = facts({ repo }, target, tip)
+    const kinds = branchTransferKinds({ homeDir: () => root, retryDelayMs: 1 })
+    const files: Files = new Map()
+    ok(
+      await kinds.export.run(
+        {
+          repoPath: repo,
+          round: 1,
+          commit: tip,
+          basis: [base],
+          candidates: transfer.candidates,
+          transfer,
+        },
+        context(files),
+      ),
+      BranchExportCommandResult,
+    )
+    const result = await kinds.import.run({ repoPath: target, tip, transfer }, context(files))
+    expect(result).toMatchObject({ state: 'succeeded', result: { tip } })
+    expect(await readFile(`${serve}.calls`, 'utf8')).toBe('attempt\nattempt\nattempt\n')
+    expect(git(target, 'show', `${tip}:large`)).toBe(`${content}change`)
+  })
+
+  it('reports a corrupt pack on the first index-pack attempt', async () => {
+    const s = source()
+    const target = cloneOf(s.repo)
+    const trace = join(temp('trace'), 'git.log')
+    vi.stubEnv('GIT_TRACE', trace)
+    const result = await branchTransferKinds({ retryDelayMs: 1 }).import.run(
+      { repoPath: target, tip: s.tip, transfer: facts(s, target, s.tip) },
+      context(new Map([['bundle', Buffer.from('not a pack file')]])),
+    )
+    expect(result).toMatchObject({ state: 'failed', reason: 'import-failed' })
+    expect((await readFile(trace, 'utf8')).match(/built-in: git index-pack/g)).toHaveLength(1)
+  })
+
   it('names its failures: a commit the source lacks, a pack over the limit, a missing repository, a pack without the tip', async () => {
     const s = source()
     const target = cloneOf(s.repo)
@@ -382,5 +456,103 @@ describe('branch transfer kinds', () => {
     const running = importing.import.run({ repoPath: target, tip: s.tip, transfer: t }, read)
     late.abort()
     expect(await running).toMatchObject({ state: 'failed', reason: 'timed-out' })
+  })
+})
+
+describe("an agent's own branch (POD-9345)", () => {
+  const session = 'sess'
+  const branch = 'issue/7-x'
+  const exported = async (s: { repo: string; base: string }, extra: object = {}, whole = false) => {
+    const files: Files = new Map()
+    const kinds = branchTransferKinds({ homeDir: () => temp('home') })
+    const outcome = await kinds.export.run(
+      {
+        round: 2,
+        repoPath: s.repo,
+        commit: `refs/heads/${branch}`,
+        basis: whole ? [] : [s.base],
+        candidates: [`refs/heads/${branch}`],
+        agentBranch: { sessionId: session, base: s.base, worktreePath: s.repo, ...extra },
+      },
+      context(files),
+    )
+    return { files, result: ok(outcome, BranchExportCommandResult) }
+  }
+  const imported = async (
+    target: string,
+    tip: string,
+    files: Files,
+    want: { basis?: string[]; expected?: string } = {},
+  ) =>
+    await branchTransferKinds().import.run(
+      {
+        repoPath: target,
+        tip,
+        agentBranch: { sessionId: session },
+        ...(want.basis ? { basis: want.basis } : {}),
+        branch: { name: branch, ...(want.expected ? { expected: want.expected } : {}) },
+      },
+      context(files),
+    )
+
+  it('counts its commits and loose files, and sends nothing for a tip the server has', async () => {
+    const s = source()
+    writeFileSync(join(s.repo, 'loose.txt'), 'x')
+    const { result, files } = await exported(s)
+    expect(result).toMatchObject({ tip: s.tip, empty: false, commits: 2, uncommitted: 1 })
+    expect(files.has('bundle')).toBe(true)
+    const again = await exported(s, { knownTip: s.tip })
+    expect(again.result).toMatchObject({ tip: s.tip, empty: true, commits: 2 })
+    expect(again.files.size).toBe(0)
+  })
+
+  it('puts the tip on the branch, moves it on, and names a repository without the base', async () => {
+    const s = source()
+    const target = cloneOf(s.repo)
+    const { files } = await exported(s)
+    const head = git(target, 'rev-parse', 'HEAD')
+    expect(
+      ok(await imported(target, s.tip, files, { basis: [s.base] }), BranchImportCommandResult),
+    ).toMatchObject({ tip: s.tip, branch })
+    expect(git(target, 'rev-parse', branch)).toBe(s.tip)
+    expect(git(target, 'rev-parse', 'HEAD')).toBe(head)
+
+    git(s.repo, 'checkout', '-q', branch)
+    const next = commit(s.repo, 'issue-3')
+    const more = await exported(s)
+    await imported(target, next, more.files, { basis: [s.base] })
+    expect(git(target, 'rev-parse', branch)).toBe(next)
+
+    const other = join(temp('other'), 'repo')
+    mkdirSync(other)
+    git(other, 'init', '-q', '-b', 'main')
+    commit(other, 'unrelated')
+    expect(await imported(other, next, more.files, { basis: [s.base] })).toEqual({
+      state: 'failed',
+      reason: 'missing-base',
+    })
+    const whole = await exported(s, { whole: true }, true)
+    await imported(other, next, whole.files)
+    expect(git(other, 'rev-parse', branch)).toBe(next)
+  })
+
+  it('leaves a branch alone that is checked out or that somebody else moved', async () => {
+    const s = source()
+    const target = cloneOf(s.repo)
+    git(target, 'checkout', '-q', '-b', branch)
+    const { files } = await exported(s)
+    const first = await imported(target, s.tip, files, { basis: [s.base] })
+    expect(ok(first, BranchImportCommandResult).branch).toBe(`${branch}-2`)
+    expect(git(target, 'rev-parse', branch)).toBe(s.base)
+
+    // An agent that rewrote its own commits: what Podium put there last may go.
+    git(target, 'checkout', '-q', 'main')
+    git(target, 'branch', '-f', branch, s.tip)
+    git(s.repo, 'checkout', '-q', branch)
+    git(s.repo, 'reset', '-q', '--hard', s.base)
+    const rewritten = commit(s.repo, 'issue-again')
+    const again = await exported(s)
+    await imported(target, rewritten, again.files, { basis: [s.base], expected: s.tip })
+    expect(git(target, 'rev-parse', branch)).toBe(rewritten)
   })
 })

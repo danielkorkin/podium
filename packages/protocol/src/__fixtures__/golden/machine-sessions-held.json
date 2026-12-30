@@ -142,12 +142,13 @@
             "needsAccess": true
           }
         ],
-        "otherDurableLabels": ["otherDurableLabels[0]"]
+        "otherDurableLabels": ["otherDurableLabels[0]"],
+        "endsWaiting": ["endsWaiting[0]"]
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"type\":\"machineSessionsHeld\",\"requestId\":\"requestId\",\"sessions\":[{\"sessionId\":\"sessions[0].sessionId\",\"durableLabel\":\"sessions[0].durableLabel\",\"state\":\"starting\",\"reason\":\"sessions[0].reason\",\"bind\":{\"cmd\":\"sessions[0].bind.cmd\",\"cwd\":\"sessions[0].bind.cwd\",\"agentKind\":\"claude-code\",\"geometry\":{\"cols\":1,\"rows\":1},\"pictures\":true,\"driverId\":\"sessions[0].bind.driverId\",\"requestedDriverId\":\"sessions[0].bind.requestedDriverId\",\"configureFields\":[\"sessions[0].bind.configureFields[0]\"],\"attachKinds\":[\"engine\"]},\"observerGeneration\":1,\"needsAccess\":true}],\"otherDurableLabels\":[\"otherDurableLabels[0]\"]}"
+      "encoded": "{\"type\":\"machineSessionsHeld\",\"requestId\":\"requestId\",\"sessions\":[{\"sessionId\":\"sessions[0].sessionId\",\"durableLabel\":\"sessions[0].durableLabel\",\"state\":\"starting\",\"reason\":\"sessions[0].reason\",\"bind\":{\"cmd\":\"sessions[0].bind.cmd\",\"cwd\":\"sessions[0].bind.cwd\",\"agentKind\":\"claude-code\",\"geometry\":{\"cols\":1,\"rows\":1},\"pictures\":true,\"driverId\":\"sessions[0].bind.driverId\",\"requestedDriverId\":\"sessions[0].bind.requestedDriverId\",\"configureFields\":[\"sessions[0].bind.configureFields[0]\"],\"attachKinds\":[\"engine\"]},\"observerGeneration\":1,\"needsAccess\":true}],\"otherDurableLabels\":[\"otherDurableLabels[0]\"],\"endsWaiting\":[\"endsWaiting[0]\"]}"
     },
     {
       "schema": "MachineSessionsHeldRequestMessage",
@@ -227,26 +228,26 @@
       "variant": "full/arm3",
       "wire": {
         "kind": "parked",
-        "because": "backstop",
+        "because": "count",
         "detail": "detail"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"kind\":\"parked\",\"because\":\"backstop\",\"detail\":\"detail\"}"
+      "encoded": "{\"kind\":\"parked\",\"because\":\"count\",\"detail\":\"detail\"}"
     },
     {
       "schema": "SessionEnd",
       "variant": "full/arm4",
       "wire": {
         "kind": "retired",
-        "because": "shell-idle",
+        "because": "backstop",
         "detail": "detail"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"kind\":\"retired\",\"because\":\"shell-idle\",\"detail\":\"detail\"}"
+      "encoded": "{\"kind\":\"retired\",\"because\":\"backstop\",\"detail\":\"detail\"}"
     },
     {
       "schema": "SessionEndedReport",
@@ -320,14 +321,14 @@
         "observerGeneration": 4,
         "end": {
           "kind": "parked",
-          "because": "backstop",
+          "because": "count",
           "detail": "end.detail"
         }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"sessionId\":\"sessionId\",\"observerGeneration\":4,\"end\":{\"kind\":\"parked\",\"because\":\"backstop\",\"detail\":\"end.detail\"}}"
+      "encoded": "{\"sessionId\":\"sessionId\",\"observerGeneration\":4,\"end\":{\"kind\":\"parked\",\"because\":\"count\",\"detail\":\"end.detail\"}}"
     },
     {
       "schema": "SessionEndedReport",
@@ -337,14 +338,14 @@
         "observerGeneration": 5,
         "end": {
           "kind": "retired",
-          "because": "shell-idle",
+          "because": "backstop",
           "detail": "end.detail"
         }
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"sessionId\":\"sessionId\",\"observerGeneration\":5,\"end\":{\"kind\":\"retired\",\"because\":\"shell-idle\",\"detail\":\"end.detail\"}}"
+      "encoded": "{\"sessionId\":\"sessionId\",\"observerGeneration\":5,\"end\":{\"kind\":\"retired\",\"because\":\"backstop\",\"detail\":\"end.detail\"}}"
     }
   ]
 }

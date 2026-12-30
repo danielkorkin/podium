@@ -28,10 +28,12 @@ import {
   count,
   desc,
   eq,
+  getTableColumns,
   inArray,
   isNotNull,
   isNull,
   not,
+  or,
   type SQL,
   sql,
 } from 'drizzle-orm'
@@ -413,6 +415,128 @@ export const deferralsOf = preparedFamily((db, t, key: string) => {
     })
     .from(t.issues)
     .where(and(listingWhere(t, shape, dialectOf(db)), isNotNull(t.issues.deferUntil)))
+    .prepare()
+})
+
+// ---- an assistant's task list (POD-9313) -----------------------------------
+
+/** Where a page of the list ends: the last row's ordering keys. */
+export interface TaskListingKeyset {
+  readonly rank: number
+  /** When something last happened on it: see {@link taskListing}. */
+  readonly activeAt: string
+  readonly id: IssueId
+}
+
+export interface TaskListingInput {
+  /** The repositories it may name; the listing reads no other. */
+  readonly repoIds: readonly RepoId[]
+  /** Whose sessions put a task first: the member the list is for. */
+  readonly member: string
+  /** Closed tasks instead of open ones, or both. */
+  readonly closed: boolean | 'any'
+  /** Only what this actor created (`created_by_actor`). */
+  readonly createdBy?: string
+  /** Lowercased text inside `title description brief`. */
+  readonly text?: string
+  /** Something happened on it at this ISO instant or later. */
+  readonly updatedSince?: string
+  /** The page after this row. */
+  readonly after?: TaskListingKeyset
+  readonly limit: number
+}
+
+const TASK_LISTING_FILTERS = ['createdBy', 'text', 'updatedSince', 'after'] as const
+
+/** Shape key and values: the padded repository list and the filters in use. */
+export function taskListingValues(input: TaskListingInput): {
+  key: string
+  values: Record<string, unknown>
+} {
+  const size = inListSize(input.repoIds.length)
+  const values: Record<string, unknown> = { member: input.member, limit: input.limit }
+  inListValues(input.repoIds, size, 'repo', values)
+  for (const name of ['createdBy', 'text', 'updatedSince'] as const)
+    if (input[name] !== undefined) values[name] = input[name]
+  if (input.after) {
+    values.afterRank = input.after.rank
+    values.afterActiveAt = input.after.activeAt
+    values.afterId = input.after.id
+  }
+  const filters = TASK_LISTING_FILTERS.filter((name) => input[name] !== undefined)
+  return {
+    key: [
+      size,
+      input.closed === 'any' ? 'any' : input.closed ? 'closed' : 'open',
+      filters.join('+') || 'plain',
+    ].join(','),
+    values,
+  }
+}
+
+/**
+ * The tasks of these repositories, a page at a time: the ones that need the member first (rank
+ * 0), then those an agent of theirs is on (1), then the rest (2), each by when something last
+ * happened on it, newest first: the task's own change or its agents' last activity, whichever is
+ * later (POD-9404: an agent that finishes changes its session, not the task). It
+ * holds what the board shows (live, unarchived, for people), the member's own running drafts,
+ * and a sub-task kept off the board while it waits for the member. Whose a session is decides:
+ * another member's agent ranks nothing and shows no draft.
+ */
+export const taskListing = preparedFamily((db, t, key: string) => {
+  const [size, state, filters] = key.split(',')
+  const has = new Set(filters?.split('+'))
+  const { issues, sessions } = t
+  const sessionOn = (is: SQL) =>
+    sql`EXISTS (SELECT 1 FROM ${sessions} WHERE ${sessions.workspaceId} = ${issues.workspaceId} AND ${sessions.issueId} = ${issues.id} AND ${sessions.deletedAt} IS NULL AND ${sessions.ownerUserId} = ${sql.placeholder('member')} AND ${is})`
+  const running = sessionOn(sql`${sessions.status} IN ('starting', 'live')`)
+  const waits = sql`(${issues.needsHuman} OR ${sessionOn(sql`${sessions.asksUser}`)})`
+  const rank = sql<number>`CASE WHEN ${waits} THEN 0 WHEN ${running} THEN 1 ELSE 2 END`
+  // Through the task's own sessions by name: for a `max` SQLite would rather walk the
+  // workspace's sessions by their last activity until one is this task's.
+  const agentsAt = sql`(SELECT max(${sessions.lastActiveAt}) FROM ${throughIndex(db, sessions, 'idx_sessions_issue_archived')} WHERE ${sessions.workspaceId} = ${issues.workspaceId} AND ${sessions.issueId} = ${issues.id} AND ${sessions.deletedAt} IS NULL AND ${sessions.ownerUserId} = ${sql.placeholder('member')})`
+  const later = dialectOf(db) === 'pg' ? sql.raw('GREATEST') : sql.raw('max')
+  const activeAt = sql<string>`${later}(${issues.updatedAt}, coalesce(${agentsAt}, ${issues.updatedAt}))`
+  const afterActiveAt = param(issues.updatedAt, 'afterActiveAt')
+  return db
+    .select({
+      ...getTableColumns(issues),
+      rank: rank.as('rank'),
+      activeAt: activeAt.mapWith(issues.updatedAt).as('active_at'),
+    })
+    .from(issues)
+    .where(
+      and(
+        listingWhere(
+          t,
+          {
+            repo: false,
+            live: true,
+            unarchived: true,
+            ...(state === 'any' ? {} : { state: state === 'closed' ? 'closed' : 'open' }),
+            ...(has.has('text') ? { text: true } : {}),
+            order: 'updated',
+          },
+          dialectOf(db),
+        ),
+        inListOf(issues.repoId, Number(size), 'repo'),
+        or(eq(issues.draft, false), running),
+        or(eq(issues.audience, 'human'), waits),
+        ...(has.has('createdBy')
+          ? [eq(issues.createdByActor, param(issues.createdByActor, 'createdBy'))]
+          : []),
+        ...(has.has('updatedSince')
+          ? [sql`${activeAt} >= ${param(issues.updatedAt, 'updatedSince')}`]
+          : []),
+        ...(has.has('after')
+          ? [
+              sql`(${rank} > ${sql.placeholder('afterRank')} OR (${rank} = ${sql.placeholder('afterRank')} AND (${activeAt} < ${afterActiveAt} OR (${activeAt} = ${afterActiveAt} AND ${issues.id} < ${param(issues.id, 'afterId')}))))`,
+            ]
+          : []),
+      ),
+    )
+    .orderBy(asc(rank), desc(activeAt), desc(issues.id))
+    .limit(sql.placeholder('limit'))
     .prepare()
 })
 

@@ -42,3 +42,18 @@ function safeSessionBackTarget(value: string): string | undefined {
 export function launchAgentHref(issueId: string) {
   return `/launch/${encodeURIComponent(issueId)}` as const
 }
+
+/** The native CLI of a session. */
+export function sessionTerminalHref(sessionId: string) {
+  return `/session/${encodeURIComponent(sessionId)}/terminal` as const
+}
+
+/** The shell in the folder a session works in (the chat menus). */
+export function sessionShellHref(sessionId: string) {
+  return `/session/${encodeURIComponent(sessionId)}/shell` as const
+}
+
+/** The shell in a task's worktree (the task page, and a mission with no agent). */
+export function issueShellHref(issueId: string) {
+  return `/issue/${encodeURIComponent(issueId)}/shell` as const
+}

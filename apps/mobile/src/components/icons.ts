@@ -20,7 +20,7 @@ function symbol(ios: SFSymbol, material: AndroidSymbol): AppIcon {
   return { ios, android: material, web: material }
 }
 
-export const Activity = symbol('waveform.path.ecg', 'activity_zone')
+export const Activity = symbol('waveform.path.ecg', 'vital_signs')
 export const AlarmClock = symbol('alarm', 'alarm')
 export const AlertTriangle = symbol('exclamationmark.triangle', 'warning')
 export const AppWindow = symbol('macwindow', 'web_asset')
@@ -49,6 +49,7 @@ export const ChevronsUpDown = symbol('arrow.up.and.line.horizontal.and.arrow.dow
 export const Circle = symbol('circle', 'circle')
 export const CircleDot = symbol('smallcircle.circle', 'radio_button_checked')
 export const ClipboardPaste = symbol('document.on.clipboard', 'content_paste')
+export const Cloud = symbol('cloud', 'cloud')
 export const Copy = symbol('doc.on.doc', 'content_copy')
 export const Cpu = symbol('cpu', 'memory')
 export const Eraser = symbol('eraser', 'ink_eraser')
@@ -83,7 +84,8 @@ export const Monitor = symbol('display', 'monitor')
 export const Moon = symbol('moon', 'nightlight')
 export const MoonZzz = symbol('moon.zzz', 'snooze')
 export const MoreHorizontal = symbol('ellipsis', 'more_horiz')
-export const MoreVertical = symbol('ellipsis', 'more_vert')
+// iOS draws both as one ellipsis; so do the others (POD-9238).
+export const MoreVertical = symbol('ellipsis', 'more_horiz')
 export const PanelRight = symbol('sidebar.right', 'right_panel_open')
 export const Paperclip = symbol('paperclip', 'attach_file')
 export const Pencil = symbol('pencil', 'edit')

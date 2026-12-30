@@ -23,9 +23,11 @@
  *   fails as above and nothing is merged), `checking` (the repository's own folder must be on
  *   the parent branch, never switched: else `root-not-on-parent`; a branch already in the parent
  *   succeeds `alreadyLanded`), `merging` (`git merge --ff-only` to the tip read in `checking`;
- *   refused: `not-fast-forward`). After a restart it is checked: the tip in the parent is
- *   succeeded; a rebase in progress is `conflict`; else `not-done`. A git lock file left behind
- *   is named in the result and NEVER deleted (POD-8176: it may belong to a git that still runs).
+ *   refused: `not-fast-forward`). With `expectedHead` a branch at any other commit is `head-moved`,
+ *   asked before the rebase and again before the merge, and nothing is merged. After a restart it
+ *   is checked: the tip in the parent is succeeded; a rebase in progress is `conflict`; else
+ *   `not-done`. A git lock file left behind is named in the result and NEVER deleted (POD-8176: it
+ *   may belong to a git that still runs).
  */
 import { execFile } from 'node:child_process'
 import { lstat } from 'node:fs/promises'
@@ -34,6 +36,7 @@ import type { GitHubCliStatusWire } from '@podium/protocol'
 import {
   type IssueGitCommandResult,
   IssueMergeCommandBody,
+  IssueMergeRunIf,
   IssuePrCommandBody,
   IssueRebaseCommandBody,
 } from '@podium/protocol/daemon'
@@ -43,6 +46,7 @@ import { cutGitOutput } from '../git/output'
 import { RepoBusyError, type RepoLockOptions, withRepoLock } from '../git/repo-lock'
 import { GIT_MAX_BUFFER_BYTES, type GitResult, type GitRunner, runGit } from '../git/run-git'
 import { githubCliStatus } from '../github-cli'
+import { sandboxGitActive } from '../sandbox-git/sandbox-git'
 import type {
   CommandCheckOutcome,
   CommandKindDefinition,
@@ -355,8 +359,9 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
         return failed('git-failed', { output: 'not a branch name' })
       }
       context.progress('checking')
-      const status = await signedIn()
-      if (status.state !== 'ready') {
+      // In a cloud sandbox `gh` gets its login per call (POD-9341); a missing one is `gh`'s own word.
+      const status = sandboxGitActive() ? undefined : await signedIn()
+      if (status !== undefined && status.state !== 'ready') {
         return failed('not-signed-in', {
           output:
             status.state === 'missing'
@@ -415,6 +420,12 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
 
   const merge: CommandKindDefinition<IssueMergeCommandBody> = {
     schema: IssueMergeCommandBody,
+    // The condition asks only for a daemon that checks `expectedHead`. The check itself is in
+    // the run, holding the repository's lock.
+    runIf: (condition, body) => {
+      const asked = IssueMergeRunIf.safeParse(condition)
+      return asked.success && asked.data.expectedHead === body.expectedHead
+    },
     run: async (body, context) => {
       if (context.signal.aborted) return { state: 'cancelled' }
       if (unsafeRef(body.branch) || unsafeRef(body.parentBranch)) {
@@ -454,6 +465,14 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
     let rebased = false
     let rebaseSkipped: Result['rebaseSkipped']
     const outputs: string[] = []
+    /** The commit the branch must be at: the one looked at, then what the rebase made of it. */
+    let mustBe = body.expectedHead
+    const moved = (tip: string | undefined, how: Result): CommandRunOutcome | undefined =>
+      mustBe !== undefined && tip !== undefined && !tip.startsWith(mustBe)
+        ? failed('head-moved', { ...how, head: tip })
+        : undefined
+    const before = moved(await tipOf(body.repoPath, body.branch), { rebased })
+    if (before) return before
     if (!body.autoRebase) rebaseSkipped = 'off'
     else if (!body.worktreePath) rebaseSkipped = 'no-worktree'
     else if (!(await present(body.worktreePath))) rebaseSkipped = 'worktree-missing'
@@ -466,6 +485,7 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
         return { ...ended, result: { ...(ended.result as Result), rebased: false } }
       }
       rebased = true
+      if (mustBe !== undefined) mustBe = done.done.head ?? mustBe
       if (done.done.output) outputs.push(done.done.output)
     }
     const how = { rebased, ...(rebaseSkipped ? { rebaseSkipped } : {}) }
@@ -490,6 +510,8 @@ export function issueGitKinds(deps: IssueGitCommandDeps = {}): {
     if (!tip) {
       return failed('git-failed', { ...how, ...withOutput(`no branch ${body.branch} here`) })
     }
+    const since = moved(tip, how)
+    if (since) return since
     if (await inParent(body.repoPath, tip, body.parentBranch)) {
       return succeeded({ ...how, landedSha: tip, alreadyLanded: true, ...withOutput() })
     }

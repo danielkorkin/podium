@@ -42,12 +42,20 @@ import {
 import { MissionBar } from '../components/MissionBar'
 import { MissionDeck, useRevealSeat } from '../components/MissionDeck'
 import { MissionNotFound } from '../components/MissionNotFound'
+import { ProblemPage } from '../components/ProblemPage'
+import { useSandboxMenu } from '../components/SandboxControls'
 import { Screen, type ScreenAction, type ScreenMenuEntry } from '../components/Screen'
 import { SessionConversation } from '../components/SessionConversation'
 import { TaskSheet } from '../components/TaskSheet'
+import { sentenceCaseEntries } from '../components/task-detail/web-task-menu'
 import { EmptyState } from '../components/ui'
 import { WorkIssueMenu, type WorkMenuSheet } from '../components/WorkIssueMenu'
-import { launchAgentHref, sessionHref } from '../lib/session-route'
+import {
+  issueShellHref,
+  launchAgentHref,
+  sessionHref,
+  sessionShellHref,
+} from '../lib/session-route'
 import { deckBackReturnsToChat } from '../navigation/back-targets'
 import { useHeaderInset } from '../navigation/header-inset'
 import { type DeckOpen, deckTaskOpen } from '../navigation/mission-deck-targets'
@@ -70,6 +78,7 @@ import { color } from '../theme/theme'
  * over to it, and a tap on any seat there brings that conversation back here.
  */
 
+const WEB = Platform.OS === 'web'
 const NO_SESSIONS: readonly SessionView[] = []
 
 export const MissionScreen = observer(function MissionScreen() {
@@ -283,6 +292,15 @@ export const MissionScreen = observer(function MissionScreen() {
   const sessionCount = useMobilePoolProjection(readSessionCount, 0)
   useRevealSeat(paged ? screen : null, currentId)
 
+  // The folder of the conversation on screen, as the desktop dock follows the
+  // active session; a mission nobody works on yet has the task's own worktree.
+  const shellTask = headerIssue ?? root
+  const shellHref = currentId
+    ? sessionShellHref(currentId)
+    : shellTask?.worktreePath
+      ? issueShellHref(shellTask.id)
+      : null
+
   // One list for every platform: iOS draws it as the bar button's native
   // pull-down (label colours, SF Symbols, divided groups); Android and web
   // draw it as the action sheet (Screen does both).
@@ -323,6 +341,15 @@ export const MissionScreen = observer(function MissionScreen() {
             icon: UserPlus,
             onPress: () => router.push(launchAgentHref(root.id)),
           },
+          ...(shellHref
+            ? [
+                {
+                  label: 'Open Shell',
+                  icon: SquareTerminal,
+                  onPress: () => router.push(shellHref),
+                },
+              ]
+            : []),
         ],
       },
       ...(current && !onDeck
@@ -351,7 +378,8 @@ export const MissionScreen = observer(function MissionScreen() {
           ]
         : []),
     ]
-  }, [current, headerIssue, onDeck, openDeck, root, router, store])
+  }, [current, headerIssue, onDeck, openDeck, root, router, shellHref, store])
+  const { item, panel } = useSandboxMenu({ sessionId: currentId })
   const menuTitle = root ? `${issueDisplayRef(root)} ${root.title}` : ''
   const menuBarActions = useMemo<readonly ScreenAction[] | undefined>(
     () =>
@@ -360,13 +388,16 @@ export const MissionScreen = observer(function MissionScreen() {
             {
               label: 'Mission actions',
               icon: MoreVertical,
-              items: menuEntries,
+              items: [
+                ...(item && !onDeck ? [item] : []),
+                ...(WEB ? sentenceCaseEntries(menuEntries) : menuEntries),
+              ],
               menuTitle,
               testID: 'mission-actions-sheet',
             },
           ]
         : undefined,
-    [menuEntries, menuTitle],
+    [menuEntries, menuTitle, item, onDeck],
   )
 
   // The nav bar names the task and, beneath it, whose conversation this is:
@@ -390,10 +421,16 @@ export const MissionScreen = observer(function MissionScreen() {
           currentIssue={currentIssue}
           findRequest={findRequest}
           onOpenSession={openContinued}
-          bar={<MissionBar full={screen.full} onOpen={openDeck} />}
+          onStart={() => router.push(launchAgentHref(root.id))}
+          bar={
+            <>
+              <MissionBar full={screen.full} onOpen={openDeck} />
+              {panel && <View style={styles.sandbox}>{panel}</View>}
+            </>
+          }
         />
       ) : null,
-    [current, currentIssue, findRequest, openContinued, openDeck, root, screen],
+    [current, currentIssue, findRequest, openContinued, openDeck, root, router, screen, panel],
   )
   const deckPage = useMemo(
     () =>
@@ -482,12 +519,14 @@ function MissionChat({
   currentIssue,
   findRequest,
   onOpenSession,
+  onStart,
   bar,
 }: {
   current: SessionView | undefined
   currentIssue: IssueViewModel | undefined
   findRequest: number
   onOpenSession: (sessionId: SessionId) => void
+  onStart: () => void
   bar: React.ReactNode
 }) {
   const headerInset = useHeaderInset()
@@ -510,6 +549,12 @@ function MissionChat({
             findRequest={findRequest}
             onOpenSession={onOpenSession}
             topInset={headerInset + barHeight}
+          />
+        ) : WEB ? (
+          <ProblemPage
+            title="No agent on this task yet"
+            detail="Start one here, or open the flight deck above to see the tasks."
+            primary={{ label: 'Start an agent', onPress: onStart }}
           />
         ) : (
           <EmptyState
@@ -549,6 +594,7 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     borderWidth: 0,
   },
+  sandbox: { paddingHorizontal: 16, backgroundColor: color.bg },
   stage: {
     flex: 1,
     minHeight: 0,

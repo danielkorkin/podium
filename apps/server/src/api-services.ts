@@ -74,6 +74,14 @@ import { resolveLaunchSelection } from './model-validation'
 import { AgentRoutingService, type TryAgentRules } from './modules/agent-profiles/routing'
 import { AgentProfileService } from './modules/agent-profiles/service'
 import { ApprovalService } from './modules/approvals/service'
+import { bindReplyCheck } from './modules/assistant-connections/hand-over-check'
+import { AssistantAlertService } from './modules/assistant-connections/notify-service'
+import {
+  connectionReplyCheck,
+  replyMessageDecision,
+} from './modules/assistant-connections/reply-check'
+import { AssistantConnectionService } from './modules/assistant-connections/service'
+import type { SignInStatesOf } from './modules/assistant-connections/sign-ins'
 import { placeAutomation } from './modules/automations/placement'
 import { automationPromptSender, recordAutomationLaunchPrompt } from './modules/automations/prompt'
 import { AutomationsService } from './modules/automations/service'
@@ -81,6 +89,8 @@ import { AWAY_ACTOR } from './modules/away/actor'
 import type { AwayPorts } from './modules/away/away-mode'
 import { scanCheckouts } from './modules/checkouts/query'
 import { CloudMachineService } from './modules/cloud/machines'
+import { SandboxPlacement } from './modules/cloud/placement'
+import { type CloudSettingsRead, cloudSettings } from './modules/cloud/settings'
 import { ConcertmasterRefusal, ConcertmasterService } from './modules/concertmaster/service'
 import { CostService } from './modules/cost/service'
 import {
@@ -167,7 +177,6 @@ import {
 import { HostSetup } from './modules/machines/host-setup'
 import { LoginPropagationService } from './modules/machines/login-propagation'
 import { MachineRows } from './modules/machines/machine-rows'
-import { repoHostRefusal } from './modules/machines/repo-host'
 import type { MachinesService, PairingCodes } from './modules/machines/service'
 import { supersedeMachine } from './modules/machines/supersession'
 import * as machineWriteRows from './modules/machines/writes'
@@ -416,11 +425,18 @@ export interface ApiServiceMembers {
   readonly agentProfiles: AgentProfileService
   /** A person's agent rules on a task that need not exist (POD-58). */
   readonly tryAgentRules: TryAgentRules
+  /** The outside assistants members connected, and the principal each acts as (POD-9275): rows. */
+  readonly assistantConnections: AssistantConnectionService
+  /** Where a connected assistant is told about its tasks (POD-9406). */
+  readonly assistantAlerts: AssistantAlertService
   readonly personMemory: PersonMemoryService
   /** Project rules proposed from a person's repeated corrections (POD-8). */
   readonly ruleCorrections: RuleCorrectionsService
   /** The workspace's cloud machines: the commands' rows and jobs, and capabilities (POD-8516). */
   readonly cloudMachines: CloudMachineService
+  readonly cloudSettings: CloudSettingsRead
+  /** Which sandbox a start in the cloud uses (POD-9344). */
+  readonly sandboxes: SandboxPlacement
   readonly memoryPrompt: MemoryPrompt
   readonly memory: MemoryService
   /**
@@ -580,8 +596,12 @@ export interface ApiServiceParts {
   readonly memberCredentials?: MemberCredentials
   /** What the workspace's plan allows (POD-8439), asked at each check; absent: no limit. */
   readonly workspaceLimits?: WorkspaceLimitsOf
+  /** Until when connected assistants stay signed in (POD-9279); absent: nobody can say. */
+  readonly assistantSignIns?: SignInStatesOf
   /** The cloud control plane (POD-8516); absent or not `configured`: no cloud machines. */
-  readonly cloud?: Pick<CloudRuntimeProvider, 'configured'>
+  readonly cloud?: Pick<CloudRuntimeProvider, 'configured'> &
+    Partial<Pick<CloudRuntimeProvider, 'capabilities'>>
+  readonly githubApp?: boolean
   /** OpenAI's endpoints for the ChatGPT sign-in (tests pass a fake); absent: the global `fetch`. */
   readonly credentialProviderFetch?: FetchLike
   /** Bounded-wait seams of `podium mail` (tests). */
@@ -880,9 +900,11 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
   const cloudMachines = new CloudMachineService({
     store,
     cloudConfigured: parts.cloud?.configured === true,
+    hosted: parts.capabilities.mode === 'hosted',
     workspaceLimits: parts.workspaceLimits,
     now,
   })
+  const sandboxes = new SandboxPlacement({ store, cloudMachines })
   const memoryPrompt = new MemoryPrompt({
     memory: personMemory,
     isConcertmaster,
@@ -934,6 +956,11 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     const routed = await agentRouting.route({ task, userId, ask: { modelCall, signal } })
     return routed?.route ?? null
   }
+  const assistantConnections = new AssistantConnectionService({
+    store,
+    now,
+    ...(parts.assistantSignIns ? { signIns: parts.assistantSignIns } : {}),
+  })
   // The transcript lake's reads, rows and parts, in every process (POD-8163); its mirror is the
   // machine process's.
   const lakeReads = transcriptLakeReadsOf(store, parts.transcriptLake)
@@ -1135,6 +1162,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     machineName: async (machineId) =>
       (await store.machines.getMachine(machineId))?.name ?? machineId,
     connectedMachines: async () => await machines.connectedSet(),
+    sandboxes,
     getSettings: async (forUser) =>
       forUser ? await store.settings.getSettingsFor(forUser) : await store.settings.getSettings(),
     // AN ISSUE'S SESSION IS A LAUNCH RECORD (POD-8400), written in the start's or add-session's
@@ -1171,9 +1199,11 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
           },
           ...(o.workFolder ? { workFolder: o.workFolder } : {}),
           ...(o.issueWorktree ? { issueWorktree: o.issueWorktree } : {}),
+          ...(o.clone ? { clone: { ...o.clone, cwdSuffix: [...o.clone.cwdSuffix] } } : {}),
           ...(o.transfer
             ? { transfer: { ...o.transfer, candidates: [...o.transfer.candidates] } }
             : {}),
+          ...(o.ownBranch ? { ownBranch: o.ownBranch } : {}),
         },
       })
       return {
@@ -1348,7 +1378,11 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       },
     }
   }
+  // A reply an outside assistant sent, asked again wherever it is delivered (POD-9278).
+  const replyCheck = connectionReplyCheck({ connections: assistantConnections, issues, store })
+  bindReplyCheck(store, replyCheck)
   const mailPolicy = principalMailPolicy({
+    connectionAtApply: async (message) => await replyMessageDecision(replyCheck, message),
     principalForCapability,
     principalForMessage: async (message) => {
       // A system row is re-checked by the delivery job itself (POD-7483 review F8).
@@ -1836,6 +1870,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       sessionById: async (sessionId) => await sessionRecords.byId(sessionId),
       principalFor: async (capability) => await sessionPrincipals.principalFor(capability),
       connectedMachines: async () => await machines.connectedSet(),
+      isSandbox: async (machineId) => await sandboxes.isSandbox(machineId),
       // A session's mail is its own owner's (POD-6284): the row, not its task.
       sessionOwnerUserId: async (sessionId) =>
         (await store.sessions.getSession(sessionId))?.ownerUserId,
@@ -2336,9 +2371,22 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     notices,
     agentProfiles,
     tryAgentRules,
+    assistantConnections,
+    assistantAlerts: new AssistantAlertService(store),
     personMemory,
     ruleCorrections,
     cloudMachines,
+    cloudSettings: (user) =>
+      cloudSettings(
+        {
+          cloud: parts.cloud,
+          githubApp: parts.githubApp ?? false,
+          workspaceLimits: parts.workspaceLimits,
+          isAdmin: async (id) => (await store.users.roleOf(id)) === 'admin',
+        },
+        user,
+      ),
+    sandboxes,
     memoryPrompt,
     memory,
     costs,

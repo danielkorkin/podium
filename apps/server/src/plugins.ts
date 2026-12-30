@@ -1,10 +1,17 @@
-import type { CloudMachineSize, WorkspaceId } from '@podium/model'
+import type { CloudMachineSize, UserId, WorkspaceId } from '@podium/model'
 import type { SupervisedChildState } from '@podium/runtime/child-supervisor'
 import type { PodiumConfig } from '@podium/runtime/config'
 import type { Hono } from 'hono'
 import type { ApiServices } from './api-services'
 import type { DataEvents } from './data-events'
 import type { LivePartServices } from './live-part'
+import type { PluginAssistantAlerts } from './modules/assistant-connections/notify-parts'
+import type {
+  AssistantConnectionEnded,
+  PluginAssistantConnections,
+} from './modules/assistant-connections/platform-port'
+import type { AssistantSignIns } from './modules/assistant-connections/sign-ins'
+import type { PluginAssistantEndpoint } from './modules/assistant-mcp/resource'
 import type { EventBus } from './modules/bus'
 import type { JobKind, JobKindDefinition, JobKindRef } from './modules/jobs/kinds'
 import type { WorkspaceImportGrants } from './modules/workspace-import/grants'
@@ -41,6 +48,9 @@ export interface ProcessComponentHealth {
  *  - `jobs` — schedule a declared background job on lane `worker`.
  *  - `memberships` — HOSTED ONLY (POD-8449): the platform says a workspace's memberships
  *    changed, after its own commit, and the workspace's identity catch-up comes due now.
+ *  - `assistantConnections`: HOSTED ONLY (POD-9275): the outside assistants members connected,
+ *    for the platform's sign-in server: make a connection at consent, and ask whether one is
+ *    live. In every process that serves requests; see also `onAssistantConnectionEnded`.
  *
  * A process serves many workspaces and has no one registry: a plugin acts per workspace through
  * `onWorkspace` and `onMachineWorkspace` (POD-8184), and per request through `workspaceOf`.
@@ -69,6 +79,8 @@ export interface PodiumPluginHooks {
   memberships?: PluginMemberships
   /** Hosted only: the import job of a moved workspace (POD-9040). Absent when self-hosted. */
   workspaceImports?: PluginWorkspaceImports
+  /** Hosted only: the connected assistants (see above, POD-9275). Absent when self-hosted. */
+  assistantConnections?: PluginAssistantConnections
 }
 
 /**
@@ -108,13 +120,27 @@ export function pluginHooksFor(input: {
   readonly jobs: PluginJobs
   readonly memberships: PluginMemberships
   readonly workspaceImports?: PluginWorkspaceImports
+  readonly assistantConnections?: PluginAssistantConnections
   readonly componentHealth?: () => ProcessComponentHealth
 }): PodiumPluginHooks {
   const { hono, config, role, jobs, memberships } = input
   const health = input.componentHealth ? { componentHealth: input.componentHealth } : {}
   const imports = input.workspaceImports ? { workspaceImports: input.workspaceImports } : {}
+  const assistants = input.assistantConnections
+    ? { assistantConnections: input.assistantConnections }
+    : {}
   return input.mode === 'hosted'
-    ? { hono, config, role, jobs, lifecycle: input.lifecycle(), memberships, ...imports, ...health }
+    ? {
+        hono,
+        config,
+        role,
+        jobs,
+        lifecycle: input.lifecycle(),
+        memberships,
+        ...imports,
+        ...assistants,
+        ...health,
+      }
     : { hono, config, role, jobs, ...health }
 }
 
@@ -238,6 +264,35 @@ export interface PodiumPlugin {
    */
   onWorkspacePurged?(workspaceId: WorkspaceId): Promise<void>
   /**
+   * AN ASSISTANT'S CONNECTION ENDED (POD-9275): its person revoked it, or left the workspace.
+   * `isLive` answers no from the commit on; here the platform deletes the connection's refresh
+   * tokens and grants, the second step of a revoke. Called in the background worker by a job
+   * the revoke scheduled in its own transaction, and awaited. It must be safe to call again: a
+   * hook that throws is called again with backoff. The connection id never comes back.
+   */
+  onAssistantConnectionEnded?(ended: AssistantConnectionEnded): Promise<void>
+  /**
+   * UNTIL WHEN CONNECTED ASSISTANTS CAN WORK WITHOUT THEIR PERSON (POD-9279). The platform keeps
+   * the refresh tokens, and one can end while the connection stays live: nobody used it for a
+   * month, or the platform withdrew it. Answered from the platform's own rows when a person opens
+   * Settings; never stored here. See {@link AssistantSignIns} for the answer.
+   */
+  readonly assistantSignIns?: AssistantSignIns
+  /**
+   * THE ASSISTANT ENDPOINT (POD-9276, modules/assistant-mcp): its public address, and the
+   * sign-in server whose tokens it takes. With it, a hosted `api` process serves
+   * `/assistant/mcp`; without it (every self-hosted server) the path answers 404. The first
+   * plugin that has it answers.
+   */
+  readonly assistantEndpoint?: PluginAssistantEndpoint
+  /**
+   * WHAT AN ALERT TO AN ASSISTANT NEEDS (POD-9406, modules/assistant-connections/notify-parts.ts):
+   * the links in it, and the addresses it must not go to. Present in every process, whatever its
+   * roles. Without it (every self-hosted server) alerts cannot be switched on. The first plugin
+   * that has it answers.
+   */
+  readonly assistantAlerts?: PluginAssistantAlerts
+  /**
    * THE IMPORT GRANTS of moved workspaces (POD-9040, modules/workspace-import/grants.ts): the
    * hosted edition issues them on its account page and answers for them here. With it, a hosted
    * `api` process serves the import routes (`/import/v1/*`) and the background worker runs the
@@ -245,6 +300,23 @@ export interface PodiumPlugin {
    * it answers.
    */
   readonly workspaceImports?: WorkspaceImportGrants
+  /**
+   * THE WORKSPACE'S GITHUB APP (POD-9341, docs/design/cloud-sandboxes.md 3.8): a token for one
+   * repository on github.com, with the rights `memberId` has there and no more, minted at each
+   * call and never kept. Asked only for a member's own cloud sandbox. A `refusal` is a sentence a
+   * person reads; the server then tries the member's own git logins. Absent (every self-hosted
+   * server, and a hosted one without an App): the source is skipped. The first plugin that has
+   * it answers.
+   */
+  readonly githubInstallation?: {
+    issue(
+      workspaceId: WorkspaceId,
+      memberId: UserId,
+      repository: string,
+    ): Promise<
+      { readonly token: string; readonly expiresAt: number } | { readonly refusal: string }
+    >
+  }
 
   /**
    * WHO MAY HOLD A SUPPORT GRANT (POD-8549): the Podium staff accounts a workspace admin can let
@@ -288,8 +360,8 @@ export interface WorkspaceLimits {
   readonly upgradeUrl?: string
   /**
    * The plan's cloud machines (design record docs/design/cloud-machines.md 5.10). Absent: the
-   * plan has none, and `cloud.capabilities` answers disabled. Only its presence is read so far;
-   * the counts are enforced by the limits task (POD-8523).
+   * plan has none, and `cloud.capabilities` answers disabled. The worker checks sizes
+   * and both awake counts when admitting a create or wake (cloud-sandboxes.md 3.12).
    */
   readonly cloudMachines?: {
     readonly perMember: number

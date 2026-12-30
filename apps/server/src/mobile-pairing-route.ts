@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { WorkspaceIdentity } from '@podium/identity'
+import { addressLimitKey } from '@podium/model'
 import {
   encodePairingEnvelope,
   MobilePairClaimRequest,
@@ -13,6 +14,7 @@ import {
 import type { Context, Hono } from 'hono'
 import { type MemberOfRequest, refusalAnswer } from './identity/member-of-request'
 import { isForeignOrigin, type OriginPolicy, OWN_ORIGIN_ONLY } from './request-origin'
+import type { ServerMode } from './server-mode'
 
 const PAIRING_UNAVAILABLE = { error: 'pairing unavailable' } as const
 
@@ -26,7 +28,15 @@ function pairingFailureBudget(opts: MobilePairingRouteOptions) {
     scope: 'pairing.failure',
     key: JSON.stringify([opts.identity.workspaceId, source]),
   })
+  /**
+   * On a self-hosted server an address that is not known is a nearby proxy's, no hop of which
+   * is trusted: it would be every client's, so it has no budget (the codes carry 256 bits). A
+   * hosted server knows its callers' addresses; those without one share a budget.
+   */
+  const sourceOf = (address: string | null): string | null =>
+    address === null && opts.mode !== 'hosted' ? null : addressLimitKey(address)
   return {
+    sourceOf,
     async retryAfter(source: string | null, now: number): Promise<number | undefined> {
       if (source === null) return undefined
       return (await limits.lockedFor([keyOf(source)], now)) || undefined
@@ -69,6 +79,8 @@ export interface MobilePairingRouteOptions {
   memberOfRequest: MemberOfRequest
   memberOfAccount: (accountId: string) => Promise<{ id: string } | undefined>
   originPolicy?: OriginPolicy
+  /** Hosted servers know every caller's address; absent reads as self-hosted. */
+  mode?: ServerMode
   serverIdentity: () => {
     publicUrl?: string
     instanceId: string
@@ -203,9 +215,7 @@ export function registerMobilePairingRoutes(
     const pairingFailures = pairingFailureBudget(opts)
     if (!secure(c)) return c.json({ error: 'secure HTTPS is required' }, 400)
     const at = opts.now?.() ?? Date.now()
-    // No known client (a nearby proxy no hop is trusted for): no per-peer budget,
-    // since that one address would be every client's. The codes carry 256 bits.
-    const key = factsOf(c).clientAddress
+    const key = pairingFailures.sourceOf(factsOf(c).clientAddress)
     const retryAfter = await pairingFailures.retryAfter(key, at)
     if (retryAfter !== undefined) {
       return c.json({ error: 'too many attempts' }, 429, {
@@ -281,9 +291,7 @@ export function registerMobilePairingRoutes(
     const pairingFailures = pairingFailureBudget(opts)
     if (!secure(c)) return c.json({ error: 'secure HTTPS is required' }, 400)
     const at = opts.now?.() ?? Date.now()
-    // No known client (a nearby proxy no hop is trusted for): no per-peer budget,
-    // since that one address would be every client's. The codes carry 256 bits.
-    const key = factsOf(c).clientAddress
+    const key = pairingFailures.sourceOf(factsOf(c).clientAddress)
     const retryAfter = await pairingFailures.retryAfter(key, at)
     if (retryAfter !== undefined) {
       return c.json({ error: 'too many attempts' }, 429, {

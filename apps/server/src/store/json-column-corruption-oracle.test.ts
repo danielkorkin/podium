@@ -548,7 +548,9 @@ function headerTableRows(): string[] {
  */
 // POD-3961 (3b63a01258) later added authoritative delegation. Unreadable
 // authority must refuse the row rather than silently treating it as unscoped.
-const RETAINED_JSON_COLUMNS = ['sessions.delegation'].sort()
+// `cloud_machines.capacity_wait` (sandboxes) holds whether a start is queued: read as absent, an
+// unreadable one would count as a reserved place.
+const RETAINED_JSON_COLUMNS = ['cloud_machines.capacity_wait', 'sessions.delegation'].sort()
 
 describe('the corrupt-blob oracle', () => {
   it('classifies every column the conversion decisions were made from', () => {

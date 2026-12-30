@@ -12,10 +12,21 @@
  * a case changes Bob, and the other way round.
  */
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { createAuthEndpoint } from '@better-auth/core/api'
+import { runWithTransaction } from '@better-auth/core/context'
+import { createRateLimitKey } from '@better-auth/core/utils/ip'
+import { createEmailVerificationToken } from 'better-auth/api'
 import { buildIdentity } from '../core'
 import { saveCode } from '../expiry'
 import type { Runtime } from '../runtime'
-import { isGeneratedIdentifier, sha256Hex, signToken, storedTokenForm } from '../secrets'
+import {
+  generatedIdentifier,
+  isGeneratedIdentifier,
+  sha256Hex,
+  signToken,
+  storedTokenForm,
+} from '../secrets'
+import { STAND_IN_EMAIL } from '../sign-in'
 import { claimPairingCode, decideCode, signInById } from '../statements'
 import {
   type Account,
@@ -398,7 +409,7 @@ export function identitySuite(runner: SuiteRunner, harness: SuiteHarness): Ident
         it(name, async () => {
           await fn()
           ran.set(name, (ran.get(name) ?? new Set()).add(edition))
-        })
+        }, 20_000)
       }
 
       // 1 -----------------------------------------------------------------
@@ -594,8 +605,712 @@ export function identitySuite(runner: SuiteRunner, harness: SuiteHarness): Ident
           expect((await browser('alice@example.test', ALICE_PASSWORD)).status).toBe(200)
           ahead += 5 * 60_000
           expect((await browser(email, BOB_PASSWORD)).status).toBe(200)
+        }, 60_000)
+
+        const changePassword = (caller: IssuedSignIn, revokeOtherSessions: boolean) => {
+          if (!core.libraryHandler) throw new Error('Missing cloud library routes')
+          return core.libraryHandler(
+            new Request('https://api.podium.test/platform/auth/change-password', {
+              method: 'POST',
+              headers: {
+                cookie: cookiePair(caller),
+                origin: 'https://app.podium.test',
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({
+                currentPassword: ALICE_PASSWORD,
+                newPassword: 'alice replacement password',
+                revokeOtherSessions,
+              }),
+            }),
+            https(),
+          )
+        }
+
+        it('a password change that ends the other sign-ins leaves the person signed in', async () => {
+          const current = issued(await signInAs('alice@example.test', ALICE_PASSWORD))
+          const other = issued(await signInAs('alice@example.test', ALICE_PASSWORD))
+          const bobSignIn = issued(await signInAs('bob@example.test', BOB_PASSWORD))
+
+          const changed = await changePassword(current, true)
+          expect(changed.status).toBe(200)
+          const cookie = changed.headers.getSetCookie().find((c) => c.includes('session_token'))
+          expect(cookie === undefined).toBe(false)
+          const renewed = await core.credentials.resolve(
+            withCookie((cookie as string).split(';')[0] as string),
+            https(),
+          )
+          expect(renewed).toMatchObject({ kind: 'device-sign-in', accountId: alice.id })
+          expect(await resolved(current)).toBe('unauthenticated')
+          expect(await resolved(other)).toBe('unauthenticated')
+          expect(await resolved(bobSignIn)).toBe(bob.id)
+          expect(await signInAs('alice@example.test', ALICE_PASSWORD)).toEqual({
+            refused: 'invalid',
+          })
+          expect(
+            issued(await signInAs('alice@example.test', 'alice replacement password')).accountId,
+          ).toBe(alice.id)
+        })
+
+        for (const revokeOtherSessions of [true, false]) {
+          it(`a password change whose own sign-in ended meanwhile changes nothing (others ${revokeOtherSessions ? 'ended' : 'kept'})`, async () => {
+            const current = issued(await signInAs('alice@example.test', ALICE_PASSWORD))
+            const other = issued(await signInAs('alice@example.test', ALICE_PASSWORD))
+            // The library hashes the new password after it accepted the sign-in.
+            const { password } = runtime.library
+            const { hash } = password
+            password.hash = async (value) => {
+              await core.deviceSignIns.revoke(current.deviceSignInId, { byAccount: alice.id })
+              return await hash(value)
+            }
+            try {
+              expect((await changePassword(current, revokeOtherSessions)).status).toBe(401)
+            } finally {
+              password.hash = hash
+            }
+            expect(await resolved(current)).toBe('unauthenticated')
+            expect(await resolved(other)).toBe(alice.id)
+            expect(issued(await signInAs('alice@example.test', ALICE_PASSWORD)).accountId).toBe(
+              alice.id,
+            )
+          })
+        }
+
+        it('a confirmed email change proves the new address, for the signed-in account only', async () => {
+          const { libraryRoutes } = runtime.config
+          if (!libraryRoutes) throw new Error('Missing cloud library routes')
+          const changing = await buildIdentity({
+            ...runtime.config,
+            libraryRoutes: {
+              ...libraryRoutes,
+              extensions: [
+                ...(libraryRoutes.extensions ?? []),
+                {
+                  id: 'change-email',
+                  init: () => ({ options: { user: { changeEmail: { enabled: true } } } }),
+                },
+              ],
+            },
+          })
+          const post = (path: string, body: object, caller: IssuedSignIn) => {
+            if (!changing.core.libraryHandler) throw new Error('Missing cloud library routes')
+            return changing.core.libraryHandler(
+              new Request(`https://api.podium.test/platform/auth${path}`, {
+                method: 'POST',
+                headers: {
+                  cookie: cookiePair(caller),
+                  origin: 'https://app.podium.test',
+                  'content-type': 'application/json',
+                },
+                body: JSON.stringify(body),
+              }),
+              https(),
+            )
+          }
+          const carol = await core.accounts.create({
+            name: 'Carol',
+            email: 'carol@example.test',
+            password: 'carol password 1',
+          })
+          const carolSignIn = issued(await signInAs('carol@example.test', 'carol password 1'))
+          const bobSignIn = issued(await signInAs('bob@example.test', BOB_PASSWORD))
+          expect(await core.accounts.isEmailVerified(carol.id)).toBe(false)
+          const newEmail = 'carol-new@example.test'
+          expect((await post('/change-email', { newEmail }, carolSignIn)).status).toBe(200)
+          const link = /https?:\/\/\S+/.exec(
+            mailbox.findLast((mail) => mail.to === newEmail)?.text ?? '',
+          )?.[0]
+          const token = new URLSearchParams(new URL(link as string).hash.slice(1)).get('token')
+
+          expect((await post('/verify-email', { token }, bobSignIn)).ok).toBe(false)
+          expect(await core.accounts.byEmail(newEmail)).toBe(undefined)
+          expect((await post('/verify-email', { token }, carolSignIn)).status).toBe(200)
+          expect((await core.accounts.byEmail(newEmail))?.id).toBe(carol.id)
+          expect(await core.accounts.isEmailVerified(carol.id)).toBe(true)
+          expect(await resolved(carolSignIn)).toBe(carol.id)
+        })
+
+        it('only the extension routes named in ownTransactions run outside the wrapping transaction', async () => {
+          const { libraryRoutes } = runtime.config
+          if (!libraryRoutes) throw new Error('Missing cloud library routes')
+          const mounted = (ownTransactions?: string[]): ReturnType<typeof buildIdentity> =>
+            buildIdentity({
+              ...runtime.config,
+              libraryRoutes: {
+                ...libraryRoutes,
+                extensions: [
+                  {
+                    id: 'suite-routes',
+                    endpoints: {
+                      named: createAuthEndpoint('/suite/named', { method: 'GET' }, async (ctx) =>
+                        ctx.json({ wrapped: identity.runtime.inTransaction() }),
+                      ),
+                      other: createAuthEndpoint('/suite/other', { method: 'GET' }, async (ctx) =>
+                        ctx.json({ wrapped: identity.runtime.inTransaction() }),
+                      ),
+                    },
+                  },
+                ],
+                ...(ownTransactions ? { ownTransactions } : {}),
+              },
+            })
+          let identity = await mounted()
+          const wrapped = async (path: string) => {
+            if (!identity.core.libraryHandler) throw new Error('Missing cloud library routes')
+            const response = await identity.core.libraryHandler(
+              new Request(`https://api.podium.test/platform/auth${path}`),
+              https(),
+            )
+            return ((await response.json()) as { wrapped: boolean }).wrapped
+          }
+          expect(await wrapped('/suite/named')).toBe(true)
+
+          identity = await mounted(['/suite/named'])
+          expect(await wrapped('/suite/named')).toBe(false)
+          expect(await wrapped('/suite/other')).toBe(true)
+
+          // The library's own routes lock the account in that transaction, and a
+          // misspelled path would silently stay wrapped. Neither may be named.
+          for (const path of ['/change-password', '/suite/missing']) {
+            const refusal = await mounted([path]).catch((error: Error) => error.message)
+            expect(refusal).toBe(
+              `identity: ownTransactions names ${path}, which no extension declares`,
+            )
+          }
+        })
+
+        // ---- the reserved domain is nobody's address ------------------------
+        // Podium keeps `@no-email.invalid` for people without an address, so a
+        // person must not get one onto an account by any route of the library.
+        const RESERVED = [
+          'nobody@no-email.invalid',
+          'Nobody@No-Email.INVALID',
+          ' nobody@no-email.invalid ',
+          generatedIdentifier(),
+        ]
+        /** What the library says to something that is no address at all. */
+        const NO_ADDRESS = 'not-an-address'
+
+        /** A cloud core with changes of address on, and a route of an extension that makes an account. */
+        const openRoutes = async () => {
+          const { libraryRoutes } = runtime.config
+          if (!libraryRoutes) throw new Error('Missing cloud library routes')
+          const built = await buildIdentity({
+            ...runtime.config,
+            libraryRoutes: {
+              ...libraryRoutes,
+              extensions: [
+                ...(libraryRoutes.extensions ?? []),
+                {
+                  id: 'change-email',
+                  init: () => ({ options: { user: { changeEmail: { enabled: true } } } }),
+                },
+                {
+                  id: 'suite-join',
+                  endpoints: {
+                    suiteJoin: createAuthEndpoint(
+                      '/suite-join',
+                      { method: 'POST' },
+                      async (ctx) => {
+                        const { email } = ctx.body as { email: string }
+                        const user = await ctx.context.internalAdapter.createUser(
+                          { name: 'Joiner', email, emailVerified: true },
+                          { method: 'suite' },
+                        )
+                        return ctx.json({ made: Boolean(user) })
+                      },
+                    ),
+                  },
+                },
+              ],
+            },
+          })
+          const post = async (path: string, body: object, caller?: IssuedSignIn) => {
+            if (!built.core.libraryHandler) throw new Error('Missing cloud library routes')
+            const response = await built.core.libraryHandler(
+              new Request(`https://api.podium.test/platform/auth${path}`, {
+                method: 'POST',
+                headers: {
+                  ...(caller ? { cookie: cookiePair(caller) } : {}),
+                  origin: 'https://app.podium.test',
+                  'content-type': 'application/json',
+                },
+                body: JSON.stringify(body),
+              }),
+              https(),
+            )
+            return {
+              status: response.status,
+              headers: [...response.headers.entries()].filter(([name]) => name !== 'date'),
+              body: await response.text(),
+            }
+          }
+          return { ...built, post }
+        }
+
+        it('sign-up refuses the reserved domain like any invalid address', async () => {
+          const { post } = await openRoutes()
+          // One of them is taken: the answer must not say so.
+          const dave = await core.accounts.create({ name: 'Dave' })
+          const daveIdentifier = ((await opened.stored('user', 'email')) as string[]).find(
+            isGeneratedIdentifier,
+          ) as string
+          expect(dave.email).toBe(null)
+          const before = await opened.stored('user', 'email')
+          const signUp = (email: string) =>
+            post('/sign-up/email', { name: 'Mallory', email, password: 'mallory password 1' })
+          const invalid = await signUp(NO_ADDRESS)
+          expect(invalid.status).toBe(400)
+          for (const email of [...RESERVED, daveIdentifier])
+            expect(await signUp(email)).toEqual(invalid)
+          expect(await opened.stored('user', 'email')).toEqual(before)
+          expect(mailbox).toEqual([])
+          // A real address that only looks similar is a person's own.
+          expect((await signUp('nobody@no-email.example')).status).toBe(200)
+        })
+
+        it('a change of address refuses the reserved domain like any invalid address', async () => {
+          const { post } = await openRoutes()
+          await core.accounts.create({ name: 'Dave' })
+          const before = (await opened.stored('user', 'email')) as string[]
+          const daveIdentifier = before.find(isGeneratedIdentifier) as string
+          const caller = issued(await signInAs('bob@example.test', BOB_PASSWORD))
+          const change = (newEmail: string) => post('/change-email', { newEmail }, caller)
+          const invalid = await change(NO_ADDRESS)
+          expect(invalid.status).toBe(400)
+          for (const email of [...RESERVED, daveIdentifier])
+            expect(await change(email)).toEqual(invalid)
+          expect(await opened.stored('user', 'email')).toEqual(before)
+          expect(mailbox).toEqual([])
+        })
+
+        it('a change link for a reserved address changes nothing', async () => {
+          const { post } = await openRoutes()
+          const caller = issued(await signInAs('bob@example.test', BOB_PASSWORD))
+          for (const updateTo of RESERVED) {
+            const token = await createEmailVerificationToken(
+              SECRET,
+              'bob@example.test',
+              updateTo,
+              undefined,
+              { requestType: 'change-email-verification', userId: bob.id },
+            )
+            const answer = await post('/verify-email', { token }, caller)
+            expect(answer.status).toBe(400)
+            expect(JSON.parse(answer.body)).toEqual({
+              code: 'INVALID_EMAIL',
+              message: 'Invalid email',
+            })
+          }
+          expect((await core.accounts.get(bob.id))?.email).toBe('bob@example.test')
+        })
+
+        it('a provider profile with a reserved address signs nobody up', async () => {
+          const { post, runtime: routes } = await openRoutes()
+          const google = routes.library.socialProviders.find(({ id }) => id === 'google')
+          if (!google) throw new Error('Missing the Google provider')
+          // Google signed it, as far as the library knows: only the address is wrong.
+          google.idToken = { verify: async () => true }
+          await core.accounts.create({ name: 'Dave' })
+          const before = (await opened.stored('user', 'email')) as string[]
+          const methods = await opened.stored('account', 'id')
+          const daveIdentifier = before.find(isGeneratedIdentifier) as string
+          const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+          const signIn = (email: string, verified = true) => {
+            const profile = {
+              sub: `google-${email}`,
+              name: 'Mallory',
+              email,
+              email_verified: verified,
+            }
+            const token = `${part({ alg: 'none' })}.${part(profile)}.`
+            return post('/sign-in/social', { provider: 'google', idToken: { token } })
+          }
+          // The answer to an address the provider does not vouch for.
+          const unproved = await signIn('mallory@example.test', false)
+          expect(unproved.status).toBe(401)
+          for (const email of [...RESERVED, daveIdentifier])
+            expect(await signIn(email)).toEqual(unproved)
+          expect(await opened.stored('user', 'email')).toEqual(before)
+          expect(await opened.stored('account', 'id')).toEqual(methods)
+          expect((await signIn('mallory@example.test')).status).toBe(200)
+        })
+
+        it('a route of an extension cannot make an account with a reserved address', async () => {
+          const { post } = await openRoutes()
+          const before = await opened.stored('user', 'email')
+          for (const email of RESERVED) {
+            const answer = await post('/suite-join', { email })
+            expect(answer.status).toBe(400)
+            expect(JSON.parse(answer.body)).toEqual({
+              code: 'INVALID_EMAIL',
+              message: 'Invalid email',
+            })
+          }
+          expect(await opened.stored('user', 'email')).toEqual(before)
+          expect((await post('/suite-join', { email: 'joiner@example.test' })).status).toBe(200)
+        })
+      }
+
+      // ---- a guesser learns nothing about who has an account --------------
+      // The same guesses at an address with an account and at one without get the
+      // same answers, lock after the same number of failures and cost the same work.
+      const KNOWN = 'bob@example.test'
+      const UNKNOWN = 'nobody@example.test'
+
+      /**
+       * Guesses over one route, against a core whose clock stands still and which
+       * counts password derivations. `quick` answers every check with "wrong"
+       * without deriving anything, for the cases that need hundreds of guesses.
+       */
+      const guesser = async (route: 'browser' | 'core', quick = false) => {
+        const stopped = clock()
+        const { hash, verify } = runtime.config.passwordHashing ?? runtime.library.password
+        let derivations = 0
+        let verified = 0
+        const guessed = await buildIdentity({
+          ...runtime.config,
+          now: () => stopped,
+          passwordHashing: {
+            ...runtime.config.passwordHashing,
+            hash: async (password) => {
+              derivations += 1
+              return quick ? 'unused' : await hash(password)
+            },
+            verify: async (input) => {
+              verified += 1
+              // A check against something that is no hash ends at once: no work.
+              if (runtime.isPasswordHash(input.hash)) derivations += 1
+              return quick ? false : await verify(input)
+            },
+          },
+        })
+        return async (
+          email: string | undefined,
+          password: string,
+          clientAddress: string | null,
+        ) => {
+          const facts: ConnectionFacts = { scheme: 'https', sameMachine: false, clientAddress }
+          const before = { derivations, verified }
+          const cost = () => ({
+            work: derivations - before.derivations,
+            verified: verified - before.verified,
+          })
+          if (route === 'core') {
+            const answer = await guessed.core.signIn.password(
+              {
+                ...(email === undefined ? {} : { email }),
+                password,
+                device: { kind: 'browser' },
+                delivery: 'cookie',
+              },
+              facts,
+            )
+            const outcome = !('refused' in answer)
+              ? 'signed in'
+              : answer.refused === 'throttled'
+                ? `locked for ${answer.retryAfterSeconds} s`
+                : answer.refused
+            return { answer, outcome, ...cost() }
+          }
+          if (!guessed.core.libraryHandler) throw new Error('Missing cloud library routes')
+          const response = await guessed.core.libraryHandler(
+            new Request('https://api.podium.test/platform/auth/sign-in/email', {
+              method: 'POST',
+              headers: {
+                origin: 'https://app.podium.test',
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({ email, password }),
+            }),
+            facts,
+          )
+          const answer = {
+            status: response.status,
+            statusText: response.statusText,
+            headers: [...response.headers.entries()].filter(([name]) => name !== 'date'),
+            body: await response.text(),
+          }
+          const outcome =
+            response.status === 401
+              ? 'invalid'
+              : response.status === 429
+                ? `locked for ${response.headers.get('retry-after') ?? response.headers.get('x-retry-after')} s`
+                : `status ${response.status}`
+          return { answer, outcome, ...cost() }
+        }
+      }
+      /**
+       * Our budget locks for five minutes. The library's own limit, three sign-ins
+       * per source in ten seconds, never asks for more than ten seconds, so this
+       * outcome can only be ours.
+       */
+      const LOCKED = 'locked for 300 s'
+      /** Empties the library's own limit for a source, as a pause between guesses would. */
+      const restLibraryLimit = (clientAddress: string) =>
+        runtime.library.adapter.deleteMany({
+          model: 'rateLimit',
+          where: [{ field: 'key', value: createRateLimitKey(clientAddress, '/sign-in/email') }],
+        })
+
+      const CAROL_PASSWORD = 'carol disabled member 1'
+      /** Everybody a guesser can name who may not sign in: they must all look like a member. */
+      const strangers = async (route: 'browser' | 'core') => {
+        const emails: (string | undefined)[] = [UNKNOWN, 'someone@no-email.invalid']
+        // No address at all, where several accounts have a password.
+        if (route === 'core') emails.push(undefined)
+        if (edition === 'self-hosted') {
+          // An account whose membership is not active.
+          const carol = await core.accounts.create({
+            name: 'Carol',
+            email: 'carol@example.test',
+            password: CAROL_PASSWORD,
+          })
+          await admit(carol)
+          const member = (await workspace.memberships.list()).find(
+            (row) => row.account?.id === carol.id,
+          )
+          await workspace.memberships.disable({
+            actor: { system: 'host' },
+            memberId: member?.memberId as string,
+          })
+          emails.push('carol@example.test')
+        }
+        return emails
+      }
+      /** Runs `fn` with the library's limiter, which reads `Date.now`, at one instant. */
+      const atOneInstant = async (fn: () => Promise<void>) => {
+        const real = Date.now
+        const instant = real()
+        Date.now = () => instant
+        try {
+          await fn()
+        } finally {
+          Date.now = real
+        }
+      }
+
+      for (const route of edition === 'cloud'
+        ? (['browser', 'core'] as const)
+        : ['core' as const]) {
+        it(`${route}: one source locks an address without an account exactly like one with an account`, async () => {
+          const guess = await guesser(route)
+          const guesses = async (email: string, clientAddress: string) => {
+            const made = []
+            for (const password of [...Array<string>(9).fill('wrong'), BOB_PASSWORD]) {
+              await restLibraryLimit(clientAddress)
+              made.push(await guess(email, password, clientAddress))
+            }
+            made.push(await guess(email, 'wrong', '198.51.100.9'))
+            return made
+          }
+          const known = await guesses(KNOWN, '198.51.100.7')
+          const unknown = await guesses(UNKNOWN, '198.51.100.8')
+          // Eight failures lock it, for the right password too, and for this source only.
+          const expected = [...Array<string>(8).fill('invalid'), LOCKED, LOCKED, 'invalid']
+          expect(known.map((made) => made.outcome)).toEqual(expected)
+          expect(unknown.map((made) => made.outcome)).toEqual(expected)
+          // The whole answers: status, headers and body, before and during the lock.
+          expect(unknown.map((made) => made.answer)).toEqual(known.map((made) => made.answer))
+          // A locked address is refused before any password work.
+          for (const made of [known[8], known[9], unknown[8], unknown[9]])
+            expect(made?.work).toBe(0)
+        }, 20_000)
+
+        it(`${route}: failures across sources lock an address without an account exactly like one with an account`, async () => {
+          const guess = await guesser(route, true)
+          const guesses = async (email: string) => {
+            const made = []
+            for (let n = 0; n < 129; n++)
+              made.push(await guess(email, 'wrong', https().clientAddress as string))
+            return made
+          }
+          const known = await guesses(KNOWN)
+          const unknown = await guesses(UNKNOWN)
+          const expected = [...Array<string>(128).fill('invalid'), LOCKED]
+          expect(known.map((made) => made.outcome)).toEqual(expected)
+          expect(unknown.map((made) => made.outcome)).toEqual(expected)
+          expect(unknown.map((made) => made.answer)).toEqual(known.map((made) => made.answer))
+          // The failures were charged to that address alone, not to every unknown one.
+          const other = await guess('other@example.test', 'wrong', https().clientAddress as string)
+          expect(other.outcome).toBe('invalid')
+        }, 30_000)
+
+        it(`${route}: quick guesses from one source are answered alike for a member and anybody else`, async () => {
+          const emails = await strangers(route)
+          await atOneInstant(async () => {
+            const guess = await guesser(route)
+            const burst = async (email: string | undefined) => {
+              const clientAddress = https().clientAddress as string
+              const made = []
+              for (const guesses of [6, 6, 3]) {
+                await restLibraryLimit(clientAddress)
+                for (let n = 0; n < guesses; n++)
+                  made.push(await guess(email, 'wrong', clientAddress))
+              }
+              return made
+            }
+            const member = await burst(KNOWN)
+            // The library lets three through and stops the rest for ten seconds. Those
+            // it stopped are no failures, so our lock comes after eight that it let through.
+            const quick = [
+              ...Array<string>(3).fill('invalid'),
+              ...Array<string>(3).fill('locked for 10 s'),
+            ]
+            expect(member.map((made) => made.outcome)).toEqual([
+              ...quick,
+              ...quick,
+              'invalid',
+              'invalid',
+              LOCKED,
+            ])
+            // One derivation for a guess that gets past the limits, none for the others.
+            expect(member.map((made) => made.work)).toEqual(
+              member.map((made) => (made.outcome === 'invalid' ? 1 : 0)),
+            )
+            for (const email of emails) {
+              const made = await burst(email)
+              expect([email, ...made.map(({ answer, work }) => ({ answer, work }))]).toEqual([
+                email,
+                ...member.map(({ answer, work }) => ({ answer, work })),
+              ])
+            }
+          })
+        }, 30_000)
+
+        it(`${route}: the addresses of one IPv6 /64 are one source, and a mapped IPv4 address is its IPv4`, async () => {
+          const guess = await guesser(route, true)
+          const outcomeFrom = async (clientAddress: string) =>
+            (await guess(KNOWN, 'wrong', clientAddress)).outcome
+          // The library's own short limit.
+          await atOneInstant(async () => {
+            for (const same of [
+              ['2001:db8:1:2::1', '2001:db8:1:2::2', '2001:db8:1:2:a::3', '2001:db8:1:2:b::4'],
+              ['198.51.100.31', '::ffff:198.51.100.31', '::ffff:c633:641f', '198.51.100.31'],
+            ]) {
+              const outcomes = []
+              for (const address of same) outcomes.push(await outcomeFrom(address))
+              expect(outcomes).toEqual(['invalid', 'invalid', 'invalid', 'locked for 10 s'])
+            }
+            expect(await outcomeFrom('2001:db8:1:3::1')).toBe('invalid')
+            expect(await outcomeFrom('198.51.100.32')).toBe('invalid')
+          })
+          // Our budget: three failures each so far, the lock comes after eight.
+          for (const [stored, addressOf] of [
+            [
+              '2001:0db8:0001:0002:0000:0000:0000:0000',
+              (n: number) => `2001:db8:1:2:${(n + 1).toString(16)}::1`,
+            ],
+            [
+              '198.51.100.31',
+              (n: number) => (n % 2 === 0 ? '::ffff:198.51.100.31' : '198.51.100.31'),
+            ],
+          ] as const) {
+            const outcomes = []
+            for (let n = 0; n < 6; n++) {
+              await restLibraryLimit(stored)
+              outcomes.push(await outcomeFrom(addressOf(n)))
+            }
+            expect(outcomes).toEqual([...Array<string>(5).fill('invalid'), LOCKED])
+          }
+          expect(await outcomeFrom('2001:db8:1:3::1')).toBe('invalid')
+          expect(await outcomeFrom('198.51.100.32')).toBe('invalid')
+        }, 20_000)
+
+        if (edition === 'cloud') {
+          it(`${route}: callers without a client address share one budget`, async () => {
+            const guess = await guesser(route, true)
+            const outcomes = []
+            for (let n = 0; n < 31; n++)
+              outcomes.push((await guess(`guess-${n}@example.test`, 'wrong', null)).outcome)
+            expect(outcomes).toEqual([...Array<string>(30).fill('invalid'), LOCKED])
+            // A caller with an address is not refused for them.
+            const known = await guess(KNOWN, 'wrong', https().clientAddress as string)
+            expect(known.outcome).toBe('invalid')
+          }, 20_000)
+        } else {
+          it(`${route}: without a client address the library limits nobody`, async () => {
+            const emails = await strangers(route)
+            const guess = await guesser(route, true)
+            for (const email of [KNOWN, ...emails]) {
+              const outcomes = []
+              for (let n = 0; n < 10; n++)
+                outcomes.push((await guess(email, 'wrong', null)).outcome)
+              expect([email, ...outcomes]).toEqual([email, ...Array<string>(10).fill('invalid')])
+            }
+          }, 20_000)
+        }
+
+        it(`${route}: a wrong guess costs one password derivation, with an account or without`, async () => {
+          const guess = await guesser(route)
+          // For an address without an account the library hashes the password instead
+          // of verifying it: the same one derivation.
+          for (const email of [KNOWN, UNKNOWN, KNOWN, UNKNOWN]) {
+            const made = await guess(email, 'wrong', https().clientAddress as string)
+            expect([email, made.outcome, made.work]).toEqual([email, 'invalid', 1])
+          }
         }, 20_000)
       }
+
+      it('a guess that may not sign in reaches no account, not even with its right password', async () => {
+        // No operation gives the stand-in address to an account.
+        expect(isGeneratedIdentifier(STAND_IN_EMAIL)).toBe(false)
+        for (const take of [
+          () => core.accounts.create({ name: 'Eve', email: STAND_IN_EMAIL }),
+          () => core.accounts.setEmail(bob.id, STAND_IN_EMAIL),
+          () =>
+            workspace.memberships.invite({
+              actor: { system: 'host' },
+              role: 'member',
+              email: STAND_IN_EMAIL,
+            }),
+        ])
+          expect(await refusedWith(take)).toBe('email-invalid')
+
+        const guess = await guesser('core')
+        const signIns = async () => (await opened.stored('session', 'id')).length
+        const before = await signIns()
+        if (edition === 'self-hosted') {
+          // A disabled member's right password is not even looked at.
+          await strangers('core')
+          const made = await guess(
+            'carol@example.test',
+            CAROL_PASSWORD,
+            https().clientAddress as string,
+          )
+          expect([made.outcome, made.work, made.verified]).toEqual(['invalid', 1, 0])
+        }
+        // Even an account that got the address some other way cannot be signed in to.
+        const eve = await runtime.library.internalAdapter.createUser(
+          { name: 'Eve', email: STAND_IN_EMAIL, emailVerified: true },
+          { method: 'admin' },
+        )
+        await core.accounts.setPassword(eve.id, 'eve password 1')
+        for (const email of [STAND_IN_EMAIL, 'someone@no-email.invalid', undefined]) {
+          const made = await guess(email, 'eve password 1', https().clientAddress as string)
+          expect([email, made.outcome]).toEqual([email, 'invalid'])
+        }
+        expect(await signIns()).toBe(before)
+      }, 20_000)
+
+      it('a library transaction that fails runs none of its after hooks', async () => {
+        const seen: string[] = []
+        runtime.accountChanged.push(async (accountId) => {
+          seen.push(accountId)
+        })
+        const rename = (name: string, fail: boolean) =>
+          runWithTransaction(runtime.library.adapter, async () => {
+            await runtime.library.internalAdapter.updateUser(alice.id, { name })
+            if (fail) throw new Error('roll back')
+          })
+        const failure = await rename('Not Alice', true).catch((error: Error) => error.message)
+        expect(failure).toBe('roll back')
+        expect((await core.accounts.byEmail('alice@example.test'))?.name).toBe('Alice')
+        expect(seen).toEqual([])
+        await rename('Alice Renamed', false)
+        expect((await core.accounts.byEmail('alice@example.test'))?.name).toBe('Alice Renamed')
+        expect(seen).toEqual([alice.id])
+      })
 
       // 3 -----------------------------------------------------------------
       test(2, async () => {

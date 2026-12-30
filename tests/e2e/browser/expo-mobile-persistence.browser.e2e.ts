@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { RELAY } from './_harness'
+import { newTaskPrompt, newTaskReady } from './_new-task'
 
 test.skip(
   ({ isMobile, browserName }) => !isMobile || browserName !== 'chromium',
@@ -19,7 +20,8 @@ test('Expo mobile replica survives reload or surfaces degraded storage', async (
   // cut both catch-up HTTP and the live socket so the reload can only succeed from
   // the OPFS-backed replica.
   await page.route(/\/trpc(?:\/|$)/, async (route) => {
-    if (route.request().url().includes('issues.update')) issueUpdateRequests += 1
+    // The edit goes out on sync.submit, which names its command in the body.
+    if (route.request().postData()?.includes('issues.update')) issueUpdateRequests += 1
     if (!blockFeed) {
       await route.continue()
       return
@@ -44,7 +46,7 @@ test('Expo mobile replica survives reload or surfaces degraded storage', async (
     'cross-origin-embedder-policy': 'credentialless',
     'cross-origin-resource-policy': 'same-origin',
   })
-  await expect(page.getByRole('button', { name: 'Tasks', exact: true })).toBeVisible({
+  await expect(page.getByRole('tab', { name: 'Tasks', exact: true })).toBeVisible({
     timeout: 60_000,
   })
   await expect
@@ -58,16 +60,15 @@ test('Expo mobile replica survives reload or surfaces degraded storage', async (
     )
     .toEqual({ isolated: true, sharedArrayBuffer: 'function' })
 
-  await page.getByRole('button', { name: 'Tasks', exact: true }).click()
-  await page.getByRole('button', { name: 'New task' }).click()
-  await expect(page.getByLabel(/^Repository /).first()).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('tab', { name: 'Tasks', exact: true }).click()
+  await page.getByRole('button', { name: 'New task', exact: true }).first().click()
+  await newTaskReady(page)
 
   const title = `Expo persistence reload ${Date.now()}`
-  await page.getByLabel('Task title').fill(title)
-  await page.getByRole('button', { name: 'Agent will start now' }).click()
-  await page.getByRole('button', { name: 'Create task' }).click()
+  await newTaskPrompt(page).fill(title)
+  await page.getByRole('button', { name: 'Save to backlog', exact: true }).click()
 
-  await expect(page.getByRole('button', { name: 'Task title — edit' })).toContainText(title, {
+  await expect(page.getByRole('button', { name: 'Task title', exact: true })).toContainText(title, {
     timeout: 30_000,
   })
   // A phone uses the durable compatibility queue rather than web's kernel
@@ -85,14 +86,14 @@ test('Expo mobile replica survives reload or surfaces degraded storage', async (
   await context.setOffline(false)
   await expect.poll(() => issueUpdateRequests, { timeout: 30_000 }).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page.getByRole('button', { name: 'Work', exact: true }).click()
+  await page.getByRole('tab', { name: 'Work', exact: true }).click()
   const taskRow = page.getByRole('button', { name: new RegExp(title) })
   await expect(taskRow).toBeVisible({ timeout: 30_000 })
 
   blockFeed = true
   await page.reload({ waitUntil: 'domcontentloaded' })
 
-  await expect(page.getByRole('button', { name: 'Work', exact: true })).toBeVisible({
+  await expect(page.getByRole('tab', { name: 'Work', exact: true })).toBeVisible({
     timeout: 60_000,
   })
   const storageNotice = page.getByText(

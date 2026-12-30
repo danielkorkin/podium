@@ -3,6 +3,7 @@ import { classifyClaudeScreen } from '../../../adapters/claude-code/state.js'
 import {
   type AcceptSeen,
   createTerminalInjection,
+  INPUT_BOX_WAIT_MS,
   INPUT_FLUSH_POLL_MS,
   INPUT_FLUSH_POLLS,
   INPUT_HELD_CEILING_MS,
@@ -807,6 +808,217 @@ describe('a shell command (POD-119)', () => {
       expect(run.watched).toEqual([expected[0] === '!' ? '!echo hi' : '! echo hi'])
     } finally {
       run.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+})
+
+// The first message to a woken session went into the question Claude had open,
+// and its Enter picked that question's first row (POD-9245).
+describe('a dialog in place of the input box', () => {
+  function dialogWorld(open: boolean) {
+    let dialog = open
+    const writes: string[] = []
+    const notices: InputHeldNotice[] = []
+    let record!: (seen: AcceptSeen) => void
+    const recorded = new Promise<AcceptSeen>((resolve) => {
+      record = resolve
+    })
+    const machine = createTerminalInjection({
+      now: Date.now,
+      running: () => true,
+      live: () => true,
+      phase: () => 'idle',
+      lastOutputAtMs: () => Date.now(),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      rawFirstTurn: () => false,
+      needsSubmitVerification: () => true,
+      observedTurnEpoch: () => 0,
+      readInput: async () => (dialog ? undefined : ''),
+      dialogOpen: async () => dialog,
+      inputHeld: (notice) => notices.push(notice),
+      echoAccept: { watch: () => ({ accepted: recorded, cancel() {} }) },
+      write(bytes) {
+        writes.push(bytes)
+        if (bytes === '\r' && !dialog) record({ transcriptItem: { id: 'entry-1' } })
+      },
+    })
+    const send = () =>
+      machine.deliver('Which trial?', { origin: 'human', delivery: 'when-ready', turnId: 'msg_1' })
+    return { machine, writes, notices, send, set: (value: boolean) => (dialog = value) }
+  }
+
+  it('types nothing, then delivers once the dialog is answered', async () => {
+    vi.useFakeTimers()
+    const world = dialogWorld(true)
+    try {
+      expect(await world.send()).toMatchObject({ outcome: 'refused', refusal: { reason: 'busy' } })
+      expect(world.writes).toEqual([])
+      expect(world.notices).toEqual([expect.objectContaining({ kind: 'waiting', dialog: true })])
+
+      world.set(false)
+      const delivery = world.send()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(await delivery).toMatchObject({ outcome: 'accepted' })
+      expect(world.writes).toEqual([
+        injectionPayload('Which trial?', { rawFirstTurn: false }).bytes,
+        '\r',
+      ])
+    } finally {
+      world.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives the row back untyped when the dialog stays open', async () => {
+    vi.useFakeTimers()
+    const world = dialogWorld(true)
+    try {
+      await world.send()
+      await vi.advanceTimersByTimeAsync(INPUT_HELD_CEILING_MS)
+      expect(await world.send()).toMatchObject({
+        outcome: 'refused',
+        refusal: { reason: 'input_held', cause: 'not-accepting-input' },
+      })
+      expect(world.writes).toEqual([])
+    } finally {
+      world.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('sends no further Enter into a dialog that opens after the typing', async () => {
+    vi.useFakeTimers()
+    const world = dialogWorld(false)
+    try {
+      const delivery = world.send()
+      await vi.advanceTimersByTimeAsync(50)
+      world.set(true)
+      await vi.advanceTimersByTimeAsync(SUBMIT_VERIFY_DELAY_MS * 4)
+      expect(await delivery).toMatchObject({ outcome: 'unverified' })
+      expect(world.writes.filter((write) => write === '\r')).toEqual([])
+    } finally {
+      world.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+})
+
+// A woken session's first message was typed while Claude was still loading.
+// Claude kept it and drew it in its box with the Enter as a line break, unsent.
+describe('a program that has not drawn its input box yet', () => {
+  function startingWorld() {
+    const writes: string[] = []
+    const startedAt = Date.now()
+    let drawn = false
+    let dialog = false
+    let early = ''
+    let record!: (seen: AcceptSeen) => void
+    const recorded = new Promise<AcceptSeen>((resolve) => {
+      record = resolve
+    })
+    const machine = createTerminalInjection({
+      now: Date.now,
+      running: () => true,
+      live: () => true,
+      phase: () => 'idle',
+      lastOutputAtMs: () => startedAt,
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      rawFirstTurn: () => false,
+      needsSubmitVerification: () => true,
+      observedTurnEpoch: () => 0,
+      foreignWriteCount: () => 0,
+      readInput: async () => (drawn ? early : undefined),
+      dialogOpen: async () => dialog,
+      inputBoxPending: () => Date.now() - startedAt < INPUT_BOX_WAIT_MS,
+      echoAccept: { watch: () => ({ accepted: recorded, cancel() {} }) },
+      write(bytes) {
+        writes.push(bytes)
+        if (!drawn) early += bytes === '\r' ? '\n' : bytes.replace(/\x1b\[20[01]~/gu, '')
+        else if (bytes === '\r') record({ transcriptItem: { id: 'entry-1' } })
+      },
+    })
+    const send = (signal?: AbortSignal) =>
+      machine.deliver('Go on', {
+        origin: 'human',
+        delivery: 'when-ready',
+        turnId: 'msg_1',
+        ...(signal ? { signal } : {}),
+      })
+    return {
+      machine,
+      writes,
+      send,
+      draw: () => (drawn = true),
+      ask: () => (dialog = true),
+    }
+  }
+
+  it('types only once the box is up, and the message is sent', async () => {
+    vi.useFakeTimers()
+    const world = startingWorld()
+    try {
+      const delivery = world.send()
+      await vi.advanceTimersByTimeAsync(9_000)
+      expect(world.writes).toEqual([])
+      world.draw()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(await delivery).toMatchObject({ outcome: 'accepted' })
+      expect(world.writes).toEqual([injectionPayload('Go on', { rawFirstTurn: false }).bytes, '\r'])
+    } finally {
+      world.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves the row waiting when a dialog comes up instead', async () => {
+    vi.useFakeTimers()
+    const world = startingWorld()
+    try {
+      const delivery = world.send()
+      await vi.advanceTimersByTimeAsync(1_000)
+      world.ask()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(await delivery).toMatchObject({ outcome: 'refused', refusal: { reason: 'busy' } })
+      expect(world.writes).toEqual([])
+    } finally {
+      world.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops waiting when the send is withdrawn, writing nothing', async () => {
+    vi.useFakeTimers()
+    const world = startingWorld()
+    try {
+      const controller = new AbortController()
+      const delivery = world.send(controller.signal)
+      await vi.advanceTimersByTimeAsync(1_000)
+      controller.abort()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(await delivery).toMatchObject({ outcome: 'refused' })
+      expect(world.writes).toEqual([])
+    } finally {
+      world.machine.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('types anyway when no box came within the limit', async () => {
+    vi.useFakeTimers()
+    const world = startingWorld()
+    try {
+      const delivery = world.send()
+      await vi.advanceTimersByTimeAsync(INPUT_BOX_WAIT_MS - 1_000)
+      expect(world.writes).toEqual([])
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(world.writes[0]).toBe(injectionPayload('Go on', { rawFirstTurn: false }).bytes)
+      await vi.advanceTimersByTimeAsync(SUBMIT_VERIFY_DELAY_MS * 4)
+      expect(await delivery).toMatchObject({ outcome: 'unverified' })
+    } finally {
+      world.machine.dispose()
       vi.useRealTimers()
     }
   })

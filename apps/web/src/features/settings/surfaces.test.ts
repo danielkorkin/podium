@@ -1,3 +1,4 @@
+import { SETTINGS_PAGE_IDS } from '@podium/client-core/ui-state'
 import { SETTINGS_CLASSIFICATION } from '@podium/model'
 import { describe, expect, it } from 'vitest'
 import { SETTINGS_PAGES } from './page-definitions'
@@ -16,10 +17,10 @@ import {
 const pages = SETTINGS_PAGES.map((page) => page.key)
 
 describe('settings page classification', () => {
-  it('declares all seventeen pages in the Personal and Workspace groups', () => {
+  it('declares all pages in the Personal and Workspace groups', () => {
     expect(SETTINGS_CLASSIFICATION.length).toBeGreaterThanOrEqual(39)
     expect(SETTINGS_SURFACES).toEqual(['personal', 'workspace'])
-    expect(pages).toHaveLength(17)
+    expect(pages).toEqual(SETTINGS_PAGE_IDS)
     expect(Object.keys(TAB_SURFACE)).toEqual(pages)
     for (const page of SETTINGS_PAGES) expect(TAB_SURFACE[page.key]).toBe(page.group)
   })
@@ -88,9 +89,9 @@ describe('page visibility comes from the admin viewer', () => {
     surface,
     tabs: tabsOnSurface(surface).map((key) => ({ key, label: key })),
   }))
-  const rail = (sections: readonly string[]) =>
+  const rail = (sections: readonly string[], server: { assistantAddress?: string } = {}) =>
     Object.fromEntries(
-      visibleSettingsGroups(groups, sections).map((group) => [
+      visibleSettingsGroups(groups, sections, server).map((group) => [
         group.surface,
         group.tabs.map((page) => page.key),
       ]),
@@ -100,6 +101,7 @@ describe('page visibility comes from the admin viewer', () => {
       personal: [
         'agents',
         'credentials',
+        'cloud',
         'memory',
         'skills',
         'prompts',
@@ -120,11 +122,28 @@ describe('page visibility comes from the admin viewer', () => {
       ],
     })
   })
+  it('offers Connections only where the server has an address for assistants', () => {
+    const server = { assistantAddress: 'https://api.example/assistant/mcp' }
+    expect(rail([], server).personal).toEqual([
+      'agents',
+      'credentials',
+      'cloud',
+      'connections',
+      'memory',
+      'skills',
+      'prompts',
+      'notifications',
+      'appearance',
+      'account',
+    ])
+    expect(rail([]).personal).not.toContain('connections')
+  })
   it('keeps the five shared workspace pages for members', () => {
     expect(rail([])).toEqual({
       personal: [
         'agents',
         'credentials',
+        'cloud',
         'memory',
         'skills',
         'prompts',

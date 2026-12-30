@@ -115,6 +115,12 @@ export interface CommandBuildContext extends CommandRequestContext {
  * worktree" action). No effect executor is registered for it: the command does the work.
  */
 export interface CommandStatusRequest<Body, Input = unknown> {
+  /**
+   * An outside assistant's connection may ask for it (POD-9320), as `EffectKind.servesConnections`:
+   * {@link allowed} runs the connection's guard, and the kind's `prepare` asks again at the
+   * hand-over. Absent: refused.
+   */
+  readonly servesConnections?: true
   /** The client app's input. */
   readonly input: z.ZodType<Input, z.ZodTypeDef, unknown>
   /**
@@ -376,11 +382,12 @@ export async function commandProgressed(
   machineId: MachineId,
   commandId: string,
   stage: string,
+  percent?: number,
 ): Promise<void> {
   const effectId = effectIdOfCommand(commandId)
   if (effectId === undefined) return
   await systemWrite(store, effectId, async (scope, now) =>
-    store.effects.stageCommand(scope, effectId, machineId, stage, now),
+    store.effects.stageCommand(scope, effectId, machineId, stage, now, percent),
   )
 }
 

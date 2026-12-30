@@ -165,6 +165,9 @@ export const space = {
   xxl: 32,
 } as const
 
+/** The side margin of a page: headers, lists and forms all stand on it. */
+export const gutter = Platform.OS === 'web' ? 20 : space.lg
+
 /**
  * Inset groups follow the iOS 26 native List shape. Decision tiles keep `card`
  * 8, buttons and chips use `control` 6, and nested thumbnails use `inner` 4.
@@ -315,6 +318,12 @@ export const mono = (weight: 400 | 500 | 600 | 700 = 400) =>
       700: fontFaces.monoSemiBold,
     }[weight],
   }) as const
+
+/** The 44px a thumb needs. iOS and Android get it from PressableScale itself. */
+export const webTarget =
+  Platform.OS === 'web'
+    ? ({ minHeight: 44, alignItems: 'center', justifyContent: 'center' } as const)
+    : {}
 
 /** Mono micro-label style (project/scope labels): tracking ≈ .12em. */
 export const monoLabel = (size: number = font.micro) =>

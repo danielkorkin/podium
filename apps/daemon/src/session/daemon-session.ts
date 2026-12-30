@@ -375,6 +375,13 @@ export class DaemonSession {
     return live
   }
 
+  /** Give the screen to a caller that reads and disposes it after the terminal is gone. */
+  takeScreen(): TerminalScreen | undefined {
+    const screen = this.screenState
+    this.screenState = undefined
+    return screen
+  }
+
   /**
    * The terminal went away with the program (bridge-exit path): the screen
    * died with it. A restart rebuilds approximately. Parked sessions keep
@@ -387,17 +394,6 @@ export class DaemonSession {
       // Disposal is best-effort bookkeeping on a teardown path.
     }
     this.screenState = undefined
-  }
-
-  /**
-   * Take the screen out of the session without disposing it: the caller owns
-   * it from here (POD-7760: the last screen of an end is read from it once the
-   * end is known to be real, then disposed).
-   */
-  takeScreen(): TerminalScreen | undefined {
-    const screen = this.screenState
-    this.screenState = undefined
-    return screen
   }
 
   /** The session is going away: drop the surface and forget per-session state. */

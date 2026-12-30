@@ -22,7 +22,6 @@ import {
   createIdentityCore,
   localMembershipReader,
   type MemberRows,
-  type MembershipOperations,
   type WorkspaceIdentity,
 } from '@podium/identity'
 import { createLogger } from '@podium/logger'
@@ -31,6 +30,7 @@ import { hashPassword, isPasswordHash, verifyPasswordHash } from '@podium/runtim
 import type { SessionStore } from '../store'
 import { WorkspaceSuspendedError } from '../store/executor/errors'
 import { systemWriteQueries } from '../store/executor/sync-drizzle'
+import type { BoundMemberships } from '../store/users'
 import { systemWrite } from '../workspace-lifecycle'
 import { ensureLocalIdentity } from './ensure-local-identity'
 
@@ -89,6 +89,7 @@ export function identitySeamDeps(
       // stands in for one of them later (a test's failing write) is what the catch-up uses.
       write: (change) => store.users.memberRows.write(change),
       exists: async (memberId) => (await store.users.memberRows.exists?.(memberId)) ?? false,
+      unlinked: async () => (await store.users.memberRows.unlinked?.()) ?? [],
       // An invitation the catch-up applies goes on the audit trail (POD-8457), once: it
       // runs in the transaction that steps the cursor, so a version the cursor has passed
       // was noted by an earlier run.
@@ -131,23 +132,28 @@ export interface ServerIdentity {
   readonly local: boolean
 }
 
-/** A job can need a sole owner without serving sign-ins. Hold a hosted seam only for the read. */
-export function workerMemberships(
-  store: SessionStore,
-  seam?: IdentitySeam,
-): Pick<MembershipOperations, 'firstTwoActiveMembers'> {
+/**
+ * A job can need a sole owner, or whether a member is still active (POD-9295), without serving
+ * sign-ins. Hold a hosted seam only for the read.
+ */
+export function workerMemberships(store: SessionStore, seam?: IdentitySeam): BoundMemberships {
   if (!seam) return localMembershipReader(store.identityDatabase(), store.workspaceId)
+  const read = async <T>(ask: (memberships: BoundMemberships) => Promise<T>): Promise<T> => {
+    const workspace = await seam(identitySeamDeps(store, { recoveryOnly: true }))
+    try {
+      if (workspace.workspaceId !== store.workspaceId)
+        throw new Error('The identity seam bound another workspace')
+      return await ask(workspace.memberships)
+    } finally {
+      workspace.release()
+    }
+  }
   return {
-    async firstTwoActiveMembers() {
-      const workspace = await seam(identitySeamDeps(store, { recoveryOnly: true }))
-      try {
-        if (workspace.workspaceId !== store.workspaceId)
-          throw new Error('The identity seam bound another workspace')
-        return await workspace.memberships.firstTwoActiveMembers()
-      } finally {
-        workspace.release()
-      }
-    },
+    firstTwoActiveMembers: () => read((memberships) => memberships.firstTwoActiveMembers()),
+    accountOfActiveMember: (memberId) =>
+      read((memberships) => memberships.accountOfActiveMember(memberId)),
+    activeMemberOfAccount: (accountId) =>
+      read((memberships) => memberships.activeMemberOfAccount(accountId)),
   }
 }
 

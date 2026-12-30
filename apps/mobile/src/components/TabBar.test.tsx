@@ -108,13 +108,17 @@ describe('TabBar hidden routes', () => {
   // It supplies this item style and a tabBarButton that returns null instead.
   const hiddenState = {
     index: 0,
-    routes: [state.routes[0], { key: 'settings-1', name: 'settings' }, ...state.routes.slice(1)],
+    routes: [
+      state.routes[0],
+      { key: 'hidden-1', name: 'hidden' },
+      ...MOBILE_TABS.slice(1).map(({ name }) => ({ key: `${name}-1`, name })),
+    ],
   }
   const hiddenDescriptors = {
     ...Object.fromEntries(
       MOBILE_TABS.map((tab) => [`${tab.name}-1`, { options: { title: tab.title } }]),
     ),
-    'settings-1': {
+    'hidden-1': {
       options: { tabBarItemStyle: [{ flex: 1 }, { display: 'none' as const }] },
     },
   }
@@ -138,7 +142,7 @@ describe('TabBar hidden routes', () => {
     expect(getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
       MOBILE_TABS.map((tab) => tab.title),
     )
-    expect(queryByRole('tab', { name: 'settings' })).toBeNull()
+    expect(queryByRole('tab', { name: 'hidden' })).toBeNull()
     expect(getByRole('tab', { selected: true }).textContent).toBe(active.title)
 
     const target = active.name === 'work' ? MOBILE_TABS[1] : MOBILE_TABS[0]

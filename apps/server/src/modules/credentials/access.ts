@@ -48,7 +48,10 @@ export type InferenceAccess =
 
 /** What the resolver reads and writes. A SessionStore satisfies it. */
 export type AccessDeps = MayUseDeps &
-  Pick<SessionStore, 'credentials' | 'machines' | 'settingsAudit'>
+  Pick<
+    SessionStore,
+    'credentials' | 'machines' | 'settingsAudit' | 'cloudMachines' | 'nativeLogins'
+  >
 
 export interface SessionAccessInput {
   harness: AgentKind
@@ -61,6 +64,8 @@ export interface SessionAccessInput {
   machineId: MachineId
   /** Named on the refusal event when the session already has an id. */
   sessionId?: SessionId
+  /** A new start: a login a cloud sandbox does not hold yet is no refusal (POD-9336). */
+  loginMayArrive?: true
 }
 
 /** The harness's own directory: the home Podium did not create. */
@@ -162,6 +167,27 @@ function homeSignedInTo(
 }
 
 /**
+ * The home of a login Podium brought to a cloud sandbox (POD-9336): its copy is recorded by the
+ * job that installed it, so a start does not wait for the sandbox's next report to name it.
+ */
+async function homeInSandbox(
+  deps: Pick<SessionStore, 'cloudMachines' | 'nativeLogins'>,
+  i: Pick<SessionAccessInput, 'machineId' | 'harness' | 'loginMayArrive'>,
+  credential: CredentialRecord,
+): Promise<string | undefined> {
+  if (!(await deps.cloudMachines.get(i.machineId))) return undefined
+  if (i.loginMayArrive) return DEFAULT_HOME_ID
+  const copied = (await deps.nativeLogins.transfersFor(credential.ownerUserId)).some(
+    (copy) =>
+      copy.outcome === 'installed' &&
+      copy.machineId === i.machineId &&
+      copy.harness === i.harness &&
+      copy.fingerprint === credential.identity.fingerprint,
+  )
+  return copied ? DEFAULT_HOME_ID : undefined
+}
+
+/**
  * A LOGIN ON THE MACHINE IN `attention` STILL LAUNCHES (POD-8420). Podium holds no secret for
  * it and has nothing to check it with: the person fixes it outside Podium (a payment made, a
  * `/login` in a terminal), and only a launch can tell. Refusing it kept a working login refused
@@ -198,6 +224,8 @@ export type JudgedCredential = Pick<
 export interface JudgedMachine {
   /** The harness as the machine's inventory reports it. */
   readonly agent: AgentInventory | undefined
+  /** The home of a login Podium brought to a cloud sandbox, before its inventory names it. */
+  readonly sandboxHomeId?: string | undefined
   readonly custodian: UserId | null
   /** The credential's owner sent it to this machine. */
   readonly allowed: boolean
@@ -218,7 +246,7 @@ export function judgeCredential(
   if (!line) return refusal('wrong-type')
   const homeId =
     storedIn(credential.type) === 'home'
-      ? homeSignedInTo(machine.agent, credential.identity.fingerprint)
+      ? (homeSignedInTo(machine.agent, credential.identity.fingerprint) ?? machine.sandboxHomeId)
       : undefined
   if (storedIn(credential.type) === 'home' && !homeId) return refusal('not-on-this-machine')
   if (machine.custodian !== credential.ownerUserId && !machine.allowed) {
@@ -274,6 +302,11 @@ export async function resolveSessionAccess(
   const custodian = await deps.machines.custodian(i.machineId)
   const access = judgeCredential(credential, i.harness, i.driverId, {
     agent,
+    sandboxHomeId:
+      storedIn(credential.type) === 'home' &&
+      !homeSignedInTo(agent, credential.identity.fingerprint)
+        ? await homeInSandbox(deps, i, credential)
+        : undefined,
     custodian,
     allowed:
       custodian !== credential.ownerUserId &&

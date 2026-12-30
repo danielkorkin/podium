@@ -34,9 +34,11 @@ import { createLogger } from '@podium/logger'
 import type { AgentKind, Attribution, IssueId, SessionId, UserId } from '@podium/model'
 import type { TurnReceipt } from '@podium/protocol/daemon'
 import { driverFamilyForId } from '../../harness-manifest'
+import { asSystemWrite } from '../../plain-command-scope'
 import type { SessionRow, SessionStore } from '../../store'
 import { spanOpen } from '../../store/executor/executor'
 import { resolveSessionAccess } from '../credentials/access'
+import { commandEndedContext } from '../machine-commands'
 import type { MessageWriter } from '../messages/writer'
 import { ensureDeliverCommands, withdrawQueuedRow } from './deliver-command'
 import {
@@ -49,6 +51,8 @@ import {
   SYSTEM_INBOX_PRINCIPAL,
 } from './inbox'
 import { storedCredentialOf } from './launch-config'
+import { holdRunForLogin } from './login-start'
+import { PlannedRestartRefused, restartablePlan, restartPlannedStart } from './planned-restart'
 import { authorizeQueuedInput, type QueuedInputAuthzPorts } from './queued-input-authz'
 import { enqueueWithRetry } from './queued-input-retry'
 import { inboxRowOf } from './queued-row'
@@ -56,7 +60,7 @@ import { attachmentsBelonging, type ReceiptSendInput, type ReceiptSendResult } f
 import { runCommandId } from './run-command'
 import { createRunCommand } from './run-request'
 import type { ColumnWriter, SessionColumnWrites } from './session-column-writes'
-import { liveSessionRow } from './session-gate-rows'
+import { canStartFresh, liveSessionRow } from './session-gate-rows'
 import { SESSION_LAUNCH_KIND, SessionLaunchInput } from './session-launch-kind'
 
 const log = createLogger('server:turn-rows')
@@ -174,7 +178,7 @@ export async function sendTurnOnRows(
   if (shell && input.attachments?.length) return await noFiles()
   // A parked agent's conversation is lost without its resume reference: the caller spawns in its
   // place (`MessageDeliveryService`, spawn-on-wake). A shell has none to lose.
-  if (parked && !shell && (!row.resumeKind || !row.resumeValue)) {
+  if (parked && !shell && (!row.resumeKind || !row.resumeValue) && !canStartFresh(row)) {
     return await refused('no_resume_ref', 'no resume ref')
   }
 
@@ -212,9 +216,12 @@ export async function sendTurnOnRows(
   // ONE ADMISSION ACROSS PROCESSES (POD-7808): check the durable row under the workspace's
   // write lock, then save its admission event, hand-off and enqueue together. A repeat asks
   // for the existing turn's delivery without clearing another offer or appending another event.
+  // Its first start never ran: there is nothing to resume, so the message asks for it again below.
+  const neverRan = restartablePlan(row) !== undefined
   const admitted = await store.transact(async () => {
     const rows = await store.sync.listQueuedMessages(sessionId)
     if (rows.some((entry) => entry.id === queuedRow.id)) {
+      if (neverRan) return true
       if (parked) await wakeForQueuedRow(parts, row, principal, undefined)
       else await ensureDeliverCommands(store, sessionId)
       return true
@@ -230,7 +237,8 @@ export async function sendTurnOnRows(
       kind: 'text',
       clearOffer: origin === 'human' || origin === 'controller',
     })
-    if (parked) await wakeForQueuedRow(parts, row, principal, queuedRow)
+    if (neverRan) await enqueueWithRetry(store, queuedRow)
+    else if (parked) await wakeForQueuedRow(parts, row, principal, queuedRow)
     else {
       await enqueueWithRetry(store, queuedRow)
       await ensureDeliverCommands(store, sessionId)
@@ -238,6 +246,7 @@ export async function sendTurnOnRows(
     return true
   })
   if (!admitted) return await refused('not_running', MESSAGE_ENDED_REASON)
+  if (neverRan) await startAgainForQueuedRow(parts, row, principal)
   return await queued()
 }
 
@@ -338,6 +347,51 @@ export async function withdrawReadTurnOnRows(
 }
 
 /**
+ * A MESSAGE TO AN AGENT WHOSE FIRST START FAILED asks for that start again, with its code and its
+ * first prompt, as Retry does; a plain run would put it on the machine without them. In its own
+ * transaction: a start that cannot be repeated writes nothing, and the message stays queued.
+ */
+async function startAgainForQueuedRow(
+  parts: TurnRowParts,
+  row: SessionRow,
+  principal: InboxPrincipalReference,
+): Promise<void> {
+  const { store } = parts
+  const sessionId = row.id
+  if (process.env.PODIUM_REHEARSAL === '1') return
+  const authorized = await authorizeQueuedInput(parts.authz, {
+    sessionId,
+    principal,
+    sourceMessageId: null,
+  })
+  if (!authorized.ok) return await parts.onWakeUnavailable(sessionId, `refused: ${authorized.reason}`)
+  // Its sandbox was never there: only a new one helps (`cloud.retry`).
+  if (await store.machines.awaitsEnrollment(row.machineId))
+    return await parts.onWakeUnavailable(
+      sessionId,
+      row.spawnFailure ?? 'its first start never ran',
+    )
+  try {
+    await asSystemWrite(
+      async () =>
+        await commandEndedContext(store)
+          .ledger.writes.system('sessions.lifecycle')
+          .commit({
+            write: async (scope) => {
+              const now = await store.sessions.getSession(sessionId)
+              if (!now || restartablePlan(now) === undefined) return
+              const refused = await restartPlannedStart(store, scope, now, now.machineId)
+              if (refused) throw new PlannedRestartRefused(refused.refused)
+            },
+          }),
+    )
+  } catch (error) {
+    if (!(error instanceof PlannedRestartRefused)) throw error
+    await parts.onWakeUnavailable(sessionId, error.message)
+  }
+}
+
+/**
  * WAKE A PARKED AGENT FOR A QUEUED ROW (POD-8383; the machine's `enqueueWithWake`, on rows). The
  * sender is checked as at every apply, and the credential the run would start on is judged as
  * the run's request judges it; then the row (when `queuedRow` is new), the `session.run` and the
@@ -388,13 +442,25 @@ async function wakeForQueuedRow(
     // The status again, in the transaction: a session that started meanwhile takes the row.
     const now = await store.sessions.getSession(sessionId)
     if (now && isParked(now.status)) {
-      await createRunCommand(store, {
+      const run = {
         id: runCommandId.fresh(sessionId, randomUUID()),
-        sessionId,
-        machineId: now.machineId,
-        cwd: now.cwd,
-        wish: { origin: 'queued-message' },
-      })
+        wish: { origin: 'queued-message' as const },
+      }
+      // In a sandbox it may wait for the sandbox itself, or for its login.
+      const { result: hold } = await asSystemWrite(
+        async () =>
+          await commandEndedContext(store)
+            .ledger.writes.system('sessions.lifecycle')
+            .commit({ write: async (scope) => await holdRunForLogin(store, scope, now, run) }),
+      )
+      if (hold === undefined)
+        await createRunCommand(store, {
+          ...run,
+          sessionId,
+          machineId: now.machineId,
+          cwd: now.cwd,
+        })
+      else if (hold !== 'held') await parts.onWakeUnavailable(sessionId, hold.refused)
     }
     await ensureDeliverCommands(store, sessionId)
   })

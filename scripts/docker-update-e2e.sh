@@ -732,6 +732,7 @@ container_exec() {
     --env "XDG_RUNTIME_DIR=/run/user/$HOST_UID" \
     --env "PODIUM_INSTANCE=$INSTANCE" \
     --env PODIUM_UPDATE_FEED_POLLING=off \
+    --env PODIUM_CONNECT=off --env PODIUM_CONNECT_URL=https://connect.invalid \
     --env PODIUM_PORT=18787 \
     "$container" "$@"
 }
@@ -907,6 +908,7 @@ fresh_install() {
   docker exec -d --user podium --env HOME=/home/podium \
     --env "XDG_RUNTIME_DIR=/run/user/$HOST_UID" --env "PODIUM_INSTANCE=$INSTANCE" \
     --env PODIUM_UPDATE_FEED_POLLING=off \
+    --env PODIUM_CONNECT=off --env PODIUM_CONNECT_URL=https://connect.invalid \
     --env PODIUM_PORT=18787 --env PODIUM_HOST=0.0.0.0 \
     "$container" bash -lc "exec '$command' setup >>/tmp/podium-source.log 2>&1"
   wait_for 60 "fresh setup server" \
@@ -951,6 +953,7 @@ diagnostic_version() {
       --env HOME=/home/podium \
       --env "PODIUM_INSTANCE=$INSTANCE" \
     --env PODIUM_UPDATE_FEED_POLLING=off \
+    --env PODIUM_CONNECT=off --env PODIUM_CONNECT_URL=https://connect.invalid \
       --env "PODIUM_STATE_DIR=$foreign" \
       "$FLEET_A" "$(command_path)" --version \
       2>"$WORK/logs/diagnostic-version.stderr")" &&
@@ -1237,6 +1240,7 @@ launch_coordinator_setup() {
   docker exec -d --user podium --env HOME=/home/podium \
     --env "XDG_RUNTIME_DIR=/run/user/$HOST_UID" --env "PODIUM_INSTANCE=$INSTANCE" \
     --env PODIUM_UPDATE_FEED_POLLING=off \
+    --env PODIUM_CONNECT=off --env PODIUM_CONNECT_URL=https://connect.invalid \
     --env PODIUM_PORT=18787 --env PODIUM_HOST=0.0.0.0 \
     --env PODIUM_DEV_SOURCE_ROOT=/work/source \
     --env PODIUM_NO_RELAY=1 --env PODIUM_NO_SCOPE=1 \
@@ -1254,6 +1258,7 @@ launch_coordinator_parent() {
   docker exec -d --user podium --env HOME=/home/podium \
     --env "XDG_RUNTIME_DIR=/run/user/$HOST_UID" --env "PODIUM_INSTANCE=$INSTANCE" \
     --env PODIUM_UPDATE_FEED_POLLING=off \
+    --env PODIUM_CONNECT=off --env PODIUM_CONNECT_URL=https://connect.invalid \
     --env PODIUM_PORT=18787 --env PODIUM_HOST=0.0.0.0 \
     --env PODIUM_DEV_SOURCE_ROOT=/work/source \
     --env PODIUM_DEV_ARTIFACT_BASE_URL="$ADVERTISED_URL" \

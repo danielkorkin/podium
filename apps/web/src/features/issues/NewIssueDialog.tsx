@@ -9,7 +9,9 @@ import {
   agentCapabilityRejection,
   agentLoginCondition,
   asMachineId,
+  CLOUD_PLACE,
   checkoutRepositoryId,
+  DEFAULT_CLOUD_SIZE,
   DEFAULT_HARNESS_AGENT,
   ISSUE_STAGES,
   type IssueStage,
@@ -25,6 +27,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleDot,
+  Cloud,
   FolderGit2,
   GitBranch,
   Server,
@@ -33,7 +36,7 @@ import {
 } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import type { ComponentProps, JSX, ReactNode } from 'react'
-import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useMemo, useRef, useState } from 'react'
 import {
   useCommandLaunchActions,
   useCommandLaunchCatalog,
@@ -55,6 +58,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { CloudChoices, sizeLabel } from '@/features/machines/CloudChoices'
+import { useCloudPicker } from '@/features/machines/cloud-place'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import {
   agentFleetStatus,
@@ -194,6 +199,7 @@ const BaseBranchNote = observer(function BaseBranchNote({
  * you log in in the pane, so disabling the row would refuse a start that works.
  */
 function MachineMenu({
+  picker,
   trigger,
   machines,
   agentKind,
@@ -202,6 +208,7 @@ function MachineMenu({
   value,
   onSelect,
 }: {
+  picker: ReturnType<typeof useCloudPicker>
   trigger: ReactNode
   machines: MachineFacts[]
   agentKind: string
@@ -219,13 +226,20 @@ function MachineMenu({
           <span>MACHINE</span>
           <span className={MENU_HEADER_REF}>has podium</span>
         </div>
+        <CloudChoices
+          picker={picker}
+          value={value === CLOUD_PLACE ? picker.place : undefined}
+          onSelect={() => onSelect(CLOUD_PLACE)}
+        />
         <DropdownMenuItem
           className={value ? undefined : 'bg-hairline-soft text-text-strong'}
           onClick={() => onSelect('')}
         >
           <Zap className="size-3.5 flex-none text-text-dim" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">Auto</span>
-          <span className={MENU_HINT}>{autoMachine?.name ?? 'no host'}</span>
+          <span className={MENU_HINT}>
+            {autoMachine?.name ?? (picker.supports(agentKind) ? 'Cloud' : 'no host')}
+          </span>
         </DropdownMenuItem>
         {/* Auto names its pick above; this says what the pick is FOR. It is
             agent-specific, so it re-reads whenever the agent changes. */}
@@ -299,6 +313,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   onClose,
   initialStage,
   initial,
+  initialCloud,
 }: {
   data: Exclude<ReturnType<typeof useCommandLaunchCatalog>, typeof LOADING | undefined>
   onClose: () => void
@@ -308,10 +323,12 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   initialStage?: IssueStage
   /** What the form starts with, when it was opened filled in (`openNewTask`). */
   initial?: NewTaskRequest
+  initialCloud?: boolean
 }): JSX.Element {
   const { machines } = data
   const pool = useWorklistPool()
-  const { trpc, spawnIssueAgent } = useCommandLaunchActions()
+  const launch = useCommandLaunchActions()
+  const { trpc, spawnIssueAgent } = launch
   const isMobile = useIsMobile()
   const titleRef = useRef<HTMLInputElement>(null)
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -336,7 +353,16 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   // A task starts in the agent's terminal, so only where that can start planning (POD-120).
   const [planMode, setPlanMode] = useState<PlanModeChoice>('off')
   // '' = Auto, i.e. let the server resolve a host at spawn time.
-  const [machineChoice, setMachineChoice] = useState(initial?.machineId ?? '')
+  const picker = useCloudPicker()
+  const [picked, setPicked] = useState<string | undefined>(
+    initialCloud ? CLOUD_PLACE : initial?.machineId || undefined,
+  )
+  const machineChoice = picked ?? picker.preferred ?? ''
+  const cloud = machineChoice === CLOUD_PLACE && picker.enabled
+  const setMachineChoice = (id: string) => {
+    setPicked(id)
+    if (id !== CLOUD_PLACE) picker.machine(id)
+  }
   // The GitHub issue this one task is made from.
   const [githubIssueUrl, setGithubIssueUrl] = useState(initial?.githubIssueUrl)
   const githubIssue = parseGitHubItemUrl(githubIssueUrl)
@@ -399,7 +425,11 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
       // Selection already identifies the default; repeating "default" in the
       // label adds no information and makes the control read like a setting.
       label,
-      status: repoMachines.length > 0 ? agentFleetStatus(candidates, label) : {},
+      status: cloud
+        ? picker.status(kind)
+        : repoMachines.length > 0
+          ? agentFleetStatus(candidates, label)
+          : {},
     }
   })
   const eligibleIds = new Set(
@@ -416,7 +446,18 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
   const pinnedUnavailable =
     pinnedMachine !== undefined && !eligibleIds.has(pinnedMachine.id) ? pinnedMachine : undefined
   const effectiveMachine = pinnedUnavailable ? undefined : pinnedMachine
-  const canSubmit = Boolean(title.trim()) && Boolean(repoPath) && !busy
+  const canSubmit =
+    Boolean(title.trim()) &&
+    Boolean(repoPath) &&
+    !busy &&
+    (machineChoice !== CLOUD_PLACE || picker.enabled) &&
+    (!startNow || !cloud || picker.supports(agentKind))
+  const placement = cloud
+    ? { cloud: picker.place }
+    : effectiveMachine
+      ? { machineId: asMachineId(effectiveMachine.id) }
+      : {}
+  const catalogMachine = cloud ? undefined : (effectiveMachine ?? autoMachine)?.id
 
   /**
    * START WORK NOW IS AN `issue.start` (POD-6421): the pool paints the task and
@@ -430,7 +471,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
       target: {
         path: repoPath,
         repoPath,
-        ...(effectiveMachine ? { machineId: asMachineId(effectiveMachine.id) } : {}),
+        ...placement,
         ...(repoView?.repoId !== undefined ? { repoId: repoView.repoId } : {}),
       },
       title: title.trim(),
@@ -446,6 +487,19 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
       ...(stage !== 'backlog' ? { stage } : {}),
       ...(githubIssueUrl ? { githubIssueUrl } : {}),
     })
+    if (cloud && !createMore) {
+      launch.setSelectedIssueId(started.issueId)
+      launch.setSelectedWorktree(repoPath)
+      launch.setPanelMode(started.sessionId, 'chat')
+      launch.setPane('A', started.sessionId)
+      launch.setView('workspace')
+      void started.proposed.then((proposed) => {
+        if (!proposed) return
+        launch.setPane('A', null)
+        launch.setOpenIssueId(started.issueId)
+        launch.setView('issues')
+      })
+    }
     if (!(await started.settled)) throw new Error("Couldn't start the task.")
   }
 
@@ -461,9 +515,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
           repoPath,
           title: title.trim(),
           description: description.trim() || undefined,
-          // The runs-on band is the ONLY place agent, model, effort and host are
-          // chosen, and it is folded away when the task is not starting — so a
-          // deferred ticket carries none of them, exactly as the band says.
+          ...(picker.enabled ? placement : {}),
           startNow: false,
           // Omit fields at their defaults so a bare issue stays bare.
           ...(priority !== 2 ? { priority } : {}),
@@ -491,17 +543,25 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
     }
   }
 
+  const cloudLabel =
+    picker.place.size && picker.place.size !== DEFAULT_CLOUD_SIZE
+      ? `Cloud · ${sizeLabel[picker.place.size]}`
+      : 'Cloud'
   const machinePill = (
     <PillButton
       aria-label="Machine"
       icon={
-        <Server
-          size={15}
-          aria-hidden="true"
-          className={pinnedUnavailable ? 'text-warning' : 'text-text-dim'}
-        />
+        cloud ? (
+          <Cloud size={15} aria-hidden="true" />
+        ) : (
+          <Server
+            size={15}
+            aria-hidden="true"
+            className={pinnedUnavailable ? 'text-warning' : 'text-text-dim'}
+          />
+        )
       }
-      label={pinnedMachine?.name ?? 'Auto'}
+      label={cloud ? cloudLabel : (pinnedMachine?.name ?? 'Auto')}
       className={cn(
         'font-normal',
         pinnedUnavailable && 'border-warning/40 text-warning hover:text-warning',
@@ -512,7 +572,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
           {capabilityHint(agentCapabilityRejection(pinnedUnavailable, agentKind)) ?? 'unavailable'}{' '}
           · pick another host
         </span>
-      ) : pinnedMachine ? null : (
+      ) : pinnedMachine || cloud ? null : (
         <span className="flex items-center gap-[5px] font-mono text-[11px] text-text-dim">
           <span aria-hidden="true" className="text-text-faint">
             ·
@@ -522,6 +582,8 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
               <span className="size-[5px] rounded-full bg-success-solid" aria-hidden="true" />
               {autoMachine.name}
             </>
+          ) : picker.supports(agentKind) ? (
+            'Cloud'
           ) : (
             'no host'
           )}
@@ -663,7 +725,9 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
             </Label>
             {!startNow && (
               <span className="font-mono text-[11px] text-text-faint">
-                off — agent, model and machine are chosen when you start it
+                {picker.enabled
+                  ? 'Choose where to run later'
+                  : 'off — agent, model and machine are chosen when you start it'}
               </span>
             )}
             <span
@@ -675,60 +739,64 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
             </span>
           </div>
 
-          {startNow && (
+          {(startNow || picker.visible) && (
             <div className="mt-[11px] flex flex-wrap items-center gap-[7px]">
               {/* One instrument, three readings — the group the cold-deck
                   composer already wears. The dividers ride the model and effort
                   segments' own left border so a harness with no effort ladder
                   (EffortPicker renders nothing) cannot leave a hanging rule. */}
-              <div className="inline-flex h-[26px] max-w-full flex-none items-stretch overflow-hidden rounded-[7px] bg-[var(--well-floor)] shadow-[inset_0_0_0_1px_var(--hairline-bar)]">
-                <CapabilityAgentMenu
-                  trigger={
-                    <button
-                      type="button"
-                      data-pressable
-                      aria-label="Agent"
-                      className="inline-flex h-[26px] items-center gap-1.5 px-2.5 text-[12px] leading-none font-medium text-text-strong hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {issueAgentIcon(agent || defaultAgent, 12)}
-                      {agentName}
-                    </button>
-                  }
-                  options={agentOptions}
-                  setup={{
-                    machineId: machineChoice || undefined,
-                    machines: repoMachines,
-                    onStart: (harness, machineId) => {
-                      selectAgent(harness)
-                      setMachineChoice(machineId)
-                    },
-                  }}
-                  selectedValue={agent}
-                  onSelect={selectAgent}
-                />
-                <ModelPicker
-                  variant="composer"
-                  className="h-[26px] border-l border-hairline-bar"
-                  agentKind={agentKind}
-                  machineId={(effectiveMachine ?? autoMachine)?.id}
-                  value={model}
-                  onChange={(m) => {
-                    // Effort is per-model — reset it whenever the model changes.
-                    setModel(m)
-                    setEffort(AUTO)
-                  }}
-                />
-                <EffortPicker
-                  variant="composer"
-                  className="h-[26px] border-l border-hairline-bar"
-                  agentKind={agentKind}
-                  machineId={(effectiveMachine ?? autoMachine)?.id}
-                  model={model}
-                  value={effort}
-                  onChange={setEffort}
-                />
-              </div>
-              {planOffered && (
+              {startNow && (
+                <div className="inline-flex h-[26px] max-w-full flex-none items-stretch overflow-hidden rounded-[7px] bg-[var(--well-floor)] shadow-[inset_0_0_0_1px_var(--hairline-bar)]">
+                  <CapabilityAgentMenu
+                    trigger={
+                      <button
+                        type="button"
+                        data-pressable
+                        aria-label="Agent"
+                        className="inline-flex h-[26px] items-center gap-1.5 px-2.5 text-[12px] leading-none font-medium text-text-strong hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        {issueAgentIcon(agent || defaultAgent, 12)}
+                        {agentName}
+                      </button>
+                    }
+                    options={agentOptions}
+                    setup={{
+                      machineId: cloud ? undefined : machineChoice || undefined,
+                      machines: repoMachines,
+                      onStart: (harness, machineId) => {
+                        selectAgent(harness)
+                        setMachineChoice(machineId)
+                      },
+                    }}
+                    selectedValue={agent}
+                    onSelect={selectAgent}
+                  />
+                  <ModelPicker
+                    variant="composer"
+                    className="h-[26px] border-l border-hairline-bar"
+                    agentKind={agentKind}
+                    cloud={cloud}
+                    machineId={catalogMachine}
+                    value={model}
+                    onChange={(m) => {
+                      // Effort is per-model — reset it whenever the model changes.
+                      setModel(m)
+                      setEffort(AUTO)
+                    }}
+                  />
+                  <EffortPicker
+                    variant="composer"
+                    className="h-[26px] border-l border-hairline-bar"
+                    agentKind={agentKind}
+                    cloud={cloud}
+                    machineId={catalogMachine}
+                    model={model}
+                    value={effort}
+                    onChange={setEffort}
+                  />
+                </div>
+              )}
+              {startNow && planOffered && (
                 <PlanModeMenu
                   value={planMode}
                   onChange={setPlanMode}
@@ -736,6 +804,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
                 />
               )}
               <MachineMenu
+                picker={picker}
                 trigger={machinePill}
                 machines={repoMachines}
                 agentKind={agentKind}
@@ -744,18 +813,23 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
                 value={machineChoice}
                 onSelect={setMachineChoice}
               />
+              {startNow && cloud && !picker.supports(agentKind) && (
+                <span role="alert" className="text-xs text-warning">
+                  Choose an agent available in Cloud.
+                </span>
+              )}
             </div>
           )}
         </div>
 
         {/* ── COMMIT ──────────────────────────────────────────────────────── */}
-        <div className="flex h-[56px] flex-none items-center gap-3 border-t border-hairline-soft px-4">
-          <Label className="cursor-pointer gap-2 font-normal text-[12.5px] text-muted-foreground">
+        <div className="flex min-h-[56px] flex-none flex-wrap items-center gap-2 border-t border-hairline-soft px-3 py-2 sm:gap-3 sm:px-4">
+          <Label className="mr-auto cursor-pointer gap-2 font-normal text-[12.5px] text-muted-foreground">
             <Switch checked={createMore} onCheckedChange={(c) => setCreateMore(c === true)} />
             Create more
           </Label>
           <span
-            className="ml-auto font-mono text-[10.5px] text-text-faint"
+            className="hidden font-mono text-[10.5px] text-text-faint sm:inline"
             role="img"
             aria-label={modChord('↵') === '⌘↵' ? 'Command Enter' : 'Control Enter'}
           >
@@ -768,7 +842,7 @@ const NewIssueDialogBody = observer(function NewIssueDialogBody({
             type="button"
             disabled={!canSubmit}
             pending={busy}
-            pendingLabel="Creating task…"
+            pendingLabel={isMobile ? 'Creating…' : 'Creating task…'}
             onClick={() => void submit()}
           >
             Create

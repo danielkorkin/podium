@@ -69,6 +69,16 @@ export interface IdentityConfig {
      * the library, so the edition that owns those tables hands them over here.
      */
     tables?: Record<string, object>
+    /**
+     * Routes of the extensions, below `basePath` and spelled as the extension declares
+     * them, that run outside the one transaction around every other library route. For a
+     * route that waits on another host: that transaction would hold a pooled connection
+     * for as long as the other host takes. Such a route commits each write by itself,
+     * except where the library opens a transaction of its own, which still goes through
+     * the database port. A route of the library itself is refused: its writes and account
+     * locks depend on the one transaction.
+     */
+    ownTransactions?: readonly string[]
   }
   /** Absent: the library's ids. */
   generateId?: (model: string) => string
@@ -310,7 +320,7 @@ export interface ConnectionFacts {
   /**
    * The client's address for throttling: the peer, or the trusted hop's value.
    * null: unknown, e.g. behind a proxy no hop is trusted for, where the peer is
-   * shared by every client. An unknown source has no per-source budget.
+   * shared by every client. Fixed hosts budget all unknown as one source, others not.
    */
   clientAddress: string | null
 }
@@ -499,9 +509,15 @@ export interface MembershipOperations {
   }): Promise<void>
   /**
    * The account of a member whose membership here is active. One statement by
-   * primary key. For the sign-in carry-over (POD-6751), which builds it.
+   * primary key. For the sign-in carry-over (POD-6751) and assistants (POD-9295).
    */
   accountOfActiveMember(memberId: string): Promise<string | undefined>
+  /**
+   * The member an account is here, while its membership is active: one statement. A member row
+   * can miss its account (a workspace moved from another server), so a member is never looked
+   * for there. A support grant is an active membership too; the caller decides about it.
+   */
+  activeMemberOfAccount(accountId: string): Promise<string | undefined>
   /**
    * SUPPORT GRANTS (POD-8549): a membership with role `support` for a Podium staff account,
    * active until `expiresAt` or until it is ended. A grant is made by a workspace admin
@@ -610,11 +626,23 @@ export interface MemberRows {
    * invitation is refused.
    */
   exists?(memberId: string): Promise<boolean>
+  /**
+   * The active member rows that name no account. The catch-up links those whose membership is
+   * active (`MemberWrite.relink`): a workspace moved from another server could keep the source's
+   * version on the row, which hid the platform's own first change (POD-9311). Absent: nothing
+   * is linked.
+   */
+  unlinked?(): Promise<string[]>
 }
 
 export interface MemberWrite {
   memberId: string
   version: number
+  /**
+   * This is the membership as it is now, for a row that names no account. It is written whatever
+   * version the row carries, and only while the row is active and still names none.
+   */
+  relink?: true
   /** A newer authority revision fences work even when intervening changes collapsed. */
   authorizationVersion?: number
   state: 'invited' | 'active' | 'disabled' | 'removed'

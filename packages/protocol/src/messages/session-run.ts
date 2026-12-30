@@ -245,6 +245,8 @@ export type SessionRunConversationPlan = z.infer<typeof SessionRunConversationPl
 
 /** The part of the body the server adds once, when it hands the command over. */
 export const SessionRunSetup = z.object({
+  /** Optional, best effort. Only a version travels in a command, never personal files. */
+  sandboxSetupVersion: z.number().int().positive().optional(),
   spawn: SessionRunSpawn,
   credential: SessionRunCredential,
   workFolder: SessionRunWorkFolderPlan.optional(),
@@ -356,6 +358,8 @@ export const SessionRunCommandResult = z.object({
       created: z.boolean(),
       /** The folder holds a `.podium/project.json` (POD-18): the server may ask for its setup. */
       projectFile: z.literal(true).optional(),
+      /** The commit it is at: what a new branch was cut from (POD-9345). */
+      commit: z.string().max(128).optional(),
       /** For the fallback: the branch that was asked for, and Git's reason. */
       requestedBranch: z.string().max(4096).optional(),
       fallbackReason: z.string().max(4096).optional(),
@@ -405,6 +409,10 @@ export type SessionStartMaterialRequestMessage = z.infer<typeof SessionStartMate
  */
 export const SessionStartMaterialMessage = z.object({
   type: z.literal('sessionStartMaterial'),
+  /** Only on a live sandbox link. Never part of the durable command. */
+  projectResumePending: z.literal(true).optional(),
+  projectEnv: z.record(z.string(), z.string()).optional(),
+  setupNotice: z.string().max(4200).optional(),
   requestId: z.string().min(1).max(128),
   ok: z.boolean(),
   reason: z.string().max(2000).optional(),

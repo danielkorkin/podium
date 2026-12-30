@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
 import { RELAY } from './_harness'
+import { newTaskPrompt } from './_new-task'
 
 test.skip(
   ({ isMobile, browserName }) => !isMobile || browserName !== 'chromium',
@@ -96,27 +97,22 @@ test('the production phone preserves its pool screens with zero legacy derivatio
     await page.screenshot({ path: resolve(directory, `${screen}.png`), fullPage: true })
   }
   await page.goto(`/mobile/new-issue?server=${RELAY}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('New task', { exact: true })).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByRole('radio', { name: /^Repository / }).first()).toBeVisible({
-    timeout: 60_000,
-  })
-  for (const field of ['Agent', 'Model', 'Machine'])
-    await expect(page.getByRole('button', { name: `${field}, Auto`, exact: true })).toBeVisible()
-  // The accepted default form has no authoritative effort catalog yet.
-  await expect(page.getByRole('button', { name: /^Effort, / })).toHaveCount(0)
-  await expect(page.getByLabel('Task title', { exact: true })).toBeVisible()
+  await expect(newTaskPrompt(page)).toBeVisible({ timeout: 60_000 })
+  // Model and effort are in the Agent row's own menu.
+  for (const field of ['Project', 'Agent', 'Machine'])
+    await expect(page.getByRole('button', { name: new RegExp(`^${field}, `) })).toBeVisible()
   await save('new-task')
   await page.goto(`/mobile/issue/${issue.id}?server=${RELAY}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Phone reader retirement task', { exact: true })).toBeVisible({
-    timeout: 60_000,
-  })
-  await expect(page.getByText('Accepted phone task details.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Task title', exact: true })).toContainText(
+    'Phone reader retirement task',
+    { timeout: 60_000 },
+  )
+  await expect(
+    page.getByText('Accepted phone task details.', { exact: true }).first(),
+  ).toBeVisible()
   await save('task-details')
   await page.getByRole('button', { name: 'More actions', exact: true }).click()
-  await page.getByRole('button', { name: 'Start an agent', exact: true }).click()
-  await expect(
-    page.getByText('Choose how and where this task starts.', { exact: true }),
-  ).toBeVisible()
+  await page.getByRole('button', { name: /^Start an agent/ }).click()
   for (const field of ['Agent', 'Model', 'Machine'])
     await expect(page.getByRole('button', { name: new RegExp(`^${field}, `) })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Effort, / })).toHaveCount(0)
@@ -145,9 +141,12 @@ test('the production phone preserves its pool screens with zero legacy derivatio
   ).toBeVisible({ timeout: 60_000 })
   await save('work')
   await page.goto(`/mobile/issues?server=${RELAY}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Phone reader retirement task', { exact: true }).first()).toBeVisible(
-    { timeout: 60_000 },
-  )
+  await expect(
+    page
+      .getByText('Phone reader retirement task', { exact: true })
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible({ timeout: 60_000 })
   await save('tasks')
   const inProgress = page.getByRole('button', { name: /^In Progress, \d+ tasks?$/ })
   await expect(inProgress).toHaveAttribute('aria-expanded', 'true')
@@ -161,9 +160,15 @@ test('the production phone preserves its pool screens with zero legacy derivatio
   await expect(inProgress).toHaveAttribute('aria-expanded', 'true')
   await save('tasks-preferences')
   await page.goto(`/mobile/screen-proposed?server=${RELAY}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Phone reader retirement proposal', { exact: true })).toBeVisible({
-    timeout: 60_000,
-  })
+  // The suites of one run share a server, so another one's proposals may come first.
+  const skip = page.getByRole('button', { name: 'Skip', exact: true })
+  const proposed = page.getByText('Phone reader retirement proposal', { exact: true })
+  await expect(skip).toBeVisible({ timeout: 60_000 })
+  for (let n = 0; n < 20 && !(await proposed.isVisible()); n++) {
+    await skip.click()
+    await page.waitForTimeout(300)
+  }
+  await expect(proposed).toBeVisible()
   await expect(page.getByText('Accepted phone proposal summary.', { exact: true })).toBeVisible()
   for (const name of ['Decline', 'Skip', 'Start'])
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
@@ -171,15 +176,23 @@ test('the production phone preserves its pool screens with zero legacy derivatio
   await page.goto(`/mobile/mission/${issue.id}?server=${RELAY}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByLabel('Mission actions', { exact: true })).toBeVisible({ timeout: 60_000 })
   await expect(
-    page.getByText('Phone reader retirement task', { exact: true }).first(),
+    page
+      .getByText('Phone reader retirement task', { exact: true })
+      .filter({ visible: true })
+      .first(),
   ).toBeVisible()
   await save('mission')
   await page.goto(`/mobile/mission/${issue.id}/details?server=${RELAY}`, {
     waitUntil: 'domcontentloaded',
   })
-  await expect(page.getByText('Mission details', { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('mission-deck').filter({ visible: true })).toBeVisible({
+    timeout: 60_000,
+  })
   await expect(
-    page.getByText('Phone reader retirement task', { exact: true }).first(),
+    page
+      .getByText('Phone reader retirement task', { exact: true })
+      .filter({ visible: true })
+      .first(),
   ).toBeVisible()
   await save('mission-details')
   await page.goto(`/mobile/session/${session.sessionId}?server=${RELAY}`, {
@@ -192,7 +205,7 @@ test('the production phone preserves its pool screens with zero legacy derivatio
   await expect(page.getByText('E2E Identity', { exact: true })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('Memory', { exact: true }).first()).toBeVisible()
   await save('pulse')
-  await page.goto(`/mobile/settings?server=${RELAY}&mobxMobile=0&mobxSidebar=0`, {
+  await page.goto(`/mobile/settings/version?server=${RELAY}&mobxMobile=0&mobxSidebar=0`, {
     waitUntil: 'domcontentloaded',
   })
   await expect(page.getByText('Sync cursor')).toBeVisible({ timeout: 60_000 })

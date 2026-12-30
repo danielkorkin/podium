@@ -33,6 +33,7 @@ import {
 } from '@podium/commands'
 import { asSessionId, isPersonCapability } from '@podium/model'
 import type { SyncSubmitRefusal } from '@podium/protocol'
+import { TRPCError } from '@trpc/server'
 import type { ApiServices } from '../../api-services'
 import { clientRefusalCode } from '../../client-refusal'
 import type { CommandPrincipal } from '../../command-principal'
@@ -48,7 +49,7 @@ import {
 import { mutationIdOf } from '../sync-write/route-adapter'
 import { commandAccess, type IssueCaller, type MailHandOn } from './command-ctx'
 import type { IssueCommandDispatcher } from './dispatcher'
-import { type AnyIssueCommandDef, issueRegistry } from './registry'
+import { type AnyIssueCommandDef, guardIssueCommand, issueRegistry } from './registry'
 import type { IssueTrackerCapabilities } from './service'
 import { isIssueNotFound } from './service/not-found'
 import { isIssueForbidden, isIssueRefusal } from './service/refusal'
@@ -68,10 +69,25 @@ export async function issueTarget(
   def: AnyIssueCommandDef,
   input: unknown,
   caller: IssueCaller,
+  /** The command's name, for a caller that serves an assistant connection (POD-9275). */
+  name?: string,
 ): Promise<SyncWriteTarget> {
   const scope = caller.capability.scope
-  if (def.target === undefined) return NO_TARGET
   const access = commandAccess(modules.issues)
+  if (caller.principal?.kind === 'connection') {
+    // The connection's guard decides first, and refuses in its own words. Nothing the caller
+    // confirmed widens it.
+    if (name === undefined) return undefined
+    try {
+      await guardIssueCommand(caller, access, name, def, input)
+    } catch (error) {
+      if (!(error instanceof TRPCError)) throw error
+      return refuseTarget({ kind: 'unauthorized', message: error.message })
+    }
+    // Its capability's scope is `none`: the guard has decided the target, and nothing else may.
+    return NO_TARGET
+  }
+  if (def.target === undefined) return NO_TARGET
   const raw = def.target((input ?? {}) as Record<string, unknown>)
   // Display refs (#seq) resolve to the internal id before the scope check, scoped
   // to the bound issue's repo (#140), exactly as the guard does.
@@ -132,10 +148,14 @@ export function registerIssueCommands(registry: SyncWriteRegistry, deps: IssueSy
       target: async (input, { principal }) =>
         principal.kind === 'system'
           ? undefined
-          : await issueTarget(deps.services(), def, input, {
-              capability: principal.capability,
-              principal,
-            }),
+          : await issueTarget(
+              deps.services(),
+              def,
+              input,
+              { capability: principal.capability, principal },
+              key,
+            ),
+      servesConnections: true,
       handle: async (ctx, input) => {
         const caller = callerOf(ctx)
         const refused = unwritable(key, input)
@@ -275,8 +295,9 @@ type CreatedIssue = { readonly id: string; readonly worktreePath?: string | null
 /**
  * After an adapter's create committed: start the task when the caller asked to
  * and the family's rules let the create start (`registry.ts` `create`): an
- * agent's top-level task is a proposal and an agent's task under a proposal is
- * inert, and neither starts. Answers what the create would have answered had it
+ * agent's top-level task is a proposal (an outside assistant's is not, POD-9313)
+ * and an agent's task under a proposal is inert, and neither starts. Answers
+ * what the create would have answered had it
  * started: the started issue with the create's notes, or the create's own
  * answer when nothing starts. A replayed create whose task already started is
  * not started twice.
@@ -293,8 +314,8 @@ export async function startAfterCreate(
   if (request.startNow !== true || typeof issue?.id !== 'string') return created
   const isOperator = isPersonCapability(caller.capability)
   if (!isOperator) {
-    if (!request.parentId) return created
-    const parent = await issues.reports.getMeta(request.parentId)
+    if (!request.parentId && caller.principal?.kind !== 'connection') return created
+    const parent = request.parentId ? await issues.reports.getMeta(request.parentId) : undefined
     if (parent && (await issues.hierarchy.inProposedSubtree(parent.id))) return created
   }
   const notes = {

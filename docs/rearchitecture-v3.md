@@ -93,7 +93,7 @@ relay.e2e 9921, multi-machine 9922 — so two at once on one machine collide) an
 status. Lane membership lives in `ORACLE_LANES` there; `scripts/test-configuration.test.ts`
 pins it against the CI matrix and the package.json scripts, so a lane cannot silently
 fall out of CI. Typecheck and unit have their own CI jobs; the `oracle` matrix job runs
-the three heavy lanes.
+the heavy lanes except the Bun group (`test:bun`), which only `bun run oracle` runs (POD-9249).
 
 ### 2.2 Where the oracle blocks (POD-295)
 
@@ -415,7 +415,7 @@ recorded here (phase agents append rows).
 | `scopeReclaimArgvs` / `stopSessionScope` | session scope allocation, `packages/pty/src/scope.ts` | Scope-name collision killed a live agent |
 | Master-probe + exited-row heal on restart | `apps/daemon/src/control/session.ts`; burst pacing in `apps/daemon/src/reattach-gates.ts` | Restart orphaned live sessions |
 | `seedBootState` on reattach | `apps/daemon/src/session-observers.ts`; wired by `host-runtime.ts` | Reattach previously showed stale agent state |
-| Feature-detect `spawn({terminal})` | `packages/pty/src/backends` (`bun-terminal-detect.bun.test.ts`) | PTY black screens on stale-Bun daemon |
+| Feature-detect `spawn({terminal})` | `packages/pty/src/backends` (`index.test.ts`) | PTY black screens on stale-Bun daemon |
 | Masters in their own `systemd-run --scope` | `packages/pty/src/scope.ts` (`systemdScopeArgv`) | Redeploy's cgroup kill took live sessions down |
 | Codex hooks/TOML version guard | `apps/daemon/src/codex-hooks.ts` (`codex-hooks.test.ts`); public hooks review only, private TOML trust state is never edited | Silent use of a changed private trust/hash representation; unknown versions now leave both files untouched and degrade via journal banner plus authenticated owner/admin issue-mail |
 
@@ -568,7 +568,8 @@ same commit.**
 | `packages/terminal-client` | L2 kernel | browser-safe | terminal-port | — |
 | `packages/sync` | L2 kernel | neutral | oplog, upstream-sync | → one sync kernel (Phase 2 POD-305/306); retagged `neutral` at POD-307 — Authority/Ledger/mirror are node-only, the Replica/Outbox roles and the ADR 6 client storage adapters are browser-safe, and one bit cannot say both. Browser-safe consumers are held to the declared entrypoints by check-boundaries rule 12 |
 | `packages/telemetry` | L2 kernel | **neutral** | telemetry-schema, telemetry-consent, telemetry-queue | added mid-Phase-0; subpath gap POD-745 |
-| `packages/identity` | L2 kernel | node-only | identity | added by POD-6744 (docs/design/people-and-sign-in.md): accounts, password sign-in, device sign-ins, one-time codes and the capability list, one implementation for the server's SQLite store and the cloud's Postgres. Imports `packages/model` only, never an app, so podium-cloud can depend on it |
+| `packages/identity` | L2 kernel | node-only | identity | added by POD-6744 (docs/design/people-and-sign-in.md): accounts, password sign-in, device sign-ins, one-time codes and the capability list, one implementation for the server's SQLite store and the cloud's Postgres. Imports `packages/model` and `packages/identity-oauth` only, never an app, so podium-cloud can depend on it |
+| `packages/identity-oauth` | L1 wire | node-only | identity-oauth | added by POD-9284: the sign-in library's OAuth provider plugins with the zod 4 they need, apart from `packages/identity` so that zod 4 never sits beside its drizzle-orm. Only `packages/identity` may import it; the cloud takes the plugins from `@podium/identity/library` |
 | `packages/pty` | L2 kernel | node-only | pty-port, durable-host | **landed POD-396** (5.3a) from agent-bridge (ADR 8 D4). Harness-AGNOSTIC: `HARNESS_ADAPTER_HOME` is now `packages/harness`, so the axiom APPLIES here and a harness comparison inside pty is a violation |
 | `packages/harness` | L2 kernel | neutral | harness-adapters, agent-runtime-contract, transcript-parsing, composer-driver, prompt-draft | **landed POD-397** (5.3b): one `AgentManifest` per CLI (launch/exec/headless/state/discovery/transcript) over `Record<BuiltinHarnessKind, AgentManifest>`; the home for harness variance and `HARNESS_ADAPTER_HOME` for the axiom. Principal-free (`harness-principal-free` lint). **POD-4469** dissolved `packages/agent-runtime`, `packages/transcript` and `packages/composer` into it: the driver contract + host live under `src/driver/` (entries `@podium/harness/driver` for the server-reachable contract, `@podium/harness/driver/host` daemon-only), the transcript store under `src/store/` (entry `@podium/harness/store`, both sides), per-harness manifests renamed to `src/adapters/<h>/`, and the pure composer interface under `src/driver/families/terminal/`. Retagged `neutral` at POD-2206: the manifests drive processes and reach sqlite while `./browser` is a literal table with no runtime import, so browser-safe consumers are held to the declared entrypoints |
 | `packages/terminal-client` | L2 kernel | browser-safe | terminal-port | — |

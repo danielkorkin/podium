@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { useMobileShell } from '../client/shell'
 import { color, elevation, font, leading, radius, sans, space } from '../theme/theme'
@@ -9,7 +9,8 @@ import { PressableScale } from './PressableScale'
 
 // This root overlay is outside HeaderHeightContext. Leave the standard compact
 // bar's 44pt button row available even when the failed session is already gone.
-const NAVIGATION_CLEARANCE = 44
+// The web draws its own headers: the tallest, a tab page's, ends at 75.
+const NAVIGATION_CLEARANCE = Platform.OS === 'web' ? 72 : 44
 
 /**
  * THE ONE PLACE A PHONE ERROR NOTICE IS SHOWN (POD-4662).

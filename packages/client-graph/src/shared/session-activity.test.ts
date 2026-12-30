@@ -60,7 +60,7 @@ describe('declared command root activity', () => {
 
   it.each([
     1, 4,
-  ])('matches the old maximum with %ix history, path boundaries and resident exclusions', (scale) => {
+  ])('matches the scanned maximum with %ix history, path boundaries and resident exclusions', (scale) => {
     const rows = [
       session('root', '/repo', iso(2022)),
       session('nested', '/repo/child', iso(2025)),

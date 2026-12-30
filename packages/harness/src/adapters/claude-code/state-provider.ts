@@ -82,6 +82,7 @@ export const claudeCodeStateProvider: AgentStateProvider = {
   },
   translate: (payload, account) => claudeCodeInstrumentation.payloadCodec.decode(payload, account),
   screen: classifyClaudeScreen,
+  drawsInputBox: true,
   bootEvents: async (opts) => withStateChannel(await claudeBootEvents(opts), 'classifier'),
 }
 
@@ -103,6 +104,7 @@ export async function claudeBootEvents(opts: {
       resumeValue: opts.resumeValue,
       ...(opts.pathHint ? { pathHint: opts.pathHint } : {}),
       homeDir: opts.account.home,
+      env: opts.account.env,
     })
     if (!transcript) return [{ kind: 'session_started' }]
     try {

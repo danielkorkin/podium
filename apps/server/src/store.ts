@@ -56,8 +56,11 @@ import { OperationStore } from './modules/operations/store'
 import { UpdateRecoveryStore } from './modules/updates/recovery-store'
 import { SELF_HOSTED_WORKSPACE_ID } from './self-hosted-workspace'
 import { SELF_HOSTED_CAPABILITIES, type ServerCapabilities } from './server-mode'
+import { AgentBranchesRepository } from './store/agent-branches'
 import { AgentProfilesRepository } from './store/agent-profiles'
 import { ArtifactUploadsRepository } from './store/artifact-uploads'
+import { AssistantAlertsRepository } from './store/assistant-alerts'
+import { AssistantConnectionsRepository } from './store/assistant-connections'
 import { AutomationsRepository } from './store/automations'
 import { BlobDeletionsRepository } from './store/blob-deletions'
 import { ChatBodiesRepository, deleteChatBodiesOfSession } from './store/chat-bodies'
@@ -154,6 +157,7 @@ import { ReadWatermarksRepository } from './store/read-watermarks'
 import { normalizeRepoPath, ReposRepository } from './store/repos'
 import { RuleCorrectionsRepository } from './store/rule-corrections'
 import { runtimeCommandAge } from './store/runtime-health-reads'
+import { SandboxSavesRepository } from './store/sandbox-saves'
 import { SavedPromptsRepository } from './store/saved-prompts'
 import { SavedReadingsRepository } from './store/saved-readings'
 import {
@@ -1655,6 +1659,10 @@ export class SessionStore {
   /** The files machine commands name (POD-8060). */
   readonly machineCommandFiles: MachineCommandFilesRepository
   readonly machineMoves: MachineMovesRepository
+  /** Agents with a branch of their own (POD-9345). */
+  readonly agentBranches: AgentBranchesRepository
+  /** What is saved of the sandboxes (POD-9333). */
+  readonly sandboxSaves: SandboxSavesRepository
   readonly machineReports: MachineReportsRepository
   /** The last-known values of live readings, outside the change log (POD-8050). */
   readonly savedReadings: SavedReadingsRepository
@@ -1682,6 +1690,10 @@ export class SessionStore {
   /** Apple push registrations (POD-177), and the rows of a person's Live Activity. */
   readonly pushDevices: PushDevicesRepository
   readonly workSummary: WorkSummaryReads
+  /** The outside assistants members connected (POD-9275). */
+  readonly assistantConnections: AssistantConnectionsRepository
+  /** Where a connection's alerts go (POD-9406). */
+  readonly assistantAlerts: AssistantAlertsRepository
   /** Advisory named lease locks — podium lock / merge-lock. */
   readonly locks: LocksRepository
   /** CLI bundle uploads in progress (POD-6963 design 2.4): their state; the bytes are blobs. */
@@ -1898,6 +1910,8 @@ export class SessionStore {
     this.machineCommands = new MachineCommandsRepository(this.queries)
     this.machineCommandFiles = new MachineCommandFilesRepository(this.queries)
     this.machineMoves = new MachineMovesRepository(this.queries)
+    this.agentBranches = new AgentBranchesRepository(this.queries)
+    this.sandboxSaves = new SandboxSavesRepository(this.queries)
     this.machineReports = new MachineReportsRepository(this.queries)
     this.savedReadings = new SavedReadingsRepository(this.queries)
     this.gitWatch = new GitWatchRepository(this.queries)
@@ -1917,6 +1931,8 @@ export class SessionStore {
     this.savedPrompts = new SavedPromptsRepository(this.queries)
     this.pushDevices = new PushDevicesRepository(this.queries)
     this.workSummary = new WorkSummaryReads(this.queries)
+    this.assistantConnections = new AssistantConnectionsRepository(this.queries)
+    this.assistantAlerts = new AssistantAlertsRepository(this.queries)
     this.locks = new LocksRepository(this.queries)
     this.artifactUploads = new ArtifactUploadsRepository(
       this.queries,

@@ -106,6 +106,20 @@ export const HostErr = {
 /** `fromSeq` meaning "from the tail: replay nothing". */
 export const HOST_TAIL = 0xffff_ffff_ffff_ffffn
 
+/**
+ * The most input one WRITE frame carries. The host closes the connection on any
+ * client frame over 1 MiB (proto.rs MAX_FRAME), so a longer write goes out in
+ * pieces (POD-9253: a message with a large screenshot is one line over that).
+ */
+export const HOST_WRITE_CHUNK = 512 * 1024
+
+/**
+ * How much of a write that needs pieces may be on its way to the program at
+ * once. Below the host's input queue (proto.rs MAX_INPUT_QUEUE, 16 MiB), so
+ * the host never refuses a piece in the middle and leaves half a line behind.
+ */
+export const HOST_WRITE_WINDOW = 4 * 1024 * 1024
+
 export function encodeHostFrame(type: number, payload: Uint8Array = new Uint8Array(0)): Buffer {
   const out = Buffer.alloc(5 + payload.byteLength)
   out.writeUInt32BE(payload.byteLength + 1, 0)
@@ -229,7 +243,12 @@ type Pending = {
   resolve: (v: unknown) => void
   reject: (e: Error) => void
 }
-type PendingWrite = { id: number; resolve: (bytes: number) => void; reject: (e: Error) => void }
+type PendingWrite = {
+  id: number
+  size: number
+  resolve: (bytes: number) => void
+  reject: (e: Error) => void
+}
 type PendingReplay = {
   resolve: (r: { from: bigint; bytes: number }) => void
   reject: (e: Error) => void
@@ -246,6 +265,10 @@ export class HostConnection {
   private readonly decode = createHostFrameDecoder()
   private readonly pending: Pending[] = []
   private readonly pendingWrites: PendingWrite[] = []
+  /** Pieces of a long write, and what was written after it, not yet sent. */
+  private readonly outbox: { frame: Buffer; size: number }[] = []
+  /** Input bytes sent that the host has not reported written to the program. */
+  private inFlight = 0
   private readonly pendingReplays: PendingReplay[] = []
   private replaying: { from: bigint; bytes: number } | undefined
   private nextWriteId = 1
@@ -305,6 +328,7 @@ export class HostConnection {
     const e = err ?? new Error('podium-host connection closed')
     if (!this.welcomed) this.rejectWelcome(e)
     for (const p of this.pending.splice(0)) p.reject(e)
+    this.outbox.length = 0
     for (const w of this.pendingWrites.splice(0)) w.reject(e)
     for (const r of this.pendingReplays.splice(0)) r.reject(e)
     for (const cb of [...this.closeCbs]) cb(err)
@@ -398,8 +422,7 @@ export class HostConnection {
       case HostFrame.WRITTEN: {
         const id = p.readUInt32BE(0)
         const bytes = p.readUInt32BE(4)
-        const i = this.pendingWrites.findIndex((w) => w.id === id)
-        if (i >= 0) (this.pendingWrites.splice(i, 1)[0] as PendingWrite).resolve(bytes)
+        this.takeWrite(this.pendingWrites.findIndex((w) => w.id === id))?.resolve(bytes)
         return
       }
       case HostFrame.EXITED: {
@@ -433,15 +456,15 @@ export class HostConnection {
         // yet sent) or a resize is outstanding.
         if (p.length >= 6 + n + 4) {
           const id = p.readUInt32BE(6 + n)
-          const i = this.pendingWrites.findIndex((w) => w.id === id)
-          if (i >= 0) {
-            ;(this.pendingWrites.splice(i, 1)[0] as PendingWrite).reject(err)
+          const refused = this.takeWrite(this.pendingWrites.findIndex((w) => w.id === id))
+          if (refused) {
+            refused.reject(err)
             return
           }
         }
         const req = this.pending.shift()
         if (req) req.reject(err)
-        else if (this.pendingWrites.length) (this.pendingWrites.shift() as PendingWrite).reject(err)
+        else if (this.pendingWrites.length) this.takeWrite(0)?.reject(err)
         else for (const cb of [...this.errCbs]) cb(err)
         return
       }
@@ -479,16 +502,66 @@ export class HostConnection {
     this.sock.write(encodeHostFrame(type, payload))
   }
 
+  /**
+   * Input for the program, in order. Resolves with the bytes written once the
+   * program's input took them all. Input longer than one frame may carry goes
+   * out in pieces, paced by the host's answers; what is written meanwhile
+   * waits behind it.
+   */
   write(data: Uint8Array): Promise<number> {
     if (this.closed) return Promise.reject(new Error('podium-host connection closed'))
+    if (data.byteLength <= HOST_WRITE_CHUNK) return this.writePiece(data, this.outbox.length > 0)
+    const pieces: Promise<number>[] = []
+    for (let at = 0; at < data.byteLength; at += HOST_WRITE_CHUNK) {
+      pieces.push(this.writePiece(data.subarray(at, at + HOST_WRITE_CHUNK), true))
+    }
+    return Promise.all(pieces).then(
+      (written) => written.reduce((sum, bytes) => sum + bytes, 0),
+      (err: unknown) => {
+        // Only part of it reached the program, and nothing can take that back:
+        // the next input would run into the torn piece. End the connection, so
+        // its owner learns the channel is broken.
+        if (err instanceof HostError && err.code === HostErr.INPUT_FULL) this.sock.destroy(err)
+        throw err
+      },
+    )
+  }
+
+  private writePiece(data: Uint8Array, paced: boolean): Promise<number> {
     const id = this.nextWriteId++
     const p = Buffer.alloc(4 + data.byteLength)
     p.writeUInt32BE(id, 0)
     p.set(data, 4)
+    const frame = encodeHostFrame(HostFrame.WRITE, p)
     return new Promise<number>((resolve, reject) => {
-      this.pendingWrites.push({ id, resolve, reject })
-      this.sock.write(encodeHostFrame(HostFrame.WRITE, p))
+      this.pendingWrites.push({ id, size: data.byteLength, resolve, reject })
+      if (paced) {
+        this.outbox.push({ frame, size: data.byteLength })
+        this.sendPaced()
+        return
+      }
+      this.inFlight += data.byteLength
+      this.sock.write(frame)
     })
+  }
+
+  private sendPaced(): void {
+    for (let next = this.outbox[0]; next; next = this.outbox[0]) {
+      if (this.inFlight > 0 && this.inFlight + next.size > HOST_WRITE_WINDOW) return
+      this.outbox.shift()
+      this.inFlight += next.size
+      this.sock.write(next.frame)
+    }
+  }
+
+  /** The answered write at `index`, off the books; room for the next pieces. */
+  private takeWrite(index: number): PendingWrite | undefined {
+    const write = index >= 0 ? this.pendingWrites.splice(index, 1)[0] : undefined
+    if (write) {
+      this.inFlight -= write.size
+      this.sendPaced()
+    }
+    return write
   }
 
   resize(cols: number, rows: number): Promise<HostResized> {
@@ -584,6 +657,8 @@ export class HostConnection {
   /** Orderly close: DETACH, then end the socket. */
   detach(): void {
     if (this.closed) return
+    // A line half sent would spoil the next one: hand over the rest first.
+    for (const next of this.outbox.splice(0)) this.sock.write(next.frame)
     this.send(HostFrame.DETACH)
     this.sock.end()
     // The host closes its end after the DETACH; do not wait for it.
@@ -636,7 +711,8 @@ export function connectHost(
 /**
  * Where a label's host socket lives: `<root>/hosts/<instance>/<label>.sock`, root
  * being the user runtime dir when there is one (tmpfs, per-login) else the state
- * dir. `PODIUM_HOST_SOCKET_DIR` overrides the root for tests and odd hosts.
+ * dir. `PODIUM_HOST_SOCKET_DIR` overrides the root for tests and odd hosts. A path
+ * that is too long for the platform moves alone ({@link shortHostSocketDir}).
  *
  * `<instance>` is the instance's BOUNDED component (`durableInstanceComponent`,
  * at most 17 bytes), not the raw id (POD-4986). A 32-character id with the
@@ -659,49 +735,44 @@ function hostSocketDirFor(segment: string, env: NodeJS.ProcessEnv): string {
 }
 
 /**
- * Where a label's socket goes when its path under {@link hostSocketDir} is over
- * `sun_path` (POD-115): `/tmp/pd-<key>/hosts`, beside the control and Codex hook
- * sockets' own fallback. A Mac has no user runtime dir, so the root is the state
- * dir, and `~/.local/state/podium/<id>/hosts/<id>/` plus a label rarely fits 103
- * bytes. `hosts/` keeps the census, which unlinks dead `.sock` files, away from
- * those other sockets.
+ * Where a socket goes whose path would be too long below {@link hostSocketDir} (POD-9269): a
+ * named instance's state directory is that deep on every Mac, and on a Linux machine without
+ * /run/user/<uid>. `/tmp/pd-<key>/hosts`, the key naming the user, the instance and its state
+ * directory.
  *
- * Undefined with an explicit `PODIUM_HOST_SOCKET_DIR`: that choice is honoured
- * or refused, never moved.
+ * ONE SOCKET AT A TIME, not the instance: a socket that fits stays where every daemon before
+ * this put it, so a running session is found where it was.
  */
-function shortHostSocketDir(env: NodeJS.ProcessEnv): string | undefined {
-  if (process.platform === 'win32' || env.PODIUM_HOST_SOCKET_DIR) return undefined
+function shortHostSocketDir(env: NodeJS.ProcessEnv): string {
   return join(instanceSocketRuntimeDir(resolveInstanceId(env), stateDir()), 'hosts')
 }
 
 /**
- * Whether the short root is safe to use: absent, or a real directory only this
- * user can enter. `/tmp` is shared and the name is predictable, so another user
- * could create it first and answer as our host.
+ * Whether `dir`, below /tmp, is this user's alone. Its name can be worked out by any user of the
+ * machine, who could make it first and answer as a session's host.
  */
-function shortRootIsPrivate(shortDir: string): boolean {
-  const stat = lstatSync(dirname(shortDir), { throwIfNoEntry: false })
-  if (!stat) return true
-  return stat.isDirectory() && stat.uid === process.getuid?.() && (stat.mode & 0o077) === 0
+function isPrivateShortDir(dir: string): boolean {
+  const uid = process.getuid?.()
+  return [dirname(dir), dir].every((path) => {
+    const st = lstatSync(path, { throwIfNoEntry: false })
+    return st?.isDirectory() === true && st.uid === uid && (st.mode & 0o077) === 0
+  })
+}
+
+/** Make the directory a new socket is bound in. */
+function prepareHostSocketDir(dir: string, env: NodeJS.ProcessEnv): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  if (process.platform === 'win32' || dir !== shortHostSocketDir(env)) return
+  if (!isPrivateShortDir(dir))
+    throw new Error(`podium-host's socket directory ${dir} is not a private directory of this user`)
 }
 
 /**
- * The socket file (on Windows, the marker) of a label. Decided per label, not
- * per instance: a path that fits never moves, so an update leaves every running
- * host where it is, and a path that did not fit never had a host.
- */
-function hostSocketMarker(label: string, env: NodeJS.ProcessEnv): string {
-  const preferred = join(hostSocketDir(env), `${label}.sock`)
-  const short = shortHostSocketDir(env)
-  if (!short || unixSocketPathFits(preferred)) return preferred
-  return join(short, `${label}.sock`)
-}
-
-/**
- * Every directory a label's socket may be found in: the current root, the
- * alternate one and the short one, the first two also under the raw instance id
- * where that differs from the bounded component — a host an older daemon started for an 18- or
- * 19-character id bound there, and is adopted from there until it exits.
+ * Every directory a label's socket may be found in: the current root and the
+ * alternate one, each also under the raw instance id where that differs from
+ * the bounded component — a host an older daemon started for an 18- or
+ * 19-character id bound there, and is adopted from there until it exits. Then
+ * the short directory, when it is this user's alone.
  */
 function hostSocketDirs(env: NodeJS.ProcessEnv = process.env): string[] {
   const instance = resolveInstanceId(env)
@@ -710,8 +781,10 @@ function hostSocketDirs(env: NodeJS.ProcessEnv = process.env): string[] {
   if (!env.PODIUM_HOST_SOCKET_DIR && userRuntimeDir()) {
     for (const segment of segments) dirs.push(join(stateDir(), 'hosts', segment))
   }
-  const short = shortHostSocketDir(env)
-  if (short && shortRootIsPrivate(short)) dirs.push(short)
+  if (!env.PODIUM_HOST_SOCKET_DIR && process.platform !== 'win32') {
+    const short = shortHostSocketDir(env)
+    if (isPrivateShortDir(short)) dirs.push(short)
+  }
   return dirs.filter((d, i) => dirs.indexOf(d) === i)
 }
 
@@ -725,8 +798,32 @@ export function hostEndpointForMarker(
   return `\\\\.\\pipe\\podium-host-${digest}`
 }
 
-export function hostSocketPath(label: string, env: NodeJS.ProcessEnv = process.env): string {
-  return hostEndpointForMarker(hostSocketMarker(label, env))
+/** The marker a new host for `label` binds at; on Windows it names a pipe. */
+function hostSocketMarker(
+  label: string,
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const marker = join(hostSocketDir(env), `${label}.sock`)
+  if (env.PODIUM_HOST_SOCKET_DIR || platform === 'win32' || unixSocketPathFits(marker, platform))
+    return marker
+  return join(shortHostSocketDir(env), `${label}.sock`)
+}
+
+/** Where a new host for `label` is bound. One that runs may be elsewhere: {@link liveHostSocket}. */
+export function hostSocketPath(
+  label: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return hostEndpointForMarker(hostSocketMarker(label, env, platform), platform)
+}
+
+/** Whether a host's socket file for `label` exists in any of its directories, live or not. */
+export function hostSocketExists(label: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  return hostSocketDirs(env).some((dir) =>
+    existsSync(hostEndpointForMarker(join(dir, `${label}.sock`))),
+  )
 }
 
 /** Windows authenticates the exact pipe handle in its native bridge. */
@@ -820,6 +917,48 @@ async function hostProgramState(path: string): Promise<'running' | 'exited' | 'u
   } catch {
     return 'unknown'
   } finally {
+    c.destroy()
+  }
+}
+
+/**
+ * What the program under `label` wrote, as far back as the host's ring reaches, read beside
+ * whoever drives it: a reader connection, so the writer lease stays where it is. `undefined` when
+ * no host answers, or it did not hand the whole ring over within `timeoutMs`.
+ */
+export async function readHostOutput(
+  label: string,
+  env: NodeJS.ProcessEnv = process.env,
+  timeoutMs = 5000,
+): Promise<Buffer | undefined> {
+  const path = await liveHostSocket(label, env)
+  if (!path) return undefined
+  const c = connectHost(path, { mode: 'reader', fromSeq: 0n })
+  const chunks: Buffer[] = []
+  let end = 0n
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await new Promise<Buffer | undefined>((resolve, reject) => {
+      let until: bigint | undefined
+      const check = (): void => {
+        if (until !== undefined && end >= until) resolve(Buffer.concat(chunks))
+      }
+      timer = setTimeout(() => resolve(undefined), timeoutMs)
+      c.onData((seq, data) => {
+        chunks.push(Buffer.from(data))
+        end = seq + BigInt(data.length)
+        check()
+      })
+      c.onClose(() => resolve(undefined))
+      c.welcome.then((welcome) => {
+        until = welcome.seqHigh
+        check()
+      }, reject)
+    })
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
     c.destroy()
   }
 }
@@ -1303,15 +1442,9 @@ export async function spawnHostAgent(
   }
   for (const key of opts.stripEnv ?? []) delete childEnv[key]
   const marker = hostSocketMarker(opts.label, childEnv)
-  const dir = dirname(marker)
   const socketPath = hostEndpointForMarker(marker)
   assertUnixSocketPath(socketPath, resolveInstanceId(childEnv), 'a podium-host session socket')
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  if (dir === shortHostSocketDir(childEnv) && !shortRootIsPrivate(dir)) {
-    throw new Error(
-      `refusing to put a session socket in ${dirname(dir)}: it is not a directory only this user can enter`,
-    )
-  }
+  prepareHostSocketDir(dirname(marker), childEnv)
 
   const adopt = async (path: string): Promise<HostDurableAttachment> => {
     log.info('durable label already owned by a live host — adopting it', {

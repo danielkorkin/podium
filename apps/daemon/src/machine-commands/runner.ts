@@ -74,6 +74,7 @@ interface ActiveRun {
   readonly abort: AbortController
   /** The step last stored for it (POD-8017). */
   stage: string | undefined
+  percent?: number
   /** A step may be stored for it: one was reported, or the run is one found after a restart. */
   progressed: boolean
   /** Its end is stored, or a new epoch dropped it: a step now is dropped. */
@@ -85,6 +86,17 @@ export class MachineCommandRunner {
   private readonly work = new Set<Promise<void>>()
   /** Who waits for a command's end ({@link whenEnded}); each looks again when one ended. */
   private readonly endWaiters = new Set<() => void>()
+  // The idle clock must also see a command that began and ended between samples.
+  private activity = 0
+
+  get activityRevision(): number {
+    return this.activity
+  }
+
+  hasWork(): boolean {
+    return this.deps.store.open().some((command) => command.kind !== 'cloud.prepareSleep')
+  }
+
   private markQueued = false
   private pumpQueued = false
   private closed = false
@@ -130,7 +142,10 @@ export class MachineCommandRunner {
     })
     if (outcome === 'repeat') return
     this.queueMark()
-    if (outcome === 'stored') this.queuePump()
+    if (outcome === 'stored') {
+      if (message.kind !== 'cloud.prepareSleep') this.activity++
+      this.queuePump()
+    }
   }
 
   onCancel(message: MachineCommandCancelMessage): void {
@@ -290,7 +305,7 @@ export class MachineCommandRunner {
               signal: abort.signal,
               repeated: recovered,
               ...this.fileReads(command.id, abort.signal),
-              progress: (stage) => this.progress(run, stage),
+              progress: (stage, percent) => this.progress(run, stage, percent),
             })
           } catch (error) {
             log.warn('machine command cleanup failed', { id: command.id, err: error })
@@ -301,6 +316,7 @@ export class MachineCommandRunner {
       log.error('a machine command failed outside its kind', { id: command.id, err: error })
       this.finish(command.id, { state: 'failed', reason: describe(error) })
     } finally {
+      if (command.kind !== 'cloud.prepareSleep') this.activity++
       this.active.delete(command.id)
       this.queuePump()
     }
@@ -325,7 +341,7 @@ export class MachineCommandRunner {
       signal,
       repeated: command.state === 'running',
       ...this.fileReads(command.id, signal),
-      progress: (stage) => this.progress(run, stage),
+      progress: (stage, percent) => this.progress(run, stage, percent),
     }
     if (command.state === 'running') {
       await this.recover(command, kind, body, context)
@@ -358,8 +374,8 @@ export class MachineCommandRunner {
    * A step of a running command (POD-8017): never throws, never waits. An unchanged step, a
    * step after the end and a step that is not a name of 1 to 64 characters store nothing.
    */
-  private progress(run: ActiveRun, stage: string): void {
-    if (run.ended || stage === run.stage) return
+  private progress(run: ActiveRun, stage: string, percent?: number): void {
+    if (run.ended || (stage === run.stage && percent === run.percent)) return
     if (
       typeof stage !== 'string' ||
       stage.length === 0 ||
@@ -372,8 +388,9 @@ export class MachineCommandRunner {
       return
     }
     try {
-      this.deps.store.progress(run, stage)
+      this.deps.store.progress(run, stage, percent)
       run.stage = stage
+      run.percent = percent
       run.progressed = true
     } catch (error) {
       log.warn('could not store a machine command step', { id: run.id, err: error })

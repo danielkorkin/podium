@@ -174,6 +174,12 @@ export interface AgentScreenObservation {
    * the box is there or the provider does not say.
    */
   inputCover?: 'closable-menu' | 'other'
+  /**
+   * Whether a dialog stands where the input box would be, whatever it asks: a
+   * message typed now would answer it (POD-9245). Unlike `interactionVisible`
+   * it needs no known wording. Absent = the provider does not say.
+   */
+  dialogOpen?: boolean
 }
 
 export interface AgentStateProvider {
@@ -202,6 +208,8 @@ export interface AgentStateProvider {
    * typed text asks for it (POD-9033).
    */
   screen?(lines: readonly string[], dimless?: () => readonly string[]): AgentScreenObservation
+  /** `screen` reports the harness's input box as `inputDraft` whenever it is drawn. */
+  drawsInputBox?: true
   /**
    * Events to seed state at spawn, once the CLI is up. Needed because some
    * harnesses emit nothing at interactive boot (Claude Code fires no SessionStart

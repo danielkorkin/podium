@@ -31,12 +31,20 @@ export function opencodeDbPath(homeDir: string, env: HarnessEnvironment = {}): s
  * OpenCode's normal store is keyed by directory, so it cannot be shared by two
  * terminal sessions in one cwd. Keep the Podium id out of the filesystem path
  * itself: session ids are opaque input, while this hash gives every session a
- * stable, collision-resistant file under Podium's own data area.
+ * stable, collision-resistant file under Podium's own data area. Beside
+ * `.local/share/podium`, never in it: that folder is the installed program, and
+ * every update replaces it whole.
  */
 export function opencodeSessionDbPath(homeDir: string, podiumSessionId: string): string {
-  const key = createHash('sha256').update(podiumSessionId).digest('hex')
-  return join(homeDir, '.local', 'share', 'podium', 'opencode', `${key}.db`)
+  return join(homeDir, '.local', 'share', 'podium-opencode', dbName(podiumSessionId))
 }
+
+const dbName = (podiumSessionId: string): string =>
+  `${createHash('sha256').update(podiumSessionId).digest('hex')}.db`
+
+// LEGACY(remove-after: 2027-03): stores made inside the installed program's folder, where an update deletes them; removing it drops the conversations of installs that never updated since.
+const legacySessionDbPath = (homeDir: string, podiumSessionId: string): string =>
+  join(homeDir, '.local', 'share', 'podium', 'opencode', dbName(podiumSessionId))
 
 /**
  * Select the database for one interactive session.
@@ -64,8 +72,10 @@ export function opencodeDbPathForSession(input: {
 }): string | undefined {
   if (!input.podiumSessionId) return undefined
   const path = opencodeSessionDbPath(input.homeDir, input.podiumSessionId)
-  const fresh = !input.resumeValue && !isOpencode2(input.version)
-  return fresh || existsSync(path) ? path : undefined
+  if (existsSync(path)) return path
+  const legacy = legacySessionDbPath(input.homeDir, input.podiumSessionId)
+  if (existsSync(legacy)) return legacy
+  return input.resumeValue || isOpencode2(input.version) ? undefined : path
 }
 
 /**

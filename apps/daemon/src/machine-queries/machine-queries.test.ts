@@ -40,6 +40,7 @@ import '../project-rules/list'
 import '../skills/list'
 import '../skills/preview'
 import '../skills/session-commands'
+import '../sandbox-git/donor'
 import { createQueryKinds, machineQueryKinds, QueryFailure } from './kinds'
 import { MachineQueryRunner } from './runner'
 

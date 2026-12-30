@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { color, sans } from '../../theme/theme'
 import { PressableScale } from '../PressableScale'
+import { COMPOSE_GUTTER } from './compose-metrics'
 import {
   type FormSheetHeaderProps,
   formSheetConfirmInk,
@@ -41,6 +42,8 @@ export function FormSheetBar(props: FormSheetBarProps) {
           accessibilityState={{ disabled: !enabled }}
           disabled={!enabled}
           onPress={props.onConfirm}
+          // The capsule is 36 tall; the thumb gets 44 (iOS route sheets use UIKit's bar).
+          {...(Platform.OS === 'web' ? { hitSlop: 4 } : {})}
           style={[styles.side, styles.confirm, !enabled && styles.confirmOff]}
         >
           <Text style={[styles.confirmText, !enabled && styles.confirmTextOff]}>
@@ -57,7 +60,7 @@ export function FormSheetBar(props: FormSheetBarProps) {
 const styles = StyleSheet.create({
   bar: {
     minHeight: 56,
-    paddingHorizontal: 16,
+    paddingHorizontal: COMPOSE_GUTTER,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -852,6 +852,22 @@ const latestPendingOperator = prepared((db, t) =>
     .prepare(),
 )
 
+/** The newest message handed to one session, through `idx_messages_delivered_to_time`. */
+const newestHandedTo = prepared((db, t) =>
+  db
+    .select()
+    .from(t.messages)
+    .where(
+      inWorkspace(
+        t.messages,
+        eq(t.messages.deliveredTo, param(t.messages.deliveredTo, 'sessionId')),
+      ),
+    )
+    .orderBy(desc(t.messages.createdAt), desc(t.messages.id))
+    .limit(1)
+    .prepare(),
+)
+
 /**
  * "The `sessionId` placeholder has a receipt for this row", the subquery of
  * {@link pendingForSession}. A builder, not a statement: built once per store
@@ -1702,6 +1718,26 @@ const pendingDeliveredToPage = preparedFamily((db, t, from: 'start' | 'after') =
     .prepare()
 })
 
+/**
+ * One delegation's rows in one delivery status, a keyset page in delivery order (POD-9278), read
+ * through `idx_messages_delivery_order`: the caller asks only for the statuses of a row on its
+ * way to an agent, which few rows of a workspace are in at a time.
+ */
+const delegationInStatusPage = preparedFamily((db, t, from: 'start' | 'after') => {
+  const where: SQL[] = [
+    eq(t.messages.deliveryStatus, param(t.messages.deliveryStatus, 'status')),
+    eq(t.messages.delegationRef, param(t.messages.delegationRef, 'delegationRef')),
+  ]
+  if (from === 'after') where.push(afterCursor(t))
+  return db
+    .select()
+    .from(t.messages)
+    .where(inWorkspace(t.messages, ...where))
+    .orderBy(...DELIVERY_ORDER(t))
+    .limit(sql.placeholder('limit'))
+    .prepare()
+})
+
 const stampAckOnce = prepared((db, t) =>
   captureWrite(
     db
@@ -2195,6 +2231,12 @@ export class MessagesRepository {
   /** Whether this person wrote a message of their own into the session ({@link writtenByInto}). */
   async personWroteInto(sessionId: SessionId, personId: UserId): Promise<boolean> {
     return (await writtenByInto(this.db).get({ sessionId, personId })) !== undefined
+  }
+
+  /** The newest message handed to one session, whoever sent it and whatever became of it. */
+  async newestHandedTo(sessionId: SessionId): Promise<MessageRow | undefined> {
+    const row = await newestHandedTo(this.db).get({ sessionId })
+    return row ? mapMessage(row) : undefined
   }
 
   /** Complete queued-sender projection for nag/inbox aggregates. */
@@ -2942,6 +2984,23 @@ export class MessagesRepository {
         sessionId,
         ...(opts.after ? afterCursorValues(opts.after) : {}),
         limit: boundedLimit(opts.limit, 200, 500),
+      })
+    ).map(mapMessage)
+  }
+
+  /** One keyset page of the rows sent through `delegationRef` that are in `status` on their way
+   *  to an agent, oldest first (POD-9278). */
+  async sentByDelegationPage(
+    delegationRef: string,
+    status: 'dispatched' | 'reached-machine',
+    opts: { after?: MessagePageCursor; limit?: number } = {},
+  ): Promise<MessageRow[]> {
+    return (
+      await delegationInStatusPage(this.db, opts.after ? 'after' : 'start').all({
+        delegationRef,
+        status,
+        ...(opts.after ? afterCursorValues(opts.after) : {}),
+        limit: boundedLimit(opts.limit, 100, 500),
       })
     ).map(mapMessage)
   }

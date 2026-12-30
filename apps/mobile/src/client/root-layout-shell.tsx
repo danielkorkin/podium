@@ -11,6 +11,7 @@ import { KeyboardRoot } from '../components/KeyboardRoot'
 import { PodiumLinkHost } from '../components/PodiumLinkHost'
 import { UndoBarHost } from '../components/UndoBarHost'
 import { VisualViewportRoot } from '../components/VisualViewportRoot'
+import { WebAlertHost } from '../components/WebAlertHost'
 import { ReducedMotionProvider } from '../hooks/ReducedMotionProvider'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { installBlurOnNavigate } from '../lib/blur-on-navigate'
@@ -116,6 +117,8 @@ function RootLayoutContent({ Navigation }: { Navigation: ComponentType<RootNavig
           </KeyboardRoot>
         </GestureHandlerRootView>
         <PlatformStatusBar style="auto" />
+        {/* Outside every gate: pairing and sign-in ask through it too. */}
+        <WebAlertHost />
       </VisualViewportRoot>
     </LaunchBoundary>
   )

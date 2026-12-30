@@ -92,6 +92,7 @@ interface Fake {
   starts: Spawn[]
   held: Map<string, { state: string; cwd: string; bind?: HeldSessionBind }>
   emit(outcome: HeldOutcome): void
+  missing(): Promise<void>
   /** What a start does: bind (default), end, or nothing. */
   onStart: 'bind' | 'fail' | 'nothing'
   material: SessionStartMaterialMessage
@@ -103,12 +104,15 @@ interface Fake {
   endConfirmed: boolean
   /** The transitions the session's binding recorded (a start records its own). */
   transitions: Set<string>
+  /** What is said of the session's conversation; undefined: its file is here (POD-9290). */
+  gone?: string
   /** The folders that exist on the machine; absent: every folder does. */
   existing?: Set<string>
 }
 
 function fake(): Fake {
   const listeners = new Set<(id: SessionId, outcome: HeldOutcome) => void>()
+  let canRetry: ((label: string) => Promise<boolean>) | undefined
   const f: Fake = {
     calls: [],
     starts: [],
@@ -120,6 +124,12 @@ function fake(): Fake {
     alive: false,
     endConfirmed: true,
     transitions: new Set(),
+    missing: async () => {
+      const retry = await canRetry?.('label')
+      f.held.delete(SID)
+      if (retry) f.emit({ kind: 'released', retry: true })
+      else f.emit({ kind: 'ended', end: { kind: 'recovery-failed', reason: 'session not found' } })
+    },
     emit: (outcome) => {
       for (const listener of [...listeners]) listener(SID, outcome)
     },
@@ -127,6 +137,12 @@ function fake(): Fake {
   }
   f.deps = {
     holding: (id) => f.held.get(id),
+    onMissing: (_id, check) => {
+      canRetry = check
+      return () => {
+        canRetry = undefined
+      }
+    },
     onOutcome: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -149,6 +165,7 @@ function fake(): Fake {
       )
       return { ok: true, placed: 'copied', droppedReasoning: false }
     },
+    conversationGone: async () => f.gone,
     inTurn: () => f.turn,
     alive: async () => f.alive,
     release: (id) => {
@@ -187,9 +204,13 @@ function fake(): Fake {
 describe('the session.run kind, on the daemon', () => {
   it('runs the steps in order and starts one process with the material, reporting the folder', async () => {
     const f = fake()
+    f.deps.waitForSandboxSetup = async (version) => {
+      f.calls.push(`setup:${version}`)
+    }
     const outcome = await runSessionRun(
       f.deps,
       body({
+        sandboxSetupVersion: 4,
         workFolder: PLAN,
         conversation: {
           sessionId: SID,
@@ -204,6 +225,7 @@ describe('the session.run kind, on the daemon', () => {
     expect(f.calls).toEqual([
       `folder:${PLAN.path}:${PLAN.branch}!branch`,
       `conversation:default:${PLAN.path}`,
+      'setup:4',
       `material:${PLAN.path}`,
       'start',
     ])
@@ -229,6 +251,8 @@ describe('the session.run kind, on the daemon', () => {
       ok: true,
       access: SECRET as never,
       instructions: [{ source: 'podium:workflow', content: 'rules' }],
+      projectEnv: { PREVIEW: 'fixture-only' },
+      setupNotice: 'Setup failed. See setup.log.',
     }
     const first = body({ priorStatus: undefined })
     const firstStart: SessionRunCommandBody = {
@@ -254,7 +278,8 @@ describe('the session.run kind, on the daemon', () => {
     expect(f.starts[0]).toMatchObject({
       type: 'spawn',
       cwd: '/p',
-      initialPrompt: 'do the task',
+      env: { PREVIEW: 'fixture-only' },
+      initialPrompt: 'Setup failed. See setup.log.\ndo the task',
       loginHarness: 'codex',
       access: SECRET,
       instructions: [{ source: 'podium:workflow', content: 'rules' }],
@@ -369,6 +394,18 @@ describe('the session.run kind, on the daemon', () => {
     expect(f.starts).toEqual([])
   })
 
+  it('starts fresh when a wake raced recovery of a missing terminal before the first turn', async () => {
+    const f = fake()
+    f.held.set(SID, { state: 'recovering', cwd: '/p' })
+    const wake = body()
+    delete wake.setup!.spawn.resume
+    const running = runSessionRun(f.deps, wake, context())
+    await f.missing()
+    expect((await running).state).toBe('succeeded')
+    expect(f.starts).toHaveLength(1)
+    expect(f.starts[0]?.resume).toBeUndefined()
+  })
+
   it('waits for a held start it did not make, and reports its outcome', async () => {
     const f = fake()
     f.held.set(SID, { state: 'starting', cwd: '/p' })
@@ -387,6 +424,20 @@ describe('the session.run kind, on the daemon', () => {
       reason: 'codex: not found',
       result: { step: 'bound', held: true },
     })
+  })
+
+  it('does not spawn until the repository resume on the other partition finishes', async () => {
+    const f = fake()
+    let requests = 0
+    f.deps.startMaterial = async () => {
+      expect(f.starts).toHaveLength(0)
+      return ++requests === 1
+        ? { type: 'sessionStartMaterial', requestId: 'wait', ok: false, projectResumePending: true }
+        : f.material
+    }
+    expect(await runSessionRun(f.deps, body(), context())).toMatchObject({ state: 'succeeded' })
+    expect(requests).toBe(2)
+    expect(f.starts).toHaveLength(1)
   })
 
   it('ends a start material refusal at its step, with the server’s reason, starting nothing', async () => {
@@ -444,6 +495,30 @@ describe('the session.run kind, on the daemon', () => {
     expect(f.starts).toHaveLength(1)
   })
 
+  it('a wake whose conversation is gone ends with the harness’s words, before anything is done (POD-9290)', async () => {
+    const f = fake()
+    f.gone = 'The file of this chat is gone.'
+    expect(await runSessionRun(f.deps, body({ workFolder: PLAN }), context())).toEqual({
+      state: 'failed',
+      reason: 'The file of this chat is gone.',
+      result: { step: 'conversation' },
+    })
+    expect(f.calls).toEqual([])
+    expect(f.starts).toEqual([])
+    // One that runs here is reported as such: it needs no file.
+    f.held.set(SID, { state: 'running', cwd: '/old' })
+    expect(await runSessionRun(f.deps, body(), context())).toMatchObject({ state: 'succeeded' })
+  })
+
+  it('a look for the conversation that fails does not stop the start', async () => {
+    const f = fake()
+    f.deps.conversationGone = async () => {
+      throw new Error('EMFILE')
+    }
+    expect(await runSessionRun(f.deps, body(), context())).toMatchObject({ state: 'succeeded' })
+    expect(f.starts).toHaveLength(1)
+  })
+
   it('an attach-only run for a session this daemon does not hold fails, starting nothing', async () => {
     const f = fake()
     expect(await runSessionRun(f.deps, body({ attachOnly: true }), context())).toMatchObject({
@@ -497,6 +572,49 @@ describe('the session.run kind, on the daemon', () => {
       expect(await checking).toEqual({ state: 'succeeded', result: { already: true, cwd: '/p' } })
       expect(f.starts).toEqual([])
       expect(f.calls).toEqual([])
+    })
+
+    // Live, 2026-12-29: a sandbox woke, began this start and replaced its daemon five seconds later.
+    it.each([
+      ['a wake cut off before its process ran starts it, once', {}, 'succeeded', 1],
+      ['a wake before its first conversation also continues', { fresh: true, seen: true }, 'succeeded', 1],
+      ['a process that still runs is left alone', { alive: true }, 'failed', 0],
+      ['a process probe that timed out proves nothing', { timeout: true }, 'failed', 0],
+      ['a first start its binding never saw starts, once', { first: true }, 'succeeded', 1],
+      ['a first prompt its program may have had is not given twice', { first: true, seen: true }, 'failed', 0],
+    ] as const)('%s', async (_name, given, state, starts) => {
+      const facts: {
+        alive?: boolean
+        first?: boolean
+        seen?: boolean
+        fresh?: boolean
+        timeout?: boolean
+      } = given
+      const f = fake()
+      const order = body(facts.first ? { priorStatus: undefined } : {})
+      if (!order.setup?.spawn.binding) throw new Error('expected a binding')
+      const binding = order.setup.spawn.binding
+      if (facts.first || facts.fresh) delete order.setup.spawn.resume
+      if (facts.first) {
+        order.wish = { origin: 'first-start', firstStart: { binding, initialPrompt: 'do the task' } }
+      }
+      if (facts.seen) f.transitions.add(binding.transitionId)
+      f.alive = facts.alive ?? false
+      if (facts.timeout) {
+        f.deps.alive = async () => {
+          throw new Error('timeout')
+        }
+      }
+      f.held.set(SID, { state: 'recovering', cwd: '/p' })
+      const rule = sessionRunCommand(f.deps).onRestart
+      if (typeof rule !== 'object') throw new Error('a check rule')
+      const checking = rule.check(order, context({ repeated: true }))
+      await f.missing()
+      expect(await checking).toMatchObject({
+        state,
+        ...(state === 'failed' ? { reason: 'session not found' } : {}),
+      })
+      expect(f.starts).toHaveLength(starts)
     })
 
     it('reports a held recovery that failed as failed with held: true', async () => {
@@ -591,6 +709,28 @@ describe('a restart (POD-7759), on the daemon', () => {
     })
     expect(f.calls).toEqual([])
     expect(f.held.get(SID)).toEqual({ state: 'running', cwd: '/old' })
+  })
+
+  it('leaves the old process running when its conversation is gone, a switch too (POD-9290)', async () => {
+    for (const setup of [{}, { conversation: SWITCH_CONVERSATION }]) {
+      const f = fake()
+      oldProcess(f)
+      f.gone = 'The file of this chat is gone.'
+      expect(await runSessionRun(f.deps, restartBody(setup), context())).toEqual({
+        state: 'failed',
+        reason: 'The file of this chat is gone.',
+        result: { oldStopped: false, step: 'conversation' },
+      })
+      expect(f.calls).toEqual([])
+      expect(f.held.get(SID)).toEqual({ state: 'running', cwd: '/old' })
+    }
+    // With no process left there is nothing to protect, and the server is told so.
+    const ended = fake()
+    ended.gone = 'The file of this chat is gone.'
+    expect(await runSessionRun(ended.deps, restartBody(), context())).toMatchObject({
+      state: 'failed',
+      result: { oldStopped: true, step: 'conversation' },
+    })
   })
 
   it('7: a switch’s conversation that cannot be placed ends it failed after the stop, starting nothing', async () => {

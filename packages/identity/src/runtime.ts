@@ -8,7 +8,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createAuthMiddleware } from '@better-auth/core/api'
 import { runWithAdapter } from '@better-auth/core/context'
-import { APIError } from '@better-auth/core/error'
+import { APIError, BASE_ERROR_CODES } from '@better-auth/core/error'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import type { BetterAuthOptions } from 'better-auth'
 import { betterAuth } from 'better-auth/minimal'
@@ -20,7 +20,7 @@ import { accountMailLink } from './mail-links'
 import { retireSessionCookie } from './retired-cookies'
 import { pgIdentityTables } from './schema/pg'
 import { sqliteIdentityTables } from './schema/sqlite'
-import { normaliseEmail, signToken } from './secrets'
+import { inGeneratedDomain, normaliseEmail, signToken } from './secrets'
 import { signInBudget } from './sign-in'
 import {
   accountForAuthentication,
@@ -55,6 +55,22 @@ const DISABLED_LIBRARY_PATHS = [
   '/revoke-sessions',
   '/revoke-other-sessions',
 ]
+
+/** The library routes where a person types an address for their account, and the field they type it in. */
+const TYPED_ADDRESS: Readonly<Record<string, string>> = {
+  '/sign-up/email': 'email',
+  '/change-email': 'newEmail',
+}
+
+/**
+ * Refuses an account write that carries an address in the reserved domain. Every route of the
+ * library, an extension's too, writes accounts through the user hooks, inside an endpoint. The
+ * package's own calls run outside one, and only they may write a generated identifier.
+ */
+function refuseReservedAddress(account: { email?: unknown }, endpoint: unknown): void {
+  if (endpoint && typeof account.email === 'string' && inGeneratedDomain(account.email))
+    throw APIError.from('BAD_REQUEST', BASE_ERROR_CODES.INVALID_EMAIL)
+}
 
 type Auth = ReturnType<typeof betterAuth>
 type AuthContext = Awaited<Auth['$context']>
@@ -156,6 +172,19 @@ function cookieNaming(hosts: IdentityConfig['hosts'], secure: boolean) {
     : { cookiePrefix: 'podium', useSecureCookies: secure }
 }
 
+/**
+ * The same error, carrying the database's own code. Drizzle wraps the driver's error and
+ * leaves the code on `cause`; the library reads it on the error itself to tell a row that
+ * another process has just added from a failure.
+ */
+function withDriverCode(error: unknown): unknown {
+  if (!(error instanceof Error) || 'code' in error) return error
+  const { cause } = error
+  if (cause instanceof Error && 'code' in cause && typeof cause.code === 'string')
+    return Object.assign(error, { code: cause.code })
+  return error
+}
+
 export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
   const { dialect } = config.database
   const root = config.database.db as object
@@ -209,7 +238,13 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
     const adapter: LibraryAdapter = {
       ...inner,
       async create(args: { model: string; data: Omit<RateLimitBucket, 'id'> & { id?: string } }) {
-        if (args.model !== 'rateLimit') return inner.create(args as never)
+        if (args.model !== 'rateLimit') {
+          try {
+            return await inner.create(args as never)
+          } catch (error) {
+            throw withDriverCode(error)
+          }
+        }
         const [created] = await createRateLimitBucket(db).run({
           ...args.data,
           id: args.data.id ?? runtime.newId('rateLimit'),
@@ -268,10 +303,28 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
     if (path !== '/sign-in/email' || deviceScope.getStore() || typeof email !== 'string') return
     const limits = config.database.countedLimits ?? countedLimitsForHandle(runtime.db())
     return {
-      budget: signInBudget(limits),
+      budget: signInBudget(limits, { hosted: config.hosts.kind === 'fixed' }),
       identifier: normaliseEmail(email),
       source: headers?.get(CLIENT_ADDRESS_HEADER) ?? null,
     }
+  }
+
+  /** Password changes in progress that proved the caller's sign-in and then ended it. */
+  const endedByPasswordChange = new WeakSet<object>()
+
+  /**
+   * Refuses unless this sign-in is still live, under the account's lock. The library
+   * read it before hashing the password; it may have been ended since.
+   */
+  async function proveLiveSignIn(
+    session: { user: { id: string }; session: { id: string } } | null,
+  ): Promise<void> {
+    if (!session) throw new APIError('UNAUTHORIZED', { message: 'Sign in again.' })
+    const db = scope.getStore()?.db ?? root
+    await accountForAuthentication(db).run({ id: session.user.id })
+    const [live] = await signInById(db).run({ id: session.session.id, now: now() })
+    if (!live || live.accountId !== session.user.id)
+      throw new APIError('UNAUTHORIZED', { message: 'Sign in again.' })
   }
 
   function options(variant: {
@@ -381,8 +434,9 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
           '/verify-email': { window: 10, max: 3 },
           // With no client address the library would put every caller in one
           // shared bucket: three sign-ins per ten seconds for the whole server.
-          // An unknown source is not limited here; the sign-in budget's
-          // per-identifier layer still is (POD-6754 finding F1, review).
+          // An unknown source is not limited here; the sign-in budget still
+          // counts it, per identifier and on fixed hosts as one shared source
+          // (POD-6754 finding F1, review).
           '/sign-in/email': (request, current) =>
             request.headers.get(CLIENT_ADDRESS_HEADER) ? current : false,
         },
@@ -391,6 +445,13 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
       // Only a credential refusal costs a guess; validation errors and 429s do not.
       hooks: {
         before: createAuthMiddleware(async (ctx) => {
+          // These routes look the address up before they write, so the hooks below
+          // would answer too late and tell a taken address from a free one. Blank
+          // the field: the library then gives its own answer to an invalid address.
+          const field = TYPED_ADDRESS[ctx.path ?? '']
+          const typed = field && ctx.body?.[field]
+          if (field && typeof typed === 'string' && inGeneratedDomain(typed))
+            return { context: { body: { ...ctx.body, [field]: '' } } }
           const attempt = browserAttempt(ctx.path, ctx.body?.email, ctx.headers)
           if (!attempt) return
           const { budget, identifier, source } = attempt
@@ -452,18 +513,23 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
           },
           update: {
             before: async (_method, context) => {
-              if (context?.path !== '/change-password') return
-              const session = context.context.session
-              if (!session) throw new APIError('UNAUTHORIZED', { message: 'Sign in again.' })
-              const db = scope.getStore()?.db ?? root
-              await accountForAuthentication(db).run({ id: session.user.id })
-              const [live] = await signInById(db).run({ id: session.session.id, now: now() })
-              if (!live || live.accountId !== session.user.id)
-                throw new APIError('UNAUTHORIZED', { message: 'Sign in again.' })
+              if (context?.path !== '/change-password' || endedByPasswordChange.has(context)) return
+              await proveLiveSignIn(context.context.session)
             },
           },
         },
         session: {
+          delete: {
+            // A password change that ends the other sign-ins deletes every sign-in
+            // of the account, the caller's too, BEFORE it writes the password. A
+            // refusal after that would leave the person signed out everywhere, so
+            // the proof is taken here, once, ahead of the delete.
+            before: async (_row, context) => {
+              if (context?.path !== '/change-password' || endedByPasswordChange.has(context)) return
+              await proveLiveSignIn(context.context.session)
+              endedByPasswordChange.add(context)
+            },
+          },
           create: {
             // A sign-in the library makes during one of our calls carries the
             // device the caller described. One made by the library's own routes
@@ -522,7 +588,18 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
           },
         },
         user: {
+          create: {
+            before: async (account, context) => refuseReservedAddress(account, context),
+          },
           update: {
+            // The link of an email change was mailed to the new address. Opened
+            // under the sign-in of the account that asked, it proves that address,
+            // as an ordinary verification link does; the library keeps the old flag.
+            before: async (update, context) => {
+              refuseReservedAddress(update, context)
+              if (context?.path !== '/verify-email' || typeof update.email !== 'string') return
+              if (context.context.session) return { data: { emailVerified: true } }
+            },
             after: async (user) => {
               for (const listener of runtime.accountChanged) await listener(user.id)
             },
@@ -578,6 +655,8 @@ export async function createRuntime(config: IdentityConfig): Promise<Runtime> {
         provider.getUserInfo = async (input) => {
           const profile = await getUserInfo(input)
           if (profile?.user.emailVerified !== true) return null
+          // Nobody can prove a reserved address; stop before it can match an account.
+          if (profile.user.email && inGeneratedDomain(profile.user.email)) return null
           // Only the provider's verified assertion can reclaim a pre-registration.
           // Keep the account and its data; revoke the unproved password and all
           // existing sessions before marking its address verified and linking.

@@ -108,6 +108,7 @@ describe('the blob COMPOSES the model schemas — no restatement', () => {
     ['agentRules', model.AgentRules],
     ['away', model.AwayPreferences],
     ['agentTools', model.AgentToolsPolicy],
+    ['sandboxes', model.SandboxPreferences],
   ]
 
   it('pins EVERY composable member, not a sample', () => {
@@ -224,6 +225,7 @@ describe('the composed blob still parses exactly as before', () => {
       },
       agentRules: { fixed: [], described: [] },
       away: { enabled: false },
+      sandboxes: { useMachineGitLogins: false, bringAgentSetup: false, sandbox: 'task' },
     })
   })
 
@@ -255,6 +257,7 @@ describe('the composed blob still parses exactly as before', () => {
       'keepAwake',
       'agentRules',
       'away',
+      'sandboxes',
     ])
     expect(Object.keys(parsed.notifications)).toEqual(['web', 'ntfyTopic', 'notices'])
   })

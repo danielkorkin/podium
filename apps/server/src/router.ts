@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { buildJoinCommand } from './hub/machines-join'
 import { agentProfileFamilyProcedures } from './modules/agent-profiles/trpc'
 import { applePushFamilyProcedures } from './modules/apple-push/trpc'
+import { assistantConnectionFamilyProcedures } from './modules/assistant-connections/trpc'
 import { automationProcedures } from './modules/automations/trpc'
 import { cloudFamilyProcedures } from './modules/cloud/trpc'
 import { conversationFamilyProcedures } from './modules/conversations/trpc'
@@ -337,6 +338,8 @@ export const appRouter = t.router({
   telemetry: t.router(telemetryFamilyProcedures()),
   vault: t.router(vaultFamilyProcedures()),
   applePush: t.router(applePushFamilyProcedures()),
+  /** The outside assistants the caller connected (POD-9275). */
+  assistantConnections: t.router(assistantConnectionFamilyProcedures()),
   credentials: t.router(credentialFamilyProcedures()),
   // PER-USER STATE (POD-380): the caller's saved orders.
   // setPrefix · add · addMany · remove — DERIVED (POD-384). Store-level

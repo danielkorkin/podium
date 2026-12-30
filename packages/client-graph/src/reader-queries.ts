@@ -20,12 +20,12 @@ import {
   type ReaderQuestion,
 } from './shared/reader-questions'
 import type { ModelSchema } from './shared/schema'
-import { type SessionActivityQuestion, sessionActivityAtOf } from './shared/session-activity'
 import {
-  type SessionQuestionFacts,
-  type SessionQuestions,
-  sessionRootKeys,
-} from './shared/session-questions'
+  type SessionActivityQuestion,
+  sessionActivityAtOf,
+  sessionActivityRoots,
+} from './shared/session-activity'
+import type { SessionQuestionFacts, SessionQuestions } from './shared/session-questions'
 import { directSessionReferenceKey, referenceKey } from './shared/session-reference'
 import type { RowSourceEvent } from './shared/source'
 import { createWorktreeQuestions } from './shared/worktree-questions'
@@ -955,7 +955,7 @@ export class ReaderQueries {
       const paths = new Set<string>()
       for (const cwd of [previous?.cwd, next?.cwd]) {
         if (cwd === undefined) continue
-        for (const root of sessionRootKeys(cwd)) paths.add(root)
+        for (const root of sessionActivityRoots(cwd)) paths.add(root)
       }
       for (const path of paths) this.publishSessionPath(path)
     }
@@ -1014,10 +1014,12 @@ export class ReaderQueries {
         for (const ancestor of machinePathAncestors(value.cwd))
           keys.add(`workspace:within:${machinePathKey(ancestor)}`)
       }
+      if (!agentActivityChanged) return
+      const roots = sessionActivityRoots(value.cwd)
       for (const kind of value.agentKind === 'shell' ? ['all'] : ['all', 'agents']) {
-        if (kind === 'all' ? !allActivityChanged : !agentActivityChanged) continue
+        if (kind === 'all' && !allActivityChanged) continue
         keys.add(`activity:${kind}:exact:${machinePathKey(value.cwd)}`)
-        for (const root of sessionRootKeys(value.cwd)) keys.add(`activity:${kind}:within:${root}`)
+        for (const root of roots) keys.add(`activity:${kind}:within:${root}`)
       }
     }
     add(before, beforeVisible)

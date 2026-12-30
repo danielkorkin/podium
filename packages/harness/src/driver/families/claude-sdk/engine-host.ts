@@ -48,6 +48,7 @@ import {
   type EngineAttachment,
   type EngineBindingRecords,
   EngineBindUnrecoverable,
+  type EngineChannelLoss,
   type EngineProcessOwner,
   type EngineSupervisor,
   type SessionEngineOwner,
@@ -64,7 +65,9 @@ import {
   claudeStreamEnvOverlay,
   createClaudeStreamClient,
 } from './protocol.js'
+import { type RingReplay, replayRing, turnInPast, worksBeyondTurn } from './ring-replay.js'
 import type {
+  ClaudeSdkRejoinedTurn,
   ClaudeSdkRuntimeHost,
   ClaudeSdkStreamPosition,
   ClaudeSdkTurnHandle,
@@ -201,6 +204,9 @@ export interface ClaudeEngineHostDeps {
    * one boundary context per engine incarnation (POD-5814).
    */
   boundaryContextSource?(sessionId: SessionId): ReturnType<BoundaryContextSource>
+  /** See `ClaudeSdkRuntimeHost.conversationGone`: asked before an engine is ended to resume its
+   *  conversation in another. Absent: every conversation can be resumed. */
+  conversationGone?: ClaudeSdkRuntimeHost['conversationGone']
   /** How long a SIGTERM stop waits for the child to exit. Shared with the
    *  reap that has to outlast it — arrives as a value rather than living
    *  here twice. */
@@ -215,7 +221,17 @@ interface HeldEngine {
   attachment: EngineAttachment
   client: ClaudeStreamClient
   childPid: number | undefined
+  /** Where the engine's output stood when this attachment connected. */
+  seqHigh?: bigint
   exit: { code: number; signal: number } | undefined
+  /** The channel is gone though the engine never said it ended (POD-9253). */
+  lost?: EngineChannelLoss
+  /** The end of an engine that may hold half a line; settles once it is over. */
+  ending?: Promise<void>
+  /** Podium ended the engine behind a lost channel; no exit status exists. */
+  ended: boolean
+  /** Told when `ended` turns true. */
+  endedCbs: Set<() => void>
   banner: string
   configuration?: { model?: string; effort?: string }
   /** The plan mode this engine was last put in (POD-120). */
@@ -223,6 +239,40 @@ interface HeldEngine {
 }
 
 type StartTurnInput = Parameters<ClaudeSdkRuntimeHost['startTurn']>[0]
+type RejoinTurnInput = Parameters<NonNullable<ClaudeSdkRuntimeHost['rejoinTurn']>>[0]
+type StreamTurn = ReturnType<ClaudeStreamClient['turn']>
+
+/** The stream turn behind a handle, once there is one. */
+interface LiveTurn {
+  turn: StreamTurn | undefined
+  tornDown: boolean
+}
+
+/** How long a rejoin reads the ring before it gives the turn up. */
+const RING_READ_MS = 5_000
+
+function streamCallbacks(input: RejoinTurnInput): Parameters<ClaudeStreamClient['turn']>[1] {
+  return {
+    onPartialText: input.onPartialText,
+    ...(input.onThinking ? { onThinking: input.onThinking } : {}),
+    onPermission: input.onPermission,
+    ...(input.onToolSummary ? { onToolSummary: input.onToolSummary } : {}),
+    ...(input.onMode ? { onMode: input.onMode } : {}),
+    // Status badges (`starting`/`running`/`tool`) are dropped at the session
+    // layer: only partial text travels up through `onPartialText`.
+    emit: () => {},
+  }
+}
+
+function turnResult(outcome: Awaited<StreamTurn['done']>): Awaited<ClaudeSdkTurnHandle['done']> {
+  return {
+    resumeValue: outcome.harnessSessionId,
+    output: outcome.output,
+    ...(outcome.textRecordUuid ? { itemId: outcome.textRecordUuid } : {}),
+    ...(outcome.observedModel ? { observedModel: outcome.observedModel } : {}),
+    ...(outcome.observedEffort ? { observedEffort: outcome.observedEffort } : {}),
+  }
+}
 
 /**
  * PUT THE ENGINE IN THE SESSION'S PLAN MODE, OR OUT OF IT (POD-120), before the turn's line. Only
@@ -292,6 +342,8 @@ function hostLineTransport(
   sessionId: SessionId,
   attachment: EngineAttachment,
   banner: { text: string },
+  endedCbs: Set<() => void>,
+  replay?: RingReplay,
 ): ClaudeStreamTransport {
   const write = attachment.connection.write
   if (!write) {
@@ -306,11 +358,12 @@ function hostLineTransport(
     writeLine(line) {
       if (closed) return
       send(Buffer.from(`${line}\n`)).catch(() => {
-        // A write to a dead channel is the engine being gone; the close path
-        // reports it, and throwing here would surface the fact twice.
+        // A refused write is the engine or its channel being gone; `onExit`
+        // or `onLost` reports it, and throwing here would say it twice.
       })
     },
     onLine(handler) {
+      if (replay) return replay.onLine((line) => void (closed || handler(line)))
       return attachment.connection.onData((_seq, chunk) => {
         if (closed) return
         banner.text = `${banner.text}${chunk.toString('utf8')}`.slice(-2000)
@@ -325,9 +378,18 @@ function hostLineTransport(
       })
     },
     onExit(handler) {
-      return attachment.connection.onExit((code, signal) =>
+      const off = attachment.connection.onExit((code, signal) =>
         handler(code, signal === 0 ? null : String(signal)),
       )
+      const onEnded = (): void => handler(null, null)
+      endedCbs.add(onEnded)
+      return () => {
+        off()
+        endedCbs.delete(onEnded)
+      }
+    },
+    onLost(handler) {
+      return attachment.connection.onLost?.((loss) => handler(loss.detail)) ?? (() => {})
     },
     close() {
       if (closed) return
@@ -341,6 +403,9 @@ export interface ClaudeEngineHost {
    *  read back, never a store this family holds. */
   bindings: EngineBindingRecords<ClaudeEngineJournalEntry>
   startTurn(input: StartTurnInput): ClaudeSdkTurnHandle
+  /** Take up the turn that outlived its daemon; see the runtime host's port.
+   *  Optional so a test host without engines can omit it. */
+  rejoinTurn?(input: RejoinTurnInput): Promise<ClaudeSdkRejoinedTurn | undefined>
   /** Native operations/readers never create or adopt an engine. */
   requestNative?(
     sessionId: SessionId,
@@ -360,6 +425,8 @@ export interface ClaudeEngineHost {
   podiumGrantsFor(sessionId: SessionId): Promise<PodiumGrants>
   stopEngine(sessionId: SessionId, retire: boolean): Promise<void>
   releaseEngines(): void
+  /** Whether the CLI is at work with no turn open; see the runtime host's port. */
+  workBeyondTurn?(sessionId: SessionId): Promise<boolean | undefined>
   /**
    * This session's engine identity, for the handle binding the generic
    * server-family reap measures (POD-4612): the durable label as the key
@@ -369,6 +436,11 @@ export interface ClaudeEngineHost {
    * test host that never launches can omit it.
    */
   processFor?(sessionId: SessionId): ProcessIdentity
+}
+
+/** The conversation's file is gone; the message says so to a person. */
+export class ConversationGone extends Error {
+  override readonly name = 'ConversationGone'
 }
 
 export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngineHost {
@@ -401,9 +473,16 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
       client: undefined as unknown as ClaudeStreamClient,
       childPid: undefined,
       exit: undefined,
+      ended: false,
+      endedCbs: new Set(),
       banner: '',
     }
     engines.set(sessionId, held)
+    attachment.connection.onLost?.((loss) => {
+      held.lost = loss
+      log.warn('lost the channel to the Claude stream engine', { sessionId, ...loss })
+      if (loss.inputUncertain) held.ending = endLost(sessionId, held)
+    })
     attachment.connection.onExit((code, signal) => {
       held.exit = { code, signal }
       if (engines.get(sessionId) === held) {
@@ -411,6 +490,26 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
       }
     })
     return held
+  }
+
+  /**
+   * END AN ENGINE THAT MAY HOLD HALF A LINE (POD-9253). It would read the next
+   * message as the rest of that line, so nothing may be sent to it again. The
+   * next turn resumes the conversation in a fresh engine, and an engine proven
+   * gone lets the transcript settle whether the message arrived.
+   */
+  async function endLost(sessionId: SessionId, held: HeldEngine): Promise<void> {
+    const label = claudeEngineProcessKey(deps.facts, sessionId)
+    const owner = adapterFor(sessionId)
+    try {
+      await owner.destroyEngine(label, sessionId)
+      if ((await owner.engineAlive(label)) !== false) return
+    } catch (err) {
+      log.warn('could not end the engine behind a lost channel', { sessionId, label, err })
+      return
+    }
+    held.ended = true
+    for (const cb of [...held.endedCbs]) cb()
   }
 
   /**
@@ -447,6 +546,7 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
     }
     const held = tapEngine(sessionId, attachment)
     held.childPid = welcome.childPid
+    if (welcome.seqHigh !== undefined) held.seqHigh = welcome.seqHigh
     return held
   }
 
@@ -490,7 +590,8 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
       } catch {
         // Already gone; the sweep below is still owed its scope.
       }
-      await engineExited(held, deps.gracefulExitMs)
+      // A lost channel carries neither the signal nor the exit.
+      if (!held.lost) await engineExited(held, deps.gracefulExitMs)
       held.attachment.dispose()
     }
     await adapterFor(sessionId).destroyEngine(
@@ -532,17 +633,24 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
     sessionId: SessionId,
     held: HeldEngine,
     spec: ClaudeStreamTurnSpec,
+    replay?: RingReplay,
   ): Promise<string> {
     const banner = { text: held.banner }
-    const transport = hostLineTransport(sessionId, held.attachment, {
-      get text() {
-        return banner.text
+    const transport = hostLineTransport(
+      sessionId,
+      held.attachment,
+      {
+        get text() {
+          return banner.text
+        },
+        set text(value: string) {
+          banner.text = value
+          held.banner = value
+        },
       },
-      set text(value: string) {
-        banner.text = value
-        held.banner = value
-      },
-    })
+      held.endedCbs,
+      replay,
+    )
     // The id this invocation named (`--session-id` fresh, `--resume` after):
     // the CLI keeps it, and reports it only once a user line arrives.
     const claudeSessionId = spec.sessionUuid ?? spec.resumeValue
@@ -569,6 +677,95 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
     return held.client.ready
   }
 
+  /** The model and effort the surviving engine was started with. */
+  function recordedConfiguration(sessionId: SessionId): { model?: string; effort?: string } {
+    const entry = records.recorded(sessionId)
+    return (
+      entry?.engineConfiguration ?? {
+        ...(entry?.model && entry.model !== 'auto' ? { model: entry.model } : {}),
+        ...(entry?.effort && entry.effort !== 'auto' ? { effort: entry.effort } : {}),
+      }
+    )
+  }
+
+  /**
+   * THE TURN THAT OUTLIVED ITS DAEMON (POD-9262). Attach to the surviving
+   * engine from the start of its ring, see there whether the turn has ended
+   * meanwhile, and take it up. `undefined`: no engine survived, or its output
+   * could not be read; the next turn adopts or resumes as it always did.
+   */
+  async function rejoinTurn(input: RejoinTurnInput): Promise<ClaudeSdkRejoinedTurn | undefined> {
+    const { sessionId } = input
+    const label = claudeEngineProcessKey(deps.facts, sessionId)
+    const owner = adapterFor(sessionId)
+    if (engines.has(sessionId) || (await owner.engineAlive(label)) !== true) return undefined
+    const { attachment } = await owner.reattachEngine({ label, fromSeq: 0n, sessionId })
+    const replay = replayRing(attachment)
+    const held = await claimEngine(sessionId, label, attachment)
+    if (!held) return undefined
+    held.configuration = recordedConfiguration(sessionId)
+    const past = await Promise.race([
+      replay.past(held.seqHigh ?? 0n),
+      new Promise<undefined>((resolve) => {
+        attachment.connection.onLost?.(() => resolve(undefined))
+        attachment.connection.onExit(() => resolve(undefined))
+        setTimeout(() => resolve(undefined), RING_READ_MS).unref?.()
+      }),
+    ])
+    if (!past) {
+      log.warn('could not read what the surviving claude engine said', { sessionId, label })
+      if (engines.get(sessionId) === held) engines.delete(sessionId)
+      attachment.dispose()
+      return undefined
+    }
+    const { result, queued, unanswered } = turnInPast(past, input.userMessageUuid)
+    const spec = spawnSpec({ ...input, turn: { text: '' }, newConversation: false })
+    // The turn does not wait for the handshake: its own `result` ends it.
+    bindClient(sessionId, held, spec, replay).catch(() => {})
+    const turn = held.client.rejoin(streamCallbacks(input), {
+      userMessageUuid: input.userMessageUuid,
+      queued,
+    })
+    log.info('took up the turn that outlived its daemon', {
+      sessionId,
+      ended: result !== undefined,
+      queued: queued.length,
+      unanswered: unanswered.length,
+    })
+    return {
+      done: turn.done.then(turnResult),
+      accepted: Promise.resolve(),
+      exited: turn.exited,
+      ...turnControls(sessionId, { turn, tornDown: false }),
+      begin: () => replay.start(result !== undefined ? [result] : unanswered),
+    }
+  }
+
+  /**
+   * AN ENGINE THAT ALONE KNOWS ITS CONVERSATION IS NOT ENDED FOR A MODEL CHANGE (POD-9290). Ending
+   * it to resume elsewhere needs the transcript, and Claude Code deletes one some weeks after its
+   * last write. A message that names the model is refused, never sent, with the reason. Any other
+   * goes on in the engine that runs, on its own model, which the turn then reports.
+   */
+  async function mustKeepEngine(
+    sessionId: SessionId,
+    workdir: string,
+    spec: ClaudeStreamTurnSpec,
+    modelAsked: boolean,
+  ): Promise<boolean> {
+    const { resumeValue } = spec
+    if (!resumeValue || !deps.conversationGone) return false
+    const gone = await deps
+      .conversationGone({ sessionId, workdir, resumeValue })
+      .catch(() => undefined)
+    if (gone === undefined) return false
+    if (modelAsked) throw new ConversationGone(gone)
+    log.warn('keeping a claude engine on its model: its conversation is gone from the disk', {
+      sessionId,
+    })
+    return true
+  }
+
   /**
    * THE ENGINE, UNDER THE HOST — HELD, ADOPTED, OR SPAWNED.
    *
@@ -585,14 +782,24 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
     spec: ClaudeStreamTurnSpec,
     sessionSpec: StartTurnInput['spec'],
     envFor: (wiringEnv: Readonly<Record<string, string>>) => Record<string, string>,
+    /** This message itself names a model or an effort. */
+    modelAsked = false,
   ): Promise<HeldEngine> {
     const workdir = sessionSpec.workdir
     const context = sessionSpec.harnessContext
     const held = engines.get(sessionId)
-    if (held && held.exit === undefined) {
+    if (held?.lost) {
+      // The channel is gone. An engine that may hold half a line ends; any
+      // other is adopted again below, once this hold on it is released.
+      await held.ending
+      if (held.lost.inputUncertain && !held.ended) await terminate(sessionId, false)
+      held.client.close()
+      held.attachment.dispose()
+    } else if (held && held.exit === undefined) {
       if (held.configuration?.model === spec.model && held.configuration?.effort === spec.effort) {
         return held
       }
+      if (await mustKeepEngine(sessionId, workdir, spec, modelAsked)) return held
       // Model and effort are process arguments. A later user line cannot
       // change them: resume the same conversation in a new engine at this
       // turn boundary, including when returning to the harness defaults.
@@ -617,11 +824,7 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
           (await owner.reattachEngine({ label, fromSeq: 'tail', sessionId })).attachment,
         )
         if (attached) {
-          const entry = records.recorded(sessionId)
-          attached.configuration = entry?.engineConfiguration ?? {
-            ...(entry?.model && entry.model !== 'auto' ? { model: entry.model } : {}),
-            ...(entry?.effort && entry.effort !== 'auto' ? { effort: entry.effort } : {}),
-          }
+          attached.configuration = recordedConfiguration(sessionId)
           try {
             await bindClient(sessionId, attached, spec)
           } catch (err) {
@@ -643,10 +846,11 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
           ) {
             return attached
           }
+          if (await mustKeepEngine(sessionId, workdir, spec, modelAsked)) return attached
           await terminate(sessionId, false)
         }
       } catch (err) {
-        if (err instanceof ClaudeEngineLeaseRefused) throw err
+        if (err instanceof ClaudeEngineLeaseRefused || err instanceof ConversationGone) throw err
         log.warn('claude engine adopt failed; falling back to a fresh engine', {
           sessionId,
           label,
@@ -783,6 +987,16 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
       return startTurnAsync(sessionId, input, spec, envFor, sessionEnv)
     },
 
+    rejoinTurn,
+
+    async workBeyondTurn(sessionId) {
+      const label = claudeEngineProcessKey(deps.facts, sessionId)
+      const owner = adapterFor(sessionId)
+      if (!(await owner.engineAlive(label))) return false
+      const output = await owner.readEngineOutput?.(label)
+      return output && worksBeyondTurn(output)
+    },
+
     async stopEngine(sessionId, retire) {
       await terminate(sessionId, retire)
     },
@@ -849,8 +1063,7 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
       rejectDone(error)
     }
 
-    let streamTurn: ReturnType<ClaudeStreamClient['turn']> | undefined
-    let tornDown = false
+    const live: LiveTurn = { turn: undefined, tornDown: false }
     // The engine the line rode, once there is one: its own exit (POD-4887).
     let markExited!: () => void
     const exited = new Promise<void>((resolve) => {
@@ -870,17 +1083,25 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
       let held: HeldEngine
       try {
         // argv[0] is the session's pinned installation (POD-6546).
-        held = await ensureEngine(sessionId, spec, input.spec, envFor)
+        const asked = input.turn.overrides?.supported ? input.turn.overrides.value : undefined
+        held = await ensureEngine(
+          sessionId,
+          spec,
+          input.spec,
+          envFor,
+          asked?.model !== undefined || asked?.effort !== undefined,
+        )
       } catch (error) {
         failBeforeLine(error instanceof Error ? error : new Error(String(error)))
         return
       }
-      if (tornDown) {
+      if (live.tornDown) {
         // Torn down while the engine was binding: the turn never started.
         // Fail it; the engine stays owned by the session.
         failBeforeLine(new HeadlessTurnFailure('turn torn down while the engine was binding'))
         return
       }
+      let streamTurn: ReturnType<ClaudeStreamClient['turn']>
       try {
         await applyPlanMode(held, input.planMode, input.spec.posture)
       } catch (error) {
@@ -888,26 +1109,16 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
         failBeforeLine(error instanceof Error ? error : new Error(String(error)))
         return
       }
-      if (tornDown) {
+      if (live.tornDown) {
         failBeforeLine(new HeadlessTurnFailure('turn torn down before its line was written'))
         return
       }
       try {
-        streamTurn = held.client.turn(
-          content,
-          {
-            onPartialText: input.onPartialText,
-            ...(input.onThinking ? { onThinking: input.onThinking } : {}),
-            onPermission: input.onPermission,
-            ...(input.onToolSummary ? { onToolSummary: input.onToolSummary } : {}),
-            ...(input.onMode ? { onMode: input.onMode } : {}),
-            // Status badges (`starting`/`running`/`tool`) were already dropped
-            // at the session layer before this change — only partial text
-            // travels up through `onPartialText`.
-            emit: () => {},
-          },
-          { userMessageUuid: input.userMessageUuid, onTypingStarted: input.onTypingStarted },
-        )
+        streamTurn = held.client.turn(content, streamCallbacks(input), {
+          userMessageUuid: input.userMessageUuid,
+          onTypingStarted: input.onTypingStarted,
+        })
+        live.turn = streamTurn
       } catch (error) {
         failBeforeLine(error instanceof Error ? error : new Error(String(error)))
         return
@@ -966,28 +1177,25 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
           // live turn is unaffected.
         })
       void streamTurn.done.then(
-        (outcome) => {
-          resolveDone({
-            resumeValue: outcome.harnessSessionId,
-            output: outcome.output,
-            ...(outcome.textRecordUuid ? { itemId: outcome.textRecordUuid } : {}),
-            ...(outcome.observedModel ? { observedModel: outcome.observedModel } : {}),
-            ...(outcome.observedEffort ? { observedEffort: outcome.observedEffort } : {}),
-          })
-        },
+        (outcome) => resolveDone(turnResult(outcome)),
         (error) => {
           rejectDone(error instanceof Error ? error : new Error(String(error)))
         },
       )
     })()
 
+    return { done, accepted, exited, ...turnControls(sessionId, live) }
+  }
+
+  /** What a turn's owner does to it, over whichever stream turn runs it. */
+  function turnControls(
+    sessionId: SessionId,
+    live: LiveTurn,
+  ): Omit<ClaudeSdkTurnHandle, 'done' | 'accepted' | 'exited'> {
     return {
-      done,
-      accepted,
-      exited,
       steer: async ({ turn, userMessageUuid, onTypingStarted }) => {
-        const open = streamTurn
-        if (!open || tornDown) {
+        const open = live.turn
+        if (!open || live.tornDown) {
           throw markNeverSent(new HeadlessTurnFailure('no open Claude turn to steer'))
         }
         // An attachment that cannot be read fails a line never written.
@@ -1009,15 +1217,15 @@ export function createClaudeEngineHost(deps: ClaudeEngineHostDeps): ClaudeEngine
         }
       },
       interrupt: () => {
-        tornDown = true
+        live.tornDown = true
         try {
-          streamTurn?.interrupt()
+          live.turn?.interrupt()
         } catch {
           // Teardown's poke is fire-and-forget by contract.
         }
       },
       requestInterrupt: async () => {
-        const turn = streamTurn
+        const { turn } = live
         if (!turn) {
           return {
             outcome: 'unconfirmed' as const,

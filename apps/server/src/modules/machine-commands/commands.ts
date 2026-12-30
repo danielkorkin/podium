@@ -19,7 +19,12 @@ import type { LedgerComposition } from '../../ledger-composition'
 import type { SessionStore } from '../../store'
 import type { MachineCommandRow } from '../../store/machine-commands'
 import { workspaceRates } from '../../workspace-rates'
-import { currentWriteProvenance, withWriteProvenance } from '../../write-provenance'
+import {
+  currentWriteProvenance,
+  outsideWriteProvenance,
+  withWriteProvenance,
+} from '../../write-provenance'
+import { wakeOnUse } from '../cloud/power'
 import { nudgeMachine } from '../machine-nudges'
 import {
   commandFilesEnded,
@@ -196,15 +201,30 @@ export function commandEndedContext(store: SessionStore): CommandEndedContext {
  * Run every `onCommandEnded` handler of each ended row, in the current transaction, and schedule
  * the removal of the rows after their retention.
  *
- * A client command can be what ended a row (a delete cancels a clone no machine has taken). The
- * end is still the server's own write, so inside a client command it names the ended command as
- * its cause instead of the client's mutation (POD-106). Outside one nothing is stamped: a stamped
- * change is never collapsed out of a catch-up delta.
+ * AN END IS THE SERVER'S OWN WRITE, whoever caused it: its handlers commit on declared server
+ * origins, which refuse to write inside a client command. A person's command can end one in its
+ * own transaction (a close cancels a run its machine never took, POD-9289; a delete cancels a
+ * clone, POD-106), so the end leaves that command's write provenance, stays in its transaction,
+ * and names the ended command as its cause. A server job's own provenance (an effect run's
+ * `causationId`) names no client command and is kept. Outside a client command nothing is
+ * stamped: a stamped change is never collapsed out of a catch-up delta.
  */
 export async function announceEnded(
   ctx: CommandEndedContext,
   rows: readonly MachineCommandRow[],
   kinds: MachineCommandKinds = machineCommandKinds,
+): Promise<void> {
+  const insideClientCommand = currentWriteProvenance()?.mutationId !== undefined
+  const end = async (): Promise<void> => await runEnds(ctx, rows, kinds, insideClientCommand)
+  if (insideClientCommand) await outsideWriteProvenance(end)
+  else await end()
+}
+
+async function runEnds(
+  ctx: CommandEndedContext,
+  rows: readonly MachineCommandRow[],
+  kinds: MachineCommandKinds,
+  insideClientCommand: boolean,
 ): Promise<void> {
   const { store } = ctx
   // Every end of a command passes here: the removal job is due when the earliest of these
@@ -224,7 +244,6 @@ export async function announceEnded(
     named.length === 0
       ? undefined
       : await store.machines.getMachines(named.map((row) => row.machineId))
-  const insideClientCommand = currentWriteProvenance()?.mutationId !== undefined
   for (const row of rows) {
     const kind = kinds.get(row.kind)
     const handlers = kinds.endedHandlers(row.kind)
@@ -275,6 +294,21 @@ export async function endCommandsOfDeletedMachine(
 }
 
 /**
+ * What is no use of a sandbox: its own stop, and the tidying after a session or a task ended, which
+ * waits for the next use or goes with the sandbox (POD-9333). Nothing of that wakes one.
+ */
+const NO_USE: ReadonlySet<string> = new Set([
+  'cloud.prepareSleep',
+  'session.park',
+  'session.remove',
+  'worktree.free',
+])
+
+/** A deleted sandbox takes no command: only a use brings it back (`cloud/return.ts`, POD-9333). */
+const isGone = async (store: SessionStore, machineId: MachineId): Promise<boolean> =>
+  (await store.cloudMachines.get(machineId))?.powerObserved === 'deleted'
+
+/**
  * Create a command, in the caller's transaction (or in one of its own), so the command exists
  * exactly when the thing it serves was stored. The same id again returns the existing command
  * and does nothing else.
@@ -285,6 +319,8 @@ export async function createMachineCommand(
   opts: {
     readonly kinds?: MachineCommandKinds
     readonly now?: number
+    /** Internal resume ordered behind a clean stop, delivered on the next boot. */
+    readonly afterSleep?: true
     /** For tests: smaller caps than {@link BACKLOG_LIMITS}. */
     readonly backlog?: BacklogLimits
     /**
@@ -358,8 +394,12 @@ export async function createMachineCommand(
         `a machine command carries at most ${MACHINE_COMMAND_JSON_MAX_BYTES} bytes; name large data instead`,
       )
     }
-    const machine = await store.machines.getMachine(input.machineId)
-    if (!machine || machine.revokedAt) {
+    const machine = await store.machines.commandTarget(input.machineId)
+    if (
+      !machine ||
+      machine.revokedAt ||
+      (machine.cloud && (await isGone(store, input.machineId)))
+    ) {
       throw new MachineCommandRefusedError(
         'machine-unknown',
         `machine ${input.machineId} is not in this workspace`,
@@ -395,6 +435,12 @@ export async function createMachineCommand(
       runIfJson: input.runIf === undefined ? null : JSON.stringify(input.runIf),
       now,
     })
+    if (
+      machine.cloud &&
+      !NO_USE.has(input.kind) &&
+      !((input.kind === 'session.run' || input.kind === 'cloud.projectResume') && opts.afterSleep)
+    )
+      await wakeOnUse(store, input.machineId)
     await insertCommandFiles(store, id, input.files, now)
     // A command that must start by a time expires at that time if it was not handed over: the
     // expiry job is due by then (POD-7291).

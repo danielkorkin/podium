@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 import type { RuntimeEvent } from '../../host.js'
 import { testHarnessContext, testSessionTerms } from '../../testing/harness-context.js'
 import { createMemoryAttachmentStager, createMemoryDriverSlots } from '../../testing/index.js'
+import { claudeUserMessageUuid } from './message-uuid.js'
 import {
   type ClaudeSdkRuntimeHost,
   type ClaudeSdkStreamPosition,
@@ -41,6 +42,8 @@ function spec() {
   }
 }
 
+let interrupts = 0
+
 /** One daemon life over a journal that outlives it. Turns never end. */
 function life(journal: Map<SessionId, ClaudeSdkStreamPosition>) {
   const host: ClaudeSdkRuntimeHost = {
@@ -52,7 +55,9 @@ function life(journal: Map<SessionId, ClaudeSdkStreamPosition>) {
       return {
         done: new Promise(() => {}),
         accepted: Promise.resolve(),
-        interrupt() {},
+        interrupt() {
+          interrupts += 1
+        },
         answerPermission() {},
         dispose() {},
       }
@@ -87,6 +92,29 @@ const started = (epoch: number) => (events: RuntimeEvent[]) =>
   events.some((e) => e.t === 'turn' && e.ev.ev === 'started' && e.turnEpoch === epoch)
 
 describe('a Claude SDK stream across daemon lives', () => {
+  it('resumes on a machine without a journal at its assigned generation', async () => {
+    const target = life(new Map())
+    const handle = await target.resumeWithId(
+      SESSION,
+      { kind: 'claude-session', value: RESUME },
+      {
+        ...spec(),
+        observerGeneration: 9,
+      },
+    )
+    await handle.send(
+      { id: 'moved', text: 'continue' },
+      { origin: 'human', delivery: 'when-ready' },
+    )
+    const events = await eventsUntil(handle, started(1))
+    expect(events[0]).toMatchObject({
+      observerGeneration: 9,
+      turnEpoch: 0,
+      cursor: { providerSessionId: RESUME },
+    })
+    target.dispose()
+  })
+
   it('opens the next life as the next generation, numbered after the last', async () => {
     const journal = new Map<SessionId, ClaudeSdkStreamPosition>()
     const first = life(journal)
@@ -94,7 +122,18 @@ describe('a Claude SDK stream across daemon lives', () => {
     await a.send({ id: 't1', text: 'long task' }, { origin: 'human', delivery: 'when-ready' })
     const lifeA = await eventsUntil(a, started(1))
     const lastA = lifeA.at(-1)!
+    expect(journal.get(SESSION)?.openTurn).toMatchObject({
+      line: claudeUserMessageUuid('t1'),
+      startedAt: expect.any(String),
+    })
     first.dispose()
+    // The daemon stops, the CLI does not: the turn is neither interrupted nor
+    // closed in the record (POD-9262).
+    expect(interrupts).toBe(0)
+    expect(journal.get(SESSION)?.openTurn).toMatchObject({
+      line: claudeUserMessageUuid('t1'),
+      startedAt: expect.any(String),
+    })
 
     // The restarted daemon's journal adoption resumes the same session id.
     const second = life(journal)

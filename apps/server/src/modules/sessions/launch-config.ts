@@ -26,6 +26,7 @@ import {
 } from '../credentials/access'
 import { type AttachAccessDeps, attachAccess, checkDelivery } from '../credentials/attach-access'
 import { credentialIdFromLegacy, type LegacyIdDeps } from '../credentials/legacy-ids'
+import { sandboxSubscription } from '../machines/sandbox-login'
 import { skillChoicesFor } from './skill-choices'
 
 export interface LaunchConfigPorts {
@@ -40,6 +41,8 @@ export interface LaunchConfigPorts {
     | 'vault'
     | 'repos'
     | 'issues'
+    | 'cloudMachines'
+    | 'nativeLogins'
   >
   /** The live daemon's negotiated capabilities (`MachinesService.daemonSupports`). */
   daemonSupports: AttachAccessDeps['daemonSupports']
@@ -231,16 +234,27 @@ export class SessionLaunchConfig {
   /**
    * The credential a new launch runs on (credential management §9 "Choosing
    * for a session"): the one the launch named (`null`: none), then the owner's
-   * default for this harness, then none.
+   * default for this harness, then, in a cloud sandbox, the owner's one subscription, then none.
    */
   async selectCredential(i: {
     harness: AgentKind
     named?: CredentialId | null
     owner: UserId
     machineId: MachineId
+    /** The driver the launch asked for, if any. */
+    driverId?: string
   }): Promise<CredentialChoice> {
     if (i.named !== undefined) return { ok: true, credentialId: i.named }
-    return await defaultCredentialOf(this.ports.store, i)
+    const choice = await defaultCredentialOf(this.ports.store, i)
+    if (i.harness === 'shell' || !choice.ok || choice.credentialId !== null) return choice
+    // A cloud sandbox starts signed out: the owner's one subscription in the vault (POD-9336).
+    const subscription = await sandboxSubscription(this.ports.store, {
+      machineId: i.machineId,
+      harness: i.harness,
+      ownerUserId: i.owner,
+      ...(i.driverId !== undefined ? { driverId: i.driverId } : {}),
+    })
+    return { ok: true, credentialId: subscription }
   }
 
   /** {@link storedCredentialOf} over this launch's store. */
@@ -288,6 +302,8 @@ export class SessionLaunchConfig {
       ...(i.driverId !== undefined ? { driverId: i.driverId } : {}),
       credentialId: i.credentialId,
       actingUserId: i.owner,
+      // In a cloud sandbox the login may still be on its way: the start waits for it.
+      loginMayArrive: true,
       machineId: i.machineId,
       ...(i.sessionId ? { sessionId: i.sessionId } : {}),
     })

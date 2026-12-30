@@ -370,7 +370,7 @@ function expectFeedLogged(seen: LogRecord[], msg: string, error: Error) {
     level: 'error',
     ns: 'client-graph:feed-diagnostics',
     msg,
-    error: { name: error.name, message: error.message },
+    err: { name: error.name, message: error.message },
   })
 }
 

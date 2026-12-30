@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { color, font, sans } from '../../theme/theme'
+import { color, font, gutter, radius, sans } from '../../theme/theme'
 import { DRAG_DISMISS_MODE, KeyboardDragBoundary } from '../KeyboardDragBoundary'
 import { PressableScale } from '../PressableScale'
 import { SectionHeading } from './chrome'
@@ -96,9 +96,9 @@ export function DetailPrimaryRow({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 24 },
+  content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 24 },
   reference: { gap: 16 },
-  group: { backgroundColor: color.groupedCard, borderRadius: 12, overflow: 'hidden' },
+  group: { backgroundColor: color.groupedCard, borderRadius: radius.card, overflow: 'hidden' },
   action: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center' },
   primary: { backgroundColor: color.accent },
   primaryRow: {

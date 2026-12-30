@@ -71,7 +71,7 @@ import {
   withHomeScope,
 } from '@podium/harness'
 import { createLogger } from '@podium/logger'
-import type { BuiltinHarnessKind } from '@podium/model'
+import type { AgentKind, BuiltinHarnessKind, ResumeRef, SessionId } from '@podium/model'
 import {
   type ConversationPlacement,
   type ConversationPlan,
@@ -83,6 +83,7 @@ import {
 import type { MachineHomeFacts } from '../control/access'
 import type { DaemonContext } from '../control/context'
 import { sessionProcessEnvironment } from '../control/effective-auth'
+import { conversationResumable, type TranscriptAccountContext } from '../control/transcripts'
 import {
   type ManagementAccount,
   managementContextFor,
@@ -456,4 +457,102 @@ export async function placeConversationHere(
     })
   }
   return result
+}
+
+/** A session whose conversation is looked for: its harness, folder and native id. */
+export interface ConversationSession {
+  readonly sessionId: SessionId
+  readonly agentKind: AgentKind
+  readonly cwd: string
+  readonly resume: ResumeRef
+}
+
+/**
+ * Whether a resume finds the session's conversation on this machine, in ANY home of its harness
+ * (POD-9290): a start places it from whichever home holds it. True for a harness that keeps no
+ * such file, and where this machine cannot tell.
+ *
+ * IT ASKS WHETHER THERE IS A FILE, NOT WHETHER THE FILE IS WHOLE. A session that goes on after
+ * Claude Code deleted its transcript might write a new one that holds only the newest messages: it
+ * would pass here, and a resume would forget the rest. None of 684 files on a machine in long use
+ * was like that (28 December 2026), so nothing checks for it. Such a file would show it: its first
+ * message names a predecessor (`parentUuid`) that is not in the file.
+ */
+export async function conversationOnDisk(
+  ctx: TranscriptAccountContext,
+  session: ConversationSession,
+): Promise<boolean> {
+  const manifest = manifestFor(session.agentKind)
+  const file = manifest ? declaredValue(manifest.conversationFile) : undefined
+  // Grok and Cursor name no file to move between homes; their transcript lookup says it.
+  if (!file) return await conversationResumable(ctx, session)
+  if (file.outsideHomes) return true
+  const account = await resolveManagementAccount(ctx, { wait: false })
+  if (!account) return true
+  const roots = rootsFor(session.agentKind, {
+    account: { home: account.home, env: account.machineEnv },
+    ...(ctx.homes ? { homes: ctx.homes } : {}),
+  })
+  for (const { stateDir } of roots) {
+    const { cwd, resume } = session
+    if (await file.locateInHome({ stateDir, cwd, resumeValue: resume.value })) return true
+  }
+  return false
+}
+
+/**
+ * Why this session's harness cannot go on with its conversation, in a person's words, or
+ * undefined when it can. Asked before anything ends the process that still knows it.
+ */
+export async function conversationGone(
+  ctx: TranscriptAccountContext,
+  session: ConversationSession,
+): Promise<string | undefined> {
+  const manifest = manifestFor(session.agentKind)
+  const whenGone = manifest ? declaredValue(manifest.conversationFile)?.whenGone : undefined
+  if (whenGone === undefined) return undefined
+  return (await conversationOnDisk(ctx, session)) ? undefined : whenGone
+}
+
+/**
+ * Where a sandbox's save finds a conversation, and puts it back (POD-9333): the newest copy in any
+ * home of its harness with its side files, and the default home. A run places it from there for
+ * the session's credential.
+ */
+export function conversationHomes(ctx: TranscriptAccountContext) {
+  const rootsOf = async (agentKind: string): Promise<HomeRoot[]> => {
+    const account = await resolveManagementAccount(ctx, { wait: false })
+    if (!account) throw new Error('this machine has no account home')
+    return rootsFor(agentKind, {
+      account: { home: account.home, env: account.machineEnv },
+      ...(ctx.homes ? { homes: ctx.homes } : {}),
+    })
+  }
+  const fileOf = (agentKind: string): HarnessConversationFile | undefined => {
+    const manifest = manifestFor(agentKind)
+    const file = manifest ? declaredValue(manifest.conversationFile) : undefined
+    return file?.outsideHomes ? undefined : file
+  }
+  return {
+    async locate(conversation: { agentKind: string; cwd: string; resumeValue: string }) {
+      const file = fileOf(conversation.agentKind)
+      if (!file) return undefined
+      let newest: { stateDir: string; path: string; mtimeMs: number } | undefined
+      for (const { stateDir } of await rootsOf(conversation.agentKind)) {
+        const { cwd, resumeValue } = conversation
+        const path = await file.locateInHome({ stateDir, cwd, resumeValue })
+        const mtimeMs = path ? (await stat(path).catch(() => undefined))?.mtimeMs : undefined
+        if (path && mtimeMs !== undefined && (!newest || mtimeMs > newest.mtimeMs))
+          newest = { stateDir, path, mtimeMs }
+      }
+      if (!newest) return undefined
+      const beside: string[] = []
+      for (const path of file.companions?.(newest.path) ?? [])
+        if (await stat(path).catch(() => undefined)) beside.push(path)
+      return { stateDir: newest.stateDir, paths: [newest.path, ...beside] }
+    },
+    async stateDir(agentKind: string): Promise<string | undefined> {
+      return fileOf(agentKind) ? (await rootsOf(agentKind))[0]?.stateDir : undefined
+    },
+  }
 }

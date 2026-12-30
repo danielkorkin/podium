@@ -7,8 +7,9 @@
  * It is deliberately NOT a mock of the daemon's expectations: it behaves the way
  * Claude Code behaves at the boundary the daemon sees, and nothing more.
  *
- *  - A raw TTY with a quiet `> ` screen, so the drain's settle detector sees it
- *    go idle (the same screen `resume-send-delivery.e2e.test.ts` proved works).
+ *  - A raw TTY that draws Claude's input box, with what is in the composer, and
+ *    is quiet otherwise: the driver types only once the box is up, and reads it
+ *    to see whether a message left it.
  *  - Bracketed paste is content; a CR outside a paste submits the composer; an
  *    empty submit is ignored, exactly like the real TUI — so the driver's
  *    submit-verification CR nudges never manufacture a prompt.
@@ -46,6 +47,86 @@
  * transcript entries while the file exists, so setup can release proof after
  * a fault without depending on a timer beating work in other processes.
  */
+export const FAKE_TERMINAL_SOURCE = String.raw`
+if (process.stdin.isTTY) process.stdin.setRawMode(true)
+draw('')
+process.stdin.resume()
+
+const PASTE_START = '\x1b[200~'
+const PASTE_END = '\x1b[201~'
+let pending = ''
+let composer = ''
+let inPaste = false
+let drawn = ''
+process.stdin.on('data', (buf) => {
+  take(buf)
+  if (composer !== drawn) draw(drawn = composer)
+})
+function take(buf) {
+  const chunk = Buffer.from(buf).toString('utf8')
+  if (chunk === '\x03') process.exit(0)
+  pending += chunk
+  for (;;) {
+    if (inPaste) {
+      const end = pending.indexOf(PASTE_END)
+      if (end < 0) {
+        composer += pending
+        pending = ''
+        return
+      }
+      composer += pending.slice(0, end)
+      pending = pending.slice(end + PASTE_END.length)
+      inPaste = false
+      continue
+    }
+    if (pending.startsWith(PASTE_START)) {
+      pending = pending.slice(PASTE_START.length)
+      inPaste = true
+      continue
+    }
+    if (pending.length === 0) return
+    // A partial paste marker at the tail: wait for the rest of it.
+    if (PASTE_START.startsWith(pending)) return
+    const ch = pending[0]
+    if (ch === '\x1b') {
+      // Any other escape sequence (Esc, CSI keys) is a key press, not text.
+      const csi = /^\x1b\[[0-9;?]*[ -\/]*[@-~]/.exec(pending)
+      pending = pending.slice(csi ? csi[0].length : 1)
+      continue
+    }
+    pending = pending.slice(1)
+    if (ch === '\r' || ch === '\n') {
+      const text = composer
+      composer = ''
+      submit(text)
+    } else if (ch === '\x15') {
+      composer = ''
+    } else if (ch === '\x7f') {
+      composer = composer.slice(0, -1)
+    } else {
+      composer += ch
+    }
+  }
+}
+`
+
+/** The screen of a terminal agent whose input box nobody reads. */
+export const PLAIN_SCREEN_SOURCE = String.raw`
+function draw(text) {
+  if (text === '') process.stdout.write('\x1b[2J\x1b[H> ')
+}
+`
+
+/** Claude's input box: the "❯" row between two rules, a long paste as its token. */
+const CLAUDE_SCREEN_SOURCE = String.raw`
+function draw(text) {
+  const lines = text.split('\n')
+  const shown = lines.length > 8 ? ['[Pasted text #1 +' + (lines.length - 1) + ' lines]'] : lines
+  const rule = '─'.repeat(40)
+  process.stdout.write('\x1b[2J\x1b[H' + rule + '\r\n❯ ' + shown.join('\r\n  ') + '\r\n' + rule)
+}
+`
+
 export const FAKE_CLAUDE_SOURCE = String.raw`
 const fs = require('node:fs')
 const path = require('node:path')
@@ -71,7 +152,7 @@ if (argv[0] === 'auth' && argv[1] === 'status') {
 const resumeAt = argv.indexOf('--resume')
 const nativeId = resumeAt >= 0 && argv[resumeAt + 1] ? argv[resumeAt + 1] : crypto.randomUUID()
 const cwd = process.cwd()
-const projectDir = path.join(home, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
+const projectDir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
 fs.mkdirSync(projectDir, { recursive: true })
 const transcriptPath = path.join(projectDir, nativeId + '.jsonl')
 const recordPath = path.join(dir, podiumSessionId + '.jsonl')
@@ -215,59 +296,6 @@ function credentialDigest() {
 }
 record({ t: 'boot', argv, cwd, transcriptPath, credential: credentialDigest() })
 void probeMcp()
-process.stdout.write('\x1b[2J\x1b[H> ')
-if (process.stdin.isTTY) process.stdin.setRawMode(true)
-process.stdin.resume()
-
-const PASTE_START = '\x1b[200~'
-const PASTE_END = '\x1b[201~'
-let pending = ''
-let composer = ''
-let inPaste = false
-process.stdin.on('data', (buf) => {
-  const chunk = Buffer.from(buf).toString('utf8')
-  if (chunk === '\x03') process.exit(0)
-  pending += chunk
-  for (;;) {
-    if (inPaste) {
-      const end = pending.indexOf(PASTE_END)
-      if (end < 0) {
-        composer += pending
-        pending = ''
-        return
-      }
-      composer += pending.slice(0, end)
-      pending = pending.slice(end + PASTE_END.length)
-      inPaste = false
-      continue
-    }
-    if (pending.startsWith(PASTE_START)) {
-      pending = pending.slice(PASTE_START.length)
-      inPaste = true
-      continue
-    }
-    if (pending.length === 0) return
-    // A partial paste marker at the tail: wait for the rest of it.
-    if (PASTE_START.startsWith(pending)) return
-    const ch = pending[0]
-    if (ch === '\x1b') {
-      // Any other escape sequence (Esc, CSI keys) is a key press, not text.
-      const csi = /^\x1b\[[0-9;?]*[ -\/]*[@-~]/.exec(pending)
-      pending = pending.slice(csi ? csi[0].length : 1)
-      continue
-    }
-    pending = pending.slice(1)
-    if (ch === '\r' || ch === '\n') {
-      const text = composer
-      composer = ''
-      submit(text)
-    } else if (ch === '\x15') {
-      composer = ''
-    } else if (ch === '\x7f') {
-      composer = composer.slice(0, -1)
-    } else {
-      composer += ch
-    }
-  }
-})
+${CLAUDE_SCREEN_SOURCE}
+${FAKE_TERMINAL_SOURCE}
 `

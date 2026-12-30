@@ -35,6 +35,9 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
   await import('../credentials/chatgpt-plan/renew-job')
   // Copying a ticked login to another of its owner's machines (POD-8027).
   await import('../machines/login-copy-job')
+  // A member's login in their cloud sandbox, and its renewal (POD-9336).
+  await import('../machines/sandbox-login-job')
+  await import('../machines/sandbox-setup-job')
   // A machine leaves the workspace once its uninstall succeeded (POD-8116).
   await import('../fleet/revoke-after-uninstall-job')
   // A separate identity database's changes and deadlines, lane `identity` (POD-7947).
@@ -65,6 +68,15 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
   // Message delivery (POD-7917).
   await import('../messages/delivery-job')
 
+  // An assistant's connection ended: the platform deletes its tokens (POD-9275).
+  await import('../assistant-connections/ended-job')
+  // What an assistant may no longer send is taken back from the machines (POD-9278).
+  await import('../assistant-connections/recheck-job')
+  // An assistant is told about a task it started (POD-9406).
+  await import('../assistant-connections/notify-job')
+  // Tasks under an assistant's old home issue go to their own projects, once (POD-9313).
+  await import('../assistant-connections/legacy-home-job')
+
   // A canceled operation's cleanup retry (POD-8127).
   await import('../operations/cleanup-job')
 
@@ -80,4 +92,9 @@ export async function loadServerJobKinds(config?: Pick<PodiumConfig, 'usage'>): 
   // Cloud machines (POD-8516): `cloud-machine-create`, `cloud-machine-wake`,
   // `cloud-machine-sleep`, `cloud-machine-delete` and the recurring `cloud-machine-reconcile`.
   await import('../cloud/jobs')
+  // An agent's own branch arrived: the person and the agent that asked are told (POD-9345).
+  await import('../cloud/agent-branches-told')
+  // Who still uses a sandbox, and the word that a deleted one came back (POD-9333).
+  await import('../cloud/end')
+  await import('../cloud/return-told')
 }

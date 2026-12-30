@@ -31,24 +31,6 @@ const { SyncWorkerClient } = await import('../sync-worker/worker-client')
 const { registerSyncRoutes } = await import('./routes')
 const { bindRequestsTo, boundWorkspaceForTests } = await import('../test-support/workspace-binding')
 
-interface TestServer {
-  port: number
-  stop(force: boolean): void | Promise<void>
-}
-const runtime = globalThis as typeof globalThis & {
-  Bun: {
-    serve(options: {
-      hostname: string
-      port: number
-      fetch(
-        request: Request,
-        server: { upgrade(request: Request): boolean },
-      ): Response | Promise<Response> | undefined
-      websocket: { message(): void }
-    }): TestServer
-  }
-}
-
 const issue = (id: string) => ({
   id: asIssueId(id),
   repoPath: '/r',
@@ -231,7 +213,7 @@ describe('cursor expiry worker reload', () => {
         '/sync/bootstrap?sinceFeedId=fixture-feed&sinceEpoch=fixture-epoch&since=0',
       )
       for (const request of requests.slice(2))
-        expect(['/sync/collections', '/sync/delta']).toContain(request.split('?')[0])
+        expect(['/sync/collections', '/sync/delta']).toContain(request.split('?')[0]!)
       expect(admitted).toHaveBeenCalledTimes(1)
       expect(builds).not.toHaveBeenCalled()
       expect(replica.posture).toBe('live')
@@ -493,7 +475,7 @@ it(
   '50 MiB slow bootstrap keeps same-server health and websocket ping p95 below 100 ms',
   async () => {
     const f = await fixture()
-    let server: TestServer | undefined
+    let server: ReturnType<typeof Bun.serve> | undefined
     let socket: WebSocket | undefined
     let running = true
     const health: number[] = [],
@@ -522,11 +504,11 @@ it(
         })
       }
       await f.moveHead()
-      server = runtime.Bun.serve({
+      server = Bun.serve({
         hostname: '127.0.0.1',
         port: 0,
         fetch(request, instance) {
-          if (new URL(request.url).pathname === '/ping' && instance.upgrade(request)) return
+          if (new URL(request.url).pathname === '/ping' && instance.upgrade(request, { data: undefined })) return
           return f.app.fetch(request)
         },
         websocket: { message() {} },
@@ -832,7 +814,7 @@ describe('snapshot delta producer', () => {
       for (const revokeReader of [false, true]) {
         if (revokeReader) await store.grants.remove('issue', 'shared', 'reader', 'read')
         for (const user of ['owner', 'reader', 'revoked', 'stranger']) {
-          const expected = []
+          const expected: unknown[] = []
           for await (const page of authority.changesRange(deltaPrincipal(user), from, through, 1))
             expected.push(page)
           const transfer = client.delta({
@@ -856,7 +838,7 @@ describe('snapshot delta producer', () => {
               changes: row.changes,
               ...(row.access ? { access: row.access } : {}),
             })),
-          ).toEqual(expected)
+          ).toEqual<unknown>(expected)
           expect(meta).toMatchObject({ mode: 'delta', fromSeq: from, seq: through })
           expect(output.at(-1)).toMatchObject({
             type: 'syncComplete',

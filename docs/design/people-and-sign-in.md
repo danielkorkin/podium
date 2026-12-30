@@ -10,7 +10,7 @@ It is the detailed reference for every task under "Shared sign-in core" (PDM-513
 |---|---|
 | Open-source repository, `integrate/pdm-107-shared-sign-in` | `f92564c0d7f97907381eafc3b21a1ed593321901` |
 | podium-cloud, local `main` | `d317d8771c047e1f41c56b68a3380d7bc662df10` |
-| Sign-in library | better-auth 1.7.4, @better-auth/drizzle-adapter 1.7.4, drizzle-orm 1.0.0-rc.4 (the same versions in both repositories) |
+| Sign-in library | better-auth 1.7.16, @better-auth/drizzle-adapter 1.7.16, drizzle-orm 1.0.0-rc.4 (the same versions in both repositories) |
 
 Sources: the plan (`people-and-sign-in-plan.md` on PDM-107), the spike report (`sign-in-library-spike-report.md` on POD-6742, candidate `c6eeb191ea`), the code at the two commits above, and one design proof run for this document (section 15).
 
@@ -974,7 +974,7 @@ no-email-<32 lowercase hexadecimal characters>@no-email.invalid
 
 - The 32 characters are 16 random bytes. Nothing is derived from the member id or from any other fact.
 - `.invalid` is a reserved top-level domain, so the value can never be a deliverable address and can never collide with a real one.
-- The package exports `isGeneratedIdentifier(value)`. `Account.email` is null for such an account. The value is never shown, never sent in any response, never mailed, never written to `users.email`, and never accepted as input: an address that ends in `@no-email.invalid` is refused in sign-in, in an invitation and in `accounts.setEmail`.
+- The package exports `isGeneratedIdentifier(value)`. `Account.email` is null for such an account. The value is never shown, never sent in any response, never mailed, never written to `users.email`, and never accepted as input: an address that ends in `@no-email.invalid` is refused in sign-in, in an invitation, in `accounts.create` and `accounts.setEmail`, and on every route of the library (sign-up, a change of address, a provider's profile, an extension's own routes).
 - `accounts.setEmail` replaces a generated identifier with a real address. The reverse is not possible.
 
 The spike used `sole-<UUID>@…`; the name changes because a team can hold one such account too (below).
@@ -1320,7 +1320,7 @@ Hosted invitation, password-reset and email-verification secrets, including an i
 | Pairing claim and completion | client address | 12 failures, then 60 seconds; unchanged | memory, in the route |
 | Verifier attempts on one code | the code row | 5, then denied | the row |
 
-**The trusted-proxy boundary.** The client address is `ConnectionFacts.clientAddress`, computed by the server (section 2.3): the socket's peer address, or with `PODIUM_TRUSTED_PROXY_HOPS` set, the value the trusted hop appended to `X-Forwarded-For`. The package passes it to the library in a header of its own and removes every inbound forwarding header first; the library is configured to read only that header. A caller cannot choose its key. When the address is unknown or loopback, the source and identifier/source budgets are skipped. The global identifier backstop still applies; an unknown source gets no shared library sign-in bucket. For the cloud's mounted library routes the same rewriting happens in `core.libraryHandler`.
+**The trusted-proxy boundary.** The client address is `ConnectionFacts.clientAddress`, computed by the server (section 2.3): the socket's peer address, or with `PODIUM_TRUSTED_PROXY_HOPS` set, the value the trusted hop appended to `X-Forwarded-For`. The package passes it to the library in a header of its own and removes every inbound forwarding header first; the library is configured to read only that header. A caller cannot choose its key. Every limit keyed by an address, here and in the server, counts it by one function (`addressLimitKey` in `@podium/model`): an IPv4 address whole, IPv4-mapped IPv6 as its IPv4 address, IPv6 as its /64. When the address is loopback, or unknown on a self-hosted server, the source and identifier/source budgets are skipped. With fixed hosts (the cloud) callers without a known address share one source budget instead. The global identifier backstop still applies; an unknown source gets no shared library sign-in bucket. For the cloud's mounted library routes the same rewriting happens in `core.libraryHandler`.
 
 The browser library route and native password sign-in read and charge the same durable budgets. Windows begin with the first failure and expire even without a successful sign-in; new failures cannot extend a live lock. Success clears the global identifier and the successful source pair only, and buys no source-wide guesses. The higher global backstop limits distributed guessing while requiring substantially more work to lock an account from unrelated sources (POD-8695).
 
@@ -1453,6 +1453,7 @@ For the coordinator. None of these changes a goal; each changes who does somethi
 | 63 | Sections 8.2 and 8.3 conflict when a legacy invitation targets the sole enabled member without a password | The member keeps their active membership and open access. The old link is refused and startup logs that the admin sets a password from Settings | The coordinator gave the sole-member rule precedence on 2026-11-10 |
 
 | 64 | Section 9 retires source credential and invitation storage | The generated retirement migration waits for `identity.legacyLinksImported`; the local boot import records it only after member accounts and live links commit. Schema-only stores leave retirement pending. Rollback retains the initial pre-import backup | The direct-upgrade requirement from POD-6750, added to POD-6752’s brief on 2026-11-11: every supported older database must remain readable until its import completes |
+| 65 | Section 2.1: `libraryRoutes` has `basePath` and `extensions` (and `tables`, row 41) | Also `ownTransactions`: the extension routes that run outside the one transaction around every library route. Naming a route of the library itself, or one no extension declares, refuses to start. An insert the library makes through the adapter now fails with the driver's error code on the error itself | Built by POD-9284 for the cloud's OAuth provider. Its authorize and token routes fetch documents from other hosts, and the wrapping transaction held a pooled connection meanwhile. Two processes that register one client at once recover only when the library can read the "already exists" code, which Drizzle keeps on `cause` |
 
 ## 17. Product questions this document could not settle
 

@@ -10,7 +10,7 @@
  */
 import type { SessionMeta } from '@podium/model'
 import { asSessionId } from '@podium/model'
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -105,7 +105,7 @@ describe('a short session id in the phone route', () => {
     await mount(
       Promise.resolve({ kind: 'ambiguous', prefix: '2', candidates: ['2a', '2b'], message }),
     )
-    await screen.findByText('Several sessions match this link.')
+    await screen.findByText('Several sessions match this link')
     expect(screen.getByText(message)).toBeTruthy()
     expect(screen.queryByText('Session not here yet.')).toBeNull()
     expect(routerReplace).not.toHaveBeenCalled()
@@ -114,9 +114,24 @@ describe('a short session id in the phone route', () => {
   it('says not found for a prefix that names nothing', async () => {
     routeSessionId = 'bbbbbbbb'
     await mount(Promise.resolve({ kind: 'absent' }))
-    await screen.findByText('Session not found.')
+    await screen.findByText('Session not found')
     expect(screen.queryByText('Session not here yet.')).toBeNull()
     expect(routerReplace).not.toHaveBeenCalled()
+  })
+
+  it('offers a way back from a link that names nothing', async () => {
+    routeSessionId = 'nope'
+    await mount(Promise.resolve({ kind: 'absent' }))
+    await screen.findByText('Session not found')
+    fireEvent.click(screen.getByLabelText('Go to Work'))
+    expect(routerReplace).toHaveBeenCalledWith('/work')
+  })
+
+  it('asks again on request when the question never reached the server', async () => {
+    routeSessionId = 'bbbbbbbb'
+    const { resolve } = await mount(Promise.reject(new Error('offline')))
+    fireEvent.click(await screen.findByLabelText('Try again'))
+    await waitFor(() => expect(resolve).toHaveBeenCalledTimes(2))
   })
 
   it('a full id already on the phone never asks the server', async () => {

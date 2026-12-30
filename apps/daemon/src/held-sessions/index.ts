@@ -24,6 +24,9 @@
  * - An `exited` end says whether the agent's turn had ended (POD-7757): the stored observer
  *   checkpoint had an end-of-turn mark that was not closing, and nothing was typed into the
  *   session after it ({@link HeldSessions.typed} keeps the time of each session's last input).
+ * - An agent that ends with an error of its own within seconds of its start is a failed start
+ *   (POD-9360, `start-failure.ts`): {@link HeldSessions.failsItsStart} says so, and the text its
+ *   terminal gave ({@link HeldSessions.startFailed}) is the end's message.
  */
 
 import { createLogger } from '@podium/logger'
@@ -43,6 +46,7 @@ import type {
   ParkingEnd,
 } from '../db'
 import type { ReattachControl, SpawnControl } from '../session-observers'
+import { isOwnFailure, START_FAILURE_WINDOW_MS, startFailureText } from './start-failure'
 
 const log = createLogger('daemon:held-sessions')
 
@@ -73,6 +77,12 @@ export interface HeldSessionsDeps {
   }
   /** Run the recovery of one session (`recoverHeldSession`). */
   readonly recover: (msg: ReattachControl) => Promise<void>
+  /**
+   * Whether the session's terminal output carries pictures now (`picturesActive`). Never read
+   * from the held bind: a session recovered before the link was up bound while no server could
+   * accept pictures yet (POD-9264).
+   */
+  readonly picturesActive: (sessionId: SessionId) => boolean
   /** The transport, for the list. */
   readonly send: (message: DaemonMessage) => void
   /** Finish a session found `parking` at daemon start: end its process, report its end. */
@@ -86,8 +96,8 @@ export interface HeldSessionsDeps {
 export type HeldOutcome =
   | { readonly kind: 'bound'; readonly cwd: string }
   | { readonly kind: 'ended'; readonly end: SessionEnd }
-  /** The server stopped the session (a kill or a retire): nothing of this start runs on. */
-  | { readonly kind: 'released' }
+  /** A stop released this session, or a run took over its interrupted start for retry. */
+  | { readonly kind: 'released'; readonly retry?: true }
 
 export class HeldSessions {
   /** Sessions this daemon parked whose process exit may still come: it is not an `exited`. */
@@ -97,6 +107,9 @@ export class HeldSessions {
    * after the restart is recorded again.
    */
   private readonly lastTypedAtMs = new Map<string, number>()
+  /** What a failed start's terminal said, until its exit frame comes (POD-9360). */
+  private readonly startFailures = new Map<string, string>()
+  private readonly missingChecks = new Map<SessionId, (label: string) => Promise<boolean>>()
   private readonly outcomeListeners = new Set<
     (sessionId: SessionId, outcome: HeldOutcome) => void
   >()
@@ -106,6 +119,27 @@ export class HeldSessions {
   /** Input reached the session's process (POD-7757): one map write, nothing read. */
   typed(sessionId: SessionId): void {
     this.lastTypedAtMs.set(sessionId, (this.deps.now ?? Date.now)())
+  }
+
+  /**
+   * Whether an exit with `code` now is the failure of the session's start (POD-9360): an agent's
+   * own error within seconds of it. Never for a shell or a sign-in pane, whose person sees the
+   * terminal, nor for a session this daemon is parking. `openedAtMs` is when the ended terminal
+   * was opened: one from before the start was the process a restart replaced.
+   */
+  failsItsStart(sessionId: SessionId, code: number, openedAtMs: number): boolean {
+    if (!isOwnFailure(code) || this.selfParked.has(sessionId)) return false
+    const row = this.holding(sessionId)
+    if (!row || row.agentKind === 'shell' || row.purpose === 'login') return false
+    if (row.state !== 'starting' && row.state !== 'running') return false
+    const startedAt = row.createdAtMs ?? 0
+    const age = (this.deps.now ?? Date.now)() - startedAt
+    return openedAtMs >= startedAt && age < START_FAILURE_WINDOW_MS
+  }
+
+  /** The exit frame that follows is a failed start, with what the program said. */
+  startFailed(sessionId: SessionId, code: number, words: string | undefined): void {
+    this.startFailures.set(sessionId, startFailureText(code, words))
   }
 
   /**
@@ -150,7 +184,30 @@ export class HeldSessions {
     return () => this.outcomeListeners.delete(listener)
   }
 
+  /** A run waiting on this recovery may take over if there is no terminal to attach. */
+  onMissing(sessionId: SessionId, canRetry: (label: string) => Promise<boolean>): () => void {
+    this.missingChecks.set(sessionId, canRetry)
+    return () => {
+      if (this.missingChecks.get(sessionId) === canRetry) this.missingChecks.delete(sessionId)
+    }
+  }
+
+  /** Release an interrupted start to its waiting command without reporting a session end.
+   * A stop, bind or other end during the process probe supersedes this recovery. */
+  async retryMissing(sessionId: SessionId, label: string): Promise<boolean> {
+    const check = this.missingChecks.get(sessionId)
+    if (!check) return false
+    const retry = await check(label).catch(() => false)
+    if (this.missingChecks.get(sessionId) !== check) return true
+    if (!retry) return false
+    this.deps.store.release(sessionId)
+    this.deps.access.endRecovery(sessionId)
+    this.announce(sessionId, { kind: 'released', retry: true })
+    return true
+  }
+
   private announce(sessionId: SessionId, outcome: HeldOutcome): void {
+    this.missingChecks.delete(sessionId)
     for (const listener of this.outcomeListeners) {
       try {
         listener(sessionId, outcome)
@@ -163,6 +220,7 @@ export class HeldSessions {
   /** A start was accepted: hold the session as `starting`, before anything is launched. */
   holdSpawn(msg: SpawnControl): void {
     this.selfParked.delete(msg.sessionId)
+    this.startFailures.delete(msg.sessionId)
     this.guard('hold a start', msg.sessionId, () =>
       this.deps.store.hold({
         sessionId: msg.sessionId,
@@ -233,6 +291,25 @@ export class HeldSessions {
     this.guard('mark a session typed into', sessionId, () => this.deps.store.markTyped(sessionId))
   }
 
+  /** The VM loses even durable terminal masters. Use the normal two-phase
+   * park so the process exit cannot turn a resumable session into an error. */
+  async stopForSleep(
+    endProcess: (id: SessionId, label: string) => Promise<boolean>,
+  ): Promise<boolean> {
+    const rows = this.deps.store.list()
+    if (rows.some((row) => row.state !== 'running')) return false
+    const ends = await Promise.allSettled(
+      rows.map(async (row) => {
+        const sessionId = asSessionId(row.sessionId)
+        if (!this.beginParking(sessionId, { kind: 'parked', because: 'cloud-sleep' })) return false
+        if (!(await endProcess(sessionId, row.durableLabel))) return false
+        // An exit frame may already have finished this park.
+        return this.finishParking(sessionId) || !this.holds(sessionId)
+      }),
+    )
+    return ends.every((end) => end.status === 'fulfilled' && end.value)
+  }
+
   /** The daemon's hibernation chose a running session: mark it `parking` with its end. */
   beginParking(sessionId: SessionId, end: ParkingEnd): boolean {
     try {
@@ -283,6 +360,11 @@ export class HeldSessions {
         return this.bound(message)
       case 'agentExit': {
         const turnHadEnded = this.turnHadEnded(message.sessionId)
+        const failure = this.startFailures.get(message.sessionId)
+        this.startFailures.delete(message.sessionId)
+        if (failure !== undefined) {
+          return this.ended(message, { kind: 'start-failed', message: failure })
+        }
         return this.ended(message, {
           kind: 'exited',
           code: message.code,
@@ -454,7 +536,10 @@ export class HeldSessions {
 
   /** The list: every held session, and the labels alive here that belong to none. */
   async list(requestId: string): Promise<MachineSessionsHeldMessage> {
+    // One moment of one database, with no await between: a session is held, or its end waits, or
+    // the server confirmed its end.
     const rows = this.deps.store.list()
+    const endsWaiting = this.deps.store.endsWaiting().map((id) => asSessionId(id))
     const held = new Set(rows.map((row) => row.durableLabel))
     const heldIds = new Set(rows.map((row) => row.sessionId))
     const sessions: HeldSessionEntry[] = rows.map((row) => {
@@ -464,7 +549,7 @@ export class HeldSessions {
         durableLabel: row.durableLabel,
         state: row.state,
         ...(row.reason ? { reason: row.reason } : {}),
-        ...(row.state === 'running' && row.bind ? { bind: row.bind } : {}),
+        ...(row.state === 'running' && row.bind ? { bind: this.bindNow(sessionId, row.bind) } : {}),
         ...(row.observerGeneration ? { observerGeneration: row.observerGeneration } : {}),
         ...(this.deps.access.needsAccess(sessionId) ? { needsAccess: true as const } : {}),
       }
@@ -486,7 +571,16 @@ export class HeldSessions {
       requestId,
       sessions,
       otherDurableLabels: [...other],
+      ...(endsWaiting.length > 0 ? { endsWaiting } : {}),
     }
+  }
+
+  /** The held facts as the bind stated them; whether there are pictures is read now. */
+  private bindNow(
+    sessionId: SessionId,
+    { pictures: _pictures, ...facts }: HeldSessionBind,
+  ): HeldSessionBind {
+    return this.deps.picturesActive(sessionId) ? { ...facts, pictures: true } : facts
   }
 
   private guard(what: string, sessionId: string, fn: () => unknown): void {

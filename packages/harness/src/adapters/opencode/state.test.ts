@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStateEvent } from '../../agent-state/types.js'
 import type { ContextObservation } from '../../context-types.js'
 import { testAccount, testHarnessContext } from '../../driver/testing/harness-context.js'
+import { withHomeScope } from '../../harness-context.js'
 import { initialAgentState, reduceAgentState } from '../../observer.js'
 import {
   loadOpencodeMessageParts,
@@ -173,6 +174,20 @@ describe('opencode state provider', () => {
     expect(agentStateProviderFor('opencode')).toBe(opencodeStateProvider)
   })
 
+  it('waits for the model row of the 2.6.7 composer before typing', () => {
+    const blocked = (caption: string) =>
+      opencodeStateProvider.screen?.([
+        '    ┃  Ask anything…',
+        '    ┃',
+        '    ┃  ' + caption,
+        '    ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+      ]).dialogOpen
+    expect(blocked('')).toBe(true)
+    expect(blocked('Build auto · No provider selected Connect a provider')).toBe(true)
+    expect(blocked('Build auto · Big Pickle OpenCode')).toBe(false)
+    expect(blocked('auto Big Pickle')).toBe(false)
+  })
+
   it('forwards existing Store reads with native time/cursor and the actual host causal identity', async () => {
     const home = await mkdtemp(join(tmpdir(), 'podium-opencode-context-'))
     const root = join(home, '.local', 'share', 'opencode')
@@ -274,7 +289,8 @@ describe('opencode state provider', () => {
 
   it('bootEvents classifies a resumed session from sqlite transcript tail', async () => {
     home = await mkdtemp(join(tmpdir(), 'podium-opencode-boot-'))
-    const root = join(home, '.local', 'share', 'opencode')
+    const account = withHomeScope('opencode', testAccount('opencode', home), join(home, 'selected'))
+    const root = account.roots.state
     await mkdir(root, { recursive: true })
     await seedSessionDb(root, 'ses_boot', '/repo/opencode', 'Ready when you are.')
     process.env.HOME = home
@@ -282,7 +298,7 @@ describe('opencode state provider', () => {
     const events = await opencodeStateProvider.bootEvents?.({
       cwd: '/repo/opencode',
       resumeValue: 'ses_boot',
-      account: testAccount('opencode', home),
+      account,
     })
     expect(events).toEqual([
       {
@@ -297,7 +313,7 @@ describe('opencode state provider', () => {
 
   it('emits the provider-qualified model and variant from the session row', async () => {
     home = await mkdtemp(join(tmpdir(), 'podium-opencode-model-'))
-    const root = join(home, '.local', 'share', 'opencode')
+    const root = join(home, 'selected', 'opencode')
     await mkdir(root, { recursive: true })
     await seedSessionDb(root, 'ses_model', '/repo/model', 'ready')
     const db = openDatabase(join(root, 'opencode.db'))
@@ -311,6 +327,7 @@ describe('opencode state provider', () => {
     const obs = observeOpencodeState({
       cwd: '/repo/model',
       homeDir: home,
+      env: { XDG_DATA_HOME: dirname(root) },
       resumeValue: 'ses_model',
       pollMs: 10,
       loadSource,

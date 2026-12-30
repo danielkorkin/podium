@@ -102,6 +102,7 @@ export const BLANK_TO_NULL_COLUMNS = [
   'coordinatorSessionId',
   'startedBySession',
   'agentProfileId',
+  'subtaskSandbox',
   'worktreePendingSince',
 ] as const satisfies readonly NullableTextColumn[]
 

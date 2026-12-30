@@ -34,7 +34,6 @@ import {
 import type { MailReply } from '@podium/client-graph/mail-reply'
 import { streamItemIdOf } from '@podium/harness/browser'
 import { machinePathBasename, type TranscriptItem } from '@podium/model'
-import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
 import { untracked } from 'mobx'
 import { observer } from 'mobx-react-lite'
@@ -68,6 +67,8 @@ import {
   type MobileConversationPresentation,
   MobileTranscriptSearch,
 } from '../lib/conversation-presentation'
+import { copyText } from '../lib/copy-text'
+import { selectsInPlace } from '../lib/prose-selection'
 import type { TranscriptAssetContext } from '../lib/transcript-assets'
 import {
   appendedTranscriptArrivals,
@@ -115,6 +116,7 @@ import { PendingDeliveryFailure } from './PendingDeliveryFailure'
 import { PendingFiles } from './PendingFiles'
 import { PressableScale } from './PressableScale'
 import { pendingFailure, pendingMetaLine } from './pending-delivery'
+import { QuickNote, useQuickNote } from './QuickNote'
 import { RichMarkdown, RichMarkdownInline } from './RichMarkdown'
 import { SelectTextSheet } from './SelectTextSheet'
 import { SharedFiles } from './SharedFiles'
@@ -242,14 +244,14 @@ function MessageText({
   style: object
   onRefPress?: ((ref: string) => void) | undefined
 }) {
-  // iOS selection lives in the message menu's Select Text view; selectable
-  // paragraph text would raise a second system Copy bubble on long-press.
+  // Under a finger, selection lives in the message menu's Select text view:
+  // selectable text would start a second selection on the same long press.
   return (
     <RichMarkdown
       text={text}
       textStyle={style}
       onRefPress={onRefPress}
-      selectable={Platform.OS !== 'ios'}
+      selectable={selectsInPlace()}
     />
   )
 }
@@ -348,6 +350,7 @@ function MurmurLine({
       aria-expanded={expanded === true}
       onPress={onPress}
       scaleTo={0.99}
+      hitSlop={MURMUR_SLOP}
       style={({ pressed }) => [styles.murmurLine, pressed && styles.murmurPressed]}
     >
       {line}
@@ -368,6 +371,9 @@ function MurmurLine({
     </View>
   )
 }
+
+/** The web line is 28 high; the slop makes it a 44 target in the feed's gaps. */
+const MURMUR_SLOP = Platform.OS === 'web' ? { top: 8, bottom: 8 } : undefined
 
 const disclosureGlyph = (expanded: boolean) => (
   <Icon as={expanded ? ChevronDown : ChevronRight} size={14} color={color.textMicro} />
@@ -681,7 +687,7 @@ const EnvelopeContents = observer(function EnvelopeContents({
       text={body}
       textStyle={styles.wellProse}
       onRefPress={onRefPress}
-      selectable={Platform.OS !== 'ios'}
+      selectable={selectsInPlace()}
     />
   )
   return (
@@ -1027,6 +1033,7 @@ export interface TranscriptTailState {
   label: string
   tone: 'working' | 'attention' | 'error' | 'idle'
   since?: string
+  waking?: boolean
 }
 
 function elapsedSince(since: string | undefined, now: number): string | null {
@@ -1413,6 +1420,7 @@ const TranscriptFeedRow = memo(
                 onRetry={onRetryPending}
                 onSendAgain={onSendAgainPending}
                 onDiscard={onDiscardPending}
+                onRetract={onRetractPending}
               />
             ) : (
               <View style={styles.userMetaRow}>
@@ -2224,7 +2232,8 @@ export const TranscriptList = observer(function TranscriptList({
   // THE ONE LIVE TURN LINE (C1). While the turn works and its newest settled
   // row is a tool run, that run draws the live line itself and the tail steps
   // aside, so the feed never shows the same work twice.
-  const working = tail?.tone === 'working'
+  // A tool left over from before sleep cannot own the wake's clock.
+  const working = tail?.tone === 'working' && !tail.waking
   const trailing = suffixRows.length === 0 ? rows.at(-1) : undefined
   const trailingKey = typeof trailing === 'string' ? trailing : trailing?.key
   const trailingRow =
@@ -2419,35 +2428,41 @@ export const TranscriptList = observer(function TranscriptList({
     quoteRef.current = onQuote
   }, [onQuote])
   const [selectText, setSelectText] = useState<string | null>(null)
-  const copyText = useCallback((text: string) => {
-    void Clipboard.setStringAsync(text)
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-  }, [])
+  const { note, show: showNote } = useQuickNote()
+  const copyMessage = useCallback(
+    (text: string) => {
+      const copied = copyText(text)
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+      // The iOS app answers with the haptic; a web page has none to give.
+      if (Platform.OS === 'web')
+        void copied.then((done) => showNote(done ? 'Copied' : 'Not copied. Try again.'))
+    },
+    [showNote],
+  )
   const quoteText = useCallback((text: string) => {
     quoteRef.current?.(quoteTranscriptText(text))
   }, [])
   const holdMessage = useCallback(
     (text: string, action?: MessageAction, timeLabel?: string) => {
       if (action === undefined) setActionMessage({ text, timeLabel })
-      else if (action === 'copy') copyText(text)
+      else if (action === 'copy') copyMessage(text)
       else if (action === 'quote') quoteText(text)
       else setSelectText(text)
     },
-    [copyText, quoteText],
+    [copyMessage, quoteText],
   )
 
   const messageActions = useMemo<SheetAction[]>(() => {
     if (!actionText) return []
-    const actions: SheetAction[] = [{ label: 'Copy text', onPress: () => copyText(actionText) }]
+    const actions: SheetAction[] = [{ label: 'Copy text', onPress: () => copyMessage(actionText) }]
     if (onQuote) {
       actions.push({ label: 'Quote in reply', onPress: () => quoteText(actionText) })
     }
-    // The web feed is selectable in place; native needs the text view.
-    if (Platform.OS !== 'web') {
+    if (Platform.OS !== 'web' || !selectsInPlace()) {
       actions.push({ label: 'Select text', onPress: () => setSelectText(actionText) })
     }
     return actions
-  }, [actionText, copyText, onQuote, quoteText])
+  }, [actionText, copyMessage, onQuote, quoteText])
 
   const renderTailRow = (row: Row, index: number, preceding?: readonly Row[]) => (
     <View key={row.key}>
@@ -2718,6 +2733,8 @@ export const TranscriptList = observer(function TranscriptList({
         onPress={pinToNewest}
       />
 
+      <QuickNote note={note} lift={(overlayInset ?? bottomInset) + space.md} />
+
       <ActionSheet
         visible={actionMessage !== null}
         title="Message"
@@ -2728,7 +2745,7 @@ export const TranscriptList = observer(function TranscriptList({
       <SelectTextSheet
         text={selectText}
         onClose={() => setSelectText(null)}
-        onCopy={copyText}
+        onCopy={copyMessage}
         onQuote={onQuote ? quoteText : undefined}
       />
     </View>
@@ -2809,7 +2826,7 @@ const styles = StyleSheet.create({
   },
   envelopeRef: { color: color.accentTint, textDecorationLine: 'underline' },
   contextToggle: {
-    minHeight: 28,
+    minHeight: Platform.OS === 'web' ? 44 : 28,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
@@ -3033,6 +3050,8 @@ const styles = StyleSheet.create({
     // token stays above that threshold without disabling user page zoom.
     fontSize: font.body,
     paddingVertical: 0,
+    // The bar is the field's frame, and its caret the focus mark.
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', minHeight: 44 } as object) : null),
   },
   findCount: {
     ...mono(400),
@@ -3042,8 +3061,8 @@ const styles = StyleSheet.create({
     fontSize: font.micro,
   },
   findButton: {
-    width: 32,
-    height: 36,
+    width: Platform.OS === 'web' ? 44 : 32,
+    height: Platform.OS === 'web' ? 44 : 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3079,7 +3098,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    minHeight: 24,
+    minHeight: Platform.OS === 'web' ? 28 : 24,
   },
   murmurPressed: { opacity: 0.6 },
   murmurGlyph: { width: 14, alignItems: 'center', justifyContent: 'center' },
@@ -3151,7 +3170,7 @@ const styles = StyleSheet.create({
   wellActions: { flexDirection: 'row', gap: space.sm, paddingTop: space.xs },
   // Control radius 6, 32pt tall: the board's .btn.
   wellButton: {
-    height: 32,
+    height: Platform.OS === 'web' ? 36 : 32,
     paddingHorizontal: space.md,
     borderRadius: radius.sm,
     backgroundColor: color.fill,

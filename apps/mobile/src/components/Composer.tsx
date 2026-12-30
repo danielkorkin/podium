@@ -25,9 +25,11 @@ import Reanimated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible'
+import { useLayoutMargin } from '../hooks/useLayoutMargin'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useVoiceInput, type VoiceInput } from '../hooks/useVoiceInput'
 import { onMediaPaste } from '../lib/composer-media'
+import { webHitArea } from '../lib/web-hit-area'
 import { alpha } from '../theme/mix'
 import { color, font, leading, radius, sans, space, spring } from '../theme/theme'
 import { AttachmentStrip } from './AttachmentStrip'
@@ -225,6 +227,9 @@ export function Composer({
   const voice = useVoiceInput()
   const committedText = appendDictation(text, voice.session?.finalText ?? '')
   const composedText = appendDictation(committedText, voice.session?.interimText ?? '')
+  // The browser may hold every word provisional until dictation ends (Safari
+  // does), so on the web what the field shows is what Send sends.
+  const sendText = Platform.OS === 'web' ? composedText : committedText
   const committedTextRef = useRef(committedText)
   committedTextRef.current = committedText
   const clearVoiceRef = useRef(voice.clear)
@@ -233,6 +238,7 @@ export function Composer({
   // query, and the answer does not change while a prompt is being typed.
   const hardwareKeyboard = useRef(hasHardwareKeyboard())
   const insets = useSafeAreaInsets()
+  const layoutMargin = useLayoutMargin()
   const keyboardVisible = useKeyboardVisible()
   const reduceMotion = useReduceMotion()
   const { width, fontScale } = useWindowDimensions()
@@ -248,7 +254,7 @@ export function Composer({
     !disabled &&
     !sendDisabled &&
     !uploading &&
-    (committedText.trim().length > 0 || attached.some((file) => file.state === 'ready'))
+    (sendText.trim().length > 0 || attached.some((file) => file.state === 'ready'))
 
   const height = composerFieldHeight(measured, line, maxLines)
   const scrolls = composerScrolls(measured, line, maxLines)
@@ -337,13 +343,26 @@ export function Composer({
     inputRef.current?.focus()
   }, [draftInsertion])
 
+  // Finished dictation joins the draft at once on the web: held only by the
+  // recognizer it was lost with the screen.
+  const dictated =
+    Platform.OS === 'web' && !voice.starting && !voice.listening && !voice.error
+      ? voice.session?.finalText
+      : undefined
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per finished dictation; each render has the current writer.
+  useEffect(() => {
+    if (!dictated) return
+    writeText(committedTextRef.current)
+    clearVoiceRef.current()
+  }, [dictated])
+
   useEffect(() => {
     if (disabled && (voice.starting || voice.listening)) voice.stop()
   }, [disabled, voice.listening, voice.starting, voice.stop])
 
   const send = () => {
     if (!canSend || attachments?.uploading) return
-    const trimmed = committedText.trim()
+    const trimmed = sendText.trim()
     const files = attachments?.ready() ?? []
     if (!trimmed && files.length === 0) return
     if (secret.ask()) {
@@ -452,11 +471,25 @@ export function Composer({
     voice.start()
   }
 
+  // THE WHOLE SURFACE IS THE FIELD'S TARGET. One typed line is 22 high; a tap
+  // that lands on the padding around it means the field all the same.
+  const focusFromSurface = (event: { target: EventTarget | null }) => {
+    const target = event.target as Element | null
+    if (target?.closest('[role="button"],[role="link"],a,button,textarea')) return
+    inputRef.current?.focus()
+  }
+
   return (
     <View
-      style={[styles.dock, { paddingBottom: chrome + space.sm }]}
+      style={[
+        styles.dock,
+        { paddingBottom: chrome + space.sm },
+        // On the page's own edge, in line with the messages above it.
+        Platform.OS === 'web' && { paddingHorizontal: layoutMargin },
+      ]}
       pointerEvents="box-none"
       onLayout={onLayout}
+      {...webOnly({ onClick: focusFromSurface })}
     >
       <ComposerGlass
         testID="composer-bar"
@@ -483,7 +516,11 @@ export function Composer({
           </Text>
         ) : null}
         {attachments ? (
-          <AttachmentStrip attachments={attached} onRemove={attachments.remove} />
+          <AttachmentStrip
+            attachments={attached}
+            onRemove={attachments.remove}
+            retry={attachments.retry}
+          />
         ) : null}
         {prompts && prompts.unfilled.length > 0 ? (
           <UnfilledPlaces names={prompts.unfilled} onPick={pickPlace} />
@@ -507,7 +544,12 @@ export function Composer({
             sight (2026-08-29, device). Native grows from its own content and is
             capped by `maxHeight`; react-native-web's <textarea> cannot do that,
             so it keeps the measured height (see ./composer-measure.web). */}
-        <Reanimated.View style={[styles.fieldWrap, CONTROLLED_HEIGHT ? { height } : collapseStyle]}>
+        <Reanimated.View
+          // One line of text is half a thumb. A press around it is meant for it.
+          {...webHitArea({ top: 11, bottom: 11 })}
+          {...webOnly({ onClick: () => inputRef.current?.focus() })}
+          style={[styles.fieldWrap, CONTROLLED_HEIGHT ? { height } : collapseStyle]}
+        >
           <TextInput
             ref={inputRef}
             {...composerFieldProps}
@@ -547,7 +589,7 @@ export function Composer({
             spacer is a flexing view rather than `justifyContent: space-between`
             so the row keeps its shape when one end is empty — a composer with
             no attach control must not centre its send disc. */}
-        <View style={styles.controls}>
+        <View style={styles.controls} {...webOnly({ onMouseDown: keepFocus })}>
           {leadingSlot && !stackedLeading ? (
             <View style={styles.leading}>{leadingSlot}</View>
           ) : null}
@@ -590,6 +632,13 @@ export function Composer({
     </View>
   )
 }
+
+/** DOM handlers react-native-web passes through and React Native has no name for. */
+const webOnly = (handlers: object): object => (Platform.OS === 'web' ? handlers : {})
+
+/** A browser moves focus to a pressed control, which closes the keyboard and
+ *  drops the composer under the thumb. The iOS app keeps it open; so does this. */
+const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault()
 
 /**
  * Names the field for the web shell's one-line placeholder rule [POD-1666].
@@ -717,7 +766,11 @@ function AttachButton({
       disabled={disabled}
       onPress={onPress}
       scaleTo={0.9}
-      style={({ pressed }) => [styles.control, pressed && styles.controlPressed]}
+      style={({ pressed }) => [
+        styles.control,
+        pressed && styles.controlPressed,
+        Platform.OS === 'web' && disabled && styles.controlOff,
+      ]}
     >
       <Icon as={mode === 'pick' ? Plus : ClipboardPaste} size={GLYPH} color={color.textDim} />
     </PressableScale>
@@ -931,6 +984,9 @@ const styles = StyleSheet.create({
   },
   controlPressed: {
     opacity: 0.55,
+  },
+  controlOff: {
+    opacity: 0.4,
   },
   /** The one filled shape a control is allowed: centred, and never the target. */
   controlDisc: {

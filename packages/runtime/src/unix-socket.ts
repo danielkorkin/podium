@@ -17,15 +17,14 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-/**
- * `sizeof(struct sockaddr_un.sun_path)`: 104 on macOS, 108 elsewhere.
- *
- * Some runtimes (Bun) bind a few bytes past it on macOS, but the Rust programs at
- * the other end of these sockets (podium-host, podium-tunnel, Codex) refuse to
- * bind or connect at 104, so it is the limit for every socket Podium names.
- */
+/** `sizeof(struct sockaddr_un.sun_path)` on Linux. */
+export const SUN_PATH_MAX = 108
+/** The same on macOS (POD-9269). */
+export const MACOS_SUN_PATH_MAX = 104
+
+/** `sizeof(struct sockaddr_un.sun_path)` where Podium runs; Windows binds no Unix socket. */
 export function sunPathMax(platform: NodeJS.Platform = process.platform): number {
-  return platform === 'darwin' ? 104 : 108
+  return platform === 'darwin' ? MACOS_SUN_PATH_MAX : SUN_PATH_MAX
 }
 
 /** Number of UTF-8 bytes occupied by a complete Unix socket pathname. */

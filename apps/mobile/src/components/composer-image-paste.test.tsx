@@ -312,12 +312,14 @@ describe('pasted image attachment intake', () => {
         filename: 'pasted.png',
         mimeType: 'image/png',
         dataBase64: 'cG5n',
+        pending: true,
       },
       {
         sessionId: 'paste-session',
         filename: 'pasted.heic',
         mimeType: 'image/heic',
         dataBase64: 'cG5n',
+        pending: true,
       },
     ])
     expect(screen.getByLabelText('pasted.png')).toBeTruthy()
@@ -363,8 +365,9 @@ describe('pasted image attachment intake', () => {
     ])
     expect(uploadImage).toHaveBeenCalledTimes(2)
     expect(screen.getByText('large.png is larger than 7.5 MB.')).toBeTruthy()
-    expect(screen.getByText('Could not read the clipboard image.')).toBeTruthy()
-    expect(screen.getByText('Attach up to 4 files at a time.')).toBeTruthy()
+    // Each line names its file once: several can fail together.
+    expect(screen.getByText('unreadable.heic: Could not read the clipboard image.')).toBeTruthy()
+    expect(screen.getByText('2 more files: Attach up to 4 files at a time.')).toBeTruthy()
     expect(attachments.attachments.at(-1)?.name).toBe('2 more files')
   })
 

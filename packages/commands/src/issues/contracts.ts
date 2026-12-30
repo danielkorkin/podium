@@ -58,22 +58,24 @@
 
 import {
   ArtifactUploadPacket,
+  CloudPlace,
   EffectIdField,
   IssueIdField,
   IssueStage,
   IssueType,
   isSortKey,
-  MachineIdField,
   MessageId,
   MutationIdField,
   NewIssueId,
   NewSessionId,
+  PlacementField,
   PlanMode,
   parseGitHubItemUrl,
   Revision,
   SessionIdField,
   SORT_KEY_MAX_LEN,
   StoredIssueDepType,
+  SubtaskSandbox,
   UserIdField,
 } from '@podium/model'
 import { z } from 'zod'
@@ -375,7 +377,10 @@ export const createInput = z.object({
   defaultEffort: z.string().max(4096).optional(),
   /** Agent profile by name or id (POD-6107); the default* fields go on top. */
   agentProfile: z.string().trim().min(1).max(100).optional(),
-  machineId: MachineIdField.optional(),
+  /** Where it runs: a machine's id, or `cloud` (docs/design/cloud-sandboxes.md 3.2). */
+  machineId: PlacementField.optional(),
+  /** With `cloud`: which sandbox, its size, its provider. */
+  cloud: CloudPlace.optional(),
   startNow: z.boolean(),
   /** Its first session plans before it builds (POD-120). Only with a start; not kept. */
   planMode: PlanMode.optional(),
@@ -443,7 +448,13 @@ export const updateInput = z.object({
     defaultEffort: z.string().max(4096).optional(),
     /** Agent profile by name or id (POD-6107); null clears it. */
     agentProfile: z.string().trim().min(1).max(100).nullable().optional(),
-    machineId: MachineIdField.nullable().optional(),
+    /** A machine's id, `cloud`, or null for no pin. */
+    machineId: PlacementField.nullable().optional(),
+    /** With `cloud`: which sandbox, its size, its provider. */
+    cloud: CloudPlace.optional(),
+    /** Where this task's sub-tasks run in the cloud: their own sandboxes (`task`) or this task's
+     *  (`parent`); null: not said here (docs/design/cloud-sandboxes.md 3.1). */
+    subtaskSandbox: SubtaskSandbox.nullable().optional(),
     archived: z.boolean().optional(),
     priority: z.number().int().min(0).max(4).optional(),
     type: IssueType.optional(),
@@ -553,6 +564,9 @@ export const stopInput = z.object({
   force: z.boolean().optional(),
 })
 
+/** The longest first turn an added session takes, as a new session's (`sessions.create`). */
+export const ADDED_SESSION_PROMPT_MAX = 256 * 1024
+
 export const addSessionInput = z.object({
   id: IssueIdField,
   agentKind: z.string().max(4096).optional(),
@@ -562,8 +576,12 @@ export const addSessionInput = z.object({
    *  among the credentials the acting person can use, before anything is
    *  created. A reference, never a secret. */
   credential: z.string().trim().min(1).max(200).optional(),
+  /** The new agent's first turn (POD-9317). Without one it waits for a message. */
+  prompt: z.string().min(1).max(ADDED_SESSION_PROMPT_MAX).optional(),
   /** The new session's id, minted on the device (POD-6414): spawned at most once. */
   sessionId: NewSessionId.optional(),
+  /** A retry under the same id is the same record, as `issues.start`'s (POD-9317). */
+  mutationId: z.string().max(128).pipe(MutationIdField).optional(),
 })
 
 export const addShellInput = byIssueId.extend({ sessionId: NewSessionId.optional() })

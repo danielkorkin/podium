@@ -24,6 +24,7 @@ import {
   AgentToolServerId,
   AgentToolServerName,
   AgentToolVariable,
+  AssistantConnectionId,
   CidrRange,
   ContextComposition,
   ContextDetail,
@@ -59,6 +60,7 @@ import { GitOverlapRequest } from '../messages/git-probe'
 import { HomeCredentialId } from '../messages/homes'
 import {
   ChatgptListenCommandBody,
+  CommitNameField,
   HandoffMoveId,
   HomeEnsureCommandBody,
   PeekSha,
@@ -105,6 +107,7 @@ export const SAMPLE_OVERRIDES = new Map<z.ZodTypeAny, SampleOverride>([
   // Each …IdField aliases its …Id schema, so these also cover both field exports.
   [MemberId, () => 'mem_0ujtsYcgvSTl8PAuAdqWYSMnLOv'],
   [InviteId, () => 'inv_0ujtsYcgvSTl8PAuAdqWYSMnLOv'],
+  [AssistantConnectionId, () => 'acn_0ujtsYcgvSTl8PAuAdqWYSMnLOv'],
   // `msg_` + a UUID (POD-4763): the path-derived "MessageId" fails the regex.
   [MessageId, () => 'msg_0190f2a4-7c1e-7d3a-9b5e-2f6c8d4a1e70'],
   // `cred_` + a UUID (credential management, plan Task 1): same reason.
@@ -175,6 +178,7 @@ export const SAMPLE_OVERRIDES = new Map<z.ZodTypeAny, SampleOverride>([
   [CidrRange, () => '192.168.1.0/24'],
   // A workspace peek's git object ids (POD-8073): hex, not a path-derived string.
   [PeekSha, () => '0123456789abcdef0123456789abcdef01234567'],
+  [CommitNameField, () => '0123456789abcdef0123456789abcdef01234567'],
   // A session move's id (POD-8072): `mov_` and a uuid, not a path-derived string.
   [HandoffMoveId, () => 'mov_00000000-0000-4000-8000-000000000000'],
   // What a person approved of a project's commands (POD-18): a SHA-256 in hex.

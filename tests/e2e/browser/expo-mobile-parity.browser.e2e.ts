@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { RELAY } from './_harness'
+import { newTaskPrompt, newTaskReady } from './_new-task'
+import { openPhoneTerminal, terminalText as screenText, serverCall } from './_phone-terminal'
 
 test.skip(
   ({ isMobile, browserName }) => !isMobile || browserName !== 'chromium',
@@ -20,16 +22,6 @@ async function eventCount(page: import('@playwright/test').Page): Promise<number
   return Number(matches.at(-1)?.[1] ?? 0) / 2
 }
 
-async function screenText(page: import('@playwright/test').Page): Promise<string> {
-  return page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __podium?: { screenText(): string }
-        }
-      ).__podium?.screenText() ?? '',
-  )
-}
 async function setVisualViewportHeight(
   page: import('@playwright/test').Page,
   height: number,
@@ -71,66 +63,48 @@ test('Expo New Work, task agent creation, and full terminal keyboard work end to
     ).SpeechRecognition = SpeechRecognitionFake
   })
 
-  await page.goto(`/mobile?server=${RELAY}&e2e=1`)
-  await expect(page.getByRole('button', { name: 'New work' })).toBeVisible({ timeout: 60_000 })
-
-  // The root plus opens the compact launcher with model / effort / project.
-  await page.getByRole('button', { name: 'New work' }).click()
-  await expect(page.getByText('New work', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Start in / })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Model, Auto' })).toBeVisible()
-  await page.screenshot({ path: resolve(ARTIFACTS, 'new-work-session-flow.png'), fullPage: true })
-  const launcher = page.getByRole('dialog')
-  // The sheet title is text, so a button query for "New work" finds the
-  // launcher behind the modal and opens it again. Dismiss through the real
-  // backdrop control and wait for the close animation before changing tabs.
-  await launcher.getByLabel('Close', { exact: true }).click({ position: { x: 12, y: 12 } })
-  await expect(launcher).toBeHidden()
-
-  // File a task without an initial agent, then add one from the task itself.
-  await page.getByRole('tab', { name: 'Tasks' }).click()
-  await page.getByRole('button', { name: 'New task' }).click()
-  await expect(page.getByLabel(/^Repository /).first()).toBeVisible({ timeout: 30_000 })
+  // The Work tab's plus opens New Task. File a task without an agent there, then
+  // start one from the task itself, through the sheet a person uses.
+  await page.goto(`/mobile/work?server=${RELAY}&e2e=1`)
+  await page.getByRole('button', { name: 'New work', exact: true }).click({ timeout: 60_000 })
+  await newTaskReady(page)
   const title = `Expo agent parity ${Date.now()}`
-  await page.getByLabel('Task title').fill(title)
-  await page.getByRole('button', { name: 'Agent will start now' }).click()
-  await expect(page.getByRole('button', { name: 'File without starting' })).toBeVisible()
-  await page.getByRole('button', { name: 'Create task' }).click()
-
-  await page.getByRole('button', { name: 'More actions' }).click()
-  const startAgent = page.getByRole('button', { name: 'Start an agent' })
-  await expect(startAgent).toBeVisible({ timeout: 30_000 })
+  await newTaskPrompt(page).fill(title)
+  await page.screenshot({ path: resolve(ARTIFACTS, 'new-task.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Save to backlog', exact: true }).click()
+  await expect(page).toHaveURL(/\/mobile\/issue\//, { timeout: 30_000 })
+  const issueId = decodeURIComponent(new URL(page.url()).pathname.split('/issue/')[1] ?? '')
+  expect(issueId).not.toBe('')
+  // The harness's default parent branch is a commit of the Podium checkout. This
+  // task lives in the scratch repo, whose only branch to start from is `main`.
+  await serverCall(page, 'issues.update', { id: issueId, patch: { parentBranch: 'main' } })
+  await page.getByRole('button', { name: 'Start with agent', exact: true }).click()
   await page.screenshot({ path: resolve(ARTIFACTS, 'add-agent-to-task.png'), fullPage: true })
-  await startAgent.click()
-  await expect(page.getByText(/1 session/)).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('button', { name: 'Details' }).click()
-  const sessionRow = page.getByRole('button', { name: /^Open issue-/ })
-  await expect(sessionRow).toBeVisible({ timeout: 30_000 })
-  await sessionRow.click()
-  await expect(page).toHaveURL(/\/mobile\/session\//, { timeout: 30_000 })
-  await expect(page.getByRole('button', { name: 'Open terminal' })).toBeVisible()
+  await page.getByRole('button', { name: 'Start agent', exact: true }).click({ timeout: 30_000 })
 
-  // Switch through the real UI to the terminal and wait for the real harness
-  // PTY/keyecho process. The controls below are clicked, not invoked via APIs.
-  // Expo navigation does not carry the root query onto pushed routes, so add
-  // the documented diagnostic switch to this session URL before the pane mounts.
-  await page.evaluate(() => {
-    const url = new URL(window.location.href)
-    url.searchParams.set('e2e', '1')
-    window.history.replaceState(window.history.state, '', url)
-  })
-  await page.getByRole('button', { name: 'Open terminal' }).click()
-  const terminalUrl = new URL(page.url())
-  terminalUrl.searchParams.set('e2e', '1')
-  await page.goto(terminalUrl.href)
-  await page.waitForFunction(
-    () => {
-      const api = (window as unknown as { __podium?: { screenText(): string } }).__podium
-      return /keyecho/.test(api?.screenText() ?? '')
-    },
-    undefined,
-    { timeout: 30_000 },
-  )
+  type TaskSession = {
+    sessionId: string
+    issueId?: string
+    status: string
+    spawnFailure?: string
+  }
+  let started: TaskSession | undefined
+  await expect
+    .poll(
+      async () => {
+        const rows = await serverCall<TaskSession[]>(page, 'sessions.list')
+        started = rows.find((row) => row.issueId === issueId)
+        // A failed start names its reason here instead of timing out unexplained.
+        return started?.spawnFailure ?? started?.status
+      },
+      { timeout: 60_000 },
+    )
+    .toBe('live')
+  const sessionId = (started as TaskSession | undefined)?.sessionId ?? ''
+
+  // The real harness program in a real terminal. The controls below are
+  // clicked, not invoked via APIs.
+  await openPhoneTerminal(page, sessionId)
 
   const actions = page.locator('.mobile-terminal-keyboard .key-actions:visible')
   const toolbar = page.locator('.mobile-terminal-keyboard .toolbar:visible')
@@ -197,8 +171,8 @@ test('Expo New Work, task agent creation, and full terminal keyboard work end to
 
   const dpadBox = await dpad.boundingBox()
   expect(dpadBox).not.toBeNull()
-  expect(dpadBox?.width).toBeCloseTo(40, 0)
-  expect(dpadBox?.height).toBeCloseTo(30, 0)
+  expect(dpadBox?.width).toBeCloseTo(44, 0)
+  expect(dpadBox?.height).toBeCloseTo(36, 0)
   if (!dpadBox) throw new Error('D-pad has no browser geometry')
 
   const originX = dpadBox.x + dpadBox.width / 2

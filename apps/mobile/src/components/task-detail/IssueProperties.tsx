@@ -11,6 +11,7 @@ import type { PageIssue } from '@podium/client-graph/issue-page'
 import { LOADING } from '@podium/client-graph/loading'
 import {
   IssueType,
+  issueStatusControlLabel,
   issueStatusMenuEntries,
   issueStatusValueOf,
   type SessionId,
@@ -39,6 +40,7 @@ import { PressableScale } from '../PressableScale'
 import { PriorityGlyph, StageGlyph } from '../StageGlyph'
 import { Disclosure } from './chrome'
 import { DetailText as Text } from './DetailText'
+import { WEB } from './detail-metrics'
 import { useDetailLayout } from './detail-type'
 
 /**
@@ -111,8 +113,16 @@ export const IssueProperties = observer(function IssueProperties({
   const parentTitle = parent
     ? `${issueDisplayRef(parent)}  ${'authoredTitle' in parent ? (parent as PageIssue).authoredTitle : parent.title}`
     : issue.parentId
-      ? 'Loading'
+      ? WEB && resolveEdge(issue.parentId).render !== 'issue'
+        ? 'No access'
+        : 'Loading'
       : 'None'
+
+  const commitLabel = () => {
+    if (!label.trim()) return
+    commands.addLabel(label)
+    setLabel('')
+  }
 
   return (
     <View style={styles.section}>
@@ -162,6 +172,7 @@ export const IssueProperties = observer(function IssueProperties({
                   accessibilityState={{ disabled: busy }}
                   disabled={busy}
                   onPress={() => commands.removeLabel(l)}
+                  hitSlop={{ top: 9, bottom: 9 }}
                   style={({ pressed }) => [styles.label, pressed && styles.pressed]}
                 >
                   <Text style={styles.labelText}>{l}</Text>
@@ -175,12 +186,12 @@ export const IssueProperties = observer(function IssueProperties({
                 placeholder="Add"
                 placeholderTextColor={color.textFaint}
                 returnKeyType="done"
-                onSubmitEditing={() => {
-                  commands.addLabel(label)
-                  setLabel('')
-                }}
+                onSubmitEditing={commitLabel}
+                // A phone keyboard's Done key leaves the field without a submit.
+                {...(WEB ? { onBlur: commitLabel, blurOnSubmit: false } : {})}
                 style={[
                   styles.labelField,
+                  WEB && styles.labelFieldWeb,
                   { minHeight: Math.max(32, textSize(leading(font.small))) },
                   accessibility && styles.labelFieldAccessible,
                 ]}
@@ -276,6 +287,7 @@ const KeyRow = observer(function KeyRow({
   onPress,
   first = false,
   mono: monospaced = false,
+  yieldLabel = false,
 }: {
   label: string
   value: string
@@ -283,15 +295,23 @@ const KeyRow = observer(function KeyRow({
   onPress?: () => void
   first?: boolean
   mono?: boolean
+  /** The label is content (a session's title): it wraps, and the value keeps its width. */
+  yieldLabel?: boolean
 }) {
   const { accessorySize: size, accessibility } = useDetailLayout()
   const body = (
     <>
-      <Text style={styles.kvLabel}>{label}</Text>
+      <Text
+        style={[styles.kvLabel, yieldLabel && styles.kvLabelYield]}
+        {...(yieldLabel ? { numberOfLines: 2 } : {})}
+      >
+        {label}
+      </Text>
       <Text
         numberOfLines={accessibility ? 3 : 1}
         style={[
           styles.kvValue,
+          yieldLabel && styles.kvValueKeep,
           monospaced && styles.kvMono,
           accessibility && styles.kvValueStacked,
         ]}
@@ -401,7 +421,13 @@ export const PropertyBar = observer(function PropertyBar({
   return (
     <View style={styles.bar}>
       <Chip
-        label={isClosed(issue) ? `Closed — ${issue.closedReason}` : ISSUE_STAGE_LABELS[issue.stage]}
+        label={
+          WEB
+            ? issueStatusControlLabel(issue)
+            : isClosed(issue)
+              ? `Closed — ${issue.closedReason}`
+              : ISSUE_STAGE_LABELS[issue.stage]
+        }
         accessibilityLabel={`Stage ${ISSUE_STAGE_LABELS[issue.stage]} — change`}
         onPress={onStage}
         glyph={<StageGlyph stage={issue.stage} size={size(13)} ground={color.surface} />}
@@ -464,7 +490,9 @@ export const PropertyBar = observer(function PropertyBar({
       ) : null}
       {issue.needsHuman ? (
         <View style={[styles.chip, styles.chipNeedsYou]}>
-          <Text style={[styles.chipText, styles.chipNeedsYouText]}>needs you</Text>
+          <Text style={[styles.chipText, styles.chipNeedsYouText]}>
+            {WEB ? 'Needs you' : 'needs you'}
+          </Text>
         </View>
       ) : null}
       {/* Blocked is a STATE, not a property — it has no picker, and it is here
@@ -473,7 +501,9 @@ export const PropertyBar = observer(function PropertyBar({
           that only said it two taps down would be quieter than its own row. */}
       {issue.blocked ? (
         <View style={[styles.chip, styles.chipBlocked]}>
-          <Text style={[styles.chipText, styles.chipBlockedText]}>blocked</Text>
+          <Text style={[styles.chipText, styles.chipBlockedText]}>
+            {WEB ? 'Blocked' : 'blocked'}
+          </Text>
         </View>
       ) : null}
       {trailing ? <Text style={styles.barTrailing}>{trailing}</Text> : null}
@@ -631,7 +661,8 @@ const PropertySessionRow = observer(function PropertySessionRow({
   return (
     <KeyRow
       label={sessionTitle(session)}
-      value={session.status}
+      value={WEB ? capitalize(session.status) : session.status}
+      yieldLabel={WEB}
       onPress={() => onOpenSession(session.sessionId)}
     />
   )
@@ -658,9 +689,14 @@ const styles = StyleSheet.create({
   },
   // The rows belong to the Details header: indented under it, a hairline above.
   nested: {
-    marginLeft: space.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.hairline,
+    // The web's fold body already carries the inset and the rule.
+    ...(WEB
+      ? { marginVertical: -space.md }
+      : {
+          marginLeft: space.lg,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: color.hairline,
+        }),
   },
   kv: {
     minHeight: 44,
@@ -688,6 +724,8 @@ const styles = StyleSheet.create({
     color: color.textDim,
     fontSize: font.body,
   },
+  kvLabelYield: { flexShrink: 1 },
+  kvValueKeep: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' },
   kvValueStacked: { textAlign: 'left' },
   kvMono: { ...mono(400), fontSize: font.small },
   action: {
@@ -803,6 +841,8 @@ const styles = StyleSheet.create({
     color: color.text,
     fontSize: compactInputSize,
   },
+  // Below 16px, iPhone Safari zooms the page into a focused field.
+  labelFieldWeb: { minWidth: 64, minHeight: 44, fontSize: 16 },
   labelFieldAccessible: { flexBasis: '100%', width: '100%' },
   linkRow: {
     minHeight: 44,

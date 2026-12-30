@@ -82,7 +82,7 @@ export function registerEffectExecutors(deps: EffectExecutorDeps): {
       await awaitAnswerSettled(store, rowId, timeoutMs, signal),
   })
   // Moving a session to another machine (POD-6422).
-  registerSessionHandoffEffect({ live, users: store.users, store })
+  registerSessionHandoffEffect({ services, live, users: store.users, store })
   // Going on with another agent or model from the composer (POD-127).
   registerSessionSwitchAgentEffect({ services, live, users: store.users, store })
   // Software update and server move start from effect records; the Operations engine is their

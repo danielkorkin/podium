@@ -60,6 +60,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { ADDED_SESSION_PROMPT_MAX } from '@podium/commands'
 import {
   asMutationId,
   type IssueId,
@@ -189,6 +190,8 @@ export const IssueAddSessionInput = z
     credential: z.string().trim().min(1).max(200).optional(),
     /** A shell (`issues.addShell`): no agent, no model. */
     shell: z.boolean().optional(),
+    /** The agent's first turn (`issues.addSession`'s own field); never on the feed. */
+    prompt: z.string().min(1).max(ADDED_SESSION_PROMPT_MAX).optional(),
     sessionId: NewSessionId,
   })
   .strict()
@@ -294,15 +297,49 @@ async function requireIssueMachineUse(
  * Undefined when the writer may no longer act. Shared with the artifact effects.
  */
 export async function effectWriterOf(
-  deps: Pick<IssueWorkEffectDeps, 'live' | 'users'>,
+  deps: Pick<IssueWorkEffectDeps, 'live' | 'users' | 'services'>,
   record: EffectRow,
 ): Promise<IssueCaller | undefined> {
-  const principal = await writerPrincipalNow(deps.live(), deps.users, record)
+  const principal = await writerPrincipalNow(
+    deps.live(),
+    deps.users,
+    record,
+    deps.services.assistantConnections,
+  )
   // A delegation may narrow or disappear; it cannot move an old effect to
   // another human after an account switch.
   if (principal === undefined || onBehalfOfUser(principal) !== record.createdBy) return undefined
-  return callerOf(principal)
+  const caller = callerOf(principal)
+  // The run is a second act: a task moved out of the assistant's list, or a repository taken
+  // off its policy, since it asked (its machine was offline) is refused now (POD-9275).
+  if (caller !== undefined && principal.kind === 'connection') {
+    const name = CONNECTION_WORK.get(record.kind)
+    if (name === undefined || notForConnections(record)) return undefined
+    try {
+      await guardIssueCommand(caller, commandAccess(deps.services.issues), name, defOf(name), {
+        id: record.target.id,
+      })
+    } catch (error) {
+      if (error instanceof TRPCError) return undefined
+      throw error
+    }
+  }
+  return caller
 }
+
+/** An assistant adds agents only: no shell, and no choice of the login one runs on. */
+function notForConnections(record: EffectRow): boolean {
+  if (record.kind !== ISSUE_WORK_EFFECT_KIND.addSession) return false
+  const input = IssueAddSessionInput.safeParse(record.input)
+  return !input.success || input.data.shell === true || input.data.credential !== undefined
+}
+
+/** The issue work an outside assistant may ask for (POD-9275), by record kind. */
+const CONNECTION_WORK: ReadonlyMap<string, 'start' | 'stop' | 'addSession'> = new Map([
+  [ISSUE_WORK_EFFECT_KIND.start, 'start'],
+  [ISSUE_WORK_EFFECT_KIND.addSession, 'addSession'],
+  [ISSUE_WORK_EFFECT_KIND.stop, 'stop'],
+])
 
 // ---------------------------------------------------------------------------
 // The kinds' request half (POD-8161): the issue command's own scope check on the record's issue,
@@ -317,6 +354,9 @@ const workKind = <In>(
     kind: ISSUE_WORK_EFFECT_KIND[name],
     input,
     deadlineMs: ISSUE_WORK_DEADLINE_MS,
+    ...(CONNECTION_WORK.has(ISSUE_WORK_EFFECT_KIND[name])
+      ? { servesConnections: true as const }
+      : {}),
     // A start waits for the machine the issue's rows name, as its writer would get it
     // (POD-8365); an implicit placement names none, and the line says "the machine".
     ...(USES_MACHINE.has(ISSUE_WORK_EFFECT_KIND[name])
@@ -335,6 +375,7 @@ const workKind = <In>(
         defOf(name),
         { id: target.id },
         caller,
+        name,
       )
     },
   })
@@ -440,7 +481,7 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
   const addSession: EffectExecutor<IssueAddSessionInput> = {
     kind: ISSUE_WORK_EFFECT_KIND.addSession,
     run: async (ctx) => {
-      const { shell, agentKind, forceUnknownModel, credential, sessionId } = ctx.input
+      const { shell, agentKind, forceUnknownModel, credential, prompt, sessionId } = ctx.input
       return shell === true
         ? await spawnOnce(ctx, 'addShell', { sessionId })
         : await spawnOnce(ctx, 'addSession', {
@@ -448,6 +489,7 @@ export function registerIssueWorkEffects(deps: IssueWorkEffectDeps): void {
             ...(agentKind !== undefined ? { agentKind } : {}),
             ...(forceUnknownModel !== undefined ? { forceUnknownModel } : {}),
             ...(credential !== undefined ? { credential } : {}),
+            ...(prompt !== undefined ? { prompt } : {}),
           })
     },
     recover: async (ctx) => await spawnRecover(ctx.input.sessionId),

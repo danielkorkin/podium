@@ -366,6 +366,8 @@ export interface ClaudeStreamTransport {
   /** One JSON object per line; returns an unsubscribe. */
   onLine(cb: (line: string) => void): () => void
   onExit(cb: (code: number | null, signal: string | null) => void): () => void
+  /** The channel is gone while the CLI may still run (POD-9253). */
+  onLost?(cb: (detail: string) => void): () => void
   close(): void
 }
 
@@ -545,6 +547,15 @@ export interface ClaudeStreamClient {
     callbacks: ClaudeStreamTurnCallbacks,
     options?: { userMessageUuid?: string; onTypingStarted?: () => void },
   ): ClaudeStreamTurn
+  /**
+   * Take up the turn the CLI is already running (POD-9262): its user line went
+   * out from an earlier daemon, so nothing is written and it counts as acked.
+   * `queued` names the lines the CLI holds and has not started.
+   */
+  rejoin(
+    callbacks: ClaudeStreamTurnCallbacks,
+    options: { userMessageUuid: string; queued: readonly string[] },
+  ): ClaudeStreamTurn
   answerPermission(interactionId: string, answer: ClaudePermissionAnswer): void
   /** The permission mode the CLI last said it is in; undefined before it said one. */
   readonly permissionMode: string | undefined
@@ -613,7 +624,8 @@ export function createClaudeStreamClient(
   let sessionId = ''
   let handshaken = false
   let closed = false
-  let transportExited = false
+  /** The CLI exited, or the channel to it is gone. */
+  let transportGone = false
   let initializationResponse: unknown
   let resolveReady!: (id: string) => void
   let rejectReady!: (error: Error) => void
@@ -662,6 +674,9 @@ export function createClaudeStreamClient(
         /** Lines steered into this turn (POD-7707), by lower-case uuid, until
          *  the CLI has started or dropped them. */
         steers: Map<string, SteeredLine>
+        /** Taken up in the middle of a message: its deltas have no beginning
+         *  and no name, so nothing streams until the next message starts. */
+        midMessage: boolean
         /** A `result` arrived while a steered line still waited to start: the
          *  CLI runs it as its next turn, so this one stays open. Holds the
          *  outcome that result would have settled with. */
@@ -963,7 +978,10 @@ export function createClaudeStreamClient(
           permission_suggestions?: readonly unknown[]
           tool_use_id?: string
         }
-        const interactionId = randomUUID()
+        // Named after the CLI's request, so a daemon that takes the turn over
+        // asks the same question: the person keeps one card, and it still
+        // answers (POD-9262).
+        const interactionId = requestId ? `claude-ask-${requestId}` : randomUUID()
         pendingPermissions.set(interactionId, {
           cliRequestId: typeof requestId === 'string' ? requestId : '',
           input: req.input ?? {},
@@ -1069,8 +1087,10 @@ export function createClaudeStreamClient(
       case 'stream_event': {
         const ev = (msg as { event?: { type?: string; delta?: { type?: string; text?: string } } })
           .event
+        if (turn?.midMessage && ev?.type !== 'message_start') return
         if (ev?.type === 'message_start') {
           if (turn) {
+            turn.midMessage = false
             turn.partial = ''
             turn.thinking = undefined
             // The API message id, not this stream line's own uuid: the file
@@ -1315,33 +1335,46 @@ export function createClaudeStreamClient(
     markExited = resolve
   })
   const offLine = transport.onLine(onLine)
-  const offExit = transport.onExit((code, signal) => {
-    transportExited = true
-    markExited()
-    for (const pending of pendingControls.values())
-      pending.reject(new Error('Claude control transport exited'))
+  /** Nothing more arrives: settle everything that waits on the channel. */
+  const endTransport = (why: {
+    control: string
+    interrupt: string
+    ready: string
+    turn: string
+  }) => {
+    if (transportGone) return
+    transportGone = true
+    for (const pending of pendingControls.values()) pending.reject(new Error(why.control))
     pendingControls.clear()
     offLine()
-    settleAllAcks({
-      outcome: 'unconfirmed',
-      detail: 'the Claude model host exited before it confirmed the interrupt',
-    })
+    settleAllAcks({ outcome: 'unconfirmed', detail: why.interrupt })
     denyPendingPermissions()
     if (!openTurn) {
       // A no-op once ready has settled.
-      rejectReady(
-        new HeadlessTurnFailure(
-          handshaken
-            ? 'the Claude model host process exited before it reported a session id'
-            : 'the Claude model host process exited before it initialized',
-        ),
-      )
+      rejectReady(new HeadlessTurnFailure(why.ready))
       return
     }
-    if (openTurn && !openTurn.settled) {
-      const how = signal ? `on ${signal}` : `with code ${code}`
-      failOpenTurn(`the Claude model host process exited ${how} before the turn finished`)
-    }
+    failOpenTurn(why.turn)
+  }
+  const offExit = transport.onExit((code, signal) => {
+    markExited()
+    const how = signal ? `on ${signal}` : `with code ${code}`
+    endTransport({
+      control: 'Claude control transport exited',
+      interrupt: 'the Claude model host exited before it confirmed the interrupt',
+      ready: handshaken
+        ? 'the Claude model host process exited before it reported a session id'
+        : 'the Claude model host process exited before it initialized',
+      turn: `the Claude model host process exited ${how} before the turn finished`,
+    })
+  })
+  const offLost = transport.onLost?.((detail) => {
+    endTransport({
+      control: 'Claude control transport lost',
+      interrupt: 'Podium lost its connection to Claude before the interrupt was confirmed',
+      ready: `Podium lost its connection to Claude before it was ready: ${detail}`,
+      turn: `Podium lost its connection to Claude before the turn finished: ${detail}`,
+    })
   })
 
   // The handshake goes out before any turn: the CLI answers with a
@@ -1404,71 +1437,87 @@ export function createClaudeStreamClient(
   // Like ready: a handshake the transport killed must not surface unhandled.
   handshake.catch(() => {})
 
-  return {
-    ready,
-    get conversationId() {
-      return sessionId || namedSessionId || undefined
+  /** Open the one turn. `prompt` absent: the CLI runs it already. */
+  function openStreamTurn(
+    prompt: ClaudeUserContent | undefined,
+    callbacks: ClaudeStreamTurnCallbacks,
+    options?: {
+      userMessageUuid?: string
+      onTypingStarted?: () => void
+      queued?: readonly string[]
     },
-    turn(prompt, callbacks, options) {
-      if (closed) throw new Error('the Claude stream client is closed')
-      if (openTurn && !openTurn.settled) throw new Error('a Claude stream turn is already open')
-      let resolve!: (value: ClaudeStreamTurnOutcome) => void
-      let reject!: (error: Error) => void
-      const done = new Promise<ClaudeStreamTurnOutcome>((res, rej) => {
-        resolve = res
-        reject = rej
-      })
-      // A turn that never settles must not become an unhandled rejection when
-      // the transport dies first: the exit handler above rejects it, and the
-      // owner always awaits `done` — but an owner that only interrupts still
-      // needs the silence.
-      done.catch(() => {})
-      let accept!: (value: ClaudeStreamTurnAcceptance) => void
-      let refuse!: (error: Error) => void
-      const accepted = new Promise<ClaudeStreamTurnAcceptance>((res, rej) => {
-        accept = res
-        refuse = rej
-      })
-      // Like done: an owner that never asks must not see it unhandled.
-      accepted.catch(() => {})
-      const turn: NonNullable<typeof openTurn> = {
-        callbacks,
-        uuid: (options?.userMessageUuid ?? randomUUID()).toLowerCase(),
-        accept(acceptance) {
-          if (turn.acceptance) return
-          turn.acceptance = acceptance
-          accept(acceptance)
-        },
-        refuse(error) {
-          if (turn.acceptance) return
-          // Settled for good: a late ack for a turn already over is no receipt.
-          turn.acceptance = { uuid: turn.uuid, duplicate: false }
-          // A line never written is a proven "no"; one written may be in the
-          // transcript whatever ended the turn, and stays unproven (POD-4839).
-          refuse(turn.lineWritten ? error : markNeverSent(error))
-        },
-        lineWritten: false,
-        output: '',
-        partial: '',
-        partialMessageId: '',
-        textRecordUuid: '',
-        timedOut: false,
-        interruptRequested: false,
-        settled: false,
-        resolve,
-        reject,
-        steers: new Map(),
+  ): ClaudeStreamTurn {
+    if (closed) throw new Error('the Claude stream client is closed')
+    if (transportGone) throw new Error('the connection to Claude is gone')
+    if (openTurn && !openTurn.settled) throw new Error('a Claude stream turn is already open')
+    let resolve!: (value: ClaudeStreamTurnOutcome) => void
+    let reject!: (error: Error) => void
+    const done = new Promise<ClaudeStreamTurnOutcome>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    // A turn that never settles must not become an unhandled rejection when
+    // the transport dies first: the exit handler above rejects it, and the
+    // owner always awaits `done` — but an owner that only interrupts still
+    // needs the silence.
+    done.catch(() => {})
+    let accept!: (value: ClaudeStreamTurnAcceptance) => void
+    let refuse!: (error: Error) => void
+    const accepted = new Promise<ClaudeStreamTurnAcceptance>((res, rej) => {
+      accept = res
+      refuse = rej
+    })
+    // Like done: an owner that never asks must not see it unhandled.
+    accepted.catch(() => {})
+    const turn: NonNullable<typeof openTurn> = {
+      callbacks,
+      uuid: (options?.userMessageUuid ?? randomUUID()).toLowerCase(),
+      accept(acceptance) {
+        if (turn.acceptance) return
+        turn.acceptance = acceptance
+        accept(acceptance)
+      },
+      refuse(error) {
+        if (turn.acceptance) return
+        // Settled for good: a late ack for a turn already over is no receipt.
+        turn.acceptance = { uuid: turn.uuid, duplicate: false }
+        // A line never written is a proven "no"; one written may be in the
+        // transcript whatever ended the turn, and stays unproven (POD-4839).
+        refuse(turn.lineWritten ? error : markNeverSent(error))
+      },
+      lineWritten: false,
+      output: '',
+      partial: '',
+      partialMessageId: '',
+      textRecordUuid: '',
+      timedOut: false,
+      interruptRequested: false,
+      settled: false,
+      resolve,
+      reject,
+      steers: new Map(),
+      midMessage: prompt === undefined,
+    }
+    if (spec.timeoutMs !== undefined) {
+      turn.timer = setTimeout(() => {
+        const current = openTurn
+        if (!current || current.settled) return
+        current.timedOut = true
+        sendInterrupt()
+      }, spec.timeoutMs)
+      turn.timer.unref?.()
+    }
+    openTurn = turn
+    if (prompt === undefined) {
+      turn.lineWritten = true
+      turn.accept({ uuid: turn.uuid, duplicate: false })
+      for (const id of options?.queued ?? []) {
+        // Their senders went with the earlier daemon: nobody waits for an ack.
+        if (id !== turn.uuid)
+          turn.steers.set(id, { state: 'queued', accept: () => {}, refuse: () => {} })
       }
-      if (spec.timeoutMs !== undefined) {
-        turn.timer = setTimeout(() => {
-          const current = openTurn
-          if (!current || current.settled) return
-          current.timedOut = true
-          sendInterrupt()
-        }, spec.timeoutMs)
-        turn.timer.unref?.()
-      }
-      openTurn = turn
+      callbacks.emit({ kind: 'status', status: 'running' })
+    } else {
       callbacks.emit({ kind: 'status', status: 'starting' })
       // The first turn waits for the handshake: a user line before the
       // initialize answer would race the CLI's setup.
@@ -1489,78 +1538,87 @@ export function createClaudeStreamClient(
             reject(failure)
           }
         })
-      const requestInterruptFor = (requestId: string): Promise<ClaudeStreamInterruptAck> => {
-        const answered = new Promise<ClaudeStreamInterruptAck>((res) => {
-          pendingAcks.set(requestId, res)
+    }
+    const requestInterruptFor = (requestId: string): Promise<ClaudeStreamInterruptAck> => {
+      const answered = new Promise<ClaudeStreamInterruptAck>((res) => {
+        pendingAcks.set(requestId, res)
+      })
+      const deadline = setTimeout(() => {
+        const resolveAck = pendingAcks.get(requestId)
+        if (resolveAck) {
+          pendingAcks.delete(requestId)
+          resolveAck({
+            outcome: 'unconfirmed',
+            detail: 'the Claude model host did not confirm the interrupt in time',
+          })
+        }
+      }, CLAUDE_STREAM_INTERRUPT_ACK_MS)
+      deadline.unref?.()
+      turn.interruptRequested = true
+      sendInterrupt(requestId)
+      return answered
+        .then((ack) => {
+          if (ack.outcome === 'rejected') turn.interruptRequested = false
+          return ack
         })
-        const deadline = setTimeout(() => {
-          const resolveAck = pendingAcks.get(requestId)
-          if (resolveAck) {
-            pendingAcks.delete(requestId)
-            resolveAck({
-              outcome: 'unconfirmed',
-              detail: 'the Claude model host did not confirm the interrupt in time',
-            })
-          }
-        }, CLAUDE_STREAM_INTERRUPT_ACK_MS)
-        deadline.unref?.()
+        .finally(() => clearTimeout(deadline))
+    }
+    return {
+      done,
+      accepted,
+      interrupt: () => {
         turn.interruptRequested = true
-        sendInterrupt(requestId)
-        return answered
-          .then((ack) => {
-            if (ack.outcome === 'rejected') turn.interruptRequested = false
-            return ack
+        sendInterrupt()
+      },
+      steer(steerPrompt, steerOptions) {
+        const id = steerOptions.userMessageUuid.toLowerCase()
+        if (
+          closed ||
+          turn.settled ||
+          openTurn !== turn ||
+          !turn.lineWritten ||
+          turn.acceptance === undefined ||
+          turn.acceptance.duplicate ||
+          id === turn.uuid ||
+          turn.steers.has(id)
+        ) {
+          return Promise.reject(
+            markNeverSent(new HeadlessTurnFailure('no open Claude turn to steer')),
+          )
+        }
+        return new Promise<ClaudeStreamTurnAcceptance>((resolveSteer, rejectSteer) => {
+          let acceptance: ClaudeStreamTurnAcceptance | undefined
+          turn.steers.set(id, {
+            state: 'written',
+            accept(duplicate) {
+              if (acceptance) return
+              acceptance = { uuid: id, duplicate }
+              resolveSteer(acceptance)
+            },
+            refuse(error) {
+              if (acceptance) return
+              acceptance = { uuid: id, duplicate: false }
+              // Written, so never a proven "no" (POD-4839).
+              rejectSteer(error)
+            },
           })
-          .finally(() => clearTimeout(deadline))
-      }
-      return {
-        done,
-        accepted,
-        interrupt: () => {
-          turn.interruptRequested = true
-          sendInterrupt()
-        },
-        steer(steerPrompt, steerOptions) {
-          const id = steerOptions.userMessageUuid.toLowerCase()
-          if (
-            closed ||
-            turn.settled ||
-            openTurn !== turn ||
-            !turn.lineWritten ||
-            turn.acceptance === undefined ||
-            turn.acceptance.duplicate ||
-            id === turn.uuid ||
-            turn.steers.has(id)
-          ) {
-            return Promise.reject(
-              markNeverSent(new HeadlessTurnFailure('no open Claude turn to steer')),
-            )
-          }
-          return new Promise<ClaudeStreamTurnAcceptance>((resolveSteer, rejectSteer) => {
-            let acceptance: ClaudeStreamTurnAcceptance | undefined
-            turn.steers.set(id, {
-              state: 'written',
-              accept(duplicate) {
-                if (acceptance) return
-                acceptance = { uuid: id, duplicate }
-                resolveSteer(acceptance)
-              },
-              refuse(error) {
-                if (acceptance) return
-                acceptance = { uuid: id, duplicate: false }
-                // Written, so never a proven "no" (POD-4839).
-                rejectSteer(error)
-              },
-            })
-            steerOptions.onTypingStarted?.()
-            writeLine(userMessageLine(steerPrompt, id))
-          })
-        },
-        requestInterrupt: () => requestInterruptFor(randomUUID()),
-        answerPermission,
-        exited,
-      }
+          steerOptions.onTypingStarted?.()
+          writeLine(userMessageLine(steerPrompt, id))
+        })
+      },
+      requestInterrupt: () => requestInterruptFor(randomUUID()),
+      answerPermission,
+      exited,
+    }
+  }
+
+  return {
+    ready,
+    get conversationId() {
+      return sessionId || namedSessionId || undefined
     },
+    turn: (prompt, callbacks, options) => openStreamTurn(prompt, callbacks, options),
+    rejoin: (callbacks, options) => openStreamTurn(undefined, callbacks, options),
     async request(operation, options) {
       if (
         !Number.isInteger(options.timeoutMs) ||
@@ -1568,7 +1626,7 @@ export function createClaudeStreamClient(
         options.timeoutMs > 60_000
       )
         throw new Error('Control read requires a bounded positive timeout')
-      if (closed || transportExited || options.signal?.aborted)
+      if (closed || transportGone || options.signal?.aborted)
         throw new Error('Control read cancelled or transport closed')
       const requestId = randomUUID()
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -1589,7 +1647,7 @@ export function createClaudeStreamClient(
           }, options.timeoutMs)
           void handshake.then(() => {
             if (!active) return
-            if (closed || transportExited || options.signal?.aborted) {
+            if (closed || transportGone || options.signal?.aborted) {
               reject(new Error('Control read cancelled or transport closed'))
               return
             }
@@ -1631,6 +1689,7 @@ export function createClaudeStreamClient(
       pendingControls.clear()
       offLine()
       offExit()
+      offLost?.()
       denyPendingPermissions()
       settleAllAcks({
         outcome: 'unconfirmed',

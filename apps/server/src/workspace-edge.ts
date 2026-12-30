@@ -11,14 +11,16 @@
  * 2. A hosted process takes the workspace by id: `Podium-Workspace-Id`, `?workspace=<id>`,
  *    the `/files/artifact/workspace/<id>/` and `/desktop-stream/workspace/<id>/` paths. The
  *    client apps send a slug in `Podium-Workspace` when they have no id: a hosted `api` process
- *    resolves it, and a `?workspace=` value that is not an id, through the hosted edition
- *    (`resolveSlug`, POD-9106). A process without that lookup (machine, Sync) refuses a request
- *    that still carries `Podium-Workspace` with `400 workspace_selector_invalid`: live dials
+ *    resolves it, and a `?workspace=` value or an artifact path segment that is not an id,
+ *    through the hosted edition (`resolveSlug`, POD-9106). A process without that lookup
+ *    (machine, Sync) refuses a request that still carries `Podium-Workspace` with `400 workspace_selector_invalid`: live dials
  *    and `/feed` carry the id the live directory answered. Every selector present must name
  *    the same workspace, else `workspace_selector_conflict`.
  * 3. On hosted the edge checks every member and signed-in row, including plugin rows.
  *    For a cold workspace a shared identity core can refuse an outsider before the load.
  *    Unknown and inaccessible workspaces both answer 404 workspace_not_found.
+ *    A `token` row is the exception to 2 and 3: its route verifies the token, and the token
+ *    alone names the workspace.
  * 4. A bound request holds the process's data composition. Its memberOfRequest verifies the
  *    sign-in and the workspace's own active member row. The route and the socket upgrade
  *    reuse that resolution for the member fence, renewal and the caller's principal.
@@ -77,9 +79,12 @@ const log = createLogger('server:workspace-edge')
  *   workspace (a password, an invitation, a pairing code, a machine key, an
  *   MCP thread token). A non-member must reach it, so the edge checks no
  *   membership.
+ * - `token`: bound to the workspace the route's own verified token names
+ *   ({@link WorkspaceEdgeOptions.tokenWorkspace}). The edge reads no selector
+ *   and no sign-in for it; a server without the route answers 404.
  * - `unbound`: belongs to no workspace.
  */
-export type EntryBinding = 'member' | 'signed-in' | 'credential' | 'unbound'
+export type EntryBinding = 'member' | 'signed-in' | 'credential' | 'token' | 'unbound'
 
 export interface EntryPoint {
   /**
@@ -287,6 +292,12 @@ export const WORKSPACE_ENTRY_POINTS: readonly EntryPoint[] = [
   },
   {
     transport: 'http',
+    path: '/assistant/mcp',
+    binding: 'token',
+    why: "outside assistants (POD-9276): the workspace is the one the verified access token's `podium_ws` names, never a selector's; the route then reads the token's connection and its member there on every call",
+  },
+  {
+    transport: 'http',
     path: '/machine-upload/',
     binding: 'credential',
     why: "a daemon's uploads (POD-9060); the machine upload token is signed with the bound workspace's key and names its machine",
@@ -475,7 +486,10 @@ export function routedPath(request: Request): string {
 export const WORKSPACE_ID_HEADER = 'Podium-Workspace-Id'
 export const WORKSPACE_HEADER = 'Podium-Workspace'
 export const WORKSPACE_QUERY = 'workspace'
-/** A hosted workspace id (a registry KSUID); any other `?workspace=` value is a slug (POD-9106). */
+/**
+ * A hosted workspace id (a registry KSUID). Any other `?workspace=` value or artifact path
+ * segment is a slug (POD-9106, POD-9421).
+ */
 export const WORKSPACE_ID_SHAPE = /^ws_[0-9A-Za-z]{27}$/
 const ARTIFACT_WORKSPACE_PREFIX = '/files/artifact/workspace/'
 
@@ -566,7 +580,17 @@ export interface EdgeHost<C extends EdgeComposition> {
   acquire(id: WorkspaceId, why: 'request'): Promise<WorkspaceHold<C>>
 }
 
+/**
+ * What a `token` route answers the edge (POD-9276): the workspace its verified token names, and
+ * how the route tells its caller that the host will not hold that workspace.
+ */
+export interface TokenNamedWorkspace {
+  readonly workspaceId: WorkspaceId
+  refused(code: HostRefusal['code']): Response
+}
+
 export type EdgeRefusalCode =
+  | 'not_found'
   | 'workspace_deleted'
   | 'workspace_required'
   | 'workspace_selector_invalid'
@@ -643,6 +667,7 @@ export function entryPrincipal(entry: EntryPoint): LogPrincipal | undefined {
     return 'daemon'
   if (entry.path === '/operator/') return 'operator'
   if (entry.path === '/mcp') return 'agent'
+  if (entry.path === '/assistant/mcp') return 'assistant'
   return entry.binding === 'member' || entry.binding === 'signed-in' ? 'member' : undefined
 }
 
@@ -708,6 +733,12 @@ export interface WorkspaceEdgeOptions<C extends EdgeComposition = EdgeCompositio
     workspaceId: WorkspaceId,
   ) => Promise<Response | undefined>
   /**
+   * THE WORKSPACE OF A `token` ENTRY POINT (POD-9276): the route's own check of the request's
+   * token, which names the workspace, or the route's answer to a request it refuses. Absent: the
+   * server does not serve the route, and answers 404.
+   */
+  readonly tokenWorkspace?: (request: Request) => Promise<TokenNamedWorkspace | Response>
+  /**
    * Answers a refusal or a shared-identity status response of the HTTP middleware. The server
    * passes its CORS handling here, so a cross-origin client can read the response.
    * Absent: plain JSON.
@@ -723,9 +754,9 @@ export interface WorkspaceEdgeOptions<C extends EdgeComposition = EdgeCompositio
   readonly pluginEntryPoints?: readonly EntryPoint[]
   /**
    * A WORKSPACE SLUG TO ITS ID (POD-9106; design POD-9105 section 8): a hosted `api` process
-   * resolves the slug of `Podium-Workspace`, and a `?workspace=` value that is not an id, through
-   * the hosted edition (its `workspaces` and `workspace_slug_history`). Undefined for an unknown
-   * slug. Absent (a machine or Sync process, a self-hosted server): by id only, as before.
+   * resolves the slug of `Podium-Workspace`, and a `?workspace=` value or an artifact path
+   * segment that is not an id, through the hosted edition (its `workspaces` and
+   * `workspace_slug_history`). Undefined for an unknown slug. Absent (a machine or Sync process, a self-hosted server): by id only, as before.
    */
   readonly resolveSlug?: (slug: string, request: Request) => Promise<WorkspaceId | undefined>
   /**
@@ -776,6 +807,8 @@ export interface WorkspaceEdge {
 const bindings = new WeakMap<Request, ServedWorkspace>()
 const compositions = new WeakMap<Request, EdgeComposition>()
 const requestHolds = new WeakMap<Request, (options?: { linger?: boolean }) => void>()
+/** The slug an artifact path named, once the edge resolved it to the workspace it binds. */
+const artifactPathSlugs = new WeakMap<Request, string>()
 
 /**
  * THE WORKSPACE A REQUEST IS BOUND TO, by id. Throws for a request the edge did not bind:
@@ -789,6 +822,14 @@ export function boundWorkspaceOf(request: Request): WorkspaceId {
     )
   }
   return bound.id
+}
+
+/**
+ * Whether an artifact path's workspace segment names the workspace the request is bound to: by
+ * its id, or by the slug the edge resolved to it (POD-9421).
+ */
+export function artifactPathNamesBoundWorkspace(request: Request, segment: string): boolean {
+  return segment === boundWorkspaceOf(request) || segment === artifactPathSlugs.get(request)
 }
 
 /** The bound workspace's id, or undefined for an unbound request. */
@@ -947,13 +988,7 @@ export function createWorkspaceEdge<C extends EdgeComposition = EdgeComposition>
       }
     }
     try {
-      const held = loaded ?? (await host.acquire(id, 'request'))
-      const composition = held.workspace
-      return {
-        workspace: { id: composition.id, slug: null, memberOfRequest: composition.memberOfRequest },
-        composition,
-        release: (options) => held.release(options),
-      }
+      return heldFor(loaded ?? (await host.acquire(id, 'request')))
     } catch (error) {
       if (
         error instanceof HostRefusal &&
@@ -1022,6 +1057,32 @@ export function createWorkspaceEdge<C extends EdgeComposition = EdgeComposition>
     return WORKSPACE_NOT_FOUND
   }
 
+  const heldFor = (held: WorkspaceHold<C>): Found => {
+    const composition = held.workspace
+    return {
+      workspace: { id: composition.id, slug: null, memberOfRequest: composition.memberOfRequest },
+      composition,
+      release: (options) => held.release(options),
+    }
+  }
+
+  /** The workspace the route's verified token names, held; whatever else the request says. */
+  const workspaceOfToken = async (request: Request): Promise<Found> => {
+    const named = await options.tokenWorkspace?.(request)
+    if (named === undefined) return { refusal: refusal(404, 'not_found', 'Not found.') }
+    if (named instanceof Response) return { answer: named }
+    try {
+      return heldFor(
+        host.holdLoaded?.(named.workspaceId, 'request') ??
+          (await host.acquire(named.workspaceId, 'request')),
+      )
+    } catch (error) {
+      if (error instanceof HostRefusal) return { answer: named.refused(error.code) }
+      log.warn('the workspace of a token could not be held', { err: error })
+      return { answer: named.refused('workspace_unavailable') }
+    }
+  }
+
   const workspaceOfSelectors = async (request: Request, entry: EntryPoint): Promise<Found> => {
     // Self-hosted: the one workspace; a selector, if any, was an outer router's.
     if (mode === 'self-hosted') {
@@ -1044,7 +1105,9 @@ export function createWorkspaceEdge<C extends EdgeComposition = EdgeComposition>
       const resolveSlug = options.resolveSlug
       const isSlug = (selector: WorkspaceSelector) =>
         selector.source === 'header' ||
-        (selector.source === 'query' && !WORKSPACE_ID_SHAPE.test(selector.value))
+        // The web app builds both from the slug in its own address.
+        ((selector.source === 'query' || selector.source === 'artifact-path') &&
+          !WORKSPACE_ID_SHAPE.test(selector.value))
       const ids = new Map<string, WorkspaceId | undefined>()
       try {
         for (const selector of selectors)
@@ -1065,6 +1128,7 @@ export function createWorkspaceEdge<C extends EdgeComposition = EdgeComposition>
       selectors = selectors.map((selector): WorkspaceSelector => {
         if (!isSlug(selector)) return selector
         const value = ids.get(selector.value) as string
+        if (selector.source === 'artifact-path') artifactPathSlugs.set(request, selector.value)
         return selector.source === 'header'
           ? { source: 'id-header', value }
           : { ...selector, value }
@@ -1121,13 +1185,18 @@ export function createWorkspaceEdge<C extends EdgeComposition = EdgeComposition>
     if (entry.binding === 'unbound' || (request.method === 'OPTIONS' && !upgrade)) {
       return { kind: 'unbound', entry }
     }
-    const found = await workspaceOfSelectors(request, entry)
+    const found =
+      entry.binding === 'token'
+        ? await workspaceOfToken(request)
+        : await workspaceOfSelectors(request, entry)
     if ('refusal' in found) return { kind: 'refused', entry, refusal: found.refusal }
     if ('answer' in found) return { kind: 'answered', entry, answer: found.answer }
     if ('suspended' in found) return { kind: 'suspended', entry, ...found.suspended }
     bindings.set(request, found.workspace)
     if (found.composition) compositions.set(request, found.composition)
     if (found.release) requestHolds.set(request, found.release)
+    // The token is the caller's credential: no sign-in is read, and the route decides.
+    if (entry.binding === 'token') return { kind: 'bound', entry, workspace: found.workspace }
     if (mode === 'hosted') {
       // The first resolution reads the member row. Keep that read under the
       // request's workspace and HTTP query tags, as it was in the route guard.

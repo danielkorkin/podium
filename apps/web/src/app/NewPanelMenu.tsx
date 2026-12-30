@@ -38,6 +38,8 @@ import {
   useOpenArtifactsTab,
 } from '@/features/files/artifacts-tab'
 import { FileTypeIcon } from '@/features/files/file-icon'
+import { CloudChoices } from '@/features/machines/CloudChoices'
+import { useCloudPicker } from '@/features/machines/cloud-place'
 import { isPreviewTab, useOpenPreviewTab } from '@/features/preview/preview-tab'
 import { SetupAgentsMenuItem } from '@/features/setup-agents/setup-agents-menu-item'
 import { agentLabel, agentMachineStatus, CapabilityAgentItem } from '@/lib/agent-capability'
@@ -190,11 +192,13 @@ const NewPanelMenuBody = observer(function NewPanelMenuBody({
     ...repoView.machines.map((m) => m.machineId),
   ])
 
+  const cloud = useCloudPicker()
   function create(
     agentKind: AgentKind,
     machineId?: MachineId,
     requestedDriverId?: string,
     credentialId?: CredentialId | null,
+    inCloud = false,
   ) {
     const cwd = cwdFor(machineId)
     // A concrete driver id is an explicit per-session selection (the
@@ -211,7 +215,7 @@ const NewPanelMenuBody = observer(function NewPanelMenuBody({
         path: cwd,
         repoPath: repoView.path,
         ...(worktree.repoId ? { repoId: worktree.repoId } : {}),
-        ...(machineId ? { machineId } : {}),
+        ...(inCloud ? { cloud: cloud.place } : machineId ? { machineId } : {}),
       },
       ...(issueId ? { issueId } : {}),
       ...(requestedDriverId !== undefined ? { requestedDriverId } : {}),
@@ -268,12 +272,31 @@ const NewPanelMenuBody = observer(function NewPanelMenuBody({
     />
   )
 
+  const cloudChoices = (
+    <CloudChoices
+      picker={cloud}
+      adding={!!issueId}
+      agents={menuAgents.map(({ kind, label, Icon }) => (
+        <CapabilityAgentItem
+          key={kind}
+          label={label}
+          icon={<Icon className={MENU_GLYPH} aria-hidden="true" />}
+          status={cloud.status(kind)}
+          onSelect={() => {
+            cloud.select(cloud.place)
+            create(kind, undefined, undefined, undefined, true)
+          }}
+        />
+      ))}
+    />
+  )
   // Single-machine (or no machines yet): no Machines region to choose between.
   if (machines.length <= 1) {
     const machine = machines[0]
     return (
       <DropdownMenuContent align="end" className="flex w-[248px] max-w-[calc(100vw-24px)] flex-col">
         {header}
+        {cloudChoices}
         {menuAgents.map(({ kind, label, Icon }) => {
           return (
             <CapabilityAgentItem
@@ -339,6 +362,7 @@ const NewPanelMenuBody = observer(function NewPanelMenuBody({
 
       {/* 2. Machines section */}
       <div className={MENU_SECTION}>MACHINES</div>
+      {cloudChoices}
       <TooltipProvider>
         {repoMachines.map((machine) => {
           const isEligible = eligibleIds.has(machine.id)

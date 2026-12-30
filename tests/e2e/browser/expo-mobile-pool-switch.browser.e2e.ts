@@ -11,12 +11,13 @@ test.use({ serviceWorkers: 'block' })
 async function launch(page: Page, override = '') {
   const chunks: string[] = []
   const track = (request: import('@playwright/test').Request) => {
-    if (/\/runtime-pool-[^/]*\.js$/.test(new URL(request.url()).pathname))
+    // The pool's own code is in the app's bundle; attaching one asks for this file.
+    if (/\/mobile-screens-[^/]*\.js$/.test(new URL(request.url()).pathname))
       chunks.push(request.url())
   }
   page.on('request', track)
   try {
-    await page.goto(`/mobile/settings?server=${RELAY}${override}`, {
+    await page.goto(`/mobile/settings/version?server=${RELAY}${override}`, {
       waitUntil: 'domcontentloaded',
     })
     await expect(page.getByText('Sync cursor')).toBeVisible({ timeout: 60_000 })

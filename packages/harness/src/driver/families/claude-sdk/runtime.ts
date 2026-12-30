@@ -1,3 +1,4 @@
+import { createLogger } from '@podium/logger'
 import {
   type AgentRuntimeState,
   formatAgentError,
@@ -81,6 +82,8 @@ import {
   exitPlanText,
 } from './tool-asks.js'
 import { claudeTranscriptReceipts } from './transcript-receipt.js'
+
+const log = createLogger('harness:claude-sdk-runtime')
 
 const RECEIPT_WATCH_MS = 120_000
 
@@ -200,6 +203,40 @@ export interface ClaudeSdkStreamPosition {
   /** The life's observer generation: the gate admits exactly the next one. */
   observerGeneration: number
   bindingVersion: number
+  /** The turn that was open, while one was (POD-9262), which the next daemon
+   *  life takes up again: the uuid of its user line, and when it started, which
+   *  is the name a Stop knows the turn by. */
+  openTurn?: ClaudeSdkOpenTurn
+}
+
+export interface ClaudeSdkOpenTurn {
+  line: string
+  startedAt?: string
+}
+
+/** What a turn reports while it runs. */
+export interface ClaudeSdkTurnCallbacks {
+  onPartialText(text: string, itemHint?: string): void
+  /** The model's thinking as it streams (POD-9068). */
+  onThinking?(step: ClaudeStreamThinking): void
+  onPermission(request: ClaudeSdkPermissionRequest): void
+  /** The CLI's summary of a step's calls, after their results. */
+  onToolSummary?(summary: ClaudeSdkToolSummary): void
+  /** The permission mode the CLI says it is in (POD-6858 §4.8). */
+  onMode?(mode: string): void
+}
+
+/** A turn taken up from an earlier daemon. Nothing it says arrives before
+ *  `begin`, so its owner can open the turn first. */
+export interface ClaudeSdkRejoinedTurn extends ClaudeSdkTurnHandle {
+  begin(): void
+}
+
+/** A session file being followed, or looked for: {@link ClaudeSdkRuntimeHost.watchTranscript}. */
+export interface ClaudeSdkTranscriptWatch {
+  stop(): void
+  /** A turn started or ended: a file that was missing may be there now. */
+  look(): void
 }
 
 /** Process and native-transcript operations owned by the daemon. */
@@ -242,27 +279,34 @@ export interface ClaudeSdkRuntimeHost {
   /** Land an attachment's bytes on the session's machine (POD-6093): the
    *  daemon's one staging tree, which `send()` reads the images back from. */
   stageAttachment: AttachmentStager
-  startTurn(input: {
-    sessionId: SessionId
-    spec: SessionSpec
-    turn: TurnInput
-    resumeValue: string
-    newConversation: boolean
-    /** The uuid the CLI records this user turn under, and so the id of its
-     *  history entry (POD-4774): derived from the message id (POD-4836). */
-    userMessageUuid: string
-    onTypingStarted?: SendOptions['onTypingStarted']
-    /** The plan mode this turn runs in (POD-120); undefined when nobody ever chose one. */
-    planMode?: PlanModeChoice
-    onPartialText(text: string, itemHint?: string): void
-    /** The model's thinking as it streams (POD-9068). */
-    onThinking?(step: ClaudeStreamThinking): void
-    onPermission(request: ClaudeSdkPermissionRequest): void
-    /** The CLI's summary of a step's calls, after their results. */
-    onToolSummary?(summary: ClaudeSdkToolSummary): void
-    /** The permission mode the CLI says it is in (POD-6858 §4.8). */
-    onMode?(mode: string): void
-  }): ClaudeSdkTurnHandle
+  startTurn(
+    input: ClaudeSdkTurnCallbacks & {
+      sessionId: SessionId
+      spec: SessionSpec
+      turn: TurnInput
+      resumeValue: string
+      newConversation: boolean
+      /** The uuid the CLI records this user turn under, and so the id of its
+       *  history entry (POD-4774): derived from the message id (POD-4836). */
+      userMessageUuid: string
+      onTypingStarted?: SendOptions['onTypingStarted']
+      /** The plan mode this turn runs in (POD-120); undefined when nobody ever chose one. */
+      planMode?: PlanModeChoice
+    },
+  ): ClaudeSdkTurnHandle
+  /**
+   * Take up the turn a surviving engine was running for an earlier daemon
+   * (POD-9262). `undefined` when no engine survived. Absent = this host's
+   * engines never outlive it.
+   */
+  rejoinTurn?(
+    input: ClaudeSdkTurnCallbacks & {
+      sessionId: SessionId
+      spec: SessionSpec
+      resumeValue: string
+      userMessageUuid: string
+    },
+  ): Promise<ClaudeSdkRejoinedTurn | undefined>
   /**
    * THE SESSION FILE, TAILED (POD-6280): the Store's tail of the Claude session
    * file, its items stamped with the cursors a read gives them. `from: 'end'`
@@ -276,16 +320,37 @@ export interface ClaudeSdkRuntimeHost {
    * disagreed the chat kept both, and every Claude SDK reply showed twice. One
    * reader means one identity, by construction (ADR 10 Decision B). Absent
    * (tests that never read a file): the conversation has no live items.
+   *
+   * The file may be missing: a new conversation's is written by its first turn, and Claude Code
+   * deletes one after 30 days (`cleanupPeriodDays`) while its session lives on. Only a turn
+   * writes it, so the driver says when one starts and ends (`look`) and whether one runs
+   * (`turnOpen`); a host never searches for the file of an idle session (POD-9290).
    */
   watchTranscript?(
-    input: { sessionId: SessionId; workdir: string; resumeValue: string; from: 'start' | 'end' },
+    input: {
+      sessionId: SessionId
+      workdir: string
+      resumeValue: string
+      from: 'start' | 'end'
+      turnOpen(): boolean
+    },
     onItems: (items: readonly TranscriptItem[]) => void,
     onContextPayload?: (
       payload: unknown,
       source: { at?: string; cursor: ProviderCursor; provenance: ObservationProvenance },
     ) => void,
     onContextReset?: () => void,
-  ): () => void
+  ): ClaudeSdkTranscriptWatch
+  /**
+   * Why Claude cannot resume this conversation, in a person's words, when its file is gone;
+   * undefined when it can. A model or effort change ends the engine and resumes the conversation
+   * in a new one, so it asks first (POD-9290). Absent: every conversation can be resumed.
+   */
+  conversationGone?(input: {
+    sessionId: SessionId
+    workdir: string
+    resumeValue: string
+  }): Promise<string | undefined>
   readTranscript(input: {
     sessionId: SessionId
     workdir: string
@@ -319,6 +384,9 @@ export interface ClaudeSdkRuntimeHost {
    * later resume (or a daemon-restart adopt) rebinds by label.
    */
   stopEngine?(sessionId: SessionId, retire: boolean): Promise<void> | void
+  /** Whether the CLI is at work with no turn open: a background task, or a run it started itself
+   *  (POD-9322). `undefined` when its output could not be read. */
+  workBeyondTurn?(sessionId: SessionId): Promise<boolean | undefined>
   /** Drop every engine hold WITHOUT ending engines (daemon shutdown): the
    *  host owns them now, and the journals stay so the next generation adopts
    *  the survivors. */
@@ -352,6 +420,9 @@ interface SessionCore {
   seq: number
   turnEpoch: number
   turnOpen: boolean
+  /** The uuid of the open turn's user line. Survives this runtime's shutdown in
+   *  the stream position, because the CLI's turn does too (POD-9262). */
+  turnLine?: string
   /** A user line is out to the CLI and not yet acknowledged (POD-4836):
    *  settles when the CLI acks it or the attempt fails. The turn is not open,
    *  but the child is taken — busy for every send, and an interrupt waits for
@@ -400,7 +471,7 @@ interface SessionCore {
   recordWaiters: Map<string, Array<() => void>>
   /** The conversation the file tail follows, and how to stop it. */
   watchedResume?: string
-  stopWatch?: () => void
+  watch?: ClaudeSdkTranscriptWatch
   heldMessages: Set<HeldMessage>
   receiptTimer?: ReturnType<typeof setTimeout>
   receiptReading: boolean
@@ -416,6 +487,9 @@ export interface ClaudeSdkRuntime extends RuntimeDriver {
   readonly driver: RuntimeDriver
   createWithId(sessionId: SessionId, spec: SessionSpec): Promise<AgentSessionHandle>
   resumeWithId(sessionId: SessionId, ref: ResumeRef, spec: SessionSpec): Promise<AgentSessionHandle>
+  /** Take up the turn the CLI kept running while its daemon was replaced
+   *  (POD-9262). A no-op when no engine survived. */
+  rejoinOpenTurn(sessionId: SessionId, open: ClaudeSdkOpenTurn): Promise<void>
   handleFor(sessionId: SessionId): AgentSessionHandle | undefined
   bindings(): readonly SessionBinding[]
   dispose(): void
@@ -463,6 +537,7 @@ export function createClaudeSdkRuntime(
 
   const cursorAt = (core: SessionCore, seq = core.seq): ProviderCursor => ({
     segmentId: core.binding.process.key,
+    ...(core.binding.resume ? { providerSessionId: core.binding.resume.value } : {}),
     components: { seq },
   })
 
@@ -528,6 +603,14 @@ export function createClaudeSdkRuntime(
         turnEpoch: core.turnEpoch,
         observerGeneration: core.observerGeneration,
         bindingVersion: core.binding.bindingVersion,
+        ...(core.turnLine
+          ? {
+              openTurn: {
+                line: core.turnLine,
+                ...(core.state.turnStartedAt ? { startedAt: core.state.turnStartedAt } : {}),
+              },
+            }
+          : {}),
       }
       streamPositions.set(core.sessionId, position)
       host.streamPosition?.record(core.sessionId, position)
@@ -776,21 +859,32 @@ export function createClaudeSdkRuntime(
     }
   }
 
-  /** Tail the conversation's file, once per conversation the core is on. */
+  /**
+   * Tail the conversation's file, once per conversation the core is on. Called as a turn starts,
+   * is taken up again, takes a steered line and ends: a file that was missing can be there then.
+   */
   function watchFile(core: SessionCore, from: 'start' | 'end'): void {
     const resumeValue = core.binding.resume?.value
     if (!host.watchTranscript || core.disposed || !resumeValue) return
     if (
       core.watchedResume === resumeValue &&
       core.watchedObserverGeneration === core.observerGeneration
-    )
+    ) {
+      core.watch?.look()
       return
-    core.stopWatch?.()
+    }
+    core.watch?.stop()
     core.watchedResume = resumeValue
     const generation = core.observerGeneration
     core.watchedObserverGeneration = generation
-    core.stopWatch = host.watchTranscript(
-      { sessionId: core.sessionId, workdir: core.spec.workdir, resumeValue, from },
+    core.watch = host.watchTranscript(
+      {
+        sessionId: core.sessionId,
+        workdir: core.spec.workdir,
+        resumeValue,
+        from,
+        turnOpen: () => core.turnOpen,
+      },
       (items) => {
         if (core.disposed || core.watchedResume !== resumeValue) return
         emitFileItems(core, items)
@@ -817,8 +911,8 @@ export function createClaudeSdkRuntime(
   }
 
   function unwatchFile(core: SessionCore): void {
-    core.stopWatch?.()
-    core.stopWatch = undefined
+    core.watch?.stop()
+    core.watch = undefined
     core.watchedResume = undefined
     for (const waiting of core.recordWaiters.values()) for (const wake of waiting) wake()
     core.recordWaiters.clear()
@@ -908,6 +1002,7 @@ export function createClaudeSdkRuntime(
     if (!core.turnOpen || core.fenced.has(epoch)) return
     core.fenced.add(epoch)
     core.turnOpen = false
+    core.turnLine = undefined
     core.active = undefined
     if (result instanceof Error) {
       const interrupted = core.interruptRequested
@@ -1298,46 +1393,7 @@ export function createClaudeSdkRuntime(
         userMessageUuid: userItemId,
         onTypingStarted: options.onTypingStarted,
         ...(core.planMode !== undefined ? { planMode: core.planMode } : {}),
-        onPartialText(text, itemHint) {
-          if (!core.turnOpen || core.turnEpoch !== epoch) return
-          if (itemHint) core.partialItemId = itemHint
-          // Kept whether or not anyone watches: a watch taken mid-message
-          // starts from a snapshot of all of it (POD-9051).
-          const delta = core.inProgress.set(core.partialItemId, text)
-          if (delta && (core.watchers.get('fine') ?? 0) > 0) push(core, { t: 'item', item: delta })
-        },
-        onThinking(step) {
-          if (!core.turnOpen || core.turnEpoch !== epoch) return
-          // The thought streams under the name its record will carry
-          // (POD-9068). Kept whether or not anyone watches, like text.
-          const itemId = claudeThinkingStreamId(step.messageId || core.partialItemId)
-          const at = host.now()
-          if (step.phase === 'end') {
-            core.inProgress.endThinking(itemId, at)
-            return
-          }
-          const delta =
-            step.phase === 'start'
-              ? core.inProgress.startThinking(itemId, at)
-              : core.inProgress.set(itemId, step.text, { startedAt: at })
-          if (delta && (core.watchers.get('fine') ?? 0) > 0) push(core, { t: 'item', item: delta })
-        },
-        onPermission(request) {
-          void routePermission(core, request, (id, answer) =>
-            child.answerPermission(id, answer),
-          ).catch(() => {
-            // The turn ended under the gate read: nothing is left to answer.
-          })
-        },
-        onToolSummary(summary) {
-          if (!core.turnOpen || core.turnEpoch !== epoch) return
-          publishToolSummary(core, summary)
-        },
-        // A fact about the session, not the turn: reported whenever the CLI
-        // states it. The server keeps it only when it changed.
-        onMode(mode) {
-          host.reportObservedMode?.({ sessionId: core.sessionId, mode })
-        },
+        ...turnCallbacks(core, () => ({ epoch, child })),
       })
     } catch (error) {
       return {
@@ -1387,6 +1443,7 @@ export function createClaudeSdkRuntime(
       return accepted(options, userItemId, core.turnEpoch)
     }
     const conversationIsNew = !core.conversationStarted
+    core.turnLine = userItemId
     epoch = openTurn(core, options.origin)
     watchFile(core, conversationIsNew ? 'start' : 'end')
     core.inProgress.clear()
@@ -1394,6 +1451,61 @@ export function createClaudeSdkRuntime(
     core.textDeliveries += 1
     core.lastRequestedModel = input.overrides?.supported ? input.overrides.value : core.spec.model
     core.conversationStarted = true
+    settleTurn(core, child, epoch)
+    return accepted(options, userItemId, epoch)
+  }
+
+  /** What a running turn reports while it is the open one. */
+  function turnCallbacks(
+    core: SessionCore,
+    turn: () => { epoch: number; child: ClaudeSdkTurnHandle },
+  ): ClaudeSdkTurnCallbacks {
+    return {
+      onPartialText(text, itemHint) {
+        if (!core.turnOpen || core.turnEpoch !== turn().epoch) return
+        if (itemHint) core.partialItemId = itemHint
+        // Kept whether or not anyone watches: a watch taken mid-message
+        // starts from a snapshot of all of it (POD-9051).
+        const delta = core.inProgress.set(core.partialItemId, text)
+        if (delta && (core.watchers.get('fine') ?? 0) > 0) push(core, { t: 'item', item: delta })
+      },
+      onThinking(step) {
+        if (!core.turnOpen || core.turnEpoch !== turn().epoch) return
+        // The thought streams under the name its record will carry
+        // (POD-9068). Kept whether or not anyone watches, like text.
+        const itemId = claudeThinkingStreamId(step.messageId || core.partialItemId)
+        const at = host.now()
+        if (step.phase === 'end') {
+          core.inProgress.endThinking(itemId, at)
+          return
+        }
+        const delta =
+          step.phase === 'start'
+            ? core.inProgress.startThinking(itemId, at)
+            : core.inProgress.set(itemId, step.text, { startedAt: at })
+        if (delta && (core.watchers.get('fine') ?? 0) > 0) push(core, { t: 'item', item: delta })
+      },
+      onPermission(request) {
+        void routePermission(core, request, (id, answer) =>
+          turn().child.answerPermission(id, answer),
+        ).catch(() => {
+          // The turn ended under the gate read: nothing is left to answer.
+        })
+      },
+      onToolSummary(summary) {
+        if (!core.turnOpen || core.turnEpoch !== turn().epoch) return
+        publishToolSummary(core, summary)
+      },
+      // A fact about the session, not the turn: reported whenever the CLI
+      // states it. The server keeps it only when it changed.
+      onMode(mode) {
+        host.reportObservedMode?.({ sessionId: core.sessionId, mode })
+      },
+    }
+  }
+
+  /** Close the turn the way the CLI ends it. */
+  function settleTurn(core: SessionCore, child: ClaudeSdkTurnHandle, epoch: number): void {
     void child.done.then(
       (result) => {
         if (!core.turnOpen || core.turnEpoch !== epoch) return
@@ -1423,7 +1535,57 @@ export function createClaudeSdkRuntime(
         closeTurn(core, error instanceof Error ? error : new Error(String(error)))
       },
     )
-    return accepted(options, userItemId, epoch)
+  }
+
+  /**
+   * THE TURN THAT OUTLIVED ITS DAEMON (POD-9262). The CLI kept working through
+   * the restart, so the session is still in that turn: same epoch, no second
+   * start, and it closes when the CLI ends it, or at once when it ended while
+   * no daemon was attached. No engine left, or none that can be read, leaves
+   * the session idle, as before.
+   */
+  async function rejoinOpenTurn(core: SessionCore, open: ClaudeSdkOpenTurn): Promise<void> {
+    if (!host.rejoinTurn || core.turnOpen || core.delivering) return
+    const epoch = core.turnEpoch
+    let child!: ClaudeSdkTurnHandle
+    const rejoining = host.rejoinTurn({
+      sessionId: core.sessionId,
+      spec: core.spec,
+      resumeValue: core.binding.resume?.value ?? '',
+      userMessageUuid: open.line,
+      ...turnCallbacks(core, () => ({ epoch, child })),
+    })
+    // A message that arrives meanwhile waits its turn, as for an unacked line.
+    core.delivering = rejoining.catch(() => undefined)
+    let rejoined: ClaudeSdkRejoinedTurn | undefined
+    try {
+      rejoined = await rejoining
+    } catch (error) {
+      log.warn('could not take up the turn that outlived its daemon', {
+        sessionId: core.sessionId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    } finally {
+      core.delivering = undefined
+    }
+    if (!rejoined || core.disposed) {
+      void drain(core)
+      return
+    }
+    child = rejoined
+    core.active = rejoined
+    core.turnOpen = true
+    core.turnLine = open.line
+    // The turn ran on without a daemon: its file may be there now.
+    watchFile(core, 'end')
+    core.partialItemId = `claude-sdk-${core.sessionId}-${epoch}`
+    const since = open.startedAt ?? host.now()
+    foldState(core, {
+      kind: 'state_snapshot',
+      state: { phase: 'working', since, turnStartedAt: since, nativeSubagentCount: 0 },
+    })
+    settleTurn(core, rejoined, epoch)
+    rejoined.begin()
   }
 
   /**
@@ -1494,6 +1656,7 @@ export function createClaudeSdkRuntime(
     } else {
       watchReceipt(core, userItemId, options, child.exited)
     }
+    watchFile(core, 'end')
     return {
       outcome: 'accepted',
       turnEpoch: epoch,
@@ -1846,6 +2009,10 @@ export function createClaudeSdkRuntime(
       async state() {
         return core.state
       },
+      async workBeyondTurn() {
+        if (busy(core) || core.queue.length > 0 || core.interactions.size > 0) return true
+        return await host.workBeyondTurn?.(core.sessionId)
+      },
       transcript: {
         async history(range) {
           const resume = core.binding.resume
@@ -1914,6 +2081,18 @@ export function createClaudeSdkRuntime(
         if (!core.alive || core.disposed) {
           return refuse('not_running', 'this Claude SDK session has ended')
         }
+        const resumeValue = core.binding.resume?.value
+        // Before the policy is read: nothing may come between the decision and its write.
+        const gone =
+          core.conversationStarted && resumeValue
+            ? await host
+                .conversationGone?.({
+                  sessionId: core.sessionId,
+                  workdir: core.spec.workdir,
+                  resumeValue,
+                })
+                .catch(() => undefined)
+            : undefined
         const decision = decideConfigure({
           declared: declared.value,
           request,
@@ -1921,6 +2100,9 @@ export function createClaudeSdkRuntime(
           checks: CLAUDE_SDK_CONFIGURE_CHECKS,
         })
         if (!('ok' in decision)) return decision
+        const { model, effort } = core.spec.model
+        const changes = decision.policy.model !== model || decision.policy.effort !== effort
+        if (gone !== undefined && changes) return refuse('unsupported', gone)
         if (request.planMode !== undefined)
           setPlanMode(core, PlanModeChoice.parse(request.planMode))
         host.recordModelPolicy?.(core.sessionId, decision.policy)
@@ -1996,7 +2178,10 @@ export function createClaudeSdkRuntime(
       turnEpoch: previous?.turnEpoch ?? 0,
       turnOpen: false,
       fenced: new Set(),
-      observerGeneration: (previous?.observerGeneration ?? 0) + 1,
+      observerGeneration: Math.max(
+        spec.observerGeneration ?? 1,
+        (previous?.observerGeneration ?? 0) + 1,
+      ),
       log: [],
       wakers: new Set(),
       interactions: new Map(),
@@ -2114,6 +2299,10 @@ export function createClaudeSdkRuntime(
     },
     createWithId,
     resumeWithId,
+    async rejoinOpenTurn(sessionId, open) {
+      const core = cores.get(sessionId)
+      if (core) await rejoinOpenTurn(core, open)
+    },
     handleFor(sessionId) {
       return slots.get(sessionId)
     },
@@ -2157,12 +2346,10 @@ export function createClaudeSdkRuntime(
     },
     dispose() {
       parked.clear()
-      for (const core of [...cores.values()]) {
-        const active = core.active
-        end(core)
-        void active?.interrupt()
-        void active?.dispose?.()
-      }
+      // THE ENGINES LIVE ON, AND SO DO THEIR TURNS (POD-9262). This runs when
+      // the daemon stops, on every update included. An interrupt here cancelled
+      // whatever each session was working on.
+      for (const core of [...cores.values()]) end(core)
       host.releaseEngines?.()
     },
   }

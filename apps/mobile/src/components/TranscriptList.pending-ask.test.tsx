@@ -712,7 +712,7 @@ describe('TranscriptList pending delivery captions', () => {
     )
     expect(screen.getByLabelText('Message not delivered')).toBeTruthy()
     expect(screen.queryByText('Try again')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Not Delivered — Tap to retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not delivered. Tap to retry' }))
     expect(onSendAgainPending).toHaveBeenCalledTimes(1)
     expect(onRetryPending).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Dismiss')).toBeTruthy()
@@ -732,7 +732,7 @@ describe('TranscriptList pending delivery captions', () => {
         pendingTurns={[turn({ failed: 'Offline' })]}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Not Delivered — Tap to retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not delivered. Tap to retry' }))
     expect(retry).toHaveBeenCalledWith(expect.objectContaining({ id: 'msg_1' }))
     expect(sendAgain).not.toHaveBeenCalled()
     view.rerender(
@@ -747,10 +747,12 @@ describe('TranscriptList pending delivery captions', () => {
       />,
     )
     expect(screen.queryByRole('button', { name: /Tap to retry/ })).toBeNull()
-    expect(screen.getByText('Not Delivered')).toBeTruthy()
+    expect(screen.getByText('Not delivered')).toBeTruthy()
   })
 
   it('says an unknown message may already have arrived before offering it again', () => {
+    const retract = vi.fn()
+    const dismiss = vi.fn()
     render(
       <TranscriptList
         transcriptQuestion={null}
@@ -758,16 +760,23 @@ describe('TranscriptList pending delivery captions', () => {
         live
         onAnswer={async () => {}}
         onSendAgainPending={() => {}}
-        pendingTurns={[turn({ delivery: 'unknown', notice: 'unknown' })]}
+        onRetractPending={retract}
+        onDiscardPending={dismiss}
+        pendingTurns={[turn({ delivery: 'unknown', notice: 'unknown', retractable: true })]}
       />,
     )
     expect(
       screen.getByText('It may already have arrived. Tap to review before sending again.'),
     ).toBeTruthy()
     expect(
-      screen.getByRole('button', { name: 'Not Confirmed — Tap to review before sending again' }),
+      screen.getByRole('button', { name: 'Not confirmed. Tap to review before sending again' }),
     ).toBeTruthy()
-    expect(screen.queryByText('Not Delivered — Tap to retry')).toBeNull()
+    expect(screen.queryByText('Not delivered. Tap to retry')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retract this message' }))
+    expect(retract).toHaveBeenCalledWith('msg_1')
+    expect(dismiss).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(dismiss).toHaveBeenCalledTimes(1)
   })
 })
 

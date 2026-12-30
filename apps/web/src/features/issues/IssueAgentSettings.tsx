@@ -3,13 +3,16 @@ import { useCommands } from '@podium/client-core/react'
 import type { IssueViewModel } from '@podium/client-core/replica'
 import { agentSettingsDraft } from '@podium/client-graph/write/agent-settings-draft'
 import type { IssueUpdatePatch } from '@podium/commands'
-import { asMachineId, HOST_REPOS } from '@podium/model/browser'
-import { Check, ChevronDown, LoaderCircle } from 'lucide-react'
+import { asMachineId, CLOUD_PLACE, HOST_REPOS } from '@podium/model/browser'
+import { Check, ChevronDown, Cloud, LoaderCircle } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { type JSX, useEffect, useMemo, useState } from 'react'
+import { useCommandTargetMachines } from '@/app/command-launch-data'
 import type { Trpc } from '@/app/trpc'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuOwner } from '@/components/ui/dropdown-menu'
+import { CloudChoices } from '@/features/machines/CloudChoices'
+import { useCloudPicker } from '@/features/machines/cloud-place'
 import { machineOptionLabel, useMachineChoices } from '@/features/machines/machine-choices'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
@@ -25,7 +28,13 @@ type SettingsIssue = Pick<IssueViewModel, 'id'> &
   Partial<
     Pick<
       IssueViewModel,
-      'repoPath' | 'defaultAgent' | 'defaultModel' | 'defaultEffort' | 'machineId'
+      | 'repoPath'
+      | 'cloudPlace'
+      | 'parentId'
+      | 'defaultAgent'
+      | 'defaultModel'
+      | 'defaultEffort'
+      | 'machineId'
     >
   >
 type SettingsPatch = Pick<
@@ -55,6 +64,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
   menuOwner?: string
   onSavingChange?: (saving: boolean) => void
 }): JSX.Element {
+  const picker = useCloudPicker()
   const updateIssue = useCommands<Trpc>().issues.update
   const codingHarness = useMyCodingHarness()
   const preview = useAgentRulePreview(issue.id)
@@ -74,7 +84,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
     return () => window.clearTimeout(timeout)
   }, [state])
 
-  const save = (patch: SettingsPatch): void => {
+  const save = (patch: SettingsPatch, placement?: IssueUpdatePatch): void => {
     if (disabled || state === 'saving') return
     if (
       !patch.defaultAgent &&
@@ -84,13 +94,14 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
     ) {
       patch = { ...patch, defaultAgent: agentKind }
     }
-    Object.assign(selected, patch)
-    if (!selected.isDirty) return
+    if (!placement) Object.assign(selected, patch)
+    if (!placement && !selected.isDirty) return
     setState('saving')
     setError('')
     void (async () => {
       try {
-        await selected.submit()
+        if (placement) await updateIssue(issue.id, placement)
+        else await selected.submit()
         setState('saved')
       } catch (cause) {
         selected.reset()
@@ -111,7 +122,15 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
     selected.machineId ?? undefined,
   )
   const busy = disabled || state === 'saving'
-  const catalogMachine = selected.machineId ? { machineId: selected.machineId } : {}
+  const cloud = !!issue.cloudPlace
+  // Auto lists the models of the machine the task would start on, as the new-task
+  // dialog does: a model that machine does not offer would be dropped at the start.
+  const autoMachine = useCommandTargetMachines(agentFleet.repoView, agentFleet.machines, [
+    agentKind,
+  ])[agentKind]
+  const catalogMachineId =
+    selected.machineId ?? (autoMachine ? asMachineId(autoMachine) : undefined)
+  const catalogMachine = !cloud && catalogMachineId ? { machineId: catalogMachineId } : {}
 
   return (
     <DropdownMenuOwner value={menuOwner}>
@@ -141,7 +160,11 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
         <div className="overflow-hidden rounded-lg bg-[var(--well-floor)] shadow-[inset_0_0_0_1px_var(--hairline-bar)]">
           <CapabilityAgentMenu
             selectedValue={agentKind}
-            options={agentFleet.options}
+            options={
+              cloud
+                ? agentFleet.options.map((o) => ({ ...o, status: picker.status(o.value) }))
+                : agentFleet.options
+            }
             setup={{ machineId: selected.machineId, machines: agentFleet.setupMachines }}
             onSelect={(value) => {
               if (value !== selected.defaultAgent)
@@ -177,6 +200,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
               variant="composer"
               className="min-w-0 shrink flex-1 justify-between"
               agentKind={agentKind}
+              cloud={cloud}
               {...catalogMachine}
               disabled={busy}
               value={selected.defaultModel || 'auto'}
@@ -189,6 +213,7 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
               variant="composer"
               className="min-w-0 shrink flex-1 justify-between border-l-hairline-bar"
               agentKind={agentKind}
+              cloud={cloud}
               {...catalogMachine}
               disabled={busy}
               model={selected.defaultModel || 'auto'}
@@ -198,7 +223,15 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
               }}
             />
             <PropertyMenu
-              selectedValue={selected.machineId ?? 'auto'}
+              leading={
+                <CloudChoices
+                  picker={picker}
+                  parentId={issue.parentId}
+                  value={issue.cloudPlace}
+                  onSelect={(place) => save({}, { machineId: CLOUD_PLACE, cloud: place })}
+                />
+              }
+              selectedValue={cloud ? CLOUD_PLACE : (selected.machineId ?? 'auto')}
               footnote={machineChoices.exclusionNote}
               options={[
                 { value: 'auto', label: 'auto machine' },
@@ -209,7 +242,8 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
               ]}
               onSelect={(value) => {
                 const next = value === 'auto' ? null : asMachineId(value)
-                if (next !== selected.machineId) save({ machineId: next })
+                picker.machine(next ?? '')
+                if (cloud || next !== selected.machineId) save({}, { machineId: next })
               }}
               trigger={
                 <Button
@@ -221,7 +255,14 @@ export const IssueAgentSettings = observer(function IssueAgentSettings({
                   className="h-7 min-w-0 shrink flex-1 justify-between gap-1 rounded-none border-l-hairline-bar px-2.5 font-mono text-[11px] font-normal text-text-dim"
                 >
                   <span className="min-w-0 truncate">
-                    {machine?.name ?? selected.machineId ?? 'auto'}
+                    {cloud ? (
+                      <>
+                        <Cloud aria-hidden="true" className="mr-1 inline size-3" />
+                        Cloud
+                      </>
+                    ) : (
+                      (machine?.name ?? selected.machineId ?? 'auto')
+                    )}
                   </span>
                   <ChevronDown size={13} aria-hidden="true" className="text-text-faint" />
                 </Button>

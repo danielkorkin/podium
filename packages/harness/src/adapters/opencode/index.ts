@@ -26,7 +26,7 @@ import { opencodeCredentials } from './credentials.js'
 import { opencodeDescriptor } from './descriptor.js'
 import { createOpencodeConversationProvider } from './discovery.js'
 import { isOpencode2 } from './generation.js'
-import { opencodeHomeFolders } from './home.js'
+import { opencodeHomeFolders, parseJsonc } from './home.js'
 import { opencodeInstall, opencodeManagedInstall } from './install.js'
 import {
   opencode2Before,
@@ -70,8 +70,10 @@ export const opencodeManifest: AgentManifest = {
     hookInstall: 'none',
     observationProvider: 'none',
     observationProtocol: 'generic',
-    submitVerification: false,
-    composerReadiness: 'on-bind',
+    // 2.6.7 accepts paste before it has a model and ignores Enter in that
+    // window. Retry only Enter until the native user message proves submission.
+    submitVerification: true,
+    composerReadiness: 'confirmed-turn',
     rawFirstTurn: false,
     exclusiveInteractiveResume: false,
     promptTitleFallback: false,
@@ -126,6 +128,26 @@ export const opencodeManifest: AgentManifest = {
     ),
     loginIdentity: unsupported('OpenCode does not expose a stable local account identity yet'),
     portableCredential: unsupported('OpenCode credential portability is not supported yet'),
+    sandboxSetup: {
+      root: '.config/opencode',
+      managedRoot: 'config/opencode',
+      instructions: ['AGENTS.md'],
+      markdown: ['agent', 'agents', 'command', 'commands', 'mode', 'modes', 'skill', 'skills'],
+      settings: {
+        'opencode.json': { keys: ['model', 'small_model', 'default_agent', 'theme'], mcp: 'mcp' },
+        'opencode.jsonc': {
+          keys: ['model', 'small_model', 'default_agent', 'theme'],
+          mcp: 'mcp',
+          parse: parseJsonc,
+        },
+        'tui.json': { keys: ['theme'] },
+      },
+    },
+    sandboxLogin: {
+      way: 'keys',
+      why: 'auth.json holds API keys, which never change by use, beside OAuth logins of vendors whose refresh tokens work once (OpenAI, xAI). Only the keys are copied.',
+      runsWithoutLogin: true,
+    },
     // The longest list of the five because opencode is the multi-provider CLI:
     // its config's `{env:VAR}` substitution and per-provider defaults prefer any
     // inherited key over the credential `opencode auth login` stored. Hoisted
@@ -152,7 +174,7 @@ export const opencodeManifest: AgentManifest = {
     detectLogin: detectOpencodeLogin,
   },
 
-  credentials: opencodeCredentials,
+  credentials: supported(opencodeCredentials),
   usage: opencodeUsage,
   install: opencodeInstall,
   managedInstall: supported(opencodeManagedInstall),
@@ -517,9 +539,7 @@ export const opencodeManifest: AgentManifest = {
 
   transcript: opencodeTranscript,
 
-  composer: unsupported(
-    'opencode needs no composer readiness heuristic; sessions drive through its server protocol',
-  ),
+  composer: unsupported('OpenCode confirms terminal submission through the native user message'),
 
   handoffTranscript: unsupported('cross-machine handoff is not supported for opencode sessions'),
   conversationFile: supported(opencodeConversationFile),

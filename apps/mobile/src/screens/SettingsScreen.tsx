@@ -27,9 +27,11 @@ import {
 import { logout } from '../client/auth'
 import { useAuthStatus } from '../client/auth-context'
 import { type ConnectedDevicesFeed, useConnectedDevices } from '../client/connected-devices'
+import { revokeConnectedDevice } from '../client/connected-devices-api'
 import { DEMO_HOST_METRICS, DEMO_MACHINES, demoEnabled } from '../client/demoData'
 import { useConnected, useHttpOrigin } from '../client/hooks'
 import { hostedBuild } from '../client/hosted-build'
+import { useMobileMemberRoster } from '../client/member-roster'
 import { useServerProfile } from '../client/ServerProfileGate'
 import { useMobileShell } from '../client/shell'
 import { useSettleHeld } from '../client/undo-hold'
@@ -39,10 +41,12 @@ import {
   type AppIcon,
   Check,
   ChevronRight,
+  ExternalLink,
   Info,
   Layers,
   Monitor,
   Plus,
+  Smartphone,
   Trash2,
 } from '../components/icons'
 import { PlaceRows } from '../components/kit/PlaceRows'
@@ -56,8 +60,9 @@ import { useAgeNow } from '../lib/clock-hooks'
 import { developmentScreens } from '../lib/development-screens'
 import { appVersion, mobileLogging } from '../lib/logging'
 import { navigatePhonePage } from '../lib/phone-page-lifecycle'
-import { color, compactInputSize, font, grid, leading, radius, sans } from '../theme/theme'
+import { color, compactInputSize, font, grid, leading, sans } from '../theme/theme'
 import { PhoneMachineHarnesses } from './MachineHarnesses'
+import { NotificationSettings } from './NotificationSettings'
 import { PlanAndLimits } from './PlanAndLimits'
 import {
   type SettingsMachineStatus,
@@ -92,6 +97,23 @@ export function SettingsDevicesScreen() {
 
 export function SettingsServersScreen() {
   return <SettingsServers />
+}
+
+/** The website's own page (POD-9238): the iOS app keeps its machines on Version. */
+export function SettingsMachinesScreen() {
+  return (
+    <DetailScreen title="Machines">
+      <MachinesSection />
+    </DetailScreen>
+  )
+}
+
+export function SettingsNotificationsScreen() {
+  return (
+    <DetailScreen title="Notifications">
+      <NotificationSettings />
+    </DetailScreen>
+  )
 }
 
 export function SettingsVersionScreen() {
@@ -279,7 +301,13 @@ function DetailScreen({ title, children }: { title: string; children: ReactNode 
   return (
     <Screen
       title={title}
-      onBack={Platform.OS === 'web' ? () => router.back() : undefined}
+      onBack={
+        Platform.OS === 'web'
+          ? () => (router.canGoBack() ? router.back() : router.replace('/settings'))
+          : undefined
+      }
+      {...(Platform.OS === 'web' ? { backLabel: 'Back to Settings' } : {})}
+      grouped={Platform.OS === 'web'}
       underHeader
     >
       <ScrollView
@@ -287,6 +315,7 @@ function DetailScreen({ title, children }: { title: string; children: ReactNode 
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           styles.content,
+          Platform.OS === 'web' && styles.webContent,
           { paddingHorizontal: layoutMargin, paddingBottom: bottomInset + grid(6) },
         ]}
       >
@@ -328,6 +357,7 @@ const SettingsHome = observer(function SettingsHome() {
     <Screen
       title="Settings"
       large={native}
+      grouped={!native}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/work'))}
       backAs="text"
       backLabel="Done"
@@ -337,24 +367,13 @@ const SettingsHome = observer(function SettingsHome() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           styles.content,
+          Platform.OS === 'web' && styles.webContent,
           { paddingHorizontal: layoutMargin, paddingBottom: bottomInset + grid(6) },
         ]}
       >
         {/* Rebuild text measurement after both text-size increases and decreases.
             Keep the ScrollView mounted so its offset and native bar survive. */}
         <Fragment key={fontScale}>
-          {!native ? (
-            <PressableScale
-              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-              onPress={openDesktop}
-              accessibilityRole="button"
-              accessibilityLabel="Open desktop"
-            >
-              <Icon as={Monitor} size={18} color={color.accentText} />
-              <Text style={styles.actionText}>Open desktop</Text>
-            </PressableScale>
-          ) : null}
-
           <OutboxRecoveryPanel />
 
           <Card>
@@ -388,7 +407,7 @@ const SettingsHome = observer(function SettingsHome() {
           <PlanAndLimits />
           <Card>
             <NavRow
-              icon={Monitor}
+              icon={native ? Monitor : Smartphone}
               label="Where you’re signed in"
               value={deviceCountLabel(deviceFeed)}
               onPress={() => router.push('/settings/devices')}
@@ -458,6 +477,9 @@ const SettingsHome = observer(function SettingsHome() {
                 onPress={() => router.push('/settings/gallery')}
               />
             ) : null}
+            {native ? null : (
+              <NavRow icon={ExternalLink} label="Open the desktop version" onPress={openDesktop} />
+            )}
           </Card>
 
           {native && !isEphemeralOverride ? (
@@ -481,9 +503,7 @@ const SettingsHome = observer(function SettingsHome() {
               </Text>
             </>
           ) : !native ? (
-            <Card style={styles.lastCard}>
-              <LogoutRow account={account} />
-            </Card>
+            <WebAccount account={account} />
           ) : null}
         </Fragment>
       </ScrollView>
@@ -491,8 +511,26 @@ const SettingsHome = observer(function SettingsHome() {
   )
 })
 
+function confirmDeviceSignOut(device: DeviceSignInView, signOut: () => Promise<void>): void {
+  Alert.alert(
+    `Sign out ${device.deviceName}?`,
+    'It loses access to Podium at once and has to sign in again.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: () =>
+          void signOut().catch(() =>
+            Alert.alert('Couldn’t sign it out', 'Check the connection and try again.'),
+          ),
+      },
+    ],
+  )
+}
+
 const SettingsDevices = observer(function SettingsDevices() {
-  const { profile } = useServerProfile()
+  const { profile, bearer } = useServerProfile()
   const capabilities = useAuthStatus()?.capabilities
   const deviceFeed = useConnectedDevices()
   const { hostSignIn, hosted } = useServerCapabilities()
@@ -521,7 +559,21 @@ const SettingsDevices = observer(function SettingsDevices() {
         ) : devices.length === 0 ? (
           <Row label="Devices" value="None" />
         ) : (
-          devices.map((device) => <ConnectedDeviceRow key={device.id} device={device} />)
+          devices.map((device) => (
+            <ConnectedDeviceRow
+              key={device.id}
+              device={device}
+              onSignOut={
+                Platform.OS === 'web' && !device.current
+                  ? () =>
+                      confirmDeviceSignOut(device, async () => {
+                        await revokeConnectedDevice(profile.httpOrigin, bearer, device.id)
+                        deviceFeed.reload()
+                      })
+                  : undefined
+              }
+            />
+          ))
         )}
         {deviceFeed.failed && devices.length > 0 ? (
           <Row label="Refresh" value="Failed · showing prior list" />
@@ -531,7 +583,9 @@ const SettingsDevices = observer(function SettingsDevices() {
         This list belongs to the signed-in account on {hosted ? 'Podium Cloud' : profile.name}.{' '}
         {capabilities?.accountUrl
           ? 'Manage device sign-ins in your account.'
-          : 'Pairing and revocation stay in Settings → Account on the desktop.'}
+          : Platform.OS === 'web'
+            ? 'To pair another phone, open Settings → Account on the desktop.'
+            : 'Pairing and revocation stay in Settings → Account on the desktop.'}
       </Text>
     </DetailScreen>
   )
@@ -638,18 +692,8 @@ const SettingsServers = observer(function SettingsServers() {
 
 const SettingsVersion = observer(function SettingsVersion() {
   const { hosted } = useServerCapabilities()
-  const {
-    machineIds,
-    machineCount,
-    fleetLabel,
-    updateLabel,
-    outboxDeadLetterCount,
-    outboxSize,
-    cursor,
-  } = useSettingsData()
+  const { outboxDeadLetterCount, outboxSize, cursor } = useSettingsData()
   const buildStamp = useBuildStamp()
-  const demoFleet = useDemoFleet()
-  const machines = demoFleet?.visibleCount ?? machineCount
   return (
     <DetailScreen title="Version">
       <Card>
@@ -662,9 +706,38 @@ const SettingsVersion = observer(function SettingsVersion() {
         <Row label="Sync cursor" value={String(cursor ?? 'none')} />
       </Card>
 
-      <GroupHeader label="Machines" />
+      {Platform.OS === 'web' ? null : (
+        <>
+          <GroupHeader label="Machines" />
+          <MachinesSection />
+          <Text style={[styles.footer, styles.footerGap]}>
+            Notifications: set an ntfy topic in the desktop app's settings to get pushed when an
+            agent needs you.
+          </Text>
+        </>
+      )}
+    </DetailScreen>
+  )
+})
+
+/** The fleet at a glance: each machine's state and its installed harnesses. */
+const MachinesSection = observer(function MachinesSection() {
+  const web = Platform.OS === 'web'
+  const { hosted } = useServerCapabilities()
+  const { machineIds, machineCount, fleetLabel, updateLabel } = useSettingsData()
+  const demoFleet = useDemoFleet()
+  const machines = demoFleet?.visibleCount ?? machineCount
+  return (
+    <>
       <Card>
-        <Row label="Visible fleet" value={demoFleet?.fleetLabel ?? fleetLabel} />
+        <Row
+          label={web ? 'Online' : 'Visible fleet'}
+          value={
+            web
+              ? (demoFleet?.fleetLabel ?? fleetLabel).replace(/ visible machines? online$/, '')
+              : (demoFleet?.fleetLabel ?? fleetLabel)
+          }
+        />
         <Row label="Updates" value={demoFleet?.updateLabel ?? updateLabel} />
         {demoFleet
           ? demoFleet.machines
@@ -678,13 +751,33 @@ const SettingsVersion = observer(function SettingsVersion() {
       <Text style={styles.footer}>
         {hosted
           ? 'Manage machines and apply machine updates in the web or desktop app.'
-          : 'This phone shows status only. Fleet, network, host, and update changes stay on authorized desktop or server surfaces.'}
+          : web
+            ? 'Add, remove and update machines in the desktop version.'
+            : 'This phone shows status only. Fleet, network, host, and update changes stay on authorized desktop or server surfaces.'}
       </Text>
-      <Text style={[styles.footer, styles.footerGap]}>
-        Notifications: set an ntfy topic in the desktop app's settings to get pushed when an agent
-        needs you.
+    </>
+  )
+})
+
+/** Who is signed in, and the way out. */
+const WebAccount = observer(function WebAccount({
+  account,
+}: {
+  account: ReturnType<typeof useAccountActions>
+}) {
+  const roster = useMobileMemberRoster()
+  const name = roster?.nameOf(roster.currentMemberId)
+  return (
+    <>
+      <GroupHeader label="Account" />
+      <Card>
+        {name ? <Row label="Signed in as" value={name} /> : null}
+        <LogoutRow account={account} />
+      </Card>
+      <Text style={styles.footer}>
+        Log out removes the saved data from this browser. Nothing on the server is deleted.
       </Text>
-    </DetailScreen>
+    </>
   )
 })
 
@@ -794,8 +887,11 @@ function GroupHeader({ label }: { label: string }) {
 
 const ConnectedDeviceRow = observer(function ConnectedDeviceRow({
   device,
+  onSignOut,
 }: {
   device: DeviceSignInView
+  /** The website can end another sign-in from here. */
+  onSignOut?: () => void
 }) {
   return (
     <View style={styles.tallRow}>
@@ -806,6 +902,16 @@ const ConnectedDeviceRow = observer(function ConnectedDeviceRow({
         <ConnectedDeviceActivity device={device} />
       </View>
       {device.current ? <Text style={styles.rowValueQuiet}>This phone</Text> : null}
+      {onSignOut ? (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`Sign out ${device.deviceName}`}
+          hitSlop={8}
+          onPress={onSignOut}
+        >
+          <Text style={styles.signOutLabel}>Sign out</Text>
+        </PressableScale>
+      ) : null}
     </View>
   )
 })
@@ -820,8 +926,11 @@ const ConnectedDeviceActivity = observer(function ConnectedDeviceActivity({
     0,
     !device.current && !!device.lastSeenAt,
   )
+  const web = Platform.OS === 'web'
   const activity = device.current
-    ? 'This device · active now'
+    ? web
+      ? 'Active now' // The row says "This phone" at its end.
+      : 'This device · active now'
     : device.lastSeenAt
       ? `Active ${relativeTime(device.lastSeenAt, now)}`
       : 'No activity reported'
@@ -890,18 +999,7 @@ function Row({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: color.groupedBg },
   content: { paddingTop: grid(2) },
-  action: {
-    minHeight: 44,
-    marginBottom: grid(4),
-    borderRadius: radius.control,
-    backgroundColor: color.accent,
-    flexDirection: 'row',
-    gap: grid(2),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionPressed: { opacity: 0.85 },
-  actionText: { color: color.accentText, ...sans(600), fontSize: font.small },
+  webContent: { paddingTop: grid(4) },
   navTrail: {
     marginLeft: 'auto',
     flexShrink: 1,
@@ -992,6 +1090,7 @@ const styles = StyleSheet.create({
     fontSize: compactInputSize,
   },
   renameButton: { minHeight: 44, paddingHorizontal: grid(3), justifyContent: 'center' },
+  signOutLabel: { ...sans(500), color: color.dangerText, fontSize: font.tiny },
   tintLabel: { ...sans(400), color: color.accentTint, fontSize: font.small },
   destructiveLabel: { ...sans(400), color: color.dangerText, fontSize: font.small },
 })

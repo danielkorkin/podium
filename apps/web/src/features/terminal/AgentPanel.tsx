@@ -11,6 +11,7 @@ import {
 import { effectivePanelMode, type PanelMode } from '@podium/client-core/ui-state'
 import type { MobxPool } from '@podium/client-graph'
 import { observer } from '@podium/client-graph/react'
+import { startLine } from '@podium/client-graph/sandbox-view'
 import { paneHandingOffTo } from '@podium/client-graph/session-pane'
 import { observe, reaction } from 'mobx'
 import { readSessions } from '@/app/command-launch-readers'
@@ -27,13 +28,13 @@ import { SessionCredentialChip } from '@/features/credentials/session/SessionCre
 import { SessionCredentialNotice } from '@/features/credentials/session/SessionCredentialNotice'
 import { AgentRouteChip } from '@/features/issues/AgentRouteNote'
 import { SessionChoosingAgentNote } from '@/features/issues/ChoosingAgentNote'
+import { SandboxChip, useSandbox } from '@/features/machines/SandboxChip'
 import { EditFailedStart } from '@/features/worklist/cancelled-start'
 import { InstallCurrentHarness } from './InstallCurrentHarness'
 import { SessionLoginBar } from './SessionLoginBar'
 
 export { effectivePanelMode, effectivePanelMode as initialPanelMode, type PanelMode }
 
-import { issueAgentKind } from '@podium/client-core/agent-models'
 import { attentionGroup } from '@podium/client-core/focus'
 import {
   formatClock,
@@ -115,6 +116,7 @@ import {
 } from './SessionLifecyclePanes'
 import { SessionWatchers } from './SessionWatchers'
 import { sessionAgeMs, startupOverlay } from './startup-overlay'
+import { useLoginTerminal } from './use-login-terminal'
 import { usePanelSurface } from './use-panel-surface'
 import {
   usePaneChoosingAgent,
@@ -154,7 +156,6 @@ export const AgentPanel = observer(function AgentPanel({
     sendChat,
     openFile,
     uiState,
-    navigateToSession,
   } = {
     hub: useSocketHub(),
     trpc: useRequestClient<Trpc>(),
@@ -163,13 +164,16 @@ export const AgentPanel = observer(function AgentPanel({
     sendChat: useChatSends().sendChat,
     openFile: useUi().openFile,
     uiState: useDeviceState(),
-    navigateToSession: useUi().navigateToSession,
   }
   const session = usePaneSession(sessionId)
   const choosingAgent = usePaneChoosingAgent(sessionId)
   const waitsForSetup = usePaneWaitsForSetup(sessionId)
   const [checkpointsOpen, setCheckpointsOpen] = useState(false)
   const namedAgent = choosingAgent ? undefined : session?.agentKind
+  const sandbox = useSandbox({ sessionId })
+  const sandboxProgress =
+    sandbox?.machine.cloud &&
+    startLine(sandbox.machine.cloud, sandbox.machine.online, session ?? undefined)
   const machines = usePaneMachines()
   // A start or a resume for a machine that is not connected waits for it (POD-7680, POD-7758);
   // unknown reads online.
@@ -191,32 +195,7 @@ export const AgentPanel = observer(function AgentPanel({
   const selectedIssueId = usePaneSelectedIssueId()
   // The older card in the chat drops its Resume while the offer is on screen (POD-20).
   const [limitOfferShown, setLimitOfferShown] = useState(false)
-  const [loginTerminalBusy, setLoginTerminalBusy] = useState(false)
-  const [loginTerminalError, setLoginTerminalError] = useState<string | null>(null)
-  const [pendingLoginSessionId, setPendingLoginSessionId] = useState<SessionId | null>(null)
-  const pendingLoginSession = usePaneSession(pendingLoginSessionId ?? undefined)
-  useEffect(() => {
-    if (!pendingLoginSession) return
-    navigateToSession(pendingLoginSession.sessionId)
-    setPendingLoginSessionId(null)
-  }, [navigateToSession, pendingLoginSession])
-  const openLoginTerminal = useCallback(async (): Promise<void> => {
-    const harness = issueAgentKind(session?.agentKind)
-    if (!session || !harness || loginTerminalBusy) return
-    setLoginTerminalBusy(true)
-    setLoginTerminalError(null)
-    try {
-      const result = await trpc.credentials.login.mutate({
-        harness,
-        ...(session.machineId ? { machineId: session.machineId } : {}),
-      })
-      setPendingLoginSessionId(result.sessionId)
-    } catch (cause) {
-      setLoginTerminalError(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setLoginTerminalBusy(false)
-    }
-  }, [loginTerminalBusy, session, trpc])
+  const { loginTerminalBusy, loginTerminalError, openLoginTerminal } = useLoginTerminal(session)
   const spawnConfirmed = usePaneSpawnConfirmed(sessionId)
   const observedOptimisticFirstPrompt = usePendingSpawnPrompt(sessionId)
   // Replica confirmation retires the engine's prompt seed at the same time it
@@ -678,7 +657,7 @@ export const AgentPanel = observer(function AgentPanel({
 
   // Native-mode dictation: transcribed speech types straight into the PTY as
   // keystrokes — no auto-submit, so the user can edit before hitting Enter.
-  const voice = useVoiceInput((text) => mountedRef.current?.connection.sendInput(`${text} `))
+  const voice = useVoiceInput((text) => mountedRef.current?.sendInput(`${text} `))
 
   // File links share the conversation's stream and frozen items with chat.
   useEffect(() => {
@@ -743,7 +722,7 @@ export const AgentPanel = observer(function AgentPanel({
   }, [referenceStages, mountedRef, resolveReferenceStatus])
 
   const sendKey = (key: SpecialKey): void => {
-    mountedRef.current?.connection.sendInput(keySequence(key))
+    mountedRef.current?.sendInput(keySequence(key))
   }
 
   // `relative` anchors the handover veil below the header (the terminal surface
@@ -775,7 +754,7 @@ export const AgentPanel = observer(function AgentPanel({
           <PaneGitStamp sessionId={sessionId} cwd={session?.cwd} />
           {/* Machine badge: only when > 1 machine is connected, so single-machine
             users see no change. Shows which daemon host this session runs on. */}
-          {machines.length > 1 && session?.machineName && (
+          {!sandbox && machines.length > 1 && session?.machineName && (
             <Badge
               variant="secondary"
               className="shrink-0 font-normal text-muted-foreground"
@@ -1010,9 +989,12 @@ export const AgentPanel = observer(function AgentPanel({
       )}
       {/* A start refused for its credential never ran: no login to ask for. Nor
           is there one while the agent is still being chosen. */}
-      {session?.condition === 'logged-out' && !launchRefusal && !choosingAgent && (
-        <SessionLoginBar agentKind={session.agentKind} terminalOutlook={terminalOutlook} />
-      )}
+      {session?.condition === 'logged-out' &&
+        !launchRefusal &&
+        !choosingAgent &&
+        !sandboxProgress && (
+          <SessionLoginBar agentKind={session.agentKind} terminalOutlook={terminalOutlook} />
+        )}
       {session && <SessionCredentialNotice session={session} />}
       {session && <LimitOfferNotice session={session} onShown={setLimitOfferShown} />}
       {checkpointsOpen && session?.cwd && (
@@ -1025,13 +1007,34 @@ export const AgentPanel = observer(function AgentPanel({
           />
         </Suspense>
       )}
-      <SessionCommandStatusStrip sessionId={sessionId} />
+      {/* Keep place and progress together below the fixed-height toolbar.
+          A narrow split or phone has no room beside login and mode controls. */}
+      {sandbox && (showHeader || sandboxProgress) && (
+        <div className="px-4 py-1">
+          <SandboxChip sessionId={sessionId} line lineOnly={!showHeader} />
+        </div>
+      )}
+      {!sandboxProgress && <SessionCommandStatusStrip sessionId={sessionId} />}
       <SessionChoosingAgentNote sessionId={sessionId} />
-      {session && transition && (
+      {!sandboxProgress && session && transition && (
         <LifecycleTransitionBar session={session} transition={transition} />
       )}
       {handover && <HandoverPane view={handover} background={termBg} />}
-      {surface.kind === 'pending' ? (
+      {sandbox &&
+      session &&
+      session.agentKind !== 'shell' &&
+      (surface.kind === 'pending' ||
+        (surface.kind === 'ended' && (sandbox.state === 'Failed' || session.spawnFailure))) ? (
+        <ChatView
+          sessionId={sessionId}
+          resumeTimedOut={resumeTimedOut}
+          active={active}
+          initialPendingText={optimisticFirstPrompt}
+          onInitialPendingSettled={settleOptimisticFirstPrompt}
+          deferInitialTranscript={!spawnConfirmed}
+          outcome={outcome}
+        />
+      ) : surface.kind === 'pending' ? (
         // WAITING TO BE TOLD WHICH VIEW THIS SESSION HAS [POD-2290]. One
         // placeholder, no controls: the panel does not know yet whether there
         // is a terminal behind this agent, and the honest thing during a wait
@@ -1073,7 +1076,7 @@ export const AgentPanel = observer(function AgentPanel({
                 waking={waking}
                 queuedCount={session?.queuedMessageCount ?? 0}
               />
-            ) : !resumeFailed ? (
+            ) : !sandbox && !resumeFailed ? (
               <HibernatedBanner
                 sessionId={sessionId}
                 waking={waking}
@@ -1270,7 +1273,7 @@ export const AgentPanel = observer(function AgentPanel({
               {/* WHY THERE IS NO LIVE SCREEN [POD-4629]: the machine is gone, the
               attach was answered without it, and the terminal below is either
               its last frame or nothing at all. */}
-              {gates.machineOfflineBarShown && offlineMachine !== null && (
+              {!sandbox && gates.machineOfflineBarShown && offlineMachine !== null && (
                 <MachineOfflineBanner
                   machineName={offlineMachine}
                   {...(gates.modeSwitchOffered
@@ -1421,7 +1424,7 @@ export const AgentPanel = observer(function AgentPanel({
               type="button"
               className="key-act key-submit"
               title="Submit — send the prompt (Enter)"
-              onClick={() => mountedRef.current?.connection.sendInput('\r')}
+              onClick={() => mountedRef.current?.sendInput('\r')}
             >
               ⏎ Submit
             </button>
@@ -1430,7 +1433,7 @@ export const AgentPanel = observer(function AgentPanel({
               type="button"
               className="key-act"
               title="Newline — insert a line break without submitting (Option+Enter)"
-              onClick={() => mountedRef.current?.connection.sendInput('\x1b\r')}
+              onClick={() => mountedRef.current?.sendInput('\x1b\r')}
             >
               Newline
             </button>

@@ -141,6 +141,7 @@ import {
   DriverRefusalError,
   driverLocalCursor,
   ESC,
+  INPUT_BOX_WAIT_MS,
   isDriverLocalCursor,
   RAW_FIRST_TURN_ATTACHMENT_REFUSAL,
   SUBMIT_CR_DELAY_MS,
@@ -438,8 +439,8 @@ interface DriverSession {
   /** Bumped by every reset, so a reconcile that read across one stands down. */
   transcriptResets: number
   /**
-   * The session came back (a resume or an adopt), so its first re-read window is history the
-   * read-on covers: taken as seen, not sent (POD-9055). A fresh launch sends everything it reads.
+   * The session came back (a resume or an adopt), so what the read-on saw of its first re-read
+   * window is history: taken as seen, not sent (POD-9055). A fresh launch sends everything it reads.
    */
   seedsSeen: boolean
   /** The turn-end reconcile in flight, and whether a later turn end asked again. */
@@ -857,7 +858,13 @@ export function createTerminalRuntime(
     provider?: ProviderCursor,
   ): ProviderCursor => {
     const base = provider ?? session.providerCursor
-    if (!base) return driverLocalCursor(session.sessionId, seq)
+    // A resumed terminal knows the exact conversation before its first item, even
+    // when it never repeats the binding. Carry it across a file relocation.
+    const identity =
+      session.resumeConfidence === 'exact' && session.resume?.value
+        ? { providerSessionId: session.resume.value }
+        : {}
+    if (!base) return { ...driverLocalCursor(session.sessionId, seq), ...identity }
     const previous = session.lastEmittedCursor ?? session.publishedCursor
     if (
       previous &&
@@ -876,7 +883,7 @@ export function createTerminalRuntime(
       handover?.segmentId === base.segmentId
         ? { predecessorSegmentId: handover.predecessorSegmentId }
         : {}
-    return { ...base, ...predecessor, components: { ...base.components, seq } }
+    return { ...identity, ...base, ...predecessor, components: { ...base.components, seq } }
   }
 
   const contextRelays = new WeakMap<DriverSession, RuntimeContextRelay>()
@@ -1439,15 +1446,18 @@ export function createTerminalRuntime(
         const shown = msg.items.filter((item) => !isProofOnlyItem(item))
         // ONE ITEM PATH (POD-9055): a re-read window sends what it holds that the stream has not
         // carried, as every other read does. The one exception is the first window of a session
-        // that came back: that is history, and the read-on sends what the machine missed.
+        // that came back: what the read-on saw of it is history, and the read-on sent what the
+        // machine missed. What was written since is in this window alone (POD-9259).
         const seed = msg.reset && session.seedsSeen && session.transcriptResets === 0
         if (msg.reset) session.transcriptResets += 1
         if (seed) {
-          for (const item of shown) {
+          const unseen = session.readOnGate.firstWindow(shown)
+          for (const item of shown.slice(0, shown.length - unseen.length)) {
             session.transcriptVersions.set(transcriptIdentity(item), JSON.stringify(item))
           }
+          emitTranscriptItems(session, unseen, 'live')
           const newest = shown.at(-1)
-          if (session.transcriptCoverage.kind === 'unknown' && newest)
+          if (newest && (session.transcriptCoverage.kind === 'unknown' || unseen.length > 0))
             session.transcriptCoverage = { kind: 'through', identity: transcriptIdentity(newest) }
         } else {
           emitTranscriptItems(session, shown, 'live')
@@ -2661,11 +2671,20 @@ export function createTerminalRuntime(
           : {}),
         stoppedOnUsageLimit: () => isUsageLimitError(host.trackedState(session.sessionId)?.error),
         personTypedAtMs: () => host.personTypedAtMs?.(session.sessionId),
+        ...(host.dialogOpen ? { dialogOpen: () => host.dialogOpen!(session.sessionId) } : {}),
+        inputBoxPending: () =>
+          host.drawsInputBox?.(session.sessionId) === true &&
+          session.liveAtMs !== undefined &&
+          host.now() - session.liveAtMs < INPUT_BOX_WAIT_MS,
         inputHeld: (notice) =>
           log[notice.kind === 'gave-up' ? 'warn' : 'info'](
-            notice.kind === 'gave-up'
-              ? 'a send gave up on an input box it may not type into; not typed'
-              : 'a send waits: the input box holds text, or a menu covers it',
+            notice.dialog
+              ? notice.kind === 'gave-up'
+                ? 'a send gave up on an open dialog; not typed'
+                : 'a send waits: a dialog is open'
+              : notice.kind === 'gave-up'
+                ? 'a send gave up on an input box it may not type into; not typed'
+                : 'a send waits: the input box holds text, or a menu covers it',
             { sessionId: session.sessionId, ...notice },
           ),
         foreignWriteCount: () =>

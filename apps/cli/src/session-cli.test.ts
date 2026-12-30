@@ -144,6 +144,16 @@ describe('podium session CLI', () => {
   })
 
   describe('handoff', () => {
+    it('sends Cloud as a place even with no other machine', async () => {
+      const c = client()
+      await runSessionCli(['handoff', 's1', '--to', 'cloud'], c)
+      expect(c.machines.list.query).not.toHaveBeenCalled()
+      expect(c.sessions.handoff.mutate).toHaveBeenCalledWith({
+        sessionId: 's1',
+        machineId: 'cloud',
+      })
+    })
+
     it('resolves the machine name to an id and reports where the session landed', async () => {
       const c = client()
       await expect(runSessionCli(['handoff', 's1', '--to', 'quiet-box'], c)).resolves.toBe(
@@ -158,6 +168,14 @@ describe('podium session CLI', () => {
     it('needs a target', async () => {
       await expect(runSessionCli(['handoff', 's1'], client())).rejects.toThrow(
         /handoff needs --to <machine>/u,
+      )
+    })
+
+    it('says that a slow move goes on when the relay stops waiting', async () => {
+      const c = client()
+      c.sessions.handoff.mutate.mockRejectedValueOnce(new Error('agent relay timed out'))
+      await expect(runSessionCli(['handoff', 's1', '--to', 'cloud'], c)).rejects.toThrow(
+        /no answer yet: .*Podium goes on with it.*podium session status s1/u,
       )
     })
 

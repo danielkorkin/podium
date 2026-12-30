@@ -100,7 +100,7 @@ describe('settingsLeafPaths — the instrument, probed first', () => {
 
 describe('the classification is TOTAL over the split shapes', () => {
   it('classifies every leaf of every tier, and the count is non-trivial', () => {
-    // A cardinality a broken walk cannot reach: 39 personal + 36 instance + 1 secret.
+    // A cardinality a broken walk cannot reach: 42 personal + 36 instance + 1 secret.
     // The redesign removed sidebar.groupByRepo and gitWorkflow.mergeStyle;
     // daemonLink.trustedNetworks (credential management §8) added one instance leaf,
     // credentialDefaults (§9) one personal leaf, and RoleBackend.credentialId one per
@@ -110,7 +110,9 @@ describe('the classification is TOTAL over the split shapes', () => {
     // (POD-7528) added one personal leaf, the person's time zone (POD-7719)
     // another, the person's memory switch and budget (POD-7746) two more, and the
     // server-health push switch (POD-7765) one more, and the Concertmaster ask
-    // push switch (POD-8422) one more. Removing the retired
+    // push switch (POD-8422) one more, and the switch for machines' git logins in sandboxes
+    // (POD-9341), personal setup (POD-9347) and who shares a sandbox by default (POD-9345) three
+    // more. Removing the retired
     // notification route and token drops one personal leaf and one secret;
     // removing the repair role drops five personal leaves. Skill choices
     // (`skills.projects`, `.profiles`, `.defaultProfileId`) add three personal leaves, and the
@@ -121,8 +123,8 @@ describe('the classification is TOTAL over the split shapes', () => {
     // The agent rules (`agentRules.fixed`, `.described`, POD-12) add two personal leaves.
     // Rule suggestions (`memory.ruleProposals`, POD-8) add one personal leaf.
     // Away mode (`away.enabled`, POD-121) adds one personal leaf.
-    expect(SETTINGS_CLASSIFICATION.length).toBe(76)
-    expect(settingsPathsInTier('personal-preference').length).toBe(39)
+    expect(SETTINGS_CLASSIFICATION.length).toBe(79)
+    expect(settingsPathsInTier('personal-preference').length).toBe(42)
     expect(settingsPathsInTier('instance-preference').length).toBe(36)
     expect(settingsPathsInTier('server-secret').length).toBe(1)
     expect(classifySettingsPath('sidebar.groupByRepo')).toBeUndefined()

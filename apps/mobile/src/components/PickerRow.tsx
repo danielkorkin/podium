@@ -1,10 +1,10 @@
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { color } from '../theme/theme'
 import { AgentMark } from './AgentMark'
 import { ComposeMenu, type ComposeMenuItem } from './compose/ComposeMenu'
 import { Icon } from './Icon'
 import { insetRow } from './InsetGroup'
-import { ChevronsPicker } from './icons'
+import { type AppIcon, ChevronsPicker } from './icons'
 import { PressableScale } from './PressableScale'
 
 /**
@@ -16,12 +16,15 @@ export function PickerRow({
   label,
   value,
   agent,
+  icon,
   items,
 }: {
   label: string
   value: string
   /** Draws this agent's mark before the value. */
   agent?: string
+  /** Draws this before the value. */
+  icon?: AppIcon
   items: readonly ComposeMenuItem[]
 }) {
   const { fontScale } = useWindowDimensions()
@@ -34,6 +37,7 @@ export function PickerRow({
     <>
       <Text style={insetRow.label}>{label}</Text>
       <View style={[insetRow.trail, stacked && styles.stackedTrail]}>
+        {icon ? <Icon as={icon} size={16 * fontScale} color={color.textDim} /> : null}
         {agent ? <AgentMark kind={agent} size={16 * fontScale} ink={color.textDim} /> : null}
         <Text
           style={[insetRow.value, stacked && styles.stackedValue, inert && styles.inert]}
@@ -42,7 +46,11 @@ export function PickerRow({
           {value}
         </Text>
         <View style={inert ? styles.inertIndicator : undefined}>
-          <Icon as={ChevronsPicker} size={11 * fontScale} color={color.textFaint} />
+          <Icon
+            as={ChevronsPicker}
+            size={(Platform.OS === 'web' ? 16 : 11) * fontScale}
+            color={color.textFaint}
+          />
         </View>
       </View>
     </>

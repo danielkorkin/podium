@@ -41,20 +41,38 @@ export const SessionCommandStatusStrip = observer(function SessionCommandStatusS
         )
       : []
   const own = commandStripView(undefined, session?.commandStatuses ?? [])
+  const failure = session?.handoffFailure
   return (
-    <CommandStatusStripView
-      view={{ ...own, rows: [...setupRows, ...own.rows] }}
-      worktreePath={null}
-      asking={false}
-      onCancel={(id) => void commands.cancelEffect(id).catch(failed)}
-      onDismiss={(id) => void commands.dismissEffect(id).catch(failed)}
-      {...(setup && issueId
-        ? {
-            onSetUp: (approve?: string) =>
-              void commands.setUpWorktree(asIssueId(issueId), approve).catch(failed),
-          }
-        : {})}
-      onRemove={() => {}}
-    />
+    <>
+      {failure && (
+        <div className="flex items-center gap-2 px-4 py-1 text-xs">
+          <span role="alert" className="min-w-0 flex-1 break-words text-destructive">
+            {failure.message}
+          </span>
+          <button
+            type="button"
+            data-pressable
+            className="shrink-0 rounded-[4px] px-1.5 py-1 text-muted-foreground hover:bg-chip hover:text-text-strong"
+            onClick={() => void commands.dismissEffect(failure.id).catch(failed)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+      <CommandStatusStripView
+        view={{ ...own, rows: [...setupRows, ...own.rows] }}
+        worktreePath={null}
+        asking={false}
+        onCancel={(id) => void commands.cancelEffect(id).catch(failed)}
+        onDismiss={(id) => void commands.dismissEffect(id).catch(failed)}
+        {...(setup && issueId
+          ? {
+              onSetUp: (approve?: string) =>
+                void commands.setUpWorktree(asIssueId(issueId), approve).catch(failed),
+            }
+          : {})}
+        onRemove={() => {}}
+      />
+    </>
   )
 })

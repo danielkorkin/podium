@@ -1,6 +1,6 @@
 // Generated from apps/server/src/router.ts. Run bun run api:types. Do not edit.
 import * as _podium_model from '@podium/model';
-import { MachineId, IssueId, UserId, SessionId, UserRole, ArtifactId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, IssueJoinVia, UsageBucketWire, HarnessAgent } from '@podium/model';
+import { MachineId, IssueId, UserId, SessionId, UserRole, ArtifactId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, SandboxChoiceOffer, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, IssueJoinVia, UsageBucketWire, HarnessAgent, AssistantConnectionId } from '@podium/model';
 import { z } from 'zod';
 import * as TRPC from '@trpc/server';
 import * as Protocol from '@podium/protocol';
@@ -122,6 +122,34 @@ declare const MachineFailureReason: z.ZodObject<{
     code?: string | undefined;
 }>;
 type MachineFailureReason = z.infer<typeof MachineFailureReason>;
+
+/**
+ * WHERE A CONNECTION'S ALERTS GO (POD-9406): `alerts_on` and `alerts_json` of
+ * `assistant_connections`. The key is not here: it is a sealed row of `workspace_secrets`
+ * (`ServerSecretsRepository.assistantAlertKey`), and this row says only that there is one.
+ *
+ * `alerts_on` is a column of its own because every end of a turn asks {@link wantedFor}.
+ */
+
+declare const AlertDelivery: z.ZodObject<{
+    at: z.ZodString;
+    ok: z.ZodBoolean;
+    /** What came of it, in one sentence for the person. Never the key or the answer's body. */
+    result: z.ZodString;
+    /** The task it was about; absent for a test. */
+    task: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    at: string;
+    ok: boolean;
+    result: string;
+    task?: string | undefined;
+}, {
+    at: string;
+    ok: boolean;
+    result: string;
+    task?: string | undefined;
+}>;
+type AlertDelivery = z.infer<typeof AlertDelivery>;
 
 /**
  * Events/steward aggregate — owns the durable orchestrator event log
@@ -541,6 +569,10 @@ interface IssueArtifactContent {
  * coordinator and asks the nearest of Bob's, or Bob. A top coordinator of Bob's on
  * Alice's task asks Bob, never the task's assignee. On a one-member instance every
  * session has the same human and nothing is skipped.
+ *
+ * THE HUMAN'S ASSISTANT (POD-9407). A top session whose task or start came from an
+ * outside assistant's connection learns which one: its person may be reading through it.
+ * It stays the top seat, and the assistant is nobody to ask or to mail.
  */
 
 interface SeatCoordinator {
@@ -718,6 +750,31 @@ type MachineApplyOutcome = {
     platform: string;
 };
 
+/**
+ * UNTIL WHEN AN ASSISTANT STAYS SIGNED IN (POD-9279).
+ *
+ * A connection is live until its person revokes it, but the assistant can only use it while the
+ * platform's sign-in server renews its tokens. Those tokens are the platform's rows. They end
+ * after a month without use, and the platform withdraws them when one is used twice. Settings
+ * must not show such a connection as working, so it asks the platform each time and keeps
+ * nothing: a stored copy would be wrong exactly when it matters.
+ */
+
+type SignInState = 
+/** Works until then; every use moves the time. */
+{
+    readonly state: 'active';
+    readonly until: string;
+}
+/** Its person must connect the assistant again. */
+ | {
+    readonly state: 'ended';
+}
+/** No platform here answers for sign-ins. */
+ | {
+    readonly state: 'unknown';
+};
+
 type OperationActionResult = Record<string, unknown>;
 
 /**
@@ -820,10 +877,42 @@ interface NativeLoginAttempt {
     readonly error?: string;
 }
 
+/** A connection's alerts as Settings shows them. */
+interface AssistantAlertsView {
+    /** This server can send alerts. */
+    readonly available: boolean;
+    readonly on: boolean;
+    readonly url: string | null;
+    /** A key is stored; it is never shown. */
+    readonly hasKey: boolean;
+    /** Why Podium switched them off by itself. */
+    readonly stopped: string | null;
+    readonly last: AlertDelivery | null;
+}
+
 /** What `cloud.capabilities` answers. */
 interface CloudMachineCapabilities {
     readonly enabled: boolean;
     readonly sizes: readonly CloudMachineSize[];
+    /** The agents of the sandbox image: what the cloud can run before any sandbox reported. */
+    readonly harnesses: readonly string[];
+    /** Who may share a sandbox, of the choices of cloud-sandboxes.md 3.1 this server carries out. */
+    readonly sandboxChoices: readonly SandboxChoiceOffer[];
+}
+
+interface CloudSettings {
+    /** The server has an issuer. Repository access is checked when git asks. */
+    githubApp: boolean;
+    canSetSleepAfter: boolean;
+    admin?: {
+        /** null means the control plane could not answer. */
+        providers: {
+            id: string;
+            name: string;
+            state: 'connected' | 'not-configured' | 'at-capacity';
+        }[] | null;
+        limits: WorkspaceLimits['cloudMachines'] | null;
+    };
 }
 
 /** What the command line app reads of one record. */
@@ -1154,8 +1243,8 @@ interface WorkspaceLimits {
     readonly upgradeUrl?: string;
     /**
      * The plan's cloud machines (design record docs/design/cloud-machines.md 5.10). Absent: the
-     * plan has none, and `cloud.capabilities` answers disabled. Only its presence is read so far;
-     * the counts are enforced by the limits task (POD-8523).
+     * plan has none, and `cloud.capabilities` answers disabled. The worker checks sizes
+     * and both awake counts when admitting a create or wake (cloud-sandboxes.md 3.12).
      */
     readonly cloudMachines?: {
         readonly perMember: number;
@@ -1313,6 +1402,25 @@ interface CodexServerAiMarker {
     lastError?: string;
 }
 
+/**
+ * WHAT A PERSON WOULD LOSE, before they delete a sandbox (POD-9333; docs/design/
+ * cloud-sandboxes.md 3.10): who uses it, and what in it is on no origin. A sandbox that runs is
+ * asked; one that sleeps, or does not answer, is answered from its last save, which says from when
+ * it is.
+ */
+
+interface DeletePreview {
+    /** The open tasks and the agents that would lose it, by name. */
+    readonly tasks: string[];
+    readonly agents: string[];
+    /** One line per branch, worktree or stash with something no origin has. */
+    readonly work: string[];
+    /** False when the sandbox did not answer and these lines are from an older save. */
+    readonly current: boolean;
+    /** Podium already holds this work, or the sandbox reported a clean checkout. */
+    readonly saved: boolean;
+}
+
 interface UpdateFleetMachine {
     id: MachineId;
     name?: string;
@@ -1402,12 +1510,86 @@ type UpdateStartability = {
     reason: string;
 };
 
+/** One remembered choice: the id Settings chooses by, and what people call it. */
+interface AssistantDefault {
+    readonly id: string;
+    readonly name: string;
+}
+/** What it remembers to run every task with; `null` each: nothing. */
+interface AssistantDefaultsView {
+    readonly machine: AssistantDefault | null;
+    readonly agent: AssistantDefault | null;
+    readonly model: AssistantDefault | null;
+    readonly effort: string | null;
+}
+/** A machine the person can have it remember, with the agents and models there. */
+interface AssistantMachineChoice {
+    readonly id: MachineId;
+    readonly name: string;
+    readonly online: boolean;
+    readonly agents: readonly {
+        readonly id: string;
+        readonly name: string;
+        /** The newest of each kind, as the assistant's own list shows them. */
+        readonly models: readonly {
+            readonly id: string;
+            readonly name: string;
+            readonly efforts: readonly string[];
+        }[];
+    }[];
+}
+/** One connection as Settings shows it. */
+interface AssistantConnectionView {
+    readonly id: AssistantConnectionId;
+    readonly clientId: string;
+    /** What to call it: its person's name for it, else the registered one. */
+    readonly name: string;
+    /** The name the client registered with, shown beside a name of the person's own. */
+    readonly clientName: string;
+    readonly repos: readonly RepoId[] | null;
+    readonly agentProfileId: string | null;
+    readonly defaults: AssistantDefaultsView;
+    readonly createdAt: string;
+    readonly lastUsedAt: string | null;
+    /** It sees and steers its person's tasks; else only those it started. */
+    readonly allTasks: boolean;
+    readonly paused: boolean;
+}
+/** A connection in the list: what is stored, and whether its sign-in still works. */
+interface AssistantConnectionListed extends AssistantConnectionView {
+    readonly signIn: SignInState;
+}
+/** What an assistant is called, for a task it created. */
+interface AssistantName {
+    readonly id: AssistantConnectionId;
+    readonly name: string;
+}
+/** A repository the allowlist may name: one entry however many machines have it. */
+interface AssistantRepoChoice {
+    readonly id: RepoId;
+    readonly name: string;
+}
+
 type Input_agentProfiles_tryRules = {
     labels?: string[] | undefined;
     repoId?: string | undefined;
     text?: string | undefined;
     title: string;
     type?: "decision" | "phase" | "task" | undefined;
+};
+type Input_assistantConnections_update = {
+    agentProfile?: null | string | undefined;
+    allTasks?: boolean | undefined;
+    defaults?: null | undefined | {
+        agent?: null | string | undefined;
+        effort?: null | string | undefined;
+        machine?: null | string | undefined;
+        model?: null | string | undefined;
+    };
+    id: string;
+    name?: null | string | undefined;
+    paused?: boolean | undefined;
+    repos?: null | string[] | undefined;
 };
 type Input_automations_create = {
     agentKind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi" | "shell";
@@ -1450,9 +1632,13 @@ type Input_conversations_search = {
     query?: string | undefined;
 };
 type Input_credentials_add = {
+    git?: undefined | {
+        host: string;
+        username?: string | undefined;
+    };
     label: string;
     secret: string;
-    type: "anthropic.api-key" | "anthropic.claude-login" | "anthropic.claude-token" | "google.antigravity-login" | "google.api-key" | "openai.api-key" | "openai.chatgpt-login" | "openai.chatgpt-plan" | "openrouter.api-key" | "xai.grok-login";
+    type: "anthropic.api-key" | "anthropic.claude-login" | "anthropic.claude-token" | "git.token" | "google.antigravity-login" | "google.api-key" | "openai.api-key" | "openai.chatgpt-login" | "openai.chatgpt-plan" | "openrouter.api-key" | "xai.grok-login";
 };
 type Input_credentials_login = {
     harness: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi";
@@ -1471,7 +1657,7 @@ type Input_credentials_signInStart = {
     credentialId?: string | undefined;
     label?: string | undefined;
     machineId: string;
-    type: "anthropic.api-key" | "anthropic.claude-login" | "anthropic.claude-token" | "google.antigravity-login" | "google.api-key" | "openai.api-key" | "openai.chatgpt-login" | "openai.chatgpt-plan" | "openrouter.api-key" | "xai.grok-login";
+    type: "anthropic.api-key" | "anthropic.claude-login" | "anthropic.claude-token" | "git.token" | "google.antigravity-login" | "google.api-key" | "openai.api-key" | "openai.chatgpt-login" | "openai.chatgpt-plan" | "openrouter.api-key" | "xai.grok-login";
 };
 type Input_credentials_useOnMyMachines = {
     enabled: boolean;
@@ -1592,6 +1778,8 @@ type Input_issues_addSession = {
     credential?: string | undefined;
     forceUnknownModel?: boolean | undefined;
     id: string;
+    mutationId?: string | undefined;
+    prompt?: string | undefined;
     sessionId?: string | undefined;
 };
 type Input_issues_attachSession = {
@@ -1617,6 +1805,11 @@ type Input_issues_create = {
     assignee?: string | undefined;
     audience?: "agent" | "human" | undefined;
     brief?: string | undefined;
+    cloud?: undefined | {
+        provider?: string | undefined;
+        sandbox?: string | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     createLabels?: boolean | undefined;
     defaultAgent?: string | undefined;
     defaultEffort?: string | undefined;
@@ -1785,6 +1978,11 @@ type Input_issues_update = {
         assignee?: string | undefined;
         brief?: string | undefined;
         closedReason?: string | undefined;
+        cloud?: undefined | {
+            provider?: string | undefined;
+            sandbox?: string | undefined;
+            size?: "large" | "medium" | "small" | undefined;
+        };
         defaultAgent?: string | undefined;
         defaultEffort?: string | undefined;
         defaultModel?: string | undefined;
@@ -1798,6 +1996,7 @@ type Input_issues_update = {
         priority?: number | undefined;
         sortKey?: string | undefined;
         stage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
+        subtaskSandbox?: "parent" | "task" | null | undefined;
         title?: string | undefined;
         type?: "decision" | "phase" | "task" | undefined;
     };
@@ -1991,6 +2190,11 @@ type Input_sessions_create = {
         mediaType: string;
         path?: string | undefined;
     }[];
+    cloud?: undefined | {
+        provider?: string | undefined;
+        sandbox?: string | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     credentialId?: null | string | undefined;
     cwd: string;
     draftArtifacts?: undefined | {
@@ -2205,6 +2409,10 @@ type Output_agentProfiles_tryRules = (null) | ({
     profile: string;
     rule: string;
 });
+type Output_assistantConnections_list = {
+    connections: AssistantConnectionListed[];
+    repos: AssistantRepoChoice[];
+};
 type Output_auth_status = {
     canManageInstance: boolean;
     hasOwnCredential: boolean;
@@ -2268,6 +2476,29 @@ type Output_automations_runs = Array<{
     outcome: "error" | "missed" | "skipped_overlap" | "spawned";
     sessionId: (string & z.BRAND<"SessionId">) | null;
 }>;
+type Output_cloud_agentSetup = (null) | ({
+    files: string[];
+    omitted: {
+        path: string;
+        reason: "bundle limit" | "local command" | "needs its secret" | "secret detected" | "too large" | "unreadable" | "unsafe content";
+    }[];
+    servers: string[];
+    version: number;
+});
+type Output_cloud_projectLog = (null) | ({
+    resume: undefined | {
+        failed: boolean;
+        log: string;
+        logPath?: string | undefined;
+        ran: boolean;
+    };
+    setup: {
+        failed: boolean;
+        log: string;
+        logPath?: string | undefined;
+        ran: boolean;
+    };
+});
 type Output_connect_check = ({
     detail: string;
     error: CheckError;
@@ -2442,6 +2673,11 @@ type Output_issues_action = {
         brief?: string | undefined;
         closedAt?: string | undefined;
         closedReason?: string | undefined;
+        cloudPlace?: undefined | {
+            provider?: string | undefined;
+            sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+            size?: "large" | "medium" | "small" | undefined;
+        };
         coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
         createdAt: string;
         createdBy: {
@@ -2558,6 +2794,7 @@ type Output_issues_action = {
         sortKey?: string | undefined;
         stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
         startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+        subtaskSandbox?: "parent" | "task" | undefined;
         suggestedReason?: string | undefined;
         suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
         supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -2601,6 +2838,11 @@ type Output_issues_action = {
         brief?: string | undefined;
         closedAt?: string | undefined;
         closedReason?: string | undefined;
+        cloudPlace?: undefined | {
+            provider?: string | undefined;
+            sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+            size?: "large" | "medium" | "small" | undefined;
+        };
         coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
         createdAt: string;
         createdBy: {
@@ -2717,6 +2959,7 @@ type Output_issues_action = {
         sortKey?: string | undefined;
         stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
         startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+        subtaskSandbox?: "parent" | "task" | undefined;
         suggestedReason?: string | undefined;
         suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
         supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -2726,7 +2969,7 @@ type Output_issues_action = {
         visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
         worktreePath?: string | undefined;
         worktreePending?: true | undefined;
-    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "cloudPlace" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "subtaskSandbox" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
         assigneeName?: string;
         blocked: boolean;
         branch: null | string;
@@ -2789,6 +3032,11 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
     createdBy: {
@@ -2905,6 +3153,7 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -2948,6 +3197,11 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
     createdBy: {
@@ -3064,6 +3318,7 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -3073,7 +3328,7 @@ type Output_issues_addComment = _podium_model.IssueUserOverlay & Omit<{
     visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "cloudPlace" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "subtaskSandbox" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
     assigneeName?: string;
     blocked: boolean;
     branch: null | string;
@@ -3133,6 +3388,11 @@ type Output_issues_answerQuestion = {
         brief?: string | undefined;
         closedAt?: string | undefined;
         closedReason?: string | undefined;
+        cloudPlace?: undefined | {
+            provider?: string | undefined;
+            sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+            size?: "large" | "medium" | "small" | undefined;
+        };
         coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
         createdAt: string;
         createdBy: {
@@ -3249,6 +3509,7 @@ type Output_issues_answerQuestion = {
         sortKey?: string | undefined;
         stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
         startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+        subtaskSandbox?: "parent" | "task" | undefined;
         suggestedReason?: string | undefined;
         suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
         supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -3292,6 +3553,11 @@ type Output_issues_answerQuestion = {
         brief?: string | undefined;
         closedAt?: string | undefined;
         closedReason?: string | undefined;
+        cloudPlace?: undefined | {
+            provider?: string | undefined;
+            sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+            size?: "large" | "medium" | "small" | undefined;
+        };
         coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
         createdAt: string;
         createdBy: {
@@ -3408,6 +3674,7 @@ type Output_issues_answerQuestion = {
         sortKey?: string | undefined;
         stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
         startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+        subtaskSandbox?: "parent" | "task" | undefined;
         suggestedReason?: string | undefined;
         suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
         supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -3417,7 +3684,7 @@ type Output_issues_answerQuestion = {
         visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
         worktreePath?: string | undefined;
         worktreePending?: true | undefined;
-    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "cloudPlace" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "subtaskSandbox" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
         assigneeName?: string;
         blocked: boolean;
         branch: null | string;
@@ -3477,6 +3744,11 @@ type Output_issues_cleanup = {
         brief?: string | undefined;
         closedAt?: string | undefined;
         closedReason?: string | undefined;
+        cloudPlace?: undefined | {
+            provider?: string | undefined;
+            sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+            size?: "large" | "medium" | "small" | undefined;
+        };
         coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
         createdAt: string;
         createdBy: {
@@ -3593,6 +3865,7 @@ type Output_issues_cleanup = {
         sortKey?: string | undefined;
         stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
         startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+        subtaskSandbox?: "parent" | "task" | undefined;
         suggestedReason?: string | undefined;
         suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
         supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -3636,6 +3909,11 @@ type Output_issues_cleanup = {
         brief?: string | undefined;
         closedAt?: string | undefined;
         closedReason?: string | undefined;
+        cloudPlace?: undefined | {
+            provider?: string | undefined;
+            sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+            size?: "large" | "medium" | "small" | undefined;
+        };
         coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
         createdAt: string;
         createdBy: {
@@ -3752,6 +4030,7 @@ type Output_issues_cleanup = {
         sortKey?: string | undefined;
         stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
         startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+        subtaskSandbox?: "parent" | "task" | undefined;
         suggestedReason?: string | undefined;
         suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
         supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -3761,7 +4040,7 @@ type Output_issues_cleanup = {
         visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
         worktreePath?: string | undefined;
         worktreePending?: true | undefined;
-    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
+    }, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "cloudPlace" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "subtaskSandbox" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & {
         assigneeName?: string;
         blocked: boolean;
         branch: null | string;
@@ -3832,6 +4111,11 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinator?: string;
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
@@ -3949,6 +4233,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -3959,7 +4244,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     warning: string;
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "cloudPlace" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "subtaskSandbox" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
     acceptance?: string | undefined;
     activityNotes?: string | undefined;
     agentProfileId?: string | undefined;
@@ -3993,6 +4278,11 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
     createdBy: {
@@ -4109,6 +4399,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -4175,6 +4466,11 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinator?: string;
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
@@ -4292,6 +4588,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -4301,7 +4598,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "cloudPlace" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "subtaskSandbox" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
     acceptance?: string | undefined;
     activityNotes?: string | undefined;
     agentProfileId?: string | undefined;
@@ -4335,6 +4632,11 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
     createdBy: {
@@ -4451,6 +4753,7 @@ type Output_issues_create = (_podium_model.IssueUserOverlay & Omit<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -4501,6 +4804,11 @@ type Output_issues_get = (null) | ({
     childDoneCount: number;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     commentCount: number;
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
@@ -4826,7 +5134,8 @@ type Output_issues_get = (null) | ({
         sessionId: string & z.BRAND<"SessionId">;
         spawnFailure?: string | undefined;
         spawnedBy?: string | undefined;
-        startWait?: "branch-export" | "branch-import" | "branch-tips" | "cloning" | undefined;
+        startCloneId?: string | undefined;
+        startWait?: "branch-export" | "branch-import" | "branch-tips" | "cloning" | "sandbox" | "setup" | "sign-in" | "signing-in" | "worktree" | undefined;
         status: "exited" | "hibernated" | "live" | "starting";
         stopReason?: "exited" | "forced" | "oom" | "parent" | "self" | undefined;
         stoppedAt?: string | undefined;
@@ -4846,6 +5155,7 @@ type Output_issues_get = (null) | ({
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -4942,6 +5252,7 @@ type Output_issues_mailSend = ({
 });
 type Output_issues_seat = ({
     askUserRefusal?: string | undefined;
+    assistant?: string;
     claimable?: string;
     coordinates: boolean;
     human?: string;
@@ -4960,6 +5271,7 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     harness: string;
     machine: string;
     model: null | string;
+    warning: string;
 }> & {
     acceptance?: string | undefined;
     activityNotes?: string | undefined;
@@ -4994,6 +5306,11 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
     createdBy: {
@@ -5110,6 +5427,7 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -5119,7 +5437,7 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     visibility: "deployment-substrate" | "owned-compute" | "per-user-state" | "personal" | "secret";
     worktreePath?: string | undefined;
     worktreePending?: true | undefined;
-}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
+}, ("acceptance" | "activityNotes" | "agentProfileId" | "asked" | "assignee" | "branch" | "brief" | "closedAt" | "closedReason" | "cloudPlace" | "coordinatorSessionId" | "deferUntil" | "deletedAt" | "dependencyNote" | "dueAt" | "duplicateOf" | "estimateMin" | "githubIssueUrl" | "landedAt" | "landedSha" | "lastLifecycleActor" | "legacyAssignee" | "linearId" | "linearIdentifier" | "linearUrl" | "machineId" | "notesUpdatedAt" | "panel" | "parentId" | "prAutoFix" | "prUrl" | "repoId" | "revision" | "sortKey" | "startedBySession" | "subtaskSandbox" | "suggestedReason" | "suggestedStage" | "supersededBy" | "worktreePath" | "worktreePending") | ("archived" | "audience" | "blockedByNotes" | "createdAt" | "createdBy" | "defaultAgent" | "defaultEffort" | "defaultModel" | "description" | "id" | "intentOrigin" | "isDraftVessel" | "labels" | "needsHuman" | "owner" | "parentBranch" | "priority" | "seq" | "stage" | "title" | "type" | "updatedAt" | "visibility")> & Omit<{
     acceptance?: string | undefined;
     activityNotes?: string | undefined;
     agentProfileId?: string | undefined;
@@ -5153,6 +5471,11 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     brief?: string | undefined;
     closedAt?: string | undefined;
     closedReason?: string | undefined;
+    cloudPlace?: undefined | {
+        provider?: string | undefined;
+        sandbox?: "own" | "parent" | "task" | (string & z.BRAND<"MachineId">) | undefined;
+        size?: "large" | "medium" | "small" | undefined;
+    };
     coordinatorSessionId?: (string & z.BRAND<"SessionId">) | undefined;
     createdAt: string;
     createdBy: {
@@ -5269,6 +5592,7 @@ type Output_issues_start = _podium_model.IssueUserOverlay & Omit<Partial<{
     sortKey?: string | undefined;
     stage: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review";
     startedBySession?: (string & z.BRAND<"SessionId">) | undefined;
+    subtaskSandbox?: "parent" | "task" | undefined;
     suggestedReason?: string | undefined;
     suggestedStage?: "backlog" | "done" | "in_progress" | "planning" | "proposed" | "review" | undefined;
     supersededBy?: (string & z.BRAND<"IssueId">) | undefined;
@@ -5492,6 +5816,7 @@ type Output_machines_applyUpdate = {
         podiumManaged?: boolean | undefined;
         presenceSource?: "legacy-daemon" | "supervisor" | undefined;
         revokedAt?: null | string | undefined;
+        sandbox?: true | undefined;
         serverMoveEligibility?: undefined | {
             eligible: boolean;
             reason?: "current-server" | "offline" | "unsupported" | undefined;
@@ -5713,6 +6038,7 @@ type Output_machines_uninstall = {
         podiumManaged?: boolean | undefined;
         presenceSource?: "legacy-daemon" | "supervisor" | undefined;
         revokedAt?: null | string | undefined;
+        sandbox?: true | undefined;
         serverMoveEligibility?: undefined | {
             eligible: boolean;
             reason?: "current-server" | "offline" | "unsupported" | undefined;
@@ -6193,6 +6519,7 @@ type Output_sessions_contextRead = ({
                 integrity?: string | undefined;
                 pathHint?: string | undefined;
                 predecessorSegmentId?: string | undefined;
+                providerSessionId?: string | undefined;
                 segmentId: string;
             };
             observerGeneration: number;
@@ -6954,6 +7281,70 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
             meta: unknown;
         }>;
     };
+    "assistantConnections": {
+        "alerts": TRPC.TRPCQueryProcedure<{
+            input: {
+                id: string;
+            };
+            output: AssistantAlertsView;
+            meta: unknown;
+        }>;
+        "choices": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                [k: string]: unknown;
+            } & {});
+            output: Array<AssistantMachineChoice>;
+            meta: unknown;
+        }>;
+        "list": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                [k: string]: unknown;
+            } & {});
+            output: Output_assistantConnections_list;
+            meta: unknown;
+        }>;
+        "names": TRPC.TRPCQueryProcedure<{
+            input: {
+                ids: string[];
+            };
+            output: Array<AssistantName>;
+            meta: unknown;
+        }>;
+        "revoke": TRPC.TRPCMutationProcedure<{
+            input: {
+                id: string;
+            };
+            output: {
+                id: _podium_model.AssistantConnectionId;
+                revokedAt: null | string;
+            };
+            meta: unknown;
+        }>;
+        "setAlerts": TRPC.TRPCMutationProcedure<{
+            input: {
+                id: string;
+                key?: null | string | undefined;
+                on?: boolean | undefined;
+                url?: null | string | undefined;
+            };
+            output: AssistantAlertsView;
+            meta: unknown;
+        }>;
+        "testAlerts": TRPC.TRPCMutationProcedure<{
+            input: {
+                id: string;
+            };
+            output: {
+                readonly queued: true;
+            };
+            meta: unknown;
+        }>;
+        "update": TRPC.TRPCMutationProcedure<{
+            input: Input_assistantConnections_update;
+            output: AssistantConnectionView;
+            meta: unknown;
+        }>;
+    };
     "auth": {
         "profile": TRPC.TRPCQueryProcedure<{
             input: (undefined) | ({
@@ -7055,11 +7446,49 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
         }>;
     };
     "cloud": {
+        "agentSetup": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                [k: string]: unknown;
+            } & {});
+            output: Output_cloud_agentSetup;
+            meta: unknown;
+        }>;
         "capabilities": TRPC.TRPCQueryProcedure<{
             input: (undefined) | ({
                 [k: string]: unknown;
             } & {});
             output: CloudMachineCapabilities;
+            meta: unknown;
+        }>;
+        "deletePreview": TRPC.TRPCQueryProcedure<{
+            input: {
+                machineId: string;
+            };
+            output: (DeletePreview) | (null);
+            meta: unknown;
+        }>;
+        "projectEnvironment": TRPC.TRPCQueryProcedure<{
+            input: {
+                repoId: string;
+            };
+            output: (null) | ({
+                personal: string[];
+                workspace: string[];
+            });
+            meta: unknown;
+        }>;
+        "projectLog": TRPC.TRPCQueryProcedure<{
+            input: {
+                sessionId: string;
+            };
+            output: Output_cloud_projectLog;
+            meta: unknown;
+        }>;
+        "settings": TRPC.TRPCQueryProcedure<{
+            input: (undefined) | ({
+                [k: string]: unknown;
+            } & {});
+            output: CloudSettings;
             meta: unknown;
         }>;
     };
@@ -7182,6 +7611,18 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
                 ok: true;
                 state: string;
             });
+            meta: unknown;
+        }>;
+        "projectEnvironment": TRPC.TRPCMutationProcedure<{
+            input: {
+                name: string;
+                repoId: string;
+                scope: "personal" | "workspace";
+                secret: null | string;
+            };
+            output: {
+                ok: boolean;
+            };
             meta: unknown;
         }>;
         "remove": TRPC.TRPCMutationProcedure<{

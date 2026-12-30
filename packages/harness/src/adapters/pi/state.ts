@@ -18,6 +18,7 @@ import { LineDecoder } from '../../jsonl-stream.js'
 import type { HarnessAccountScope } from '../../manifest.js'
 import { withEventTime } from '../../observer.js'
 import { locatePiSessionFile, piSessionDir, piSessionIdFromPath } from '../../pi/paths.js'
+import { searchIsDue } from '../../search-backoff.js'
 import { type StatTick, scheduleStatPoll } from '../../transcript-types.js'
 
 const POLL_MS = 700
@@ -158,6 +159,7 @@ async function piBootEvents(opts: {
         cwd: opts.cwd,
         sessionId: opts.resumeValue,
         homeDir: opts.account.home,
+        env: opts.account.env,
         ...(opts.pathHint ? { pathHint: opts.pathHint } : {}),
       })
       if (path) {
@@ -177,10 +179,10 @@ async function piBootEvents(opts: {
 /** The newest session file in a cwd's bucket, optionally not older than `sinceMs`. */
 export async function findLatestPiSessionFile(opts: {
   cwd: string
-  homeDir: string
+  account: HarnessAccountScope
   sinceMs?: number
 }): Promise<string | undefined> {
-  const dir = piSessionDir(opts.cwd, opts.homeDir)
+  const dir = piSessionDir(opts.cwd, opts.account.home, opts.account.env)
   let names: string[]
   try {
     names = await readdir(dir)
@@ -214,7 +216,7 @@ export async function findLatestPiSessionFile(opts: {
 export function observePiState(opts: {
   cwd: string
   resumeValue?: string
-  homeDir: string
+  account: HarnessAccountScope
   pathHint?: string
   startedAtMs?: number
   pollMs?: number
@@ -228,6 +230,7 @@ export function observePiState(opts: {
   let attached: { sessionId: string; path: string } | undefined
   let tail: PiStateObserver | undefined
   let locating = false
+  let looks = 0
 
   const attach = (sessionId: string, path: string): void => {
     if (stopped || attached?.path === path) return
@@ -245,15 +248,17 @@ export function observePiState(opts: {
         const path = await locatePiSessionFile({
           cwd: opts.cwd,
           sessionId: opts.resumeValue,
-          homeDir: opts.homeDir,
+          homeDir: opts.account.home,
+          env: opts.account.env,
           ...(opts.pathHint ? { pathHint: opts.pathHint } : {}),
+          expectedOnly: !searchIsDue(looks++),
         })
         if (path) attach(opts.resumeValue, path)
         return
       }
       const path = await findLatestPiSessionFile({
         cwd: opts.cwd,
-        homeDir: opts.homeDir,
+        account: opts.account,
         sinceMs: startedAtMs,
       })
       const sessionId = path ? piSessionIdFromPath(path) : undefined

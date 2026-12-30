@@ -376,8 +376,8 @@ interface HeadlessDriverSession {
   readOnGate: ReadOnGate
   readingOn?: Promise<ReadOnOutcome>
   /**
-   * The session came back (a resume or an adopt): its tail's first re-read window is history the
-   * read-on covers, taken as seen and not sent (POD-9055).
+   * The session came back (a resume or an adopt): what the read-on saw of its tail's first
+   * re-read window is history, taken as seen and not sent (POD-9055).
    */
   seedsSeen: boolean
   /** The tail's re-read windows so far. */
@@ -557,7 +557,7 @@ export function createHeadlessRuntime(
         causal: () => ({
           at: new Date(host.now()).toISOString(),
           provenance: 'live',
-          cursor: driverLocalCursor(session.label, session.seq + 1),
+          cursor: cursorAt(session, session.seq + 1),
           observerGeneration: session.observerGeneration,
           turnEpoch: session.turnEpoch,
         }),
@@ -567,6 +567,13 @@ export function createHeadlessRuntime(
       contextRelays.set(session, relay)
     }
     return relay
+  }
+
+  function cursorAt(session: HeadlessDriverSession, seq: number) {
+    return {
+      ...driverLocalCursor(session.label, seq),
+      ...(session.resume ? { providerSessionId: session.resume.value } : {}),
+    }
   }
 
   function emit(
@@ -581,7 +588,7 @@ export function createHeadlessRuntime(
     session.seq += 1
     const event = {
       ...stampRuntimeEvent(body, at ?? new Date(host.now()).toISOString(), provenance, {
-        cursor: driverLocalCursor(session.label, session.seq),
+        cursor: cursorAt(session, session.seq),
         observerGeneration: session.observerGeneration,
         turnEpoch,
       }),
@@ -1434,7 +1441,7 @@ export function createHeadlessRuntime(
         return {
           binding: bindingFor(session),
           state: session.state,
-          cursor: driverLocalCursor(session.label, session.seq),
+          cursor: cursorAt(session, session.seq),
           observerGeneration: session.observerGeneration,
           turnEpoch: session.turnEpoch,
           context,
@@ -1759,7 +1766,7 @@ export function createHeadlessRuntime(
       label: spec.durableLabel ?? host.durableLabel(sessionId),
       resume,
       bindingVersion: 1,
-      observerGeneration: 1,
+      observerGeneration: spec.observerGeneration ?? 1,
       turnEpoch: 0,
       seq: 0,
       log: [],
@@ -1817,7 +1824,10 @@ export function createHeadlessRuntime(
     if (existing && !existing.disposed && !existing.ended) {
       existing.resume = ref
       existing.bindingVersion += 1
-      existing.observerGeneration += 1
+      existing.observerGeneration = Math.max(
+        spec.observerGeneration ?? 1,
+        existing.observerGeneration + 1,
+      )
       publishSnapshot(existing)
       try {
         host.bindHeadlessSession(sessionId, existing.agentKind, existing.cwd, ref.value)
@@ -2006,17 +2016,17 @@ export function createHeadlessRuntime(
       const session = sessions.get(sessionId)
       if (!session) return false
       if (session.disposed) return true
-      // The first re-read window of a session that came back holds what the read-on covers: it
-      // is taken as seen, not sent again (POD-9055).
+      // The conversation only: proof-only queue records are not chat items (POD-4905).
+      const shown = items.filter((item) => !isProofOnlyItem(item))
+      // What the read-on saw of the first re-read window of a session that came back is taken as
+      // seen, not sent again (POD-9055). What was written since is sent (POD-9259).
       const seed = reread && session.seedsSeen && session.rereads === 0
       if (reread) session.rereads += 1
-      for (const item of items) {
-        // The conversation only: proof-only queue records are not chat items (POD-4905).
-        if (isProofOnlyItem(item)) continue
-        if (seed) {
-          session.transcriptVersions.set(itemKey(item), JSON.stringify(item))
-          continue
-        }
+      const unseen = seed ? session.readOnGate.firstWindow(shown) : shown
+      for (const item of shown.slice(0, shown.length - unseen.length)) {
+        session.transcriptVersions.set(itemKey(item), JSON.stringify(item))
+      }
+      for (const item of unseen) {
         if (session.readOnGate.hold(item)) continue
         emitTranscriptItem(session, item)
       }

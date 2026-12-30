@@ -23,6 +23,7 @@ import {
 import type { AttachmentRef } from '../../turns.js'
 import type {
   EngineAttachment,
+  EngineChannelLoss,
   EngineProcessOwner,
   EngineSpawnRequest,
   EngineSupervisor,
@@ -50,11 +51,13 @@ function fakeAttachment(opts: { lease?: boolean; childPid?: number } = {}): Engi
   disposed: boolean
   emitStdout(text: string): void
   exit(code: number, signal: number): void
+  lose(loss: EngineChannelLoss): void
 } {
   const writes: string[] = []
   const signals: number[] = []
   const dataCbs = new Set<(seq: bigint, data: Buffer) => void>()
   const exitCbs = new Set<(code: number, signal: number) => void>()
+  const lostCbs = new Set<(loss: EngineChannelLoss) => void>()
   const attachment = {
     writes,
     signals,
@@ -72,6 +75,10 @@ function fakeAttachment(opts: { lease?: boolean; childPid?: number } = {}): Engi
         exitCbs.add(cb)
         return () => exitCbs.delete(cb)
       },
+      onLost: (cb: (loss: EngineChannelLoss) => void) => {
+        lostCbs.add(cb)
+        return () => lostCbs.delete(cb)
+      },
       signal: (signum: number) => {
         signals.push(signum)
       },
@@ -88,6 +95,9 @@ function fakeAttachment(opts: { lease?: boolean; childPid?: number } = {}): Engi
     },
     exit: (code: number, signal: number) => {
       for (const cb of [...exitCbs]) cb(code, signal)
+    },
+    lose: (loss: EngineChannelLoss) => {
+      for (const cb of [...lostCbs]) cb(loss)
     },
   }
   return attachment
@@ -240,6 +250,86 @@ describe('the claude stream engine journal and a delivered credential (epic Task
   })
 })
 
+describe('a lost channel to the claude engine (POD-9253)', () => {
+  const users = (attachment: ReturnType<typeof fakeAttachment>) =>
+    attachment.writes.filter((line) => JSON.parse(line).type === 'user').length
+
+  async function openTurn(hooks: Parameters<typeof fakePorts>[0]) {
+    const attachment = hooks.spawn as ReturnType<typeof fakeAttachment>
+    const ports = fakePorts(hooks)
+    const host = createClaudeEngineHost(hostDeps(ports, journalStore()))
+    const handle = host.startTurn(turnInput('first', 'conversation-1'))
+    await vi.waitFor(() => expect(ports.spawned).toHaveLength(1))
+    answerHandshake(attachment, 'conversation-1')
+    await vi.waitFor(() => expect(users(attachment)).toBe(1))
+    return { host, handle, ports }
+  }
+
+  it('fails the turn, ends an engine that may hold half a line, and starts afresh', async () => {
+    const first = fakeAttachment({ childPid: 1 })
+    const hooks = { spawn: first, destroyed: [] as string[], engineAlive: false }
+    const { host, handle, ports } = await openTurn(hooks)
+
+    first.lose({ detail: 'the connection dropped', inputUncertain: true })
+    await expect(handle.done).rejects.toThrow(
+      'Podium lost its connection to Claude before the turn finished: the connection dropped',
+    )
+    // The line was written: unproven, never a refusal that invites a resend...
+    const refused = await handle.accepted?.catch((error: unknown) => error)
+    expect(wasNeverSent(refused)).toBe(false)
+    // ...until the engine is gone and the transcript can settle it.
+    await handle.exited
+    expect(hooks.destroyed).toEqual(['podium-cl-claude-engine-session'])
+
+    const second = fakeAttachment({ childPid: 2 })
+    hooks.spawn = second
+    const next = host.startTurn(turnInput('again', 'conversation-1', false))
+    await vi.waitFor(() => expect(ports.spawned).toHaveLength(2))
+    expect(first.disposed).toBe(true)
+    answerHandshake(second, 'conversation-1')
+    await vi.waitFor(() => expect(users(second)).toBe(1))
+    endTurn(second)
+    await expect(next.done).resolves.toMatchObject({ output: 'answered' })
+    expect(users(first)).toBe(1)
+    host.releaseEngines()
+  })
+
+  it('keeps an engine whose input is whole: the next turn adopts it', async () => {
+    const first = fakeAttachment({ childPid: 1 })
+    const survivor = fakeAttachment({ childPid: 1 })
+    const hooks = {
+      spawn: first,
+      attach: survivor,
+      destroyed: [] as string[],
+      engineAlive: true,
+    }
+    // Nothing owns the label yet; the first turn spawns.
+    const alive = { now: false }
+    const ports = fakePorts(hooks)
+    ports.engines.engineAlive = async () => alive.now
+    const host = createClaudeEngineHost(hostDeps(ports, journalStore()))
+    const handle = host.startTurn(turnInput('first', 'conversation-1'))
+    await vi.waitFor(() => expect(ports.spawned).toHaveLength(1))
+    answerHandshake(first, 'conversation-1')
+    await vi.waitFor(() => expect(users(first)).toBe(1))
+    alive.now = true
+
+    first.lose({ detail: 'its host could not be reached again', inputUncertain: false })
+    await expect(handle.done).rejects.toThrow('could not be reached')
+
+    const next = host.startTurn(turnInput('again', 'conversation-1', false))
+    await vi.waitFor(() => expect(survivor.writes).toHaveLength(1))
+    expect(first.disposed).toBe(true)
+    answerHandshake(survivor, 'conversation-1')
+    await vi.waitFor(() => expect(users(survivor)).toBe(1))
+    endTurn(survivor)
+    await expect(next.done).resolves.toMatchObject({ output: 'answered' })
+    expect(hooks.destroyed).toEqual([])
+    expect(ports.spawned).toHaveLength(1)
+    host.releaseEngines()
+  })
+})
+
 describe('the claude stream engine host', () => {
   it('reuses matching settings and resumes the conversation when model or effort changes', async () => {
     const hooks = { spawn: fakeAttachment({ childPid: 4242 }), destroyed: [] as string[] }
@@ -295,6 +385,48 @@ describe('the claude stream engine host', () => {
       }
     }
     expect(hooks.destroyed).toHaveLength(3)
+    host.releaseEngines()
+  })
+
+  it('does not end an engine for a model change when its conversation is gone (POD-9290)', async () => {
+    const attachment = fakeAttachment({ childPid: 4242 })
+    const destroyed: string[] = []
+    const ports = fakePorts({ spawn: attachment, destroyed })
+    const gone = 'The file of this chat is gone.'
+    const host = createClaudeEngineHost(
+      hostDeps(ports, journalStore(), { conversationGone: async () => gone }),
+    )
+    const users = () => attachment.writes.filter((line) => JSON.parse(line).type === 'user').length
+    const input = turnInput('first', 'conversation-1')
+    const model = { model: 'opus', effort: 'high' }
+    const first = host.startTurn({ ...input, spec: { ...input.spec, model } })
+    await vi.waitFor(() => expect(attachment.writes.length).toBeGreaterThan(0))
+    answerHandshake(attachment, 'conversation-1')
+    await vi.waitFor(() => expect(users()).toBe(1))
+    endTurn(attachment)
+    await first.done
+
+    // The message itself names another model: refused with the reason, and never sent.
+    const next = { ...input, newConversation: false, spec: { ...input.spec, model } }
+    const asked = host.startTurn({
+      ...next,
+      turn: { ...input.turn, overrides: { supported: true, value: { model: 'sonnet' } } },
+    })
+    asked.done.catch(() => {})
+    const refusal = await asked.accepted.then(
+      () => undefined,
+      (error: Error) => error,
+    )
+    expect(refusal?.message).toBe(gone)
+    expect(wasNeverSent(refusal)).toBe(true)
+
+    // A policy saved before is not worth the conversation: the message goes to the same engine.
+    const kept = host.startTurn({ ...next, spec: { ...input.spec, model: { model: 'sonnet' } } })
+    await vi.waitFor(() => expect(users()).toBe(2))
+    endTurn(attachment)
+    await kept.done
+    expect(ports.spawned).toHaveLength(1)
+    expect(destroyed).toEqual([])
     host.releaseEngines()
   })
 
@@ -796,5 +928,42 @@ describe('attachments on the user line (POD-6093)', () => {
       { type: 'text', text: '/staged/a3.svg\nsee' },
     ])
     expect(read).not.toHaveBeenCalled()
+  })
+})
+
+describe('work beyond a turn (POD-9322)', () => {
+  const SESSION = 'sess-beyond' as SessionId
+  const host = (alive: boolean, output: Buffer | undefined) => {
+    const read: string[] = []
+    const ports = fakePorts({ engineAlive: alive })
+    ports.engines.readEngineOutput = async (label) => {
+      read.push(label)
+      return output
+    }
+    const deps = hostDeps(ports, journalStore())
+    deps.engines = { ...deps.engines, readEngineOutput: ports.engines.readEngineOutput } as never
+    return { read, engine: createClaudeEngineHost(deps) }
+  }
+  const tasks = (n: number) =>
+    Buffer.from(
+      `${JSON.stringify({ type: 'result' })}\n${JSON.stringify({
+        type: 'system',
+        subtype: 'background_tasks_changed',
+        tasks: Array.from({ length: n }, (_, i) => ({ task_id: `t${i}` })),
+      })}\n`,
+    )
+
+  it('is read from the output of the engine under the session label, attached or not', async () => {
+    const busy = host(true, tasks(1))
+    expect(await busy.engine.workBeyondTurn?.(SESSION)).toBe(true)
+    expect(busy.read).toEqual([`podium-cl-${SESSION}`])
+    expect(await host(true, tasks(0)).engine.workBeyondTurn?.(SESSION)).toBe(false)
+  })
+
+  it('is none without an engine, and unknown when the output cannot be read', async () => {
+    const gone = host(false, tasks(1))
+    expect(await gone.engine.workBeyondTurn?.(SESSION)).toBe(false)
+    expect(gone.read).toEqual([])
+    expect(await host(true, undefined).engine.workBeyondTurn?.(SESSION)).toBeUndefined()
   })
 })

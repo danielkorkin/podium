@@ -17,7 +17,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { asUserId, asWorkspaceId } from '@podium/model'
+import { asUserId, asWorkspaceId, SELF_HOSTED_WORKSPACE_ID } from '@podium/model'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
 import { encodeJoin } from '@podium/runtime/join'
 import { serverControlSocketPath } from '@podium/runtime/user-socket'
@@ -35,7 +35,7 @@ import { cookieOf, httpsFacts } from './test-support/test-identity'
 import { type EntryPoint, WORKSPACE_ENTRY_POINTS } from './workspace-edge'
 
 /** The workspace a hosted fixture loads, and its slug. */
-const HOSTED_WORKSPACE = 'ws_hosted_a'
+const HOSTED_WORKSPACE = asWorkspaceId('ws_hosted_a')
 /** Another workspace of the same database, which the process did not load. */
 const OTHER_WORKSPACE = 'ws_hosted_b'
 /** A workspace no row of the database holds. */
@@ -101,7 +101,9 @@ function bootFixture(
         ? {
             holdForTests: [HOSTED_WORKSPACE],
             identityWithoutSeamForTests: true as const,
-            plugins: [{ name: 'imports', register() {}, workspaceImports: new MemoryImportGrants() }],
+            plugins: [
+              { name: 'imports', register() {}, workspaceImports: new MemoryImportGrants() },
+            ],
           }
         : {}),
       skipSyncWorkerForTests: true,
@@ -195,8 +197,9 @@ const samplePath = (entry: EntryPoint, query: Record<string, string> = {}) => {
   return search ? `${path}?${search}` : path
 }
 // /feed belongs to the separate Sync process; its edge is covered by sync-process.core-process.
+// A `token` row takes no selector (assistant-endpoint.core-process).
 const BOUND = WORKSPACE_ENTRY_POINTS.filter(
-  (entry) => entry.binding !== 'unbound' && entry.path !== '/feed',
+  (entry) => entry.binding !== 'unbound' && entry.binding !== 'token' && entry.path !== '/feed',
 )
 
 for (const engine of ['sqlite', 'pg'] as const) {
@@ -593,8 +596,9 @@ describe('self-hosted server of the same shape (control)', () => {
   })
 
   it('needs no selector, and reads none (POD-7309)', async () => {
-    expect(f.server.registry.sessionStore.workspaceId).toBe('local')
-    for (const headers of [{}, { 'Podium-Workspace': 'some-slug' }]) {
+    expect(f.server.registry.sessionStore.workspaceId).toBe(SELF_HOSTED_WORKSPACE_ID)
+    const namings: Record<string, string>[] = [{}, { 'Podium-Workspace': 'some-slug' }]
+    for (const headers of namings) {
       const status = await fetch(`${f.origin()}/auth/status`, { headers })
       expect(status.status).toBe(200)
     }

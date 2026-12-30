@@ -27,6 +27,7 @@ import {
   RoleBackend,
   type RoleName,
   Roles,
+  SandboxPreferences,
   Sidebar,
   SkillPreferences,
   StewardPolicy,
@@ -316,6 +317,8 @@ export const PodiumSettings = z.object({
   agentRules: AgentRules.default({}),
   /** Whether the person is away and their sessions go on without them (POD-121). */
   away: AwayPreferences.default({}),
+  /** The person's cloud sandboxes (POD-9341, POD-9345). */
+  sandboxes: SandboxPreferences.default({}),
 })
 export type PodiumSettings = z.infer<typeof PodiumSettings>
 

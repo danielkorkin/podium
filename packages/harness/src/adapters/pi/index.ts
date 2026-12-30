@@ -51,7 +51,7 @@ export {
  * docs/superpowers/specs/2026-09-02-pi-headless-driver-design.md and
  * docs/agent-harness-reference/pi.md.
  *
- * The context extension separately admits measured Pi 1.5.0 (context.ts).
+ * The context extension admits only measured Pi builds (context-native.ts).
  * Pi's thinking levels double as Podium's effort: `--thinking` accepts these.
  */
 const THINKING_LEVELS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
@@ -178,6 +178,22 @@ export const piManifest: AgentManifest = {
     // The login file is declared (credentials.ts) for the home variable, but a
     // Pi login is never copied to another machine.
     portableCredential: unsupported('Pi logins are never copied between machines'),
+    sandboxSetup: {
+      root: '.pi/agent',
+      shared: ['.agents/skills'],
+      instructions: ['AGENTS.md', 'SYSTEM.md', 'APPEND_SYSTEM.md'],
+      markdown: ['skills', 'prompts'],
+      settings: {
+        'settings.json': {
+          keys: ['theme', 'defaultThinkingLevel', 'hideThinkingBlock', 'defaultModel'],
+        },
+        'mcp.json': { mcp: 'mcpServers' },
+      },
+    },
+    sandboxLogin: {
+      way: 'keys',
+      why: 'auth.json holds API keys, which never change by use, beside OAuth logins of vendors whose refresh tokens work once (Anthropic, OpenAI). Only the keys are copied.',
+    },
     // Provider API keys pi reads from the environment (providers.md). auth.json
     // beats them, but with no stored entry they select the account.
     foreignCredentialEnv: [
@@ -317,7 +333,7 @@ export const piManifest: AgentManifest = {
       cwd: input.cwd,
       ...(input.statTick ? { statTick: input.statTick } : {}),
       ...(input.resumeValue ? { resumeValue: input.resumeValue } : {}),
-      homeDir: input.account.home,
+      account: input.account,
       ...(input.pathHint ? { pathHint: input.pathHint } : {}),
       ...(input.startedAtMs !== undefined ? { startedAtMs: input.startedAtMs } : {}),
       onSession: (sessionId, path) => {

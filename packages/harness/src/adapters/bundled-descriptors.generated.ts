@@ -95,7 +95,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
             "kind": "home"
           }
         }
-      ]
+      ],
+      "sandboxLogin": "access-token"
     },
     {
       "schemaVersion": 1,
@@ -207,7 +208,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
             "codex-app-server"
           ]
         }
-      ]
+      ],
+      "sandboxLogin": "access-token"
     },
     {
       "schemaVersion": 1,
@@ -260,7 +262,8 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
             "kind": "home"
           }
         }
-      ]
+      ],
+      "sandboxLogin": "access-token"
     },
     {
       "schemaVersion": 1,
@@ -329,6 +332,7 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
           }
         }
       ],
+      "sandboxLogin": "keys",
       "login": {
         "command": "opencode auth login",
         "installHint": "Install OpenCode on this machine, then run “opencode auth login”. Podium will detect it automatically.",
@@ -386,6 +390,7 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
         "liveMerge": "live-wins-when-non-empty"
       },
       "accepts": [],
+      "sandboxLogin": "sign-in",
       "login": {
         "command": "cursor-agent login"
       }
@@ -445,6 +450,7 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
           }
         }
       ],
+      "sandboxLogin": "keys",
       "login": {
         "command": "pi",
         "installHint": "Install Pi on this machine, then run “pi” and sign in with its /login command. Podium will detect it automatically."
@@ -500,6 +506,7 @@ export const GENERATED_BUNDLED_DESCRIPTORS: HarnessDescriptorWire[] =
           }
         }
       ],
+      "sandboxLogin": "sign-in",
       "login": {
         "command": "agy acp --login",
         "installHint": "Install Google Antigravity CLI from antigravity.google/download.",

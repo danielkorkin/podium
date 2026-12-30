@@ -34,6 +34,15 @@ export {
   applePushSendTestContract,
 } from './apple-push/contracts'
 export {
+  ASSISTANT_CONNECTION_CONTRACT_NAMES,
+  ASSISTANT_CONNECTION_CONTRACTS,
+  type AssistantConnectionContractName,
+  assistantConnectionRevokeContract,
+  assistantConnectionRevokeInput,
+  assistantConnectionUpdateContract,
+  assistantConnectionUpdateInput,
+} from './assistant-connections/contracts'
+export {
   AUTOMATION_CONTRACT_NAMES,
   AUTOMATION_CONTRACTS,
   AUTOMATION_QUERY_NAMES,
@@ -69,6 +78,7 @@ export {
   cloudDeleteContract,
   cloudMachineIdInput,
   cloudRuntimeSizeInput,
+  cloudSetSleepAfterContract,
   cloudSleepContract,
   cloudWakeContract,
 } from './cloud/contracts'
@@ -309,6 +319,7 @@ export {
   WRITE_POLICY,
 } from './issues/cells'
 export {
+  ADDED_SESSION_PROMPT_MAX,
   ISSUE_COMMAND_NAMES,
   ISSUE_CONTRACT_LIST,
   ISSUE_CONTRACTS,

@@ -313,6 +313,19 @@ const SEAT_FACTS = {
   resume: seatFactsOfResumeValues,
 } as const
 
+/** What these sessions' agents do and when they last did, for an assistant's list (POD-9404). */
+const agentActivityOfIds = preparedFamily((db, t, size: number) =>
+  db
+    .select({
+      id: t.sessions.id,
+      agentStateJson: t.sessions.agentStateJson,
+      lastActiveAt: t.sessions.lastActiveAt,
+    })
+    .from(t.sessions)
+    .where(inWorkspace(t.sessions, inListOf(t.sessions.id, size), isNull(t.sessions.deletedAt)))
+    .prepare(),
+)
+
 /** The folded cwd `idx_sessions_cwd_folded` indexes; repeat it exactly. */
 const foldedCwd = (t: StoreTables) => sql`lower(replace(${t.sessions.cwd}, '/', '\\'))`
 
@@ -1090,6 +1103,19 @@ const deleteCheckpointsOfSession = prepared((db, t) =>
         ),
       ),
   ).prepare(),
+)
+
+/** The row of the session's own branch (POD-9345): server-only, not a synced source. */
+const deleteAgentBranchOf = prepared((db, t) =>
+  db
+    .delete(t.agentBranches)
+    .where(
+      inWorkspace(
+        t.agentBranches,
+        eq(t.agentBranches.sessionId, param(t.agentBranches.sessionId, 'id')),
+      ),
+    )
+    .prepare(),
 )
 
 /** The session's tool token (POD-7776): server-only, not a synced source, so no capture. */
@@ -2284,6 +2310,21 @@ export class SessionsRepository {
     return out
   }
 
+  /** The agent state and last activity of the live sessions with these ids. */
+  async agentActivity(
+    sessionIds: readonly SessionId[],
+  ): Promise<Map<SessionId, Pick<SessionRow, 'agentState' | 'lastActiveAt'>>> {
+    const out = new Map<SessionId, Pick<SessionRow, 'agentState' | 'lastActiveAt'>>()
+    for (const chunk of chunked([...new Set(sessionIds)])) {
+      const size = inListSize(chunk.length)
+      for (const row of await agentActivityOfIds(this.db, size).all(inListValues(chunk, size))) {
+        const agentState = parseAgentState(row.agentStateJson)
+        out.set(row.id, { lastActiveAt: row.lastActiveAt, ...(agentState ? { agentState } : {}) })
+      }
+    }
+    return out
+  }
+
   /** All session tombstones, for repository-level inspection and maintenance. */
   /**
    * THE CANDIDATES FOR "SESSIONS AT OR BELOW THIS PATH" (POD-6160): every live
@@ -2691,6 +2732,7 @@ export class SessionsRepository {
       await deleteChatItemsOfSession(this.db, id)
       await this.purgeChatPacks(id)
       await deleteToolTokenOf(this.db).run({ id })
+      await deleteAgentBranchOf(this.db).run({ id })
       await this.scrubTabOrders(id)
     })
   }

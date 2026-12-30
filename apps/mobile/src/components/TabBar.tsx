@@ -219,7 +219,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: alpha(color.bar, 0.6),
+    // The scrim alone must hide what scrolls below: WebKit can leave the blur
+    // out, and a row's text then ran through the labels. A hint still shows.
+    backgroundColor: alpha(color.bar, 0.93),
   },
   tab: {
     flex: 1,
@@ -236,7 +238,8 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 18,
+    // Four labels fit the capsule at 320px.
+    paddingHorizontal: 14,
     paddingTop: 8,
     paddingBottom: 7,
     borderRadius: 20,
@@ -244,12 +247,15 @@ const styles = StyleSheet.create({
   chipActive: {
     backgroundColor: color.accentSoft,
   },
+  // With its label hidden the icon stands in the middle of the same chip.
+  iconAlone: {
+    transform: [{ translateY: LABEL_ROW / 2 }],
+  },
   labelRow: {
     height: LABEL_ROW,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
-  iconAlone: { transform: [{ translateY: LABEL_ROW / 2 }] },
   labelRowMinimized: {
     opacity: 0,
   },

@@ -166,7 +166,7 @@ export function SettingsFrame({
       : page === 'machines' && !viewer.sections.includes('machines')
         ? 'The computers you look after or may run agents on.'
         : definition.description
-  const groups = visibleSettingsGroups(SETTINGS_GROUPS, viewer.sections)
+  const groups = visibleSettingsGroups(SETTINGS_GROUPS, viewer.sections, capabilities)
   const pages = groups
     .flatMap((group) => group.tabs)
     .map((entry) => pageForServer(entry, capabilities))
@@ -174,6 +174,7 @@ export function SettingsFrame({
   const pageOffered = requiredSection === undefined || viewer.sections.includes(requiredSection)
   const [query, setQuery] = useState('')
   const results = searchSettings(query, pages).filter((result) => {
+    if (result.section === 'cloud-providers') return viewer.sections.includes('machines')
     if (result.page.key === 'members' && result.section) return viewer.sections.includes('people')
     if (result.page.key === 'machines' && result.label === 'Add a machine')
       return viewer.capabilities?.addMachine === true

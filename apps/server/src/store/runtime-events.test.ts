@@ -1333,8 +1333,7 @@ describe('durable runtime observation gate', () => {
     )
     await eventEpochMismatchCompletion
 
-    // A replacement observer must take the immediate next generation and an ordered cursor
-    // succession. (POD-7682 retired "and open with its bootstrap": that bootstrap was a state
+    // A replacement observer must take a newer generation and an ordered cursor succession. (POD-7682 retired "and open with its bootstrap": that bootstrap was a state
     // snapshot, which stays on the daemon now.)
     const eventUnrelatedResetCompletion: Promise<void> = restarted.gateway.routeDaemonFrame(
       store.hostMachine!.id,
@@ -1353,13 +1352,13 @@ describe('durable runtime observation gate', () => {
       },
     )
     await eventUnrelatedResetCompletion
-    const eventGenerationJumpCompletion: Promise<void> = restarted.gateway.routeDaemonFrame(
+    const eventOlderGenerationCompletion: Promise<void> = restarted.gateway.routeDaemonFrame(
       store.hostMachine!.id,
       {
         type: 'runtimeEvent',
-        deliveryId: 'event-generation-jump',
+        deliveryId: 'event-older-generation',
         sessionId,
-        // Not an item: a complete item of a jumping generation is stored (POD-9053).
+        // Not an item: a complete item of an older generation is stored (POD-9053).
         event: {
           t: 'turn',
           ev: { ev: 'completed', turnEpoch: 2, verdict: 'done' },
@@ -1370,12 +1369,12 @@ describe('durable runtime observation gate', () => {
             predecessorSegmentId: 'runtime-segment',
             components: { seq: 1 },
           },
-          observerGeneration: 5,
+          observerGeneration: 1,
           turnEpoch: 2,
         },
       },
     )
-    await eventGenerationJumpCompletion
+    await eventOlderGenerationCompletion
     expect((await store.events.runtimeEventCheckpoint(sessionId))?.observerGeneration).toBe(2)
 
     const eventProvenResetCompletion: Promise<void> = restarted.gateway.routeDaemonFrame(
@@ -3030,6 +3029,46 @@ it('projects native binding receipts after a closed turn and restores the projec
   }
 })
 
+it('takes a binding of a restarted daemon before its list raised the lease (POD-9264)', async () => {
+  const store = await openTestStore(':memory:')
+  const registry = await SessionRegistry.create(store, undefined, { instanceId: 'default' })
+  try {
+    const sessionId = await bindContract(registry, store)
+    expect((await store.observationCheckpoints.get(sessionId))?.observationGeneration).toBe(1)
+    const send = (value: string, observerGeneration: number, seq: number) =>
+      registry.gateway.routeDaemonFrame(store.hostMachine!.id, {
+        type: 'runtimeEvent',
+        sessionId,
+        deliveryId: `native-${seq}`,
+        event: {
+          t: 'binding',
+          resume: { kind: 'codex-thread', value },
+          confidence: 'exact',
+          ackRequested: true,
+          bindingVersion: 1,
+          at: '2026-09-18T00:00:00.000Z',
+          provenance: 'live',
+          observerGeneration,
+          turnEpoch: 0,
+          cursor: { segmentId: 'runtime-segment', components: { seq } },
+        },
+      })
+    const resume = async () => {
+      await registry.live.sessions.runtimeGateway.replayBoardProjection()
+      return (await registry.live.sessions.sessionById(sessionId))?.resume?.value
+    }
+    await send('first', 1, 1)
+    expect(await resume()).toBe('first')
+    await send('after-two-restarts', 3, 2)
+    expect(await resume()).toBe('after-two-restarts')
+    await send('from-an-older-daemon', 2, 3)
+    expect(await resume()).toBe('after-two-restarts')
+  } finally {
+    await registry.dispose()
+    await store.close()
+  }
+})
+
 it('retains the binding projection cursor when receipt persistence fails', async () => {
   let cursor = 0
   let fail = true
@@ -3143,6 +3182,164 @@ describe('the conversation item store behind the gate (POD-9053)', () => {
     turnEpoch: input.turnEpoch,
   })
 
+  it('admits one relocated file per move or restore, then fences the new turns normally', async () => {
+    const f = await gateFixture()
+    try {
+      const { sessionId, store } = f
+      const gate = f.registry.live.sessions.runtimeEventGate
+      const resume = { kind: 'claude-session', value: 'same-conversation' }
+      const bind = (observerGeneration: number, file: string): RuntimeEvent => ({
+        t: 'binding',
+        confidence: 'exact',
+        bindingVersion: 1,
+        resume,
+        at: AT,
+        provenance: 'live',
+        observerGeneration,
+        turnEpoch: 0,
+        cursor: { segmentId: `claude:${resume.value}:${file}`, components: { seq: 1 } },
+      })
+      const turn = (
+        observerGeneration: number,
+        file: string,
+        turnEpoch: number,
+        seq: number,
+        ev: 'started' | 'completed',
+      ): RuntimeEvent => ({
+        ...turnEvent({
+          at: AT,
+          seq,
+          turnEpoch,
+          ev,
+          segmentId: bind(observerGeneration, file).cursor.segmentId,
+        }),
+        observerGeneration,
+      })
+      const accepted = async (event: RuntimeEvent) =>
+        expect(await gate.record(sessionId, event)).toMatchObject({ kind: 'accepted' })
+      const refused = async (event: RuntimeEvent, reason = 'unproven-segment-rotation') =>
+        expect(await gate.record(sessionId, event)).toEqual({ kind: 'rejected', reason })
+      await accepted(turn(3, 'local', 3, 10, 'completed'))
+      await refused(bind(4, 'sandbox'))
+      // There is no file-order relation, even on a return to the same machine id.
+      for (const [generation, file] of [
+        [4, 'sandbox'],
+        [5, 'restored'],
+        [6, 'local'],
+        [7, 'sandbox-again'],
+      ] as const) {
+        await store.transact(async () => {
+          const tally = await countStatements(store, () =>
+            store.events.relocateRuntimeCheckpoints([
+              { sessionId: asSessionId('no-runtime-yet'), resume: { ...resume, value: 'another' } },
+              { sessionId, resume },
+            ]),
+          )
+          // The whole return writes its checkpoints together. The connection
+          // can also run the transaction's own statements on Postgres.
+          const writes = [...tally.byQuery].filter(([sql]) =>
+            /update "?runtime_event_checkpoints"?/i.test(sql),
+          )
+          expect(
+            writes.map(([, count]) => count),
+            [...tally.byQuery.keys()].join('\n'),
+          ).toEqual([1])
+        })
+        await refused(bind(generation - 1, file), 'stale-observer-generation')
+        await refused(bind(generation - 2, file), 'stale-observer-generation')
+        const opening = bind(generation, file)
+        if (opening.t !== 'binding') throw new Error('expected binding')
+        await refused({ ...opening, resume: { ...resume, value: 'wrong' } })
+        await refused({ ...opening, cursor: { ...opening.cursor, segmentId: 'claude:wrong:new' } })
+        await accepted(opening)
+        expect(await store.events.runtimeEventCheckpoint(sessionId)).toMatchObject({
+          observerGeneration: generation,
+          turnEpoch: 0,
+          closedTurnEpoch: null,
+        })
+        await refused(bind(generation + 1, 'unscheduled'))
+        await refused(turn(generation, file, 2, 2, 'started'), 'turn-epoch-jump')
+        await accepted(turn(generation, file, 1, 2, 'started'))
+        await accepted(turn(generation, file, 1, 3, 'completed'))
+      }
+      // A restart inherits the new file and epoch, including the closed turn.
+      await refused(bind(8, 'sandbox-again'), 'turn-epoch-regressed')
+      await accepted({ ...bind(8, 'sandbox-again'), turnEpoch: 1 })
+      await refused(turn(8, 'sandbox-again', 1, 2, 'started'), 'terminal-epoch-closed')
+      await accepted(turn(8, 'sandbox-again', 2, 2, 'started'))
+
+      // A silent launch in between: its delayed outbox must not claim the next move.
+      await store.events.relocateRuntimeCheckpoints([{ sessionId, resume }])
+      await store.observationCheckpoints.raiseGenerations([
+        { sessionId, observationGeneration: 10 },
+      ])
+      await refused(bind(9, 'obsolete'), 'stale-observer-generation')
+      await accepted(bind(10, 'latest'))
+    } finally {
+      await f.close()
+    }
+  })
+
+  it('recovers a pre-upgrade handoff from its last server event, once, on an item batch', async () => {
+    const f = await gateFixture()
+    try {
+      const { sessionId, store } = f
+      const gate = f.registry.live.sessions.runtimeEventGate
+      const resume = { kind: 'codex-thread', value: 'moved-thread' }
+      const old = 'codex-rollout:1:22'
+      const next = 'codex-rollout:9:33'
+      await gate.record(sessionId, {
+        t: 'binding',
+        confidence: 'exact',
+        bindingVersion: 1,
+        resume,
+        at: AT,
+        provenance: 'live',
+        observerGeneration: 1,
+        turnEpoch: 3,
+        cursor: { segmentId: old, components: { seq: 1 } },
+      })
+      const item = (
+        key: string,
+        seq: number,
+        segmentId: string,
+        observerGeneration: number,
+      ): RuntimeEvent => ({
+        ...itemAt({ key, seq, turnEpoch: observerGeneration === 1 ? 3 : 0, observerGeneration }),
+        cursor: { segmentId, providerSessionId: resume.value, components: { seq } },
+      })
+      await gate.record(sessionId, item('before', 2, old, 1))
+      await gate.record(
+        sessionId,
+        turnEvent({ at: AT, seq: 3, turnEpoch: 3, ev: 'completed', segmentId: old }),
+      )
+      const head = await store.events.runtimeEventCheckpoint(sessionId)
+      await store.events.appendEvent({
+        ts: new Date(Date.parse(head!.updatedAt) + 1).toISOString(),
+        kind: 'session.handoff',
+        subject: sessionId,
+        payload: { sessionId, fromMachineId: 'source', toMachineId: store.hostMachine!.id },
+      })
+      expect(
+        (
+          await gate.recordBatch(sessionId, [item('before', 1, next, 2), item('after', 2, next, 2)])
+        ).map((r) => r.kind),
+      ).toEqual(['accepted', 'accepted'])
+      expect(await f.stored()).toEqual(['before', 'after'])
+      expect(await store.events.runtimeEventCheckpoint(sessionId)).toMatchObject({
+        observerGeneration: 2,
+        turnEpoch: 0,
+        closedTurnEpoch: null,
+      })
+      expect(await gate.record(sessionId, item('stray', 1, 'codex-rollout:9:44', 3))).toEqual({
+        kind: 'rejected',
+        reason: 'unproven-segment-rotation',
+      })
+    } finally {
+      await f.close()
+    }
+  })
+
   /**
    * The stream before each case: generation 1, turn 2 started (epoch 2, open), the first item
    * stored. Each case then sends one complete item a turn rule refused until POD-9053.
@@ -3171,7 +3368,7 @@ describe('the conversation item store behind the gate (POD-9053)', () => {
       checkpoint: { observerGeneration: 1, turnEpoch: 4, cursor: { components: { seq: 3 } } },
     },
     {
-      rule: 'observer-generation-jump',
+      rule: 'observer-generation-jump (gone since POD-9264)',
       event: itemAt({ key: 'late', seq: 3, turnEpoch: 2, observerGeneration: 3 }),
       checkpoint: { observerGeneration: 3, turnEpoch: 2, cursor: { components: { seq: 3 } } },
     },
@@ -3191,6 +3388,41 @@ describe('the conversation item store behind the gate (POD-9053)', () => {
       await f.send('late-again', event)
       expect(f.ack('late-again')).toMatchObject([{ outcome: 'committed' }])
       expect(await f.stored()).toEqual(['first', 'late'])
+    } finally {
+      await f.close()
+    }
+  })
+
+  it('a turn that fails after its daemon restarted more than once asks a person, and an older daemon’s events stay refused (POD-9264)', async () => {
+    const f = await opened()
+    try {
+      const of = (generation: number, event: RuntimeEvent): RuntimeEvent => ({
+        ...event,
+        observerGeneration: generation,
+      })
+      const asks = async () =>
+        (await f.registry.services.interactions.listOpen(f.sessionId)).map((ask) => ask.status)
+      // Generation 1 left turn 2 open. Generation 2 said nothing; generation 4 sees it fail.
+      await f.send('failed', of(4, turnEvent({ at: AT, seq: 3, turnEpoch: 2, ev: 'failed' })))
+      expect(f.ack('failed')).toEqual([
+        { type: 'runtimeEventAck', deliveryId: 'failed', outcome: 'committed' },
+      ])
+      await vi.waitFor(async () => expect(await asks()).toEqual(['asked']))
+      // What the daemons before it still had to say is refused, and closes nothing.
+      for (const generation of [1, 2, 3]) {
+        await f.send(
+          `old-${generation}`,
+          of(generation, turnEvent({ at: AT, seq: 9, turnEpoch: 3, ev: 'started' })),
+        )
+        expect(f.ack(`old-${generation}`)).toMatchObject([
+          { outcome: 'rejected', rejectionReason: 'stale-observer-generation' },
+        ])
+      }
+      expect(await asks()).toEqual(['asked'])
+      expect(await f.store.events.runtimeEventCheckpoint(f.sessionId)).toMatchObject({
+        observerGeneration: 4,
+        turnEpoch: 2,
+      })
     } finally {
       await f.close()
     }

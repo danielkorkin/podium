@@ -13,8 +13,7 @@
  * ONE SIDE ASKS: THE SERVER (POD-7760). A bind asks the host for no picture
  * for the server; only the seed of a Terminal attached at the tail, while
  * nobody watches, so it never crosses the link. A redraw's ask is answered only
- * for a watched session. A session that ends unwatched sends one `end` picture
- * of its last screen, right before its end.
+ * for a watched session.
  */
 
 import { mkdtempSync } from 'node:fs'
@@ -27,7 +26,7 @@ import type { DaemonMessage } from '@podium/protocol/daemon'
 import { describe, expect, it, vi } from 'vitest'
 import { OutputScheduler } from '../output-scheduler'
 import { testSessions } from '../session/testing.js'
-import { sessionScreenFor } from '../session-screens'
+import { sessionScreenFor, trackSessionSize } from '../session-screens'
 import { memoryMarkers, SessionAccessStore } from './access'
 import type { DaemonContext } from './context'
 import { relayClientFrame, sendBind, sessionHandlers, wireBridge } from './session'
@@ -106,10 +105,6 @@ function world(opts: { accepted: boolean; watched?: boolean }) {
         scheduled.push(`data:${Buffer.from(data).toString('latin1')}`),
       enqueuePicture: (_id: unknown, p: AgentPicture) =>
         scheduled.push(`picture:${p.reason}:${Buffer.from(p.bytes).toString('latin1')}`),
-      sendEndPicture: (_id: unknown, p: { bytes: Uint8Array }) => {
-        scheduled.push(`picture:end:${Buffer.from(p.bytes).toString('latin1')}`)
-        order.push('picture:end')
-      },
       isWatched: (id: SessionId) => watched.has(id),
       flushNow: vi.fn(),
       remove: vi.fn(),
@@ -203,6 +198,44 @@ describe('the item path', () => {
     host.picture('reset', '\x1bc\x1b[HPICTURE')
     expect(await screenText(w.ctx)).toContain('from the start')
     expect(await screenText(w.ctx)).not.toContain('PICTURE')
+  })
+})
+
+describe('a program that ends right after its start (POD-9360)', () => {
+  const run = async (output: string) => {
+    const w = world({ accepted: true })
+    const failed: (string | undefined)[] = []
+    Object.assign(w.ctx, {
+      settingsDir: mkdtempSync(join(tmpdir(), 'pod9360-end-')),
+      heldSessions: {
+        failsItsStart: () => true,
+        startFailed: (_id: unknown, _code: number, words: string | undefined) => {
+          expect(w.order).not.toContain('agentExit')
+          failed.push(words)
+        },
+      },
+    })
+    const host = hostAttachment({ screen: true, atTail: false })
+    wireBridge(w.ctx, SESSION, host.attachment, 'codex', 'label')
+    trackSessionSize(w.ctx, SESSION, 80, 24)
+    host.data(output)
+    host.exit(1)
+    await vi.waitFor(() => expect(w.order).toContain('agentExit'))
+    expect(sessionScreenFor(w.ctx, SESSION)).toBeUndefined()
+    return failed
+  }
+
+  it('its last error is read off the screen, whole, before the exit goes out', async () => {
+    // As Codex 0.180.0 ends: out of its full-screen view, one line longer than the terminal.
+    const reason =
+      'Error: account/read failed: account/read failed: workspace routing discovery unauthorized (401) (code -32603)'
+    expect(
+      await run(`WARNING: a setting\r\n\x1b[?1049h\x1b[HAsk anything\x1b[?1049l${reason}\r\n`),
+    ).toEqual([reason])
+  })
+
+  it('what its full-screen view shows is not taken for a reason', async () => {
+    expect(await run('\x1b[?1049h\x1b[HAsk anything')).toEqual([undefined])
   })
 })
 
@@ -399,48 +432,23 @@ describe('a redraw on a picture session', () => {
   })
 })
 
-describe('the last screen of an unwatched end (POD-7760)', () => {
-  function ending(opts: { watched: boolean; screen: boolean; durableHas: boolean }) {
-    const w = world({ accepted: true, watched: opts.watched })
+describe('an end nobody watches', () => {
+  it('sends its end and no picture (POD-9264)', async () => {
+    const w = world({ accepted: true })
     Object.assign(w.ctx, {
       backend: 'host',
-      durable: { has: async () => opts.durableHas },
-      settingsDir: mkdtempSync(join(tmpdir(), 'pod7760-end-')),
+      durable: { has: async () => false },
+      settingsDir: mkdtempSync(join(tmpdir(), 'pod9264-end-')),
       portableStateFence: { runSync: (fn: () => void) => fn() },
     })
-    const host = hostAttachment({ screen: opts.screen, atTail: false })
+    const host = hostAttachment({ screen: true, atTail: false })
     wireBridge(w.ctx, SESSION, host.attachment, 'claude-code', 'label')
     host.data('\x1b[HLAST WORDS')
-    return { w, host }
-  }
-
-  async function settle(): Promise<void> {
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-
-  it('a screen host that ends unwatched sends exactly one end picture, right before the end', async () => {
-    const { w, host } = ending({ watched: false, screen: true, durableHas: false })
-    await sessionScreenFor(w.ctx, SESSION)?.screen.flush()
     w.order.length = 0
     host.exit(0)
-    await settle()
-    const ends = w.scheduled.filter((item) => item.startsWith('picture:end:'))
-    expect(ends).toHaveLength(1)
-    expect(ends[0]).toContain('LAST WORDS')
-    expect(w.order).toEqual(['picture:end', 'agentExit'])
-  })
-
-  it('a watched end, a host with no screen and a client that only went away send none', async () => {
-    for (const opts of [
-      { watched: true, screen: true, durableHas: false },
-      { watched: false, screen: false, durableHas: false },
-      { watched: false, screen: true, durableHas: true },
-    ]) {
-      const { w, host } = ending(opts)
-      host.exit(0)
-      await settle()
-      expect(w.scheduled.filter((item) => item.startsWith('picture:end:'))).toEqual([])
-    }
+    await vi.waitFor(() => expect(w.order).toEqual(['agentExit']))
+    expect(w.scheduled).toEqual(['data:\x1b[HLAST WORDS'])
+    expect(sessionScreenFor(w.ctx, SESSION)).toBeUndefined()
   })
 })
 

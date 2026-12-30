@@ -52,6 +52,8 @@ export const EFFECT_PUBLISHED_INPUT = {
   // The project's folder on the machine stays on the server; its id says which project.
   'skill.add': { omit: ['projectPath'] },
   'skill.remove': { omit: ['projectPath'] },
+  // The added agent's first turn is in its conversation.
+  'issue.addSession': { omit: ['prompt'] },
   // A save (a machine command since POD-8060) shows where and how much, never the bytes: the
   // body holds none, and its folders stay on the server.
   'folder.create': { omit: ['machineId'] },

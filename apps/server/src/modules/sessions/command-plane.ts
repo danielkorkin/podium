@@ -59,6 +59,7 @@ import {
   asAgentIdentityId,
   asMutationId,
   asUserId,
+  CLOUD_PLACE,
   type SpawnedByRef,
   STOPPED_SEND_REASON,
   spawnedByTag,
@@ -83,6 +84,7 @@ import {
   machineUseDecision,
 } from '../../machine-access'
 import { asSyncCommand } from '../../plain-command-scope'
+import type { OwnCheckout } from '../cloud/own-checkout'
 import { UPLOAD_MOVE_UNAVAILABLE } from '../files/upload-move-refs'
 import type { IssueSessionLifecycle } from '../issue-session-lifecycle'
 import { isMachineQueryRefused, MachineQueryRefused } from '../machine-queries/refusal'
@@ -506,6 +508,8 @@ function spawnedByRefFor(principal: CommandPrincipal): SpawnedByRef {
       return { kind: 'user' }
     case 'agent':
       return { kind: 'session', id: principal.agentSessionId }
+    case 'connection':
+      return { kind: 'connection', id: principal.connectionId }
     case 'system':
       return { kind: 'system', job: principal.job }
   }
@@ -518,6 +522,10 @@ export function bindingPrincipalFor(principal: CommandPrincipal): SessionBinding
       return { kind: 'user', userId: principal.user }
     case 'agent':
       return { kind: 'agent', parentBindingId: principal.agentSessionId }
+    case 'connection':
+      // An outside assistant starts a session only through its task's start, which binds the
+      // session to its member; never through the session commands.
+      throw new Error('an assistant connection cannot start a session directly')
     case 'system':
       return { kind: 'system', job: principal.job }
   }
@@ -892,6 +900,11 @@ type Handler = (ctx: SessionCommandCtx, input: any) => unknown
  * so adding a contract without a handler — or a handler for a command no
  * contract declares — is a compile error rather than a 404 at runtime.
  */
+/** A create whose place is a machine: the launch has found or made the sandbox (POD-9344). */
+export type PlacedCreateInput = Omit<CreateInput, 'machineId'> & {
+  readonly machineId?: MachineId | undefined
+}
+
 /**
  * START A SESSION NOW, in the request (the body `sessions.create` always had).
  * Since POD-6398 the route submits `records.session.create` and the lifecycle
@@ -900,11 +913,13 @@ type Handler = (ctx: SessionCommandCtx, input: any) => unknown
  */
 export async function createSessionNow(
   ctx: SessionCommandCtx,
-  input: CreateInput,
+  input: PlacedCreateInput,
   startWatch?: SessionStartInput['startWatch'],
   /** The person themselves asked for it (POD-98). A launch's run states it from its record: it runs
    *  as the writer's human even when their agent wrote the record. */
   personAsked = ctx.principal.kind === 'user',
+  /** The agent's own checkout beside its task's worktree (POD-9345). */
+  own?: OwnCheckout,
 ) {
   const {
     draftIssue,
@@ -912,6 +927,7 @@ export async function createSessionNow(
     attachments,
     agentByRules,
     mutationId: _mutationId,
+    cloud: _cloud,
     ...rest
   } = input
   // The rules read the prompt of a new draft task; any other start keeps the agent it names.
@@ -992,7 +1008,7 @@ export async function createSessionNow(
       ...(startWatch ? { startWatch } : {}),
       // Where it runs on its machine is the start's, from rows only (POD-8115): a machine that
       // lacks the repository gets its clone in the start's own transaction, and nothing waits.
-      ...(rest.machineId ? { planTarget: true as const } : {}),
+      ...(own ?? (rest.machineId ? { planTarget: true as const } : {})),
       ...(issueId ? { issueId } : {}),
       ...(attachments?.length ? { initialAttachments: attachments } : {}),
       ...(personAsked ? { personWroteFirst: true } : {}),
@@ -1058,7 +1074,9 @@ export const SESSION_COMMAND_HANDLERS = {
     // contexts, which compose no effects.
     const edits = ctx.deps.lifecycleEdits
     if (edits) return await edits.create(input)
-    return await createSessionNow(ctx, input)
+    const { machineId, ...create } = input
+    if (machineId === CLOUD_PLACE) throw new Error('a start in the cloud is a launch record')
+    return await createSessionNow(ctx, { ...create, machineId })
   },
 
   resume: async (ctx: SessionCommandCtx, input: ResumeInput) => {

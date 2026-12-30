@@ -124,6 +124,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
     'status',
     'transcriptRead',
   ]),
+  ...reads('assistantConnections', ['names']), // who created a task, by name
   ...reads('settings', ['viewer']),
   ...reads('setup', ['channel', 'info', 'options', 'provenance']),
   ...reads('snoozes', ['list']),
@@ -134,6 +135,14 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
   ...reads('workspace', ['limits']), // plan usage and limits (POD-8443): counts, no secrets
   // Queries that read a credential or a secret, or act beyond reading the workspace's records.
   ['agentProfiles.tryRules', 'deny'], // calls a provider with a credential
+  ['assistantConnections.alerts', 'deny'], // where an assistant is told about its tasks
+  ['assistantConnections.list', 'deny'], // connected assistants; a support member has none
+  ['assistantConnections.choices', 'deny'], // what an assistant can be told to remember
+  ['cloud.agentSetup', 'deny'],
+  ['cloud.settings', 'deny'],
+  ['cloud.deletePreview', 'deny'],
+  ['cloud.projectEnvironment', 'deny'],
+  ['cloud.projectLog', 'deny'],
   ['connect.check', 'deny'], // reaches out from the server
   ['credentials.chatgptSignInStatus', 'deny'], // a credential sign-in
   ['credentials.list', 'deny'], // credentials
@@ -150,6 +159,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
   ['updates.checkSpace', 'deny'], // asks machines
   ['vault.status', 'deny'], // the vault
   // Every write.
+  ...writes('assistantConnections', ['revoke', 'setAlerts', 'testAlerts', 'update']),
   ...writes('auth', ['setDisplayName', 'setEmail', 'setLoginRequired', 'setPassword']),
   ...writes('automations', ['create', 'remove', 'setEnabled', 'update']),
   ...writes('credentials', [
@@ -160,6 +170,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
     'disallowMachine',
     'login',
     'placementRemoval',
+    'projectEnvironment',
     'remove',
     'rename',
     'renew',
@@ -331,7 +342,15 @@ export const SUPPORT_COMMAND_RULES: ReadonlyMap<string, SupportRule> = new Map<s
     ...writes('approvals', ['request']),
     ...writes('automations', ['create', 'remove', 'setEnabled', 'update']),
     // Cloud machine lifecycle commands change compute and are never support reads.
-    ...writes('cloud', ['createMachine', 'delete', 'sleep', 'wake']),
+    ...writes('cloud', [
+      'cancelStart',
+      'createMachine',
+      'delete',
+      'retry',
+      'setSleepAfter',
+      'sleep',
+      'wake',
+    ]),
     ...writes('concertmaster', [
       'ack',
       'ask',
@@ -493,6 +512,10 @@ export const SUPPORT_COMMAND_RULES: ReadonlyMap<string, SupportRule> = new Map<s
 export const SUPPORT_MACHINE_COMMAND_RULES: Readonly<Record<MachineCommandKind, SupportRule>> = {
   'test.probe': 'deny',
   'session.interrupt': 'deny',
+  'cloud.prepareSleep': 'deny',
+  'sandbox.restore': 'deny',
+  'cloud.projectSetup': 'deny',
+  'cloud.projectResume': 'deny',
   'session.park': 'deny',
   'session.run': 'deny',
   'worktree.free': 'deny',

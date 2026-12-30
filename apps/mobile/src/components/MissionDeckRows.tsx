@@ -54,7 +54,6 @@ export const DeckPhaseHeading = observer(function DeckPhaseHeading({
       accessibilityLabel={`${title}, ${TASK_WORD_LABEL[facts.word]}, ${done} of ${total} done`}
       accessibilityState={{ expanded: open }}
       aria-expanded={open}
-      hitSlop={SECTION_SLOP}
       onPress={() => phase.deck.toggleFold(phase.id)}
       style={({ pressed }) => [styles.section, pressed && styles.dimmed]}
       testID="deck-phase"
@@ -73,7 +72,7 @@ export const DeckPhaseHeading = observer(function DeckPhaseHeading({
         <Text style={[styles.sectionCount, { color: deckWordColor(facts.word) }]}>
           {`${done}/${total}`}
         </Text>
-        <Icon as={open ? ChevronDown : ChevronRight} size={13} color={color.textFaint} />
+        <Icon as={open ? ChevronDown : ChevronRight} size={18} color={color.textDim} />
       </View>
     </Pressable>
   )
@@ -160,8 +159,7 @@ export const DeckTaskRow = observer(function DeckTaskRow({
             accessibilityLabel={`${open ? 'Collapse' : 'Expand'} ${title}`}
             accessibilityState={{ expanded: open }}
             aria-expanded={open}
-            hitSlop={DISCLOSURE_SLOP}
-            style={styles.foldToggle}
+            style={({ pressed }) => [styles.foldToggle, pressed && styles.dimmed]}
             onPress={() => task.deck.toggleFold(task.id)}
           >
             <TouchSlop hitSlop={DISCLOSURE_SLOP} />
@@ -346,10 +344,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    paddingLeft: INSET,
-    paddingRight: INSET,
-    paddingTop: space.xl,
-    paddingBottom: space.sm,
+    // A 44px heading row on the page's gutter; the list's gap does the rest.
+    minHeight: ROW_H,
   },
   sectionTitle: {
     ...sans(600),
@@ -387,8 +383,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    right: space.sm,
-    width: 32,
+    right: 0,
+    width: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -410,7 +406,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingRight: INSET,
   },
-  lineBodyFoldable: { paddingRight: INSET + space.xl },
+  lineBodyFoldable: { paddingRight: 52 },
   separated: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.hairline,

@@ -27,7 +27,7 @@ import type { IssueId, MutationId, SessionId, SessionMeta, WorkspaceId } from '@
 import { asSessionId, asUserId, isPersonCapability } from '@podium/model'
 import type { MutationLedgerPort } from '@podium/sync'
 import { TRPCError } from '@trpc/server'
-import { type CommandPrincipal, onBehalfOfUser } from '../../command-principal'
+import { type CommandPrincipal, connectionActor, onBehalfOfUser } from '../../command-principal'
 import { authorize, type Capability, type IssueAccessReader } from '../../issue-authz'
 import type { IssueRow } from '../../store/types'
 import type { RouteAsk } from '../agent-profiles/routing'
@@ -74,7 +74,11 @@ export interface IssueCaller {
 }
 
 /** Who a session this caller starts is spawned by, as the session row records it. */
-export function spawnProvenanceOf(capability: IssueCaller['capability']): string {
+export function spawnProvenanceOf(
+  capability: IssueCaller['capability'],
+  principal?: CommandPrincipal,
+): string {
+  if (principal?.kind === 'connection') return connectionActor(principal.connectionId)
   if (capability.actorSessionId) return `session:${capability.actorSessionId}`
   if (isPersonCapability(capability)) return 'user'
   if (capability.scope.kind === 'subtree') return `issue:${capability.scope.rootId}`
@@ -276,7 +280,7 @@ export interface IssueCommandDeps {
  *  both decide against. Exported since POD-1398: `guardIssueCommand` lives with
  *  the table it reads defs from, and the dispatcher builds one per call. */
 export type IssueCommandAccess = IssueAccessReader &
-  Pick<IssueReportsCapability, 'getMeta' | 'resolveRef'>
+  Pick<IssueReportsCapability, 'getMeta' | 'resolveRef' | 'registeredRepoIdOf'>
 
 /** Flatten the two public capability contracts for the shared authz predicate. */
 export function commandAccess(tracker: IssueTrackerCapabilities): IssueCommandAccess {
@@ -285,6 +289,8 @@ export function commandAccess(tracker: IssueTrackerCapabilities): IssueCommandAc
     ancestorIds: async (id) => await tracker.hierarchy.ancestorIds(id),
     getMeta: async (id) => await tracker.reports.getMeta(id),
     resolveRef: async (ref, scopeRepoPath) => await tracker.reports.resolveRef(ref, scopeRepoPath),
+    registeredRepoIdOf: async (repoPath, machineId) =>
+      await tracker.reports.registeredRepoIdOf(repoPath, machineId),
   }
 }
 
@@ -630,7 +636,7 @@ export class IssueCommandCtx {
    *  Preserve the exact initiating session when one exists; otherwise distinguish
    *  the operator from legacy constrained callers. */
   spawnProvenance(): string {
-    return spawnProvenanceOf(this.caller.capability)
+    return spawnProvenanceOf(this.caller.capability, this.caller.principal)
   }
 
   /** Resolve an omitted mail issue ref to the caller's own bound issue (capability rootId). */

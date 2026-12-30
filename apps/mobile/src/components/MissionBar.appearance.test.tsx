@@ -207,11 +207,7 @@ it.each([
   { needsYou: 0, working: 0, reading: '106/112' },
   { needsYou: 1, working: 0, reading: '1 needs you' },
   { needsYou: 0, working: 2, reading: '2 working' },
-])('keeps the count and a complete $reading at AX5', ({
-  needsYou,
-  working,
-  reading,
-}) => {
+])('keeps the count and a complete $reading at AX5', ({ needsYou, working, reading }) => {
   appearance.fontScale = 3.12
   const single = {
     ...long,

@@ -24,7 +24,7 @@
  * home's folders.
  *
  * On 1.x conversations are not in either folder: a Podium session's conversation
- * is its own store, `~/.local/share/podium/opencode/<hash>.db` (`paths.ts`), and
+ * is its own store, `~/.local/share/podium-opencode/<hash>.db` (`paths.ts`), and
  * the server driver's is in the daemon's state folder. A resume in either
  * home finds it where it is, so a conversation moves between them without a
  * copy. OpenCode 2 keeps them in the home's own `opencode.db`, beside the

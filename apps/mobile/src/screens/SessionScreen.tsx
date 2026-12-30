@@ -5,13 +5,14 @@ import type { SessionView } from '@podium/client-core/session-values'
 import { sessionValues } from '@podium/client-core/session-values'
 import {
   isDraftAgentVessel,
+  isSessionWorking,
   readoutModel,
   sessionTerminalOutlook,
   sessionTitle,
 } from '@podium/client-core/values'
 import type { SessionId, WorkState } from '@podium/model'
-import { asSessionId, snoozeUntil1h, snoozeUntilTomorrow5am } from '@podium/model'
-import { isShortSessionIdentifier, issueDisplayRef } from '@podium/protocol'
+import { snoozeUntil1h, snoozeUntilTomorrow5am } from '@podium/model'
+import { issueDisplayRef } from '@podium/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { compareStructural, computed } from 'mobx'
 import { observer } from 'mobx-react-lite'
@@ -26,6 +27,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { Platform } from 'react-native'
 import { useScreenReadFocus } from '../client/screen-read-focus'
 import { useSessionCredentialLabel } from '../client/session-credential'
 import type { MobileTrpc } from '../client/trpc'
@@ -33,11 +35,8 @@ import { useChoosingAgent, useLeaveCancelledStart } from '../client/use-cancelle
 import {
   useSessionContextBooting as useBooting,
   useSessionContextChromeIssue as useIssue,
-  useSessionContextSession as useSession,
-  useSessionContextExit,
   useSessionContextIssueAgentCount,
   useSessionContextNextSession,
-  useSessionContextSpawnPending as useSpawnPending,
   useSessionContextSpawnPrompt as useSpawnPrompt,
 } from '../client/use-session-context'
 import { ActionSheet } from '../components/ActionSheet'
@@ -45,6 +44,7 @@ import {
   AppWindow,
   Archive,
   ArchiveRestore,
+  Moon,
   MoonZzz,
   MoreVertical,
   Pin,
@@ -52,22 +52,28 @@ import {
   RefreshCw,
   Search,
   SkipForward,
+  Square,
   SquareStack,
   SquareTerminal,
   Trash2,
   XOctagon,
 } from '../components/icons'
 import { BootstrapCrossfade, DetailSkeleton } from '../components/LaunchPlaceholders'
+import { QuickNote, useQuickNote } from '../components/QuickNote'
+import { SandboxHeader, useSandboxMenu } from '../components/SandboxControls'
 import { Screen, type ScreenAction, type ScreenMenuEntry } from '../components/Screen'
 import { SessionConversation } from '../components/SessionConversation'
-import { EmptyState } from '../components/ui'
-import { WorkingMark } from '../components/WorkingMark'
-import { hasSessionBackTarget, sessionBackTarget, sessionHref } from '../lib/session-route'
+import { sentenceCaseEntries } from '../components/task-detail/web-task-menu'
+import {
+  hasSessionBackTarget,
+  sessionBackTarget,
+  sessionHref,
+  sessionShellHref,
+} from '../lib/session-route'
 import { DELETE_TASK_TITLE, deleteTaskSubtitle } from '../lib/task-delete'
 import { useHeaderInset } from '../navigation/header-inset'
 import { useRootScreenRouter } from '../navigation/use-root-screen-router'
-import { sessionAbsence, sessionAbsenceShowsLoader, sessionLinkAbsence } from './session-absence'
-import { useSessionLink } from './session-link'
+import { SessionNotHere, useAddressedSession } from './addressed-session'
 
 const WORK_STATES: (WorkState | null)[] = [
   'planning',
@@ -96,30 +102,22 @@ export function SessionScreen() {
     backTo?: string | string[]
   }>()
   const rawSessionId = Array.isArray(params.sessionId) ? params.sessionId[0] : params.sessionId
-  const sessionId = rawSessionId ? asSessionId(rawSessionId) : undefined
   const backTarget = sessionBackTarget(params.backTo)
   const hasBackTarget = hasSessionBackTarget(params.backTo)
   const router = useRootScreenRouter()
-  const exitKind = useSessionContextExit(sessionId)
+  const hrefFor = useCallback((id: SessionId) => sessionHref(id, backTarget), [backTarget])
+  const { sessionId, session, spawnPending, absence, link, askAgain } = useAddressedSession(
+    rawSessionId,
+    hrefFor,
+  )
   const readNextSession = useSessionContextNextSession()
-  const session = useSession(sessionId)
   // Served descriptors for the session's machine (POD-4475). Above the
   // absence early-return: hooks stay unconditional.
   const { served: harnessServed } = useHarnessDescriptors<MobileTrpc>(session?.machineId)
-  const spawnPending = useSpawnPending(sessionId)
   const observedSpawnPrompt = useSpawnPrompt(sessionId)
   const issue = useIssue(session?.issueId)
   useScreenReadFocus(issue?.id, session?.sessionId)
   const booting = useBooting()
-  // A short id or birth ref in the route is answered by the server (POD-4637);
-  // a `session` answer is the full id this route should have named.
-  const link = useSessionLink(rawSessionId, { present: session !== undefined, spawnPending })
-  const resolvedSessionId = link.kind === 'session' ? link.sessionId : undefined
-  useEffect(() => {
-    if (resolvedSessionId && resolvedSessionId !== sessionId) {
-      router.replace(sessionHref(resolvedSessionId, backTarget))
-    }
-  }, [backTarget, resolvedSessionId, router, sessionId])
 
   // The ••• is a header menu action: a native pull-down on iOS that UIKit
   // opens without any render, and on Android and web a button that holds its
@@ -127,7 +125,9 @@ export function SessionScreen() {
   // re-sends the header's options to the native bar (that churn moved the
   // transcript).
   const menus = useRef<SessionMenusHandle>(null)
-  const confirmDelete = useCallback(() => menus.current?.confirmDelete(), [])
+  const confirmDelete = useCallback(() => menus.current?.confirm('draft'), [])
+  const confirm = useCallback((what: SessionConfirm) => menus.current?.confirm(what), [])
+  const { note, show: showNote } = useQuickNote()
   const [findRequest, setFindRequest] = useState(0)
   const find = useCallback(() => setFindRequest((request) => request + 1), [])
   const openTerminal = useCallback(() => {
@@ -135,6 +135,9 @@ export function SessionScreen() {
   }, [router, sessionId])
   const openPreview = useCallback(() => {
     if (sessionId) router.push(`/session/${encodeURIComponent(sessionId)}/preview`)
+  }, [router, sessionId])
+  const openShell = useCallback(() => {
+    if (sessionId) router.push(sessionShellHref(sessionId))
   }, [router, sessionId])
   // Replica confirmation retires the engine-owned prompt in the same update
   // that replaces the provisional session. Keep the text until the transcript
@@ -180,14 +183,23 @@ export function SessionScreen() {
     if (!sessionId) return
     const next = readNextSession(sessionId)
     if (next && next !== sessionId) router.replace(sessionHref(next, backTarget))
-  }, [backTarget, readNextSession, router, sessionId])
+    else if (Platform.OS === 'web') showNote('No other session is waiting on you.')
+  }, [backTarget, readNextSession, router, sessionId, showNote])
   const openSession = useCallback(
     (next: SessionId) => router.replace(sessionHref(next, backTarget)),
     [backTarget, router],
   )
   const menuHandlers = useMemo<SessionMenuHandlers>(
-    () => ({ nextSession, onFind: find, onDelete: confirmDelete, openTerminal, openPreview }),
-    [confirmDelete, find, nextSession, openPreview, openTerminal],
+    () => ({
+      nextSession,
+      onFind: find,
+      onDelete: confirmDelete,
+      openTerminal,
+      openShell,
+      openPreview,
+      confirm,
+    }),
+    [confirm, confirmDelete, find, nextSession, openPreview, openShell, openTerminal],
   )
 
   if (!sessionId || !session) {
@@ -200,22 +212,16 @@ export function SessionScreen() {
     // state is terminal copy. Only the genuinely pending state moves: removed
     // and not-visible are settled facts, so animating either would imply that
     // waiting can change the answer.
-    const absence = sessionLinkAbsence(
-      sessionAbsence(sessionId, session, () => exitKind),
-      link,
-      rawSessionId !== undefined && isShortSessionIdentifier(rawSessionId),
-    )
+    const leave = { label: hasBackTarget ? 'Go back' : 'Go to Work', onPress: goBack }
     return (
       <Screen title="Session" onBack={goBack} safeBottom>
         <BootstrapCrossfade resolved={!booting} placeholder={<DetailSkeleton />}>
-          <EmptyState
-            title={absence.title}
-            body={absence.body}
-            icon={
-              sessionAbsenceShowsLoader(absence, spawnPending) ? (
-                <WorkingMark size={24} label="Waiting for session" />
-              ) : undefined
-            }
+          <SessionNotHere
+            absence={absence}
+            link={link}
+            spawnPending={spawnPending}
+            askAgain={askAgain}
+            leave={leave}
           />
         </BootstrapCrossfade>
       </Screen>
@@ -237,6 +243,9 @@ export function SessionScreen() {
       menu={menuHandlers}
     >
       <HeaderInsetConversation
+        // Another session is another chat: dictation, a quote on its way in and
+        // the send guard belong to the one they were made in.
+        key={session.sessionId}
         session={session}
         issue={issue}
         findRequest={findRequest}
@@ -245,10 +254,14 @@ export function SessionScreen() {
         onInitialPendingSettled={settleOptimisticFirstPrompt}
         deferInitialTranscript={spawnPending}
       />
-      <SessionMenus ref={menus} issue={issue} onDeleted={goBack} />
+      <SessionMenus ref={menus} issue={issue} session={session} onDeleted={goBack} />
+      <QuickNote note={note} lift={NOTE_LIFT} />
     </SessionChrome>
   )
 }
+
+/** Clear of a resting composer. */
+const NOTE_LIFT = 140
 
 /**
  * The transcript runs under the transparent navigation bar (POD-2387): the
@@ -260,8 +273,11 @@ function HeaderInsetConversation(props: ComponentProps<typeof SessionConversatio
   return <SessionConversation {...props} topInset={useHeaderInset()} />
 }
 
+/** What the ••• menu asks about before it acts. */
+type SessionConfirm = 'draft' | 'delete' | 'end' | 'archive'
+
 interface SessionMenusHandle {
-  confirmDelete(): void
+  confirm(what: SessionConfirm): void
 }
 
 interface SessionMenuHandlers {
@@ -270,23 +286,67 @@ interface SessionMenuHandlers {
   onDelete: () => void
   openTerminal: () => void
   openPreview: () => void
+  openShell: () => void
+  confirm: (what: SessionConfirm) => void
 }
 
-/** The draft-delete confirmation, holding its own open state. */
+/** The confirmations of the ••• menu, holding their own open state. */
 const SessionMenus = forwardRef<
   SessionMenusHandle,
   {
     issue: IssueViewModel | undefined
+    session: SessionView
     onDeleted: () => void
   }
->(function SessionMenus({ issue, onDeleted }, ref) {
+>(function SessionMenus({ issue, session, onDeleted }, ref) {
   const store = useCommands<MobileTrpc>()
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
-  useImperativeHandle(ref, () => ({ confirmDelete: () => setConfirmDeleteOpen(true) }), [])
+  const [asked, setAsked] = useState<SessionConfirm | null>(null)
+  const confirmDeleteOpen = asked === 'draft'
+  const setConfirmDeleteOpen = (open: boolean) => setAsked(open ? 'draft' : null)
+  useImperativeHandle(ref, () => ({ confirm: setAsked }), [])
   // How many agents the draft-delete confirm names. Task scope, counted live:
   // the vessel can hold more than the one session this sheet opened from, and
   // the sentence must say so before anything is removed.
   const draftAgentCount = useSessionContextIssueAgentCount(issue?.id, confirmDeleteOpen)
+  if (asked !== null && asked !== 'draft') {
+    const sessionId = session.sessionId
+    const working = isSessionWorking(session)
+    const question = {
+      delete: {
+        title: 'Delete this session?',
+        subtitle: working
+          ? 'The agent is still working. The session and its transcript are removed for good.'
+          : 'The session and its transcript are removed for good. End session keeps them.',
+        label: 'Delete session',
+        run: () => {
+          void store.sessions.killSession(sessionId)
+          onDeleted()
+        },
+      },
+      end: {
+        title: 'End this session?',
+        subtitle: 'The agent is still working. Ending it now stops its turn.',
+        label: 'End session',
+        run: () => void store.sessions.stop(sessionId),
+      },
+      archive: {
+        title: 'Archive this session?',
+        subtitle: 'The agent is still working. Archiving it now ends its turn.',
+        label: 'Archive',
+        run: () => void store.sessions.archive(sessionId, true),
+      },
+    }[asked]
+    return (
+      <ActionSheet
+        key={asked}
+        visible
+        title={question.title}
+        subtitle={question.subtitle}
+        actions={[{ label: question.label, destructive: true, onPress: question.run }]}
+        onClose={() => setAsked(null)}
+      />
+    )
+  }
   return (
     // A true confirmation: the system sheet in system colours.
     <ActionSheet
@@ -336,7 +396,15 @@ const SessionChrome = observer(function SessionChrome({
     ? 'Choosing an agent…'
     : `${issueAgentLabel(session.agentKind, served)}${kind && selectedModel ? ` · ${modelName(kind, selectedModel, undefined, served)}` : ''}${credential && session.agentKind !== 'shell' ? ` · ${credential}` : ''}`
   const entries = useSessionMenuEntries(session, issue, menu)
+  const { item, panel } = useSandboxMenu({ sessionId: session.sessionId })
+  // The phone web header names the task and the agent. The model is on the
+  // composer below, and the login is account data, not part of the task's name.
+  const webSubtitle = [issue && issueDisplayRef(issue), issueAgentLabel(session.agentKind, served)]
+    .filter(Boolean)
+    .join(' · ')
   const menuTitle = sessionTitle(session)
+  const menuSubtitle =
+    credential && session.agentKind !== 'shell' ? `Login: ${credential}` : undefined
   // A headless session has no terminal (POD-7988): offering one opened a pane
   // the server refuses to attach. `unknown` keeps the action, as the desktop does.
   const hasTerminal = sessionTerminalOutlook(session) !== 'none'
@@ -345,9 +413,15 @@ const SessionChrome = observer(function SessionChrome({
       ...(hasTerminal
         ? [{ label: 'Open terminal', icon: SquareTerminal, onPress: menu.openTerminal }]
         : []),
-      { label: 'Session actions', icon: MoreVertical, items: entries, menuTitle },
+      {
+        label: 'Session actions',
+        icon: MoreVertical,
+        items: item ? [item, ...entries] : entries,
+        menuTitle,
+        ...(menuSubtitle ? { menuSubtitle } : {}),
+      },
     ],
-    [entries, hasTerminal, menu, menuTitle],
+    [entries, hasTerminal, menu, menuSubtitle, menuTitle, item],
   )
 
   return (
@@ -355,9 +429,13 @@ const SessionChrome = observer(function SessionChrome({
       {...screen}
       actions={actions}
       title={issue?.title ?? sessionTitle(session)}
-      subtitle={`${issue ? `${issueDisplayRef(issue)}   ` : ''}${provenance}`}
+      subtitle={
+        Platform.OS === 'web'
+          ? webSubtitle
+          : `${issue ? `${issueDisplayRef(issue)}   ` : ''}${provenance}`
+      }
     >
-      {children}
+      <SandboxHeader.Provider value={panel}>{children}</SandboxHeader.Provider>
     </Screen>
   )
 })
@@ -370,12 +448,16 @@ function sessionMenuFacts(session: SessionView, issue: IssueViewModel | undefine
     draft: issue ? isDraftAgentVessel(issue, [session]) : false,
     pinned: issue?.pinned === true,
     archived: session.archived === true,
+    hasFolder: Boolean(session.cwd),
     workState: session.workState ?? null,
     snoozed: sessionValues(session).snoozedUntil !== undefined,
     errored: session.agentState?.phase === 'errored',
     live:
       // A reconnecting session is a live or starting one (isSessionReconnecting).
       session.status === 'live' || session.status === 'starting',
+    working: isSessionWorking(session),
+    canHibernate:
+      session.status === 'live' && session.resumable === true && !isSessionWorking(session),
   }
 }
 type SessionMenuFacts = ReturnType<typeof sessionMenuFacts>
@@ -398,7 +480,10 @@ function useSessionMenuEntries(
   const current = facts.get()
   const key = JSON.stringify(current)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` is `current` by value.
-  return useMemo(() => sessionMenuEntries(current, store, handlers), [handlers, key, store])
+  return useMemo(() => {
+    const entries = sessionMenuEntries(current, store, handlers)
+    return Platform.OS === 'web' ? sentenceCaseEntries(entries) : entries
+  }, [handlers, key, store])
 }
 
 type SessionMenuStore = ReturnType<typeof useCommands<MobileTrpc>>
@@ -406,20 +491,31 @@ type SessionMenuStore = ReturnType<typeof useCommands<MobileTrpc>>
 function sessionMenuEntries(
   facts: SessionMenuFacts,
   store: SessionMenuStore,
-  { nextSession, onFind, onDelete, openPreview }: SessionMenuHandlers,
+  { nextSession, onFind, onDelete, openShell, openPreview, confirm }: SessionMenuHandlers,
 ): ScreenMenuEntry[] {
   const sessionId = facts.sessionId
+  // A session's folder exists from its first moment, a draft's too.
+  const shell: ScreenMenuEntry[] = facts.hasFolder
+    ? [
+        {
+          label: 'Open Shell',
+          hint: 'In the folder this session works in',
+          icon: SquareTerminal,
+          onPress: openShell,
+        },
+      ]
+    : []
   // A DRAFT'S CHAT GETS A DRAFT'S MENU (2026-08-27 device review). A draft
   // vessel has no worktree and no lifecycle yet — every session-scoped verb
   // below (archive, work state, snooze, next session) manages work that does
-  // not exist. The one decision a draft supports is discarding it.
+  // not exist. What a draft supports is a shell in its folder and discarding it.
   //
   // DISCARDING IT IS A TASK DELETE, NOT A SESSION DELETE. `deleteIssue`
   // tombstones the issue AND every member session, so this row must confirm
   // first with the same cascade sentence the desktop's task menu uses —
   // never silently from a session's own menu.
   if (facts.draft) {
-    return [{ label: 'Delete…', icon: Trash2, destructive: true, onPress: onDelete }]
+    return [...shell, { label: 'Delete…', icon: Trash2, destructive: true, onPress: onDelete }]
   }
   const issueId = facts.issueId
   return [
@@ -433,6 +529,7 @@ function sessionMenuEntries(
           icon: SkipForward,
           onPress: nextSession,
         },
+        ...shell,
       ],
     },
     {
@@ -449,10 +546,13 @@ function sessionMenuEntries(
         {
           label: facts.archived ? 'Unarchive' : 'Archive',
           icon: facts.archived ? ArchiveRestore : Archive,
-          onPress: () => void store.sessions.archive(sessionId, !facts.archived),
+          onPress: () =>
+            Platform.OS === 'web' && facts.working && !facts.archived
+              ? confirm('archive')
+              : void store.sessions.archive(sessionId, !facts.archived),
         },
         {
-          title: 'Work State',
+          title: Platform.OS === 'web' ? 'Work state' : 'Work State',
           icon: SquareStack,
           submenu: true,
           items: WORK_STATES.map((ws) => ({
@@ -512,7 +612,44 @@ function sessionMenuEntries(
           },
         ]
       : []),
-    ...(facts.live
+    // The ways out, as on the desktop: End keeps the chat, Delete removes it and
+    // asks first. iOS still has its one Kill row.
+    ...(Platform.OS === 'web'
+      ? [
+          {
+            items: [
+              ...(facts.canHibernate
+                ? [
+                    {
+                      label: 'Hibernate',
+                      hint: 'Frees memory. The next message wakes it.',
+                      icon: Moon,
+                      onPress: () => void store.sessions.hibernate(sessionId),
+                    },
+                  ]
+                : []),
+              ...(facts.live
+                ? [
+                    {
+                      label: 'End Session',
+                      hint: 'Stops the agent and keeps the chat.',
+                      icon: Square,
+                      onPress: () =>
+                        facts.working ? confirm('end') : void store.sessions.stop(sessionId),
+                    },
+                  ]
+                : []),
+              {
+                label: 'Delete Session…',
+                icon: Trash2,
+                destructive: true,
+                onPress: () => confirm('delete'),
+              },
+            ],
+          },
+        ]
+      : []),
+    ...(facts.live && Platform.OS !== 'web'
       ? [
           {
             items: [

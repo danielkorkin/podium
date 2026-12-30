@@ -7,7 +7,9 @@
  * Integration lane (the Rust host, built from the vendored crate on first use;
  * real processes, real ptys); never the unit lane.
  */
+
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
 import { constants, tmpdir } from 'node:os'
@@ -30,6 +32,7 @@ import {
   hostSocketPath,
   killHostSession,
   listLiveHostLabels,
+  readHostOutput,
   spawnHostAgent,
   WriterLeaseRefusedError,
 } from './host.js'
@@ -601,6 +604,26 @@ describe.skipIf(!hostAvailable)('podium-host: SPEC-6 acceptance', () => {
     c.destroy()
   }, 30_000)
 
+  it('8b. the output is read beside its writer, whose lease and stream stay as they were (POD-9322)', async () => {
+    const l = label('beside')
+    const sock = hostSocketPath(l)
+    expect(rawCreate(['--socket', sock, '--no-pty', '--', 'cat']).status).toBe(0)
+    const c = connectHost(sock, { mode: 'writer', fromSeq: 0n })
+    let out = ''
+    c.onData((_s, d) => {
+      out += d.toString()
+    })
+    expect((await c.welcome).lease).toBe(true)
+    expect((await readHostOutput(l))?.toString()).toBe('')
+    await c.write(Buffer.from('first\n'))
+    await waitFor(() => out === 'first\n', 'the first line')
+    expect((await readHostOutput(l))?.toString()).toBe('first\n')
+    await c.write(Buffer.from('second\n'))
+    await waitFor(() => out === 'first\nsecond\n', 'the writer to go on')
+    c.destroy()
+    expect(await readHostOutput(label('nobody'))).toBeUndefined()
+  }, 30_000)
+
   it('9. a stale socket file is replaced by create; a live one makes create exit 3', async () => {
     const l = label('stale')
     const sock = hostSocketPath(l)
@@ -854,6 +877,34 @@ describe.skipIf(!hostAvailable)(
       await s.connection.write(Buffer.from('ping\n'))
       await waitFor(() => out === 'ping\n', 'pipe echo through the merged ring')
     }, 30_000)
+
+    it('12b. a line longer than one frame reaches the engine whole (POD-9253)', async () => {
+      const durable = createDurableProcess()
+      const s = await durable.spawnHeadless({
+        label: label('longline'),
+        cmd: process.execPath,
+        args: [
+          '-e',
+          `require('node:readline').createInterface({ input: process.stdin }).on('line', (l) =>
+             console.log(l.length + ' ' + require('node:crypto').createHash('sha256').update(l).digest('hex')))`,
+        ],
+        cwd: root,
+      })
+      sessions.push(s)
+      await s.ready
+      let out = ''
+      s.connection.onData((_seq, d) => {
+        out += d.toString()
+      })
+      // The screenshot that hung a chat, as base64; then past the host's whole queue.
+      const lines = [1_296_884, 20 << 20].map((size, i) => String(i).repeat(size))
+      for (const l of [...lines, 'short']) void s.connection.write(Buffer.from(`${l}\n`))
+      const want = [...lines, 'short'].map(
+        (l) => `${l.length} ${createHash('sha256').update(l).digest('hex')}\n`,
+      )
+      await waitFor(() => out === want.join(''), 'three whole lines')
+      expect(s.connection.isOpen).toBe(true)
+    }, 60_000)
 
     it('13. size operations on a headless engine are refused with ERR NO_PTY', async () => {
       const durable = createDurableProcess()

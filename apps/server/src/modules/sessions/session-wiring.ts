@@ -25,6 +25,8 @@ import { ClientRegistry } from '../../gateway/client-registry'
 import { harnessInterrupt } from '../../harness-manifest'
 import type { SessionStore } from '../../store'
 import { afterCommit, applyAfterCommit, spanOpen } from '../../store/executor/executor'
+import { RUNTIME_EVENT_LOG_KIND } from '../../store/runtime-event-kind'
+import { wakeForRead } from '../cloud/power'
 import { SessionActivityHistory } from './activity-history'
 import { waitByDefault } from './after-limit'
 import { SessionClientControl } from './client-control'
@@ -54,6 +56,7 @@ import { type LaunchAccess, SessionLaunchConfig } from './launch-config'
 import type { SessionLifecycle, SessionLifecycleDeps } from './lifecycle'
 import { inboxRowOf, type QueuedMessageRow } from './queued-row'
 import type { Session, SessionDurableState } from './session'
+import { canStartFresh } from './session-gate-rows'
 
 /** The message ledger's end for removed sessions (POD-4816), shared by kill and
  *  issue deletion. A lifecycle built without a message ledger (a fixture) has
@@ -165,11 +168,13 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
   const machineReconciler: SessionMachineReconciler = new SessionMachineReconciler({
     sessions: () => bag.sessions.values(),
     queuedMessageCounts: (sessionIds) => store.sync.queuedMessageCounts(sessionIds),
+    // A start that waits for its repository or its branch has its run still to come (POD-9344):
+    // the end of what it waits on decides the row, as a run's end does.
     runOpen: async (sessionId) =>
       (await store.machineCommands.openOfKindInPartition(
         sessionPartition(sessionId),
         SESSION_RUN_KIND,
-      )) !== undefined,
+      )) !== undefined || Boolean((await store.sessions.getSession(sessionId))?.startWaitsOn),
     drainInbox: (sessionId) => bag.inbox.drain(sessionId),
     triggerLakeSweep: (machineId) => bag.deps.transcriptLake.triggerSweep(machineId),
     resetPriorities: () => bag.state.resetPriorities(),
@@ -249,8 +254,8 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
       bag.machines.sessionsHeldRequest(machineId, requestId),
     endSessionsHeldRequest: (machineId, requestId) =>
       bag.machines.endSessionsHeldRequest(machineId, requestId),
-    applyHeldBind: (machineId, bind) =>
-      bag.daemonLifecycle.applyBind(machineId, bind, { fromList: true }),
+    applyHeldBind: (machineId, bind, ended) =>
+      bag.daemonLifecycle.applyBind(machineId, bind, { fromList: true, ended }),
     endUnheld: (sessionId, reason) => bag.daemonLifecycle.applyRecoveryFailed(sessionId, reason),
     raiseGenerations: (entries) => store.observationCheckpoints.raiseGenerations(entries),
     machineAccess: (machineId) => sessionClientPlane.recoveryMachineAccess(machineId),
@@ -884,6 +889,11 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
         message,
       ),
     sessionOwner: (sessionId) => ownership.sessionOwner(sessionId),
+    onNativeViewOpened: async ({ sessionId, machineId }) => {
+      await wakeForRead(store, machineId).catch(() =>
+        log.warn('Could not wake sandbox for terminal', { sessionId }),
+      )
+    },
     machineUseFor: (principal, sessionId) => ownership.machineUseForClient(principal, sessionId),
     sessionRoomJoin: bag.deps.sessionRoomJoin
       ? async (client, sessionId) => (await bag.deps.sessionRoomJoin?.(client, sessionId)) === true
@@ -993,7 +1003,7 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
         const lease = await store.observationCheckpoints.get(sessionId)
         if (
           lease &&
-          (snapshot.observerGeneration !== lease.observationGeneration ||
+          (snapshot.observerGeneration < lease.observationGeneration ||
             snapshot.binding.bindingVersion !== lease.bindingVersion)
         )
           return
@@ -1043,7 +1053,7 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
       const lease = await store.observationCheckpoints.get(sessionId)
       if (
         lease &&
-        (lease.observationGeneration !== event.observerGeneration ||
+        (lease.observationGeneration > event.observerGeneration ||
           lease.bindingVersion !== event.bindingVersion)
       )
         return
@@ -1064,6 +1074,38 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
       ),
     chatItems: store.chatItems,
     events: store.events,
+    relocationGeneration: async (sessionId) =>
+      (await store.observationCheckpoints.get(sessionId))?.observationGeneration,
+    // LEGACY(remove-after: 2027-04): recover moves made before the server marked the checkpoint.
+    priorHandoff: async (sessionId, updatedAt) => {
+      const [last] = await store.events.listEventsSince(0, {
+        subject: sessionId,
+        kinds: ['session.handoff', RUNTIME_EVENT_LOG_KIND],
+        order: 'desc',
+        limit: 1,
+      })
+      if (last?.kind !== 'session.handoff' || last.ts <= updatedAt) return
+      const move = last.payload as {
+        sessionId?: string
+        fromMachineId?: string
+        toMachineId?: string
+      } | null
+      if (
+        move?.sessionId !== sessionId ||
+        !move.fromMachineId ||
+        move.fromMachineId === move.toMachineId
+      )
+        return
+      const row = await store.sessions.getSession(sessionId)
+      if (
+        !row?.resumeKind ||
+        !row.resumeValue ||
+        row.deletedAt ||
+        move.toMachineId !== row.machineId
+      )
+        return
+      return { kind: row.resumeKind, value: row.resumeValue }
+    },
     session: (sessionId) => bag.sessions.get(sessionId),
     readSession: async (sessionId) => {
       const row = await store.sessions.loadSession(sessionId)
@@ -1228,6 +1270,30 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
     },
   })
   bag.daemonLifecycle = new SessionDaemonLifecycle({
+    endReported: (machineId, sessionId) => bag.machines.sessionEndReported(machineId, sessionId),
+    recoverUnstartedSandbox: async (session) => {
+      const { sessionId } = session
+      if (
+        session.agentKind === 'shell' ||
+        session.archived ||
+        !(await store.cloudMachines.get(session.machineId))
+      )
+        return false
+      const row = await store.sessions.getSession(sessionId)
+      if (!row || row.deletedAt || !canStartFresh(row)) return false
+      if (await bag.sessionRevival.run.openRun(sessionId)) return true
+      await bag.repository.write(bag.deps.writers.daemon, session, (draft: SessionDurableState) => {
+        draft.status = 'hibernated'
+      })
+      return (await bag.sessionRevival.resurrectSession({ sessionId })).ok
+    },
+    runNotStarted: async (sessionId) => {
+      const run = await store.machineCommands.openOfKindInPartition(
+        sessionPartition(sessionId),
+        SESSION_RUN_KIND,
+      )
+      return run !== undefined && run.state !== 'running'
+    },
     transcriptFollows: bag.transcriptFollows,
     savedReadings: deps.savedReadings,
     markOfferInputSeen: async (sessionId, at) =>

@@ -94,6 +94,20 @@ describe('OutputScheduler', () => {
     expect(h.decoded()).toEqual([{ sid: 's', sourceFrames: 2, bytes: 'ab' }])
   })
 
+  it('a P3 flood does not delay a P0 session and leaves as one batch', () => {
+    const h = harness()
+    const flood = '1234567' // below coalesceMaxBytes, so only the timer can flush it
+    h.s.setPriority(asSessionId('bg'), 3, true)
+    h.s.setPriority(asSessionId('fg'), 0, true)
+    for (const byte of flood) h.s.enqueue(asSessionId('bg'), h.bytes(byte))
+    h.s.enqueue(asSessionId('fg'), h.bytes('k'))
+    h.runImmediate()
+    expect(h.decoded()).toEqual([{ sid: 'fg', sourceFrames: 1, bytes: 'k' }])
+    expect(h.timers.size).toBe(1)
+    h.fireTimer()
+    expect(h.decoded().slice(1)).toEqual([{ sid: 'bg', sourceFrames: 7, bytes: flood }])
+  })
+
   it('P3: a size-cap burst flushes immediately', () => {
     const h = harness() // coalesceMaxBytes=10
     h.s.setPriority(asSessionId('s'), 3, true)
@@ -234,15 +248,6 @@ describe('OutputScheduler', () => {
       h.s.enqueuePicture(sid, { reason: 'reset', cols: 80, rows: 24, bytes: h.bytes('<P>') })
       expect(h.flushed).toHaveLength(1)
       expect(h.flushed[0]).toMatchObject({ type: 'ptyPicture', reason: 'reset' })
-    })
-
-    it('the end picture leaves for an unwatched session, once', () => {
-      const h = harness()
-      const sid = asSessionId('s')
-      h.s.setPriority(sid, 3, false)
-      h.s.sendEndPicture(sid, { cols: 80, rows: 24, bytes: h.bytes('<LAST>') })
-      expect(h.flushed).toHaveLength(1)
-      expect(h.flushed[0]).toMatchObject({ type: 'ptyPicture', reason: 'end', cols: 80, rows: 24 })
     })
 
     it('remove forgets the watch: the next terminal is silent until told again', () => {

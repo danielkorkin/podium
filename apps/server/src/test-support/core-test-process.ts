@@ -65,6 +65,7 @@ import {
 } from './api-process-proof/route-fixtures'
 import { storeChatItems } from './chat-items'
 import { coreTestApiAlone } from './core-test-api-alone'
+import { assistantsPlugin } from './core-test-assistants'
 import { coreTestAttentionPush } from './core-test-attention-push'
 import type {
   CoreMailMoveAttempt,
@@ -341,21 +342,18 @@ const startingServer = startServer({
   ...(process.env.PODIUM_CORE_TEST_EFFECTS === undefined ? {} : { effectsRunnerOffForTests: true }),
   ...(backgroundWorker === undefined ? {} : { backgroundWorker }),
   ...(syncChild === undefined ? {} : { syncChild }),
-  // The routes a deployment turns on, for the surface run (POD-83).
+  // The mail route a deployment turns on, for the surface run (POD-83).
   ...(process.env[SURFACE_ROUTES_ENV] === '1' ? { mail: surfaceMail } : {}),
-  // The test plugin with both per-workspace hooks (POD-8184).
-  ...([CORE_TEST_PLUGIN_ENV, CORE_TEST_SLOW_WRITE_ENV, SURFACE_ROUTES_ENV].some(
-    (key) => process.env[key] === '1',
-  )
-    ? {
-        plugins: [
-          ...(process.env[CORE_TEST_PLUGIN_ENV] === '1' ? [corePlugin] : []),
-          ...(process.env[SURFACE_ROUTES_ENV] === '1' ? [surfaceImportPlugin] : []),
-          // A slow write to stop an api process under (POD-8483).
-          ...(process.env[CORE_TEST_SLOW_WRITE_ENV] === '1' ? [slowWritePlugin] : []),
-        ],
-      }
-    : {}),
+  plugins: [
+    // The test plugin with both per-workspace hooks (POD-8184).
+    ...(process.env[CORE_TEST_PLUGIN_ENV] === '1' ? [corePlugin] : []),
+    // The import route a deployment turns on, for the surface run (POD-83).
+    ...(process.env[SURFACE_ROUTES_ENV] === '1' ? [surfaceImportPlugin] : []),
+    // A slow write to stop an api process under (POD-8483).
+    ...(process.env[CORE_TEST_SLOW_WRITE_ENV] === '1' ? [slowWritePlugin] : []),
+    // The assistant endpoint's address, issuer and keys (POD-9276).
+    ...assistantsPlugin(process.env),
+  ],
 })
 // Every drop and drain, with its reason, for the on-demand tests (POD-8102).
 void startingServer.then(

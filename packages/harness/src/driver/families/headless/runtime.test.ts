@@ -301,8 +301,12 @@ describe('invocation observation ownership', () => {
       const handle = await runtime.resumeWithId(
         sessionId,
         { kind: 'fixture-session', value: 'primary' },
-        spec,
+        { ...spec, observerGeneration: 7 },
       )
+      expect(await handle.snapshot()).toMatchObject({
+        observerGeneration: 7,
+        cursor: { providerSessionId: 'primary' },
+      })
       await handle.send(makeTurn(sessionId), { delivery: 'when-ready', origin: 'human' })
       const first = runners.turns[0]!
       first.hooks!.onNativePayload!({ id: 'first', percent: 10, nativeSessionId: 'primary' })
@@ -1677,6 +1681,22 @@ describe('an adopted headless child without another send', () => {
     expect(held.signals).toEqual([15])
     await vi.advanceTimersByTimeAsync(5_000)
     expect(held.alive()).toBe(false)
+  })
+
+  it('sends what the harness wrote after the read-on, and no history, from the first window (POD-9259)', async () => {
+    const { runtime, handle, sessionId } = await adopt({ budget: null, fakeTurns: true })
+    const item = (n: number) => ({
+      id: `item-${n}`,
+      role: 'assistant' as const,
+      text: `item ${n}`,
+    })
+    // The session's source was empty when it came back.
+    expect(await handle.readOn?.({ kind: 'start' })).toMatchObject({ kind: 'read', items: 0 })
+    runtime.observeTranscript(sessionId, [item(0), item(1)], true)
+    const sent = (await takeEvents(handle)).flatMap((event) =>
+      event.t === 'item' && event.item.kind === 'complete' ? [event.item.item.id] : [],
+    )
+    expect(sent).toEqual(['item-0', 'item-1'])
   })
 
   it('allows a new turn after an explicitly unbounded adopted child finishes', async () => {

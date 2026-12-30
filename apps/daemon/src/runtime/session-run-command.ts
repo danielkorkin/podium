@@ -34,6 +34,11 @@
  * switched session's conversation (a plan that names `fromAccount`, POD-8118) must be placed: a
  * failure ends the command. Every result from the stop on says `oldStopped: true`.
  *
+ * A CONVERSATION THAT IS GONE (POD-9290): Claude Code deletes a transcript some weeks after its
+ * last write. A start or restart that would resume it ends `failed` at `conversation` before
+ * anything is done, with the harness's words for a person. A restart then leaves the old process
+ * running (`oldStopped: false`): it may be all that still knows the conversation.
+ *
  * A cancel before the process start ends the command `cancelled`; after it, the start's outcome
  * is reported (the newer wish acts on the session the start leaves). A restart honours a cancel
  * only before its stop: once the old process is gone the new one is started, and the newer wish
@@ -47,6 +52,7 @@
  */
 import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
 import { createLogger } from '@podium/logger'
 import { type AgentKind, asSessionId, type SessionId } from '@podium/model'
 import type { SessionPosture } from '@podium/protocol'
@@ -61,7 +67,11 @@ import {
   type SessionStartMaterialMessage,
 } from '@podium/protocol/daemon'
 import type { HeldOutcome } from '../held-sessions'
-import type { ConversationPrepared, ConversationRequest } from '../homes/conversation'
+import type {
+  ConversationPrepared,
+  ConversationRequest,
+  ConversationSession,
+} from '../homes/conversation'
 import type {
   CommandCheckOutcome,
   CommandKindDefinition,
@@ -81,6 +91,7 @@ import { workFolderPlanOf } from './worktree-ensure-command'
 const log = createLogger('daemon:session-run')
 
 export interface SessionRunCommandDeps {
+  waitForSandboxSetup?(version: number, signal: AbortSignal): Promise<void>
   /** The session's held row, when this daemon holds it. */
   holding(
     sessionId: SessionId,
@@ -92,6 +103,8 @@ export interface SessionRunCommandDeps {
   restateBind?(sessionId: SessionId, bind: HeldSessionBind): void
   /** Hear each held session's bind or end. Returns the unsubscribe. */
   onOutcome(listener: (sessionId: SessionId, outcome: HeldOutcome) => void): () => void
+  /** Decide whether to retry a missing terminal before reporting a failed recovery. */
+  onMissing(sessionId: SessionId, canRetry: (label: string) => Promise<boolean>): () => void
   /** The work-folder function (POD-8176); `ensureWorkFolder` on this machine's git by default. */
   ensureWorkFolder?(plan: WorkFolderPlan): Promise<WorkFolderOutcome>
   /** A first start waits for its new worktree's setup (POD-18). */
@@ -100,6 +113,11 @@ export interface SessionRunCommandDeps {
   placeConversation(
     request: ConversationRequest & { sessionId: SessionId },
   ): Promise<ConversationPrepared>
+  /**
+   * Why the session's conversation cannot be continued, in a person's words, when its file is in
+   * no home on this machine; undefined when it can, or when the harness is left to say so.
+   */
+  conversationGone(session: ConversationSession): Promise<string | undefined>
   /** The server call for the start material; answered after a reconnect if the link drops. */
   startMaterial(
     request: { commandId: string; sessionId: SessionId; cwd: string },
@@ -119,7 +137,7 @@ export interface SessionRunCommandDeps {
   /** A restart's turn check: this daemon's own agent state says a turn runs (POD-7759). */
   inTurn(sessionId: SessionId): boolean
   /** Whether a process of the session runs now. */
-  alive(sessionId: SessionId): Promise<boolean>
+  alive(sessionId: SessionId, durableLabel?: string): Promise<boolean>
   /** Stop holding the session; nothing is reported for it. */
   release(sessionId: SessionId): void
   /** End the session's process; true once its end is confirmed (`endSessionProcess`). */
@@ -181,7 +199,12 @@ export async function makeWorkFolder(
   if (asked.ok) {
     return {
       ok: true,
-      folder: { path: asked.workFolder, branch: asked.branch, created: asked.created },
+      folder: {
+        path: asked.workFolder,
+        branch: asked.branch,
+        created: asked.created,
+        ...(asked.commit ? { commit: asked.commit } : {}),
+      },
     }
   }
   if (asked.reason !== 'missing-branch') return asked
@@ -301,6 +324,33 @@ async function alreadyHeld(
 }
 
 /**
+ * A held session whose terminal this daemon still looks for: what its recovery found, or `lost`
+ * when there is provably none, neither a terminal nor a process.
+ */
+async function recovered(
+  deps: SessionRunCommandDeps,
+  sessionId: SessionId,
+  firstStart?: { transitionId: string | undefined },
+): Promise<CommandRunOutcome | 'lost'> {
+  const unsubscribe = deps.onMissing(sessionId, async (label) => {
+    if (await deps.alive(sessionId, label).catch(() => true)) return false
+    // A first start the binding already saw may have delivered its prompt.
+    if (!firstStart) return true
+    return (
+      firstStart.transitionId !== undefined &&
+      !(await deps.sawTransition(sessionId, firstStart.transitionId).catch(() => true))
+    )
+  })
+  try {
+    const outcome = await nextOutcome(deps, sessionId, true)
+    if (outcome?.kind === 'released' && outcome.retry) return 'lost'
+    return outcomeOf(outcome ?? { kind: 'released' }, { already: true })
+  } finally {
+    unsubscribe()
+  }
+}
+
+/**
  * A RESTART'S STOP (POD-7759): refuse while a turn runs, else stop the old process the way a park
  * does. `undefined`: the old process is gone (or none ran) and the run goes on.
  */
@@ -338,13 +388,42 @@ export async function runSessionRun(
   if (!setup) return failedAt('start', 'the run command carries no setup')
   const restart = body.wish.replace === true && !setup.attachOnly
   const result: Result = {}
+  if (!restart) {
+    const held = deps.holding(sessionId)
+    if (
+      held?.state === 'recovering' &&
+      !setup.attachOnly &&
+      !setup.spawn.resume &&
+      !body.wish.firstStart
+    ) {
+      // A wake can meet the daemon still looking for a terminal lost in
+      // sleep. Continue only on a full, fresh launch and proven process loss.
+      const found = await recovered(deps, sessionId)
+      if (found !== 'lost') return found
+    } else if (held) return await alreadyHeld(deps, sessionId, held)
+  }
+  const { agentKind, resume } = setup.spawn
+  if (resume && !setup.attachOnly) {
+    // A look that failed proves nothing: the start goes on, and the harness says what it finds.
+    const gone = await deps
+      .conversationGone({ sessionId, agentKind, cwd: setup.spawn.cwd, resume })
+      .catch((err: unknown) => {
+        log.warn('could not look for the conversation of a start', { sessionId, err })
+        return undefined
+      })
+    if (gone !== undefined) {
+      log.warn('not starting a session: its conversation is gone', { sessionId, restart })
+      if (!restart) return failedAt('conversation', gone)
+      // What the server makes of it depends on whether a process is left to protect.
+      const runs =
+        deps.holding(sessionId) !== undefined || (await deps.alive(sessionId).catch(() => true))
+      return failedAt('conversation', gone, { oldStopped: !runs })
+    }
+  }
   if (restart) {
     const refused = await stopOld(deps, sessionId, setup.spawn.durableLabel, context)
     if (refused) return refused
     result.oldStopped = true
-  } else {
-    const held = deps.holding(sessionId)
-    if (held) return await alreadyHeld(deps, sessionId, held)
   }
   if (setup.attachOnly) {
     return failedAt('start', 'this machine does not run the session')
@@ -391,6 +470,7 @@ export async function runSessionRun(
       path: made.workFolder,
       branch: made.branch,
       created: made.created,
+      ...(made.commit ? { commit: made.commit } : {}),
       ...(made.created && (await hasProjectCommandsFile(made.workFolder))
         ? { projectFile: true as const }
         : {}),
@@ -436,7 +516,14 @@ export async function runSessionRun(
   if (aborted()) return cancelled('start-material')
   let material: SessionStartMaterialMessage
   try {
-    material = await deps.startMaterial({ commandId: context.commandId, sessionId, cwd }, signal)
+    if (setup.sandboxSetupVersion)
+      await deps.waitForSandboxSetup?.(setup.sandboxSetupVersion, signal)
+    // Resume runs in a separate partition, including when a provider stopped
+    // the machine in the middle of this run. Re-request only while it is open.
+    do {
+      material = await deps.startMaterial({ commandId: context.commandId, sessionId, cwd }, signal)
+      if (material.projectResumePending) await delay(350, undefined, { signal })
+    } while (material.projectResumePending)
   } catch (error) {
     if (aborted()) return cancelled('start-material')
     return failedAt(
@@ -478,7 +565,10 @@ export async function runSessionRun(
     ...setup.spawn,
     cwd,
     ...(first?.loginHarness ? { loginHarness: first.loginHarness } : {}),
-    ...(first?.initialPrompt ? { initialPrompt: first.initialPrompt } : {}),
+    ...(first?.initialPrompt
+      ? { initialPrompt: [material.setupNotice, first.initialPrompt].filter(Boolean).join('\n') }
+      : {}),
+    ...(material.projectEnv ? { env: material.projectEnv } : {}),
     ...(material.access ? { access: material.access } : {}),
     ...(instructions.length ? { instructions } : {}),
     // Built by the server for this start (POD-7776); never stored here, never replayed.
@@ -519,7 +609,24 @@ export function sessionRunCommand(
           return await runSessionRun(deps, body, context)
         }
         const held = deps.holding(sessionId)
-        // The daemon's own recovery picks a held session up: its outcome is the run's.
+        // startDaemon starts the command runner before recoverAll marks the previous
+        // daemon's rows recovering. A row still marked starting is about to be recovered
+        // too. Subscribe now so we see both a surviving terminal and a failed lookup.
+        if (
+          (held?.state === 'starting' || held?.state === 'recovering') &&
+          body.setup &&
+          !body.setup.attachOnly
+        ) {
+          const found = await recovered(
+            deps,
+            sessionId,
+            body.wish.firstStart && (!body.setup.spawn.resume || body.wish.firstStart.initialPrompt)
+              ? { transitionId }
+              : undefined,
+          )
+          if (found !== 'lost') return found
+          return await runSessionRun(deps, body, context)
+        }
         if (held) return await alreadyHeld(deps, sessionId, held)
         return await runSessionRun(deps, body, context)
       },

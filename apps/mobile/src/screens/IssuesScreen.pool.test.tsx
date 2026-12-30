@@ -16,7 +16,10 @@ const state = vi.hoisted(() => ({
 }))
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('expo-router', () => ({ useRouter: () => router, Stack: { SearchBar: () => null } }))
-vi.mock('../client/mobile-pool', () => ({ useMobilePool: () => state.pool }))
+vi.mock('../client/mobile-pool', () => ({
+  useMobilePool: () => state.pool,
+  useMobilePoolProjection: (_read: unknown, fallback: unknown) => fallback,
+}))
 vi.mock('../client/hooks', () => ({ useBooting: () => false, useStoreActions: () => ({}) }))
 vi.mock('@podium/client-core/react', () => ({
   useCommands: () => ({ issues: { markRead: async () => {}, update: async () => {} } }),
@@ -114,6 +117,7 @@ vi.mock('react-native', async (importOriginal) => {
       renderItem,
       renderSectionHeader,
       ListHeaderComponent,
+      ListEmptyComponent,
     }: {
       sections: { key: string; data: { id: string }[] }[]
       renderItem: (input: {
@@ -123,11 +127,13 @@ vi.mock('react-native', async (importOriginal) => {
       }) => ReactNode
       renderSectionHeader: (input: { section: unknown }) => ReactNode
       ListHeaderComponent: ReactNode
+      ListEmptyComponent: ReactNode
     }) => {
       state.lists++
       return (
         <div>
           {ListHeaderComponent}
+          {sections.length === 0 ? ListEmptyComponent : null}
           {sections.map((section) => (
             <div key={section.key}>
               {renderSectionHeader({ section })}
@@ -249,7 +255,7 @@ it('redraws only the changed task row and keeps the folded proposals and expansi
   expect(state.counts.get('Task 4') ?? 0).toBe(0)
   expect(state.lists).toBe(lists)
   // The proposed child is outside accepted progress; the count still discloses children.
-  expect(screen.getByRole('button', { name: 'Task 1: Renamed task, 0/1' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Task 1: Renamed task, 0/1, unread' })).toBeTruthy()
   fireEvent.click(screen.getByText('0/1'))
   expect(screen.getByRole('button', { name: /Task 3: child/ })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Task 3: child/ }))
@@ -269,7 +275,6 @@ it('opens the counted search selection and leaves saved folds untouched on searc
   await attachTasks(pool)
   render(<IssuesScreen />)
   expect(screen.getByRole('button', { name: 'Proposed, 2 tasks' })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Search tasks' }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Search tasks' }), {
     target: { value: '2347' },
   })
@@ -283,7 +288,11 @@ it('opens the counted search selection and leaves saved folds untouched on searc
   })
   fireEvent.click(screen.getByRole('button', { name: 'Proposed, 1 task' }))
   expect(screen.getByRole('button', { name: /Task 2347: matching proposal/ })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Close task search' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search tasks' }), {
+    target: { value: 'nothing has this name' },
+  })
+  expect(screen.getByText('No matching tasks')).toBeTruthy()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear search' })[0]!)
   expect(screen.getByRole('button', { name: 'Proposed, 2 tasks' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Task 2347:/ })).toBeNull()
   // Positive control: the same header changes the saved fold outside search.
