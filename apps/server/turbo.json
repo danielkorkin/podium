@@ -2207,6 +2207,7 @@
         "src/modules/automations/trpc.ts",
         "src/modules/away/actor.ts",
         "src/modules/away/away-mode.ts",
+        "src/modules/away/can-answer.test.ts",
         "src/modules/away/handover-sync-write.ts",
         "src/modules/away/job.ts",
         "src/modules/away/overseer-rules.test.ts",
