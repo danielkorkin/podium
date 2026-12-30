@@ -28,38 +28,33 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { grokSessionPaths, harnessContext } from '@podium/harness'
-import { manifestFor } from '@podium/harness'
-import { asSessionId } from '@podium/model'
-import { createDurableProcess } from '@podium/process/durable'
-import type { BuiltinHarnessKind } from '@podium/protocol'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { grokSessionPaths, harnessContext, manifestFor } from '@podium/harness'
 import {
+  type CodexJournalEntry,
   codexEngineFacts,
   createCodexEngineHost,
   createGrokEngineHost,
   createOpencodeEngineHost,
-  grokEngineFacts,
-  opencodeFlavor,
-  type CodexJournalEntry,
   type GrokAcpJournalEntry,
+  grokEngineFacts,
   type OpencodeJournalEntry,
+  opencodeFlavor,
 } from '@podium/harness/driver/host'
-import { stageRuntimeAttachment } from './attachment-staging'
-import {
-  engineEnvBuilder,
-  dialEngineSocket,
-  engineSocketRoot,
-} from './host'
+import { testEngineTerms, testSessionTerms } from '@podium/harness/driver/testing'
+import { asSessionId } from '@podium/model'
+import { createDurableProcess } from '@podium/process/durable'
+import type { BuiltinHarnessKind } from '@podium/protocol'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSessionEngineScope } from '../session/engines.js'
+import { SessionRegistry } from '../session/registry.js'
+import { stageRuntimeAttachment } from './attachment-staging'
+import { dialEngineSocket, engineEnvBuilder, engineSocketRoot } from './host'
 import { SERVER_GRACEFUL_EXIT_MS } from './server-teardown-budget'
 import {
   codexAppServerVersionProbe,
   grokAcpVersionProbe,
   opencodeVersionProbe,
 } from './version-probe'
-import { SessionRegistry } from '../session/registry.js'
-import { testEngineTerms, testSessionTerms } from '@podium/harness/driver/testing'
 
 // UNSCOPED, before anything asks: with a live systemd user manager the launch
 // would ride `systemd-run` into a transient scope — correct in production,
@@ -83,6 +78,7 @@ let root: string
 let instanceHome: string
 let workdir: string
 let hostSockets: string
+let runtimeDir: string
 let previousStateDir: string | undefined
 let previousCodexHome: string | undefined
 let previousGrokHome: string | undefined
@@ -177,7 +173,8 @@ function shortSockRoot(): string {
   throw new Error('no writable tmp base for podium-host sockets')
 }
 
-function installFakeBinary(name: string): void {  const binDir = join(instanceHome, '.local', 'bin')
+function installFakeBinary(name: string): void {
+  const binDir = join(instanceHome, '.local', 'bin')
   mkdirSync(binDir, { recursive: true })
   const helper = join(root, 'fake-harness.cjs')
   writeFileSync(helper, HELPER_SOURCE)
@@ -212,7 +209,9 @@ beforeAll(() => {
   previousGrokHome = process.env.GROK_HOME
   previousRuntimeDir = process.env.XDG_RUNTIME_DIR
   previousInstance = process.env.PODIUM_INSTANCE
-  process.env.XDG_RUNTIME_DIR = join(root, 'runtime')
+  // Short for the same reason as the host sockets below: the engine listens under it.
+  runtimeDir = shortSockRoot()
+  process.env.XDG_RUNTIME_DIR = runtimeDir
   process.env.PODIUM_INSTANCE = 'named-instance'
   process.env.PODIUM_STATE_DIR = join(root, 'state')
   // Engines run under a REAL podium-host here (POD-4433): keep its sockets in
@@ -242,6 +241,7 @@ afterAll(() => {
   else process.env.GROK_HOME = previousGrokHome
   rmSync(root, { recursive: true, force: true })
   rmSync(hostSockets, { recursive: true, force: true })
+  rmSync(runtimeDir, { recursive: true, force: true })
 })
 
 const resources = () => undefined
@@ -296,7 +296,10 @@ describe('a launched server-driver child runs in the INSTANCE home', () => {
     const flavor = opencodeFlavor(manifestFor('opencode')!)
     // Launches go through the session layer's engine hold, as production
     // wires it; the journal below is the hold's instance.
-    const engines = createSessionEngineScope(engineDurable(), { sessions: new SessionRegistry(), socketRoot: engineSocketRoot })
+    const engines = createSessionEngineScope(engineDurable(), {
+      sessions: new SessionRegistry(),
+      socketRoot: engineSocketRoot,
+    })
     const host = createOpencodeEngineHost({
       flavor,
       engines: engines.ownerFor<OpencodeJournalEntry>(flavor.journalNamespace),
@@ -341,7 +344,10 @@ describe('a launched server-driver child runs in the INSTANCE home', () => {
     const context = sessionContext('codex')
     const landing = join(root, 'landing-codex.json')
     const facts = codexEngineFacts(manifestFor('codex')!)
-    const engines = createSessionEngineScope(engineDurable(), { sessions: new SessionRegistry(), socketRoot: engineSocketRoot })
+    const engines = createSessionEngineScope(engineDurable(), {
+      sessions: new SessionRegistry(),
+      socketRoot: engineSocketRoot,
+    })
     const host = createCodexEngineHost({
       facts,
       engines: engines.ownerFor<CodexJournalEntry>(facts.journalNamespace),
@@ -374,7 +380,7 @@ describe('a launched server-driver child runs in the INSTANCE home', () => {
       expect(seen.CODEX_HOME).toBe(join(instanceHome, '.codex'))
       expect(seen.CODEX_HOME).not.toBe('/daemon/operator/.codex')
       const socketPath = endpoint.clientAddress.slice('unix://'.length)
-      const socketRoot = join(root, 'runtime', 'podium-named-instance')
+      const socketRoot = join(runtimeDir, 'podium-named-instance')
       expect(socketPath.startsWith(socketRoot)).toBe(true)
       expect(statSync(socketRoot).mode & 0o777).toBe(0o700)
       expect(statSync(socketPath).mode & 0o777).toBe(0o600)
@@ -389,7 +395,10 @@ describe('a launched server-driver child runs in the INSTANCE home', () => {
     const instanceUuid = '11111111-2222-4333-8444-555555555555'
     const sessionId = asSessionId('grok-stamped-child')
     const facts = grokEngineFacts(manifestFor('grok')!)
-    const engines = createSessionEngineScope(engineDurable(), { sessions: new SessionRegistry(), socketRoot: engineSocketRoot })
+    const engines = createSessionEngineScope(engineDurable(), {
+      sessions: new SessionRegistry(),
+      socketRoot: engineSocketRoot,
+    })
     const host = createGrokEngineHost({
       facts,
       engines: engines.ownerFor<GrokAcpJournalEntry>(facts.journalNamespace),

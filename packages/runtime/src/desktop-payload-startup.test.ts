@@ -1,4 +1,5 @@
 /** Policy/filesystem fixtures only; real legacy executables are exercised in the process proof. */
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   chmodSync,
@@ -470,7 +471,17 @@ describe('cold-start bundled payload source', () => {
     )
     expect(await run()).toMatchObject({ outcome: 'deferred' })
     write(path, JSON.stringify({ pid: identity.pid, bootId: 'different-boot', procStartTime: '1' }))
-    expect(await run()).toMatchObject({ outcome: 'replaced' })
+    // Only /proc tells a reused pid from its record; without it the live pid is respected.
+    expect(await run()).toMatchObject({
+      outcome: process.platform === 'linux' ? 'replaced' : 'deferred',
+    })
+
+    const ended = fixture()
+    write(
+      join(ended.request.stateDir, 'run/parent.pid'),
+      JSON.stringify({ pid: spawnSync(process.execPath, ['--version']).pid }),
+    )
+    expect(await ended.run()).toMatchObject({ outcome: 'replaced' })
   })
 
   it('never treats corrupt identity, key, journal or payload as evidence of an older valid install', async () => {

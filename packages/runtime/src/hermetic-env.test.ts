@@ -20,6 +20,30 @@ describe('hermetic test env', () => {
     expect(process.env.PODIUM_PORT).toBeUndefined()
   })
 
+  it('scrubs what the desktop app and the machine supervisor hand their processes (POD-262)', () => {
+    const root = resolve(import.meta.dirname, '../../..')
+    const probe = [
+      `await import(${JSON.stringify(join(root, 'test-hermetic-env.ts'))})`,
+      'process.stdout.write(JSON.stringify(Object.keys(process.env)))',
+    ].join('\n')
+    const ambient = {
+      PODIUM_DESKTOP_SUPERVISED: '1',
+      PODIUM_SUPERVISOR_MACHINE_ID: 'host-machine',
+      PODIUM_SUPERVISOR_PID: '1',
+      PODIUM_UNDER_PARENT: '1',
+      PODIUM_HOME: '/host/payload',
+    }
+    const kept = JSON.parse(
+      execFileSync(process.execPath, ['-e', probe], {
+        encoding: 'utf8',
+        cwd: root,
+        env: hermeticChildEnv({ ...ambient, PODIUM_TEST_KEPT: '1' }),
+      }),
+    ) as string[]
+    expect(kept).toContain('PODIUM_TEST_KEPT')
+    expect(kept.filter((key) => key in ambient)).toEqual([])
+  })
+
   it('forces operator mode — resolveAgentRelay() reads undefined from the live env', () => {
     expect(process.env.PODIUM_NO_RELAY).toBe('1')
     // No test server registers with the real Podium Connect, and no test daemon asks it.

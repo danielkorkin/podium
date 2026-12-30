@@ -72,7 +72,8 @@ describe('setup core', () => {
       // Web setup can't START the backend from inside the serving process, but
       // it records the CHOICE — one field, not an intent beside a result
       // (POD-333). The next `podium` invocation brings the split up.
-      persistence: 'systemd',
+      // Only a Linux box has a systemd to choose (`unansweredPersistence`).
+      ...(process.platform === 'linux' ? { persistence: 'systemd' } : {}),
     })
   })
   it('applySetup preserves a relay-only `server` mode when the URL is set later', () => {
@@ -122,7 +123,8 @@ describe('setup core', () => {
       mode: 'daemon',
       serverUrl: 'wss://relay',
       pairCode: 'P1',
-      persistence: 'systemd',
+      // Only a Linux box has a systemd to choose (`unansweredPersistence`).
+      ...(process.platform === 'linux' ? { persistence: 'systemd' } : {}),
     })
   })
   it("applyJoin leaves the desktop's process owner alone (POD-5983)", () => {

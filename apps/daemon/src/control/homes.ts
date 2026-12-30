@@ -52,12 +52,13 @@ export async function removePropagatedLogin(
   ctx: Pick<DaemonContext, 'accountHome' | 'homeDir' | 'homes' | 'harnessRuntime'>,
   harness: HomeHarness,
   fingerprint: string,
+  platform: NodeJS.Platform = process.platform,
 ): Promise<{ outcome: 'removed' | 'absent' | 'changed' | 'failed'; error?: string }> {
   const manifest = manifestFor(harness)
   const section = manifest ? declaredValue(manifest.credentials) : undefined
   const file = section?.files.find((candidate) => candidate.propagatable)
   if (!section || !file) return { outcome: 'failed', error: `${harness} has no login file` }
-  const removalError = claudeLoginFileRemovalError(harness, process.platform)
+  const removalError = claudeLoginFileRemovalError(harness, platform)
   if (removalError) return { outcome: 'failed', error: removalError }
   const home = resolveManagementCredentialHome(ctx) ?? homedir()
   const ownLoginDir = (await resolveManagementAccount(ctx))?.ownLoginHomes?.[harness]

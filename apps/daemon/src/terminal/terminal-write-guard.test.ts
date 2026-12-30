@@ -45,6 +45,8 @@ type Sink =
   | 'X11 protocol socket'
   | 'headless engine stdin (no pty)'
   | 'codex hook-trust probe stdin (no pty)'
+  | 'lid watchdog stdin (no pty)'
+  | 'previewed app connection'
 
 const INVENTORY: Record<string, Sink> = {
   'session-posture-store.ts: store().write({': 'journal',
@@ -74,7 +76,7 @@ const INVENTORY: Record<string, Sink> = {
   // A session's credential marker (id and delivery kind, never the secret),
   // kept in the `session-access` engine journal (credential management §8).
   'control/access.ts: this.options.markers.write({': 'journal',
-  'session/engines.ts: write: (data) => session.connection.write(data),':
+  'session/engine-link.ts: return await session.connection.write(data)':
     'headless engine stdin (no pty)',
   // Session records, agent state and command files are durable rows or files.
   'session/journal.ts: records.write(namespace, entry.sessionId, JSON.stringify(entry))': 'journal',
@@ -96,6 +98,17 @@ const INVENTORY: Record<string, Sink> = {
   'desktop/home.ts: child.stdin.write(`${credential}\\n`)': 'desktop helper stdin (no pty)',
   'desktop/stream-worker.ts: child.stdin.write(`${credential}\\n`)':
     'desktop helper stdin (no pty)',
+  // The keep-awake watchdog reads one byte per beat; the preview relay carries a browser's
+  // request to the previewed app and its answer back.
+  "keep-awake/lid.ts: const mine = { key, beat: () => void child.stdin.write('.'), end: () => void child.stdin.end() }":
+    'lid watchdog stdin (no pty)',
+  'preview-relay/app-requests.ts: data: (piece) => upstream?.write(piece, () => stream.consumed(piece.byteLength)),':
+    'previewed app connection',
+  'preview-relay/app-requests.ts: for await (const chunk of response) if (!(await stream.write(chunk as Buffer))) return':
+    'previewed app connection',
+  // A StringDecoder over a project command's output.
+  "project-commands/run-lines.ts: stream?.on('data', (chunk: Buffer) => keep(decoder.write(chunk)))":
+    'byte buffer',
   "desktop/png.ts: head.write(type, 4, 'latin1')": 'byte buffer',
   "desktop/x11.ts: socket.once('connect', () => socket.write(setupRequest(options.auth)))":
     'X11 protocol socket',

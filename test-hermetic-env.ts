@@ -71,9 +71,27 @@ const SCRUB_EXACT = new Set([
   // list/create against the live master's socket (durable-backend tests).
   'ABDUCO_SOCKET',
   'ABDUCO_SESSION',
+  // What a running Podium hands the processes it starts (POD-262): a suite launched from an
+  // agent session under the desktop app or a machine supervisor inherits these, and then takes
+  // the desktop's branches, the host's installed bundles and the host's machine identity.
+  'PODIUM_CLI_PATH',
+  'PODIUM_HANDOVER_DEADLINE',
+  'PODIUM_HOME',
+  'PODIUM_INSTANCE_UUID',
+  'PODIUM_LOGGING_MODE',
+  'PODIUM_MACHINE_UPDATE_OWNER',
+  'PODIUM_MOBILE_WEB_DIR',
+  'PODIUM_PARENT_GENERATION',
+  'PODIUM_PARENT_HAS_SERVER',
+  'PODIUM_SESSION_INSTANCE',
+  'PODIUM_UNDER_PARENT',
+  'PODIUM_WEB_DIR',
+  'NOTIFY_SOCKET',
 ])
+/** Families of the same: every name with one of these prefixes is the host's. */
+const SCRUB_PREFIXES = ['PODIUM_CODEX_HOOK_', 'PODIUM_DESKTOP_', 'PODIUM_SUPERVISOR_']
 for (const key of Object.keys(process.env)) {
-  if (SCRUB_EXACT.has(key) || key.startsWith('PODIUM_CODEX_HOOK_')) {
+  if (SCRUB_EXACT.has(key) || SCRUB_PREFIXES.some((prefix) => key.startsWith(prefix))) {
     delete process.env[key]
   }
 }

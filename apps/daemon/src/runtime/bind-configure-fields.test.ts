@@ -95,7 +95,7 @@ describe('bind reports driver capabilities', () => {
     const bind = await bindFrameFor('grok-acp')
 
     expect(bind.configureFields).toEqual([...configureFieldsForDriver('grok-acp')])
-    expect(bind.configureFields).toEqual(['model', 'effort', 'permissionMode'])
+    expect(bind.configureFields).toEqual(['model', 'effort', 'permissionMode', 'planMode'])
   })
 
   it('reports an EMPTY set for a terminal driver rather than omitting the field', async () => {

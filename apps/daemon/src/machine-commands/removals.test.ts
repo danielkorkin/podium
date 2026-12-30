@@ -31,6 +31,8 @@ const CRED = 'cred_eeeeeeee-0000-4000-8000-000000000005'
 /** Obviously fake logins: an address under `.invalid` and no real token. */
 const PERSON_A = 'person-a@example.invalid'
 const PERSON_B = 'person-b@example.invalid'
+/** Claude Code keeps its login in a file here, and in the Keychain on macOS. */
+const FILE_LOGINS = 'linux'
 
 let root: string
 let person: string
@@ -82,7 +84,7 @@ afterEach(() => {
 describe('login.remove (a login file propagation copied)', () => {
   it('removes the login file when its fingerprint still matches, and only that file', async () => {
     const file = plantClaudeLogin(PERSON_A)
-    const kind = loginRemoveCommand({ context: () => context() })
+    const kind = loginRemoveCommand({ context: () => context(), platform: FILE_LOGINS })
     const outcome = await kind.run(
       { harness: 'claude-code', fingerprint: fingerprintForLoginIdentity(PERSON_A) },
       run(),
@@ -95,7 +97,7 @@ describe('login.remove (a login file propagation copied)', () => {
   it('leaves a login whose fingerprint changed in place, as a success: changed', async () => {
     const file = plantClaudeLogin(PERSON_B)
     const before = readFileSync(file, 'utf8')
-    const kind = loginRemoveCommand({ context: () => context() })
+    const kind = loginRemoveCommand({ context: () => context(), platform: FILE_LOGINS })
     expect(
       await kind.run(
         { harness: 'claude-code', fingerprint: fingerprintForLoginIdentity(PERSON_A) },
@@ -122,7 +124,7 @@ describe('login.remove (a login file propagation copied)', () => {
       join(home.dir, '.claude.json'),
       JSON.stringify({ oauthAccount: { emailAddress: PERSON_A } }),
     )
-    const kind = loginRemoveCommand({ context: () => ctx })
+    const kind = loginRemoveCommand({ context: () => ctx, platform: FILE_LOGINS })
     expect(
       await kind.run(
         { harness: 'claude-code', fingerprint: fingerprintForLoginIdentity(PERSON_A) },
@@ -137,6 +139,18 @@ describe('login.remove (a login file propagation copied)', () => {
     const outcome = await kind.run({ harness: 'antigravity', fingerprint: 'fp' }, run())
     expect(outcome).toMatchObject({ state: 'failed', reason: 'remove-failed' })
     expect((outcome as { result: { error: string } }).result.error).toMatch(/login file/)
+  })
+
+  it('a Claude Code login on macOS is in the Keychain: refused, and no file is touched', async () => {
+    const file = plantClaudeLogin(PERSON_A)
+    const kind = loginRemoveCommand({ context: () => context(), platform: 'darwin' })
+    const outcome = await kind.run(
+      { harness: 'claude-code', fingerprint: fingerprintForLoginIdentity(PERSON_A) },
+      run(),
+    )
+    expect(outcome).toMatchObject({ state: 'failed', reason: 'remove-failed' })
+    expect((outcome as { result: { error: string } }).result.error).toMatch(/not a file/)
+    expect(existsSync(file)).toBe(true)
   })
 
   it('runs again after a restart: repeat', () => {
@@ -306,7 +320,7 @@ describe('through the runner (acceptance 4)', () => {
     const reports = testReportStore(join(root, 'daemon'))
     const store = openMachineCommandStore(reports.db, reports)
     const kinds = createCommandKinds()
-    registerRemovalCommandKinds(kinds, { context: () => ctx })
+    registerRemovalCommandKinds(kinds, { context: () => ctx, platform: FILE_LOGINS })
     const make = () =>
       new MachineCommandRunner({
         store,

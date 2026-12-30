@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@podium/model'
@@ -12,7 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // depending on a user manager. The child's SIGKILL surfaces as the host's
 // EXITED frame, which is what the daemon reports.
 vi.mock('@podium/process/durable', async () => {
-  const actual = await vi.importActual<typeof import('@podium/process/durable')>('@podium/process/durable')
+  const actual =
+    await vi.importActual<typeof import('@podium/process/durable')>('@podium/process/durable')
   return {
     ...actual,
     applySessionsSliceBudget: async () => {},
@@ -21,19 +22,26 @@ vi.mock('@podium/process/durable', async () => {
   }
 })
 
-import { createGrokEngineHost, grokEngineFacts } from '@podium/harness/driver/host'
 import { manifestFor } from '@podium/harness'
-import { grokAcpVersionProbe, resetGrokAcpVersionProbe } from './version-probe'
+import {
+  createGrokEngineHost,
+  createGrokSessionRuntime,
+  grokEngineFacts,
+} from '@podium/harness/driver/host'
+import {
+  createMemoryAttachmentStager,
+  serverFamilyLaunch,
+  testEngineTerms,
+} from '@podium/harness/driver/testing'
+import { createDurableProcess } from '@podium/process/durable'
+import { driverSlotsOver } from '../session/driver-slots.js'
+import { createSessionEngineScope } from '../session/engines.js'
+import { SessionRegistry } from '../session/registry.js'
+import { testSessions } from '../session/testing.js'
 import { rigCommandEnv, stubHarnessContext } from '../test-support/stub-harness-context'
 import { engineEnvBuilder } from './host'
-import { createSessionEngineScope } from '../session/engines.js'
 import { SERVER_GRACEFUL_EXIT_MS } from './server-teardown-budget'
-import { createDurableProcess } from '@podium/process/durable'
-import { createGrokSessionRuntime } from '@podium/harness/driver/host'
-import { createMemoryAttachmentStager, serverFamilyLaunch, testEngineTerms } from '@podium/harness/driver/testing'
-import { driverSlotsOver } from '../session/driver-slots.js'
-import { testSessions } from '../session/testing.js'
-import { SessionRegistry } from '../session/registry.js'
+import { grokAcpVersionProbe, resetGrokAcpVersionProbe } from './version-probe'
 
 const CHILD_HELPER = `
 const fs = require('node:fs')
@@ -80,7 +88,10 @@ function installScopedRig(root: string): { bin: string; childPid: string; scopeA
   const scopeArgs = join(root, 'scope-args.txt')
   writeFileSync(helper, CHILD_HELPER)
   const grok = join(bin, 'grok')
-  writeFileSync(grok, `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(helper)} "$@"\n`)
+  writeFileSync(
+    grok,
+    `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(helper)} "$@"\n`,
+  )
   chmodSync(grok, 0o755)
 
   // This is a synchronous scope wrapper with inherited stdio, matching the
@@ -157,7 +168,9 @@ describe('Grok ACP real scoped child boundary', () => {
         ...testEngineTerms(),
         harnessContextFor: async () => context,
       })
-      runtime = createGrokSessionRuntime({ stageAttachment: createMemoryAttachmentStager(), driverSlots: driverSlotsOver(testSessions()),
+      runtime = createGrokSessionRuntime({
+        stageAttachment: createMemoryAttachmentStager(),
+        driverSlots: driverSlotsOver(testSessions()),
         facts,
         engine: host,
         send: (message) => sent.push(message),
@@ -177,7 +190,9 @@ describe('Grok ACP real scoped child boundary', () => {
           cwd: root,
         }),
       )
-      expect(readFileSync(rig.scopeArgs, 'utf8')).toContain('--scope')
+      // Only Linux has scopes; elsewhere the host starts the same child directly.
+      if (process.platform === 'linux')
+        expect(readFileSync(rig.scopeArgs, 'utf8')).toContain('--scope')
       const childPid = Number(readFileSync(rig.childPid, 'utf8'))
       expect(childPid).toBeGreaterThan(0)
       expect(sent).toContainEqual(expect.objectContaining({ type: 'bind', sessionId }))

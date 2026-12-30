@@ -170,6 +170,11 @@ describe('createRepo', () => {
       GIT_AUTHOR_EMAIL: undefined,
       GIT_COMMITTER_NAME: undefined,
       GIT_COMMITTER_EMAIL: undefined,
+      // Git may also make an identity up from the account name and a dotted host name, as
+      // on a Mac. Only a configured one counts here.
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'user.useConfigOnly',
+      GIT_CONFIG_VALUE_0: 'true',
     })
   })
 

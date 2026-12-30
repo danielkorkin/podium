@@ -9,12 +9,9 @@ const DU_TOLERANCE_BYTES = 4096
 const temporary: string[] = []
 
 const allocatedBytes = (path: string): number =>
-  Number.parseInt(
-    execFileSync('du', ['--summarize', '--block-size=1', path], { encoding: 'utf8' }).split(
-      /\s/,
-    )[0]!,
-    10,
-  )
+  // -s and -k are the POSIX spelling: macOS's du has no --block-size.
+  Number.parseInt(execFileSync('du', ['-sk', path], { encoding: 'utf8' }).split(/\s/)[0]!, 10) *
+  1024
 
 afterEach(() => {
   for (const path of temporary.splice(0)) rmSync(path, { recursive: true, force: true })

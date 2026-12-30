@@ -41,7 +41,8 @@ describe('applyJoinToken', () => {
       mode: 'daemon',
       serverUrl: 'wss://h',
       pairCode: 'P1',
-      persistence: 'systemd',
+      // Only a Linux box has a systemd to choose.
+      ...(process.platform === 'linux' ? { persistence: 'systemd' } : {}),
     })
   })
   it('preserves the update channel across a join (#20 — install.sh --channel edge --join)', async () => {

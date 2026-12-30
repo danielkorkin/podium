@@ -48,6 +48,8 @@ export interface RemovalCommandDeps {
   context(): RemovalContext
   /** For tests: a shorter limit of `desktop.clear-sign-ins`. */
   readonly clearLimitMs?: number
+  /** For tests: the platform whose login storage applies (macOS keeps Claude's in Keychain). */
+  readonly platform?: NodeJS.Platform
 }
 
 /** Publish the inventory again after a removal changed the machine's logins. */
@@ -63,7 +65,12 @@ export function loginRemoveCommand(
     onRestart: 'repeat',
     run: async (body): Promise<CommandRunOutcome> => {
       const ctx = deps.context()
-      const { outcome, error } = await removePropagatedLogin(ctx, body.harness, body.fingerprint)
+      const { outcome, error } = await removePropagatedLogin(
+        ctx,
+        body.harness,
+        body.fingerprint,
+        deps.platform,
+      )
       if (outcome === 'failed') {
         return {
           state: 'failed',

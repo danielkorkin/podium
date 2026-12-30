@@ -234,6 +234,9 @@ export function snapshotDaemonDatabase(
     const wal = `${dbPath}-wal`
     if (existsSync(wal) && statSync(wal).size > 0) copy(wal, `${partialPath}-wal`)
     verifyCopy(partialPath, applied)
+    // The copy is one file now, but macOS's SQLite leaves its `-shm` behind on close. Under the
+    // unfinished name nothing would ever remove it, and every later snapshot would warn of it.
+    for (const suffix of SIDECARS) rmSync(`${partialPath}${suffix}`, { force: true })
     fsyncPath(partialPath)
     renameWithRetry(partialPath, finalPath)
     fsyncPath(dirname(dbPath))
