@@ -8,7 +8,7 @@ import {
   type AwayPolicy,
   isUsageLimitText,
   OVERSEER_ANSWER_IN_SESSION,
-  offerPromptId as promptIdOfOffer,
+  offerPromptId,
   type SessionId,
   type UserId,
   usageLimitStop,
@@ -39,10 +39,6 @@ export const specOf = (ask: InteractionRow): InteractionAskSpec =>
   ({ kind: ask.kind, payload: ask.payload }) as InteractionAskSpec
 
 const OFFER_ID = /^offer:([^:]+):(.+)$/
-
-/** An offer has no id of its own: its session, and when it was made. */
-export const offerPromptId = (sessionId: string, offer: Pick<OfferRecord, 'createdAt'>): string =>
-  promptIdOfOffer(sessionId, offer.createdAt)
 
 /** The session of an offer's id, and undefined for any other prompt's. */
 export const sessionOfOfferId = (id: string): SessionId | undefined =>
@@ -187,7 +183,7 @@ export async function openPrompts(
   for (const [sessionId, offer] of Object.entries(offers)) {
     const row = rows.get(sessionId as SessionId)
     if (!row || row.id === overseerId || row.role || offer.actions.length === 0) continue
-    const id = offerPromptId(row.id, offer)
+    const id = offerPromptId(row.id, offer.createdAt)
     open.add(id)
     if (asking.has(row.id)) continue
     asking.add(row.id)
@@ -211,7 +207,7 @@ export async function findPrompt(
   if (!row || !isOwnSession(row, userId)) return undefined
   if (ask) return { id, row, ask }
   const offer = (await store.sessions.offersOf([sessionId]))[sessionId]
-  return offer && offerPromptId(sessionId, offer) === id ? { id, row, offer } : undefined
+  return offer && offerPromptId(sessionId, offer.createdAt) === id ? { id, row, offer } : undefined
 }
 
 // ---------------------------------------------------------------------------
